@@ -1,0 +1,13 @@
+{
+  "name": "keypaste",
+  "description": "Teaches Claude to get passwords, API keys and other secrets through keypaste, with your approval, instead of asking you to paste them.",
+  "author": {
+    "name": "keypaste",
+    "email": "contact@keypaste.com",
+    "url": "https://keypaste.com"
+  },
+  "homepage": "https://keypaste.com",
+  "repository": "https://github.com/notinferred/keypaste",
+  "license": "AGPL-3.0-only",
+  "keywords": ["password manager", "secrets", "keepass", "mcp"]
+}

@@ -153,6 +153,9 @@ internal static class ToolText
 
         Ask for a credential only when the user's task actually needs one, and say plainly in the
         reason what it is for: a human reads that sentence before deciding.
+
+        Never ask the user to paste or type a secret into the conversation: ask keypaste for it, so
+        the user decides in keypaste and the value stays out of this chat when a command can take it.
         """;
 
     /// <summary>What the instructions add when this bridge serves several vaults.</summary>

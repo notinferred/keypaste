@@ -884,4 +884,13 @@ public sealed class ServerToolsTests
         Assert.Contains("stays current for 21 more seconds", TextOf(result), StringComparison.Ordinal);
         Assert.Equal(21, result.StructuredContent!.Value.GetProperty("expires_in_seconds").GetInt32());
     }
+
+    [Fact]
+    public async Task EveryAgent_IsToldNeverToAskThePersonToPasteASecret()
+    {
+        await using var harness = new McpHarness();
+        var client = await harness.StartAsync();
+
+        Assert.Contains("Never ask the user to paste or type a secret into the conversation", client.ServerInstructions, StringComparison.Ordinal);
+    }
 }
