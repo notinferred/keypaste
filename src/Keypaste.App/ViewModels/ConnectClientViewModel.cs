@@ -39,6 +39,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     private readonly ClipboardCountdown? _clipboard;
     private readonly IWebLauncher? _web;
     private readonly CancellationTokenSource _closing = new();
+    private readonly bool _offersSetupPrompt;
 
     private McpServerRegistration? _pendingRegistration;
     private McpConnectionCheck? _check;
@@ -52,6 +53,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     /// <param name="clipboard">Where Copy puts the tool's server entry, or null to offer no copy.</param>
     /// <param name="web">What opens the tool's install link, or null to offer no opening.</param>
     /// <param name="accountVaults">The vaults of the local account the tool may also be allowed, or null for the one in view alone.</param>
+    /// <param name="offersSetupPrompt">Whether a terminal runs keypaste, so the tool could follow its setup prompt.</param>
     internal ConnectClientViewModel(
         AppVaultSession session,
         ClientConnector connector,
@@ -60,7 +62,8 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         Action? ran = null,
         ClipboardCountdown? clipboard = null,
         IWebLauncher? web = null,
-        IReadOnlyList<string>? accountVaults = null)
+        IReadOnlyList<string>? accountVaults = null,
+        bool offersSetupPrompt = false)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(connector);
@@ -71,6 +74,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         _ran = ran;
         _clipboard = clipboard;
         _web = web;
+        _offersSetupPrompt = offersSetupPrompt;
         Client = client;
         Removes = removes;
         Vaults = Choices(session.VaultPath, accountVaults ?? []);
@@ -84,6 +88,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         ConfirmCommand = new AsyncRelayCommand(ConfirmAsync, () => Pending is not null && !IsRunning);
         OpenInstallLinkCommand = new AsyncRelayCommand(OpenInstallLinkAsync, () => OffersInstallLink && _web is not null);
         CopyConfigCommand = new AsyncRelayCommand(CopyConfigAsync, () => _clipboard is not null);
+        CopySetupPromptCommand = new AsyncRelayCommand(CopySetupPromptAsync, () => OffersSetupPrompt && _clipboard is not null);
     }
 
     /// <summary>The tool it connects or disconnects.</summary>
@@ -100,6 +105,15 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
 
     /// <summary>Whether the entry to copy is shown: connecting, not disconnecting.</summary>
     internal bool ShowsConfig => !Removes;
+
+    /// <summary>What Copy setup prompt puts on the clipboard: this tool previews its own setup, and the person runs it.</summary>
+    internal string SetupPrompt => UseText.SetupPromptFor(Client.Id);
+
+    /// <summary>Whether the setup prompt is shown: connecting, while a terminal runs keypaste.</summary>
+    internal bool OffersSetupPrompt => !Removes && _offersSetupPrompt;
+
+    /// <summary>Copies the setup prompt.</summary>
+    internal AsyncRelayCommand CopySetupPromptCommand { get; }
 
     /// <summary>The vaults the tool may be allowed, the one in view first and chosen; any others the local account holds follow, unchosen.</summary>
     internal IReadOnlyList<ConnectVault> Vaults { get; }
@@ -395,6 +409,14 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         if (_clipboard is not null)
         {
             await _clipboard.CopyPlainAsync(ConfigText, Resources.Strings.ConfigurationCopied).ConfigureAwait(true);
+        }
+    }
+
+    private async Task CopySetupPromptAsync()
+    {
+        if (_clipboard is not null && OffersSetupPrompt)
+        {
+            await _clipboard.CopyPlainAsync(SetupPrompt, Resources.Strings.SetupPromptCopied).ConfigureAwait(true);
         }
     }
 

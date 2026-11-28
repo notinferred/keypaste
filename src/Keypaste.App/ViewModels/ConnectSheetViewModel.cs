@@ -22,17 +22,28 @@ internal sealed partial class ConnectSheetViewModel : ObservableObject
     /// <param name="clipboard">Where Copy puts the entry, or null to copy nothing.</param>
     /// <param name="toast">Says what a copy did.</param>
     /// <param name="name">The name the entry starts with, or empty for none.</param>
-    internal ConnectSheetViewModel(IReadOnlyList<AgentRow> found, Action<AgentRow> connect, ClipboardCountdown? clipboard, Action<string, ToastTone> toast, string name = "")
+    /// <param name="offersSetupPrompt">Whether the setup prompt is shown, which only a terminal that runs keypaste can follow.</param>
+    internal ConnectSheetViewModel(
+        IReadOnlyList<AgentRow> found,
+        Action<AgentRow> connect,
+        ClipboardCountdown? clipboard,
+        Action<string, ToastTone> toast,
+        string name = "",
+        bool offersSetupPrompt = false)
     {
         Found = found;
+        OffersSetupPrompt = offersSetupPrompt;
         _connect = connect;
         _clipboard = clipboard;
         _toast = toast;
         Name = name;
     }
 
-    /// <summary>What Copy setup prompt puts on the clipboard, for an AI tool to connect itself.</summary>
+    /// <summary>What Copy setup prompt puts on the clipboard: an AI tool previews its own setup, and the person runs it.</summary>
     internal static string SetupPrompt => Resources.Strings.SetupPromptText;
+
+    /// <summary>Whether the setup prompt is shown: only while a terminal runs keypaste.</summary>
+    internal bool OffersSetupPrompt { get; }
 
     /// <summary>The tools found on this computer, each with what it is and Connect… where it is not connected.</summary>
     internal IReadOnlyList<AgentRow> Found { get; }

@@ -585,6 +585,10 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Toasts.Show(Resources.Strings.RunCommandCopiedButATerminalCantFindKeypaste, ToastTone.Information, new ToastAction(Resources.Strings.LinkTheKeypasteCommandEllipsis, LinkCli));
     }
 
+    /// <summary>Whether a terminal runs this app's keypaste: its link is in a folder on PATH, or, without a link, on Windows, whose installer puts it on PATH.</summary>
+    private static bool TerminalRunsThisKeypaste(ICliLink? link) =>
+        link is null ? OperatingSystem.IsWindows() : link.Read() is { State: CliLinkState.ThisCopy, DirectoryOnPath: true };
+
     /// <summary>Settings' Link the keypaste command, pressed on its General section so its outcome shows there.</summary>
     private void LinkCli()
     {
@@ -1083,6 +1087,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         {
             OpenDefaults = () => OpenSettings(SettingsSectionChoice.Agents),
             OpenSettingsScreen = () => OpenSettings(SettingsSectionChoice.General),
+            TerminalRunsKeypaste = () => TerminalRunsThisKeypaste(CliLink),
             VaultChoices = authority is null ? [] : VaultChoices(withAll: false),
             ShowVault = choice => ShowAnother(choice, chosen => _agentsVault = chosen, null),
         };

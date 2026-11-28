@@ -386,6 +386,33 @@ public sealed class ShellViewModelTests : IDisposable
     }
 
     /// <summary>
+    /// The setup prompt has an agent run <c>keypaste setup</c>, so Agents offers it only once this app's keypaste is linked
+    /// into a folder on PATH; without a link it is offered only on Windows, whose installer puts keypaste on PATH.
+    /// </summary>
+    [Theory]
+    [InlineData(CliLinkState.ThisCopy, true, true)]
+    [InlineData(CliLinkState.ThisCopy, false, false)]
+    [InlineData(CliLinkState.Absent, true, false)]
+    [InlineData(CliLinkState.OtherCopy, true, false)]
+    [InlineData(CliLinkState.Foreign, true, false)]
+    public void Agents_offers_the_setup_prompt_only_once_keypaste_is_linked_on_PATH(CliLinkState state, bool onPath, bool offered)
+    {
+        using var shell = new ShellViewModel(_session, _fixture.Home, authority: null, clock: _clock) { CliLink = FakeCliLink.At(state, onPath: onPath) };
+        shell.Current = Destinations.Of(DestinationKind.AgentActivity);
+
+        Assert.Equal(offered, Assert.IsType<AgentActivityViewModel>(shell.Content).OffersSetupPrompt);
+    }
+
+    [Fact]
+    public void Without_a_link_Agents_offers_the_setup_prompt_only_on_Windows()
+    {
+        using var shell = new ShellViewModel(_session, _fixture.Home, authority: null, clock: _clock) { CliLink = null };
+        shell.Current = Destinations.Of(DestinationKind.AgentActivity);
+
+        Assert.Equal(OperatingSystem.IsWindows(), Assert.IsType<AgentActivityViewModel>(shell.Content).OffersSetupPrompt);
+    }
+
+    /// <summary>
     /// Copying a run command offers Settings' Link the keypaste command only while a terminal can't find one: nothing is at
     /// the link's path and no other copy is on PATH. Windows has no link to offer, since its installer puts keypaste on PATH.
     /// </summary>

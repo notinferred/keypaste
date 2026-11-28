@@ -565,7 +565,8 @@
   <data name="CopyTheConfiguration" xml:space="preserve"><value>Copy the configuration</value></data>
   <data name="SetupPromptCopied" xml:space="preserve"><value>Setup prompt copied. Paste it into your agent.</value></data>
   <data name="ConfigurationCopied" xml:space="preserve"><value>Configuration copied.</value></data>
-  <data name="SetupPromptText" xml:space="preserve"><value>Connect yourself to keypaste, which keeps my credentials. In a terminal, run `keypaste setup`, then `keypaste doctor`, and follow what they say. Afterwards use keypaste's tools when you need a credential. Never ask me to paste a secret into this chat.</value></data>
+  <data name="SetupPromptText" xml:space="preserve"><value>Help me connect you to keypaste, which keeps my credentials. Under --client, `keypaste setup --help` lists the id of each AI tool it connects; find yours. In a terminal, run `keypaste setup --client &lt;id&gt; --dry-run` with that id, which changes nothing, and show me what it would change. Don't connect yourself: I'll run `keypaste setup --client &lt;id&gt;` in my own terminal. Once I have, run `keypaste doctor` and tell me what it finds. Then use keypaste's tools when you need a credential. Never ask me to paste a secret into this chat.</value></data>
+  <data name="SetupPromptForToolValue" xml:space="preserve"><value>Help me connect you to keypaste, which keeps my credentials. In a terminal, run `keypaste setup --client {0} --dry-run`, which changes nothing, and show me what it would change. Don't connect yourself: I'll run `keypaste setup --client {0}` in my own terminal. Once I have, run `keypaste doctor` and tell me what it finds. Then use keypaste's tools when you need a credential. Never ask me to paste a secret into this chat.</value></data>
   <data name="Usernames" xml:space="preserve"><value>Usernames</value></data>
   <data name="HostsAndReferences" xml:space="preserve"><value>Hosts and references</value></data>
   <data name="AgentsSeeHostsAndReferences" xml:space="preserve"><value>Agents see hosts and references</value></data>
@@ -710,7 +711,7 @@
   <data name="GoesInValue" xml:space="preserve"><value>Goes in {0}</value></data>
   <data name="ANameIsUpTo64CharactersWithNoQuoteOrSlash" xml:space="preserve"><value>A name is up to 64 characters, with no quote, backslash or slash.</value></data>
   <data name="ConnectAnAITool" xml:space="preserve"><value>Connect an AI tool</value></data>
-  <data name="SetupPromptHelp" xml:space="preserve"><value>Paste this into your AI tool, and it sets keypaste up itself.</value></data>
+  <data name="SetupPromptHelp" xml:space="preserve"><value>Paste this into your AI tool. It shows you what connecting it would change, and you connect it in your terminal.</value></data>
   <data name="OrSetItUpByHand" xml:space="preserve"><value>Or set it up by hand</value></data>
   <data name="AgentsWithTheSameNameShareRules" xml:space="preserve"><value>Agents with the same name share one set of rules. Without a name, it uses the defaults.</value></data>
   <data name="PasteItIntoYourAIToolsMcpConfiguration" xml:space="preserve"><value>Paste it into your AI tool's MCP configuration. keypaste has to be on your PATH.</value></data>

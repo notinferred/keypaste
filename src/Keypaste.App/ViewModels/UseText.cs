@@ -40,6 +40,9 @@ internal static class UseText
         },
         rule);
 
+    /// <summary>The setup prompt for one AI tool, naming its id.</summary>
+    internal static string SetupPromptFor(string clientId) => string.Format(CultureInfo.CurrentCulture, Strings.SetupPromptForToolValue, clientId);
+
     internal static string FragileKeyFile(string name) => string.Format(CultureInfo.CurrentCulture, Strings.FragileKeyFileWarningValue, name);
 
     /// <summary>How a vault derives its key now and how Strengthen would, as Security's details line names them.</summary>

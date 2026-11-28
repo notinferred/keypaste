@@ -218,11 +218,17 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     private void OpenSheet(string name)
     {
         CloseSheet();
-        Sheet = new ConnectSheetViewModel([.. _rows.Where(row => row.Tool is not null && row.Presence is not null)], row => Open(row, removes: false), _clipboard, _toast, name);
+        Sheet = new ConnectSheetViewModel([.. _rows.Where(row => row.Tool is not null && row.Presence is not null)], row => Open(row, removes: false), _clipboard, _toast, name, OffersSetupPrompt);
     }
 
-    /// <summary>Puts the setup prompt on the clipboard, for an AI tool to connect itself.</summary>
-    [RelayCommand]
+    /// <summary>Whether a terminal runs this app's keypaste, read when asked; set by the shell, and false while unset.</summary>
+    internal Func<bool>? TerminalRunsKeypaste { get; init; }
+
+    /// <summary>Whether the setup prompt is offered: only while a terminal runs keypaste, since the prompt has an agent run it.</summary>
+    internal bool OffersSetupPrompt => TerminalRunsKeypaste?.Invoke() ?? false;
+
+    /// <summary>Puts the setup prompt on the clipboard, for an AI tool to preview its own setup.</summary>
+    [RelayCommand(CanExecute = nameof(OffersSetupPrompt))]
     private async Task CopySetupPromptAsync()
     {
         if (_clipboard is not null)
@@ -830,7 +836,8 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
             ran: Look,
             clipboard: _clipboard,
             web: _web,
-            accountVaults: LocalAccount.Vaults(_authority.Session.Home));
+            accountVaults: LocalAccount.Vaults(_authority.Session.Home),
+            offersSetupPrompt: OffersSetupPrompt);
         pane.PropertyChanged += OnConnectionChanged;
         Connection = pane;
         RaiseConnectCommands();

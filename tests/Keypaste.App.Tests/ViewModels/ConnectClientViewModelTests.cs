@@ -79,6 +79,7 @@ public sealed class ConnectClientViewModelTests : IDisposable
         ClipboardCountdown? clipboard = null,
         IWebLauncher? web = null,
         IReadOnlyList<string>? accountVaults = null,
+        bool offersSetupPrompt = false,
         params string[] listed) =>
         new(
             Unlocked(home ?? DefaultHome),
@@ -98,7 +99,8 @@ public sealed class ConnectClientViewModelTests : IDisposable
             ran,
             clipboard,
             web,
-            accountVaults);
+            accountVaults,
+            offersSetupPrompt);
 
     private static Func<McpBridgeTargetResult> Serving(McpServerCommand server) =>
         () => new McpBridgeTargetResult(new McpBridgeTarget(server, Link: null, Note: null), Error: null);
@@ -421,6 +423,40 @@ public sealed class ConnectClientViewModelTests : IDisposable
         Assert.Equal(
             "Disconnected. Cursor can no longer start keypaste for this vault. Restart Cursor to load it.",
             model.Message);
+    }
+
+    /// <summary>
+    /// A tool's part names that tool alone in its setup prompt, previewed with <c>--dry-run</c>, and never <c>--yes</c>, which
+    /// would connect every tool found without the person.
+    /// </summary>
+    [Fact]
+    public async Task A_tools_setup_prompt_previews_that_tool_alone_and_never_says_yes()
+    {
+        var clipboard = new FakeClipboard();
+        using var countdown = new ClipboardCountdown(clipboard, new ManualClock(AppClock.Start));
+        using var model = Model(clipboard: countdown, offersSetupPrompt: true);
+
+        await model.CopySetupPromptCommand.PressAsync();
+
+        Assert.True(model.OffersSetupPrompt);
+        Assert.Contains("`keypaste setup --client claude-code --dry-run`", model.SetupPrompt, StringComparison.Ordinal);
+        Assert.DoesNotContain("`keypaste setup`", model.SetupPrompt, StringComparison.Ordinal);
+        Assert.DoesNotContain("--yes", model.SetupPrompt, StringComparison.Ordinal);
+        Assert.Equal(model.SetupPrompt, clipboard.Content);
+        Assert.Empty(_runner.Calls);
+    }
+
+    [Theory]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, false)]
+    public void A_tools_setup_prompt_is_offered_only_connecting_while_a_terminal_runs_keypaste(bool removes, bool terminalRunsKeypaste, bool offered)
+    {
+        using var countdown = new ClipboardCountdown(new FakeClipboard(), new ManualClock(AppClock.Start));
+        using var model = Model(removes: removes, clipboard: countdown, offersSetupPrompt: terminalRunsKeypaste);
+
+        Assert.Equal(offered, model.OffersSetupPrompt);
+        Assert.Equal(offered, model.CopySetupPromptCommand.CanExecute(null));
     }
 
     [Fact]

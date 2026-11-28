@@ -434,7 +434,7 @@ internal sealed class AppCommands
             removeMember,
         ]);
 
-        var copySetupPrompt = Routed(Strings.CopySetupPrompt, () => Agents(), agents => agents.CopySetupPromptCommand);
+        var copySetupPrompt = Routed(Strings.CopySetupPrompt, () => Agents() is { OffersSetupPrompt: true } agents ? agents : null, agents => agents.CopySetupPromptCommand);
         var connectAnAITool = Routed(Strings.ConnectAnAIToolEllipsis, () => Agents(), agents => agents.StartConnectCommand);
         var agents = new AppMenuGroup(Strings.Agents,
         [

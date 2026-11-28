@@ -319,7 +319,7 @@
           <StackPanel Spacing="16" DataContext="{Binding Sheet}" x:DataType="vm:ConnectSheetViewModel">
             <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.ConnectAnAITool}" />
 
-            <StackPanel Classes="section">
+            <StackPanel Classes="section" IsVisible="{Binding OffersSetupPrompt}">
               <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.SetupPromptHelp}" />
               <Border Classes="group padded">
                 <SelectableTextBlock Name="SetupPromptText" Classes="size-13" TextWrapping="Wrap" Text="{x:Static res:Strings.SetupPromptText}" />
@@ -396,13 +396,13 @@
               </ItemsControl>
             </StackPanel>
 
-            <StackPanel Classes="section" IsVisible="{Binding ShowsConfig}">
+            <StackPanel Classes="section" IsVisible="{Binding OffersSetupPrompt}">
               <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.SetupPromptHelp}" />
               <Border Classes="group padded">
-                <SelectableTextBlock Classes="size-13" TextWrapping="Wrap" Text="{x:Static res:Strings.SetupPromptText}" />
+                <SelectableTextBlock Name="ToolSetupPromptText" Classes="size-13" TextWrapping="Wrap" Text="{Binding SetupPrompt}" />
               </Border>
               <Button Name="CopyToolSetupPrompt" Classes="sm" HorizontalAlignment="Left" Content="{x:Static res:Strings.CopySetupPrompt}"
-                      Command="{Binding $parent[UserControl].((vm:AgentActivityViewModel)DataContext).CopySetupPromptCommand}" />
+                      Command="{Binding CopySetupPromptCommand}" />
             </StackPanel>
 
             <StackPanel Classes="section" IsVisible="{Binding ShowsConfig}">
