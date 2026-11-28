@@ -141,6 +141,34 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.True(_personal.Watch.Merging.IsCompleted);
     }
 
+    /// <summary>A project in the second vault starts its Run through that vault's authority, whose log its History line goes in, not the first vault's.</summary>
+    [Fact]
+    public void A_project_in_the_second_vault_runs_through_that_vaults_authority()
+    {
+        using (var acme = ClaimedVault.Open(AcmePath, TempVault.Password))
+        {
+            ProjectVariables.Set(acme, "acme-api", "DATABASE_URL", "acme-db");
+            acme.Save();
+        }
+
+        UnlockBoth();
+        List<AppAuthority?> launchedThrough = [];
+        using var shell = new ShellViewModel(_personal.Session, _fixture.Home, _personal.Authority, clock: _clock)
+        {
+            Vaults = _vaults,
+            LaunchingFor = authority =>
+            {
+                launchedThrough.Add(authority);
+                return ProjectLaunching.ForThisMachine(authority);
+            },
+        };
+
+        shell.SelectedSidebarRow = shell.SidebarRows.OfType<PlaceRow>().Single(row => row.Vault?.Title == "acme" && row.Place == ItemPlace.Environments);
+
+        Assert.IsType<EnvSetsViewModel>(shell.Content);
+        Assert.Same(_acme.Authority, Assert.Single(launchedThrough));
+    }
+
     /// <summary>Your change to the second vault meeting another program's change to the same item is merged and saved there, the notice naming that vault.</summary>
     [Fact]
     public async Task A_conflict_on_the_second_vault_is_merged_there_and_the_notice_names_it()

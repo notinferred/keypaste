@@ -826,7 +826,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             DestinationKind.Settings => Settings(),
             DestinationKind.AgentActivity => Activity(),
             DestinationKind.Entries => ItemsScreen(),
-            DestinationKind.EnvSets => new EnvSetsViewModel(_itemsVault.Session, Clipboard, _picker, Launching ?? ProjectLaunching.ForThisMachine(AuthorityOf(_itemsVault.Session)), ShowToast, name => OpenEntry(name, itemsVault))
+            DestinationKind.EnvSets => new EnvSetsViewModel(_itemsVault.Session, Clipboard, _picker, LaunchingFor(AuthorityOf(_itemsVault.Session)), ShowToast, name => OpenEntry(name, itemsVault))
             {
                 ProjectElsewhere = project => HasProjectElsewhere(itemsVault, project),
                 RunCommandCopied = OfferCliLink,
@@ -1125,8 +1125,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>What Agents finds and connects AI tools through each time it opens; none looks for no tools.</summary>
     internal Func<ClientConnector?> Tools { get; init; } = () => null;
 
-    /// <summary>What Run and Open terminal start a project's terminal with; the platform's own, answered by <see cref="Authority"/>, unless given.</summary>
-    internal ProjectLaunching? Launching { get; init; }
+    /// <summary>What Run and Open terminal start a project's terminal with, given the authority of the vault the project is in; the platform's own unless given.</summary>
+    internal Func<AppAuthority?, ProjectLaunching> LaunchingFor { get; init; } = ProjectLaunching.ForThisMachine;
 
     /// <summary>The app's crash reports, which Settings switches and Diagnostics lists, told each screen's name; none where the app composed none.</summary>
     internal CrashReporting? Crashes

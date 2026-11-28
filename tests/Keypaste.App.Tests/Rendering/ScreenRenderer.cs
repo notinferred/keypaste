@@ -2205,7 +2205,7 @@ public sealed class ScreenRenderer
         // A copy of keypaste that does not run as keypaste.app on macOS, whose Run… copies the run command instead.
         using (var copyOnly = new ShellViewModel(session, demo.Home, null, clipboard: new FakeClipboard(), clock: new ManualClock(AppClock.Start), picker: new FakeVaultFilePicker())
         {
-            Launching = new ProjectLaunching(new TerminalLaunch(launcher: null), new DetachedProcessLauncher(), EnvironmentMerge.Inherited),
+            LaunchingFor = _ => new ProjectLaunching(new TerminalLaunch(launcher: null), new DetachedProcessLauncher(), EnvironmentMerge.Inherited),
         })
         {
             window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = copyOnly };

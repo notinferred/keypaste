@@ -1268,7 +1268,7 @@ internal sealed partial class App : Application, IDisposable
             BrowserHosts = BrowserHostsFor(),
             HandBack = HandBackToBrowser,
             Tools = ClientConnector.ForThisProcess,
-            Launching = LaunchingFor(anchor.Authority) with { Started = Remember },
+            LaunchingFor = authority => LaunchingFor(authority) with { Started = Remember },
             Crashes = Crashes,
             Vaults = _vaults,
         };
