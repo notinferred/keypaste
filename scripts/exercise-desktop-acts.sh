@@ -906,11 +906,10 @@ wait_for_file() {
   return 1
 }
 
-# run_child: Run in a terminal and Start, then what the child reported.
+# run_child: Run in a terminal, which starts at its press for a stage that is not protected, then what the child reported.
 run_child() {
   rm -f "$RUN_DIR/report.txt"
   attempt run drive invoke id:RunProject || return 1
-  attempt start drive invoke id:StartRun || return 1
   attempt child wait_for_file "$RUN_DIR/report.txt" 60 || return 1
   fact child "$(tr '\n' ' ' < "$RUN_DIR/report.txt" | tr -d "$CR")"
   fact child_field_sha256 "$(awk -F '\t' -v k="$FIELD" '$1 == k { print $2 }' "$RUN_DIR/report.txt" | tr -d "$CR")"
