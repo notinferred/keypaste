@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text;
 using Keypaste.Cli.Approval;
 using Keypaste.Core;
@@ -493,6 +494,34 @@ public sealed class TerminalApprovalChannelTests
         Assert.DoesNotContain(generatedAnswer.Value, generated.Stderr.ToString(), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A save withdrawn while its value is being typed leaves nothing reading the terminal, so a key
+    /// typed after it, for the value or for nothing, answers no later prompt (SECURITY law 7).
+    /// </summary>
+    [Fact]
+    public async Task AWithdrawnValueRead_LeavesTheNextPromptOnlyTheKeysTypedAfterItAppears()
+    {
+        using var terminal = new ScriptedTerminal();
+        var stderr = new StringWriter();
+        var channel = new TerminalApprovalChannel(terminal.Prompt, new AgentConsole(stderr, interactive: false), _window, TimeProvider.System);
+        using var withdraw = new CancellationTokenSource();
+
+        var saving = channel.AskToSaveAsync(SavePromptFor(), withdraw.Token).AsTask();
+        await terminal.TypeOnceShownAsync("[t] type it", "t");
+        await terminal.TypeOnceShownAsync("  value: ", "sk_");
+        await withdraw.CancelAsync();
+
+        Assert.Null((await saving).Value);
+        Assert.Equal(0, terminal.Readers);
+
+        terminal.Type("o");
+        var asking = channel.AskAsync(Prompt(), Token).AsTask();
+        await terminal.TypeOnceShownAsync("[o] once", "\r");
+
+        Assert.Equal(ApprovalAnswer.Denied, await asking);
+        Assert.Equal(0, terminal.Readers);
+    }
+
     [Fact]
     public async Task AnEnvRun_OffersOnceOnly()
     {
@@ -848,5 +877,95 @@ public sealed class TerminalApprovalChannelTests
 
         Assert.Equal(ApprovalAnswer.Denied, await rig.Channel.AskAsync(LinkedSet(), Token));
         Assert.Contains("keypaste: denied. Nothing was released.", rig.Stderr.ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A real <see cref="Prompting.ConsoleSecretPrompt"/> on a scripted terminal whose keys block until typed, as
+    /// <c>Console.ReadKey</c> does, and that counts the reads waiting on it.
+    /// </summary>
+    private sealed class ScriptedTerminal : IDisposable
+    {
+        private readonly ConcurrentQueue<char> _typed = new();
+        private readonly SemaphoreSlim _keys = new(0);
+        private readonly StringWriter _shown = new();
+        private readonly TextWriter _screen;
+        private int _readers;
+
+        internal ScriptedTerminal()
+        {
+            // A synchronized writer locks itself, so reading the screen under that lock never sees half a draw.
+            _screen = TextWriter.Synchronized(_shown);
+            Prompt = new Prompting.ConsoleSecretPrompt(_screen, ReadKey, () => !_typed.IsEmpty, () => false, null, new ArmedClock());
+        }
+
+        internal Prompting.ConsoleSecretPrompt Prompt { get; }
+
+        /// <summary>Reads blocked on the terminal right now.</summary>
+        internal int Readers => Volatile.Read(ref _readers);
+
+        internal void Type(string keys)
+        {
+            foreach (var key in keys)
+            {
+                _typed.Enqueue(key);
+                _keys.Release();
+            }
+        }
+
+        /// <summary>Types <paramref name="keys"/> once <paramref name="text"/> has been drawn, as a person reading the screen would.</summary>
+        internal async Task TypeOnceShownAsync(string text, string keys)
+        {
+            while (!Shown().Contains(text, StringComparison.Ordinal))
+            {
+                await Task.Delay(10, Token);
+            }
+
+            lock (_screen)
+            {
+                _shown.GetStringBuilder().Clear();
+            }
+
+            Type(keys);
+        }
+
+        private string Shown()
+        {
+            lock (_screen)
+            {
+                return _shown.ToString();
+            }
+        }
+
+        public void Dispose()
+        {
+            _keys.Dispose();
+            _screen.Dispose();
+        }
+
+        private ConsoleKeyInfo ReadKey()
+        {
+            Interlocked.Increment(ref _readers);
+            try
+            {
+                _keys.Wait(Token);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _readers);
+            }
+
+            _typed.TryDequeue(out var key);
+            return new ConsoleKeyInfo(key, ConsoleKey.None, false, false, false);
+        }
+    }
+
+    /// <summary>A clock on which every key comes after the arming delay, so only what is typed and when decides the answer.</summary>
+    private sealed class ArmedClock : TimeProvider
+    {
+        private long _stamp;
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public override long GetTimestamp() => Interlocked.Add(ref _stamp, Prompting.ConsoleSecretPrompt.ArmingDelay.Ticks);
     }
 }

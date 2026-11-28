@@ -208,6 +208,8 @@ internal sealed class FakeSecretPrompt : ISecretPrompt
         }
     }
 
+    public SecretBuffer? ReadSecretUntilWithdrawn(string prompt, CancellationToken cancellationToken) => ReadSecret(prompt);
+
     public SecretBuffer? ReadSecret(string prompt)
     {
         PromptsSeen.Add(prompt);

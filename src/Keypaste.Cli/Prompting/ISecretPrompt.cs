@@ -23,6 +23,12 @@ internal interface ISecretPrompt
     /// <param name="prompt">Shown to the user when interactive.</param>
     SecretBuffer? ReadSecret(string prompt);
 
+    /// <summary>Reads a secret as <see cref="ReadSecret"/> does, until the question is withdrawn.</summary>
+    /// <param name="prompt">Shown to the user when interactive.</param>
+    /// <param name="cancellationToken">Stops waiting for a key; a redirected read is not stopped.</param>
+    /// <exception cref="OperationCanceledException">The question was withdrawn while waiting for a key.</exception>
+    SecretBuffer? ReadSecretUntilWithdrawn(string prompt, CancellationToken cancellationToken);
+
     /// <summary>Reads an ordinary, echoed line. Returns null at end of input.</summary>
     /// <param name="prompt">Shown to the user when interactive.</param>
     string? ReadLine(string prompt);

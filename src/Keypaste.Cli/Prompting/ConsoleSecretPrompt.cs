@@ -88,7 +88,14 @@ internal sealed class ConsoleSecretPrompt : ISecretPrompt
     public bool IsInteractive => !_isInputRedirected();
 
     /// <inheritdoc/>
-    public SecretBuffer? ReadSecret(string prompt)
+    public SecretBuffer? ReadSecret(string prompt) => ReadSecretUntilWithdrawn(prompt, CancellationToken.None);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// Keys are polled as <see cref="ReadChoice"/> polls them, so a withdrawn read stops instead of
+    /// staying parked on the terminal and taking the next prompt's keys.
+    /// </remarks>
+    public SecretBuffer? ReadSecretUntilWithdrawn(string prompt, CancellationToken cancellationToken)
     {
         if (!IsInteractive)
         {
@@ -103,7 +110,7 @@ internal sealed class ConsoleSecretPrompt : ISecretPrompt
         {
             while (true)
             {
-                var key = _readKey();
+                var key = NextKey(cancellationToken);
 
                 // Characters are matched before ConsoleKey values: Unix terminfo often reports
                 // ConsoleKey.None for control characters that still carry the right KeyChar.
@@ -243,6 +250,19 @@ internal sealed class ConsoleSecretPrompt : ISecretPrompt
 
     private static bool IsDenyKey(char key) =>
         key is '\r' or '\n' or '\u001B' or '\u0003' or 'd' or 'D' or 'n' or 'N';
+
+    /// <summary>The next key, waited for only while <paramref name="cancellationToken"/> allows.</summary>
+    /// <exception cref="OperationCanceledException">The read was withdrawn before a key came.</exception>
+    private ConsoleKeyInfo NextKey(CancellationToken cancellationToken)
+    {
+        while (cancellationToken.CanBeCanceled && !_keyAvailable())
+        {
+            cancellationToken.WaitHandle.WaitOne(PollInterval);
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+
+        return _readKey();
+    }
 
     /// <summary>Draws the line over the last one, blanking whatever of a wider last line it would leave behind.</summary>
     private long Draw(Func<string> prompt, ref int width)

@@ -123,7 +123,7 @@ internal sealed class TerminalApprovalChannel : IApprovalChannel
             if (how == 't')
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var reading = Task.Run(() => _prompt.ReadSecret("  value: "), CancellationToken.None);
+                var reading = Task.Run(() => _prompt.ReadSecretUntilWithdrawn("  value: ", cancellationToken), CancellationToken.None);
                 SecretBuffer? read;
 
                 try
@@ -132,8 +132,15 @@ internal sealed class TerminalApprovalChannel : IApprovalChannel
                 }
                 catch (OperationCanceledException)
                 {
-                    // The abandoned read still fills a buffer once Enter is pressed, and nothing else would zero it.
+                    // A read that finishes as the request is withdrawn, or a redirected one left behind, still fills a buffer nothing else would zero.
                     _ = reading.ContinueWith(static finished => finished.Result?.Dispose(), CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+
+                    // A terminal read stops within a poll interval; until it has, it would take the next prompt's keys.
+                    if (_prompt.IsInteractive)
+                    {
+                        await Task.WhenAny(reading).ConfigureAwait(false);
+                    }
+
                     throw;
                 }
 

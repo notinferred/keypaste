@@ -96,6 +96,36 @@ public sealed class ConsoleSecretPromptTests
         Assert.Equal("pässwörd", Type("pässwörd" + Enter));
     }
 
+    /// <summary>A read that can be withdrawn waits for each key by polling, and reads what is typed as a blocking read does.</summary>
+    [Fact]
+    public void Interactive_ACancellableRead_ReadsUntilEnter()
+    {
+        using var prompts = new StringWriter(CultureInfo.InvariantCulture);
+        var keystrokes = "hunter2" + Enter;
+        var index = 0;
+        var prompt = new ConsoleSecretPrompt(
+            prompts, () => Key(keystrokes[index++]), () => index < keystrokes.Length, () => false, null, TimeProvider.System);
+
+        using var secret = prompt.ReadSecretUntilWithdrawn("Password: ", TestContext.Current.CancellationToken);
+
+        Assert.Equal("hunter2", new string(secret!.Value));
+    }
+
+    /// <summary>A withdrawn read stops waiting and never reads a key, so it takes nothing typed for the next prompt.</summary>
+    [Fact]
+    public async Task Interactive_ACancelledRead_StopsWithoutReadingAKey()
+    {
+        using var prompts = new StringWriter(CultureInfo.InvariantCulture);
+        using var withdraw = new CancellationTokenSource();
+        var prompt = new ConsoleSecretPrompt(prompts, ThrowingKeySource, () => false, () => false, null, TimeProvider.System);
+
+        var reading = Task.Run(() => prompt.ReadSecretUntilWithdrawn("Password: ", withdraw.Token), TestContext.Current.CancellationToken);
+        await Task.Delay(ConsoleSecretPrompt.PollInterval * 3, TestContext.Current.CancellationToken);
+        await withdraw.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reading.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+    }
+
     /// <summary>
     /// The piped path: no prompt is written at all, and exactly one line is consumed per read.
     /// This is how CI and the compatibility gate drive every verb.
