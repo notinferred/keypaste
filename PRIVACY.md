@@ -1,6 +1,6 @@
 # keypaste privacy policy
 
-Draft version 2026-11-19, not yet in effect.
+Version 2026-11-28.
 
 Dan I Ochoa Barrios, an individual doing business as keypaste ("keypaste", "we", "us"), publishes keypaste and runs its services. This policy says what keypaste's app, command line, MCP bridge, browser extension, services and website send to us, what we keep, and what you can ask of us. Our [terms of use](https://keypaste.com/terms/) cover the rest.
 
@@ -28,7 +28,7 @@ If you sign up on keypaste.com to hear about keypaste, we store your email addre
 
 ## The website
 
-keypaste.com sets no cookies and runs no analytics or advertising. The home and download pages ask GitHub for keypaste's star count from your browser, so GitHub sees that request under [its own privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+keypaste.com and its subdomains set no cookies and run no advertising. They count visits with Cloudflare Web Analytics, which records the page, the site that linked to it, your country, browser, operating system and device type, and how fast the page loaded, without cookies or an identifier for you. Cloudflare keeps the detail 7 days and a sample for six months. We see totals and don't sell them. The home and download pages ask GitHub for keypaste's star count from your browser, so GitHub sees that request under [its own privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
 ## Your IP address
 
@@ -36,7 +36,7 @@ Every request to our services and website reaches Cloudflare, which sees your IP
 
 ## Who processes data for us
 
-- **Cloudflare**, Inc. runs our services and website and stores crash reports.
+- **Cloudflare**, Inc. runs our services and website, stores crash reports and counts visits.
 - **PlanetScale**, Inc. stores share links and the launch list, in the United States (AWS us-east-1).
 
 We don't sell or share personal information, and we don't use it for advertising. We disclose information only to these processors or when the law requires it.
