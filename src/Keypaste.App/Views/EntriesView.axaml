@@ -649,14 +649,14 @@
                       </MultiBinding>
                     </Border.IsVisible>
                     <ctl:GroupedRows>
-                    <ctl:FieldRow Label="{x:Static res:Strings.Username}" IsVisible="{Binding HasUsername}">
+                    <ctl:FieldRow ActionsFirst="True" Label="{x:Static res:Strings.Username}" IsVisible="{Binding HasUsername}">
                       <!-- A plain value is selectable text: a click copies it whole, a drag or double-click selects part of it. -->
                       <ctl:PressToCopy x:Name="CopyUsername" Command="{Binding CopyUsernameCommand}" SelectionLabel="{x:Static res:Strings.Username}" ToolTip.Tip="{x:Static app:ShortcutText.CopyUsername}" AutomationProperties.Name="{x:Static res:Strings.CopyUsername}">
                         <SelectableTextBlock x:Name="UsernameText" Classes="size-13" Focusable="True" Text="{Binding DisplayUsername}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                       </ctl:PressToCopy>
                     </ctl:FieldRow>
 
-                    <ctl:FieldRow Label="{x:Static res:Strings.Password}" IsVisible="{Binding HasPassword}">
+                    <ctl:FieldRow ActionsFirst="True" Label="{x:Static res:Strings.Password}" IsVisible="{Binding HasPassword}">
                       <ctl:PressToCopy x:Name="CopyPasswordValue" Command="{Binding CopyPasswordCommand}" ToolTip.Tip="{x:Static app:ShortcutText.CopyPassword}" AutomationProperties.Name="{x:Static res:Strings.CopyThePassword}">
                         <!-- Not a TextBlock: its automation peer publishes its text as the element's name. RevealedValue draws the characters itself, only while revealed. -->
                         <ctl:RevealedValue x:Name="CurrentPassword"
@@ -679,7 +679,7 @@
                     </ctl:FieldRow>
 
                     <!-- The TOTP code is masked and computed at the reveal or the copy, as the password is read; only the seconds until the next code are bound. -->
-                    <ctl:FieldRow Label="{x:Static res:Strings.TOTP}" IsVisible="{Binding ShowsTotp}">
+                    <ctl:FieldRow ActionsFirst="True" Label="{x:Static res:Strings.TOTP}" IsVisible="{Binding ShowsTotp}">
                       <ctl:PressToCopy x:Name="CopyTotp" Command="{Binding Totp.CopyCommand}" ToolTip.Tip="{x:Static app:ShortcutText.CopyOneTimeCode}" AutomationProperties.Name="{x:Static res:Strings.CopyTheTOTPCode}">
                         <ctl:RevealedValue x:Name="CurrentTotp"
                                            Source="{Binding Totp}"
@@ -718,7 +718,7 @@
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
 
-                    <ctl:FieldRow Classes="top-label" Label="{x:Static res:Strings.TOTP}" IsVisible="{Binding ShowsTotpProblem}">
+                    <ctl:FieldRow ActionsFirst="True" Classes="top-label" Label="{x:Static res:Strings.TOTP}" IsVisible="{Binding ShowsTotpProblem}">
                       <TextBlock x:Name="TotpRefusal"
                                  Classes="caption"
                                  TextWrapping="Wrap"
@@ -739,7 +739,7 @@
                     </ctl:FieldRow>
 
                     <!-- A web address opens in the browser from the row's action; anything else is text and says why. -->
-                    <ctl:FieldRow Label="{x:Static res:Strings.URL}" IsVisible="{Binding HasUrl}">
+                    <ctl:FieldRow ActionsFirst="True" Label="{x:Static res:Strings.URL}" IsVisible="{Binding HasUrl}">
                       <StackPanel Spacing="4">
                         <ctl:PressToCopy x:Name="CopyUrl" Command="{Binding CopyUrlCommand}" SelectionLabel="{x:Static res:Strings.URL}" ToolTip.Tip="{x:Static res:Strings.CopyUrl}" AutomationProperties.Name="{x:Static res:Strings.CopyUrl}">
                           <SelectableTextBlock x:Name="UrlText" Classes="size-13" Classes.accent="{Binding OpensUrl}" Focusable="True" Text="{Binding DisplayUrl}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -772,8 +772,12 @@
                       </MultiBinding>
                     </Border.IsVisible>
                     <ctl:GroupedRows>
-                    <ctl:FieldRow Classes="top-label" Label="{x:Static res:Strings.Notes}">
-                      <SelectableTextBlock Name="NotesText" Text="{Binding DisplayNotes}" TextWrapping="Wrap" LineHeight="19.5" Classes="secondary size-13" CopyingToClipboard="OnNotesCopying" />
+                    <!-- Notes keep to the row's end too, but wrapped lines start level, since prose aligned to the right reads badly.
+                         The empty column and margin are a copied value's glyph and padding, so the notes end level with the values. -->
+                    <ctl:FieldRow ActionsFirst="True" Classes="top-label" Label="{x:Static res:Strings.Notes}">
+                      <Grid ColumnDefinitions="*,14" ColumnSpacing="8" Margin="0,0,6,0" HorizontalAlignment="Right">
+                        <SelectableTextBlock Name="NotesText" Text="{Binding DisplayNotes}" TextWrapping="Wrap" LineHeight="19.5" Classes="secondary size-13" CopyingToClipboard="OnNotesCopying" />
+                      </Grid>
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
                   </Border>
@@ -800,7 +804,7 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:EntryFieldRow">
-                        <ctl:FieldRow Label="{Binding DisplayName}" ToolTip.Tip="{Binding Kind}">
+                        <ctl:FieldRow ActionsFirst="True" Label="{Binding DisplayName}" ToolTip.Tip="{Binding Kind}">
                           <ctl:PressToCopy x:Name="CopyFieldValue"
                                            Command="{Binding CopyValueCommand}"
                                            ToolTip.Tip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}"
@@ -1191,16 +1195,10 @@
                     </ctl:FieldRow>
                     <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.Password}">
                       <StackPanel Spacing="6">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                          <ctl:MaskedInput x:Name="ReplacementPassword"
-                                           Grid.Column="0"
-                                           AllowsPaste="True"
-                                           Sink="{Binding NewPassword}"
-                                           PlaceholderText="{x:Static res:Strings.Unchanged}"
-                                           MaskedLength="{Binding NewPassword.MaskedLength}"
-                                           AutomationProperties.Name="{x:Static res:Strings.NewPassword}" />
+                        <!-- As the item reads: its action after the label, then the input. -->
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                           <Button x:Name="ReplacementPasswordGenerate"
-                                  Grid.Column="1"
+                                  Grid.Column="0"
                                   Classes="icon ghost"
                                   VerticalAlignment="Center"
                                   Command="{Binding OpenGeneratorCommand}"
@@ -1208,6 +1206,13 @@
                                   AutomationProperties.Name="{x:Static res:Strings.GenerateAPassword}">
                             <ctl:KpIcon Icon="wand-2" Size="16" />
                           </Button>
+                          <ctl:MaskedInput x:Name="ReplacementPassword"
+                                           Grid.Column="1"
+                                           AllowsPaste="True"
+                                           Sink="{Binding NewPassword}"
+                                           PlaceholderText="{x:Static res:Strings.Unchanged}"
+                                           MaskedLength="{Binding NewPassword.MaskedLength}"
+                                           AutomationProperties.Name="{x:Static res:Strings.NewPassword}" />
                         </Grid>
                         <TextBlock Classes="caption" IsVisible="{Binding NewPassword.Note.Length}" Text="{Binding NewPassword.Note}" />
                       </StackPanel>
@@ -1233,27 +1238,41 @@
                           <DataTemplate x:DataType="vm:EditedFieldRow">
                             <ctl:FieldRow Classes="no-label">
                               <StackPanel Spacing="4">
-                                <!-- The name over its value, each under its label and as wide as the row, so a long name or value is never squeezed. -->
-                                <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="4">
-                                  <TextBlock Classes="label" Text="{x:Static res:Strings.FieldName}" />
-                                  <TextBlock Grid.Row="2" Classes="label" Text="{x:Static res:Strings.FieldValue}" Margin="0,4,0,0" />
+                                <!-- The name over its value, each under its label and as wide as the row's rest, so a long name or value is never squeezed; as the item reads, each input's actions come before it. -->
+                                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="4">
+                                  <TextBlock Grid.ColumnSpan="2" Classes="label" Text="{x:Static res:Strings.FieldName}" />
+                                  <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <ToggleButton x:Name="EditedFieldProtected"
+                                                  Classes="icon ghost"
+                                                  VerticalAlignment="Center"
+                                                  IsEnabled="{Binding IsWritable}"
+                                                  IsChecked="{Binding IsProtected}"
+                                                  ToolTip.Tip="{x:Static res:Strings.ProtectThisField}"
+                                                  AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.ProtectValue}}">
+                                      <Panel>
+                                        <ctl:KpIcon Icon="shield-check" Size="16" IsVisible="{Binding IsProtected}" />
+                                        <ctl:KpIcon Icon="shield" Size="16" IsVisible="{Binding !IsProtected}" />
+                                      </Panel>
+                                    </ToggleButton>
+                                    <Button x:Name="EditedFieldRemove"
+                                            Classes="icon ghost"
+                                            VerticalAlignment="Center"
+                                            Command="{Binding RemoveCommand}"
+                                            ToolTip.Tip="{x:Static res:Strings.RemoveField}"
+                                            AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.RemoveValue}}">
+                                      <ctl:KpIcon Icon="trash-2" Size="16" />
+                                    </Button>
+                                  </StackPanel>
                                   <TextBox x:Name="EditedFieldName"
                                            Grid.Row="1"
+                                           Grid.Column="1"
                                            Classes="mono"
                                            IsEnabled="{Binding IsWritable}"
                                            Text="{Binding Name}"
                                            AutomationProperties.Name="{x:Static res:Strings.FieldName}" />
-                                  <ctl:MaskedInput x:Name="EditedFieldValue"
-                                                   Grid.Row="3"
-                                                   AllowsPaste="True"
-                                                   IsEnabled="{Binding IsWritable}"
-                                                   Sink="{Binding Value}"
-                                                   PlaceholderText="{Binding ValuePlaceholder}"
-                                                   MaskedLength="{Binding Value.MaskedLength}"
-                                                   AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
+                                  <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Classes="label" Text="{x:Static res:Strings.FieldValue}" Margin="0,4,0,0" />
                                   <Button x:Name="EditedFieldGenerate"
                                           Grid.Row="3"
-                                          Grid.Column="1"
                                           Classes="icon ghost"
                                           VerticalAlignment="Center"
                                           Command="{Binding GenerateCommand}"
@@ -1261,30 +1280,15 @@
                                           AutomationProperties.Name="{x:Static res:Strings.GenerateAValue}">
                                     <ctl:KpIcon Icon="wand-2" Size="16" />
                                   </Button>
-                                  <ToggleButton x:Name="EditedFieldProtected"
-                                                Grid.Row="1"
-                                                Grid.Column="1"
-                                                Classes="icon ghost"
-                                                VerticalAlignment="Center"
-                                                IsEnabled="{Binding IsWritable}"
-                                                IsChecked="{Binding IsProtected}"
-                                                ToolTip.Tip="{x:Static res:Strings.ProtectThisField}"
-                                                AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.ProtectValue}}">
-                                    <Panel>
-                                      <ctl:KpIcon Icon="shield-check" Size="16" IsVisible="{Binding IsProtected}" />
-                                      <ctl:KpIcon Icon="shield" Size="16" IsVisible="{Binding !IsProtected}" />
-                                    </Panel>
-                                  </ToggleButton>
-                                  <Button x:Name="EditedFieldRemove"
-                                          Grid.Row="1"
-                                          Grid.Column="2"
-                                          Classes="icon ghost"
-                                          VerticalAlignment="Center"
-                                          Command="{Binding RemoveCommand}"
-                                          ToolTip.Tip="{x:Static res:Strings.RemoveField}"
-                                          AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.RemoveValue}}">
-                                    <ctl:KpIcon Icon="trash-2" Size="16" />
-                                  </Button>
+                                  <ctl:MaskedInput x:Name="EditedFieldValue"
+                                                   Grid.Row="3"
+                                                   Grid.Column="1"
+                                                   AllowsPaste="True"
+                                                   IsEnabled="{Binding IsWritable}"
+                                                   Sink="{Binding Value}"
+                                                   PlaceholderText="{Binding ValuePlaceholder}"
+                                                   MaskedLength="{Binding Value.MaskedLength}"
+                                                   AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
                                 </Grid>
                                 <TextBlock Classes="caption danger"
                                            TextWrapping="Wrap"

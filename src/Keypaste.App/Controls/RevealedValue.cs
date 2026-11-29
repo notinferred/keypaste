@@ -78,6 +78,10 @@ internal sealed class RevealedValue : Control
     internal static readonly StyledProperty<bool> WrapsShownValueProperty =
         AvaloniaProperty.Register<RevealedValue, bool>(nameof(WrapsShownValue));
 
+    /// <summary>Whether the dots and a shown value keep to the cell's end instead of its start.</summary>
+    internal static readonly StyledProperty<bool> KeepsToEndProperty =
+        AvaloniaProperty.Register<RevealedValue, bool>(nameof(KeepsToEnd));
+
     private const double _revealInset = 6;
     private const double _revealEdge = 16;
 
@@ -89,7 +93,7 @@ internal sealed class RevealedValue : Control
 
     static RevealedValue()
     {
-        AffectsRender<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, RevealBackgroundProperty);
+        AffectsRender<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, RevealBackgroundProperty, KeepsToEndProperty);
         AffectsMeasure<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, WrapsShownValueProperty);
     }
 
@@ -140,6 +144,12 @@ internal sealed class RevealedValue : Control
 
     /// <summary>How wide a shown value may be drawn from the cell's left edge.</summary>
     internal double ShownRoom => Room(Bounds.Width);
+
+    internal bool KeepsToEnd
+    {
+        get => GetValue(KeepsToEndProperty);
+        set => SetValue(KeepsToEndProperty, value);
+    }
 
     internal bool WrapsShownValue
     {
@@ -269,7 +279,7 @@ internal sealed class RevealedValue : Control
             }
 
             // Inside a mirrored cell the mask keeps to the cell's start, as its note expects; only the letters stay left to right.
-            context.DrawText(text, HasMirrorTransform ? new Point(Math.Max(0, bounds.Width - text.Width), 0) : default);
+            context.DrawText(text, HasMirrorTransform != KeepsToEnd ? new Point(EndOffset(bounds.Width, text.Width), 0) : default);
             return;
         }
 
@@ -301,8 +311,15 @@ internal sealed class RevealedValue : Control
                 context.DrawRectangle(background, null, face, 4, 4);
             }
 
-            context.DrawText(text, default);
+            context.DrawText(text, KeepsToEnd && !HasMirrorTransform ? new Point(EndOffset(bounds.Width, text.WidthIncludingTrailingWhitespace), 0) : default);
         }
+    }
+
+    /// <summary>Where text <paramref name="drawn"/> wide starts so it ends at the cell's edge, on a whole device pixel so its glyphs stay crisp.</summary>
+    private double EndOffset(double width, double drawn)
+    {
+        var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        return Math.Floor(Math.Max(0, width - drawn) * scaling) / scaling;
     }
 
     private void Read(IRevealSource source)

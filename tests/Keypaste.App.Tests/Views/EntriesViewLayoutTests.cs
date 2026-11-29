@@ -87,11 +87,11 @@ public sealed class EntriesViewLayoutTests
             Assert.True(list.Height >= _listMinimum, $"the list is {list.Height:0} px tall at {at}");
             Assert.True(list.Right <= pane.Left, $"the list {list} is not left of the entry {pane} at {at}");
 
-            // The web address's Copy and Open fit the entry's width, apart.
+            // The web address's Open and Copy fit the entry's width, apart, Open first as an item's actions come before its value.
             var copy = Bounds(shell, shell.Named<Button>("CopyUrl"));
             var open = Bounds(shell, shell.Named<Button>("OpenUrl"));
-            Assert.True(copy.Right <= open.Left, $"the web address {copy} runs into its Open {open} at {at}");
-            Assert.True(pane.Left <= copy.Left && open.Right <= pane.Right, $"the web address row leaves the entry {pane} at {at}");
+            Assert.True(open.Right <= copy.Left, $"the web address {copy} runs into its Open {open} at {at}");
+            Assert.True(pane.Left <= open.Left && copy.Right <= pane.Right, $"the web address row leaves the entry {pane} at {at}");
 
             Assert.False(shell.Named<Button>("BackToList").IsEffectivelyVisible, $"a Back shows beside the list at {at}");
 
