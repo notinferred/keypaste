@@ -352,6 +352,7 @@ public sealed class KeepUnsavedWorkTests
     public Task The_share_dialog_has_Cancel_and_answers_Return_and_Escape() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
+        TestAccount.SignIn(shell.Home);
         shell.Shell.ShareCommand.Press(new EntryName(string.Empty, "github"));
         RenderedShell.Drain();
         var dialog = shell.Named<Border>("ShareDialog");
@@ -373,6 +374,23 @@ public sealed class KeepUnsavedWorkTests
         RenderedShell.Drain();
         Press(shell, PhysicalKey.Escape);
         Assert.False(shell.Shell.HasShare);
+    });
+
+    /// <summary>Signed out, Return sends the sign-in link once an address is typed, and Escape closes the sheet, which holds no draft.</summary>
+    [Fact]
+    public Task The_signed_out_share_sheet_answers_Return_with_Send_and_Escape_with_Cancel() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        shell.Shell.ShareCommand.Press(new EntryName(string.Empty, "github"));
+        RenderedShell.Drain();
+        var dialog = shell.Named<Border>("ShareDialog");
+        var signIn = shell.Shell.Share!.SignIn!;
+        Assert.Same(signIn.SendCommand, FormKeys.GetConfirm(dialog));
+        Assert.True(shell.Named<Button>("CancelSignIn").IsEffectivelyVisible);
+
+        Press(shell, PhysicalKey.Escape);
+        Assert.False(shell.Shell.HasShare);
+        Assert.Null(shell.Shell.DiscardPrompt);
     });
 
     [Fact]

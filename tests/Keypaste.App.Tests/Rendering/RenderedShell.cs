@@ -227,6 +227,8 @@ internal sealed class RenderedShell : IDisposable
                 break;
 
             case "SharePassphrase":
+                // The passphrase is on the sheet's form, which shows once this computer is signed in to a keypaste account.
+                TestAccount.SignIn(_directory);
                 Shell.ShareCommand.Press(new EntryName(string.Empty, "github"));
                 Drain();
                 Shell.Share!.RequirePassphrase = true;

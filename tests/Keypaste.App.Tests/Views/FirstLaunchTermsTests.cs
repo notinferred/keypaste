@@ -310,12 +310,28 @@ public sealed class FirstLaunchTermsTests
     public Task Share_opens_on_its_form_with_no_terms_step_and_records_nothing_of_them() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
+        TestAccount.SignIn(shell.Home);
         shell.Shell.ShareCommand.Press(new EntryName(string.Empty, "github"));
         RenderedShell.Drain();
 
         Assert.True(shell.Named<Border>("ShareDialog").IsEffectivelyVisible);
         Assert.True(shell.Named<Button>("CreateLink").IsFocused);
         Assert.True(shell.Shell.Share!.CreateCommand.CanExecute(null));
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<Control>(), control => control.Name == "OpenTerms");
+        Assert.Null(shell.Shell.Preferences.Current.TermsAgreed);
+    });
+
+    /// <summary>Signed out, the sheet opens on its sign-in, with the keyboard in the email, and still no terms step.</summary>
+    [Fact]
+    public Task Share_signed_out_opens_on_its_sign_in_with_no_terms_step() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        shell.Shell.ShareCommand.Press(new EntryName(string.Empty, "github"));
+        RenderedShell.Drain();
+
+        Assert.True(shell.Named<StackPanel>("ShareSignIn").IsEffectivelyVisible);
+        Assert.True(shell.Named<TextBox>("SignInEmail").IsFocused);
+        Assert.False(shell.Shell.Share!.CreateCommand.CanExecute(null));
         Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<Control>(), control => control.Name == "OpenTerms");
         Assert.Null(shell.Shell.Preferences.Current.TermsAgreed);
     });
