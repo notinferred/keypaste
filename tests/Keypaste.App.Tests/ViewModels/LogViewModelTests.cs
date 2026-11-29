@@ -376,11 +376,11 @@ public sealed class LogViewModelTests : IDisposable
     }
 
     /// <summary>
-    /// A page's lookup is hidden when the screen opens, and the status counts it; Show browser lookups lists it again under
-    /// every filter that holds it, is offered only where one is, and a fill is never hidden.
+    /// A page's lookup is listed under Your browser alone: every other filter hides it and the status says where it is, and a
+    /// fill is never hidden.
     /// </summary>
     [Fact]
-    public void The_browsers_lookups_are_hidden_until_asked_for_and_the_status_says_so()
+    public void The_browsers_lookups_are_listed_under_your_browser_alone_and_the_status_says_so()
     {
         _home.Write(
             BrowserLookup("listed 2 login(s) by name, no password, on https://github.com"),
@@ -390,31 +390,22 @@ public sealed class LogViewModelTests : IDisposable
 
         var model = new LogViewModel(_home.Home);
 
-        Assert.True(model.OffersLookups);
-        Assert.False(model.ShowLookups);
         Assert.DoesNotContain(model.Rows, row => row.IsLookup);
         Assert.Equal(["DATABASE_URL", "GitHub · fill"], model.Rows.Select(row => row.Secrets));
-        Assert.Equal("Log intact · 2 of 4 records · browser lookups hidden", model.Status);
+        Assert.Equal("Log intact · 2 of 4 records · browser lookups under Your browser", model.Status);
 
         model.ShowBrowser = true;
-        Assert.Equal("Filled a login", Assert.Single(model.Rows).Action);
-        Assert.Equal("Log intact · 1 of 4 records · your browser only · browser lookups hidden", model.Status);
-
-        model.ShowLookups = true;
         Assert.Equal(["Listed logins by name", "Filled a login", "Listed logins by name"], model.Rows.Select(row => row.Action));
         Assert.Equal("Log intact · 3 of 4 records · your browser only", model.Status);
 
         model.ShowAll = true;
-        Assert.Equal(4, model.Rows.Count);
-        Assert.Equal("Log intact · 4 records", model.Status);
+        Assert.Equal(2, model.Rows.Count);
 
         model.ShowAgents = true;
-        model.ShowLookups = false;
         Assert.Equal("Log intact · 1 of 4 records · agent and token requests only", model.Status);
-        Assert.False(model.OffersLookups);
     }
 
-    /// <summary>A day of the browser's lookups folded into one line is the browser's and a lookup: under Your browser, and hidden until asked for.</summary>
+    /// <summary>A day of the browser's lookups folded into one line is the browser's and a lookup: listed under Your browser alone.</summary>
     [Fact]
     public void A_folded_browser_day_is_under_your_browser_and_hidden_with_the_lookups()
     {
@@ -432,11 +423,9 @@ public sealed class LogViewModelTests : IDisposable
             BrowserFill(AuditMethod.Picked));
 
         var model = new LogViewModel(_home.Home);
-        model.ShowBrowser = true;
-
         Assert.Equal("Filled a login", Assert.Single(model.Rows).Action);
 
-        model.ShowLookups = true;
+        model.ShowBrowser = true;
         var folded = model.Rows.Single(row => row.Source.Summary is not null);
         Assert.Equal(("you, in Chrome on studio", "14 lookups on 2026-06-01"), (folded.Actor, folded.Subject));
 
@@ -444,9 +433,9 @@ public sealed class LogViewModelTests : IDisposable
         Assert.Empty(model.Rows);
     }
 
-    /// <summary>A log of nothing but lookups offers Show all, which lists every line, the lookups included.</summary>
+    /// <summary>A log of nothing but lookups offers Show browser lookups, which lists them under Your browser.</summary>
     [Fact]
-    public void A_log_of_lookups_alone_offers_show_all_and_show_all_lists_them()
+    public void A_log_of_lookups_alone_offers_them_under_your_browser()
     {
         _home.Write(BrowserLookup("listed 2 login(s) by name, no password, on https://github.com"));
 
@@ -455,9 +444,10 @@ public sealed class LogViewModelTests : IDisposable
         Assert.True(model.FilterEmpty);
         Assert.True(model.OffersShowAll);
 
+        Assert.Equal("Show browser lookups", model.ShowWholeLogLabel);
         model.ShowWholeLogCommand.Execute(null);
 
-        Assert.True(model.ShowLookups);
+        Assert.True(model.ShowBrowser);
         Assert.True(Assert.Single(model.Rows).IsLookup);
         Assert.False(model.OffersShowAll);
     }

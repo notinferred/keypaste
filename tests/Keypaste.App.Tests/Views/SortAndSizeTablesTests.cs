@@ -314,7 +314,6 @@ public sealed class SortAndSizeTablesTests
         Assert.Equal(84, columns.DrawnWidths[0], 1d);
         Assert.Equal(110, columns.DrawnWidths[1], 1d);
         Assert.Equal(100, columns.DrawnWidths[2], 1d);
-        Assert.Equal(120, columns.DrawnWidths[5], 1d);
     });
 
     [Fact]

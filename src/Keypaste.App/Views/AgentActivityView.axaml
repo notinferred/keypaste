@@ -8,6 +8,21 @@
              x:DataType="vm:AgentActivityViewModel"
              Background="{DynamicResource KpBgApp}">
 
+  <UserControl.Resources>
+    <!-- An entry of a When it asks menu, checked where it holds; a choice is only ever this command, never a selection the view sets. -->
+    <ControlTheme x:Key="RuleChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:RuleChoice">
+      <Setter Property="Header" Value="{Binding Words}" />
+      <Setter Property="AutomationProperties.Name" Value="{Binding Words}" />
+      <Setter Property="Command" Value="{Binding $parent[views:AgentActivityView].((vm:AgentActivityViewModel)DataContext).Selected.Settings.ChooseRuleCommand, FallbackValue={x:Null}}" />
+      <Setter Property="CommandParameter" Value="{Binding}" />
+      <Setter Property="Icon">
+        <Template>
+          <ctl:KpIcon Icon="check" Size="14" IsVisible="{Binding IsChosen}" />
+        </Template>
+      </Setter>
+    </ControlTheme>
+  </UserControl.Resources>
+
   <Panel>
   <Grid RowDefinitions="Auto,*">
 
@@ -248,7 +263,7 @@
                   </ctl:GroupedRows>
                 </Border>
 
-                <!-- Its rules as summary rows, each with Change…; the defaults every agent gets live in Settings › Agents. -->
+                <!-- Its rules; the defaults every agent gets live in Settings › Agents. -->
                 <StackPanel Classes="section">
                   <StackPanel Orientation="Horizontal" Spacing="4">
                     <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Rules}" />
@@ -266,13 +281,68 @@
                                   Command="{Binding $parent[UserControl].((vm:AgentActivityViewModel)DataContext).ShowDefaultsCommand}" />
                         </ctl:FieldRow.Actions>
                       </ctl:FieldRow>
-                      <ctl:FieldRow Label="{x:Static res:Strings.WhenItAsks}">
-                        <TextBlock Name="AsksSummary" Classes="size-13" TextWrapping="Wrap" Text="{Binding Settings.AsksSummary, FallbackValue=—}" />
-                        <ctl:FieldRow.Actions>
-                          <Button Name="ChangeAsks" Classes="link" Content="{x:Static res:Strings.ChangeEllipsis}" IsVisible="{Binding Settings, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                  AutomationProperties.Name="{Binding Source={x:Static res:Strings.WhenItAsks}, StringFormat={x:Static res:Strings.ChangeValue}}"
-                                  Command="{Binding Settings.ExpandCommand, FallbackValue={x:Null}}" CommandParameter="asks" />
-                        </ctl:FieldRow.Actions>
+                      <!-- One menu for every kind under its label, which names the agent in full; each kind's own under Per kind…, which opens on kinds that differ; a change that releases a kind unasked is confirmed below. -->
+                      <ctl:FieldRow Label="{Binding Settings.AsksLabel, FallbackValue={x:Static res:Strings.WhenItAsks}}" Classes="stacked">
+                        <Panel>
+                          <TextBlock Classes="size-13" Text="—" IsVisible="{Binding Settings, Converter={x:Static ObjectConverters.IsNull}}" />
+                          <StackPanel Name="AgentAsksChoices" Spacing="8" DataContext="{Binding Settings}" x:DataType="vm:AgentSettingsViewModel"
+                                      IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <Button Name="AgentAsks" MinWidth="200" HorizontalAlignment="Left" HorizontalContentAlignment="Stretch" IsEnabled="{Binding HasRules}"
+                                    AutomationProperties.Name="{Binding AsksLabel}"
+                                    AutomationProperties.HelpText="{x:Static res:Strings.DefaultFollowsSettingsAgents}"
+                                    ToolTip.Tip="{x:Static res:Strings.DefaultFollowsSettingsAgents}">
+                              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <TextBlock Text="{Binding AsksHeld}" VerticalAlignment="Center" />
+                                <ctl:KpIcon Grid.Column="1" Icon="chevron-down" Size="14" />
+                              </Grid>
+                              <Button.Flyout>
+                                <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding AskChoices}" ItemContainerTheme="{StaticResource RuleChoiceItem}" />
+                              </Button.Flyout>
+                            </Button>
+                            <Expander Name="PerKind" Header="{x:Static res:Strings.PerKindEllipsis}" IsExpanded="{Binding PerKindOpen, Mode=TwoWay}"
+                                      AutomationProperties.Name="{x:Static res:Strings.PerKindEllipsis}">
+                              <ItemsControl Name="KindRules" ItemsSource="{Binding Kinds}" Grid.IsSharedSizeScope="True">
+                                <ItemsControl.ItemsPanel>
+                                  <ItemsPanelTemplate>
+                                    <StackPanel Spacing="8" />
+                                  </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                  <DataTemplate x:DataType="vm:KindRule">
+                                    <Grid ColumnSpacing="12">
+                                      <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="Kind" />
+                                        <ColumnDefinition Width="Auto" />
+                                      </Grid.ColumnDefinitions>
+                                      <TextBlock Classes="size-13" Text="{Binding Name}" VerticalAlignment="Center" />
+                                      <Button Grid.Column="1" Name="KindAsks" MinWidth="200" HorizontalContentAlignment="Stretch"
+                                              AutomationProperties.Name="{Binding Name}">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                          <TextBlock Text="{Binding Held}" VerticalAlignment="Center" />
+                                          <ctl:KpIcon Grid.Column="1" Icon="chevron-down" Size="14" />
+                                        </Grid>
+                                        <Button.Flyout>
+                                          <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding Choices}" ItemContainerTheme="{StaticResource RuleChoiceItem}" />
+                                        </Button.Flyout>
+                                      </Button>
+                                    </Grid>
+                                  </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                              </ItemsControl>
+                            </Expander>
+                            <Border Name="AgentAllowConfirmation" Classes="form" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True"
+                                    ctl:FormKeys.Cancel="{Binding CancelAllowCommand}">
+                              <StackPanel Spacing="8">
+                                <TextBlock Name="AgentAllowConfirmationText" Text="{Binding ConfirmText}" TextWrapping="Wrap" Classes="primary size-13" />
+                                <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.EachReleaseIsRecordedInTheLogAndYouCanSetAskAgainHere}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                  <Button Name="AgentCancelAllow" Classes="ghost sm" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelAllowCommand}" />
+                                  <Button Name="AgentConfirmAllow" Classes="sm" Content="{Binding ConfirmAction}" Command="{Binding ConfirmAllowCommand}" />
+                                </StackPanel>
+                              </StackPanel>
+                            </Border>
+                          </StackPanel>
+                        </Panel>
                       </ctl:FieldRow>
                       <ctl:FieldRow Label="{x:Static res:Strings.MayRunCommands}">
                         <TextBlock Name="RunSummary" Classes="size-13" Text="{Binding Settings.RunSummary, FallbackValue=—}" />
@@ -308,7 +378,7 @@
     </ctl:ListDetail>
   </Grid>
 
-  <!-- Connect, as a sheet over the screen: the setup prompt, the entry for a tool set up by hand, and the tools found; or one tool's part. -->
+  <!-- Connect, as a sheet over the screen: the tools found, the setup prompt and, closed, the entry for a tool set up by hand; or one tool's part, Add it for me first. -->
   <Border Name="ConnectSheet" Classes="backdrop" Padding="24" IsVisible="{Binding HasSheet}">
     <Border Classes="dialog" Width="560" MaxWidth="560" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,24,0,0"
             ctl:FormKeys.Cancel="{Binding CloseSheetCommand}">
@@ -318,40 +388,6 @@
           <Panel IsVisible="{Binding !HasConnection}">
           <StackPanel Spacing="16" DataContext="{Binding Sheet}" x:DataType="vm:ConnectSheetViewModel">
             <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.ConnectAnAITool}" />
-
-            <StackPanel Classes="section" IsVisible="{Binding OffersSetupPrompt}">
-              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.SetupPromptHelp}" />
-              <Border Classes="group padded">
-                <SelectableTextBlock Name="SetupPromptText" Classes="size-13" TextWrapping="Wrap" Text="{x:Static res:Strings.SetupPromptText}" />
-              </Border>
-              <Button Name="CopySetupPrompt" Classes="sm" HorizontalAlignment="Left" Content="{x:Static res:Strings.CopySetupPrompt}"
-                      Command="{Binding $parent[UserControl].((vm:AgentActivityViewModel)DataContext).CopySetupPromptCommand}" />
-            </StackPanel>
-
-            <StackPanel Classes="section">
-              <TextBlock Classes="section-heading" Text="{x:Static res:Strings.OrSetItUpByHand}" />
-              <Border Classes="group">
-                <ctl:GroupedRows>
-                  <ctl:FieldRow Label="{x:Static res:Strings.Name}">
-                    <TextBox Name="ConnectName" Text="{Binding Name}" AutomationProperties.Name="{x:Static res:Strings.Name}" />
-                  </ctl:FieldRow>
-                </ctl:GroupedRows>
-              </Border>
-              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.AgentsWithTheSameNameShareRules}" />
-              <TextBlock Classes="body danger" TextWrapping="Wrap" Text="{Binding NameProblem}" IsVisible="{Binding HasNameProblem}" ctl:Announcer.Says="{Binding NameProblem}" />
-              <Border Classes="terminal">
-                <Grid ColumnDefinitions="*,Auto">
-                  <SelectableTextBlock Name="ManualConfig" Margin="16,12" FontFamily="{DynamicResource KpMono}" Classes="size-12" Foreground="{DynamicResource KpGrey3}" Text="{Binding Config}" />
-                  <Button Grid.Column="1" Name="CopyManualConfig" Classes="sm" Margin="8" VerticalAlignment="Top" Content="{x:Static res:Strings.Copy}"
-                          AutomationProperties.Name="{x:Static res:Strings.CopyTheConfiguration}" Command="{Binding CopyConfigCommand}" />
-                </Grid>
-              </Border>
-              <WrapPanel ItemSpacing="6">
-                <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.PasteItIntoYourAIToolsMcpConfiguration}" ctl:MachineRuns.Words="PATH" />
-                <Button Name="LinkInSettings" Classes="link" Content="{x:Static res:Strings.LinkItInSettings}"
-                        Command="{Binding $parent[UserControl].((vm:AgentActivityViewModel)DataContext).ShowSettingsCommand}" />
-              </WrapPanel>
-            </StackPanel>
 
             <StackPanel Classes="section" IsVisible="{Binding HasFound}">
               <TextBlock Classes="section-heading" Text="{x:Static res:Strings.FoundOnThisComputer}" />
@@ -378,6 +414,43 @@
                 </ItemsControl>
               </Border>
             </StackPanel>
+
+            <StackPanel Classes="section" IsVisible="{Binding OffersSetupPrompt}">
+              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.SetupPromptHelp}" />
+              <Border Classes="group padded">
+                <SelectableTextBlock Name="SetupPromptText" Classes="size-13" TextWrapping="Wrap" Text="{x:Static res:Strings.SetupPromptText}" />
+              </Border>
+              <Button Name="CopySetupPrompt" Classes="sm" HorizontalAlignment="Left" Content="{x:Static res:Strings.CopySetupPrompt}"
+                      Command="{Binding $parent[UserControl].((vm:AgentActivityViewModel)DataContext).CopySetupPromptCommand}" />
+            </StackPanel>
+
+            <!-- The entry for any MCP tool, and the name its rules are kept under, for a tool keypaste does not find. -->
+            <Expander Name="ManualSetup" Header="{x:Static res:Strings.SetItUpByHand}" IsExpanded="{Binding SetsUpByHand, Mode=TwoWay}"
+                      AutomationProperties.Name="{x:Static res:Strings.SetItUpByHand}">
+              <StackPanel Classes="section">
+                <Border Classes="group">
+                  <ctl:GroupedRows>
+                    <ctl:FieldRow Label="{x:Static res:Strings.Name}">
+                      <TextBox Name="ConnectName" Text="{Binding Name}" AutomationProperties.Name="{x:Static res:Strings.Name}" />
+                    </ctl:FieldRow>
+                  </ctl:GroupedRows>
+                </Border>
+                <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.AgentsWithTheSameNameShareRules}" />
+                <TextBlock Classes="body danger" TextWrapping="Wrap" Text="{Binding NameProblem}" IsVisible="{Binding HasNameProblem}" ctl:Announcer.Says="{Binding NameProblem}" />
+                <Border Classes="terminal">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <SelectableTextBlock Name="ManualConfig" Margin="16,12" FontFamily="{DynamicResource KpMono}" Classes="size-12" Foreground="{DynamicResource KpGrey3}" Text="{Binding Config}" />
+                    <Button Grid.Column="1" Name="CopyManualConfig" Classes="sm" Margin="8" VerticalAlignment="Top" Content="{x:Static res:Strings.Copy}"
+                            AutomationProperties.Name="{x:Static res:Strings.CopyTheConfiguration}" Command="{Binding CopyConfigCommand}" />
+                  </Grid>
+                </Border>
+                <WrapPanel ItemSpacing="6">
+                  <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.PasteItIntoYourAIToolsMcpConfiguration}" ctl:MachineRuns.Words="PATH" />
+                  <Button Name="LinkInSettings" Classes="link" Content="{x:Static res:Strings.LinkItInSettings}"
+                          Command="{Binding $parent[UserControl].((vm:AgentActivityViewModel)DataContext).ShowSettingsCommand}" />
+                </WrapPanel>
+              </StackPanel>
+            </Expander>
           </StackPanel>
           </Panel>
 
@@ -396,31 +469,10 @@
               </ItemsControl>
             </StackPanel>
 
-            <StackPanel Classes="section" IsVisible="{Binding OffersSetupPrompt}">
-              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.SetupPromptHelp}" />
-              <Border Classes="group padded">
-                <SelectableTextBlock Name="ToolSetupPromptText" Classes="size-13" TextWrapping="Wrap" Text="{Binding SetupPrompt}" />
-              </Border>
-              <Button Name="CopyToolSetupPrompt" Classes="sm" HorizontalAlignment="Left" Content="{x:Static res:Strings.CopySetupPrompt}"
-                      Command="{Binding CopySetupPromptCommand}" />
-            </StackPanel>
-
-            <StackPanel Classes="section" IsVisible="{Binding ShowsConfig}">
-              <TextBlock Classes="section-heading" Text="{x:Static res:Strings.OrSetItUpByHand}" />
-              <Border Classes="terminal">
-                <Grid ColumnDefinitions="*,Auto">
-                  <SelectableTextBlock Name="ToolConfig" Margin="16,12" FontFamily="{DynamicResource KpMono}" Classes="size-12" Foreground="{DynamicResource KpGrey3}" Text="{Binding ConfigText}" />
-                  <Button Grid.Column="1" Name="CopyToolConfig" Classes="sm" Margin="8" VerticalAlignment="Top" Content="{x:Static res:Strings.Copy}"
-                          AutomationProperties.Name="{x:Static res:Strings.CopyTheConfiguration}" Command="{Binding CopyConfigCommand}" />
-                </Grid>
-              </Border>
-              <TextBlock Name="ConfigPlace" Classes="caption" Text="{Binding ConfigPlace}" IsVisible="{Binding HasConfigPlace}" ctl:MachineRuns.InText="True" />
-            </StackPanel>
-
             <StackPanel Classes="section" IsVisible="{Binding HasPlan}">
               <WrapPanel ItemSpacing="8" LineSpacing="8">
                 <Button Classes.busy="{Binding IsRunning}" Name="RunConnection"
-                        Classes.primary="{Binding $parent[UserControl].((vm:AgentActivityViewModel)DataContext).FormsArePrimary}"
+                        Classes.primary="{Binding !Removes}"
                         Classes.danger="{Binding Removes}"
                         AutomationProperties.Name="{Binding ActionLabel}"
                         Command="{Binding ConfirmCommand}">
@@ -443,6 +495,30 @@
               <ctl:KpIcon Icon="alert-triangle" Size="14" Foreground="{DynamicResource KpDanger}" IsVisible="{Binding !Reaches}" VerticalAlignment="Center" />
               <TextBlock Grid.Column="1" Name="CheckMessage" Classes="body" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding CheckMessage}" Text="{Binding CheckMessage}" TextWrapping="Wrap" />
             </Grid>
+
+            <StackPanel Classes="section" IsVisible="{Binding OffersSetupPrompt}">
+              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.SetupPromptHelp}" />
+              <Border Classes="group padded">
+                <SelectableTextBlock Name="ToolSetupPromptText" Classes="size-13" TextWrapping="Wrap" Text="{Binding SetupPrompt}" />
+              </Border>
+              <Button Name="CopyToolSetupPrompt" Classes="sm" HorizontalAlignment="Left" Content="{x:Static res:Strings.CopySetupPrompt}"
+                      Command="{Binding CopySetupPromptCommand}" />
+            </StackPanel>
+
+            <!-- The tool's entry to paste into its file by hand, for when Add it for me isn't wanted. -->
+            <Expander Name="ToolManualSetup" Header="{x:Static res:Strings.SetItUpByHand}" IsVisible="{Binding ShowsConfig}" IsExpanded="{Binding SetsUpByHand, Mode=TwoWay}"
+                      AutomationProperties.Name="{x:Static res:Strings.SetItUpByHand}">
+              <StackPanel Classes="section">
+                <Border Classes="terminal">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <SelectableTextBlock Name="ToolConfig" Margin="16,12" FontFamily="{DynamicResource KpMono}" Classes="size-12" Foreground="{DynamicResource KpGrey3}" Text="{Binding ConfigText}" />
+                    <Button Grid.Column="1" Name="CopyToolConfig" Classes="sm" Margin="8" VerticalAlignment="Top" Content="{x:Static res:Strings.Copy}"
+                            AutomationProperties.Name="{x:Static res:Strings.CopyTheConfiguration}" Command="{Binding CopyConfigCommand}" />
+                  </Grid>
+                </Border>
+                <TextBlock Name="ConfigPlace" Classes="caption" Text="{Binding ConfigPlace}" IsVisible="{Binding HasConfigPlace}" ctl:MachineRuns.InText="True" />
+              </StackPanel>
+            </Expander>
           </StackPanel>
           </Panel>
 

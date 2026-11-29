@@ -41,7 +41,7 @@ Running it again is safe and updates a moved vault path. It exits 0 when any too
 
 ## Connect from the desktop app
 
-In Agents, the + opens the Connect sheet. It offers the server entry to add by hand, the tools found on this computer and, once a terminal runs keypaste, a setup prompt to paste into an AI tool. The prompt has the tool preview its own `keypaste setup --client <id> --dry-run`, which changes nothing, and leaves running `keypaste setup --client <id>` to you. Connect… shows what Add it for me changes, and nothing is written until you press it. A connected tool reaches only the vaults chosen when it was connected, and has Repair… and Disconnect…. [The desktop guide](desktop.md) covers the screen.
+In Agents, the + opens the Connect sheet. It offers the tools found on this computer, once a terminal runs keypaste a setup prompt to paste into an AI tool, and under Set it up by hand the server entry to add yourself. The prompt has the tool preview its own `keypaste setup --client <id> --dry-run`, which changes nothing, and leaves running `keypaste setup --client <id>` to you. Connect… leads with Add it for me and shows what it changes, and nothing is written until you press it; the tool's own entry is under Set it up by hand. A connected tool reaches only the vaults chosen when it was connected, and has Repair… and Disconnect…. [The desktop guide](desktop.md) covers the screen.
 
 ## Each tool
 

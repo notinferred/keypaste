@@ -29,16 +29,11 @@ internal static class UseText
     /// <summary>Where a tool's configuration file is, under the entry to paste into it.</summary>
     internal static string GoesIn(string path) => string.Format(CultureInfo.CurrentCulture, Strings.GoesInValue, path);
 
-    /// <summary>An agent's rule for every kind of value, the rest of them, or the default's, in a word.</summary>
-    internal static string RuleFor(RuleScope scope, string rule) => string.Format(
-        CultureInfo.CurrentCulture,
-        scope switch
-        {
-            RuleScope.EveryKind => Strings.RuleForEveryKind,
-            RuleScope.TheRest => Strings.RuleForTheRest,
-            _ => Strings.DefaultRuleValue,
-        },
-        rule);
+    /// <summary>An agent's When it asks row, naming the agent.</summary>
+    internal static string WhenAsks(string agent) => string.Format(CultureInfo.CurrentCulture, Strings.WhenValueAsks, agent);
+
+    /// <summary>A menu entry marked as the default Settings › Agents sets.</summary>
+    internal static string Default(string entry) => string.Format(CultureInfo.CurrentCulture, Strings.ValueDefault, entry);
 
     /// <summary>The setup prompt for one AI tool, naming its id.</summary>
     internal static string SetupPromptFor(string clientId) => string.Format(CultureInfo.CurrentCulture, Strings.SetupPromptForToolValue, clientId);

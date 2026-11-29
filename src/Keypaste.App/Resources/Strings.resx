@@ -384,6 +384,7 @@
   <data name="Share" xml:space="preserve"><value>Share…</value></data>
   <data name="ShareALink" xml:space="preserve"><value>Share a link</value></data>
   <data name="ShareLinks" xml:space="preserve"><value>Share links</value></data>
+  <data name="ShowBrowserLookups" xml:space="preserve"><value>Show browser lookups</value></data>
   <data name="ShowAll" xml:space="preserve"><value>Show all</value></data>
   <data name="ShowSidebar" xml:space="preserve"><value>Show sidebar</value></data>
   <data name="ShowThePrompt" xml:space="preserve"><value>Show the prompt</value></data>
@@ -467,8 +468,6 @@
   <data name="Words" xml:space="preserve"><value>Words</value></data>
   <data name="You" xml:space="preserve"><value>You</value></data>
   <data name="YourBrowser" xml:space="preserve"><value>Your browser</value></data>
-  <data name="ShowBrowserLookups" xml:space="preserve"><value>Show browser lookups</value></data>
-  <data name="ShowBrowserLookupsHelp" xml:space="preserve"><value>Lists each time your browser asked which logins match a page. A lookup names logins and releases no password.</value></data>
   <data name="YubiKey" xml:space="preserve"><value>YubiKey</value></data>
   <data name="Zoom" xml:space="preserve"><value>Zoom</value></data>
   <data name="ZoomIn" xml:space="preserve"><value>Zoom in</value></data>
@@ -692,13 +691,18 @@
   <data name="ChooseShareInAnItemsMenuToMakeOne" xml:space="preserve"><value>Choose Share… in an item&apos;s ⋯ menu to make one.</value></data>
   <data name="Off" xml:space="preserve"><value>Off</value></data>
   <data name="On" xml:space="preserve"><value>On</value></data>
+  <data name="AskEveryTime" xml:space="preserve"><value>Ask every time</value></data>
+  <data name="AllowWithoutAsking" xml:space="preserve"><value>Allow without asking</value></data>
+  <data name="ValueDefault" xml:space="preserve"><value>{0} (default)</value></data>
+  <data name="EachKindsDefault" xml:space="preserve"><value>Each kind's default</value></data>
+  <data name="VariesByKind" xml:space="preserve"><value>Varies by kind</value></data>
+  <data name="UseTheDefault" xml:space="preserve"><value>Use the default</value></data>
+  <data name="UseTheDefaults" xml:space="preserve"><value>Use the defaults</value></data>
+  <data name="PerKindEllipsis" xml:space="preserve"><value>Per kind…</value></data>
+  <data name="SetItUpByHand" xml:space="preserve"><value>Set it up by hand</value></data>
   <data name="Ask" xml:space="preserve"><value>Ask</value></data>
   <data name="Allow" xml:space="preserve"><value>Allow</value></data>
   <data name="Block" xml:space="preserve"><value>Block</value></data>
-  <data name="RuleForEveryKind" xml:space="preserve"><value>{0} for every kind</value></data>
-  <data name="RuleForTheRest" xml:space="preserve"><value>the rest: {0}</value></data>
-  <data name="DefaultMark" xml:space="preserve"><value>(default)</value></data>
-  <data name="DefaultRuleValue" xml:space="preserve"><value>Default ({0})</value></data>
   <data name="UnknownWhileAgentsCantReachTheVault" xml:space="preserve"><value>Unknown while agents can't reach the vault</value></data>
   <data name="AgentsCantReachThisVaultSoItsConnectionsCantChange" xml:space="preserve"><value>Agents can't reach this vault, so its connections can't be changed here.</value></data>
   <data name="KeypasteCantChangeAIToolsConnectionsHere" xml:space="preserve"><value>keypaste can't change AI tools' connections here.</value></data>
@@ -712,7 +716,6 @@
   <data name="ANameIsUpTo64CharactersWithNoQuoteOrSlash" xml:space="preserve"><value>A name is up to 64 characters, with no quote, backslash or slash.</value></data>
   <data name="ConnectAnAITool" xml:space="preserve"><value>Connect an AI tool</value></data>
   <data name="SetupPromptHelp" xml:space="preserve"><value>Paste this into your AI tool. It shows you what connecting it would change, and you connect it in your terminal.</value></data>
-  <data name="OrSetItUpByHand" xml:space="preserve"><value>Or set it up by hand</value></data>
   <data name="AgentsWithTheSameNameShareRules" xml:space="preserve"><value>Agents with the same name share one set of rules. Without a name, it uses the defaults.</value></data>
   <data name="PasteItIntoYourAIToolsMcpConfiguration" xml:space="preserve"><value>Paste it into your AI tool's MCP configuration. keypaste has to be on your PATH.</value></data>
   <data name="LinkItInSettings" xml:space="preserve"><value>Link it in Settings</value></data>

@@ -991,7 +991,7 @@ public sealed class ScreenRenderer
         Save(window, output, "04-settings-account-delete");
         settingsScreen.Account.CancelCommand.Execute(null);
 
-        // Agents: the Connect sheet, then an agent's rules with When it asks open on its Change….
+        // Agents: the Connect sheet, then an agent's rules with Per kind… open.
         shell.Current = Destinations.Of(DestinationKind.AgentActivity);
         WindowInput.Drain();
         var agentsScreen = Assert.IsType<AgentActivityViewModel>(shell.Content);
@@ -1004,7 +1004,7 @@ public sealed class ScreenRenderer
         {
             agentsScreen.Choose(named);
             WindowInput.Drain();
-            named.Settings?.ExpandCommand.Execute("asks");
+            named.Settings!.PerKindOpen = true;
             WindowInput.Drain();
             Save(window, output, "02-agents-tab");
         }
@@ -2087,9 +2087,6 @@ public sealed class ScreenRenderer
 
         log.Filter = log.Filters.Single(option => option.Filter == LogFilter.Browser);
         Save(window, output, "04-settings-activity-log-browser");
-        log.ShowLookups = true;
-        Save(window, output, "04-settings-activity-log-browser-lookups");
-        log.ShowLookups = false;
 
         log.Filter = log.Filters[0];
         log.VerifyCommand.Press();

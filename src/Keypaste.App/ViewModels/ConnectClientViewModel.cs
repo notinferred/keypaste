@@ -7,8 +7,8 @@ using Keypaste.Core.Settings;
 namespace Keypaste.App.ViewModels;
 
 /// <summary>
-/// One AI tool in the Connect sheet: its server entry to copy, and Add it for me, which connects the tool to the vaults the
-/// person chooses, the one in view by default; or Disconnect. Once connected, it checks that the tool can reach keypaste.
+/// One AI tool in the Connect sheet: Add it for me, which connects the tool to the vaults the person chooses, the one in
+/// view by default, and its server entry to copy under Set it up by hand; or Disconnect. Once connected, it checks that the tool can reach keypaste.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -103,8 +103,12 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     /// <summary>The server entry for the tool's MCP configuration, under the tool's own id, for setting it up by hand.</summary>
     internal string ConfigText { get; }
 
-    /// <summary>Whether the entry to copy is shown: connecting, not disconnecting.</summary>
+    /// <summary>Whether the entry to copy is offered: connecting, not disconnecting.</summary>
     internal bool ShowsConfig => !Removes;
+
+    /// <summary>Whether Set it up by hand, holding the entry, is open; closed at first, since Add it for me leads.</summary>
+    [ObservableProperty]
+    internal partial bool SetsUpByHand { get; set; }
 
     /// <summary>What Copy setup prompt puts on the clipboard: this tool previews its own setup, and the person runs it.</summary>
     internal string SetupPrompt => UseText.SetupPromptFor(Client.Id);
@@ -277,7 +281,9 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
 
         if (!McpClientSetup.TryConnect(client, detection, registration, target.Link, out var plan, out var refusal))
         {
+            // keypaste can't change this tool's settings itself, so the entry to paste by hand is what is left.
             Message = Sentence(refusal);
+            SetsUpByHand = true;
             return;
         }
 

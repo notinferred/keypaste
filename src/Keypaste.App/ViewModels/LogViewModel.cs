@@ -48,9 +48,9 @@ internal sealed record LogFilterOption(LogFilter Filter, string Words);
 /// two times tie, so its day sections hold; the filters narrow it.
 /// </para>
 /// <para>
-/// <b>The browser's lookups wait to be asked for.</b> A page's list of its logins by name releases no password and comes on
-/// every page with a login form, so it would bury what agents asked for. Show browser lookups brings them back, the status
-/// counts them while they are hidden, and a lookup the chain cannot vouch for is never hidden.
+/// <b>The browser's lookups are listed under Your browser alone.</b> A page's list of its logins by name releases no password
+/// and comes on every page with a login form, so it would bury what agents asked for. Every other filter hides them, the
+/// status counts them while they are hidden, and a lookup the chain cannot vouch for is never hidden.
 /// </para>
 /// <para>
 /// <b>The chain is checked on every load.</b> A row the chain cannot vouch for is marked, or a record somebody
@@ -77,9 +77,7 @@ internal sealed partial class LogViewModel : ObservableObject
     private bool _verdictShown;
     private bool _limitsShown;
     private LogFilterOption _filter;
-    private bool _showLookups;
     private bool _hidesLookups;
-    private bool _offersLookups;
 
     /// <param name="home">keypaste's home, whose <c>audit.jsonl</c> is read.</param>
     /// <param name="clock">The clock times are shown against.</param>
@@ -170,22 +168,6 @@ internal sealed partial class LogViewModel : ObservableObject
         set => Choose(value, LogFilter.Denied);
     }
 
-    /// <summary>Whether the browser's lookups are listed; off each time the screen opens.</summary>
-    internal bool ShowLookups
-    {
-        get => _showLookups;
-        set
-        {
-            if (SetProperty(ref _showLookups, value))
-            {
-                Apply();
-            }
-        }
-    }
-
-    /// <summary>Whether the filter keeps a browser lookup that may be hidden, so Show browser lookups would change the table.</summary>
-    internal bool OffersLookups => _offersLookups;
-
     /// <summary>The line opened to its detail, or null.</summary>
     [ObservableProperty]
     internal partial LogRow? Chosen { get; set; }
@@ -203,11 +185,21 @@ internal sealed partial class LogViewModel : ObservableObject
     /// <summary>Whether a filter, or hiding the browser's lookups, hides every line, so widening it would show some.</summary>
     internal bool OffersShowAll => FilterEmpty && (_filter.Filter != LogFilter.All || _hidesLookups);
 
+    /// <summary>The empty table's button: Show all, or under All, where only hidden lookups remain, Show browser lookups.</summary>
+    internal string ShowWholeLogLabel => _filter.Filter == LogFilter.All ? Strings.ShowBrowserLookups : Strings.ShowAll;
+
+    /// <summary>Widens the filter: to All, or from All to Your browser, where the lookups All hides are listed.</summary>
     [RelayCommand]
     private void ShowWholeLog()
     {
-        ShowAll = true;
-        ShowLookups = true;
+        if (_filter.Filter == LogFilter.All)
+        {
+            ShowBrowser = true;
+        }
+        else
+        {
+            ShowAll = true;
+        }
     }
 
     /// <summary>Whether the log holds and how many records the table shows of how many the file holds, under which filter; empty with no table.</summary>
@@ -399,10 +391,9 @@ internal sealed partial class LogViewModel : ObservableObject
         static bool Hideable(LogRow row) => row.IsLookup && row.Verified;
 
         var kept = _all.Where(keep).ToList();
-        _offersLookups = kept.Any(Hideable);
-        _rows = Divide(_showLookups ? kept : [.. kept.Where(row => !Hideable(row))]);
+        _rows = Divide(_filter.Filter == LogFilter.Browser ? kept : [.. kept.Where(row => !Hideable(row))]);
         _hidesLookups = _rows.Count < kept.Count;
-        var words = string.Join(" · ", new[] { _filter.Words, _hidesLookups ? "browser lookups hidden" : string.Empty }.Where(part => part.Length > 0));
+        var words = string.Join(" · ", new[] { _filter.Words, _hidesLookups ? "browser lookups under Your browser" : string.Empty }.Where(part => part.Length > 0));
         var tally = Tally(_rows.Count, _history.Total, words);
         _status = _history.Kind switch
         {
@@ -413,11 +404,11 @@ internal sealed partial class LogViewModel : ObservableObject
         };
 
         OnPropertyChanged(nameof(Rows));
-        OnPropertyChanged(nameof(OffersLookups));
         OnPropertyChanged(nameof(Status));
         OnPropertyChanged(nameof(HasRows));
         OnPropertyChanged(nameof(FilterEmpty));
         OnPropertyChanged(nameof(OffersShowAll));
+        OnPropertyChanged(nameof(ShowWholeLogLabel));
     }
 
     /// <summary>Marks the first row of each day with its divider; a table of today alone needs none.</summary>

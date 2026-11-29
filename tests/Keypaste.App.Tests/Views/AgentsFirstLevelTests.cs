@@ -37,7 +37,7 @@ public sealed class AgentsFirstLevelTests
     [
         "Button/AddAnAgent", "ListBox/AgentRows", "Button/OpenActivity", "Button/ShowPrompt", "Button/BackToList",
         "Button/ConnectTool", "Button/RepairTool", "Button/DisconnectTool", "Button/GiveItAName", "Button/ChangeCanSee",
-        "Button/ChangeAsks", "Button/ChangeRun", "Button/ChangeAnswers",
+        "Button/AgentAsks", "Expander/PerKind", "Button/ChangeRun", "Button/ChangeAnswers",
         "Button/ConnectFromEmpty", "Button/OtherToolFromEmpty",
     ];
 

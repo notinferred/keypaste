@@ -2,7 +2,9 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Keypaste.App.ViewModels;
 using Keypaste.App.Views;
+using Keypaste.Core;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Browser;
 using Xunit;
 
 namespace Keypaste.App.Tests.Views;
@@ -17,6 +19,8 @@ namespace Keypaste.App.Tests.Views;
 /// </remarks>
 public sealed class LogViewTests
 {
+    private const string _vault = "0123456789abcdef";
+
     [Fact]
     public Task The_view_shows_the_rows_the_core_read() => HeadlessSession.On(() =>
     {
@@ -75,6 +79,40 @@ public sealed class LogViewTests
         window.Show();
 
         Assert.InRange(window.GetVisualDescendants().OfType<ListBoxItem>().Count(), 1, 100);
+    });
+
+    /// <summary>
+    /// Activity has one control for the browser's lookups, the Your browser filter, which lists them; and at the width
+    /// Agents gives it the Result column reads whole, the longest result included.
+    /// </summary>
+    [Fact]
+    public Task Your_browser_lists_the_lookups_and_each_result_reads_whole() => HeadlessSession.On(() =>
+    {
+        using var home = new TempAuditHome();
+        home.Write(
+            RequestRecords.Browser(BrowserIdentity.ChromeWebStore, "Chrome on studio", BrowserAct.List, AuditDecision.Granted, AuditMethod.Exposure, "listed 2 login(s) by name, no password, on https://github.com", "session-one", _vault),
+            RequestRecords.BrowserFill(BrowserIdentity.ChromeWebStore, "Chrome on studio", new EntryName("Work", "GitHub"), "https://github.com", AuditDecision.Granted, AuditMethod.Picked, "filled", "session-one", _vault),
+            Release(AuditMethod.AlwaysAllowed, "run the migration"));
+
+        var model = new LogViewModel(home.Home);
+        // The window less the 52 px rail, as Agents › Activity sits at the renderer's 1280.
+        var window = new Window { Width = 1280 - 52, Height = 800, Content = new LogView { DataContext = model } };
+        window.Show();
+        window.UpdateLayout();
+
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<CheckBox>(), box => box.IsEffectivelyVisible);
+        var results = window.GetVisualDescendants().OfType<TextBlock>()
+            .Where(block => block.IsEffectivelyVisible && model.Rows.Any(row => row.Result == block.Text))
+            .ToList();
+        Assert.Contains(results, block => block.Text == "You picked it in the page");
+        Assert.All(results, block => Assert.False(block.TextLayout.TextLines.Any(line => line.HasCollapsed), $"{block.Text} is cut off"));
+        Assert.DoesNotContain(model.Rows, row => row.IsLookup);
+
+        model.ShowBrowser = true;
+        window.UpdateLayout();
+
+        Assert.Contains(model.Rows, row => row.IsLookup);
+        Assert.Contains("Listed logins by name", window.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible).Select(block => block.Text));
     });
 
     private static AuditRecord Release(AuditMethod method, string reason) => new()

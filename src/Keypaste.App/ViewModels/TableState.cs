@@ -243,9 +243,10 @@ internal sealed class TableStates
         new(Time, () => Strings.Time, 84, IsShare: false, Least: 84, IsTime: true),
         new(Actor, () => Strings.Actor, 110, IsShare: false, Least: 56),
         new(Action, () => Strings.Action, 100, IsShare: false, Least: 56),
-        new(Secrets, () => Strings.Values, 1.6, IsShare: true, Least: 64),
+        new(Secrets, () => Strings.Values, 1.2, IsShare: true, Least: 64),
         new(Where, () => Strings.Where, 1, IsShare: true, Least: 56),
-        new(Result, () => Strings.Result, 120, IsShare: false, Least: 64),
+        // A share, so it gives way at 200% zoom and narrow windows, wide enough at 1280 for the longest result to read whole.
+        new(Result, () => Strings.Result, 0.8, IsShare: true, Least: 64),
     ];
 
     internal TableState Items { get; } = NewItems();

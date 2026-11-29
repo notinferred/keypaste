@@ -4,8 +4,8 @@ using Keypaste.Core.Agents;
 namespace Keypaste.App.ViewModels;
 
 /// <summary>
-/// Connect an AI tool, as a sheet over Agents: below the setup prompt the screen copies, the server entry for a tool set up
-/// by hand under the name typed, and the tools found on this computer, each opening its own part of the sheet.
+/// Connect an AI tool, as a sheet over Agents: the tools found on this computer, each opening its own part of the sheet,
+/// the setup prompt the screen copies, and under Set it up by hand the server entry for a tool set up by hand under the name typed.
 /// </summary>
 /// <remarks>
 /// The name is the label agents' settings are kept under, so sessions started with the same name share one set of rules,
@@ -37,6 +37,7 @@ internal sealed partial class ConnectSheetViewModel : ObservableObject
         _clipboard = clipboard;
         _toast = toast;
         Name = name;
+        SetsUpByHand = name.Length > 0 || (!found.Any(tool => tool.OffersConnect) && !offersSetupPrompt);
     }
 
     /// <summary>What Copy setup prompt puts on the clipboard: an AI tool previews its own setup, and the person runs it.</summary>
@@ -49,6 +50,10 @@ internal sealed partial class ConnectSheetViewModel : ObservableObject
     internal IReadOnlyList<AgentRow> Found { get; }
 
     internal bool HasFound => Found.Count > 0;
+
+    /// <summary>Whether Set it up by hand is open: closed, unless a name was asked for or nothing else here connects a tool.</summary>
+    [ObservableProperty]
+    internal partial bool SetsUpByHand { get; set; }
 
     /// <summary>The label the entry starts keypaste with.</summary>
     [ObservableProperty]

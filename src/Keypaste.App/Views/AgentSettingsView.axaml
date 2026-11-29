@@ -7,8 +7,8 @@
              x:Class="Keypaste.App.Views.AgentSettingsView"
              x:DataType="vm:AgentSettingsViewModel">
 
-  <!-- One agent's rules, as the Change… its summary row opened: what it gets of each kind of value, whether it may ask to
-       run commands, and the answers remembered for it. No primary action, so the screen keeps its one amber element. -->
+  <!-- One agent's rules, as the Change… its summary row opened: whether it may ask to run commands, and the answers
+       remembered for it. No primary action, so the screen keeps its one filled accent. -->
 
   <UserControl.Styles>
     <Style Selector="ContentPresenter:nth-child(n+2) > Border.remembered">
@@ -36,59 +36,6 @@
   <StackPanel Spacing="12">
 
     <TextBlock Name="SettingsProblem" Classes="body danger" ctl:Announcer.Says="{Binding Problem}" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" TextWrapping="Wrap" />
-
-    <StackPanel Classes="section" IsVisible="{Binding ChangesAsks}" ctl:ShowInView.OnShow="True">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-        <WrapPanel ItemSpacing="6" VerticalAlignment="Center">
-          <TextBlock Classes="section-heading" Text="{Binding Shown, StringFormat={x:Static res:Strings.WhenValueAsks}}" />
-          <TextBlock Classes="caption" Text="{x:Static res:Strings.DefaultFollowsSettingsAgents}" />
-          <Button Name="ShowDefaults" Classes="link" Content="{x:Static res:Strings.ChangeDefaults}"
-                  Command="{Binding $parent[views:AgentActivityView].((vm:AgentActivityViewModel)DataContext).ShowDefaultsCommand, FallbackValue={x:Null}}" />
-        </WrapPanel>
-        <Button Grid.Column="1" Name="AsksDone" Classes="sm" Content="{x:Static res:Strings.Done}" Command="{Binding DoneCommand}" />
-      </Grid>
-      <Border Classes="group">
-        <ItemsControl Name="CategoryRules" ItemsSource="{Binding Rows}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <ctl:GroupedRows />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:AgentCategoryRow">
-              <ctl:FieldRow Label="{Binding Name}">
-                <Border Classes="segmented" HorizontalAlignment="Left">
-                  <ItemsControl ItemsSource="{Binding Choices}" ItemsPanel="{StaticResource Segments}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:AgentCategoryChoice">
-                        <ctl:ChoiceSegment Name="CategoryChoice" Classes="segment"
-                                           IsChecked="{Binding IsChosen, Mode=OneWay}"
-                                           Command="{Binding $parent[UserControl].((vm:AgentSettingsViewModel)DataContext).ChooseCategoryCommand}"
-                                           CommandParameter="{Binding}"
-                                           AutomationProperties.Name="{Binding Words}">
-                          <TextBlock Text="{Binding Words}" VerticalAlignment="Center" />
-                        </ctl:ChoiceSegment>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </Border>
-              </ctl:FieldRow>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </Border>
-      <Border Name="AgentAllowConfirmation" Classes="form" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True"
-              ctl:FormKeys.Cancel="{Binding CancelAllowCommand}">
-        <StackPanel Spacing="8">
-          <TextBlock Name="AgentAllowConfirmationText" Text="{Binding ConfirmText}" TextWrapping="Wrap" Classes="primary size-13" />
-          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.EachReleaseIsRecordedInTheLogAndYouCanSetAskAgainHere}" />
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button Name="AgentCancelAllow" Classes="ghost sm" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelAllowCommand}" />
-            <Button Name="AgentConfirmAllow" Classes="sm" Content="{Binding ConfirmAction}" Command="{Binding ConfirmAllowCommand}" />
-          </StackPanel>
-        </StackPanel>
-      </Border>
-    </StackPanel>
 
     <StackPanel Classes="section" IsVisible="{Binding ChangesRun}" ctl:ShowInView.OnShow="True">
       <Border Classes="group">

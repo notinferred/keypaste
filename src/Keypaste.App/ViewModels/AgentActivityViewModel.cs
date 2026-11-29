@@ -305,9 +305,6 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     [ObservableProperty]
     internal partial string ClientsProblemDetail { get; private set; } = string.Empty;
 
-    /// <summary>Whether the sheet's action may be primary: not while a request waits, whose countdown is the live signal.</summary>
-    internal bool FormsArePrimary => !HasWaiting;
-
     /// <summary>Agents › Activity: what agents and tokens asked for, and what came of it.</summary>
     internal RelayCommand OpenActivityCommand { get; }
 
@@ -447,7 +444,6 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
 
         Relist(_waiting, waiting);
         OnPropertyChanged(nameof(HasWaiting));
-        OnPropertyChanged(nameof(FormsArePrimary));
         OnPropertyChanged(nameof(NothingWaiting));
         ShowPromptCommand.NotifyCanExecuteChanged();
 
