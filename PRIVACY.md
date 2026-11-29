@@ -38,7 +38,7 @@ keypaste.com and its subdomains set no cookies and run no advertising. They coun
 
 ## Your IP address
 
-Every request to our services and website reaches Cloudflare, which sees your IP address to deliver it. Our services use it for a moment to limit how many requests one address can make, and we don't store it or log it with what you sent.
+Every request to our services and website reaches Cloudflare, which sees your IP address to deliver it. Our services use it for a moment to limit how many requests one address can make, and we don't log it with what you sent. To limit sign-in and waitlist emails, we keep a fingerprint of it until midnight UTC.
 
 ## Who processes data for us
 
