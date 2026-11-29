@@ -22,8 +22,8 @@ public sealed class KeepUnsavedWorkTests
 
     public static TheoryData<string> ConfirmingForms =>
     [
-        "new item", "rotate", "rename", "add field", "replace field",
-        "rename field", "edit", "new project", "new environment", "add key", "replace key", "new token", "tag change",
+        "new item", "rotate", "add field",
+        "edit", "new project", "new environment", "add key", "replace key", "new token", "tag change",
         "restore revision", "import env",
     ];
 
@@ -177,22 +177,9 @@ public sealed class KeepUnsavedWorkTests
                 var deleting = entries;
                 return new Form(() => deleting.IsConfirmingDelete, () => { }, IsDanger: true);
 
-            case "rename":
-                entries.OrganizeCommand.Press();
-                var organizing = entries;
-                return new Form(() => organizing.IsOrganizing, () => organizing.DraftTitle = "renamed");
-
             case "add field":
                 pane.BeginAddFieldCommand.Press();
                 return new Form(() => pane.IsAddingField, () => pane.DraftFieldName = "MADE_KEY");
-
-            case "replace field":
-                pane.BeginReplaceField(pane.Fields.Single(row => row.Name == "API_TOKEN"));
-                return new Form(() => pane.IsReplacingField, () => pane.ReplacementFieldValue.Type('v'));
-
-            case "rename field":
-                pane.BeginRenameField(pane.Fields.Single(row => row.Name == "Region"));
-                return new Form(() => pane.IsRenamingField, () => pane.DraftFieldRename = "Area");
 
             case "remove field":
                 pane.BeginRemoveField(pane.Fields.Single(row => row.Name == "Region"));
@@ -300,9 +287,7 @@ public sealed class KeepUnsavedWorkTests
 
     [Theory]
     [InlineData("new item")]
-    [InlineData("rename")]
     [InlineData("add field")]
-    [InlineData("rename field")]
     [InlineData("edit")]
     [InlineData("new project")]
     [InlineData("new environment")]
@@ -330,7 +315,7 @@ public sealed class KeepUnsavedWorkTests
     });
 
     [Theory]
-    [InlineData("replace field", "ReplacementFieldValue")]
+    [InlineData("edit", "ReplacementPassword")]
     [InlineData("replace key", "ReplacementEnvValue")]
     public Task Escape_in_a_masked_field_clears_it_and_reaches_the_form(string name, string field) => HeadlessSession.On(() =>
     {
@@ -620,7 +605,7 @@ public sealed class KeepUnsavedWorkTests
     [InlineData("NewItemTitleProblem", "That is not a name")]
     [InlineData("NewItemKeyNameProblem", "Name the key as a project reads it")]
     [InlineData("NewItemTagProblem", "")]
-    [InlineData("OrganizeTitleProblem", "That is not a name")]
+    [InlineData("TitleProblem", "That is not a name")]
     [InlineData("NewKeyProblem", "cannot be a project's variable")]
     public Task An_error_appears_under_its_field_as_it_is_typed(string error, string says) => HeadlessSession.On(() =>
     {
@@ -638,14 +623,13 @@ public sealed class KeepUnsavedWorkTests
                 project.NewKey = "lower case";
                 break;
 
-            case "OrganizeTitleProblem":
-                shell.OpenPane();
-                var organizing = Assert.IsType<EntriesViewModel>(shell.Shell.Content);
-                organizing.OrganizeCommand.Press();
-                field = "OrganizeTitle";
+            case "TitleProblem":
+                var editing = shell.OpenPane();
+                editing.EditCommand.Press();
+                field = "DraftTitle";
                 RenderedShell.Drain();
                 Assert.False(shell.Named<TextBlock>(error).IsEffectivelyVisible);
-                organizing.DraftTitle = "a/b";
+                editing.DraftTitle = "a/b";
                 break;
 
             default:

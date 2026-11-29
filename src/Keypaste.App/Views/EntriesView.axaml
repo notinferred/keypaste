@@ -397,8 +397,6 @@
                               <MenuItem x:Name="RotateFromPane" Header="{x:Static res:Strings.Rotate}" IsVisible="{Binding HasPassword}" Command="{Binding RotateCommand}" />
                               <MenuItem x:Name="GeneratePassword" Header="{x:Static res:Strings.GenerateANewPasswordLabel}" IsVisible="{Binding HasPassword}" Command="{Binding GeneratePasswordCommand}"
                                         AutomationProperties.Name="{x:Static res:Strings.GenerateANewPassword}" />
-                              <MenuItem x:Name="OrganizeFromPane" Header="{x:Static res:Strings.RenameLabel}" Command="{Binding $parent[views:EntriesView].((vm:EntriesViewModel)DataContext).OrganizeCommand}"
-                                        AutomationProperties.Name="{x:Static res:Strings.Rename}" />
                               <MenuItem x:Name="DuplicateEntry" Header="{x:Static res:Strings.Duplicate}" Command="{Binding $parent[views:EntriesView].((vm:EntriesViewModel)DataContext).DuplicateCommand}" />
                               <!-- History is read when this asks for it, never on selection: one reading materialises every superseded password (EntryHistoryViewModel). -->
                               <MenuItem x:Name="ShareEntry" Header="{x:Static res:Strings.Share}" Command="{Binding $parent[views:ShellView].((vm:ShellViewModel)DataContext).ShareCommand, FallbackValue={x:Null}}" CommandParameter="{Binding Name}" />
@@ -419,14 +417,20 @@
                         </StackPanel>
                       </Grid>
                     </StackPanel>
-                    <Border x:Name="NothingTellsItApart" Classes="note" Margin="0,8,0,0" IsVisible="{Binding NothingTellsItApart}">
+                    <Border x:Name="NothingTellsItApart" Classes="note" Margin="0,8,0,0">
+                      <Border.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                          <Binding Path="!IsEditing" />
+                          <Binding Path="NothingTellsItApart" />
+                        </MultiBinding>
+                      </Border.IsVisible>
                       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                         <TextBlock Classes="secondary size-13" Text="{x:Static res:Strings.SharedNameNothingTells}" TextWrapping="Wrap" VerticalAlignment="Center" />
                         <Button Grid.Column="1"
                                 Classes="ghost sm"
-                                Content="{x:Static res:Strings.RenameLabel}"
-                                Command="{Binding $parent[views:EntriesView].((vm:EntriesViewModel)DataContext).OrganizeCommand}"
-                                AutomationProperties.Name="{x:Static res:Strings.Rename}" />
+                                Content="{x:Static res:Strings.Edit}"
+                                Command="{Binding EditCommand}"
+                                AutomationProperties.Name="{x:Static res:Strings.EditFields}" />
                       </Grid>
                     </Border>
                   </StackPanel>
@@ -442,7 +446,7 @@
                     </StackPanel>
                   </Border>
 
-                  <!-- The screen's forms about this entry: deleting it, and renaming or moving it. -->
+                  <!-- The screen's form about this entry: deleting it. -->
                   <StackPanel Spacing="12"
                               x:DataType="vm:EntriesViewModel"
                               DataContext="{Binding $parent[views:EntriesView].DataContext}"
@@ -458,29 +462,6 @@
                       </StackPanel>
                     </Border>
                   </StackPanel>
-
-                  <!-- Renaming in the item's own group, behind one Save. -->
-                  <Border Classes="form"
-                          x:DataType="vm:EntriesViewModel"
-                          DataContext="{Binding $parent[views:EntriesView].DataContext}"
-                          IsVisible="{Binding IsOrganizing}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmOrganizeCommand}" ctl:FormKeys.Cancel="{Binding CancelOrganizeCommand}" ctl:FormKeys.Draft="{Binding OrganizeDraft}">
-                    <StackPanel Spacing="8">
-                      <TextBlock Classes="dialog-title label" Text="{Binding RenamePrompt}" />
-                      <StackPanel Spacing="6">
-                        <TextBox x:Name="OrganizeTitle" AutomationProperties.Name="{x:Static res:Strings.Title}" Text="{Binding DraftTitle}" />
-                        <TextBlock x:Name="OrganizeTitleProblem"
-                                   Classes="caption danger"
-                                   TextWrapping="Wrap"
-                                   IsVisible="{Binding HasOrganizeTitleProblem}"
-                                   ctl:Announcer.Says="{Binding OrganizeTitleProblem}" Text="{Binding OrganizeTitleProblem}" />
-                      </StackPanel>
-                      <TextBlock x:Name="RenameAgentNote" Classes="caption" TextWrapping="Wrap" Text="{Binding RenameAgentNote}" IsVisible="{Binding RenameAgentNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelOrganizeCommand}" />
-                        <Button x:Name="OrganizeSave" Classes="primary" Content="{x:Static res:Strings.Save}" Command="{Binding ConfirmOrganizeCommand}" />
-                      </StackPanel>
-                    </StackPanel>
-                  </Border>
 
                   <!-- History, once somebody asked for it: under the header, where the menu that opened it is. -->
                   <Border Classes="form">
@@ -818,97 +799,26 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:EntryFieldRow">
-                        <!-- Replace and Rename turn the field's own row into the input, with Cancel and the act under it. -->
-                        <ctl:FieldRow Label="{Binding DisplayName}" ToolTip.Tip="{Binding Kind}" ToolTip.ServiceEnabled="{Binding ShowsValue}" Classes.stacked="{Binding !ShowsValue}">
-                          <Panel>
-                            <ctl:PressToCopy x:Name="CopyFieldValue"
-                                             IsVisible="{Binding ShowsValue}"
-                                             Command="{Binding CopyValueCommand}"
-                                             ToolTip.Tip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}"
-                                             AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.CopyValue}}">
-                              <!-- Not a TextBlock: its automation peer would publish its text as the element's name. -->
-                              <ctl:RevealedValue x:Name="FieldValue"
-                                                 Source="{Binding}"
-                                                 MaskedLength="{Binding MaskedLength}"
-                                                 AutomationProperties.Name="{Binding DisplayName}"
-                                                 FontFamily="{DynamicResource KpMono}"
-                                                 Width="{Binding $parent[ctl:PressToCopy].ValueWidth}"
-                                                 WrapsShownValue="True"
-                                                 HorizontalAlignment="Left"
-                                                 VerticalAlignment="Center"
-                                                 ClipToBounds="True"
-                                                 Foreground="{DynamicResource KpTextPrimary}" />
-                            </ctl:PressToCopy>
-
-                            <ContentControl Content="{Binding ReplaceForm}">
-                              <ContentControl.ContentTemplate>
-                                <DataTemplate x:DataType="vm:EntryFieldRow">
-                            <StackPanel Spacing="8" Margin="0,4"
-                                        ctl:ShowInView.OnShow="True"
-                                        ctl:FormKeys.Confirm="{Binding Owner.ConfirmReplaceFieldCommand}"
-                                        ctl:FormKeys.Cancel="{Binding Owner.CancelReplaceFieldCommand}"
-                                        ctl:FormKeys.Draft="{Binding Owner.ReplaceFieldDraft}">
-                              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                <ctl:MaskedInput x:Name="ReplacementFieldValue"
-                                                 AllowsPaste="True"
-                                                 Sink="{Binding Owner.ReplacementFieldValue}"
-                                                 MaskedLength="{Binding Owner.ReplacementFieldValue.MaskedLength}"
-                                                 AutomationProperties.Name="{x:Static res:Strings.NewValue}" />
-                                <Button Grid.Column="1" x:Name="ReplacementFieldGenerate"
-                                        Classes="icon ghost"
-                                        Command="{Binding Owner.OpenFieldGeneratorCommand}"
-                                        CommandParameter="{Binding Owner.ReplacementFieldValue}"
-                                        ToolTip.Tip="{x:Static res:Strings.GenerateAValue}"
-                                        AutomationProperties.Name="{x:Static res:Strings.GenerateAValue}">
-                                  <ctl:KpIcon Icon="wand-2" Size="16" />
-                                </Button>
-                              </Grid>
-                              <TextBlock Classes="caption" IsVisible="{Binding Owner.ReplacementFieldValue.Note.Length}" Text="{Binding Owner.ReplacementFieldValue.Note}" />
-                              <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding Owner.CancelReplaceFieldCommand}" />
-                                <Button x:Name="ReplaceFieldSave" Classes="primary" Content="{x:Static res:Strings.Replace}" Command="{Binding Owner.ConfirmReplaceFieldCommand}" />
-                              </StackPanel>
-                            </StackPanel>
-                                </DataTemplate>
-                              </ContentControl.ContentTemplate>
-                            </ContentControl>
-
-                            <!-- A field named as a project variable, or one the item's own {S:…} names, is renamed only after
-                                 the person has seen what the rename breaks, as a project tag change is. -->
-                            <ContentControl Content="{Binding RenameForm}">
-                              <ContentControl.ContentTemplate>
-                                <DataTemplate x:DataType="vm:EntryFieldRow">
-                            <StackPanel Spacing="8" Margin="0,4"
-                                        ctl:ShowInView.OnShow="True"
-                                        ctl:FormKeys.Confirm="{Binding Owner.ConfirmRenameFieldCommand}"
-                                        ctl:FormKeys.Cancel="{Binding Owner.CancelRenameFieldCommand}"
-                                        ctl:FormKeys.Draft="{Binding Owner.RenameFieldDraft}">
-                              <TextBox x:Name="RenamedFieldName"
-                                       AutomationProperties.Name="{x:Static res:Strings.FieldName}"
-                                       Text="{Binding Owner.DraftFieldRename}" />
-                              <TextBlock x:Name="RenamedFieldProblem"
-                                         Classes="caption danger"
-                                         TextWrapping="Wrap"
-                                         IsVisible="{Binding Owner.HasRenamedFieldProblem}"
-                                         ctl:Announcer.Says="{Binding Owner.RenamedFieldProblem}" Text="{Binding Owner.RenamedFieldProblem}" />
-                              <ItemsControl x:Name="FieldRenameLines" ItemsSource="{Binding Owner.FieldRenameLines}" IsVisible="{Binding Owner.IsConfirmingFieldRename}">
-                                <ItemsControl.ItemTemplate>
-                                  <DataTemplate x:DataType="x:String">
-                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,4" />
-                                  </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                              </ItemsControl>
-                              <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding Owner.CancelRenameFieldCommand}" />
-                                <Button x:Name="RenameFieldSave" Classes="primary" Content="{x:Static res:Strings.Rename}" Command="{Binding Owner.ConfirmRenameFieldCommand}" />
-                              </StackPanel>
-                            </StackPanel>
-                                </DataTemplate>
-                              </ContentControl.ContentTemplate>
-                            </ContentControl>
-                          </Panel>
+                        <ctl:FieldRow Label="{Binding DisplayName}" ToolTip.Tip="{Binding Kind}">
+                          <ctl:PressToCopy x:Name="CopyFieldValue"
+                                           Command="{Binding CopyValueCommand}"
+                                           ToolTip.Tip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}"
+                                           AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.CopyValue}}">
+                            <!-- Not a TextBlock: its automation peer would publish its text as the element's name. -->
+                            <ctl:RevealedValue x:Name="FieldValue"
+                                               Source="{Binding}"
+                                               MaskedLength="{Binding MaskedLength}"
+                                               AutomationProperties.Name="{Binding DisplayName}"
+                                               FontFamily="{DynamicResource KpMono}"
+                                               Width="{Binding $parent[ctl:PressToCopy].ValueWidth}"
+                                               WrapsShownValue="True"
+                                               HorizontalAlignment="Left"
+                                               VerticalAlignment="Center"
+                                               ClipToBounds="True"
+                                               Foreground="{DynamicResource KpTextPrimary}" />
+                          </ctl:PressToCopy>
                           <ctl:FieldRow.Actions>
-                            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" IsVisible="{Binding ShowsValue}">
+                            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                               <ctl:KpIcon x:Name="FieldProtected" Icon="shield-check" Size="14" Margin="0,0,4,0" VerticalAlignment="Center" Foreground="{DynamicResource KpTextMuted}" IsVisible="{Binding IsProtected}" ToolTip.Tip="{Binding Kind}" AutomationProperties.Name="{Binding Kind}" />
                               <StackPanel x:Name="FieldActions" Classes="row-actions" Orientation="Horizontal" Spacing="4">
                                 <ctl:RevealButton Classes="ghost icon sm"
@@ -1243,9 +1153,32 @@
                     </WrapPanel>
                   </StackPanel>
 
-                  <!-- Edit in place: the rows above, as inputs. Return saves unless the field takes lines; Escape asks about a draft. -->
-                  <Border Classes="group" x:Name="ItemEdit" IsVisible="{Binding IsEditing}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding SaveCommand}" ctl:FormKeys.Cancel="{Binding CancelCommand}" ctl:FormKeys.Draft="{Binding EditDraft}">
+                  <!-- Edit in place: the whole item as inputs, behind the header's one Save. Return saves unless the field takes lines; Escape, as Cancel, asks about a draft. -->
+                  <StackPanel Spacing="16" IsVisible="{Binding IsEditing}" ctl:FormKeys.Confirm="{Binding SaveCommand}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
+                  <!-- What the edit reaches beyond the item, read under the header's Save before Save again writes it: a project a tag change moves it in or out of, and what a field's new name breaks. -->
+                  <Border x:Name="SaveLines" Classes="note" IsVisible="{Binding IsConfirmingSave}" ctl:ShowInView.OnShow="True">
+                    <ItemsControl ItemsSource="{Binding SaveLines}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                          <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,4" Classes="primary size-13" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </Border>
+                  <!-- Shown with the edit, so the caret starts in its first field and the header's Save stays in view. -->
+                  <Border Classes="group" x:Name="ItemEdit" IsVisible="{Binding IsEditing}" ctl:ShowInView.OnShow="True">
                     <ctl:GroupedRows>
+                    <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.Title}">
+                      <StackPanel Spacing="4">
+                        <TextBox x:Name="DraftTitle" Text="{Binding DraftTitle}" AutomationProperties.Name="{x:Static res:Strings.Title}" />
+                        <TextBlock x:Name="TitleProblem"
+                                   Classes="caption danger"
+                                   TextWrapping="Wrap"
+                                   IsVisible="{Binding HasTitleProblem}"
+                                   ctl:Announcer.Says="{Binding TitleProblem}" Text="{Binding TitleProblem}" />
+                        <TextBlock x:Name="RenameAgentNote" Classes="caption" TextWrapping="Wrap" Text="{Binding RenameAgentNote}" IsVisible="{Binding RenameAgentNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      </StackPanel>
+                    </ctl:FieldRow>
                     <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.Username}">
                       <ctl:UsernameBox x:Name="DraftUsername"
                                        Text="{Binding DraftUsername, Mode=TwoWay}"
@@ -1282,10 +1215,145 @@
                       <TextBox Text="{Binding DraftUrl}" AutomationProperties.Name="{x:Static res:Strings.URL}" />
                     </ctl:FieldRow>
                     <ctl:FieldRow Classes="adaptive top-label" Label="{x:Static res:Strings.Notes}">
-                      <TextBox Text="{Binding DraftNotes}" AutomationProperties.Name="{x:Static res:Strings.Notes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" VerticalContentAlignment="Top" />
+                      <TextBox x:Name="DraftNotes" Text="{Binding DraftNotes}" AutomationProperties.Name="{x:Static res:Strings.Notes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" VerticalContentAlignment="Top" />
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
                   </Border>
+
+                  <!-- Each custom field's name, a new value or none, and its protection; an empty value keeps the one the field holds, which is never read here. -->
+                  <StackPanel Spacing="6">
+                    <TextBlock Classes="section-heading" Text="{x:Static res:Strings.CustomFields}" />
+                    <Border Classes="group" IsVisible="{Binding EditedFields.Count}">
+                      <ItemsControl x:Name="EditedFields" ItemsSource="{Binding EditedFields}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:EditedFieldRow">
+                            <ctl:FieldRow Classes="no-label">
+                              <StackPanel Spacing="4">
+                                <!-- The name over its value, each under its label and as wide as the row, so a long name or value is never squeezed. -->
+                                <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="4">
+                                  <TextBlock Classes="label" Text="{x:Static res:Strings.FieldName}" />
+                                  <TextBlock Grid.Row="2" Classes="label" Text="{x:Static res:Strings.FieldValue}" Margin="0,4,0,0" />
+                                  <TextBox x:Name="EditedFieldName"
+                                           Grid.Row="1"
+                                           Classes="mono"
+                                           IsEnabled="{Binding IsWritable}"
+                                           Text="{Binding Name}"
+                                           AutomationProperties.Name="{x:Static res:Strings.FieldName}" />
+                                  <ctl:MaskedInput x:Name="EditedFieldValue"
+                                                   Grid.Row="3"
+                                                   AllowsPaste="True"
+                                                   IsEnabled="{Binding IsWritable}"
+                                                   Sink="{Binding Value}"
+                                                   PlaceholderText="{Binding ValuePlaceholder}"
+                                                   MaskedLength="{Binding Value.MaskedLength}"
+                                                   AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
+                                  <Button x:Name="EditedFieldGenerate"
+                                          Grid.Row="3"
+                                          Grid.Column="1"
+                                          Classes="icon ghost"
+                                          VerticalAlignment="Center"
+                                          Command="{Binding GenerateCommand}"
+                                          ToolTip.Tip="{x:Static res:Strings.GenerateAValue}"
+                                          AutomationProperties.Name="{x:Static res:Strings.GenerateAValue}">
+                                    <ctl:KpIcon Icon="wand-2" Size="16" />
+                                  </Button>
+                                  <ToggleButton x:Name="EditedFieldProtected"
+                                                Grid.Row="1"
+                                                Grid.Column="1"
+                                                Classes="icon ghost"
+                                                VerticalAlignment="Center"
+                                                IsEnabled="{Binding IsWritable}"
+                                                IsChecked="{Binding IsProtected}"
+                                                ToolTip.Tip="{x:Static res:Strings.ProtectThisField}"
+                                                AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.ProtectValue}}">
+                                    <Panel>
+                                      <ctl:KpIcon Icon="shield-check" Size="16" IsVisible="{Binding IsProtected}" />
+                                      <ctl:KpIcon Icon="shield" Size="16" IsVisible="{Binding !IsProtected}" />
+                                    </Panel>
+                                  </ToggleButton>
+                                  <Button x:Name="EditedFieldRemove"
+                                          Grid.Row="1"
+                                          Grid.Column="2"
+                                          Classes="icon ghost"
+                                          VerticalAlignment="Center"
+                                          Command="{Binding RemoveCommand}"
+                                          ToolTip.Tip="{x:Static res:Strings.RemoveField}"
+                                          AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.RemoveValue}}">
+                                    <ctl:KpIcon Icon="trash-2" Size="16" />
+                                  </Button>
+                                </Grid>
+                                <TextBlock Classes="caption danger"
+                                           TextWrapping="Wrap"
+                                           IsVisible="{Binding HasNameProblem}"
+                                           ctl:Announcer.Says="{Binding NameProblem}" Text="{Binding NameProblem}" />
+                                <TextBlock Classes="caption" IsVisible="{Binding Value.Note.Length}" Text="{Binding Value.Note}" />
+                              </StackPanel>
+                            </ctl:FieldRow>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </Border>
+                    <Button x:Name="AddEditedField" Classes="ghost sm" HorizontalAlignment="Left" Command="{Binding AddEditedFieldCommand}" AutomationProperties.Name="{x:Static res:Strings.AddField}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <ctl:KpIcon Icon="plus" Size="14" />
+                        <TextBlock Text="{x:Static res:Strings.AddField}" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+
+                  <!-- The item's own tags, a project's among them; Save asks once about every project a change reaches. -->
+                  <Border Classes="group">
+                    <ctl:GroupedRows>
+                    <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.Tags}">
+                      <StackPanel Spacing="6">
+                        <ItemsControl x:Name="DraftTags" ItemsSource="{Binding DraftTags}" IsVisible="{Binding DraftTags.Count}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <WrapPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:EntryTagChip">
+                              <Border Classes="chip tag" Margin="0,0,6,6" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}">
+                                <DockPanel>
+                                  <Button DockPanel.Dock="Right" Classes="chip-remove"
+                                          AutomationProperties.Name="{Binding RemoveLabel}"
+                                          ToolTip.Tip="{Binding RemoveLabel}"
+                                          Command="{Binding RemoveCommand}">
+                                    <ctl:KpIcon Icon="x" Size="14" />
+                                  </Button>
+                                  <ctl:KpIcon DockPanel.Dock="Left" Margin="0,0,4,0" Icon="shield-check" Size="14" Foreground="{DynamicResource KpTextSecondary}" IsVisible="{Binding IsProtected}" />
+                                  <ctl:KpIcon DockPanel.Dock="Left" Margin="0,0,4,0" Icon="alert-triangle" Size="14" Foreground="{DynamicResource KpTextSecondary}" IsVisible="{Binding IsMalformed}" />
+                                  <TextBlock Margin="0,0,4,0" Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Grid ColumnSpacing="8" HorizontalAlignment="Left" ctl:FormKeys.Confirm="{Binding AddTagCommand}">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" MaxWidth="260" />
+                            <ColumnDefinition Width="Auto" />
+                          </Grid.ColumnDefinitions>
+                          <AutoCompleteBox x:Name="EditTag"
+                                           AutomationProperties.Name="{x:Static res:Strings.AddTag}"
+                                           Classes="mono"
+                                           Text="{Binding DraftTag, Mode=TwoWay}"
+                                           ItemsSource="{Binding TagSuggestions}"
+                                           FilterMode="ContainsOrdinal"
+                                           PlaceholderText="env:project:prod"
+                                           MinWidth="160" />
+                          <Button Grid.Column="1" Name="EditAddTag" Classes="ghost sm" Content="{x:Static res:Strings.AddTag}" Command="{Binding AddTagCommand}" />
+                        </Grid>
+                      </StackPanel>
+                    </ctl:FieldRow>
+                  </ctl:GroupedRows>
+                  </Border>
+
+                  </StackPanel>
 
                 </StackPanel>
               </Grid>

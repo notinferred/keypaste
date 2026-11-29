@@ -851,6 +851,42 @@ public sealed class ShellStatusTests
         Assert.Equal("mine", file.Find("example")!.Notes);
     }
 
+    /// <summary>A whole-item edit saved across a merge writes its title, a new field and a tag as one revision, and keeps what the other device changed.</summary>
+    [Fact]
+    public async Task AWholeItemEditSavedAcrossAMerge_KeepsTheOtherDevicesChange_InOneRevision()
+    {
+        using var fixture = new TempVault();
+        var clock = new ManualClock(AppClock.Start);
+        using var authority = Opened(fixture, clock);
+        using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock);
+        var detail = OpenExample(shell);
+        detail.EditCommand.Press();
+        detail.DraftTitle = "example-renamed";
+        detail.AddEditedFieldCommand.Press();
+        detail.EditedFields[^1].Name = "ADDED";
+        detail.EditedFields[^1].Value.Type('v');
+        detail.DraftTag = "work";
+        detail.AddTagCommand.Press();
+
+        Elsewhere(fixture, other => Assert.True(other.UpdateEntry(other.Find("example")! with { Username = "theirs" })));
+        await MergedByThePoll(shell, clock);
+        int revisions;
+        using (var merged = ClaimedVault.Open(fixture.Path_, TempVault.Password))
+        {
+            revisions = merged.ReadHistory(new EntryName(string.Empty, "example"))!.Count;
+        }
+
+        detail.SaveCommand.Press();
+
+        Assert.False(detail.IsEditing);
+        using var file = ClaimedVault.Open(fixture.Path_, TempVault.Password);
+        var renamed = new EntryName(string.Empty, "example-renamed");
+        Assert.Equal("theirs", file.Find(renamed)!.Username);
+        Assert.Equal("v", file.ReadField(renamed, "ADDED"));
+        Assert.Contains("work", file.Tags(renamed)!);
+        Assert.Equal(revisions + 1, file.ReadHistory(renamed)!.Count);
+    }
+
     /// <summary>A field both sides changed takes the person's Save, and the item's history keeps the other device's value.</summary>
     [Fact]
     public async Task AnEditSavedAcrossAMerge_WinsTheFieldBothChanged_AndHistoryKeepsTheOther()
@@ -872,7 +908,7 @@ public sealed class ShellStatusTests
         Assert.Contains(file.ReadHistory(new EntryName(string.Empty, "example"))!, revision => revision.Fields.Notes == "theirs");
     }
 
-    /// <summary>Rename opened before a merge sends only what the person changed, so a group another device moved the item to stays.</summary>
+    /// <summary>A new title typed before a merge is saved where the item is now, so a group another device moved the item to stays.</summary>
     [Fact]
     public async Task ARenameSavedAcrossAMerge_KeepsTheGroupItDidNotTouch()
     {
@@ -882,8 +918,8 @@ public sealed class ShellStatusTests
         using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock);
         OpenExample(shell);
         var entries = Assert.IsType<EntriesViewModel>(shell.Content);
-        entries.OrganizeCommand.Press();
-        entries.DraftTitle = "renamed";
+        entries.Detail!.EditCommand.Press();
+        entries.Detail.DraftTitle = "renamed";
 
         Elsewhere(fixture, other =>
         {
@@ -891,7 +927,7 @@ public sealed class ShellStatusTests
             Assert.Equal(OrganizeOutcome.Moved, other.MoveEntry(new EntryName(string.Empty, "example"), "env/app", out _));
         });
         await MergedByThePoll(shell, clock);
-        entries.ConfirmOrganizeCommand.Press();
+        entries.Detail!.SaveCommand.Press();
 
         Assert.Null(entries.Error);
         using var file = ClaimedVault.Open(fixture.Path_, TempVault.Password);
@@ -927,6 +963,13 @@ public sealed class ShellStatusTests
         Assert.NotEqual("theirs", detail.Username);
 
         (form == "edit" ? detail.CancelCommand : detail.CancelAddFieldCommand).Press();
+
+        // Cancel asks before it drops a changed edit, as Escape does.
+        if (form == "edit")
+        {
+            Assert.True(shell.HasDiscardPrompt);
+            shell.ConfirmDiscardCommand.Press();
+        }
 
         Assert.Same(detail, Assert.IsType<EntriesViewModel>(shell.Content).Detail);
         Assert.Equal("theirs", detail.Username);

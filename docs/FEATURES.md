@@ -69,7 +69,7 @@ Every row is 1.0.0. [The desktop guide](desktop.md) describes the app. Screens a
 |---|---|
 | Open and create with a password, key file, both or a YubiKey; Windows Hello or Touch ID after a lock | Not run against a physical YubiKey ([T-37], [T-44]) |
 | Change access in Settings: password, key file and YubiKey | [T-28] |
-| Items: templates, custom fields, tags, URLs, one-time codes, attachments, duplicate, rename, undo | No auto-type editor |
+| Items: templates, custom fields, tags, URLs, one-time codes, attachments, duplicate, undo; Edit changes the whole item, its title among it, as one revision | No auto-type editor |
 | Find over titles, groups, usernames, URLs and tags | Never reads a password, note or protected field |
 | Search from any app: ⌃⌘K or Alt+Shift+K, chosen or turned off in Settings, and Search… in the menu bar, tray and Dock, opening quick search, which copies a password, username or one-time code and hands back to the app in use, or the window | None under Wayland; no person has pressed it ([T-7], [T-19]) |
 | Copy and reveal, a copy cleared on a timer, a reveal hidden on leaving, and both on lock and on quit, with clipboard markers | The CLI's macOS and Linux copies carry no marker ([T-19]) |
@@ -114,7 +114,7 @@ These tests run against source; `v0.3.0` passed its own release's gate. This is 
 | Edit and fields | `env set`, `set --field`, `field rm` | Change the password, notes and URL; add, replace, protect and remove fields |
 | Tags | `env tag`, `env untag` | Add and remove a tag |
 | Notes review and dropped tags | | Security |
-| History, organize, delete and recover | `rm` | Restore a revision; rename and move; Trash |
+| History, organize, delete and recover | `rm` | Restore a revision; rename in Edit; Trash |
 | Backup, restore, change access, create | `init`, `access` | Restore panel, export, Settings, Create |
 
 **Kept after each write:** custom data, custom fields, tags, auto-type, attachments byte for byte, cipher and key derivation, and KeePassXC-Browser's data. A KDBX 3.1 vault is saved as KDBX 4.0, its original kept as the backup.

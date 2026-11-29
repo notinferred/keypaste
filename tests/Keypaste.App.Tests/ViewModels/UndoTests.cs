@@ -52,7 +52,7 @@ public sealed class UndoTests : IDisposable
 
     public static TheoryData<string> Changes =>
     [
-        "delete item", "rename item", "duplicate item",
+        "delete item", "duplicate item",
     ];
 
     [Theory]
@@ -87,7 +87,6 @@ public sealed class UndoTests : IDisposable
 
     [Theory]
     [InlineData("delete item", true)]
-    [InlineData("rename item", false)]
     [InlineData("duplicate item", false)]
     public void The_Restore_link_is_offered_for_a_delete_alone(string change, bool offered)
     {
@@ -118,7 +117,7 @@ public sealed class UndoTests : IDisposable
     [Fact]
     public void A_later_write_from_anywhere_ends_the_undo_and_the_vault_keeps_it()
     {
-        Make("rename item");
+        Make("duplicate item");
         Assert.True(_entries.CanUndo);
 
         var write = _session.Write(vault => vault.RemoveEntry(new EntryName("other", "spare"), out _), _ => true);
@@ -127,7 +126,7 @@ public sealed class UndoTests : IDisposable
         Assert.False(_entries.UndoCommand.CanExecute(null));
 
         using var reopened = ClaimedVault.Open(_vaultPath, _master);
-        Assert.NotNull(reopened.Find("servers/renamed"));
+        Assert.NotNull(reopened.Find("servers/staging (copy)"));
     }
 
     [Fact]
@@ -149,10 +148,6 @@ public sealed class UndoTests : IDisposable
                 _entries.DeleteCommand.Press();
                 break;
 
-            case "rename item":
-                Rename("servers/staging", "renamed");
-                break;
-
             case "duplicate item":
                 Select("servers/staging");
                 _entries.DuplicateCommand.Press();
@@ -161,14 +156,6 @@ public sealed class UndoTests : IDisposable
             default:
                 throw new ArgumentOutOfRangeException(nameof(change), change, "no such change");
         }
-    }
-
-    private void Rename(string path, string title)
-    {
-        Select(path);
-        _entries.OrganizeCommand.Press();
-        _entries.DraftTitle = title;
-        _entries.ConfirmOrganizeCommand.Press();
     }
 
     private void Select(string path) => _entries.Selected = _entries.Rows.Single(row => row.Path == path);

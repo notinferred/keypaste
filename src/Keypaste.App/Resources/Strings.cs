@@ -523,6 +523,7 @@ public static class Strings
     public static string ProjectTagsDropped => Manager.GetString("ProjectTagsDropped", CultureInfo.CurrentUICulture)!;
     public static string ProtectField => Manager.GetString("ProtectField", CultureInfo.CurrentUICulture)!;
     public static string ProtectThisField => Manager.GetString("ProtectThisField", CultureInfo.CurrentUICulture)!;
+    public static string ProtectValue => Manager.GetString("ProtectValue", CultureInfo.CurrentUICulture)!;
     public static string QuickSearch => Manager.GetString("QuickSearch", CultureInfo.CurrentUICulture)!;
     public static string QuickSearchHint => Manager.GetString("QuickSearchHint", CultureInfo.CurrentUICulture)!;
     public static string QuickSearchResults => Manager.GetString("QuickSearchResults", CultureInfo.CurrentUICulture)!;
@@ -554,9 +555,6 @@ public static class Strings
     public static string RemoveThisAttachment => Manager.GetString("RemoveThisAttachment", CultureInfo.CurrentUICulture)!;
     public static string RemoveThisKeyFromItsItem => Manager.GetString("RemoveThisKeyFromItsItem", CultureInfo.CurrentUICulture)!;
     public static string RemoveValue => Manager.GetString("RemoveValue", CultureInfo.CurrentUICulture)!;
-    public static string Rename => Manager.GetString("Rename", CultureInfo.CurrentUICulture)!;
-    public static string RenameFieldLabel => Manager.GetString("RenameFieldLabel", CultureInfo.CurrentUICulture)!;
-    public static string RenameLabel => Manager.GetString("RenameLabel", CultureInfo.CurrentUICulture)!;
     public static string RepairLabel => Manager.GetString("RepairLabel", CultureInfo.CurrentUICulture)!;
     public static string Replace => Manager.GetString("Replace", CultureInfo.CurrentUICulture)!;
     public static string ReplaceAWeakOrReusedPasswordOnX22ee0c => Manager.GetString("ReplaceAWeakOrReusedPasswordOnX22ee0c", CultureInfo.CurrentUICulture)!;

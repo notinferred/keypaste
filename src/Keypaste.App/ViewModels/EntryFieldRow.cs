@@ -37,39 +37,9 @@ internal sealed class EntryFieldRow : ObservableObject, IRevealSource
         IsReadOnly = field.IsReadOnly;
 
         CopyValueCommand = new AsyncRelayCommand(CopyAsync);
-        ReplaceCommand = new RelayCommand(() => _owner.BeginReplaceField(this), () => !IsReadOnly);
         GenerateCommand = new RelayCommand(() => _owner.GenerateField(this), () => !IsReadOnly && IsProtected);
-        RenameCommand = new RelayCommand(() => _owner.BeginRenameField(this), () => !IsReadOnly);
         ToggleProtectionCommand = new RelayCommand(() => _owner.ToggleProtection(this), () => !IsReadOnly);
         RemoveCommand = new RelayCommand(() => _owner.BeginRemoveField(this), () => !IsReadOnly);
-    }
-
-    /// <summary>The pane the row is in, whose replace and rename forms the row turns into.</summary>
-    internal EntryDetailViewModel Owner => _owner;
-
-    /// <summary>Whether the row is the input for a new value.</summary>
-    internal bool IsBeingReplaced => ReferenceEquals(_owner.ReplacingField, this);
-
-    /// <summary>Whether the row is the input for a new name.</summary>
-    internal bool IsBeingRenamed => ReferenceEquals(_owner.RenamingField, this);
-
-    /// <summary>Whether the row shows its value, as it does unless it is an input.</summary>
-    internal bool ShowsValue => !IsBeingReplaced && !IsBeingRenamed;
-
-    /// <summary>This row while it is the input for a new value, so only that row builds the input; otherwise null.</summary>
-    internal EntryFieldRow? ReplaceForm => IsBeingReplaced ? this : null;
-
-    /// <summary>This row while it is the input for a new name; otherwise null.</summary>
-    internal EntryFieldRow? RenameForm => IsBeingRenamed ? this : null;
-
-    /// <summary>Says the row became an input or stopped being one.</summary>
-    internal void ShowForm()
-    {
-        OnPropertyChanged(nameof(IsBeingReplaced));
-        OnPropertyChanged(nameof(IsBeingRenamed));
-        OnPropertyChanged(nameof(ShowsValue));
-        OnPropertyChanged(nameof(ReplaceForm));
-        OnPropertyChanged(nameof(RenameForm));
     }
 
     /// <summary>The field's name, as the vault holds it. Addresses the field on every act.</summary>
@@ -97,13 +67,8 @@ internal sealed class EntryFieldRow : ObservableObject, IRevealSource
 
     internal AsyncRelayCommand CopyValueCommand { get; }
 
-    internal RelayCommand ReplaceCommand { get; }
-
-    /// <summary>Generate, on a protected field: its replace form with a generated value.</summary>
+    /// <summary>Generate, on a protected field: Edit with a generated value for it.</summary>
     internal RelayCommand GenerateCommand { get; }
-
-    /// <summary>Opens the form that gives the field another name, keeping its value and protection.</summary>
-    internal RelayCommand RenameCommand { get; }
 
     internal RelayCommand ToggleProtectionCommand { get; }
 

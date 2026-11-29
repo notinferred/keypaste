@@ -68,13 +68,13 @@ public sealed class EachFactOnceTests
         Assert.Equal("Copy API_TOKEN", AutomationProperties.GetName(FieldMenu(shell, "API_TOKEN").GetVisualAncestors().OfType<FieldRow>().First().GetVisualDescendants().OfType<PressToCopy>().Single()));
 
         var menu = PressMenu(FieldMenu(shell, "API_TOKEN"));
-        Assert.Equal(["Copy value", "Replace value…", "Generate value…", "Rename field…", "Stop protecting field", "-", "Remove field"], Headers(menu));
+        Assert.Equal(["Copy value", "Generate value…", "Stop protecting field", "-", "Remove field"], Headers(menu));
         Assert.All(menu.Items.OfType<MenuItem>(), item => Assert.True(item.IsEffectivelyEnabled, $"{item.Header} is off"));
         menu.Hide();
         RenderedShell.Drain();
 
         menu = PressMenu(FieldMenu(shell, "Region"));
-        Assert.Equal(["Copy value", "Replace value…", "Generate value…", "Rename field…", "Protect field", "-", "Remove field"], Headers(menu));
+        Assert.Equal(["Copy value", "Generate value…", "Protect field", "-", "Remove field"], Headers(menu));
         Assert.False(menu.Items.OfType<MenuItem>().Single(item => item.Header as string == "Generate value…").IsEffectivelyEnabled, "a plain field offers Generate");
         menu.Hide();
     });
@@ -86,10 +86,10 @@ public sealed class EachFactOnceTests
         var entries = OpenGithub(shell);
         var detail = entries.Detail!;
 
-        Choose(PressMenu(FieldMenu(shell, "Region")), "Replace value…");
-        Assert.True(detail.IsReplacingField);
-        Assert.True(shell.Named<MaskedInput>("ReplacementFieldValue").IsKeyboardFocusWithin, "the form did not take the keyboard");
-        detail.CancelReplaceFieldCommand.Press();
+        Choose(PressMenu(FieldMenu(shell, "API_TOKEN")), "Generate value…");
+        Assert.True(detail.IsEditing);
+        Assert.Same(detail.EditedFields.Single(field => field.OpenedName == "API_TOKEN").Value, detail.GeneratorPanel?.Target);
+        detail.CancelCommand.Press();
         RenderedShell.Drain();
 
         Choose(PressMenu(FieldMenu(shell, "Region")), "Protect field");
@@ -109,18 +109,18 @@ public sealed class EachFactOnceTests
         var field = shell.Commands.Menus.Single(menu => menu.Header == "Item").Entries.OfType<AppSubmenu>().Single(submenu => submenu.Header == "Field");
         AppCommand Command(string header) => field.Entries().OfType<AppCommand>().Single(command => command.Header == header);
 
-        Assert.False(Command("Replace value…").CanRun(), "Replace is on with no field in hand");
+        Assert.False(Command("Copy value").CanRun(), "Copy is on with no field in hand");
 
         FieldMenu(shell, "Region").Focus(NavigationMethod.Tab);
         RenderedShell.Drain();
 
-        Assert.True(Command("Replace value…").CanRun());
+        Assert.True(Command("Copy value").CanRun());
         Assert.False(Command("Generate value…").CanRun());
         Assert.Equal("Protect field", Command("Protect field").HeaderNow);
 
-        Command("Rename field…").Run();
+        Command("Remove field").Run();
         RenderedShell.Drain();
-        Assert.True(entries.Detail!.IsRenamingField);
+        Assert.True(entries.Detail!.IsRemovingField);
     });
 
     /// <summary>Whichever menu opens, nothing stays revealed under it; and neither the menu nor its button carries a value.</summary>
@@ -303,9 +303,9 @@ public sealed class EachFactOnceTests
 
         Assert.True(detail.History.Rows[0].NotesDiffer, "an invisible character read as unchanged");
 
-        detail.BeginReplaceField(detail.Fields.Single(field => field.Name == "Region"));
-        detail.ReplacementFieldValue.Type('x');
-        detail.ConfirmReplaceFieldCommand.Press();
+        detail.EditCommand.Press();
+        detail.EditedFields.Single(field => field.OpenedName == "Region").Value.Type('x');
+        detail.SaveCommand.Press();
         RenderedShell.Drain();
 
         var replaced = detail.History.Rows[0];
@@ -315,45 +315,44 @@ public sealed class EachFactOnceTests
         Assert.Empty(replaced.Changes);
     });
 
-    /// <summary>What was typed in one field form is not lost to another opened from a row's menu.</summary>
+    /// <summary>What was typed in the add-field form is not lost to Edit or to another act opened from a row's menu.</summary>
     [Fact]
     public Task A_rows_menu_asks_before_losing_what_was_typed() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-field-draft-");
         var entries = OpenGithub(shell);
         var detail = entries.Detail!;
-        var region = detail.Fields.Single(field => field.Name == "Region");
         var token = detail.Fields.Single(field => field.Name == "API_TOKEN");
 
-        detail.BeginReplaceField(region);
-        detail.ReplacementFieldValue.Type('t');
+        detail.BeginAddFieldCommand.Press();
+        detail.NewFieldValue.Type('t');
         RenderedShell.Drain();
 
         foreach (var (name, press) in new (string, Action)[]
         {
-            ("Rename", () => token.RenameCommand.Press()),
             ("Remove", () => token.RemoveCommand.Press()),
-            ("Replace", () => token.ReplaceCommand.Press()),
             ("Generate", () => token.GenerateCommand.Press()),
+            ("Edit", () => detail.EditCommand.Press()),
         })
         {
             press();
             RenderedShell.Drain();
 
             Assert.True(shell.Shell.HasDiscardPrompt, $"{name} did not ask");
-            Assert.Same(region, detail.ReplacingField);
-            Assert.True(detail.ReplacementFieldValue.HasValue, $"{name} lost the value");
+            Assert.True(detail.IsAddingField);
+            Assert.True(detail.NewFieldValue.HasValue, $"{name} lost the value");
             shell.Shell.KeepDraftCommand.Press();
             RenderedShell.Drain();
         }
 
-        token.RenameCommand.Press();
+        token.GenerateCommand.Press();
         RenderedShell.Drain();
         shell.Shell.ConfirmDiscardCommand.Press();
         RenderedShell.Drain();
 
-        Assert.Same(token, detail.RenamingField);
-        Assert.False(detail.IsReplacingField);
+        Assert.True(detail.IsEditing);
+        Assert.False(detail.IsAddingField);
+        Assert.Same(detail.EditedFields.Single(field => field.OpenedName == "API_TOKEN").Value, detail.GeneratorPanel?.Target);
     });
 
     /// <summary>Protection rebuilds the rows, and the keyboard stays on the field it acted on.</summary>
@@ -368,7 +367,7 @@ public sealed class EachFactOnceTests
         RenderedShell.Drain();
 
         Assert.True(FieldMenu(shell, "Region").IsFocused, "the keyboard went nowhere");
-        Assert.True(field.Entries().OfType<AppCommand>().Single(command => command.Header == "Replace value…").CanRun());
+        Assert.True(field.Entries().OfType<AppCommand>().Single(command => command.Header == "Copy value").CanRun());
         Assert.True(entries.Detail!.Fields.Single(field => field.Name == "Region").IsProtected);
     });
 

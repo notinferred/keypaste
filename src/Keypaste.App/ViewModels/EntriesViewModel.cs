@@ -89,10 +89,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             () => IsConfirmingDelete = false,
             () => IsConfirmingDelete);
 
-        OrganizeCommand = new RelayCommand(BeginOrganize, () => Selected is { } row && IsHome(row) && !IsOrganizing);
-        ConfirmOrganizeCommand = new RelayCommand(ConfirmOrganize, () => IsOrganizing);
-        CancelOrganizeCommand = new RelayCommand(() => CloseOrganize(), () => IsOrganizing);
-
         DuplicateCommand = new RelayCommand(Duplicate, () => Selected is not null);
 
         Reload();
@@ -212,7 +208,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>What matches the search and the place, in the table's order.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ListedRows), nameof(ListCount), nameof(ShowsListEmpty), nameof(ShowsPlaceholder), nameof(Selected), nameof(DeletePrompt))]
-    [NotifyCanExecuteChangedFor(nameof(DeleteCommand), nameof(OrganizeCommand), nameof(DuplicateCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteCommand), nameof(DuplicateCommand))]
     internal partial IReadOnlyList<EntryRow> Rows { get; private set; } = [];
 
     /// <summary>How many items the list shows, beside its title, as the sidebar counts a place; empty while it shows none.</summary>
@@ -401,12 +397,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     public string? UnsavedDraft => PaneDraft;
 
     // What choosing another row would lose.
-    private string? PaneDraft => _newItem?.UnsavedDraft ?? OrganizeDraft() ?? Detail?.UnsavedDraft;
+    private string? PaneDraft => _newItem?.UnsavedDraft ?? Detail?.UnsavedDraft;
 
     internal Func<string?> NewItemDraft => () => _newItem?.UnsavedDraft;
-
-    internal Func<string?> OrganizeDraft => () =>
-        IsOrganizing && Selected is { } row && DraftTitle.Trim() != row.Title ? "this new name" : null;
 
     /// <summary>
     /// Whether the delete confirmation is showing.
@@ -427,7 +420,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     /// <summary>Whether the open item's Copy password holds the view's amber: not while a form here shows a primary of its own, since a view has one amber element.</summary>
     internal bool CopyPasswordIsPrimary =>
-        !IsAdding && !IsOrganizing && _detail is not { HasOwnPrimary: true };
+        !IsAdding && _detail is not { HasOwnPrimary: true };
 
     /// <summary>The list's sorts: each of its columns, and which way the one in force runs.</summary>
     internal IReadOnlyList<SortChoice> SortChoices =>
@@ -490,12 +483,14 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             {
                 previous.PropertyChanged -= OnDetailChanged;
                 previous.KindChanged -= OnKindChanged;
+                previous.Renamed -= FollowRenamed;
             }
 
             if (value is not null)
             {
                 value.PropertyChanged += OnDetailChanged;
                 value.KindChanged += OnKindChanged;
+                value.Renamed += FollowRenamed;
             }
 
             if (SetProperty(ref _detail, value))
@@ -579,7 +574,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 CancelAddCommand.NotifyCanExecuteChanged();
                 ConfirmAddCommand.NotifyCanExecuteChanged();
                 DeleteCommand.NotifyCanExecuteChanged();
-                OrganizeCommand.NotifyCanExecuteChanged();
                 DuplicateCommand.NotifyCanExecuteChanged();
                 old?.Dispose();
             }
@@ -602,53 +596,11 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
     }
 
-    /// <summary>Whether the organize form is showing for the selected entry.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CopyPasswordIsPrimary))]
-    [NotifyPropertyChangedFor(nameof(OrganizeTitleProblem), nameof(HasOrganizeTitleProblem), nameof(RenameAgentNote), nameof(RenamePrompt))]
-    [NotifyCanExecuteChangedFor(nameof(OrganizeCommand), nameof(ConfirmOrganizeCommand), nameof(CancelOrganizeCommand))]
-    internal partial bool IsOrganizing { get; private set; }
-
-    /// <summary>The rename form's heading, naming what it renames.</summary>
-    internal string RenamePrompt => $"Rename {_detail?.DisplayTitle}";
-
     /// <summary>Copies the selected item beside it, under a new title, and selects the copy.</summary>
     internal RelayCommand DuplicateCommand { get; }
 
-    /// <summary>The title being typed for the selected entry.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OrganizeTitleProblem), nameof(HasOrganizeTitleProblem))]
-    internal partial string DraftTitle { get; set; } = string.Empty;
-
-    /// <summary>Why the name typed in Rename cannot be used, or null.</summary>
-    internal string? OrganizeTitleProblem =>
-        !IsOrganizing ? null
-        : DraftTitle.Trim().Length == 0 ? "An item needs a name."
-        : EntryNameSanitizer.Sanitize(DraftTitle.Trim()) is { WasAltered: true } sanitized ? $"That is not a name keypaste will create. Try '{sanitized.Text}'."
-        : null;
-
-    internal bool HasOrganizeTitleProblem => OrganizeTitleProblem is not null;
-
-    /// <summary>What renaming the open item can do to what agents see, said only while an attached agent sees it by its title, or null.</summary>
-    /// <remarks>
-    /// What an agent can see by place is globs matched against an item's group path and title (<see cref="EntryExposure"/>), so a rename
-    /// can take the item out of its view; THREATS.md T-13 records that keypaste does not prevent this, so it is a line on the form, never a refusal.
-    /// </remarks>
-    internal string? RenameAgentNote =>
-        _detail?.SeeingByName is { Count: > 0 } agents
-            ? $"{string.Join(", ", agents)} sees {_detail.DisplayTitle} by its title; renaming it can hide it from {string.Join(", ", agents)}."
-            : null;
-
-    /// <summary>Says what a drag did beyond the move, which has no form to carry <see cref="RenameAgentNote"/>.</summary>
+    /// <summary>Shows a toast, such as the vault a new item was saved in.</summary>
     internal Action<string, ToastTone>? Toast { get; init; }
-
-    /// <summary>Opens the organize form for the selected entry.</summary>
-    internal RelayCommand OrganizeCommand { get; }
-
-    /// <summary>Renames the selected entry in its own group.</summary>
-    internal RelayCommand ConfirmOrganizeCommand { get; }
-
-    internal RelayCommand CancelOrganizeCommand { get; }
 
     /// <summary>⌘N: the form of the kind the place holds, or a login's where it holds every kind.</summary>
     internal RelayCommand BeginAddCommand { get; }
@@ -856,8 +808,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         _matchedQuery = string.Empty;
         _matches = [];
         _pinned = null;
-        DraftTitle = string.Empty;
-        IsOrganizing = false;
 
         OnPropertyChanged(nameof(Search));
         OnPropertyChanged(nameof(ListEmptyNote));
@@ -1110,13 +1060,11 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         IsConfirmingDelete = false;
-        IsOrganizing = false;
 
         OnPropertyChanged(nameof(Selected));
         OnPropertyChanged(nameof(ItemVaultTitle));
         OnPropertyChanged(nameof(DeletePrompt));
         DeleteCommand.NotifyCanExecuteChanged();
-        OrganizeCommand.NotifyCanExecuteChanged();
         DuplicateCommand.NotifyCanExecuteChanged();
     }
 
@@ -1284,114 +1232,11 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         last.Show?.Invoke();
     }
 
-    private void BeginOrganize()
-    {
-        if (Selected is not { } row)
-        {
-            return;
-        }
-
-        CloseOtherForms();
-        DraftTitle = row.Title;
-        IsOrganizing = true;
-        Error = null;
-    }
-
-    private void CloseOrganize()
-    {
-        IsOrganizing = false;
-        DraftTitle = string.Empty;
-        Error = null;
-        ShowHeldChange();
-    }
-
-    /// <summary>
-    /// Renames the selected entry in the group the file holds it in, in one write.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <see cref="Vault.Relocate"/> validates the whole target before it mutates anything, so a refusal leaves the
-    /// open vault exactly as it was.
-    /// </para>
-    /// <para>
-    /// The title goes through <see cref="EntryNameSanitizer"/> first, as the add form does, so a
-    /// name that does not render as what it is never reaches the vault. The rejected text is not
-    /// echoed back, for the reason given there.
-    /// </para>
-    /// </remarks>
-    private void ConfirmOrganize()
-    {
-        if (Selected is not { } row)
-        {
-            return;
-        }
-
-        if (HasOrganizeTitleProblem)
-        {
-            return;
-        }
-
-        Organize(row, TargetOf(row));
-    }
-
-    /// <summary>The item's new name in its own group: a title the person left as it opened stays as a merge since has made it.</summary>
-    private EntryName TargetOf(EntryRow row)
-    {
-        var title = DraftTitle.Trim();
-        VaultEntry? now;
-
-        try
-        {
-            now = _session.Unlocked?.Find(row.Name);
-        }
-        catch (VaultException)
-        {
-            now = null;
-        }
-
-        return new EntryName(
-            now?.GroupPath ?? row.GroupPath,
-            now is not null && string.Equals(title, row.Title, StringComparison.Ordinal) ? now.Title : title);
-    }
-
     /// <summary>Whether no form or draft on this screen would be left behind by a drag taking an item or a file to its item.</summary>
-    internal bool HoldsNoForm => UnsavedDraft is null && !IsAdding && !IsOrganizing && Detail is not { IsEditing: true };
+    internal bool HoldsNoForm => UnsavedDraft is null && !IsAdding && Detail is not { IsEditing: true };
 
-    private bool Organize(EntryRow row, EntryName target)
-    {
-        var write = _session.Write(
-            vault => (Outcome: vault.Relocate(row.Name, target, out var relocated), Moved: relocated),
-            relocation => relocation.Outcome is OrganizeOutcome.Renamed or OrganizeOutcome.Moved or OrganizeOutcome.RenamedAndMoved);
-
-        if (write.Problem("make your change again") is { } problem)
-        {
-            Error = problem;
-            return false;
-        }
-
-        if (write.Outcome == WriteOutcome.NothingToSave)
-        {
-            Error = Refusal(write.Value.Outcome, target);
-            return false;
-        }
-
-        var moved = write.Value.Moved!;
-
-        CloseOrganize();
-
-        // Renaming one of a pair leaves a name core will not give a second item, so that change has no way back to offer.
-        Offer(
-            _session.Unlocked?.RelocationRefusal(moved, row.Name) is null
-                ? new Undoable(
-                    vault => vault.Relocate(moved, row.Name, out _) is OrganizeOutcome.Renamed or OrganizeOutcome.Moved or OrganizeOutcome.RenamedAndMoved,
-                    () => FollowRelocated(row.Name))
-                : null,
-            Did(moved));
-        FollowRelocated(moved);
-        return true;
-    }
-
-    private void FollowRelocated(EntryName moved)
+    /// <summary>Follows an item an edit gave another title.</summary>
+    private void FollowRenamed(EntryName moved)
     {
         // Held in the result even when its new name no longer answers the query that found it, so
         // the entry does not vanish from under somebody at the moment they renamed it.
@@ -1405,7 +1250,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         Notice = null;
         NewItem = null;
         IsConfirmingDelete = false;
-        IsOrganizing = false;
     }
 
     /// <summary>
@@ -1469,9 +1313,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         return $"{made} The copy leaves out {which}, because a project takes one item for each variable. Tag the copy to put it in another environment.";
     }
 
-    /// <summary>What the app says a rename did.</summary>
-    private static string Did(EntryName renamed) => $"Renamed to {EntryNameSanitizer.Sanitize(renamed.Title).Text}.";
-
     /// <summary>
     /// What the app says when core refused an entry a new name.
     /// </summary>
@@ -1480,7 +1321,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// for its own reason rather than a second copy of it being written here, which is the move
     /// <see cref="ConfirmAdd"/> makes with the sanitizer.
     /// </remarks>
-    private static string Refusal(OrganizeOutcome outcome, EntryName target)
+    internal static string Refusal(OrganizeOutcome outcome, EntryName target)
     {
         switch (outcome)
         {

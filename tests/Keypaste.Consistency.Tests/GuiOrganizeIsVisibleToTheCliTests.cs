@@ -28,7 +28,7 @@ public sealed class GuiOrganizeIsVisibleToTheCliTests
 {
     /// <summary>
     /// An entry the app renamed is where <c>keypaste get</c> looks for it, in the group the file held it in,
-    /// with its history.
+    /// with its history and the revision the rename made.
     /// </summary>
     [Fact]
     public void An_entry_renamed_in_the_gui_is_read_by_keypaste_get_in_its_own_group()
@@ -43,9 +43,9 @@ public sealed class GuiOrganizeIsVisibleToTheCliTests
             var entries = screen.Model;
 
             entries.Selected = entries.Rows.Single(row => row.Title == "database");
-            entries.OrganizeCommand.Execute(null);
-            entries.DraftTitle = "database-old";
-            entries.ConfirmOrganizeCommand.Execute(null);
+            entries.Detail!.EditCommand.Execute(null);
+            entries.Detail.DraftTitle = "database-old";
+            entries.Detail.SaveCommand.Execute(null);
 
             Assert.Null(entries.Error);
         }
@@ -56,7 +56,7 @@ public sealed class GuiOrganizeIsVisibleToTheCliTests
 
         using var reopened = ClaimedVault.Open(fixture.VaultPath, VaultFixture.Master);
         Assert.Equal(
-            new[] { "pg-secret" },
+            new[] { "pg-second", "pg-secret" },
             reopened.ReadHistory(new EntryName("servers", "database-old"))!.Select(revision => revision.Fields.Password));
     }
 

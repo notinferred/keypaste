@@ -94,15 +94,15 @@ public sealed class EnvThroughSessionTests : IDisposable
         {
             entries.Selected = entries.Rows.Single(row => row.Name == ProjectVariables.Home("dev"));
             var detail = entries.Detail!;
-            detail.Fields.Single(field => field.Name == "TOKEN").ReplaceCommand.Press();
+            detail.EditCommand.Press();
 
             foreach (var c in "v2")
             {
-                detail.ReplacementFieldValue.Type(c);
+                detail.EditedFields.Single(field => field.OpenedName == "TOKEN").Value.Type(c);
             }
 
-            detail.ConfirmReplaceFieldCommand.Press();
-            Assert.False(detail.IsReplacingField, entries.Error);
+            detail.SaveCommand.Press();
+            Assert.False(detail.IsEditing, entries.Error);
         }
 
         var resolved = await _session.Environments.ResolveAsync("dev", null, Cancel);

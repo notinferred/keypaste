@@ -354,9 +354,9 @@ public sealed class CurrentStateTests : IDisposable
     private static void Rename(EntriesViewModel entries, string path, string title)
     {
         entries.Selected = entries.Rows.Single(candidate => candidate.Path == path);
-        entries.OrganizeCommand.Press();
-        entries.DraftTitle = title;
-        entries.ConfirmOrganizeCommand.Press();
+        entries.Detail!.EditCommand.Press();
+        entries.Detail.DraftTitle = title;
+        entries.Detail.SaveCommand.Press();
     }
 
     /// <summary>An agent attached to the app's session over its real endpoint.</summary>
