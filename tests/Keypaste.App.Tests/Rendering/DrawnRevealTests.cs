@@ -54,16 +54,21 @@ public sealed class DrawnRevealTests
         ToolTip.SetServiceEnabled(cell, false);
         ToolTip.SetServiceEnabled(toggle, false);
 
-        // At rest with focus on the toggle and the pointer already over it, so the only difference the click
-        // can make is the click: both change IsPointerOver or focus on every ancestor.
+        // At rest with focus on the toggle and the pointer already over a Reveal button, so the only difference the click
+        // can make is the click: both change IsPointerOver or focus on every ancestor. A row the pointer shows by resting
+        // on it is left unpointed, and Space is its toggle.
         toggle.Focus();
-        shell.Hover(toggle);
+        if (toggle is RevealButton)
+        {
+            shell.Hover(toggle);
+        }
+
         var atRest = shell.Frame();
         var surfaceAtRest = AutomationSurface.OutsideTheToggles(shell.Window);
         Assert.True(atRest.Shows(dots, style, atRest.Of(cell, shell.Window)), "the cell's dots are not drawn at rest");
         AssertNoSecretIn(atRest, style);
 
-        shell.Tap(toggle);
+        shell.Toggle(toggle);
         var shown = shell.Frame();
         var surfaceWhileShown = AutomationSurface.OutsideTheToggles(shell.Window);
         Assert.True(shown.Shows(value, style, shown.Of(cell, shell.Window)), "the revealed value is not drawn in its cell");
@@ -77,7 +82,7 @@ public sealed class DrawnRevealTests
         Assert.Equal(surfaceAtRest, surfaceWhileShown);
         AssertNoSecretExposed(shell);
 
-        shell.Tap(toggle);
+        shell.Toggle(toggle);
         var hidden = shell.Frame();
         Assert.True(hidden.Shows(dots, style, hidden.Of(cell, shell.Window)), "the dots are not drawn after the second click");
         AssertNoSecretIn(hidden, style);
@@ -93,7 +98,7 @@ public sealed class DrawnRevealTests
         var (cell, value) = shell.Open(surface);
         var style = TextStyle.Of(cell);
 
-        shell.Tap(shell.ToggleOf(cell));
+        shell.Toggle(shell.ToggleOf(cell));
         var shown = shell.Frame();
         Assert.True(shown.Shows(value, style, shown.Everywhere), "the value is not drawn before the lock");
 
@@ -133,7 +138,10 @@ public sealed class DrawnRevealTests
         AssertNoSecretExposed(shell);
     });
 
-    /// <summary>A stray click must not put a secret on the screen: a value is revealed by its button alone.</summary>
+    /// <summary>
+    /// A stray click must not leave a secret on the screen: a value is revealed by its button, or while the pointer rests on its row,
+    /// and a click there copies without keeping it shown once the pointer moves on.
+    /// </summary>
     [Theory]
     [MemberData(nameof(Surfaces))]
     public Task A_click_on_a_masked_cell_leaves_it_masked(string surface) => HeadlessSession.On(() =>
@@ -144,6 +152,8 @@ public sealed class DrawnRevealTests
         var style = TextStyle.Of(cell);
 
         shell.Tap(cell);
+        WindowInput.Leave(shell.Window);
+        RenderedShell.Drain();
 
         var frame = shell.Frame();
         Assert.False(cell.IsRevealed);
@@ -242,11 +252,11 @@ public sealed class DrawnRevealTests
         Assert.True(shell.Window.GetVisualDescendants().OfType<ListDetail>().Single().ShowsBack, "the detail does not stand in the list's place");
         ToolTip.SetServiceEnabled(toggle, false);
 
-        shell.Tap(toggle);
+        shell.Toggle(toggle);
         var shown = shell.Frame();
         Assert.True(shown.Shows(value, style, shown.Of(cell, shell.Window)), "the revealed value is not drawn in its cell");
 
-        shell.Tap(toggle);
+        shell.Toggle(toggle);
         var hidden = shell.Frame();
         Assert.False(hidden.Shows(value, style, hidden.Everywhere), "the value is still drawn after the second click");
     });

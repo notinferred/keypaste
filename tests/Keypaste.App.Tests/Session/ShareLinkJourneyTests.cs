@@ -369,11 +369,11 @@ public sealed class ShareLinkJourneyTests : IDisposable
         window.Close();
     });
 
-    /// <summary>A received field reads as an item's does: label, its Reveal, then the value at the row's end, mirrored right to left.</summary>
+    /// <summary>A received field reads as an item's does: its label, then its value at the row's end with nothing between, mirrored right to left; a protected one shows while the pointer rests on it.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public Task A_received_fields_label_comes_first_then_its_reveal_then_its_value_at_the_rows_end(bool rightToLeft) => HeadlessSession.On(async () =>
+    public Task A_received_fields_label_comes_first_then_its_value_at_the_rows_end(bool rightToLeft) => HeadlessSession.On(async () =>
     {
         using var mirrored = rightToLeft ? PseudoLocale.RightToLeft() : null;
         var (shell, window) = Open();
@@ -410,11 +410,20 @@ public sealed class ShareLinkJourneyTests : IDisposable
                 after = Behind(action);
             }
 
-            Assert.True(after <= Ahead(value) + 0.5, $"{row.Label}'s value at {value} starts before its label and Reveal end");
+            Assert.Empty(actions);
+            Assert.True(after <= Ahead(value) + 0.5, $"{row.Label}'s value at {value} starts before its label ends");
             Assert.Equal(rightToLeft ? columns.Left : columns.Right, rightToLeft ? value.Left : value.Right, 0.5);
         }
 
-        Assert.Equal([false, true, true], rows.Select(row => row.GetVisualDescendants().OfType<RevealButton>().Any(reveal => reveal.IsEffectivelyVisible)));
+        Assert.Equal([false, true, true], rows.Select(row => row.GetVisualDescendants().OfType<PressToCopy>().Single().RevealsOnHover));
+
+        // A protected value shows while the pointer rests on its row, and goes when the pointer does.
+        var secret = rows[1].GetVisualDescendants().OfType<RevealedValue>().Single(cell => cell.IsEffectivelyVisible);
+        window.Activate();
+        WindowInput.Hover(window, rows[1].GetVisualDescendants().OfType<PressToCopy>().Single());
+        Assert.True(secret.IsRevealed, "the pointer resting on a protected row shows nothing");
+        WindowInput.Leave(window);
+        Assert.False(secret.IsRevealed);
         window.Close();
     });
 

@@ -111,7 +111,7 @@
             </StackPanel>
           </StackPanel>
 
-          <!-- Once open: the title, the fields as grouped rows read as an item's are, each copied by a press, a protected one masked until revealed. -->
+          <!-- Once open: the title, the fields as grouped rows read as an item's are, each copied by a press, a protected one masked until the pointer rests on it. -->
           <StackPanel Spacing="12" IsVisible="{Binding IsOpened}">
             <StackPanel Spacing="2">
               <TextBlock x:Name="ReceivedTitle" Classes="row-title" TextTrimming="CharacterEllipsis" Text="{Binding SharedTitle}" />
@@ -125,14 +125,17 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:ReceivedFieldRow">
-                    <ctl:FieldRow ActionsFirst="True" Label="{Binding Label}">
+                    <!-- As an item's row reads: the label, then the value at the row's end; a click copies it, and a protected one shows while the pointer rests on it or Space shows it. -->
+                    <ctl:FieldRow Classes="item-field" ActionsFirst="True" Label="{Binding Label}">
                       <ctl:PressToCopy x:Name="CopyReceived"
+                                       Classes="quiet"
+                                       RevealsOnHover="{Binding IsProtected}"
                                        Command="{Binding CopyCommand}"
                                        SelectionLabel="{Binding Label}"
                                        ToolTip.Tip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}"
                                        AutomationProperties.Name="{Binding Label, StringFormat={x:Static res:Strings.CopyValue}}">
                         <Panel>
-                          <SelectableTextBlock Classes="size-13" Focusable="True" TextWrapping="Wrap" IsVisible="{Binding !IsProtected}" Text="{Binding Shown}" />
+                          <SelectableTextBlock Classes="value" Focusable="True" TextWrapping="Wrap" IsVisible="{Binding !IsProtected}" Text="{Binding Shown}" />
                           <ctl:RevealedValue x:Name="ReceivedSecret"
                                              IsVisible="{Binding IsProtected}"
                                              Source="{Binding}"
@@ -143,13 +146,9 @@
                                              WrapsShownValue="True"
                                              HorizontalAlignment="Left"
                                              VerticalAlignment="Center"
-                                             ClipToBounds="True"
-                                             Foreground="{DynamicResource KpTextPrimary}" />
+                                             ClipToBounds="True" />
                         </Panel>
                       </ctl:PressToCopy>
-                      <ctl:FieldRow.Actions>
-                        <ctl:RevealButton Classes="ghost icon sm" IsVisible="{Binding IsProtected}" Target="{Binding #ReceivedSecret}" Subject="{Binding Label}" />
-                      </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>

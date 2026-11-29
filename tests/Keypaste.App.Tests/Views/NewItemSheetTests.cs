@@ -129,18 +129,11 @@ public sealed class NewItemSheetTests
     {
         using var shell = new RenderedShell("keypaste-new-item-rows-");
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        items.Selected = items.Rows.Single(row => row.Title == "github");
-        RenderedShell.Drain();
-        items.Detail!.EditCommand.Execute(null);
-        RenderedShell.Drain();
-        var editing = shell.Named<UsernameBox>("DraftUsername").Bounds.Height;
-        items.Detail.CancelCommand.Execute(null);
-        RenderedShell.Drain();
 
+        // New item keeps its outlined boxes; Edit's rows are borderless as Passwords edits (founder, 2026-11-29), so their heights no longer match.
         items.BeginAddCommand.Execute(null);
         RenderedShell.Drain();
 
-        Assert.Equal(editing, shell.Named<UsernameBox>("NewEntryUsername").Bounds.Height);
         Assert.Same(shell.Named<TextBox>("NewItemTitle"), shell.Window.FocusManager?.GetFocusedElement());
         Assert.Equal(Strings.Save, shell.Named<Button>("CreateItem").Content);
         Assert.True(shell.Named<StackPanel>("FillsInBrowserNote").IsEffectivelyVisible);

@@ -258,12 +258,32 @@ internal sealed class RenderedShell : IDisposable
     /// <summary>A click on the window at the centre of <paramref name="control"/>, hit-tested by the platform.</summary>
     internal void Tap(Visual control) => WindowInput.Tap(Window, control);
 
-    /// <summary>The button that reveals <paramref name="cell"/>, which every cell has; failing here means a value cannot be reached.</summary>
-    internal RevealButton ToggleOf(RevealedValue cell)
+    /// <summary>
+    /// What shows and hides <paramref name="cell"/> on purpose, which every cell has: its Reveal button, or the row holding it where the
+    /// pointer resting on it shows it and Space shows or hides it. Failing here means a value cannot be reached.
+    /// </summary>
+    internal Control ToggleOf(RevealedValue cell)
     {
         var toggles = Window.GetVisualDescendants().OfType<RevealButton>()
-            .Where(toggle => ReferenceEquals(toggle.Target, cell) || (toggle.Target is null && ReferenceEquals(toggle.TargetSource, cell.Source)));
+            .Where(toggle => ReferenceEquals(toggle.Target, cell) || (toggle.Target is null && ReferenceEquals(toggle.TargetSource, cell.Source)))
+            .Cast<Control>()
+            .Concat(cell.GetVisualAncestors().OfType<PressToCopy>().Where(row => row.RevealsOnHover).Take(1));
         return Assert.Single(toggles);
+    }
+
+    /// <summary>Shows or hides a cell from what <see cref="ToggleOf"/> gave: a click on a Reveal button, or Space on the row that holds the cell.</summary>
+    internal void Toggle(Control toggle)
+    {
+        if (toggle is PressToCopy row)
+        {
+            row.Focus(NavigationMethod.Tab);
+            Window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+            Window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+            Drain();
+            return;
+        }
+
+        Tap(toggle);
     }
 
     internal void PressLock()

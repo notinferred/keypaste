@@ -56,6 +56,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private List<string> _editRemovedFields = [];
 
     private string? _uuid;
+    private RecommendationsViewModel? _securityCheck;
 
     internal EntryDetailViewModel(
         AppVaultSession session,
@@ -1110,6 +1111,41 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     {
     }
 
+    /// <summary>What Security's last check says of this item's password, or null while it has said nothing, as for an item with no password.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSecurity))]
+    internal partial ItemSecurity? Security { get; private set; }
+
+    internal bool HasSecurity => Security is not null;
+
+    /// <summary>Reads <see cref="Security"/> from <paramref name="check"/>, the item's vault's, and again whenever its findings move on.</summary>
+    internal void FollowSecurity(RecommendationsViewModel? check)
+    {
+        if (_securityCheck is not null)
+        {
+            _securityCheck.PropertyChanged -= OnSecurityCheckChanged;
+        }
+
+        _securityCheck = check;
+
+        if (check is not null)
+        {
+            check.PropertyChanged += OnSecurityCheckChanged;
+        }
+
+        ReadSecurity();
+    }
+
+    private void OnSecurityCheckChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(RecommendationsViewModel.Passwords))
+        {
+            ReadSecurity();
+        }
+    }
+
+    private void ReadSecurity() => Security = HasPassword ? _securityCheck?.SecurityOf(_uuid) : null;
+
     /// <summary>
     /// Lets go of everything read out of the vault.
     /// </summary>
@@ -1129,6 +1165,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// </remarks>
     public void Dispose()
     {
+        FollowSecurity(null);
         CloseGenerator();
         FormClosed = null;
         _editOpenedWith = (string.Empty, string.Empty, string.Empty, string.Empty);

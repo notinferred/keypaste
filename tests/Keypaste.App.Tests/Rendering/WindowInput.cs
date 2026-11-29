@@ -57,6 +57,16 @@ internal static class WindowInput
         Release(window, control);
     }
 
+    /// <summary>A ⌘-click, or a Ctrl-click off macOS, at the centre of <paramref name="control"/>, as a person opens a link in the background.</summary>
+    internal static void CommandTap(TopLevel window, Visual control)
+    {
+        var command = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+        DrawnFrame.Capture(window);
+        window.MouseDown(Centre(window, control), MouseButton.Left, command);
+        window.MouseUp(Centre(window, control), MouseButton.Left, command);
+        Drain();
+    }
+
     /// <summary>What the platform does when the window stops being the one in front.</summary>
     internal static void Deactivate(Window window)
     {

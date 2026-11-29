@@ -1036,7 +1036,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         IReadOnlyList<AppVaultSession> others = _allAccounts ? [.. unlocked.Where(vault => vault != home).Select(vault => vault.Session)] : [];
         var inView = ReferenceEquals(home.Session, _session);
         _contentSpansVaults = _allAccounts;
-        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { AskDiscard = AskDiscard, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), PaneLabels = Tables.ItemLabels, ShowActivity = () => Current = Destinations.Of(DestinationKind.Log), Place = _place, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), SaveInPlaces = () => [.. Account.Vaults.Select(vault => new SaveInChoice(vault.Session, Account.Title, vault.Title))] };
+        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { AskDiscard = AskDiscard, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, PaneLabels = Tables.ItemLabels, ShowActivity = () => Current = Destinations.Of(DestinationKind.Log), Place = _place, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), SaveInPlaces = () => [.. Account.Vaults.Select(vault => new SaveInChoice(vault.Session, Account.Title, vault.Title))] };
 
         entries.ClearSearchBox = () => Search = string.Empty;
 
@@ -1201,9 +1201,10 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     internal bool HasGeneratorDialog => GeneratorDialog is not null;
 
-    /// <summary>Whether New item or a form's generator covers the window as a sheet, which the menus wait behind as they do behind a dialog.</summary>
+    /// <summary>Whether New item, Edit or a form's generator covers the window as a sheet, which the menus wait behind as they do behind a dialog.</summary>
     internal bool HasSheet =>
         EntriesInView is { IsAdding: true }
+        || EntriesInView?.Detail is { IsEditing: true }
         || EntriesInView?.NewItem?.GeneratorPanel is not null
         || EntriesInView?.Detail?.GeneratorPanel is not null
         || ProjectsInView?.OpenProject?.GeneratorPanel is not null;

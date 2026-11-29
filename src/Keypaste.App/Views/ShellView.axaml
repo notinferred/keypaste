@@ -481,6 +481,9 @@
     <!-- New item, from the list's add, the File menu, its chord or a generator, as a sheet over the window. -->
     <views:NewItemSheet DataContext="{Binding EntriesInView}" />
 
+    <!-- Edit, from the open item's Edit, the Item menu or its Generate, as a sheet over the window. -->
+    <views:EditItemSheet DataContext="{Binding EntriesInView}" />
+
     <!-- The one generator's sheet: on its own, or opened from a field of New item, the open item or a project. -->
     <!-- Its DataContext is its own choice of the four, so each reads the shell's. -->
     <views:GeneratePasswordView>

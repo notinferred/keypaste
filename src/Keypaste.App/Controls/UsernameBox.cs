@@ -17,10 +17,15 @@ namespace Keypaste.App.Controls;
 /// A username box that completes its best match in grey inside the field as it is typed: Tab accepts the completion, Down lists every match
 /// in the box's own list, and Escape dismisses the completion or the list. The matches are <see cref="Suggestions"/>, usernames only.
 /// </summary>
+/// <remarks>With <see cref="ListsAsTyped"/>, as in Edit, whose value keeps to its row's end, the matches show in the list under the box as one types instead, since a grey completion follows the caret only in text that starts at the left.</remarks>
 internal sealed class UsernameBox : AutoCompleteBox
 {
     public static readonly StyledProperty<IReadOnlyList<string>?> SuggestionsProperty =
         AvaloniaProperty.Register<UsernameBox, IReadOnlyList<string>?>(nameof(Suggestions));
+
+    /// <summary>Whether the matches show in the box's list as one types, in place of the grey completion inside the field.</summary>
+    public static readonly StyledProperty<bool> ListsAsTypedProperty =
+        AvaloniaProperty.Register<UsernameBox, bool>(nameof(ListsAsTyped));
 
     private readonly TextBlock _completion = new() { IsHitTestVisible = false };
     private TextBox? _field;
@@ -41,6 +46,12 @@ internal sealed class UsernameBox : AutoCompleteBox
     {
         get => GetValue(SuggestionsProperty);
         set => SetValue(SuggestionsProperty, value);
+    }
+
+    public bool ListsAsTyped
+    {
+        get => GetValue(ListsAsTypedProperty);
+        set => SetValue(ListsAsTypedProperty, value);
     }
 
     /// <summary>The grey rest of the best match, drawn after what is typed, or null while nothing completes it.</summary>
@@ -94,7 +105,7 @@ internal sealed class UsernameBox : AutoCompleteBox
             _dismissed = false;
             ShowCompletion();
         }
-        else if (change.Property == SuggestionsProperty || change.Property == IsKeyboardFocusWithinProperty || change.Property == IsDropDownOpenProperty)
+        else if (change.Property == SuggestionsProperty || change.Property == ListsAsTypedProperty || change.Property == IsKeyboardFocusWithinProperty || change.Property == IsDropDownOpenProperty)
         {
             ShowCompletion();
         }
@@ -104,7 +115,7 @@ internal sealed class UsernameBox : AutoCompleteBox
     {
         var typed = Text ?? string.Empty;
 
-        if (!IsKeyboardFocusWithin || IsDropDownOpen || Completion is not { } match)
+        if (ListsAsTyped || !IsKeyboardFocusWithin || IsDropDownOpen || Completion is not { } match)
         {
             _completion.IsVisible = false;
             return;
@@ -117,7 +128,7 @@ internal sealed class UsernameBox : AutoCompleteBox
     }
 
     // Typing completes in the field; only Down lists the matches.
-    private void OnDropDownOpening(object? sender, CancelEventArgs e) => e.Cancel = !_listAsked;
+    private void OnDropDownOpening(object? sender, CancelEventArgs e) => e.Cancel = !_listAsked && !ListsAsTyped;
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {

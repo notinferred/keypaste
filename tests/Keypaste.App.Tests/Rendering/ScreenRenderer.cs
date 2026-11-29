@@ -4,7 +4,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
@@ -1110,10 +1109,14 @@ public sealed class ScreenRenderer
 
         entries.Selected = entries.Rows.First(row => row.Name == _apiHome);
         Save(window, output, "11-secrets-home-entry");
-        var fieldMenu = window.GetVisualDescendants().OfType<Button>().First(button => button.Name == "FieldMenu" && button.IsEffectivelyVisible);
-        fieldMenu.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var field = window.GetVisualDescendants().OfType<PressToCopy>().First(value => value.Name == "CopyFieldValue" && value.IsEffectivelyVisible);
+        var fieldValue = field.GetVisualDescendants().OfType<RevealedValue>().Single();
+        fieldValue.BeginReveal();
+        Save(window, output, "11b-secrets-field-revealed");
+        fieldValue.EndReveal();
+        field.RaiseEvent(new ContextRequestedEventArgs());
         Save(window, output, "11a-secrets-field-menu");
-        var opened = (MenuFlyout)FlyoutBase.GetAttachedFlyout(fieldMenu)!;
+        var opened = (MenuFlyout)FlyoutBase.GetAttachedFlyout(field)!;
         Save(TopLevel.GetTopLevel(opened.Items.OfType<MenuItem>().First())!, output, "11a-secrets-field-menu-popup");
         opened.Hide();
         WindowInput.Drain();

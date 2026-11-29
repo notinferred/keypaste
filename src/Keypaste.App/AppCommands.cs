@@ -124,6 +124,7 @@ internal sealed class AppCommands
     private readonly AppCommand _delete;
     private readonly AppCommand _sidebar;
     private readonly IReadOnlyList<AppMenuEntry> _itemMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _paneMenu;
     private readonly IReadOnlyList<AppMenuEntry> _trashMenu;
     private readonly IReadOnlyList<AppMenuEntry> _revisionMenu;
     private readonly IReadOnlyList<AppMenuEntry> _projectMenu;
@@ -397,6 +398,8 @@ internal sealed class AppCommands
         var deleteReport = Routed(Strings.DeleteReport, () => Unmodal()?.Content is DiagnosticsViewModel ? Target<CrashReportRow>() : null, report => report.AskDeleteCommand);
 
         _itemMenu = [copyUsername, copyPassword, copyTotp, copyUrl, copyReference, openUrl, _line, favorite, editFields, changeKind, duplicate, share, rotate, generatePassword, addTotp, replaceTotp, removeTotp, history, _line, _delete];
+        // The open item's own context menu, from anywhere in its pane outside a row with its own: what its rows' clicks do, and the website's Open.
+        _paneMenu = [copyUsername, copyPassword, copyTotp, copyUrl, openUrl, _line, editFields, favorite, share];
         _trashMenu = [restore, _line, purge, emptyTrash];
         _revisionMenu = [copyRevision, restoreRevision];
         _projectMenu = [openProject, _line, addKey, addStage, addItem, _line, runInTerminal, openTerminal, copyRunCommand, exportReferences];
@@ -675,7 +678,7 @@ internal sealed class AppCommands
 
     /// <summary>Whether <paramref name="row"/> is a kind of row that has a context menu.</summary>
     internal static bool HasContextMenu(object? row) =>
-        row is EntryRow or TrashRow or EntryRevisionRow or ProjectRow or VaultRow or AgentRow or EntryFieldRow or EntryAttachmentRow
+        row is EntryRow or EntryDetailViewModel or TrashRow or EntryRevisionRow or ProjectRow or VaultRow or AgentRow or EntryFieldRow or EntryAttachmentRow
             or EnvKeyRow or EnvVariableRow or EnvMemberRow or ScopedTokenRow or SharingRow or CrashReportRow
             or EntryTagChip or RecommendationRow or LostTagRow or PasswordRow or ReminderRow or PairingItem or BrowserHostRow;
 
@@ -694,6 +697,8 @@ internal sealed class AppCommands
             case EntryRow entry when Items() is { } items:
                 items.Selected = entry;
                 return _itemMenu;
+            case EntryDetailViewModel detail when ReferenceEquals(Pane(), detail):
+                return _paneMenu;
             case TrashRow deleted when Trash() is { } trash:
                 trash.Selected = deleted;
                 return _trashMenu;

@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -11,7 +10,7 @@ using Xunit;
 
 namespace Keypaste.App.Tests.Views;
 
-/// <summary>The item pane's tag box offers the vault's project tags as one is typed, and one is chosen with the keyboard alone.</summary>
+/// <summary>Edit's tag box offers the vault's project tags as one is typed, and one is chosen with the keyboard alone.</summary>
 public sealed class EntryTagSuggestionsKeyboardTests
 {
     [Fact]
@@ -25,10 +24,10 @@ public sealed class EntryTagSuggestionsKeyboardTests
             entries.Selected = entries.Rows.Single(row => row.Title == "github");
             RenderedShell.Drain();
 
-            shell.Named<ToggleButton>("AddTagToggle").Focus(NavigationMethod.Tab);
-            Press(shell, PhysicalKey.Space);
+            entries.Detail!.EditCommand.Press();
+            RenderedShell.Drain();
 
-            var box = shell.Named<AutoCompleteBox>("NewTag");
+            var box = shell.Named<AutoCompleteBox>("EditTag");
             box.GetVisualDescendants().OfType<TextBox>().First().Focus(NavigationMethod.Tab);
             RenderedShell.Drain();
 
@@ -42,7 +41,7 @@ public sealed class EntryTagSuggestionsKeyboardTests
 
             Assert.False(box.IsDropDownOpen);
             Assert.Equal("env:billing:prod", entries.Detail!.DraftTag);
-            Assert.Empty(entries.Detail.Tags);
+            Assert.Empty(entries.Detail.DraftTags);
         });
 
     private static void Press(RenderedShell shell, PhysicalKey key)

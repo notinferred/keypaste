@@ -54,6 +54,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     private IReadOnlyList<NoteKeyFinding> _noteKeys = [];
     private IReadOnlyList<LostProjectTag> _lost = [];
     private IReadOnlyList<PasswordFinding> _weakReusedExpired = [];
+    private IReadOnlySet<string> _strong = new HashSet<string>(StringComparer.Ordinal);
     private IReadOnlyList<ItemReminder> _reminders = [];
     private int _expiryDays;
     private SameNameTells? _tells;
@@ -388,6 +389,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             _noteKeys = [];
             _lost = [];
             _weakReusedExpired = [];
+            _strong = new HashSet<string>(StringComparer.Ordinal);
             _reminders = [];
             _tells = null;
             _marks = new Dictionary<string, ItemMark>(StringComparer.Ordinal);
@@ -431,10 +433,12 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         try
         {
             var entries = vault.ReadEntries();
+            var passwords = PasswordHealthCheck.Check(vault, now);
             return new Findings(
                 check.Scan(vault),
                 LostProjectTagCheck.Scan(vault),
-                PasswordHealthCheck.Scan(vault, now),
+                passwords.Findings,
+                passwords.StrongUuids,
                 ItemReminderCheck.Scan(vault, now, expiryDays),
                 SameNameTells.Of(entries),
                 MarksOf(vault, entries),
@@ -463,6 +467,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         _noteKeys = found.NoteKeys;
         _lost = found.Lost;
         _weakReusedExpired = found.Passwords;
+        _strong = found.Strong;
         _reminders = found.Reminders;
         _tells = found.Tells;
         _marks = found.Marks;
@@ -538,6 +543,23 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             .OrderBy(row => row.IsDismissed)
             .ThenBy(row => row.Finding.When ?? DateTimeOffset.MaxValue)
             .ThenBy(row => row.Entry, StringComparer.Ordinal)];
+    }
+
+    /// <summary>What the last check found about one item's password, by its UUID as hex: its problems not dismissed, or that it is strong, or null when it found neither.</summary>
+    /// <remarks>Read from the check already made, so opening an item reads no password; <see cref="Passwords"/> changing says it may have moved on.</remarks>
+    internal ItemSecurity? SecurityOf(string? uuid)
+    {
+        if (uuid is null || _disposed)
+        {
+            return null;
+        }
+
+        if (Passwords.Where(row => row.Finding.EntryUuid == uuid && !row.IsDismissed).ToList() is { Count: > 0 } problems)
+        {
+            return new ItemSecurity(problems);
+        }
+
+        return _strong.Contains(uuid) ? new ItemSecurity([]) : null;
     }
 
     /// <summary>Shows what putting a lost tag back does, before it is written.</summary>
@@ -1002,6 +1024,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         IReadOnlyList<NoteKeyFinding> NoteKeys,
         IReadOnlyList<LostProjectTag> Lost,
         IReadOnlyList<PasswordFinding> Passwords,
+        IReadOnlySet<string> Strong,
         IReadOnlyList<ItemReminder> Reminders,
         SameNameTells Tells,
         IReadOnlyDictionary<string, ItemMark> Marks,

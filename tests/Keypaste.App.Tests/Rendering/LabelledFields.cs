@@ -34,12 +34,14 @@ internal static class LabelledFields
     }
 
     // The search field names itself by its icon and its one word and a title's picker is its heading; a mapping row's field takes its column's head; the box inside an AutoCompleteBox is that box's own.
+    // A custom field's row in Edit is named by the name typed at its start, as Passwords' rows read, so its name and value are the row's own label (founder, 2026-11-29).
     private static bool AsksForAValue(Control control) =>
         control is TextBox or MaskedInput or AutoCompleteBox or ComboBox or NumericUpDown or CalendarDatePicker
         && !control.Classes.Contains("search")
         && !control.Classes.Contains("title")
         && control.TemplatedParent is not (AutoCompleteBox or NumericUpDown or CalendarDatePicker or ComboBox)
-        && !control.GetVisualAncestors().OfType<Border>().Any(row => row.Classes.Contains("map-row"));
+        && !control.GetVisualAncestors().OfType<Border>().Any(row => row.Classes.Contains("map-row"))
+        && control.FindAncestorOfType<FieldRow>()?.Classes.Contains("named") != true;
 
     // A grouped row's label over its content labels all of it, as a narrow tag row's does its box under its chips.
     private static bool IsAbove(TextBlock label, Control control, Rect field, TopLevel window)

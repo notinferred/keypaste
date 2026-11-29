@@ -384,8 +384,8 @@ public sealed class SecretFieldAutomationTests
         internal EntriesScreen()
         {
             Model = new EntriesViewModel(Session, Countdown);
-            // New item is a sheet the shell draws over the window, so the screen draws it over Items as the shell does.
-            Show(new Panel { Children = { new EntriesView { DataContext = Model }, new NewItemSheet { DataContext = Model } } });
+            // New item and Edit are sheets the shell draws over the window, so the screen draws them over Items as the shell does.
+            Show(new Panel { Children = { new EntriesView { DataContext = Model }, new NewItemSheet { DataContext = Model }, new EditItemSheet { DataContext = Model } } });
         }
 
         internal EntriesViewModel Model { get; }

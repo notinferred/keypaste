@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -45,15 +44,17 @@ public sealed class ReturnPressesThePrimaryTests
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
         RenderedShell.Drain();
-        shell.Named<ToggleButton>("AddTagToggle").IsChecked = true;
+        entries.Detail!.EditCommand.Press();
         RenderedShell.Drain();
-        shell.Named<AutoCompleteBox>("NewTag").GetVisualDescendants().OfType<TextBox>().First().Focus(NavigationMethod.Tab);
+        shell.Named<AutoCompleteBox>("EditTag").GetVisualDescendants().OfType<TextBox>().First().Focus(NavigationMethod.Tab);
         RenderedShell.Drain();
         WindowInput.Type(shell.Window, "work");
 
         Press(shell, PhysicalKey.Enter);
 
-        Assert.Contains("work", entries.Detail!.Tags.Select(chip => chip.Tag));
+        // The tag box's Return is its own Add tag, so Edit stays open for Save to write it.
+        Assert.Contains("work", entries.Detail!.DraftTags.Select(chip => chip.Tag));
+        Assert.True(entries.Detail.IsEditing);
     });
 
     private static void Press(RenderedShell shell, PhysicalKey key)

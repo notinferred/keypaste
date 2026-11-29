@@ -147,9 +147,12 @@ public sealed class AccessibleDriveTests
     private static IEnumerable<AutomationPeer> Subtree(AutomationPeer peer) => [peer, .. peer.GetChildren().SelectMany(Subtree)];
 
     /// <summary>The first field after the label, among the label's siblings and what they hold.</summary>
+    /// <remarks>The last such label in the tree is the one drawn on top, as Edit's sheet draws its rows over the item they edit.</remarks>
     private static IValueProvider After(RenderedShell shell, string label)
     {
-        var text = Find(shell, label, AutomationControlType.Text);
+        RenderedShell.Drain();
+        var text = Visible(ControlAutomationPeer.CreatePeerForElement(shell.Window)).LastOrDefault(peer => peer.GetName() == label && peer.GetAutomationControlType() == AutomationControlType.Text)
+            ?? throw new Xunit.Sdk.XunitException($"nothing visible is a Text named '{label}'");
         var siblings = text.GetParent()!.GetChildren();
         var field = siblings.Skip(siblings.ToList().IndexOf(text) + 1)
             .SelectMany(Subtree)

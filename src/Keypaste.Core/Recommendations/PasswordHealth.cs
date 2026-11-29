@@ -60,13 +60,20 @@ public static class PasswordHealthCheck
     /// <param name="vault">The unlocked vault.</param>
     /// <param name="now">The time an expiry is compared with.</param>
     /// <returns>The findings, by item in tree order and then by problem.</returns>
-    public static IReadOnlyList<PasswordFinding> Scan(Vault vault, DateTimeOffset now)
+    public static IReadOnlyList<PasswordFinding> Scan(Vault vault, DateTimeOffset now) => Check(vault, now).Findings;
+
+    /// <summary>Checks every live item outside keypaste's own groups, and says which it rated strong.</summary>
+    /// <param name="vault">The unlocked vault.</param>
+    /// <param name="now">The time an expiry is compared with.</param>
+    /// <returns>The findings, as <see cref="Scan"/> returns them, and the items whose password is none of weak, reused or expired.</returns>
+    public static PasswordHealthReport Check(Vault vault, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(vault);
 
         var items = vault.ReadPasswordHealth();
         var holders = items.Where(item => item.Digest is not null).ToLookup(item => item.Digest!, StringComparer.Ordinal);
         List<PasswordFinding> findings = [];
+        HashSet<string> strong = new(StringComparer.Ordinal);
 
         foreach (var item in items.Where(item => !item.Excluded))
         {
@@ -85,11 +92,20 @@ public static class PasswordHealthCheck
             {
                 findings.Add(new PasswordFinding(item.Entry, item.Uuid, PasswordProblem.Expired, [], expires));
             }
+
+            if (item.Bits >= StrongBits && (findings.Count == 0 || findings[^1].EntryUuid != item.Uuid))
+            {
+                strong.Add(item.Uuid);
+            }
         }
 
-        return findings;
+        return new PasswordHealthReport(findings, strong);
     }
 }
+
+/// <summary>What one check found: its findings, and the UUIDs, as hex, of the items whose password it rated strong.</summary>
+/// <remarks>An item left out of quality checks, or whose password is empty or a placeholder, is in neither.</remarks>
+public sealed record PasswordHealthReport(IReadOnlyList<PasswordFinding> Findings, IReadOnlySet<string> StrongUuids);
 
 /// <summary>One live item's password rating and expiry, as the check reads them.</summary>
 /// <param name="Entry">The item.</param>

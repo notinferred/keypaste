@@ -189,6 +189,32 @@ public sealed class PasswordHealthCheckTests : IDisposable
         Assert.Equal([_forum], reused.SharedWith);
     }
 
+    /// <summary>The item pane says Strong only of what the check rated, so an item it left out, or found a problem on, is not strong.</summary>
+    [Fact]
+    public void Only_a_rated_password_with_no_problem_is_strong()
+    {
+        Seed(created =>
+        {
+            Add(created, _mail, _weak);
+            Add(created, _forum, _shared);
+            Add(created, _shop, _shared);
+            Add(created, _cloud, _strong);
+            created.SetExpiryUnchecked(_cloud, _now.AddDays(-1));
+            Add(created, _bank, _alsoStrong);
+            Add(created, _wiki, "Pz8&kW3m!Rq6#vT2yL9@");
+            Add(created, new EntryName("services", "Blank"), string.Empty);
+            Add(created, new EntryName("services", "Linked"), "{REF:P@I:0123456789ABCDEF0123456789ABCDEF}");
+        });
+
+        EditElsewhere(_wiki.Title, entry => entry.QualityCheck = false);
+
+        using var vault = ClaimedVault.Open(VaultPath, _master);
+        var report = PasswordHealthCheck.Check(vault, _now);
+
+        Assert.Equal([vault.EntryUuid(_bank)], report.StrongUuids);
+        Assert.Equal(PasswordHealthCheck.Scan(vault, _now).Select(finding => (finding.Entry, finding.Problem)), report.Findings.Select(finding => (finding.Entry, finding.Problem)));
+    }
+
     [Fact]
     public void Keypastes_own_passwords_and_passphrases_at_their_defaults_are_never_weak()
     {

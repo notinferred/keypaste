@@ -167,7 +167,8 @@ public sealed class SecretCopyParityTests
     {
         using var screen = new ShellScreen();
 
-        screen.Press(screen.Named(screen.OpenEntry("ci"), "OpenUrl"));
+        // A ⌘-click, or a Ctrl-click off macOS, on the website opens it.
+        screen.CommandClick(screen.Named(screen.OpenEntry("ci"), "CopyUrl"));
 
         Assert.Equal(["https://example.test/ci-bot"], screen.Launcher.Opened.Select(uri => uri.AbsoluteUri));
     });
@@ -178,7 +179,7 @@ public sealed class SecretCopyParityTests
         using var screen = new ShellScreen();
         var entries = screen.OpenEntry("legacy");
 
-        screen.Press(screen.Named(entries, "OpenUrl"));
+        screen.CommandClick(screen.Named(entries, "CopyUrl"));
 
         Assert.Empty(screen.Launcher.Opened);
         Assert.Equal(
@@ -294,7 +295,7 @@ public sealed class SecretCopyParityTests
         {
             (string Value, Button Button) target = surface switch
             {
-                "current" => (_current, Named(OpenEntry("github"), "CopyPassword")),
+                "current" => (_current, Named(OpenEntry("github"), "CopyPasswordValue")),
                 "revision" => (_superseded, Named(OpenRevision("github"), "CopyRevisionPassword")),
                 "env" => (_envValue, EnvCopy("billing", "STRIPE_KEY")),
                 "field" => (_fieldValue, FieldCopy("github", "API_TOKEN")),
@@ -313,7 +314,7 @@ public sealed class SecretCopyParityTests
         {
             (string Value, Button Button) target = surface switch
             {
-                "current" => ($"{_deployKey}:ci-bot", Named(OpenEntry("ci"), "CopyPassword")),
+                "current" => ($"{_deployKey}:ci-bot", Named(OpenEntry("ci"), "CopyPasswordValue")),
                 "username" => ("ci-bot", Bound(OpenEntry("ci").Detail!.CopyUsernameCommand)),
                 "url" => ("https://example.test/ci-bot", Named(OpenEntry("ci"), "CopyUrl")),
                 "field" => ($"u:{_deployKey}:ci-bot@db", FieldCopy("ci", "CONN")),
@@ -333,7 +334,7 @@ public sealed class SecretCopyParityTests
         {
             (string Subject, Button Button) target = surface switch
             {
-                "current" => ("The password", Named(OpenEntry("legacy"), "CopyPassword")),
+                "current" => ("The password", Named(OpenEntry("legacy"), "CopyPasswordValue")),
                 "username" => ("The username", Bound(OpenEntry("legacy").Detail!.CopyUsernameCommand)),
                 "url" => ("The URL", Named(OpenEntry("legacy"), "CopyUrl")),
                 "field" => ("TOKEN", FieldCopy("legacy", "TOKEN")),
@@ -378,6 +379,12 @@ public sealed class SecretCopyParityTests
             Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             Drain();
+        }
+
+        internal void CommandClick(Button button)
+        {
+            Rendering.WindowInput.Reveal(Window, button);
+            Rendering.WindowInput.CommandTap(Window, button);
         }
 
         internal async Task Settle()

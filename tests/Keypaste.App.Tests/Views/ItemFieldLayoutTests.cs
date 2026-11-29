@@ -16,8 +16,9 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>
-/// An item's field reads label, actions, value: its actions come straight after the label, its value keeps to the row's
-/// end, and Tab meets them in that order; a right-to-left window mirrors all of it, and Edit keeps the same order.
+/// An item's field reads as Passwords' does: its label, then its value flush with the row's end and nothing between, and
+/// Tab meets the values in reading order; a right-to-left window mirrors all of it, and Edit's rows put each input after
+/// the same label column with its quiet controls after it.
 /// </summary>
 public sealed class ItemFieldLayoutTests
 {
@@ -97,11 +98,12 @@ public sealed class ItemFieldLayoutTests
 
     [Theory]
     [MemberData(nameof(Fields))]
-    public Task A_fields_label_comes_first_then_its_actions_then_its_value_at_the_rows_end(string field) => HeadlessSession.On(() =>
+    public Task A_fields_label_comes_first_then_its_value_at_the_rows_end_and_nothing_between(string field) => HeadlessSession.On(() =>
     {
         var (shell, _) = OnGithub();
         using var _ = shell;
         var row = RowOf(shell, field);
+        Assert.Empty(ActionsOf(row));
         var label = At(shell, LabelOf(row));
         var value = At(shell, ValueOf(row));
         var end = At(shell, ColumnsOf(row)).Right;
@@ -185,53 +187,45 @@ public sealed class ItemFieldLayoutTests
         Assert.True(Math.Abs(RoomOf(shell, row).Left - drawn.Left) <= 4, $"{field}'s value is drawn at {drawn}, not at the end of its room {RoomOf(shell, row)}");
     });
 
-    /// <summary>Tab meets a field's actions before its value, as they read, and each action's name says which field it acts on.</summary>
+    /// <summary>Tab meets the values in reading order, and each value's name says which field a click copies.</summary>
     [Fact]
-    public Task Tab_meets_a_fields_actions_before_its_value_and_each_names_its_field() => HeadlessSession.On(() =>
+    public Task Tab_meets_the_values_in_reading_order_and_each_names_its_field() => HeadlessSession.On(() =>
     {
         var (shell, _) = OnGithub();
         using var _ = shell;
 
-        var password = RowOf(shell, "Password");
-        var reveal = ActionsOf(password).OfType<RevealButton>().Single();
-        Assert.Equal("Reveal the password", AutomationProperties.GetName(reveal));
-        Assert.True(TabsFrom(shell, reveal, ValueOf(password)), $"Tab from {AutomationProperties.GetName(reveal)} does not reach the next control");
-
-        var field = RowOf(shell, "API_TOKEN");
-        var actions = ActionsOf(field).OfType<Button>().ToList();
-        Assert.Equal(["Reveal API_TOKEN", "More actions for API_TOKEN"], actions.Select(AutomationProperties.GetName));
-        Assert.True(TabsFrom(shell, actions[0], actions[1]), $"Tab from {AutomationProperties.GetName(actions[0])} does not reach the next control");
-        Assert.True(TabsFrom(shell, actions[1], ValueOf(field)), $"Tab from {AutomationProperties.GetName(actions[1])} does not reach the next control");
-
-        var url = RowOf(shell, "Website");
-        var open = ActionsOf(url).OfType<Button>().Single();
-        Assert.Equal("Open website", AutomationProperties.GetName(open));
-        Assert.True(TabsFrom(shell, open, ValueOf(url)), $"Tab from {AutomationProperties.GetName(open)} does not reach the next control");
+        var password = ValueOf(RowOf(shell, "Password"));
+        var url = ValueOf(RowOf(shell, "Website"));
+        Assert.Equal("Copy username", AutomationProperties.GetName(ValueOf(RowOf(shell, "Username"))));
+        Assert.Equal("Copy the password", AutomationProperties.GetName(password));
+        Assert.Equal("Copy website", AutomationProperties.GetName(url));
+        Assert.Equal("Copy API_TOKEN", AutomationProperties.GetName(ValueOf(RowOf(shell, "API_TOKEN"))));
+        Assert.True(TabsFrom(shell, password, url), "Tab from the password does not reach the website");
     });
 
     [Fact]
-    public Task Edit_puts_each_inputs_actions_before_it_as_the_item_reads() => HeadlessSession.On(() =>
+    public Task Edit_puts_each_inputs_quiet_controls_after_it_at_the_rows_end() => HeadlessSession.On(() =>
     {
         var (shell, entries) = OnGithub();
         using var _ = shell;
         entries.Detail!.EditCommand.Press();
         RenderedShell.Drain();
 
-        void Before(Control action, Control input)
+        void After(Control input, Control action)
         {
-            Assert.True(At(shell, action).Right <= At(shell, input).Left, $"{action.Name} at {At(shell, action)} is not before {input.Name} at {At(shell, input)}");
-            Assert.True(TabsFrom(shell, action, input), $"Tab from {AutomationProperties.GetName(action)} does not reach the next control");
+            Assert.True(At(shell, input).Right <= At(shell, action).Left, $"{action.Name} at {At(shell, action)} is not after {input.Name} at {At(shell, input)}");
+            Assert.True(TabsFrom(shell, input, action), $"Tab from {AutomationProperties.GetName(input)} does not reach {AutomationProperties.GetName(action)}");
         }
 
-        Before(shell.Named<Button>("ReplacementPasswordGenerate"), shell.Named<MaskedInput>("ReplacementPassword"));
+        After(shell.Named<MaskedInput>("ReplacementPassword"), shell.Named<Button>("ReplacementPasswordGenerate"));
 
-        var token = shell.Window.GetVisualDescendants().OfType<StackPanel>()
-            .First(panel => panel.Name == "EditedField" && panel.DataContext is EditedFieldRow { OpenedName: "API_TOKEN" });
+        var token = shell.Window.GetVisualDescendants().OfType<Control>()
+            .First(row => row.Name == "EditedField" && row.DataContext is EditedFieldRow { OpenedName: "API_TOKEN" });
         Control In(string name) => token.GetVisualDescendants().OfType<Control>().Single(control => control.Name == name);
+        After(In("EditedFieldName"), In("EditedFieldValue"));
+        After(In("EditedFieldValue"), In("EditedFieldGenerate"));
+        Assert.True(At(shell, In("EditedFieldGenerate")).Right <= At(shell, In("EditedFieldProtected")).Left);
         Assert.True(At(shell, In("EditedFieldProtected")).Right <= At(shell, In("EditedFieldRemove")).Left);
-        Before(In("EditedFieldRemove"), In("EditedFieldName"));
-        Before(In("EditedFieldGenerate"), In("EditedFieldValue"));
-        Assert.Equal(At(shell, In("EditedFieldName")).Left, At(shell, In("EditedFieldValue")).Left, 0.5);
     });
 
     public static TheoryData<bool, int, double> EditSizes => new()
@@ -243,10 +237,10 @@ public sealed class ItemFieldLayoutTests
         { true, 200, 1440 },
     };
 
-    /// <summary>Every Edit row keeps the same room for its actions, whether it has none, one or two, so its inputs line up.</summary>
+    /// <summary>Every Edit row of the item's own fields starts its input after the same label column and keeps Generate's room, so the inputs line up at both ends.</summary>
     [Theory]
     [MemberData(nameof(EditSizes))]
-    public Task Every_Edit_input_starts_at_the_same_edge(bool rightToLeft, int percent, double width) => HeadlessSession.On(() =>
+    public Task Every_Edit_input_lines_up_at_both_ends(bool rightToLeft, int percent, double width) => HeadlessSession.On(() =>
     {
         InterfaceZoom.Set(percent);
         using var mirrored = rightToLeft ? PseudoLocale.RightToLeft() : null;
@@ -256,17 +250,15 @@ public sealed class ItemFieldLayoutTests
         entries.Detail!.EditCommand.Press();
         RenderedShell.Drain();
 
-        var edit = (Visual)shell.Named<Border>("ItemEdit").GetVisualParent()!;
-        var inputs = edit.GetVisualDescendants().OfType<Control>()
-            .Where(control => control is TextBox or MaskedInput or AutoCompleteBox && control.IsEffectivelyVisible)
-            .Where(control => !control.GetVisualAncestors().Any(ancestor => ancestor is TextBox or MaskedInput or AutoCompleteBox))
-            .ToList();
-        Assert.True(inputs.Count >= 8, $"found only {inputs.Count} inputs in Edit");
+        Control[] inputs = [shell.Named<UsernameBox>("DraftUsername"), shell.Named<MaskedInput>("ReplacementPassword"), shell.Named<TextBox>("DraftUrl"), shell.Named<TextBox>("DraftNotes")];
 
         double Start(Control input) => rightToLeft ? At(shell, input).Right : At(shell, input).Left;
-        var first = Start(inputs[0]);
+        double End(Control input) => rightToLeft ? At(shell, input).Left : At(shell, input).Right;
         Assert.All(inputs, input => Assert.True(
-            Math.Abs(Start(input) - first) <= 0.5,
-            $"{AutomationProperties.GetName(input) ?? input.Name} starts at {Start(input)}, not at {first} as {AutomationProperties.GetName(inputs[0])} does"));
+            Math.Abs(Start(input) - Start(inputs[0])) <= 0.5,
+            $"{AutomationProperties.GetName(input) ?? input.Name} starts at {Start(input)}, not at {Start(inputs[0])} as the username does"));
+        Assert.All(inputs, input => Assert.True(
+            Math.Abs(End(input) - End(inputs[0])) <= 0.5,
+            $"{AutomationProperties.GetName(input) ?? input.Name} ends at {End(input)}, not at {End(inputs[0])} as the username does"));
     });
 }

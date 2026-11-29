@@ -84,7 +84,7 @@ public sealed class SidebarAddTests
     });
 
     [Fact]
-    public Task Share_is_under_the_open_items_more_actions_and_not_the_sidebar() => HeadlessSession.On(() =>
+    public Task Share_is_in_the_open_items_toolbar_and_not_the_sidebar() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-item-header-share-");
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -96,17 +96,14 @@ public sealed class SidebarAddTests
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
         RenderedShell.Drain();
 
-        var copy = shell.Named<Button>("CopyPassword");
-        var edit = shell.Named<Button>("EditItem");
-        var more = shell.Named<Button>("EntryMenu");
-        Assert.True(copy.TranslatePoint(default, shell.Window)!.Value.X < edit.TranslatePoint(default, shell.Window)!.Value.X);
-        Assert.True(edit.TranslatePoint(default, shell.Window)!.Value.X < more.TranslatePoint(default, shell.Window)!.Value.X);
+        // As Passwords' toolbar reads: the star, Share, Edit, then ⋯, at the pane's top right.
+        double X(string name) => shell.Named<Button>(name).TranslatePoint(default, shell.Window)!.Value.X;
+        Assert.True(X("FavoriteItem") < X("ShareItem"));
+        Assert.True(X("ShareItem") < X("EditItem"));
+        Assert.True(X("EditItem") < X("EntryMenu"));
 
-        var (menu, _) = shell.OpenMenu("EntryMenu");
-        var share = Menus.Item(menu, "ShareEntry");
-        Assert.True(share.IsEffectivelyVisible);
-        Assert.Equal(Strings.Share, share.Header);
-        Menus.Choose(menu, share);
+        shell.Tap(shell.Named<Button>("ShareItem"));
+        RenderedShell.Drain();
 
         Assert.True(shell.Shell.HasShare);
     });

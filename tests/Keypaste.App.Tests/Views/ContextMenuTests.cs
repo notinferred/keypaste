@@ -107,7 +107,7 @@ public sealed class ContextMenuTests
     });
 
     [Fact]
-    public Task A_rows_menu_does_not_open_over_the_question_about_a_draft_and_the_menus_go_off_behind_it() => HeadlessSession.On(() =>
+    public Task A_rows_menu_does_not_open_behind_Edits_sheet_and_the_menus_go_off_behind_it() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-context-discard-", vault => vault.AddEntry(new VaultEntry { Title = "second", Username = "me", Password = "pw" }));
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -117,17 +117,19 @@ public sealed class ContextMenuTests
         entries.Detail.DraftUsername = "someone-else";
         RenderedShell.Drain();
 
+        // Edit is a sheet over the window, as a dialog is, so no row's menu chooses another item under it.
         var other = entries.Rows.Single(entry => entry.Title == "second");
         Assert.Null(shell.Commands.ContextMenu(other));
 
-        Assert.True(shell.Shell.HasDiscardPrompt);
+        Assert.False(shell.Shell.HasDiscardPrompt);
         Assert.Equal("github", entries.Selected?.Title);
+        Assert.Equal("someone-else", entries.Detail.DraftUsername);
         Assert.Null(shell.Commands.ForChord(shell.Commands.Mac ? Avalonia.Input.Key.Back : Avalonia.Input.Key.Delete, shell.Commands.Mac ? Avalonia.Input.KeyModifiers.Meta : Avalonia.Input.KeyModifiers.None));
         Assert.Null(shell.Commands.ContextMenu(entries.Rows.Single(entry => entry.Title == "github")));
 
-        shell.Shell.KeepDraftCommand.Press();
-        RenderedShell.Drain();
         entries.Detail.CancelCommand.Press();
+        RenderedShell.Drain();
+        shell.Shell.ConfirmDiscardCommand.Press();
     });
 
     [Fact]

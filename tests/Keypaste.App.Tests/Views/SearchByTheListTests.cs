@@ -263,12 +263,10 @@ public sealed class SearchByTheListTests
         entries.Detail.DraftUsername = "half typed";
         RenderedShell.Drain();
 
+        // Edit is a sheet over the window, so Find leaves the keyboard in it and the search out of reach.
         Find(shell);
-        WindowInput.Type(shell.Window, "s");
         RenderedShell.Drain();
-        Assert.True(shell.Shell.HasDiscardPrompt);
-        shell.Shell.KeepDraftCommand.Press();
-        RenderedShell.Drain();
+        Assert.False(search.IsFocused, "Find reached the search behind Edit's sheet");
         Assert.Equal("half typed", entries.Detail!.DraftUsername);
         Assert.Equal(string.Empty, search.Text);
         Assert.Same(entries, shell.Shell.Content);
@@ -280,15 +278,14 @@ public sealed class SearchByTheListTests
         RenderedShell.Drain();
         Assert.Equal("half typed", entries.Detail!.DraftUsername);
 
-        Find(shell);
-        WindowInput.Type(shell.Window, "s");
+        shell.Shell.Search = "s";
         RenderedShell.Drain();
+        Assert.True(shell.Shell.HasDiscardPrompt);
         shell.Shell.ConfirmDiscardCommand.Press();
         RenderedShell.Drain();
         var rebuilt = Assert.IsType<EntriesViewModel>(shell.Shell.Content);
         Assert.Equal("s", rebuilt.Search);
         Assert.Null(rebuilt.Detail);
-        Assert.True(shell.Named<TextBox>("ListSearch").IsFocused);
     });
 
     [Fact]
@@ -345,7 +342,7 @@ public sealed class SearchByTheListTests
     });
 
     [Fact]
-    public Task Copy_password_holds_the_views_amber_and_New_stays_quiet() => HeadlessSession.On(() =>
+    public Task An_open_item_holds_no_accent_and_New_stays_quiet() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-search-amber-", SeedWithAPassword);
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -363,9 +360,9 @@ public sealed class SearchByTheListTests
         entries.Selected = entries.Rows.Single(row => row.Title == "box");
         RenderedShell.Drain();
         shell.Frame();
-        var copy = shell.Named<Button>("CopyPassword");
-        Assert.Contains("primary", copy.Classes);
-        AccentElements.AssertOne(shell.Window, copy, "an open item");
+        // As Passwords draws an item, its actions are quiet: no filled button competes with the values.
+        Assert.DoesNotContain(shell.Named<StackPanel>("ItemToolbar").GetVisualDescendants().OfType<Button>(), button => button.Classes.Contains("primary"));
+        AccentElements.AssertOne(shell.Window, null, "an open item");
         Assert.DoesNotContain("primary", add.Classes);
     });
 }

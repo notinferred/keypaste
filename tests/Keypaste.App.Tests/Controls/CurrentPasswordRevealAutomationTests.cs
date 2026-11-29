@@ -1,6 +1,7 @@
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.App.Clipboard;
@@ -17,12 +18,12 @@ using Xunit;
 namespace Keypaste.App.Tests.Controls;
 
 /// <summary>
-/// The selected entry's current password: dots until its cell is revealed, and a screen that says
-/// nothing different but its toggle while it is.
+/// The selected entry's current password: dots until the pointer rests on its row or Space on the row shows it, and a
+/// screen that says nothing different while it shows.
 /// </summary>
 /// <remarks>
-/// The click is hit-tested through the window onto the toggle the template built, which keeps every
-/// binding the pane gives it. The frame it draws is <c>DrawnRevealTests</c>.
+/// The pointer and the keys go through the window onto the row the template built, which keeps every binding the
+/// pane gives it. The frame it draws is <c>DrawnRevealTests</c>.
 /// </remarks>
 public sealed class CurrentPasswordRevealAutomationTests
 {
@@ -32,7 +33,7 @@ public sealed class CurrentPasswordRevealAutomationTests
     private const string _neighbour = "SENTINEL-NEIGHBOUR-PASSWORD-80c2f4";
 
     [Fact]
-    public Task A_click_on_Reveal_shows_the_password_and_a_second_hides_it() => HeadlessSession.On(() =>
+    public Task Space_on_the_password_row_shows_it_and_a_second_hides_it() => HeadlessSession.On(() =>
     {
         using var screen = new EntryScreen();
         var dots = new string('•', _current.Length);
@@ -41,20 +42,73 @@ public sealed class CurrentPasswordRevealAutomationTests
 
         screen.Click();
         Assert.Equal(_current, screen.Cell.Rendered);
+        Assert.Equal(0, screen.Countdown.Landings);
 
         screen.Click();
         Assert.Equal(dots, screen.Cell.Rendered);
+        Assert.Equal(0, screen.Countdown.Landings);
     });
 
+    /// <summary>The pointer resting on the row shows the password, as Passwords on a Mac does, and moving off hides it.</summary>
     [Fact]
-    public Task A_click_on_the_cell_leaves_it_masked() => HeadlessSession.On(() =>
+    public Task Resting_the_pointer_on_the_row_shows_the_password_and_moving_off_hides_it() => HeadlessSession.On(() =>
+    {
+        using var screen = new EntryScreen();
+        screen.Window.Activate();
+        Drain();
+
+        WindowInput.Hover(screen.Window, screen.Toggle);
+        Assert.Equal(_current, screen.Cell.Rendered);
+        AutomationSurface.AssertNothingExposes(screen.Window, _current);
+
+        WindowInput.Leave(screen.Window);
+        Assert.False(screen.Cell.IsRevealed);
+        Assert.Null(RevealedValue.Shown);
+    });
+
+    /// <summary>A window behind another hides what it shows, so the pointer passing over it shows nothing.</summary>
+    [Fact]
+    public Task The_pointer_shows_nothing_in_a_window_behind_another() => HeadlessSession.On(() =>
+    {
+        using var screen = new EntryScreen();
+        WindowInput.Deactivate(screen.Window);
+
+        WindowInput.Hover(screen.Window, screen.Toggle);
+
+        Assert.False(screen.Cell.IsRevealed);
+        Assert.Equal(new string('•', _current.Length), screen.Cell.Rendered);
+    });
+
+    /// <summary>A click copies through the clipboard that clears itself and never keeps the value shown once the pointer moves on.</summary>
+    [Fact]
+    public Task A_click_on_the_cell_copies_and_leaves_it_masked() => HeadlessSession.On(() =>
     {
         using var screen = new EntryScreen();
 
         WindowInput.Tap(screen.Window, screen.Cell);
+        Assert.True(SpinWait.SpinUntil(() => { Drain(); return screen.Countdown.Landings == 1; }, TimeSpan.FromSeconds(10)), "the click copied nothing");
+        WindowInput.Leave(screen.Window);
 
         Assert.False(screen.Cell.IsRevealed);
         Assert.Equal(new string('•', _current.Length), screen.Cell.Rendered);
+        Assert.Equal(_current, screen.Clipboard.Content);
+        Assert.True(screen.Clipboard.ContentWasSetAsASecret);
+        Assert.True(screen.Countdown.IsCounting);
+    });
+
+    /// <summary>What Space showed goes when the keyboard leaves the row, as leaving any reveal hides it.</summary>
+    [Fact]
+    public Task Leaving_the_row_by_keyboard_hides_what_Space_showed() => HeadlessSession.On(() =>
+    {
+        using var screen = new EntryScreen();
+
+        screen.Click();
+        Assert.True(screen.Cell.IsRevealed);
+
+        screen.Window.GetVisualDescendants().OfType<PressToCopy>().Single(row => row.Name == "CopyUsername").Focus(Avalonia.Input.NavigationMethod.Tab);
+        Drain();
+
+        Assert.False(screen.Cell.IsRevealed);
     });
 
     /// <summary>
@@ -134,10 +188,10 @@ public sealed class CurrentPasswordRevealAutomationTests
     {
         using var screen = new EntryScreen();
 
-        // At rest with focus on the toggle and the pointer over it, so the only difference the click can make is the click.
+        // At rest with focus on the row, so the only difference Space can make is the reveal.
         ToolTip.SetServiceEnabled(screen.Toggle, false);
         screen.Toggle.Focus();
-        WindowInput.Hover(screen.Window, screen.Toggle);
+        Drain();
         var atRest = AutomationSurface.OutsideTheToggles(screen.Window);
 
         screen.Click();
@@ -193,7 +247,7 @@ public sealed class CurrentPasswordRevealAutomationTests
                 Assert.Equal(UnlockOutcome.Opened, Session.TryUnlock(path, master.Value));
             }
 
-            Countdown = new ClipboardCountdown(new FakeClipboard(), new ManualClock(AppClock.Start));
+            Countdown = new ClipboardCountdown(Clipboard, new ManualClock(AppClock.Start));
             Model = new EntriesViewModel(Session, Countdown);
 
             Window = new Window { Content = new EntriesView { DataContext = Model } };
@@ -208,6 +262,8 @@ public sealed class CurrentPasswordRevealAutomationTests
 
         internal ClipboardCountdown Countdown { get; }
 
+        internal FakeClipboard Clipboard { get; } = new();
+
         internal EntriesViewModel Model { get; }
 
         internal Window Window { get; }
@@ -215,10 +271,18 @@ public sealed class CurrentPasswordRevealAutomationTests
         internal RevealedValue Cell =>
             Window.GetVisualDescendants().OfType<RevealedValue>().Single(cell => cell.Name == "CurrentPassword");
 
-        internal RevealButton Toggle =>
-            Window.GetVisualDescendants().OfType<RevealButton>().Single(button => ReferenceEquals(button.Target, Cell));
+        /// <summary>The password's row, whose pointer and Space show the value and whose click copies it.</summary>
+        internal PressToCopy Toggle =>
+            Window.GetVisualDescendants().OfType<PressToCopy>().Single(row => row.Name == "CopyPasswordValue");
 
-        internal void Click() => WindowInput.Tap(Window, Toggle);
+        /// <summary>Space on the row, its keyboard's show and hide.</summary>
+        internal void Click()
+        {
+            Toggle.Focus(Avalonia.Input.NavigationMethod.Tab);
+            Window.KeyPressQwerty(Avalonia.Input.PhysicalKey.Space, Avalonia.Input.RawInputModifiers.None);
+            Window.KeyReleaseQwerty(Avalonia.Input.PhysicalKey.Space, Avalonia.Input.RawInputModifiers.None);
+            Drain();
+        }
 
         public void Dispose()
         {

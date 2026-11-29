@@ -36,8 +36,6 @@ internal sealed partial class EntriesView : UserControl
         _split = this.FindControl<ListDetail>("Split")!;
         _split.HidKeyboardPane += OnKeyboardPaneHid;
 
-        AddHandler(Button.ClickEvent, OnClick, RoutingStrategies.Bubble);
-
         _rows = this.FindControl<ListBox>("Rows")!;
         _rows.ContainerPrepared += OnRowPrepared;
         _rows.AddHandler(KeyDownEvent, OnRowsKeyDown, RoutingStrategies.Tunnel);
@@ -182,37 +180,22 @@ internal sealed partial class EntriesView : UserControl
     {
         if (_detail is not null)
         {
-            _detail.FieldRebuilt -= FocusFieldMenu;
-            _detail.EditedFieldAdded -= FocusEditedFieldName;
+            _detail.FieldRebuilt -= FocusField;
         }
 
         _detail = _entries?.Detail;
 
         if (_detail is not null)
         {
-            _detail.FieldRebuilt += FocusFieldMenu;
-            _detail.EditedFieldAdded += FocusEditedFieldName;
+            _detail.FieldRebuilt += FocusField;
         }
     }
 
-    // Below Loaded, so it runs after the handoffs that opening Edit and closing a menu post at Loaded, which take the title.
-    private void FocusEditedFieldName(EditedFieldRow added) =>
+    /// <summary>A rebuilt row took the keyboard's place with it, so its new value takes it, keeping the Item menu's field commands on.</summary>
+    private void FocusField(string field) =>
         Dispatcher.UIThread.Post(
-            () =>
-            {
-                if (this.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(box => box.Name == "EditedFieldName" && ReferenceEquals(box.DataContext, added)) is { } name)
-                {
-                    name.BringIntoView();
-                    name.Focus(NavigationMethod.Tab);
-                }
-            },
-            DispatcherPriority.Background);
-
-    /// <summary>A rebuilt row took the keyboard's place with it, so its new ⋯ takes it, keeping the Item menu's field commands on.</summary>
-    private void FocusFieldMenu(string field) =>
-        Dispatcher.UIThread.Post(
-            () => this.GetVisualDescendants().OfType<Button>()
-                .FirstOrDefault(button => button.Name == "FieldMenu" && button.DataContext is EntryFieldRow row && row.Name == field)
+            () => this.GetVisualDescendants().OfType<PressToCopy>()
+                .FirstOrDefault(value => value.Name == "CopyFieldValue" && value.DataContext is EntryFieldRow row && row.Name == field)
                 ?.Focus(NavigationMethod.Tab),
             DispatcherPriority.Loaded);
 
@@ -230,7 +213,6 @@ internal sealed partial class EntriesView : UserControl
         }
     }
 
-    /// <summary>A field's ⋯ asks for that row's menu as the menu key does.</summary>
     // Notes often hold secrets, so a copied selection goes through the clipboard that clears itself, as Copy password does.
     private void OnNotesCopying(object? sender, RoutedEventArgs e)
     {
@@ -238,14 +220,6 @@ internal sealed partial class EntriesView : UserControl
         {
             e.Handled = true;
             _ = detail.CopyNotesSelectionAsync(selection);
-        }
-    }
-
-    private void OnClick(object? sender, RoutedEventArgs e)
-    {
-        if (e.Source is Button { Name: "FieldMenu" } fieldMenu)
-        {
-            fieldMenu.RaiseEvent(new ContextRequestedEventArgs());
         }
     }
 }

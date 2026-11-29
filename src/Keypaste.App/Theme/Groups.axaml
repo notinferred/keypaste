@@ -13,8 +13,9 @@
       ctl:FieldRow           a row: label, value, quiet actions; add stacked to put the label above, adaptive to put it above only while the row is narrow, mono-label for a machine name, continues for a row that goes on from the one above,
                              ActionsFirst for label, actions, then the value at the row's end;
                              ctl:FieldRow.LabelWidth on an ancestor gives its rows one label column that dragging resizes
+      ctl:FieldRow.item-field  an item's row as Passwords reads one: its label in the primary text at the left, its value in the secondary text at the row's end
       StackPanel.edit-actions  an Edit row's actions before its input, in a column the form shares under Grid.IsSharedSizeScope so its inputs line up
-      ctl:PressToCopy        a value that copies when pressed, on Button
+      ctl:PressToCopy        a value that copies when pressed, on Button; quiet draws the value alone, with no glyph, surface or padding
   -->
 
   <Style Selector="StackPanel.sections">
@@ -43,6 +44,7 @@
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Template">
       <ControlTemplate>
+        <Border Name="Surface" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
         <Panel>
         <Border Name="Rule" Height="1" VerticalAlignment="Top" Background="{DynamicResource KpBorderSubtle}" IsVisible="False" />
         <Grid Name="Columns" ColumnDefinitions="130,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" Margin="0,6">
@@ -70,6 +72,7 @@
                             Content="{TemplateBinding Actions}" />
         </Grid>
         </Panel>
+        </Border>
       </ControlTemplate>
     </Setter>
   </Style>
@@ -213,6 +216,44 @@
   </Style>
   <Style Selector="Button.press-to-copy:disabled">
     <Setter Property="Opacity" Value="1" />
+  </Style>
+
+  <!-- An item's row, as Passwords reads one: the label in the primary text, the value at the row's end in the secondary text, nothing between. -->
+  <Style Selector="ctl|FieldRow.item-field /template/ TextBlock#Label">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+  </Style>
+  <Style Selector="ctl|FieldRow.item-field :is(TextBlock).value">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="TextAlignment" Value="Right" />
+  </Style>
+  <Style Selector="ctl|FieldRow.item-field ctl|RevealedValue">
+    <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+  </Style>
+
+  <!-- A quiet value: what it holds alone, flush with the row's end, so nothing but the value sits right of the label. -->
+  <Style Selector="Button.press-to-copy.quiet">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="HorizontalContentAlignment" Value="Right" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="Surface" Background="Transparent" CornerRadius="{DynamicResource KpRadiusField}" Padding="{TemplateBinding Padding}">
+          <ContentPresenter Name="Value"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Border.group Button.press-to-copy.quiet:pointerover /template/ Border#Surface, Border.group Button.press-to-copy.quiet:pressed /template/ Border#Surface,
+                   Button.press-to-copy.quiet:pointerover /template/ Border#Surface, Button.press-to-copy.quiet:pressed /template/ Border#Surface">
+    <Setter Property="Background" Value="Transparent" />
   </Style>
 
   <!-- A row of the two-line list: a tile, title and one secondary line, and an optional time. -->

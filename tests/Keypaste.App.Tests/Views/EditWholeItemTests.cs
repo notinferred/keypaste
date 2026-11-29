@@ -289,8 +289,8 @@ public sealed class EditWholeItemTests
         pane.Hide();
         RenderedShell.Drain();
 
-        var field = shell.Window.GetVisualDescendants().OfType<Button>().Single(button => AutomationProperties.GetName(button) == "More actions for API_TOKEN");
-        field.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        var field = shell.Window.GetVisualDescendants().OfType<PressToCopy>().Single(row => row.DataContext is EntryFieldRow { Name: "API_TOKEN" });
+        field.RaiseEvent(new ContextRequestedEventArgs());
         RenderedShell.Drain();
         var row = Assert.IsType<MenuFlyout>(FlyoutBase.GetAttachedFlyout(field));
         Assert.DoesNotContain(Headers(row), gone.Contains);
@@ -339,7 +339,7 @@ public sealed class EditWholeItemTests
 
     private static T RowControl<T>(RenderedShell shell, string field, string control)
         where T : Control =>
-        FieldName(shell, field).GetVisualAncestors().OfType<StackPanel>().First(panel => panel.Name == "EditedField").GetVisualDescendants().OfType<T>().Single(found => found.Name == control);
+        FieldName(shell, field).GetVisualAncestors().OfType<Control>().First(row => row.Name == "EditedField").GetVisualDescendants().OfType<T>().Single(found => found.Name == control);
 
     private static void TypeInto(RenderedShell shell, MaskedInput input, string text)
     {

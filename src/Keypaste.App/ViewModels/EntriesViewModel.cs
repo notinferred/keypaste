@@ -236,6 +236,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>Hides any value on screen before the open item is read again; the shell's.</summary>
     internal Action? EndReveals { get; init; }
 
+    /// <summary>Security's check of a vault, whose findings the open item's pane shows; the shell's.</summary>
+    internal Func<AppVaultSession, RecommendationsViewModel>? SecurityChecks { get; init; }
+
     [RelayCommand]
     private void ClearSearch() => ClearSearchBox?.Invoke();
 
@@ -864,6 +867,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         Error = null;
         var detail = new EntryDetailViewModel(session, _clipboard, entry, message => Error = message, moved => Reselect(moved, session), _web, _post, _picker) { AskDiscard = AskDiscard, FormClosed = ShowHeldChange };
         TellPaneAboutItsName(detail);
+        detail.FollowSecurity(SecurityChecks?.Invoke(session));
         return detail;
     }
 

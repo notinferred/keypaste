@@ -38,6 +38,7 @@ public sealed partial class DesignScaleTests
         ["ReceiveShareView -4,-4,-12,-4"] = "A scroll viewer leaves a focused field its glow and takes the card's padding for its bar.",
         ["KdbxImportView -4,-4,-12,-4"] = "A scroll viewer leaves a focused field its glow and takes the card's padding for its bar.",
         ["NewItemSheet -20,8,-20,0"] = "The template grid's foot rule runs through the sheet's padding to its edges.",
+        ["EditItemSheet -20,0"] = "Edit's foot rule runs through the sheet's padding to its edges, as New item's does.",
         ["NewItemSheet -4"] = "A template tile's focus ring is drawn 4px outside the tile, and the grid's viewport reaches 4px past the tiles so it is not clipped.",
     };
 

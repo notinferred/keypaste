@@ -59,7 +59,7 @@ public sealed class DrawnRevealWaysOutTests
         var opened = Open(shell, surface);
         var style = TextStyle.Of(opened.Cell);
 
-        shell.Tap(shell.ToggleOf(opened.Cell));
+        shell.Toggle(shell.ToggleOf(opened.Cell));
         var shown = shell.Frame();
         Assert.True(shown.Shows(opened.Drawn, style, shown.Of(opened.Cell, shell.Window)), "the value is not drawn before leaving");
         Assert.Equal(opened.Value, opened.Cell.Rendered);
@@ -96,7 +96,7 @@ public sealed class DrawnRevealWaysOutTests
         var style = TextStyle.Of(opened.Cell);
         var row = Assert.IsType<EntriesViewModel>(shell.Shell.Content).Detail!.Totp!;
 
-        shell.Tap(shell.ToggleOf(opened.Cell));
+        shell.Toggle(shell.ToggleOf(opened.Cell));
         var shown = shell.Frame();
         Assert.True(shown.Shows(opened.Value, style, shown.Of(opened.Cell, shell.Window)), "the code is not drawn before its period ends");
 
@@ -119,7 +119,7 @@ public sealed class DrawnRevealWaysOutTests
         var style = TextStyle.Of(opened.Cell);
         var dialog = shell.Shell.GeneratorDialog!;
 
-        shell.Tap(shell.ToggleOf(opened.Cell));
+        shell.Toggle(shell.ToggleOf(opened.Cell));
         var shown = shell.Frame();
         Assert.True(shown.Shows(opened.Value, style, shown.Of(opened.Cell, shell.Window)), "the value is not drawn before regenerating");
 
@@ -195,7 +195,7 @@ public sealed class DrawnRevealWaysOutTests
         switch (way)
         {
             case "hide":
-                shell.Tap(shell.ToggleOf(opened.Cell));
+                shell.Toggle(shell.ToggleOf(opened.Cell));
                 break;
             case "window focus":
                 WindowInput.Deactivate(shell.Window);
@@ -244,7 +244,7 @@ public sealed class DrawnRevealWaysOutTests
                 Items(shell).Detail!.Reload();
                 break;
             case "another value":
-                shell.Tap(shell.ToggleOf(shell.Named<RevealedValue>("CurrentPassword")));
+                shell.Toggle(shell.ToggleOf(shell.Named<RevealedValue>("CurrentPassword")));
                 break;
             case "menu" when shell.Shell.Content is EntriesViewModel:
                 shell.Tap(shell.Named<Button>("SidebarNew"));

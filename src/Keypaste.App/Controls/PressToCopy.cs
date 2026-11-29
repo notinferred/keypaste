@@ -10,7 +10,7 @@ namespace Keypaste.App.Controls;
 
 /// <summary>
 /// A value that copies when pressed: by pointer, Enter or Space. A copy glyph shows on hover and focus, and a check for
-/// about a second after a press.
+/// about a second after a press, except in <c>Classes="quiet"</c>, which draws the value alone, flush with its row's end.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -39,10 +39,25 @@ internal sealed class PressToCopy : Button
     internal static readonly AttachedProperty<ClipboardCountdown?> ClipboardProperty =
         AvaloniaProperty.RegisterAttached<PressToCopy, Control, ClipboardCountdown?>("Clipboard", null, inherits: true);
 
+    /// <summary>Whether the masked value it holds shows while the pointer is over it, in a window in front, and Space shows or hides it from the keyboard.</summary>
+    /// <remarks>
+    /// Space then reveals instead of copying, so Enter, a click and a screen reader's activation copy, and Space never does both.
+    /// Leaving, by pointer or keyboard, hides the value, as every way out of a reveal does (T-25).
+    /// </remarks>
+    internal static readonly StyledProperty<bool> RevealsOnHoverProperty =
+        AvaloniaProperty.Register<PressToCopy, bool>(nameof(RevealsOnHover));
+
+    /// <summary>What a ⌘-click, or a Ctrl-click off macOS, runs in place of the copy, such as opening a website.</summary>
+    internal static readonly StyledProperty<System.Windows.Input.ICommand?> CommandClickProperty =
+        AvaloniaProperty.Register<PressToCopy, System.Windows.Input.ICommand?>(nameof(CommandClick));
+
     private const double _glyphAndGap = 22;
 
     private ITimer? _check;
     private double _valueWidth;
+    private double _glyphRoom = _glyphAndGap;
+    private bool _commandClicked;
+    private bool _shownByKey;
 
     public PressToCopy()
     {
@@ -61,6 +76,93 @@ internal sealed class PressToCopy : Button
         set => SetValue(SelectionLabelProperty, value);
     }
 
+    internal bool RevealsOnHover
+    {
+        get => GetValue(RevealsOnHoverProperty);
+        set => SetValue(RevealsOnHoverProperty, value);
+    }
+
+    internal System.Windows.Input.ICommand? CommandClick
+    {
+        get => GetValue(CommandClickProperty);
+        set => SetValue(CommandClickProperty, value);
+    }
+
+    /// <summary>The masked value it holds, which <see cref="RevealsOnHover"/> shows.</summary>
+    private RevealedValue? Masked => this.GetVisualDescendants().OfType<RevealedValue>().FirstOrDefault(cell => cell.IsEffectivelyVisible);
+
+    protected override void OnPointerEntered(PointerEventArgs e)
+    {
+        base.OnPointerEntered(e);
+
+        // A window behind another hides what it shows, so a pointer passing over it shows nothing.
+        if (RevealsOnHover && TopLevel.GetTopLevel(this) is Window { IsActive: true })
+        {
+            Masked?.BeginReveal();
+        }
+    }
+
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+
+        // What Space showed stays until Space again or the keyboard leaves; what the pointer showed goes with it.
+        if (RevealsOnHover && !_shownByKey)
+        {
+            Masked?.EndReveal();
+        }
+    }
+
+    protected override void OnLostFocus(FocusChangedEventArgs e)
+    {
+        base.OnLostFocus(e);
+
+        if (RevealsOnHover)
+        {
+            _shownByKey = false;
+
+            if (!IsPointerOver)
+            {
+                Masked?.EndReveal();
+            }
+        }
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (RevealsOnHover && e.Key == Key.Space && e.KeyModifiers == KeyModifiers.None)
+        {
+            if (Masked is { } cell)
+            {
+                cell.ToggleReveal();
+                _shownByKey = cell.IsRevealed;
+            }
+
+            e.Handled = true;
+            return;
+        }
+
+        base.OnKeyDown(e);
+    }
+
+    protected override void OnKeyUp(KeyEventArgs e)
+    {
+        if (RevealsOnHover && e.Key == Key.Space)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        base.OnKeyUp(e);
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        _commandClicked = CommandClick is not null && e.KeyModifiers == (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control);
+        base.OnPointerReleased(e);
+        _commandClicked = false;
+    }
+
     // The text takes the press to select, so the button never sees a click: a release that selected nothing is one.
     private void OnReleasedOverText(object? sender, PointerReleasedEventArgs e)
     {
@@ -71,7 +173,12 @@ internal sealed class PressToCopy : Button
             && text.SelectionStart == text.SelectionEnd
             && IsEffectivelyEnabled)
         {
+            _commandClicked = CommandClick is not null && e.KeyModifiers == (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control);
             OnClick();
+            _commandClicked = false;
+
+            // What was copied shows selected, so the Copy command copies the same whole value again.
+            text.SelectAll();
         }
     }
 
@@ -96,14 +203,32 @@ internal sealed class PressToCopy : Button
 
     protected override Type StyleKeyOverride => typeof(Button);
 
+    protected override void OnApplyTemplate(Avalonia.Controls.Primitives.TemplateAppliedEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+
+        base.OnApplyTemplate(e);
+        _glyphRoom = e.NameScope.Find<Control>("CopyGlyph") is null ? 0 : _glyphAndGap;
+    }
+
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
-        ValueWidth = Math.Max(0, e.NewSize.Width - Padding.Left - Padding.Right - _glyphAndGap);
+        ValueWidth = Math.Max(0, e.NewSize.Width - Padding.Left - Padding.Right - _glyphRoom);
     }
 
     protected override void OnClick()
     {
+        if (_commandClicked && CommandClick is { } open)
+        {
+            if (open.CanExecute(null))
+            {
+                open.Execute(null);
+            }
+
+            return;
+        }
+
         var clipboard = GetValue(ClipboardProperty);
         var landedBefore = clipboard?.Landings;
         base.OnClick();

@@ -60,13 +60,19 @@ public sealed class EntriesViewLayoutTests
 
             // The search at the top of the list column is the only one.
             Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBox>(), box => box.Name == "Search");
+            // The toolbar stays put while the pane scrolls, as opened history scrolls it, so the title and the password are held only at rest.
             var controls = new Dictionary<string, Rect>
             {
-                ["the entry's title"] = Bounds(shell, shell.Named<TextBlock>("EntryTitle")),
-                ["Copy"] = Bounds(shell, shell.Named<Button>("CopyPassword")),
                 ["Edit"] = Bounds(shell, shell.Named<Button>("EditItem")),
                 ["the entry's menu"] = Bounds(shell, shell.Named<Button>("EntryMenu")),
             };
+
+            if (!comparing)
+            {
+                controls["the entry's title"] = Bounds(shell, shell.Named<TextBlock>("EntryTitle"));
+                controls["the password"] = Bounds(shell, shell.Named<PressToCopy>("CopyPasswordValue"));
+            }
+
             var rows = shell.Named<ListBox>("Rows");
             var pane = Bounds(shell, shell.Named<ContentControl>("EntryPane"));
             var content = Bounds(shell, shell.Root);
@@ -87,11 +93,9 @@ public sealed class EntriesViewLayoutTests
             Assert.True(list.Height >= _listMinimum, $"the list is {list.Height:0} px tall at {at}");
             Assert.True(list.Right <= pane.Left, $"the list {list} is not left of the entry {pane} at {at}");
 
-            // The web address's Open and Copy fit the entry's width, apart, Open first as an item's actions come before its value.
+            // The web address fits the entry's width.
             var copy = Bounds(shell, shell.Named<Button>("CopyUrl"));
-            var open = Bounds(shell, shell.Named<Button>("OpenUrl"));
-            Assert.True(open.Right <= copy.Left, $"the web address {copy} runs into its Open {open} at {at}");
-            Assert.True(pane.Left <= open.Left && copy.Right <= pane.Right, $"the web address row leaves the entry {pane} at {at}");
+            Assert.True(pane.Left <= copy.Left && copy.Right <= pane.Right, $"the web address row leaves the entry {pane} at {at}");
 
             Assert.False(shell.Named<Button>("BackToList").IsEffectivelyVisible, $"a Back shows beside the list at {at}");
 
@@ -133,7 +137,8 @@ public sealed class EntriesViewLayoutTests
             Assert.True(back.IsEffectivelyVisible, $"no way back at {at}");
 
             var content = Bounds(shell, shell.Root);
-            Assert.True(content.Contains(Bounds(shell, shell.Named<Button>("CopyPassword"))), $"Copy password leaves the window at {at}");
+            Assert.True(content.Contains(Bounds(shell, shell.Named<Button>("EditItem"))), $"Edit leaves the window at {at}");
+            Assert.True(content.Contains(Bounds(shell, shell.Named<PressToCopy>("CopyPasswordValue"))), $"the password's row leaves the window at {at}");
 
             shell.Tap(back);
             RenderedShell.Drain();
@@ -147,7 +152,7 @@ public sealed class EntriesViewLayoutTests
     [Theory]
     [InlineData(32)]
     [InlineData(120)]
-    public Task An_environment_line_keeps_its_remove_button_inside_however_narrow(double width) =>
+    public Task An_environment_lines_words_stay_inside_however_narrow(double width) =>
         HeadlessSession.On(() =>
         {
             using var shell = new RenderedShell("keypaste-entries-environment-", vault =>
@@ -159,8 +164,9 @@ public sealed class EntriesViewLayoutTests
             lines.Width = width;
             shell.Frame();
 
-            var remove = lines.GetVisualDescendants().OfType<Button>().Single(button => button.IsEffectivelyVisible);
-            Assert.True(Bounds(shell, lines).Contains(Bounds(shell, remove)), $"the remove button {Bounds(shell, remove)} leaves its line {Bounds(shell, lines)} at {width}");
+            Assert.All(
+                lines.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible),
+                text => Assert.True(Bounds(shell, lines).Contains(Bounds(shell, text)), $"'{text.Text}' at {Bounds(shell, text)} leaves its line {Bounds(shell, lines)} at {width}"));
         });
 
     private static void AssertApart(Dictionary<string, Rect> placed, string at)

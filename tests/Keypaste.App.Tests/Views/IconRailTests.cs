@@ -146,7 +146,7 @@ public sealed class IconRailTests
     });
 
     [Fact]
-    public Task A_draft_kept_from_the_rail_keeps_the_rails_place() => HeadlessSession.On(() =>
+    public Task A_draft_in_Edits_sheet_keeps_the_rails_place() => HeadlessSession.On(() =>
     {
         using var shell = Narrow("keypaste-rail-draft-");
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -155,12 +155,11 @@ public sealed class IconRailTests
         entries.Detail.DraftUsername = "half typed";
         RenderedShell.Drain();
 
+        // Edit is a sheet over the window, so a press where the rail is lands on the sheet's backdrop and goes nowhere.
         shell.Tap(Row(shell, DestinationKind.Settings));
         RenderedShell.Drain();
-        Assert.True(shell.Shell.HasDiscardPrompt);
-
-        shell.Shell.KeepDraftCommand.Press();
-        RenderedShell.Drain();
+        Assert.False(shell.Shell.HasDiscardPrompt);
+        Assert.Equal("half typed", entries.Detail.DraftUsername);
         Assert.Equal(DestinationKind.Entries, shell.Shell.Current.Kind);
         Assert.True(Row(shell, DestinationKind.Entries).IsSelected);
         Assert.False(Row(shell, DestinationKind.Settings).IsSelected);

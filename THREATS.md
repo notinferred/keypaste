@@ -404,7 +404,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** People nearby, screen captures or remote sessions see a value the person revealed.
 
-**Mitigation.** A reveal shows one value at a time and hides it when the person hides it, the row changes, a menu opens, or the window loses focus, minimizes or locks, the idle lock included. The value is drawn, so the accessibility layer never carries it.
+**Mitigation.** A reveal shows one value at a time and hides it when the person hides it or moves the pointer off it, the row changes, a menu opens, or the window loses focus, minimizes or locks, the idle lock included. A pointer resting on a value shows it only in a window in front. The value is drawn, so the accessibility layer never carries it.
 
 **Limit.** A value left revealed in a window that keeps focus stays readable until the idle lock, up to its limit of eight hours, and hiding it cannot erase a capture.
 

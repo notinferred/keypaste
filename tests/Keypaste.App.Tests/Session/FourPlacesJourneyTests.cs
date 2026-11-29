@@ -115,7 +115,7 @@ public sealed class FourPlacesJourneyTests
             var items = Assert.IsType<EntriesViewModel>(shell.Content);
             Press(main, Row(main, "Rows", row => row is EntryRow { Title: "github" }));
             Assert.Equal("github", items.Selected?.Title);
-            AccentElements.AssertOne(main, Named<Button>(main, "CopyPassword"), "Items, an item open");
+            AccentElements.AssertOne(main, null, "Items, an item open");
 
             // A project's variables, from its row under the vault's Environments; the vault's All items returns to Items.
             Press(main, Row(main, "Nav", row => row is PlaceRow { Place: ItemPlace.Environments }));
@@ -142,14 +142,11 @@ public sealed class FourPlacesJourneyTests
             await Until(() => !shell.HasImport);
             Assert.Contains(app.Authority!.Session.Unlocked!.ReadEntries(), entry => entry.Title == "Checking");
 
-            // Share…, from the item's ⋯ menu.
+            // Share…, from the item's toolbar.
             Chord(main, PhysicalKey.Digit1);
             items = Assert.IsType<EntriesViewModel>(shell.Content);
             Press(main, Row(main, "Rows", row => row is EntryRow { Title: "github" }));
-            var paneMenu = Named<Button>(main, "EntryMenu");
-            Press(main, paneMenu);
-            var menu = (MenuFlyout)paneMenu.Flyout!;
-            Menus.Choose(menu, Menus.Item(menu, "ShareEntry"));
+            Press(main, Named<Button>(main, "ShareItem"));
             Assert.True(shell.HasShare);
 
             // Signed out, the sheet signs in by an emailed link first, asking for the terms of use before the first link is mailed.
