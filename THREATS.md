@@ -570,7 +570,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Mitigation.** The token only makes share links and manages its account; it reads no vault, carries no key, and is sent to api.keypaste.com alone. The file is owner-only, the service keeps only its SHA-256, it is deleted after 180 days unused, and Sign out of every computer or `keypaste account logout --everywhere` revokes every copy. A sign-in link works once, within 15 minutes, for the computer that asked, and its page shows a 4-digit code to match against the one that computer shows. An account makes at most 50 links a day.
 
-**Limit.** A same-user process can read the token (assumption 1), and so can a proxy or certificate setting in the person's shell, such as `HTTPS_PROXY` or an added root certificate, on the token's way to api.keypaste.com. The code protects only a person who compares it, so someone who starts a sign-in to the person's address and gets them to confirm it is signed in as them.
+**Limit.** A same-user process can read the token (assumption 1), and so can a proxy or certificate setting in the person's shell, such as `HTTPS_PROXY` or an added root certificate, on the token's way to api.keypaste.com. Once a day's 300 sign-in emails to new addresses are used up, a sign-in answers differently for an address that has an account, so on such a day anyone can learn whether an address has one; making the day that busy takes a few hundred sign-ins from a handful of connections. The code protects only a person who compares it, so someone who starts a sign-in to the person's address and gets them to confirm it is signed in as them.
 
 **Status.** Unreleased.
 
