@@ -80,9 +80,7 @@ public sealed partial class PlainWordsTests
             ("an item's edit form", detail.EditCommand, detail.CancelCommand),
             ("an item's rotate confirmation", detail.RotateCommand, detail.CancelRotateCommand),
             ("an item's add-field form", detail.BeginAddFieldCommand, detail.CancelAddFieldCommand),
-            ("an item's replace-field form", field.ReplaceCommand, detail.CancelReplaceFieldCommand),
             ("an item's remove-field confirmation", field.RemoveCommand, detail.CancelRemoveFieldCommand),
-            ("an item's rename-field form", field.RenameCommand, detail.CancelRenameFieldCommand),
             ("an item's remove-attachment confirmation", attachment.RemoveCommand, detail.Attachments.CancelRemoveCommand),
         })
         {

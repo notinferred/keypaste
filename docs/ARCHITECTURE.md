@@ -144,7 +144,7 @@ Paths are in `src/Keypaste.Core/`.
 
 | Concern | Files |
 |---|---|
-| Open, save, items, fields, history, Trash | `Vault.cs`, `VaultEntry.cs`, `EntryField.cs`, `FieldNameRules.cs`, `EntryName.cs`, `EntryHandle.cs`, `EntryRevision.cs`, `RecycledEntry.cs` |
+| Open, save, items, fields, history, Trash; a whole item's edit as one revision | `Vault.cs`, `VaultEntry.cs`, `EntryField.cs`, `ItemEdit.cs`, `FieldNameRules.cs`, `EntryName.cs`, `EntryHandle.cs`, `EntryRevision.cs`, `RecycledEntry.cs` |
 | Organize, search, an agent's search, linked items | `VaultOrganization.cs`, `VaultNameRules.cs`, `VaultSearch.cs`, `AccessIndex.cs`, `IndexedEntry.cs`, `FieldReferences.cs` |
 | Attachments (5 MiB cap) | `EntryAttachment.cs`, `Internal/KeePassInterop.Attachments.cs` |
 | A terminal's edit to items | `Editing/TerminalEdit.cs`, `Editing/TerminalEdits.cs`, `Ownership/SessionEditor.cs`, `VaultCheckpoint.cs` |

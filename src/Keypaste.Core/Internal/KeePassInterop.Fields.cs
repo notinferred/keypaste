@@ -414,6 +414,140 @@ internal sealed partial class KeePassInterop
         return 1;
     }
 
+    /// <summary>Applies one edit of an item, its title, standard fields, custom fields and tags, as one revision.</summary>
+    /// <returns>What happened; every refusal comes before the change, so nothing is changed then.</returns>
+    /// <remarks>The caller has checked each field's names and each added tag.</remarks>
+    /// <exception cref="VaultException">A field the edit names is no longer on the item, a new or renamed field takes another's name in any case, or more than one entry answers to that name.</exception>
+    internal ItemEditResult EditItem(EntryName name, ItemEdit edit)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (Locate(name) is not { } found)
+        {
+            return new ItemEditResult(ItemEditOutcome.NothingMatched);
+        }
+
+        PwEntry entry = found.Entry;
+        string title = ReadField(entry, PwDefs.TitleField);
+        bool renames = edit.Title is { } newTitle && !string.Equals(newTitle, title, StringComparison.Ordinal);
+        EntryName after = renames ? new EntryName(PathOf(found.Group)!, edit.Title!) { Uuid = name.Uuid } : name;
+
+        if (renames && RelocationRefusal(name, after) is { } refusal)
+        {
+            return new ItemEditResult(ItemEditOutcome.TitleRefused, TitleRefusal: refusal);
+        }
+
+        if (edit.Fields.FirstOrDefault(field => field.From is { } from && !entry.Strings.Exists(from)) is { From: { } gone })
+        {
+            throw new VaultException($"{EntryNameSanitizer.Sanitize(gone).Text} is no longer on this item. Cancel, then edit the item again.");
+        }
+
+        RefuseTakenFieldNames(entry, title, edit.Fields);
+
+        if (!renames && !ChangesAnything(entry, edit))
+        {
+            return new ItemEditResult(ItemEditOutcome.Unchanged, name);
+        }
+
+        entry.CreateBackup(_database);
+
+        if (renames)
+        {
+            KeepProtection(entry, PwDefs.TitleField, edit.Title!);
+        }
+
+        foreach (var (field, value) in StandardValues(edit))
+        {
+            KeepProtection(entry, field, value);
+        }
+
+        // Every value a field keeps is read before any name leaves, so two fields can trade names.
+        List<(string Name, ProtectedString Value)> written = [];
+
+        foreach (FieldEdit field in edit.Fields.Where(field => field.To is not null))
+        {
+            ProtectedString? existing = field.From is null ? null : entry.Strings.Get(field.From);
+            bool protect = field.Protect ?? existing?.IsProtected ?? true;
+            written.Add((field.To!, field.Value is null && existing is not null ? existing.WithProtection(protect) : new ProtectedString(protect, field.Value ?? string.Empty)));
+        }
+
+        foreach (FieldEdit field in edit.Fields.Where(field => field.From is not null))
+        {
+            entry.Strings.Remove(field.From!);
+        }
+
+        foreach (var (key, value) in written)
+        {
+            entry.Strings.Set(key, value);
+        }
+
+        foreach (string tag in edit.AddedTags)
+        {
+            AddTagTo(entry, tag);
+        }
+
+        foreach (string tag in edit.RemovedTags)
+        {
+            RemoveTagFrom(entry, tag);
+        }
+
+        MarkEdited(entry);
+        return new ItemEditResult(ItemEditOutcome.Edited, after);
+    }
+
+    // Case counts as taken, because a project refuses two variables that differ only in case.
+    private static void RefuseTakenFieldNames(PwEntry entry, string title, IReadOnlyList<FieldEdit> fields)
+    {
+        HashSet<string> leaving = new(fields.Where(field => field.From is not null && !string.Equals(field.From, field.To, StringComparison.Ordinal)).Select(field => field.From!), StringComparer.Ordinal);
+        List<string> taken = [.. entry.Strings.Select(pair => pair.Key).Where(key => !leaving.Contains(key))];
+
+        foreach (FieldEdit field in fields.Where(field => field.To is not null && !string.Equals(field.From, field.To, StringComparison.Ordinal)))
+        {
+            if (taken.Any(other => string.Equals(other, field.To, StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new VaultException($"'{title}' already has a field called {EntryNameSanitizer.Sanitize(field.To!).Text}. Choose another name.");
+            }
+
+            taken.Add(field.To!);
+        }
+    }
+
+    private static bool ChangesAnything(PwEntry entry, ItemEdit edit) =>
+        StandardValues(edit).Any(pair => !string.Equals(ReadField(entry, pair.Field), pair.Value, StringComparison.Ordinal))
+        || edit.Fields.Any(field => ChangesField(entry, field))
+        || edit.AddedTags.Any(tag => !HasTag(entry, tag))
+        || edit.RemovedTags.Any(tag => HasTag(entry, tag));
+
+    private static bool ChangesField(PwEntry entry, FieldEdit field)
+    {
+        if (field.From is null || field.To is null || !string.Equals(field.From, field.To, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        ProtectedString existing = entry.Strings.Get(field.From);
+
+        return (field.Value is not null && !string.Equals(existing.ReadString(), field.Value, StringComparison.Ordinal))
+            || (field.Protect is { } protect && protect != existing.IsProtected);
+    }
+
+    private static IEnumerable<(string Field, string Value)> StandardValues(ItemEdit edit)
+    {
+        (string Field, string? Value)[] values =
+        [
+            (PwDefs.UserNameField, edit.Username),
+            (PwDefs.PasswordField, edit.Password),
+            (PwDefs.UrlField, edit.Url),
+            (PwDefs.NotesField, edit.Notes),
+        ];
+
+        return values.Where(pair => pair.Value is not null).Select(pair => (pair.Field, pair.Value!));
+    }
+
+    // A changed standard field keeps the protection flag the file holds for it; a password the item never had is protected.
+    private static void KeepProtection(PwEntry entry, string field, string value) =>
+        entry.Strings.Set(field, new ProtectedString(entry.Strings.Get(field)?.IsProtected ?? string.Equals(field, PwDefs.PasswordField, StringComparison.Ordinal), value));
+
     /// <summary>Every live entry with notes, by the traversal <see cref="Collect"/> uses.</summary>
     internal IReadOnlyList<EntryNotes> ReadNotes()
     {

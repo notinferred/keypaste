@@ -140,15 +140,15 @@ public sealed class ItemPaneJourneyTests
             main.Close();
         });
 
-    /// <summary>A field's row names its kind on hover, but not over the input that replaces its value, where the tip would cover what is typed.</summary>
+    /// <summary>A field's row names its kind on hover while it is read, but not while it is edited, where the tip would cover what is typed.</summary>
     [Fact]
     public Task A_field_row_keeps_its_tip_off_the_input_that_replaces_it() =>
         HeadlessSession.On(() =>
         {
             using var shell = new RenderedShell("keypaste-row-tip-");
-            var input = shell.OpenField("ReplacementFieldValue");
+            var input = shell.OpenField("EditedFieldValue");
             var row = input.FindAncestorOfType<FieldRow>()!;
-            Assert.Equal("protected", ToolTip.GetTip(row));
+            Assert.Null(ToolTip.GetTip(row));
 
             WindowInput.Click(shell.Window, input);
             var typing = DateTime.UtcNow + TimeSpan.FromMilliseconds(ToolTip.GetShowDelay(row) * 3);

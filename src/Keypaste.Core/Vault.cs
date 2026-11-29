@@ -1364,6 +1364,78 @@ public sealed class Vault : IDisposable
         return Change(() => _interop.RenameField(name, field, newName) > 0, renamed => renamed ? VaultEdit.Of(name) : null);
     }
 
+    /// <summary>Writes one edit of an item, its title, standard fields, custom fields and tags, as one revision. Call <see cref="Save"/> to persist it.</summary>
+    /// <param name="name">The item.</param>
+    /// <param name="edit">What changes.</param>
+    /// <returns>What happened, and the item's name after it.</returns>
+    /// <remarks>
+    /// <para>
+    /// The whole edit, a new title among it, is one history revision, as KeePassXC's own edit is, so restoring that
+    /// revision undoes all of it. Every check happens before the one change, so a refusal leaves the open vault as it was.
+    /// </para>
+    /// <para>
+    /// A field's names are refused as <see cref="SetFields"/> and <see cref="RenameField"/> refuse them, and a new or
+    /// renamed field may not take another's name in any case. The title is refused as <see cref="Relocate"/> refuses
+    /// it, and each standard field keeps the protection flag it has.
+    /// </para>
+    /// </remarks>
+    /// <exception cref="VaultException">
+    /// A field name or a tag is refused, a field the edit names is no longer on the item, or more than one entry answers
+    /// to that name. Nothing is changed.
+    /// </exception>
+    public ItemEditResult EditItem(EntryName name, ItemEdit edit)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(edit);
+
+        RefuseFieldEdits(edit.Fields);
+
+        foreach (string tag in edit.AddedTags)
+        {
+            if (!TagRules.IsValid(tag, out string error))
+            {
+                throw Refused(error);
+            }
+        }
+
+        return Change(() => _interop.EditItem(name, edit), result => result.Outcome == ItemEditOutcome.Edited ? VaultEdit.Of(name, result.Name) : null);
+    }
+
+    private static void RefuseFieldEdits(IReadOnlyList<FieldEdit> fields)
+    {
+        HashSet<string> from = new(StringComparer.Ordinal);
+        HashSet<string> to = new(StringComparer.Ordinal);
+
+        foreach (FieldEdit field in fields)
+        {
+            if (field.From is null && field.To is null)
+            {
+                throw new VaultException("A field change names no field.");
+            }
+
+            foreach (string? named in (string?[])[field.From, field.To])
+            {
+                if (named is not null && !FieldNameRules.IsWritable(named, out string error))
+                {
+                    throw Refused(error);
+                }
+            }
+
+            if (field.From is { } old && field.To is { } renamed && !string.Equals(old, renamed, StringComparison.Ordinal)
+                && (TotpSpec.IsSourceField(old) || TotpSpec.IsSourceField(renamed)))
+            {
+                var shown = EntryNameSanitizer.Sanitize(TotpSpec.IsSourceField(old) ? old : renamed).Text;
+                throw new VaultException($"{shown} is a field an item's TOTP is read from, and keypaste does not rename one.");
+            }
+
+            if ((field.From is not null && !from.Add(field.From)) || (field.To is not null && !to.Add(field.To)))
+            {
+                throw new VaultException($"'{field.To ?? field.From}' is named twice.");
+            }
+        }
+    }
+
     /// <summary>The item's attachments by name and size, never by content.</summary>
     /// <param name="name">The entry.</param>
     /// <returns>Its attachments in ordinal order of name, or null when no entry answers to that name.</returns>

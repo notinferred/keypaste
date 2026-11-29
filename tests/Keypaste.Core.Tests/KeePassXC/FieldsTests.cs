@@ -136,6 +136,36 @@ public sealed class FieldsTests
         Assert.Equal(kind, reopened.Find(new EntryName(string.Empty, "Mine"))!.Kind);
     }
 
+    /// <summary>One whole-item edit, a new title and fields renamed, added and unprotected among it, is one revision KeePassXC reads with each field's flag.</summary>
+    [Fact]
+    public void A_whole_item_edit_is_one_revision_KeePassXC_reads_with_each_fields_flag()
+    {
+        using var file = Seeded();
+        Change(file, vault => vault.SetFields(_stripe, [new FieldWrite("SECRET", "s1")]));
+        var before = Revisions(file);
+
+        Change(file, vault => vault.EditItem(_stripe, new ItemEdit
+        {
+            Title = "Stripe live",
+            Notes = "rotated",
+            Fields = [new FieldEdit("plain", "region", "eu"), new FieldEdit("SECRET", "SECRET", Protect: false), new FieldEdit(null, "NEW_KEY", "nk")],
+            AddedTags = ["work"],
+        }).Outcome == ItemEditOutcome.Edited);
+
+        var entry = KeePassXcVault.Entry(KeePassXcCli.Export(file.Path_), "Stripe live");
+        Assert.False(KeePassXcVault.IsProtected(entry, "region"));
+        Assert.False(KeePassXcVault.IsProtected(entry, "SECRET"));
+        Assert.True(KeePassXcVault.IsProtected(entry, "NEW_KEY"));
+        Assert.Null(KeePassXcVault.StringValue(entry, "plain"));
+        Assert.Equal(["eu", "s1", "nk", "rotated", "stripe-pw"], KeePassXcCli.Show(file.Path_, "api/Stripe live", "region", "SECRET", "NEW_KEY", "Notes", "Password"));
+        Assert.Contains("work", entry.Element("Tags")?.Value ?? string.Empty, StringComparison.Ordinal);
+
+        var history = entry.Element("History")!.Elements("Entry").ToList();
+        Assert.Equal(before + 1, history.Count);
+        Assert.Equal("Stripe", KeePassXcVault.StringValue(history[^1], "Title"));
+        Assert.Equal("plain-value", KeePassXcVault.StringValue(history[^1], "plain"));
+    }
+
     private static KeePassXcVault Seeded()
     {
         var file = new KeePassXcVault();

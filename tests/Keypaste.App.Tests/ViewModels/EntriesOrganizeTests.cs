@@ -73,18 +73,18 @@ public sealed class EntriesOrganizeTests : IDisposable
         }
     }
 
-    /// <summary>The rename form names what it renames, and says nothing of agents while none sees the item by its title.</summary>
+    /// <summary>A new title typed in Edit says nothing of agents while none sees the item by its title.</summary>
     [Fact]
-    public void The_rename_form_names_the_item_and_warns_only_when_an_agent_sees_it_by_title()
+    public void A_new_title_warns_only_when_an_agent_sees_the_item_by_title()
     {
         using var context = New();
         var entries = context.Entries;
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
 
-        entries.OrganizeCommand.Press();
+        entries.Detail!.EditCommand.Press();
+        entries.Detail.DraftTitle = "renamed";
 
-        Assert.Equal("Rename github", entries.RenamePrompt);
-        Assert.Null(entries.RenameAgentNote);
+        Assert.Null(entries.Detail.RenameAgentNote);
     }
 
     // ---------------------------------------------------------------- one entry, one write
@@ -112,9 +112,7 @@ public sealed class EntriesOrganizeTests : IDisposable
                 entries.Rows.Select(row => row.Title).Order(StringComparer.Ordinal));
 
             Select(entries, "servers", "production");
-            entries.OrganizeCommand.Press();
-            entries.DraftTitle = "PROD_DB";
-            entries.ConfirmOrganizeCommand.Press();
+            Retitle(entries, "PROD_DB");
 
             Assert.Null(entries.Error);
             Assert.Equal(new EntryName("servers", "PROD_DB"), entries.Selected?.Name);
@@ -185,7 +183,6 @@ public sealed class EntriesOrganizeTests : IDisposable
     [Theory]
     [InlineData("staging")]
     [InlineData("a/b")]
-    [InlineData("production")]
     public void A_refused_organize_leaves_the_bytes_unchanged(string title)
     {
         var before = Digest(_vaultPath);
@@ -194,11 +191,26 @@ public sealed class EntriesOrganizeTests : IDisposable
         var entries = context.Entries;
 
         Select(entries, "servers", "production");
-        entries.OrganizeCommand.Press();
-        entries.DraftTitle = title;
-        entries.ConfirmOrganizeCommand.Press();
+        Retitle(entries, title);
 
-        Assert.NotNull(entries.Error ?? entries.OrganizeTitleProblem);
+        Assert.NotNull(entries.Error ?? entries.Detail!.TitleProblem);
+        Assert.Equal(before, Digest(_vaultPath));
+    }
+
+    /// <summary>Saving the title an item already has is an edit that changes nothing: it closes and writes nothing.</summary>
+    [Fact]
+    public void Saving_the_same_title_writes_nothing()
+    {
+        var before = Digest(_vaultPath);
+
+        using var context = New();
+        var entries = context.Entries;
+
+        Select(entries, "servers", "production");
+        Retitle(entries, "production");
+
+        Assert.Null(entries.Error);
+        Assert.False(entries.Detail!.IsEditing);
         Assert.Equal(before, Digest(_vaultPath));
     }
 
@@ -211,11 +223,11 @@ public sealed class EntriesOrganizeTests : IDisposable
         var entries = context.Entries;
 
         Select(entries, "servers", "production");
-        entries.OrganizeCommand.Press();
-        entries.DraftTitle = "something-else";
-        entries.CancelOrganizeCommand.Press();
+        entries.Detail!.EditCommand.Press();
+        entries.Detail.DraftTitle = "something-else";
+        entries.Detail.CancelCommand.Press();
 
-        Assert.False(entries.IsOrganizing);
+        Assert.False(entries.Detail.IsEditing);
         Assert.Equal(before, Digest(_vaultPath));
     }
 
@@ -231,11 +243,8 @@ public sealed class EntriesOrganizeTests : IDisposable
             var entries = context.Entries;
 
             Select(entries, "servers", "production");
-            entries.OrganizeCommand.Press();
-
             // The title is taken beside it, which is what refuses.
-            entries.DraftTitle = "staging";
-            entries.ConfirmOrganizeCommand.Press();
+            Retitle(entries, "staging");
 
             Assert.NotNull(entries.Error);
 
@@ -380,9 +389,7 @@ public sealed class EntriesOrganizeTests : IDisposable
         entries.Search = "production";
         Select(entries, "servers", "production");
 
-        entries.OrganizeCommand.Press();
-        entries.DraftTitle = "renamed-away";
-        entries.ConfirmOrganizeCommand.Press();
+        Retitle(entries, "renamed-away");
 
         Assert.Null(entries.Error);
         Assert.Contains(entries.Rows, row => row.Title == "renamed-away");
@@ -403,9 +410,9 @@ public sealed class EntriesOrganizeTests : IDisposable
 
         entries.Search = "dba@example.test";
         Select(entries, "servers", "production");
-        entries.OrganizeCommand.Press();
+        entries.Detail!.EditCommand.Press();
 
-        Assert.True(entries.IsOrganizing);
+        Assert.True(entries.Detail.IsEditing);
 
         context.Session.Lock(VaultLockReason.Manual);
         entries.Reload();
@@ -414,11 +421,18 @@ public sealed class EntriesOrganizeTests : IDisposable
         Assert.Empty(entries.Rows);
         Assert.Null(entries.Selected);
         Assert.Null(entries.Detail);
-        Assert.False(entries.IsOrganizing);
-        Assert.Empty(entries.DraftTitle);
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /// <summary>Gives the open item another title through Edit, as a person does.</summary>
+    private static void Retitle(EntriesViewModel entries, string title)
+    {
+        var detail = entries.Detail!;
+        detail.EditCommand.Press();
+        detail.DraftTitle = title;
+        detail.SaveCommand.Press();
+    }
 
     private static void Select(EntriesViewModel entries, string groupPath, string title) =>
         entries.Selected = entries.Rows.Single(row => row.Name == new EntryName(groupPath, title));

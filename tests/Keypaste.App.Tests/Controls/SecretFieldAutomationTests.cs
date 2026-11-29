@@ -86,13 +86,13 @@ public sealed class SecretFieldAutomationTests
         });
 
     [Fact]
-    public Task The_replacement_field_value_surface_depends_on_the_length_and_not_the_characters() =>
+    public Task The_edited_field_value_surface_depends_on_the_length_and_not_the_characters() =>
         HeadlessSession.On(() =>
         {
             using var screen = new EntriesScreen();
-            screen.BeginReplaceField();
+            screen.BeginEditField();
 
-            Assert.Equal(_alpha.Length, Differential(screen.Window, screen.ReplacementFieldValue).Length);
+            Assert.Equal(_alpha.Length, Differential(screen.Window, screen.EditedFieldValue).Length);
         });
 
     [Fact]
@@ -136,9 +136,9 @@ public sealed class SecretFieldAutomationTests
         Type(fields.Window, fields.NewFieldValue, _fixture);
         AssertShowsTheMask(fields.NewFieldValue);
 
-        fields.BeginReplaceField();
-        Type(fields.Window, fields.ReplacementFieldValue, _fixture);
-        AssertShowsTheMask(fields.ReplacementFieldValue);
+        fields.BeginEditField();
+        Type(fields.Window, fields.EditedFieldValue, _fixture);
+        AssertShowsTheMask(fields.EditedFieldValue);
 
         using var env = new EnvScreen();
         env.BeginAdd();
@@ -177,8 +177,8 @@ public sealed class SecretFieldAutomationTests
         Type(fields.Window, fields.NewFieldValue, _fixture);
         AutomationSurface.AssertNothingExposes(fields.Window, _fixture);
 
-        fields.BeginReplaceField();
-        Type(fields.Window, fields.ReplacementFieldValue, _fixture);
+        fields.BeginEditField();
+        Type(fields.Window, fields.EditedFieldValue, _fixture);
         AutomationSurface.AssertNothingExposes(fields.Window, _fixture);
 
         using var env = new EnvScreen();
@@ -396,7 +396,7 @@ public sealed class SecretFieldAutomationTests
 
         internal MaskedInput NewFieldValue => Field("NewFieldValue");
 
-        internal MaskedInput ReplacementFieldValue => Field("ReplacementFieldValue");
+        internal MaskedInput EditedFieldValue => Field("EditedFieldValue");
 
         /// <summary>Selects an entry and opens its add-field form.</summary>
         internal void BeginAddField()
@@ -407,12 +407,12 @@ public sealed class SecretFieldAutomationTests
             Drain();
         }
 
-        /// <summary>Selects an entry and opens the replace form of its one custom field.</summary>
-        internal void BeginReplaceField()
+        /// <summary>Selects an entry and opens its edit, whose one custom field takes a new value.</summary>
+        internal void BeginEditField()
         {
             Model.Selected = Model.Rows.Single(row => row.Title == "github");
             Drain();
-            Model.Detail!.BeginReplaceField(Model.Detail.Fields.Single());
+            Model.Detail!.EditCommand.Press();
             Drain();
         }
 

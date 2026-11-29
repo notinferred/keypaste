@@ -324,7 +324,6 @@ internal sealed class AppCommands
         var addField = Routed(Strings.AddFieldLabel, PaneOutOfEdit, detail => detail.BeginAddFieldCommand);
         var addAttachment = Routed(Strings.AddAttachmentLabel, PaneOutOfEdit, detail => detail.Attachments.AddCommand);
         var editFields = Routed(Strings.EditFieldsLabel, Pane, detail => detail.EditCommand);
-        var organize = Routed(Strings.RenameLabel, ItemsInView, items => items.OrganizeCommand);
         var duplicate = Routed(Strings.Duplicate, ItemsInView, items => items.DuplicateCommand);
         var favorite = Routed(Strings.AddToFavorites, PaneOutOfEdit, detail => detail.ToggleFavoriteCommand) with { Says = () => Pane()?.FavoriteLabel ?? Strings.AddToFavorites };
         var share = Routed(Strings.Share, Unmodal, shell => shell.ShareCommand, _ => Pane()?.Name);
@@ -335,9 +334,7 @@ internal sealed class AppCommands
         var restoreRevision = Routed(Strings.RestoreThisRevision, PaneOutOfEdit, detail => detail.History.RestoreCommand);
         var emptyTrash = Routed(Strings.EmptyTrash, Trash, trash => trash.EmptyCommand);
         var copyField = Routed(Strings.CopyValueMenu, Field, field => field.CopyValueCommand);
-        var replaceField = Routed(Strings.ReplaceValueLabel, Field, field => field.ReplaceCommand);
         var generateField = Routed(Strings.GenerateValueLabel, Field, field => field.GenerateCommand);
-        var renameField = Routed(Strings.RenameFieldLabel, Field, field => field.RenameCommand);
         var protectField = Routed(Strings.ProtectField, Field, field => field.ToggleProtectionCommand) with { Says = () => Field()?.ProtectionHeader ?? Strings.ProtectField };
         var removeField = Routed(Strings.RemoveField, Field, field => field.RemoveCommand);
         var saveAttachment = Routed(Strings.SaveAttachmentLabel, Attachment, attachment => attachment.SaveCommand);
@@ -391,13 +388,13 @@ internal sealed class AppCommands
         var revokeLink = Routed(Strings.RevokeLink, Links, links => links.RevokeRowCommand, _ => Target<SharingRow>()) with { Says = () => Target<SharingRow>()?.RevokeLabel ?? Strings.RevokeLink };
         var deleteReport = Routed(Strings.DeleteReport, () => Unmodal()?.Content is DiagnosticsViewModel ? Target<CrashReportRow>() : null, report => report.AskDeleteCommand);
 
-        _itemMenu = [copyUsername, copyPassword, copyTotp, copyUrl, copyReference, openUrl, _line, favorite, editFields, organize, changeKind, duplicate, share, rotate, generatePassword, addTotp, replaceTotp, removeTotp, history, _line, _delete];
+        _itemMenu = [copyUsername, copyPassword, copyTotp, copyUrl, copyReference, openUrl, _line, favorite, editFields, changeKind, duplicate, share, rotate, generatePassword, addTotp, replaceTotp, removeTotp, history, _line, _delete];
         _trashMenu = [restore, _line, purge, emptyTrash];
         _revisionMenu = [copyRevision, restoreRevision];
         _projectMenu = [openProject, _line, addKey, addStage, addItem, _line, runInTerminal, openTerminal, copyRunCommand, exportReferences];
         _vaultMenu = [new AppCommand(Strings.LockThisVault, [], () => Unmodal() is not null && Target<VaultRow>() is { IsLocked: false }, LockVault), _line, new AppCommand(Strings.CloseVault, [], () => Unmodal() is { Vaults: not null } && Target<VaultRow>() is not null, CloseVault)];
         _agentMenu = [agentSettings, connect, repair, _line, disconnect];
-        _fieldMenu = [copyField, replaceField, generateField, renameField, protectField, _line, removeField];
+        _fieldMenu = [copyField, generateField, protectField, _line, removeField];
         _attachmentMenu = [saveAttachment, replaceAttachment, _line, removeAttachment];
         _variableMenu = [copyVariable, replaceVariable, _line, removeVariable];
         _memberMenu = [removeMember];
@@ -417,9 +414,9 @@ internal sealed class AppCommands
         var item = new AppMenuGroup(Strings.ItemMenu,
         [
             copyUsername, copyPassword, copyTotp, copyUrl, copyReference, openUrl, _line,
-            editFields, organize, changeKind, duplicate, share, rotate, generatePassword, addTotp, replaceTotp, removeTotp, history, _line,
+            editFields, changeKind, duplicate, share, rotate, generatePassword, addTotp, replaceTotp, removeTotp, history, _line,
             addField, addAttachment, removeTag,
-            Folder(Strings.Field, copyField, replaceField, generateField, renameField, protectField, _line, removeField),
+            Folder(Strings.Field, copyField, generateField, protectField, _line, removeField),
             Folder(Strings.Attachment, saveAttachment, replaceAttachment, _line, removeAttachment),
             Folder(Strings.Revision, copyRevision, restoreRevision),
             _line,

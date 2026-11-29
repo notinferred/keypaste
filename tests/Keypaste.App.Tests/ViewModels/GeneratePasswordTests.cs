@@ -113,12 +113,12 @@ public sealed class GeneratePasswordTests : IDisposable
     {
         using var context = new UnlockedScreens(_vaultPath, _master);
         var detail = context.Open(_checking);
-        detail.BeginAddFieldCommand.Execute(null);
-        detail.OpenFieldGeneratorCommand.Execute(detail.NewFieldValue);
-        detail.NewFieldGenerator!.ApplyCommand.Execute(null);
-        var field = detail.NewFieldValue.Compose();
-
         detail.EditCommand.Execute(null);
+        var pin = Edited(detail, "PIN").Value;
+        detail.OpenFieldGeneratorCommand.Execute(pin);
+        detail.GeneratorPanel!.ApplyCommand.Execute(null);
+        var field = pin.Compose();
+
         detail.OpenGeneratorCommand.Execute(null);
         var panel = detail.NewPasswordGenerator!;
         panel.Generator.UseWords = true;
@@ -126,12 +126,12 @@ public sealed class GeneratePasswordTests : IDisposable
         panel.ApplyCommand.Execute(null);
 
         Assert.Equal(chosen, detail.NewPassword.Compose());
-        Assert.Equal(field, detail.NewFieldValue.Compose());
+        Assert.Equal(field, pin.Compose());
         Assert.True(detail.Generator.UseWords);
     }
 
     [Fact]
-    public void Generate_on_a_protected_field_opens_its_replace_form_with_the_generator_and_writes_on_Replace()
+    public void Generate_on_a_protected_field_opens_Edit_with_the_generator_on_it_and_writes_on_Save()
     {
         using var context = new UnlockedScreens(_vaultPath, _master);
         var detail = context.Open(_checking);
@@ -142,17 +142,19 @@ public sealed class GeneratePasswordTests : IDisposable
 
         pin.GenerateCommand.Execute(null);
 
-        Assert.Same(pin, detail.ReplacingField);
-        Assert.False(detail.ReplacementFieldValue.HasValue);
-        var panel = detail.ReplacementFieldGenerator!;
+        Assert.True(detail.IsEditing);
+        var edited = Edited(detail, "PIN");
+        Assert.False(edited.Value.HasValue);
+        var panel = detail.GeneratorPanel!;
+        Assert.Same(edited.Value, panel.Target);
         panel.Generator.UseWords = true;
         var chosen = panel.Reveal();
         panel.ApplyCommand.Execute(null);
 
-        Assert.True(detail.ReplacementFieldValue.IsGenerated);
-        Assert.Equal(chosen, detail.ReplacementFieldValue.Compose());
+        Assert.True(edited.Value.IsGenerated);
+        Assert.Equal(chosen, edited.Value.Compose());
 
-        detail.ConfirmReplaceFieldCommand.Execute(null);
+        detail.SaveCommand.Execute(null);
 
         var written = context.Vault.ReadField(_checking, "PIN");
         Assert.NotEqual("4321", written);
@@ -167,11 +169,11 @@ public sealed class GeneratePasswordTests : IDisposable
         var pin = detail.Fields.Single(field => field.Name == "PIN");
 
         pin.GenerateCommand.Execute(null);
-        detail.ReplacementFieldGenerator!.ApplyCommand.Execute(null);
+        detail.GeneratorPanel!.ApplyCommand.Execute(null);
         detail.Generator.Length = 32;
 
-        Assert.True(detail.ReplacementFieldValue.IsGenerated);
-        Assert.Equal(32, detail.ReplacementFieldValue.MaskedLength);
+        Assert.True(Edited(detail, "PIN").Value.IsGenerated);
+        Assert.Equal(32, Edited(detail, "PIN").Value.MaskedLength);
     }
 
     [Fact]
@@ -182,24 +184,24 @@ public sealed class GeneratePasswordTests : IDisposable
         var pin = detail.Fields.Single(field => field.Name == "PIN");
 
         pin.GenerateCommand.Execute(null);
-        detail.ReplacementFieldGenerator!.ApplyCommand.Execute(null);
+        detail.GeneratorPanel!.ApplyCommand.Execute(null);
         detail.Generator.Letters = false;
         detail.Generator.Digits = false;
         detail.Generator.Symbols = false;
 
-        Assert.True(detail.ReplacementFieldValue.IsGenerated);
-        Assert.False(detail.ReplacementFieldValue.HasValue);
+        Assert.True(Edited(detail, "PIN").Value.IsGenerated);
+        Assert.False(Edited(detail, "PIN").Value.HasValue);
 
-        detail.ConfirmReplaceFieldCommand.Execute(null);
+        detail.SaveCommand.Execute(null);
 
-        Assert.Same(pin, detail.ReplacingField);
+        Assert.True(detail.IsEditing);
         Assert.Equal("4321", context.Vault.ReadField(_checking, "PIN"));
 
         detail.Generator.Digits = true;
-        detail.ConfirmReplaceFieldCommand.Execute(null);
+        detail.SaveCommand.Execute(null);
 
         var written = context.Vault.ReadField(_checking, "PIN")!;
-        Assert.Null(detail.ReplacingField);
+        Assert.False(detail.IsEditing);
         Assert.Equal(PasswordGenerator.DefaultLength, written.Length);
         Assert.All(written, character => Assert.True(char.IsAsciiDigit(character)));
     }
@@ -377,4 +379,6 @@ public sealed class GeneratePasswordTests : IDisposable
         Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(vault.Path_, master.Value));
         return session;
     }
+
+    private static EditedFieldRow Edited(EntryDetailViewModel detail, string field) => detail.EditedFields.Single(row => row.OpenedName == field);
 }

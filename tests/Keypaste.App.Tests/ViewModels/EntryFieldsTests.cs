@@ -39,7 +39,7 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.Equal(["PIN", "otp"], detail.Fields.Select(field => field.Name));
         Assert.Equal(["protected", "KeePassXC"], detail.Fields.Select(field => field.Kind));
         Assert.All(detail.Fields, field => Assert.Equal(EntryFieldRow.MaskWidth, field.MaskedLength));
-        Assert.False(detail.Fields[1].ReplaceCommand.CanExecute(null));
+        Assert.False(detail.Fields[1].GenerateCommand.CanExecute(null));
         Assert.False(detail.Fields[1].RemoveCommand.CanExecute(null));
         Assert.False(detail.Fields[1].ToggleProtectionCommand.CanExecute(null));
         Assert.Equal("4321", detail.Fields[0].Reveal());
@@ -148,14 +148,14 @@ public sealed class EntryFieldsTests : IDisposable
         var detail = context.Open(_checking);
         var revisions = Revisions();
 
-        detail.Fields.Single(field => field.Name == "PIN").ReplaceCommand.Press();
+        detail.EditCommand.Press();
         foreach (var c in "9876")
         {
-            detail.ReplacementFieldValue.Type(c);
+            Edited(detail, "PIN").Value.Type(c);
         }
 
-        detail.ConfirmReplaceFieldCommand.Press();
-        Assert.False(detail.IsReplacingField);
+        detail.SaveCommand.Press();
+        Assert.False(detail.IsEditing);
         Assert.Equal("9876", Read("PIN"));
         Assert.Contains(new EntryField("PIN", true, false), Fields());
 
@@ -185,7 +185,7 @@ public sealed class EntryFieldsTests : IDisposable
     }
 
     /// <summary>
-    /// A field that is not a variable and that nothing names is renamed at once, as one revision that
+    /// A field that is not a variable and that nothing names is renamed by Edit's Save at once, as one revision that
     /// keeps its value and protection.
     /// </summary>
     [Fact]
@@ -196,15 +196,14 @@ public sealed class EntryFieldsTests : IDisposable
         Add(detail, "Region", "eu", protect: false);
         var revisions = Revisions();
 
-        detail.Fields.Single(field => field.Name == "Region").RenameCommand.Press();
-        Assert.True(detail.IsRenamingField);
-        Assert.Equal("Region", detail.DraftFieldRename);
+        detail.EditCommand.Press();
+        Assert.Equal("Region", Edited(detail, "Region").Name);
 
-        detail.DraftFieldRename = "Zone";
-        detail.ConfirmRenameFieldCommand.Press();
+        Edited(detail, "Region").Name = "Zone";
+        detail.SaveCommand.Press();
 
         Assert.Null(context.Entries.Error);
-        Assert.False(detail.IsRenamingField);
+        Assert.False(detail.IsEditing);
         Assert.Contains(new EntryField("Zone", false, false), Fields());
         Assert.DoesNotContain(Fields(), field => field.Name == "Region");
         Assert.Equal("eu", Read("Zone"));
@@ -213,7 +212,7 @@ public sealed class EntryFieldsTests : IDisposable
     }
 
     /// <summary>
-    /// A field named as a project variable is renamed only after the pane has named the environments it
+    /// A field named as a project variable is renamed only after Save has named the environments it
     /// leaves and the references it breaks, never a value; cancelling writes nothing.
     /// </summary>
     [Fact]
@@ -226,29 +225,29 @@ public sealed class EntryFieldsTests : IDisposable
         detail.ConfirmTagChangeCommand.Press();
         var before = File.ReadAllBytes(_vaultPath);
 
-        detail.Fields.Single(field => field.Name == "PIN").RenameCommand.Press();
-        detail.DraftFieldRename = "PIN_CODE";
-        detail.ConfirmRenameFieldCommand.Press();
+        detail.EditCommand.Press();
+        Edited(detail, "PIN").Name = "PIN_CODE";
+        detail.SaveCommand.Press();
 
-        Assert.True(detail.IsConfirmingFieldRename);
+        Assert.True(detail.IsConfirmingSave);
         Assert.Equal(
             "PIN is a variable of billing/staging. Renamed, those stages give PIN_CODE instead, and nothing there gives PIN.",
-            detail.FieldRenameLines[0]);
-        Assert.Contains(detail.FieldRenameLines, line => line.StartsWith("These references name PIN and will find nothing: kp://", StringComparison.Ordinal));
-        Assert.All(detail.FieldRenameLines, line => Assert.DoesNotContain("4321", line, StringComparison.Ordinal));
+            detail.SaveLines[0]);
+        Assert.Contains(detail.SaveLines, line => line.StartsWith("These references name PIN and will find nothing: kp://", StringComparison.Ordinal));
+        Assert.All(detail.SaveLines, line => Assert.DoesNotContain("4321", line, StringComparison.Ordinal));
         Assert.Equal(before, File.ReadAllBytes(_vaultPath));
 
-        detail.CancelRenameFieldCommand.Press();
-        Assert.False(detail.IsRenamingField);
+        detail.CancelCommand.Press();
+        Assert.False(detail.IsEditing);
         Assert.Equal(before, File.ReadAllBytes(_vaultPath));
 
-        detail.Fields.Single(field => field.Name == "PIN").RenameCommand.Press();
-        detail.DraftFieldRename = "PIN_CODE";
-        detail.ConfirmRenameFieldCommand.Press();
-        detail.ConfirmRenameFieldCommand.Press();
+        detail.EditCommand.Press();
+        Edited(detail, "PIN").Name = "PIN_CODE";
+        detail.SaveCommand.Press();
+        detail.SaveCommand.Press();
 
         Assert.Null(context.Entries.Error);
-        Assert.False(detail.IsRenamingField);
+        Assert.False(detail.IsEditing);
         Assert.Contains(new EntryField("PIN_CODE", true, false), Fields());
         Assert.Equal("4321", Read("PIN_CODE"));
     }
@@ -263,13 +262,13 @@ public sealed class EntryFieldsTests : IDisposable
         var detail = context.Open(_checking);
         var before = File.ReadAllBytes(_vaultPath);
 
-        detail.Fields.Single(field => field.Name == "PIN").RenameCommand.Press();
-        detail.DraftFieldRename = name;
-        detail.ConfirmRenameFieldCommand.Press();
-        detail.ConfirmRenameFieldCommand.Press();
+        detail.EditCommand.Press();
+        Edited(detail, "PIN").Name = name;
+        detail.SaveCommand.Press();
+        detail.SaveCommand.Press();
 
-        Assert.NotNull(detail.RenamedFieldProblem);
-        Assert.True(detail.IsRenamingField);
+        Assert.NotNull(Edited(detail, "PIN").NameProblem);
+        Assert.True(detail.IsEditing);
         Assert.Equal(before, File.ReadAllBytes(_vaultPath));
     }
 
@@ -423,16 +422,15 @@ public sealed class EntryFieldsTests : IDisposable
         var asked = new List<string>();
         detail.RotateCommand.CanExecuteChanged += (_, _) => asked.Add("rotate");
         detail.SaveCommand.CanExecuteChanged += (_, _) => asked.Add("save");
-        detail.ConfirmReplaceFieldCommand.CanExecuteChanged += (_, _) => asked.Add("replace");
+        detail.AddEditedFieldCommand.CanExecuteChanged += (_, _) => asked.Add("add field");
 
         detail.EditCommand.Press();
-        detail.Fields.Single(field => field.Name == "PIN").ReplaceCommand.Press();
 
-        Assert.Equal(["replace", "rotate", "save"], asked.Order(StringComparer.Ordinal));
+        Assert.Equal(["add field", "rotate", "save"], asked.Order(StringComparer.Ordinal));
         Assert.False(detail.RotateCommand.CanExecute(null));
         Assert.Contains(nameof(EntryDetailViewModel.HasOwnPrimary), raised);
-        Assert.Contains(nameof(EntryDetailViewModel.IsReplacingField), raised);
-        Assert.Contains(nameof(EntryDetailViewModel.ReplaceFieldPrompt), raised);
+        Assert.Contains(nameof(EntryDetailViewModel.IsEditing), raised);
+        Assert.Contains(nameof(EntryDetailViewModel.TitleProblem), raised);
     }
 
     [Fact]
@@ -499,4 +497,6 @@ public sealed class EntryFieldsTests : IDisposable
         using var vault = ClaimedVault.Open(_vaultPath, _master);
         return vault.Tags(_checking)!;
     }
+
+    private static EditedFieldRow Edited(EntryDetailViewModel detail, string field) => detail.EditedFields.Single(row => row.OpenedName == field);
 }

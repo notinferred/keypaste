@@ -51,12 +51,11 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private string _entryPath;
     private string _title;
     private string _groupPath;
-    private (string Username, string Url, string Notes) _editOpenedWith = (string.Empty, string.Empty, string.Empty);
+    private (string Title, string Username, string Url, string Notes) _editOpenedWith = (string.Empty, string.Empty, string.Empty, string.Empty);
+    private IReadOnlyList<string> _editOpenedTags = [];
+    private List<string> _editRemovedFields = [];
 
     private string? _uuid;
-    private EntryFieldRow? _replacingField;
-    private EntryFieldRow? _renamingField;
-    private string _draftFieldRename = string.Empty;
 
     internal EntryDetailViewModel(
         AppVaultSession session,
@@ -85,7 +84,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         CopyUsernameCommand = new AsyncRelayCommand(CopyUsernameAsync, () => Username.Length > 0);
         CopyReferenceCommand = new AsyncRelayCommand(CopyReferenceAsync, () => Reference is not null);
         CopyUrlCommand = new AsyncRelayCommand(CopyUrlAsync, () => Url.Length > 0);
-        EditCommand = new RelayCommand(BeginEdit, () => !IsEditing);
+        EditCommand = new RelayCommand(() => LeavingFieldForm(BeginEdit), () => !IsEditing);
         CancelCommand = new RelayCommand(CancelEdit, () => IsEditing);
         SaveCommand = new RelayCommand(SaveEdit, () => IsEditing);
         RotateCommand = new RelayCommand(() => IsConfirmingRotate = true, () => HasPassword && !IsConfirmingRotate && !IsEditing);
@@ -94,14 +93,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         BeginAddFieldCommand = new RelayCommand(() => LeavingFieldForm(BeginAddField), () => !IsAddingField);
         ConfirmAddFieldCommand = new RelayCommand(ConfirmAddField, () => IsAddingField && DraftFieldName.Trim().Length > 0);
         CancelAddFieldCommand = new RelayCommand(CancelAddField, () => IsAddingField);
-        ConfirmReplaceFieldCommand = new RelayCommand(ConfirmReplaceField, () => ReplacingField is not null);
-        CancelReplaceFieldCommand = new RelayCommand(
-            () =>
-            {
-                ReplacingField = null;
-                FormClosed?.Invoke();
-            },
-            () => ReplacingField is not null);
         GenerateIntoCommand = new RelayCommand<SecretField>(GenerateInto);
         OpenGeneratorCommand = new RelayCommand(() => OpenGeneratorFor(NewPassword), () => IsEditing);
         OpenFieldGeneratorCommand = new RelayCommand<SecretField>(field => OpenGeneratorFor(field));
@@ -117,14 +108,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         };
         ConfirmRemoveFieldCommand = new RelayCommand(ConfirmRemoveField, () => RemovingField is not null);
         CancelRemoveFieldCommand = new RelayCommand(() => RemovingField = null, () => RemovingField is not null);
-        ConfirmRenameFieldCommand = new RelayCommand(ConfirmRenameField, () => RenamingField is not null && DraftFieldRename.Trim().Length > 0);
-        CancelRenameFieldCommand = new RelayCommand(
-            () =>
-            {
-                RenamingField = null;
-                FormClosed?.Invoke();
-            },
-            () => RenamingField is not null);
+        AddEditedFieldCommand = new RelayCommand(AddEditedField, () => IsEditing);
         AddTagCommand = new RelayCommand(AddTag, () => DraftTag.Trim().Length > 0);
         ConfirmTagChangeCommand = new RelayCommand(ConfirmTagChange, () => PendingTagChange is not null);
         CancelTagChangeCommand = new RelayCommand(() => PendingTagChange = null, () => PendingTagChange is not null);
@@ -151,7 +135,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         NewPassword = new SecretField(clipboard);
         NewFieldValue = new SecretField(clipboard);
-        ReplacementFieldValue = new SecretField(clipboard);
         NewTotp = new SecretField(clipboard);
         _restored = restored;
         History = new EntryHistoryViewModel(session, clipboard, this, Restored);
@@ -274,9 +257,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>A new field's value, while its form is open.</summary>
     internal SecretField NewFieldValue { get; }
 
-    /// <summary>A replacement for one field's value, while its form is open.</summary>
-    internal SecretField ReplacementFieldValue { get; }
-
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasOwnPrimary))]
     [NotifyCanExecuteChangedFor(nameof(BeginAddFieldCommand), nameof(ConfirmAddFieldCommand), nameof(CancelAddFieldCommand))]
@@ -292,11 +272,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     internal bool HasNewFieldNameProblem => NewFieldNameProblem is not null;
 
-    /// <summary>Why the new name typed for a field cannot be used, or null; none while it is empty, which Rename waits on.</summary>
-    internal string? RenamedFieldProblem => FieldNameProblem(DraftFieldRename);
-
-    internal bool HasRenamedFieldProblem => RenamedFieldProblem is not null;
-
     private static string? FieldNameProblem(string typed) =>
         typed.Trim() is { Length: > 0 } name && !FieldNameRules.IsWritable(name, out var error)
             ? string.Concat(char.ToUpperInvariant(error[0]).ToString(), error.AsSpan(1), ".")
@@ -308,59 +283,27 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>What leaving would lose: the first form here holding what was typed, or a tag being typed; null when none does.</summary>
     internal string? UnsavedDraft =>
-        EditDraft() ?? AddFieldDraft() ?? ReplaceFieldDraft() ?? RenameFieldDraft() ?? SetTotpDraft()
+        EditDraft() ?? AddFieldDraft() ?? SetTotpDraft()
         ?? (DraftTag.Trim().Length > 0 ? "this tag" : null);
 
-    internal Func<string?> EditDraft => () =>
-        IsEditing && (DraftUsername != Username || DraftUrl != Url || DraftNotes != Notes || NewPassword.HasValue)
-            ? "your changes to this item"
-            : null;
+    internal Func<string?> EditDraft => () => IsEditing && EditChanges() ? "your changes to this item" : null;
+
+    /// <summary>Whether the edit holds anything Save would write, or a tag being typed.</summary>
+    private bool EditChanges() =>
+        DraftTitle != _editOpenedWith.Title || DraftUsername != _editOpenedWith.Username || DraftUrl != _editOpenedWith.Url
+        || DraftNotes != _editOpenedWith.Notes || NewPassword.HasValue || DraftTag.Trim().Length > 0
+        || _editRemovedFields.Count > 0 || EditedFields.Any(row => row.HoldsTyping)
+        || !DraftTags.Select(chip => chip.Tag).SequenceEqual(_editOpenedTags, StringComparer.Ordinal);
 
     internal Func<string?> AddFieldDraft => () =>
         IsAddingField && (DraftFieldName.Trim().Length > 0 || (NewFieldValue.HasValue && !NewFieldValue.IsGenerated))
             ? "this new field"
             : null;
 
-    internal Func<string?> ReplaceFieldDraft => () =>
-        IsReplacingField && ReplacementFieldValue.HasValue && !ReplacementFieldValue.IsGenerated ? "this new value" : null;
-
     internal Func<string?> SetTotpDraft => () => IsSettingTotp && NewTotp.HasValue ? "this one-time code" : null;
 
-    internal Func<string?> RenameFieldDraft => () =>
-        IsRenamingField && DraftFieldRename.Trim() != _renamingField?.Name ? "this new name" : null;
-
-    /// <summary>The field whose value the replace form is for, or null.</summary>
-    internal EntryFieldRow? ReplacingField
-    {
-        get => _replacingField;
-        private set
-        {
-            var before = _replacingField;
-
-            if (SetProperty(ref _replacingField, value))
-            {
-                before?.ShowForm();
-                value?.ShowForm();
-                OnPropertyChanged(nameof(IsReplacingField));
-                OnPropertyChanged(nameof(ReplaceFieldPrompt));
-                OnPropertyChanged(nameof(ReplacingFieldName));
-                OnPropertyChanged(nameof(HasOwnPrimary));
-                ConfirmReplaceFieldCommand.NotifyCanExecuteChanged();
-                CancelReplaceFieldCommand.NotifyCanExecuteChanged();
-                CloseGeneratorFor(ReplacementFieldValue);
-                ReplacementFieldValue.Clear();
-            }
-        }
-    }
-
-    internal bool IsReplacingField => _replacingField is not null;
-
-    /// <summary>Whether a form in the pane shows its own primary button: an edit, a rotate, or adding, replacing or renaming a field.</summary>
-    internal bool HasOwnPrimary => IsEditing || IsConfirmingRotate || IsAddingField || IsReplacingField || IsRenamingField || IsSettingTotp;
-
-    internal string ReplaceFieldPrompt => $"New value for {_replacingField?.DisplayName}";
-
-    internal string? ReplacingFieldName => _replacingField?.DisplayName;
+    /// <summary>Whether a form in the pane shows its own primary button: an edit, a rotate, or adding a field or a one-time code.</summary>
+    internal bool HasOwnPrimary => IsEditing || IsConfirmingRotate || IsAddingField || IsSettingTotp;
 
     /// <summary>The field the remove confirmation is for, or null.</summary>
     [ObservableProperty]
@@ -372,67 +315,51 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     internal string RemoveFieldPrompt => $"Remove {RemovingField?.DisplayName} from this item? Its value stays in the item's history.";
 
-    /// <summary>The field the rename form is for, or null.</summary>
-    internal EntryFieldRow? RenamingField
-    {
-        get => _renamingField;
-        private set
-        {
-            var before = _renamingField;
+    /// <summary>The title being typed while the item is edited.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TitleProblem), nameof(HasTitleProblem), nameof(RenameAgentNote))]
+    internal partial string DraftTitle { get; set; } = string.Empty;
 
-            if (SetProperty(ref _renamingField, value))
-            {
-                before?.ShowForm();
-                value?.ShowForm();
-                OnPropertyChanged(nameof(IsRenamingField));
-                OnPropertyChanged(nameof(RenameFieldPrompt));
-                OnPropertyChanged(nameof(RenamingFieldName));
-                OnPropertyChanged(nameof(HasOwnPrimary));
-                ConfirmRenameFieldCommand.NotifyCanExecuteChanged();
-                CancelRenameFieldCommand.NotifyCanExecuteChanged();
-                DraftFieldRename = value?.Name ?? string.Empty;
-                FieldRenameLines = [];
-            }
-        }
-    }
+    /// <summary>Why the title typed cannot be used, or null.</summary>
+    /// <remarks>The rejected text is not echoed back unless the sanitizer offers a name it will create.</remarks>
+    internal string? TitleProblem =>
+        !IsEditing ? null
+        : DraftTitle.Trim().Length == 0 ? "An item needs a name."
+        : EntryNameSanitizer.Sanitize(DraftTitle.Trim()) is { WasAltered: true } sanitized ? $"That is not a name keypaste will create. Try '{sanitized.Text}'."
+        : null;
 
-    internal bool IsRenamingField => _renamingField is not null;
+    internal bool HasTitleProblem => TitleProblem is not null;
 
-    internal string RenameFieldPrompt => $"New name for {_renamingField?.DisplayName}";
+    /// <summary>What a new title can do to what agents see, said only while an attached agent sees the item by its title and the title typed is new, or null.</summary>
+    /// <remarks>
+    /// What an agent can see by place is globs matched against an item's group path and title (<see cref="EntryExposure"/>), so a rename
+    /// can take the item out of its view; THREATS.md T-13 records that keypaste does not prevent this, so it is a line on the form, never a refusal.
+    /// </remarks>
+    internal string? RenameAgentNote =>
+        IsEditing && DraftTitle.Trim() != _editOpenedWith.Title && SeeingByName is { Count: > 0 } agents
+            ? $"{string.Join(", ", agents)} sees {DisplayTitle} by its title; renaming it can hide it from {string.Join(", ", agents)}."
+            : null;
 
-    internal string? RenamingFieldName => _renamingField?.DisplayName;
+    /// <summary>The custom fields while the item is edited, in the order the item lists them and then the ones the edit adds.</summary>
+    internal System.Collections.ObjectModel.ObservableCollection<EditedFieldRow> EditedFields { get; } = [];
 
-    /// <summary>The name being typed for the field; a change of it asks again about what the rename breaks.</summary>
-    internal string DraftFieldRename
-    {
-        get => _draftFieldRename;
-        set
-        {
-            if (SetProperty(ref _draftFieldRename, value))
-            {
-                ConfirmRenameFieldCommand.NotifyCanExecuteChanged();
-                OnPropertyChanged(nameof(RenamedFieldProblem));
-                OnPropertyChanged(nameof(HasRenamedFieldProblem));
-                FieldRenameLines = [];
-            }
-        }
-    }
+    /// <summary>Adds an empty field to the edit.</summary>
+    internal RelayCommand AddEditedFieldCommand { get; }
+
+    /// <summary>The item's own tags while it is edited; a project's among them, which the edit's Tags row draws as any other.</summary>
+    [ObservableProperty]
+    internal partial IReadOnlyList<EntryTagChip> DraftTags { get; private set; } = [];
 
     /// <summary>
-    /// What renaming the field breaks, shown before it is written as a project tag change is: the
-    /// project variable it is, the <c>kp://</c> references that name it and the item's fields whose
-    /// <c>{S:…}</c> names it. Names only, never a value; empty until the rename needs asking about.
+    /// What saving the edit reaches beyond the item, shown before it is written: each project a tag change puts the item in or
+    /// takes it out of, and what a field's new name breaks. Names only, never a value; empty until Save needs asking about.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsConfirmingFieldRename))]
-    internal partial IReadOnlyList<string> FieldRenameLines { get; private set; } = [];
+    [NotifyPropertyChangedFor(nameof(IsConfirmingSave))]
+    internal partial IReadOnlyList<string> SaveLines { get; private set; } = [];
 
-    internal bool IsConfirmingFieldRename => FieldRenameLines.Count > 0;
-
-    /// <summary>Renames the field, or first says what the rename breaks.</summary>
-    internal RelayCommand ConfirmRenameFieldCommand { get; }
-
-    internal RelayCommand CancelRenameFieldCommand { get; }
+    /// <summary>Whether Save waits on the person having read <see cref="SaveLines"/>; Save again writes the edit.</summary>
+    internal bool IsConfirmingSave => SaveLines.Count > 0;
 
     /// <summary>The custom fields by name and protection, for the history's comparison; never a value.</summary>
     internal string FieldsSummary => EntryRevisionRow.Describe(Fields.Select(row => (row.Name, row.IsProtected)));
@@ -470,10 +397,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal RelayCommand ConfirmAddFieldCommand { get; }
 
     internal RelayCommand CancelAddFieldCommand { get; }
-
-    internal RelayCommand ConfirmReplaceFieldCommand { get; }
-
-    internal RelayCommand CancelReplaceFieldCommand { get; }
 
     internal RelayCommand ConfirmRemoveFieldCommand { get; }
 
@@ -614,19 +537,31 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>Generate, on the saved password: Edit fields with the generator open, whose Apply fills the new password that Save writes and history keeps the old one of.</summary>
     internal RelayCommand GeneratePasswordCommand { get; }
 
-    /// <summary>Generate, on a protected field: its replace form with the generator open, whose Apply fills the value Replace writes and history keeps the old one of.</summary>
-    internal void GenerateField(EntryFieldRow row) =>
+    /// <summary>Generate, on a protected field: Edit with the generator open for that field, whose Apply fills the value Save writes and history keeps the old one of.</summary>
+    internal void GenerateField(EntryFieldRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
         LeavingFieldForm(() =>
         {
-            OpenReplaceField(row);
-            OpenGeneratorFor(ReplacementFieldValue);
-        });
+            if (!IsEditing)
+            {
+                BeginEdit();
+            }
 
-    private void GeneratePassword()
-    {
-        BeginEdit();
-        OpenGeneratorFor(NewPassword);
+            if (EditedFields.FirstOrDefault(edited => edited.OpenedName == row.Name) is { } field)
+            {
+                OpenGeneratorFor(field.Value);
+            }
+        });
     }
+
+    private void GeneratePassword() =>
+        LeavingFieldForm(() =>
+        {
+            BeginEdit();
+            OpenGeneratorFor(NewPassword);
+        });
 
     /// <summary>Generate, beside the new password: the generator, whose Apply puts its value in the field.</summary>
     internal RelayCommand OpenGeneratorCommand { get; }
@@ -639,9 +574,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The generator while it is open for a new field's value, else null.</summary>
     internal GeneratePasswordViewModel? NewFieldGenerator => GeneratorFor(NewFieldValue);
-
-    /// <summary>The generator while it is open for a replacement value, else null.</summary>
-    internal GeneratePasswordViewModel? ReplacementFieldGenerator => GeneratorFor(ReplacementFieldValue);
 
     private GeneratePasswordViewModel? GeneratorFor(SecretField field) =>
         _generatorPanel is { } panel && ReferenceEquals(panel.Target, field) ? panel : null;
@@ -659,7 +591,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
                 OnPropertyChanged(nameof(HasGeneratorPanel));
                 OnPropertyChanged(nameof(NewPasswordGenerator));
                 OnPropertyChanged(nameof(NewFieldGenerator));
-                OnPropertyChanged(nameof(ReplacementFieldGenerator));
             }
         }
     }
@@ -711,10 +642,15 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     partial void OnIsEditingChanged(bool value)
     {
-        if (!value)
+        if (!value && _generatorPanel is { } panel && (ReferenceEquals(panel.Target, NewPassword) || EditedFields.Any(row => ReferenceEquals(panel.Target, row.Value))))
         {
-            CloseGeneratorFor(NewPassword);
+            CloseGenerator();
         }
+
+        OnPropertyChanged(nameof(TitleProblem));
+        OnPropertyChanged(nameof(HasTitleProblem));
+        OnPropertyChanged(nameof(RenameAgentNote));
+        AddEditedFieldCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnIsAddingFieldChanged(bool value)
@@ -765,60 +701,20 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         return true;
     }
 
-    /// <summary>Opens the form that writes a new value over one field's.</summary>
-    internal void BeginReplaceField(EntryFieldRow row)
-    {
-        if (ReplacingField != row)
-        {
-            LeavingFieldForm(() => OpenReplaceField(row));
-        }
-    }
-
-    private void OpenReplaceField(EntryFieldRow row)
-    {
-        CloseTotpForms();
-        IsAddingField = false;
-        RemovingField = null;
-        RenamingField = null;
-        ReplacingField = row;
-        Report(null);
-    }
-
     /// <summary>Asks whether to remove one field.</summary>
     internal void BeginRemoveField(EntryFieldRow row) =>
         LeavingFieldForm(() =>
         {
             CloseTotpForms();
             IsAddingField = false;
-            ReplacingField = null;
-            RenamingField = null;
             RemovingField = row;
             Report(null);
         });
 
-    /// <summary>Opens the form that gives one field another name.</summary>
-    internal void BeginRenameField(EntryFieldRow row)
-    {
-        if (RenamingField == row)
-        {
-            return;
-        }
-
-        LeavingFieldForm(() =>
-        {
-            CloseTotpForms();
-            IsAddingField = false;
-            ReplacingField = null;
-            RemovingField = null;
-            RenamingField = row;
-            Report(null);
-        });
-    }
-
     /// <summary>Opens another of the pane's field forms, first asking when the one open holds what was typed.</summary>
     private void LeavingFieldForm(Action open)
     {
-        if ((AddFieldDraft() ?? ReplaceFieldDraft() ?? RenameFieldDraft() ?? SetTotpDraft()) is { } draft && AskDiscard is { } ask)
+        if ((AddFieldDraft() ?? SetTotpDraft()) is { } draft && AskDiscard is { } ask)
         {
             ask(draft, open, null);
         }
@@ -1008,7 +904,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>Where a failure goes. Owned by the entries screen, which draws the banner.</summary>
     internal Action<string?> Report { get; }
 
-    /// <summary>The entry's title. Read-only: a new title is a different entry (core's rule).</summary>
+    /// <summary>The entry's title, which Edit changes.</summary>
     internal string Title => _title;
 
     internal string GroupPath => _groupPath;
@@ -1283,7 +1179,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     {
         CloseGenerator();
         FormClosed = null;
-        _editOpenedWith = (string.Empty, string.Empty, string.Empty);
+        _editOpenedWith = (string.Empty, string.Empty, string.Empty, string.Empty);
+        _editOpenedTags = [];
         _usernames = new UsernameSuggestions(null);
         OnPropertyChanged(nameof(UsedUsernames));
         _entryPath = string.Empty;
@@ -1304,9 +1201,10 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         TotpProblem = null;
         Tags = [];
         TagSuggestions = [];
-        ReplacingField = null;
         RemovingField = null;
-        RenamingField = null;
+        DisposeEditedFields();
+        DraftTags = [];
+        DraftTitle = string.Empty;
         CloseTotpForms();
         NewTotp.Dispose();
         Environments = [];
@@ -1314,7 +1212,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         DraftTag = string.Empty;
         NewPassword.Dispose();
         NewFieldValue.Dispose();
-        ReplacementFieldValue.Dispose();
         History.Dispose();
         Attachments.Dispose();
 
@@ -1536,9 +1433,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private void BeginAddField()
     {
         CloseTotpForms();
-        ReplacingField = null;
         RemovingField = null;
-        RenamingField = null;
         DraftFieldName = string.Empty;
         NewFieldValue.Clear();
         NewFieldProtected = true;
@@ -1572,72 +1467,17 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
     }
 
-    private void ConfirmReplaceField()
+    /// <summary>What renaming a field breaks, in sentences, or nothing when it needs no question: the project variable it is, the <c>kp://</c> references that name it and the item's fields whose <c>{S:…}</c> names it.</summary>
+    private List<string> Breaks(Vault vault, string field, string newName)
     {
-        if (ReplacingField is not { } row || RefusesWithdrawn(ReplacementFieldValue))
-        {
-            return;
-        }
+        var change = FieldRenameChange.Preview(vault, Name, field);
 
-        if (Write(vault => vault.SetFields(Name, [new FieldWrite(row.Name, ReplacementFieldValue.Compose())]), null))
-        {
-            ReplacingField = null;
-            FormClosed?.Invoke();
-        }
-    }
-
-    /// <summary>
-    /// Renames the field in one core write, first saying what the rename breaks when the field is a project
-    /// variable or the item's own <c>{S:…}</c> names it.
-    /// </summary>
-    private void ConfirmRenameField()
-    {
-        if (RenamingField is not { } row)
-        {
-            return;
-        }
-
-        var name = DraftFieldRename.Trim();
-
-        if (HasRenamedFieldProblem)
-        {
-            return;
-        }
-
-        if (!IsConfirmingFieldRename && !string.Equals(name, row.Name, StringComparison.Ordinal) && Breaks(row, name) is { Count: > 0 } lines)
-        {
-            FieldRenameLines = lines;
-            Report(null);
-            return;
-        }
-
-        if (Write(vault => vault.RenameField(Name, row.Name, name), $"{row.DisplayName} is no longer on this item."))
-        {
-            RenamingField = null;
-            FormClosed?.Invoke();
-        }
-    }
-
-    /// <summary>What renaming a field breaks, in sentences, or nothing when it needs no question.</summary>
-    private List<string> Breaks(EntryFieldRow row, string newName)
-    {
-        FieldRenameChange? change;
-        try
-        {
-            change = _session.Unlocked is { } vault ? FieldRenameChange.Preview(vault, Name, row.Name) : null;
-        }
-        catch (VaultException e)
-        {
-            Report(e.Message);
-            return [];
-        }
-
-        if (change is null || (!EnvConvention.IsEnvNamedField(row.Name) && change.Placeholders.Count == 0))
+        if (change is null || (!EnvConvention.IsEnvNamedField(field) && change.Placeholders.Count == 0))
         {
             return [];
         }
 
-        var old = row.DisplayName;
+        var old = EntryNameSanitizer.Sanitize(field).Text;
         var renamed = EntryNameSanitizer.Sanitize(newName).Text;
         var environments = Tags
             .Select(chip => ProjectTag.Read(chip.Tag))
@@ -1647,7 +1487,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             .ToList();
         List<string> lines = [];
 
-        if (EnvConvention.IsEnvNamedField(row.Name) && environments.Count > 0)
+        if (EnvConvention.IsEnvNamedField(field) && environments.Count > 0)
         {
             var where = string.Join(", ", environments);
             lines.Add(EnvConvention.IsEnvNamedField(newName)
@@ -1685,9 +1525,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private void OpenSetTotp()
     {
         IsAddingField = false;
-        ReplacingField = null;
         RemovingField = null;
-        RenamingField = null;
         IsRemovingTotp = false;
         NewTotp.Clear();
         TotpSetupProblem = null;
@@ -1698,9 +1536,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private void OpenRemoveTotp()
     {
         IsAddingField = false;
-        ReplacingField = null;
         RemovingField = null;
-        RenamingField = null;
         CloseTotpForms();
         IsRemovingTotp = true;
         Report(null);
@@ -1762,6 +1598,26 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     {
         var tag = DraftTag.Trim();
 
+        // While editing, a tag joins the edit, and Save asks once about every project it reaches.
+        if (IsEditing)
+        {
+            if (!TagRules.IsValid(tag, out var error))
+            {
+                Report(DisplayTextSanitizer.Sanitize(string.Concat(char.ToUpperInvariant(error[0]).ToString(), error.AsSpan(1), ".")).Text);
+                return;
+            }
+
+            if (!DraftTags.Any(chip => string.Equals(chip.Tag, tag, StringComparison.Ordinal)))
+            {
+                DraftTags = [.. DraftTags, new EntryTagChip(tag, RemoveDraftTag)];
+                SaveLines = [];
+            }
+
+            DraftTag = string.Empty;
+            Report(null);
+            return;
+        }
+
         if (Tags.Any(chip => string.Equals(chip.Tag, tag, StringComparison.Ordinal)) || !Ask(tag, adding: true))
         {
             WriteTag(tag, adding: true);
@@ -1819,84 +1675,236 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     private void BeginEdit()
     {
-        _editOpenedWith = (Username, Url, Notes);
+        // One form at a time: Edit holds every field, so the pane's smaller forms close, a draft in them already asked about.
+        IsAddingField = false;
+        NewFieldValue.Clear();
+        RemovingField = null;
+        PendingTagChange = null;
+        IsConfirmingRotate = false;
+        CloseTotpForms();
+
+        _editOpenedWith = (Title, Username, Url, Notes);
+        _editOpenedTags = [.. Tags.Select(chip => chip.Tag)];
         _usernames = new UsernameSuggestions(_session.Unlocked);
         OnPropertyChanged(nameof(UsedUsernames));
+        DraftTitle = Title;
         DraftUsername = Username;
         DraftUrl = Url;
         DraftNotes = Notes;
         NewPassword.Clear();
+        DisposeEditedFields();
+
+        foreach (var row in ListedFields)
+        {
+            EditedFields.Add(NewEditedField(new EntryField(row.Name, row.IsProtected, row.IsReadOnly)));
+        }
+
+        DraftTags = [.. _editOpenedTags.Select(tag => new EntryTagChip(tag, RemoveDraftTag))];
+        DraftTag = string.Empty;
+        SaveLines = [];
         IsEditing = true;
         Report(null);
     }
 
+    private EditedFieldRow NewEditedField(EntryField? field) =>
+        new(field, _clipboard, () => SaveLines = [], RemoveEditedField, OpenGeneratorFor);
+
+    private void AddEditedField() => EditedFields.Add(NewEditedField(null));
+
+    private void RemoveEditedField(EditedFieldRow row)
+    {
+        CloseGeneratorFor(row.Value);
+        EditedFields.Remove(row);
+
+        if (row.OpenedName is { } name)
+        {
+            _editRemovedFields.Add(name);
+        }
+
+        row.Dispose();
+        SaveLines = [];
+    }
+
+    private void RemoveDraftTag(EntryTagChip chip)
+    {
+        DraftTags = [.. DraftTags.Where(other => !ReferenceEquals(other, chip))];
+        SaveLines = [];
+    }
+
+    private void DisposeEditedFields()
+    {
+        foreach (var row in EditedFields)
+        {
+            row.Dispose();
+        }
+
+        EditedFields.Clear();
+        _editRemovedFields = [];
+    }
+
+    /// <summary>Cancel and Escape: the edit is dropped, first asking when it holds a change.</summary>
     private void CancelEdit()
     {
-        IsEditing = false;
-        NewPassword.Clear();
+        if (EditDraft() is { } draft && AskDiscard is { } ask)
+        {
+            ask(draft, DiscardEdit, null);
+            return;
+        }
+
+        DiscardEdit();
+    }
+
+    private void DiscardEdit()
+    {
+        EndEdit();
         Report(null);
         FormClosed?.Invoke();
     }
 
-    /// <summary>What Save writes to a field: the person's value only where they changed it, so a merge since the form opened keeps the rest.</summary>
-    private static string Edited(string draft, string openedWith, string current) =>
-        string.Equals(draft, openedWith, StringComparison.Ordinal) ? current : draft;
+    private void EndEdit()
+    {
+        IsEditing = false;
+        NewPassword.Clear();
+        DisposeEditedFields();
+        DraftTags = [];
+        DraftTag = string.Empty;
+        SaveLines = [];
+    }
 
+    /// <summary>
+    /// Writes the whole edit as one core change, so it is one revision in the item's history and one save, merged
+    /// as any write is when another program saved the vault meanwhile; first it says what the edit reaches beyond the
+    /// item, and Save again writes it.
+    /// </summary>
+    /// <remarks>
+    /// Only what the person changed is written, so a merge since the form opened keeps the rest: an untouched
+    /// password is carried across rather than read and written back, and a field's value only where one was typed.
+    /// </remarks>
     private void SaveEdit()
     {
-        if (RefusesWithdrawn(NewPassword))
+        if ((TitleProblem ?? EditedFields.Select(row => row.NameProblem).FirstOrDefault(problem => problem is not null)) is { } refused)
+        {
+            Report(refused);
+            return;
+        }
+
+        if (RefusesWithdrawn(NewPassword) || EditedFields.Any(row => RefusesWithdrawn(row.Value)))
         {
             return;
         }
 
-        var write = _session.Write(
-            vault =>
-            {
-                if (vault.Find(Name) is not { } existing)
-                {
-                    return false;
-                }
+        var edit = ComposeEdit();
 
-                // An untouched password is carried across rather than read and written back, which
-                // would put it in a local for no reason. A replacement is applied in the same
-                // UpdateEntry as the field edits, so the whole change costs one history item rather
-                // than two.
-                var updated = existing with
-                {
-                    Username = Edited(DraftUsername, _editOpenedWith.Username, existing.Username),
-                    Url = Edited(DraftUrl, _editOpenedWith.Url, existing.Url),
-                    Notes = Edited(DraftNotes, _editOpenedWith.Notes, existing.Notes),
-                };
+        if (!IsConfirmingSave && EditReaches(edit) is { Count: > 0 } lines)
+        {
+            SaveLines = lines;
+            Report(null);
+            return;
+        }
 
-                if (NewPassword.HasValue)
-                {
-                    updated = updated with { Password = NewPassword.Compose() };
-                }
-
-                vault.UpdateEntry(Name, updated);
-                return true;
-            },
-            updated => updated);
+        var write = _session.Write(vault => vault.EditItem(Name, edit), result => result.Outcome == ItemEditOutcome.Edited);
         var problem = write.Outcome == WriteOutcome.NothingToSave
-            ? $"'{_entryPath}' is no longer in this vault. Choose another item."
+            ? write.Value?.Outcome switch
+            {
+                ItemEditOutcome.Unchanged => null,
+                ItemEditOutcome.TitleRefused => EntriesViewModel.Refusal(write.Value.TitleRefusal!.Value, new EntryName(GroupPath, edit.Title ?? Title)),
+                _ => $"'{_entryPath}' is no longer in this vault. Choose another item.",
+            }
             : write.Problem("make your change again");
 
         if (problem is not null)
         {
+            SaveLines = [];
             Report(problem);
             return;
         }
 
-        IsEditing = false;
-        NewPassword.Clear();
+        var renamed = write.Value?.Name is { } after && after.Title != Title ? after : null;
+        EndEdit();
+
+        if (renamed is not null)
+        {
+            _title = renamed.Title;
+            _entryPath = renamed.GroupPath.Length == 0 ? renamed.Title : $"{renamed.GroupPath}/{renamed.Title}";
+            OnPropertyChanged(nameof(Title));
+            OnPropertyChanged(nameof(DisplayTitle));
+            OnPropertyChanged(nameof(Path));
+            OnPropertyChanged(nameof(DisplayPath));
+        }
+
         Reload();
+        ReadTimes();
 
         // The edit it just made is a revision now, and a list read before it would name the wrong
         // one at every index.
         History.Refresh();
         Report(null);
 
-        // The list shows the username and the URL too, so it reads them again.
-        _restored(Name);
+        // The list shows the title, the username and the URL too, so it reads them again, holding a renamed item where the person is.
+        if (renamed is not null)
+        {
+            Renamed?.Invoke(Name);
+        }
+        else
+        {
+            _restored(Name);
+        }
+    }
+
+    /// <summary>Raised with the item's new name once an edit gave it another title, which the list follows.</summary>
+    internal event Action<EntryName>? Renamed;
+
+    /// <summary>The core change the edit's inputs make: only what differs from what the form opened with.</summary>
+    private ItemEdit ComposeEdit()
+    {
+        var title = DraftTitle.Trim();
+        var opened = new HashSet<string>(_editOpenedTags, StringComparer.Ordinal);
+        var drafted = DraftTags.Select(chip => chip.Tag).ToList();
+
+        return new ItemEdit
+        {
+            Title = title != _editOpenedWith.Title ? title : null,
+            Username = DraftUsername != _editOpenedWith.Username ? DraftUsername : null,
+            Url = DraftUrl != _editOpenedWith.Url ? DraftUrl : null,
+            Notes = DraftNotes != _editOpenedWith.Notes ? DraftNotes : null,
+            Password = NewPassword.HasValue ? NewPassword.Compose() : null,
+            Fields = [.. _editRemovedFields.Select(name => new FieldEdit(name, null)), .. EditedFields.Select(row => row.ToEdit()).OfType<FieldEdit>()],
+            AddedTags = [.. drafted.Where(tag => !opened.Contains(tag))],
+            RemovedTags = [.. _editOpenedTags.Where(tag => !drafted.Contains(tag, StringComparer.Ordinal))],
+        };
+    }
+
+    /// <summary>What the edit reaches beyond the item, in sentences: each project tag change, and what each field's new name breaks.</summary>
+    private List<string> EditReaches(ItemEdit edit)
+    {
+        if (_session.Unlocked is not { } vault)
+        {
+            return [];
+        }
+
+        try
+        {
+            List<string> lines = [];
+
+            foreach (var (tags, adding) in new[] { (edit.AddedTags, true), (edit.RemovedTags, false) })
+            {
+                foreach (var tag in tags)
+                {
+                    lines.AddRange(ProjectTagChange.Preview(vault, Name, [tag], adding)?.Describe() ?? []);
+                }
+            }
+
+            foreach (var field in edit.Fields.Where(field => field.From is not null && field.To is not null && field.From != field.To))
+            {
+                lines.AddRange(Breaks(vault, field.From!, field.To!));
+            }
+
+            return lines;
+        }
+        catch (VaultException e)
+        {
+            Report(e.Message);
+            return [];
+        }
     }
 }

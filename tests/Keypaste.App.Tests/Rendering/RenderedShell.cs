@@ -211,9 +211,12 @@ internal sealed class RenderedShell : IDisposable
                 OpenPane().BeginAddFieldCommand.Press();
                 break;
 
-            case "ReplacementFieldValue":
-                OpenPane().BeginReplaceField(OpenPane().Fields.Single(row => row.Name == "API_TOKEN"));
-                break;
+            case "EditedFieldValue":
+                OpenPane().EditCommand.Press();
+                Drain();
+
+                // Each custom field has a value box while the item is edited; API_TOKEN's is the protected one.
+                return Window.GetVisualDescendants().OfType<MaskedInput>().Single(input => input.Name == name && input.DataContext is EditedFieldRow { OpenedName: "API_TOKEN" });
 
             case "NewEnvValue":
                 var project = OpenProject();

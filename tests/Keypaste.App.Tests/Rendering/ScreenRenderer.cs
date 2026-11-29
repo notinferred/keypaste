@@ -1256,21 +1256,30 @@ public sealed class ScreenRenderer
         Save(window, output, "18b-items-problem-note");
         SetDrawnState(entries, nameof(EntriesViewModel.Error), null);
 
-        entries.OrganizeCommand.Press();
-        Save(window, output, "19-secrets-organize");
-        entries.CancelOrganizeCommand.Press();
-
         entries.Detail.EditCommand.Press();
         Save(window, output, "20-secrets-edit");
         entries.Detail.CancelCommand.Press();
 
-        entries.Detail.Fields.Single(field => field.Name == "GITHUB_TOKEN").ReplaceCommand.Press();
-        Save(window, output, "20c-secrets-replace-field");
-        entries.Detail.CancelReplaceFieldCommand.Press();
+        // Edit holds the whole item: a new title, a renamed and an added field, and a project tag change Save names first.
+        entries.Detail.EditCommand.Press();
+        entries.Detail.DraftTitle = "github-work";
+        Save(window, output, "19-secrets-edit-title");
+        entries.Detail.CancelCommand.Press();
+        shell.ConfirmDiscardCommand.Press();
 
-        entries.Detail.Fields.Single(field => field.Name == "Region").RenameCommand.Press();
-        Save(window, output, "20d-secrets-rename-field");
-        entries.Detail.CancelRenameFieldCommand.Press();
+        entries.Detail.EditCommand.Press();
+        entries.Detail.EditedFields.Single(field => field.OpenedName == "Region").Name = "Zone";
+        entries.Detail.AddEditedFieldCommand.Press();
+        Save(window, output, "20c-secrets-edit-fields");
+        entries.Detail.CancelCommand.Press();
+        shell.ConfirmDiscardCommand.Press();
+
+        entries.Detail.EditCommand.Press();
+        entries.Detail.DraftTags.First(chip => chip.IsProject).RemoveCommand.Execute(null);
+        entries.Detail.SaveCommand.Press();
+        Save(window, output, "20d-secrets-edit-reaches");
+        entries.Detail.CancelCommand.Press();
+        shell.ConfirmDiscardCommand.Press();
 
         // Generate on the saved password opens Edit fields with one, and Generate password… stands on its own.
         entries.Detail.GeneratePasswordCommand.Press();

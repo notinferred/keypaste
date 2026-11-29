@@ -286,6 +286,7 @@
   <data name="NewProject" xml:space="preserve"><value>New project</value></data>
   <data name="NewToken" xml:space="preserve"><value>New token</value></data>
   <data name="NewValue" xml:space="preserve"><value>New value</value></data>
+  <data name="ProtectValue" xml:space="preserve"><value>Protect {0}</value></data>
   <data name="NewVault" xml:space="preserve"><value>New vault</value></data>
   <data name="NoActivityYet" xml:space="preserve"><value>No activity yet</value></data>
   <data name="NoKeyFile" xml:space="preserve"><value>No key file</value></data>
@@ -337,7 +338,6 @@
   <data name="RemoveThisAttachment" xml:space="preserve"><value>Remove this attachment</value></data>
   <data name="RemoveThisKeyFromItsItem" xml:space="preserve"><value>Remove this key from its item</value></data>
   <data name="RemoveValue" xml:space="preserve"><value>Remove {0}</value></data>
-  <data name="Rename" xml:space="preserve"><value>Rename</value></data>
   <data name="Replace" xml:space="preserve"><value>Replace</value></data>
   <data name="RemindMeBeforeAnItemExpires" xml:space="preserve"><value>Remind me before an item expires</value></data>
   <data name="RemindMeBeforeAnItemExpiresHelp" xml:space="preserve"><value>Lists an item in Security this close to its expiry date</value></data>
@@ -478,7 +478,6 @@
   <data name="EditFieldsLabel" xml:space="preserve"><value>Edit fields…</value></data>
   <data name="SharedNameNothingTells" xml:space="preserve"><value>Another item has this title</value></data>
   <data name="SharedNameActivity" xml:space="preserve"><value>Another item has this title, so this shows only what keypaste recorded for this item. When an agent asks for the title, you pick which item it gets.</value></data>
-  <data name="RenameLabel" xml:space="preserve"><value>Rename…</value></data>
   <data name="AddFieldLabel" xml:space="preserve"><value>Add field…</value></data>
   <data name="AddAttachmentLabel" xml:space="preserve"><value>Add attachment…</value></data>
   <data name="ExportEnvKeypasteLabel" xml:space="preserve"><value>Export .env.keypaste…</value></data>
@@ -524,7 +523,6 @@
   <data name="RemoveAttachment" xml:space="preserve"><value>Remove attachment</value></data>
   <data name="RemoveField" xml:space="preserve"><value>Remove field</value></data>
   <data name="RemoveKey" xml:space="preserve"><value>Remove key</value></data>
-  <data name="RenameFieldLabel" xml:space="preserve"><value>Rename field…</value></data>
   <data name="ReplaceAttachmentLabel" xml:space="preserve"><value>Replace attachment…</value></data>
   <data name="ReplaceValueLabel" xml:space="preserve"><value>Replace value…</value></data>
   <data name="RestoreThisRevision" xml:space="preserve"><value>Restore this revision</value></data>

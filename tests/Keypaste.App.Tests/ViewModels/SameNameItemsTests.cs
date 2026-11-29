@@ -219,9 +219,7 @@ public sealed class SameNameItemsTests : IDisposable
             OpenByUsername(context, username);
             Assert.All(context.Entries.Rows.Where(row => row.GroupPath == "services" && row.Title == "Mail"), row => Assert.True(row.SharesItsName));
 
-            context.Entries.OrganizeCommand.Press();
-            context.Entries.DraftTitle = "Mail 2";
-            context.Entries.ConfirmOrganizeCommand.Press();
+            Retitle(context, "Mail 2");
 
             Assert.Null(context.Entries.Error);
             Assert.Equal("Mail 2", context.Entries.Selected!.Title);
@@ -229,7 +227,7 @@ public sealed class SameNameItemsTests : IDisposable
             Assert.Equal(username + "-password", context.Entries.Detail!.Reveal());
             Assert.DoesNotContain(context.Entries.Rows, row => row.SharesItsName);
 
-            // Core will not give a second item the name back, so the screen offers no way back that could only fail.
+            // The way back is the item's history, as for any edit.
             Assert.False(context.Entries.CanUndo);
         }
 
@@ -240,18 +238,15 @@ public sealed class SameNameItemsTests : IDisposable
     }
 
     [Fact]
-    public void A_rename_that_leaves_no_pair_behind_still_offers_undo()
+    public void A_rename_that_leaves_no_pair_behind_can_be_given_its_title_back()
     {
         using var context = new UnlockedScreens(_vaultPath, _master);
 
         OpenByUsername(context, "carol");
-        context.Entries.OrganizeCommand.Press();
-        context.Entries.DraftTitle = "Boards";
-        context.Entries.ConfirmOrganizeCommand.Press();
+        Retitle(context, "Boards");
+        Assert.Equal("Boards", context.Entries.Selected!.Title);
 
-        Assert.True(context.Entries.CanUndo);
-
-        context.Entries.UndoCommand.Press();
+        Retitle(context, "Forum");
 
         Assert.Null(context.Entries.Error);
         Assert.Equal("Forum", context.Entries.Selected!.Title);
@@ -539,9 +534,7 @@ public sealed class SameNameItemsTests : IDisposable
             context.Entries.Search = string.Empty;
 
             context.Entries.Selected = context.Entries.Rows.Single(row => row.Title == "Twin");
-            context.Entries.OrganizeCommand.Press();
-            context.Entries.DraftTitle = "Twin2";
-            context.Entries.ConfirmOrganizeCommand.Press();
+            Retitle(context, "Twin2");
             Assert.Null(context.Entries.Error);
         }
 
@@ -600,7 +593,7 @@ public sealed class SameNameItemsTests : IDisposable
         var detail = context.Entries.Detail!;
 
         Assert.True(detail.NothingTellsItApart);
-        Assert.True(context.Entries.OrganizeCommand.CanExecute(null));
+        Assert.True(detail.EditCommand.CanExecute(null));
 
         context.Entries.DeleteCommand.Press();
         Assert.Equal("Delete Pair for good?", context.Entries.DeletePrompt);
@@ -768,5 +761,14 @@ public sealed class SameNameItemsTests : IDisposable
     {
         context.Entries.Selected = context.Entries.Rows.Single(row => row.Username == username);
         return context.Entries.Detail!;
+    }
+
+    /// <summary>Gives the open item another title through Edit, as a person does.</summary>
+    private static void Retitle(UnlockedScreens context, string title)
+    {
+        var detail = context.Entries.Detail!;
+        detail.EditCommand.Press();
+        detail.DraftTitle = title;
+        detail.SaveCommand.Press();
     }
 }

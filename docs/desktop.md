@@ -113,24 +113,24 @@ The password generator, opened from a password field, makes random characters, 8
 
 ### Edit an item
 
-Edit, change the fields, then Save.
+Edit turns the whole item into inputs where you read it: its title, username, password, website and notes, each custom field's name, value and shield, and its tags. Save writes everything you changed as one change, so it is one revision in the item's history; Cancel or Escape drops it, asking first once you have changed something. Return saves, except in the notes, where it starts a new line.
 
-- **Custom fields.** Add field takes a name, a value and a Protected switch that starts on. Renaming a field a project reads as a variable first lists what the rename breaks.
+- **Title.** Agent settings and a bridge's `--expose` match titles, so a new title can take an item out of an agent's view or bring it in; the form says so under the title.
+- **Passwords and protected values.** Their boxes start empty and keep what the item holds until you type or generate a new one, and what you type shows as dots.
+- **Custom fields.** Add field adds a row with a name, a value and a shield that starts on; the bin removes a row. Add field… in the item's ⋯ menu adds one without opening Edit. Renaming a field a project reads as a variable, or adding or removing a project tag, lists what it changes before Save writes it; Save again writes it.
 - **One-time code.** Paste a site's setup key or `otpauth://` link, and the item shows the live code.
 - **Tags.** A project tag such as `env:billing:prod` shows as its project and stage.
 - **Rotate.** Replaces the password with a generated one and keeps the old one in history. It changes the vault only, not the credential at its provider.
 
-### Rename, delete and undo
-
-Rename… in an item's ⋯ menu changes its title. Agent settings and a bridge's `--expose` match titles, so a rename can take an item out of an agent's view or bring it in; the form says so.
+### Delete and undo
 
 Delete moves an item to the vault's Trash, which KeePassXC reads as its Recycle Bin. Restore puts it back. A vault that has used Trash is saved as KDBX 4.1, which KeePassXC 2.7 and KeePass 2.48 and later read.
 
-Edit › Undo (`Ctrl/Cmd+Z`) reverses the last delete, rename or duplicate, until the next write.
+Edit › Undo (`Ctrl/Cmd+Z`) reverses the last delete or duplicate, until the next write. An edit is undone through its history.
 
 ### Restore an earlier version
 
-Show history lists an item's earlier revisions, and Restore this revision makes one current. As in KeePass, the item becomes that revision whole, so attachments and fields added since are dropped.
+Show history lists an item's earlier revisions, and Restore this revision makes one current. As in KeePass, the item becomes that revision whole, so attachments and fields added since are dropped. The title stays, since a revision holds values and the title is how agents and references find the item; Edit changes it back.
 
 ### Share an item
 
