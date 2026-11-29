@@ -39,7 +39,15 @@ public sealed class AccountStore(string home)
 
     private const int _attempts = 5;
 
-    /// <summary>Runs once <see cref="Forget"/> has decided and before it removes anything, so a test can save a sign-in in that moment.</summary>
+    private const int _lockAttempts = 250;
+
+    // Windows' ERROR_FILE_EXISTS and ERROR_ALREADY_EXISTS: the file is there, which waiting does not change.
+    private const int _fileExists = unchecked((int)0x80070050);
+    private const int _alreadyExists = unchecked((int)0x800700B7);
+
+    private static readonly TimeSpan _lockWait = TimeSpan.FromMilliseconds(20);
+
+    /// <summary>Runs once <see cref="Forget"/> has decided, under its lock and before it removes anything, so a test can try to save a sign-in in that moment.</summary>
     internal Action? Deciding { get; init; }
 
     /// <summary>The file.</summary>
@@ -79,7 +87,14 @@ public sealed class AccountStore(string home)
     }
 
     /// <summary>The sign-in, or null when there is none or the file does not read as one.</summary>
-    public SignedInAccount? Read() => ReadFrom(Path);
+    public SignedInAccount? Read()
+    {
+        RecoverMovedAside();
+        return ReadFrom(Path);
+    }
+
+    /// <summary>The sign-in as the file holds it, changing nothing, for <c>keypaste doctor</c>.</summary>
+    public SignedInAccount? ReadAsIs() => ReadFrom(Path);
 
     private static SignedInAccount? ReadFrom(string path)
     {
@@ -145,22 +160,17 @@ public sealed class AccountStore(string home)
             json.WriteEndObject();
         }
 
-        HomeFiles.CreateOwnerOnlyFolder(System.IO.Path.GetDirectoryName(Path)!);
         var contents = buffer.ToArray();
+        using var held = Lock();
         Retrying(() => HomeFiles.Replace(Path, contents));
     }
 
     /// <summary>Signs this computer out, or only if the sign-in still holds <paramref name="token"/>, so a newer sign-in survives an older one's refusal.</summary>
-    /// <remarks>
-    /// The file is moved aside before it is read, so a sign-in saved meanwhile lands beside it rather than being deleted
-    /// unread; one that is not the token's goes back unless a newer sign-in took its place, which wins.
-    /// </remarks>
+    /// <remarks>It reads, compares and deletes under the lock <see cref="Save"/> takes, so a sign-in saved meanwhile is never deleted unread and the file is never moved away.</remarks>
     /// <param name="token">The token that was refused, or null to sign out whatever is there.</param>
     /// <returns>Whether a sign-in was removed.</returns>
     public bool Forget(string? token = null)
     {
-        var aside = Path + "." + Guid.NewGuid().ToString("N") + ".forgetting";
-
         try
         {
             if (!File.Exists(Path))
@@ -168,27 +178,15 @@ public sealed class AccountStore(string home)
                 return false;
             }
 
-            Retrying(() => HomeFiles.MoveWithoutReplacing(Path, aside));
+            using var held = Lock();
+            if (!File.Exists(Path) || (token is not null && !string.Equals(ReadFrom(Path)?.Token, token, StringComparison.Ordinal)))
+            {
+                return false;
+            }
 
-            var ours = token is null || string.Equals(ReadFrom(aside)?.Token, token, StringComparison.Ordinal);
             Deciding?.Invoke();
-
-            if (ours)
-            {
-                Retrying(() => HomeFiles.Delete(aside));
-                return true;
-            }
-
-            try
-            {
-                Retrying(() => HomeFiles.MoveWithoutReplacing(aside, Path));
-            }
-            catch (IOException) when (File.Exists(Path))
-            {
-                HomeFiles.Delete(aside);
-            }
-
-            return false;
+            Retrying(() => HomeFiles.Delete(Path));
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -196,8 +194,63 @@ public sealed class AccountStore(string home)
         }
     }
 
+    /// <summary>Holds the lock beside the file that orders <see cref="Save"/> and <see cref="Forget"/>, across the app and the CLI, waiting a few seconds for another holder.</summary>
+    private FileStream Lock()
+    {
+        HomeFiles.CreateOwnerOnlyFolder(System.IO.Path.GetDirectoryName(Path)!);
+
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return HomeFiles.Hold(Path + ".lock");
+            }
+            catch (IOException) when (attempt < _lockAttempts)
+            {
+                Thread.Sleep(_lockWait);
+            }
+        }
+    }
+
+    /// <summary>Puts back a sign-in an unreleased build moved aside to forget and left there, when no newer one has taken its place.</summary>
+    private void RecoverMovedAside()
+    {
+        try
+        {
+            var directory = System.IO.Path.GetDirectoryName(Path)!;
+            if (File.Exists(Path) || !Directory.Exists(directory))
+            {
+                return;
+            }
+
+            var aside = Directory.GetFiles(directory, System.IO.Path.GetFileName(Path) + ".*.forgetting")
+                .OrderByDescending(File.GetLastWriteTimeUtc)
+                .ToList();
+            if (aside.Count == 0)
+            {
+                return;
+            }
+
+            using var held = Lock();
+            if (!File.Exists(Path))
+            {
+                HomeFiles.MoveWithoutReplacing(aside[0], Path);
+                aside.RemoveAt(0);
+            }
+
+            foreach (var older in aside)
+            {
+                HomeFiles.Delete(older);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Left as found; the person is asked to sign in again.
+        }
+    }
+
     /// <summary>Runs a file change, trying again a few times while another program, such as Windows' indexer or an antivirus, holds the file open.</summary>
-    /// <remarks>A token arrives once, so a sign-in lost to a moment's sharing violation could only be had again by a new email.</remarks>
+    /// <remarks>A token arrives once, so a sign-in lost to a moment's sharing violation could only be had again by a new email. A file already there is no such moment.</remarks>
     private static void Retrying(Action change)
     {
         for (var attempt = 1; ; attempt++)
@@ -207,12 +260,20 @@ public sealed class AccountStore(string home)
                 change();
                 return;
             }
-            catch (IOException ex) when (attempt < _attempts && ex is not (FileNotFoundException or DirectoryNotFoundException) && OperatingSystem.IsWindows())
+            catch (Exception ex) when (attempt < _attempts && OperatingSystem.IsWindows() && IsMomentary(ex))
             {
                 Thread.Sleep(TimeSpan.FromMilliseconds(50 * attempt));
             }
         }
     }
+
+    private static bool IsMomentary(Exception ex) => ex switch
+    {
+        FileNotFoundException or DirectoryNotFoundException => false,
+        IOException io => io.HResult is not (_fileExists or _alreadyExists),
+        UnauthorizedAccessException => true,
+        _ => false,
+    };
 
     private static bool TryString(JsonElement root, string name, out string value)
     {

@@ -134,6 +134,93 @@ public sealed class AccountSignInTests : IDisposable
         Assert.Equal(SignInEnd.SignedIn, (await waiting).End);
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData(HttpStatusCode.BadGateway)]
+    [InlineData(HttpStatusCode.GatewayTimeout)]
+    public async Task AServiceFailingForAMoment_IsPolledAgain(HttpStatusCode refusal)
+    {
+        var (started, _) = await SignIn.StartAsync("new@acme.dev", CancellationToken.None);
+        _server.PollRefusals.Enqueue(refusal);
+        var waiting = SignIn.WaitAsync(started!, CancellationToken.None);
+        await Polled(2);
+
+        _server.Confirm(started!.Id);
+        _clock.Advance(AccountSignIn.PollInterval);
+
+        Assert.Equal(SignInEnd.SignedIn, (await waiting).End);
+    }
+
+    [Fact]
+    public async Task APollToARouteThatIsNotThere_EndsTheWait()
+    {
+        var (started, _) = await SignIn.StartAsync("new@acme.dev", CancellationToken.None);
+        _server.PollRefusals.Enqueue(HttpStatusCode.NotFound);
+
+        var outcome = await SignIn.WaitAsync(started!, CancellationToken.None);
+
+        Assert.Equal(SignInEnd.Failed, outcome.End);
+        Assert.Equal(2, _server.Requests.Count);
+    }
+
+    /// <summary>A Retry-After of years is a wait of two minutes at most.</summary>
+    [Fact]
+    public async Task AHugeRetryAfter_WaitsTwoMinutesAtMost()
+    {
+        var (started, _) = await SignIn.StartAsync("new@acme.dev", CancellationToken.None);
+        var refused = false;
+        _server.Answer = request =>
+        {
+            if (refused || !request.RequestUri!.AbsolutePath.EndsWith("/poll", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            refused = true;
+            var answer = FakeShareServer.Json(HttpStatusCode.TooManyRequests, "{\"error\":\"too many requests\"}");
+            answer.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromDays(3650));
+            return answer;
+        };
+        var waiting = SignIn.WaitAsync(started!, CancellationToken.None);
+        await Polled(2);
+
+        _server.Confirm(started!.Id);
+        _clock.Advance(AccountSignIn.LongestWait);
+
+        Assert.Equal(SignInEnd.SignedIn, (await waiting).End);
+    }
+
+    /// <summary>A sign-out the service heard, whose file is still there and cannot be read or removed, says so.</summary>
+    [Fact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public async Task ASignOutWhoseFileCannotBeRemoved_SaysSo()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var home = Path.Combine(_directory, "home");
+        TestAccount.SignIn(home);
+        _server.OnRequest = _ =>
+        {
+            File.WriteAllText(Store.Path, "{");
+            File.SetUnixFileMode(home, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        };
+
+        try
+        {
+            var change = await SignIn.SignOutAsync(everywhere: false, CancellationToken.None);
+
+            Assert.False(change.Ok);
+            Assert.Contains("could not be removed", change.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.SetUnixFileMode(home, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
     /// <summary>A clock hours ahead of the service's still polls; only the service's 410 ends the wait.</summary>
     [Fact]
     public async Task AClockAheadOfTheServices_StillWaitsForTheLink()

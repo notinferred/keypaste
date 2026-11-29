@@ -70,7 +70,7 @@ internal static class AccountCommand
         {
             SignInEnd.SignedIn => Done(context, $"signed in as {Shown(outcome.Account!.Email)}"),
             SignInEnd.Expired => Refuse(context, "the link expired before it was confirmed; run `keypaste account login` again", CliApp.ExitInternalError),
-            SignInEnd.Cancelled => Refuse(context, "stopped waiting; nothing was signed in", CliApp.ExitInternalError),
+            SignInEnd.Cancelled => Refuse(context, "stopped waiting; nothing was signed in", CliApp.ExitInterrupted),
             _ => Refuse(context, outcome.Message, CliApp.ExitInternalError),
         };
     });

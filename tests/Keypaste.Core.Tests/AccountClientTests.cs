@@ -143,7 +143,7 @@ public sealed class AccountClientTests : IDisposable
         Assert.Equal(LoginPoll.Waiting, (await Client.PollAsync(started!, _now, CancellationToken.None)).State);
 
         _server.Confirm(started!.Id);
-        var (state, account, _, _) = await Client.PollAsync(started, _now, CancellationToken.None);
+        var (state, account, _, _, _) = await Client.PollAsync(started, _now, CancellationToken.None);
         Assert.Equal(LoginPoll.SignedIn, state);
         Assert.Equal("new@acme.dev", account!.Email);
         Assert.True(AccountStore.IsToken(account.Token));
@@ -179,7 +179,7 @@ public sealed class AccountClientTests : IDisposable
             ? FakeShareServer.Json(HttpStatusCode.OK, $"{{\"token\":\"not-a-token\",\"account\":\"{TestAccount.Id}\",\"email\":\"sam@acme.dev\"}}")
             : null;
 
-        var (state, account, failure, _) = await Client.PollAsync(started!, _now, CancellationToken.None);
+        var (state, account, failure, _, _) = await Client.PollAsync(started!, _now, CancellationToken.None);
 
         Assert.Equal(LoginPoll.Failed, state);
         Assert.Null(account);
@@ -282,9 +282,48 @@ public sealed class AccountClientTests : IDisposable
         Assert.Equal(_now.AddMinutes(15), started!.ExpiresAt);
     }
 
+    private static HttpResponseMessage Started(string expiresAt, DateTimeOffset? date)
+    {
+        var answer = FakeShareServer.Json(HttpStatusCode.Accepted, $"{{\"id\":\"AAAAAAAAAAAAAAAAAAAAAA\",\"poll\":\"{new string('p', 43)}\",\"code\":\"1234\",\"expires_at\":\"{expiresAt}\"}}");
+        answer.Headers.Date = date;
+        return answer;
+    }
+
+    /// <summary>However wrong the service's clock or expiry, a link is waited on for at most 30 minutes, and one already past is not waited on.</summary>
+    [Theory]
+    [InlineData("9999-12-31T23:59:59Z", "2000-01-01T00:00:00Z", 30)]
+    [InlineData("9999-12-31T23:59:59Z", null, 30)]
+    [InlineData("0001-01-01T00:00:00Z", "9999-12-31T23:59:59Z", 0)]
+    [InlineData("2000-01-01T00:00:00Z", null, 0)]
+    [InlineData("2026-09-24T14:55:00Z", null, 15)]
+    public async Task ALinksLifetime_IsCappedWhateverTheServiceSays(string expiresAt, string? date, int minutes)
+    {
+        _server.Answer = _ => Started(expiresAt, date is null ? null : DateTimeOffset.Parse(date, System.Globalization.CultureInfo.InvariantCulture));
+
+        var (started, failure, _) = await Client.LoginAsync("sam@acme.dev", _now, CancellationToken.None);
+
+        Assert.Equal(ShareFailure.None, failure);
+        Assert.Equal(_now.AddMinutes(minutes), started!.ExpiresAt);
+    }
+
+    /// <summary>The service's per-minute limit and its mail caps answer 429 alike, and are told apart by what they say.</summary>
+    [Theory]
+    [InlineData("too many requests", AccountClient.TooManyRequests)]
+    [InlineData("too many sign-in emails to this address", AccountClient.TooManySignInEmails)]
+    [InlineData("too many sign-in emails from this connection today", AccountClient.TooManySignInEmails)]
+    public async Task ALoginTurnedAway_SaysByWhichLimit(string error, string said)
+    {
+        _server.Answer = _ => FakeShareServer.Json(HttpStatusCode.TooManyRequests, $"{{\"error\":\"{error}\"}}");
+
+        Assert.Equal(said, (await Client.LoginAsync("sam@acme.dev", _now, CancellationToken.None)).Message);
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.TooManyRequests, ShareFailure.RateLimited, 60)]
     [InlineData(HttpStatusCode.ServiceUnavailable, ShareFailure.Unavailable, null)]
+    [InlineData(HttpStatusCode.InternalServerError, ShareFailure.Unavailable, null)]
+    [InlineData(HttpStatusCode.BadGateway, ShareFailure.Unavailable, null)]
+    [InlineData(HttpStatusCode.GatewayTimeout, ShareFailure.Unavailable, null)]
     public async Task APollTurnedAwayForNow_SaysWhyAndWhenToAskAgain(HttpStatusCode status, ShareFailure expected, int? seconds)
     {
         var (started, _, _) = await Client.LoginAsync("sam@acme.dev", _now, CancellationToken.None);
@@ -295,6 +334,19 @@ public sealed class AccountClientTests : IDisposable
         Assert.Equal(LoginPoll.Failed, poll.State);
         Assert.Equal(expected, poll.Failure);
         Assert.Equal(seconds is { } after ? TimeSpan.FromSeconds(after) : null, poll.RetryAfter);
+        Assert.True(poll.Temporary);
+    }
+
+    [Fact]
+    public async Task APollToARouteThatIsNotThere_IsFinal()
+    {
+        var (started, _, _) = await Client.LoginAsync("sam@acme.dev", _now, CancellationToken.None);
+        _server.PollRefusals.Enqueue(HttpStatusCode.NotFound);
+
+        var poll = await Client.PollAsync(started!, _now, CancellationToken.None);
+
+        Assert.Equal(LoginPoll.Failed, poll.State);
+        Assert.False(poll.Temporary);
     }
 
     [Fact]
@@ -311,9 +363,9 @@ public sealed class AccountClientTests : IDisposable
         _server.ConfirmAtOnce = true;
 
         var (first, _, _) = await Client.LoginAsync("New@Acme.Dev", _now, CancellationToken.None);
-        var (_, signedIn, _, _) = await Client.PollAsync(first!, _now, CancellationToken.None);
+        var (_, signedIn, _, _, _) = await Client.PollAsync(first!, _now, CancellationToken.None);
         var (again, _, _) = await Client.LoginAsync("new@acme.dev", _now, CancellationToken.None);
-        var (_, second, _, _) = await Client.PollAsync(again!, _now, CancellationToken.None);
+        var (_, second, _, _, _) = await Client.PollAsync(again!, _now, CancellationToken.None);
 
         Assert.Equal("New@Acme.Dev", signedIn!.Email);
         Assert.Equal("New@Acme.Dev", second!.Email);

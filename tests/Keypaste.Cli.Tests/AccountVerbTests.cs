@@ -60,7 +60,7 @@ public sealed class AccountVerbTests : IDisposable
             }
         };
 
-        _cli.AssertExit(CliApp.ExitInternalError, Account("login", "new@acme.dev"));
+        _cli.AssertExit(CliApp.ExitInterrupted, Account("login", "new@acme.dev"));
 
         Assert.EndsWith(Lines("keypaste account: stopped waiting; nothing was signed in"), _cli.Err, StringComparison.Ordinal);
         Assert.Null(Store.Read());

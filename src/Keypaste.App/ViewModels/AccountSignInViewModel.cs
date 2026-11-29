@@ -142,6 +142,7 @@ internal sealed partial class AccountSignInViewModel : ObservableObject, IDispos
         }
 
         StopWaiting();
+        Error = null;
         _sentTo = email.Trim();
         (WaitingLead, WaitingTail) = UseText.SignInCheck(_sentTo);
         Code = started.Code;
@@ -166,6 +167,8 @@ internal sealed partial class AccountSignInViewModel : ObservableObject, IDispos
             return;
         }
 
+        // The wait has ended, so a Send again still in flight is answered by nothing: it would start a wait no screen shows.
+        _sends++;
         _wait = null;
         wait.Dispose();
         IsWaiting = false;

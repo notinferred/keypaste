@@ -54,6 +54,9 @@ internal static class CliApp
     /// </summary>
     internal const int ExitCommandNotExecutable = 126;
 
+    /// <summary>Ctrl+C stopped the command. The shell convention, 128 and SIGINT's 2, used because scripts already branch on it.</summary>
+    internal const int ExitInterrupted = 130;
+
     /// <summary>There is no such command. The shell convention, used because scripts already branch on it.</summary>
     internal const int ExitCommandNotFound = 127;
 

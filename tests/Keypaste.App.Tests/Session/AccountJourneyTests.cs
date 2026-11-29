@@ -289,6 +289,49 @@ public sealed class AccountJourneyTests : IDisposable
         window.Close();
     });
 
+    /// <summary>
+    /// The link before signing in while Send again is still being sent ends that sign-in: signing out afterwards, then
+    /// confirming the resent link, leaves the person signed out.
+    /// </summary>
+    [Fact]
+    public Task A_resend_answered_after_the_old_link_signed_in_never_signs_in_again_after_sign_out() => HeadlessSession.On(async () =>
+    {
+        var (shell, window) = Open();
+        using var _ = shell;
+        OpenAccountSettings(shell);
+
+        TypeInto(window, "SignInEmail", "new@acme.dev");
+        Press(window, Named<Button>(window, "AccountSendSignInLink"));
+        await Until(() => Shows(window, "SignInWaiting"));
+        var first = _server.Logins.Keys.Single();
+
+        var resend = new TaskCompletionSource();
+        _server.LoginsHeld = resend.Task;
+        Press(window, Named<Button>(window, "AccountSendSignInAgain"));
+        _server.Confirm(first);
+        Poll();
+        await Until(() => Shows(window, "AccountSignedIn"));
+
+        Press(window, Named<Button>(window, "AccountSignOut"));
+        await Until(() => Shows(window, "AccountSendSignInLink"));
+        Assert.Null(Store.Read());
+
+        _server.LoginsHeld = null;
+        resend.SetResult();
+        await Until(() => _server.Logins.Count == 1);
+        var signIn = Assert.IsType<SettingsViewModel>(shell.Content).Account!.SignIn;
+        await Until(() => !signIn.IsSending);
+        _server.Confirm(_server.Logins.Keys.Single());
+        Poll();
+        WindowInput.Drain();
+        await signIn.Waiting;
+
+        Assert.Null(Store.Read());
+        Assert.False(signIn.IsWaiting);
+        Assert.True(Shows(window, "AccountSendSignInLink"));
+        window.Close();
+    });
+
     /// <summary>Closing the sheet while its email is still being asked for starts no wait, so nothing signs in unseen.</summary>
     [Fact]
     public Task Closing_the_Share_sheet_while_a_send_is_in_flight_signs_nothing_in() => HeadlessSession.On(async () =>

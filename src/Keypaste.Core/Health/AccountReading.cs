@@ -15,7 +15,7 @@ public static class AccountReading
     {
         var store = new AccountStore(KeypasteHome.Resolve(home));
 
-        if (store.Read() is { } account)
+        if (store.ReadAsIs() is { } account)
         {
             return new HealthFinding(HealthArea.Account, _subject, HealthStatus.Ok, $"signed in as {account.Email}");
         }

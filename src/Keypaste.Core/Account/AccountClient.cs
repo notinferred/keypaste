@@ -39,7 +39,8 @@ public enum LoginPoll
 /// <param name="Account">The account, when signed in.</param>
 /// <param name="Failure">Why it failed, or <see cref="ShareFailure.None"/>.</param>
 /// <param name="RetryAfter">How long the service asked to be left alone for, or null.</param>
-public sealed record LoginPollAnswer(LoginPoll State, SignedInAccount? Account, ShareFailure Failure, TimeSpan? RetryAfter = null);
+/// <param name="Temporary">Whether asking again could get another answer: the service unreached, rate-limited or failing for a moment (5xx).</param>
+public sealed record LoginPollAnswer(LoginPoll State, SignedInAccount? Account, ShareFailure Failure, TimeSpan? RetryAfter = null, bool Temporary = false);
 
 /// <summary>What the service holds about the signed-in account.</summary>
 /// <param name="Email">The address it signs in with.</param>
@@ -68,6 +69,15 @@ public sealed partial class AccountClient(HttpMessageHandler handler)
     /// <summary>What a refused login says when the service has sent this address, or this computer, all the sign-in emails it may for now.</summary>
     public const string TooManySignInEmails = "too many sign-in emails were asked for; try again later";
 
+    /// <summary>What a refused login says when the service's per-minute limit, not a mail cap, turned it away.</summary>
+    public const string TooManyRequests = "too many requests; try again in a minute";
+
+    /// <summary>The longest a sign-in link is waited on, whatever the service's clock and expiry say; the service gives 15 minutes.</summary>
+    public static readonly TimeSpan LongestLink = TimeSpan.FromMinutes(30);
+
+    // The body the service's per-minute limiter answers with; its mail caps name emails instead.
+    private const string _limiterError = "too many requests";
+
     /// <summary>Asks the service to mail a sign-in link to <paramref name="email"/>.</summary>
     /// <param name="email">The address.</param>
     /// <param name="now">This computer's time, which the link's expiry is counted on, so a clock set wrong does not end the wait early.</param>
@@ -91,7 +101,7 @@ public sealed partial class AccountClient(HttpMessageHandler handler)
             return (null, mapped, mapped switch
             {
                 ShareFailure.Refused => Refusal(body),
-                ShareFailure.RateLimited => TooManySignInEmails,
+                ShareFailure.RateLimited => ShareClient.IsError(body, _limiterError) ? TooManyRequests : TooManySignInEmails,
                 _ => Describe(mapped),
             });
         }
@@ -105,8 +115,11 @@ public sealed partial class AccountClient(HttpMessageHandler handler)
             return (null, ShareFailure.Protocol, Describe(ShareFailure.Protocol));
         }
 
-        var expiresHere = answer.ServerTime is { } serverTime ? now + (expires - serverTime) : expires;
-        return (new LoginStarted(id, poll, code, expiresHere), ShareFailure.None, string.Empty);
+        // Counted on the service's own clock where it says what time it is, and never past LongestLink, so neither a clock set
+        // wrong nor a bogus answer can keep this computer polling.
+        var lifetime = expires - (answer.ServerTime ?? now);
+        lifetime = lifetime < TimeSpan.Zero ? TimeSpan.Zero : lifetime > LongestLink ? LongestLink : lifetime;
+        return (new LoginStarted(id, poll, code, now + lifetime), ShareFailure.None, string.Empty);
     }
 
     /// <summary>Asks once whether the link was confirmed; the service hands the token over on the first poll after it is, and never again.</summary>
@@ -128,7 +141,7 @@ public sealed partial class AccountClient(HttpMessageHandler handler)
 
         if (failure != ShareFailure.None)
         {
-            return new LoginPollAnswer(LoginPoll.Failed, null, failure);
+            return new LoginPollAnswer(LoginPoll.Failed, null, failure, Temporary: failure == ShareFailure.Network);
         }
 
         switch (status)
@@ -150,8 +163,17 @@ public sealed partial class AccountClient(HttpMessageHandler handler)
 
                 return new LoginPollAnswer(LoginPoll.SignedIn, new SignedInAccount(account, email, token, now), ShareFailure.None);
 
+            case HttpStatusCode.TooManyRequests:
+            case HttpStatusCode.InternalServerError or HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout:
+                return new LoginPollAnswer(
+                    LoginPoll.Failed,
+                    null,
+                    status == HttpStatusCode.TooManyRequests ? ShareFailure.RateLimited : ShareFailure.Unavailable,
+                    answer.RetryAfter,
+                    Temporary: true);
+
             default:
-                return new LoginPollAnswer(LoginPoll.Failed, null, Map(status), answer.RetryAfter);
+                return new LoginPollAnswer(LoginPoll.Failed, null, Map(status));
         }
     }
 

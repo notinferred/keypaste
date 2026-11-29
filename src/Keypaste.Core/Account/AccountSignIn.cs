@@ -54,6 +54,9 @@ public sealed class AccountSignIn(AccountClient client, AccountStore store, Time
     /// <summary>How long a poll waits after one that found the link not yet confirmed.</summary>
     public static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
 
+    /// <summary>The longest one wait between polls lasts, whatever <c>Retry-After</c> asks.</summary>
+    public static readonly TimeSpan LongestWait = TimeSpan.FromMinutes(2);
+
     // The service still hands over a token confirmed in a link's last moments for this long after it expires.
     private static readonly TimeSpan _collectGrace = TimeSpan.FromMinutes(1);
 
@@ -89,7 +92,8 @@ public sealed class AccountSignIn(AccountClient client, AccountStore store, Time
     {
         ArgumentNullException.ThrowIfNull(login);
 
-        var giveUp = login.ExpiresAt + _collectGrace;
+        var longest = _clock.GetUtcNow() + AccountClient.LongestLink;
+        var giveUp = (login.ExpiresAt < longest ? login.ExpiresAt : longest) + _collectGrace;
 
         while (true)
         {
@@ -125,7 +129,7 @@ public sealed class AccountSignIn(AccountClient client, AccountStore store, Time
                 case LoginPoll.Expired:
                     return new SignInOutcome(SignInEnd.Expired, null, string.Empty);
 
-                case LoginPoll.Failed when poll.Failure is not (ShareFailure.Network or ShareFailure.RateLimited or ShareFailure.Unavailable):
+                case LoginPoll.Failed when !poll.Temporary:
                     return new SignInOutcome(SignInEnd.Failed, null, AccountClient.Describe(poll.Failure));
             }
 
@@ -139,7 +143,7 @@ public sealed class AccountSignIn(AccountClient client, AccountStore store, Time
                 }
 
                 wait = poll.RetryAfter is { } asked && asked > wait ? asked : wait;
-                wait = wait < left ? wait : left;
+                wait = Shortest(wait, left, LongestWait);
             }
 
             try
@@ -213,9 +217,11 @@ public sealed class AccountSignIn(AccountClient client, AccountStore store, Time
         return Forgotten(account);
     }
 
-    /// <summary>Forgets the token the service ended; a sign-in made meanwhile holds another token and stays.</summary>
+    /// <summary>Forgets the token the service ended; a sign-in made meanwhile holds another token and stays, and a file still there that could not be read or removed is said.</summary>
     private AccountChange Forgotten(SignedInAccount account) =>
-        _store.Forget(account.Token) || _store.Read()?.Token != account.Token
+        _store.Forget(account.Token) || !File.Exists(_store.Path) || _store.Read() is { } newer && newer.Token != account.Token
             ? new AccountChange(true, string.Empty)
             : new AccountChange(false, $"the service was told, but {_store.Path} could not be removed; delete it");
+
+    private static TimeSpan Shortest(params TimeSpan[] spans) => spans.Min();
 }

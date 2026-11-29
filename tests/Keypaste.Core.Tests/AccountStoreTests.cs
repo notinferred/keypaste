@@ -112,33 +112,99 @@ public sealed class AccountStoreTests : IDisposable
         Assert.False(Store.Forget());
     }
 
-    /// <summary>Forgetting a refused token while a newer sign-in is saved never deletes the newer one.</summary>
+    private static readonly SignedInAccount _newer = new(TestAccount.Id, TestAccount.Email, "kpa_ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA", TestAccount.IssuedAt);
+
+    /// <summary>Holds the lock beside the file as another keypaste process would.</summary>
+    private FileStream HoldLock() => new(Store.Path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
+
+    /// <summary>Whether the task is still running after a moment, which a lock it waits on would explain.</summary>
+    private static async Task<bool> StillRunning(Task task) =>
+        await Task.WhenAny(task, Task.Delay(TimeSpan.FromMilliseconds(300), TestContext.Current.CancellationToken)) != task;
+
+    /// <summary>A sign-in saved while a refused token is being forgotten waits for the forget, so it is never deleted unread.</summary>
     [Fact]
-    public void ForgettingAnOldToken_NeverDeletesANewerSignInSavedAtTheSameTime()
+    public async Task ASaveWaitsForAForgetThatIsDeciding_AndSurvivesIt()
     {
-        var newer = new SignedInAccount(TestAccount.Id, TestAccount.Email, "kpa_ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA", TestAccount.IssuedAt);
         TestAccount.SignIn(Home);
-        var store = new AccountStore(Home) { Deciding = () => Store.Save(newer) };
+        Task? saving = null;
+        var savedWhileDeciding = false;
+        var store = new AccountStore(Home)
+        {
+            Deciding = () =>
+            {
+                saving = Task.Run(() => Store.Save(_newer), TestContext.Current.CancellationToken);
+                Thread.Sleep(300);
+                savedWhileDeciding = saving.IsCompleted;
+            },
+        };
 
-        Assert.True(store.Forget(TestAccount.Token));
+        Assert.True(await Task.Run(() => store.Forget(TestAccount.Token), TestContext.Current.CancellationToken));
+        await saving!;
 
-        Assert.Equal(newer, Store.Read());
+        Assert.False(savedWhileDeciding);
+        Assert.Equal(_newer, Store.Read());
+    }
+
+    /// <summary>Forgetting another token never moves the file, so a reader never finds this computer signed out meanwhile.</summary>
+    [Fact]
+    public async Task ForgettingAnotherToken_WaitsForTheLock_AndNeverMovesTheFile()
+    {
+        var signedIn = TestAccount.SignIn(Home);
+        Task<bool> forgetting;
+
+        using (HoldLock())
+        {
+            forgetting = Task.Run(() => Store.Forget(_newer.Token), TestContext.Current.CancellationToken);
+            Assert.True(await StillRunning(forgetting));
+            Assert.True(File.Exists(Store.Path));
+        }
+
+        Assert.False(await forgetting);
+        Assert.Equal(signedIn, Store.Read());
+    }
+
+    [Fact]
+    public async Task ASaveWaitsForTheLock()
+    {
+        Task saving;
+        Directory.CreateDirectory(Home);
+
+        using (HoldLock())
+        {
+            saving = Task.Run(() => Store.Save(_newer), TestContext.Current.CancellationToken);
+            Assert.True(await StillRunning(saving));
+            Assert.Null(Store.Read());
+        }
+
+        await saving;
+        Assert.Equal(_newer, Store.Read());
+    }
+
+    /// <summary>A sign-in an unreleased build moved aside to forget, and left there, is put back.</summary>
+    [Fact]
+    public void ASignInLeftMovedAside_IsPutBack_ButDoctorsReadChangesNothing()
+    {
+        var signedIn = TestAccount.SignIn(Home);
+        var aside = Store.Path + "." + Guid.NewGuid().ToString("N") + ".forgetting";
+        File.Move(Store.Path, aside);
+
+        Assert.Null(Store.ReadAsIs());
+        Assert.True(File.Exists(aside));
+
+        Assert.Equal(signedIn, Store.Read());
+        Assert.True(File.Exists(Store.Path));
         Assert.Empty(Directory.GetFiles(Home, "*.forgetting"));
     }
 
     [Fact]
-    public void ForgettingAnotherToken_PutsTheSignInBack_UnlessANewerOneTookItsPlace()
+    public void ASignInMovedAside_NeverReplacesANewerOne()
     {
-        var newer = new SignedInAccount(TestAccount.Id, TestAccount.Email, "kpa_ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA", TestAccount.IssuedAt);
-        var signedIn = TestAccount.SignIn(Home);
+        TestAccount.SignIn(Home);
+        File.Move(Store.Path, Store.Path + ".0.forgetting");
+        Store.Save(_newer);
 
-        Assert.False(Store.Forget(newer.Token));
-        Assert.Equal(signedIn, Store.Read());
-
-        var store = new AccountStore(Home) { Deciding = () => Store.Save(newer) };
-        Assert.False(store.Forget("kpa_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"));
-        Assert.Equal(newer, Store.Read());
-        Assert.Empty(Directory.GetFiles(Home, "*.forgetting"));
+        Assert.Equal(_newer, Store.Read());
+        Assert.True(File.Exists(Store.Path + ".0.forgetting"));
     }
 
     [Fact]

@@ -41,6 +41,9 @@ internal sealed class FakeShareServer : HttpMessageHandler
     /// <summary>What a request waits on before it is answered, to hold a wait on the screen.</summary>
     internal Task? Held { get; set; }
 
+    /// <summary>What a sign-in email's request alone waits on, so a resend can be held while polls are answered.</summary>
+    internal Task? LoginsHeld { get; set; }
+
     /// <summary>Runs as each request arrives, before it is answered.</summary>
     internal Action<Seen>? OnRequest { get; set; }
 
@@ -88,6 +91,11 @@ internal sealed class FakeShareServer : HttpMessageHandler
         if (Held is { } held)
         {
             await held.ConfigureAwait(false);
+        }
+
+        if (LoginsHeld is { } loginsHeld && request.RequestUri!.AbsolutePath == "/v1/account/login")
+        {
+            await loginsHeld.ConfigureAwait(false);
         }
 
         if (Unreachable)
@@ -196,7 +204,12 @@ internal sealed class FakeShareServer : HttpMessageHandler
             var id = path["/v1/account/login/".Length..^"/poll".Length];
             if (PollRefusals.TryDequeue(out var refusal))
             {
-                return refusal == HttpStatusCode.TooManyRequests ? TooManyRequests() : Json(refusal, "{\"error\":\"accounts are not available\"}");
+                return refusal switch
+                {
+                    HttpStatusCode.TooManyRequests => TooManyRequests(),
+                    HttpStatusCode.NotFound => NotFound(),
+                    _ => Json(refusal, "{\"error\":\"accounts are not available\"}"),
+                };
             }
 
             using var document = JsonDocument.Parse(body);
