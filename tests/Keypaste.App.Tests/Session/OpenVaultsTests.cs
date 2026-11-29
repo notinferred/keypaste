@@ -620,7 +620,9 @@ public sealed class OpenVaultsTests : IDisposable
         shell.ShareCommand.Press(items.Detail!.Name);
         await shell.Share!.CreateCommand.PressAsync();
 
-        Assert.False(shell.HasShare, shell.Share?.Error);
+        Assert.True(shell.Share.IsMade, shell.Share.Error);
+        shell.Share.DoneCommand.Execute(null);
+        Assert.False(shell.HasShare);
         Assert.True(ShareLink.TryParse(clipboard.Content!, out var id, out var key));
         Assert.True(ShareCrypto.TryOpen(server.Shares[id].Envelope, key, ReadOnlySpan<char>.Empty, out var payload, out var error), error);
         Assert.Equal("acme-secret-5Rt8Lw2", Assert.Single(payload.Fields).Value);

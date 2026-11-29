@@ -124,6 +124,74 @@ public sealed class ShareOpeningTests : IDisposable
         Assert.Equal(ShareClient.GoneMessage, again.Message);
     }
 
+    [Fact]
+    public async Task A_peek_says_how_often_and_until_when_it_opens_and_spends_nothing()
+    {
+        var link = await ShareAsync("password", views: 3);
+        Assert.True(ShareAddress.TryRead(link, out var address));
+
+        var peek = await Opener.PeekAsync(address, CancellationToken.None);
+
+        Assert.Equal(ShareOpenEnd.Opened, peek.End);
+        Assert.Equal(3, peek.ViewsLeft);
+        Assert.Equal(_fixture.Server.Shares[address.Id].ExpiresAt, peek.ExpiresAt);
+        Assert.Equal(ShareViewSpent.No, peek.Spent);
+        Assert.False(_fixture.Server.Opened.ContainsKey(address.Id));
+    }
+
+    /// <summary>The status check proves the key before a view is spent, so only an envelope changed after it was made gets here.</summary>
+    [Fact]
+    public async Task An_envelope_that_will_not_decrypt_once_opened_says_its_view_was_used()
+    {
+        var link = await ShareAsync("password");
+        Assert.True(ShareAddress.TryRead(link, out var address));
+        var held = _fixture.Server.Shares[address.Id];
+        var envelope = System.Text.Json.Nodes.JsonNode.Parse(held.Envelope)!.AsObject();
+        var ct = envelope["ct"]!.GetValue<string>();
+        envelope["ct"] = (ct[0] == 'A' ? "B" : "A") + ct[1..];
+        _fixture.Server.Shares[address.Id] = held with { Envelope = envelope.ToJsonString() };
+
+        var opened = await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, CancellationToken.None);
+
+        Assert.Equal(ShareOpenEnd.Failed, opened.End);
+        Assert.Equal(ShareViewSpent.Yes, opened.Spent);
+        Assert.EndsWith("opening it used its last view, so the link won't open again", opened.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_connection_lost_while_opening_says_its_view_may_have_been_used()
+    {
+        var link = await ShareAsync("password");
+        Assert.True(ShareAddress.TryRead(link, out var address));
+        _fixture.Server.OnRequest = seen =>
+        {
+            if (seen.Method == HttpMethod.Post && seen.Uri.AbsolutePath.EndsWith("/open", StringComparison.Ordinal))
+            {
+                throw new HttpRequestException("connection reset");
+            }
+        };
+
+        var opened = await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, CancellationToken.None);
+
+        Assert.Equal(ShareOpenEnd.Failed, opened.End);
+        Assert.Equal(ShareViewSpent.Maybe, opened.Spent);
+        Assert.Contains("one of its views may have been used", opened.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_service_unreachable_before_opening_says_no_view_was_used()
+    {
+        var link = await ShareAsync("password");
+        Assert.True(ShareAddress.TryRead(link, out var address));
+        _fixture.Server.Unreachable = true;
+
+        var opened = await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, CancellationToken.None);
+
+        Assert.Equal(ShareOpenEnd.Failed, opened.End);
+        Assert.Equal(ShareViewSpent.No, opened.Spent);
+        Assert.EndsWith("; no view was used", opened.Message, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("https://share.keypaste.com/#AAAAAAAAAAAAAAAAAAAAAA.AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA", "https://api.keypaste.com/", false)]
     [InlineData("https://keypaste.com/s/#AAAAAAAAAAAAAAAAAAAAAA.AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA", "https://api.keypaste.com/", false)]

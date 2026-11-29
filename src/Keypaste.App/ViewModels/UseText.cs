@@ -57,13 +57,46 @@ internal static class UseText
     /// <summary>What adding a shared field to an item replaces, said before the add.</summary>
     internal static string ShareReplaces(string field) => string.Format(CultureInfo.CurrentCulture, Strings.ShareReplacesValue, field);
 
-    /// <summary>How many more times a link opens after this one.</summary>
-    internal static string ShareViewsLeft(int left) => left switch
+    /// <summary>What the receive sheet says before Open spends a view: how many times the link still opens.</summary>
+    internal static string ShareOpensWarning(int left) => left <= 1
+        ? Strings.ShareOpensOnce
+        : string.Format(CultureInfo.CurrentCulture, Strings.ShareOpensValueMoreTimes, left);
+
+    /// <summary>What the receive sheet says once it opened: whether the link opens again, and to keep what is needed.</summary>
+    internal static string ShareOpenedNote(int left) => left switch
     {
-        <= 0 => Strings.NoViewsLeft,
-        1 => Strings.OneViewLeft,
-        _ => string.Format(CultureInfo.CurrentCulture, Strings.ValueViewsLeft, left),
+        <= 0 => Strings.ShareOpenedLastView,
+        1 => Strings.ShareOpenedOneMore,
+        _ => string.Format(CultureInfo.CurrentCulture, Strings.ShareOpenedValueMore, left),
     };
+
+    /// <summary>"It expires in 6 days.", rounded down so it never claims more time than is left, as the link's page says it.</summary>
+    internal static string ShareExpiresIn(TimeSpan left) => string.Format(CultureInfo.CurrentCulture, Strings.ShareExpiresInValue, ShareTimeLeft(left));
+
+    /// <summary>A link's terms as the Share sheet says them once made: "Opens once. Expires in 24 hours."</summary>
+    internal static string ShareTerms(int views, TimeSpan lifetime) => views == 1
+        ? string.Format(CultureInfo.CurrentCulture, Strings.OpensOnceExpiresInValue, ShareTimeLeft(lifetime))
+        : string.Format(CultureInfo.CurrentCulture, Strings.OpensValueTimesExpiresInValue, views, ShareTimeLeft(lifetime));
+
+    /// <summary>A link's time left in the largest whole unit that reads naturally: minutes under two hours, hours under two days, then days.</summary>
+    internal static string ShareTimeLeft(TimeSpan left)
+    {
+        var minutes = (long)Math.Floor(left.TotalMinutes);
+        if (minutes < 1)
+        {
+            return Strings.LessThanAMinute;
+        }
+
+        if (minutes < 120)
+        {
+            return minutes == 1 ? Strings.OneMinute : string.Format(CultureInfo.CurrentCulture, Strings.ValueMinutes, minutes);
+        }
+
+        var hours = minutes / 60;
+        return hours < 48
+            ? string.Format(CultureInfo.CurrentCulture, Strings.ValueHours, hours)
+            : string.Format(CultureInfo.CurrentCulture, Strings.ValueDays, hours / 24);
+    }
 
     /// <summary>What Add to vault did, with how many fields it left out.</summary>
     internal static string ShareAddedItem(string title, string vault, int skipped) => skipped == 0

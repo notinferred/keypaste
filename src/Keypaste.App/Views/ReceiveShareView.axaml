@@ -6,11 +6,12 @@
              x:Class="Keypaste.App.Views.ReceiveShareView"
              x:DataType="vm:ReceiveShareViewModel">
 
-  <!-- A share link opened in keypaste: its fields, each copied by a press, and the two ways to keep them. Closing drops them. -->
+  <!-- A share link opened in keypaste: how often it opens, before a view is spent; then its fields, each copied by a press,
+       and the two ways to keep them. Closing drops them, and asks first while the link would not open again. -->
   <Border Name="ReceiveDialog"
           Classes="dialog"
           ctl:FormKeys.Confirm="{Binding ConfirmCommand}"
-          ctl:FormKeys.Cancel="{Binding CloseCommand}"
+          ctl:FormKeys.Cancel="{Binding CancelKeyCommand}"
           KeyboardNavigation.TabNavigation="Cycle"
           Width="480"
           MaxWidth="480"
@@ -25,7 +26,7 @@
           </Grid>
         </Border>
 
-        <!-- Before it opens: Open, which agrees to a host or sends the passphrase. -->
+        <!-- Before it opens: Open, which agrees to a host, spends the view once the sheet has said how often it opens, or asks again. -->
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding ShowsStatus}">
           <Button x:Name="CloseReceive" Classes="ghost lg" Content="{x:Static res:Strings.Close}" Command="{Binding CloseCommand}" />
           <Button x:Name="OpenReceived"
@@ -34,12 +35,22 @@
                   Classes.busy="{Binding OpenCommand.IsRunning}"
                   HorizontalAlignment="Stretch"
                   HorizontalContentAlignment="Center"
-                  Content="{x:Static res:Strings.Open}"
+                  IsVisible="{Binding OffersOpen}"
+                  Content="{Binding OpenLabel}"
                   Command="{Binding OpenCommand}" />
         </Grid>
 
+        <!-- Closing, a lock or a quit would drop a share whose link will not open again: Cancel holds the keyboard, and Return is not the action. -->
+        <StackPanel Spacing="12" IsVisible="{Binding IsAskingToLeave}">
+          <TextBlock x:Name="ReceiveLeaveQuestion" Classes="row-title" TextWrapping="Wrap" ctl:Announcer.Says="{Binding LeaveQuestion}" Text="{Binding LeaveQuestion}" />
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+            <Button x:Name="KeepReceived" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelLeaveCommand}" />
+            <Button x:Name="LeaveReceived" Classes="danger" Content="{Binding LeaveLabel}" Command="{Binding ConfirmLeaveCommand}" />
+          </StackPanel>
+        </StackPanel>
+
         <!-- Once open: Add to vault, the one primary; an item's field behind its own form. -->
-        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding IsOpened}">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding ShowsOpenedActions}">
           <Button x:Name="CloseReceived" Classes="ghost lg" Content="{x:Static res:Strings.Close}" Command="{Binding CloseCommand}" />
           <Button x:Name="AddReceivedToVault"
                   Grid.Column="1"
@@ -72,10 +83,19 @@
             </Button>
           </Grid>
 
-          <!-- Before it opens: what is happening, or why it did not open, a pasted link, and a passphrase. -->
+          <!-- Before it opens: what is happening, or why it did not open and whether a view was used, a pasted link,
+               how often and until when it opens, and a passphrase. -->
           <StackPanel Spacing="12" IsVisible="{Binding ShowsStatus}">
             <TextBlock x:Name="ReceiveStatus" Classes="size-13" Classes.danger="{Binding IsError}" TextWrapping="Wrap"
+                       IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                        ctl:Announcer.Says="{Binding Status}" Text="{Binding Status}" />
+            <Border x:Name="ReceiveOpensNote" Classes="group padded" IsVisible="{Binding IsReady}">
+              <StackPanel Spacing="4">
+                <TextBlock x:Name="ReceiveOpensOnce" Classes="row-title" TextWrapping="Wrap" ctl:Announcer.Says="{Binding OpensWarning}" Text="{Binding OpensWarning}" />
+                <TextBlock x:Name="ReceiveExpires" Classes="caption" TextWrapping="Wrap" Text="{Binding ExpiresText}"
+                           IsVisible="{Binding ExpiresText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+            </Border>
             <StackPanel Spacing="6" IsVisible="{Binding AsksLink}">
               <TextBlock Classes="label" Text="{x:Static res:Strings.ShareLinkToOpen}" />
               <TextBox x:Name="ReceiveLink" Classes="mono" AutomationProperties.Name="{x:Static res:Strings.ShareLinkToOpen}" MaxLength="512" Text="{Binding LinkText}" />
@@ -95,7 +115,7 @@
           <StackPanel Spacing="12" IsVisible="{Binding IsOpened}">
             <StackPanel Spacing="2">
               <TextBlock x:Name="ReceivedTitle" Classes="row-title" TextTrimming="CharacterEllipsis" Text="{Binding SharedTitle}" />
-              <TextBlock x:Name="ReceivedViewsLeft" Classes="caption" TextWrapping="Wrap" Text="{Binding ViewsLeftText}" />
+              <TextBlock x:Name="ReceivedViewsLeft" Classes="caption" TextWrapping="Wrap" ctl:Announcer.Says="{Binding ViewsLeftText}" Text="{Binding ViewsLeftText}" />
             </StackPanel>
 
             <Border Classes="group">
@@ -135,8 +155,6 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </Border>
-
-            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.ShareLinkIsGoneWhenClosed}" />
 
             <!-- Where it goes: the vault where several are unlocked, then the new item's title or the item and field. -->
             <StackPanel Spacing="6" IsVisible="{Binding ChoosesPlace}">

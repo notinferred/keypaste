@@ -383,6 +383,14 @@
   <data name="SettingsLabel" xml:space="preserve"><value>Settings…</value></data>
   <data name="Share" xml:space="preserve"><value>Share…</value></data>
   <data name="ShareALink" xml:space="preserve"><value>Share a link</value></data>
+  <data name="RevokeTheLinkItStopsWorking" xml:space="preserve"><value>Revoke the link: it stops working for good.</value></data>
+  <data name="ShareLink" xml:space="preserve"><value>Share link</value></data>
+  <data name="OpensOnceExpiresInValue" xml:space="preserve"><value>Opens once. Expires in {0}.</value></data>
+  <data name="OpensValueTimesExpiresInValue" xml:space="preserve"><value>Opens {0} times. Expires in {1}.</value></data>
+  <data name="CopyItNowKeypasteDoesntKeepTheKey" xml:space="preserve"><value>Copy it now; keypaste doesn&apos;t keep the key, so it can&apos;t show this link again.</value></data>
+  <data name="TheLinkCouldNotBeCopied" xml:space="preserve"><value>The link could not be copied. Select it and copy it, or press Copy again.</value></data>
+  <data name="CopyLink" xml:space="preserve"><value>Copy link</value></data>
+  <data name="LinksCantBeShownAgain" xml:space="preserve"><value>A link can&apos;t be shown again: it holds its key, which keypaste doesn&apos;t keep. Revoke it and share again to send a new one.</value></data>
   <data name="ShareLinks" xml:space="preserve"><value>Share links</value></data>
   <data name="ShowBrowserLookups" xml:space="preserve"><value>Show browser lookups</value></data>
   <data name="ShowAll" xml:space="preserve"><value>Show all</value></data>
@@ -774,6 +782,9 @@
   <data name="WaitingExpiresInValue" xml:space="preserve"><value>Waiting… (expires in {0})</value></data>
   <data name="OneMinute" xml:space="preserve"><value>1 minute</value></data>
   <data name="ValueMinutes" xml:space="preserve"><value>{0} minutes</value></data>
+  <data name="LessThanAMinute" xml:space="preserve"><value>less than a minute</value></data>
+  <data name="ValueHours" xml:space="preserve"><value>{0} hours</value></data>
+  <data name="ValueDays" xml:space="preserve"><value>{0} days</value></data>
   <data name="TheSignInLinkExpiredSendAnother" xml:space="preserve"><value>The link expired before it was confirmed. Send another.</value></data>
   <data name="SignedInAsValue" xml:space="preserve"><value>Signed in as {0}.</value></data>
   <data name="SignedInAsValueSinceValue" xml:space="preserve"><value>Signed in as {0} · since {1}</value></data>
@@ -824,15 +835,6 @@
   <data name="ShareReplacesValue" xml:space="preserve">
     <value>Replaces its {0}. The old value stays in the item's history.</value>
   </data>
-  <data name="OneViewLeft" xml:space="preserve">
-    <value>It opens 1 more time.</value>
-  </data>
-  <data name="ValueViewsLeft" xml:space="preserve">
-    <value>It opens {0} more times.</value>
-  </data>
-  <data name="NoViewsLeft" xml:space="preserve">
-    <value>It no longer opens: this was its last view.</value>
-  </data>
   <data name="ShareAddedItemValueToValue" xml:space="preserve">
     <value>Added {0} to {1}.</value>
   </data>
@@ -866,12 +868,21 @@
   <data name="ShareLinkToOpen" xml:space="preserve">
     <value>Share link</value>
   </data>
-  <data name="ShareLinkIsGoneWhenClosed" xml:space="preserve">
-    <value>Copy what you need or add it to a vault: once this closes, it is gone.</value>
-  </data>
-  <data name="ShareLinkPasteHint" xml:space="preserve">
-    <value>Paste a link someone sent you. Opening it uses one of its views.</value>
-  </data>
+  <data name="ShareLinkPasteHint" xml:space="preserve"><value>Paste a link someone sent you.</value></data>
+  <data name="CheckingTheLink" xml:space="preserve"><value>Checking the link…</value></data>
+  <data name="ShareOpensOnce" xml:space="preserve"><value>This opens once. After you open it, the link stops working.</value></data>
+  <data name="ShareOpensValueMoreTimes" xml:space="preserve"><value>This opens {0} more times. Opening it here uses one.</value></data>
+  <data name="ShareExpiresInValue" xml:space="preserve"><value>It expires in {0}.</value></data>
+  <data name="ShareOpenedLastView" xml:space="preserve"><value>This link won&apos;t open again. Copy what you need or add it to a vault.</value></data>
+  <data name="ShareOpenedOneMore" xml:space="preserve"><value>It opens once more. Copy what you need or add it to a vault.</value></data>
+  <data name="ShareOpenedValueMore" xml:space="preserve"><value>It opens {0} more times. Copy what you need or add it to a vault.</value></data>
+  <data name="AskWhoeverSentItForANewLink" xml:space="preserve"><value>Ask whoever sent it for a new link.</value></data>
+  <data name="ThisLinkWontOpenAgainCloseAnyway" xml:space="preserve"><value>This link won&apos;t open again. Close anyway?</value></data>
+  <data name="ThisLinkWontOpenAgainLockAnyway" xml:space="preserve"><value>This link won&apos;t open again. Lock anyway?</value></data>
+  <data name="ThisLinkWontOpenAgainQuitAnyway" xml:space="preserve"><value>This link won&apos;t open again. Quit anyway?</value></data>
+  <data name="Quit" xml:space="preserve"><value>Quit</value></data>
+  <data name="ShareClosedByTheLock" xml:space="preserve"><value>keypaste locked, so the share you had open is gone. Its link won&apos;t open again; ask whoever sent it for a new one if you still need it.</value></data>
+  <data name="CloseTheOpenShareFirst" xml:space="preserve"><value>Another share link arrived. Close this one first, then open the new link again; it wasn&apos;t used.</value></data>
   <data name="ThatIsNotAShareLink" xml:space="preserve">
     <value>That is not a keypaste share link. It looks like https://share.keypaste.com/#… and holds its key after the #.</value>
   </data>

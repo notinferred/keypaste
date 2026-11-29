@@ -472,7 +472,7 @@ public sealed class ShellViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Share_from_an_item_is_a_dialog_that_toasts_closes_and_lists_the_link_under_settings()
+    public async Task Share_from_an_item_is_a_dialog_that_shows_the_link_until_Done_and_lists_it_under_settings()
     {
         using var server = new FakeShareServer { Now = _clock.GetUtcNow() };
         TestAccount.SignIn(_fixture.Home);
@@ -489,7 +489,9 @@ public sealed class ShellViewModelTests : IDisposable
 
         await share.CreateCommand.PressAsync();
 
-        Assert.Equal("Link copied. Expires in 24h, 1 view.", shell.Toasts.Shown.Last().Message);
+        Assert.True(shell.HasShare);
+        Assert.True(share.IsMade);
+        share.DoneCommand.Execute(null);
         Assert.False(shell.HasShare);
 
         shell.Current = Destinations.Of(DestinationKind.Sharing);

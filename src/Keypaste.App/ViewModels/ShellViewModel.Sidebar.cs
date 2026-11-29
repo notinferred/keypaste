@@ -279,7 +279,10 @@ internal sealed partial class ShellViewModel
     }
 
     /// <summary>Locks every open vault together, as Lock, the idle lock and Ctrl/Cmd+L do.</summary>
-    private Task LockAllAsync() => Vaults?.LockAllAsync(VaultLockReason.Manual) ?? _session.LockAsync(VaultLockReason.Manual);
+    private Task LockAllAsync() =>
+        AsksBeforeDroppingShare(ShareLeave.Lock, () => _ = LockEveryVaultAsync()) ? Task.CompletedTask : LockEveryVaultAsync();
+
+    private Task LockEveryVaultAsync() => Vaults?.LockAllAsync(VaultLockReason.Manual) ?? _session.LockAsync(VaultLockReason.Manual);
 
     /// <summary>Add vault…: opens an existing vault into the local account, its own claim, pipe and rules, and shows its unlock form.</summary>
     [RelayCommand]

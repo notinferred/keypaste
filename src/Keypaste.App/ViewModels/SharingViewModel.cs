@@ -66,11 +66,11 @@ internal sealed partial class ShareFieldChoice(string Name, string Label) : Obse
 /// The Sharing screen: the links made from this vault, and the form that makes one.
 /// </summary>
 /// <remarks>
-/// The link carries the key, so it leaves only through the clipboard's countdown, and a link the
-/// clipboard would not take is withdrawn at once. The screen keeps no link; the toast names the
-/// limits, not the link. Everything read out of the vault goes on <see cref="Dispose"/>, which the
-/// shell calls on every lock. Nothing is asked of the network because the screen opened: statuses
-/// are checked on request, and whether the share server takes links is learned from its answer.
+/// The link carries the key, which keypaste does not keep, so the sheet that made it shows it until Done, with Copy, and the
+/// list of links can never show it again. It goes to the clipboard as every copied value does, cleared by the same countdown.
+/// Everything read out of the vault goes on <see cref="Dispose"/>, which the shell calls on every lock. Nothing is asked of
+/// the network because the screen opened: statuses are checked on request, and whether the share server takes links is
+/// learned from its answer.
 /// </remarks>
 internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 {
@@ -107,7 +107,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     /// <param name="showToast">Says what a share or revocation did.</param>
     /// <param name="unavailable">Why no link can be made from here at all, such as an endpoint that did not resolve, or null.</param>
     /// <param name="what">The entry an item's Share… opened this for, fixed for the dialog; null for Settings' list of links.</param>
-    /// <param name="cancel">What the dialog's Cancel does.</param>
+    /// <param name="cancel">What the dialog's Cancel and Done do.</param>
     /// <param name="account">Signs this computer in to the keypaste account links on keypaste.com need; null where links go elsewhere.</param>
     /// <param name="terms">Asks for the terms of use before a link on keypaste.com is made or signed in for; null asks nothing.</param>
     internal SharingViewModel(
@@ -132,6 +132,15 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         _misconfigured = unavailable is not null;
         Passphrase = new SecretField(clipboard);
         CancelCommand = new RelayCommand(() => cancel?.Invoke());
+        DoneCommand = new RelayCommand(() => cancel?.Invoke());
+        CopyLinkCommand = new AsyncRelayCommand(() => Link is { } link ? CopyLinkAsync(link) : Task.CompletedTask);
+        RevokeLinkCommand = new AsyncRelayCommand(async () =>
+        {
+            if (_made is { } made && await RevokeMadeAsync(made).ConfigureAwait(true))
+            {
+                cancel?.Invoke();
+            }
+        });
 
         CreateCommand = new AsyncRelayCommand(CreateAsync, () => SelectedWhat is not null && Unavailable is null && !NeedsAccount && (_item is null || Field.Length > 0));
         RevokeCommand = new AsyncRelayCommand(RevokeAsync, () => Selected is not null);
@@ -334,8 +343,31 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     internal partial bool RequirePassphrase { get; set; }
 
-    /// <summary>What Escape would lose, for the dialog: a recipient or a passphrase typed, or null.</summary>
-    internal Func<string?> Draft => () => _recipient.Trim().Length > 0 || Passphrase.HasValue ? "this share link" : null;
+    /// <summary>What Escape would lose, for the dialog: a recipient or a passphrase typed before a link was made, or null.</summary>
+    internal Func<string?> Draft => () => !IsMade && (_recipient.Trim().Length > 0 || Passphrase.HasValue) ? "this share link" : null;
+
+    /// <summary>The link Create made, shown until Done; keypaste keeps no key, so nothing can show it again.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMade), nameof(ShowsForm), nameof(ConfirmCommand))]
+    internal partial string? Link { get; private set; }
+
+    /// <summary>Whether a link was made, so the sheet shows it in place of its form.</summary>
+    internal bool IsMade => Link is not null;
+
+    /// <summary>The made link's terms: "Opens once. Expires in 24 hours."</summary>
+    [ObservableProperty]
+    internal partial string MadeTerms { get; private set; } = string.Empty;
+
+    /// <summary>Copies the made link again, as any value is copied.</summary>
+    internal AsyncRelayCommand CopyLinkCommand { get; }
+
+    /// <summary>Closes the sheet once the link is made; the link keeps working.</summary>
+    internal RelayCommand DoneCommand { get; }
+
+    /// <summary>Revokes the link just made, then closes the sheet.</summary>
+    internal AsyncRelayCommand RevokeLinkCommand { get; }
+
+    private string? _made;
 
     /// <summary>The passphrase, entered through the masked field.</summary>
     internal SecretField Passphrase { get; }
@@ -356,12 +388,13 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
     internal partial bool NeedsAccount { get; private set; }
 
-    /// <summary>Whether the dialog shows its form.</summary>
-    internal bool ShowsForm => !NeedsAccount;
+    /// <summary>Whether the dialog shows its form: signed in, and before the link is made.</summary>
+    internal bool ShowsForm => !NeedsAccount && !IsMade;
 
-    /// <summary>What Return presses: Send sign-in link while signing in, Create and copy link otherwise.</summary>
+    /// <summary>What Return presses: Done once the link is made, Send sign-in link while signing in, Create and copy link otherwise.</summary>
     internal System.Windows.Input.ICommand? ConfirmCommand =>
-        !NeedsAccount ? CreateCommand
+        IsMade ? DoneCommand
+        : !NeedsAccount ? CreateCommand
         : SignIn is { IsWaiting: false } signIn ? signIn.SendCommand
         : null;
 
@@ -379,11 +412,8 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     /// <summary>Uploads the share and copies its link.</summary>
     internal AsyncRelayCommand CreateCommand { get; }
 
-    /// <summary>Closes the Share… dialog without making a link.</summary>
+    /// <summary>Closes the Share… dialog: before Create it makes no link, and after it the link keeps working, as Done does.</summary>
     internal RelayCommand CancelCommand { get; }
-
-    /// <summary>Raised once a link has been made and copied.</summary>
-    internal event EventHandler? Created;
 
     /// <summary>Revokes the selected link and forgets it.</summary>
     internal AsyncRelayCommand RevokeCommand { get; }
@@ -406,6 +436,8 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         Rows = [];
         Candidates = [];
         FieldChoices = [];
+        Link = null;
+        _made = null;
         _entries = new(StringComparer.Ordinal);
         _item = null;
         Selected = null;
@@ -465,28 +497,44 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
             return;
         }
 
-        await _clipboard.CopyAsync(outcome.Link!, "Share link").ConfigureAwait(true);
-        if (_clipboard.Failure is not null)
-        {
-            var withdrawn = await _service.RevokeAsync(vault, outcome.Info!.Id, CancellationToken.None).ConfigureAwait(true);
-            Error = withdrawn.Ok
-                ? "The link could not be copied, so it was withdrawn. Create the link again."
-                : $"The link could not be copied, and withdrawing it failed: {withdrawn.Message}. Revoke it from the list.";
-            await LoadAsync(online: false).ConfigureAwait(true);
-            return;
-        }
-
+        // The link stays on screen, so one the clipboard would not take is still there to copy.
         var info = outcome.Info!;
-        _showToast($"Link copied. Expires in {ShareInfo.FormatTtl(info.Expires - info.Created)}, {(info.Views == 1 ? "1 view" : Invariant($"{info.Views} views"))}.");
+        _made = info.Id;
+        MadeTerms = UseText.ShareTerms(info.Views, info.Expires - info.Created);
+        Link = outcome.Link;
         Passphrase.Clear();
+        await CopyLinkAsync(outcome.Link!).ConfigureAwait(true);
 
-        if (Created is { } created)
+        if (_item is null)
         {
-            created(this, EventArgs.Empty);
-            return;
+            await LoadAsync(online: true).ConfigureAwait(true);
+        }
+    }
+
+    private async Task CopyLinkAsync(string link)
+    {
+        await _clipboard.CopyAsync(link, Strings.ShareLink).ConfigureAwait(true);
+        Error = _clipboard.Failure is null ? null : Strings.TheLinkCouldNotBeCopied;
+    }
+
+    private async Task<bool> RevokeMadeAsync(string id)
+    {
+        Error = null;
+        if (_session.Unlocked is not { } vault)
+        {
+            Error = "The vault is locked. Unlock it, then try again.";
+            return false;
         }
 
-        await LoadAsync(online: true).ConfigureAwait(true);
+        var outcome = await _service.RevokeAsync(vault, id, CancellationToken.None).ConfigureAwait(true);
+        if (!outcome.Ok)
+        {
+            Error = outcome.Failure == ShareFailure.None ? Sentence(outcome.Message) : $"{Sentence(outcome.Message)} The link still opens.";
+            return false;
+        }
+
+        _showToast("Revoked. The link no longer opens.");
+        return true;
     }
 
     /// <summary>Makes the link again after the share server said it was unavailable.</summary>

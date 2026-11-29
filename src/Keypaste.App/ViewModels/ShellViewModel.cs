@@ -1297,11 +1297,20 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Opens the receive sheet on a link, or asking for one to be pasted; one sheet at a time, the newer link in it.</summary>
+    /// <summary>
+    /// Opens the receive sheet on a link, or asking for one to be pasted; one sheet at a time, the newer link in it, unless the
+    /// open one shows a share not yet kept or is spending a view, which a newer link must not drop.
+    /// </summary>
     internal void OpenReceived(ShareAddress? address)
     {
         if (_disposed)
         {
+            return;
+        }
+
+        if (Received is { IsHolding: true } holding)
+        {
+            holding.SayAnotherLinkWaits();
             return;
         }
 
@@ -1316,10 +1325,20 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             Clipboard,
             () => [.. Account.Vaults.Where(vault => vault.Session.IsUnlocked).Select(vault => new SaveInChoice(vault.Session, Account.Title, vault.Title))],
             (said, undo) => Toasts.Show(said, ToastTone.Success, undo),
-            CloseReceived);
+            CloseReceived,
+            _clock);
         Received = received;
         ReceivedOpening = received.StartAsync();
     }
+
+    /// <summary>
+    /// Asks in the receive sheet before <paramref name="leave"/> drops a share whose link will not open again, running
+    /// <paramref name="then"/> once the person agrees; false where nothing would be lost, and the caller goes ahead.
+    /// </summary>
+    internal bool AsksBeforeDroppingShare(ShareLeave leave, Action then) => Received?.AskBeforeLeaving(leave, then) == true;
+
+    /// <summary>Whether closing the shell now would lose a received share for good, which a lock that cannot ask then says.</summary>
+    internal bool DropsShare => Received?.LosesOnClose == true;
 
     /// <summary>The receive sheet's first fetch, for a test to wait on.</summary>
     internal Task ReceivedOpening { get; private set; } = Task.CompletedTask;
@@ -1343,7 +1362,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         // Another open vault can hold the item's UUID, so the share must read the vault the item is listed under.
         _shareVault = EntriesInView?.VaultOfOpen(item) ?? VaultForScreens.Session;
         var share = Sharing(_shareVault, item, CloseShare);
-        share.Created += (_, _) => CloseShare();
         Share = share;
     }
 

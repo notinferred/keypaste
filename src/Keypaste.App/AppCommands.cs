@@ -175,7 +175,15 @@ internal sealed class AppCommands
             Strings.LockLabel,
             Chord(Key.L),
             () => host.Vaults is { } vaults ? vaults.Unlocked.Count > 0 : host.Session.IsUnlocked,
-            () => _ = host.Vaults is { } vaults ? vaults.LockAllAsync(VaultLockReason.Manual) : host.Session.LockAsync(VaultLockReason.Manual));
+            () =>
+            {
+                // A received share that will not open again is asked about first, in its sheet.
+                void Lock() => _ = host.Vaults is { } vaults ? vaults.LockAllAsync(VaultLockReason.Manual) : host.Session.LockAsync(VaultLockReason.Manual);
+                if (host.Shell()?.AsksBeforeDroppingShare(ViewModels.ShareLeave.Lock, Lock) != true)
+                {
+                    Lock();
+                }
+            });
         var removePairing = Routed(Strings.RemovePairing, () => Settings()?.BrowserFill, browser => browser.AskRemoveCommand, _ => Target<PairingItem>());
         var changeBrowserHost = Routed(Strings.TurnOnForThisBrowser, () => Settings()?.BrowserHosts, hosts => hosts.ChangeCommand, _ => Target<BrowserHostRow>()) with { Says = () => Target<BrowserHostRow>()?.ActionName ?? Strings.TurnOnForThisBrowser };
         var exportReferences = Routed(Strings.ExportEnvKeypasteLabel, Project, project => project.ExportReferencesCommand);

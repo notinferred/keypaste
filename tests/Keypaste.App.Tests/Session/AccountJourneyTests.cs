@@ -106,7 +106,7 @@ public sealed class AccountJourneyTests : IDisposable
 
         Assert.Equal("new@acme.dev", Store.Read()!.Email);
         Press(window, Named<Button>(window, "CreateLink"));
-        await Until(() => !shell.HasShare);
+        await Until(() => Shows(window, "SharedLink"));
         Assert.NotNull(Assert.Single(_server.Shares).Value.Account);
         window.Close();
     });
@@ -178,7 +178,8 @@ public sealed class AccountJourneyTests : IDisposable
         shell.ShareCommand.Press(_example);
         WindowInput.Drain();
         Press(window, Named<Button>(window, "CreateLink"));
-        await Until(() => !shell.HasShare);
+        await Until(() => Shows(window, "SharedLink"));
+        Press(window, Named<Button>(window, "DoneShare"));
         Assert.Single(_server.Shares);
 
         OpenAccountSettings(shell);
