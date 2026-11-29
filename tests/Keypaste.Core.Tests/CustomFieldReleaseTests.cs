@@ -8,7 +8,10 @@ using Xunit;
 
 namespace Keypaste.Core.Tests;
 
-/// <summary>An env-named custom field leaves by name to an agent, a reference or a share; no other custom field does.</summary>
+/// <summary>
+/// An env-named custom field leaves by name to an agent, a reference or the CLI's share; no other custom field does. A
+/// share the person picks in the app may name any field the item holds but a one-time code's setup, and seals only that one.
+/// </summary>
 public sealed class CustomFieldReleaseTests : IDisposable
 {
     private const string _master = "correct horse battery staple";
@@ -314,9 +317,17 @@ public sealed class CustomFieldReleaseTests : IDisposable
             Assert.Equal(("OPENAI_API_KEY", _apiKey), (field.Name, field.Value));
             AssertNoSentinel(fixture.AuditText());
 
-            var refused = await fixture.Service().CreateAsync(vault, ShareFixture.Request(field: "Recovery codes"), CancellationToken.None);
+            // The app's picker shares a field by the name the item gives it, and the one picked is the only one sealed.
+            var picked = await fixture.Service().CreateAsync(vault, ShareFixture.Request(field: "Recovery codes"), CancellationToken.None);
+            Assert.True(picked.Ok, picked.Message);
+            Assert.True(ShareLink.TryParse(picked.Link!, out var pickedId, out var pickedKey));
+            Assert.True(ShareCrypto.TryOpen(fixture.Server.Shares[pickedId].Envelope, pickedKey, ReadOnlySpan<char>.Empty, out var pickedPayload, out error), error);
+            var pickedField = Assert.Single(pickedPayload.Fields);
+            Assert.Equal(("Recovery codes", _recovery), (pickedField.Name, pickedField.Value));
+
+            var refused = await fixture.Service().CreateAsync(vault, ShareFixture.Request(field: "otp"), CancellationToken.None);
             Assert.False(refused.Ok);
-            Assert.Single(fixture.Server.Shares);
+            Assert.Equal(2, fixture.Server.Shares.Count);
         }
     }
 
