@@ -1331,7 +1331,8 @@
                               </DataTemplate>
                             </ItemsControl.ItemTemplate>
                           </ItemsControl>
-                          <Grid ColumnSpacing="8" HorizontalAlignment="Left" ctl:FormKeys.Confirm="{Binding AddTagCommand}">
+                          <!-- The box takes what the button leaves, up to 260, so the row stays whole in the narrowest pane whatever the font. -->
+                          <Grid ColumnSpacing="8" ctl:FormKeys.Confirm="{Binding AddTagCommand}">
                             <Grid.ColumnDefinitions>
                               <ColumnDefinition Width="*" MaxWidth="260" />
                               <ColumnDefinition Width="Auto" />
@@ -1342,8 +1343,7 @@
                                              Text="{Binding DraftTag, Mode=TwoWay}"
                                              ItemsSource="{Binding TagSuggestions}"
                                              FilterMode="ContainsOrdinal"
-                                             PlaceholderText="env:project:prod"
-                                             MinWidth="140" />
+                                             PlaceholderText="env:project:prod" />
                             <Button Grid.Column="1" Name="EditAddTag" Classes="ghost sm" Content="{x:Static res:Strings.AddTag}" Command="{Binding AddTagCommand}" />
                           </Grid>
                         </StackPanel>
