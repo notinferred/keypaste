@@ -1,5 +1,6 @@
 #pragma warning disable RS0030 // The share service drives the share client.
 using System.Buffers.Text;
+using Keypaste.Core.Account;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ownership;
@@ -39,7 +40,8 @@ public sealed record ExpiredShares(int Forgotten, string? Failure);
 /// <remarks>
 /// Fail closed at every step after the upload: a record that cannot be saved, or an audit line that
 /// cannot be written, withdraws the link from the server before anything is returned. The key lives
-/// only in memory and in the returned link.
+/// only in memory and in the returned link. A link on keypaste.com needs the keypaste account this
+/// computer is signed in to, and is refused before the vault is read when there is none.
 /// </remarks>
 /// <param name="client">The share server.</param>
 /// <param name="clock">What time it is.</param>
@@ -104,6 +106,18 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
             return Refused(invalid);
         }
 
+        var accounts = new AccountStore(_home);
+        string? accountToken = null;
+        if (ShareEndpoint.IsDefault(_client.Endpoint))
+        {
+            if (accounts.Read() is not { } account)
+            {
+                return new ShareOutcome(false, null, null, ShareFailure.AccountRequired, _client.Describe(ShareFailure.AccountRequired));
+            }
+
+            accountToken = account.Token;
+        }
+
         var saved = vault.ReadSaved(out var entries);
         if (saved != SavedRead.Current)
         {
@@ -166,10 +180,16 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
         var revokeHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(revokeToken)));
 
         var (accepted, failure, message) = await _client
-            .CreateAsync(sealedShare.Envelope, request.Views, (int)request.Ttl.TotalSeconds, revokeHash, ct)
+            .CreateAsync(sealedShare.Envelope, request.Views, (int)request.Ttl.TotalSeconds, revokeHash, accountToken, ct)
             .ConfigureAwait(false);
         if (accepted is null)
         {
+            // The service no longer takes this token, so this computer asks to be signed in again.
+            if (failure == ShareFailure.AccountRequired)
+            {
+                accounts.Forget(accountToken);
+            }
+
             return new ShareOutcome(false, null, null, failure, message);
         }
 

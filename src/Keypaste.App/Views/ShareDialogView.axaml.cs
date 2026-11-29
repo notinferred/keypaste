@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Keypaste.App.ViewModels;
 
 namespace Keypaste.App.Views;
@@ -18,7 +19,8 @@ internal sealed partial class ShareDialogView : UserControl
         if (DataContext is SharingViewModel)
         {
             Dispatcher.UIThread.Post(
-                () => new[] { this.FindControl<Button>("CreateLink"), this.FindControl<Button>("RetryShare") }.FirstOrDefault(button => button is { IsVisible: true })?.Focus(),
+                () => new Control?[] { this.FindControl<Button>("CreateLink"), this.FindControl<Button>("RetryShare"), this.FindDescendantOfType<AccountSignInView>()?.FindControl<TextBox>("SignInEmail") }
+                    .FirstOrDefault(control => control is { IsEffectivelyVisible: true })?.Focus(),
                 DispatcherPriority.Loaded);
         }
     }

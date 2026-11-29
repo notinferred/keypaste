@@ -27,7 +27,7 @@
   <!-- Share…, from an item's ⋯ menu. The link it makes goes to the clipboard and nowhere else on screen. -->
   <Border Name="ShareDialog"
           Classes="dialog"
-          ctl:FormKeys.Confirm="{Binding CreateCommand}"
+          ctl:FormKeys.Confirm="{Binding ConfirmCommand}"
           ctl:FormKeys.Cancel="{Binding CancelCommand}"
           ctl:FormKeys.Draft="{Binding Draft}"
           KeyboardNavigation.TabNavigation="Cycle"
@@ -62,7 +62,33 @@
           </Grid>
         </Border>
 
-        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+        <!-- Signed out, the sheet's actions send the sign-in link, then send it again. -->
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding NeedsAccount}">
+          <Button x:Name="CancelSignIn"
+                  Classes="ghost lg"
+                  Content="{x:Static res:Strings.Cancel}"
+                  Command="{Binding CancelCommand}" />
+          <Button x:Name="SendSignInLink"
+                  Grid.Column="1"
+                  Classes="primary lg"
+                  Classes.busy="{Binding SignIn.SendCommand.IsRunning, FallbackValue=False}"
+                  HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Center"
+                  IsVisible="{Binding SignIn.IsAsking, FallbackValue=False}"
+                  Content="{x:Static res:Strings.SendSignInLink}"
+                  Command="{Binding SignIn.SendCommand, FallbackValue={x:Null}}" />
+          <Button x:Name="SendSignInAgain"
+                  Grid.Column="1"
+                  Classes="lg"
+                  Classes.busy="{Binding SignIn.SendAgainCommand.IsRunning, FallbackValue=False}"
+                  HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Center"
+                  IsVisible="{Binding SignIn.IsWaiting, FallbackValue=False}"
+                  Content="{x:Static res:Strings.SendAgain}"
+                  Command="{Binding SignIn.SendAgainCommand, FallbackValue={x:Null}}" />
+        </Grid>
+
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding ShowsForm}">
           <Button x:Name="CancelShare"
                   Classes="ghost lg"
                   Content="{x:Static res:Strings.Cancel}"
@@ -110,92 +136,101 @@
             </Button>
           </Grid>
 
-          <TextBlock Classes="caption"
-                     TextWrapping="Wrap"
-                     Text="{x:Static res:Strings.EndToEndEncryptedTheKeyLivesX3e20ff}" />
-
-          <!-- The item the link carries, fixed, as its tile and title, and which of its fields. -->
-          <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
-            <ctl:Monogram Title="{Binding ItemTitle}" Id="{Binding ItemHue}" Size="30" VerticalAlignment="Center" />
-            <TextBlock Grid.Column="1"
-                       Name="ShareWhat"
-                       Classes="row-title"
-                       VerticalAlignment="Center"
-                       TextTrimming="CharacterEllipsis"
-                       Text="{Binding ItemTitle}"
-                       ToolTip.Tip="{Binding SelectedWhat}" />
-            <TextBlock Grid.Column="2" Classes="label" VerticalAlignment="Center" Text="{x:Static res:Strings.Field}" />
-            <ComboBox Grid.Column="3"
-                      x:Name="ShareField" AutomationProperties.Name="{x:Static res:Strings.Field}"
-                      MinWidth="112"
-                      VerticalAlignment="Center"
-                      ItemsSource="{Binding FieldOptions}"
-                      SelectedItem="{Binding Field}">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="x:String">
-                  <TextBlock Text="{Binding Converter={x:Static vm:SharingViewModel.FieldInWords}}" />
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-          </Grid>
-
-          <!-- A recipient is a name for the person's own list of links, never sent, so it waits behind a disclosure. -->
-          <StackPanel Spacing="6">
-            <ToggleButton x:Name="AddRecipient"
-                          Classes="ghost sm"
-                          HorizontalAlignment="Left"
-                          AutomationProperties.Name="{x:Static res:Strings.Recipient}">
-              <StackPanel Orientation="Horizontal" Spacing="4">
-                <ctl:KpIcon Icon="chevron-right" Size="14" IsVisible="{Binding !#AddRecipient.IsChecked}" />
-                <ctl:KpIcon Icon="chevron-down" Size="14" IsVisible="{Binding #AddRecipient.IsChecked}" />
-                <TextBlock Text="{x:Static res:Strings.Recipient}" VerticalAlignment="Center" />
-              </StackPanel>
-            </ToggleButton>
-            <TextBox x:Name="Recipient" AutomationProperties.Name="{x:Static res:Strings.Recipient}"
-                     IsVisible="{Binding #AddRecipient.IsChecked}"
-                     ToolTip.Tip="{x:Static res:Strings.ForYourListOnlyNeverSent}"
-                     Text="{Binding Recipient}"
-                     MaxLength="128" />
+          <!-- Signed out, what the account is for and the sign-in stand in place of the form. -->
+          <StackPanel Name="ShareSignIn" Spacing="12" IsVisible="{Binding NeedsAccount}">
+            <TextBlock Classes="row-title" TextWrapping="Wrap" Text="{x:Static res:Strings.ShareLinksNeedAFreeKeypasteAccount}" />
+            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.ShareLinksAccountExplanation}" />
+            <views:AccountSignInView DataContext="{Binding SignIn}" />
           </StackPanel>
 
-          <Grid ColumnDefinitions="*,10,*">
-            <StackPanel Grid.Column="0" Spacing="6">
-              <TextBlock Classes="label" Text="{x:Static res:Strings.Expires}" />
-              <ListBox x:Name="Expires" AutomationProperties.Name="{x:Static res:Strings.Expires}"
-                       Classes="segmented choice"
-                       ItemsSource="{Binding TtlChoices}"
-                       SelectedItem="{Binding Ttl}">
-                <ListBox.ItemTemplate>
-                  <DataTemplate x:DataType="x:String">
-                    <TextBlock Text="{Binding Converter={x:Static vm:SharingViewModel.TtlInWords}}" />
-                  </DataTemplate>
-                </ListBox.ItemTemplate>
-              </ListBox>
-            </StackPanel>
-            <StackPanel Grid.Column="2" Spacing="6">
-              <TextBlock Classes="label" Text="{x:Static res:Strings.Views}" />
-              <ListBox x:Name="Views" AutomationProperties.Name="{x:Static res:Strings.Views}"
-                       Classes="segmented choice"
-                       ItemsSource="{Binding ViewChoices}"
-                       SelectedItem="{Binding Views}" />
-            </StackPanel>
-          </Grid>
-
-          <CheckBox x:Name="RequirePassphrase"
-                    IsChecked="{Binding RequirePassphrase}"
-                    Content="{x:Static res:Strings.RequireAPassphraseSentSeparately}" />
-
-          <StackPanel Spacing="6" IsVisible="{Binding RequirePassphrase}">
-            <TextBlock Classes="label" Text="{x:Static res:Strings.Passphrase}" />
-            <ctl:MaskedInput x:Name="SharePassphrase"
-                             Classes="size-14"
-                             AllowsPaste="True"
-                             Sink="{Binding Passphrase}"
-                             MaskedLength="{Binding Passphrase.MaskedLength}"
-                             ToolTip.Tip="{x:Static res:Strings.NotStoredSendItAnotherWayThanXdd068f}"
-                             AutomationProperties.Name="{x:Static res:Strings.Passphrase}" />
+          <StackPanel Spacing="12" IsVisible="{Binding ShowsForm}">
             <TextBlock Classes="caption"
-                       Text="{x:Static res:Strings.AtLeast20CharactersSuchAsSixGeneratedWords}" />
+                       TextWrapping="Wrap"
+                       Text="{x:Static res:Strings.EndToEndEncryptedTheKeyLivesX3e20ff}" />
+
+            <!-- The item the link carries, fixed, as its tile and title, and which of its fields. -->
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+              <ctl:Monogram Title="{Binding ItemTitle}" Id="{Binding ItemHue}" Size="30" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1"
+                         Name="ShareWhat"
+                         Classes="row-title"
+                         VerticalAlignment="Center"
+                         TextTrimming="CharacterEllipsis"
+                         Text="{Binding ItemTitle}"
+                         ToolTip.Tip="{Binding SelectedWhat}" />
+              <TextBlock Grid.Column="2" Classes="label" VerticalAlignment="Center" Text="{x:Static res:Strings.Field}" />
+              <ComboBox Grid.Column="3"
+                        x:Name="ShareField" AutomationProperties.Name="{x:Static res:Strings.Field}"
+                        MinWidth="112"
+                        VerticalAlignment="Center"
+                        ItemsSource="{Binding FieldOptions}"
+                        SelectedItem="{Binding Field}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <TextBlock Text="{Binding Converter={x:Static vm:SharingViewModel.FieldInWords}}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </Grid>
+
+            <!-- A recipient is a name for the person's own list of links, never sent, so it waits behind a disclosure. -->
+            <StackPanel Spacing="6">
+              <ToggleButton x:Name="AddRecipient"
+                            Classes="ghost sm"
+                            HorizontalAlignment="Left"
+                            AutomationProperties.Name="{x:Static res:Strings.Recipient}">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <ctl:KpIcon Icon="chevron-right" Size="14" IsVisible="{Binding !#AddRecipient.IsChecked}" />
+                  <ctl:KpIcon Icon="chevron-down" Size="14" IsVisible="{Binding #AddRecipient.IsChecked}" />
+                  <TextBlock Text="{x:Static res:Strings.Recipient}" VerticalAlignment="Center" />
+                </StackPanel>
+              </ToggleButton>
+              <TextBox x:Name="Recipient" AutomationProperties.Name="{x:Static res:Strings.Recipient}"
+                       IsVisible="{Binding #AddRecipient.IsChecked}"
+                       ToolTip.Tip="{x:Static res:Strings.ForYourListOnlyNeverSent}"
+                       Text="{Binding Recipient}"
+                       MaxLength="128" />
+            </StackPanel>
+
+            <Grid ColumnDefinitions="*,10,*">
+              <StackPanel Grid.Column="0" Spacing="6">
+                <TextBlock Classes="label" Text="{x:Static res:Strings.Expires}" />
+                <ListBox x:Name="Expires" AutomationProperties.Name="{x:Static res:Strings.Expires}"
+                         Classes="segmented choice"
+                         ItemsSource="{Binding TtlChoices}"
+                         SelectedItem="{Binding Ttl}">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <TextBlock Text="{Binding Converter={x:Static vm:SharingViewModel.TtlInWords}}" />
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </StackPanel>
+              <StackPanel Grid.Column="2" Spacing="6">
+                <TextBlock Classes="label" Text="{x:Static res:Strings.Views}" />
+                <ListBox x:Name="Views" AutomationProperties.Name="{x:Static res:Strings.Views}"
+                         Classes="segmented choice"
+                         ItemsSource="{Binding ViewChoices}"
+                         SelectedItem="{Binding Views}" />
+              </StackPanel>
+            </Grid>
+
+            <CheckBox x:Name="RequirePassphrase"
+                      IsChecked="{Binding RequirePassphrase}"
+                      Content="{x:Static res:Strings.RequireAPassphraseSentSeparately}" />
+
+            <StackPanel Spacing="6" IsVisible="{Binding RequirePassphrase}">
+              <TextBlock Classes="label" Text="{x:Static res:Strings.Passphrase}" />
+              <ctl:MaskedInput x:Name="SharePassphrase"
+                               Classes="size-14"
+                               AllowsPaste="True"
+                               Sink="{Binding Passphrase}"
+                               MaskedLength="{Binding Passphrase.MaskedLength}"
+                               ToolTip.Tip="{x:Static res:Strings.NotStoredSendItAnotherWayThanXdd068f}"
+                               AutomationProperties.Name="{x:Static res:Strings.Passphrase}" />
+              <TextBlock Classes="caption"
+                         Text="{x:Static res:Strings.AtLeast20CharactersSuchAsSixGeneratedWords}" />
+            </StackPanel>
           </StackPanel>
 
         </StackPanel>

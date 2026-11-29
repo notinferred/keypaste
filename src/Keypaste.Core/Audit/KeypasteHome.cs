@@ -127,6 +127,13 @@ public static class KeypasteHome
         return Path.Combine(Resolve(fromEnvironment), SaveCountsDirectoryName, vault.Key);
     }
 
+    /// <summary>The keypaste account this computer is signed in to, which makes links on keypaste.com.</summary>
+    public const string AccountFileName = "account.json";
+
+    /// <summary>Resolves the keypaste account's sign-in, shared by the app and the CLI. The file is not created.</summary>
+    public static string AccountPath(string? fromEnvironment) =>
+        Path.Combine(Resolve(fromEnvironment), AccountFileName);
+
     /// <summary>Resolves this home's random identity, which every vault's sealed rules cover. The file is not created.</summary>
     public static string HomeIdPath(string? fromEnvironment) =>
         Path.Combine(Resolve(fromEnvironment), "agents.id");

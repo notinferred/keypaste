@@ -17,6 +17,8 @@ internal sealed class SettingsSectionChoice(Func<string> name, DestinationKind s
 
     public static SettingsSectionChoice Agents { get; } = new(() => Strings.Agents, DestinationKind.Settings, "SectionAgents");
 
+    public static SettingsSectionChoice Account { get; } = new(() => Strings.Account, DestinationKind.Settings, "SectionAccount");
+
     public static SettingsSectionChoice ShareLinks { get; } = new(() => Strings.ShareLinks, DestinationKind.Sharing, "SectionShareLinks");
 
     public static SettingsSectionChoice ScopedTokens { get; } = new(() => Strings.ScopedTokens, DestinationKind.Tokens, "SectionScopedTokens");
@@ -25,7 +27,7 @@ internal sealed class SettingsSectionChoice(Func<string> name, DestinationKind s
 
     /// <summary>Every section, in the order the list reads.</summary>
     public static IReadOnlyList<SettingsSectionChoice> All { get; } =
-        [General, ThisVault, Browser, Agents, ShareLinks, ScopedTokens, Diagnostics];
+        [General, ThisVault, Browser, Agents, Account, ShareLinks, ScopedTokens, Diagnostics];
 
     internal DestinationKind Screen => screen;
 

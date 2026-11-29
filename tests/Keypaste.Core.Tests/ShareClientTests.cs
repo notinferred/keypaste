@@ -32,7 +32,7 @@ public sealed class ShareClientTests : IDisposable
     {
         var envelope = Envelope();
 
-        var (created, failure, _) = await Client.CreateAsync(envelope, 3, 3600, _hash, CancellationToken.None);
+        var (created, failure, _) = await Client.CreateAsync(envelope, 3, 3600, _hash, null, CancellationToken.None);
 
         Assert.Equal(ShareFailure.None, failure);
         Assert.NotNull(created);
@@ -59,7 +59,7 @@ public sealed class ShareClientTests : IDisposable
             "a passphrase");
         const string token = "revoke-token";
 
-        var (created, _, _) = await Client.CreateAsync(sealedShare.Envelope, 1, 300, FakeShareServer.Sha256(token), CancellationToken.None);
+        var (created, _, _) = await Client.CreateAsync(sealedShare.Envelope, 1, 300, FakeShareServer.Sha256(token), null, CancellationToken.None);
         await Client.StatusAsync(created!.Id, CancellationToken.None);
         await Client.RevokeAsync(created.Id, token, CancellationToken.None);
 
@@ -82,7 +82,7 @@ public sealed class ShareClientTests : IDisposable
     {
         _server.Answer = _ => FakeShareServer.Json(status, "{\"error\":\"views must be 1 to 10\"}");
 
-        var (created, failure, message) = await Client.CreateAsync(Envelope(), 1, 300, _hash, CancellationToken.None);
+        var (created, failure, message) = await Client.CreateAsync(Envelope(), 1, 300, _hash, null, CancellationToken.None);
 
         Assert.Null(created);
         Assert.Equal(expected, failure);
@@ -103,7 +103,7 @@ public sealed class ShareClientTests : IDisposable
     {
         _server.Answer = _ => FakeShareServer.Json(HttpStatusCode.Created, "{\"id\":\"../../etc\",\"expires_at\":\"2026-09-25T14:40:00Z\"}");
 
-        var (created, failure, _) = await Client.CreateAsync(Envelope(), 1, 300, _hash, CancellationToken.None);
+        var (created, failure, _) = await Client.CreateAsync(Envelope(), 1, 300, _hash, null, CancellationToken.None);
 
         Assert.Null(created);
         Assert.Equal(ShareFailure.Protocol, failure);
@@ -119,7 +119,7 @@ public sealed class ShareClientTests : IDisposable
             return redirect;
         };
 
-        var (created, failure, _) = await Client.CreateAsync(Envelope(), 1, 300, _hash, CancellationToken.None);
+        var (created, failure, _) = await Client.CreateAsync(Envelope(), 1, 300, _hash, null, CancellationToken.None);
 
         Assert.Null(created);
         Assert.Equal(ShareFailure.Protocol, failure);
@@ -134,7 +134,7 @@ public sealed class ShareClientTests : IDisposable
         var huge = "{\"id\":\"" + _id + "\",\"expires_at\":\"2026-09-25T14:40:00Z\",\"pad\":\"" + new string('x', ShareClient.MaximumResponseBytes) + "\"}";
         _server.Answer = _ => FakeShareServer.Json(HttpStatusCode.Created, huge);
 
-        var (created, failure, _) = await Client.CreateAsync(Envelope(), 1, 300, _hash, CancellationToken.None);
+        var (created, failure, _) = await Client.CreateAsync(Envelope(), 1, 300, _hash, null, CancellationToken.None);
 
         Assert.Null(created);
         Assert.Equal(ShareFailure.Protocol, failure);
@@ -145,7 +145,7 @@ public sealed class ShareClientTests : IDisposable
     {
         _server.Unreachable = true;
 
-        Assert.Equal(ShareFailure.Network, (await Client.CreateAsync(Envelope(), 1, 300, _hash, CancellationToken.None)).Failure);
+        Assert.Equal(ShareFailure.Network, (await Client.CreateAsync(Envelope(), 1, 300, _hash, null, CancellationToken.None)).Failure);
         Assert.Equal(ShareFailure.Network, (await Client.StatusAsync(_id, CancellationToken.None)).Failure);
         Assert.Equal(ShareFailure.Network, await Client.RevokeAsync(_id, "token", CancellationToken.None));
     }
@@ -167,7 +167,7 @@ public sealed class ShareClientTests : IDisposable
     public async Task Status_ReadsViewsLeft_AndNotFoundMeansGone()
     {
         const string token = "revoke-token";
-        var (created, _, _) = await Client.CreateAsync(Envelope(), 3, 3600, FakeShareServer.Sha256(token), CancellationToken.None);
+        var (created, _, _) = await Client.CreateAsync(Envelope(), 3, 3600, FakeShareServer.Sha256(token), null, CancellationToken.None);
 
         var (status, failure) = await Client.StatusAsync(created!.Id, CancellationToken.None);
         Assert.Equal(ShareFailure.None, failure);
@@ -186,7 +186,7 @@ public sealed class ShareClientTests : IDisposable
     public async Task Revoke_SendsTheTokenAsABearer_And204Or404AreBothDone()
     {
         const string token = "revoke-token";
-        var (created, _, _) = await Client.CreateAsync(Envelope(), 1, 300, FakeShareServer.Sha256(token), CancellationToken.None);
+        var (created, _, _) = await Client.CreateAsync(Envelope(), 1, 300, FakeShareServer.Sha256(token), null, CancellationToken.None);
 
         Assert.Equal(ShareFailure.None, await Client.RevokeAsync(created!.Id, token, CancellationToken.None));
         Assert.Equal(HttpMethod.Delete, _server.Requests[^1].Method);
@@ -202,7 +202,7 @@ public sealed class ShareClientTests : IDisposable
     public async Task ANotFoundWithoutTheGoneMark_IsNotAShareThatIsGone(HttpStatusCode answer)
     {
         const string token = "revoke-token";
-        var (created, _, _) = await Client.CreateAsync(Envelope(), 1, 300, FakeShareServer.Sha256(token), CancellationToken.None);
+        var (created, _, _) = await Client.CreateAsync(Envelope(), 1, 300, FakeShareServer.Sha256(token), null, CancellationToken.None);
         _server.Answer = _ => FakeShareServer.Json(answer, "{\"error\":\"not found\"}");
 
         Assert.Equal(ShareFailure.Unavailable, await Client.RevokeAsync(created!.Id, token, CancellationToken.None));

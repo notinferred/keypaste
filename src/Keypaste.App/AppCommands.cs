@@ -216,6 +216,11 @@ internal sealed class AppCommands
                 removePairing,
                 changeBrowserHost,
                 Routed(Strings.ForgetRecentVaults, () => Settings() is { IsConfirmingForgetAll: false } settings ? settings : null, settings => settings.AskForgetAllCommand)),
+            Folder(
+                Strings.KeypasteAccount,
+                Routed(Strings.SignOut, () => Settings()?.Account, account => account.SignOutCommand),
+                Routed(Strings.SignOutOfEveryComputerEllipsis, () => Settings()?.Account, account => account.AskSignOutEverywhereCommand),
+                Routed(Strings.DeleteAccountEllipsis, () => Settings()?.Account, account => account.AskDeleteCommand)),
         ]);
 
         _delete = new AppCommand(Strings.Delete, Mac ? [new(Key.Back, KeyModifiers.Meta)] : [new(Key.Delete)], CanDelete, Delete);

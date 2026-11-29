@@ -10,6 +10,7 @@ using Keypaste.Core.Internal;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
+using Keypaste.Core.Tests;
 using Keypaste.Infrastructure;
 using Xunit;
 
@@ -80,6 +81,8 @@ public sealed class DoctorVerbTests : IDisposable
                 "  · AI tools         no AI tool keypaste connects is installed here",
                 "  · owner            no vault to ask about",
                 "  ✓ settings         no settings files yet",
+                "  · account          not signed in; share links on keypaste.com need a free keypaste account",
+                "                     › run `keypaste account login`",
                 "  ✗ PATH             a terminal finds no keypaste on PATH",
                 "                     › put the folder holding keypaste on PATH",
                 "",
@@ -110,6 +113,7 @@ public sealed class DoctorVerbTests : IDisposable
                 "  · owner            nothing holds the vault unlocked; agents are refused",
                 "                     › unlock it in the keypaste app, or run `keypaste approve`",
                 "  ✓ settings         app.toml parses",
+                "  ✓ account          signed in as sam@acme.dev",
                 "  ✓ PATH             a terminal runs this keypaste",
                 $"                     {This}",
                 "",
@@ -117,6 +121,26 @@ public sealed class DoctorVerbTests : IDisposable
             ]),
             _harness.Out);
         Assert.Equal([$"{This} mcp --help"], _harness.ProcessRunner.Calls);
+    }
+
+    /// <summary>The keypaste account is read from this computer's sign-in alone: doctor asks the service nothing.</summary>
+    [Fact]
+    public void A_sign_in_that_does_not_read_is_a_note_naming_its_file()
+    {
+        Healthy();
+        File.WriteAllText(KeypasteHome.AccountPath(Home), "{");
+
+        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("doctor"));
+
+        Assert.Contains(
+            Lines(
+            [
+                "  · account          account.json does not read as a sign-in, so this computer is signed out",
+                $"                     {KeypasteHome.AccountPath(Home)}",
+                "                     › run `keypaste account login`, which replaces it",
+            ]),
+            _harness.Out,
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -135,7 +159,7 @@ public sealed class DoctorVerbTests : IDisposable
                 item => Assert.Equal(["area", "subject", "status", "says", "where", "fix"], item.EnumerateObject().Select(property => property.Name)));
         }
 
-        Assert.Equal(["versions", "argon2", "vault", "tool", "owner", "settings", "path"], found.Select(finding => finding.Area));
+        Assert.Equal(["versions", "argon2", "vault", "tool", "owner", "settings", "account", "path"], found.Select(finding => finding.Area));
         Assert.Equal(new Finding("vault", "vault", "ok", "the chosen vault is a KeePass database", _harness.VaultPath, Fix: null), found[2]);
         Assert.Equal(new Finding("tool", "AI tools", "note", "no AI tool keypaste connects is installed here", Where: null, Fix: null), found[3]);
         Assert.Equal(
@@ -450,6 +474,7 @@ public sealed class DoctorVerbTests : IDisposable
         _harness.Environment["PATH"] = Bin;
         PlantVault(_harness.VaultPath);
         Assert.Equal(ChooseOutcome.Chosen, ChosenVault.Choose(Home, _harness.VaultPath, onlyIfNone: false));
+        TestAccount.SignIn(Home);
     }
 
     /// <summary>Another keypaste, in a folder of its own, whose <c>--version</c> prints <paramref name="version"/>.</summary>

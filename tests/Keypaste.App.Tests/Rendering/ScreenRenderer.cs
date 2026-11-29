@@ -21,6 +21,7 @@ using Keypaste.App.Tests.ViewModels;
 using Keypaste.App.ViewModels;
 using Keypaste.App.Views;
 using Keypaste.Core;
+using Keypaste.Core.Account;
 using Keypaste.Core.Activity;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
@@ -935,6 +936,7 @@ public sealed class ScreenRenderer
         tokens.AskRevokeCommand.Press(tokens.Rows[0]);
         Save(window, output, "26-settings-tokens-revoke");
 
+        TestAccount.SignIn(demo.Home);
         shell.Current = Destinations.Of(DestinationKind.Settings);
         var settingsScreen = Assert.IsType<SettingsViewModel>(shell.Content);
         settingsScreen.Section = SettingsSectionChoice.Browser;
@@ -981,6 +983,13 @@ public sealed class ScreenRenderer
         WindowInput.Drain();
         Save(window, output, "04-settings-this-vault-change");
         settingsScreen.Access.CloseFormCommand.Execute(null);
+        settingsScreen.Section = SettingsSectionChoice.Account;
+        WindowInput.Drain();
+        Save(window, output, "04-settings-account");
+        settingsScreen.Account!.AskDeleteCommand.Execute(null);
+        WindowInput.Drain();
+        Save(window, output, "04-settings-account-delete");
+        settingsScreen.Account.CancelCommand.Execute(null);
 
         // Agents: the Connect sheet, then an agent's rules with When it asks open on its Change….
         shell.Current = Destinations.Of(DestinationKind.AgentActivity);
@@ -1995,6 +2004,7 @@ public sealed class ScreenRenderer
 
         var clock = new ManualClock(AppClock.Start);
         using var shares = DemoShares(session.Unlocked!, clock);
+        TestAccount.SignIn(demo.Home);
         using var shell = new ShellViewModel(session, demo.Home, null, clipboard: new FakeClipboard(), clock: clock, picker: new FakeVaultFilePicker()) { ShareTransport = shares };
         var window = new MainWindow { Width = _width, Height = _height };
         window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
@@ -2006,7 +2016,7 @@ public sealed class ScreenRenderer
 
             if (shell.Content is SharingViewModel sharing)
             {
-                DrawSharing(window, output, shell, sharing, shares, ScreenName(destination));
+                DrawSharing(window, output, shell, sharing, shares, ScreenName(destination), demo.Home);
                 continue;
             }
 
@@ -2267,7 +2277,7 @@ public sealed class ScreenRenderer
     }
 
     /// <summary>Settings › Advanced's share links unchecked, checking, checked and with a revoke asked for, then Share… from an item, filled in, creating and refused by the server.</summary>
-    private static void DrawSharing(Window window, string output, ShellViewModel shell, SharingViewModel sharing, FakeShareServer shares, string name)
+    private static void DrawSharing(Window window, string output, ShellViewModel shell, SharingViewModel sharing, FakeShareServer shares, string name, string home)
     {
         var opened = DateTime.UtcNow;
         while (sharing.IsEmpty && DateTime.UtcNow - opened < TimeSpan.FromSeconds(5))
@@ -2314,6 +2324,17 @@ public sealed class ScreenRenderer
         Save(window, output, "12-items-share-unavailable");
         shares.Answer = null;
         dialog.CancelCommand.Press();
+
+        // Signed out, the sheet asks for a keypaste account first, then waits on the emailed link.
+        new AccountStore(home).Forget();
+        shell.ShareCommand.Press(new EntryName("Work", "aws-console"));
+        var signingIn = shell.Share!;
+        Save(window, output, "12-items-share-signed-out");
+        signingIn.SignIn!.Email = "sam@acme.dev";
+        Wait(signingIn.SignIn.SendCommand.PressAsync());
+        Save(window, output, "12-items-share-signing-in");
+        signingIn.CancelCommand.Press();
+        TestAccount.SignIn(home);
     }
 
     /// <summary>A place is named by its digit; a screen under one by its place's digit and both names.</summary>

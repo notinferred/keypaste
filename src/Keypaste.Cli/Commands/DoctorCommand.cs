@@ -24,7 +24,7 @@ internal static class DoctorCommand
         "doctor",
         "check the vault, the AI tools and the app, and say what to fix\n\n"
             + "checks, reading only, that this keypaste and its Argon2, your vault, the keypaste app or `keypaste approve` "
-            + "holding it, your AI tools' connections, keypaste's settings files and PATH work together. it opens no "
+            + "holding it, your AI tools' connections, keypaste's settings files, the keypaste account and PATH work together. it opens no "
             + "vault, asks for no password and changes nothing.\n\n"
             + $"exits {CliApp.ExitSuccess} when nothing needs fixing and {CliApp.ExitNeedsFixing} when something does.",
         Execute)
@@ -112,6 +112,7 @@ internal static class DoctorCommand
         HealthArea.Tool => "tool",
         HealthArea.Owner => "owner",
         HealthArea.Settings => "settings",
+        HealthArea.Account => "account",
         HealthArea.OnPath => "path",
         _ => throw new ArgumentOutOfRangeException(nameof(area)),
     };

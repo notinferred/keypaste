@@ -29,6 +29,7 @@ internal sealed class ShareFixture : IDisposable
         });
         vault.AddEntry(new VaultEntry { GroupPath = ReservedGroups.Tokens, Title = "abc", Password = "verifier" });
         vault.Save();
+        TestAccount.SignIn(Home);
     }
 
     internal string VaultPath => Path.Combine(_directory, "vault.kdbx");

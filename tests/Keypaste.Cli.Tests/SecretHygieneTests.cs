@@ -384,6 +384,7 @@ public sealed class SecretHygieneTests
         using var server = new FakeShareServer();
         Seed(harness);
         harness.Environment[Core.Audit.KeypasteHome.EnvironmentVariable] = Path.Combine(harness.Directory, "home");
+        TestAccount.SignIn(Path.Combine(harness.Directory, "home"));
         string? copied = null;
         harness.ClearStrategy.DuringWait = () => copied = harness.Clipboard.Content;
 

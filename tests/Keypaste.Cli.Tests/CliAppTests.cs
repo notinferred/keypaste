@@ -175,7 +175,7 @@ public sealed class CliAppTests
             .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0])
             .ToList();
 
-        Assert.Equal(27, verbs.Count);
+        Assert.Equal(28, verbs.Count);
 
         foreach (var verb in verbs.Where(verb => !Program.StartsBridge([verb, "--help"])))
         {
@@ -217,6 +217,7 @@ public sealed class CliAppTests
             "VAULT",
             "  import      copy in an export or a KeePass database, or edit it in place",
             "  share       create an encrypted, expiring link",
+            "  account     sign in to the free account share links need",
             "  browser     turn keypaste on or off as each browser's extension host",
             "  lock        lock now and pause all agents",
             "  init        create a new vault",

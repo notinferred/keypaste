@@ -136,6 +136,8 @@ Show history lists an item's earlier revisions, and Restore this revision makes 
 
 Share… makes a link to one field, with an expiry, a number of views and an optional passphrase. The field is encrypted on this machine and only ciphertext goes to api.keypaste.com; the key is in the link. Whoever holds the link can open it until its views or time run out ([THREATS](../THREATS.md)).
 
+Making a link on keypaste.com needs a free keypaste account; opening one needs none. Signed out, Share… asks for your email and sends a sign-in link: open it, check its page shows the 4-digit code Share… shows, and confirm. Settings › Account shows the account you're signed in to, signs this computer or every computer out, and deletes the account, which stops its links opening. The app and `keypaste account` share one sign-in.
+
 ### Import from another app
 
 File › Import… takes another KeePass file or another password manager's export and previews where each item will land. Nothing is replaced, and the import copies everything or nothing. An encrypted export is refused with how to make one keypaste reads.

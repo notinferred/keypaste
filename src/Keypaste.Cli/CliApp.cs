@@ -181,7 +181,7 @@ internal static class CliApp
         ]),
         ("VAULT",
         [
-            ImportCommand.Command, ShareCommand.Command, BrowserCommand.Command, LockCommand.Command, InitCommand.Command,
+            ImportCommand.Command, ShareCommand.Command, AccountCommand.Command, BrowserCommand.Command, LockCommand.Command, InitCommand.Command,
             UseCommand.Command, AddCommand.Command, ListCommand.Command, SearchCommand.Command, RemoveCommand.Command,
             GenerateCommand.Command, AccessCommand.Command,
         ]),

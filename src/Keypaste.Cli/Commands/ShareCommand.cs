@@ -5,6 +5,7 @@ using Keypaste.Cli.Clipboard;
 using Keypaste.Cli.Output;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
+using Keypaste.Core.Account;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Settings;
@@ -127,6 +128,13 @@ internal static class ShareCommand
         if (!ShareEndpoint.TryResolve(line.GetValue(_endpoint), context.Environment.Get(ShareEndpoint.EnvironmentVariable), out var endpoint, out var endpointError))
         {
             return Refuse(context, endpointError, CliApp.ExitUsageError);
+        }
+
+        // Asked before the password, so a person who is not signed in is not made to unlock the vault for nothing.
+        var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
+        if (ShareEndpoint.IsDefault(endpoint) && new AccountStore(home).Read() is null)
+        {
+            return Refuse(context, ShareClient.AccountRequiredMessage, CliApp.ExitUsageError);
         }
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))

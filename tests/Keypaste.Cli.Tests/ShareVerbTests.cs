@@ -3,6 +3,7 @@ using System.Text.Json;
 using Keypaste.Cli.Clipboard;
 using Keypaste.Cli.Commands;
 using Keypaste.Core;
+using Keypaste.Core.Account;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Sharing;
@@ -32,6 +33,7 @@ public sealed class ShareVerbTests : IDisposable
             ("Banking/Chase", "chase-password-1"),
             ("Work/Chase", "chase-password-2"));
         _cli.Environment[KeypasteHome.EnvironmentVariable] = Home;
+        TestAccount.SignIn(Home);
         _cli.Prompt.PromptsSeen.Clear();
         _cli.Prompt.SecretPrompts.Clear();
         _cli.Prompt.IssuedSecrets.Clear();
@@ -180,6 +182,7 @@ public sealed class ShareVerbTests : IDisposable
 
         Clear();
         _cli.Environment[KeypasteHome.EnvironmentVariable] = Path.Combine(_cli.Directory, "another-home");
+        TestAccount.SignIn(Path.Combine(_cli.Directory, "another-home"));
         _cli.AssertExit(CliApp.ExitSuccess, Share("env/acme-api/STRIPE_KEY", "--print"));
         Assert.Contains(_termsLine, Lines(_cli.Err));
     }
@@ -427,6 +430,93 @@ public sealed class ShareVerbTests : IDisposable
         Assert.Contains("--endpoint must be an https origin", _cli.Err, StringComparison.Ordinal);
         Assert.Empty(_cli.Prompt.PromptsSeen);
         Assert.Empty(_server.Requests);
+    }
+
+    /// <summary>A link on keypaste.com needs a keypaste account, so a person who is signed out is told before being asked to unlock.</summary>
+    [Fact]
+    public void Share_SignedOut_IsRefusedBeforeThePasswordPrompt()
+    {
+        Assert.True(new AccountStore(Home).Forget());
+
+        var exit = Share("env/acme-api/STRIPE_KEY");
+
+        Assert.Equal(CliApp.ExitUsageError, exit);
+        Assert.Equal(
+            "keypaste share: sharing to keypaste.com needs a free keypaste account; run `keypaste account login`" + Environment.NewLine,
+            _cli.Err);
+        Assert.Empty(_cli.Prompt.PromptsSeen);
+        Assert.Empty(_server.Requests);
+        Assert.Empty(Audit());
+    }
+
+    /// <summary>The person's path in a terminal: refused, signed in, sharing, signed out and asked again, then the account deleted with its links.</summary>
+    [Fact]
+    public void A_person_signs_in_shares_signs_out_and_deletes_the_account_and_its_links()
+    {
+        int Account(params string[] args) => CliApp.Run(["account", .. args], _cli.NewContext(shareTransport: _server));
+        Assert.True(new AccountStore(Home).Forget());
+        _server.AccountRequired = true;
+        _server.ConfirmAtOnce = true;
+
+        _cli.AssertExit(CliApp.ExitUsageError, Share("env/acme-api/STRIPE_KEY", "--print"));
+        Assert.Contains("run `keypaste account login`", _cli.Err, StringComparison.Ordinal);
+
+        Clear();
+        _cli.AssertExit(CliApp.ExitSuccess, Account("login", "new@acme.dev"));
+        var link = CreatePrinted();
+        Assert.True(ShareLink.TryParse(link, out var id, out _));
+        Assert.NotNull(_server.Shares[id].Account);
+
+        _cli.AssertExit(CliApp.ExitSuccess, Account("logout"));
+        Clear();
+        _cli.AssertExit(CliApp.ExitUsageError, Share("env/acme-api/STRIPE_KEY", "--print"));
+        Assert.Contains("run `keypaste account login`", _cli.Err, StringComparison.Ordinal);
+
+        Clear();
+        _cli.AssertExit(CliApp.ExitSuccess, Account("login", "new@acme.dev"));
+        _cli.AssertExit(CliApp.ExitSuccess, Account("delete", "--yes"));
+        Assert.Empty(_server.Shares);
+        Assert.Null(new AccountStore(Home).Read());
+
+        Clear();
+        _cli.AssertExit(CliApp.ExitUsageError, Share("env/acme-api/STRIPE_KEY", "--print"));
+    }
+
+    [Fact]
+    public void Share_SignedOut_WithAnEndpoint_NeedsNoAccount()
+    {
+        Assert.True(new AccountStore(Home).Forget());
+
+        var link = CreatePrinted("--endpoint", "https://share.example.org");
+
+        Assert.StartsWith("https://share.example.org/#", link, StringComparison.Ordinal);
+        Assert.DoesNotContain("Authorization", _server.Transcript, StringComparison.Ordinal);
+    }
+
+    /// <summary>A token the service no longer takes signs this computer out, and the link is not made.</summary>
+    [Fact]
+    public void Share_WithATokenTheServiceRefuses_SaysSo_AndSignsOut()
+    {
+        _server.AccountRequired = true;
+        _server.Tokens.Clear();
+
+        var exit = Share("env/acme-api/STRIPE_KEY");
+
+        Assert.Equal(CliApp.ExitInternalError, exit);
+        Assert.Contains("keypaste share: sharing to keypaste.com needs a free keypaste account; run `keypaste account login`", _cli.Err, StringComparison.Ordinal);
+        Assert.Empty(_server.Shares);
+        Assert.Null(new AccountStore(Home).Read());
+        Assert.Null(_cli.Clipboard.Content);
+    }
+
+    [Fact]
+    public void Share_SignedIn_SendsTheTokenToKeypasteCom()
+    {
+        _server.AccountRequired = true;
+
+        CreatePrinted();
+
+        Assert.Contains($"Authorization: Bearer {TestAccount.Token}", _server.Requests[0].Headers, StringComparison.Ordinal);
     }
 
     [Fact]

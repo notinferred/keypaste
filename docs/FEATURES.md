@@ -38,8 +38,9 @@ The guides use the 1.0.0 names.
 | Scoped tokens: `token create` and `run --token` for CI | 1.0.0 | Asks nobody except for a protected stage ([T-32]) |
 | Edits while the vault is held go to its holder, which asks you | 1.0.0 | At most 64 KiB per request ([T-43]) |
 | `keypaste import` of a KDBX file or another manager's export | 1.0.0 | Not a YubiKey vault; the desktop's import can |
-| Share links: `keypaste share` uploads only ciphertext; links expire, count opens and can be revoked | 1.0.0 | [T-33] |
-| `keypaste` alone (status), `lock`, `doctor` | 1.0.0 | |
+| Share links: `keypaste share` uploads only ciphertext; links expire, count opens and can be revoked | 1.0.0 | Links on keypaste.com need a keypaste account; `--endpoint` needs none ([T-33]) |
+| keypaste account: `account login`, `status`, `logout [--everywhere]`, `delete` | 1.0.0 | The service's account routes are not deployed yet |
+| `keypaste` alone (status), `lock`, `doctor` | 1.0.0 | `doctor` says which keypaste account is signed in, from this computer alone |
 | Audit log: `log`, `log verify` | `v0.3.0` | 1.0.0 adds `--json`, `--expect <hash>` and `--checkpoints` ([T-5]) |
 
 ## MCP bridge and approvals
@@ -81,7 +82,8 @@ Every row is 1.0.0. [The desktop guide](desktop.md) describes the app. Screens a
 | Environments: stages, masked variables, import, export, Run, Open terminal, and Run again in the Dock and tray menus | Locking does not stop a started terminal ([T-23]); Run starts what `projects.json` holds, unasked ([T-30]) |
 | Agents: Connect an AI tool…, settings, kept answers, the waiting request, Activity | |
 | Prompt window, saying Verified when keypaste checked who asks | Verified never shown for a real AI tool ([T-3]) |
-| Share links and scoped tokens | |
+| Share links and scoped tokens | Links on keypaste.com need a keypaste account, signed in from Share… or Settings › Account |
+| Settings › Account: signed in as, sign out, sign out of every computer, delete account | The service's account routes are not deployed yet |
 | Import from KeePass and other managers, with an editable plan | Not observed in an installed app |
 | System notifications while in the background | No person has seen one ([T-51]) |
 | Drag and drop, and Open With for `.kdbx` | Never run for real |

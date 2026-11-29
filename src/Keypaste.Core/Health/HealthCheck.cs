@@ -41,6 +41,9 @@ public enum HealthArea
     /// <summary>Whether keypaste's settings files parse.</summary>
     Settings,
 
+    /// <summary>Which keypaste account, which makes share links on keypaste.com, this computer is signed in to.</summary>
+    Account,
+
     /// <summary>Whether a terminal finds a <c>keypaste</c> on PATH, and which.</summary>
     OnPath,
 }
@@ -94,7 +97,7 @@ public sealed record HealthScope(
 
 /// <summary>
 /// The checks <c>keypaste doctor</c> runs: the versions, the Argon2 that derives vault keys, the vault, each AI tool's
-/// registration, who holds the vault, the settings files and PATH, each saying what to fix.
+/// registration, who holds the vault, the settings files, the keypaste account and PATH, each saying what to fix.
 /// </summary>
 /// <remarks>
 /// It only reads. No vault is opened and no password asked for; nothing is written, created or started but
@@ -112,7 +115,7 @@ public static class HealthCheck
     /// <param name="scope">What to look at.</param>
     /// <param name="runner">Starts the registered keypaste and PATH's, and nothing else.</param>
     /// <param name="cancellationToken">Ends the wait for the owner.</param>
-    /// <returns>The findings: versions, Argon2, vault, AI tools, owner, settings, then PATH.</returns>
+    /// <returns>The findings: versions, Argon2, vault, AI tools, owner, settings, the keypaste account, then PATH.</returns>
     public static async Task<IReadOnlyList<HealthFinding>> RunAsync(HealthScope scope, IProcessRunner runner, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scope);
@@ -136,6 +139,7 @@ public static class HealthCheck
         findings.AddRange(tools.Select(tool => tool.Finding));
         findings.Add(owner.Finding);
         findings.AddRange(SettingsReading.Findings(settings));
+        findings.Add(AccountReading.Read(scope.Home));
         findings.Add(path.Finding);
         return findings;
     }

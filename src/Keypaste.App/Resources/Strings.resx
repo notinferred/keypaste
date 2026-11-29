@@ -764,4 +764,30 @@
   <data name="TheShortcutOpens" xml:space="preserve"><value>The shortcut opens</value></data>
   <data name="TheShortcutOpensHelp" xml:space="preserve"><value>Quick search copies an item's password and hands you back to the app you were in. The keypaste window opens on Items with its search ready.</value></data>
   <data name="TheKeypasteWindow" xml:space="preserve"><value>The keypaste window</value></data>
+  <data name="Account" xml:space="preserve"><value>Account</value></data>
+  <data name="ShareLinksNeedAFreeKeypasteAccount" xml:space="preserve"><value>Share links need a free keypaste account</value></data>
+  <data name="ShareLinksAccountExplanation" xml:space="preserve"><value>Links are encrypted on this computer and keypaste.com never sees what's in them. The account only lets you make them. Opening a link needs no account.</value></data>
+  <data name="Email" xml:space="preserve"><value>Email</value></data>
+  <data name="SendSignInLink" xml:space="preserve"><value>Send sign-in link</value></data>
+  <data name="SendAgain" xml:space="preserve"><value>Send again</value></data>
+  <data name="OpenTheLinkWeSentToValueAndCheckItShowsValue" xml:space="preserve"><value>Open the link we sent to {0} and check it shows {1}.</value></data>
+  <data name="WaitingExpiresInValue" xml:space="preserve"><value>Waiting… (expires in {0})</value></data>
+  <data name="OneMinute" xml:space="preserve"><value>1 minute</value></data>
+  <data name="ValueMinutes" xml:space="preserve"><value>{0} minutes</value></data>
+  <data name="TheSignInLinkExpiredSendAnother" xml:space="preserve"><value>The link expired before it was confirmed. Send another.</value></data>
+  <data name="SignedInAsValue" xml:space="preserve"><value>Signed in as {0}.</value></data>
+  <data name="SignedInAsValueSinceValue" xml:space="preserve"><value>Signed in as {0} · since {1}</value></data>
+  <data name="YourAccountMakesShareLinks" xml:space="preserve"><value>Your account makes share links. Your vaults stay on this computer.</value></data>
+  <data name="SignOut" xml:space="preserve"><value>Sign out</value></data>
+  <data name="SignOutOfEveryComputerEllipsis" xml:space="preserve"><value>Sign out of every computer…</value></data>
+  <data name="SignOutOfEveryComputer" xml:space="preserve"><value>Sign out of every computer</value></data>
+  <data name="SignOutEveryComputerSignedInAsValue" xml:space="preserve"><value>Sign out every computer signed in as {0}? Each one needs a new sign-in link to make share links.</value></data>
+  <data name="DeleteAccountEllipsis" xml:space="preserve"><value>Delete account…</value></data>
+  <data name="DeleteAccount" xml:space="preserve"><value>Delete account</value></data>
+  <data name="DeleteYourKeypasteAccount" xml:space="preserve"><value>Delete your keypaste account? Your share links stop opening. Your vaults aren't affected.</value></data>
+  <data name="SignedOut" xml:space="preserve"><value>Signed out.</value></data>
+  <data name="SignedOutOfEveryComputer" xml:space="preserve"><value>Signed out of every computer.</value></data>
+  <data name="YourKeypasteAccountWasDeleted" xml:space="preserve"><value>Your keypaste account was deleted.</value></data>
+  <data name="KeypasteAccount" xml:space="preserve"><value>keypaste account</value></data>
+  <data name="EmailExample" xml:space="preserve"><value>sam@example.com</value></data>
 </root>

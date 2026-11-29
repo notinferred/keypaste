@@ -56,6 +56,30 @@ internal static class UseText
     /// <summary>A Security finding's keys: how many, and the item whose notes hold them.</summary>
     internal static string KeysInNotes(int count, string item) => string.Format(CultureInfo.CurrentCulture, Strings.NKeysInTheNotesOfValue, count, item);
 
+    /// <summary>The waiting line's words before and after the code the emailed page must show, which the view draws bold between them.</summary>
+    internal static (string Lead, string Tail) SignInCheck(string email)
+    {
+        var line = string.Format(CultureInfo.CurrentCulture, Strings.OpenTheLinkWeSentToValueAndCheckItShowsValue, email, "\0");
+        var code = line.IndexOf('\0', StringComparison.Ordinal);
+        return (line[..code], line[(code + 1)..]);
+    }
+
+    /// <summary>Waiting…, and how many whole minutes the emailed link has left.</summary>
+    internal static string SignInExpiresIn(TimeSpan left)
+    {
+        var minutes = Math.Max(1, (int)Math.Ceiling(left.TotalMinutes));
+        var words = minutes == 1 ? Strings.OneMinute : string.Format(CultureInfo.CurrentCulture, Strings.ValueMinutes, minutes);
+        return string.Format(CultureInfo.CurrentCulture, Strings.WaitingExpiresInValue, words);
+    }
+
+    internal static string SignedInAs(string email) => string.Format(CultureInfo.CurrentCulture, Strings.SignedInAsValue, email);
+
+    /// <summary>The keypaste account, and the day this computer signed in to it, as Settings › Account says it.</summary>
+    internal static string SignedInSince(string email, DateTimeOffset at) =>
+        string.Format(CultureInfo.CurrentCulture, Strings.SignedInAsValueSinceValue, email, PersonTime.Date(at));
+
+    internal static string SignOutEveryComputer(string email) => string.Format(CultureInfo.CurrentCulture, Strings.SignOutEveryComputerSignedInAsValue, email);
+
     internal static string InNotesOf(string item) => string.Format(CultureInfo.CurrentCulture, Strings.InTheNotesOfValue, item);
 
     internal static string AlsoOn(string items) => string.Format(CultureInfo.CurrentCulture, Strings.AlsoOnValue, items);

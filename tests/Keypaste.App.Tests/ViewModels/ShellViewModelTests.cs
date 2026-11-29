@@ -476,6 +476,7 @@ public sealed class ShellViewModelTests : IDisposable
     public async Task Share_from_an_item_is_a_dialog_that_toasts_closes_and_lists_the_link_under_settings()
     {
         using var server = new FakeShareServer { Now = _clock.GetUtcNow() };
+        TestAccount.SignIn(_fixture.Home);
         using var shell = new ShellViewModel(_session, _fixture.Home, authority: null, clipboard: new Clipboard.FakeClipboard(), clock: _clock)
         {
             ShareTransport = server,

@@ -8,6 +8,7 @@ using Keypaste.App.Session;
 using Keypaste.App.ViewModels;
 using Keypaste.App.Views;
 using Keypaste.Core;
+using Keypaste.Core.Account;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Sharing;
 using Keypaste.Core.Tests;
@@ -50,6 +51,7 @@ public sealed class SharingViewModelTests : IDisposable
 
         _server.Now = _clock.GetUtcNow();
         _countdown = new ClipboardCountdown(_clipboard, _clock);
+        TestAccount.SignIn(_vault.Home);
     }
 
     public void Dispose()
@@ -58,6 +60,136 @@ public sealed class SharingViewModelTests : IDisposable
         _session.Dispose();
         _server.Dispose();
         _vault.Dispose();
+    }
+
+    /// <summary>What the sign-in's polls wait on, apart from the session's clock and its timers.</summary>
+    private readonly ManualClock _polls = new(AppClock.Start);
+
+    private AccountSignIn SignIn() => new(new AccountClient(_server), new AccountStore(_vault.Home), _polls);
+
+    private SharingViewModel Sheet(EntryName what) => new(
+        _session,
+        _countdown,
+        new ShareService(
+            new ShareClient(_server, ShareEndpoint.Default),
+            _clock,
+            _vault.Home,
+            () => AuditLog.TryOpen(KeypasteHome.AuditPath(_vault.Home), _clock, out var log, out _) ? log : null),
+        _toasts.Add,
+        what: what,
+        account: SignIn());
+
+    private static readonly EntryName _stripe = new("env/acme-api", "STRIPE_KEY");
+
+    [Fact]
+    public void SignedIn_TheSheetShowsItsForm()
+    {
+        using var sheet = Sheet(_stripe);
+
+        Assert.False(sheet.NeedsAccount);
+        Assert.True(sheet.ShowsForm);
+        Assert.Same(sheet.CreateCommand, sheet.ConfirmCommand);
+        Assert.True(sheet.CreateCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task SignedOut_TheSheetSignsInByAnEmailedLink_ThenShowsItsForm()
+    {
+        new AccountStore(_vault.Home).Forget();
+        _server.AccountRequired = true;
+        using var sheet = Sheet(_stripe);
+
+        Assert.True(sheet.NeedsAccount);
+        Assert.False(sheet.ShowsForm);
+        Assert.False(sheet.CreateCommand.CanExecute(null));
+        var signIn = sheet.SignIn!;
+        Assert.True(signIn.IsAsking);
+        Assert.Same(signIn.SendCommand, sheet.ConfirmCommand);
+        Assert.False(signIn.SendCommand.CanExecute(null));
+        Assert.Empty(_server.Requests);
+
+        signIn.Email = "new@acme.dev";
+        await signIn.SendCommand.ExecuteAsync(null);
+        await Until(() => _polls.PendingTimers > 0);
+        Assert.True(signIn.IsWaiting);
+
+        var login = Assert.Single(_server.Logins.Values);
+        Assert.Equal("Open the link we sent to new@acme.dev and check it shows ", signIn.WaitingLead);
+        Assert.Equal(login.Code, signIn.Code);
+        Assert.Equal(".", signIn.WaitingTail);
+        Assert.Equal("Waiting… (expires in 15 minutes)", signIn.ExpiresText);
+        Assert.False(signIn.IsAsking);
+        Assert.Null(sheet.ConfirmCommand);
+
+        _server.Confirm(_server.Logins.Keys.Single());
+        _polls.Advance(AccountSignIn.PollInterval);
+        await signIn.Waiting;
+
+        Assert.False(sheet.NeedsAccount);
+        Assert.Same(sheet.CreateCommand, sheet.ConfirmCommand);
+        Assert.Equal("new@acme.dev", new AccountStore(_vault.Home).Read()!.Email);
+
+        await sheet.CreateCommand.PressAsync();
+        Assert.Null(sheet.Error);
+        Assert.Single(_server.Shares);
+    }
+
+    [Fact]
+    public async Task SignedOut_SendAgain_MailsANewCode_AndALinkThatExpiresSaysSo()
+    {
+        new AccountStore(_vault.Home).Forget();
+        using var sheet = Sheet(_stripe);
+        var signIn = sheet.SignIn!;
+        signIn.Email = "new@acme.dev";
+
+        await signIn.SendCommand.ExecuteAsync(null);
+        await Until(() => _polls.PendingTimers > 0);
+        await signIn.SendAgainCommand.ExecuteAsync(null);
+        await Until(() => _server.Requests.Count == 4 && _polls.PendingTimers > 0);
+        Assert.Equal(["new@acme.dev", "new@acme.dev"], _server.Mailed);
+
+        _server.Now += TimeSpan.FromMinutes(16);
+        _polls.Advance(AccountSignIn.PollInterval);
+        await signIn.Waiting;
+
+        Assert.True(signIn.IsAsking);
+        Assert.Equal("The link expired before it was confirmed. Send another.", signIn.Error);
+        Assert.True(sheet.NeedsAccount);
+    }
+
+    [Fact]
+    public async Task ATokenTheServiceRefuses_PutsTheSheetBackToSigningIn()
+    {
+        _server.AccountRequired = true;
+        _server.Tokens.Clear();
+        using var sheet = Sheet(_stripe);
+        Assert.False(sheet.NeedsAccount);
+
+        await sheet.CreateCommand.PressAsync();
+
+        Assert.True(sheet.NeedsAccount);
+        Assert.Null(sheet.Error);
+        Assert.Null(_clipboard.Content);
+        Assert.Empty(_server.Shares);
+        Assert.Null(new AccountStore(_vault.Home).Read());
+    }
+
+    [Fact]
+    public async Task ClosingTheSheet_StopsTheWait()
+    {
+        new AccountStore(_vault.Home).Forget();
+        var sheet = Sheet(_stripe);
+        sheet.SignIn!.Email = "new@acme.dev";
+        await sheet.SignIn.SendCommand.ExecuteAsync(null);
+        await Until(() => _polls.PendingTimers > 0);
+
+        sheet.Dispose();
+        await Until(() => _polls.PendingTimers == 0);
+        _server.Confirm(_server.Logins.Keys.Single());
+        _polls.Advance(AccountSignIn.PollInterval);
+
+        Assert.Equal(2, _server.Requests.Count);
+        Assert.Null(new AccountStore(_vault.Home).Read());
     }
 
     private SharingViewModel Screen(string? unavailable = null, EntryName? what = null) => new(

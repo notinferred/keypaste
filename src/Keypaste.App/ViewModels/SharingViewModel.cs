@@ -4,6 +4,7 @@ using Keypaste.App.Globalization;
 using Keypaste.App.Resources;
 using Keypaste.App.Session;
 using Keypaste.Core;
+using Keypaste.Core.Account;
 using Keypaste.Core.Sharing;
 
 namespace Keypaste.App.ViewModels;
@@ -103,6 +104,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     /// <param name="unavailable">Why no link can be made from here at all, such as an endpoint that did not resolve, or null.</param>
     /// <param name="what">The entry an item's Share… opened this for, fixed for the dialog; null for Settings' list of links.</param>
     /// <param name="cancel">What the dialog's Cancel does.</param>
+    /// <param name="account">Signs this computer in to the keypaste account links on keypaste.com need; null where links go elsewhere.</param>
     internal SharingViewModel(
         AppVaultSession session,
         ClipboardCountdown clipboard,
@@ -110,7 +112,8 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         Action<string>? showToast = null,
         string? unavailable = null,
         EntryName? what = null,
-        Action? cancel = null)
+        Action? cancel = null,
+        AccountSignIn? account = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(clipboard);
@@ -124,7 +127,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         Passphrase = new SecretField(clipboard);
         CancelCommand = new RelayCommand(() => cancel?.Invoke());
 
-        CreateCommand = new AsyncRelayCommand(CreateAsync, () => SelectedWhat is not null && Unavailable is null);
+        CreateCommand = new AsyncRelayCommand(CreateAsync, () => SelectedWhat is not null && Unavailable is null && !NeedsAccount);
         RevokeCommand = new AsyncRelayCommand(RevokeAsync, () => Selected is not null);
         RevokeRowCommand = new RelayCommand<SharingRow>(row =>
         {
@@ -143,6 +146,21 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         RefreshCommand = new AsyncRelayCommand(() => LoadAsync(online: true));
         Unavailable = unavailable;
         _item = what;
+
+        if (account is not null)
+        {
+            SignIn = new AccountSignInViewModel(account, session.Clock);
+            SignIn.SignedIn += (_, _) => NeedsAccount = false;
+            SignIn.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(AccountSignInViewModel.IsWaiting))
+                {
+                    OnPropertyChanged(nameof(ConfirmCommand));
+                }
+            };
+            NeedsAccount = account.Current is null;
+        }
+
         SelectedWhat = what is null ? null : RecommendationsViewModel.Shown(what);
 
         _ = LoadAsync(online: false);
@@ -233,6 +251,24 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 
     internal bool HasError => Error is not null;
 
+    /// <summary>The sign-in the dialog shows in place of its form while <see cref="NeedsAccount"/>; null where links need no account.</summary>
+    internal AccountSignInViewModel? SignIn { get; }
+
+    /// <summary>Whether a link would go to keypaste.com and this computer is not signed in to a keypaste account.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsForm), nameof(ConfirmCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
+    internal partial bool NeedsAccount { get; private set; }
+
+    /// <summary>Whether the dialog shows its form.</summary>
+    internal bool ShowsForm => !NeedsAccount;
+
+    /// <summary>What Return presses: Send sign-in link while signing in, Create and copy link otherwise.</summary>
+    internal System.Windows.Input.ICommand? ConfirmCommand =>
+        !NeedsAccount ? CreateCommand
+        : SignIn is { IsWaiting: false } signIn ? signIn.SendCommand
+        : null;
+
     /// <summary>Why no link can be made right now, or null while sharing is thought to work.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsUnavailable), nameof(CanRetry))]
@@ -279,6 +315,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         SelectedWhat = null;
         Error = null;
         Passphrase.Dispose();
+        SignIn?.Dispose();
     }
 
     private async Task CreateAsync()
@@ -309,7 +346,11 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 
         if (!outcome.Ok)
         {
-            if (outcome.Failure is ShareFailure.Unavailable or ShareFailure.Network)
+            if (outcome.Failure == ShareFailure.AccountRequired && SignIn is not null)
+            {
+                NeedsAccount = true;
+            }
+            else if (outcome.Failure is ShareFailure.Unavailable or ShareFailure.Network)
             {
                 Unavailable = Sentence(outcome.Message);
             }
@@ -514,7 +555,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     }
 
     // The wordmark and the share service's host stay lowercase even at the start of a sentence.
-    private static string Sentence(string message) =>
+    internal static string Sentence(string message) =>
         message.Length == 0 ? message
         : message.StartsWith("keypaste", StringComparison.Ordinal) || message.StartsWith(ShareEndpoint.Default.Host, StringComparison.Ordinal) ? message + "."
         : char.ToUpperInvariant(message[0]) + message[1..] + ".";

@@ -609,6 +609,7 @@ public sealed class OpenVaultsTests : IDisposable
             .SetUuid(new KeePassLib.PwUuid(Convert.FromHexString(uuid)), bAlsoChangeHistoryUuids: true));
         UnlockBoth();
         using var server = new FakeShareServer { Now = _clock.GetUtcNow() };
+        TestAccount.SignIn(_fixture.Home);
         var clipboard = new FakeClipboard();
         using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clipboard: clipboard, clock: _clock) { Vaults = _vaults, ShareTransport = server };
 

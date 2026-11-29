@@ -5,6 +5,7 @@ using Keypaste.App.GlobalShortcuts;
 using Keypaste.App.Navigation;
 using Keypaste.App.Session;
 using Keypaste.Core;
+using Keypaste.Core.Account;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
@@ -905,6 +906,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             BrowserFill = Authority is null ? null : new BrowserFillViewModel(Authority, _post),
             BrowserHosts = Authority is null || BrowserHosts is not { } hosts ? null : new BrowserHostsViewModel(hosts.Hosts, hosts.Unavailable),
             AgentDefaults = AuthorityOf(vault.Session) is { } authority ? new AgentRulesViewModel(authority) : null,
+            Account = new AccountViewModel(AccountSignIn(), _clock),
             VaultChoices = VaultChoices(withAll: false),
             ShowVault = choice => ShowAnother(choice, chosen => _settingsVault = chosen, () =>
             {
@@ -1174,7 +1176,17 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             ShowDone,
             resolved ? null : $"Sharing is off: {ShareEndpoint.EnvironmentVariable} may only name a local development server. Unset it, then restart keypaste.",
             what,
-            cancel);
+            cancel,
+            ShareEndpoint.IsDefault(endpoint ?? ShareEndpoint.Default) ? AccountSignIn() : null);
+    }
+
+    /// <summary>Signs this computer in to the keypaste account, over the share links' transport.</summary>
+    private AccountSignIn AccountSignIn()
+    {
+#pragma warning disable RS0030 // The shell makes the account service's client.
+        var client = new AccountClient(ShareTransport ?? (_ownShareTransport ??= ShareClient.CreateTransport()));
+#pragma warning restore RS0030
+        return new AccountSignIn(client, new AccountStore(Core.Audit.KeypasteHome.Resolve(Home)), _clock);
     }
 
     /// <summary>Generate password…, as a dialog over whatever screen is showing.</summary>

@@ -24,6 +24,7 @@
     <Compile Include="../Keypaste.Core.Tests/ProjectVariables.cs" Link="ProjectVariables.cs" />
     <!-- The core's /v1/share fake, so the share verb is tested against the same server. -->
     <Compile Include="../Keypaste.Core.Tests/FakeShareServer.cs" Link="FakeShareServer.cs" />
+    <Compile Include="../Keypaste.Core.Tests/TestAccount.cs" Link="TestAccount.cs" />
     <!-- Agents' settings in memory, for the owners these tests start. -->
     <Compile Include="../Keypaste.Core.Tests/FakeAgentRules.cs" Link="FakeAgentRules.cs" />
     <!-- The core's owner on a real pipe, for the owners these tests start. -->

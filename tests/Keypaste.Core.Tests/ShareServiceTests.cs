@@ -1,4 +1,5 @@
 using System.Net;
+using Keypaste.Core.Account;
 using Keypaste.Core.Activity;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
@@ -41,6 +42,83 @@ public sealed class ShareServiceTests : IDisposable
         Assert.True(vault.SetFields(joint, [new FieldWrite("BRANCH", _branch)]));
         vault.Save();
         return joint;
+    }
+
+    /// <summary>A link on keypaste.com needs a sign-in, so without one nothing is read out of the vault and nothing is sent.</summary>
+    [Fact]
+    public async Task Signed_out_a_share_on_the_default_endpoint_is_refused_before_the_vault_is_read()
+    {
+        Assert.True(new AccountStore(_fixture.Home).Forget());
+        var vault = _fixture.Open();
+        vault.Dispose();
+
+        var outcome = await _fixture.Service().CreateAsync(vault, ShareFixture.Request(), CancellationToken.None);
+
+        Assert.False(outcome.Ok);
+        Assert.Equal(ShareFailure.AccountRequired, outcome.Failure);
+        Assert.Equal(ShareClient.AccountRequiredMessage, outcome.Message);
+        Assert.Empty(_fixture.Server.Requests);
+        Assert.Empty(_fixture.AuditText());
+    }
+
+    [Fact]
+    public async Task Signed_out_a_share_on_another_endpoint_needs_no_account()
+    {
+        Assert.True(new AccountStore(_fixture.Home).Forget());
+        using var vault = _fixture.Open();
+
+        var outcome = await _fixture.Service(new Uri("https://share.example.org")).CreateAsync(vault, ShareFixture.Request(), CancellationToken.None);
+
+        Assert.True(outcome.Ok, outcome.Message);
+    }
+
+    /// <summary>A token the service refuses uploaded nothing, so there is no record to save and no link to withdraw; this computer is then signed out.</summary>
+    [Fact]
+    public async Task A_token_the_service_refuses_records_nothing_withdraws_nothing_and_signs_out()
+    {
+        _fixture.Server.AccountRequired = true;
+        _fixture.Server.Tokens.Clear();
+        using var vault = _fixture.Open();
+
+        var outcome = await _fixture.Service().CreateAsync(vault, ShareFixture.Request(), CancellationToken.None);
+
+        Assert.False(outcome.Ok);
+        Assert.Equal(ShareFailure.AccountRequired, outcome.Failure);
+        Assert.Null(outcome.Link);
+        Assert.Equal(HttpMethod.Post, Assert.Single(_fixture.Server.Requests).Method);
+        Assert.Empty(_fixture.Server.Shares);
+        Assert.Equal(0, ShareRecordsOnDisk());
+        Assert.Empty(_fixture.AuditText());
+        Assert.Null(new AccountStore(_fixture.Home).Read());
+    }
+
+    [Fact]
+    public async Task A_refused_token_leaves_a_newer_sign_in_in_place()
+    {
+        _fixture.Server.AccountRequired = true;
+        _fixture.Server.Tokens.Clear();
+        var newer = new SignedInAccount(TestAccount.Id, TestAccount.Email, "kpa_ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA", TestAccount.IssuedAt);
+        _fixture.Server.OnRequest = _ => new AccountStore(_fixture.Home).Save(newer);
+        using var vault = _fixture.Open();
+
+        await _fixture.Service().CreateAsync(vault, ShareFixture.Request(), CancellationToken.None);
+
+        Assert.Equal(newer, new AccountStore(_fixture.Home).Read());
+    }
+
+    [Fact]
+    public async Task A_signed_in_share_carries_the_token_to_the_default_endpoint_and_nowhere_else_on_disk()
+    {
+        _fixture.Server.AccountRequired = true;
+        using var vault = _fixture.Open();
+
+        var outcome = await _fixture.Service().CreateAsync(vault, ShareFixture.Request(), CancellationToken.None);
+
+        Assert.True(outcome.Ok, outcome.Message);
+        Assert.Equal(TestAccount.Id, _fixture.Server.Shares[outcome.Info!.Id].Account);
+        Assert.DoesNotContain(TestAccount.Token, _fixture.EverythingOnDisk(), StringComparison.Ordinal);
+        Assert.DoesNotContain(TestAccount.Token, _fixture.AuditText(), StringComparison.Ordinal);
+        Assert.DoesNotContain(TestAccount.Token, outcome.Link!, StringComparison.Ordinal);
     }
 
     /// <summary>The rules a front end checks its flags against are the ones a request is refused by.</summary>

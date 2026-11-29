@@ -52,7 +52,7 @@ internal sealed record SearchOpensChoice(SearchOpens Opens, string Label)
 }
 
 /// <summary>
-/// Settings' sections that are not screens of their own: General, This vault, Browser and Agents.
+/// Settings' sections that are not screens of their own: General, This vault, Browser, Agents and Account.
 /// </summary>
 /// <remarks>
 /// Every change is written immediately and applied immediately — there is no Save button and no way
@@ -190,7 +190,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
 
     /// <summary>The part of this screen in view.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsGeneral), nameof(ShowsThisVault), nameof(ShowsBrowser), nameof(ShowsAgents))]
+    [NotifyPropertyChangedFor(nameof(ShowsGeneral), nameof(ShowsThisVault), nameof(ShowsBrowser), nameof(ShowsAgents), nameof(ShowsAccount))]
     internal partial SettingsSectionChoice Section { get; set; } = SettingsSectionChoice.General;
 
     partial void OnSectionChanged(SettingsSectionChoice value) => SectionIsOpen = true;
@@ -206,6 +206,11 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     internal bool ShowsBrowser => Section == SettingsSectionChoice.Browser;
 
     internal bool ShowsAgents => Section == SettingsSectionChoice.Agents;
+
+    internal bool ShowsAccount => Section == SettingsSectionChoice.Account;
+
+    /// <summary>The keypaste account share links on keypaste.com need; null where the shell composed none.</summary>
+    internal AccountViewModel? Account { get; init; }
 
     /// <summary>Whether Appearance shows, only where the system reports no light or dark of its own.</summary>
     internal bool OffersTheme { get; init; }
@@ -720,6 +725,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         Access.Dispose();
         BrowserFill?.Dispose();
         AgentDefaults?.Dispose();
+        Account?.Dispose();
     }
 
     private static string When(VaultBackup backup) =>

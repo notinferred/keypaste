@@ -11,6 +11,7 @@ using Keypaste.App.Tests.Rendering;
 using Keypaste.App.ViewModels;
 using Keypaste.App.Views;
 using Keypaste.Core;
+using Keypaste.Core.Account;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Internal;
 using Keypaste.Core.Ipc;
@@ -66,7 +67,8 @@ public sealed class FourPlacesJourneyTests
             var foreign = Path.Combine(fixture.Home, "foreign.kdbx");
             KeePassInterop.WriteForeignUnchecked(foreign, Encoding.UTF8.GetBytes(_sourcePassword), null, "Argon2id", "ChaCha20");
             var picker = new FakeVaultFilePicker { ExistingPath = foreign };
-            using var server = new FakeShareServer { Now = DateTimeOffset.UtcNow };
+            using var server = new FakeShareServer { Now = DateTimeOffset.UtcNow, AccountRequired = true, ConfirmAtOnce = true };
+            new AccountStore(KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable))).Forget();
 
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
@@ -149,6 +151,16 @@ public sealed class FourPlacesJourneyTests
             var menu = (MenuFlyout)paneMenu.Flyout!;
             Menus.Choose(menu, Menus.Item(menu, "ShareEntry"));
             Assert.True(shell.HasShare);
+
+            // Signed out, the sheet signs in by an emailed link first.
+            Press(main, Named<TextBox>(main, "SignInEmail"));
+            WindowInput.Type(main, "journey@acme.dev");
+            AccentElements.AssertOne(main, Named<Button>(main, "SendSignInLink"), "the share dialog signed out");
+            Press(main, Named<Button>(main, "SendSignInLink"));
+            await Until(() => shell.Share is { NeedsAccount: false });
+            Assert.Equal("journey@acme.dev", Assert.Single(server.Mailed));
+            WindowInput.Drain();
+
             AccentElements.AssertOne(main, Named<Button>(main, "CreateLink"), "the share dialog");
             Press(main, Named<Button>(main, "CreateLink"));
             await Until(() => !shell.HasShare);

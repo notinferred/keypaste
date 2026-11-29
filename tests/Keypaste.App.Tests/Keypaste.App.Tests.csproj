@@ -36,6 +36,7 @@
     <!-- The core's hand-moved clock and /v1/share fake, so the app is tested against the same ones. -->
     <Compile Include="../Keypaste.Core.Tests/ManualClock.cs" Link="ManualClock.cs" />
     <Compile Include="../Keypaste.Core.Tests/FakeShareServer.cs" Link="FakeShareServer.cs" />
+    <Compile Include="../Keypaste.Core.Tests/TestAccount.cs" Link="TestAccount.cs" />
     <!-- The core's /v1/crash fake, which the app's sender is tested against too. -->
     <Compile Include="../Keypaste.Core.Tests/FakeCrashServer.cs" Link="FakeCrashServer.cs" />
     <!-- The channels the core's scripted bridge speaks over, which need no thread-pool worker. -->

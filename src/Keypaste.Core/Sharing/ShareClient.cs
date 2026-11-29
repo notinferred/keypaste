@@ -1,4 +1,4 @@
-#pragma warning disable RS0030 // The share client: one of the two routes to the network.
+#pragma warning disable RS0030 // The share client: one of the three routes to the network.
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
@@ -29,6 +29,9 @@ public enum ShareFailure
 
     /// <summary>The server answered something keypaste does not understand, including a redirect.</summary>
     Protocol = 6,
+
+    /// <summary>keypaste.com makes links only for a signed-in keypaste account, and this computer has none, or one the service no longer takes.</summary>
+    AccountRequired = 7,
 }
 
 /// <summary>A share the server accepted.</summary>
@@ -85,9 +88,10 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
     /// <param name="views">How many times it may be opened.</param>
     /// <param name="ttlSeconds">How long it may be opened for.</param>
     /// <param name="revokeSha256Hex">The lowercase hex SHA-256 of the revoke token.</param>
+    /// <param name="accountToken">The keypaste account's token, sent only to <see cref="ShareEndpoint.Default"/>; any other endpoint never sees it.</param>
     /// <param name="ct">Cancels the request.</param>
     public async Task<(ShareCreated? Created, ShareFailure Failure, string Message)> CreateAsync(
-        string envelope, int views, int ttlSeconds, string revokeSha256Hex, CancellationToken ct)
+        string envelope, int views, int ttlSeconds, string revokeSha256Hex, string? accountToken, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(envelope);
         ArgumentNullException.ThrowIfNull(revokeSha256Hex);
@@ -107,6 +111,10 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
         using var request = Request(HttpMethod.Post, "/v1/share");
         request.Content = new ByteArrayContent(buffer.ToArray());
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        if (accountToken is not null && ShareEndpoint.IsDefault(Endpoint))
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accountToken);
+        }
 
         var (status, body, failure, _) = await SendAsync(request, ct).ConfigureAwait(false);
         if (failure != ShareFailure.None)
@@ -114,10 +122,20 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
             return (null, failure, Describe(failure));
         }
 
+        if (status == HttpStatusCode.Unauthorized && ShareEndpoint.IsDefault(Endpoint))
+        {
+            return (null, ShareFailure.AccountRequired, Describe(ShareFailure.AccountRequired));
+        }
+
         if (status != HttpStatusCode.Created)
         {
             var mapped = Map(status);
-            return (null, mapped, mapped == ShareFailure.Refused ? Refusal(body) : Describe(mapped));
+            return (null, mapped, mapped switch
+            {
+                ShareFailure.Refused => Refusal(body),
+                ShareFailure.RateLimited when IsError(body, "quota") => QuotaReached,
+                _ => Describe(mapped),
+            });
         }
 
         if (!TryRead(body, out var root)
@@ -201,25 +219,43 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
         ShareFailure.TooLarge => "what would be shared is too large",
         ShareFailure.RateLimited => "too many share requests from this address; try again in a minute",
         ShareFailure.Network => $"{Server} could not be reached",
+        ShareFailure.AccountRequired => AccountRequiredMessage,
         _ => $"{Server} answered something keypaste does not understand",
     };
 
+    /// <summary>What a front end says when a link on keypaste.com needs a keypaste account this computer is not signed in to.</summary>
+    public const string AccountRequiredMessage = "sharing to keypaste.com needs a free keypaste account; run `keypaste account login`";
+
+    /// <summary>What a front end says once the account has made as many links as the service allows in a day.</summary>
+    public const string QuotaReached = "this keypaste account has made as many share links as it may today; try again tomorrow";
+
     private string Server => ShareEndpoint.IsDefault(Endpoint) ? Endpoint.Host : Endpoint.Authority;
 
-    private HttpRequestMessage Request(HttpMethod method, string path)
+    private HttpRequestMessage Request(HttpMethod method, string path) => NewRequest(Endpoint, method, path);
+
+    private Task<(HttpStatusCode Status, byte[] Body, ShareFailure Failure, bool Gone)> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+        SendAsync(_handler, request, Timeout, ct);
+
+    /// <summary>A request to <paramref name="endpoint"/> naming keypaste's version as its agent, and nothing else about this computer.</summary>
+    internal static HttpRequestMessage NewRequest(Uri endpoint, HttpMethod method, string path)
     {
-        var request = new HttpRequestMessage(method, new Uri(Endpoint, path));
+        var request = new HttpRequestMessage(method, new Uri(endpoint, path));
         request.Headers.UserAgent.Add(new ProductInfoHeaderValue("keypaste", UserAgentVersion()));
         return request;
     }
 
-    private async Task<(HttpStatusCode Status, byte[] Body, ShareFailure Failure, bool Gone)> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    /// <summary>
+    /// Sends one request and reads at most <see cref="MaximumResponseBytes"/> of its answer within <paramref name="timeout"/>.
+    /// A redirect, or a longer body, is <see cref="ShareFailure.Protocol"/>; a lost connection or the timeout is <see cref="ShareFailure.Network"/>.
+    /// </summary>
+    internal static async Task<(HttpStatusCode Status, byte[] Body, ShareFailure Failure, bool Gone)> SendAsync(
+        HttpMessageHandler handler, HttpRequestMessage request, TimeSpan timeout, CancellationToken ct)
     {
-        using var client = new HttpClient(_handler, disposeHandler: false) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
+        using var client = new HttpClient(handler, disposeHandler: false) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
 
         // HttpClient.Timeout stops at the headers under ResponseHeadersRead; this one also bounds the body.
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        deadline.CancelAfter(Timeout);
+        deadline.CancelAfter(timeout);
         var token = deadline.Token;
 
         try
@@ -277,7 +313,11 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
             ? $"{Server} refused the request: " + EntryNameSanitizer.SanitizeProse(error, 200).Text
             : Describe(ShareFailure.Refused);
 
-    private static bool TryRead(byte[] body, out JsonElement root)
+    /// <summary>Whether the body is a JSON object whose <c>error</c> is <paramref name="error"/>.</summary>
+    internal static bool IsError(byte[] body, string error) =>
+        TryRead(body, out var root) && TryString(root, "error", out var said) && string.Equals(said, error, StringComparison.Ordinal);
+
+    internal static bool TryRead(byte[] body, out JsonElement root)
     {
         root = default;
 
@@ -298,7 +338,7 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
         }
     }
 
-    private static bool TryString(JsonElement root, string name, out string value)
+    internal static bool TryString(JsonElement root, string name, out string value)
     {
         value = string.Empty;
 
@@ -311,7 +351,7 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
         return true;
     }
 
-    private static bool TryTime(JsonElement root, string name, out DateTimeOffset value)
+    internal static bool TryTime(JsonElement root, string name, out DateTimeOffset value)
     {
         value = default;
 
