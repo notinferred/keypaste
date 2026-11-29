@@ -11,7 +11,7 @@
                              ctl:GroupedRows of rows with hairlines between them; each row insets itself 14
       Border.group.padded    the same surface round content that is not rows, a notice or a form, inset 14 by 12
       ctl:FieldRow           a row: label, value, quiet actions; add stacked to put the label above, adaptive to put it above only while the row is narrow, mono-label for a machine name,
-                             no-label for content that names itself;
+                             no-label for content that names itself; ActionsFirst for label, actions, then the value at the row's end;
                              ctl:FieldRow.LabelWidth on an ancestor gives its rows one label column that dragging resizes
       ctl:PressToCopy        a value that copies when pressed, on Button
   -->
@@ -158,6 +158,20 @@
         </Border>
       </ControlTemplate>
     </Setter>
+  </Style>
+  <!-- An item's field reads label, actions, value, the value kept to the row's end; a masked value keeps its width, so a reveal moves nothing.
+       After press-to-copy's own style, which it overrides. -->
+  <Style Selector="ctl|FieldRow:actions-first /template/ ContentPresenter#Actions">
+    <Setter Property="Grid.Column" Value="1" />
+  </Style>
+  <Style Selector="ctl|FieldRow:actions-first /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Grid.Column" Value="2" />
+  </Style>
+  <Style Selector="ctl|FieldRow:actions-first Button.press-to-copy">
+    <Setter Property="HorizontalContentAlignment" Value="Right" />
+  </Style>
+  <Style Selector="ctl|FieldRow:actions-first ctl|RevealedValue">
+    <Setter Property="KeepsToEnd" Value="True" />
   </Style>
   <Style Selector="Button.press-to-copy:pointerover /template/ Border#Surface">
     <Setter Property="Background" Value="{DynamicResource KpBgHover}" />

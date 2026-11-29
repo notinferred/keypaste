@@ -58,6 +58,7 @@ internal static class LabelledFields
     }
 
     // A row of grouped rows, or a pop-up row such as Save in, puts its label before its field on the same line: left of it, or right of it under right to left.
+    // An item's row may put the field's own buttons between them, as it reads label, actions, field.
     private static bool IsBeside(TextBlock label, Control field, Rect fieldBounds, TopLevel window)
     {
         if (label.TransformToVisual(window) is not { } placed)
@@ -67,12 +68,44 @@ internal static class LabelledFields
 
         var bounds = new Rect(label.Bounds.Size).TransformToAABB(placed);
         var zoom = Math.Abs(placed.M11);
-        var before = (bounds.Right <= fieldBounds.Left + (2 * zoom) && bounds.Right >= fieldBounds.Left - (_besideReach * zoom))
-            || (bounds.Left >= fieldBounds.Right - (2 * zoom) && bounds.Left <= fieldBounds.Right + (_besideReach * zoom));
-        var sameRow = label.FindAncestorOfType<FieldRow>() is { } row && ReferenceEquals(row, field.FindAncestorOfType<FieldRow>());
+        var row = label.FindAncestorOfType<FieldRow>();
+        var sameRow = row is not null && ReferenceEquals(row, field.FindAncestorOfType<FieldRow>());
         var sameLine = bounds.Top < fieldBounds.Bottom && fieldBounds.Top < bounds.Bottom;
+        var buttons = sameRow
+            ? row!.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible && button.TransformToVisual(window) is not null)
+                .Select(button => new Rect(button.Bounds.Size).TransformToAABB(button.TransformToVisual(window)!.Value))
+                .Where(button => button.Top < fieldBounds.Bottom && fieldBounds.Top < button.Bottom).ToList()
+            : [];
 
-        return before && (sameRow || sameLine);
+        return (Reaches(bounds.Right, fieldBounds.Left, buttons, zoom, leftToRight: true) || Reaches(bounds.Left, fieldBounds.Right, buttons, zoom, leftToRight: false))
+            && (sameRow || sameLine);
+    }
+
+    /// <summary>Whether the field starts within reach of <paramref name="edge"/>, stepping over any of <paramref name="buttons"/> that each start within reach of the last.</summary>
+    private static bool Reaches(double edge, double field, List<Rect> buttons, double zoom, bool leftToRight)
+    {
+        bool Near(double from, double to) => leftToRight
+            ? to >= from - (2 * zoom) && to <= from + (_besideReach * zoom)
+            : to <= from + (2 * zoom) && to >= from - (_besideReach * zoom);
+
+        for (var steps = 0; steps <= buttons.Count; steps++)
+        {
+            if (Near(edge, field))
+            {
+                return true;
+            }
+
+            var next = buttons.FirstOrDefault(button => Near(edge, leftToRight ? button.Left : button.Right));
+
+            if (next == default)
+            {
+                return false;
+            }
+
+            edge = leftToRight ? next.Right : next.Left;
+        }
+
+        return false;
     }
 
     private static string Automation(Control field) =>
