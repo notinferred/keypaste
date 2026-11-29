@@ -93,12 +93,12 @@ public sealed class FourPlacesJourneyTests
             var shell = Assert.IsType<ShellViewModel>(Assert.IsType<ShellView>(root.Content).DataContext);
             DrawnFrame.Capture(main);
 
-            // The rail lists the four places and Access for later; the sidebar the one vault's places, with no account around them, and there is one search.
+            // The rail lists the four places and nothing more; the sidebar the one vault's places, with no account around them, and there is one search.
             var rail = Names(Named<ListBox>(main, "RailNav"));
             Assert.Equal("Items", rail[0]);
             Assert.StartsWith("Agents", rail[1], StringComparison.Ordinal);
             Assert.StartsWith("Security", rail[2], StringComparison.Ordinal);
-            Assert.Equal(["Access, later", "Settings"], rail[3..]);
+            Assert.Equal(["Settings"], rail[3..]);
             var sidebar = Names(Named<ListBox>(main, "Nav"));
             Assert.Equal(["Favorites", "All items"], sidebar[..2]);
             Assert.DoesNotContain(AccountSection.LocalTitle, sidebar);
@@ -152,11 +152,17 @@ public sealed class FourPlacesJourneyTests
             Menus.Choose(menu, Menus.Item(menu, "ShareEntry"));
             Assert.True(shell.HasShare);
 
-            // Signed out, the sheet signs in by an emailed link first.
+            // Signed out, the sheet signs in by an emailed link first, asking for the terms of use before the first link is mailed.
             Press(main, Named<TextBox>(main, "SignInEmail"));
             WindowInput.Type(main, "journey@acme.dev");
             AccentElements.AssertOne(main, Named<Button>(main, "SendSignInLink"), "the share dialog signed out");
             Press(main, Named<Button>(main, "SendSignInLink"));
+            await Until(() => main.OwnedWindows.OfType<TermsAgreementWindow>().Any());
+            Assert.Empty(server.Mailed);
+            var terms = main.OwnedWindows.OfType<TermsAgreementWindow>().Single();
+            DrawnFrame.Capture(terms);
+            WindowInput.Tap(terms, Named<Button>(terms, "Agree"));
+            await Until(() => !main.OwnedWindows.OfType<TermsAgreementWindow>().Any(), () => "the terms window is still open");
             await Until(() => shell.Share is { NeedsAccount: false });
             Assert.Equal("journey@acme.dev", Assert.Single(server.Mailed));
             WindowInput.Drain();

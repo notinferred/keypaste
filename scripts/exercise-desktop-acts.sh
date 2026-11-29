@@ -13,8 +13,8 @@
 # once, so the first run offers it from KeePassXC's recent databases.
 #
 # The acts, in order, and the acts each needs:
-#   first-run      Agree on the first-launch screen, then KeePassXC's database offered on the first run, chosen and
-#                  unlocked, and Diagnostics saying crash reports are off, so none are kept
+#   first-run      KeePassXC's database offered on the first run with no terms asked, chosen and unlocked, and
+#                  Diagnostics saying crash reports are off, so none are kept
 #   field          a key kept as a custom field from the item's pane                                  first-run
 #   notes-flag     a KEY=value line in notes flagged in Security's recommendations and moved to a field first-run
 #   project-run    the item tagged into a project, whose Run starts a child that receives the field   field
@@ -136,8 +136,8 @@ evidence_first_run() {
   if [ -z "$chosen" ]; then contradict 'the app unlocked and chose no vault for agents and the CLI in app.toml'
   elif [ "$(path_key "$chosen" "$platform")" != "$(path_key "$vault" "$platform")" ]; then
     contradict "the app chose $chosen, not KeePassXC's $vault"
-  elif [ "$crash" != 0 ]; then contradict "after Agree alone, app.toml says send_crash_reports = ${crash:-nothing}"
-  else pass "the first-launch screen showed, KeePassXC's recent databases offered $VAULT_NAME, and the app unlocked it and chose it: $vault; Agree alone wrote send_crash_reports = 0"
+  elif [ -n "$crash" ]; then contradict "with nothing asked, app.toml says send_crash_reports = $crash"
+  else pass "the app opened on its welcome with no terms asked, KeePassXC's recent databases offered $VAULT_NAME, and the app unlocked it and chose it: $vault; nothing wrote send_crash_reports"
   fi
 }
 
@@ -1018,8 +1018,7 @@ act_first_run() {
   if [ "$PLATFORM" = linux ]; then attempt accessibility enable_accessibility || return 1; fi
   attempt launch app_launch || return 1
   attempt window drive window 120 || return 1
-  # The first-launch screen stands before the welcome.
-  attempt agree-terms drive invoke id:Agree || return 1
+  # Nothing asks for the terms at launch: the welcome comes first.
   attempt keepassxc-list drive find id:KeePassXcList || return 1
   attempt choose drive click "id:KeePassXc:${VAULT_NAME%.kdbx}" || return 1
   # Choosing the database leaves the focus on its list, so the password field is clicked as a person does.
@@ -1033,7 +1032,7 @@ act_first_run() {
   fact crash_reports "$(sed -n 's/^send_crash_reports = \([0-9]*\).*$/\1/p' "$HOME_DIR/app.toml" 2> /dev/null | head -n 1)"
   attempt settings go RailSettings || return 1
   attempt diagnostics go SectionDiagnostics || return 1
-  # Agree alone leaves crash reports off, so Diagnostics keeps none.
+  # Nothing turned crash reports on, so Diagnostics keeps none.
   attempt crash-reports-none says id:CrashReportsSummary 'Send crash reports is off, so none are kept.' || return 1
 }
 

@@ -23,7 +23,7 @@ To upgrade, install a newer MSI, or replace the AppImage or `keypaste.app`. Upgr
 
 ### First start
 
-The first start shows Terms of use, with Send crash reports as a separate choice that stays off unless you check it. The unlock screen then offers Create a vault… and Open a vault…, and lists the databases KeePassXC last opened.
+The first start opens on the unlock screen, which offers Create a vault… and Open a vault…, and lists the databases KeePassXC last opened. Nothing asks for keypaste's terms of use until you first use one of its [online services](#terms-of-use).
 
 <a id="creating-a-vault"></a>
 
@@ -109,7 +109,7 @@ New in the sidebar offers Login, API key, Environment, Card and Note, and More t
 - Any item with a username, a password and a website fills in your browser.
 - New login… in keypaste's list on a page opens a login in the site's vault, titled with the page's site, such as `github.com`, with the page's address as its website and the username that vault uses most, which typing replaces. The title and website come from the address your browser shows for the tab, never from the page. Save and Cancel hide keypaste again, as the browser's Unlock… does.
 
-The password generator, opened from a password field, makes random characters or an EFF word-list passphrase.
+The password generator, opened from a password field, makes random characters, 8 to 256 of them, or an EFF word-list passphrase.
 
 ### Edit an item
 
@@ -143,6 +143,12 @@ A share link opens in keypaste, never in a browser: share.keypaste.com's page of
 ### Your keypaste account
 
 Making a link on keypaste.com needs a free keypaste account. Signed out, Share… asks for your email, and Return sends a sign-in link. Open it on this computer: its page hands it to keypaste, which finishes signing in, but only if this computer asked for that sign-in; a link somebody else asked to be mailed to you does nothing, and keypaste says it was started on another computer. If you open the email on a computer without keypaste, its page shows a code: type it into the waiting sheet. Settings › Account shows the account you're signed in to, signs this computer or every computer out, and deletes the account, which stops its links opening. The app and `keypaste account` share one sign-in.
+
+<a id="terms-of-use"></a>
+
+### Terms of use
+
+keypaste's online services, keypaste accounts, share links on keypaste.com and crash reports, have terms of use. keypaste asks for them the first time you use one: sending a sign-in link, making a share link on keypaste.com, or turning Send crash reports on. Read the terms opens them in full; Agree accepts them and goes on, and Cancel sends nothing. One agreement covers every service until the terms' date changes, and the app and the CLI keep it in `app.toml`, so agreeing in one is agreeing in the other. A share to your own service with `--endpoint`, and opening a link someone sent you, ask nothing.
 
 ### Copy and select values
 
@@ -196,14 +202,14 @@ Agents lists the AI tools on this computer and the agents that asked this vault 
 
 ## Review security findings
 
-Security, on the rail, lists what needs attention, never by value:
+Security, on the rail, lists what needs attention, never by value. A weak, reused or expired password, or an item about to expire, is listed as Items lists it, with its icon, its title and why it is flagged, and pressing its row opens the item. A line under the heading says the checks run on this computer, with Learn more after it.
 
 - keys left in notes
 - weak, reused, expired and soon-expiring passwords
 - a vault whose password protection is weaker than keypaste's
 - a conflicted copy a sync tool left beside the vault
 
-Each finding offers its fix, and keypaste changes nothing unasked. Move to a field writes a note's key to a protected field. Strengthen upgrades the vault's protection once you confirm that KeePass before 2.35 can no longer open it, and keeps a copy of the file as it was. Dismiss hides a finding on this machine.
+Each finding offers its fix, and keypaste changes nothing unasked. Change password… on a weak password opens the item to edit with the generator open, and Save keeps the old password in history. Move to a field writes a note's key to a protected field. Strengthen upgrades the vault's protection once you confirm that KeePass before 2.35 can no longer open it, and keeps a copy of the file as it was. Dismiss hides a finding on this machine.
 
 <a id="editing-your-vault"></a>
 
@@ -245,7 +251,7 @@ Closing the window with Keep in menu bar, or Keep in tray, on leaves keypaste ru
 
 Locking refuses waiting and later agent requests until you unlock. Values already released to an agent, a terminal or the clipboard are not recalled. [SECURITY](../SECURITY.md) states the memory and clipboard limits.
 
-Settings also holds Open keypaste at login, the [search shortcut](#search-from-any-app), crash reports and where backups are kept.
+Settings also holds Open keypaste at login, the [search shortcut](#search-from-any-app), crash reports and where backups are kept. Send crash reports stays off until you turn it on and agree to the [terms of use](#terms-of-use).
 
 ### Files it keeps
 
@@ -254,7 +260,7 @@ The app keeps this computer's settings in `~/.keypaste` (or `KEYPASTE_HOME`), be
 | File | Holds |
 |---|---|
 | `recent.toml` | Recent vaults, their key file paths and YubiKey slots |
-| `app.toml` | App settings and your answer on crash reports |
+| `app.toml` | App settings, your answer on crash reports and the date of the terms of use you agreed to |
 | `crash-reports/` | Reports waiting to be sent while Send crash reports is on |
 | `projects.json` | Each project's saved directory and command |
 | `recommendations.json` | Dismissed findings |

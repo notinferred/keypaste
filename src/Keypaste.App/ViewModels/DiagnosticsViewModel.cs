@@ -4,10 +4,10 @@ using System.Text.Json;
 using Keypaste.App.Clipboard;
 using Keypaste.App.Resources;
 using Keypaste.App.Session;
-using Keypaste.App.Terms;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.CrashReports;
+using Keypaste.Core.Terms;
 
 namespace Keypaste.App.ViewModels;
 
@@ -129,8 +129,8 @@ internal sealed partial class DiagnosticsViewModel : ObservableObject
     /// <summary>Whether the app composed crash reports, so their group is shown.</summary>
     internal bool HasCrashReports => _crashes is not null;
 
-    /// <summary>Shows the terms screen when the switch is turned on under terms not agreed to; the view sets it.</summary>
-    internal Action<FirstLaunchViewModel>? AskTerms { get; set; }
+    /// <summary>Asks for the terms when the switch is turned on under terms not agreed to; the view sets it.</summary>
+    internal Action<TermsAgreementViewModel>? AskTerms { get; set; }
 
     /// <summary>Whether crash reports are sent; turning it off deletes the reports waiting, and turning it on under terms not agreed to asks first.</summary>
     internal bool SendCrashReports
@@ -145,7 +145,7 @@ internal sealed partial class DiagnosticsViewModel : ObservableObject
 
             if (value && !crashes.HasAgreed)
             {
-                AskTerms?.Invoke(FirstLaunchViewModel.ForSwitch(TermsOfUse.Carried, () => TookAgreement(crashes)));
+                AskTerms?.Invoke(new TermsAgreementViewModel(TermsOfUse.Carried, Strings.AgreeingTurnsCrashReportsOn, () => TookAgreement(crashes)));
                 return;
             }
 

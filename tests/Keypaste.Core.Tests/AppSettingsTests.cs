@@ -148,19 +148,15 @@ public sealed class AppSettingsTests : IDisposable
     }
 
     [Fact]
-    public void The_share_terms_line_stays_remembered_through_a_save_from_a_copy_read_before_it_was_shown()
+    public void The_share_section_an_earlier_version_wrote_is_kept_as_it_was()
     {
-        var readBefore = AppSettings.Load(SettingsFile);
-        Assert.False(readBefore.ShareTermsLineShown);
+        File.WriteAllText(SettingsFile, "[[share]]\nterms_line_shown = 1\n");
 
-        Assert.True(AppSettings.Save(SettingsFile, readBefore with { ShareTermsLineShown = true }));
-        Assert.True(AppSettings.Save(SettingsFile, readBefore with { Theme = AppTheme.Dark }));
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default with { Theme = AppTheme.Dark }));
 
-        var settings = AppSettings.Load(SettingsFile);
-        Assert.True(settings.ShareTermsLineShown);
-        Assert.Equal(AppTheme.Dark, settings.Theme);
         Assert.True(Toml.TryParse(File.ReadAllText(SettingsFile), TomlLimits.Paths, out var document, out var error), error);
-        Assert.False(Assert.Single(document.Tables, table => string.Equals(table.Name, AppSettings.SectionName, StringComparison.Ordinal)).TryGet("terms_line_shown", out _));
+        Assert.True(Assert.Single(document.Tables, table => string.Equals(table.Name, "share", StringComparison.Ordinal)).TryGet("terms_line_shown", out _));
+        Assert.Equal(AppTheme.Dark, AppSettings.Load(SettingsFile).Theme);
     }
 
     /// <summary>

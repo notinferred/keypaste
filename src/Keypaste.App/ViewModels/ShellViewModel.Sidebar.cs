@@ -137,7 +137,7 @@ internal sealed partial class ShellViewModel
 
     partial void OnSidebarHiddenChanged(bool value) => SidebarOpenedOver = false;
 
-    /// <summary>The rail's places in order: Items, Agents, Security, Access kept for later, and Settings at its foot.</summary>
+    /// <summary>The rail's places in order: Items, Agents, Security, and Settings at its foot.</summary>
     internal IReadOnlyList<NavItem> RailPlaces { get; }
 
     /// <summary>Security on the rail, whose badge counts what needs review.</summary>
@@ -149,7 +149,7 @@ internal sealed partial class ShellViewModel
         get => RailPlaces.FirstOrDefault(item => item.Destination == Destinations.PlaceOf(_current));
         set
         {
-            if (value is null || value.IsLater)
+            if (value is null)
             {
                 return;
             }

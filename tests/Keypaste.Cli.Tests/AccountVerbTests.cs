@@ -1,5 +1,7 @@
 using Keypaste.Core.Account;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Settings;
+using Keypaste.Core.Terms;
 using Keypaste.Core.Tests;
 using Xunit;
 
@@ -14,6 +16,7 @@ public sealed class AccountVerbTests : IDisposable
     public AccountVerbTests()
     {
         _cli.Environment[KeypasteHome.EnvironmentVariable] = Home;
+        TestAccount.AgreeToTerms(Home);
         _server.Now = _cli.Clock.Now;
         _cli.Clock.Zone = TimeZoneInfo.Utc;
     }
@@ -47,6 +50,52 @@ public sealed class AccountVerbTests : IDisposable
         Assert.Matches(@"^  open the link we sent to new@acme\.dev on this computer, and keypaste finishes signing in\r?\n  waiting… \(expires in 15 minutes\)\r?\n  ✓ signed in as new@acme\.dev\r?\n$", _cli.Err);
         Assert.DoesNotContain(signedIn.Token, _cli.Err + _cli.Out, StringComparison.Ordinal);
         Assert.Empty(_cli.Out);
+    }
+
+    private string SettingsPath => KeypasteHome.SettingsPath(Home);
+
+    private static string TermsLine => $"  keypaste's online services have terms of use, version {TermsOfUse.Carried.Version}: https://keypaste.com/terms";
+
+    [Fact]
+    public void Login_WithoutTheTerms_ShowsWhereTheyAre_AsksOnce_AndRecordsTheAgreementTheAppReads()
+    {
+        File.Delete(SettingsPath);
+        _server.ConfirmAtOnce = true;
+        _cli.Prompt.Interactive = true;
+        _cli.Prompt.Enqueue("y");
+
+        _cli.AssertExit(CliApp.ExitSuccess, Account("login", "new@acme.dev"));
+
+        Assert.Equal("Agree to them? [y/N] ", _cli.Prompt.PromptsSeen[0]);
+        Assert.StartsWith(TermsLine, _cli.Err, StringComparison.Ordinal);
+        Assert.True(TermsOfUse.Carried.AreAgreedIn(AppSettings.Load(SettingsPath)));
+        Assert.Equal("new@acme.dev", Store.Read()!.Email);
+    }
+
+    [Fact]
+    public void Login_DecliningTheTerms_AsksForNoAddress_AndSendsNothing()
+    {
+        File.Delete(SettingsPath);
+        _cli.Prompt.Interactive = true;
+        _cli.Prompt.Enqueue("n");
+
+        _cli.AssertExit(CliApp.ExitUsageError, Account("login"));
+
+        Assert.Equal(["Agree to them? [y/N] "], _cli.Prompt.PromptsSeen);
+        Assert.EndsWith(Lines("keypaste account: the terms of use were not agreed to, so nothing was sent"), _cli.Err, StringComparison.Ordinal);
+        Assert.Empty(_server.Requests);
+        Assert.False(File.Exists(SettingsPath));
+    }
+
+    [Fact]
+    public void Login_Piped_WithoutTheTerms_IsRefused_AndSaysWhereToAgree()
+    {
+        File.Delete(SettingsPath);
+
+        _cli.AssertExit(CliApp.ExitUsageError, Account("login", "new@acme.dev"));
+
+        Assert.Equal(Lines(TermsLine, "keypaste account: agree to the terms of use first, in a terminal or in the keypaste app"), _cli.Err);
+        Assert.Empty(_server.Requests);
     }
 
     [Fact]

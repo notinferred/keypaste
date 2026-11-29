@@ -1,22 +1,20 @@
 using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Headless;
-using Avalonia.Input;
 using Keypaste.App.Session;
-using Keypaste.App.Terms;
 using Keypaste.App.Tests.Clipboard;
 using Keypaste.App.Tests.Rendering;
 using Keypaste.App.ViewModels;
 using Keypaste.App.Views;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Settings;
+using Keypaste.Core.Terms;
 using Xunit;
 
 namespace Keypaste.App.Tests.Session;
 
 /// <summary>
-/// The one first-launch screen on a launched app, and what an exception on the UI thread does to it.
+/// A launched app's first start, which asks for no terms, and what an exception on the UI thread does to it.
 /// </summary>
 /// <remarks>
 /// The app is launched as <see cref="ClosingTheMainWindowTests"/> launches it, with crash reports composed for its home
@@ -33,7 +31,7 @@ public sealed class CrashJourneyTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public Task A_fresh_home_opens_on_the_terms_screen_and_once_continued_never_shows_it_again() =>
+    public Task A_fresh_home_opens_on_the_unlock_screen_asking_for_no_terms_and_keeping_no_reports() =>
         HeadlessSession.On(async () =>
         {
             using var fixture = new TempVault();
@@ -50,27 +48,20 @@ public sealed class CrashJourneyTests
             WindowInput.Drain();
             var root = main.FindControl<ContentControl>("Root")!;
 
-            Assert.IsType<FirstLaunchView>(root.Content);
+            Assert.IsType<UnlockView>(root.Content);
             Assert.Equal("keypaste", main.Title);
             Assert.False(crashes.IsOn);
-            Assert.False(File.Exists(KeypasteHome.SettingsPath(fixture.Home)));
+            Assert.False(crashes.Crash(new InvalidOperationException(_message)));
+            Assert.False(Directory.Exists(KeypasteHome.CrashReportsPath(fixture.Home)));
+            Assert.Null(AppSettings.Load(KeypasteHome.SettingsPath(fixture.Home)).TermsAgreed);
+            Assert.DoesNotContain(lifetime.Windows, window => window is TermsAgreementWindow);
 
-            ((FirstLaunchViewModel)((FirstLaunchView)root.Content!).DataContext!).SendCrashReports = true;
-            Key(main, PhysicalKey.Enter);
-
-            Assert.IsType<UnlockView>(root.Content);
-            Assert.True(crashes.IsOn);
-            var saved = AppSettings.Load(KeypasteHome.SettingsPath(fixture.Home));
-            Assert.Equal((true, TermsOfUse.Carried.Version), (saved.SendCrashReports, saved.TermsAgreed));
-
-            // A lock or a close into the tray rebuilds the unlock screen, and nothing asks again.
+            // A lock or a close into the tray rebuilds the unlock screen, and nothing asks then either.
             app.CloseToTray();
             await Until(() => root.Content is UnlockView);
             app.OpenWindow();
             Assert.IsType<UnlockView>(root.Content);
-
-            using var again = new CrashReporting(fixture.Home, new DesktopPreferences(fixture.Home), endpoint: null);
-            Assert.False(again.AsksTerms);
+            Assert.DoesNotContain(lifetime.Windows, window => window is TermsAgreementWindow);
         });
 
     [Fact]
@@ -169,13 +160,6 @@ public sealed class CrashJourneyTests
         {
             return exception;
         }
-    }
-
-    private static void Key(Window window, PhysicalKey key)
-    {
-        window.KeyPressQwerty(key, RawInputModifiers.None);
-        window.KeyReleaseQwerty(key, RawInputModifiers.None);
-        WindowInput.Drain();
     }
 
     private static void Attach(ClassicDesktopStyleApplicationLifetime lifetime)

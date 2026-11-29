@@ -1,10 +1,10 @@
 using Keypaste.App.Navigation;
 using Keypaste.App.Session;
-using Keypaste.App.Terms;
 using Keypaste.App.ViewModels;
 using Keypaste.Core.Audit;
 using Keypaste.Core.CrashReports;
 using Keypaste.Core.Settings;
+using Keypaste.Core.Terms;
 using Keypaste.Core.Tests;
 using Xunit;
 
@@ -86,12 +86,13 @@ public sealed class CrashReportScreensTests : IDisposable
         var preferences = new DesktopPreferences(_fixture.Home);
         using var crashes = new CrashReporting(_fixture.Home, preferences, endpoint: null, _clock);
         var settings = new DiagnosticsViewModel(_session, _fixture.Home, crashes);
-        FirstLaunchViewModel? asked = null;
+        TermsAgreementViewModel? asked = null;
         settings.AskTerms = terms => asked = terms;
 
         settings.SendCrashReports = true;
 
         Assert.NotNull(asked);
+        Assert.Equal("Agreeing accepts the terms for keypaste's online services and turns crash reports on.", asked.Agreement);
         Assert.False(settings.SendCrashReports);
         Assert.Equal((false, "2020-01-01"), (AppSettings.Load(SettingsFile).SendCrashReports, AppSettings.Load(SettingsFile).TermsAgreed));
 

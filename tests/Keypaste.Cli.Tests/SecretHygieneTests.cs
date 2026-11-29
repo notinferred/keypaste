@@ -385,6 +385,7 @@ public sealed class SecretHygieneTests
         Seed(harness);
         harness.Environment[Core.Audit.KeypasteHome.EnvironmentVariable] = Path.Combine(harness.Directory, "home");
         TestAccount.SignIn(Path.Combine(harness.Directory, "home"));
+        TestAccount.AgreeToTerms(Path.Combine(harness.Directory, "home"));
         string? copied = null;
         harness.ClearStrategy.DuringWait = () => copied = harness.Clipboard.Content;
 

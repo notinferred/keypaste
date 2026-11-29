@@ -33,9 +33,6 @@ internal enum DestinationKind
 
     /// <summary>Security: keys left in notes, dropped project tags, weak passwords and reminders to review.</summary>
     Recommendations = 11,
-
-    /// <summary>Access, the rail's slot kept for later, which opens no screen.</summary>
-    Access = 12,
 }
 
 /// <summary>
@@ -90,9 +87,6 @@ internal static class Destinations
 
     /// <summary>The four places, in the order the rail reads and the digits count.</summary>
     internal static IReadOnlyList<Destination> Places { get; } = [.. All.Where(d => d.IsPlace)];
-
-    /// <summary>The rail's dimmed slot for Access, which no screen answers yet.</summary>
-    internal static Destination Access { get; } = new(DestinationKind.Access, () => Strings.AccessLater, "network");
 
     internal static Destination Of(DestinationKind kind) => All.Single(d => d.Kind == kind);
 

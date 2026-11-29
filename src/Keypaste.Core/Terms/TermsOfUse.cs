@@ -1,26 +1,43 @@
 using System.Globalization;
-using System.Text;
+using Keypaste.Core.Settings;
 
-namespace Keypaste.App.Terms;
+namespace Keypaste.Core.Terms;
 
 /// <summary>One heading of the terms of use and its paragraphs.</summary>
-internal sealed record TermsSection(string Heading, IReadOnlyList<string> Paragraphs);
+public sealed record TermsSection(string Heading, IReadOnlyList<string> Paragraphs);
 
-/// <summary>The terms of use the first-launch screen agrees to and links, read from the one copy the app carries, <c>terms-of-use.txt</c>.</summary>
+/// <summary>
+/// keypaste's terms of use for its online services, read from the one copy keypaste carries, <c>terms-of-use.txt</c>: the app and
+/// the CLI ask for them the first time something needs those services, and both record the one agreement in <c>app.toml</c>.
+/// </summary>
 /// <param name="Title">The first line.</param>
 /// <param name="Status">The line under it, which ends in their date, such as <c>Version 2026-11-19</c>.</param>
 /// <param name="Version">That date, which <c>app.toml</c> records as agreed to.</param>
 /// <param name="Sections">The headings and their paragraphs, in order.</param>
-internal sealed record TermsOfUse(string Title, string Status, string Version, IReadOnlyList<TermsSection> Sections)
+public sealed record TermsOfUse(string Title, string Status, string Version, IReadOnlyList<TermsSection> Sections)
 {
-    private const string _resource = "Keypaste.App.Terms.terms-of-use.txt";
+    private const string _resource = "Keypaste.Core.Terms.terms-of-use.txt";
     private const string _note = "//";
     private const string _heading = "## ";
 
     private static readonly Lazy<TermsOfUse> _carried = new(ReadCarried);
 
     /// <summary>The terms this build carries.</summary>
-    internal static TermsOfUse Carried => _carried.Value;
+    public static TermsOfUse Carried => _carried.Value;
+
+    /// <summary>Whether <paramref name="settings"/> record an agreement to these terms; one to an earlier version is not.</summary>
+    public bool AreAgreedIn(AppSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return settings.TermsAgreed == Version;
+    }
+
+    /// <summary><paramref name="settings"/> recording an agreement to these terms.</summary>
+    public AppSettings AgreedIn(AppSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return settings with { TermsAgreed = Version };
+    }
 
     /// <summary>Reads terms in the carried file's form: notes left out, a title, a dated line, then headed paragraphs.</summary>
     /// <exception cref="FormatException">The text is not in that form.</exception>

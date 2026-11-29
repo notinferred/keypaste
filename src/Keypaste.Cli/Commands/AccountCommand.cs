@@ -42,6 +42,12 @@ internal static class AccountCommand
             return Refuse(context, $"this computer is signed in as {Shown(current.Email)}; run `keypaste account logout` first", CliApp.ExitUsageError);
         }
 
+        // A keypaste account is one of keypaste's online services, so its terms come before the email is asked for.
+        if (OnlineTerms.Refusal(context) is { } refused)
+        {
+            return Refuse(context, refused, CliApp.ExitUsageError);
+        }
+
         var email = line.GetValue(_email) ?? context.Prompt.ReadLine("Email: ");
         if (email is null)
         {

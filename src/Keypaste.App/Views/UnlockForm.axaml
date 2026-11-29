@@ -24,6 +24,14 @@
       <Setter Property="TextAlignment" Value="Center" />
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
+    <!-- Unlock waits for a password as a default button, the card with its line, then fills with the accent once there is one to try. -->
+    <Style Selector="Button#Unlock.primary:disabled:not(.busy)">
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button#Unlock.primary:disabled:not(.busy) /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource ButtonBackground}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
+    </Style>
     <Style Selector="StackPanel.factors">
       <Setter Property="Orientation" Value="Horizontal" />
       <Setter Property="Spacing" Value="8" />
@@ -37,17 +45,18 @@
     </Style>
   </UserControl.Styles>
 
-  <!-- The one unlock form, for the whole-window lock and a vault locked in the sidebar alike: open, create or restore one vault, Unlock or Create vault its one accent. -->
-  <StackPanel Width="300" Spacing="14">
+  <!-- The one unlock form, for the whole-window lock and a vault locked in the sidebar alike: open, create or restore one vault, Unlock or Create vault its one accent.
+       The vault is named as the screen's heading, and the form keeps to the 16px grid. -->
+  <StackPanel Width="288" Spacing="16">
 
     <Border Classes="tile" Width="56" Height="56" CornerRadius="14" HorizontalAlignment="Center" Background="{DynamicResource KpBgCard}">
       <ctl:KpIcon Icon="lock" Size="20" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource KpTextSecondary}" />
     </Border>
 
     <!-- Opening the selected vault. -->
-    <StackPanel Spacing="14" IsVisible="{Binding IsOpening}">
+    <StackPanel Spacing="16" IsVisible="{Binding IsOpening}">
       <StackPanel Spacing="2">
-        <TextBlock Name="UnlockHeading" Classes="dialog-title form-heading" Text="{Binding Heading}" />
+        <TextBlock Name="UnlockHeading" Classes="h1 form-heading" Text="{Binding Heading}" />
         <TextBlock Name="UnlockFile" Classes="caption form-file" Text="{Binding SelectedName}" ToolTip.Tip="{Binding SelectedLocation}" />
         <TextBlock ctl:MachineRuns.InText="True" Name="LockNote" Classes="caption" TextAlignment="Center" TextWrapping="Wrap" Text="{Binding LockNote}" IsVisible="{Binding HasLockNote}" />
       </StackPanel>
@@ -74,7 +83,7 @@
         <Button Name="UsePassword" Classes="ghost sm" HorizontalAlignment="Center" Content="{x:Static res:Strings.UseMasterPassword}" Command="{Binding UsePasswordCommand}" />
       </StackPanel>
 
-      <StackPanel Spacing="14" IsVisible="{Binding ShowsPasswordForm}">
+      <StackPanel Spacing="16" IsVisible="{Binding ShowsPasswordForm}">
         <StackPanel Spacing="6">
           <TextBlock Name="PasswordLabel" Classes="label" Text="{x:Static res:Strings.MasterPassword}" />
           <ctl:MaskedInput Name="Password"
@@ -161,9 +170,9 @@
     </StackPanel>
 
     <!-- Making a vault at the path already chosen. -->
-    <StackPanel Spacing="14" IsVisible="{Binding IsCreating}">
+    <StackPanel Spacing="16" IsVisible="{Binding IsCreating}">
       <StackPanel Spacing="2">
-        <TextBlock Name="CreateHeading" Classes="dialog-title form-heading" Text="{x:Static res:Strings.NewVault}" />
+        <TextBlock Name="CreateHeading" Classes="h1 form-heading" Text="{x:Static res:Strings.NewVault}" />
         <TextBlock Classes="caption form-file" Text="{Binding NewVaultName}" />
       </StackPanel>
       <StackPanel Spacing="6">
@@ -257,13 +266,13 @@
 
     <!-- Putting a backup in the vault's place. Locked throughout: the check shows counts and a time, never a name or a value. -->
     <StackPanel IsVisible="{Binding IsRestoring}">
-      <StackPanel Spacing="14" DataContext="{Binding Restore}" x:DataType="vm:RestoreBackupViewModel">
+      <StackPanel Spacing="16" DataContext="{Binding Restore}" x:DataType="vm:RestoreBackupViewModel">
         <StackPanel Spacing="2">
-          <TextBlock Classes="dialog-title form-heading" Text="{x:Static res:Strings.RestoreABackup}" />
+          <TextBlock Classes="h1 form-heading" Text="{x:Static res:Strings.RestoreABackup}" />
           <TextBlock Classes="caption form-file" Text="{Binding $parent[views:UnlockForm].((vm:UnlockViewModel)DataContext).SelectedName, FallbackValue={x:Null}}" />
         </StackPanel>
 
-        <StackPanel Spacing="14" IsVisible="{Binding IsChoosing}">
+        <StackPanel Spacing="16" IsVisible="{Binding IsChoosing}">
           <StackPanel Spacing="6">
             <TextBlock Classes="label" Text="{x:Static res:Strings.Backups}" />
             <ComboBox Name="BackupList"

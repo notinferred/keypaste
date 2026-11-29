@@ -1658,15 +1658,18 @@ public sealed class ScreenRenderer
 
     private static void DrawTerms(string output)
     {
-        var terms = new TermsWindow { DataContext = Terms.TermsOfUse.Carried };
+        var terms = new TermsWindow { DataContext = Core.Terms.TermsOfUse.Carried };
         terms.Show();
         Save(terms, output, "00e-terms-window");
         terms.Close();
 
-        var asked = new TermsAgreementWindow { DataContext = FirstLaunchViewModel.ForSwitch(Terms.TermsOfUse.Carried, () => { }) };
-        asked.Show();
-        Save(asked, output, "00h-settings-terms-asked");
-        asked.Close();
+        foreach (var (name, agreement) in new[] { ("00h-settings-terms-asked", Resources.Strings.AgreeingTurnsCrashReportsOn), ("00i-sign-in-terms-asked", Resources.Strings.AgreeingSendsYourSignInLink) })
+        {
+            var asked = new TermsAgreementWindow { DataContext = new TermsAgreementViewModel(Core.Terms.TermsOfUse.Carried, agreement, () => { }) };
+            asked.Show();
+            Save(asked, output, name);
+            asked.Close();
+        }
     }
 
     /// <summary>claude-code, which keypaste checked is asking from Terminal, as the prompts' frames name it.</summary>
@@ -1950,14 +1953,6 @@ public sealed class ScreenRenderer
         Assert.Equal(QuickUnlockOutcome.Done, helloSession.KeepForQuickUnlock());
         helloSession.Lock(VaultLockReason.Manual);
         using var hello = new UnlockViewModel(helloSession, withRecents.Home, new FakeVaultFilePicker(), () => { }, lockedBy: VaultLockReason.Manual);
-
-        var firstLaunch = new MainWindow { Width = WindowChrome.DefaultWidth, Height = WindowChrome.DefaultHeight };
-        firstLaunch.FindControl<ContentControl>("Root")!.Content = new FirstLaunchView { DataContext = new FirstLaunchViewModel(Terms.TermsOfUse.Carried, _ => { }) };
-        firstLaunch.Show();
-        Save(firstLaunch, output, "00-first-launch");
-        firstLaunch.Width = 720;
-        Save(firstLaunch, output, "00-first-launch-720");
-        firstLaunch.Close();
 
         foreach (var (name, model) in new[]
         {

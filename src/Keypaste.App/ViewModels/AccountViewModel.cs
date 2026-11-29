@@ -1,4 +1,5 @@
 using Keypaste.App.Resources;
+using Keypaste.App.Terms;
 using Keypaste.Core;
 using Keypaste.Core.Account;
 
@@ -16,14 +17,15 @@ internal sealed partial class AccountViewModel : ObservableObject, IDisposable
 
     /// <param name="signIn">Signs this computer in and out.</param>
     /// <param name="clock">What time it is, for the date signed in.</param>
-    internal AccountViewModel(AccountSignIn signIn, TimeProvider clock)
+    /// <param name="terms">Asks for the terms of use before the first sign-in; null signs in without asking.</param>
+    internal AccountViewModel(AccountSignIn signIn, TimeProvider clock, TermsGate? terms = null)
     {
         ArgumentNullException.ThrowIfNull(signIn);
         ArgumentNullException.ThrowIfNull(clock);
 
         _signIn = signIn;
         _clock = clock;
-        SignIn = new AccountSignInViewModel(signIn, clock);
+        SignIn = new AccountSignInViewModel(signIn, clock, terms);
         SignIn.SignedIn += (_, account) =>
         {
             Show(account);

@@ -6,7 +6,7 @@ Part of [cutting a release](RELEASE.md#cutting-a-release) that includes the desk
 
 **First launch and opening**
 
-1. With no `recent.toml`, the first-launch screen says Agree accepts the terms of use, its links open the terms and the source, and Agree leads to the welcome with Create a vault… and Open a vault…. With KeePassXC installed and a database open when it last closed, that database is listed first and opens.
+1. With no `recent.toml`, the app opens on the welcome with Create a vault… and Open a vault…, asking for no terms. With KeePassXC installed and a database open when it last closed, that database is listed first and opens. The first sign-in, share link on keypaste.com and Send crash reports each ask for the terms of use until one is agreed to, its links open the terms and the source, and Cancel sends nothing.
 2. Open a vault by drag and by the picker; a non-`.kdbx` file is refused before the password field. Open a `.kdbx` through the file manager's Open With, with keypaste closed and running, and KeePassXC stays the default. Drop an export, a `.env` and another file on an open vault, and drag an item onto a group.
 3. Create a vault: pick a path, type the master password twice, land on an empty Items list. Cancelling the save picker writes nothing. Create over an existing vault is refused and that vault still opens with its own password.
 4. A wrong password gives a calm message, stays locked and adds nothing to `recent.toml`; the right one opens the vault and records it there.

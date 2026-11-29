@@ -34,23 +34,29 @@
   <!-- Each finding names its item and key or problem, never a value; pressing its row opens the item. No amber here. -->
   <ScrollViewer>
     <StackPanel Classes="sections page" Classes.under="{Binding IsListedUnderAnother}">
-      <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="12" IsVisible="{Binding ShowsPageHeader}">
-        <TextBlock Classes="h1" Text="{x:Static res:Strings.Security}" />
-        <Button Grid.Column="1" Name="LearnMoreRecommendations" Classes="link" VerticalAlignment="Bottom" Content="{x:Static res:Strings.LearnMore}"
-                AutomationProperties.Name="{x:Static res:Strings.LearnMoreAboutRecommendations}">
-          <Button.Flyout>
-            <Flyout Placement="Bottom">
-              <StackPanel MaxWidth="320" Spacing="8">
-                <TextBlock Classes="size-13" TextWrapping="Wrap" Text="{x:Static res:Strings.KeysLeftInNotesPasswordsThatAreXc4a5b0}" />
-                <TextBlock Classes="size-13" TextWrapping="Wrap" Text="{x:Static res:Strings.EachValueBecomesAProtectedFieldNamedX966a34}" />
-                <TextBlock Classes="size-13" TextWrapping="Wrap" Text="{x:Static res:Strings.ReplaceAWeakOrReusedPasswordOnX22ee0c}" />
-                <TextBlock Classes="size-13" TextWrapping="Wrap" Text="{x:Static res:Strings.ReplaceAnItemBeforeItExpires}" />
-              </StackPanel>
-            </Flyout>
-          </Button.Flyout>
-        </Button>
+      <!-- The heading, then one line of what the page is, with Learn more after it as every explanation's Learn more follows its line. -->
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding ShowsPageHeader}">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="h1" Text="{x:Static res:Strings.Security}" />
+          <WrapPanel ItemSpacing="8">
+            <TextBlock Name="SecurityIntro" Classes="caption" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{x:Static res:Strings.CheckedOnThisComputerNothingChangesUntilYouChoose}" />
+            <Button Name="LearnMoreRecommendations" Classes="link" VerticalAlignment="Center" Content="{x:Static res:Strings.LearnMore}"
+                    AutomationProperties.Name="{x:Static res:Strings.LearnMoreAboutRecommendations}">
+              <Button.Flyout>
+                <Flyout Placement="Bottom">
+                  <StackPanel MaxWidth="320" Spacing="8">
+                    <TextBlock Classes="size-13" TextWrapping="Wrap" Text="{x:Static res:Strings.KeysLeftInNotesPasswordsThatAreXc4a5b0}" />
+                    <TextBlock Classes="size-13" TextWrapping="Wrap" Text="{x:Static res:Strings.EachValueBecomesAProtectedFieldNamedX966a34}" />
+                    <TextBlock Classes="size-13" TextWrapping="Wrap" Text="{x:Static res:Strings.ReplaceAWeakOrReusedPasswordOnX22ee0c}" />
+                    <TextBlock Classes="size-13" TextWrapping="Wrap" Text="{x:Static res:Strings.ReplaceAnItemBeforeItExpires}" />
+                  </StackPanel>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+          </WrapPanel>
+        </StackPanel>
         <!-- With several vaults open, which vault's check the page shows, or every vault's. -->
-        <StackPanel Grid.Column="2" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Bottom" IsVisible="{Binding OffersVaultChoice}">
+        <StackPanel Grid.Column="1" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Bottom" IsVisible="{Binding OffersVaultChoice}">
           <TextBlock Classes="label" Text="{x:Static res:Strings.VaultLabel}" />
           <ComboBox Name="SecurityVault"
                     MinWidth="140"
@@ -275,7 +281,7 @@
         </Border>
       </StackPanel>
 
-      <!-- Each problem's reason is its heading's tooltip; a row names the item and, muted under it, what is its own. -->
+      <!-- Each problem's reason is its heading's tooltip; a row is the item as Items lists it, its tile, title and, muted under it, why it is flagged. -->
       <ItemsControl Name="PasswordGroups" ItemsSource="{Binding PasswordGroups}" IsVisible="{Binding HasPasswords}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
@@ -294,21 +300,24 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:PasswordRow">
                       <ctl:FieldRow Classes="wide">
-                        <Grid Classes="opens-item" ColumnDefinitions="*,Auto" ColumnSpacing="12" Background="Transparent"
+                        <Grid Classes="opens-item" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12" Background="Transparent"
                               AutomationProperties.Name="{Binding Description}">
-                          <StackPanel Spacing="2" VerticalAlignment="Center" ToolTip.Tip="{Binding EntryPath}">
+                          <ctl:Monogram Title="{Binding Entry}" Id="{Binding Hue}" Mark="{Binding Mark}" Size="30" VerticalAlignment="Center" />
+                          <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center" ToolTip.Tip="{Binding EntryPath}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                              <TextBlock Name="PasswordItem" Classes="size-13" TextTrimming="CharacterEllipsis" Text="{Binding Entry}" Foreground="{DynamicResource KpTextPrimary}" VerticalAlignment="Center" />
+                              <TextBlock Name="PasswordItem" Classes="row-title" TextTrimming="CharacterEllipsis" Text="{Binding Entry}" VerticalAlignment="Center" />
                               <Border Classes="chip outline state" VerticalAlignment="Center" IsVisible="{Binding IsDismissed}">
                                 <TextBlock Text="{x:Static res:Strings.Dismissed}" />
                               </Border>
                             </StackPanel>
                             <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
                           </StackPanel>
-                          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Button Classes="sm" Content="{x:Static res:Strings.ChangePasswordLabel}" AutomationProperties.Name="{Binding ChangePasswordName}" IsVisible="{Binding OffersChangePassword}" Command="{Binding ChangePasswordCommand}" />
                             <Button Classes="sm ghost on-point" Content="{x:Static res:Strings.Dismiss}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.DismissValue}}" IsVisible="{Binding NeedsReview}" Command="{Binding DismissCommand}" />
                             <Button Classes="sm ghost" Content="{x:Static res:Strings.ReviewAgain}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.ReviewValueAgain}}" IsVisible="{Binding IsDismissed}" Command="{Binding ReviewAgainCommand}" />
                           </StackPanel>
+                          <ctl:KpIcon Grid.Column="3" Icon="chevron-right" Size="14" VerticalAlignment="Center" Foreground="{DynamicResource KpTextMuted}" />
                         </Grid>
                       </ctl:FieldRow>
                     </DataTemplate>
@@ -339,23 +348,25 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:ReminderRow">
                       <ctl:FieldRow Classes="wide">
-                        <Grid Classes="opens-item" ColumnDefinitions="*,Auto" ColumnSpacing="12" Background="Transparent"
+                        <Grid Classes="opens-item" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12" Background="Transparent"
                               AutomationProperties.Name="{Binding Description}">
-                          <StackPanel Spacing="2" VerticalAlignment="Center" ToolTip.Tip="{Binding EntryPath}">
+                          <ctl:Monogram Title="{Binding Entry}" Id="{Binding Hue}" Mark="{Binding Mark}" Size="30" VerticalAlignment="Center" />
+                          <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center" ToolTip.Tip="{Binding EntryPath}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                              <TextBlock Name="ReminderItem" Classes="size-13" TextTrimming="CharacterEllipsis" Text="{Binding Entry}" Foreground="{DynamicResource KpTextPrimary}" VerticalAlignment="Center" />
+                              <TextBlock Name="ReminderItem" Classes="row-title" TextTrimming="CharacterEllipsis" Text="{Binding Entry}" VerticalAlignment="Center" />
                               <Border Classes="chip outline state" VerticalAlignment="Center" IsVisible="{Binding IsDismissed}">
                                 <TextBlock Text="{x:Static res:Strings.Dismissed}" />
                               </Border>
                             </StackPanel>
                             <TextBlock Classes="caption" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
                           </StackPanel>
-                          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                             <Button Name="OpenReminderPage" Classes="sm ghost" Content="{Binding PageLabel}" Command="{Binding OpenPageCommand}" IsVisible="{Binding HasPage}"
                                     ToolTip.Tip="{Binding PageAddress}" AutomationProperties.Name="{Binding PageDescription}" />
                             <Button Classes="sm ghost on-point" Content="{x:Static res:Strings.Dismiss}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.DismissValue}}" IsVisible="{Binding NeedsReview}" Command="{Binding DismissCommand}" />
                             <Button Classes="sm ghost" Content="{x:Static res:Strings.ReviewAgain}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.ReviewValueAgain}}" IsVisible="{Binding IsDismissed}" Command="{Binding ReviewAgainCommand}" />
                           </StackPanel>
+                          <ctl:KpIcon Grid.Column="3" Icon="chevron-right" Size="14" VerticalAlignment="Center" Foreground="{DynamicResource KpTextMuted}" />
                         </Grid>
                       </ctl:FieldRow>
                     </DataTemplate>

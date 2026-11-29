@@ -4,13 +4,11 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
-  <data name="AccessLater" xml:space="preserve"><value>Access, later</value></data>
   <data name="AddToFavorites" xml:space="preserve"><value>Add to Favorites</value></data>
   <data name="AllAccounts" xml:space="preserve"><value>All Accounts</value></data>
   <data name="ApiKeys" xml:space="preserve"><value>API keys</value></data>
   <data name="AProjectIsTheItemsInYourX4fbb7f" xml:space="preserve"><value>A project is the items in your vault tagged with its name, such as env:billing-api, with a value per stage. Tag an item in Items, run keypaste env set billing-api STRIPE_KEY, or choose New project.</value></data>
   <data name="AProjectIsTheItemsInYourX9f49b8" xml:space="preserve"><value>A project is the items in your vault tagged with its name, such as env:billing-api. It appears in the vault once you add its first item or key.</value></data>
-  <data name="AReportHoldsTheVersionSystemScreenX3de709" xml:space="preserve"><value>A report holds the version, system, screen and where the code failed, never your vault, a path or who you are.</value></data>
   <data name="ATokenLetsAScriptOrCIX41bca7" xml:space="preserve"><value>A token lets a script or CI job run with a scoped set, without you or the vault's password. It only feeds keypaste run and never prints a value.</value></data>
   <data name="AboutKeypaste" xml:space="preserve"><value>About keypaste…</value></data>
   <data name="Activity" xml:space="preserve"><value>Activity</value></data>
@@ -42,8 +40,10 @@
   <data name="CantRead" xml:space="preserve"><value>Can't read</value></data>
   <data name="Change" xml:space="preserve"><value>Change</value></data>
   <data name="ChangeAccess" xml:space="preserve"><value>Change access</value></data>
+  <data name="ChangePasswordLabel" xml:space="preserve"><value>Change password…</value></data>
   <data name="Changing" xml:space="preserve"><value>Changing…</value></data>
   <data name="Characters" xml:space="preserve"><value>Characters</value></data>
+  <data name="CheckedOnThisComputerNothingChangesUntilYouChoose" xml:space="preserve"><value>Checked on this computer. Nothing changes until you choose.</value></data>
   <data name="CheckStatus" xml:space="preserve"><value>Check status</value></data>
   <data name="CheckThisBackup" xml:space="preserve"><value>Check this backup</value></data>
   <data name="CheckingStatus" xml:space="preserve"><value>Checking status…</value></data>
@@ -411,12 +411,12 @@
   <data name="AVaultIsAnEncryptedFile" xml:space="preserve"><value>A vault is an encrypted file on this computer that keeps your passwords and keys. Its master password is the one password that opens it.</value></data>
   <data name="CreateLabel" xml:space="preserve"><value>Create…</value></data>
   <data name="KeePassXcLastOpened" xml:space="preserve"><value>KeePassXC last opened</value></data>
-  <data name="OnlineServicesHaveTerms" xml:space="preserve"><value>keypaste&apos;s online services have terms. The app is open source.</value></data>
   <data name="AgreeingTurnsCrashReportsOn" xml:space="preserve"><value>Agreeing accepts the terms for keypaste&apos;s online services and turns crash reports on.</value></data>
+  <data name="AgreeingSendsYourSignInLink" xml:space="preserve"><value>Agreeing accepts the terms for keypaste&apos;s online services and sends your sign-in link.</value></data>
+  <data name="AgreeingMakesTheShareLink" xml:space="preserve"><value>Agreeing accepts the terms for keypaste&apos;s online services and makes the share link.</value></data>
   <data name="ReadTheTerms" xml:space="preserve"><value>Read the terms</value></data>
   <data name="SourceCode" xml:space="preserve"><value>Source code</value></data>
   <data name="Agree" xml:space="preserve"><value>Agree</value></data>
-  <data name="Quit" xml:space="preserve"><value>Quit</value></data>
   <data name="TheCheckAsksTheYubiKeyTheUnlockX4a39c1" xml:space="preserve"><value>The check asks the YubiKey the unlock screen chose.</value></data>
   <data name="TheNameAProjectReadsItUnderX9a2ebe" xml:space="preserve"><value>The name a project reads it under. It is kept as a protected field, and a project tag puts it in that project's stage.</value></data>
   <data name="ThePassword" xml:space="preserve"><value>The password</value></data>

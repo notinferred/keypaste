@@ -30,15 +30,11 @@ internal sealed class DesktopPreferences
     internal DesktopPreferences(string? home)
     {
         _path = KeypasteHome.SettingsPath(home);
-        Readable = AppSettings.TryLoad(_path, out var current);
-        Current = current;
+        Current = AppSettings.Load(_path);
     }
 
     /// <summary>What the app is running as.</summary>
     internal AppSettings Current { get; private set; }
-
-    /// <summary>Whether <c>app.toml</c> was absent or read whole at launch; the terms screen shows only then, since one it cannot read could not keep the agreement without being replaced.</summary>
-    internal bool Readable { get; }
 
     /// <summary>The idle timeout in the shape the session takes it.</summary>
     /// <remarks>
@@ -73,7 +69,8 @@ internal sealed class DesktopPreferences
     /// disk still holds for this run, and the caller says so rather than pretending it did not
     /// happen. The chosen vault and the local account's vaults are kept as the file has them, because the first unlock,
     /// each vault's unlock and <c>keypaste use</c> write them behind this copy, and the window's layout as this copy has it, since a
-    /// screen may hold a copy older than it. A file that does not read whole is replaced.
+    /// screen may hold a copy older than it. The agreement to the terms of use is kept as the file has it too, since the CLI
+    /// records it behind this copy. A file that does not read whole is replaced.
     /// </remarks>
     internal bool Update(AppSettings settings)
     {
@@ -85,6 +82,7 @@ internal sealed class DesktopPreferences
         {
             Vault = read ? onDisk.Vault : Current.Vault,
             AccountVaults = read ? onDisk.AccountVaults : Current.AccountVaults,
+            TermsAgreed = read && onDisk.TermsAgreed is { } agreed ? agreed : Current.TermsAgreed,
             Window = Current.Window,
         };
         var saved = AppSettings.Save(_path, Current);
@@ -103,6 +101,18 @@ internal sealed class DesktopPreferences
         {
             Record(settings => settings with { Window = window });
         }
+    }
+
+    /// <summary>Takes the agreement to the terms of use as the file has it, which the CLI may have recorded since this copy was read.</summary>
+    /// <returns>What this copy then holds.</returns>
+    internal AppSettings ReadAgreement()
+    {
+        if (AppSettings.TryLoad(_path, out var onDisk) && onDisk.TermsAgreed is { } agreed && agreed != Current.TermsAgreed)
+        {
+            Current = Current with { TermsAgreed = agreed };
+        }
+
+        return Current;
     }
 
     /// <summary>Keeps what no form saved: the window's layout and the agreement to the terms of use.</summary>
