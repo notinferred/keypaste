@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using Avalonia.Controls;
 using Keypaste.App.Clipboard;
+using Keypaste.App.Resources;
 using Keypaste.App.Session;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
@@ -90,6 +91,7 @@ internal sealed record TemplateChoice(ItemTemplate Template, string Label, strin
         ItemTemplate.Identity => [new("First name", false), new("Last name", false), new("Email", false), new("Phone", false), new("Passport number", true)],
         ItemTemplate.SshKey => [new("Private key", true), new("Public key", false)],
         ItemTemplate.Wifi => [new("Network name", false)],
+        ItemTemplate.Database => [new(NewItemViewModel.PortField, false), new(NewItemViewModel.DatabaseField, false)],
         _ => [],
     };
 
@@ -202,6 +204,15 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     /// <summary>The custom field a database's or a server's host is kept in.</summary>
     internal const string HostField = IndexedEntry.HostField;
 
+    /// <summary>The custom fields a database keeps its port, database name, other settings and whole connection string in; the string holds the password, so it is protected.</summary>
+    internal const string PortField = "Port";
+
+    internal const string DatabaseField = "Database";
+
+    internal const string OptionsField = "Options";
+
+    internal const string ConnectionStringField = "Connection string";
+
     private const string _keyNameRule = "Name the key as a project reads it: capitals, digits and _, such as OPENAI_API_KEY.";
 
     private IReadOnlyList<string> _projectTags = [];
@@ -221,6 +232,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     private bool _hasUrl;
     private bool _hasOneTimeCode;
     private bool _hasHost;
+    private bool _hasConnectionString;
     private bool _hasKey;
     private GeneratePasswordViewModel? _generatorPanel;
     private UsernameSuggestions _usernames = new(null);
@@ -242,6 +254,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         Password = new SecretField(clipboard);
         KeyValue = new SecretField(clipboard);
         OneTimeCode = new SecretField(clipboard);
+        ConnectionString = new SecretField(clipboard);
+        ConnectionString.Pasted += (_, _) => FillFromConnectionString();
         AddTagCommand = new RelayCommand(AddTag, () => DraftTag.Trim().Length > 0);
         GenerateCommand = new RelayCommand(Generate);
         OpenGeneratorCommand = new RelayCommand(OpenGenerator, () => ShowsPassword);
@@ -331,6 +345,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
         OnPropertyChanged(nameof(Template));
         OnPropertyChanged(nameof(SelectedTemplate));
+        OnPropertyChanged(nameof(HostExample));
         OnPropertyChanged(nameof(IsChoosingTemplate));
         ChooseTemplateCommand.NotifyCanExecuteChanged();
     }
@@ -367,7 +382,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
     private static readonly string[] _fieldProperties =
     [
-        nameof(ShowsUsername), nameof(ShowsPassword), nameof(ShowsUrl), nameof(ShowsOneTimeCode), nameof(ShowsHost), nameof(ShowsKey),
+        nameof(ShowsUsername), nameof(ShowsPassword), nameof(ShowsUrl), nameof(ShowsOneTimeCode), nameof(ShowsHost), nameof(ShowsKey), nameof(ShowsConnectionString),
         nameof(ShowsNotes), nameof(ShowsTags), nameof(FillsInBrowser), nameof(HasPresetRows),
         nameof(FieldOptions), nameof(HasFieldOptions), nameof(PresetCustomFields), nameof(AddedCustomFields),
     ];
@@ -388,7 +403,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     internal bool FillsInBrowser => _hasUsername && _hasPassword && _hasUrl;
 
     /// <summary>Whether any standard field is in the form, whose group shows above the custom fields.</summary>
-    internal bool HasPresetRows => _hasKey || _hasHost || _hasUsername || _hasPassword || _hasUrl || _hasOneTimeCode || _added.Count > 0 || PresetCustomFields.Count > 0;
+    internal bool HasPresetRows => _hasKey || _hasHost || _hasConnectionString || _hasUsername || _hasPassword || _hasUrl || _hasOneTimeCode || _added.Count > 0 || PresetCustomFields.Count > 0;
 
     /// <summary>The template's own custom fields, such as a card's Number, drawn among its rows.</summary>
     internal IReadOnlyList<NewItemCustomField> PresetCustomFields => [.. CustomFields.Where(custom => custom.IsPreset)];
@@ -419,6 +434,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         _hasUrl = choice.Fields.Contains(NewItemField.Url);
         _hasOneTimeCode = choice.Fields.Contains(NewItemField.OneTimeCode);
         _hasHost = choice.Template is ItemTemplate.Database or ItemTemplate.Server;
+        _hasConnectionString = choice.Template == ItemTemplate.Database;
         _hasKey = choice.Template == ItemTemplate.ApiKey;
 
         foreach (var field in choice.Fields.Where(field => field is NewItemField.Notes or NewItemField.Tags))
@@ -536,6 +552,66 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private void RemoveConnectionString()
+    {
+        _hasConnectionString = false;
+        ConnectionString.Clear();
+        ConnectionStringNote = null;
+        FieldsChanged();
+    }
+
+    /// <summary>
+    /// Fills the host, port, user, password, database and options from the connection string just pasted, adding back any of their
+    /// rows the person removed; a string it cannot read changes nothing and says so.
+    /// </summary>
+    private void FillFromConnectionString()
+    {
+        if (DatabaseConnection.TryParse(ConnectionString.Compose()) is not { } parts)
+        {
+            ConnectionStringNote = Strings.ConnectionStringNotRead;
+            return;
+        }
+
+        ConnectionStringNote = null;
+        _hasHost = true;
+        Host = parts.Host;
+        FillCustomField(PortField, parts.Port);
+        FillCustomField(DatabaseField, parts.Database);
+        FillCustomField(OptionsField, parts.Options);
+
+        if (parts.Username.Length > 0)
+        {
+            _hasUsername = true;
+            Username = parts.Username;
+        }
+
+        if (parts.Password.Length > 0)
+        {
+            CloseGenerator();
+            _hasPassword = true;
+            Password.Replace(parts.Password);
+        }
+
+        FieldsChanged();
+    }
+
+    private void FillCustomField(string name, string value)
+    {
+        var field = CustomFields.FirstOrDefault(custom => custom.IsPreset && custom.Name == name);
+
+        if (field is null && value.Length > 0)
+        {
+            field = new NewItemCustomField(isProtected: false, RemoveCustomField, _clipboard, name);
+            CustomFields.Add(field);
+        }
+
+        if (field is not null)
+        {
+            field.Value = value;
+        }
+    }
+
+    [RelayCommand]
     private void RemoveKey()
     {
         _hasKey = false;
@@ -623,6 +699,22 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
     internal bool ShowsHost => _hasHost;
 
+    /// <summary>Whether the database's Connection string row shows, where pasting a string fills the rows under it.</summary>
+    internal bool ShowsConnectionString => _hasConnectionString;
+
+    /// <summary>A database's whole connection string, kept as a protected field since it holds the password.</summary>
+    internal SecretField ConnectionString { get; }
+
+    /// <summary>Why the string pasted filled nothing, or null; it names no part of the string.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasConnectionStringNote))]
+    internal partial string? ConnectionStringNote { get; private set; }
+
+    internal bool HasConnectionStringNote => ConnectionStringNote is not null;
+
+    /// <summary>An example host: a database's port has its own row, so its host goes without one.</summary>
+    internal string HostExample => _template == ItemTemplate.Database ? "db.example.com" : "db.example.com:5432";
+
     internal bool ShowsKey => _hasKey;
 
     [ObservableProperty]
@@ -653,6 +745,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         || !Tags.Select(chip => chip.Tag).SequenceEqual(_presetTags, StringComparer.Ordinal)
         || CustomFields.Any(custom => custom.HoldsDraft)
         || KeyValue.HasValue
+        || ConnectionString.HasValue
         || OneTimeCode.HasValue
         || (Password.HasValue && !Password.IsGenerated)
             ? "this new item"
@@ -847,6 +940,11 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             fields.Add(new FieldWrite(HostField, Host.Trim(), Protect: false));
         }
 
+        if (ShowsConnectionString && ConnectionString.HasValue)
+        {
+            fields.Add(new FieldWrite(ConnectionStringField, ConnectionString.Compose(), Protect: true));
+        }
+
         if (!TryCustomFields(fields))
         {
             return null;
@@ -914,6 +1012,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         Password.Dispose();
         KeyValue.Dispose();
         OneTimeCode.Dispose();
+        ConnectionString.Dispose();
 
         foreach (var field in CustomFields)
         {

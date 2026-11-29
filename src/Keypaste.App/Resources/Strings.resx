@@ -791,4 +791,8 @@
   <data name="KeypasteAccount" xml:space="preserve"><value>keypaste account</value></data>
   <data name="EmailExample" xml:space="preserve"><value>sam@example.com</value></data>
   <data name="NoNewLinkValue" xml:space="preserve"><value>No new link was sent: {0} The link sent before still works.</value></data>
+  <data name="ConnectionString" xml:space="preserve"><value>Connection string</value></data>
+  <data name="PasteAConnectionStringToFillTheFields" xml:space="preserve"><value>Paste one to fill in the host, port, user, password and database.</value></data>
+  <data name="ConnectionStringNotRead" xml:space="preserve"><value>keypaste can't read that as a connection string. It is kept as pasted; fill in the fields below.</value></data>
+  <data name="RemoveConnectionString" xml:space="preserve"><value>Remove connection string</value></data>
 </root>

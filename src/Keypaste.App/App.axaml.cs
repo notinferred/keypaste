@@ -9,6 +9,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Keypaste.App.Clipboard;
+using Keypaste.App.Controls;
 using Keypaste.App.Globalization;
 using Keypaste.App.GlobalShortcuts;
 using Keypaste.App.HardwareKeys;
@@ -84,6 +85,7 @@ internal sealed partial class App : Application, IDisposable
     {
         AvaloniaXamlLoader.Load(this);
         _ = Theme.FontWeights.Pin(this, FontManager.Current);
+        LightDismiss.Install();
 
         if (ReadingDirection.Of(CultureInfo.CurrentUICulture) == FlowDirection.RightToLeft)
         {
@@ -248,6 +250,7 @@ internal sealed partial class App : Application, IDisposable
         if (_activatable is not null)
         {
             _activatable.Activated += OnActivated;
+            LightDismiss.Follow(_activatable);
         }
 
         // A second start of this user's app in this home asks it to show the window instead.

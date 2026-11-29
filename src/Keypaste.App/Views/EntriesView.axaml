@@ -955,7 +955,7 @@
                         </ToggleButton>
                       </ctl:FieldRow.Actions>
                       <StackPanel Spacing="6">
-                        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding #AddTagToggle.IsChecked}">
+                        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding #AddTagToggle.IsChecked}" ctl:FormKeys.Confirm="{Binding AddTagCommand}">
                           <!-- Suggests the vault's project tags the item lacks as one is typed; choosing one fills the box, and Add tag still asks first for a project tag. -->
                           <AutoCompleteBox x:Name="NewTag"
                                            AutomationProperties.Name="{x:Static res:Strings.Tags}"

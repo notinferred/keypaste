@@ -62,6 +62,31 @@ public sealed class NewItemSheetTests
     });
 
     [Fact]
+    public Task A_focused_tiles_ring_shows_whole_with_a_gap_and_the_tiles_corners() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-new-item-tile-ring-");
+        shell.Show<EntriesViewModel>(DestinationKind.Entries).ChooseTemplateCommand.Press();
+        RenderedShell.Drain();
+        shell.Frame();
+        var tiles = shell.Named<ItemsControl>("TemplateTiles");
+        var viewport = tiles.GetVisualAncestors().OfType<ScrollViewer>().First();
+        var clip = new Rect(viewport.TranslatePoint(default, shell.Window)!.Value, viewport.Bounds.Size);
+
+        foreach (var tile in tiles.GetVisualDescendants().OfType<Button>())
+        {
+            var drawn = new Rect(tile.TranslatePoint(default, shell.Window)!.Value, tile.Bounds.Size).Inflate(4);
+            Assert.True(clip.Contains(drawn), $"{tile.Name ?? AutomationName(tile)}'s focus ring at {drawn} is clipped by the grid at {clip}");
+        }
+
+        var adorner = Assert.IsType<Border>(tiles.GetVisualDescendants().OfType<Button>().First().FocusAdorner!.Build());
+        Assert.Equal(new Thickness(-4), adorner.Margin);
+        Assert.Equal(new Thickness(2), adorner.BorderThickness);
+        Assert.Equal(new CornerRadius(16), adorner.CornerRadius);
+    });
+
+    private static string? AutomationName(Control control) => Avalonia.Automation.AutomationProperties.GetName(control);
+
+    [Fact]
     public Task Every_direct_way_to_a_form_opens_it_over_the_window_with_its_template() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-new-item-sheet-");

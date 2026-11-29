@@ -1,0 +1,65 @@
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using Keypaste.App.Navigation;
+using Keypaste.App.Tests.Rendering;
+using Keypaste.App.ViewModels;
+using Xunit;
+
+namespace Keypaste.App.Tests.Views;
+
+/// <summary>Return in a form's field presses the form's primary action, as it does in every Mac and Windows form.</summary>
+public sealed class ReturnPressesThePrimaryTests
+{
+    [Fact]
+    public Task Return_in_change_access_reviews_the_change_and_Escape_closes_it() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-return-access-");
+        var current = shell.OpenField("CurrentPassword");
+        var access = Assert.IsType<SettingsViewModel>(shell.Shell.Content).Access;
+        WindowInput.Click(shell.Window, current);
+        WindowInput.Type(shell.Window, RenderedShell.Master);
+        WindowInput.Click(shell.Window, shell.Named<Keypaste.App.Controls.MaskedInput>("AccessNewPassword"));
+        WindowInput.Type(shell.Window, "a new master password");
+        WindowInput.Click(shell.Window, shell.Named<Keypaste.App.Controls.MaskedInput>("AccessConfirmPassword"));
+        WindowInput.Type(shell.Window, "a new master password");
+
+        Press(shell, PhysicalKey.Enter);
+
+        Assert.True(access.IsConfirming);
+        access.CancelCommand.Execute(null);
+        RenderedShell.Drain();
+        WindowInput.Click(shell.Window, current);
+
+        Press(shell, PhysicalKey.Escape);
+
+        Assert.False(access.IsFormOpen);
+    });
+
+    [Fact]
+    public Task Return_in_an_items_tag_box_adds_the_tag() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-return-tag-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        RenderedShell.Drain();
+        shell.Named<ToggleButton>("AddTagToggle").IsChecked = true;
+        RenderedShell.Drain();
+        shell.Named<AutoCompleteBox>("NewTag").GetVisualDescendants().OfType<TextBox>().First().Focus(NavigationMethod.Tab);
+        RenderedShell.Drain();
+        WindowInput.Type(shell.Window, "work");
+
+        Press(shell, PhysicalKey.Enter);
+
+        Assert.Contains("work", entries.Detail!.Tags.Select(chip => chip.Tag));
+    });
+
+    private static void Press(RenderedShell shell, PhysicalKey key)
+    {
+        shell.Window.KeyPressQwerty(key, RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(key, RawInputModifiers.None);
+        RenderedShell.Drain();
+    }
+}

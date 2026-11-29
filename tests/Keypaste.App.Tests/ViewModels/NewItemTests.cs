@@ -20,12 +20,14 @@ public sealed class NewItemTests : IDisposable
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-new-item-tests-").FullName;
     private readonly string _vaultPath;
     private readonly AppVaultSession _session = new(new ManualClock(AppClock.Start));
-    private readonly ClipboardCountdown _countdown = new(new FakeClipboard(), new ManualClock(AppClock.Start));
+    private readonly FakeClipboard _clipboard = new();
+    private readonly ClipboardCountdown _countdown;
     private readonly EntriesViewModel _entries;
 
     public NewItemTests()
     {
         _vaultPath = Path.Combine(_directory, "vault.kdbx");
+        _countdown = new ClipboardCountdown(_clipboard, new ManualClock(AppClock.Start));
 
         using (var vault = ClaimedVault.Create(_vaultPath, _master))
         {
@@ -139,6 +141,71 @@ public sealed class NewItemTests : IDisposable
         Assert.Equal(host, item.Read(NewItemViewModel.HostField));
         Assert.Equal(("admin", "box-pw", string.Empty), (item.Entry.Username, item.Entry.Password, item.Entry.Url));
         Assert.Equal(0, item.Revisions);
+    }
+
+    [Fact]
+    public async Task A_pasted_connection_string_fills_a_database_and_is_kept_protected()
+    {
+        const string pasted = "postgres://app:s3cret@db.example.com:5432/billing?sslmode=require";
+        var form = NewItemForm.Open(_entries, "billing db", ItemTemplate.Database);
+        Assert.True(form.ShowsConnectionString);
+        Assert.Equal([NewItemViewModel.PortField, NewItemViewModel.DatabaseField], form.PresetCustomFields.Select(field => field.Name));
+
+        _clipboard.Plant(pasted);
+        await form.ConnectionString.Paste();
+
+        Assert.Null(form.ConnectionStringNote);
+        Assert.Equal(("db.example.com", "app"), (form.Host, form.Username));
+        Assert.False(form.GeneratePassword);
+        Assert.Equal(
+            [(NewItemViewModel.PortField, "5432"), (NewItemViewModel.DatabaseField, "billing"), (NewItemViewModel.OptionsField, "sslmode=require")],
+            form.PresetCustomFields.Select(field => (field.Name, field.Value)));
+        _entries.ConfirmAddCommand.Press();
+
+        var item = Reopened(new EntryName(string.Empty, "billing db"));
+        Assert.Equal(("app", "s3cret"), (item.Entry.Username, item.Entry.Password));
+        Assert.Equal("db.example.com", item.Read(NewItemViewModel.HostField));
+        Assert.Equal("5432", item.Read(NewItemViewModel.PortField));
+        Assert.Equal("billing", item.Read(NewItemViewModel.DatabaseField));
+        Assert.Equal("sslmode=require", item.Read(NewItemViewModel.OptionsField));
+        Assert.Equal(pasted, item.Read(NewItemViewModel.ConnectionStringField));
+        Assert.Contains(new EntryField(NewItemViewModel.ConnectionStringField, true, false), item.Fields);
+        Assert.Contains(new EntryField(NewItemViewModel.OptionsField, false, false), item.Fields);
+    }
+
+    [Fact]
+    public async Task A_connection_string_keypaste_cannot_read_fills_nothing_says_so_and_is_kept()
+    {
+        const string pasted = "not a connection string at all";
+        var form = NewItemForm.Open(_entries, "odd db", ItemTemplate.Database);
+
+        _clipboard.Plant(pasted);
+        await form.ConnectionString.Paste();
+
+        Assert.Equal(Resources.Strings.ConnectionStringNotRead, form.ConnectionStringNote);
+        Assert.DoesNotContain(pasted, form.ConnectionStringNote, StringComparison.Ordinal);
+        Assert.Equal((string.Empty, string.Empty), (form.Host, form.Username));
+        Assert.True(form.GeneratePassword);
+        _entries.ConfirmAddCommand.Press();
+
+        Assert.Equal(pasted, Reopened(new EntryName(string.Empty, "odd db")).Read(NewItemViewModel.ConnectionStringField));
+    }
+
+    [Fact]
+    public async Task A_pasted_connection_string_brings_back_the_rows_it_fills()
+    {
+        var form = NewItemForm.Open(_entries, "cache", ItemTemplate.Database);
+        form.RemoveHostCommand.Execute(null);
+        form.RemoveFieldCommand.Execute(NewItemField.Username);
+        form.PresetCustomFields[0].RemoveCommand.Execute(null);
+
+        _clipboard.Plant("Server=tcp:sql.example.com,1433;Database=orders;User Id=sa;Password=pw;Encrypt=True");
+        await form.ConnectionString.Paste();
+
+        Assert.True(form.ShowsHost && form.ShowsUsername && form.ShowsPassword);
+        Assert.Equal(("sql.example.com", "sa"), (form.Host, form.Username));
+        Assert.Contains((NewItemViewModel.PortField, "1433"), form.PresetCustomFields.Select(field => (field.Name, field.Value)));
+        Assert.Contains((NewItemViewModel.OptionsField, "Encrypt=True"), form.PresetCustomFields.Select(field => (field.Name, field.Value)));
     }
 
     [Fact]
@@ -333,6 +400,7 @@ public sealed class NewItemTests : IDisposable
             nameof(NewItemViewModel.ShowsOneTimeCode),
             nameof(NewItemViewModel.ShowsHost),
             nameof(NewItemViewModel.ShowsKey),
+            nameof(NewItemViewModel.ShowsConnectionString),
             nameof(NewItemViewModel.ShowsNotes),
             nameof(NewItemViewModel.ShowsTags),
             nameof(NewItemViewModel.FillsInBrowser),
