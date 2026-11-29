@@ -34,7 +34,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 | Agent settings | T-3, T-15, T-36, T-41 |
 | The vault's contents and its newest state | T-26, T-29, T-43, T-54, T-57 |
 | Logins released to a browser, and browser pairings | T-48 to T-50, T-58 to T-60 |
-| Scoped tokens, share links and launch passes | T-32 to T-34, T-42 |
+| Scoped tokens, share links, launch passes and the keypaste account | T-32 to T-34, T-42, T-62 |
 | That a download is its tagged source | T-9, T-21 |
 
 ## Adversaries
@@ -44,7 +44,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 | The model, and the agent it drives | Compose requests from attacker-written context, write a request's reason, use every tool its bridge offers, and with a shell run `keypaste` itself | T-2, T-4, T-8, T-11, T-35, T-41, T-54 to T-57 |
 | Anyone who can write the vault | Plant titles, fields, tags and values through a shared, synced or KeePassXC-edited copy | T-1, T-13, T-43 |
 | An impersonating MCP client | Start the bridge under any name or label | T-3, T-14, T-36 |
-| A same-user process | Everything in assumption 1 | T-14, T-15, T-30, T-34, T-42, T-48, T-50 |
+| A same-user process | Everything in assumption 1 | T-14, T-15, T-30, T-34, T-42, T-48, T-50, T-62 |
 | Another local user | Bind or pre-create the approver's pipe | T-10, T-29 |
 | Someone holding a copy of the vault | Guess its password offline | T-20, T-27, T-37 |
 | Someone at or watching the screen | Walk up, look, record, read notifications | T-23, T-25, T-51 |
@@ -530,7 +530,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Mitigation.** `keypaste share` and the app encrypt on this machine and upload only ciphertext, with the key in the link's fragment. Links have a view limit and expiry, can be revoked, and can require a separately sent passphrase.
 
-**Limit.** Anyone holding the link opens it until it runs out, and can test passphrase guesses offline, so only a generated passphrase (`keypaste generate --words 6`) protects an intercepted link. End-to-end encryption holds only while share.keypaste.com, or the `--endpoint` host, serves an honest viewer.
+**Limit.** Anyone holding the link opens it until it runs out, and can test passphrase guesses offline, so only a generated passphrase (`keypaste generate --words 6`) protects an intercepted link. A link made on keypaste.com names its keypaste account to the service until the link is deleted. End-to-end encryption holds only while share.keypaste.com, or the `--endpoint` host, serves an honest viewer.
 
 **Status.** Unreleased.
 
@@ -564,13 +564,23 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Status.** Unreleased; an unsigned bundle's launcher runs only once its quarantine is cleared.
 
+### T-62 — A share token is a bearer for making links
+
+**Threat.** Anyone who copies the keypaste account's token from `~/.keypaste/account.json`, or gets the person to confirm a sign-in they did not start, makes share links as that account: they can use up its quota, or put on keypaste.com what the account is then blamed for.
+
+**Mitigation.** The token only makes share links and manages its account; it reads no vault, carries no key, and is sent to api.keypaste.com alone. The file is owner-only, the service keeps only its SHA-256, it is deleted after 180 days unused, and Sign out of every computer or `keypaste account logout --everywhere` revokes every copy. A sign-in link works once, within 15 minutes, for the computer that asked, and its page shows a 4-digit code to match against the one that computer shows. An account makes at most 50 links a day.
+
+**Limit.** A same-user process can read the token (assumption 1). The code protects only a person who compares it, so someone who starts a sign-in to the person's address and gets them to confirm it is signed in as them.
+
+**Status.** Unreleased.
+
 ## Install, setup and release
 
 ### T-9 — Exfiltration and telemetry
 
 **Threat.** Values, names or the audit log leave the machine through keypaste, its dependencies or a crash report (security laws 3 and 5).
 
-**Mitigation.** The audit log stays local, and the bridge speaks only over standard input and output and a local pipe. The build keeps keypaste's code off the network outside `keypaste share`, and packages are pinned by content hash. Only the desktop sends crash reports, once the person says yes, holding only code identifiers, the version and the system, shown exactly as sent.
+**Mitigation.** The audit log stays local, and the bridge speaks only over standard input and output and a local pipe. The build keeps keypaste's code off the network outside share links and the keypaste account that makes them, and packages are pinned by content hash. Only the desktop sends crash reports, once the person says yes, holding only code identifiers, the version and the system, shown exactly as sent.
 
 **Limit.** Any package in the process could use the network, bounded only by its pin. A report shows api.keypaste.com the sender's IP address, and the first-launch screen asks for reports as a separate choice, off by default, and has not been checked against EU consent law.
 

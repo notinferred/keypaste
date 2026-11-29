@@ -173,7 +173,7 @@ Anyone with the file and master password can read all of it, with no per-person 
 
 ### Does it work offline?
 
-Yes. Only sharing goes online ([SECURITY](../SECURITY.md#plaintext-and-file-limits)).
+Yes. Only share links, and the keypaste account that makes them, go online ([SECURITY](../SECURITY.md#plaintext-and-file-limits)).
 
 ### What does KeePassXC see?
 

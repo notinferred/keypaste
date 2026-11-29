@@ -6,7 +6,7 @@ Dan I Ochoa Barrios, an individual doing business as keypaste ("keypaste", "we",
 
 ## What we never receive
 
-Your vault, your master password, your key file, the secrets, notes and names inside your vault, your activity log, and which apps and agents you allow. keypaste keeps your vault in a file where you choose and never sends it to us. The command line and the MCP bridge send us nothing. The browser extension talks only to the keypaste app on your own computer.
+Your vault, your master password, your key file, the secrets, notes and names inside your vault, your activity log, and which apps and agents you allow. keypaste keeps your vault in a file where you choose and never sends it to us. The command line sends us only the share links you make and your keypaste account's sign-ins, and the MCP bridge sends us nothing. The browser extension talks only to the keypaste app on your own computer.
 
 ## Crash reports
 
@@ -20,11 +20,17 @@ A report waits on your computer until it can be sent, and you can see it under S
 
 ## Share links
 
-`keypaste share` encrypts a value on your computer before uploading it. Our services store only the encrypted value, which they can't open because the key stays in the link, along with how many views are left, when the link expires, and a fingerprint of the code that cancels it. A link opens 1 to 10 times within 5 minutes to 7 days. It is deleted after its last view, within about 30 minutes after it expires, or when you cancel it.
+`keypaste share` encrypts a value on your computer before uploading it. Our services store only the encrypted value, which they can't open because the key stays in the link, along with how many views are left, when the link expires, and a fingerprint of the code that cancels it. A link opens 1 to 10 times within 5 minutes to 7 days. It is deleted after its last view, within about 30 minutes after it expires, or when you cancel it. Making a link on keypaste.com needs a keypaste account.
 
-## The launch list
+## Your keypaste account
 
-If you sign up on keypaste.com to hear about keypaste, we store your email address and when you signed up, and nothing else. We use it only to tell you about keypaste. To be removed, email contact@keypaste.com from that address and we will delete it.
+You sign in to a free keypaste account with your email address and a link we email you. The account holds your email address, when you made it, a fingerprint of each computer's sign-in token with when it was made and last used, and which of your live share links it made. It holds nothing from your vault.
+
+A token is deleted after 180 days unused. A sign-in request, and our count of the sign-in emails sent to an address, are deleted within a day. We keep the account until you delete it, in the app under Settings › Account, with `keypaste account delete`, or by emailing contact@keypaste.com from its address. Deleting it deletes its tokens and its live share links.
+
+## The keypaste Cloud waitlist
+
+If you join the keypaste Cloud waitlist on keypaste.com, we email you a link to confirm. We store your email address and when you signed up and confirmed, and use it only to tell you about keypaste Cloud and keypaste. An address not confirmed within 30 days of our email is deleted. To be removed, email contact@keypaste.com from that address and we will delete it.
 
 ## The website
 
@@ -36,14 +42,14 @@ Every request to our services and website reaches Cloudflare, which sees your IP
 
 ## Who processes data for us
 
-- **Cloudflare**, Inc. runs our services and website, stores crash reports and counts visits.
-- **PlanetScale**, Inc. stores share links and the launch list, in the United States (AWS us-east-1).
+- **Cloudflare**, Inc. runs our services and website, sends our email through Cloudflare Email Service, stores crash reports and counts visits.
+- **PlanetScale**, Inc. stores share links, keypaste accounts and the waitlist, in the United States (AWS us-east-1).
 
 We don't sell or share personal information, and we don't use it for advertising. We disclose information only to these processors or when the law requires it.
 
 ## Your choices and rights
 
-You can turn crash reports off at any time, cancel a share link you made, and ask us to delete your email address. Depending on where you live, such as California, the European Union or the United Kingdom, you may have the right to know what personal information we hold about you, to have it corrected or deleted, and to complain to a data protection authority. Email contact@keypaste.com and we will answer within 30 days. We hold almost nothing that identifies you: at most your email address, if you signed up.
+You can turn crash reports off at any time, cancel a share link you made, delete your keypaste account, and ask us to delete your email address. Depending on where you live, such as California, the European Union or the United Kingdom, you may have the right to know what personal information we hold about you, to have it corrected or deleted, and to complain to a data protection authority. Email contact@keypaste.com and we will answer within 30 days. We hold almost nothing that identifies you: at most your email address, if you made a keypaste account or joined the waitlist.
 
 Our services are in the United States, so information you send them is processed there.
 

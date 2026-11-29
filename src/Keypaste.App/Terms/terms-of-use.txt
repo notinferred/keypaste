@@ -2,9 +2,9 @@
 // starting ## is a heading, and every other line is a paragraph. The version is the date on the second shown line, and a
 // new date shows that screen once more and stops crash reports until it is agreed to, unless they are switched off.
 keypaste terms of use
-Version 2026-11-19
+Version 2026-11-28
 ## Who we are and what these terms cover
-keypaste is a password manager for KeePass files. Dan I Ochoa Barrios, an individual doing business as keypaste ("keypaste", "we", "us"), publishes it. These terms are an agreement between you and us. They cover your use of the keypaste app, its command line, MCP bridge and browser extension, the services we run at api.keypaste.com and share.keypaste.com (share links and crash reports), and the website keypaste.com. By continuing past the app's first screen or by using our services, you agree to these terms. If you don't agree, don't use them.
+keypaste is a password manager for KeePass files. Dan I Ochoa Barrios, an individual doing business as keypaste ("keypaste", "we", "us"), publishes it. These terms are an agreement between you and us. They cover your use of the keypaste app, its command line, MCP bridge and browser extension, the services we run at api.keypaste.com and share.keypaste.com (share links, keypaste accounts and crash reports), and the website keypaste.com. By continuing past the app's first screen or by using our services, you agree to these terms. If you don't agree, don't use them.
 ## The software and its licence
 keypaste is free software under the GNU Affero General Public License, version 3 (AGPL-3.0). The licence lets you run, study, change and share it, and nothing here limits the rights the licence gives you. Where these terms and the licence differ about the software, the licence applies. These terms add to the licence only for our services, the keypaste name, and matters the licence leaves open.
 ## Your vault and your responsibility
@@ -23,6 +23,8 @@ We may delete content, refuse requests, or suspend or end anyone's access to our
 Crash reports are off unless you turn them on, with Send crash reports on the first screen or in Settings. While they're on, the desktop app sends a report when it stops working or hits an error it didn't expect, with no further question. A report holds no data from your vault and no identifier for you. Turning reports off stops them and deletes reports waiting to be sent. Our privacy policy at keypaste.com/privacy lists what a report holds and how long we keep it.
 ## Share links
 keypaste share encrypts a value on your computer before uploading it, so our services store only an encrypted value they can't open. Anyone who has a link can open it, so send links privately and use a passphrase for anything sensitive. A link expires and is deleted as our privacy policy describes. We may switch sharing off at any time, and a live link can't be opened while it's off. We can't see what a link contains, but we may delete a link that is reported to us.
+## Your keypaste account
+Making a share link on keypaste.com needs a free keypaste account, which you sign in to with your email address. An account is for one person: don't share it, and don't make more than one. You are responsible for the links made with it. You can delete it at any time, in the app, with keypaste account delete, or by emailing contact@keypaste.com from its address, and its links then stop opening. We may suspend or delete an account under Acceptable use. Our privacy policy says what an account holds.
 ## The keypaste name
 "keypaste" and the keypaste logo are the name and logo we go by, and they belong to Dan I Ochoa Barrios whether or not they are registered. The AGPL-3.0 covers keypaste's code, not its name or logo (AGPL-3.0 §7(e)).
 You may mention keypaste truthfully, for example to say your work is compatible with it or to review it. Otherwise you may not use the name or logo, or anything confusingly similar, for any product, service, company, domain name or account, including a changed copy of keypaste, and you may not suggest that we made or endorse anything we didn't.
