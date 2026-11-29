@@ -10,9 +10,10 @@
       Border.group           a group's surface, a step off the window with no line round it and radius 10, filling its column and holding a
                              ctl:GroupedRows of rows with hairlines between them; each row insets itself 14
       Border.group.padded    the same surface round content that is not rows, a notice or a form, inset 14 by 12
-      ctl:FieldRow           a row: label, value, quiet actions; add stacked to put the label above, adaptive to put it above only while the row is narrow, mono-label for a machine name,
-                             no-label for content that names itself; ActionsFirst for label, actions, then the value at the row's end;
+      ctl:FieldRow           a row: label, value, quiet actions; add stacked to put the label above, adaptive to put it above only while the row is narrow, mono-label for a machine name, continues for a row that goes on from the one above,
+                             ActionsFirst for label, actions, then the value at the row's end;
                              ctl:FieldRow.LabelWidth on an ancestor gives its rows one label column that dragging resizes
+      StackPanel.edit-actions  an Edit row's actions before its input, in a column the form shares under Grid.IsSharedSizeScope so its inputs line up
       ctl:PressToCopy        a value that copies when pressed, on Button
   -->
 
@@ -86,6 +87,10 @@
   <Style Selector="ctl|FieldRow:follows /template/ Border#Rule">
     <Setter Property="IsVisible" Value="True" />
   </Style>
+  <!-- A row that goes on from the one above, as an edited field's value does from its name, keeps no hairline between them. -->
+  <Style Selector="ctl|FieldRow.continues /template/ Border#Rule">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
   <Style Selector="ctl|FieldRow:no-value /template/ TextBlock#Label">
     <Setter Property="Grid.ColumnSpan" Value="2" />
   </Style>
@@ -107,13 +112,11 @@
     <Setter Property="Grid.ColumnSpan" Value="3" />
     <Setter Property="HorizontalAlignment" Value="Right" />
   </Style>
-  <!-- A row whose content names itself, as an edited custom field's name box does, gives the content the label's column. -->
-  <Style Selector="ctl|FieldRow.no-label /template/ TextBlock#Label">
-    <Setter Property="IsVisible" Value="False" />
-  </Style>
-  <Style Selector="ctl|FieldRow.no-label /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Grid.Column" Value="0" />
-    <Setter Property="Grid.ColumnSpan" Value="2" />
+  <!-- An Edit row's actions, before its input in a column every row of the form shares, so the inputs line up whatever actions each has. -->
+  <Style Selector="StackPanel.edit-actions">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="8" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="ctl|FieldRow.mono-label /template/ TextBlock#Label">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />

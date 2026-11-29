@@ -1,8 +1,11 @@
 using System.Buffers.Text;
 using System.Security.Cryptography;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Controls.Presenters;
 using Avalonia.VisualTree;
+using Keypaste.App.Controls;
 using Keypaste.App.Session;
 using Keypaste.App.Tests.Rendering;
 using Keypaste.App.ViewModels;
@@ -363,6 +366,55 @@ public sealed class ShareLinkJourneyTests : IDisposable
         Press(window, Visible<Button>(window, "OpenReceived"));
         await Until(() => Shows(window, "ReceiveOpensOnce"));
         Assert.Empty(_server.Opened);
+        window.Close();
+    });
+
+    /// <summary>A received field reads as an item's does: label, its Reveal, then the value at the row's end, mirrored right to left.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_received_fields_label_comes_first_then_its_reveal_then_its_value_at_the_rows_end(bool rightToLeft) => HeadlessSession.On(async () =>
+    {
+        using var mirrored = rightToLeft ? PseudoLocale.RightToLeft() : null;
+        var (shell, window) = Open();
+        using var _ = shell;
+        await OpenReadyAsync(shell, window, Plant(_sam));
+
+        // Both corners, since a mirrored control's own origin is its right edge.
+        Rect At(Visual control)
+        {
+            var origin = control.TranslatePoint(default, window)!.Value;
+            var corner = control.TranslatePoint(new Point(control.Bounds.Width, control.Bounds.Height), window)!.Value;
+            return new Rect(new Point(Math.Min(origin.X, corner.X), Math.Min(origin.Y, corner.Y)), new Point(Math.Max(origin.X, corner.X), Math.Max(origin.Y, corner.Y)));
+        }
+
+        var rows = Visible<ItemsControl>(window, "ReceivedFields").GetVisualDescendants().OfType<FieldRow>().ToList();
+        Assert.Equal(3, rows.Count);
+
+        foreach (var row in rows)
+        {
+            var label = At(row.GetVisualDescendants().OfType<TextBlock>().First(block => block.Name == "Label"));
+            var value = At(row.GetVisualDescendants().OfType<PressToCopy>().Single());
+            var columns = At(row.GetVisualDescendants().OfType<Grid>().First(grid => grid.Name == "Columns"));
+            var actions = row.GetVisualDescendants().OfType<ContentPresenter>().Single(presenter => presenter.Name == "Actions")
+                .GetVisualDescendants().OfType<RevealButton>().Where(reveal => reveal.IsEffectivelyVisible).Select(At).ToList();
+
+            // Reading order runs from the label: rightward, or leftward under right to left.
+            double Ahead(Rect rect) => rightToLeft ? -rect.Right : rect.Left;
+            double Behind(Rect rect) => rightToLeft ? -rect.Left : rect.Right;
+            var after = Behind(label);
+
+            foreach (var action in actions)
+            {
+                Assert.True(after <= Ahead(action) + 0.5, $"{row.Label}'s Reveal at {action} starts before its label ends");
+                after = Behind(action);
+            }
+
+            Assert.True(after <= Ahead(value) + 0.5, $"{row.Label}'s value at {value} starts before its label and Reveal end");
+            Assert.Equal(rightToLeft ? columns.Left : columns.Right, rightToLeft ? value.Left : value.Right, 0.5);
+        }
+
+        Assert.Equal([false, true, true], rows.Select(row => row.GetVisualDescendants().OfType<RevealButton>().Any(reveal => reveal.IsEffectivelyVisible)));
         window.Close();
     });
 

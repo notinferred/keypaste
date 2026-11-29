@@ -339,7 +339,7 @@ public sealed class EditWholeItemTests
 
     private static T RowControl<T>(RenderedShell shell, string field, string control)
         where T : Control =>
-        FieldName(shell, field).GetVisualAncestors().OfType<Grid>().First().GetVisualDescendants().OfType<T>().Single(found => found.Name == control);
+        FieldName(shell, field).GetVisualAncestors().OfType<StackPanel>().First(panel => panel.Name == "EditedField").GetVisualDescendants().OfType<T>().Single(found => found.Name == control);
 
     private static void TypeInto(RenderedShell shell, MaskedInput input, string text)
     {

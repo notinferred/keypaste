@@ -9,6 +9,7 @@ using Keypaste.App.Controls;
 using Keypaste.App.Navigation;
 using Keypaste.App.Tests.Rendering;
 using Keypaste.App.ViewModels;
+using Keypaste.App.Views;
 using Keypaste.Core;
 using Xunit;
 
@@ -224,12 +225,48 @@ public sealed class ItemFieldLayoutTests
 
         Before(shell.Named<Button>("ReplacementPasswordGenerate"), shell.Named<MaskedInput>("ReplacementPassword"));
 
-        var token = shell.Window.GetVisualDescendants().OfType<Grid>()
-            .First(grid => grid.DataContext is EditedFieldRow { OpenedName: "API_TOKEN" } && grid.Children.OfType<TextBox>().Any());
+        var token = shell.Window.GetVisualDescendants().OfType<StackPanel>()
+            .First(panel => panel.Name == "EditedField" && panel.DataContext is EditedFieldRow { OpenedName: "API_TOKEN" });
         Control In(string name) => token.GetVisualDescendants().OfType<Control>().Single(control => control.Name == name);
         Assert.True(At(shell, In("EditedFieldProtected")).Right <= At(shell, In("EditedFieldRemove")).Left);
         Before(In("EditedFieldRemove"), In("EditedFieldName"));
         Before(In("EditedFieldGenerate"), In("EditedFieldValue"));
         Assert.Equal(At(shell, In("EditedFieldName")).Left, At(shell, In("EditedFieldValue")).Left, 0.5);
+    });
+
+    public static TheoryData<bool, int, double> EditSizes => new()
+    {
+        { false, 100, 1000 },
+        { true, 100, 1000 },
+        { false, 200, 1440 },
+        { false, 100, 720 },
+        { true, 200, 1440 },
+    };
+
+    /// <summary>Every Edit row keeps the same room for its actions, whether it has none, one or two, so its inputs line up.</summary>
+    [Theory]
+    [MemberData(nameof(EditSizes))]
+    public Task Every_Edit_input_starts_at_the_same_edge(bool rightToLeft, int percent, double width) => HeadlessSession.On(() =>
+    {
+        InterfaceZoom.Set(percent);
+        using var mirrored = rightToLeft ? PseudoLocale.RightToLeft() : null;
+        var (shell, entries) = OnGithub();
+        using var _ = shell;
+        shell.Window.Width = width;
+        entries.Detail!.EditCommand.Press();
+        RenderedShell.Drain();
+
+        var edit = (Visual)shell.Named<Border>("ItemEdit").GetVisualParent()!;
+        var inputs = edit.GetVisualDescendants().OfType<Control>()
+            .Where(control => control is TextBox or MaskedInput or AutoCompleteBox && control.IsEffectivelyVisible)
+            .Where(control => !control.GetVisualAncestors().Any(ancestor => ancestor is TextBox or MaskedInput or AutoCompleteBox))
+            .ToList();
+        Assert.True(inputs.Count >= 8, $"found only {inputs.Count} inputs in Edit");
+
+        double Start(Control input) => rightToLeft ? At(shell, input).Right : At(shell, input).Left;
+        var first = Start(inputs[0]);
+        Assert.All(inputs, input => Assert.True(
+            Math.Abs(Start(input) - first) <= 0.5,
+            $"{AutomationProperties.GetName(input) ?? input.Name} starts at {Start(input)}, not at {first} as {AutomationProperties.GetName(inputs[0])} does"));
     });
 }

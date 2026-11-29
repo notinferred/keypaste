@@ -152,7 +152,7 @@ keypaste's online services, keypaste accounts, share links on keypaste.com and c
 
 ### Copy and select values
 
-An item's username and website are text you can select: a click copies the whole value, a drag or double-click selects part of it, and Copy copies the selection through the clipboard that clears itself. Passwords and other protected values are never selectable; press one to copy it. Each field's row reads its label, then its actions, such as Reveal, Open website, ⋯ and a protected field's shield, then its value at the row's end, and Tab meets them in that order. A custom field's Reveal and ⋯ show when you point at or tab to its row, and its shield always shows. Edit keeps the order: each box's Generate, shield and bin come before it.
+An item's username and website are text you can select: a click copies the whole value, a drag or double-click selects part of it, and Copy copies the selection through the clipboard that clears itself. Passwords and other protected values are never selectable; press one to copy it. Each field's row reads its label, then its actions, such as Reveal, Open website, ⋯ and a protected field's shield, then its value at the row's end, and Tab meets them in that order. A custom field's Reveal and ⋯ show when you point at or tab to its row, and its shield always shows. Edit keeps the order: each box's Generate, shield and bin come before it, and every box starts at the same place. A shared link's fields, once opened, read the same way.
 
 ### Import from another app
 

@@ -58,7 +58,7 @@ internal static class LabelledFields
     }
 
     // A row of grouped rows, or a pop-up row such as Save in, puts its label before its field on the same line: left of it, or right of it under right to left.
-    // An item's row may put the field's own buttons between them, as it reads label, actions, field.
+    // An item's row may put the field's own buttons between them, as it reads label, actions, field, and an Edit row the room it keeps for them.
     private static bool IsBeside(TextBlock label, Control field, Rect fieldBounds, TopLevel window)
     {
         if (label.TransformToVisual(window) is not { } placed)
@@ -72,9 +72,13 @@ internal static class LabelledFields
         var sameRow = row is not null && ReferenceEquals(row, field.FindAncestorOfType<FieldRow>());
         var sameLine = bounds.Top < fieldBounds.Bottom && fieldBounds.Top < bounds.Bottom;
         var buttons = sameRow
-            ? row!.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible && button.TransformToVisual(window) is not null)
-                .Select(button => new Rect(button.Bounds.Size).TransformToAABB(button.TransformToVisual(window)!.Value))
-                .Where(button => button.Top < fieldBounds.Bottom && fieldBounds.Top < button.Bottom).ToList()
+            ? row!.GetVisualDescendants().OfType<Control>()
+                .Where(control => control is Button || control.Classes.Contains("edit-actions"))
+                .Where(control => control.IsEffectivelyVisible && control.TransformToVisual(window) is not null)
+                .Select(control => (Control: control, Bounds: new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(window)!.Value)))
+                // A button counts on the field's line; an Edit row's action room is a column of the whole row, so it counts on any line of it.
+                .Where(step => step.Control is not Button || (step.Bounds.Top < fieldBounds.Bottom && fieldBounds.Top < step.Bounds.Bottom))
+                .Select(step => step.Bounds).ToList()
             : [];
 
         return (Reaches(bounds.Right, fieldBounds.Left, buttons, zoom, leftToRight: true) || Reaches(bounds.Left, fieldBounds.Right, buttons, zoom, leftToRight: false))

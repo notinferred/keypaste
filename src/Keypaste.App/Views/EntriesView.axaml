@@ -1108,7 +1108,7 @@
                   </StackPanel>
 
                   <!-- Edit in place: the whole item as inputs, behind the header's one Save. Return saves unless the field takes lines; Escape, as Cancel, asks about a draft. -->
-                  <StackPanel Spacing="16" IsVisible="{Binding IsEditing}" ctl:FormKeys.Confirm="{Binding SaveCommand}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
+                  <StackPanel Spacing="16" IsVisible="{Binding IsEditing}" Grid.IsSharedSizeScope="True" ctl:FormKeys.Confirm="{Binding SaveCommand}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
                   <!-- What the edit reaches beyond the item, read under the header's Save before Save again writes it: a project a tag change moves it in or out of, and what a field's new name breaks. -->
                   <Border x:Name="SaveLines" Classes="note" IsVisible="{Binding IsConfirmingSave}" ctl:ShowInView.OnShow="True">
                     <ItemsControl ItemsSource="{Binding SaveLines}">
@@ -1119,58 +1119,89 @@
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
                   </Border>
-                  <!-- Shown with the edit, so the caret starts in its first field and the header's Save stays in view. -->
+                  <!-- Shown with the edit, so the caret starts in its first field and the header's Save stays in view.
+                       As the item reads, each row's actions come after its label and before its input; every row keeps the widest row's room for them, so all the inputs line up. -->
                   <Border Classes="group" x:Name="ItemEdit" IsVisible="{Binding IsEditing}" ctl:ShowInView.OnShow="True">
                     <ctl:GroupedRows>
                     <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.Title}">
-                      <StackPanel Spacing="4">
-                        <TextBox x:Name="DraftTitle" Text="{Binding DraftTitle}" AutomationProperties.Name="{x:Static res:Strings.Title}" />
+                      <Grid ColumnSpacing="8" RowSpacing="4" RowDefinitions="Auto,Auto,Auto">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="Auto" SharedSizeGroup="EditActions" />
+                          <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Classes="edit-actions" />
+                        <TextBox x:Name="DraftTitle" Grid.Column="1" Text="{Binding DraftTitle}" AutomationProperties.Name="{x:Static res:Strings.Title}" />
                         <TextBlock x:Name="TitleProblem"
+                                   Grid.Row="1"
+                                   Grid.Column="1"
                                    Classes="caption danger"
                                    TextWrapping="Wrap"
                                    IsVisible="{Binding HasTitleProblem}"
                                    ctl:Announcer.Says="{Binding TitleProblem}" Text="{Binding TitleProblem}" />
-                        <TextBlock x:Name="RenameAgentNote" Classes="caption" TextWrapping="Wrap" Text="{Binding RenameAgentNote}" IsVisible="{Binding RenameAgentNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                      </StackPanel>
+                        <TextBlock x:Name="RenameAgentNote" Grid.Row="2" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{Binding RenameAgentNote}" IsVisible="{Binding RenameAgentNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      </Grid>
                     </ctl:FieldRow>
                     <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.Username}">
-                      <ctl:UsernameBox x:Name="DraftUsername"
-                                       Text="{Binding DraftUsername, Mode=TwoWay}"
-                                       ItemsSource="{Binding UsedUsernames}"
-                                       ItemFilter="{Binding UsernameFilter}"
-                                       Suggestions="{Binding SuggestedUsernames}"
-                                       ctl:Announcer.Says="{Binding SuggestedUsernamesSpoken}"
-                                       AutomationProperties.Name="{x:Static res:Strings.Username}" />
+                      <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="Auto" SharedSizeGroup="EditActions" />
+                          <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Classes="edit-actions" />
+                        <ctl:UsernameBox x:Name="DraftUsername"
+                                         Grid.Column="1"
+                                         Text="{Binding DraftUsername, Mode=TwoWay}"
+                                         ItemsSource="{Binding UsedUsernames}"
+                                         ItemFilter="{Binding UsernameFilter}"
+                                         Suggestions="{Binding SuggestedUsernames}"
+                                         ctl:Announcer.Says="{Binding SuggestedUsernamesSpoken}"
+                                         AutomationProperties.Name="{x:Static res:Strings.Username}" />
+                      </Grid>
                     </ctl:FieldRow>
                     <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.Password}">
-                      <StackPanel Spacing="6">
-                        <!-- As the item reads: its action after the label, then the input. -->
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                      <Grid ColumnSpacing="8" RowSpacing="6" RowDefinitions="Auto,Auto">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="Auto" SharedSizeGroup="EditActions" />
+                          <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Classes="edit-actions">
                           <Button x:Name="ReplacementPasswordGenerate"
-                                  Grid.Column="0"
                                   Classes="icon ghost"
-                                  VerticalAlignment="Center"
                                   Command="{Binding OpenGeneratorCommand}"
                                   ToolTip.Tip="{x:Static res:Strings.GenerateAPassword}"
                                   AutomationProperties.Name="{x:Static res:Strings.GenerateAPassword}">
                             <ctl:KpIcon Icon="wand-2" Size="16" />
                           </Button>
-                          <ctl:MaskedInput x:Name="ReplacementPassword"
-                                           Grid.Column="1"
-                                           AllowsPaste="True"
-                                           Sink="{Binding NewPassword}"
-                                           PlaceholderText="{x:Static res:Strings.Unchanged}"
-                                           MaskedLength="{Binding NewPassword.MaskedLength}"
-                                           AutomationProperties.Name="{x:Static res:Strings.NewPassword}" />
-                        </Grid>
-                        <TextBlock Classes="caption" IsVisible="{Binding NewPassword.Note.Length}" Text="{Binding NewPassword.Note}" />
-                      </StackPanel>
+                        </StackPanel>
+                        <ctl:MaskedInput x:Name="ReplacementPassword"
+                                         Grid.Column="1"
+                                         AllowsPaste="True"
+                                         Sink="{Binding NewPassword}"
+                                         PlaceholderText="{x:Static res:Strings.Unchanged}"
+                                         MaskedLength="{Binding NewPassword.MaskedLength}"
+                                         AutomationProperties.Name="{x:Static res:Strings.NewPassword}" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Classes="caption" IsVisible="{Binding NewPassword.Note.Length}" Text="{Binding NewPassword.Note}" />
+                      </Grid>
                     </ctl:FieldRow>
                     <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.URL}">
-                      <TextBox Text="{Binding DraftUrl}" AutomationProperties.Name="{x:Static res:Strings.URL}" />
+                      <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="Auto" SharedSizeGroup="EditActions" />
+                          <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Classes="edit-actions" />
+                        <TextBox Grid.Column="1" Text="{Binding DraftUrl}" AutomationProperties.Name="{x:Static res:Strings.URL}" />
+                      </Grid>
                     </ctl:FieldRow>
                     <ctl:FieldRow Classes="adaptive top-label" Label="{x:Static res:Strings.Notes}">
-                      <TextBox x:Name="DraftNotes" Text="{Binding DraftNotes}" AutomationProperties.Name="{x:Static res:Strings.Notes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" VerticalContentAlignment="Top" />
+                      <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="Auto" SharedSizeGroup="EditActions" />
+                          <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Classes="edit-actions" />
+                        <TextBox x:Name="DraftNotes" Grid.Column="1" Text="{Binding DraftNotes}" AutomationProperties.Name="{x:Static res:Strings.Notes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" VerticalContentAlignment="Top" />
+                      </Grid>
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
                   </Border>
@@ -1185,15 +1216,16 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:EditedFieldRow">
-                            <ctl:FieldRow Classes="no-label">
-                              <StackPanel Spacing="4">
-                                <!-- The name over its value, each under its label and as wide as the row's rest, so a long name or value is never squeezed; as the item reads, each input's actions come before it. -->
-                                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="4">
-                                  <TextBlock Grid.ColumnSpan="2" Classes="label" Text="{x:Static res:Strings.FieldName}" />
-                                  <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <StackPanel x:Name="EditedField">
+                              <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.FieldName}">
+                                <Grid ColumnSpacing="8" RowSpacing="4" RowDefinitions="Auto,Auto">
+                                  <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="EditActions" />
+                                    <ColumnDefinition Width="*" />
+                                  </Grid.ColumnDefinitions>
+                                  <StackPanel Classes="edit-actions">
                                     <ToggleButton x:Name="EditedFieldProtected"
                                                   Classes="icon ghost"
-                                                  VerticalAlignment="Center"
                                                   IsEnabled="{Binding IsWritable}"
                                                   IsChecked="{Binding IsProtected}"
                                                   ToolTip.Tip="{x:Static res:Strings.ProtectThisField}"
@@ -1205,7 +1237,6 @@
                                     </ToggleButton>
                                     <Button x:Name="EditedFieldRemove"
                                             Classes="icon ghost"
-                                            VerticalAlignment="Center"
                                             Command="{Binding RemoveCommand}"
                                             ToolTip.Tip="{x:Static res:Strings.RemoveField}"
                                             AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.RemoveValue}}">
@@ -1213,24 +1244,35 @@
                                     </Button>
                                   </StackPanel>
                                   <TextBox x:Name="EditedFieldName"
-                                           Grid.Row="1"
                                            Grid.Column="1"
                                            Classes="mono"
                                            IsEnabled="{Binding IsWritable}"
                                            Text="{Binding Name}"
                                            AutomationProperties.Name="{x:Static res:Strings.FieldName}" />
-                                  <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Classes="label" Text="{x:Static res:Strings.FieldValue}" Margin="0,4,0,0" />
-                                  <Button x:Name="EditedFieldGenerate"
-                                          Grid.Row="3"
-                                          Classes="icon ghost"
-                                          VerticalAlignment="Center"
-                                          Command="{Binding GenerateCommand}"
-                                          ToolTip.Tip="{x:Static res:Strings.GenerateAValue}"
-                                          AutomationProperties.Name="{x:Static res:Strings.GenerateAValue}">
-                                    <ctl:KpIcon Icon="wand-2" Size="16" />
-                                  </Button>
+                                  <TextBlock Grid.Row="1"
+                                             Grid.Column="1"
+                                             Classes="caption danger"
+                                             TextWrapping="Wrap"
+                                             IsVisible="{Binding HasNameProblem}"
+                                             ctl:Announcer.Says="{Binding NameProblem}" Text="{Binding NameProblem}" />
+                                </Grid>
+                              </ctl:FieldRow>
+                              <ctl:FieldRow Classes="adaptive continues" Label="{x:Static res:Strings.FieldValue}">
+                                <Grid ColumnSpacing="8" RowSpacing="4" RowDefinitions="Auto,Auto">
+                                  <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="EditActions" />
+                                    <ColumnDefinition Width="*" />
+                                  </Grid.ColumnDefinitions>
+                                  <StackPanel Classes="edit-actions">
+                                    <Button x:Name="EditedFieldGenerate"
+                                            Classes="icon ghost"
+                                            Command="{Binding GenerateCommand}"
+                                            ToolTip.Tip="{x:Static res:Strings.GenerateAValue}"
+                                            AutomationProperties.Name="{x:Static res:Strings.GenerateAValue}">
+                                      <ctl:KpIcon Icon="wand-2" Size="16" />
+                                    </Button>
+                                  </StackPanel>
                                   <ctl:MaskedInput x:Name="EditedFieldValue"
-                                                   Grid.Row="3"
                                                    Grid.Column="1"
                                                    AllowsPaste="True"
                                                    IsEnabled="{Binding IsWritable}"
@@ -1238,14 +1280,10 @@
                                                    PlaceholderText="{Binding ValuePlaceholder}"
                                                    MaskedLength="{Binding Value.MaskedLength}"
                                                    AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
+                                  <TextBlock Grid.Row="1" Grid.Column="1" Classes="caption" IsVisible="{Binding Value.Note.Length}" Text="{Binding Value.Note}" />
                                 </Grid>
-                                <TextBlock Classes="caption danger"
-                                           TextWrapping="Wrap"
-                                           IsVisible="{Binding HasNameProblem}"
-                                           ctl:Announcer.Says="{Binding NameProblem}" Text="{Binding NameProblem}" />
-                                <TextBlock Classes="caption" IsVisible="{Binding Value.Note.Length}" Text="{Binding Value.Note}" />
-                              </StackPanel>
-                            </ctl:FieldRow>
+                              </ctl:FieldRow>
+                            </StackPanel>
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
@@ -1262,47 +1300,54 @@
                   <Border Classes="group">
                     <ctl:GroupedRows>
                     <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.Tags}">
-                      <StackPanel Spacing="6">
-                        <ItemsControl x:Name="DraftTags" ItemsSource="{Binding DraftTags}" IsVisible="{Binding DraftTags.Count}">
-                          <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                              <WrapPanel Orientation="Horizontal" />
-                            </ItemsPanelTemplate>
-                          </ItemsControl.ItemsPanel>
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:EntryTagChip">
-                              <Border Classes="chip tag" Margin="0,0,6,6" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}">
-                                <DockPanel>
-                                  <Button DockPanel.Dock="Right" Classes="chip-remove"
-                                          AutomationProperties.Name="{Binding RemoveLabel}"
-                                          ToolTip.Tip="{Binding RemoveLabel}"
-                                          Command="{Binding RemoveCommand}">
-                                    <ctl:KpIcon Icon="x" Size="14" />
-                                  </Button>
-                                  <ctl:KpIcon DockPanel.Dock="Left" Margin="0,0,4,0" Icon="shield-check" Size="14" Foreground="{DynamicResource KpTextSecondary}" IsVisible="{Binding IsProtected}" />
-                                  <ctl:KpIcon DockPanel.Dock="Left" Margin="0,0,4,0" Icon="alert-triangle" Size="14" Foreground="{DynamicResource KpTextSecondary}" IsVisible="{Binding IsMalformed}" />
-                                  <TextBlock Margin="0,0,4,0" Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
-                                </DockPanel>
-                              </Border>
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <Grid ColumnSpacing="8" HorizontalAlignment="Left" ctl:FormKeys.Confirm="{Binding AddTagCommand}">
-                          <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" MaxWidth="260" />
-                            <ColumnDefinition Width="Auto" />
-                          </Grid.ColumnDefinitions>
-                          <AutoCompleteBox x:Name="EditTag"
-                                           AutomationProperties.Name="{x:Static res:Strings.AddTag}"
-                                           Classes="mono"
-                                           Text="{Binding DraftTag, Mode=TwoWay}"
-                                           ItemsSource="{Binding TagSuggestions}"
-                                           FilterMode="ContainsOrdinal"
-                                           PlaceholderText="env:project:prod"
-                                           MinWidth="160" />
-                          <Button Grid.Column="1" Name="EditAddTag" Classes="ghost sm" Content="{x:Static res:Strings.AddTag}" Command="{Binding AddTagCommand}" />
-                        </Grid>
-                      </StackPanel>
+                      <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="Auto" SharedSizeGroup="EditActions" />
+                          <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Classes="edit-actions" />
+                        <StackPanel Grid.Column="1" Spacing="6">
+                          <ItemsControl x:Name="DraftTags" ItemsSource="{Binding DraftTags}" IsVisible="{Binding DraftTags.Count}">
+                            <ItemsControl.ItemsPanel>
+                              <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal" />
+                              </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="vm:EntryTagChip">
+                                <Border Classes="chip tag" Margin="0,0,6,6" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}">
+                                  <DockPanel>
+                                    <Button DockPanel.Dock="Right" Classes="chip-remove"
+                                            AutomationProperties.Name="{Binding RemoveLabel}"
+                                            ToolTip.Tip="{Binding RemoveLabel}"
+                                            Command="{Binding RemoveCommand}">
+                                      <ctl:KpIcon Icon="x" Size="14" />
+                                    </Button>
+                                    <ctl:KpIcon DockPanel.Dock="Left" Margin="0,0,4,0" Icon="shield-check" Size="14" Foreground="{DynamicResource KpTextSecondary}" IsVisible="{Binding IsProtected}" />
+                                    <ctl:KpIcon DockPanel.Dock="Left" Margin="0,0,4,0" Icon="alert-triangle" Size="14" Foreground="{DynamicResource KpTextSecondary}" IsVisible="{Binding IsMalformed}" />
+                                    <TextBlock Margin="0,0,4,0" Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
+                                  </DockPanel>
+                                </Border>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                          <Grid ColumnSpacing="8" HorizontalAlignment="Left" ctl:FormKeys.Confirm="{Binding AddTagCommand}">
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="*" MaxWidth="260" />
+                              <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <AutoCompleteBox x:Name="EditTag"
+                                             AutomationProperties.Name="{x:Static res:Strings.AddTag}"
+                                             Classes="mono"
+                                             Text="{Binding DraftTag, Mode=TwoWay}"
+                                             ItemsSource="{Binding TagSuggestions}"
+                                             FilterMode="ContainsOrdinal"
+                                             PlaceholderText="env:project:prod"
+                                             MinWidth="140" />
+                            <Button Grid.Column="1" Name="EditAddTag" Classes="ghost sm" Content="{x:Static res:Strings.AddTag}" Command="{Binding AddTagCommand}" />
+                          </Grid>
+                        </StackPanel>
+                      </Grid>
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
                   </Border>

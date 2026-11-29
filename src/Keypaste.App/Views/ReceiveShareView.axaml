@@ -111,7 +111,7 @@
             </StackPanel>
           </StackPanel>
 
-          <!-- Once open: the title, the fields as grouped rows, each copied by a press, a protected one masked until revealed. -->
+          <!-- Once open: the title, the fields as grouped rows read as an item's are, each copied by a press, a protected one masked until revealed. -->
           <StackPanel Spacing="12" IsVisible="{Binding IsOpened}">
             <StackPanel Spacing="2">
               <TextBlock x:Name="ReceivedTitle" Classes="row-title" TextTrimming="CharacterEllipsis" Text="{Binding SharedTitle}" />
@@ -125,7 +125,7 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:ReceivedFieldRow">
-                    <ctl:FieldRow Label="{Binding Label}">
+                    <ctl:FieldRow ActionsFirst="True" Label="{Binding Label}">
                       <ctl:PressToCopy x:Name="CopyReceived"
                                        Command="{Binding CopyCommand}"
                                        SelectionLabel="{Binding Label}"
