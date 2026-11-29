@@ -4,7 +4,7 @@
 Runs Keypaste.App.Tests.Rendering.ScreenRenderer (about six minutes) and writes:
 
   assets/screenshots/approval-*.png  the approval prompt from the 200% frames, cut from the renderer's black
-                                     window margin, with its rounded corners clear
+                                     window margin, with its rounded corners clear and without its time-left bar
   assets/screenshots/items-*.png     the Items screen with a login open, 1280 x 800
 
 With --site, it also writes the same images into a keypaste-site checkout's public/app/, as prompt-*.png and
@@ -33,6 +33,10 @@ ITEMS_FRAME = "10-secrets-login"
 PROMPT_ZOOM = 2
 # The prompt window's corner radius at 100%, KpRadiusDialog in Theme/Tokens.axaml.
 DIALOG_RADIUS = 14
+# At 100%, the time-left bar along the prompt's bottom edge and the 1 px window border under it; a still image
+# drops the bar, which only means something while it drains.
+TIME_BAR = 3
+BORDER = 1
 SUPERSAMPLE = 8
 # The site's promotional images' frames: each output name, its frame, and the box kept, or None for all of it.
 # At 150% their text stays readable where a store or gallery shows them scaled down.
@@ -50,11 +54,17 @@ def render(frames):
 
 
 def prompt(frame):
-    """The prompt window alone: the renderer draws a window's transparent margin black, so the window is the
-    bounding box of everything else, and its corners are un-blended from that black into transparency."""
+    """The prompt window alone, without its time-left bar: the renderer draws a window's transparent margin black,
+    so the window is the bounding box of everything else, and its corners are un-blended from that black into
+    transparency."""
     image = Image.open(frame).convert("RGB")
     box = Image.eval(image.convert("L"), lambda value: 255 if value else 0).getbbox()
     window = image.crop(box)
+    bar, border = TIME_BAR * PROMPT_ZOOM, BORDER * PROMPT_ZOOM
+    trimmed = Image.new("RGB", (window.width, window.height - bar))
+    trimmed.paste(window.crop((0, 0, window.width, window.height - bar - border)), (0, 0))
+    trimmed.paste(window.crop((0, window.height - border, window.width, window.height)), (0, trimmed.height - border))
+    window = trimmed
     width, height = window.size
 
     mask = Image.new("L", (width * SUPERSAMPLE, height * SUPERSAMPLE), 0)
