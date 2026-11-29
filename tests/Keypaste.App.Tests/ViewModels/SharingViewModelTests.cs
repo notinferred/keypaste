@@ -263,7 +263,13 @@ public sealed class SharingViewModelTests : IDisposable
         Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, ReadOnlySpan<char>.Empty, out var payload, out _));
         Assert.Equal(_stripeValue, Assert.Single(payload.Fields).Value);
 
-        Assert.Equal("Link copied. Expires in 24h, 3 views.", Assert.Single(_toasts));
+        // The link stays on screen with its terms, and nothing hurries the person: no toast, no countdown of its own.
+        Assert.Empty(_toasts);
+        Assert.True(screen.IsMade);
+        Assert.Equal(_clipboard.Content, screen.Link);
+        Assert.Equal("Opens 3 times. Expires in 24 hours.", screen.MadeTerms);
+        Assert.Same(screen.DoneCommand, screen.ConfirmCommand);
+        Assert.Null(screen.Draft());
 
         var row = Assert.Single(screen.Rows);
         Assert.Equal(id, row.Id);
@@ -303,7 +309,7 @@ public sealed class SharingViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Create_ClipboardFailure_WithdrawsTheLink()
+    public async Task Create_ClipboardFailure_KeepsTheLinkOnScreenToCopy()
     {
         _clipboard.SetFails = true;
         using var screen = Screen();
@@ -311,10 +317,14 @@ public sealed class SharingViewModelTests : IDisposable
 
         await screen.CreateCommand.PressAsync();
 
-        Assert.Equal("The link could not be copied, so it was withdrawn. Create the link again.", screen.Error);
-        Assert.Empty(_server.Shares);
-        Assert.Empty(screen.Rows);
-        Assert.Empty(_toasts);
+        Assert.Equal(Resources.Strings.TheLinkCouldNotBeCopied, screen.Error);
+        Assert.True(ShareLink.TryParse(screen.Link!, out var id, out _));
+        Assert.True(_server.Shares.ContainsKey(id));
+
+        _clipboard.SetFails = false;
+        await screen.CopyLinkCommand.PressAsync();
+        Assert.Null(screen.Error);
+        Assert.Equal(screen.Link, _clipboard.Content);
     }
 
     [Theory]

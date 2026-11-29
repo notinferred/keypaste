@@ -169,7 +169,9 @@ public sealed class FourPlacesJourneyTests
 
             AccentElements.AssertOne(main, Named<Button>(main, "CreateLink"), "the share dialog");
             Press(main, Named<Button>(main, "CreateLink"));
-            await Until(() => !shell.HasShare);
+            await Until(() => main.GetVisualDescendants().OfType<Control>().Any(control => control.Name == "SharedLink" && control.IsEffectivelyVisible));
+            Press(main, Named<Button>(main, "DoneShare"));
+            Assert.False(shell.HasShare);
             Assert.Single(server.Shares);
 
             // An agent's request, approved in the app's own prompt, which the app records before it answers.

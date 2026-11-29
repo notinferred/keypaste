@@ -6,9 +6,10 @@ Runs Keypaste.App.Tests.Rendering.ScreenRenderer (about six minutes) and writes:
   assets/screenshots/approval-*.png  the approval prompt from the 200% frames, cut from the renderer's black
                                      window margin, with its rounded corners clear and without its time-left bar
   assets/screenshots/items-*.png     the Items screen with a login open, 1280 x 800
+  assets/screenshots/share-receive-*.png  a share link opened in keypaste, its sheet over Items, 1280 x 800
 
-With --site, it also writes the same images into a keypaste-site checkout's public/app/, as prompt-*.png and
-items-*.png, and the frames its promotional images show into brand/promo/frames/. --frames reuses a folder the
+With --site, it also writes the same images into a keypaste-site checkout's public/app/, as prompt-*.png,
+items-*.png and share-receive-*.png, and the frames its promotional images show into brand/promo/frames/. --frames reuses a folder the
 renderer already wrote instead of running it again. Items stays at 100%: the renderer's 200% frames zoom the
 interface inside the same 1280 x 800 window, so they show less of the app, not the same view sharper. Needs Pillow.
 
@@ -30,6 +31,7 @@ RENDERER = "Keypaste.App.Tests.Rendering.ScreenRenderer"
 PALETTES = ("light", "dark")
 PROMPT_FRAME = "91-approval"
 ITEMS_FRAME = "10-secrets-login"
+RECEIVE_FRAME = "12-items-share-receive"
 PROMPT_ZOOM = 2
 # The prompt window's corner radius at 100%, KpRadiusDialog in Theme/Tokens.axaml.
 DIALOG_RADIUS = 14
@@ -44,6 +46,7 @@ PROMO_FRAMES = {
     "agents": ("zoom-150/light/21-agents-full", (0, 0, 1280, 800)),
     "browser": ("zoom-150/light/04-settings-browser", None),
     "browser-activity": ("light/04-settings-activity-log-browser", None),
+    "share-receive": (f"zoom-150/light/{RECEIVE_FRAME}", None),
 }
 
 
@@ -104,11 +107,13 @@ def main():
         for palette in PALETTES:
             approval = prompt(frames / f"zoom-{PROMPT_ZOOM * 100}" / palette / f"{PROMPT_FRAME}.png")
             items = frames / palette / f"{ITEMS_FRAME}.png"
+            receive = frames / palette / f"{RECEIVE_FRAME}.png"
             for folder, prompt_name in targets:
                 folder.mkdir(parents=True, exist_ok=True)
                 approval.save(folder / f"{prompt_name}-{palette}.png", optimize=True)
                 Image.open(items).convert("RGB").save(folder / f"items-{palette}.png", optimize=True)
-                print(f"{folder}: {prompt_name}-{palette}.png {approval.size[0]} x {approval.size[1]}, items-{palette}.png")
+                Image.open(receive).convert("RGB").save(folder / f"share-receive-{palette}.png", optimize=True)
+                print(f"{folder}: {prompt_name}-{palette}.png {approval.size[0]} x {approval.size[1]}, items-{palette}.png, share-receive-{palette}.png")
         if options.site:
             promo = options.site / "brand" / "promo" / "frames"
             promo.mkdir(parents=True, exist_ok=True)

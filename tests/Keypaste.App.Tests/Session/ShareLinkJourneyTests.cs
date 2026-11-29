@@ -18,8 +18,10 @@ namespace Keypaste.App.Tests.Session;
 
 /// <summary>
 /// A person's path through share links in the window, against a fake share service: Share by the star makes a link of the
-/// whole item in one step; a link handed to keypaste opens in its sheet, each field copied by a press, added to a vault or
-/// to an item's field and undone; one made elsewhere asks first; and one handed while every vault is locked waits for the unlock.
+/// whole item in one step and keeps it on screen with Copy, Done and Revoke; a link handed to keypaste says how often it opens
+/// before a view is spent, then opens in its sheet, each field copied by a press, added to a vault or to an item's field and
+/// undone; closing, a lock or a quit asks first while the link will not open again; one made elsewhere asks first; and one
+/// handed while every vault is locked waits for the unlock.
 /// </summary>
 public sealed class ShareLinkJourneyTests : IDisposable
 {
@@ -101,11 +103,63 @@ public sealed class ShareLinkJourneyTests : IDisposable
 
         Assert.True(Visible<CheckBox>(window, "ShareWholeItem").IsChecked);
         Press(window, Visible<Button>(window, "CreateLink"));
-        await Until(() => !shell.HasShare);
+        await Until(() => Shows(window, "SharedLink"));
 
         Assert.True(ShareAddress.TryRead(_clipboard.Content!, out var address));
         var opened = await new ShareOpener(new ShareClient(_server, ShareEndpoint.Default)).OpenAsync(address, ReadOnlyMemory<char>.Empty, CancellationToken.None);
         Assert.Contains(opened.Payload!.Fields, field => field is { Name: "password", Value: TempVault.ExamplePassword, Protected: true });
+        window.Close();
+    });
+
+    /// <summary>After Create the link stays in the sheet as a value to copy, with its terms and no countdown, until Done.</summary>
+    [Fact]
+    public Task After_Create_the_sheet_shows_the_link_with_Copy_and_Done() => HeadlessSession.On(async () =>
+    {
+        var (shell, window) = Open();
+        using var _ = shell;
+        shell.OpenShare(_example);
+        await Until(() => Shows(window, "CreateLink"));
+
+        Press(window, Visible<Button>(window, "CreateLink"));
+        await Until(() => Shows(window, "SharedLink"));
+
+        var link = _clipboard.Content!;
+        Assert.Equal(link, Visible<SelectableTextBlock>(window, "SharedLink").Text);
+        Assert.Equal("Opens once. Expires in 24 hours.", Visible<TextBlock>(window, "SharedTerms").Text);
+        Assert.Equal(Resources.Strings.CopyItNowKeypasteDoesntKeepTheKey, Visible<TextBlock>(window, "SharedKeyNote").Text);
+        Assert.False(Shows(window, "CreateLink"));
+        Assert.Empty(shell.Toasts.Shown);
+
+        // Copy puts it back on the clipboard by the rules every copy follows.
+        _clipboard.Plant("something else");
+        Press(window, Visible<Button>(window, "CopySharedLink"));
+        await Until(() => _clipboard.Content == link);
+
+        // Return is Done, which keeps the link working.
+        Assert.Same(shell.Share!.DoneCommand, shell.Share.ConfirmCommand);
+        Press(window, Visible<Button>(window, "DoneShare"));
+        Assert.False(shell.HasShare);
+        Assert.True(ShareAddress.TryRead(link, out var address));
+        Assert.True(_server.Shares.ContainsKey(address.Id));
+        window.Close();
+    });
+
+    [Fact]
+    public Task Revoke_in_the_sheet_takes_the_new_link_back() => HeadlessSession.On(async () =>
+    {
+        var (shell, window) = Open();
+        using var _ = shell;
+        shell.OpenShare(_example);
+        await Until(() => Shows(window, "CreateLink"));
+        Press(window, Visible<Button>(window, "CreateLink"));
+        await Until(() => Shows(window, "SharedLink"));
+        Assert.True(ShareAddress.TryRead(_clipboard.Content!, out var address));
+
+        Press(window, Visible<Button>(window, "RevokeSharedLink"));
+        await Until(() => !shell.HasShare);
+
+        Assert.False(_server.Shares.ContainsKey(address.Id));
+        Assert.Single(shell.Toasts.Shown, shown => shown.Message == "Revoked. The link no longer opens.");
         window.Close();
     });
 
@@ -115,13 +169,11 @@ public sealed class ShareLinkJourneyTests : IDisposable
         var (shell, window) = Open();
         using var _ = shell;
 
-        shell.TakeLink(Handed(Plant(_sam)));
-        await shell.ReceivedOpening;
-        WindowInput.Drain();
+        await OpenReadyAsync(shell, window, Plant(_sam));
 
         Assert.True(Shows(window, "ReceivedFields"));
         Assert.Equal("Sam's bank", Visible<TextBlock>(window, "ReceivedTitle").Text);
-        Assert.Equal("It no longer opens: this was its last view.", Visible<TextBlock>(window, "ReceivedViewsLeft").Text);
+        Assert.Equal(Resources.Strings.ShareOpenedLastView, Visible<TextBlock>(window, "ReceivedViewsLeft").Text);
         Assert.Equal(1, Assert.Single(_server.Opened.Values));
 
         // The password is masked and copied by a press, as an item's is.
@@ -144,15 +196,201 @@ public sealed class ShareLinkJourneyTests : IDisposable
         window.Close();
     });
 
+    /// <summary>Reads the handed link, which spends nothing, then presses Open on the sheet's warning.</summary>
+    private static async Task OpenReadyAsync(ShellViewModel shell, Window window, string link)
+    {
+        shell.TakeLink(Handed(link));
+        await shell.ReceivedOpening;
+        WindowInput.Drain();
+        Assert.True(Shows(window, "ReceiveOpensOnce"));
+        Press(window, Visible<Button>(window, "OpenReceived"));
+        await Until(() => Shows(window, "ReceivedFields"));
+    }
+
+    [Fact]
+    public Task A_handed_link_says_it_opens_once_before_anything_is_spent() => HeadlessSession.On(async () =>
+    {
+        var (shell, window) = Open();
+        using var _ = shell;
+        var link = Plant(_sam);
+
+        shell.TakeLink(Handed(link));
+        await shell.ReceivedOpening;
+        WindowInput.Drain();
+
+        Assert.Equal("This opens once. After you open it, the link stops working.", Visible<TextBlock>(window, "ReceiveOpensOnce").Text);
+        Assert.Equal("It expires in 24 hours.", Visible<TextBlock>(window, "ReceiveExpires").Text);
+        Assert.Equal(Resources.Strings.Open, Visible<Button>(window, "OpenReceived").Content);
+        Assert.Empty(_server.Opened);
+
+        // Nothing was spent, so closing here asks nothing, and the link still opens.
+        Press(window, Visible<Button>(window, "CloseReceiveX"));
+        Assert.False(shell.HasReceived);
+        Assert.True(ShareAddress.TryRead(link, out var address));
+        Assert.Equal(1, _server.Shares[address.Id].ViewsLeft);
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_link_that_opens_several_times_says_how_many_and_closes_without_asking() => HeadlessSession.On(async () =>
+    {
+        var (shell, window) = Open();
+        using var _ = shell;
+
+        shell.TakeLink(Handed(Plant(_sam, views: 3)));
+        await shell.ReceivedOpening;
+        WindowInput.Drain();
+        Assert.Equal("This opens 3 more times. Opening it here uses one.", Visible<TextBlock>(window, "ReceiveOpensOnce").Text);
+
+        Press(window, Visible<Button>(window, "OpenReceived"));
+        await Until(() => Shows(window, "ReceivedFields"));
+        Assert.Equal("It opens 2 more times. Copy what you need or add it to a vault.", Visible<TextBlock>(window, "ReceivedViewsLeft").Text);
+
+        Press(window, Visible<Button>(window, "CloseReceiveX"));
+        Assert.False(shell.HasReceived);
+        window.Close();
+    });
+
+    /// <summary>The ✕, Escape and Close each ask before dropping a share that will not open again; Cancel keeps it on screen.</summary>
+    [Fact]
+    public Task Closing_an_opened_share_asks_first() => HeadlessSession.On(async () =>
+    {
+        var (shell, window) = Open();
+        using var _ = shell;
+        await OpenReadyAsync(shell, window, Plant(_sam));
+
+        Press(window, Visible<Button>(window, "CloseReceiveX"));
+        Assert.True(shell.HasReceived);
+        Assert.Equal("This link won't open again. Close anyway?", Visible<TextBlock>(window, "ReceiveLeaveQuestion").Text);
+        Assert.Null(shell.Received!.ConfirmCommand);
+        await Until(() => Visible<Button>(window, "KeepReceived").IsFocused);
+        Press(window, Visible<Button>(window, "KeepReceived"));
+        Assert.True(Shows(window, "ReceivedFields"));
+        Assert.False(Shows(window, "ReceiveLeaveQuestion"));
+
+        WindowInput.Escape(window);
+        Assert.True(Shows(window, "ReceiveLeaveQuestion"));
+        WindowInput.Escape(window);
+        Assert.False(Shows(window, "ReceiveLeaveQuestion"));
+        Assert.True(shell.HasReceived);
+
+        Press(window, Visible<Button>(window, "CloseReceived"));
+        Press(window, Visible<Button>(window, "LeaveReceived"));
+        Assert.False(shell.HasReceived);
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_share_added_to_the_vault_closes_without_asking() => HeadlessSession.On(async () =>
+    {
+        var (shell, window) = Open();
+        using var _ = shell;
+        await OpenReadyAsync(shell, window, Plant(_sam));
+
+        Press(window, Visible<Button>(window, "AddReceivedToVault"));
+        await Until(() => !shell.HasReceived);
+        Assert.NotNull(Find("Sam's bank"));
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_lock_while_a_share_is_open_asks_first_and_Lock_then_locks() => HeadlessSession.On(async () =>
+    {
+        var (shell, window) = Open();
+        using var _ = shell;
+        await OpenReadyAsync(shell, window, Plant(_sam));
+
+        await shell.LockCommand.ExecuteAsync(null);
+        WindowInput.Drain();
+        Assert.True(_session.IsUnlocked);
+        Assert.Equal("This link won't open again. Lock anyway?", Visible<TextBlock>(window, "ReceiveLeaveQuestion").Text);
+        Assert.Equal(Resources.Strings.LockLabel, Visible<Button>(window, "LeaveReceived").Content);
+
+        Press(window, Visible<Button>(window, "LeaveReceived"));
+        await Until(() => !_session.IsUnlocked);
+        Assert.False(shell.DropsShare);
+        window.Close();
+    });
+
+    /// <summary>The link was checked, so only an envelope changed on the service gets this far; the sheet says the view went.</summary>
+    [Fact]
+    public Task A_share_that_will_not_decrypt_after_opening_says_its_view_was_used() => HeadlessSession.On(async () =>
+    {
+        var (shell, window) = Open();
+        using var _ = shell;
+        var link = Plant(_sam);
+        Assert.True(ShareAddress.TryRead(link, out var address));
+        var id = address.Id;
+        var held = _server.Shares[id];
+        var envelope = System.Text.Json.Nodes.JsonNode.Parse(held.Envelope)!.AsObject();
+        var ct = envelope["ct"]!.GetValue<string>();
+        envelope["ct"] = (ct[0] == 'A' ? "B" : "A") + ct[1..];
+        _server.Shares[id] = held with { Envelope = envelope.ToJsonString() };
+
+        shell.TakeLink(Handed(link));
+        await shell.ReceivedOpening;
+        WindowInput.Drain();
+        Press(window, Visible<Button>(window, "OpenReceived"));
+        await Until(() => shell.Received!.IsError);
+
+        var said = Visible<TextBlock>(window, "ReceiveStatus").Text!;
+        Assert.StartsWith("The share could not be decrypted", said, StringComparison.Ordinal);
+        Assert.Contains("opening it used its last view, so the link won't open again", said, StringComparison.Ordinal);
+        Assert.EndsWith(Resources.Strings.AskWhoeverSentItForANewLink, said, StringComparison.Ordinal);
+        Assert.False(Shows(window, "OpenReceived"));
+
+        // Nothing is on screen to lose, so closing asks nothing.
+        Press(window, Visible<Button>(window, "CloseReceive"));
+        Assert.False(shell.HasReceived);
+        window.Close();
+    });
+
+    [Fact]
+    public Task Offline_the_sheet_says_no_view_was_used_and_Try_again_reads_the_link_again() => HeadlessSession.On(async () =>
+    {
+        var (shell, window) = Open();
+        using var _ = shell;
+        _server.Unreachable = true;
+
+        shell.TakeLink(Handed(Plant(_sam)));
+        await shell.ReceivedOpening;
+        WindowInput.Drain();
+        Assert.Contains("could not be reached", Visible<TextBlock>(window, "ReceiveStatus").Text, StringComparison.Ordinal);
+        Assert.Equal(Resources.Strings.TryAgain, Visible<Button>(window, "OpenReceived").Content);
+        Assert.Empty(_server.Opened);
+
+        _server.Unreachable = false;
+        Press(window, Visible<Button>(window, "OpenReceived"));
+        await Until(() => Shows(window, "ReceiveOpensOnce"));
+        Assert.Empty(_server.Opened);
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_second_link_does_not_replace_a_share_on_screen() => HeadlessSession.On(async () =>
+    {
+        var (shell, window) = Open();
+        using var _ = shell;
+        await OpenReadyAsync(shell, window, Plant(_sam));
+        var second = Plant(_sam);
+
+        shell.TakeLink(Handed(second));
+        WindowInput.Drain();
+
+        Assert.Equal("Sam's bank", Visible<TextBlock>(window, "ReceivedTitle").Text);
+        Assert.Equal(Resources.Strings.CloseTheOpenShareFirst, Visible<TextBlock>(window, "ReceiveError").Text);
+        Assert.True(ShareAddress.TryRead(second, out var address));
+        Assert.DoesNotContain(_server.Requests, request => request.Uri.AbsolutePath.Contains(address.Id, StringComparison.Ordinal));
+        window.Close();
+    });
+
+    /// <summary>Adding one field of several leaves the sheet on the others, so the rest are not lost.</summary>
     [Fact]
     public Task Add_to_an_items_field_replaces_it_and_Undo_puts_the_old_value_back() => HeadlessSession.On(async () =>
     {
         var (shell, window) = Open();
         using var _ = shell;
-
-        shell.TakeLink(Handed(Plant(_sam)));
-        await shell.ReceivedOpening;
-        WindowInput.Drain();
+        await OpenReadyAsync(shell, window, Plant(_sam));
 
         Press(window, Visible<Button>(window, "BeginAddToItem"));
         WindowInput.Drain();
@@ -163,8 +401,15 @@ public sealed class ShareLinkJourneyTests : IDisposable
         Assert.Equal("Replaces its password. The old value stays in the item's history.", Visible<TextBlock>(window, "ReceiveReplaces").Text);
 
         Press(window, Visible<Button>(window, "AddReceivedToItem"));
-        await Until(() => !shell.HasReceived);
-        Assert.Equal("the-shared-password", Find("example")!.Password);
+        await Until(() => Find("example")!.Password == "the-shared-password");
+        Assert.True(shell.HasReceived);
+        Assert.True(Shows(window, "AddReceivedToVault"));
+
+        // The other two fields went nowhere, so closing still asks.
+        Press(window, Visible<Button>(window, "CloseReceiveX"));
+        Assert.True(Shows(window, "ReceiveLeaveQuestion"));
+        Press(window, Visible<Button>(window, "LeaveReceived"));
+        Assert.False(shell.HasReceived);
 
         Assert.Single(shell.Toasts.Shown, shown => shown.Message == "Added the password to example.").Offer!.Run();
         Assert.Equal(TempVault.ExamplePassword, Find("example")!.Password);
@@ -184,6 +429,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
         await shell.ReceivedOpening;
         WindowInput.Drain();
         Assert.True(Shows(window, "ReceivePassphrase"));
+        Assert.True(Shows(window, "ReceiveOpensOnce"));
 
         var received = shell.Received!;
         foreach (var c in "wrong horse battery staple now")
@@ -244,7 +490,11 @@ public sealed class ShareLinkJourneyTests : IDisposable
         WindowInput.Drain();
         Assert.Equal(Resources.Strings.ThatIsNotAShareLink, Visible<TextBlock>(window, "ReceiveStatus").Text);
 
+        // A whole link is read as it lands, which spends nothing; Open then spends the view.
         Visible<TextBox>(window, "ReceiveLink").Text = link;
+        await shell.Received!.Peeking;
+        await Until(() => Shows(window, "ReceiveOpensOnce"));
+        Assert.Empty(_server.Opened);
         Press(window, Visible<Button>(window, "OpenReceived"));
         await Until(() => Shows(window, "ReceivedFields"));
         window.Close();
@@ -277,7 +527,60 @@ public sealed class ShareLinkJourneyTests : IDisposable
 
         await unlock.UnlockAsync();
         await ClosingTheMainWindowTests.Until(() => main.FindControl<ContentControl>("Root")!.Content is ShellView);
-        await ClosingTheMainWindowTests.Until(() => Shows(main, "ReceivedFields"));
+        await ClosingTheMainWindowTests.Until(() => Shows(main, "ReceiveOpensOnce"));
         Assert.Null(app.HeldLink);
+        Assert.Empty(_server.Opened);
+    });
+
+    /// <summary>
+    /// In the app, the menus' Lock and Quit ask in the sheet first; a lock that cannot ask, such as the idle lock, drops the
+    /// share and the unlock screen says so.
+    /// </summary>
+    [Fact]
+    public Task The_menus_Lock_and_Quit_ask_first_and_a_lock_that_cannot_ask_says_the_share_is_gone() => HeadlessSession.On(async () =>
+    {
+        _session.Dispose();
+        var link = Plant(_sam);
+        using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+        ClosingTheMainWindowTests.Attach(lifetime);
+        var quits = 0;
+        lifetime.ShutdownRequested += (_, e) =>
+        {
+            quits++;
+            e.Cancel = true;
+        };
+        using var app = new App { Preferences = new DesktopPreferences(_fixture.Home), QuickUnlockKeys = () => null, ShareTransport = _server, HandedLink = Handed(link) };
+        app.Launch(lifetime);
+        var main = lifetime.MainWindow!;
+        main.Show();
+        WindowInput.Drain();
+        var unlocking = Assert.IsType<UnlockViewModel>(Assert.IsType<UnlockView>(main.FindControl<ContentControl>("Root")!.Content).DataContext);
+        Assert.True(unlocking.Offer(_fixture.Path_));
+        foreach (var c in TempVault.Password)
+        {
+            unlocking.Type(c);
+        }
+
+        await unlocking.UnlockAsync();
+        await ClosingTheMainWindowTests.Until(() => Shows(main, "ReceiveOpensOnce"));
+        Press(main, Visible<Button>(main, "OpenReceived"));
+        await ClosingTheMainWindowTests.Until(() => Shows(main, "ReceivedFields"));
+
+        app.Menus!.All.Single(command => command.Header == Resources.Strings.LockLabel).Run();
+        WindowInput.Drain();
+        Assert.Equal("This link won't open again. Lock anyway?", Visible<TextBlock>(main, "ReceiveLeaveQuestion").Text);
+        Assert.True(app.Authority!.Session.IsUnlocked);
+        Press(main, Visible<Button>(main, "KeepReceived"));
+
+        app.Menus.All.Single(command => command.Header == Resources.Strings.QuitKeypaste).Run();
+        WindowInput.Drain();
+        Assert.Equal("This link won't open again. Quit anyway?", Visible<TextBlock>(main, "ReceiveLeaveQuestion").Text);
+        Assert.Equal(0, quits);
+        Press(main, Visible<Button>(main, "KeepReceived"));
+
+        await app.Vaults!.LockAllAsync(VaultLockReason.Idle);
+        await ClosingTheMainWindowTests.Until(() => main.FindControl<ContentControl>("Root")!.Content is UnlockView);
+        var unlock = Assert.IsType<UnlockViewModel>(Assert.IsType<UnlockView>(main.FindControl<ContentControl>("Root")!.Content).DataContext);
+        Assert.Contains(Resources.Strings.ShareClosedByTheLock, unlock.Message, StringComparison.Ordinal);
     });
 }

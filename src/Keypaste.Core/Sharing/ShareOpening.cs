@@ -81,6 +81,19 @@ public enum ShareOpenEnd
     Failed = 4,
 }
 
+/// <summary>Whether asking for a share spent one of its views, which a front end says when what it fetched does not show.</summary>
+public enum ShareViewSpent
+{
+    /// <summary>Nothing was spent: the service was only asked whether it opens, or refused before opening it.</summary>
+    No = 0,
+
+    /// <summary>The service spent a view and answered.</summary>
+    Yes = 1,
+
+    /// <summary>The open was sent and no answer came back, so the service may have spent a view.</summary>
+    Maybe = 2,
+}
+
 /// <summary>How opening a share ended, and what it holds when it opened.</summary>
 /// <param name="End">How it ended.</param>
 /// <param name="Payload">The title and fields, when it opened.</param>
@@ -88,8 +101,14 @@ public enum ShareOpenEnd
 /// <param name="Message">Why it did not open, or empty.</param>
 public sealed record ShareOpened(ShareOpenEnd End, SharePayload? Payload, int? ViewsLeft, string Message)
 {
+    /// <summary>When the service stops serving it, as its status said, or null.</summary>
+    public DateTimeOffset? ExpiresAt { get; init; }
+
+    /// <summary>Whether this ask spent a view.</summary>
+    public ShareViewSpent Spent { get; init; }
+
     /// <inheritdoc/>
-    public override string ToString() => $"ShareOpened {{ End = {End}, Payload = {Payload}, ViewsLeft = {ViewsLeft}, Message = {Message} }}";
+    public override string ToString() => $"ShareOpened {{ End = {End}, Payload = {Payload}, ViewsLeft = {ViewsLeft}, ExpiresAt = {ExpiresAt}, Spent = {Spent}, Message = {Message} }}";
 }
 
 /// <summary>
@@ -112,8 +131,8 @@ public sealed class ShareOpener(ShareClient client)
 
         return failure != ShareFailure.None || status is null ? new ShareOpened(ShareOpenEnd.Failed, null, null, at.Describe(failure))
             : !status.Exists ? new ShareOpened(ShareOpenEnd.Gone, null, null, ShareClient.GoneMessage)
-            : status.NeedsPassphrase ? new ShareOpened(ShareOpenEnd.NeedsPassphrase, null, status.ViewsLeft, "this link needs the passphrase its sender gave you")
-            : new ShareOpened(ShareOpenEnd.Opened, null, status.ViewsLeft, string.Empty);
+            : status.NeedsPassphrase ? new ShareOpened(ShareOpenEnd.NeedsPassphrase, null, status.ViewsLeft, "this link needs the passphrase its sender gave you") { ExpiresAt = status.ExpiresAt }
+            : new ShareOpened(ShareOpenEnd.Opened, null, status.ViewsLeft, string.Empty) { ExpiresAt = status.ExpiresAt };
     }
 
     /// <summary>Opens the share, spending one of its views, once a passphrase it needs has been checked.</summary>
@@ -129,7 +148,7 @@ public sealed class ShareOpener(ShareClient client)
 
         if (failure != ShareFailure.None || status is null)
         {
-            return new ShareOpened(ShareOpenEnd.Failed, null, null, at.Describe(failure));
+            return new ShareOpened(ShareOpenEnd.Failed, null, null, at.Describe(failure) + _noViewUsed);
         }
 
         if (!status.Exists)
@@ -152,15 +171,25 @@ public sealed class ShareOpener(ShareClient client)
         var (envelope, opened) = await at.OpenAsync(address.Id, ct).ConfigureAwait(false);
         if (envelope is null)
         {
-            return opened == ShareFailure.Gone
-                ? new ShareOpened(ShareOpenEnd.Gone, null, null, ShareClient.GoneMessage)
-                : new ShareOpened(ShareOpenEnd.Failed, null, null, at.Describe(opened));
+            // An open sent with no answer back may have been spent on the service; one it answered with a refusal was not.
+            return opened switch
+            {
+                ShareFailure.Gone => new ShareOpened(ShareOpenEnd.Gone, null, null, ShareClient.GoneMessage),
+                ShareFailure.Network or ShareFailure.Protocol => new ShareOpened(
+                    ShareOpenEnd.Failed, null, null, at.Describe(opened) + " while the link was opening, so one of its views may have been used")
+                { Spent = ShareViewSpent.Maybe },
+                _ => new ShareOpened(ShareOpenEnd.Failed, null, null, at.Describe(opened) + _noViewUsed),
+            };
         }
 
+        var left = Math.Max(0, status.ViewsLeft - 1);
         return ShareCrypto.TryOpen(envelope, address.Key, passphrase.Span, out var payload, out var error)
-            ? new ShareOpened(ShareOpenEnd.Opened, payload, status.ViewsLeft - 1, string.Empty)
-            : new ShareOpened(ShareOpenEnd.Failed, null, null, error);
+            ? new ShareOpened(ShareOpenEnd.Opened, payload, left, string.Empty) { ExpiresAt = status.ExpiresAt, Spent = ShareViewSpent.Yes }
+            : new ShareOpened(ShareOpenEnd.Failed, null, left, error + (left == 0 ? "; opening it used its last view, so the link won't open again" : "; opening it used one of its views"))
+            { Spent = ShareViewSpent.Yes };
     }
+
+    private const string _noViewUsed = "; no view was used";
 }
 
 /// <summary>What adding a received share to a vault left out.</summary>

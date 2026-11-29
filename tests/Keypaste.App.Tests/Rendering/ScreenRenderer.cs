@@ -27,6 +27,7 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Launch;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Sharing;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;
 using Xunit;
@@ -2328,7 +2329,28 @@ public sealed class ScreenRenderer
         shares.Held = null;
         Save(window, output, "12-items-share-unavailable");
         shares.Answer = null;
-        dialog.CancelCommand.Press();
+        Wait(dialog.RetryCommand.PressAsync());
+        Save(window, output, "12-items-share-made");
+        dialog.DoneCommand.Press();
+        Wait(shell.Clipboard.ClearNowAsync());
+
+        // A link someone sent, of the demo's AWS login: the warning before a view is spent, the sheet once open, and its close question.
+        var received = new SharePayload(
+            "aws-console",
+            [new ShareField("username", "maya.ortiz"), new ShareField("password", "demo-aws-51Nf", Protected: true), new ShareField("url", "https://console.aws.amazon.com")],
+            shares.Now);
+        var sealedShare = ShareCrypto.Seal(received, ReadOnlySpan<char>.Empty);
+        var id = System.Buffers.Text.Base64Url.EncodeToString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
+        shares.Shares[id] = new FakeShareServer.Share(sealedShare.Envelope, 1, shares.Now.AddDays(1), new string('0', 64));
+        Assert.True(ShareAddress.TryRead(ShareLink.Format(ShareEndpoint.Default, id, sealedShare.Key), out var address));
+        shell.OpenReceived(address);
+        Wait(shell.ReceivedOpening);
+        Save(window, output, "12-items-share-receive-warning");
+        Wait(shell.Received!.OpenCommand.PressAsync());
+        Save(window, output, "12-items-share-receive");
+        shell.Received.CloseCommand.Press();
+        Save(window, output, "12-items-share-receive-close");
+        shell.Received.ConfirmLeaveCommand.Press();
 
         // Signed out, the sheet asks for a keypaste account first, then waits on the emailed link.
         new AccountStore(home).Forget();

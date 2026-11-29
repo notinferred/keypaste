@@ -24,7 +24,7 @@
 
   </UserControl.Styles>
 
-  <!-- Share…, from an item's ⋯ menu. The link it makes goes to the clipboard and nowhere else on screen. -->
+  <!-- Share…, from an item's ⋯ menu or the star's neighbour. The link it makes is copied and stays here until Done, since keypaste keeps no key to show it again. -->
   <Border Name="ShareDialog"
           Classes="dialog"
           ctl:FormKeys.Confirm="{Binding ConfirmCommand}"
@@ -88,6 +88,23 @@
                   Command="{Binding SignIn.SendAgainCommand, FallbackValue={x:Null}}" />
         </Grid>
 
+        <!-- Once made: Revoke takes the link back, Done keeps it working. -->
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding IsMade}">
+          <Button x:Name="RevokeSharedLink"
+                  Classes="ghost lg"
+                  Classes.busy="{Binding RevokeLinkCommand.IsRunning}"
+                  Content="{x:Static res:Strings.RevokeLink}"
+                  ToolTip.Tip="{x:Static res:Strings.RevokeTheLinkItStopsWorking}"
+                  Command="{Binding RevokeLinkCommand}" />
+          <Button x:Name="DoneShare"
+                  Grid.Column="1"
+                  Classes="primary lg"
+                  HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Center"
+                  Content="{x:Static res:Strings.Done}"
+                  Command="{Binding DoneCommand}" />
+        </Grid>
+
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding ShowsForm}">
           <Button x:Name="CancelShare"
                   Classes="ghost lg"
@@ -129,8 +146,8 @@
             <Button Grid.Column="2"
                     Name="CloseShare"
                     Classes="icon ghost sm"
-                    ToolTip.Tip="{x:Static res:Strings.Cancel}"
-                    AutomationProperties.Name="{x:Static res:Strings.Cancel}"
+                    ToolTip.Tip="{x:Static res:Strings.Close}"
+                    AutomationProperties.Name="{x:Static res:Strings.Close}"
                     Command="{Binding CancelCommand}">
               <ctl:KpIcon Icon="x" Size="16" />
             </Button>
@@ -141,6 +158,40 @@
             <TextBlock Classes="row-title" TextWrapping="Wrap" Text="{x:Static res:Strings.ShareLinksNeedAFreeKeypasteAccount}" />
             <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.ShareLinksAccountExplanation}" />
             <views:AccountSignInView DataContext="{Binding SignIn}" />
+          </StackPanel>
+
+          <!-- The link made, as a value to select or copy, its terms, and why it is not shown again. -->
+          <StackPanel Name="ShareMade" Spacing="12" IsVisible="{Binding IsMade}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+              <ctl:Monogram Title="{Binding ItemTitle}" Id="{Binding ItemHue}" Size="30" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1" Classes="row-title" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding ItemTitle}" />
+            </Grid>
+            <Border Classes="group padded">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <SelectableTextBlock x:Name="SharedLink"
+                                     Classes="mono size-12"
+                                     TextWrapping="Wrap"
+                                     VerticalAlignment="Center"
+                                     AutomationProperties.Name="{x:Static res:Strings.ShareLink}"
+                                     Text="{Binding Link}" />
+                <Button x:Name="CopySharedLink"
+                        Grid.Column="1"
+                        Classes="sm"
+                        VerticalAlignment="Top"
+                        ToolTip.Tip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}"
+                        AutomationProperties.Name="{x:Static res:Strings.CopyLink}"
+                        Command="{Binding CopyLinkCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <ctl:KpIcon Icon="copy" Size="14" />
+                    <TextBlock Text="{x:Static res:Strings.Copy}" />
+                  </StackPanel>
+                </Button>
+              </Grid>
+            </Border>
+            <StackPanel Spacing="2">
+              <TextBlock x:Name="SharedTerms" Classes="size-13" TextWrapping="Wrap" ctl:Announcer.Says="{Binding MadeTerms}" Text="{Binding MadeTerms}" />
+              <TextBlock x:Name="SharedKeyNote" Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.CopyItNowKeypasteDoesntKeepTheKey}" />
+            </StackPanel>
           </StackPanel>
 
           <StackPanel Spacing="12" IsVisible="{Binding ShowsForm}">

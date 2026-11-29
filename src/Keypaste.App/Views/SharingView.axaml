@@ -90,6 +90,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </Border>
+          <TextBlock x:Name="LinksNotShownAgain" Classes="caption" TextWrapping="Wrap" Margin="14,0,0,0" Text="{x:Static res:Strings.LinksCantBeShownAgain}" />
         </StackPanel>
       </StackPanel>
     </views:SettingsFrame.Page>

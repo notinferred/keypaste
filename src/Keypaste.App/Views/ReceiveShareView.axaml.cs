@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
@@ -8,6 +9,8 @@ namespace Keypaste.App.Views;
 /// <summary>A share link opened in keypaste, over the screen it arrived on.</summary>
 internal sealed partial class ReceiveShareView : UserControl
 {
+    private ReceiveShareViewModel? _shown;
+
     public ReceiveShareView() => AvaloniaXamlLoader.Load(this);
 
     // The keyboard goes into the sheet as it opens, so that Return and Escape reach it.
@@ -15,12 +18,37 @@ internal sealed partial class ReceiveShareView : UserControl
     {
         base.OnDataContextChanged(e);
 
-        if (DataContext is ReceiveShareViewModel)
+        if (_shown is not null)
         {
-            Dispatcher.UIThread.Post(
-                () => new Control?[] { this.FindControl<TextBox>("ReceiveLink"), this.FindControl<Button>("OpenReceived"), this.FindControl<Button>("CloseReceive") }
-                    .FirstOrDefault(control => control is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true })?.Focus(),
-                DispatcherPriority.Loaded);
+            _shown.PropertyChanged -= OnShownChanged;
+        }
+
+        _shown = DataContext as ReceiveShareViewModel;
+        if (_shown is not null)
+        {
+            _shown.PropertyChanged += OnShownChanged;
+            FocusFirst("ReceiveLink", "OpenReceived", "CloseReceive");
         }
     }
+
+    // Open takes the keyboard once the sheet has said how often the link opens; a question to leave gives it to Cancel, and back.
+    private void OnShownChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(ReceiveShareViewModel.IsReady) when _shown is { IsReady: true }:
+                FocusFirst("ReceivePassphrase", "OpenReceived");
+                break;
+
+            case nameof(ReceiveShareViewModel.IsAskingToLeave):
+                FocusFirst(_shown is { IsAskingToLeave: true } ? ["KeepReceived"] : ["AddReceivedToVault", "CloseReceived"]);
+                break;
+        }
+    }
+
+    private void FocusFirst(params string[] names) =>
+        Dispatcher.UIThread.Post(
+            () => names.Select(name => this.FindControl<Control>(name))
+                .FirstOrDefault(control => control is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true })?.Focus(),
+            DispatcherPriority.Loaded);
 }

@@ -75,14 +75,29 @@ internal sealed class ReceivedFieldRow : ObservableObject, IRevealSource
     }
 }
 
+/// <summary>What would drop a received share that no longer opens, which the receive sheet asks about first.</summary>
+internal enum ShareLeave
+{
+    /// <summary>Close, Escape or the ✕.</summary>
+    Close = 0,
+
+    /// <summary>A lock the person asked for.</summary>
+    Lock = 1,
+
+    /// <summary>Quitting keypaste.</summary>
+    Quit = 2,
+}
+
 /// <summary>
-/// The sheet a share link opens in: keypaste asks the link's service whether it still opens, asks for its passphrase if it
-/// needs one, then spends a view, decrypts it here and shows its fields, each copied by a press. Add to vault makes them a
-/// new item; Add to an item's field writes one of them into an item already there; each says what it did and offers Undo.
+/// The sheet a share link opens in: keypaste asks the link's service whether it still opens, spending nothing, and says how
+/// often and until when it opens before Open spends a view; then it decrypts it here and shows its fields, each copied by a
+/// press. Add to vault makes them a new item; Add to an item's field writes one of them into an item already there; each
+/// says what it did and offers Undo.
 /// </summary>
 /// <remarks>
 /// A link made on a host other than keypaste's own asks first, naming the host, since any page could hand keypaste a link
-/// to anywhere. Closing the sheet or locking drops everything it read; the share itself is spent as the service counts it.
+/// to anywhere. What it shows stays until it is added or the person closes it; while the link would not open again, closing,
+/// a lock or a quit the person asked for asks first. A lock that must happen drops it, and the shell says so.
 /// </remarks>
 internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposable
 {
@@ -92,7 +107,11 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     private readonly Func<IReadOnlyList<SaveInChoice>> _places;
     private readonly Action<string, ToastAction?> _done;
     private readonly Action _close;
+    private readonly TimeProvider _clock;
+    private readonly HashSet<string> _kept = new(StringComparer.Ordinal);
     private SharePayload? _payload;
+    private Action? _afterLeave;
+    private bool _letGo;
     private bool _disposed;
 
     /// <param name="address">The link, or null to ask for one to be pasted, as File › Open share link… does.</param>
@@ -101,13 +120,15 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     /// <param name="places">The unlocked vaults an item can be added to.</param>
     /// <param name="done">Says what an add did, with its Undo.</param>
     /// <param name="close">Closes the sheet.</param>
+    /// <param name="clock">Says how long the link has left.</param>
     internal ReceiveShareViewModel(
         ShareAddress? address,
         ShareOpener opener,
         ClipboardCountdown clipboard,
         Func<IReadOnlyList<SaveInChoice>> places,
         Action<string, ToastAction?> done,
-        Action close)
+        Action close,
+        TimeProvider? clock = null)
     {
         ArgumentNullException.ThrowIfNull(opener);
         ArgumentNullException.ThrowIfNull(clipboard);
@@ -121,34 +142,60 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         _places = places;
         _done = done;
         _close = close;
+        _clock = clock ?? TimeProvider.System;
         Passphrase = new SecretField(clipboard);
-        OpenCommand = new AsyncRelayCommand(OpenPressedAsync, () => (AsksLink && LinkText.Trim().Length > 0 || AsksHost || NeedsPassphrase && Passphrase.HasValue) && !IsBusy);
+        OpenCommand = new AsyncRelayCommand(OpenPressedAsync, () => !IsBusy && (AsksLink ? LinkText.Trim().Length > 0 : AsksHost || CanRetry || IsReady && (!NeedsPassphrase || Passphrase.HasValue)));
         Passphrase.PropertyChanged += (_, _) => OpenCommand.NotifyCanExecuteChanged();
-        CloseCommand = new RelayCommand(close);
+        CloseCommand = new RelayCommand(() =>
+        {
+            if (!AskBeforeLeaving(ShareLeave.Close, _close))
+            {
+                _close();
+            }
+        }, () => !IsOpening);
+        ConfirmLeaveCommand = new RelayCommand(() =>
+        {
+            var then = _afterLeave;
+            _letGo = true;
+            CancelLeave();
+            then?.Invoke();
+        });
+        CancelLeaveCommand = new RelayCommand(CancelLeave);
         AddToVaultCommand = new RelayCommand(AddToVault, () => IsOpened && SaveIn is not null && Title.Trim().Length > 0);
         BeginAddToItemCommand = new RelayCommand(BeginAddToItem, () => IsOpened && SaveIn is not null);
         AddToItemCommand = new RelayCommand(AddToItem, () => IsAddingToItem && TargetItem is not null && TargetField is not null);
         CancelAddToItemCommand = new RelayCommand(() => IsAddingToItem = false);
         AsksLink = address is null;
-        Status = AsksLink ? Resources.Strings.ShareLinkPasteHint : Resources.Strings.OpeningTheLink;
+        Status = AsksLink ? Resources.Strings.ShareLinkPasteHint : Resources.Strings.CheckingTheLink;
         if (address is not null)
         {
             Address(address);
         }
     }
 
-    /// <summary>Asks the service and opens the link, unless it was made elsewhere, or is yet to be pasted, and the person has not said to.</summary>
-    internal Task StartAsync() => AsksHost || AsksLink ? Task.CompletedTask : OpenAsync();
+    /// <summary>Asks the service whether the link opens, spending nothing, unless it was made elsewhere, or is yet to be pasted, and the person has not said to.</summary>
+    internal Task StartAsync() => AsksHost || AsksLink ? Task.CompletedTask : PeekAsync();
 
     /// <summary>Whether the sheet asks for a link to be pasted.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(OpenCommand))]
     internal partial bool AsksLink { get; private set; }
 
-    /// <summary>The link pasted, while <see cref="AsksLink"/>.</summary>
+    /// <summary>The link pasted, while <see cref="AsksLink"/>; a whole link is read at once, which spends nothing.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(OpenCommand))]
     internal partial string LinkText { get; set; } = string.Empty;
+
+    partial void OnLinkTextChanged(string value)
+    {
+        if (AsksLink && ShareAddress.TryRead(value, out _))
+        {
+            Peeking = OpenPressedAsync();
+        }
+    }
+
+    /// <summary>The read a pasted link started, for a test to wait on.</summary>
+    internal Task Peeking { get; private set; } = Task.CompletedTask;
 
     /// <summary>The host a link made elsewhere names.</summary>
     [ObservableProperty]
@@ -158,6 +205,19 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(OpenCommand))]
     internal partial bool AsksHost { get; private set; }
+
+    /// <summary>Whether the service said the link opens, so the sheet says how often and until when before Open spends a view.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(OpenCommand))]
+    internal partial bool IsReady { get; private set; }
+
+    /// <summary>Before anything is spent: how many times the link still opens, and that opening it here uses one.</summary>
+    [ObservableProperty]
+    internal partial string OpensWarning { get; private set; } = string.Empty;
+
+    /// <summary>How long the link still opens, in words, or empty where the service did not say.</summary>
+    [ObservableProperty]
+    internal partial string ExpiresText { get; private set; } = string.Empty;
 
     /// <summary>Whether the link needs its passphrase.</summary>
     [ObservableProperty]
@@ -172,16 +232,24 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     [NotifyCanExecuteChangedFor(nameof(OpenCommand))]
     internal partial bool IsBusy { get; private set; }
 
+    /// <summary>Whether a view is being spent, which Close waits for, since closing then would lose what it fetched.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CloseCommand))]
+    internal partial bool IsOpening { get; private set; }
+
     /// <summary>Whether the share opened and its fields are listed.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsStatus))]
+    [NotifyPropertyChangedFor(nameof(ShowsStatus), nameof(ShowsOpenedActions))]
     [NotifyCanExecuteChangedFor(nameof(AddToVaultCommand), nameof(BeginAddToItemCommand))]
     internal partial bool IsOpened { get; private set; }
+
+    /// <summary>Whether Add to vault and Close show: once open, and not while asking to leave.</summary>
+    internal bool ShowsOpenedActions => IsOpened && !IsAskingToLeave;
 
     /// <summary>Whether the status line shows, before the share opened.</summary>
     internal bool ShowsStatus => !IsOpened;
 
-    /// <summary>What the sheet is doing, or why the link did not open.</summary>
+    /// <summary>What the sheet is doing, or why the link did not open, and whether a view was used.</summary>
     [ObservableProperty]
     internal partial string Status { get; private set; } = string.Empty;
 
@@ -189,17 +257,65 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     [ObservableProperty]
     internal partial bool IsError { get; private set; }
 
+    /// <summary>Whether asking again could help: the service could not be reached or answered oddly. A link that is gone cannot.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(OpenCommand))]
+    [NotifyPropertyChangedFor(nameof(OpenLabel))]
+    internal partial bool CanRetry { get; private set; }
+
+    /// <summary>Whether the sheet offers Open, or Try again: never for a link that is gone.</summary>
+    [ObservableProperty]
+    internal partial bool OffersOpen { get; private set; } = true;
+
+    /// <summary>What the primary says: Try again after a failure, Open otherwise.</summary>
+    internal string OpenLabel => CanRetry ? Resources.Strings.TryAgain : Resources.Strings.Open;
+
     /// <summary>The share's title, sanitized.</summary>
     [ObservableProperty]
     internal partial string SharedTitle { get; private set; } = string.Empty;
 
-    /// <summary>How many more times the link opens, in words, or empty.</summary>
+    /// <summary>Once open: whether the link opens again, and what to do before closing.</summary>
     [ObservableProperty]
     internal partial string ViewsLeftText { get; private set; } = string.Empty;
+
+    /// <summary>How many more times the link opens, as the service said when it opened, or null.</summary>
+    internal int? ViewsLeft { get; private set; }
 
     /// <summary>The fields it held.</summary>
     [ObservableProperty]
     internal partial IReadOnlyList<ReceivedFieldRow> Fields { get; private set; } = [];
+
+    /// <summary>
+    /// Whether closing would lose what it shows for good: it opened, not every field went into a vault, the link will not
+    /// open again, and the person has not already agreed to let it go.
+    /// </summary>
+    internal bool LosesOnClose => IsOpened && !_disposed && !_letGo && ViewsLeft is null or <= 0 && Fields.Any(row => !_kept.Contains(row.Name));
+
+    /// <summary>Whether the sheet holds something another link must not replace: a share on screen not yet kept, or a view being spent.</summary>
+    internal bool IsHolding => IsOpening || IsOpened && Fields.Any(row => !_kept.Contains(row.Name));
+
+    /// <summary>What the sheet asks before dropping a share that will not open again, or null while it asks nothing.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAskingToLeave), nameof(LeaveQuestion), nameof(LeaveLabel), nameof(ConfirmCommand), nameof(CancelKeyCommand), nameof(ShowsOpenedActions))]
+    internal partial ShareLeave? Leaving { get; private set; }
+
+    internal bool IsAskingToLeave => Leaving is not null;
+
+    /// <summary>The question, which says the link will not open again.</summary>
+    internal string LeaveQuestion => Leaving switch
+    {
+        ShareLeave.Lock => Resources.Strings.ThisLinkWontOpenAgainLockAnyway,
+        ShareLeave.Quit => Resources.Strings.ThisLinkWontOpenAgainQuitAnyway,
+        _ => Resources.Strings.ThisLinkWontOpenAgainCloseAnyway,
+    };
+
+    /// <summary>The action, named by its result.</summary>
+    internal string LeaveLabel => Leaving switch
+    {
+        ShareLeave.Lock => Resources.Strings.LockLabel,
+        ShareLeave.Quit => Resources.Strings.Quit,
+        _ => Resources.Strings.Close,
+    };
 
     /// <summary>The title the new item takes; Add to vault starts it as the share's, made free in the chosen vault.</summary>
     [ObservableProperty]
@@ -259,11 +375,17 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
 
     internal bool HasError => Error is not null;
 
-    /// <summary>Opens the link: after agreeing to its host, or with the passphrase typed.</summary>
+    /// <summary>Opens the link: reads a pasted one, agrees to its host, spends a view once it is ready, or asks again after a failure.</summary>
     internal AsyncRelayCommand OpenCommand { get; }
 
-    /// <summary>Closes the sheet, dropping what it read.</summary>
+    /// <summary>Closes the sheet, first asking where that loses a share that will not open again.</summary>
     internal RelayCommand CloseCommand { get; }
+
+    /// <summary>Does what <see cref="Leaving"/> asked about.</summary>
+    internal RelayCommand ConfirmLeaveCommand { get; }
+
+    /// <summary>Takes the question back, keeping the share.</summary>
+    internal RelayCommand CancelLeaveCommand { get; }
 
     /// <summary>Adds the share as a new item.</summary>
     internal RelayCommand AddToVaultCommand { get; }
@@ -277,12 +399,46 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     /// <summary>Hides that form.</summary>
     internal RelayCommand CancelAddToItemCommand { get; }
 
-    /// <summary>What Return presses: Open while asking, Add to item in its form, Add to vault once open.</summary>
-    internal System.Windows.Input.ICommand? ConfirmCommand => IsOpened ? (IsAddingToItem ? AddToItemCommand : AddToVaultCommand) : OpenCommand;
+    /// <summary>What Return presses: Open before it opens, Add to item in its form, Add to vault once open; nothing while asking to leave, since leaving loses the share.</summary>
+    internal System.Windows.Input.ICommand? ConfirmCommand =>
+        IsAskingToLeave ? null
+        : IsOpened ? (IsAddingToItem ? AddToItemCommand : AddToVaultCommand)
+        : OpenCommand;
+
+    /// <summary>What Escape presses: it takes back a question to leave, and otherwise closes as Close does.</summary>
+    internal System.Windows.Input.ICommand CancelKeyCommand => IsAskingToLeave ? CancelLeaveCommand : CloseCommand;
 
     partial void OnIsOpenedChanged(bool value) => OnPropertyChanged(nameof(ConfirmCommand));
 
     partial void OnIsAddingToItemChanged(bool value) => OnPropertyChanged(nameof(ConfirmCommand));
+
+    /// <summary>
+    /// Asks before <paramref name="leave"/> drops a share that will not open again, running <paramref name="then"/> once the
+    /// person agrees; false where nothing would be lost, and the caller goes ahead.
+    /// </summary>
+    internal bool AskBeforeLeaving(ShareLeave leave, Action then)
+    {
+        ArgumentNullException.ThrowIfNull(then);
+
+        if (!LosesOnClose)
+        {
+            return false;
+        }
+
+        _afterLeave = then;
+        IsAddingToItem = false;
+        Leaving = leave;
+        return true;
+    }
+
+    /// <summary>Says that a newer link was not opened over this share, and that nothing of it was used.</summary>
+    internal void SayAnotherLinkWaits() => Error = Resources.Strings.CloseTheOpenShareFirst;
+
+    private void CancelLeave()
+    {
+        _afterLeave = null;
+        Leaving = null;
+    }
 
     /// <summary>Drops every value the share held.</summary>
     public void Dispose()
@@ -295,6 +451,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
 
         Fields = [];
         _payload = null;
+        _afterLeave = null;
         TargetField = null;
         Passphrase.Dispose();
     }
@@ -312,27 +469,28 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
 
     private Task OpenPressedAsync()
     {
-        if (!AsksLink)
+        if (AsksLink)
         {
-            return OpenAsync();
+            if (!ShareAddress.TryRead(LinkText, out var address))
+            {
+                IsError = true;
+                Status = Resources.Strings.ThatIsNotAShareLink;
+                return Task.CompletedTask;
+            }
+
+            LinkText = string.Empty;
+            AsksLink = false;
+            IsError = false;
+            Status = Resources.Strings.CheckingTheLink;
+            Address(address);
+            return StartAsync();
         }
 
-        if (!ShareAddress.TryRead(LinkText, out var address))
-        {
-            IsError = true;
-            Status = Resources.Strings.ThatIsNotAShareLink;
-            return Task.CompletedTask;
-        }
-
-        LinkText = string.Empty;
-        AsksLink = false;
-        Status = Resources.Strings.OpeningTheLink;
-        IsError = false;
-        Address(address);
-        return StartAsync();
+        return AsksHost || CanRetry || !IsReady ? PeekAsync() : OpenAsync();
     }
 
-    private async Task OpenAsync()
+    /// <summary>Asks whether the link opens, how often and until when, and whether it needs its passphrase; this spends no view.</summary>
+    private async Task PeekAsync()
     {
         if (_address is not { } address)
         {
@@ -340,7 +498,55 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         }
 
         AsksHost = false;
+        CanRetry = false;
         IsBusy = true;
+        IsError = false;
+        Status = Resources.Strings.CheckingTheLink;
+        ShareOpened peeked;
+        try
+        {
+            peeked = await _opener.PeekAsync(address, CancellationToken.None).ConfigureAwait(true);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        if (_disposed)
+        {
+            return;
+        }
+
+        switch (peeked.End)
+        {
+            case ShareOpenEnd.Opened or ShareOpenEnd.NeedsPassphrase:
+                NeedsPassphrase = peeked.End == ShareOpenEnd.NeedsPassphrase;
+                OpensWarning = UseText.ShareOpensWarning(peeked.ViewsLeft ?? 1);
+                ExpiresText = peeked.ExpiresAt is { } expires ? UseText.ShareExpiresIn(expires - _clock.GetUtcNow()) : string.Empty;
+                Status = NeedsPassphrase ? Resources.Strings.ThisLinkNeedsItsPassphrase : string.Empty;
+                IsReady = true;
+                return;
+
+            case ShareOpenEnd.Gone:
+                Fail(peeked.Message, retry: false);
+                return;
+
+            default:
+                Fail(peeked.Message, retry: true);
+                return;
+        }
+    }
+
+    /// <summary>Spends a view, then decrypts what the service sent here.</summary>
+    private async Task OpenAsync()
+    {
+        if (_address is not { } address)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        IsOpening = true;
         IsError = false;
         Status = Resources.Strings.OpeningTheLink;
         var typed = NeedsPassphrase ? Passphrase.Compose().ToCharArray() : [];
@@ -353,6 +559,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         {
             Array.Clear(typed);
             IsBusy = false;
+            IsOpening = false;
         }
 
         if (_disposed)
@@ -377,12 +584,26 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
                 Status = SharingViewModel.Sentence(opened.Message);
                 return;
 
+            case ShareOpenEnd.Gone:
+                Fail(opened.Message, retry: false);
+                return;
+
             default:
-                NeedsPassphrase = false;
-                IsError = true;
-                Status = SharingViewModel.Sentence(opened.Message);
+                // A view that was used cannot be asked for again; one that may have been can, and the service says which.
+                Fail(opened.Message, retry: opened.Spent != ShareViewSpent.Yes || opened.ViewsLeft > 0);
                 return;
         }
+    }
+
+    private void Fail(string message, bool retry)
+    {
+        IsReady = false;
+        NeedsPassphrase = false;
+        Passphrase.Clear();
+        IsError = true;
+        CanRetry = retry;
+        OffersOpen = retry;
+        Status = SharingViewModel.Sentence(message) + (retry ? string.Empty : " " + Resources.Strings.AskWhoeverSentItForANewLink);
     }
 
     private void Show(ShareOpened opened)
@@ -390,8 +611,10 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         _payload = opened.Payload!;
         Passphrase.Clear();
         NeedsPassphrase = false;
+        IsReady = false;
         SharedTitle = EntryNameSanitizer.Sanitize(_payload.Title).Text;
-        ViewsLeftText = opened.ViewsLeft is { } left ? UseText.ShareViewsLeft(left) : string.Empty;
+        ViewsLeft = opened.ViewsLeft;
+        ViewsLeftText = UseText.ShareOpenedNote(opened.ViewsLeft ?? 0);
         Fields = [.. _payload.Fields.Select(field => new ReceivedFieldRow(field, _clipboard))];
         Places = _places();
         OnPropertyChanged(nameof(ChoosesPlace));
@@ -417,6 +640,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
 
         var made = write.Value!.Name;
         var skipped = write.Value.Skipped;
+        _kept.UnionWith(Fields.Select(field => field.Name));
         _done(
             UseText.ShareAddedItem(EntryNameSanitizer.Sanitize(made.Title).Text, place.Vault, skipped.Count),
             new ToastAction(Resources.Strings.Undo, () => place.Session.Write(vault => vault.RemoveEntry(made) != DeletionOutcome.NothingMatched, removed => removed)));
@@ -451,10 +675,21 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         }
 
         // The item's history keeps what it held, newest first, so Undo puts back the revision the add replaced.
+        _kept.Add(field.Name);
+        Error = null;
         _done(
             UseText.ShareAddedField(label, EntryNameSanitizer.Sanitize(item.Title).Text),
             new ToastAction(Resources.Strings.Undo, () => place.Session.Write(vault => vault.RestoreRevision(item, 0), restored => restored)));
-        _close();
+
+        // The sheet stays while a field it shows has gone nowhere yet, so adding one does not lose the others.
+        if (Fields.All(shown => _kept.Contains(shown.Name)))
+        {
+            _close();
+            return;
+        }
+
+        IsAddingToItem = false;
+        TargetField = Fields.FirstOrDefault(shown => !_kept.Contains(shown.Name));
     }
 
     private EntryName? Target()

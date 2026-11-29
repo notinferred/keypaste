@@ -243,7 +243,7 @@ internal sealed partial class App : Application, IDisposable
             SearchAtPersonsAct,
             () => _ = RunAgainAsync(),
             () => CanRunAgain,
-            () => _ = _vaults?.LockAllAsync(VaultLockReason.Manual),
+            LockAtPersonsAct,
             () => _vaults?.Unlocked.Count > 0,
             Quit);
         _tray.Show(_preferences.StaysInTray);
@@ -748,8 +748,15 @@ internal sealed partial class App : Application, IDisposable
     {
         KeepWindowLayout();
 
-        if (_quitting || _preferences?.StaysInTray != true || e.CloseReason != WindowCloseReason.WindowClosing)
+        if (_quitting || e.CloseReason != WindowCloseReason.WindowClosing)
         {
+            return;
+        }
+
+        // Closing the window quits unless the app stays in the tray, so it asks about a received share as Quit does.
+        if (_preferences?.StaysInTray != true)
+        {
+            e.Cancel = AskedBeforeDroppingShare(ShareLeave.Quit, QuitNow);
             return;
         }
 
@@ -817,11 +824,44 @@ internal sealed partial class App : Application, IDisposable
         _ = _vaults?.LockAllAsync(VaultLockReason.Manual);
     }
 
+    /// <summary>Quit, from a menu, the tray or the Dock: a received share that will not open again is asked about first, in the window.</summary>
     private void Quit()
+    {
+        if (AskedBeforeDroppingShare(ShareLeave.Quit, QuitNow))
+        {
+            return;
+        }
+
+        QuitNow();
+    }
+
+    private void QuitNow()
     {
         _quitting = true;
         StopAnswering();
         _ = _desktop?.TryShutdown();
+    }
+
+    /// <summary>The tray's Lock: as Quit asks first, with the window shown so the question can be seen.</summary>
+    private void LockAtPersonsAct()
+    {
+        void Lock() => _ = _vaults?.LockAllAsync(VaultLockReason.Manual);
+        if (!AskedBeforeDroppingShare(ShareLeave.Lock, Lock))
+        {
+            Lock();
+        }
+    }
+
+    // The question is in the receive sheet, so the window comes forward to show it.
+    private bool AskedBeforeDroppingShare(ShareLeave leave, Action then)
+    {
+        if (_shell?.AsksBeforeDroppingShare(leave, then) != true)
+        {
+            return false;
+        }
+
+        OpenWindow();
+        return true;
     }
 
     // A quitting app no longer tells a second start it showed its window, so that start waits to take the home instead, and no longer hears an agent find it locked.
@@ -1011,6 +1051,13 @@ internal sealed partial class App : Application, IDisposable
     private void OnShutdownRequested(object? sender, ShutdownRequestedEventArgs e)
     {
         ArgumentNullException.ThrowIfNull(e);
+
+        // A quit the system asked for, such as the Dock's, asks about a received share as Quit does; the person's Quit already asked.
+        if (!_quitting && !_shuttingDown && AskedBeforeDroppingShare(ShareLeave.Quit, QuitNow))
+        {
+            e.Cancel = true;
+            return;
+        }
 
         StopAnswering();
         KeepWindowLayout();
@@ -1203,6 +1250,7 @@ internal sealed partial class App : Application, IDisposable
         // nothing derived from an open vault can outlive the lock; quick search copies through its clipboard.
         CloseQuickSearch();
         _agreeing?.Close();
+        message = SayDroppedShare(message);
         _shell?.Dispose();
         _shell = null;
 
@@ -1237,6 +1285,12 @@ internal sealed partial class App : Application, IDisposable
             then(unlock);
         }
     }
+
+    /// <summary>A lock that could not ask drops a received share that will not open again, so the next screen says so.</summary>
+    private string? SayDroppedShare(string? said) =>
+        _shell?.DropsShare != true ? said
+        : said is null ? Keypaste.App.Resources.Strings.ShareClosedByTheLock
+        : said + " " + Keypaste.App.Resources.Strings.ShareClosedByTheLock;
 
     private void ShowUnlockScreen()
     {
@@ -1302,6 +1356,7 @@ internal sealed partial class App : Application, IDisposable
         }
 
         CloseQuickSearch();
+        notice = SayDroppedShare(notice);
         _shell?.Dispose();
         _lockedAll = false;
         _shell = new ShellViewModel(
