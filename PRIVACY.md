@@ -28,9 +28,9 @@ You sign in to a free keypaste account with your email address and a link we ema
 
 A token is deleted after 180 days unused, and an account unused for 180 days is deleted with its share links. A sign-in request, and our count of the sign-in emails sent to an address, are deleted within a day. We keep the account until you delete it, in the app under Settings › Account, with `keypaste account delete`, or by emailing contact@keypaste.com from its address. Deleting it deletes its address, tokens and live share links, though PlanetScale's backups can hold them until those expire.
 
-## The keypaste Cloud waitlist
+## The keypaste newsletter
 
-If you join the keypaste Cloud waitlist on keypaste.com, we email you a link to confirm. We store your email address and when you signed up and confirmed, and use it only to tell you about keypaste Cloud and keypaste. An address not confirmed within 30 days of our email is deleted. To be removed, email contact@keypaste.com from that address and we will delete it.
+If you enter your email address in the form on keypaste.com, we add it to the keypaste newsletter: keypaste news, such as new releases, and keypaste Cloud when it's ready. There's no confirmation step. We store your address and when it was added, and use it only to send you keypaste news. Every newsletter email has a link to unsubscribe, and unsubscribing deletes your address; we keep no record of it, though PlanetScale's backups can hold it until those expire. You can also email contact@keypaste.com from that address and we will delete it.
 
 ## The website
 
@@ -38,18 +38,18 @@ keypaste.com and its subdomains set no cookies and run no advertising. They coun
 
 ## Your IP address
 
-Every request to our services and website reaches Cloudflare, which sees your IP address to deliver it. Our services use it for a moment to limit how many requests one address can make, and we don't log it with what you sent. To limit sign-in and waitlist emails, we keep a keyed fingerprint of it that changes daily and can't be turned back into the address without our key, until the day ends (UTC).
+Every request to our services and website reaches Cloudflare, which sees your IP address to deliver it. Our services use it for a moment to limit how many requests one address can make, and we don't log it with what you sent. To limit sign-in emails, we keep a keyed fingerprint of it that changes daily and can't be turned back into the address without our key, until the day ends (UTC).
 
 ## Who processes data for us
 
 - **Cloudflare**, Inc. runs our services and website, sends our email through Cloudflare Email Service and counts visits.
-- **PlanetScale**, Inc. stores share links, crash reports, keypaste accounts and the waitlist, in the United States (AWS us-east-1).
+- **PlanetScale**, Inc. stores share links, crash reports, keypaste accounts and the newsletter's addresses, in the United States (AWS us-east-1).
 
 We don't sell or share personal information, and we don't use it for advertising. We disclose information only to these processors or when the law requires it.
 
 ## Your choices and rights
 
-You can turn crash reports off at any time, cancel a share link you made, delete your keypaste account, and ask us to delete your email address. Depending on where you live, such as California, the European Union or the United Kingdom, you may have the right to know what personal information we hold about you, to have it corrected or deleted, and to complain to a data protection authority. Email contact@keypaste.com and we will answer within 30 days. We hold almost nothing that identifies you: at most your email address, if you made a keypaste account or joined the waitlist.
+You can turn crash reports off at any time, cancel a share link you made, delete your keypaste account, and ask us to delete your email address. Depending on where you live, such as California, the European Union or the United Kingdom, you may have the right to know what personal information we hold about you, to have it corrected or deleted, and to complain to a data protection authority. Email contact@keypaste.com and we will answer within 30 days. We hold almost nothing that identifies you: at most your email address, if you made a keypaste account or subscribed to the newsletter.
 
 Our services are in the United States, so information you send them is processed there.
 
