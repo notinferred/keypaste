@@ -245,8 +245,8 @@ internal sealed class TableStates
         new(Action, () => Strings.Action, 100, IsShare: false, Least: 56),
         new(Secrets, () => Strings.Values, 1.2, IsShare: true, Least: 64),
         new(Where, () => Strings.Where, 1, IsShare: true, Least: 56),
-        // A share, so it gives way at 200% zoom and narrow windows, wide enough at 1280 for the longest result to read whole.
-        new(Result, () => Strings.Result, 0.8, IsShare: true, Least: 64),
+        // A share, wide enough at 1280 for the longest result to read whole, and never under the 120 a short result such as Allowed once needs.
+        new(Result, () => Strings.Result, 0.8, IsShare: true, Least: 120),
     ];
 
     internal TableState Items { get; } = NewItems();

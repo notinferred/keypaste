@@ -38,6 +38,13 @@ public sealed partial class DesignScaleTests
         ["ReceiveShareView -4,-4,-12,-4"] = "A scroll viewer leaves a focused field its glow and takes the card's padding for its bar.",
         ["KdbxImportView -4,-4,-12,-4"] = "A scroll viewer leaves a focused field its glow and takes the card's padding for its bar.",
         ["NewItemSheet -20,8,-20,0"] = "The template grid's foot rule runs through the sheet's padding to its edges.",
+        ["NewItemSheet -4"] = "A template tile's focus ring is drawn 4px outside the tile, and the grid's viewport reaches 4px past the tiles so it is not clipped.",
+    };
+
+    /// <summary>Every radius off the list there is: a focus ring drawn outside a rounded surface follows its corners, so its radius is the surface's plus the ring's offset.</summary>
+    private static readonly Dictionary<string, string> _focusRingRadii = new()
+    {
+        ["NewItemSheet.axaml: <Border> 16"] = "A template tile's ring, 4px outside its 12 radius.",
     };
 
     /// <summary>Doubles that are not on any of the design system's lists because Fluent's own control defines what they mean.</summary>
@@ -66,7 +73,10 @@ public sealed partial class DesignScaleTests
 
     [Fact]
     public void Radii_are_on_the_list() =>
-        Assert.Empty(Offenders(["CornerRadius", "RadiusX", "RadiusY"], _radii, element => element.Name.LocalName == "CornerRadius"));
+        Assert.Empty(
+            from site in Offenders(["CornerRadius", "RadiusX", "RadiusY"], _radii, element => element.Name.LocalName == "CornerRadius")
+            where !_focusRingRadii.ContainsKey(site)
+            select site);
 
     [Fact]
     public void Type_sizes_are_on_the_table() =>

@@ -86,6 +86,8 @@ public sealed class EntriesViewOrganizeTests : IDisposable
     {
         var window = new Window { Content = new EntriesView { DataContext = context.Entries } };
         window.Show();
+        // The window comes in front before a menu opens, as a person's has, since its coming in front closes every open menu.
+        WindowInput.Drain();
         window.UpdateLayout();
         return window;
     }

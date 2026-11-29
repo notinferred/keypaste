@@ -6,6 +6,7 @@ using Avalonia.VisualTree;
 using Keypaste.App.Controls;
 using Keypaste.App.Session;
 using Keypaste.App.Tests.Clipboard;
+using Keypaste.App.Tests.Rendering;
 using Keypaste.App.ViewModels;
 using Keypaste.App.Views;
 using Keypaste.Core.Tests;
@@ -45,8 +46,7 @@ public sealed class VaultAccessAutomationTests
             var first = AutomationSurface.Of(field);
             AutomationSurface.AssertNamedByPurpose(field);
 
-            screen.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
-            screen.Window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            WindowInput.Backspace(screen.Window, _alpha.Length);
             Assert.Equal(0, field.MaskedLength);
 
             screen.Window.KeyTextInput(_beta);

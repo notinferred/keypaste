@@ -94,6 +94,18 @@ internal static class WindowInput
         Drain();
     }
 
+    /// <summary>Presses Backspace <paramref name="times"/> times, which empties a field without the Escape its form would also take as Cancel.</summary>
+    internal static void Backspace(TopLevel window, int times)
+    {
+        for (var press = 0; press < times; press++)
+        {
+            window.KeyPressQwerty(PhysicalKey.Backspace, RawInputModifiers.None);
+            window.KeyReleaseQwerty(PhysicalKey.Backspace, RawInputModifiers.None);
+        }
+
+        Drain();
+    }
+
     private static Point Centre(TopLevel window, Visual control) =>
         control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)
             ?? throw new InvalidOperationException("the control is not in the window");

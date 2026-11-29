@@ -202,7 +202,7 @@ public sealed class DrawnMaskTests
         }
     }
 
-    // Through the sink where there is one: Escape would also cancel the form the field stands in.
+    // Through the sink where there is one, and otherwise by Backspace: Escape would also cancel the form the field stands in.
     private static void Clear(Window window, MaskedInput field)
     {
         if (field.Sink is { } sink)
@@ -211,7 +211,7 @@ public sealed class DrawnMaskTests
         }
         else
         {
-            WindowInput.Escape(window);
+            WindowInput.Backspace(window, field.MaskedLength);
         }
     }
 

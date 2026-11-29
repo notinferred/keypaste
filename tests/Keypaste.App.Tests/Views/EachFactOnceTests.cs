@@ -61,10 +61,12 @@ public sealed class EachFactOnceTests
         using var shell = new RenderedShell("keypaste-field-row-");
         OpenGithub(shell);
 
-        var row = FieldMenu(shell, "API_TOKEN").GetVisualAncestors().OfType<StackPanel>().First();
+        // The shield stands beside the actions that show on hover or focus, since it is a state and always shows.
+        var actions = FieldMenu(shell, "API_TOKEN").GetVisualAncestors().OfType<StackPanel>().First(panel => panel.Name == "FieldActions");
+        var row = actions.GetVisualAncestors().OfType<StackPanel>().First();
         Assert.Equal(
             ["protected", "Reveal API_TOKEN", "More actions for API_TOKEN"],
-            row.GetVisualChildren().OfType<Control>().Where(control => control.IsVisible).Select(AutomationProperties.GetName));
+            row.GetVisualChildren().SelectMany(child => child == actions ? actions.GetVisualChildren() : [child]).OfType<Control>().Where(control => control.IsVisible).Select(AutomationProperties.GetName));
         Assert.Equal("Copy API_TOKEN", AutomationProperties.GetName(FieldMenu(shell, "API_TOKEN").GetVisualAncestors().OfType<FieldRow>().First().GetVisualDescendants().OfType<PressToCopy>().Single()));
 
         var menu = PressMenu(FieldMenu(shell, "API_TOKEN"));

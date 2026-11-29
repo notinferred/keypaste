@@ -11,8 +11,9 @@
 # MSI appends its folder to the user Path, keeps one entry through an upgrade and removes only that entry on
 # uninstall, which an entry of the user's own, added first, shows. Open at login's Run value, written after the
 # first install as the app's Settings writes it, must come through the upgrade unchanged and be gone after the
-# uninstall. The lower app starts first and is agreed to on its first-launch screen, which writes
-# app.toml, as it is on Linux and macOS. The upgraded app then starts once and shows its window before the data is read, so what its first
+# uninstall. The lower app starts first and, where it has a first-launch screen, is agreed to there, which writes
+# app.toml, as it is on Linux and macOS; a build that asks for the terms at first service use opens without one.
+# The upgraded app then starts once and shows its window before the data is read, so what its first
 # start writes is compared too, as on Linux and macOS. On Linux the upgrade is a download left
 # beside the old image: the lower app links keypaste from Settings, a start of the higher image while the lower
 # app runs hands off to it and still re-points the link, the higher app then starts on its own, a later
@@ -148,7 +149,7 @@ classify() {
   emit install-lower
 
   # On Linux the person links keypaste from the lower app's Settings before the baseline is taken, since the
-  # app's unlock writes its settings; on Windows the person only presses Agree on the first-launch screen, which writes them too.
+  # app's unlock writes its settings; on Windows the person only starts it, pressing Agree where it has a first-launch screen.
   # A Settings step that could not be done is named before the baseline it would have completed.
   if judge fixture && judge baseline; then
     made="$detail"
@@ -515,10 +516,11 @@ start_app() { # start_app <appimage|bundle|exe> <name>
   app_start "$1" "$OUT/app-$2"
 }
 
-# The lower app agreed to once, so the agreement is in app.toml before the baseline hashes it.
+# The lower app started once and its first-launch screen, where it has one, agreed to, so what that writes is in
+# app.toml before the baseline hashes it.
 agree_to_terms() {
   start_app "$APP" lower || true
-  { act window drive window 120 && act agree-terms drive invoke id:Agree; } || true
+  { act window drive window 120 && agree_if_asked; } || true
   app_stop
 }
 
@@ -1046,6 +1048,9 @@ selftest() {
   set_fact fixture-incomplete baseline 'absent clients.toml'
   passing lower-not-answered
   refuse_action lower-not-answered agree-terms "no button 'Agree'"
+  passing lower-asks-nothing
+  jq -c 'if .action == "agree-terms" then .detail = "no first-launch screen: this build asks for the terms of use at first service use" else . end' \
+    "$work/lower-asks-nothing/driver.jsonl" > "$work/t" && mv "$work/t" "$work/lower-asks-nothing/driver.jsonl"
   passing no-baseline
   refuse_action no-baseline baseline 'no audit record was written'
   passing upgrade-not-taken
@@ -1195,6 +1200,7 @@ selftest() {
   expect fixture-incomplete fixture contradiction
   expect lower-not-answered fixture unreached
   expect lower-not-answered upgrade unreached
+  expect lower-asks-nothing fixture pass
   expect no-baseline fixture unreached
   expect no-baseline upgrade unreached
   expect upgrade-not-taken upgrade contradiction

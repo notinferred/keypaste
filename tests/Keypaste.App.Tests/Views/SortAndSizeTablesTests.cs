@@ -172,12 +172,12 @@ public sealed class SortAndSizeTablesTests
     public void An_edge_beside_a_dropped_column_moves_the_next_column_showing()
     {
         var table = TableStates.NewLog();
-        double[] drawn = [84, 110, 100, 300, 0, 100];
+        double[] drawn = [84, 110, 100, 300, 0, 140];
 
         table.Resize(TableStates.Secrets, 20, drawn);
 
         Assert.Equal(320, table.Widths![3]);
-        Assert.Equal(80, table.Widths![5]);
+        Assert.Equal(120, table.Widths![5]);
         Assert.True(table.Widths![4] > 0, "the Where column comes back with a width");
     }
 

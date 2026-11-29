@@ -27,9 +27,20 @@ act() {
   [ "$status" = ok ]
 }
 
-# A fresh home's first-launch screen agreed to, then the vault unlocked with <password> until the shell shows.
+# A fresh home's first screen, once the window shows: a build from before the terms of use were asked at an online
+# service's first use opens on its first-launch screen, agreed to here as a person does; a later one asks nothing.
+# A first-launch screen this misses still stands over the unlock, so the step after it fails rather than passes.
+agree_if_asked() {
+  if drive wait id:Agree 15 > /dev/null 2>&1; then
+    act agree-terms drive invoke id:Agree
+  else
+    act agree-terms echo 'no first-launch screen: this build asks for the terms of use at first service use'
+  fi
+}
+
+# A fresh home's first screen answered, then the vault unlocked with <password> until the shell shows.
 agree_and_unlock() {
-  act agree-terms drive invoke id:Agree && act password-focus drive focus id:Password \
+  agree_if_asked && act password-focus drive focus id:Password \
     && act unlocked drive type "$1" && act unlocked-enter drive key Return && act unlocked drive find id:LockButton
 }
 

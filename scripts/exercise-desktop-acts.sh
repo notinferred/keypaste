@@ -13,12 +13,12 @@
 # once, so the first run offers it from KeePassXC's recent databases.
 #
 # The acts, in order, and the acts each needs:
-#   first-run      KeePassXC's database offered on the first run with no terms asked, chosen and unlocked, and
-#                  Diagnostics saying crash reports are off, so none are kept
+#   first-run      KeePassXC's database offered on the first run with no terms asked, chosen and unlocked, no
+#                  agreement or crash-report answer in app.toml, and Diagnostics saying crash reports are off
 #   field          a key kept as a custom field from the item's pane                                  first-run
 #   notes-flag     a KEY=value line in notes flagged in Security's recommendations and moved to a field first-run
 #   project-run    the item tagged into a project, whose Run starts a child that receives the field   field
-#   edit-rerun     the value replaced, and the next Run's child receives the new one                  project-run
+#   edit-rerun     the value replaced in the item's Edit, and the next Run's child receives the new one project-run
 #   connect        Agents' Connect registers Claude Code pinned to this vault; that command answers   first-run
 #   approve-deny   Allow off without focus, a click only focusing it, its request allowed once, one denied connect, field
 #   restore        a revision, an item from Trash and a backup restored                               field
@@ -128,16 +128,20 @@ path_key() {
 }
 
 evidence_first_run() {
-  local chosen vault platform crash
+  local chosen vault platform crash terms
   chosen="$(fact_of "$1" first-run chosen_vault)"
   vault="$(fact_of "$1" setup vault)"
   platform="$(fact_of "$1" run platform)"
   crash="$(fact_of "$1" first-run crash_reports)"
+  terms="$(fact_of "$1" first-run terms_agreed)"
   if [ -z "$chosen" ]; then contradict 'the app unlocked and chose no vault for agents and the CLI in app.toml'
   elif [ "$(path_key "$chosen" "$platform")" != "$(path_key "$vault" "$platform")" ]; then
     contradict "the app chose $chosen, not KeePassXC's $vault"
+  # Crash reports stay off until the person turns them on and agrees, so a first run answers nothing for them.
   elif [ -n "$crash" ]; then contradict "with nothing asked, app.toml says send_crash_reports = $crash"
-  else pass "the app opened on its welcome with no terms asked, KeePassXC's recent databases offered $VAULT_NAME, and the app unlocked it and chose it: $vault; nothing wrote send_crash_reports"
+  # The terms are asked at an online service's first use, and opening a vault uses none.
+  elif [ -n "$terms" ]; then contradict "with no online service used, app.toml records the terms of use of $terms as agreed"
+  else pass "the app opened on its welcome with no terms asked, KeePassXC's recent databases offered $VAULT_NAME, and the app unlocked it and chose it: $vault; nothing wrote send_crash_reports or an agreement to the terms"
   fi
 }
 
@@ -186,11 +190,11 @@ evidence_edit_rerun() {
   got="$(fact_of "$1" edit-rerun child_field_sha256)"
   old="$(fact_of "$1" setup value1_sha256)"
   new="$(fact_of "$1" setup value2_sha256)"
-  if ! measured "$replaced"; then contradict 'Replace completed and the vault file did not change'
-  elif [ "$stored" != "$new" ]; then contradict "after the replace the CLI reads a $FIELD whose SHA-256 is ${stored:-nothing}, not the new value's"
+  if ! measured "$replaced"; then contradict "Edit's Save completed and the vault file did not change"
+  elif [ "$stored" != "$new" ]; then contradict "after Edit's Save the CLI reads a $FIELD whose SHA-256 is ${stored:-nothing}, not the new value's"
   elif [ "$got" = "$old" ]; then contradict 'the next Run'\''s child still received the old value'
   elif [ "$got" != "$new" ]; then contradict "the next Run's child received a $FIELD whose SHA-256 is ${got:-nothing}, not the new value's"
-  else pass "after the value was replaced in the app, the next Run's child received the new one"
+  else pass "after the value was replaced in the item's Edit, the next Run's child received the new one"
   fi
 }
 
@@ -1030,6 +1034,7 @@ act_first_run() {
   attempt unlocked drive find id:LockButton || return 1
   fact chosen_vault "$(chosen_vault)"
   fact crash_reports "$(sed -n 's/^send_crash_reports = \([0-9]*\).*$/\1/p' "$HOME_DIR/app.toml" 2> /dev/null | head -n 1)"
+  fact terms_agreed "$(sed -n 's/^terms = "\([^"]*\)".*$/\1/p' "$HOME_DIR/app.toml" 2> /dev/null | head -n 1)"
   attempt settings go RailSettings || return 1
   attempt diagnostics go SectionDiagnostics || return 1
   # Nothing turned crash reports on, so Diagnostics keeps none.
@@ -1079,13 +1084,11 @@ act_project_run() {
 act_edit_rerun() {
   attempt items go RailEntries || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
-  # The row's menu takes the keyboard as it opens, so its items are reached by key.
-  attempt field-menu drive invoke "id:FieldMenu:$FIELD" || return 1
-  attempt replace-item drive key Down || return 1
-  attempt replace drive key Return || return 1
-  attempt value-focus drive focus id:ReplacementFieldValue || return 1
+  # Edit turns the whole item into inputs behind one Save; the item's one custom field's value box starts empty, keeping the value unless one is typed.
+  attempt edit drive invoke id:EditItem || return 1
+  attempt value-focus drive focus id:EditedFieldValue || return 1
   attempt value drive type "$VALUE2" || return 1
-  saved replaced_ms confirm drive invoke id:ReplaceFieldSave || return 1
+  saved replaced_ms save drive invoke id:SaveEdit || return 1
   fact field_sha256 "$(field_hash "$ENTRY_FIELD" "$FIELD")"
   attempt project open_project || return 1
   run_child
@@ -1348,7 +1351,6 @@ selftest() {
         '{"act":"setup","fact":"value2_sha256","value":"b2"}' \
         '{"act":"setup","fact":"note_sha256","value":"c3"}' \
         '{"act":"first-run","fact":"chosen_vault","value":"/home/runner/work/acts/vault/acts.kdbx"}' \
-        '{"act":"first-run","fact":"crash_reports","value":"0"}' \
         '{"act":"first-run","fact":"unlock_ms","value":"2100"}' \
         '{"act":"first-run","fact":"database","value":"Cipher: AES 256-bit KDF: Argon2d (8 rounds, 65536 KB) Recycle bin is enabled."}' \
         '{"act":"field","fact":"save_ms","value":"420"}' \
@@ -1438,8 +1440,10 @@ selftest() {
   set_fact windows-spelling first-run chosen_vault 'd:/a/keypaste/keypaste/acts/vault/acts.kdbx'
   passing crash-on
   set_fact crash-on first-run crash_reports 1
-  passing crash-unwritten
-  drop_fact crash-unwritten first-run crash_reports
+  passing crash-answered
+  set_fact crash-answered first-run crash_reports 0
+  passing terms-recorded
+  set_fact terms-recorded first-run terms_agreed 2026-11-29
   passing field-other
   set_fact field-other field field_sha256 ff
   passing field-unsaved
@@ -1505,7 +1509,8 @@ selftest() {
   expect chose-other first-run contradiction 'other.kdbx'
   expect windows-spelling first-run pass
   expect crash-on first-run contradiction 'send_crash_reports = 1'
-  expect crash-unwritten first-run contradiction 'send_crash_reports = nothing'
+  expect crash-answered first-run contradiction 'send_crash_reports = 0'
+  expect terms-recorded first-run contradiction 'terms of use of 2026-11-29'
   expect field-other field contradiction 'not the typed'
   expect field-other project-run unreached 'field did not pass'
   expect field-other edit-rerun unreached 'project-run did not pass'
