@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Outlines the keypaste marks from Hepta Slab and writes every file drawn from them.
 
-The icon is "k." and the wordmark "keypaste.", each ending in a square amber dot; they are never
+The icon is "k." and the wordmark "keypaste.", each ending in a square blue dot; they are never
 set side by side. The wordmark is Hepta Slab at weight 500 tracked -1.5%, so it sits
 beside the interface's Instrument Sans; the icon is 580 tracked -1%, so it holds its weight on a
 tile and at 16 px. Each dot's side is a multiple of that weight's stem, set a fixed share of an em
@@ -40,7 +40,9 @@ UNITS_PER_EM = 100
 GLYPH = {"text": "k", "weight": 580, "tracking": -0.01, "dot": 1.30, "gap": 0.08}
 WORDMARK = {"text": "keypaste", "weight": 500, "tracking": -0.015, "dot": 1.45, "gap": 0.075}
 
-INK_DARK, INK_LIGHT, AMBER, TILE = "#F2F2F0", "#111214", "#F2B544", "#1D1E22"
+INK_DARK, INK_LIGHT, TILE = "#F2F2F0", "#111214", "#1D1E22"
+# The dot is system blue: its dark-mode value on a dark ground and the tiles, its light-mode value on a light ground.
+DOT_ON_DARK, DOT_ON_LIGHT = "#0A84FF", "#007AFF"
 # The glyph's share of a 64-unit tile: the app icon's, and the favicon cut's, larger so its serifs survive 16 px.
 APP_ICON = {"height": 0.46, "radius": 15}
 FAVICON = {"height": 0.66, "radius": 12}
@@ -186,7 +188,7 @@ def svg(width, height, body, size=None):
 def marks(glyph, wordmark):
     files = {}
     for name, mark in (("glyph", glyph), ("wordmark", wordmark)):
-        for variant, ink, dot in (("dark", INK_DARK, AMBER), ("light", INK_LIGHT, AMBER), ("mono", "currentColor", "currentColor")):
+        for variant, ink, dot in (("dark", INK_DARK, DOT_ON_DARK), ("light", INK_LIGHT, DOT_ON_LIGHT), ("mono", "currentColor", "currentColor")):
             body = f'  <path fill="{ink}" d="{mark["ink"]}"/>\n  <path fill="{dot}" d="{mark["dot"]}"/>\n'
             files[f"keypaste-{name}-{variant}.svg"] = svg(mark["width"], mark["height"], body)
 
@@ -194,7 +196,7 @@ def marks(glyph, wordmark):
         ink, dot = placed_in_tile(glyph, cut)
         body = (
             f'  <rect width="64" height="64" rx="{cut["radius"]}" fill="{TILE}"/>\n'
-            f'  <path fill="{INK_DARK}" d="{ink}"/>\n  <path fill="{AMBER}" d="{dot}"/>\n'
+            f'  <path fill="{INK_DARK}" d="{ink}"/>\n  <path fill="{DOT_ON_DARK}" d="{dot}"/>\n'
         )
         files[name] = svg(64, 64, body, size=(size, size))
     return files

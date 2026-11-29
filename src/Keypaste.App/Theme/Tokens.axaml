@@ -53,6 +53,7 @@
       <SolidColorBrush x:Key="KpIdle" Color="#8E8E93" />
       <SolidColorBrush x:Key="KpFocusGap" Color="#1E1E1F" />
       <SolidColorBrush x:Key="KpMarkInk" Color="#F2F2F0" />
+      <SolidColorBrush x:Key="KpMarkDot" Color="#0A84FF" />
       <SolidColorBrush x:Key="KpOk" Color="#3DD06B" />
       <SolidColorBrush x:Key="KpDanger" Color="#FF6961" />
       <!-- Indigo, a hue apart from system blue, so information never reads as the view's accent. -->
@@ -97,6 +98,7 @@
       <SolidColorBrush x:Key="KpIdle" Color="#6B6B70" />
       <SolidColorBrush x:Key="KpFocusGap" Color="#FFFFFF" />
       <SolidColorBrush x:Key="KpMarkInk" Color="#111214" />
+      <SolidColorBrush x:Key="KpMarkDot" Color="#007AFF" />
       <SolidColorBrush x:Key="KpOk" Color="#1A7A35" />
       <SolidColorBrush x:Key="KpDanger" Color="#C4261F" />
       <SolidColorBrush x:Key="KpInfo" Color="#5856D6" />
@@ -150,8 +152,7 @@
 
   </ResourceDictionary.ThemeDictionaries>
 
-  <!-- The same in both themes. The marks' dot is the brand's amber on the marks alone. -->
-  <SolidColorBrush x:Key="KpMarkDot" Color="#F2B544" />
+  <!-- The same in both themes. -->
   <SolidColorBrush x:Key="KpTerminal" Color="#0C0D0E" />
   <SolidColorBrush x:Key="KpBackdrop" Color="#66000000" />
 

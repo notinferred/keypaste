@@ -33,7 +33,7 @@ namespace Keypaste.App.Tests.Rendering;
 /// </para>
 /// <para>
 /// <b>Not counted</b> either, because they take the accent as a state rather than as a signal:
-/// the keyboard's focus ring, a focused field's border and glow and the lock field's caret. The marks' dot is the brand's amber, never the accent.
+/// the keyboard's focus ring, a focused field's border and glow and the lock field's caret. The marks' dot is a fixed system blue that never follows the accent, and no button holds a mark.
 /// </para>
 /// </remarks>
 internal static class AccentElements

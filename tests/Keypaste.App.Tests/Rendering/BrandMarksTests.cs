@@ -14,7 +14,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Rendering;
 
 /// <summary>
-/// The icon alone on the welcome screen, drawn in the palette's ink with its amber dot at the end; the unlocked app and the
+/// The icon alone on the welcome screen, drawn in the palette's ink with its blue dot at the end; the unlocked app and the
 /// lock screen show no mark.
 /// </summary>
 public sealed class BrandMarksTests
@@ -60,7 +60,7 @@ public sealed class BrandMarksTests
         where T : Control =>
         window.GetVisualDescendants().OfType<T>().Where(control => control.IsEffectivelyVisible);
 
-    /// <summary>The mark's bounds hold its ink and, in their last fifth, its amber dot.</summary>
+    /// <summary>The mark's bounds hold its ink and, in their last fifth, its blue dot.</summary>
     private static void AssertDrawn(TopLevel window, BrandOutline mark)
     {
         RenderedShell.Drain();
@@ -86,9 +86,9 @@ public sealed class BrandMarksTests
                 {
                     inked++;
                 }
-                else if (IsAmber(r, g, b))
+                else if (IsDotBlue(r, g, b))
                 {
-                    Assert.True(x >= dotFrom, $"{mark.GetType().Name} has amber at ({x},{y}), before its dot");
+                    Assert.True(x >= dotFrom, $"{mark.GetType().Name} has blue at ({x},{y}), before its dot");
                     dotted++;
                 }
             }
@@ -98,10 +98,10 @@ public sealed class BrandMarksTests
         Assert.True(dotted > 8, $"{mark.GetType().Name} drew {dotted} pixels of its dot");
     }
 
-    /// <summary>The brand's amber and its anti-aliased edge: a hue of 30° to 48° well away from grey.</summary>
-    private static bool IsAmber(byte r, byte g, byte b)
+    /// <summary>The dot's system blue, #007AFF or #0A84FF, and its anti-aliased edge: a hue of 200° to 222° well away from grey.</summary>
+    private static bool IsDotBlue(byte r, byte g, byte b)
     {
         var (hue, chroma) = AccentElements.HueAndChroma(r, g, b);
-        return chroma >= 48 && hue is >= 30 and <= 48;
+        return chroma >= 48 && hue is >= 200 and <= 222;
     }
 }

@@ -4,6 +4,8 @@ Published versions are available at `https://dl.keypaste.com/v<version>/` with c
 
 ## 1.0.0
 
+The dot that ends keypaste's "k." icon and "keypaste." wordmark is now system blue instead of amber, in the app icon, the welcome screen, the prompts and the browser extension's icon. The terminal still shows what needs you in amber.
+
 Share links on keypaste.com now need a free keypaste account, which you sign in to with your email. Links are still encrypted on your computer and the account only lets you make them: it reads no vault and holds no key, and opening a link needs no account. Share… shows the sign-in when you're signed out: keypaste emails you a link, and the page it opens shows a 4-digit code to check against the one keypaste shows. In a terminal, `keypaste account login` does the same, `keypaste account status` says which account you're signed in to, `keypaste account logout` signs this computer out, `--everywhere` every computer, and `keypaste account delete` deletes the account and stops its links opening. Settings › Account in the app shows the account and does the same, and `keypaste doctor` says whether you're signed in. `keypaste share` says to run `keypaste account login` before it asks for your master password, and a share to your own service with `--endpoint` needs no account. The app and the command line share the sign-in, kept in `account.json` in keypaste's folder, readable only by you.
 
 Closing keypaste's window into the menu bar or tray no longer locks your vaults: they stay unlocked, and agents still get their answers, until the idle lock, Ctrl+L or ⌘L, Lock in the menu bar or tray, `keypaste lock` or quitting. On a Mac the Dock icon stays while a vault is unlocked, so the Dock and ⌘Tab still reach keypaste.
