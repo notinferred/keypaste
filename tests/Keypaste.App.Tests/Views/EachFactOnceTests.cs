@@ -317,7 +317,7 @@ public sealed class EachFactOnceTests
         Assert.Empty(replaced.Changes);
     });
 
-    /// <summary>What was typed in the add-field form is not lost to Edit or to another act opened from a row's menu.</summary>
+    /// <summary>What was typed in the one-time code form is not lost to Edit or to another act opened from a row's menu.</summary>
     [Fact]
     public Task A_rows_menu_asks_before_losing_what_was_typed() => HeadlessSession.On(() =>
     {
@@ -326,8 +326,8 @@ public sealed class EachFactOnceTests
         var detail = entries.Detail!;
         var token = detail.Fields.Single(field => field.Name == "API_TOKEN");
 
-        detail.BeginAddFieldCommand.Press();
-        detail.NewFieldValue.Type('t');
+        detail.BeginSetTotpCommand.Press();
+        detail.NewTotp.Type('t');
         RenderedShell.Drain();
 
         foreach (var (name, press) in new (string, Action)[]
@@ -341,8 +341,8 @@ public sealed class EachFactOnceTests
             RenderedShell.Drain();
 
             Assert.True(shell.Shell.HasDiscardPrompt, $"{name} did not ask");
-            Assert.True(detail.IsAddingField);
-            Assert.True(detail.NewFieldValue.HasValue, $"{name} lost the value");
+            Assert.True(detail.IsSettingTotp);
+            Assert.True(detail.NewTotp.HasValue, $"{name} lost the value");
             shell.Shell.KeepDraftCommand.Press();
             RenderedShell.Drain();
         }
@@ -353,7 +353,7 @@ public sealed class EachFactOnceTests
         RenderedShell.Drain();
 
         Assert.True(detail.IsEditing);
-        Assert.False(detail.IsAddingField);
+        Assert.False(detail.IsSettingTotp);
         Assert.Same(detail.EditedFields.Single(field => field.OpenedName == "API_TOKEN").Value, detail.GeneratorPanel?.Target);
     });
 

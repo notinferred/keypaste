@@ -344,14 +344,15 @@ public sealed class GuiEditIsVisibleToTheCliTests
         var detail = screen.Model.Detail!;
 
         detail.BeginAddFieldCommand.Execute(null);
-        detail.DraftFieldName = "API_TOKEN";
+        var added = detail.EditedFields[^1];
+        added.Name = "API_TOKEN";
 
         foreach (var c in "token-from-the-app")
         {
-            detail.NewFieldValue.Type(c);
+            added.Value.Type(c);
         }
 
-        detail.ConfirmAddFieldCommand.Execute(null);
+        detail.SaveCommand.Execute(null);
         detail.DraftTag = "env:billing:prod";
         detail.AddTagCommand.Execute(null);
         Assert.Contains("Joining billing/prod: API_TOKEN.", detail.TagChangeLines);

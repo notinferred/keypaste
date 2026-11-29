@@ -228,35 +228,38 @@ public sealed class GeneratePasswordTests : IDisposable
     }
 
     [Fact]
-    public void A_field_forms_generator_fills_only_its_field_and_only_on_Apply()
+    public void A_new_fields_generator_fills_only_its_field_and_only_on_Apply()
     {
         using var context = new UnlockedScreens(_vaultPath, _master);
         var detail = context.Open(_checking);
         detail.BeginAddFieldCommand.Execute(null);
+        var added = detail.EditedFields[^1];
 
-        detail.OpenFieldGeneratorCommand.Execute(detail.NewFieldValue);
-        var panel = detail.NewFieldGenerator!;
+        added.GenerateCommand.Execute(null);
+        var panel = detail.GeneratorPanel!;
 
         Assert.True(panel.Applies);
+        Assert.Same(added.Value, panel.Target);
         Assert.Null(detail.NewPasswordGenerator);
-        Assert.False(detail.NewFieldValue.HasValue);
+        Assert.False(added.Value.HasValue);
 
         panel.CancelCommand.Execute(null);
-        Assert.Null(detail.NewFieldGenerator);
-        Assert.False(detail.NewFieldValue.HasValue);
+        Assert.False(detail.HasGeneratorPanel);
+        Assert.False(added.Value.HasValue);
 
-        detail.OpenFieldGeneratorCommand.Execute(detail.NewFieldValue);
-        panel = detail.NewFieldGenerator!;
+        added.GenerateCommand.Execute(null);
+        panel = detail.GeneratorPanel!;
         panel.Generator.UseWords = true;
         var chosen = panel.Reveal();
         panel.ApplyCommand.Execute(null);
 
-        Assert.Null(detail.NewFieldGenerator);
-        Assert.Equal(chosen, detail.NewFieldValue.Compose());
-        Assert.True(detail.NewFieldValue.IsGenerated);
+        Assert.False(detail.HasGeneratorPanel);
+        Assert.Equal(chosen, added.Value.Compose());
+        Assert.True(added.Value.IsGenerated);
         Assert.True(detail.Generator.UseWords);
 
-        detail.CancelAddFieldCommand.Execute(null);
+        added.GenerateCommand.Execute(null);
+        detail.CancelCommand.Execute(null);
         Assert.False(detail.HasGeneratorPanel);
     }
 

@@ -91,6 +91,56 @@ public sealed class EditWholeItemTests
         Assert.Equal(revisions + 1, file.ReadHistory(_github)!.Count);
     });
 
+    /// <summary>Add field… in the item's ⋯ is Edit with a new empty field whose name has the keyboard, so a field is added one way, behind Save.</summary>
+    [Fact]
+    public Task Add_field_in_the_items_menu_opens_Edit_with_the_keyboard_in_a_new_empty_field() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-add-field-");
+        OpenGithub(shell);
+        var revisions = Revisions(shell, _github);
+
+        var (menu, _) = shell.OpenMenu("EntryMenu");
+        Menus.Choose(menu, Menus.Item(menu, "AddField"));
+
+        Assert.True(shell.Named<Button>("SaveEdit").IsEffectivelyVisible, "Add field… did not open Edit");
+        var focused = Assert.IsType<TextBox>(shell.Window.FocusManager?.GetFocusedElement());
+        Assert.Equal("EditedFieldName", focused.Name);
+        Assert.Same(FieldName(shell, string.Empty), focused);
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<Control>(), control => control.Name is "NewFieldName" or "NewFieldValue");
+
+        WindowInput.Type(shell.Window, "DEPLOY_KEY");
+        RenderedShell.Drain();
+        TypeInto(shell, FieldValue(shell, "DEPLOY_KEY"), "deploy-secret");
+        PressButton(shell, "SaveEdit");
+
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        Assert.Equal("deploy-secret", file.ReadField(_github, "DEPLOY_KEY"));
+        Assert.Contains(file.Fields(_github)!, field => field is { Name: "DEPLOY_KEY", IsProtected: true });
+        Assert.Equal(revisions + 1, file.ReadHistory(_github)!.Count);
+    });
+
+    /// <summary>Item › Add field… in the menu bar reaches the same Edit, and Add field inside Edit hands the keyboard to the row it adds.</summary>
+    [Fact]
+    public Task The_menu_bars_Add_field_and_Edits_own_both_give_the_keyboard_to_the_new_field() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-add-field-bar-");
+        OpenGithub(shell);
+
+        var item = shell.Commands.Menus.Single(menu => menu.Header == "Item");
+        var addField = item.Entries.OfType<AppCommand>().Single(command => command.Header == "Add field…");
+        Assert.True(addField.CanRun());
+        addField.Run();
+        RenderedShell.Drain();
+
+        Assert.True(shell.Named<Button>("SaveEdit").IsEffectivelyVisible, "Item › Add field… did not open Edit");
+        Assert.Same(FieldName(shell, string.Empty), shell.Window.FocusManager?.GetFocusedElement());
+
+        FieldName(shell, string.Empty).Text = "FIRST";
+        RenderedShell.Drain();
+        PressButton(shell, "AddEditedField");
+        Assert.Same(FieldName(shell, string.Empty), shell.Window.FocusManager?.GetFocusedElement());
+    });
+
     [Fact]
     public Task Cancel_and_Escape_ask_before_dropping_changes_and_drop_an_untouched_edit_at_once() => HeadlessSession.On(() =>
     {

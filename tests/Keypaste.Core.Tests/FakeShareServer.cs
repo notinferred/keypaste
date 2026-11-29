@@ -229,7 +229,7 @@ internal sealed class FakeShareServer : HttpMessageHandler
 
             var id = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(16));
             var poll = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
-            var code = RandomNumberGenerator.GetInt32(10000).ToString("D4", CultureInfo.InvariantCulture);
+            var code = RandomNumberGenerator.GetInt32(1_000_000).ToString("D6", CultureInfo.InvariantCulture);
             var expires = Now.AddMinutes(15);
             Logins[id] = new Login(email, poll, code, expires, ConfirmAtOnce);
             LinkSecrets[id] = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
@@ -268,9 +268,9 @@ internal sealed class FakeShareServer : HttpMessageHandler
             using var document = JsonDocument.Parse(body);
             var poll = document.RootElement.GetProperty("poll").GetString();
             var code = document.RootElement.GetProperty("code").GetString()!;
-            if (code.Length != 4 || !code.All(char.IsAsciiDigit))
+            if (code.Length != 6 || !code.All(char.IsAsciiDigit))
             {
-                return Json(HttpStatusCode.BadRequest, "{\"error\":\"code must be 4 digits\"}");
+                return Json(HttpStatusCode.BadRequest, "{\"error\":\"code must be 6 digits\"}");
             }
 
             if (!Logins.TryGetValue(id, out var login) || login.Poll != poll || login.ExpiresAt <= Now)

@@ -37,7 +37,7 @@ public sealed class DrawnMaskTests
     [
         "CurrentPassword", "AccessNewPassword", "AccessConfirmPassword",
         "NewEntryPassword", "NewItemKeyValue", "ReplacementPassword", "NewEnvValue", "ReplacementEnvValue",
-        "NewFieldValue", "EditedFieldValue",
+        "EditedFieldValue",
         "SharePassphrase",
     ];
 

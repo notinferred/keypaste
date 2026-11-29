@@ -149,8 +149,8 @@ public sealed class RevealMergeTests
         var (window, entries) = Showing(shell);
         var detail = entries.Detail!;
         var cell = window.GetVisualDescendants().OfType<RevealedValue>().Single(value => value.Name == "CurrentPassword");
-        detail.BeginAddFieldCommand.Press();
-        detail.DraftFieldName = "HALF_TYPED";
+        detail.BeginSetTotpCommand.Press();
+        detail.NewTotp.Type('t');
         WindowInput.Drain();
 
         Elsewhere(fixture, "changed its password");
@@ -159,7 +159,7 @@ public sealed class RevealMergeTests
 
         cell.BeginReveal();
         Assert.True(cell.IsRevealed);
-        detail.CancelAddFieldCommand.Press();
+        detail.CancelSetTotpCommand.Press();
         WindowInput.Drain();
 
         Assert.False(cell.IsRevealed);

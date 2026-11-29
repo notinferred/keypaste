@@ -183,6 +183,7 @@ internal sealed partial class EntriesView : UserControl
         if (_detail is not null)
         {
             _detail.FieldRebuilt -= FocusFieldMenu;
+            _detail.EditedFieldAdded -= FocusEditedFieldName;
         }
 
         _detail = _entries?.Detail;
@@ -190,8 +191,22 @@ internal sealed partial class EntriesView : UserControl
         if (_detail is not null)
         {
             _detail.FieldRebuilt += FocusFieldMenu;
+            _detail.EditedFieldAdded += FocusEditedFieldName;
         }
     }
+
+    // Below Loaded, so it runs after the handoffs that opening Edit and closing a menu post at Loaded, which take the title.
+    private void FocusEditedFieldName(EditedFieldRow added) =>
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (this.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(box => box.Name == "EditedFieldName" && ReferenceEquals(box.DataContext, added)) is { } name)
+                {
+                    name.BringIntoView();
+                    name.Focus(NavigationMethod.Tab);
+                }
+            },
+            DispatcherPriority.Background);
 
     /// <summary>A rebuilt row took the keyboard's place with it, so its new ⋯ takes it, keeping the Item menu's field commands on.</summary>
     private void FocusFieldMenu(string field) =>

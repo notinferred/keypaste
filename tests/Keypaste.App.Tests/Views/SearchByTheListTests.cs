@@ -241,7 +241,7 @@ public sealed class SearchByTheListTests
 
         var pane = entries.Detail!;
         entries.Detail!.BeginAddFieldCommand.Press();
-        entries.Detail.DraftFieldName = "half typed";
+        entries.Detail.EditedFields[^1].Name = "half typed";
         RenderedShell.Drain();
         list.SelectedItem = entries.Rows.Single(row => row.Title == "box");
         RenderedShell.Drain();
@@ -249,7 +249,7 @@ public sealed class SearchByTheListTests
         shell.Shell.KeepDraftCommand.Press();
         AssertListSelects("crate", "after Cancel on the question");
         Assert.Same(pane, entries.Detail);
-        Assert.Equal("half typed", entries.Detail.DraftFieldName);
+        Assert.Equal("half typed", entries.Detail.EditedFields[^1].Name);
     });
 
     [Fact]

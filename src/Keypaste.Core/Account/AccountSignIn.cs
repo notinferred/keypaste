@@ -163,7 +163,7 @@ public sealed class AccountSignIn(AccountClient client, AccountStore store, Time
     }
 
     /// <summary>How many digits the emailed page's code has.</summary>
-    public const int CodeLength = 4;
+    public const int CodeLength = 6;
 
     /// <summary>What a code that cannot be the page's is told.</summary>
     public static readonly string CodeRule = Invariant($"type the {CodeLength} digits the sign-in page shows");

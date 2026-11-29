@@ -136,8 +136,8 @@ public sealed class EntryFieldsTests : IDisposable
 
         Add(detail, name, _secret, protect: true);
 
-        Assert.NotNull(detail.NewFieldNameProblem ?? context.Entries.Error);
-        Assert.True(detail.IsAddingField);
+        Assert.NotNull(detail.EditedFields[^1].NameProblem ?? context.Entries.Error);
+        Assert.True(detail.IsEditing);
         Assert.Equal(before, File.ReadAllBytes(_vaultPath));
     }
 
@@ -451,27 +451,31 @@ public sealed class EntryFieldsTests : IDisposable
         using var context = new UnlockedScreens(_vaultPath, _master);
         var detail = context.Open(_checking);
         detail.BeginAddFieldCommand.Press();
-        detail.NewFieldValue.Type('x');
+        var added = detail.EditedFields[^1].Value;
+        added.Type('x');
 
         detail.Dispose();
 
         Assert.Empty(detail.Fields);
         Assert.Empty(detail.Tags);
-        Assert.Equal(0, detail.NewFieldValue.MaskedLength);
+        Assert.Empty(detail.EditedFields);
+        Assert.Equal(0, added.MaskedLength);
     }
 
+    /// <summary>Add field…, then the new row's name, value and protection, then Save.</summary>
     private static void Add(EntryDetailViewModel detail, string name, string value, bool protect)
     {
         detail.BeginAddFieldCommand.Press();
-        detail.DraftFieldName = name;
-        detail.NewFieldProtected = protect;
+        var added = detail.EditedFields[^1];
+        added.Name = name;
+        added.IsProtected = protect;
 
         foreach (var c in value)
         {
-            detail.NewFieldValue.Type(c);
+            added.Value.Type(c);
         }
 
-        detail.ConfirmAddFieldCommand.Press();
+        detail.SaveCommand.Press();
     }
 
     private int Revisions()

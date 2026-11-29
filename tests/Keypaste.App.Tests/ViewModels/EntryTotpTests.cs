@@ -339,13 +339,14 @@ public sealed class EntryTotpTests : IDisposable
 
         detail.BeginAddFieldCommand.Press();
 
-        Assert.True(detail.IsAddingField);
+        Assert.True(detail.IsEditing);
         Assert.False(detail.IsSettingTotp);
         Assert.True(detail.NewTotp.IsZeroed);
 
+        detail.CancelCommand.Press();
         detail.BeginSetTotpCommand.Press();
 
-        Assert.False(detail.IsAddingField);
+        Assert.False(detail.IsEditing);
         Assert.True(detail.IsSettingTotp);
     }
 

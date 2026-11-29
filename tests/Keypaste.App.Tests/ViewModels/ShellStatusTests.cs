@@ -762,7 +762,7 @@ public sealed class ShellStatusTests
         var detail = entries.Detail!;
         var username = detail.Username;
         detail.BeginAddFieldCommand.Press();
-        detail.DraftFieldName = "HALF_TYPED";
+        detail.EditedFields[^1].Name = "HALF_TYPED";
 
         using (var other = ClaimedVault.Open(fixture.Path_, TempVault.Password))
         {
@@ -773,8 +773,8 @@ public sealed class ShellStatusTests
         await MergedByThePoll(shell, clock);
 
         Assert.Same(detail, entries.Detail);
-        Assert.True(detail.IsAddingField);
-        Assert.Equal("HALF_TYPED", detail.DraftFieldName);
+        Assert.True(detail.IsEditing);
+        Assert.Equal("HALF_TYPED", detail.EditedFields[^1].Name);
         Assert.Equal(username, detail.Username);
     }
 
@@ -934,12 +934,9 @@ public sealed class ShellStatusTests
         Assert.NotNull(file.Find("env/app/renamed"));
     }
 
-    public static TheoryData<string> Forms => ["edit", "add field"];
-
     /// <summary>A merge a form held off is shown once that form is cancelled, on the same pane.</summary>
-    [Theory]
-    [MemberData(nameof(Forms))]
-    public async Task AMergeAFormHeldOff_IsShownOnceTheFormIsCancelled(string form)
+    [Fact]
+    public async Task AMergeAFormHeldOff_IsShownOnceTheFormIsCancelled()
     {
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
@@ -947,29 +944,18 @@ public sealed class ShellStatusTests
         using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock);
         var detail = OpenExample(shell);
 
-        if (form == "edit")
-        {
-            detail.EditCommand.Press();
-            detail.DraftNotes = "typed";
-        }
-        else
-        {
-            detail.BeginAddFieldCommand.Press();
-            detail.DraftFieldName = "HALF_TYPED";
-        }
+        detail.EditCommand.Press();
+        detail.DraftNotes = "typed";
 
         Elsewhere(fixture, other => Assert.True(other.UpdateEntry(other.Find("example")! with { Username = "theirs" })));
         await MergedByThePoll(shell, clock);
         Assert.NotEqual("theirs", detail.Username);
 
-        (form == "edit" ? detail.CancelCommand : detail.CancelAddFieldCommand).Press();
+        detail.CancelCommand.Press();
 
         // Cancel asks before it drops a changed edit, as Escape does.
-        if (form == "edit")
-        {
-            Assert.True(shell.HasDiscardPrompt);
-            shell.ConfirmDiscardCommand.Press();
-        }
+        Assert.True(shell.HasDiscardPrompt);
+        shell.ConfirmDiscardCommand.Press();
 
         Assert.Same(detail, Assert.IsType<EntriesViewModel>(shell.Content).Detail);
         Assert.Equal("theirs", detail.Username);
@@ -1044,13 +1030,14 @@ public sealed class ShellStatusTests
         using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock);
         var detail = OpenExample(shell);
         detail.BeginAddFieldCommand.Press();
-        detail.DraftFieldName = "HALF_TYPED";
+        detail.EditedFields[^1].Name = "HALF_TYPED";
 
         await EditFromATerminal(authority, fixture, "seventeen-letters");
         Assert.NotEqual("seventeen-letters".Length, detail.PasswordLength);
-        Assert.Equal("HALF_TYPED", detail.DraftFieldName);
+        Assert.Equal("HALF_TYPED", detail.EditedFields[^1].Name);
 
-        detail.CancelAddFieldCommand.Press();
+        detail.CancelCommand.Press();
+        shell.ConfirmDiscardCommand.Press();
 
         Assert.Equal("seventeen-letters".Length, detail.PasswordLength);
     }

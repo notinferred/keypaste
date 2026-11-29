@@ -1286,11 +1286,6 @@ public sealed class ScreenRenderer
         Save(window, output, "20b-secrets-edit-generated");
         entries.Detail.CancelCommand.Press();
 
-        entries.Detail.BeginAddFieldCommand.Press();
-        entries.Detail.OpenFieldGeneratorCommand.Press(entries.Detail.NewFieldValue);
-        Save(window, output, "20e-secrets-add-field-generator");
-        entries.Detail.CancelAddFieldCommand.Press();
-
         shell.OpenGeneratorCommand.Press();
         Save(window, output, "13b-secrets-generate");
         DrawRevealed(window, output, "GeneratedValue", "13b-secrets-generate-revealed");

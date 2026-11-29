@@ -90,9 +90,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         RotateCommand = new RelayCommand(() => IsConfirmingRotate = true, () => HasPassword && !IsConfirmingRotate && !IsEditing);
         ConfirmRotateCommand = new RelayCommand(ConfirmRotate, () => IsConfirmingRotate);
         CancelRotateCommand = new RelayCommand(() => IsConfirmingRotate = false, () => IsConfirmingRotate);
-        BeginAddFieldCommand = new RelayCommand(() => LeavingFieldForm(BeginAddField), () => !IsAddingField);
-        ConfirmAddFieldCommand = new RelayCommand(ConfirmAddField, () => IsAddingField && DraftFieldName.Trim().Length > 0);
-        CancelAddFieldCommand = new RelayCommand(CancelAddField, () => IsAddingField);
+        BeginAddFieldCommand = new RelayCommand(() => LeavingFieldForm(BeginAddField));
         GenerateIntoCommand = new RelayCommand<SecretField>(GenerateInto);
         OpenGeneratorCommand = new RelayCommand(() => OpenGeneratorFor(NewPassword), () => IsEditing);
         OpenFieldGeneratorCommand = new RelayCommand<SecretField>(field => OpenGeneratorFor(field));
@@ -134,7 +132,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         Reference = session.Unlocked?.NameIsShared(Name) == true ? null : KpReferences.ForEntry(Name);
 
         NewPassword = new SecretField(clipboard);
-        NewFieldValue = new SecretField(clipboard);
         NewTotp = new SecretField(clipboard);
         _restored = restored;
         History = new EntryHistoryViewModel(session, clipboard, this, Restored);
@@ -254,36 +251,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>The tags the Tags row draws: all but a project's, which its Environments line names once.</summary>
     internal IReadOnlyList<EntryTagChip> ChipTags => [.. Tags.Where(chip => !Environments.Any(row => ReferenceEquals(row.Tag, chip)))];
 
-    /// <summary>A new field's value, while its form is open.</summary>
-    internal SecretField NewFieldValue { get; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasOwnPrimary))]
-    [NotifyCanExecuteChangedFor(nameof(BeginAddFieldCommand), nameof(ConfirmAddFieldCommand), nameof(CancelAddFieldCommand))]
-    internal partial bool IsAddingField { get; private set; }
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ConfirmAddFieldCommand))]
-    [NotifyPropertyChangedFor(nameof(NewFieldNameProblem), nameof(HasNewFieldNameProblem))]
-    internal partial string DraftFieldName { get; set; } = string.Empty;
-
-    /// <summary>Why the field name typed cannot be used, or null; none while it is empty, which Add waits on.</summary>
-    internal string? NewFieldNameProblem => FieldNameProblem(DraftFieldName);
-
-    internal bool HasNewFieldNameProblem => NewFieldNameProblem is not null;
-
-    private static string? FieldNameProblem(string typed) =>
-        typed.Trim() is { Length: > 0 } name && !FieldNameRules.IsWritable(name, out var error)
-            ? string.Concat(char.ToUpperInvariant(error[0]).ToString(), error.AsSpan(1), ".")
-            : null;
-
-    /// <summary>Whether the new field is protected; on unless the person turns it off.</summary>
-    [ObservableProperty]
-    internal partial bool NewFieldProtected { get; set; } = true;
-
     /// <summary>What leaving would lose: the first form here holding what was typed, or a tag being typed; null when none does.</summary>
     internal string? UnsavedDraft =>
-        EditDraft() ?? AddFieldDraft() ?? SetTotpDraft()
+        EditDraft() ?? SetTotpDraft()
         ?? (DraftTag.Trim().Length > 0 ? "this tag" : null);
 
     internal Func<string?> EditDraft => () => IsEditing && EditChanges() ? "your changes to this item" : null;
@@ -295,15 +265,10 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         || _editRemovedFields.Count > 0 || EditedFields.Any(row => row.HoldsTyping)
         || !DraftTags.Select(chip => chip.Tag).SequenceEqual(_editOpenedTags, StringComparer.Ordinal);
 
-    internal Func<string?> AddFieldDraft => () =>
-        IsAddingField && (DraftFieldName.Trim().Length > 0 || (NewFieldValue.HasValue && !NewFieldValue.IsGenerated))
-            ? "this new field"
-            : null;
-
     internal Func<string?> SetTotpDraft => () => IsSettingTotp && NewTotp.HasValue ? "this one-time code" : null;
 
-    /// <summary>Whether a form in the pane shows its own primary button: an edit, a rotate, or adding a field or a one-time code.</summary>
-    internal bool HasOwnPrimary => IsEditing || IsConfirmingRotate || IsAddingField || IsSettingTotp;
+    /// <summary>Whether a form in the pane shows its own primary button: an edit, a rotate, or adding a one-time code.</summary>
+    internal bool HasOwnPrimary => IsEditing || IsConfirmingRotate || IsSettingTotp;
 
     /// <summary>The field the remove confirmation is for, or null.</summary>
     [ObservableProperty]
@@ -345,6 +310,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>Adds an empty field to the edit.</summary>
     internal RelayCommand AddEditedFieldCommand { get; }
+
+    /// <summary>Raised with the row a field added to the edit, so the view hands it the keyboard.</summary>
+    internal event Action<EditedFieldRow>? EditedFieldAdded;
 
     /// <summary>The item's own tags while it is edited; a project's among them, which the edit's Tags row draws as any other.</summary>
     [ObservableProperty]
@@ -392,11 +360,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     [ObservableProperty]
     internal partial IReadOnlyList<string> TagSuggestions { get; private set; } = [];
 
+    /// <summary>Add field…: Edit, opened when it is not, with a new empty field.</summary>
     internal RelayCommand BeginAddFieldCommand { get; }
-
-    internal RelayCommand ConfirmAddFieldCommand { get; }
-
-    internal RelayCommand CancelAddFieldCommand { get; }
 
     internal RelayCommand ConfirmRemoveFieldCommand { get; }
 
@@ -572,9 +537,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>The generator while it is open for the new password, else null.</summary>
     internal GeneratePasswordViewModel? NewPasswordGenerator => GeneratorFor(NewPassword);
 
-    /// <summary>The generator while it is open for a new field's value, else null.</summary>
-    internal GeneratePasswordViewModel? NewFieldGenerator => GeneratorFor(NewFieldValue);
-
     private GeneratePasswordViewModel? GeneratorFor(SecretField field) =>
         _generatorPanel is { } panel && ReferenceEquals(panel.Target, field) ? panel : null;
 
@@ -590,7 +552,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             {
                 OnPropertyChanged(nameof(HasGeneratorPanel));
                 OnPropertyChanged(nameof(NewPasswordGenerator));
-                OnPropertyChanged(nameof(NewFieldGenerator));
             }
         }
     }
@@ -653,14 +614,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         AddEditedFieldCommand.NotifyCanExecuteChanged();
     }
 
-    partial void OnIsAddingFieldChanged(bool value)
-    {
-        if (!value)
-        {
-            CloseGeneratorFor(NewFieldValue);
-        }
-    }
-
     private void GenerateInto(SecretField? field)
     {
         if (field is null)
@@ -706,7 +659,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         LeavingFieldForm(() =>
         {
             CloseTotpForms();
-            IsAddingField = false;
             RemovingField = row;
             Report(null);
         });
@@ -714,7 +666,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>Opens another of the pane's field forms, first asking when the one open holds what was typed.</summary>
     private void LeavingFieldForm(Action open)
     {
-        if ((AddFieldDraft() ?? SetTotpDraft()) is { } draft && AskDiscard is { } ask)
+        if (SetTotpDraft() is { } draft && AskDiscard is { } ask)
         {
             ask(draft, open, null);
         }
@@ -1208,10 +1160,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         CloseTotpForms();
         NewTotp.Dispose();
         Environments = [];
-        DraftFieldName = string.Empty;
         DraftTag = string.Empty;
         NewPassword.Dispose();
-        NewFieldValue.Dispose();
         History.Dispose();
         Attachments.Dispose();
 
@@ -1432,39 +1382,12 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     private void BeginAddField()
     {
-        CloseTotpForms();
-        RemovingField = null;
-        DraftFieldName = string.Empty;
-        NewFieldValue.Clear();
-        NewFieldProtected = true;
-        IsAddingField = true;
-        Report(null);
-    }
-
-    private void CancelAddField()
-    {
-        IsAddingField = false;
-        NewFieldValue.Clear();
-        Report(null);
-        FormClosed?.Invoke();
-    }
-
-    private void ConfirmAddField()
-    {
-        var name = DraftFieldName.Trim();
-
-        if (HasNewFieldNameProblem || RefusesWithdrawn(NewFieldValue))
+        if (!IsEditing)
         {
-            return;
+            BeginEdit();
         }
 
-        if (Write(vault => vault.AddField(Name, new FieldWrite(name, NewFieldValue.Compose(), NewFieldProtected)), null))
-        {
-            IsAddingField = false;
-            NewFieldValue.Clear();
-            DraftFieldName = string.Empty;
-            FormClosed?.Invoke();
-        }
+        AddEditedField();
     }
 
     /// <summary>What renaming a field breaks, in sentences, or nothing when it needs no question: the project variable it is, the <c>kp://</c> references that name it and the item's fields whose <c>{S:…}</c> names it.</summary>
@@ -1524,7 +1447,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     private void OpenSetTotp()
     {
-        IsAddingField = false;
         RemovingField = null;
         IsRemovingTotp = false;
         NewTotp.Clear();
@@ -1535,7 +1457,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     private void OpenRemoveTotp()
     {
-        IsAddingField = false;
         RemovingField = null;
         CloseTotpForms();
         IsRemovingTotp = true;
@@ -1676,8 +1597,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private void BeginEdit()
     {
         // One form at a time: Edit holds every field, so the pane's smaller forms close, a draft in them already asked about.
-        IsAddingField = false;
-        NewFieldValue.Clear();
         RemovingField = null;
         PendingTagChange = null;
         IsConfirmingRotate = false;
@@ -1709,7 +1628,12 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private EditedFieldRow NewEditedField(EntryField? field) =>
         new(field, _clipboard, () => SaveLines = [], RemoveEditedField, OpenGeneratorFor);
 
-    private void AddEditedField() => EditedFields.Add(NewEditedField(null));
+    private void AddEditedField()
+    {
+        var row = NewEditedField(null);
+        EditedFields.Add(row);
+        EditedFieldAdded?.Invoke(row);
+    }
 
     private void RemoveEditedField(EditedFieldRow row)
     {

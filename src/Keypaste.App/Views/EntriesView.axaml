@@ -1030,57 +1030,6 @@
                         </StackPanel>
                       </StackPanel>
                     </Border>
-                    <Border Classes="form" IsVisible="{Binding IsAddingField}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmAddFieldCommand}" ctl:FormKeys.Cancel="{Binding CancelAddFieldCommand}" ctl:FormKeys.Draft="{Binding AddFieldDraft}">
-                      <StackPanel Spacing="8">
-                        <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.AddAField}" />
-                        <StackPanel Spacing="6">
-                          <TextBlock Classes="label" Text="{x:Static res:Strings.FieldName}" />
-                          <TextBox x:Name="NewFieldName" AutomationProperties.Name="{x:Static res:Strings.FieldName}"
-                                   Classes="mono"
-                                   Text="{Binding DraftFieldName}"
-                                   PlaceholderText="STRIPE_SECRET_KEY"
-                                   Width="320"
-                                   HorizontalAlignment="Left" />
-                          <TextBlock x:Name="NewFieldNameProblem"
-                                     Classes="caption danger"
-                                     TextWrapping="Wrap"
-                                     IsVisible="{Binding HasNewFieldNameProblem}"
-                                     ctl:Announcer.Says="{Binding NewFieldNameProblem}" Text="{Binding NewFieldNameProblem}" />
-                        </StackPanel>
-                        <TextBlock Classes="label" Text="{x:Static res:Strings.FieldValue}" />
-                        <Grid ColumnSpacing="8">
-                          <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" MaxWidth="420" />
-                            <ColumnDefinition Width="Auto" />
-                          </Grid.ColumnDefinitions>
-                          <ctl:MaskedInput x:Name="NewFieldValue"
-                                           AllowsPaste="True"
-                                           Sink="{Binding NewFieldValue}"
-                                           MaskedLength="{Binding NewFieldValue.MaskedLength}"
-                                           AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
-                          <Button Grid.Column="1" x:Name="NewFieldGenerate"
-                                Classes="icon ghost"
-                                VerticalAlignment="Center"
-                                Command="{Binding OpenFieldGeneratorCommand}"
-                                CommandParameter="{Binding NewFieldValue}"
-                                ToolTip.Tip="{x:Static res:Strings.GenerateAValue}"
-                                AutomationProperties.Name="{x:Static res:Strings.GenerateAValue}">
-                          <ctl:KpIcon Icon="wand-2" Size="16" />
-                        </Button>
-                        </Grid>
-                        <TextBlock Classes="caption" IsVisible="{Binding NewFieldValue.Note.Length}" Text="{Binding NewFieldValue.Note}" />
-                        <ToggleSwitch x:Name="NewFieldProtected"
-                                      AutomationProperties.Name="{x:Static res:Strings.ProtectThisField}"
-                                      IsChecked="{Binding NewFieldProtected}"
-                                      OnContent="Protected"
-                                      OffContent="Plain" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                          <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelAddFieldCommand}" />
-                          <Button Name="ConfirmAddField" Classes="primary" Content="{x:Static res:Strings.Add}" Command="{Binding ConfirmAddFieldCommand}" />
-                        </StackPanel>
-                      </StackPanel>
-                    </Border>
-
                     <Border Classes="form danger" IsVisible="{Binding IsRemovingField}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelRemoveFieldCommand}">
                       <StackPanel Spacing="8">
                         <TextBlock Text="{Binding RemoveFieldPrompt}" TextWrapping="Wrap" />

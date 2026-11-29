@@ -179,7 +179,7 @@ public sealed class KeepUnsavedWorkTests
 
             case "add field":
                 pane.BeginAddFieldCommand.Press();
-                return new Form(() => pane.IsAddingField, () => pane.DraftFieldName = "MADE_KEY");
+                return new Form(() => pane.IsEditing, () => pane.EditedFields[^1].Name = "MADE_KEY");
 
             case "remove field":
                 pane.BeginRemoveField(pane.Fields.Single(row => row.Name == "Region"));

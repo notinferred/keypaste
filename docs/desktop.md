@@ -117,7 +117,7 @@ Edit turns the whole item into inputs where you read it: its title, username, pa
 
 - **Title.** Agent settings and a bridge's `--expose` match titles, so a new title can take an item out of an agent's view or bring it in; the form says so under the title.
 - **Passwords and protected values.** Their boxes start empty and keep what the item holds until you type or generate a new one, and what you type shows as dots.
-- **Custom fields.** Add field adds a row with a name, a value and a shield that starts on; the bin removes a row. Add field… in the item's ⋯ menu adds one without opening Edit. Renaming a field a project reads as a variable, or adding or removing a project tag, lists what it changes before Save writes it; Save again writes it.
+- **Custom fields.** Add field adds a row with a name, a value and a shield that starts on; the bin removes a row. Add field… in the item's ⋯ menu opens Edit with a new row, its name ready to type. Renaming a field a project reads as a variable, or adding or removing a project tag, lists what it changes before Save writes it; Save again writes it.
 - **One-time code.** Paste a site's setup key or `otpauth://` link, and the item shows the live code.
 - **Tags.** A project tag such as `env:billing:prod` shows as its project and stage.
 - **Rotate.** Replaces the password with a generated one and keeps the old one in history. It changes the vault only, not the credential at its provider.

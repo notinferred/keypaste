@@ -404,7 +404,7 @@ public sealed class AccountJourneyTests : IDisposable
         await Until(() => Shows(window, "SignInCode"));
 
         var login = Assert.Single(_server.Logins);
-        TypeInto(window, "SignInCode", login.Value.Code == "0000" ? "1111" : "0000");
+        TypeInto(window, "SignInCode", login.Value.Code == "000000" ? "111111" : "000000");
         Key(window, Avalonia.Input.PhysicalKey.Enter, Avalonia.Input.RawInputModifiers.None);
         await Until(() => Shows(window, "SignInError"));
         Assert.Contains("tries left", Text(window, "SignInError"), StringComparison.Ordinal);

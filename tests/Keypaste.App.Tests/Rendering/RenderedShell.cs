@@ -207,10 +207,6 @@ internal sealed class RenderedShell : IDisposable
                 editing.Detail!.EditCommand.Press();
                 break;
 
-            case "NewFieldValue":
-                OpenPane().BeginAddFieldCommand.Press();
-                break;
-
             case "EditedFieldValue":
                 OpenPane().EditCommand.Press();
                 Drain();

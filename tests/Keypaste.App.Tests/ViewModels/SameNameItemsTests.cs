@@ -133,9 +133,9 @@ public sealed class SameNameItemsTests : IDisposable
             var detail = OpenByUsername(context, username);
 
             detail.BeginAddFieldCommand.Press();
-            detail.DraftFieldName = "PIN";
-            Type(detail.NewFieldValue, "1234");
-            detail.ConfirmAddFieldCommand.Press();
+            detail.EditedFields[^1].Name = "PIN";
+            Type(detail.EditedFields[^1].Value, "1234");
+            detail.SaveCommand.Press();
             detail.DraftTag = "personal";
             detail.AddTagCommand.Press();
 

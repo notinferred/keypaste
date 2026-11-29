@@ -355,14 +355,21 @@ public sealed class AccountSignInTests : IDisposable
         var waiting = SignIn.WaitAsync(started!, CancellationToken.None);
         await Polled(2);
         var code = _server.Logins[started!.Id].Code;
-        var wrong = code == "0000" ? "1111" : "0000";
+        var wrong = code == "000000" ? "111111" : "000000";
 
-        Assert.Equal(SignInLinkEnd.WrongCode, (await SignIn.ConfirmCodeAsync(started, "12", CancellationToken.None)).End);
+        foreach (var malformed in new[] { "12", code[..4], code + "0" })
+        {
+            var outcome = await SignIn.ConfirmCodeAsync(started, malformed, CancellationToken.None);
+            Assert.Equal(SignInLinkEnd.WrongCode, outcome.End);
+            Assert.Equal("type the 6 digits the sign-in page shows", outcome.Message);
+        }
+
+        Assert.DoesNotContain(_server.Requests, request => request.Uri.AbsolutePath.EndsWith("/code", StringComparison.Ordinal));
         var refused = await SignIn.ConfirmCodeAsync(started, wrong, CancellationToken.None);
         Assert.Equal(SignInLinkEnd.WrongCode, refused.End);
         Assert.Contains("4 tries left", refused.Message, StringComparison.Ordinal);
 
-        var confirmed = await SignIn.ConfirmCodeAsync(started, $"{code[..2]} {code[2..]}", CancellationToken.None);
+        var confirmed = await SignIn.ConfirmCodeAsync(started, $"{code[..3]} {code[3..]}", CancellationToken.None);
         Assert.Equal(SignInLinkEnd.Confirmed, confirmed.End);
 
         Assert.Equal(SignInEnd.SignedIn, (await waiting).End);
@@ -373,7 +380,7 @@ public sealed class AccountSignInTests : IDisposable
     public async Task Five_wrong_codes_end_the_sign_in()
     {
         var (started, _) = await SignIn.StartAsync("new@acme.dev", CancellationToken.None);
-        var wrong = _server.Logins[started!.Id].Code == "0000" ? "1111" : "0000";
+        var wrong = _server.Logins[started!.Id].Code == "000000" ? "111111" : "000000";
 
         for (var i = 0; i < 4; i++)
         {

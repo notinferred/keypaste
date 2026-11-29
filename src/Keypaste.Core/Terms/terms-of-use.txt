@@ -3,9 +3,9 @@
 // the date on the second shown line, and a new date asks again at the next use of a service and stops crash reports until
 // it is agreed to.
 keypaste terms of use
-Version 2026-11-28
+Version 2026-11-29
 ## Who we are and what these terms cover
-keypaste is a password manager for KeePass files. Dan I Ochoa Barrios, an individual doing business as keypaste ("keypaste", "we", "us"), publishes it. These terms are an agreement between you and us. They cover your use of the keypaste app, its command line, MCP bridge and browser extension, the services we run at api.keypaste.com and share.keypaste.com (share links, keypaste accounts and crash reports), and the website keypaste.com. By continuing past the app's first screen or by using our services, you agree to these terms. If you don't agree, don't use them.
+keypaste is a password manager for KeePass files. Dan I Ochoa Barrios, an individual doing business as keypaste ("keypaste", "we", "us"), publishes it. These terms are an agreement between you and us. They cover your use of the keypaste app, its command line, MCP bridge and browser extension, the services we run at api.keypaste.com and share.keypaste.com (share links, keypaste accounts and crash reports), and the website keypaste.com. By using our services, you agree to these terms. If you don't agree, don't use them.
 ## The software and its licence
 keypaste is free software under the GNU Affero General Public License, version 3 (AGPL-3.0). The licence lets you run, study, change and share it, and nothing here limits the rights the licence gives you. Where these terms and the licence differ about the software, the licence applies. These terms add to the licence only for our services, the keypaste name, and matters the licence leaves open.
 ## Your vault and your responsibility

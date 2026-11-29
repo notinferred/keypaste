@@ -1046,11 +1046,12 @@ act_field() {
   attempt choose drive select "$ENTRY_FIELD" || return 1
   attempt entry-menu drive invoke id:EntryMenu || return 1
   # A menu's items offer no invoke to the drivers, so each is clicked, as a person does.
+  # Add field… opens Edit with one new field, the only one on this item, so its name and value are the only ones there.
   attempt add-field drive click id:AddField || return 1
-  attempt name drive set-named id:NewFieldName "$FIELD" || return 1
-  attempt value-focus drive focus id:NewFieldValue || return 1
+  attempt name drive set-named id:EditedFieldName "$FIELD" || return 1
+  attempt value-focus drive focus id:EditedFieldValue || return 1
   attempt value drive type "$VALUE1" || return 1
-  saved save_ms add drive invoke id:ConfirmAddField || return 1
+  saved save_ms add drive invoke id:SaveEdit || return 1
   fact field_sha256 "$(field_hash "$ENTRY_FIELD" "$FIELD")"
 }
 

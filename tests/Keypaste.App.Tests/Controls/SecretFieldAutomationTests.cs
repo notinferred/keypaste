@@ -131,11 +131,12 @@ public sealed class SecretFieldAutomationTests
         Type(entries.Window, entries.ReplacementPassword, _fixture);
         AssertShowsTheMask(entries.ReplacementPassword);
 
-        using var fields = new EntriesScreen();
-        fields.BeginAddField();
-        Type(fields.Window, fields.NewFieldValue, _fixture);
-        AssertShowsTheMask(fields.NewFieldValue);
+        using var added = new EntriesScreen();
+        added.BeginAddField();
+        Type(added.Window, added.NewFieldValue, _fixture);
+        AssertShowsTheMask(added.NewFieldValue);
 
+        using var fields = new EntriesScreen();
         fields.BeginEditField();
         Type(fields.Window, fields.EditedFieldValue, _fixture);
         AssertShowsTheMask(fields.EditedFieldValue);
@@ -172,11 +173,12 @@ public sealed class SecretFieldAutomationTests
         Type(entries.Window, entries.ReplacementPassword, _fixture);
         AutomationSurface.AssertNothingExposes(entries.Window, _fixture);
 
-        using var fields = new EntriesScreen();
-        fields.BeginAddField();
-        Type(fields.Window, fields.NewFieldValue, _fixture);
-        AutomationSurface.AssertNothingExposes(fields.Window, _fixture);
+        using var added = new EntriesScreen();
+        added.BeginAddField();
+        Type(added.Window, added.NewFieldValue, _fixture);
+        AutomationSurface.AssertNothingExposes(added.Window, _fixture);
 
+        using var fields = new EntriesScreen();
         fields.BeginEditField();
         Type(fields.Window, fields.EditedFieldValue, _fixture);
         AutomationSurface.AssertNothingExposes(fields.Window, _fixture);
@@ -394,11 +396,13 @@ public sealed class SecretFieldAutomationTests
 
         internal MaskedInput ReplacementPassword => Field("ReplacementPassword");
 
-        internal MaskedInput NewFieldValue => Field("NewFieldValue");
+        /// <summary>The value box of the field Add field… adds to the edit.</summary>
+        internal MaskedInput NewFieldValue =>
+            Window.GetVisualDescendants().OfType<MaskedInput>().Single(input => input.Name == "EditedFieldValue" && input.DataContext is EditedFieldRow { IsNew: true });
 
         internal MaskedInput EditedFieldValue => Field("EditedFieldValue");
 
-        /// <summary>Selects an entry and opens its add-field form.</summary>
+        /// <summary>Selects an entry and chooses Add field…, which opens its edit with a new empty field.</summary>
         internal void BeginAddField()
         {
             Model.Selected = Model.Rows.Single(row => row.Title == "github");
