@@ -1179,6 +1179,10 @@ public sealed class ScreenRenderer
         Save(window, output, "13n-items-new-card");
         entries.CancelAddCommand.Press();
 
+        entries.BeginAddOfKindCommand.Press(ItemTemplate.Database);
+        Save(window, output, "13o-items-new-database");
+        entries.CancelAddCommand.Press();
+
         entries.Selected = entries.Rows.First(row => row.Title == "github");
         WindowInput.Drain();
         entries.Detail!.History.ToggleCommand.Press();

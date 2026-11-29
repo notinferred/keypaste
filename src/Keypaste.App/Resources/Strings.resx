@@ -892,4 +892,8 @@
   <data name="UnlockToFinishSigningIn" xml:space="preserve">
     <value>Unlock a vault to finish signing in.</value>
   </data>
+  <data name="ConnectionString" xml:space="preserve"><value>Connection string</value></data>
+  <data name="PasteAConnectionStringToFillTheFields" xml:space="preserve"><value>Paste one to fill in the host, port, user, password and database.</value></data>
+  <data name="ConnectionStringNotRead" xml:space="preserve"><value>keypaste can't read that as a connection string. It is kept as pasted; fill in the fields below.</value></data>
+  <data name="RemoveConnectionString" xml:space="preserve"><value>Remove connection string</value></data>
 </root>

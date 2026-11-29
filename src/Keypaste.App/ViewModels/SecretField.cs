@@ -18,7 +18,7 @@ namespace Keypaste.App.ViewModels;
 /// finds; a property returning the characters would hand them to that sweep, and one returning a
 /// <see cref="ReadOnlySpan{T}"/> would throw from it and take the sweep down with it. A method is
 /// invisible to both, and the only callers are the three <c>ConfirmAdd</c>/<c>SaveEdit</c> paths
-/// that write to the vault.
+/// that write to the vault, and New item reading a connection string once as it is pasted.
 /// </para>
 /// <para>
 /// <b>It deliberately does not override <c>ToString</c>.</b> It is about to be the value of a
@@ -65,6 +65,9 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
 
     /// <summary>A key typed or pasted replaced a generated value.</summary>
     internal event EventHandler? GeneratedValueReplaced;
+
+    /// <summary>A paste added what was on the clipboard, which a field that reads its value, such as a connection string, reads then.</summary>
+    internal event EventHandler? Pasted;
 
     /// <summary>Fills the field with a value drawn from <paramref name="recipe"/>, straight into its buffer.</summary>
     internal void Generate(SecretRecipe recipe)
@@ -180,6 +183,33 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         }
 
         Note = NoteFor(outcome);
+        Changed();
+
+        if (outcome == PasteOutcome.Pasted)
+        {
+            Pasted?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>Replaces the value with part of another secret the person entered, such as a pasted connection string's password.</summary>
+    internal void Replace(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        if (_disposed)
+        {
+            return;
+        }
+
+        ReplaceGenerated();
+        _buffer.Clear();
+
+        foreach (var character in value)
+        {
+            _buffer.Append(character);
+        }
+
+        Note = string.Empty;
         Changed();
     }
 

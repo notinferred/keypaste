@@ -50,6 +50,12 @@
       <Setter Property="Margin" Value="2" />
       <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusLargeTile}" />
       <Setter Property="FontWeight" Value="Normal" />
+      <!-- A 2px gap and a 2px accent ring that follow the tile's corners, as every focus ring is drawn. -->
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border Margin="-4" BorderThickness="2" CornerRadius="16" BorderBrush="{DynamicResource KpFocusRing}" />
+        </FocusAdornerTemplate>
+      </Setter>
     </Style>
     <Style Selector="Button.template-tile /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
@@ -133,8 +139,9 @@
           </Grid>
           <Border DockPanel.Dock="Bottom" Classes="divider" Margin="-20,8,-20,0" />
 
-          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-            <ItemsControl x:Name="TemplateTiles" ItemsSource="{Binding Templates}">
+          <!-- The viewport reaches 4px past the tiles, so a tile's focus ring, drawn outside it, is not clipped at the grid's edges. -->
+          <ScrollViewer Margin="-4" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="TemplateTiles" Margin="4" ItemsSource="{Binding Templates}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
                   <UniformGrid Columns="4" />
@@ -260,14 +267,48 @@
                       </StackPanel>
                     </ctl:FieldRow>
 
+                    <!-- Masked, since a connection string holds the password; pasting one fills the rows under it. -->
+                    <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.ConnectionString}" IsVisible="{Binding ShowsConnectionString}">
+                      <ctl:FieldRow.Actions>
+                        <Button Classes="icon ghost sm" Command="{Binding RemoveConnectionStringCommand}" ToolTip.Tip="{x:Static res:Strings.RemoveConnectionString}" AutomationProperties.Name="{x:Static res:Strings.RemoveConnectionString}">
+                          <ctl:KpIcon Icon="x" Size="14" />
+                        </Button>
+                      </ctl:FieldRow.Actions>
+                      <StackPanel Spacing="6">
+                        <ctl:MaskedInput x:Name="NewItemConnectionString"
+                                         AllowsPaste="True"
+                                         Sink="{Binding ConnectionString}"
+                                         MaskedLength="{Binding ConnectionString.MaskedLength}"
+                                         AutomationProperties.Name="{x:Static res:Strings.ConnectionString}" />
+                        <TextBlock Classes="caption" TextWrapping="Wrap" IsVisible="{Binding !HasConnectionStringNote}" Text="{x:Static res:Strings.PasteAConnectionStringToFillTheFields}" />
+                        <TextBlock x:Name="NewItemConnectionStringNote"
+                                   Classes="caption danger"
+                                   TextWrapping="Wrap"
+                                   IsVisible="{Binding HasConnectionStringNote}"
+                                   ctl:Announcer.Says="{Binding ConnectionStringNote}" Text="{Binding ConnectionStringNote}" />
+                        <TextBlock Classes="caption"
+                                   IsVisible="{Binding ConnectionString.Note.Length}"
+                                   Text="{Binding ConnectionString.Note}" />
+                      </StackPanel>
+                    </ctl:FieldRow>
+
                     <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.Host}" IsVisible="{Binding ShowsHost}">
                       <ctl:FieldRow.Actions>
                         <Button Classes="icon ghost sm" Command="{Binding RemoveHostCommand}" ToolTip.Tip="{Binding Source={x:Static res:Strings.Host}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.Host}, StringFormat={x:Static res:Strings.RemoveValue}}">
                           <ctl:KpIcon Icon="x" Size="14" />
                         </Button>
                       </ctl:FieldRow.Actions>
-                      <TextBox x:Name="NewItemHost" AutomationProperties.Name="{x:Static res:Strings.Host}" Classes="mono" Text="{Binding Host}" PlaceholderText="db.example.com:5432" />
+                      <TextBox x:Name="NewItemHost" AutomationProperties.Name="{x:Static res:Strings.Host}" Classes="mono" Text="{Binding Host}" PlaceholderText="{Binding HostExample}" />
                     </ctl:FieldRow>
+
+                    <!-- A template's own fields come next, so a database's port and name sit under its host and a Wi-Fi's network name above its password. -->
+                    <ItemsControl x:Name="NewItemPresetFields" ItemsSource="{Binding PresetCustomFields}" IsVisible="{Binding PresetCustomFields.Count}" ItemTemplate="{StaticResource CustomFieldRow}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <ctl:GroupedRows />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                    </ItemsControl>
 
                     <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.Username}" IsVisible="{Binding ShowsUsername}">
                       <ctl:FieldRow.Actions>
@@ -411,14 +452,6 @@
                                    ctl:Announcer.Says="{Binding TagProblem}" Text="{Binding TagProblem}" />
                       </StackPanel>
                     </ctl:FieldRow>
-
-                    <ItemsControl x:Name="NewItemPresetFields" ItemsSource="{Binding PresetCustomFields}" IsVisible="{Binding PresetCustomFields.Count}" ItemTemplate="{StaticResource CustomFieldRow}">
-                      <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                          <ctl:GroupedRows />
-                        </ItemsPanelTemplate>
-                      </ItemsControl.ItemsPanel>
-                    </ItemsControl>
 
                   </ctl:GroupedRows>
                 </Border>

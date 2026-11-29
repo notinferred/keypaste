@@ -497,7 +497,8 @@
     <Border Name="AccessSheet" Classes="backdrop" Padding="24"
             IsVisible="{Binding IsFormOpen}"
             DataContext="{Binding Access}" x:DataType="vm:VaultAccessViewModel">
-      <Border Name="AccessForm" Classes="dialog" Width="480" MaxWidth="480" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,24,0,0">
+      <Border Name="AccessForm" Classes="dialog" Width="480" MaxWidth="480" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,24,0,0"
+              ctl:FormKeys.Confirm="{Binding ReviewCommand}" ctl:FormKeys.Cancel="{Binding CloseFormCommand}">
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
           <StackPanel Spacing="16">
             <TextBlock Classes="dialog-title" Text="{Binding FormTitle}" />

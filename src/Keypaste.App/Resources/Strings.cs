@@ -148,6 +148,8 @@ public static class Strings
     public static string ConnectLabel => Manager.GetString("ConnectLabel", CultureInfo.CurrentUICulture)!;
     public static string Connected => Manager.GetString("Connected", CultureInfo.CurrentUICulture)!;
     public static string Connection => Manager.GetString("Connection", CultureInfo.CurrentUICulture)!;
+    public static string ConnectionString => Manager.GetString("ConnectionString", CultureInfo.CurrentUICulture)!;
+    public static string ConnectionStringNotRead => Manager.GetString("ConnectionStringNotRead", CultureInfo.CurrentUICulture)!;
     public static string Copy => Manager.GetString("Copy", CultureInfo.CurrentUICulture)!;
     public static string CopyDiagnostics => Manager.GetString("CopyDiagnostics", CultureInfo.CurrentUICulture)!;
     public static string CopyGroupValue => Manager.GetString("CopyGroupValue", CultureInfo.CurrentUICulture)!;
@@ -510,6 +512,7 @@ public static class Strings
     public static string PasswordForThisFile => Manager.GetString("PasswordForThisFile", CultureInfo.CurrentUICulture)!;
     public static string PasswordProtection => Manager.GetString("PasswordProtection", CultureInfo.CurrentUICulture)!;
     public static string Paste => Manager.GetString("Paste", CultureInfo.CurrentUICulture)!;
+    public static string PasteAConnectionStringToFillTheFields => Manager.GetString("PasteAConnectionStringToFillTheFields", CultureInfo.CurrentUICulture)!;
     public static string PasteItIntoYourAIToolsMcpConfiguration => Manager.GetString("PasteItIntoYourAIToolsMcpConfiguration", CultureInfo.CurrentUICulture)!;
     public static string Places => Manager.GetString("Places", CultureInfo.CurrentUICulture)!;
     public static string PlugInAYubiKeyWhoseSlotIsX754e43 => Manager.GetString("PlugInAYubiKeyWhoseSlotIsX754e43", CultureInfo.CurrentUICulture)!;
@@ -539,6 +542,7 @@ public static class Strings
     public static string RemindMeBeforeAnItemExpiresHelp => Manager.GetString("RemindMeBeforeAnItemExpiresHelp", CultureInfo.CurrentUICulture)!;
     public static string Remove => Manager.GetString("Remove", CultureInfo.CurrentUICulture)!;
     public static string RemoveAttachment => Manager.GetString("RemoveAttachment", CultureInfo.CurrentUICulture)!;
+    public static string RemoveConnectionString => Manager.GetString("RemoveConnectionString", CultureInfo.CurrentUICulture)!;
     public static string RemoveField => Manager.GetString("RemoveField", CultureInfo.CurrentUICulture)!;
     public static string RemoveFromFavorites => Manager.GetString("RemoveFromFavorites", CultureInfo.CurrentUICulture)!;
     public static string RemoveKey => Manager.GetString("RemoveKey", CultureInfo.CurrentUICulture)!;
