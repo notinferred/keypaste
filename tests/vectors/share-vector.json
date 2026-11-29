@@ -18,7 +18,8 @@
         ],
         "created": "2026-09-24T14:40:00Z"
       },
-      "envelope": "{\"v\":1,\"alg\":\"A256GCM\",\"kdf\":null,\"iv\":\"ZGVmZ2hpamtsbW5v\",\"ct\":\"9kBS7CaJJBo0AhxWHrk35skx8VouWl4M7QS5JvjpB9uZ7DvuoXBpayVSaty2_eTagLokOK5omM3bY_2u_2-NpqTpvg5EWMFgfcxfh3H-kywYYstteDhA54DSvVD7ATAB9I-OGIUAjogL2C15DbxMJ9APpH5SORCMgk4dJ3J3GMuAlIxdDtVqb54m6vf-NGMoNwxqy6KCB-55Jx2O1IU\",\"check_iv\":\"lpeYmZqbnJ2en6Ch\",\"check\":\"8nn-LVpInSiQolh60O2tvw\"}"
+      "envelope": "{\"v\":1,\"alg\":\"A256GCM\",\"kdf\":null,\"iv\":\"ZGVmZ2hpamtsbW5v\",\"ct\":\"9kBS7CaJJBo0AhxWHrk35skx8VouWl4M7QS5JvjpB9uZ7DvuoXBpayVSaty2_eTagLokOK5omM3bY_2u_2-NpqTpvg5EWMFgfcxfh3H-kywYYstteDhA54DSvVD7ATAB9I-OGIUAjogL2C15DbxMJ9APpH5SORCMgk4dJ3J3GMuAlIxdDtVqb54m6vf-NGMoNwxqy6KCB-55Jx2O1IU\",\"check_iv\":\"lpeYmZqbnJ2en6Ch\",\"check\":\"8nn-LVpInSiQolh60O2tvw\"}",
+      "payload_version": 1
     },
     {
       "name": "passphrase",
@@ -46,7 +47,67 @@
         ],
         "created": "2026-09-24T14:40:00Z"
       },
-      "envelope": "{\"v\":1,\"alg\":\"A256GCM\",\"kdf\":{\"name\":\"PBKDF2-SHA256\",\"iterations\":1000,\"salt\":\"ycrLzM3Oz9DR0tPU1dbX2A\"},\"iv\":\"ZWZnaGlqa2xtbm9w\",\"ct\":\"W2OTB1JIWVMjBfOOzi3tZVds5hVEtfBUf9pRhBAWyxXjkfYnWDgCFVQGb1F4fdrc7BpvxjeV5Yd6e10LCROfPjdadlRAJ1zeoIF3Z0T6bq5U9Qw0UN_7d3_RGE_5x4-IlczlexF_Rs4xHmdh-Gfdi-SOYu-XzL5ogwIMctXGHDYV0waFjH6Vko05tWGS5kLkmsVlO6ikewhcm2uu8NiGBTUIRO2JiqvI_kkXV7PxMgctqqk4mlIjQsv89CM3OX_2p-UmDTbijsaW-jlCgFD_Y6iOSzqnPRufVseqmnr0sKOWGcnvu8qhNmvQqWfj6IRazelKqOem\",\"check_iv\":\"l5iZmpucnZ6foKGi\",\"check\":\"y1_JiqLkv1w84FI869OcFg\"}"
+      "envelope": "{\"v\":1,\"alg\":\"A256GCM\",\"kdf\":{\"name\":\"PBKDF2-SHA256\",\"iterations\":1000,\"salt\":\"ycrLzM3Oz9DR0tPU1dbX2A\"},\"iv\":\"ZWZnaGlqa2xtbm9w\",\"ct\":\"W2OTB1JIWVMjBfOOzi3tZVds5hVEtfBUf9pRhBAWyxXjkfYnWDgCFVQGb1F4fdrc7BpvxjeV5Yd6e10LCROfPjdadlRAJ1zeoIF3Z0T6bq5U9Qw0UN_7d3_RGE_5x4-IlczlexF_Rs4xHmdh-Gfdi-SOYu-XzL5ogwIMctXGHDYV0waFjH6Vko05tWGS5kLkmsVlO6ikewhcm2uu8NiGBTUIRO2JiqvI_kkXV7PxMgctqqk4mlIjQsv89CM3OX_2p-UmDTbijsaW-jlCgFD_Y6iOSzqnPRufVseqmnr0sKOWGcnvu8qhNmvQqWfj6IRazelKqOem\",\"check_iv\":\"l5iZmpucnZ6foKGi\",\"check\":\"y1_JiqLkv1w84FI869OcFg\"}",
+      "payload_version": 1
+    },
+    {
+      "name": "whole item, version 2",
+      "key": "YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXphYmNkZWY",
+      "passphrase": "",
+      "iterations": 1000,
+      "salt": "MDEyMzQ1Njc4OWFiY2RlZg",
+      "iv": "cXJzdHV2d3h5ent8",
+      "check_iv": "Q0RFRkdISUpLTE1O",
+      "payload_version": 2,
+      "payload": {
+        "title": "Chase",
+        "fields": [
+          {
+            "name": "username",
+            "value": "sam@acme.dev",
+            "protected": false
+          },
+          {
+            "name": "password",
+            "value": "pässwörd ✓ \"q\"",
+            "protected": true
+          },
+          {
+            "name": "Recovery codes",
+            "value": "1111 2222\n3333",
+            "protected": true
+          }
+        ],
+        "created": "2026-11-29T14:40:00Z"
+      },
+      "envelope": "{\"v\":1,\"alg\":\"A256GCM\",\"kdf\":null,\"iv\":\"cXJzdHV2d3h5ent8\",\"ct\":\"0LhpbwK6wQOuyRN5iMTgq2QCXtYPhv9_GAWFbYMgbgWYH_0LLvfeLNFujhCodl2qtSZEhYCH_7HfkzrC_LYVM-50lMsPt9ZNOOZDSUqyoJY1KR1vrK4przx1tHiQ15rluCiHkkiWkaB6fmYfbrNPoi4pibTkVlsxWSHpzHYCE01aqWSZp6M39zygZNLpcYeqZOz8I7xHYADTucFKvYgyKSipudJocpc0qkGB347XRLWFXRvgyqR0R147aiEZZHpE4pmaWFrnLCPcjzWBQLC77xMFRqo44S9UpDCYdvQIt0uSk6R4x_nSAJeSU2zP6HkcNQZVIPO8mlV3dbcBMovwobR8naAWjGSVn3PZ0gwsYDypd7_B3y9-rhuIIY_3KKMFYeOrZLlOcC90KLWS\",\"check_iv\":\"Q0RFRkdISUpLTE1O\",\"check\":\"uSQClHvLNuZh-OpLDaDtxg\"}"
+    },
+    {
+      "name": "picked fields with a passphrase, version 2",
+      "key": "MTIzNDU2Nzg5MGFiY2RlZmdoaWprbG1ub3BxcnN0dXY",
+      "passphrase": "correct horse battery staple now",
+      "iterations": 1000,
+      "salt": "ZmVkY2JhOTg3NjU0MzIxMA",
+      "iv": "YWFhYWJiYmJjY2Nj",
+      "check_iv": "ZGRkZGVlZWVmZmZm",
+      "payload_version": 2,
+      "payload": {
+        "title": "API",
+        "fields": [
+          {
+            "name": "OPENAI_API_KEY",
+            "value": "sk-test-123",
+            "protected": true
+          },
+          {
+            "name": "url",
+            "value": "https://api.openai.com/",
+            "protected": false
+          }
+        ],
+        "created": "2026-11-29T14:40:00Z"
+      },
+      "envelope": "{\"v\":1,\"alg\":\"A256GCM\",\"kdf\":{\"name\":\"PBKDF2-SHA256\",\"iterations\":1000,\"salt\":\"ZmVkY2JhOTg3NjU0MzIxMA\"},\"iv\":\"YWFhYWJiYmJjY2Nj\",\"ct\":\"fnwuLPkrsEEpouoHx672CkeGFNEHl2bNMNbpbGn8IHbU-CObiMIne2LoSIH1bkA-Q68uxXVOWwLDImD1b1nkP7-7aYnv9RR1szmeGUb88gkm2WkzVI0uP14ghWGmTfg4OZeCbl8vaxZmxjIM-DHD_XLEKJy9YnBULZNFn4tuZD8kBfB-6XCrtHH55khFUzvPW_5GX0atePrO8H9pWBf8ERUw9fsWE65y_RjhSy-PwBQvrz-e93oudAkBMIEYrzGrXWJ0HaQG8wpem0EZohgjnXk8YZLf\",\"check_iv\":\"ZGRkZGVlZWVmZmZm\",\"check\":\"cin9M9hl1w9YJ7NJUr1g3Q\"}"
     }
   ]
 }

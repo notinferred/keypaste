@@ -33,7 +33,7 @@ public sealed class AccountVerbTests : IDisposable
     private static string Lines(params string[] lines) => string.Concat(lines.Select(line => line + Environment.NewLine));
 
     [Fact]
-    public void Login_SaysTheCodeToCheck_ThenSignsIn()
+    public void Login_SaysToOpenTheLinkHere_ThenSignsIn()
     {
         _server.ConfirmAtOnce = true;
 
@@ -44,7 +44,7 @@ public sealed class AccountVerbTests : IDisposable
         var signedIn = Store.Read();
         Assert.Equal("new@acme.dev", signedIn!.Email);
         Assert.Equal(_cli.Clock.Now, signedIn.IssuedAt);
-        Assert.Matches(@"^  open the link we sent to new@acme\.dev and check it shows \d{4}\r?\n  waiting… \(expires in 15 minutes\)\r?\n  ✓ signed in as new@acme\.dev\r?\n$", _cli.Err);
+        Assert.Matches(@"^  open the link we sent to new@acme\.dev on this computer, and keypaste finishes signing in\r?\n  waiting… \(expires in 15 minutes\)\r?\n  ✓ signed in as new@acme\.dev\r?\n$", _cli.Err);
         Assert.DoesNotContain(signedIn.Token, _cli.Err + _cli.Out, StringComparison.Ordinal);
         Assert.Empty(_cli.Out);
     }
@@ -111,7 +111,7 @@ public sealed class AccountVerbTests : IDisposable
 
         _cli.AssertExit(CliApp.ExitInternalError, Account("login", "new@acme.dev"));
 
-        Assert.EndsWith(Lines("keypaste account: the link expired before it was confirmed; run `keypaste account login` again"), _cli.Err, StringComparison.Ordinal);
+        Assert.EndsWith(Lines("keypaste account: the link expired, or too many wrong codes were typed, before it was confirmed; run `keypaste account login` again"), _cli.Err, StringComparison.Ordinal);
         Assert.Null(Store.Read());
     }
 

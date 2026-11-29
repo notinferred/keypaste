@@ -56,24 +56,66 @@ internal static class AccountCommand
 
         var style = context.ConsoleStyle;
         var minutes = Math.Max(1, (int)Math.Ceiling((started.ExpiresAt - context.Clock.GetUtcNow()).TotalMinutes));
-        context.Stderr.WriteLine($"  open the link we sent to {Shown(email.Trim())} and check it shows {style.Paint(context.Stderr, Tone.Accent, started.Code)}");
+        context.Stderr.WriteLine($"  open the link we sent to {Shown(email.Trim())} on this computer, and keypaste finishes signing in");
         context.Stderr.WriteLine(style.Paint(context.Stderr, Tone.Muted, string.Create(CultureInfo.InvariantCulture, $"  waiting… (expires in {minutes} minute{(minutes == 1 ? string.Empty : "s")})")));
 
         using var stop = new CancellationTokenSource();
         SignInOutcome outcome;
         using (context.OnInterrupt(stop.Cancel))
         {
-            outcome = signIn.WaitAsync(started, stop.Token).GetAwaiter().GetResult();
+            var waiting = signIn.WaitAsync(started, stop.Token);
+
+            // Where the link opened somewhere without keypaste, its page shows a code, typed here while the wait goes on.
+            if (context.Prompt.IsInteractive)
+            {
+                _ = Task.Run(() => TypeCodes(context, signIn, started, waiting, stop.Token));
+            }
+
+            outcome = waiting.GetAwaiter().GetResult();
+        }
+
+        if (outcome.End == SignInEnd.Cancelled)
+        {
+            signIn.Abandon(started);
         }
 
         return outcome.End switch
         {
             SignInEnd.SignedIn => Done(context, $"signed in as {Shown(outcome.Account!.Email)}"),
-            SignInEnd.Expired => Refuse(context, "the link expired before it was confirmed; run `keypaste account login` again", CliApp.ExitInternalError),
+            SignInEnd.Expired => Refuse(context, "the link expired, or too many wrong codes were typed, before it was confirmed; run `keypaste account login` again", CliApp.ExitInternalError),
             SignInEnd.Cancelled => Refuse(context, "stopped waiting; nothing was signed in", CliApp.ExitInterrupted),
             _ => Refuse(context, outcome.Message, CliApp.ExitInternalError),
         };
     });
+
+    /// <summary>Reads codes typed while the wait goes on, until one confirms the sign-in, the wait ends or input does.</summary>
+    private static async Task TypeCodes(CliContext context, AccountSignIn signIn, LoginStarted started, Task<SignInOutcome> waiting, CancellationToken stop)
+    {
+        while (!waiting.IsCompleted && !stop.IsCancellationRequested)
+        {
+            var typed = context.Prompt.ReadLine("  opened it on another computer? type the code its page shows: ");
+            if (typed is null || waiting.IsCompleted)
+            {
+                return;
+            }
+
+            if (typed.Trim().Length == 0)
+            {
+                continue;
+            }
+
+            var confirmed = await signIn.ConfirmCodeAsync(started, typed, stop).ConfigureAwait(false);
+            switch (confirmed.End)
+            {
+                // The wait says how it ended: signed in, or expired after the last wrong code.
+                case SignInLinkEnd.Confirmed or SignInLinkEnd.SignedIn or SignInLinkEnd.Expired:
+                    return;
+                default:
+                    context.Stderr.WriteLine($"keypaste account: {confirmed.Message}");
+                    break;
+            }
+        }
+    }
 
     private static int Status(ParseResult line, CliContext context) => Signing(context, signIn =>
     {

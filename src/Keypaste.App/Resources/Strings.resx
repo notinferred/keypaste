@@ -770,7 +770,6 @@
   <data name="Email" xml:space="preserve"><value>Email</value></data>
   <data name="SendSignInLink" xml:space="preserve"><value>Send sign-in link</value></data>
   <data name="SendAgain" xml:space="preserve"><value>Send again</value></data>
-  <data name="OpenTheLinkWeSentToValueAndCheckItShowsValue" xml:space="preserve"><value>Open the link we sent to {0} and check it shows {1}.</value></data>
   <data name="WaitingExpiresInValue" xml:space="preserve"><value>Waiting… (expires in {0})</value></data>
   <data name="OneMinute" xml:space="preserve"><value>1 minute</value></data>
   <data name="ValueMinutes" xml:space="preserve"><value>{0} minutes</value></data>
@@ -791,4 +790,106 @@
   <data name="KeypasteAccount" xml:space="preserve"><value>keypaste account</value></data>
   <data name="EmailExample" xml:space="preserve"><value>sam@example.com</value></data>
   <data name="NoNewLinkValue" xml:space="preserve"><value>No new link was sent: {0} The link sent before still works.</value></data>
+  <data name="OpenTheLinkWeSentToValueOnThisComputer" xml:space="preserve">
+    <value>Open the link we sent to {0} on this computer, and keypaste finishes signing in.</value>
+  </data>
+  <data name="OpenedItOnAnotherComputer" xml:space="preserve">
+    <value>Opened it on another computer? Type the code its page shows.</value>
+  </data>
+  <data name="SignInCode" xml:space="preserve">
+    <value>Code from the sign-in page</value>
+  </data>
+  <data name="Confirm" xml:space="preserve">
+    <value>Confirm</value>
+  </data>
+  <data name="SignInStartedElsewhere" xml:space="preserve">
+    <value>This sign-in link was asked for on another computer, so keypaste did nothing. Open it on the computer where you asked to sign in.</value>
+  </data>
+  <data name="SignInLinkExpired" xml:space="preserve">
+    <value>This sign-in link has expired. Send another from Settings › Account.</value>
+  </data>
+  <data name="OpeningTheLink" xml:space="preserve">
+    <value>Opening the link…</value>
+  </data>
+  <data name="ThisLinkNeedsItsPassphrase" xml:space="preserve">
+    <value>This link needs the passphrase its sender gave you. Typing it uses no view until it is right.</value>
+  </data>
+  <data name="ThatItemIsNotInThisVaultAnyMore" xml:space="preserve">
+    <value>That item is not in this vault any more. Choose another.</value>
+  </data>
+  <data name="ShareFromHostValue" xml:space="preserve">
+    <value>This link was made on {0}, not keypaste.com. Open it only if you trust {0}: keypaste fetches it from there.</value>
+  </data>
+  <data name="ShareReplacesValue" xml:space="preserve">
+    <value>Replaces its {0}. The old value stays in the item's history.</value>
+  </data>
+  <data name="OneViewLeft" xml:space="preserve">
+    <value>It opens 1 more time.</value>
+  </data>
+  <data name="ValueViewsLeft" xml:space="preserve">
+    <value>It opens {0} more times.</value>
+  </data>
+  <data name="NoViewsLeft" xml:space="preserve">
+    <value>It no longer opens: this was its last view.</value>
+  </data>
+  <data name="ShareAddedItemValueToValue" xml:space="preserve">
+    <value>Added {0} to {1}.</value>
+  </data>
+  <data name="ShareAddedItemValueToValueSkipped" xml:space="preserve">
+    <value>Added {0} to {1}. {2} fields keypaste does not write were left out.</value>
+  </data>
+  <data name="ShareAddedFieldValueToValue" xml:space="preserve">
+    <value>Added the {0} to {1}.</value>
+  </data>
+  <data name="SharedWithYou" xml:space="preserve">
+    <value>Shared with you</value>
+  </data>
+  <data name="AddToVault" xml:space="preserve">
+    <value>Add to vault</value>
+  </data>
+  <data name="AddToAnItemsField" xml:space="preserve">
+    <value>Add to an item's field…</value>
+  </data>
+  <data name="AddToItem" xml:space="preserve">
+    <value>Add to item</value>
+  </data>
+  <data name="Item" xml:space="preserve">
+    <value>Item</value>
+  </data>
+  <data name="FieldToAdd" xml:space="preserve">
+    <value>Field to add</value>
+  </data>
+  <data name="OpenShareLink" xml:space="preserve">
+    <value>Open share link…</value>
+  </data>
+  <data name="ShareLinkToOpen" xml:space="preserve">
+    <value>Share link</value>
+  </data>
+  <data name="ShareLinkIsGoneWhenClosed" xml:space="preserve">
+    <value>Copy what you need or add it to a vault: once this closes, it is gone.</value>
+  </data>
+  <data name="ShareLinkPasteHint" xml:space="preserve">
+    <value>Paste a link someone sent you. Opening it uses one of its views.</value>
+  </data>
+  <data name="ThatIsNotAShareLink" xml:space="preserve">
+    <value>That is not a keypaste share link. It looks like https://share.keypaste.com/#… and holds its key after the #.</value>
+  </data>
+  <data name="ShareThisItem" xml:space="preserve">
+    <value>Share this item…</value>
+  </data>
+  <data name="WholeItem" xml:space="preserve">
+    <value>Whole item</value>
+  </data>
+  <data name="WhatToShare" xml:space="preserve">
+    <value>What to share</value>
+  </data>
+  <data name="OneTimeCodesAndAttachmentsStay" xml:space="preserve">
+    <value>One-time codes and attachments are not shared.</value>
+  </data>
+  <data name="UnlockToOpenTheShareLink" xml:space="preserve">
+    <value>Unlock a vault to open the share link you opened.</value>
+  </data>
+  <data name="UnlockToFinishSigningIn" xml:space="preserve">
+    <value>Unlock a vault to finish signing in.</value>
+  </data>
 </root>

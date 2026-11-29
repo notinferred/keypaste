@@ -72,6 +72,15 @@
       <Setter Property="Foreground" Value="{DynamicResource KpTextDisabled}" />
     </Style>
 
+    <!-- A custom field's Reveal and ⋯ show while its row is hovered or holds focus, and while its value shows, so its Hide
+         stays for as long as the value does. Its shield is a state, so it always shows. -->
+    <Style Selector="ctl|FieldRow StackPanel.row-actions">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="ctl|FieldRow:pointerover StackPanel.row-actions, ctl|FieldRow:focus-within StackPanel.row-actions, ctl|FieldRow StackPanel.row-actions.shows-value">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+
     <!-- A favorite's star takes the accent, as Mail's flag marks a message. -->
     <Style Selector="Button.favorite ctl|KpIcon">
       <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
@@ -367,6 +376,16 @@
                                 AutomationProperties.Name="{Binding FavoriteLabel}">
                           <ctl:KpIcon Icon="star" Size="16" />
                         </Button>
+                        <!-- Share sits by the star, so sending an item is one press from where it is read. -->
+                        <Button x:Name="ShareItem"
+                                Classes="icon ghost"
+                                IsVisible="{Binding !IsEditing}"
+                                Command="{Binding $parent[views:ShellView].((vm:ShellViewModel)DataContext).ShareCommand, FallbackValue={x:Null}}"
+                                CommandParameter="{Binding Name}"
+                                ToolTip.Tip="{x:Static res:Strings.ShareThisItem}"
+                                AutomationProperties.Name="{x:Static res:Strings.ShareThisItem}">
+                          <ctl:KpIcon Icon="share-2" Size="16" />
+                        </Button>
                         <Button x:Name="EntryMenu"
                                 Classes="more"
                                 IsVisible="{Binding !IsEditing}"
@@ -649,8 +668,9 @@
                     </Border.IsVisible>
                     <ctl:GroupedRows>
                     <ctl:FieldRow Label="{x:Static res:Strings.Username}" IsVisible="{Binding HasUsername}">
-                      <ctl:PressToCopy x:Name="CopyUsername" Command="{Binding CopyUsernameCommand}" ToolTip.Tip="{x:Static app:ShortcutText.CopyUsername}" AutomationProperties.Name="{x:Static res:Strings.CopyUsername}">
-                        <TextBlock Classes="size-13" Text="{Binding DisplayUsername}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <!-- A plain value is selectable text: a click copies it whole, a drag or double-click selects part of it. -->
+                      <ctl:PressToCopy x:Name="CopyUsername" Command="{Binding CopyUsernameCommand}" SelectionLabel="{x:Static res:Strings.Username}" ToolTip.Tip="{x:Static app:ShortcutText.CopyUsername}" AutomationProperties.Name="{x:Static res:Strings.CopyUsername}">
+                        <SelectableTextBlock x:Name="UsernameText" Classes="size-13" Focusable="True" Text="{Binding DisplayUsername}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                       </ctl:PressToCopy>
                     </ctl:FieldRow>
 
@@ -739,8 +759,8 @@
                     <!-- A web address opens in the browser from the row's action; anything else is text and says why. -->
                     <ctl:FieldRow Label="{x:Static res:Strings.URL}" IsVisible="{Binding HasUrl}">
                       <StackPanel Spacing="4">
-                        <ctl:PressToCopy x:Name="CopyUrl" Command="{Binding CopyUrlCommand}" ToolTip.Tip="{x:Static res:Strings.CopyUrl}" AutomationProperties.Name="{x:Static res:Strings.CopyUrl}">
-                          <TextBlock Classes="size-13" Classes.accent="{Binding OpensUrl}" Text="{Binding DisplayUrl}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <ctl:PressToCopy x:Name="CopyUrl" Command="{Binding CopyUrlCommand}" SelectionLabel="{x:Static res:Strings.URL}" ToolTip.Tip="{x:Static res:Strings.CopyUrl}" AutomationProperties.Name="{x:Static res:Strings.CopyUrl}">
+                          <SelectableTextBlock x:Name="UrlText" Classes="size-13" Classes.accent="{Binding OpensUrl}" Focusable="True" Text="{Binding DisplayUrl}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                         </ctl:PressToCopy>
                         <TextBlock x:Name="UrlNote"
                                    Classes="caption"
@@ -890,17 +910,19 @@
                           <ctl:FieldRow.Actions>
                             <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" IsVisible="{Binding ShowsValue}">
                               <ctl:KpIcon x:Name="FieldProtected" Icon="shield-check" Size="14" Margin="0,0,4,0" VerticalAlignment="Center" Foreground="{DynamicResource KpTextMuted}" IsVisible="{Binding IsProtected}" ToolTip.Tip="{Binding Kind}" AutomationProperties.Name="{Binding Kind}" />
-                              <ctl:RevealButton Classes="ghost icon sm"
-                                                Target="{Binding #FieldValue}"
-                                                Subject="{Binding DisplayName}" />
-                              <!-- Opens the row's own context menu, whose commands the Item menu holds too. It names the field, never a value. -->
-                              <Button x:Name="FieldMenu" Classes="ghost icon sm"
-                                      IsVisible="{Binding IsWritable}"
-                                      AutomationProperties.AutomationId="{Binding Name, StringFormat='FieldMenu:{0}'}"
-                                      ToolTip.Tip="{x:Static res:Strings.MoreActions}"
-                                      AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.MoreActionsForValue}}">
-                                <ctl:KpIcon Icon="ellipsis" Size="14" />
-                              </Button>
+                              <StackPanel x:Name="FieldActions" Classes="row-actions" Orientation="Horizontal" Spacing="4">
+                                <ctl:RevealButton Classes="ghost icon sm"
+                                                  Target="{Binding #FieldValue}"
+                                                  Subject="{Binding DisplayName}" />
+                                <!-- Opens the row's own context menu, whose commands the Item menu holds too. It names the field, never a value. -->
+                                <Button x:Name="FieldMenu" Classes="ghost icon sm"
+                                        IsVisible="{Binding IsWritable}"
+                                        AutomationProperties.AutomationId="{Binding Name, StringFormat='FieldMenu:{0}'}"
+                                        ToolTip.Tip="{x:Static res:Strings.MoreActions}"
+                                        AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.MoreActionsForValue}}">
+                                  <ctl:KpIcon Icon="ellipsis" Size="14" />
+                                </Button>
+                              </StackPanel>
                             </StackPanel>
                           </ctl:FieldRow.Actions>
                         </ctl:FieldRow>

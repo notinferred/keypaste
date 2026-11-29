@@ -726,4 +726,76 @@ public sealed class ShareVerbTests : IDisposable
         Assert.Equal(CliApp.ExitUsageError, _cli.Run("share"));
         Assert.Contains("see keypaste share --help", _cli.Err, StringComparison.Ordinal);
     }
+
+    private int Open(params string[] args) =>
+        CliApp.Run(["share", "open", .. args], _cli.NewContext(shareTransport: _server));
+
+    [Fact]
+    public void Open_without_reveal_or_add_spends_no_view()
+    {
+        var link = CreatePrinted();
+
+        _cli.AssertExit(CliApp.ExitUsageError, Open(link));
+
+        Assert.Contains("spends one of the link's views", _cli.Err, StringComparison.Ordinal);
+        Assert.Empty(_server.Opened);
+    }
+
+    [Fact]
+    public void Open_reveal_prints_what_the_link_holds_and_spends_one_view()
+    {
+        var link = CreatePrinted();
+
+        _cli.AssertExit(CliApp.ExitSuccess, Open(link, "--reveal"));
+
+        Assert.Contains($"password  {_stripeValue}", _cli.Out, StringComparison.Ordinal);
+        Assert.Contains("opened STRIPE_KEY", _cli.Err, StringComparison.Ordinal);
+        Assert.Equal(1, Assert.Single(_server.Opened.Values));
+
+        Clear();
+        _cli.AssertExit(CliApp.ExitNotFound, Open(link, "--reveal"));
+        Assert.Contains(ShareClient.GoneMessage, _cli.Err, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Open_add_unlocks_the_vault_first_then_adds_the_whole_item()
+    {
+        var link = CreatePrinted("--field", "item");
+
+        _cli.Prompt.Enqueue(_master);
+        _cli.AssertExit(CliApp.ExitSuccess, Open(link, "--add", "--title", "Stripe from Sam", "--vault", _cli.VaultPath));
+
+        Assert.DoesNotContain(_stripeValue, _cli.Out + _cli.Err, StringComparison.Ordinal);
+        using var vault = ClaimedVault.Open(_cli.VaultPath, _master);
+        Assert.Equal(_stripeValue, vault.Find(new EntryName(string.Empty, "Stripe from Sam"))!.Password);
+    }
+
+    [Fact]
+    public void Open_add_with_a_wrong_master_password_spends_no_view()
+    {
+        var link = CreatePrinted();
+
+        _cli.Prompt.Enqueue("not-the-master");
+        Assert.NotEqual(CliApp.ExitSuccess, Open(link, "--add", "--vault", _cli.VaultPath));
+
+        Assert.Empty(_server.Opened);
+    }
+
+    [Fact]
+    public void Open_a_link_made_elsewhere_needs_its_host_named()
+    {
+        const string link = "https://share.example.org/#AAAAAAAAAAAAAAAAAAAAAA.AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA";
+
+        _cli.AssertExit(CliApp.ExitUsageError, Open(link, "--reveal"));
+
+        Assert.Contains("pass --from share.example.org", _cli.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain(_server.Requests, request => request.Uri.Host == "share.example.org");
+    }
+
+    [Fact]
+    public void Open_refuses_what_is_not_a_share_link()
+    {
+        _cli.AssertExit(CliApp.ExitUsageError, Open("https://example.org/", "--reveal"));
+        Assert.Contains(ShareAddress.LinkRule, _cli.Err, StringComparison.Ordinal);
+    }
 }

@@ -56,13 +56,32 @@ internal static class UseText
     /// <summary>A Security finding's keys: how many, and the item whose notes hold them.</summary>
     internal static string KeysInNotes(int count, string item) => string.Format(CultureInfo.CurrentCulture, Strings.NKeysInTheNotesOfValue, count, item);
 
-    /// <summary>The waiting line's words before and after the code the emailed page must show, which the view draws bold between them.</summary>
-    internal static (string Lead, string Tail) SignInCheck(string email)
+    /// <summary>What the receive sheet asks before fetching a link made on another host.</summary>
+    internal static string ShareFromHost(string host) => string.Format(CultureInfo.CurrentCulture, Strings.ShareFromHostValue, host);
+
+    /// <summary>What adding a shared field to an item replaces, said before the add.</summary>
+    internal static string ShareReplaces(string field) => string.Format(CultureInfo.CurrentCulture, Strings.ShareReplacesValue, field);
+
+    /// <summary>How many more times a link opens after this one.</summary>
+    internal static string ShareViewsLeft(int left) => left switch
     {
-        var line = string.Format(CultureInfo.CurrentCulture, Strings.OpenTheLinkWeSentToValueAndCheckItShowsValue, email, "\0");
-        var code = line.IndexOf('\0', StringComparison.Ordinal);
-        return (line[..code], line[(code + 1)..]);
-    }
+        <= 0 => Strings.NoViewsLeft,
+        1 => Strings.OneViewLeft,
+        _ => string.Format(CultureInfo.CurrentCulture, Strings.ValueViewsLeft, left),
+    };
+
+    /// <summary>What Add to vault did, with how many fields it left out.</summary>
+    internal static string ShareAddedItem(string title, string vault, int skipped) => skipped == 0
+        ? string.Format(CultureInfo.CurrentCulture, Strings.ShareAddedItemValueToValue, title, vault)
+        : string.Format(CultureInfo.CurrentCulture, Strings.ShareAddedItemValueToValueSkipped, title, vault, skipped);
+
+    /// <summary>What Add to an item's field did.</summary>
+    internal static string ShareAddedField(string field, string item) =>
+        string.Format(CultureInfo.CurrentCulture, Strings.ShareAddedFieldValueToValue, field, item);
+
+    /// <summary>The waiting line: open the link sent to <paramref name="email"/> on this computer.</summary>
+    internal static string SignInWaiting(string email) =>
+        string.Format(CultureInfo.CurrentCulture, Strings.OpenTheLinkWeSentToValueOnThisComputer, email);
 
     /// <summary>Waiting…, and how many whole minutes the emailed link has left.</summary>
     internal static string SignInExpiresIn(TimeSpan left)

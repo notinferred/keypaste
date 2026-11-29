@@ -7,8 +7,8 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// The share envelope: what it opens with, what it refuses, and that the browser's code
-/// opens what this code seals.
+/// The share envelope: what it opens with, what it refuses, and that it agrees byte for byte
+/// with the vector keypaste.com's tests read.
 /// </summary>
 public sealed class ShareCryptoTests
 {
@@ -196,8 +196,9 @@ public sealed class ShareCryptoTests
     }
 
     /// <summary>
-    /// The vector <c>tests/vectors/share-vector.json</c>, which the share viewer opens with WebCrypto. Sealing it again here
-    /// with the same inputs must give the same bytes, so the two halves cannot drift apart.
+    /// The vector <c>tests/vectors/share-vector.json</c>, which keypaste.com's tests read too. Version 2 cases, which keypaste
+    /// seals now, must seal again to the same bytes; version 1 cases, which 1.0.0 sealed and its links may still hold, must
+    /// still open, the password protected and every other field plain.
     /// </summary>
     [Fact]
     public void MatchesTheCrossLanguageVector()
@@ -206,34 +207,59 @@ public sealed class ShareCryptoTests
         using var vector = JsonDocument.Parse(File.ReadAllText(path));
 
         var cases = vector.RootElement.GetProperty("cases").EnumerateArray().ToList();
-        Assert.Equal(2, cases.Count);
+        Assert.Equal(4, cases.Count);
 
         foreach (var sample in cases)
         {
+            var version = sample.GetProperty("payload_version").GetInt32();
             var expected = sample.GetProperty("payload");
             var payload = new SharePayload(
                 expected.GetProperty("title").GetString()!,
-                [.. expected.GetProperty("fields").EnumerateArray().Select(f => new ShareField(f.GetProperty("name").GetString()!, f.GetProperty("value").GetString()!))],
+                [.. expected.GetProperty("fields").EnumerateArray().Select(f => new ShareField(
+                    f.GetProperty("name").GetString()!,
+                    f.GetProperty("value").GetString()!,
+                    version == 1 ? f.GetProperty("name").GetString() == "password" : f.GetProperty("protected").GetBoolean()))],
                 DateTimeOffset.Parse(expected.GetProperty("created").GetString()!, System.Globalization.CultureInfo.InvariantCulture));
             var passphrase = sample.GetProperty("passphrase").GetString()!;
             var envelope = sample.GetProperty("envelope").GetString()!;
             var key = sample.GetProperty("key").GetString()!;
 
-            var resealed = ShareCrypto.Seal(
-                payload,
-                passphrase,
-                Base64Url.DecodeFromChars(key),
-                Base64Url.DecodeFromChars(sample.GetProperty("iv").GetString()!),
-                Base64Url.DecodeFromChars(sample.GetProperty("check_iv").GetString()!),
-                Base64Url.DecodeFromChars(sample.GetProperty("salt").GetString()!),
-                sample.GetProperty("iterations").GetInt32());
+            if (version == 2)
+            {
+                var resealed = ShareCrypto.Seal(
+                    payload,
+                    passphrase,
+                    Base64Url.DecodeFromChars(key),
+                    Base64Url.DecodeFromChars(sample.GetProperty("iv").GetString()!),
+                    Base64Url.DecodeFromChars(sample.GetProperty("check_iv").GetString()!),
+                    Base64Url.DecodeFromChars(sample.GetProperty("salt").GetString()!),
+                    sample.GetProperty("iterations").GetInt32());
 
-            Assert.Equal(envelope, resealed.Envelope);
-            Assert.Equal(key, resealed.Key);
+                Assert.Equal(envelope, resealed.Envelope);
+                Assert.Equal(key, resealed.Key);
+            }
 
             Assert.True(ShareCrypto.TryOpen(envelope, key, passphrase, out var opened, out var error), error);
             Assert.Equal(payload.Title, opened.Title);
             Assert.Equal(payload.Fields, opened.Fields);
         }
+    }
+
+    /// <summary>A payload of 16 KiB, a long note or an RSA key among a typical item's fields, fits; one byte more does not.</summary>
+    [Fact]
+    public void Sixteen_kibibytes_fit()
+    {
+        Assert.Equal(16 * 1024, ShareCrypto.MaximumPlaintextBytes);
+        var empty = ShareCrypto.Size(new SharePayload("t", [new ShareField("notes", string.Empty)], DateTimeOffset.UnixEpoch));
+        var fits = new SharePayload("t", [new ShareField("notes", new string('x', ShareCrypto.MaximumPlaintextBytes - empty))], DateTimeOffset.UnixEpoch);
+        var over = new SharePayload("t", [new ShareField("notes", new string('x', ShareCrypto.MaximumPlaintextBytes - empty + 1))], DateTimeOffset.UnixEpoch);
+
+        Assert.True(ShareCrypto.Fits(fits));
+        Assert.False(ShareCrypto.Fits(over));
+
+        // The service takes a ciphertext of at most 21867 base64url characters: 16 KiB and the 16-byte tag.
+        var sealedShare = ShareCrypto.Seal(fits, ReadOnlySpan<char>.Empty);
+        using var envelope = JsonDocument.Parse(sealedShare.Envelope);
+        Assert.Equal(21867, envelope.RootElement.GetProperty("ct").GetString()!.Length);
     }
 }

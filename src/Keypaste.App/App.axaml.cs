@@ -66,6 +66,7 @@ internal sealed partial class App : Application, IDisposable
     private LockedNotice? _lockedNotice;
     private ISystemNotifications? _notifications;
     private (string Path, string? Keyfile, int? HardwareKeySlot)? _openNext;
+    private HandedLink? _heldLink;
     private ProjectRun? _lastRun;
     private int _unlockScreens;
     private string? _unlockForBrowser;
@@ -227,6 +228,11 @@ internal sealed partial class App : Application, IDisposable
             _unlock?.TakeHanded(handed);
         }
 
+        if (HandedLink is { } link)
+        {
+            TakeLink(link);
+        }
+
         _tray = new AppTray(
             OpenWindowAtPersonsAct,
             SearchAtPersonsAct,
@@ -256,7 +262,11 @@ internal sealed partial class App : Application, IDisposable
             {
                 OpenWindow();
 
-                if (path is not null)
+                if (path is not null && Core.Ownership.HandedLink.TryParse(path, out var link))
+                {
+                    TakeLink(link);
+                }
+                else if (path is not null)
                 {
                     TakeHanded(path);
                 }
@@ -311,6 +321,12 @@ internal sealed partial class App : Application, IDisposable
 
     /// <summary>The file this start's arguments name, which the first unlock screen offers; none unless <c>Program</c> gives one.</summary>
     internal string? HandedPath { get; init; }
+
+    /// <summary>The <c>keypaste:</c> link this start's arguments name, as Windows and Linux start the app for one; none unless <c>Program</c> gives one.</summary>
+    internal HandedLink? HandedLink { get; init; }
+
+    /// <summary>The link held while every vault is locked, which the first unlock acts on.</summary>
+    internal HandedLink? HeldLink => _heldLink;
 
     /// <summary>The entry that opens the app at login; the platform's own unless a test gives another.</summary>
     internal Func<ILoginItem?> LoginItemFor { get; init; } = LoginItems.ForThisProcess;
@@ -646,6 +662,32 @@ internal sealed partial class App : Application, IDisposable
         {
             OpenWindow();
             TakeHanded(path);
+        }
+        else if (e is ProtocolActivatedEventArgs { Uri: { } uri } && Core.Ownership.HandedLink.TryParse(uri.OriginalString, out var link))
+        {
+            TakeLink(link);
+        }
+    }
+
+    /// <summary>
+    /// A <c>keypaste:</c> link the system or a second start handed the app: acted on in the window, or held while every vault
+    /// is locked and acted on once one unlocks, since a share is added to a vault and the sign-in sheets live there too.
+    /// Only the newest link is held.
+    /// </summary>
+    internal void TakeLink(HandedLink link)
+    {
+        ArgumentNullException.ThrowIfNull(link);
+
+        OpenWindow();
+
+        if (_shell is { } shell)
+        {
+            shell.TakeLink(link);
+        }
+        else
+        {
+            _heldLink = link;
+            _unlock?.SayLinkWaits(link.Kind);
         }
     }
 
@@ -1275,6 +1317,12 @@ internal sealed partial class App : Application, IDisposable
 
         _window.FindControl<ContentControl>("Root")!.Content =
             new ShellView { DataContext = _shell, Commands = _commands };
+
+        if (_heldLink is { } held)
+        {
+            _heldLink = null;
+            _shell.TakeLink(held);
+        }
     }
 
     /// <summary>

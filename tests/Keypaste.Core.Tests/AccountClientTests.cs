@@ -117,13 +117,13 @@ public sealed class AccountClientTests : IDisposable
     }
 
     [Fact]
-    public async Task Login_PostsTheAddress_AndReadsTheCodeAndPollSecret()
+    public async Task Login_PostsTheAddress_AndReadsThePollSecret_TheCodeStayingInTheEmail()
     {
         var (started, failure, _) = await Client.LoginAsync("sam@acme.dev", _now, CancellationToken.None);
 
         Assert.Equal(ShareFailure.None, failure);
         var login = _server.Logins[started!.Id];
-        Assert.Equal(login.Code, started.Code);
+        Assert.Equal(string.Empty, started.Code);
         Assert.Equal(login.Poll, started.Poll);
         Assert.Equal(_now.AddMinutes(15), started.ExpiresAt);
         Assert.DoesNotContain(started.Poll, started.ToString(), StringComparison.Ordinal);

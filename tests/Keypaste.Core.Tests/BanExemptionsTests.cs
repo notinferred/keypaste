@@ -29,12 +29,13 @@ public sealed class BanExemptionsTests
         ["src/Keypaste.App/ViewModels/EntryAttachmentsViewModel.cs"] = 9,
         ["src/Keypaste.App/ViewModels/EntryDetailViewModel.cs"] = 1,
         ["src/Keypaste.App/ViewModels/RecommendationsViewModel.cs"] = 1,
-        ["src/Keypaste.App/ViewModels/ShellViewModel.cs"] = 4,
+        ["src/Keypaste.App/ViewModels/ShellViewModel.cs"] = 5,
         ["src/Keypaste.App/Views/OpenerProcess.cs"] = 1,
         ["src/Keypaste.App/Views/PlatformWebLauncher.cs"] = 1,
         ["src/Keypaste.Cli/CliContext.cs"] = 1,
         ["src/Keypaste.Cli/Commands/AccountCommand.cs"] = 1,
         ["src/Keypaste.Cli/Commands/ShareCommand.cs"] = 1,
+        ["src/Keypaste.Cli/Commands/ShareOpenCommand.cs"] = 1,
         ["src/Keypaste.Cli/Program.cs"] = 1,
         ["src/Keypaste.Core/Account/AccountClient.cs"] = 1,
         ["src/Keypaste.Core/Account/AccountSignIn.cs"] = 1,
@@ -42,6 +43,7 @@ public sealed class BanExemptionsTests
         ["src/Keypaste.Core/Internal/TestKeyDerivation.cs"] = 1,
         ["src/Keypaste.Core/InvariantUpper.cs"] = 1,
         ["src/Keypaste.Core/Sharing/ShareClient.cs"] = 1,
+        ["src/Keypaste.Core/Sharing/ShareOpening.cs"] = 1,
         ["src/Keypaste.Core/Sharing/ShareService.cs"] = 1,
     };
 

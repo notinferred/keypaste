@@ -1,0 +1,177 @@
+<UserControl xmlns:res="using:Keypaste.App.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:Keypaste.App.Controls"
+             xmlns:vm="using:Keypaste.App.ViewModels"
+             x:Class="Keypaste.App.Views.ReceiveShareView"
+             x:DataType="vm:ReceiveShareViewModel">
+
+  <!-- A share link opened in keypaste: its fields, each copied by a press, and the two ways to keep them. Closing drops them. -->
+  <Border Name="ReceiveDialog"
+          Classes="dialog"
+          ctl:FormKeys.Confirm="{Binding ConfirmCommand}"
+          ctl:FormKeys.Cancel="{Binding CloseCommand}"
+          KeyboardNavigation.TabNavigation="Cycle"
+          Width="480"
+          MaxWidth="480"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center">
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Bottom" Spacing="12" Margin="0,12,0,0">
+        <Border Classes="group padded" Background="{DynamicResource KpDangerTint}" IsVisible="{Binding HasError}">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+            <ctl:KpIcon Icon="alert-triangle" Size="14" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpDanger}" />
+            <TextBlock Grid.Column="1" x:Name="ReceiveError" Classes="size-13" TextWrapping="Wrap" ctl:Announcer.Says="{Binding Error}" Text="{Binding Error}" />
+          </Grid>
+        </Border>
+
+        <!-- Before it opens: Open, which agrees to a host or sends the passphrase. -->
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding ShowsStatus}">
+          <Button x:Name="CloseReceive" Classes="ghost lg" Content="{x:Static res:Strings.Close}" Command="{Binding CloseCommand}" />
+          <Button x:Name="OpenReceived"
+                  Grid.Column="1"
+                  Classes="primary lg"
+                  Classes.busy="{Binding OpenCommand.IsRunning}"
+                  HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Center"
+                  Content="{x:Static res:Strings.Open}"
+                  Command="{Binding OpenCommand}" />
+        </Grid>
+
+        <!-- Once open: Add to vault, the one primary; an item's field behind its own form. -->
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding IsOpened}">
+          <Button x:Name="CloseReceived" Classes="ghost lg" Content="{x:Static res:Strings.Close}" Command="{Binding CloseCommand}" />
+          <Button x:Name="AddReceivedToVault"
+                  Grid.Column="1"
+                  Classes="primary lg"
+                  HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Center"
+                  IsVisible="{Binding !IsAddingToItem}"
+                  Content="{x:Static res:Strings.AddToVault}"
+                  Command="{Binding AddToVaultCommand}" />
+          <Button x:Name="AddReceivedToItem"
+                  Grid.Column="1"
+                  Classes="primary lg"
+                  HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Center"
+                  IsVisible="{Binding IsAddingToItem}"
+                  Content="{x:Static res:Strings.AddToItem}"
+                  Command="{Binding AddToItemCommand}" />
+        </Grid>
+      </StackPanel>
+
+      <ScrollViewer Margin="-4,-4,-12,-4" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="4,4,12,4" Spacing="12">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <ctl:KpIcon Grid.Column="0" Icon="link" Size="16" Margin="0,0,8,0" Foreground="{DynamicResource KpTextMuted}" />
+            <TextBlock Grid.Column="1" Classes="dialog-title" Text="{x:Static res:Strings.SharedWithYou}" VerticalAlignment="Center" />
+            <Button Grid.Column="2" Name="CloseReceiveX" Classes="icon ghost sm"
+                    ToolTip.Tip="{x:Static res:Strings.Close}" AutomationProperties.Name="{x:Static res:Strings.Close}"
+                    Command="{Binding CloseCommand}">
+              <ctl:KpIcon Icon="x" Size="16" />
+            </Button>
+          </Grid>
+
+          <!-- Before it opens: what is happening, or why it did not open, a pasted link, and a passphrase. -->
+          <StackPanel Spacing="12" IsVisible="{Binding ShowsStatus}">
+            <TextBlock x:Name="ReceiveStatus" Classes="size-13" Classes.danger="{Binding IsError}" TextWrapping="Wrap"
+                       ctl:Announcer.Says="{Binding Status}" Text="{Binding Status}" />
+            <StackPanel Spacing="6" IsVisible="{Binding AsksLink}">
+              <TextBlock Classes="label" Text="{x:Static res:Strings.ShareLinkToOpen}" />
+              <TextBox x:Name="ReceiveLink" Classes="mono" AutomationProperties.Name="{x:Static res:Strings.ShareLinkToOpen}" MaxLength="512" Text="{Binding LinkText}" />
+            </StackPanel>
+            <StackPanel Spacing="6" IsVisible="{Binding NeedsPassphrase}">
+              <TextBlock Classes="label" Text="{x:Static res:Strings.Passphrase}" />
+              <ctl:MaskedInput x:Name="ReceivePassphrase"
+                               Classes="size-14"
+                               AllowsPaste="True"
+                               Sink="{Binding Passphrase}"
+                               MaskedLength="{Binding Passphrase.MaskedLength}"
+                               AutomationProperties.Name="{x:Static res:Strings.Passphrase}" />
+            </StackPanel>
+          </StackPanel>
+
+          <!-- Once open: the title, the fields as grouped rows, each copied by a press, a protected one masked until revealed. -->
+          <StackPanel Spacing="12" IsVisible="{Binding IsOpened}">
+            <StackPanel Spacing="2">
+              <TextBlock x:Name="ReceivedTitle" Classes="row-title" TextTrimming="CharacterEllipsis" Text="{Binding SharedTitle}" />
+              <TextBlock x:Name="ReceivedViewsLeft" Classes="caption" TextWrapping="Wrap" Text="{Binding ViewsLeftText}" />
+            </StackPanel>
+
+            <Border Classes="group">
+              <ItemsControl x:Name="ReceivedFields" ItemsSource="{Binding Fields}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ReceivedFieldRow">
+                    <ctl:FieldRow Label="{Binding Label}">
+                      <ctl:PressToCopy x:Name="CopyReceived"
+                                       Command="{Binding CopyCommand}"
+                                       SelectionLabel="{Binding Label}"
+                                       ToolTip.Tip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}"
+                                       AutomationProperties.Name="{Binding Label, StringFormat={x:Static res:Strings.CopyValue}}">
+                        <Panel>
+                          <SelectableTextBlock Classes="size-13" Focusable="True" TextWrapping="Wrap" IsVisible="{Binding !IsProtected}" Text="{Binding Shown}" />
+                          <ctl:RevealedValue x:Name="ReceivedSecret"
+                                             IsVisible="{Binding IsProtected}"
+                                             Source="{Binding}"
+                                             MaskedLength="{Binding MaskedLength}"
+                                             AutomationProperties.Name="{Binding Label}"
+                                             FontFamily="{DynamicResource KpMono}"
+                                             Width="{Binding $parent[ctl:PressToCopy].ValueWidth}"
+                                             WrapsShownValue="True"
+                                             HorizontalAlignment="Left"
+                                             VerticalAlignment="Center"
+                                             ClipToBounds="True"
+                                             Foreground="{DynamicResource KpTextPrimary}" />
+                        </Panel>
+                      </ctl:PressToCopy>
+                      <ctl:FieldRow.Actions>
+                        <ctl:RevealButton Classes="ghost icon sm" IsVisible="{Binding IsProtected}" Target="{Binding #ReceivedSecret}" Subject="{Binding Label}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+
+            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.ShareLinkIsGoneWhenClosed}" />
+
+            <!-- Where it goes: the vault where several are unlocked, then the new item's title or the item and field. -->
+            <StackPanel Spacing="6" IsVisible="{Binding ChoosesPlace}">
+              <TextBlock Classes="label" Text="{x:Static res:Strings.Vault}" />
+              <ComboBox x:Name="ReceiveVault" AutomationProperties.Name="{x:Static res:Strings.Vault}" HorizontalAlignment="Stretch"
+                        ItemsSource="{Binding Places}" SelectedItem="{Binding SaveIn}" />
+            </StackPanel>
+
+            <StackPanel Spacing="6" IsVisible="{Binding !IsAddingToItem}">
+              <TextBlock Classes="label" Text="{x:Static res:Strings.Title}" />
+              <TextBox x:Name="ReceivedItemTitle" AutomationProperties.Name="{x:Static res:Strings.Title}" Text="{Binding Title}" />
+              <Button x:Name="BeginAddToItem" Classes="ghost sm" HorizontalAlignment="Left"
+                      Content="{x:Static res:Strings.AddToAnItemsField}" Command="{Binding BeginAddToItemCommand}" />
+            </StackPanel>
+
+            <StackPanel Spacing="6" IsVisible="{Binding IsAddingToItem}">
+              <TextBlock Classes="label" Text="{x:Static res:Strings.FieldToAdd}" />
+              <ComboBox x:Name="ReceiveField" AutomationProperties.Name="{x:Static res:Strings.FieldToAdd}" HorizontalAlignment="Stretch"
+                        ItemsSource="{Binding Fields}" SelectedItem="{Binding TargetField}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ReceivedFieldRow">
+                    <TextBlock Text="{Binding Label}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBlock Classes="label" Text="{x:Static res:Strings.Item}" />
+              <AutoCompleteBox x:Name="ReceiveItem" AutomationProperties.Name="{x:Static res:Strings.Item}"
+                               FilterMode="ContainsOrdinal" ItemsSource="{Binding Items}" SelectedItem="{Binding TargetItem}" />
+              <TextBlock x:Name="ReceiveReplaces" Classes="caption" TextWrapping="Wrap" Text="{Binding ReplaceNote}"
+                         IsVisible="{Binding ReplaceNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <Button Classes="ghost sm" HorizontalAlignment="Left" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelAddToItemCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+</UserControl>

@@ -93,13 +93,15 @@ public sealed class AccountJourneyTests : IDisposable
         await Until(() => Shows(window, "SignInWaiting"));
 
         var login = Assert.Single(_server.Logins);
-        Assert.Equal($"Open the link we sent to new@acme.dev and check it shows {login.Value.Code}.", Text(window, "SignInWaiting"));
+        Assert.Equal("Open the link we sent to new@acme.dev on this computer, and keypaste finishes signing in.", Text(window, "SignInWaiting"));
         Assert.Equal("Waiting… (expires in 15 minutes)", Text(window, "SignInExpires"));
         Assert.True(Shows(window, "SendSignInAgain"));
         Assert.False(Shows(window, "SendSignInLink"));
 
-        _server.Confirm(login.Key);
-        Poll();
+        // The emailed link, opened on this computer, reaches keypaste through its scheme and needs nothing more.
+        Assert.True(Core.Ownership.HandedLink.TryParse($"keypaste://account/confirm?l={login.Key}&c={_server.LinkSecrets[login.Key]}", out var link));
+        shell.TakeLink(link);
+        await shell.SignInConfirming;
         await Until(() => Shows(window, "CreateLink"));
 
         Assert.Equal("new@acme.dev", Store.Read()!.Email);
@@ -387,6 +389,52 @@ public sealed class AccountJourneyTests : IDisposable
         shell.ShareCommand.Press(_example);
         WindowInput.Drain();
         Assert.True(Shows(window, "SendSignInLink"));
+        window.Close();
+    });
+
+    [Fact]
+    public Task Return_in_the_email_field_sends_the_link_and_the_pages_code_typed_in_the_sheet_signs_in() => HeadlessSession.On(async () =>
+    {
+        var (shell, window) = Open();
+        using var _ = shell;
+        OpenAccountSettings(shell);
+
+        TypeInto(window, "SignInEmail", "new@acme.dev");
+        Key(window, Avalonia.Input.PhysicalKey.Enter, Avalonia.Input.RawInputModifiers.None);
+        await Until(() => Shows(window, "SignInCode"));
+
+        var login = Assert.Single(_server.Logins);
+        TypeInto(window, "SignInCode", login.Value.Code == "0000" ? "1111" : "0000");
+        Key(window, Avalonia.Input.PhysicalKey.Enter, Avalonia.Input.RawInputModifiers.None);
+        await Until(() => Shows(window, "SignInError"));
+        Assert.Contains("tries left", Text(window, "SignInError"), StringComparison.Ordinal);
+
+        Named<TextBox>(window, "SignInCode").Text = string.Empty;
+        TypeInto(window, "SignInCode", login.Value.Code);
+        Press(window, Named<Button>(window, "ConfirmSignInCode"));
+        await Until(() => Store.Read() is not null);
+        await Until(() => Shows(window, "AccountSignedIn"));
+
+        Assert.Equal("new@acme.dev", Store.Read()!.Email);
+        window.Close();
+    });
+
+    /// <summary>T-62: a sign-in somebody else started was mailed to you, and you opened its link here: nothing is confirmed, and the window says why.</summary>
+    [Fact]
+    public Task A_sign_in_link_this_computer_did_not_ask_for_is_refused_and_says_so() => HeadlessSession.On(async () =>
+    {
+        var (shell, window) = Open();
+        using var _ = shell;
+        var elsewhere = new AccountSignIn(new AccountClient(_server), new AccountStore(Path.Combine(_fixture.Home, "..", "elsewhere")), _clock);
+        var (started, _) = await elsewhere.StartAsync("sam@acme.dev", CancellationToken.None);
+
+        shell.TakeLink(new Core.Ownership.HandedLink(Core.Ownership.HandedLinkKind.SignIn, started!.Id, _server.LinkSecrets[started.Id]));
+        await shell.SignInConfirming;
+        WindowInput.Drain();
+
+        Assert.False(_server.Logins[started.Id].Confirmed);
+        Assert.Null(Store.Read());
+        Assert.Contains(shell.Toasts.Shown, toast => toast.Message.Contains("asked for on another computer", StringComparison.Ordinal));
         window.Close();
     });
 }

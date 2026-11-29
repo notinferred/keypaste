@@ -499,7 +499,7 @@ public sealed class ShareServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData("secret", 1, 24, null, "not a field")]
+    [InlineData("otp", 1, 24, null, "not a field")]
     [InlineData("password", 0, 24, null, "1 to 10")]
     [InlineData("password", 11, 24, null, "1 to 10")]
     [InlineData("password", 1, 0, null, "5 minutes to 7 days")]

@@ -35,6 +35,7 @@ public sealed partial class DesignScaleTests
         ["KdbxImportView -8,0,0,0"] = "A destination is text until hovered, and its field's face stands out from that text.",
         ["LogView 0,0,-12,0"] = "A result may run into the row's end padding before it trims.",
         ["ShareDialogView -4,-4,-12,-4"] = "A scroll viewer leaves a focused field its glow and takes the card's padding for its bar.",
+        ["ReceiveShareView -4,-4,-12,-4"] = "A scroll viewer leaves a focused field its glow and takes the card's padding for its bar.",
         ["KdbxImportView -4,-4,-12,-4"] = "A scroll viewer leaves a focused field its glow and takes the card's padding for its bar.",
         ["NewItemSheet -20,8,-20,0"] = "The template grid's foot rule runs through the sheet's padding to its edges.",
     };

@@ -99,6 +99,9 @@ internal sealed partial class AccountViewModel : ObservableObject, IDisposable
     /// <summary>Takes a question back.</summary>
     internal RelayCommand CancelCommand { get; }
 
+    /// <summary>Shows the sign-in this computer keeps now, as one a sign-in link finished elsewhere in the app.</summary>
+    internal void Refresh() => Show(_signIn.Current);
+
     /// <summary>Stops a sign-in waiting on its link.</summary>
     public void Dispose() => SignIn.Dispose();
 

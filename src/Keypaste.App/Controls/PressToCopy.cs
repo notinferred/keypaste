@@ -1,6 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Keypaste.App.Clipboard;
 
 namespace Keypaste.App.Controls;
@@ -10,6 +13,12 @@ namespace Keypaste.App.Controls;
 /// about a second after a press.
 /// </summary>
 /// <remarks>
+/// <para>
+/// A plain value it holds as a <see cref="SelectableTextBlock"/> can be selected as text, as KeePassXC's are: a click with
+/// no selection made still copies the whole value, a drag or a double-click selects instead, and a selection copied with
+/// the Copy command goes through <see cref="ClipboardProperty"/>'s countdown as every copy does. A secret is never
+/// selectable text, since a selection reaches the accessibility tree and, on Linux, the primary selection, which nothing clears.
+/// </para>
 /// Its <see cref="Avalonia.Controls.Button.Command"/> is the row's existing copy command, so the clipboard clears as it always
 /// has. Its accessible name is fixed words the caller sets, never the value, and a secret's content is a
 /// <see cref="RevealedValue"/>, which publishes nothing.
@@ -35,7 +44,45 @@ internal sealed class PressToCopy : Button
     private ITimer? _check;
     private double _valueWidth;
 
-    public PressToCopy() => Classes.Add("press-to-copy");
+    public PressToCopy()
+    {
+        Classes.Add("press-to-copy");
+        AddHandler(PointerReleasedEvent, OnReleasedOverText, RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(SelectableTextBlock.CopyingToClipboardEvent, OnCopyingSelection, RoutingStrategies.Bubble);
+    }
+
+    /// <summary>The label a selection copied out of the value is said as, such as Username.</summary>
+    internal static readonly StyledProperty<string> SelectionLabelProperty =
+        AvaloniaProperty.Register<PressToCopy, string>(nameof(SelectionLabel), "Selection");
+
+    internal string SelectionLabel
+    {
+        get => GetValue(SelectionLabelProperty);
+        set => SetValue(SelectionLabelProperty, value);
+    }
+
+    // The text takes the press to select, so the button never sees a click: a release that selected nothing is one.
+    private void OnReleasedOverText(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.InitialPressMouseButton == MouseButton.Left
+            && e.Source is Visual source
+            && (source as SelectableTextBlock ?? source.FindAncestorOfType<SelectableTextBlock>()) is { } text
+            && this.IsVisualAncestorOf(text)
+            && text.SelectionStart == text.SelectionEnd
+            && IsEffectivelyEnabled)
+        {
+            OnClick();
+        }
+    }
+
+    private void OnCopyingSelection(object? sender, RoutedEventArgs e)
+    {
+        if (e.Source is SelectableTextBlock { SelectedText: { Length: > 0 } selection } && GetValue(ClipboardProperty) is { } clipboard)
+        {
+            e.Handled = true;
+            _ = clipboard.CopyAsync(selection, SelectionLabel);
+        }
+    }
 
     public static ClipboardCountdown? GetClipboard(Control control) => control.GetValue(ClipboardProperty);
 

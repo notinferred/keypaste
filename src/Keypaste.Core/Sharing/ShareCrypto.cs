@@ -6,16 +6,30 @@ using System.Text.Json;
 
 namespace Keypaste.Core.Sharing;
 
-/// <summary>One field of a shared entry, as the recipient's page shows it.</summary>
-/// <param name="Name">The field's name: <c>password</c>, <c>username</c>, <c>url</c> or <c>notes</c>.</param>
+/// <summary>One field of a shared item, as the recipient's keypaste shows it.</summary>
+/// <param name="Name">
+/// The field's name: <c>username</c>, <c>password</c>, <c>url</c> or <c>notes</c> for a standard field, which
+/// <see cref="FieldNameRules.IsStandard"/> keeps any custom field from being called, else the custom field's own name.
+/// </param>
 /// <param name="Value">The field's value.</param>
-public sealed record ShareField(string Name, string Value)
+/// <param name="Protected">Whether the item kept it protected, so the recipient's keypaste masks it and keeps it protected.</param>
+public sealed record ShareField(string Name, string Value, bool Protected = false)
 {
+    /// <summary>The standard fields, by the name a share gives them.</summary>
+    public static readonly IReadOnlyList<string> Standard = ["username", "password", "url", "notes"];
+
+    /// <summary>Whether this is a standard field rather than a custom one.</summary>
+    public bool IsStandard => Standard.Contains(Name, StringComparer.Ordinal);
+
     /// <inheritdoc/>
-    public override string ToString() => $"ShareField {{ Name = {Name}, Value = (redacted) }}";
+    public override string ToString() => $"ShareField {{ Name = {Name}, Value = (redacted), Protected = {Protected} }}";
 }
 
 /// <summary>What a share link opens to: a title and the fields chosen, encrypted before it leaves.</summary>
+/// <remarks>
+/// Sealed as payload version 2, which says whether each field was protected; version 1, which 1.0.0 sealed, is read with
+/// the password protected and every other field plain.
+/// </remarks>
 /// <param name="Title">The entry's title.</param>
 /// <param name="Fields">The shared fields, in order.</param>
 /// <param name="Created">When the share was made.</param>
@@ -36,13 +50,13 @@ public sealed record SealedShare(string Envelope, string Key, bool HasPassphrase
 }
 
 /// <summary>
-/// Seals a share for the browser to open: AES-256-GCM under a key derived from the link's key and,
-/// when one is given, a passphrase. The viewer at share.keypaste.com is the other half and
-/// must agree byte for byte.
+/// Seals a share for keypaste to open: AES-256-GCM under a key derived from the link's key and,
+/// when one is given, a passphrase. The recipient's keypaste is the other half; the page at
+/// share.keypaste.com only hands the link to it.
 /// </summary>
 /// <remarks>
-/// PBKDF2 rather than Argon2 because the recipient derives the key with WebCrypto, which has no
-/// Argon2. The key-derivation parameters are bound into the additional data, so a server that
+/// PBKDF2 rather than Argon2 because 1.0.0's recipient derived the key with WebCrypto, which has no
+/// Argon2, and the envelope keeps its format. The key-derivation parameters are bound into the additional data, so a server that
 /// lowers the iterations or swaps the salt breaks decryption instead of weakening it.
 /// </remarks>
 public static class ShareCrypto
@@ -51,7 +65,7 @@ public static class ShareCrypto
     public const int Pbkdf2Iterations = 600_000;
 
     /// <summary>The largest plaintext a share carries, in UTF-8 bytes.</summary>
-    public const int MaximumPlaintextBytes = 8 * 1024;
+    public const int MaximumPlaintextBytes = 16 * 1024;
 
     internal const int KeyBytes = 32;
     internal const int IvBytes = 12;
@@ -71,8 +85,14 @@ public static class ShareCrypto
 
     private const string _kdfName = "PBKDF2-SHA256";
 
+    /// <summary>The payload version sealed: 2, whose fields each say whether they are protected.</summary>
+    internal const int PayloadVersion = 2;
+
     /// <summary>Whether a payload fits in <see cref="MaximumPlaintextBytes"/>.</summary>
-    public static bool Fits(SharePayload payload)
+    public static bool Fits(SharePayload payload) => Size(payload) <= MaximumPlaintextBytes;
+
+    /// <summary>How many bytes a payload seals to before encryption, which <see cref="MaximumPlaintextBytes"/> bounds.</summary>
+    public static int Size(SharePayload payload)
     {
         ArgumentNullException.ThrowIfNull(payload);
 
@@ -80,7 +100,7 @@ public static class ShareCrypto
         var length = buffer.WrittenCount;
         buffer.Clear();
 
-        return length <= MaximumPlaintextBytes;
+        return length;
     }
 
     /// <summary>Whether a passphrase is one the viewer derives the same key from.</summary>
@@ -184,7 +204,7 @@ public static class ShareCrypto
     /// <param name="passphrase">The passphrase, or empty.</param>
     /// <param name="payload">What was shared, on success.</param>
     /// <param name="error">Why it did not open, or empty.</param>
-    /// <remarks>The viewer's job; here for tests and for parity with it.</remarks>
+    /// <remarks>keypaste's own job: the share page offers to open the link in keypaste and never decrypts it.</remarks>
     public static bool TryOpen(
         string envelope,
         string key,
@@ -242,10 +262,10 @@ public static class ShareCrypto
 
     /// <summary>Whether a key and passphrase open an envelope, judged from its check alone.</summary>
     /// <remarks>
-    /// Needs only what the server's metadata answer carries, which is how the viewer tells a wrong
+    /// Needs only what the server's metadata answer carries, which is how keypaste tells a wrong
     /// passphrase before it spends a view.
     /// </remarks>
-    internal static bool TryCheck(string envelope, string key, ReadOnlySpan<char> passphrase, out string error)
+    public static bool TryCheck(string envelope, string key, ReadOnlySpan<char> passphrase, out string error)
     {
         ArgumentNullException.ThrowIfNull(envelope);
         ArgumentNullException.ThrowIfNull(key);
@@ -312,7 +332,7 @@ public static class ShareCrypto
         using var json = new Utf8JsonWriter(buffer);
 
         json.WriteStartObject();
-        json.WriteNumber("v", 1);
+        json.WriteNumber("v", PayloadVersion);
         json.WriteString("title", payload.Title);
         json.WriteStartArray("fields");
         foreach (var field in payload.Fields)
@@ -320,6 +340,7 @@ public static class ShareCrypto
             json.WriteStartObject();
             json.WriteString("name", field.Name);
             json.WriteString("value", field.Value);
+            json.WriteBoolean("protected", field.Protected);
             json.WriteEndObject();
         }
 
@@ -341,7 +362,7 @@ public static class ShareCrypto
             var root = document.RootElement;
 
             if (root.ValueKind != JsonValueKind.Object
-                || !root.TryGetProperty("v", out var version) || version.ValueKind != JsonValueKind.Number || version.GetInt32() != 1
+                || !root.TryGetProperty("v", out var version) || !version.TryGetInt32(out var v) || v is not (1 or PayloadVersion)
                 || !root.TryGetProperty("title", out var title) || title.ValueKind != JsonValueKind.String
                 || !root.TryGetProperty("fields", out var fields) || fields.ValueKind != JsonValueKind.Array
                 || !root.TryGetProperty("created", out var created) || created.ValueKind != JsonValueKind.String
@@ -360,7 +381,21 @@ public static class ShareCrypto
                     return false;
                 }
 
-                read.Add(new ShareField(name.GetString()!, value.GetString()!));
+                bool isProtected;
+                if (v == 1)
+                {
+                    isProtected = name.GetString() == "password";
+                }
+                else if (field.TryGetProperty("protected", out var flag) && flag.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                {
+                    isProtected = flag.GetBoolean();
+                }
+                else
+                {
+                    return false;
+                }
+
+                read.Add(new ShareField(name.GetString()!, value.GetString()!, isProtected));
             }
 
             payload = new SharePayload(title.GetString()!, read, when);

@@ -313,4 +313,136 @@ public sealed class AccountSignInTests : IDisposable
         Assert.Empty(_server.Shares);
         Assert.Null(Store.Read());
     }
+
+    private PendingSignIns Pending => new(Path.Combine(_directory, "home"), _clock);
+
+    /// <summary>The emailed link opened on this computer, which asked for the sign-in: confirmed and collected, with nothing asked of the person.</summary>
+    [Fact]
+    public async Task A_link_for_a_sign_in_this_computer_asked_for_signs_it_in()
+    {
+        var (started, _) = await SignIn.StartAsync("new@acme.dev", CancellationToken.None);
+        Assert.NotNull(Pending.Find(started!.Id));
+
+        var outcome = await SignIn.ConfirmLinkAsync(started.Id, _server.LinkSecrets[started.Id], CancellationToken.None);
+
+        Assert.Equal(SignInLinkEnd.SignedIn, outcome.End);
+        Assert.Equal("new@acme.dev", Store.Read()!.Email);
+        Assert.Null(Pending.Find(started.Id));
+        Assert.Contains(_server.Requests, request => request.Uri.AbsolutePath == "/v1/account/confirm" && !request.Headers.Contains("Origin", StringComparison.Ordinal));
+    }
+
+    /// <summary>T-62: somebody else asked for a sign-in to your address, and you opened the link; this computer asked for none, so nothing is confirmed.</summary>
+    [Fact]
+    public async Task A_link_this_computer_did_not_ask_for_confirms_nothing()
+    {
+        var elsewhere = new AccountSignIn(new AccountClient(_server), new AccountStore(Path.Combine(_directory, "other-computer")), _clock);
+        var (started, _) = await elsewhere.StartAsync("victim@acme.dev", CancellationToken.None);
+        var sent = _server.Requests.Count;
+
+        var outcome = await SignIn.ConfirmLinkAsync(started!.Id, _server.LinkSecrets[started.Id], CancellationToken.None);
+
+        Assert.Equal(SignInLinkEnd.NotAskedHere, outcome.End);
+        Assert.Equal(sent, _server.Requests.Count);
+        Assert.False(_server.Logins[started.Id].Confirmed);
+        Assert.Null(Store.Read());
+    }
+
+    /// <summary>The link opened on a computer without keypaste: its page shows the code, typed here while the wait goes on.</summary>
+    [Fact]
+    public async Task The_pages_code_typed_here_confirms_and_the_wait_collects_it()
+    {
+        var (started, _) = await SignIn.StartAsync("new@acme.dev", CancellationToken.None);
+        var waiting = SignIn.WaitAsync(started!, CancellationToken.None);
+        await Polled(2);
+        var code = _server.Logins[started!.Id].Code;
+        var wrong = code == "0000" ? "1111" : "0000";
+
+        Assert.Equal(SignInLinkEnd.WrongCode, (await SignIn.ConfirmCodeAsync(started, "12", CancellationToken.None)).End);
+        var refused = await SignIn.ConfirmCodeAsync(started, wrong, CancellationToken.None);
+        Assert.Equal(SignInLinkEnd.WrongCode, refused.End);
+        Assert.Contains("4 tries left", refused.Message, StringComparison.Ordinal);
+
+        var confirmed = await SignIn.ConfirmCodeAsync(started, $"{code[..2]} {code[2..]}", CancellationToken.None);
+        Assert.Equal(SignInLinkEnd.Confirmed, confirmed.End);
+
+        Assert.Equal(SignInEnd.SignedIn, (await waiting).End);
+        Assert.Equal("new@acme.dev", Store.Read()!.Email);
+    }
+
+    [Fact]
+    public async Task Five_wrong_codes_end_the_sign_in()
+    {
+        var (started, _) = await SignIn.StartAsync("new@acme.dev", CancellationToken.None);
+        var wrong = _server.Logins[started!.Id].Code == "0000" ? "1111" : "0000";
+
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.Equal(SignInLinkEnd.WrongCode, (await SignIn.ConfirmCodeAsync(started, wrong, CancellationToken.None)).End);
+        }
+
+        Assert.Equal(SignInLinkEnd.Expired, (await SignIn.ConfirmCodeAsync(started, wrong, CancellationToken.None)).End);
+        Assert.Null(Pending.Find(started.Id));
+    }
+
+    /// <summary>The CLI started the sign-in and polls; the app, handed the link, collected the token first. The CLI's wait still ends signed in.</summary>
+    [Fact]
+    public async Task A_token_another_process_collected_ends_this_wait_signed_in()
+    {
+        var (started, _) = await SignIn.StartAsync("new@acme.dev", CancellationToken.None);
+        var app = new AccountSignIn(new AccountClient(_server), Store, _clock);
+
+        // The app has no wait of its own open, so it collects; the CLI's next poll then finds the token taken.
+        var link = await app.ConfirmLinkAsync(started!.Id, _server.LinkSecrets[started.Id], CancellationToken.None);
+        Assert.Equal(SignInLinkEnd.SignedIn, link.End);
+
+        var cli = await SignIn.WaitAsync(started, CancellationToken.None);
+
+        Assert.Equal(SignInEnd.SignedIn, cli.End);
+        Assert.Equal(link.Account, cli.Account);
+    }
+
+    /// <summary>The app's sheet is waiting when the link arrives: the link confirms, and the sheet's wait collects at once rather than at its next poll.</summary>
+    [Fact]
+    public async Task A_link_confirmed_while_a_wait_is_open_here_is_collected_by_that_wait_at_once()
+    {
+        var (started, _) = await SignIn.StartAsync("new@acme.dev", CancellationToken.None);
+        var waiting = SignIn.WaitAsync(started!, CancellationToken.None);
+        await Polled(2);
+
+        var link = await SignIn.ConfirmLinkAsync(started!.Id, _server.LinkSecrets[started.Id], CancellationToken.None);
+
+        Assert.Equal(SignInLinkEnd.Confirmed, link.End);
+        Assert.Equal(SignInEnd.SignedIn, (await waiting).End);
+    }
+
+    [Fact]
+    public async Task Stopping_a_sign_in_forgets_it_so_its_link_later_confirms_nothing()
+    {
+        var (started, _) = await SignIn.StartAsync("new@acme.dev", CancellationToken.None);
+        SignIn.Abandon(started!);
+
+        Assert.Equal(SignInLinkEnd.NotAskedHere, (await SignIn.ConfirmLinkAsync(started!.Id, _server.LinkSecrets[started.Id], CancellationToken.None)).End);
+    }
+
+    [Theory]
+    [InlineData("keypaste://account/confirm?l=AAAAAAAAAAAAAAAAAAAAAA&c=secret_SECRET-1", true)]
+    [InlineData("KEYPASTE://account/confirm?c=secret_SECRET-1&l=AAAAAAAAAAAAAAAAAAAAAA", true)]
+    [InlineData("keypaste://account/confirm?l=AAAAAAAAAAAAAAAAAAAAAA", false)]
+    [InlineData("keypaste://account/confirm?l=AAAAAAAAAAAAAAAAAAAAAA&c=x&l=BBBB", false)]
+    [InlineData("keypaste://account/confirm?l=AAAA&c=x&next=https://evil", false)]
+    [InlineData("keypaste://account/confirm?l=AA%2FAA&c=x", false)]
+    [InlineData("keypaste://account/confirm?l=AAAA&c=x#frag", false)]
+    [InlineData("keypaste://account/delete?l=AAAA&c=x", false)]
+    [InlineData("https://api.keypaste.com/v1/account/confirm?l=AAAA&c=x", false)]
+    public void Only_a_sign_in_link_of_exactly_its_shape_is_read(string text, bool reads)
+    {
+        Assert.Equal(reads, Keypaste.Core.Ownership.HandedLink.TryParse(text, out var link));
+        if (reads)
+        {
+            Assert.Equal(Keypaste.Core.Ownership.HandedLinkKind.SignIn, link!.Kind);
+            Assert.Equal("AAAAAAAAAAAAAAAAAAAAAA", link.Id);
+            Assert.True(Keypaste.Core.Ownership.HandedLink.TryParse(link.Text(), out var again));
+            Assert.Equal(link, again);
+        }
+    }
 }

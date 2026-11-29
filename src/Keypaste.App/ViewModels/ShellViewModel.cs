@@ -127,9 +127,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Toasts = new ToastStack(_clock, Post);
         PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(HasImport) or nameof(HasShare) or nameof(HasDiscardPrompt) or nameof(HasGeneratorDialog))
+            if (e.PropertyName is nameof(HasImport) or nameof(HasShare) or nameof(HasReceived) or nameof(HasDiscardPrompt) or nameof(HasGeneratorDialog))
             {
-                Toasts.IsHeld = HasImport || HasShare || HasDiscardPrompt || HasGeneratorDialog;
+                Toasts.IsHeld = HasImport || HasShare || HasReceived || HasDiscardPrompt || HasGeneratorDialog;
             }
         };
         BackCommand = new RelayCommand(() => Current = Destinations.UpOf(Current), () => HasBack);
@@ -1222,6 +1222,111 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         generator?.Dispose();
     }
 
+    /// <summary>A share link opened in keypaste, while its sheet is open, or null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasReceived))]
+    internal partial ReceiveShareViewModel? Received { get; private set; }
+
+    internal bool HasReceived => Received is not null;
+
+    /// <summary>File › Open share link…: the receive sheet, asking for a link to be pasted.</summary>
+    [RelayCommand]
+    private void OpenShareLink() => OpenReceived(null);
+
+    /// <summary>
+    /// Acts on a <c>keypaste:</c> link the system or a second start handed the app, which the app held while every vault
+    /// was locked: a share link opens in the receive sheet, and a sign-in link is confirmed only where this computer asked
+    /// for that sign-in.
+    /// </summary>
+    internal void TakeLink(HandedLink link)
+    {
+        ArgumentNullException.ThrowIfNull(link);
+
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (link.Kind == HandedLinkKind.Share)
+        {
+            if (ShareAddress.TryRead(link.Secret, out var address))
+            {
+                OpenReceived(address);
+            }
+
+            return;
+        }
+
+        SignInConfirming = ConfirmSignInAsync(link);
+    }
+
+    /// <summary>The last sign-in link's confirmation, for a test to wait on.</summary>
+    internal Task SignInConfirming { get; private set; } = Task.CompletedTask;
+
+    private async Task ConfirmSignInAsync(HandedLink link)
+    {
+        var outcome = await AccountSignIn().ConfirmLinkAsync(link.Id, link.Secret, CancellationToken.None).ConfigureAwait(true);
+        if (_disposed)
+        {
+            return;
+        }
+
+        switch (outcome.End)
+        {
+            case SignInLinkEnd.SignedIn:
+                ShowDone(UseText.SignedInAs(EntryNameSanitizer.SanitizeProse(outcome.Account!.Email).Text));
+                (Content as SettingsViewModel)?.Account?.Refresh();
+                break;
+
+            case SignInLinkEnd.NotAskedHere:
+                ShowToast(Resources.Strings.SignInStartedElsewhere, ToastTone.Warning);
+                break;
+
+            case SignInLinkEnd.Expired:
+                ShowToast(Resources.Strings.SignInLinkExpired, ToastTone.Warning);
+                break;
+
+            case SignInLinkEnd.Failed:
+                ShowToast(SharingViewModel.Sentence(outcome.Message), ToastTone.Warning);
+                break;
+        }
+    }
+
+    /// <summary>Opens the receive sheet on a link, or asking for one to be pasted; one sheet at a time, the newer link in it.</summary>
+    internal void OpenReceived(ShareAddress? address)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        CloseReceived();
+#pragma warning disable RS0030 // The shell makes the share service's client.
+        var transport = ShareTransport ?? (_ownShareTransport ??= ShareClient.CreateTransport());
+        var opener = new ShareOpener(new ShareClient(transport, ShareEndpoint.Default));
+#pragma warning restore RS0030
+        var received = new ReceiveShareViewModel(
+            address,
+            opener,
+            Clipboard,
+            () => [.. Account.Vaults.Where(vault => vault.Session.IsUnlocked).Select(vault => new SaveInChoice(vault.Session, Account.Title, vault.Title))],
+            (said, undo) => Toasts.Show(said, ToastTone.Success, undo),
+            CloseReceived);
+        Received = received;
+        ReceivedOpening = received.StartAsync();
+    }
+
+    /// <summary>The receive sheet's first fetch, for a test to wait on.</summary>
+    internal Task ReceivedOpening { get; private set; } = Task.CompletedTask;
+
+    [RelayCommand]
+    private void CloseReceived()
+    {
+        var received = Received;
+        Received = null;
+        received?.Dispose();
+    }
+
     /// <summary>Opens the share dialog on one entry, over whatever screen is showing.</summary>
     internal void OpenShare(EntryName? item)
     {
@@ -1955,6 +2060,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         _scans.Clear();
         CloseDiscardPrompt();
         CloseShare();
+        CloseReceived();
         CloseGenerator();
 
         _statusTimer?.Dispose();

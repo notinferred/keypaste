@@ -46,7 +46,7 @@ internal static class ShareCommand
     internal static CliVerb Command { get; } = new(
         "share",
         "create an encrypted, expiring link\n\n"
-            + "encrypts one item's field on this machine and uploads only ciphertext. the link holds the key, so it is "
+            + "encrypts one item's field, or the whole item with --field item, on this machine and uploads only ciphertext. the link holds the key, so it is "
             + "copied to the clipboard; --print writes it to stdout instead.",
         (line, context) => Sending(line, context, Create))
     {
@@ -58,6 +58,7 @@ internal static class ShareCommand
         {
             _id, _expired, CliOptions.Vault, CliOptions.Keyfile,
         },
+        ShareOpenCommand.Command,
         _item, _field, _ttl, _expires, _views, _passphrase, _to, _print, _endpoint, CliOptions.Vault, CliOptions.Keyfile,
     };
 

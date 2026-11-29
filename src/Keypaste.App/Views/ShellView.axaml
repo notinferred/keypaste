@@ -485,6 +485,11 @@
       <views:ShareDialogView DataContext="{Binding Share}" />
     </Border>
 
+    <!-- A share link opened in keypaste, from its page or File › Open share link…, modal over the whole window. -->
+    <Border Classes="backdrop" IsVisible="{Binding HasReceived}" Padding="24">
+      <views:ReceiveShareView DataContext="{Binding Received}" />
+    </Border>
+
     <!-- New item, from the list's add, the File menu, its chord or a generator, as a sheet over the window. -->
     <views:NewItemSheet DataContext="{Binding EntriesInView}" />
 

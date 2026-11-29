@@ -134,6 +134,13 @@ public static class KeypasteHome
     public static string AccountPath(string? fromEnvironment) =>
         Path.Combine(Resolve(fromEnvironment), AccountFileName);
 
+    /// <summary>The sign-ins this computer asked for and has not finished, which a sign-in link must match.</summary>
+    public const string PendingSignInsFileName = "account-pending.json";
+
+    /// <summary>Resolves the sign-ins waiting on their emailed link, shared by the app and the CLI. The file is not created.</summary>
+    public static string PendingSignInsPath(string? fromEnvironment) =>
+        Path.Combine(Resolve(fromEnvironment), PendingSignInsFileName);
+
     /// <summary>Resolves this home's random identity, which every vault's sealed rules cover. The file is not created.</summary>
     public static string HomeIdPath(string? fromEnvironment) =>
         Path.Combine(Resolve(fromEnvironment), "agents.id");

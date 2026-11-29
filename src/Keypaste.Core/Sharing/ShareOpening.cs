@@ -1,0 +1,294 @@
+#pragma warning disable RS0030 // Opening a share drives the share client.
+using System.Diagnostics.CodeAnalysis;
+using Keypaste.Core.Ownership;
+
+namespace Keypaste.Core.Sharing;
+
+/// <summary>Where a share link points: the service that holds its envelope, its id and the key only the link carries.</summary>
+/// <param name="Endpoint">The service to fetch the envelope from.</param>
+/// <param name="Id">The share's id.</param>
+/// <param name="Key">The link's key, base64url.</param>
+public sealed record ShareAddress(Uri Endpoint, string Id, string Key)
+{
+    /// <summary>Whether the link names a host other than keypaste's own service, which a front end then names.</summary>
+    public bool IsElsewhere => !ShareEndpoint.IsDefault(Endpoint);
+
+    /// <inheritdoc/>
+    public override string ToString() => $"ShareAddress {{ Endpoint = {Endpoint}, Id = {Id}, Key = (redacted) }}";
+
+    /// <summary>What a link that is not a share link is told.</summary>
+    public const string LinkRule = "that is not a keypaste share link; it looks like https://share.keypaste.com/#… and holds its key after the #";
+
+    /// <summary>
+    /// Reads a share link: <c>https://share.keypaste.com/#&lt;id&gt;.&lt;key&gt;</c>, the <c>keypaste://share?link=…</c> its page
+    /// hands to keypaste carrying it, or a link made on another <c>https</c> service or a local development server, which
+    /// serves its API where its page is. Such a host is fetched from only once the person agrees, which
+    /// <see cref="IsElsewhere"/> tells a front end to ask.
+    /// </summary>
+    /// <param name="link">The link as given.</param>
+    /// <param name="address">Where it points, on success.</param>
+    public static bool TryRead(string link, [NotNullWhen(true)] out ShareAddress? address)
+    {
+        ArgumentNullException.ThrowIfNull(link);
+
+        address = null;
+        var text = link.Trim();
+
+        if (HandedLink.TryParse(text, out var handed))
+        {
+            if (handed.Kind != HandedLinkKind.Share)
+            {
+                return false;
+            }
+
+            text = handed.Secret;
+        }
+
+        if (!ShareLink.TryParse(text, out var id, out var key)
+            || !Uri.TryCreate(text, UriKind.Absolute, out var uri)
+            || uri.UserInfo.Length > 0
+            || !ShareEndpoint.TryParseRecorded(uri.GetLeftPart(UriPartial.Authority), out var origin))
+        {
+            return false;
+        }
+
+        // keypaste's page is not its API; a page anywhere else serves the API beside itself.
+        var endpoint = string.Equals(origin.Host, ShareEndpoint.DefaultPage.Host, StringComparison.OrdinalIgnoreCase) && origin.Scheme == Uri.UriSchemeHttps
+            ? ShareEndpoint.Default
+            : origin;
+
+        address = new ShareAddress(endpoint, id, key);
+        return true;
+    }
+}
+
+/// <summary>How opening a share ended.</summary>
+public enum ShareOpenEnd
+{
+    /// <summary>It opened: one of its views is spent and its fields are in hand.</summary>
+    Opened = 0,
+
+    /// <summary>It needs its passphrase, and no view is spent.</summary>
+    NeedsPassphrase = 1,
+
+    /// <summary>The passphrase does not open it, and no view is spent.</summary>
+    WrongPassphrase = 2,
+
+    /// <summary>It no longer opens: opened as many times as it allows, expired or revoked.</summary>
+    Gone = 3,
+
+    /// <summary>The service could not be asked, or what it sent does not open with the link's key.</summary>
+    Failed = 4,
+}
+
+/// <summary>How opening a share ended, and what it holds when it opened.</summary>
+/// <param name="End">How it ended.</param>
+/// <param name="Payload">The title and fields, when it opened.</param>
+/// <param name="ViewsLeft">How many more times it opens, as the service last said, or null.</param>
+/// <param name="Message">Why it did not open, or empty.</param>
+public sealed record ShareOpened(ShareOpenEnd End, SharePayload? Payload, int? ViewsLeft, string Message)
+{
+    /// <inheritdoc/>
+    public override string ToString() => $"ShareOpened {{ End = {End}, Payload = {Payload}, ViewsLeft = {ViewsLeft}, Message = {Message} }}";
+}
+
+/// <summary>
+/// Opens a share link on this computer: asks the service whether it still opens, checks a passphrase against the envelope's
+/// check before spending a view, then spends one, fetches the envelope and decrypts it here. Nothing in it needs an account
+/// or a vault, and nothing it reads is written anywhere.
+/// </summary>
+/// <param name="client">The share service the link's own endpoint is reached through.</param>
+public sealed class ShareOpener(ShareClient client)
+{
+    private readonly ShareClient _client = client ?? throw new ArgumentNullException(nameof(client));
+
+    /// <summary>Whether the share still opens and whether it needs a passphrase, spending no view.</summary>
+    public async Task<ShareOpened> PeekAsync(ShareAddress address, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+
+        var at = _client.WithEndpoint(address.Endpoint);
+        var (status, failure) = await at.StatusAsync(address.Id, ct).ConfigureAwait(false);
+
+        return failure != ShareFailure.None || status is null ? new ShareOpened(ShareOpenEnd.Failed, null, null, at.Describe(failure))
+            : !status.Exists ? new ShareOpened(ShareOpenEnd.Gone, null, null, ShareClient.GoneMessage)
+            : status.NeedsPassphrase ? new ShareOpened(ShareOpenEnd.NeedsPassphrase, null, status.ViewsLeft, "this link needs the passphrase its sender gave you")
+            : new ShareOpened(ShareOpenEnd.Opened, null, status.ViewsLeft, string.Empty);
+    }
+
+    /// <summary>Opens the share, spending one of its views, once a passphrase it needs has been checked.</summary>
+    /// <param name="address">The link.</param>
+    /// <param name="passphrase">The passphrase its sender gave, or empty.</param>
+    /// <param name="ct">Cancels the requests.</param>
+    public async Task<ShareOpened> OpenAsync(ShareAddress address, ReadOnlyMemory<char> passphrase, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+
+        var at = _client.WithEndpoint(address.Endpoint);
+        var (status, failure) = await at.StatusAsync(address.Id, ct).ConfigureAwait(false);
+
+        if (failure != ShareFailure.None || status is null)
+        {
+            return new ShareOpened(ShareOpenEnd.Failed, null, null, at.Describe(failure));
+        }
+
+        if (!status.Exists)
+        {
+            return new ShareOpened(ShareOpenEnd.Gone, null, null, ShareClient.GoneMessage);
+        }
+
+        if (status.NeedsPassphrase && passphrase.IsEmpty)
+        {
+            return new ShareOpened(ShareOpenEnd.NeedsPassphrase, null, status.ViewsLeft, "this link needs the passphrase its sender gave you");
+        }
+
+        if (status.Check is { } check && !ShareCrypto.TryCheck(check, address.Key, passphrase.Span, out _))
+        {
+            return status.NeedsPassphrase
+                ? new ShareOpened(ShareOpenEnd.WrongPassphrase, null, status.ViewsLeft, "that passphrase does not open this link; no view was used")
+                : new ShareOpened(ShareOpenEnd.Failed, null, status.ViewsLeft, "the link's key does not open this share; it may have been copied incompletely");
+        }
+
+        var (envelope, opened) = await at.OpenAsync(address.Id, ct).ConfigureAwait(false);
+        if (envelope is null)
+        {
+            return opened == ShareFailure.Gone
+                ? new ShareOpened(ShareOpenEnd.Gone, null, null, ShareClient.GoneMessage)
+                : new ShareOpened(ShareOpenEnd.Failed, null, null, at.Describe(opened));
+        }
+
+        return ShareCrypto.TryOpen(envelope, address.Key, passphrase.Span, out var payload, out var error)
+            ? new ShareOpened(ShareOpenEnd.Opened, payload, status.ViewsLeft - 1, string.Empty)
+            : new ShareOpened(ShareOpenEnd.Failed, null, null, error);
+    }
+}
+
+/// <summary>What adding a received share to a vault left out.</summary>
+/// <param name="Name">The item it was written as.</param>
+/// <param name="Skipped">The shared fields' names that no item here can hold, such as a field KeePassXC keeps for itself.</param>
+public sealed record ShareReceived(EntryName Name, IReadOnlyList<string> Skipped);
+
+/// <summary>Writes a share that was opened into a vault, as a new item or into one field of an item there. None of these save.</summary>
+public static class ShareReceipt
+{
+    /// <summary>The share's fields as a new item at the vault's top level, as New makes one, under <paramref name="title"/>.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="payload">What the share held.</param>
+    /// <param name="title">The new item's title, which no item at the top level may have.</param>
+    /// <exception cref="VaultException">The title is taken or refused. Nothing is changed.</exception>
+    public static ShareReceived AddItem(Vault vault, SharePayload payload, string title)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(payload);
+        ArgumentNullException.ThrowIfNull(title);
+
+        string Standard(string name) => payload.Fields.FirstOrDefault(field => field.Name == name)?.Value ?? string.Empty;
+
+        List<FieldWrite> custom = [];
+        List<string> skipped = [];
+        foreach (var field in payload.Fields.Where(field => !field.IsStandard))
+        {
+            if (FieldNameRules.IsWritable(field.Name, out _) && custom.All(kept => kept.Name != field.Name))
+            {
+                custom.Add(new FieldWrite(field.Name, field.Value, field.Protected));
+            }
+            else
+            {
+                skipped.Add(field.Name);
+            }
+        }
+
+        var entry = new VaultEntry
+        {
+            Title = title.Trim(),
+            Username = Standard("username"),
+            Password = Standard("password"),
+            Url = Standard("url"),
+            Notes = Standard("notes"),
+        };
+        vault.CreateEntry(entry, custom, []);
+        return new ShareReceived(EntryName.Of(entry), skipped);
+    }
+
+    /// <summary>The share's title, or the first free variant of it at the vault's top level: <c>Title (2)</c>, <c>Title (3)</c>.</summary>
+    public static string FreeTitle(Vault vault, string title)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(title);
+
+        var wanted = title.Trim().Length > 0 ? title.Trim() : "Shared item";
+        var taken = vault.ReadEntries()
+            .Where(entry => entry.GroupPath.Length == 0)
+            .Select(entry => entry.Title)
+            .ToHashSet(StringComparer.Ordinal);
+
+        if (!taken.Contains(wanted))
+        {
+            return wanted;
+        }
+
+        for (var n = 2; ; n++)
+        {
+            var next = Invariant($"{wanted} ({n})");
+            if (!taken.Contains(next))
+            {
+                return next;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Writes one shared field into the field of the same name on an item, replacing what it held; the old value stays in the
+    /// item's history, which is how the change is undone.
+    /// </summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="item">The item.</param>
+    /// <param name="field">The shared field.</param>
+    /// <returns>Whether the item was found and written.</returns>
+    /// <exception cref="VaultException">The field is one no item here can hold, or more than one item answers to the name. Nothing is changed.</exception>
+    public static bool AddToField(Vault vault, EntryName item, ShareField field)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(field);
+
+        if (!field.IsStandard)
+        {
+            return vault.SetFields(item, [new FieldWrite(field.Name, field.Value, field.Protected)]);
+        }
+
+        if (vault.Find(item) is not { } current)
+        {
+            return false;
+        }
+
+        return vault.UpdateEntry(item, field.Name switch
+        {
+            "username" => current with { Username = field.Value },
+            "password" => current with { Password = field.Value },
+            "url" => current with { Url = field.Value },
+            _ => current with { Notes = field.Value },
+        });
+    }
+
+    /// <summary>Whether the item already holds a value in the field of that name, which adding the shared one replaces.</summary>
+    public static bool Replaces(Vault vault, EntryName item, ShareField field)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(field);
+
+        if (!field.IsStandard)
+        {
+            return vault.Fields(item)?.Any(held => held.Name == field.Name) == true;
+        }
+
+        return vault.Find(item) is { } current && (field.Name switch
+        {
+            "username" => current.Username,
+            "password" => current.Password,
+            "url" => current.Url,
+            _ => current.Notes,
+        }).Length > 0;
+    }
+}

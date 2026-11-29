@@ -32,6 +32,9 @@ public enum ShareFailure
 
     /// <summary>keypaste.com makes links only for a signed-in keypaste account, and this computer has none, or one the service no longer takes.</summary>
     AccountRequired = 7,
+
+    /// <summary>The share no longer opens: its views were spent, it expired or it was revoked, which the server tells apart for nobody.</summary>
+    Gone = 8,
 }
 
 /// <summary>A share the server accepted.</summary>
@@ -43,9 +46,17 @@ public sealed record ShareCreated(string Id, DateTimeOffset ExpiresAt);
 /// <param name="Exists">Whether it still opens. False for opened, expired and revoked alike.</param>
 /// <param name="ViewsLeft">Views left, when it exists.</param>
 /// <param name="ExpiresAt">When it expires, when it exists.</param>
-public sealed record ShareStatus(bool Exists, int ViewsLeft, DateTimeOffset? ExpiresAt);
+/// <param name="Check">
+/// The envelope's key-derivation and check, without its ciphertext, which <see cref="ShareCrypto.TryCheck"/> tells a wrong
+/// passphrase from, or null when the server sent none.
+/// </param>
+public sealed record ShareStatus(bool Exists, int ViewsLeft, DateTimeOffset? ExpiresAt, string? Check = null)
+{
+    /// <summary>Whether opening it needs a passphrase, as the check's key derivation says.</summary>
+    public bool NeedsPassphrase { get; init; }
+}
 
-/// <summary>Speaks <c>/v1/share</c> on one endpoint. It never sends a key or a plaintext byte.</summary>
+/// <summary>Speaks <c>/v1/share</c> on one endpoint. It never sends a key or a plaintext byte, and opening a share asks only for its envelope.</summary>
 /// <remarks>
 /// The handler is the caller's, with redirects off: a redirect is answered as
 /// <see cref="ShareFailure.Protocol"/> rather than followed, so an envelope and a revoke token
@@ -183,7 +194,70 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
             return (null, ShareFailure.Protocol);
         }
 
-        return (new ShareStatus(true, left, expires), ShareFailure.None);
+        var check = CheckOf(root);
+        return (new ShareStatus(true, left, expires, check) { NeedsPassphrase = check is not null && root.GetProperty("kdf").ValueKind == JsonValueKind.Object }, ShareFailure.None);
+    }
+
+    /// <summary>Opens a share: the server spends one of its views and answers its envelope, which only the link's key decrypts.</summary>
+    /// <returns>The envelope, or null with <see cref="ShareFailure.Gone"/> where the share no longer opens.</returns>
+    public async Task<(string? Envelope, ShareFailure Failure)> OpenAsync(string id, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+
+        if (!ShareLink.IsId(id))
+        {
+            return (null, ShareFailure.Refused);
+        }
+
+        using var request = Request(HttpMethod.Post, "/v1/share/" + id + "/open");
+        var (status, body, failure, gone) = await SendAsync(request, ct).ConfigureAwait(false);
+
+        if (failure != ShareFailure.None)
+        {
+            return (null, failure);
+        }
+
+        if (gone)
+        {
+            return (null, ShareFailure.Gone);
+        }
+
+        if (status != HttpStatusCode.OK)
+        {
+            return (null, Map(status));
+        }
+
+        if (!TryRead(body, out var root) || !root.TryGetProperty("envelope", out var envelope) || envelope.ValueKind != JsonValueKind.Object)
+        {
+            return (null, ShareFailure.Protocol);
+        }
+
+        return (envelope.GetRawText(), ShareFailure.None);
+    }
+
+    /// <summary>The status answer's key derivation and check as an envelope without ciphertext, or null when it carries none whole.</summary>
+    private static string? CheckOf(JsonElement root)
+    {
+        if (!root.TryGetProperty("kdf", out var kdf) || kdf.ValueKind is not (JsonValueKind.Null or JsonValueKind.Object)
+            || !TryString(root, "check_iv", out var checkIv) || !TryString(root, "check", out var check))
+        {
+            return null;
+        }
+
+        var buffer = new System.Buffers.ArrayBufferWriter<byte>(256);
+        using (var json = new Utf8JsonWriter(buffer))
+        {
+            json.WriteStartObject();
+            json.WriteNumber("v", 1);
+            json.WriteString("alg", "A256GCM");
+            json.WritePropertyName("kdf");
+            kdf.WriteTo(json);
+            json.WriteString("check_iv", checkIv);
+            json.WriteString("check", check);
+            json.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
     /// <summary>
@@ -220,11 +294,15 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
         ShareFailure.RateLimited => "too many share requests from this address; try again in a minute",
         ShareFailure.Network => $"{Server} could not be reached",
         ShareFailure.AccountRequired => AccountRequiredMessage,
+        ShareFailure.Gone => GoneMessage,
         _ => $"{Server} answered something keypaste does not understand",
     };
 
     /// <summary>What a front end says when a link on keypaste.com needs a keypaste account this computer is not signed in to.</summary>
     public const string AccountRequiredMessage = "sharing to keypaste.com needs a free keypaste account; run `keypaste account login`";
+
+    /// <summary>What a front end says of a link that no longer opens.</summary>
+    public const string GoneMessage = "this link no longer opens: it was opened as many times as it allows, it expired, or its sender revoked it";
 
     /// <summary>What a front end says once the account has made as many links as the service allows in a day.</summary>
     public const string QuotaReached = "this keypaste account has made as many share links as it may today; try again tomorrow";

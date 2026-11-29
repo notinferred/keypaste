@@ -47,6 +47,20 @@ internal sealed record SharingRow(string Id, string What, string Detail, string 
     internal string ConfirmText => $"Revoke the link to {What}? It stops working for good.";
 }
 
+/// <summary>One of an item's fields the Share sheet offers, checked to go in the link.</summary>
+/// <param name="Name">The field's name as a share names it: <c>username</c>, <c>password</c>, <c>url</c>, <c>notes</c> or a custom field's.</param>
+/// <param name="Label">The field's name as a person reads it.</param>
+internal sealed partial class ShareFieldChoice(string Name, string Label) : ObservableObject
+{
+    internal string Name { get; } = Name;
+
+    internal string Label { get; } = Label;
+
+    /// <summary>Whether the link carries it.</summary>
+    [ObservableProperty]
+    internal partial bool IsChecked { get; set; } = true;
+}
+
 /// <summary>
 /// The Sharing screen: the links made from this vault, and the form that makes one.
 /// </summary>
@@ -71,17 +85,6 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         _ => ttl ?? string.Empty,
     });
 
-    /// <summary>A field the link can carry, as the dialog names it.</summary>
-    public static readonly FuncValueConverter<string, string> FieldInWords = new(field => field switch
-    {
-        "password" => Resources.Strings.Password,
-        "username" => Resources.Strings.Username,
-        "url" => Resources.Strings.URL,
-        "notes" => Resources.Strings.Notes,
-        "login" => Resources.Strings.Login,
-        _ => field ?? string.Empty,
-    });
-
     /// <summary>What <see cref="Views"/> offers.</summary>
     internal static readonly IReadOnlyList<int> ViewOptions = [1, 3, 10];
 
@@ -93,7 +96,6 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     private Dictionary<string, EntryName> _entries = new(StringComparer.Ordinal);
     private EntryName? _item;
 
-    private string _field = "password";
     private string _recipient = string.Empty;
     private string _ttl = "24h";
 
@@ -127,7 +129,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         Passphrase = new SecretField(clipboard);
         CancelCommand = new RelayCommand(() => cancel?.Invoke());
 
-        CreateCommand = new AsyncRelayCommand(CreateAsync, () => SelectedWhat is not null && Unavailable is null && !NeedsAccount);
+        CreateCommand = new AsyncRelayCommand(CreateAsync, () => SelectedWhat is not null && Unavailable is null && !NeedsAccount && (_item is null || Field.Length > 0));
         RevokeCommand = new AsyncRelayCommand(RevokeAsync, () => Selected is not null);
         RevokeRowCommand = new RelayCommand<SharingRow>(row =>
         {
@@ -172,9 +174,6 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 
     /// <summary>What the Views control offers.</summary>
     internal IReadOnlyList<int> ViewChoices => ViewOptions;
-
-    /// <summary>The fields a link can carry.</summary>
-    internal IReadOnlyList<string> FieldOptions => ShareService.Fields;
 #pragma warning restore CA1822
 
     /// <summary>The links made from this vault, soonest to expire first.</summary>
@@ -209,11 +208,103 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     /// <summary>The item's UUID as a <see cref="Guid"/>, which picks its tile's hue as everywhere else.</summary>
     internal Guid ItemHue => Guid.TryParseExact(_item?.Uuid, "N", out var id) ? id : Guid.Empty;
 
-    /// <summary>One of <see cref="FieldOptions"/>.</summary>
+    /// <summary>The item's fields with a value, each checked to go in the link; all of them by default, the whole item.</summary>
+    [ObservableProperty]
+    internal partial IReadOnlyList<ShareFieldChoice> FieldChoices { get; private set; } = [];
+
+    /// <summary>Whether every field is checked, which shares the whole item; unchecking it leaves the password alone.</summary>
+    internal bool IsWholeItem
+    {
+        get => FieldChoices.Count > 0 && FieldChoices.All(choice => choice.IsChecked);
+        set
+        {
+            foreach (var choice in FieldChoices)
+            {
+                choice.IsChecked = value || choice.Name == "password" && FieldChoices.Any(other => other.Name == "password");
+            }
+        }
+    }
+
+    /// <summary>
+    /// What the link carries, as <see cref="ShareRequest.Field"/> says it: the whole item, one field or several. Setting it
+    /// checks those fields; Settings' list, with no item, keeps what was set.
+    /// </summary>
     internal string Field
     {
-        get => _field;
-        set => SetProperty(ref _field, value ?? "password");
+        get => FieldChoices.Count == 0 ? _unpicked
+            : IsWholeItem ? ShareService.WholeItem
+            : ShareService.Pick(FieldChoices.Where(choice => choice.IsChecked).Select(choice => choice.Name));
+        set
+        {
+            _unpicked = value ?? ShareService.WholeItem;
+            IReadOnlyList<string> named = _unpicked switch
+            {
+                ShareService.WholeItem => [.. FieldChoices.Select(choice => choice.Name)],
+                "login" => ["username", "password", "url"],
+                _ => ShareService.Picked(_unpicked) ?? [_unpicked],
+            };
+
+            foreach (var choice in FieldChoices)
+            {
+                choice.IsChecked = named.Contains(choice.Name, StringComparer.Ordinal);
+            }
+        }
+    }
+
+    private string _unpicked = ShareService.WholeItem;
+
+    private void OnChoiceChanged()
+    {
+        OnPropertyChanged(nameof(Field));
+        OnPropertyChanged(nameof(IsWholeItem));
+        CreateCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>The item's fields with a value, read from the vault the item is in, by name and never by value.</summary>
+    private void LoadChoices(Vault vault, EntryName item)
+    {
+        List<ShareFieldChoice> choices = [];
+        try
+        {
+            if (vault.Find(item) is { } entry)
+            {
+                foreach (var (name, label, held) in new[]
+                         {
+                             ("username", Resources.Strings.Username, entry.Username),
+                             ("password", Resources.Strings.Password, entry.Password),
+                             ("url", Resources.Strings.URL, entry.Url),
+                             ("notes", Resources.Strings.Notes, entry.Notes),
+                         })
+                {
+                    if (held.Length > 0)
+                    {
+                        choices.Add(new ShareFieldChoice(name, label));
+                    }
+                }
+            }
+
+            foreach (var custom in vault.Fields(item) ?? [])
+            {
+                if (ShareService.IsPickable(custom.Name))
+                {
+                    choices.Add(new ShareFieldChoice(custom.Name, EntryNameSanitizer.Sanitize(custom.Name).Text));
+                }
+            }
+        }
+        catch (VaultException)
+        {
+            // Two items share the name; the share itself says so.
+        }
+
+        foreach (var choice in choices)
+        {
+            choice.PropertyChanged += (_, _) => OnChoiceChanged();
+        }
+
+        FieldChoices = choices;
+        var kept = _unpicked;
+        Field = kept;
+        OnChoiceChanged();
     }
 
     /// <summary>A label for the person's own list. Never sent.</summary>
@@ -309,6 +400,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     {
         Rows = [];
         Candidates = [];
+        FieldChoices = [];
         _entries = new(StringComparer.Ordinal);
         _item = null;
         Selected = null;
@@ -341,7 +433,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         }
 
         using var passphrase = RequirePassphrase ? Buffer(Passphrase) : null;
-        var request = new ShareRequest(entry, _field, TtlOf(_ttl), Views, passphrase, _recipient.Length == 0 ? null : _recipient);
+        var request = new ShareRequest(entry, Field, TtlOf(_ttl), Views, passphrase, _recipient.Length == 0 ? null : _recipient);
         var outcome = await _service.CreateAsync(vault, request, CancellationToken.None).ConfigureAwait(true);
 
         if (!outcome.Ok)
@@ -468,6 +560,10 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 
         _entries = entries;
         Candidates = [.. entries.Keys.Order(StringComparer.OrdinalIgnoreCase)];
+        if (_item is { } shared && FieldChoices.Count == 0)
+        {
+            LoadChoices(vault, shared);
+        }
 
         var wanted = Selected?.Id;
         var listed = await _service.ListAsync(vault, online, CancellationToken.None).ConfigureAwait(true);

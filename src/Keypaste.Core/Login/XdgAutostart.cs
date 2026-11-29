@@ -119,7 +119,7 @@ public sealed class XdgAutostart : ILoginItem
     }
 
     // The Desktop Entry spec's quoting for one argument, then its string escape, and a literal percent doubled.
-    private static string Quoted(string argument)
+    internal static string Quoted(string argument)
     {
         var quoted = new StringBuilder("\"");
 

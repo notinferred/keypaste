@@ -33,6 +33,18 @@
         <key>DOTNET_EnableDiagnostics</key>
         <string>0</string>
     </dict>
+    <!-- keypaste: links, which keypaste.com's share and sign-in pages hand to the app. -->
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key>
+            <string>com.keypaste.app.link</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>keypaste</string>
+            </array>
+        </dict>
+    </array>
     <key>CFBundleDocumentTypes</key>
     <array>
         <dict>

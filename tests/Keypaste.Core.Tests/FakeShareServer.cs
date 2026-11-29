@@ -74,8 +74,17 @@ internal sealed class FakeShareServer : HttpMessageHandler
     /// <summary>The address every mailed sign-in went to, in order, as typed.</summary>
     internal List<string> Mailed { get; } = [];
 
-    /// <summary>Presses Confirm on the page a mailed link opens.</summary>
+    /// <summary>Confirms a mailed link as its page's Confirm once did; keypaste now confirms through <see cref="LinkSecrets"/>.</summary>
     internal void Confirm(string id) => Logins[id] = Logins[id] with { Confirmed = true };
+
+    /// <summary>The secret each mailed link carries, by sign-in id, as the email holds it.</summary>
+    internal Dictionary<string, string> LinkSecrets { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Wrong codes typed for each sign-in, of the 5 the service allows.</summary>
+    internal Dictionary<string, int> WrongCodes { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>How many times each share was opened, by id.</summary>
+    internal Dictionary<string, int> Opened { get; } = new(StringComparer.Ordinal);
 
     /// <summary>The text of every request, for a scan.</summary>
     internal string Transcript => string.Join("\n", Requests.Select(r => $"{r.Method} {r.Uri}\n{r.Headers}\n{r.Body}"));
@@ -142,9 +151,38 @@ internal sealed class FakeShareServer : HttpMessageHandler
 
         if (request.Method == HttpMethod.Get)
         {
-            return live
-                ? Json(HttpStatusCode.OK, $"{{\"views_left\":{share!.ViewsLeft},\"expires_at\":\"{share.ExpiresAt:O}\",\"kdf\":null,\"check_iv\":\"x\",\"check\":\"y\"}}")
-                : Gone();
+            if (!live)
+            {
+                return Gone();
+            }
+
+            // As the service answers: the envelope's key derivation and check, never its ciphertext.
+            using var envelope = JsonDocument.Parse(share!.Envelope);
+            var root = envelope.RootElement;
+            return Json(HttpStatusCode.OK, string.Create(
+                CultureInfo.InvariantCulture,
+                $"{{\"views_left\":{share.ViewsLeft},\"expires_at\":\"{share.ExpiresAt:O}\",\"kdf\":{Raw(root, "kdf", "null")},\"check_iv\":{Raw(root, "check_iv", "\"x\"")},\"check\":{Raw(root, "check", "\"y\"")}}}"));
+        }
+
+        if (request.Method == HttpMethod.Post && parts is [_, "open"])
+        {
+            if (!live)
+            {
+                return Gone();
+            }
+
+            var left = share!.ViewsLeft - 1;
+            Opened[id] = Opened.GetValueOrDefault(id) + 1;
+            if (left == 0)
+            {
+                Shares.Remove(id);
+            }
+            else
+            {
+                Shares[id] = share with { ViewsLeft = left };
+            }
+
+            return Json(HttpStatusCode.OK, $"{{\"envelope\":{share.Envelope},\"views_left\":{left}}}");
         }
 
         if (request.Method == HttpMethod.Delete)
@@ -161,6 +199,10 @@ internal sealed class FakeShareServer : HttpMessageHandler
 
         return NotFound();
     }
+
+    // A test that plants a share by hand may give an envelope of any shape; the status then answers as for a share with no passphrase.
+    private static string Raw(JsonElement root, string name, string otherwise) =>
+        root.ValueKind == JsonValueKind.Object && root.TryGetProperty(name, out var value) ? value.GetRawText() : otherwise;
 
     /// <summary>Spends every view of a share, as its recipient opening it would.</summary>
     internal void OpenAll(string id) => Shares.Remove(id);
@@ -190,13 +232,66 @@ internal sealed class FakeShareServer : HttpMessageHandler
             var code = RandomNumberGenerator.GetInt32(10000).ToString("D4", CultureInfo.InvariantCulture);
             var expires = Now.AddMinutes(15);
             Logins[id] = new Login(email, poll, code, expires, ConfirmAtOnce);
+            LinkSecrets[id] = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
             Mailed.Add(email);
 
+            // The code is only in the email and on the link's page, never in this answer.
             var started = Json(HttpStatusCode.Accepted, string.Create(
                 CultureInfo.InvariantCulture,
-                $"{{\"id\":\"{id}\",\"poll\":\"{poll}\",\"code\":\"{code}\",\"expires_at\":\"{expires.UtcDateTime:yyyy-MM-dd'T'HH:mm:ss'Z'}\"}}"));
+                $"{{\"id\":\"{id}\",\"poll\":\"{poll}\",\"expires_at\":\"{expires.UtcDateTime:yyyy-MM-dd'T'HH:mm:ss'Z'}\"}}"));
             started.Headers.Date = Now;
             return started;
+        }
+
+        if (path == "/v1/account/confirm" && method == HttpMethod.Post)
+        {
+            using var document = JsonDocument.Parse(body);
+            var l = document.RootElement.TryGetProperty("l", out var given) ? given.GetString() : null;
+            var c = document.RootElement.TryGetProperty("c", out var secret) ? secret.GetString() : null;
+            if (l is null || c is null)
+            {
+                return Json(HttpStatusCode.BadRequest, "{\"error\":\"bad body\"}");
+            }
+
+            if (!Logins.TryGetValue(l, out var login) || LinkSecrets.GetValueOrDefault(l) != c || login.ExpiresAt <= Now)
+            {
+                return Json(HttpStatusCode.Gone, "{\"error\":\"expired\"}");
+            }
+
+            Logins[l] = login with { Confirmed = true };
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        }
+
+        if (path.StartsWith("/v1/account/login/", StringComparison.Ordinal) && path.EndsWith("/code", StringComparison.Ordinal) && method == HttpMethod.Post)
+        {
+            var id = path["/v1/account/login/".Length..^"/code".Length];
+            using var document = JsonDocument.Parse(body);
+            var poll = document.RootElement.GetProperty("poll").GetString();
+            var code = document.RootElement.GetProperty("code").GetString()!;
+            if (code.Length != 4 || !code.All(char.IsAsciiDigit))
+            {
+                return Json(HttpStatusCode.BadRequest, "{\"error\":\"code must be 4 digits\"}");
+            }
+
+            if (!Logins.TryGetValue(id, out var login) || login.Poll != poll || login.ExpiresAt <= Now)
+            {
+                return Json(HttpStatusCode.Gone, "{\"error\":\"expired\"}");
+            }
+
+            if (login.Code == code)
+            {
+                Logins[id] = login with { Confirmed = true };
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+
+            var wrong = WrongCodes[id] = WrongCodes.GetValueOrDefault(id) + 1;
+            if (wrong >= 5)
+            {
+                Logins.Remove(id);
+                return Json(HttpStatusCode.Gone, "{\"error\":\"expired\"}");
+            }
+
+            return Json((HttpStatusCode)422, $"{{\"error\":\"wrong_code\",\"attempts_left\":{5 - wrong}}}");
         }
 
         if (path.StartsWith("/v1/account/login/", StringComparison.Ordinal) && path.EndsWith("/poll", StringComparison.Ordinal) && method == HttpMethod.Post)

@@ -5,7 +5,8 @@ namespace Keypaste.App.ViewModels;
 
 /// <summary>
 /// Signing this computer in to a keypaste account, as the Share sheet and Settings › Account both offer it: an email
-/// address, then the code the emailed page must show while this computer waits for the link to be confirmed.
+/// address, then a wait while the emailed link, opened on this computer, hands itself to keypaste; where it opened on a
+/// computer without keypaste, the code its page shows is typed here instead.
 /// </summary>
 /// <remarks>
 /// The wait stops on <see cref="Dispose"/>, which closing the sheet or leaving Settings calls, and a link whose email was
@@ -17,6 +18,7 @@ internal sealed partial class AccountSignInViewModel : ObservableObject, IDispos
     private readonly AccountSignIn _signIn;
     private readonly TimeProvider _clock;
     private CancellationTokenSource? _wait;
+    private LoginStarted? _started;
     private string _sentTo = string.Empty;
     private bool _disposed;
     private int _sends;
@@ -33,7 +35,16 @@ internal sealed partial class AccountSignInViewModel : ObservableObject, IDispos
         SendCommand = new AsyncRelayCommand(() => SendAsync(Email), () => !IsSending && !IsWaiting && Email.Trim().Length > 0);
         SendAgainCommand = new AsyncRelayCommand(() => SendAsync(_sentTo), () => !IsSending && IsWaiting);
         StopCommand = new RelayCommand(Stop, () => IsWaiting);
+        ConfirmCodeCommand = new AsyncRelayCommand(ConfirmCodeAsync, () => IsWaiting && TypedCode.Trim().Length > 0);
     }
+
+    /// <summary>The code the emailed page shows, typed where the link opened on another computer.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmCodeCommand))]
+    internal partial string TypedCode { get; set; } = string.Empty;
+
+    /// <summary>Confirms the sign-in with <see cref="TypedCode"/>; the wait then collects it.</summary>
+    internal AsyncRelayCommand ConfirmCodeCommand { get; }
 
     /// <summary>The address to send the link to.</summary>
     [ObservableProperty]
@@ -43,7 +54,7 @@ internal sealed partial class AccountSignInViewModel : ObservableObject, IDispos
     /// <summary>Whether a link was sent and this computer is waiting for it to be confirmed.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsAsking))]
-    [NotifyCanExecuteChangedFor(nameof(SendCommand), nameof(SendAgainCommand), nameof(StopCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SendCommand), nameof(SendAgainCommand), nameof(StopCommand), nameof(ConfirmCodeCommand))]
     internal partial bool IsWaiting { get; private set; }
 
     /// <summary>Whether an email is being asked for, during which neither send can be pressed again.</summary>
@@ -54,17 +65,9 @@ internal sealed partial class AccountSignInViewModel : ObservableObject, IDispos
     /// <summary>Whether the email form shows.</summary>
     internal bool IsAsking => !IsWaiting;
 
-    /// <summary>What the waiting line says before the code.</summary>
+    /// <summary>What the waiting line says: open the link sent to the address on this computer.</summary>
     [ObservableProperty]
-    internal partial string WaitingLead { get; private set; } = string.Empty;
-
-    /// <summary>The code the emailed page must show, drawn bold.</summary>
-    [ObservableProperty]
-    internal partial string Code { get; private set; } = string.Empty;
-
-    /// <summary>What the waiting line says after the code.</summary>
-    [ObservableProperty]
-    internal partial string WaitingTail { get; private set; } = string.Empty;
+    internal partial string WaitingText { get; private set; } = string.Empty;
 
     /// <summary>Waiting…, and how long the link lasts.</summary>
     [ObservableProperty]
@@ -106,6 +109,14 @@ internal sealed partial class AccountSignInViewModel : ObservableObject, IDispos
     private void Stop()
     {
         _sends++;
+
+        // Stopped on purpose, so a link opened for it afterwards is one this computer no longer asked for.
+        if (_started is { } started)
+        {
+            _signIn.Abandon(started);
+            _started = null;
+        }
+
         StopWaiting();
         IsWaiting = false;
         Error = null;
@@ -144,14 +155,37 @@ internal sealed partial class AccountSignInViewModel : ObservableObject, IDispos
         StopWaiting();
         Error = null;
         _sentTo = email.Trim();
-        (WaitingLead, WaitingTail) = UseText.SignInCheck(_sentTo);
-        Code = started.Code;
+        WaitingText = UseText.SignInWaiting(_sentTo);
+        TypedCode = string.Empty;
+        if (_started is { } replaced)
+        {
+            _signIn.Abandon(replaced);
+        }
+
+        _started = started;
         ExpiresText = UseText.SignInExpiresIn(started.ExpiresAt - _clock.GetUtcNow());
         IsWaiting = true;
 
         var wait = new CancellationTokenSource();
         _wait = wait;
         Waiting = WaitAsync(started, wait);
+    }
+
+    private async Task ConfirmCodeAsync()
+    {
+        if (_started is not { } started)
+        {
+            return;
+        }
+
+        Error = null;
+        var outcome = await _signIn.ConfirmCodeAsync(started, TypedCode, CancellationToken.None).ConfigureAwait(true);
+
+        // The wait ends the sign-in and says so; a wrong code says why here and keeps the wait.
+        if (outcome.End is SignInLinkEnd.WrongCode or SignInLinkEnd.Failed && ReferenceEquals(_started, started))
+        {
+            Error = SharingViewModel.Sentence(outcome.Message);
+        }
     }
 
     /// <summary>The wait for the link the last send mailed, which the send does not hold its button busy for.</summary>
@@ -170,6 +204,7 @@ internal sealed partial class AccountSignInViewModel : ObservableObject, IDispos
         // The wait has ended, so a Send again still in flight is answered by nothing: it would start a wait no screen shows.
         _sends++;
         _wait = null;
+        _started = null;
         wait.Dispose();
         IsWaiting = false;
         switch (outcome.End)

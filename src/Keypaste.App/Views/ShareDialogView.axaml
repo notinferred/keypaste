@@ -148,8 +148,8 @@
                        TextWrapping="Wrap"
                        Text="{x:Static res:Strings.EndToEndEncryptedTheKeyLivesX3e20ff}" />
 
-            <!-- The item the link carries, fixed, as its tile and title, and which of its fields. -->
-            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+            <!-- The item the link carries, fixed, as its tile and title, then which of its fields: all of them, the whole item, by default. -->
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
               <ctl:Monogram Title="{Binding ItemTitle}" Id="{Binding ItemHue}" Size="30" VerticalAlignment="Center" />
               <TextBlock Grid.Column="1"
                          Name="ShareWhat"
@@ -158,20 +158,20 @@
                          TextTrimming="CharacterEllipsis"
                          Text="{Binding ItemTitle}"
                          ToolTip.Tip="{Binding SelectedWhat}" />
-              <TextBlock Grid.Column="2" Classes="label" VerticalAlignment="Center" Text="{x:Static res:Strings.Field}" />
-              <ComboBox Grid.Column="3"
-                        x:Name="ShareField" AutomationProperties.Name="{x:Static res:Strings.Field}"
-                        MinWidth="112"
-                        VerticalAlignment="Center"
-                        ItemsSource="{Binding FieldOptions}"
-                        SelectedItem="{Binding Field}">
-                <ComboBox.ItemTemplate>
-                  <DataTemplate x:DataType="x:String">
-                    <TextBlock Text="{Binding Converter={x:Static vm:SharingViewModel.FieldInWords}}" />
-                  </DataTemplate>
-                </ComboBox.ItemTemplate>
-              </ComboBox>
             </Grid>
+
+            <StackPanel Spacing="6">
+              <TextBlock Classes="label" Text="{x:Static res:Strings.WhatToShare}" />
+              <CheckBox x:Name="ShareWholeItem" IsChecked="{Binding IsWholeItem}" Content="{x:Static res:Strings.WholeItem}" />
+              <ItemsControl x:Name="ShareFields" ItemsSource="{Binding FieldChoices}" Margin="20,0,0,0">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ShareFieldChoice">
+                    <CheckBox IsChecked="{Binding IsChecked}" Content="{Binding Label}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.OneTimeCodesAndAttachmentsStay}" />
+            </StackPanel>
 
             <!-- A recipient is a name for the person's own list of links, never sent, so it waits behind a disclosure. -->
             <StackPanel Spacing="6">

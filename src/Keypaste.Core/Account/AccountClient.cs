@@ -2,7 +2,6 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Keypaste.Core.Sharing;
 
 namespace Keypaste.Core.Account;
@@ -10,7 +9,7 @@ namespace Keypaste.Core.Account;
 /// <summary>A sign-in the service has mailed a link for, which this computer polls until it is confirmed.</summary>
 /// <param name="Id">The sign-in's id, which the poll's path names.</param>
 /// <param name="Poll">The secret only this computer holds, which proves the poll is its own.</param>
-/// <param name="Code">The 4 digits the emailed page shows, which the person checks against this computer's.</param>
+/// <param name="Code">The 4 digits an older emailed page showed beside its Confirm, or empty where the service sends none; nothing here relies on it.</param>
 /// <param name="ExpiresAt">When the link stops working, on this computer's clock: the lifetime the service gave, counted from when its answer arrived.</param>
 public sealed record LoginStarted(string Id, string Poll, string Code, DateTimeOffset ExpiresAt)
 {
@@ -42,6 +41,22 @@ public enum LoginPoll
 /// <param name="Temporary">Whether asking again could get another answer: the service unreached, rate-limited or failing for a moment (5xx).</param>
 public sealed record LoginPollAnswer(LoginPoll State, SignedInAccount? Account, ShareFailure Failure, TimeSpan? RetryAfter = null, bool Temporary = false);
 
+/// <summary>What confirming a sign-in found.</summary>
+public enum SignInConfirm
+{
+    /// <summary>Confirmed: the next poll collects the token.</summary>
+    Confirmed = 0,
+
+    /// <summary>The sign-in expired, was already collected, or the service never made it.</summary>
+    Expired = 1,
+
+    /// <summary>The code typed is not the one the emailed page shows.</summary>
+    WrongCode = 2,
+
+    /// <summary>The service could not be asked, or answered something else.</summary>
+    Failed = 3,
+}
+
 /// <summary>What the service holds about the signed-in account.</summary>
 /// <param name="Email">The address it signs in with.</param>
 /// <param name="CreatedAt">When it was made.</param>
@@ -56,7 +71,7 @@ public sealed record AccountDetails(string Email, DateTimeOffset CreatedAt);
 /// within its timeout.
 /// </remarks>
 /// <param name="handler">The transport, owned by the caller, from <see cref="ShareClient.CreateTransport"/>.</param>
-public sealed partial class AccountClient(HttpMessageHandler handler)
+public sealed class AccountClient(HttpMessageHandler handler)
 {
     private readonly HttpMessageHandler _handler = handler ?? throw new ArgumentNullException(nameof(handler));
 
@@ -106,10 +121,11 @@ public sealed partial class AccountClient(HttpMessageHandler handler)
             });
         }
 
+        var code = string.Empty;
         if (!ShareClient.TryRead(body, out var root)
             || !ShareClient.TryString(root, "id", out var id) || !IsId(id)
             || !ShareClient.TryString(root, "poll", out var poll) || !IsId(poll)
-            || !ShareClient.TryString(root, "code", out var code) || !IsCode(code)
+            || (root.TryGetProperty("code", out _) && (!ShareClient.TryString(root, "code", out code) || !IsCode(code)))
             || !ShareClient.TryTime(root, "expires_at", out var expires))
         {
             return (null, ShareFailure.Protocol, Describe(ShareFailure.Protocol));
@@ -176,6 +192,83 @@ public sealed partial class AccountClient(HttpMessageHandler handler)
                 return new LoginPollAnswer(LoginPoll.Failed, null, Map(status));
         }
     }
+
+    /// <summary>
+    /// Confirms a sign-in with the emailed link keypaste was handed, so the next poll collects the token. Only the computer
+    /// that asked for the sign-in calls this: its caller matches the link's id to a sign-in it keeps first.
+    /// </summary>
+    /// <param name="id">The link's <c>l</c>.</param>
+    /// <param name="secret">The link's <c>c</c>.</param>
+    /// <param name="ct">Cancels the request.</param>
+    public async Task<(SignInConfirm Answer, ShareFailure Failure)> ConfirmLinkAsync(string id, string secret, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        ArgumentNullException.ThrowIfNull(secret);
+
+        if (!IsId(id) || !IsId(secret))
+        {
+            return (SignInConfirm.Expired, ShareFailure.None);
+        }
+
+        using var request = Json(HttpMethod.Post, "/v1/account/confirm", json =>
+        {
+            json.WriteString("l", id);
+            json.WriteString("c", secret);
+        });
+        var (status, _, failure, _) = await SendAsync(request, ct).ConfigureAwait(false);
+
+        return failure != ShareFailure.None ? (SignInConfirm.Failed, failure)
+            : status switch
+            {
+                HttpStatusCode.NoContent or HttpStatusCode.OK => (SignInConfirm.Confirmed, ShareFailure.None),
+                HttpStatusCode.Gone => (SignInConfirm.Expired, ShareFailure.None),
+                _ => (SignInConfirm.Failed, Map(status)),
+            };
+    }
+
+    /// <summary>Confirms a sign-in this computer started with the code the emailed page shows, typed here; the poll secret proves it is this computer's.</summary>
+    /// <param name="login">The sign-in <see cref="LoginAsync"/> started on this computer.</param>
+    /// <param name="code">The code, <see cref="AccountSignIn.CodeLength"/> digits.</param>
+    /// <param name="ct">Cancels the request.</param>
+    /// <returns>The answer, the failure, and how many more codes may be tried after a wrong one, or null.</returns>
+    public async Task<(SignInConfirm Answer, ShareFailure Failure, int? AttemptsLeft)> ConfirmCodeAsync(LoginStarted login, string code, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(login);
+        ArgumentNullException.ThrowIfNull(code);
+
+        if (!IsId(login.Id))
+        {
+            return (SignInConfirm.Failed, ShareFailure.Refused, null);
+        }
+
+        using var request = Json(HttpMethod.Post, $"/v1/account/login/{login.Id}/code", json =>
+        {
+            json.WriteString("poll", login.Poll);
+            json.WriteString("code", code);
+        });
+        var (status, body, failure, _) = await SendAsync(request, ct).ConfigureAwait(false);
+
+        if (failure != ShareFailure.None)
+        {
+            return (SignInConfirm.Failed, failure, null);
+        }
+
+        switch (status)
+        {
+            case HttpStatusCode.NoContent or HttpStatusCode.OK:
+                return (SignInConfirm.Confirmed, ShareFailure.None, null);
+            case HttpStatusCode.Gone:
+                return (SignInConfirm.Expired, ShareFailure.None, null);
+            case HttpStatusCode.UnprocessableEntity when ShareClient.IsError(body, WrongCodeError):
+                int? left = ShareClient.TryRead(body, out var root) && root.TryGetProperty("attempts_left", out var attempts) && attempts.TryGetInt32(out var n) && n >= 0 ? n : null;
+                return (SignInConfirm.WrongCode, ShareFailure.None, left);
+            default:
+                return (SignInConfirm.Failed, Map(status), null);
+        }
+    }
+
+    /// <summary>The <c>error</c> the service answers a typed code with when it is not the page's.</summary>
+    internal const string WrongCodeError = "wrong_code";
 
     /// <summary>What the service holds about the account <paramref name="token"/> signs in to; <see cref="ShareFailure.AccountRequired"/> when it no longer takes the token.</summary>
     public async Task<(AccountDetails? Details, ShareFailure Failure)> ReadAsync(string token, CancellationToken ct)
@@ -244,12 +337,9 @@ public sealed partial class AccountClient(HttpMessageHandler handler)
     };
 
     /// <summary>Whether a value the service made may stand in a path or body: base64url or a UUID, at most 64 characters.</summary>
-    internal static bool IsId(string value) => IdShape().IsMatch(value);
+    internal static bool IsId(string value) => AccountStore.IsServiceValue(value);
 
     private static bool IsCode(string value) => value.Length == 4 && value.All(char.IsAsciiDigit);
-
-    [GeneratedRegex("^[A-Za-z0-9_-]{1,64}$", RegexOptions.CultureInvariant)]
-    private static partial Regex IdShape();
 
     private static HttpRequestMessage Json(HttpMethod method, string path, Action<Utf8JsonWriter> write)
     {

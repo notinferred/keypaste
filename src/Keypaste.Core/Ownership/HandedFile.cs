@@ -2,12 +2,15 @@ namespace Keypaste.Core.Ownership;
 
 /// <summary>
 /// A path the app did not ask for: a start's argument, a second start's request or the system's open. It is untrusted
-/// input that may only ever select what the unlock screen offers (THREATS.md T-29).
+/// input that may only ever select what the unlock screen offers (THREATS.md T-29). A second start's request may name a
+/// <c>keypaste:</c> link instead, which <see cref="HandedLink"/> reads.
 /// </summary>
 public static class HandedFile
 {
     /// <summary>The most bytes a second start's request may hold, its delimiter included.</summary>
     public const int MaximumRequestBytes = 8 * 1024;
+
+    private static bool IsRequestable(string text) => IsWellFormed(text) || HandedLink.TryParse(text, out _);
 
     private static readonly UTF8Encoding _strict = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
@@ -20,7 +23,9 @@ public static class HandedFile
         ArgumentNullException.ThrowIfNull(args);
         ArgumentException.ThrowIfNullOrEmpty(workingDirectory);
 
-        if (args.FirstOrDefault(arg => !arg.StartsWith('-')) is not { Length: > 0 } named || named.Contains('\0', StringComparison.Ordinal))
+        if (args.FirstOrDefault(arg => !arg.StartsWith('-')) is not { Length: > 0 } named
+            || named.Contains('\0', StringComparison.Ordinal)
+            || HandedLink.IsScheme(named))
         {
             return null;
         }
@@ -86,14 +91,20 @@ public static class HandedFile
         }
     }
 
-    /// <summary>A second start's request for <paramref name="path"/>, or the bare request to show the window for none.</summary>
+    /// <summary>What a start hands the running app: the <c>keypaste:</c> link its arguments name, else the file, else null.</summary>
+    /// <param name="args">The start's arguments.</param>
+    /// <param name="workingDirectory">The directory it started in.</param>
+    public static string? HandedBy(IReadOnlyList<string> args, string workingDirectory) =>
+        HandedLink.FromArguments(args)?.Text() ?? FromArguments(args, workingDirectory);
+
+    /// <summary>A second start's request for <paramref name="path"/>, a file or a <c>keypaste:</c> link, or the bare request to show the window for none.</summary>
     internal static byte[] Request(string? path)
     {
-        var frame = path is not null && IsWellFormed(path) ? Encoding.UTF8.GetBytes(path + '\n') : [];
+        var frame = path is not null && IsRequestable(path) ? Encoding.UTF8.GetBytes(path + '\n') : [];
         return frame.Length is > 0 and <= MaximumRequestBytes ? frame : [(byte)'\n'];
     }
 
-    /// <summary>The path a second start's request names, or null for a bare request and for anything but a well-formed path.</summary>
+    /// <summary>The file or <c>keypaste:</c> link a second start's request names, or null for a bare request and for anything else.</summary>
     internal static string? FromRequest(ReadOnlySpan<byte> request)
     {
         if (request.IsEmpty)
@@ -104,7 +115,7 @@ public static class HandedFile
         try
         {
             var path = _strict.GetString(request);
-            return IsWellFormed(path) ? path : null;
+            return IsRequestable(path) ? path : null;
         }
         catch (ArgumentException)
         {

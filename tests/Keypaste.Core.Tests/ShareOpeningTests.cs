@@ -1,0 +1,201 @@
+using Keypaste.Core.Ownership;
+using Keypaste.Core.Sharing;
+using Xunit;
+
+namespace Keypaste.Core.Tests;
+
+/// <summary>
+/// A share made as the whole item or picked fields opens in keypaste, never in a browser: the link is read in either of its
+/// two forms, a passphrase is checked before a view is spent, one view is spent per open, and what it held becomes a new
+/// item or one field of an item, the old value kept in history.
+/// </summary>
+public sealed class ShareOpeningTests : IDisposable
+{
+    private readonly ShareFixture _fixture = new();
+
+    public void Dispose() => _fixture.Dispose();
+
+    private ShareOpener Opener => new(new ShareClient(_fixture.Server, ShareEndpoint.Default));
+
+    /// <summary>Chase with a custom field, a TOTP seed and a KeePassXC field, the last two of which a share leaves behind.</summary>
+    private void PlantCustomFields()
+    {
+        using var vault = _fixture.Open();
+        Assert.True(vault.SetFields(ShareFixture.Chase, [new FieldWrite("Recovery codes", "1111 2222", Protect: true), new FieldWrite("Branch", "Main St", Protect: false)]));
+        vault.Save();
+        vault.SetTotp(ShareFixture.Chase, "JBSWY3DPEHPK3PXP");
+        vault.Save();
+    }
+
+    private async Task<string> ShareAsync(string field, string? passphrase = null, int views = 1)
+    {
+        using var vault = _fixture.Open();
+        var outcome = await _fixture.Service().CreateAsync(vault, ShareFixture.Request(ShareFixture.Chase, field, views, passphrase), CancellationToken.None);
+        Assert.True(outcome.Ok, outcome.Message);
+        return outcome.Link!;
+    }
+
+    [Fact]
+    public async Task The_whole_item_carries_every_field_with_its_protection_but_no_one_time_code()
+    {
+        PlantCustomFields();
+        var link = await ShareAsync(ShareService.WholeItem);
+        Assert.True(ShareAddress.TryRead(link, out var address));
+
+        var opened = await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, CancellationToken.None);
+
+        Assert.Equal(ShareOpenEnd.Opened, opened.End);
+        Assert.Equal("Chase", opened.Payload!.Title);
+        Assert.Equal(
+            ["username", "password", "url", "Branch", "Recovery codes"],
+            opened.Payload.Fields.Select(field => field.Name));
+        Assert.Equal([false, true, false, false, true], opened.Payload.Fields.Select(field => field.Protected));
+        Assert.DoesNotContain(opened.Payload.Fields, field => field.Name == "otp");
+        Assert.Equal(0, opened.ViewsLeft);
+        Assert.Contains("item", _fixture.AuditText(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Picked_fields_carry_only_those()
+    {
+        PlantCustomFields();
+        var link = await ShareAsync(ShareService.Pick(["username", "Recovery codes"]));
+        Assert.True(ShareAddress.TryRead(link, out var address));
+
+        var opened = await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, CancellationToken.None);
+
+        Assert.Equal(["username", "Recovery codes"], opened.Payload!.Fields.Select(field => field.Name));
+        using var vault = _fixture.Open();
+        Assert.Equal("username, Recovery codes", Assert.Single(new ShareStore(vault).List()).Field);
+    }
+
+    [Fact]
+    public void A_pick_of_a_field_keypaste_leaves_to_KeePassXC_is_refused()
+    {
+        Assert.NotNull(ShareService.Validate(ShareFixture.Request(ShareFixture.Chase, ShareService.Pick(["username", "otp"]))));
+        Assert.NotNull(ShareService.Validate(ShareFixture.Request(ShareFixture.Chase, ShareService.Pick(["username", "username"]))));
+        Assert.Null(ShareService.Validate(ShareFixture.Request(ShareFixture.Chase, ShareService.Pick(["username", "Recovery codes"]))));
+    }
+
+    [Fact]
+    public async Task The_page_hands_keypaste_the_link_percent_encoded_and_it_opens_the_same()
+    {
+        var link = await ShareAsync("password");
+        var handed = "keypaste://share?link=" + Uri.EscapeDataString(link);
+
+        Assert.True(HandedLink.TryParse(handed, out var parsed));
+        Assert.Equal(HandedLinkKind.Share, parsed.Kind);
+        Assert.Equal(link, parsed.Secret);
+        Assert.DoesNotContain(parsed.Secret, parsed.ToString(), StringComparison.Ordinal);
+        Assert.True(ShareAddress.TryRead(handed, out var address));
+        Assert.False(address.IsElsewhere);
+
+        var opened = await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, CancellationToken.None);
+        Assert.Equal(ShareFixture.ChasePassword, Assert.Single(opened.Payload!.Fields).Value);
+    }
+
+    [Fact]
+    public async Task A_wrong_passphrase_spends_no_view_and_the_right_one_opens_it()
+    {
+        var link = await ShareAsync("password", passphrase: "correct horse battery staple now");
+        Assert.True(ShareAddress.TryRead(link, out var address));
+        var id = address.Id;
+
+        Assert.Equal(ShareOpenEnd.NeedsPassphrase, (await Opener.PeekAsync(address, CancellationToken.None)).End);
+        Assert.Equal(ShareOpenEnd.NeedsPassphrase, (await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, CancellationToken.None)).End);
+        Assert.Equal(ShareOpenEnd.WrongPassphrase, (await Opener.OpenAsync(address, "wrong horse battery staple now".ToCharArray(), CancellationToken.None)).End);
+        Assert.False(_fixture.Server.Opened.ContainsKey(id));
+
+        var opened = await Opener.OpenAsync(address, "correct horse battery staple now".ToCharArray(), CancellationToken.None);
+        Assert.Equal(ShareOpenEnd.Opened, opened.End);
+        Assert.Equal(1, _fixture.Server.Opened[id]);
+    }
+
+    [Fact]
+    public async Task A_link_opened_as_many_times_as_it_allows_is_gone()
+    {
+        var link = await ShareAsync("password");
+        Assert.True(ShareAddress.TryRead(link, out var address));
+
+        Assert.Equal(ShareOpenEnd.Opened, (await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, CancellationToken.None)).End);
+        var again = await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, CancellationToken.None);
+
+        Assert.Equal(ShareOpenEnd.Gone, again.End);
+        Assert.Equal(ShareClient.GoneMessage, again.Message);
+    }
+
+    [Theory]
+    [InlineData("https://share.keypaste.com/#AAAAAAAAAAAAAAAAAAAAAA.AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA", "https://api.keypaste.com/", false)]
+    [InlineData("https://keypaste.com/s/#AAAAAAAAAAAAAAAAAAAAAA.AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA", "https://api.keypaste.com/", false)]
+    [InlineData("https://share.example.org/#AAAAAAAAAAAAAAAAAAAAAA.AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA", "https://share.example.org/", true)]
+    [InlineData("http://localhost:8787/#AAAAAAAAAAAAAAAAAAAAAA.AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA", "http://localhost:8787/", true)]
+    public void A_link_is_fetched_from_keypastes_service_or_the_host_it_names(string link, string endpoint, bool elsewhere)
+    {
+        Assert.True(ShareAddress.TryRead(link, out var address));
+        Assert.Equal(new Uri(endpoint), address.Endpoint);
+        Assert.Equal(elsewhere, address.IsElsewhere);
+    }
+
+    [Theory]
+    [InlineData("http://share.example.org/#AAAAAAAAAAAAAAAAAAAAAA.AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA")]
+    [InlineData("https://user@share.keypaste.com/#AAAAAAAAAAAAAAAAAAAAAA.AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA")]
+    [InlineData("https://share.keypaste.com/#AAAAAAAAAAAAAAAAAAAAAA")]
+    [InlineData("keypaste://share/#AAAAAAAAAAAAAAAAAAAAAA.AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA")]
+    [InlineData("keypaste://share?link=javascript%3Aalert(1)%23AAAAAAAAAAAAAAAAAAAAAA.AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA")]
+    [InlineData("keypaste://share?link=https%3A%2F%2Fshare.keypaste.com%2F%23AAAAAAAAAAAAAAAAAAAAAA.AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA&more=1")]
+    public void What_is_not_a_share_link_is_refused(string link) => Assert.False(ShareAddress.TryRead(link, out _));
+
+    [Fact]
+    public async Task Add_to_vault_makes_a_new_item_at_the_top_level_with_a_free_title()
+    {
+        PlantCustomFields();
+        var link = await ShareAsync(ShareService.WholeItem);
+        Assert.True(ShareAddress.TryRead(link, out var address));
+        var payload = (await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, CancellationToken.None)).Payload!;
+
+        using var vault = _fixture.Open();
+        vault.AddEntry(new VaultEntry { Title = "Chase" });
+        var title = ShareReceipt.FreeTitle(vault, payload.Title);
+        var received = ShareReceipt.AddItem(vault, payload, title);
+
+        Assert.Equal("Chase (2)", received.Name.Title);
+        Assert.Empty(received.Skipped);
+        var made = vault.Find(received.Name)!;
+        Assert.Equal(("sam@acme.dev", ShareFixture.ChasePassword, "https://chase.com/"), (made.Username, made.Password, made.Url));
+        Assert.Equal("1111 2222", vault.ReadField(received.Name, "Recovery codes"));
+        Assert.True(vault.Fields(received.Name)!.Single(field => field.Name == "Recovery codes").IsProtected);
+        Assert.False(vault.Fields(received.Name)!.Single(field => field.Name == "Branch").IsProtected);
+    }
+
+    [Fact]
+    public void Add_to_an_items_field_replaces_it_and_keeps_the_old_value_in_history()
+    {
+        using var vault = _fixture.Open();
+        var field = new ShareField("password", "new-from-the-share", Protected: true);
+
+        Assert.True(ShareReceipt.Replaces(vault, ShareFixture.Chase, field));
+        Assert.True(ShareReceipt.AddToField(vault, ShareFixture.Chase, field));
+        Assert.Equal("new-from-the-share", vault.Find(ShareFixture.Chase)!.Password);
+
+        Assert.True(vault.RestoreRevision(ShareFixture.Chase, 0));
+        Assert.Equal(ShareFixture.ChasePassword, vault.Find(ShareFixture.Chase)!.Password);
+
+        Assert.False(ShareReceipt.Replaces(vault, ShareFixture.Chase, new ShareField("API_KEY", "k", true)));
+        Assert.True(ShareReceipt.AddToField(vault, ShareFixture.Chase, new ShareField("API_KEY", "k", true)));
+        Assert.Equal("k", vault.ReadField(ShareFixture.Chase, "API_KEY"));
+    }
+
+    [Fact]
+    public async Task A_payload_too_large_says_what_holds_a_link_and_how_large_it_is()
+    {
+        using var vault = _fixture.Open();
+        vault.UpdateEntry(ShareFixture.Chase, vault.Find(ShareFixture.Chase)! with { Notes = new string('n', ShareCrypto.MaximumPlaintextBytes) });
+        vault.Save();
+
+        var outcome = await _fixture.Service().CreateAsync(vault, ShareFixture.Request(ShareFixture.Chase, ShareService.WholeItem), CancellationToken.None);
+
+        Assert.Equal(ShareFailure.TooLarge, outcome.Failure);
+        Assert.StartsWith("'Banking/Chase' is too large to share: a link holds 16 KB and this is 16.", outcome.Message, StringComparison.Ordinal);
+        Assert.Empty(_fixture.Server.Shares);
+    }
+}

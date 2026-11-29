@@ -22,6 +22,21 @@ public sealed class HandedFileTests : IDisposable
         Assert.Null(HandedFile.FromArguments(["nul\0.kdbx"], _folder));
     }
 
+    /// <summary>Windows and Linux start the app with the link as its argument; it is never read as a file, and a second start hands it on whole.</summary>
+    [Fact]
+    public void A_keypaste_link_a_start_names_is_handed_on_and_never_read_as_a_file()
+    {
+        const string link = "keypaste://account/confirm?l=AAAAAAAAAAAAAAAAAAAAAA&c=secret";
+
+        Assert.Null(HandedFile.FromArguments([link], _folder));
+        Assert.Null(HandedFile.FromArguments(["keypaste:anything"], _folder));
+        Assert.Equal(link, HandedFile.HandedBy(["--background", link], _folder));
+        Assert.Equal(Path.Combine(_folder, "a.kdbx"), HandedFile.HandedBy(["a.kdbx"], _folder));
+        Assert.Equal(link + "\n", Encoding.UTF8.GetString(HandedFile.Request(link)));
+        Assert.Equal(link, HandedFile.FromRequest(Encoding.UTF8.GetBytes(link)));
+        Assert.Null(HandedFile.FromRequest(Encoding.UTF8.GetBytes("keypaste://account/delete?l=A&c=B")));
+    }
+
     [Fact]
     public void Only_a_well_formed_path_survives_a_request()
     {

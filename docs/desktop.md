@@ -132,11 +132,21 @@ Edit › Undo (`Ctrl/Cmd+Z`) reverses the last delete, rename or duplicate, unti
 
 Show history lists an item's earlier revisions, and Restore this revision makes one current. As in KeePass, the item becomes that revision whole, so attachments and fields added since are dropped.
 
-### Share a field
+### Share an item
 
-Share… makes a link to one field, with an expiry, a number of views and an optional passphrase. The field is encrypted on this machine and only ciphertext goes to api.keypaste.com; the key is in the link. Whoever holds the link can open it until its views or time run out ([THREATS](../THREATS.md)).
+The share button beside an item's star, or Share… in its menu, makes a link in one step: the whole item is checked, or pick the fields it carries, then Create and copy link. A link carries the item's title, username, password, website, notes and custom fields, each marked protected or not; its one-time code and attachments stay behind, and a link holds 16 KB at most. Choose an expiry, a number of views and an optional passphrase. The item is encrypted on this machine and only ciphertext goes to api.keypaste.com; the key is in the link. Whoever holds the link can open it until its views or time run out ([THREATS](../THREATS.md)).
 
-Making a link on keypaste.com needs a free keypaste account; opening one needs none. Signed out, Share… asks for your email and sends a sign-in link: open it, check its page shows the 4-digit code Share… shows, and confirm. Settings › Account shows the account you're signed in to, signs this computer or every computer out, and deletes the account, which stops its links opening. The app and `keypaste account` share one sign-in.
+### Open a link sent to you
+
+A share link opens in keypaste, never in a browser: share.keypaste.com's page offers Open in keypaste, which hands the link to the app, and Get keypaste. File › Open share link… takes a pasted link. keypaste fetches it, asks for its passphrase if it has one, decrypts it here and shows its fields in a sheet: press a value to copy it, Reveal a protected one, then Add to vault, which makes a new item at the vault's top level under the title you give, or Add to an item's field, which replaces that field on an item you pick and keeps the old value in its history. Each says what it did and offers Undo. Opening spends one of the link's views, and once the sheet closes what it held is gone. A link made on another host asks before keypaste fetches anything from it. A link opened while every vault is locked waits for the unlock. Opening a link needs no account.
+
+### Your keypaste account
+
+Making a link on keypaste.com needs a free keypaste account. Signed out, Share… asks for your email, and Return sends a sign-in link. Open it on this computer: its page hands it to keypaste, which finishes signing in, but only if this computer asked for that sign-in; a link somebody else asked to be mailed to you does nothing, and keypaste says it was started on another computer. If you open the email on a computer without keypaste, its page shows a code: type it into the waiting sheet. Settings › Account shows the account you're signed in to, signs this computer or every computer out, and deletes the account, which stops its links opening. The app and `keypaste account` share one sign-in.
+
+### Copy and select values
+
+An item's username and website are text you can select: a click copies the whole value, a drag or double-click selects part of it, and Copy copies the selection through the clipboard that clears itself. Passwords and other protected values are never selectable; press one to copy it. A custom field's Reveal and ⋯ show when you point at or tab to its row, and its shield always shows.
 
 ### Import from another app
 

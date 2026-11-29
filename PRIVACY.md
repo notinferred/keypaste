@@ -20,7 +20,7 @@ A report waits on your computer until it can be sent, and you can see it under S
 
 ## Share links
 
-`keypaste share` encrypts a value on your computer before uploading it. Our services store only the encrypted value, which they can't open because the key stays in the link, along with how many views are left, when the link expires, and a fingerprint of the code that cancels it. A link opens 1 to 10 times within 5 minutes to 7 days. It is deleted after its last view, within about 30 minutes after it expires, or when you cancel it. Making a link on keypaste.com needs a keypaste account.
+`keypaste share` encrypts a value on your computer before uploading it. Our services store only the encrypted value, which they can't open because the key stays in the link, along with how many views are left, when the link expires, and a fingerprint of the code that cancels it. A link opens 1 to 10 times within 5 minutes to 7 days. It is deleted after its last view, within about 30 minutes after it expires, or when you cancel it. Making a link on keypaste.com needs a keypaste account. Opening a link needs none: the keypaste app or command line asks our services for the encrypted value, which tells them the link's id and your IP address, and decrypts it on your computer. The share page in your browser never decrypts or shows it.
 
 ## Your keypaste account
 

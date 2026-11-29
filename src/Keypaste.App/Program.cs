@@ -83,6 +83,7 @@ internal static class Program
                         DockIcon = OperatingSystem.IsMacOS() ? MacDock.Show : null,
                         HideApp = OperatingSystem.IsMacOS() ? MacDock.Hide : null,
                         HandedPath = HandedFile.FromArguments(args, Environment.CurrentDirectory),
+                        HandedLink = HandedLink.FromArguments(args),
                         BrowserHostsFor = () => browserHosts,
                         GlobalShortcutFor = PlatformShortcut.ForThisProcess,
                     },
@@ -91,7 +92,8 @@ internal static class Program
             Console.Error,
             ReopenWait,
             browserHosts.Hosts,
-            OperatingSystem.IsLinux() ? LoginItems.ForThisProcess() as XdgAutostart : null);
+            OperatingSystem.IsLinux() ? LoginItems.ForThisProcess() as XdgAutostart : null,
+            XdgLinkHandler.ForThisProcess());
     }
 
     private static Func<AppClaim, int> OnceADisplayIsAwake(Func<AppClaim, int> start) =>
@@ -100,7 +102,7 @@ internal static class Program
     /// <summary>
     /// Runs the app as the one process for this user and home, or hands a start to the process that already is.
     /// </summary>
-    /// <param name="args">The process's arguments, where <c>--background</c> marks a start at login and the first that is no flag names a file for the unlock screen.</param>
+    /// <param name="args">The process's arguments, where <c>--background</c> marks a start at login and the first that is no flag names a file for the unlock screen or a <c>keypaste:</c> link.</param>
     /// <param name="home">keypaste's home.</param>
     /// <param name="cliLink">The link a terminal finds <c>keypaste</c> through, which every start keeps current, one the running app takes included; null where there is none.</param>
     /// <param name="start">Runs the app under its claim and returns its exit code.</param>
@@ -108,8 +110,9 @@ internal static class Program
     /// <param name="wait">How long to wait for the running app to answer.</param>
     /// <param name="browserHosts">The browsers' manifests, which every start re-points as it does the link; null where there is no <c>keypaste</c> to name.</param>
     /// <param name="autostart">Linux's open-at-login entry, which every start re-points from a program since moved, as an AppImage is; null elsewhere.</param>
+    /// <param name="links">Linux's handler for <c>keypaste:</c> links, which every start points at the running program; null elsewhere, where the installer registers the scheme.</param>
     /// <returns>The app's exit code, 0 when the running app showed its window, or 1 when it never answered.</returns>
-    internal static int Run(string[] args, string home, ICliLink? cliLink, Func<AppClaim, int> start, TextWriter stderr, TimeSpan wait, BrowserHosts? browserHosts = null, XdgAutostart? autostart = null)
+    internal static int Run(string[] args, string home, ICliLink? cliLink, Func<AppClaim, int> start, TextWriter stderr, TimeSpan wait, BrowserHosts? browserHosts = null, XdgAutostart? autostart = null, XdgLinkHandler? links = null)
     {
         ArgumentNullException.ThrowIfNull(start);
         ArgumentNullException.ThrowIfNull(stderr);
@@ -117,6 +120,7 @@ internal static class Program
         cliLink?.KeepCurrent();
         browserHosts?.KeepCurrent();
         autostart?.KeepCurrent();
+        links?.KeepCurrent();
 
         AppClaim? claim = null;
 
@@ -134,7 +138,7 @@ internal static class Program
                     WindowsForeground.LetAnyProcessTakeIt();
                 }
 
-                if (AppClaim.AskToShow(home, wait, out claim, HandedFile.FromArguments(args, Environment.CurrentDirectory)))
+                if (AppClaim.AskToShow(home, wait, out claim, HandedFile.HandedBy(args, Environment.CurrentDirectory)))
                 {
                     return 0;
                 }

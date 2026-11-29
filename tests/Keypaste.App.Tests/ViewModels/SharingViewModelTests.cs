@@ -113,10 +113,8 @@ public sealed class SharingViewModelTests : IDisposable
         await Until(() => _polls.PendingTimers > 0);
         Assert.True(signIn.IsWaiting);
 
-        var login = Assert.Single(_server.Logins.Values);
-        Assert.Equal("Open the link we sent to new@acme.dev and check it shows ", signIn.WaitingLead);
-        Assert.Equal(login.Code, signIn.Code);
-        Assert.Equal(".", signIn.WaitingTail);
+        Assert.Single(_server.Logins.Values);
+        Assert.Equal("Open the link we sent to new@acme.dev on this computer, and keypaste finishes signing in.", signIn.WaitingText);
         Assert.Equal("Waiting… (expires in 15 minutes)", signIn.ExpiresText);
         Assert.False(signIn.IsAsking);
         Assert.Null(sheet.ConfirmCommand);
@@ -228,13 +226,13 @@ public sealed class SharingViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Defaults_Are24hAndOneView()
+    public void Defaults_Are24hOneViewAndTheWholeItem()
     {
         using var screen = Screen();
 
         Assert.Equal("24h", screen.Ttl);
         Assert.Equal(1, screen.Views);
-        Assert.Equal("password", screen.Field);
+        Assert.Equal(ShareService.WholeItem, screen.Field);
         Assert.False(screen.RequirePassphrase);
         Assert.Equal(["1h", "24h", "7d"], screen.TtlChoices);
         Assert.Equal([1, 3, 10], screen.ViewChoices);
@@ -369,6 +367,7 @@ public sealed class SharingViewModelTests : IDisposable
     {
         using var screen = Screen();
         screen.SelectedWhat = "Work/no-password";
+        screen.Field = "password";
 
         await screen.CreateCommand.PressAsync();
 

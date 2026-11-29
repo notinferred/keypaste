@@ -457,6 +457,10 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Says that a <c>keypaste:</c> link waits for the unlock, which acts on it once a vault opens.</summary>
+    internal void SayLinkWaits(Core.Ownership.HandedLinkKind kind) =>
+        Message = kind == Core.Ownership.HandedLinkKind.Share ? Resources.Strings.UnlockToOpenTheShareLink : Resources.Strings.UnlockToFinishSigningIn;
+
     /// <summary>How many characters have been typed. The control renders this many dots.</summary>
     internal int MaskedLength => _master.Length;
 

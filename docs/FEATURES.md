@@ -38,8 +38,9 @@ The guides use the 1.0.0 names.
 | Scoped tokens: `token create` and `run --token` for CI | 1.0.0 | Asks nobody except for a protected stage ([T-32]) |
 | Edits while the vault is held go to its holder, which asks you | 1.0.0 | At most 64 KiB per request ([T-43]) |
 | `keypaste import` of a KDBX file or another manager's export | 1.0.0 | Not a YubiKey vault; the desktop's import can |
-| Share links: `keypaste share` uploads only ciphertext; links expire, count opens and can be revoked | 1.0.0 | Links on keypaste.com need a keypaste account; `--endpoint` needs none ([T-33]) |
-| keypaste account: `account login`, `status`, `logout [--everywhere]`, `delete` | 1.0.0 | The service's account routes are not deployed yet |
+| Share links: `keypaste share` uploads only ciphertext, of one field or the whole item (`--field item`); links expire, count opens and can be revoked | 1.0.0 | Links on keypaste.com need a keypaste account; `--endpoint` needs none ([T-33]) |
+| Opening a share link in keypaste: the app's sheet, or `keypaste share open <link> --reveal` / `--add`; share.keypaste.com never shows a value | 1.0.0 | Needs the service's hand-off page; a host other than keypaste.com is fetched from only once agreed to ([T-33]) |
+| keypaste account: `account login`, `status`, `logout [--everywhere]`, `delete`; a sign-in link confirms only a sign-in this computer asked for, or the page's code is typed in | 1.0.0 | The service's account routes are not deployed yet ([T-62]) |
 | `keypaste` alone (status), `lock`, `doctor` | 1.0.0 | `doctor` says which keypaste account is signed in, from this computer alone |
 | Audit log: `log`, `log verify` | `v0.3.0` | 1.0.0 adds `--json`, `--expect <hash>` and `--checkpoints` ([T-5]) |
 
@@ -138,6 +139,7 @@ These tests run against source; `v0.3.0` passed its own release's gate. This is 
 [T-31]: ../THREATS.md#t-31--a-committed-reference-file-chooses-what-a-run-injects
 [T-32]: ../THREATS.md#t-32--a-scoped-token-is-a-bearer-credential
 [T-33]: ../THREATS.md#t-33--whoever-holds-a-share-link-can-open-it
+[T-62]: ../THREATS.md#t-62--a-share-token-is-a-bearer-for-making-links
 [T-35]: ../THREATS.md#t-35--a-run-keeps-values-out-of-the-result-not-out-of-the-agents-reach
 [T-36]: ../THREATS.md#t-36--an-agents-settings-bind-only-the-bridge-that-names-them
 [T-37]: ../THREATS.md#t-37--a-yubikey-protects-a-copied-vault-not-an-unlocked-one-and-a-lost-key-locks-it

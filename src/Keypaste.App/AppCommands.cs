@@ -205,6 +205,7 @@ internal sealed class AppCommands
             _line,
             importFromAnotherApp,
             importEnv,
+            Routed(Strings.OpenShareLink, Unmodal, shell => shell.OpenShareLinkCommand),
             new AppCommand(Strings.ExportLabel, [], () => Unmodal() is not null, Export),
             exportReferences,
             _line,
@@ -507,7 +508,7 @@ internal sealed class AppCommands
 
     // The import, share, discard, handed-file and YubiKey-touch dialogs are modal: nothing may move focus or the page out from under them.
     private ShellViewModel? Unmodal() =>
-        _host.Shell() is { HasImport: false, HasShare: false, HasDiscardPrompt: false, HasGeneratorDialog: false, HasSheet: false, HasHandedPrompt: false, IsWaitingForTouch: false } shell ? shell : null;
+        _host.Shell() is { HasImport: false, HasShare: false, HasReceived: false, HasDiscardPrompt: false, HasGeneratorDialog: false, HasSheet: false, HasHandedPrompt: false, IsWaitingForTouch: false } shell ? shell : null;
 
     private EntriesViewModel? Items() => Unmodal()?.Content as EntriesViewModel;
 
@@ -625,12 +626,20 @@ internal sealed class AppCommands
 
     // A TextBox copies its selection even behind a password character unless CanCopy is asked first.
     private bool CanCopy(bool text) =>
-        TextToCopy() is { } field ? text && field.CanCopy
-        : (!InField() || SearchHoldsNoSelection()) && Pane() is { } detail && detail.CopyPasswordCommand.CanExecute(null);
+        SelectedText() is not null
+        || (TextToCopy() is { } field ? text && field.CanCopy
+        : (!InField() || SearchHoldsNoSelection()) && Pane() is { } detail && detail.CopyPasswordCommand.CanExecute(null));
+
+    // A value selected in the item view, such as part of a username or the notes, copies the selection, never the password.
+    private SelectableTextBlock? SelectedText() => Focus() is SelectableTextBlock { SelectedText.Length: > 0 } selected ? selected : null;
 
     private void Copy()
     {
-        if (TextToCopy() is { } field)
+        if (SelectedText() is { } selected)
+        {
+            selected.Copy();
+        }
+        else if (TextToCopy() is { } field)
         {
             field.Copy();
         }

@@ -55,7 +55,7 @@ Both solutions write into `artifacts/`.
 ### Desktop app
 
 - `App/Session/OpenVaults.cs` holds the open vaults, each an `AppVaultSession.cs` with its own claim, lifetime and pipe.
-- One copy runs per user and `KEYPASTE_HOME` (`Core/Ownership/AppClaim.cs`). A second start or a handed file (`HandedFile.cs`) goes to the running copy.
+- One copy runs per user and `KEYPASTE_HOME` (`Core/Ownership/AppClaim.cs`). A second start, a handed file (`HandedFile.cs`) or a `keypaste:` link (`HandedLink.cs`) goes to the running copy; the app holds a link while every vault is locked. Each installer registers the scheme; on Linux every start points `Login/XdgLinkHandler.cs`'s entry at the running program.
 - `App/Session/SessionHost.cs` serves each vault to agents. `WindowApprovalChannel.cs` asks the person, one prompt at a time across all vaults, in a window under `Views/`.
 - While locked, `App/Session/LockedNotice.cs` tells the person when a bridge finds the vault locked.
 - All vaults lock together on idle, `Ctrl/Cmd+L`, the tray's Lock (`App/AppTray.cs`) and quitting. Closing the window into the tray hides it and locks none, so agents are still answered. One locks alone for `keypaste lock`, an access change or a refused reload.
@@ -164,8 +164,8 @@ Paths are in `src/Keypaste.Core/`.
 | keypaste's hidden groups | `ReservedGroups.cs` |
 | One-time codes | `Totp/` |
 | Scoped tokens and bundles | `Tokens/` |
-| Share links | `Sharing/` |
-| The keypaste account links on keypaste.com need: `account.json`, its client and signing in | `Account/` |
+| Share links: making them, and opening one received (`ShareOpening.cs`) | `Sharing/` |
+| The keypaste account links on keypaste.com need: `account.json`, its client, signing in and the sign-ins waiting on their link (`PendingSignIns.cs`) | `Account/` |
 | Browser fill: manifests, pairings, login matching | `Browser/` |
 | Crash reports: scrubber, outbox, sender | `CrashReports/` |
 | Import | `Import/`, `Internal/KeePassInterop.Import.cs` |
@@ -180,7 +180,7 @@ Paths are in `src/Keypaste.Core/`.
 | Agent settings (`agents/<vault>.toml`) | `Agents/` |
 | Audit log and every write under `~/.keypaste` | `Audit/`, `Ownership/AuditCheckpoints.cs`, `HomeFiles.cs` |
 | `recent.toml`, `app.toml`, the local account | `Recent/`, `Settings/` |
-| Opening at login | `Login/` |
+| Opening at login, and Linux's `keypaste:` link handler | `Login/` |
 | `keypaste` on a terminal's PATH | `Linking/` |
 | Connecting AI tools | `Clients/` |
 | `keypaste doctor` checks | `Health/` |

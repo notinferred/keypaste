@@ -222,6 +222,8 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - `attachment save` writes an attachment unencrypted to a file keypaste can't take back (unreleased).
 - Deleting a file doesn't erase storage; rotate credentials that were committed or shared.
 - A share link opens for anyone holding it, and only a generated passphrase protects an intercepted link (unreleased) [T-33].
+- A share link opens only in keypaste, which decrypts it on this computer; keypaste.com's page never shows a value, and a link from another host is fetched only once you agree to that host (unreleased) [T-33].
+- A sign-in link confirms only a sign-in this computer asked for (unreleased) [T-62].
 - A reference file chooses what a run injects [T-31].
 
 ### Audit
@@ -269,6 +271,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 [T-31]: THREATS.md#t-31--a-committed-reference-file-chooses-what-a-run-injects
 [T-32]: THREATS.md#t-32--a-scoped-token-is-a-bearer-credential
 [T-33]: THREATS.md#t-33--whoever-holds-a-share-link-can-open-it
+[T-62]: THREATS.md#t-62--a-share-token-is-a-bearer-for-making-links
 [T-35]: THREATS.md#t-35--a-run-keeps-values-out-of-the-result-not-out-of-the-agents-reach
 [T-36]: THREATS.md#t-36--an-agents-settings-bind-only-the-bridge-that-names-them
 [T-37]: THREATS.md#t-37--a-yubikey-protects-a-copied-vault-not-an-unlocked-one-and-a-lost-key-locks-it

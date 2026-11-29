@@ -68,6 +68,14 @@ public sealed class AccountStore(string home)
             && written == _tokenBytes;
     }
 
+    /// <summary>Whether a value the service made may stand in a path, a body or a file: base64url or a UUID, at most 64 characters.</summary>
+    public static bool IsServiceValue(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        return value.Length is > 0 and <= 64 && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
+    }
+
     /// <summary>Whether <paramref name="email"/> could be an address to sign in with: one <c>@</c> after a name and before a domain with a dot inside it, and no space or control character, as the service checks.</summary>
     public static bool IsEmail(string? email)
     {
