@@ -566,11 +566,11 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 ### T-62 — A share token is a bearer for making links
 
-**Threat.** Anyone who copies the keypaste account's token from `~/.keypaste/account.json`, or gets the person to confirm a sign-in they did not start, makes share links as that account: they can use up its quota, or put on keypaste.com what the account is then blamed for.
+**Threat.** Anyone who copies the keypaste account's token from `~/.keypaste/account.json`, or gets the person to confirm a sign-in they did not start, makes share links as that account: they can use up its quota, put on keypaste.com what the account is then blamed for, or delete the account and its live links.
 
 **Mitigation.** The token only makes share links and manages its account; it reads no vault, carries no key, and is sent to api.keypaste.com alone. The file is owner-only, the service keeps only its SHA-256, it is deleted after 180 days unused, and Sign out of every computer or `keypaste account logout --everywhere` revokes every copy. A sign-in link works once, within 15 minutes, for the computer that asked, and its page shows a 4-digit code to match against the one that computer shows. An account makes at most 50 links a day.
 
-**Limit.** A same-user process can read the token (assumption 1). The code protects only a person who compares it, so someone who starts a sign-in to the person's address and gets them to confirm it is signed in as them.
+**Limit.** A same-user process can read the token (assumption 1), and so can a proxy or certificate setting in the person's shell, such as `HTTPS_PROXY` or an added root certificate, on the token's way to api.keypaste.com. The code protects only a person who compares it, so someone who starts a sign-in to the person's address and gets them to confirm it is signed in as them.
 
 **Status.** Unreleased.
 
