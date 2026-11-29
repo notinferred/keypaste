@@ -26,7 +26,7 @@ A report waits on your computer until it can be sent, and you can see it under S
 
 You sign in to a free keypaste account with your email address and a link we email you. The account holds your email address, when you made it, a fingerprint of each computer's sign-in token with when it was made and last used, and which of your live share links it made. It holds nothing from your vault.
 
-A token is deleted after 180 days unused. A sign-in request, and our count of the sign-in emails sent to an address, are deleted within a day. We keep the account until you delete it, in the app under Settings › Account, with `keypaste account delete`, or by emailing contact@keypaste.com from its address. Deleting it deletes its address, tokens and live share links, though PlanetScale's backups can hold them until those expire.
+A token is deleted after 180 days unused, and an account unused for 180 days is deleted with its share links. A sign-in request, and our count of the sign-in emails sent to an address, are deleted within a day. We keep the account until you delete it, in the app under Settings › Account, with `keypaste account delete`, or by emailing contact@keypaste.com from its address. Deleting it deletes its address, tokens and live share links, though PlanetScale's backups can hold them until those expire.
 
 ## The keypaste Cloud waitlist
 
