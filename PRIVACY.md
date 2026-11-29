@@ -16,7 +16,7 @@ A report holds: keypaste's version and build; your operating system, its version
 
 A report never holds: anything from your vault; your master password or key file; error messages; file names or paths; environment variables; agent or app names; your activity log; your user or computer name; or any identifier for you or your installation.
 
-A report waits on your computer until it can be sent, and you can see it under Settings › Advanced › Diagnostics. Turning reports off stops collection and deletes reports waiting to be sent. Reports go over HTTPS to api.keypaste.com. We keep a report 90 days after the same failure was last reported, and Cloudflare's backups can hold it up to 30 more. Only keypaste's maintainers read them. Because a report holds no identifier, we can't find your particular report; if you ask, we can delete every report for a given version.
+A report waits on your computer until it can be sent, and you can see it under Settings › Advanced › Diagnostics. Turning reports off stops collection and deletes reports waiting to be sent. Reports go over HTTPS to api.keypaste.com. We keep a report 90 days after the same failure was last reported, and a deleted report can remain in PlanetScale's backups until those expire. Only keypaste's maintainers read them. Because a report holds no identifier, we can't find your particular report; if you ask, we can delete every report for a given version.
 
 ## Share links
 
@@ -26,7 +26,7 @@ A report waits on your computer until it can be sent, and you can see it under S
 
 You sign in to a free keypaste account with your email address and a link we email you. The account holds your email address, when you made it, a fingerprint of each computer's sign-in token with when it was made and last used, and which of your live share links it made. It holds nothing from your vault.
 
-A token is deleted after 180 days unused. A sign-in request, and our count of the sign-in emails sent to an address, are deleted within a day. We keep the account until you delete it, in the app under Settings › Account, with `keypaste account delete`, or by emailing contact@keypaste.com from its address. Deleting it deletes its tokens and its live share links.
+A token is deleted after 180 days unused. A sign-in request, and our count of the sign-in emails sent to an address, are deleted within a day. We keep the account until you delete it, in the app under Settings › Account, with `keypaste account delete`, or by emailing contact@keypaste.com from its address. Deleting it deletes its address, tokens and live share links, though PlanetScale's backups can hold them until those expire.
 
 ## The keypaste Cloud waitlist
 
@@ -42,8 +42,8 @@ Every request to our services and website reaches Cloudflare, which sees your IP
 
 ## Who processes data for us
 
-- **Cloudflare**, Inc. runs our services and website, sends our email through Cloudflare Email Service, stores crash reports and counts visits.
-- **PlanetScale**, Inc. stores share links, keypaste accounts and the waitlist, in the United States (AWS us-east-1).
+- **Cloudflare**, Inc. runs our services and website, sends our email through Cloudflare Email Service and counts visits.
+- **PlanetScale**, Inc. stores share links, crash reports, keypaste accounts and the waitlist, in the United States (AWS us-east-1).
 
 We don't sell or share personal information, and we don't use it for advertising. We disclose information only to these processors or when the law requires it.
 
