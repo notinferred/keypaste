@@ -26,7 +26,7 @@ internal static class LabelledFields
 
             var bounds = new Rect(field.Bounds.Size).TransformToAABB(placed);
 
-            if (!labels.Exists(label => IsAbove(label, bounds, window) || IsBeside(label, field, bounds, window)))
+            if (!labels.Exists(label => IsAbove(label, field, bounds, window) || IsBeside(label, field, bounds, window)))
             {
                 yield return $"the field {Automation(field)} has no label above it or beside it";
             }
@@ -41,7 +41,8 @@ internal static class LabelledFields
         && control.TemplatedParent is not (AutoCompleteBox or NumericUpDown or CalendarDatePicker or ComboBox)
         && !control.GetVisualAncestors().OfType<Border>().Any(row => row.Classes.Contains("map-row"));
 
-    private static bool IsAbove(TextBlock label, Rect field, TopLevel window)
+    // A grouped row's label over its content labels all of it, as a narrow tag row's does its box under its chips.
+    private static bool IsAbove(TextBlock label, Control control, Rect field, TopLevel window)
     {
         if (label.TransformToVisual(window) is not { } placed)
         {
@@ -50,9 +51,11 @@ internal static class LabelledFields
 
         var bounds = new Rect(label.Bounds.Size).TransformToAABB(placed);
         var zoom = Math.Abs(placed.M11);
+        var row = label.FindAncestorOfType<FieldRow>();
+        var sameRow = row is not null && ReferenceEquals(row, control.FindAncestorOfType<FieldRow>());
 
         return bounds.Bottom <= field.Top + (2 * zoom)
-            && bounds.Bottom >= field.Top - (_labelReach * zoom)
+            && (sameRow || bounds.Bottom >= field.Top - (_labelReach * zoom))
             && bounds.Left < field.Right
             && field.Left < bounds.Right;
     }
