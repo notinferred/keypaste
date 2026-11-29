@@ -97,14 +97,6 @@
     <Style Selector="ListBox.rail > ListBoxItem:selected ctl|KpIcon">
       <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
     </Style>
-    <Style Selector="ListBox.rail > ListBoxItem.later">
-      <Setter Property="Opacity" Value="0.45" />
-      <Setter Property="Height" Value="45" />
-      <Setter Property="VerticalContentAlignment" Value="Top" />
-    </Style>
-    <Style Selector="ListBox.rail > ListBoxItem.later /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="Transparent" />
-    </Style>
 
     <Style Selector="Border#TitleBar">
       <Setter Property="Background" Value="{DynamicResource KpBgTitleBar}" />
@@ -216,7 +208,7 @@
       <!-- The screens' own styles read tight-content for what gives way where the content has little room. -->
       <Grid Name="BodyColumns" Grid.Row="1" ColumnDefinitions="52,240,*" Classes.tight-content="{Binding ContentIsTight}">
 
-        <!-- The rail of places, Outlook's way, at every width. One list, so the arrow keys walk it; Access is kept for later, dimmed. -->
+        <!-- The rail of places, Outlook's way, at every width. One list, so the arrow keys walk it. -->
         <Border Name="Rail"
                 Grid.Column="0"
                 Classes="vibrant-able"
@@ -238,7 +230,6 @@
             </ListBox.ItemsPanel>
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:NavItem">
-                <StackPanel>
                 <Panel Width="36" Height="36">
                   <ctl:KpIcon Icon="{Binding Icon}" Size="20" HorizontalAlignment="Center" VerticalAlignment="Center" />
                   <Border Name="RailAgentsDot"
@@ -261,9 +252,6 @@
                     <TextBlock Text="{Binding Count}" />
                   </Border>
                 </Panel>
-                <!-- The hairline under the places, drawn under Access, the last of them. -->
-                <Border Name="RailLine" Width="22" Height="1" Margin="0,4" HorizontalAlignment="Center" Background="{DynamicResource KpBorderStrong}" IsVisible="{Binding IsLater}" />
-                </StackPanel>
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>

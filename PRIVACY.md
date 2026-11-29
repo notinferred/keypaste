@@ -10,7 +10,7 @@ Your vault, your master password, your key file, the secrets, notes and names in
 
 ## Crash reports
 
-Crash reports are off unless you turn them on, with Send crash reports on the app's first screen or in Settings. While they're on, the desktop app sends a report when it stops working or hits an error it didn't expect.
+Crash reports are off unless you turn them on, with Send crash reports in the app's Settings. While they're on, the desktop app sends a report when it stops working or hits an error it didn't expect.
 
 A report holds: keypaste's version and build; your operating system, its version number and your processor type; the .NET version; roughly how long the app had been running; which part of the app was open; the date; the type of error; and the names of keypaste's code functions involved, with their positions in the code.
 

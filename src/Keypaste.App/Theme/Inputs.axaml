@@ -67,6 +67,11 @@
     <Setter Property="BoxShadow" Value="{DynamicResource KpFieldGlow}" />
   </Style>
 
+  <!-- A stepper sizes to its number, with room for three digits so it holds still as the number changes. -->
+  <Style Selector="NumericUpDown /template/ TextBox#PART_TextBox">
+    <Setter Property="MinWidth" Value="56" />
+  </Style>
+
   <!-- A stepper's arrows lie flat on the field until pointed at or pressed. -->
   <Style Selector="ButtonSpinner /template/ RepeatButton /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />

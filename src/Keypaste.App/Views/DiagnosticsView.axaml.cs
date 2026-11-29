@@ -24,7 +24,7 @@ internal sealed partial class DiagnosticsView : UserControl
         };
     }
 
-    private void AskTerms(FirstLaunchViewModel terms)
+    private void AskTerms(TermsAgreementViewModel terms)
     {
         if (_agreeing is not null || TopLevel.GetTopLevel(this) is not Window owner)
         {

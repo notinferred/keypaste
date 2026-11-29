@@ -46,6 +46,8 @@ internal sealed partial class App : Application, IDisposable
     private OpenVaults? _vaults;
     private Task? _ending;
     private DesktopPreferences? _preferences;
+    private TermsGate? _terms;
+    private TermsAgreementWindow? _agreeing;
     private MinimizeLock? _minimize;
     private ActivityWatch? _activity;
     private Shortcuts? _shortcuts;
@@ -136,6 +138,7 @@ internal sealed partial class App : Application, IDisposable
 
         _preferences = Preferences ?? new DesktopPreferences(home);
         var preferences = _preferences;
+        _terms = new TermsGate(preferences) { Ask = AskTermsAsync };
         _notifications = Notifications ?? SystemNotifications.ForThisProcess();
 
         if (OperatingSystem.IsLinux())
@@ -423,7 +426,7 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
-        if (_preferences?.Current.SearchOpens != Core.Settings.SearchOpens.Window && Crashes is not { AsksTerms: true })
+        if (_preferences?.Current.SearchOpens != Core.Settings.SearchOpens.Window)
         {
             if (_shell is { } open)
             {
@@ -528,7 +531,7 @@ internal sealed partial class App : Application, IDisposable
 
     private void AskQuickUnlockAtOnce()
     {
-        if (_shell is null && Crashes is not { AsksTerms: true })
+        if (_shell is null)
         {
             _unlock?.AskQuickUnlockAtOnce();
         }
@@ -764,7 +767,6 @@ internal sealed partial class App : Application, IDisposable
             Vaults = _vaults,
             Shell = () => _shell,
             Unlock = () => _unlock,
-            AsksTerms = () => Crashes is { AsksTerms: true },
             Window = () => _window,
             Focused = mac ? null : () => window.EditTarget,
             Home = home,
@@ -1200,6 +1202,7 @@ internal sealed partial class App : Application, IDisposable
         // The shell leaves the tree rather than being hidden, and its view models are disposed, so
         // nothing derived from an open vault can outlive the lock; quick search copies through its clipboard.
         CloseQuickSearch();
+        _agreeing?.Close();
         _shell?.Dispose();
         _shell = null;
 
@@ -1247,15 +1250,26 @@ internal sealed partial class App : Application, IDisposable
             crashes.Screen = "unlock";
         }
 
-        _window.FindControl<ContentControl>("Root")!.Content = Crashes is { AsksTerms: true } asking
-            ? new FirstLaunchView { DataContext = new FirstLaunchViewModel(TermsOfUse.Carried, send => AgreeToTerms(asking, send), Quit) }
-            : new UnlockView { DataContext = _unlock };
+        _window.FindControl<ContentControl>("Root")!.Content = new UnlockView { DataContext = _unlock };
     }
 
-    private void AgreeToTerms(CrashReporting crashes, bool sendCrashReports)
+    /// <summary>Asks for the terms of use in a window over the main one, until Cancel, Escape, Agree or a lock closes it.</summary>
+    private async Task AskTermsAsync(TermsAgreementViewModel terms)
     {
-        _ = crashes.Agree(sendCrashReports);
-        ShowUnlockScreen();
+        if (_window is null || _agreeing is not null)
+        {
+            return;
+        }
+
+        _agreeing = new TermsAgreementWindow { DataContext = terms };
+        try
+        {
+            await _agreeing.ShowDialog(_window).ConfigureAwait(true);
+        }
+        finally
+        {
+            _agreeing = null;
+        }
     }
 
     private void OnUnlocked(int screen)
@@ -1315,6 +1329,7 @@ internal sealed partial class App : Application, IDisposable
             Tools = ClientConnector.ForThisProcess,
             LaunchingFor = authority => LaunchingFor(authority) with { Started = Remember },
             Crashes = Crashes,
+            Terms = _terms,
             Vaults = _vaults,
         };
 

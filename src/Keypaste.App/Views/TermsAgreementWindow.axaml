@@ -5,7 +5,7 @@
                     xmlns:views="using:Keypaste.App.Views"
                     xmlns:ctl="using:Keypaste.App.Controls"
                     x:Class="Keypaste.App.Views.TermsAgreementWindow"
-                    x:DataType="vm:FirstLaunchViewModel"
+                    x:DataType="vm:TermsAgreementViewModel"
                     Icon="avares://keypaste-app/Assets/keypaste.ico"
                     Title="{x:Static res:Strings.TermsOfUse}"
                     Width="440"
@@ -20,7 +20,7 @@
     <StyleInclude Source="avares://keypaste-app/Views/PromptStyles.axaml" />
   </Window.Styles>
 
-  <!-- The first-launch screen's terms, where Settings' switch finds them not agreed to. No button is the default: Enter agrees to nothing, and Escape cancels. -->
+  <!-- The terms of use, asked the first time something needs keypaste's online services. No button is the default: Enter agrees to nothing, and Escape cancels. -->
   <Border Classes="prompt">
     <StackPanel Spacing="16">
       <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
@@ -33,7 +33,7 @@
 
       <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
         <Button Name="Deny" Classes="ghost" Content="{x:Static res:Strings.Cancel}" IsCancel="True" />
-        <Button Name="Agree" Classes="primary" Content="{x:Static res:Strings.Agree}" Command="{Binding AgreeCommand}" />
+        <Button Name="Agree" Classes="primary" Content="{x:Static res:Strings.Agree}" />
       </StackPanel>
     </StackPanel>
   </Border>

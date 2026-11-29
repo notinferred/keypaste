@@ -582,7 +582,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Mitigation.** The audit log stays local, and the bridge speaks only over standard input and output and a local pipe. The build keeps keypaste's code off the network outside share links and the keypaste account that makes them, and packages are pinned by content hash. Only the desktop sends crash reports, once the person says yes, holding only code identifiers, the version and the system, shown exactly as sent.
 
-**Limit.** Any package in the process could use the network, bounded only by its pin. A report shows api.keypaste.com the sender's IP address, and the first-launch screen asks for reports as a separate choice, off by default, and has not been checked against EU consent law.
+**Limit.** Any package in the process could use the network, bounded only by its pin. A report shows api.keypaste.com the sender's IP address, and Settings asks for reports as a switch of its own, off by default, with the terms of use agreed to before the first report, which has not been checked against EU consent law.
 
 **Status.** `v0.3.0` for the stdio bridge, with no crash reports; crash reports unreleased.
 

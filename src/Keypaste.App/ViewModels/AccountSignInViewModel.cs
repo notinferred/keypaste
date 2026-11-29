@@ -1,4 +1,5 @@
 using Keypaste.App.Resources;
+using Keypaste.App.Terms;
 using Keypaste.Core.Account;
 
 namespace Keypaste.App.ViewModels;
@@ -6,7 +7,8 @@ namespace Keypaste.App.ViewModels;
 /// <summary>
 /// Signing this computer in to a keypaste account, as the Share sheet and Settings › Account both offer it: an email
 /// address, then a wait while the emailed link, opened on this computer, hands itself to keypaste; where it opened on a
-/// computer without keypaste, the code its page shows is typed here instead.
+/// computer without keypaste, the code its page shows is typed here instead. The first send asks for the terms of use
+/// unless they are agreed to, since a keypaste account is one of keypaste's online services.
 /// </summary>
 /// <remarks>
 /// The wait stops on <see cref="Dispose"/>, which closing the sheet or leaving Settings calls, and a link whose email was
@@ -17,6 +19,7 @@ internal sealed partial class AccountSignInViewModel : ObservableObject, IDispos
 {
     private readonly AccountSignIn _signIn;
     private readonly TimeProvider _clock;
+    private readonly TermsGate? _terms;
     private CancellationTokenSource? _wait;
     private LoginStarted? _started;
     private string _sentTo = string.Empty;
@@ -25,14 +28,16 @@ internal sealed partial class AccountSignInViewModel : ObservableObject, IDispos
 
     /// <param name="signIn">Signs this computer in.</param>
     /// <param name="clock">What time it is, for how long the link lasts.</param>
-    internal AccountSignInViewModel(AccountSignIn signIn, TimeProvider clock)
+    /// <param name="terms">Asks for the terms of use before the first send; null sends without asking.</param>
+    internal AccountSignInViewModel(AccountSignIn signIn, TimeProvider clock, TermsGate? terms = null)
     {
         ArgumentNullException.ThrowIfNull(signIn);
         ArgumentNullException.ThrowIfNull(clock);
 
         _signIn = signIn;
         _clock = clock;
-        SendCommand = new AsyncRelayCommand(() => SendAsync(Email), () => !IsSending && !IsWaiting && Email.Trim().Length > 0);
+        _terms = terms;
+        SendCommand = new AsyncRelayCommand(SendFirstAsync, () => !IsSending && !IsWaiting && Email.Trim().Length > 0);
         SendAgainCommand = new AsyncRelayCommand(() => SendAsync(_sentTo), () => !IsSending && IsWaiting);
         StopCommand = new RelayCommand(Stop, () => IsWaiting);
         ConfirmCodeCommand = new AsyncRelayCommand(ConfirmCodeAsync, () => IsWaiting && TypedCode.Trim().Length > 0);
@@ -120,6 +125,16 @@ internal sealed partial class AccountSignInViewModel : ObservableObject, IDispos
         StopWaiting();
         IsWaiting = false;
         Error = null;
+    }
+
+    private async Task SendFirstAsync()
+    {
+        if (_terms is not null && !await _terms.AgreedFirstAsync(Strings.AgreeingSendsYourSignInLink).ConfigureAwait(true))
+        {
+            return;
+        }
+
+        await SendAsync(Email).ConfigureAwait(true);
     }
 
     private async Task SendAsync(string email)

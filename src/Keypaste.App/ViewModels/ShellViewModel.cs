@@ -4,6 +4,7 @@ using Keypaste.App.Globalization;
 using Keypaste.App.GlobalShortcuts;
 using Keypaste.App.Navigation;
 using Keypaste.App.Session;
+using Keypaste.App.Terms;
 using Keypaste.Core;
 using Keypaste.Core.Account;
 using Keypaste.Core.Editing;
@@ -138,7 +139,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         CancelTouchCommand = new RelayCommand(_session.CancelHardwareKeyWait, () => IsWaitingForTouch);
 
         FoldCommand = new RelayCommand<object>(row => Fold(row, open: null));
-        RailPlaces = [.. Destinations.Places.Take(3).Select(d => new NavItem(d) { HasDot = d.Kind == DestinationKind.AgentActivity }), new NavItem(Destinations.Access), new NavItem(Destinations.Places[3])];
+        RailPlaces = [.. Destinations.Places.Select(d => new NavItem(d) { HasDot = d.Kind == DestinationKind.AgentActivity })];
         _current = Destinations.Places[0];
         _itemsVault = new VaultSection(session);
         Account = new AccountSection(AccountSection.LocalTitle, [_itemsVault]);
@@ -159,7 +160,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 authority, Core.Audit.KeypasteHome.AuditPath(home), identity.Key, _clock, post);
         }
 
-        Recommendations = new RecommendationsViewModel(session, home, OpenEntry, post, Preferences, web);
+        Recommendations = new RecommendationsViewModel(session, home, OpenEntry, post, Preferences, web, name => ChangePassword(name, session));
         Recommendations.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(RecommendationsViewModel.NeedsReview) or nameof(RecommendationsViewModel.IsEmpty))
@@ -906,7 +907,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             BrowserFill = Authority is null ? null : new BrowserFillViewModel(Authority, _post),
             BrowserHosts = Authority is null || BrowserHosts is not { } hosts ? null : new BrowserHostsViewModel(hosts.Hosts, hosts.Unavailable),
             AgentDefaults = AuthorityOf(vault.Session) is { } authority ? new AgentRulesViewModel(authority) : null,
-            Account = new AccountViewModel(AccountSignIn(), _clock),
+            Account = new AccountViewModel(AccountSignIn(), _clock, Terms),
             VaultChoices = VaultChoices(withAll: false),
             ShowVault = choice => ShowAnother(choice, chosen => _settingsVault = chosen, () =>
             {
@@ -972,7 +973,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         if (!_scans.TryGetValue(session, out var scan))
         {
-            scan = new RecommendationsViewModel(session, Home, name => OpenEntry(name, session), _post, Preferences, _web);
+            scan = new RecommendationsViewModel(session, Home, name => OpenEntry(name, session), _post, Preferences, _web, name => ChangePassword(name, session));
             scan.PropertyChanged += OnScanChanged;
             _scans[session] = scan;
         }
@@ -1135,6 +1136,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>What Run and Open terminal start a project's terminal with, given the authority of the vault the project is in; the platform's own unless given.</summary>
     internal Func<AppAuthority?, ProjectLaunching> LaunchingFor { get; init; } = ProjectLaunching.ForThisMachine;
 
+    /// <summary>Asks for the terms of use the first time the person signs in or makes a share link; null asks nothing, as a test without them does.</summary>
+    internal TermsGate? Terms { get; init; }
+
     /// <summary>The app's crash reports, which Settings switches and Diagnostics lists, told each screen's name; none where the app composed none.</summary>
     internal CrashReporting? Crashes
     {
@@ -1177,7 +1181,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             resolved ? null : $"Sharing is off: {ShareEndpoint.EnvironmentVariable} may only name a local development server. Unset it, then restart keypaste.",
             what,
             cancel,
-            ShareEndpoint.IsDefault(endpoint ?? ShareEndpoint.Default) ? AccountSignIn() : null);
+            ShareEndpoint.IsDefault(endpoint ?? ShareEndpoint.Default) ? AccountSignIn() : null,
+            ShareEndpoint.IsDefault(endpoint ?? ShareEndpoint.Default) ? Terms : null);
     }
 
     /// <summary>Signs this computer in to the keypaste account, over the share links' transport.</summary>
@@ -1411,7 +1416,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     internal void OpenEntry(EntryName name) => OpenEntry(name, _session);
 
     /// <summary>Items listing every item of <paramref name="vault"/>'s vault with <paramref name="name"/> selected.</summary>
-    internal void OpenEntry(EntryName name, AppVaultSession vault)
+    internal void OpenEntry(EntryName name, AppVaultSession vault) => ShowItem(name, vault, changePassword: false);
+
+    /// <summary>Items with <paramref name="name"/> selected and in its edit, the generator open for a new password, as the item's Generate a new password… opens it.</summary>
+    internal void ChangePassword(EntryName name, AppVaultSession vault) => ShowItem(name, vault, changePassword: true);
+
+    private void ShowItem(EntryName name, AppVaultSession vault, bool changePassword)
     {
         ArgumentNullException.ThrowIfNull(name);
 
@@ -1423,6 +1433,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             if (Content is EntriesViewModel entries)
             {
                 entries.Selected = entries.Rows.FirstOrDefault(row => row.Is(name));
+
+                if (changePassword)
+                {
+                    entries.Detail?.GeneratePasswordCommand.Execute(null);
+                }
             }
         });
     }

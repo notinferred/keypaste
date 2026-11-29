@@ -49,12 +49,11 @@ public sealed class ShellViewModelTests : IDisposable
     }
 
     [Fact]
-    public void The_rail_holds_the_four_places_and_access_and_the_sidebar_the_vaults_places()
+    public void The_rail_holds_the_four_places_and_the_sidebar_the_vaults_places()
     {
         using var shell = Shell();
 
-        Assert.Equal(["Items", "Agents", "Security", "Access, later", "Settings"], shell.RailPlaces.Select(item => item.Title));
-        Assert.True(shell.RailPlaces[3].IsLater);
+        Assert.Equal(["Items", "Agents", "Security", "Settings"], shell.RailPlaces.Select(item => item.Title));
         Assert.Equal([1, 2, 3, 4], Destinations.Places.Select(d => d.Shortcut));
         Assert.All(Destinations.All.Where(d => !d.IsPlace), d => Assert.Equal(0, d.Shortcut));
         Assert.False(shell.ShowsAccounts);

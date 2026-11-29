@@ -53,6 +53,8 @@
     -->
     <EmbeddedResource Include="../../third_party/publicsuffix/public_suffix_list.dat"
                       LogicalName="Keypaste.Core.public_suffix_list.dat" />
+    <!-- keypaste's terms of use for its online services, which the app and the CLI ask for and record as one agreement. -->
+    <EmbeddedResource Include="Terms/terms-of-use.txt" LogicalName="Keypaste.Core.Terms.terms-of-use.txt" />
   </ItemGroup>
 
   <!--

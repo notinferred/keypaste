@@ -1,4 +1,5 @@
 using System.Globalization;
+using Keypaste.App.Controls;
 using Keypaste.App.Session;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
@@ -38,6 +39,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 {
     private readonly AppVaultSession _session;
     private readonly Action<EntryName>? _open;
+    private readonly Action<EntryName>? _changePassword;
     private readonly Action<Action>? _post;
     private readonly DesktopPreferences? _preferences;
     private readonly IWebLauncher? _web;
@@ -55,6 +57,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     private IReadOnlyList<ItemReminder> _reminders = [];
     private int _expiryDays;
     private SameNameTells? _tells;
+    private IReadOnlyDictionary<string, ItemMark> _marks = new Dictionary<string, ItemMark>(StringComparer.Ordinal);
     private bool _disposed;
     private int _generation;
     private ITimer? _recheck;
@@ -65,18 +68,21 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     /// <param name="post">Runs an action on the UI thread; null shows a check's findings on the context that asked for it, or, with none, checks on the asking thread.</param>
     /// <param name="preferences">Where the days to remind before an expiry are set; null reminds at <see cref="AppSettings.DefaultExpiryReminderDays"/>.</param>
     /// <param name="web">Opens a reminder's page in the browser.</param>
+    /// <param name="changePassword">Opens an item in Items to change its password.</param>
     internal RecommendationsViewModel(
         AppVaultSession session,
         string? home,
         Action<EntryName>? open = null,
         Action<Action>? post = null,
         DesktopPreferences? preferences = null,
-        IWebLauncher? web = null)
+        IWebLauncher? web = null,
+        Action<EntryName>? changePassword = null)
     {
         ArgumentNullException.ThrowIfNull(session);
 
         _session = session;
         _open = open;
+        _changePassword = changePassword;
         _post = post;
         _preferences = preferences;
         _web = web;
@@ -384,6 +390,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             _weakReusedExpired = [];
             _reminders = [];
             _tells = null;
+            _marks = new Dictionary<string, ItemMark>(StringComparer.Ordinal);
             Show();
             Checking = Task.CompletedTask;
             return;
@@ -423,12 +430,14 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     {
         try
         {
+            var entries = vault.ReadEntries();
             return new Findings(
                 check.Scan(vault),
                 LostProjectTagCheck.Scan(vault),
                 PasswordHealthCheck.Scan(vault, now),
                 ItemReminderCheck.Scan(vault, now, expiryDays),
-                SameNameTells.Of(vault.ReadEntries()),
+                SameNameTells.Of(entries),
+                MarksOf(vault, entries),
                 ItemReminderCheck.NextChange(vault, now, expiryDays));
         }
         catch (ObjectDisposedException)
@@ -456,6 +465,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         _weakReusedExpired = found.Passwords;
         _reminders = found.Reminders;
         _tells = found.Tells;
+        _marks = found.Marks;
         Show();
 
         if (found.NextChange is { } next)
@@ -680,6 +690,15 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     /// <summary>Shows the item a password finding names in Items, found again by its UUID so a rename since the check still finds it.</summary>
     internal void Open(PasswordRow row) => Open(row.Finding.EntryUuid, row.Entry);
 
+    /// <summary>Opens the item a weak password finding names in Items, in its edit with the generator open for a new password.</summary>
+    internal void ChangePassword(PasswordRow row)
+    {
+        if (Find(row.Finding.EntryUuid, row.Entry) is { } name)
+        {
+            _changePassword?.Invoke(name);
+        }
+    }
+
     /// <summary>Shows the item a reminder names in Items, found again by its UUID.</summary>
     internal void Open(ReminderRow row) => Open(row.Finding.EntryUuid, row.Entry);
 
@@ -703,20 +722,29 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
     private void Open(string entryUuid, string shown)
     {
+        if (Find(entryUuid, shown) is { } name)
+        {
+            _open?.Invoke(name);
+        }
+    }
+
+    /// <summary>The item by its UUID, so a rename since the check still finds it, or null with the reason said.</summary>
+    private EntryName? Find(string entryUuid, string shown)
+    {
         if (_session.Unlocked is not { } vault)
         {
             Message = "The vault is locked. Unlock it, then try again.";
-            return;
+            return null;
         }
 
         if (vault.EntryNameOf(entryUuid) is not { } name)
         {
             Message = $"{shown} is no longer in this vault. Check the list, then try again.";
-            return;
+            return null;
         }
 
         Message = string.Empty;
-        _open?.Invoke(name);
+        return name;
     }
 
     [RelayCommand]
@@ -947,6 +975,24 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     }
 
     /// <summary>A finding's item by its title, as a sentence names it, with the tell two items of one name need to read apart.</summary>
+    /// <summary>The tile Items draws for the item with <paramref name="entryUuid"/>, or its title's letter for one the last check did not read.</summary>
+    internal ItemMark MarkOf(string entryUuid) => _marks.GetValueOrDefault(entryUuid) ?? ItemMark.Letter;
+
+    private static Dictionary<string, ItemMark> MarksOf(Vault vault, IReadOnlyList<VaultEntry> entries)
+    {
+        var tags = EntriesViewModel.TagsByName(vault);
+        Dictionary<string, ItemMark> marks = new(StringComparer.Ordinal);
+
+        foreach (var entry in entries)
+        {
+            var tagged = tags.GetValueOrDefault((entry.GroupPath, entry.Title), []);
+            var inProject = tagged.Any(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member);
+            marks.TryAdd(entry.Uuid!, ItemMarks.Of(entry.Url, EntryKinds.Of(entry, tagged), inProject));
+        }
+
+        return marks;
+    }
+
     internal string Named(EntryName entry) => SameNameTells.WithTell(EntryNameSanitizer.Sanitize(entry.Title).Text, _tells?.Of(entry));
 
     internal static string Shown(EntryName entry) =>
@@ -958,5 +1004,6 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         IReadOnlyList<PasswordFinding> Passwords,
         IReadOnlyList<ItemReminder> Reminders,
         SameNameTells Tells,
+        IReadOnlyDictionary<string, ItemMark> Marks,
         DateTimeOffset? NextChange);
 }

@@ -1,16 +1,16 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Keypaste.App.Navigation;
-using Keypaste.App.Terms;
 using Keypaste.Core.Audit;
 using Keypaste.Core.CrashReports;
 using Keypaste.Core.Settings;
+using Keypaste.Core.Terms;
 
 namespace Keypaste.App;
 
 /// <summary>
 /// The desktop app's crash reports for one run: the hooks that catch what nothing else did, the reports kept once the
-/// person has agreed to the terms of use and said yes to reports, until Settings' switch is off, the run marker and the sender.
+/// person has turned Settings' switch on and agreed to the terms of use, until the switch is off, the run marker and the sender.
 /// </summary>
 /// <remarks>
 /// Nothing is kept or sent unless <c>app.toml</c>, read whole, says 1 under the terms this build carries. Every report is
@@ -92,13 +92,6 @@ internal sealed class CrashReporting : IDisposable
     /// <summary>Whether reports are kept and sent: the person agreed to the terms this build carries and said yes to reports.</summary>
     internal bool IsOn => IsSending(_preferences.Current, _terms);
 
-    /// <summary>
-    /// Whether the first-launch screen stands before the unlock screen: <c>app.toml</c> reads whole and holds no answer on
-    /// crash reports, or a yes under terms the person has not agreed to. Reports switched off send nothing, so a new date asks
-    /// nothing of that person.
-    /// </summary>
-    internal bool AsksTerms => _preferences.Readable && _preferences.Current.SendCrashReports != false && !IsOn;
-
     /// <summary>Whether the person agreed to the terms this build carries, without which no switch starts reports.</summary>
     internal bool HasAgreed => _preferences.Current.TermsAgreed == _terms;
 
@@ -153,7 +146,7 @@ internal sealed class CrashReporting : IDisposable
         _ => "other",
     };
 
-    /// <summary>Takes Continue on the terms screen: the person agreed to the terms this build carries and gave their own answer on reports.</summary>
+    /// <summary>Takes Agree on the terms Settings' switch asked for: the person agreed to the terms this build carries and gave their own answer on reports.</summary>
     /// <param name="send">Whether the person said yes to sending reports.</param>
     /// <returns>Whether <c>app.toml</c> took it; the agreement holds for this run either way.</returns>
     internal bool Agree(bool send)
@@ -238,7 +231,7 @@ internal sealed class CrashReporting : IDisposable
 
             StopSending();
 
-            // Off under terms still to be agreed to, the marker is an earlier run's, which a yes on Continue reports.
+            // Off under terms still to be agreed to, the marker is an earlier run's, which agreeing to them reports.
             if (IsOn)
             {
                 _outbox.ClearRunning();

@@ -1,4 +1,7 @@
 using Keypaste.Core.Account;
+using Keypaste.Core.Audit;
+using Keypaste.Core.Settings;
+using Keypaste.Core.Terms;
 
 namespace Keypaste.Core.Tests;
 
@@ -19,5 +22,13 @@ internal static class TestAccount
         var account = new SignedInAccount(Id, Email, Token, IssuedAt);
         new AccountStore(home).Save(account);
         return account;
+    }
+
+    /// <summary>Records <paramref name="home"/>'s agreement to the terms of use, as the app or <c>keypaste account login</c> asks for once.</summary>
+    internal static void AgreeToTerms(string home)
+    {
+        var path = KeypasteHome.SettingsPath(home);
+        Directory.CreateDirectory(home);
+        AppSettings.Save(path, TermsOfUse.Carried.AgreedIn(AppSettings.Load(path)));
     }
 }

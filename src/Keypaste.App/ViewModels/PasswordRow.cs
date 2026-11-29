@@ -19,9 +19,11 @@ internal sealed class PasswordRow : IRecommendationRow
         Finding = finding;
         IsDismissed = isDismissed;
         Entry = owner.Named(finding.Entry);
+        Mark = owner.MarkOf(finding.EntryUuid);
 
         _owner = owner;
         OpenCommand = new RelayCommand(() => owner.Open(this));
+        ChangePasswordCommand = new RelayCommand(() => owner.ChangePassword(this));
         DismissCommand = new RelayCommand(() => owner.Dismiss(this));
         ReviewAgainCommand = new RelayCommand(() => owner.ReviewAgain(this));
     }
@@ -47,10 +49,16 @@ internal sealed class PasswordRow : IRecommendationRow
             $"on {Entry}, whose expiry date {(Finding.ExpiredUtc is { } expired ? PersonTime.Moment(expired.ToLocalTime()) : string.Empty)} has passed"),
     };
 
-    /// <summary>The row's muted second line: what only this item has, or empty.</summary>
+    /// <summary>The tile Items draws for the item.</summary>
+    internal Controls.ItemMark Mark { get; }
+
+    /// <summary>What picks the tile's hue, as Items picks it: the item's UUID.</summary>
+    internal Guid Hue => Guid.TryParseExact(Finding.EntryUuid, "N", out var id) ? id : Guid.Empty;
+
+    /// <summary>The row's muted second line: why the item is flagged.</summary>
     internal string Detail => Finding.Problem switch
     {
-        PasswordProblem.Weak => string.Empty,
+        PasswordProblem.Weak => "Short or predictable enough to be guessed",
         PasswordProblem.Reused => UseText.AlsoOn(Sharers()),
         _ => Finding.ExpiredUtc is { } expired ? UseText.Expired(expired) : string.Empty,
     };
@@ -87,6 +95,14 @@ internal sealed class PasswordRow : IRecommendationRow
 
     /// <summary>Shows the item in Items, selected, where its password is replaced.</summary>
     public RelayCommand OpenCommand { get; }
+
+    /// <summary>Change password…, on a weak password still to review: the item in Items, in its edit with the generator open.</summary>
+    internal RelayCommand ChangePasswordCommand { get; }
+
+    internal bool OffersChangePassword => Finding.Problem == PasswordProblem.Weak && NeedsReview;
+
+    /// <summary>What a screen reader hears for Change password….</summary>
+    internal string ChangePasswordName => $"Change the password of {Entry}";
 
     public RelayCommand DismissCommand { get; }
 

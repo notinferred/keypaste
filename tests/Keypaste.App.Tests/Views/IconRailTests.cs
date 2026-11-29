@@ -63,7 +63,6 @@ public sealed class IconRailTests
             (DestinationKind.Entries, "Items", "inbox"),
             (DestinationKind.AgentActivity, "Agents", "bot"),
             (DestinationKind.Recommendations, "Security", "shield"),
-            (DestinationKind.Access, "Access, later", "network"),
             (DestinationKind.Settings, "Settings", "settings"),
         })
         {
@@ -76,11 +75,10 @@ public sealed class IconRailTests
             Assert.True(row.Bounds.Width >= 20 && row.Bounds.Height >= 20);
         }
 
-        // Access waits for later, dimmed and never chosen; Settings sits at the rail's foot.
-        Assert.False(Row(shell, DestinationKind.Access).IsEnabled);
-        Assert.True(ToolTip.GetShowOnDisabled(Row(shell, DestinationKind.Access)));
+        // The rail holds only the places, nothing kept for later, and Settings sits at its foot.
+        Assert.Equal(4, shell.Named<ListBox>("RailNav").GetVisualDescendants().OfType<ListBoxItem>().Count());
+        Assert.All(shell.Named<ListBox>("RailNav").GetVisualDescendants().OfType<ListBoxItem>(), row => Assert.True(row.IsEnabled));
         Assert.True(Bounds(shell, Row(shell, DestinationKind.Settings)).Bottom > shell.Root.Bounds.Height - 24);
-        Assert.True(Bounds(shell, Row(shell, DestinationKind.Access)).Bottom < Bounds(shell, Row(shell, DestinationKind.Settings)).Y);
     });
 
     [Fact]
@@ -92,7 +90,7 @@ public sealed class IconRailTests
     });
 
     [Fact]
-    public Task The_selected_place_stays_selected_and_the_arrow_keys_walk_the_places_past_Access() => HeadlessSession.On(() =>
+    public Task The_selected_place_stays_selected_and_the_arrow_keys_walk_the_places() => HeadlessSession.On(() =>
     {
         using var shell = Narrow("keypaste-rail-keys-");
         var list = shell.Named<ListBox>("RailNav");
@@ -141,10 +139,6 @@ public sealed class IconRailTests
         RenderedShell.Drain();
         Assert.Equal(DestinationKind.Entries, shell.Shell.Current.Kind);
         Assert.Equal(ItemPlace.All, ((EntriesViewModel)shell.Shell.Content!).Place);
-
-        shell.Tap(Row(shell, DestinationKind.Access));
-        RenderedShell.Drain();
-        Assert.Equal(DestinationKind.Entries, shell.Shell.Current.Kind);
 
         shell.Tap(Row(shell, DestinationKind.Settings));
         shell.Frame();

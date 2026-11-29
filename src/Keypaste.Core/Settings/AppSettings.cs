@@ -107,8 +107,6 @@ public sealed record AppSettings
     internal const string WindowListShareKey = "list_share";
     internal const string WindowSidebarHiddenKey = "sidebar_hidden";
     internal const string WindowZoomKey = "zoom";
-    internal const string ShareSectionName = "share";
-    internal const string ShareTermsLineShownKey = "terms_line_shown";
     internal const string WindowTableSortsKey = "table_sorts";
     internal const string WindowTableWidthsKey = "table_widths";
     internal const string LogSectionName = "log";
@@ -201,13 +199,6 @@ public sealed record AppSettings
 
     /// <summary>How the person left the desktop app's window, or null until it has been kept or when the file's bounds make no window.</summary>
     public WindowLayout? Window { get; init; }
-
-    /// <summary>Whether <c>keypaste share</c> has printed its line linking the terms of use from this home.</summary>
-    /// <remarks>
-    /// In its own section, since a ninth key in <c>[[settings]]</c> makes the file unreadable to whichever reader meets it.
-    /// Only true is written, so a copy read before the line was printed, such as the running desktop app's, cannot take it back.
-    /// </remarks>
-    public bool ShareTermsLineShown { get; init; }
 
     /// <summary>How many days the vault's owner keeps the agent log for, or <see cref="AuditRetention.Forever"/>; a year until chosen.</summary>
     /// <value>Never below <see cref="AuditRetention.MinimumDays"/>; a shorter period is lengthened on the way in.</value>
@@ -362,14 +353,6 @@ public sealed record AppSettings
             settings = settings with { AccountVaults = held };
         }
 
-        if (document.Tables.FirstOrDefault(IsShareSection) is { } share)
-        {
-            settings = settings with
-            {
-                ShareTermsLineShown = share.TryGet(ShareTermsLineShownKey, out var shown) && shown.Value.Kind == TomlValueKind.Number && shown.Value.Number != 0,
-            };
-        }
-
         return true;
     }
 
@@ -479,7 +462,6 @@ public sealed record AppSettings
 
         // With no layout to write, a [[window]] whose bounds did not read stays as a hand edit left it, among the other sections.
         var window = layout is null ? null : existing.Tables.FirstOrDefault(IsWindowSection);
-        var share = settings.ShareTermsLineShown ? existing.Tables.FirstOrDefault(IsShareSection) : null;
         var log = existing.Tables.FirstOrDefault(IsLogSection);
         var recommendations = existing.Tables.FirstOrDefault(IsRecommendationsSection);
         var appearance = existing.Tables.FirstOrDefault(IsAppearanceSection);
@@ -497,16 +479,6 @@ public sealed record AppSettings
                 Write(writer, layout);
 
                 if (window is not null && !TryWrite(writer, window.Pairs.Where(pair => !_knownWindowKeys.Contains(pair.Key, StringComparer.Ordinal))))
-                {
-                    return false;
-                }
-            }
-
-            if (settings.ShareTermsLineShown)
-            {
-                writer.BlankLine().Table(ShareSectionName).Number(ShareTermsLineShownKey, 1, "1 once keypaste share has printed its line linking the terms of use");
-
-                if (share is not null && !TryWrite(writer, share.Pairs.Where(pair => !string.Equals(pair.Key, ShareTermsLineShownKey, StringComparison.Ordinal))))
                 {
                     return false;
                 }
@@ -567,7 +539,7 @@ public sealed record AppSettings
                 writer.BlankLine().Table(AccountVaultSectionName).Text(AccountVaultPathKey, RecentVaults.Portable(vault), _accountVaultComment);
             }
 
-            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, window) && !ReferenceEquals(other, share) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !IsAccountVaultSection(other)))
+            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !IsAccountVaultSection(other)))
             {
                 writer.BlankLine().Table(table.Name);
 
@@ -641,7 +613,6 @@ public sealed record AppSettings
 
     private static bool IsWindowSection(TomlTable table) => string.Equals(table.Name, WindowSectionName, StringComparison.Ordinal);
 
-    private static bool IsShareSection(TomlTable table) => string.Equals(table.Name, ShareSectionName, StringComparison.Ordinal);
 
     private static bool IsLogSection(TomlTable table) => string.Equals(table.Name, LogSectionName, StringComparison.Ordinal);
 

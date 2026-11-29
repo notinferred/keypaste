@@ -63,7 +63,7 @@ Both solutions write into `artifacts/`.
 - Quick unlock: `Session/QuickUnlockCopies.cs`, with `Session/WindowsHello.cs` and `Session/TouchId.cs` as `MachineQuickUnlock.cs` picks them.
 - The search shortcut: `GlobalShortcuts/SearchShortcut.cs` keeps `app.toml`'s chord registered through `IGlobalShortcut`, which `PlatformShortcut.cs` picks: Carbon's hot keys, Windows's `RegisterHotKey` or X11's `XGrabKey`. A press runs `App.SearchAtPersonsAct`, as Search… in the tray and Dock does: a waiting prompt first, then quick search or, as `app.toml` chooses, Items' search. Quick search (`Views/QuickSearchWindow.axaml`, `ViewModels/QuickSearchViewModel.cs`) wraps an `EntriesViewModel` over every unlocked vault from `ShellViewModel.QuickSearch`, and copies through its panes' commands and the shell's `ClipboardCountdown`. With every vault locked it asks quick unlock first, else shows the unlock screen; any lock closes it.
 - A browser's Unlock… and New login… come through `SessionBrowsers.ShowAsync` to `App.ShowAsked`. Once the vault Unlock… named opens, or the new login, started from `Core/Browser/NewLoginPage.cs`, is saved or cancelled, `App.HandBackToBrowser` hides keypaste so the browser is in front.
-- Agents › Connect registers an AI tool through `Core/Clients/`. `App/CrashReporting.cs` sends crash reports only under the terms the person accepted (`App/Terms/`).
+- Agents › Connect registers an AI tool through `Core/Clients/`. `App/Terms/TermsGate.cs` asks for the terms of use the first time the person signs in, makes a share link on keypaste.com or turns crash reports on, and `App/CrashReporting.cs` sends crash reports only under the terms the person accepted.
 
 The [desktop guide](desktop.md) describes what the person sees.
 
@@ -113,7 +113,7 @@ The app's Run on macOS carries a launch pass in `KEYPASTE_LAUNCH`, which the own
 
 - `keypaste lock` and `keypaste doctor` attach to the owner as the bridge does. `doctor` (`Core/Health/`) opens no vault and writes nothing.
 - `keypaste` alone reports status and starts nothing (`Commands/StatusCommand.cs`).
-- `keypaste share` seals one field and uploads the ciphertext to api.keypaste.com's `/v1/share`, with the keypaste account's token, which `Core/Account/` keeps and which no other endpoint is sent. `keypaste account` signs in by an emailed link and polls `/v1/account/login/<id>/poll` for the token.
+- `keypaste share` seals one field and uploads the ciphertext to api.keypaste.com's `/v1/share`, with the keypaste account's token, which `Core/Account/` keeps and which no other endpoint is sent. `keypaste account` signs in by an emailed link and polls `/v1/account/login/<id>/poll` for the token. Both ask for the terms of use first unless `app.toml` records them agreed to (`Cli/OnlineTerms.cs`).
 
 ## Request paths
 
@@ -168,6 +168,7 @@ Paths are in `src/Keypaste.Core/`.
 | The keypaste account links on keypaste.com need: `account.json`, its client, signing in and the sign-ins waiting on their link (`PendingSignIns.cs`) | `Account/` |
 | Browser fill: manifests, pairings, login matching | `Browser/` |
 | Crash reports: scrubber, outbox, sender | `CrashReports/` |
+| The terms of use for keypaste's online services and their one agreement in `app.toml`, which the app and the CLI both ask for | `Terms/` |
 | Import | `Import/`, `Internal/KeePassInterop.Import.cs` |
 | Starting a program with an env set | `Launch/` |
 | Where a project runs (`projects.json`) | `Projects/` |

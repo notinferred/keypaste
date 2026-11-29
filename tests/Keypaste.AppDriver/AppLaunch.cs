@@ -5,7 +5,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Headless;
 using Avalonia.Threading;
-using CommunityToolkit.Mvvm.Input;
 using Keypaste.App;
 using Keypaste.App.Clipboard;
 using Keypaste.App.Notifications;
@@ -27,7 +26,7 @@ namespace Keypaste.AppDriver;
 /// <para>
 /// A start that runs the app prints <c>running as process &lt;pid&gt; on &lt;endpoint&gt;</c>, then
 /// <c>window shown</c> or <c>window hidden</c> for the main window as it is and each time that changes, and
-/// <c>screen first-launch</c>, <c>screen unlock</c> or <c>screen shell</c> for what the window holds and each time that
+/// <c>screen unlock</c> or <c>screen shell</c> for what the window holds and each time that
 /// changes; it quits as the app quits once standard input closes, printing <c>shut down with exit code &lt;n&gt;</c>.
 /// A start the running app took prints nothing.
 /// While the app is locked, the notice an agent's request raises prints <c>locked-notice shown</c> with its
@@ -35,7 +34,8 @@ namespace Keypaste.AppDriver;
 /// Unlock… once armed, by a click the display routes to the button.
 /// </para>
 /// <para>
-/// The line <c>continue</c> presses the first-launch screen's Agree;
+/// The line <c>reports on</c> turns crash reports on and agrees to the terms, as Settings' switch and its Agree do, printing
+/// <c>reports on</c>;
 /// <c>unlock &lt;vault&gt;</c> types <c>KEYPASTE_DRIVER_PASSWORD</c> on the unlock screen and presses Unlock;
 /// <c>copy &lt;title&gt;</c> copies that item's password from Items; <c>lock</c> locks; <c>crash &lt;text&gt;</c>
 /// throws on the UI thread an exception whose message and inner exception's message hold the text; and
@@ -131,11 +131,8 @@ internal static class AppLaunch
                     case ["notice", "open"]:
                         Act(() => PressOpenAsync(app));
                         break;
-                    case ["continue"]:
-                        Act(() => AgreeAsync(root, sendCrashReports: false));
-                        break;
-                    case ["continue", "send"]:
-                        Act(() => AgreeAsync(root, sendCrashReports: true));
+                    case ["reports", "on"]:
+                        Act(() => ReportsOnAsync(app));
                         break;
                     case ["unlock", var vault]:
                         Act(() => UnlockAsync(root, vault));
@@ -176,7 +173,6 @@ internal static class AppLaunch
     {
         Console.Out.WriteLine(root.Content switch
         {
-            FirstLaunchView => "screen first-launch",
             UnlockView => "screen unlock",
             ShellView => "screen shell",
             _ => "screen none",
@@ -236,15 +232,11 @@ internal static class AppLaunch
         PromptScreen.Click(notice, open);
     }
 
-    private static Task AgreeAsync(ContentControl root, bool sendCrashReports)
+    private static Task ReportsOnAsync(App.App app)
     {
-        if (root.Content is not FirstLaunchView { DataContext: FirstLaunchViewModel screen })
-        {
-            throw new DriverException("the first-launch screen is not on screen");
-        }
-
-        screen.SendCrashReports = sendCrashReports;
-        Press(screen.AgreeCommand, "continue");
+        var crashes = app.Crashes ?? throw new DriverException("the app composed no crash reports");
+        crashes.Agree(send: true);
+        Console.Out.WriteLine("reports on");
         return Task.CompletedTask;
     }
 
@@ -312,16 +304,6 @@ internal static class AppLaunch
 
             await Task.Delay(50).ConfigureAwait(true);
         }
-    }
-
-    private static void Press(RelayCommand command, string name)
-    {
-        if (!command.CanExecute(null))
-        {
-            throw new DriverException($"{name} is disabled");
-        }
-
-        command.Execute(null);
     }
 
     /// <summary>The app's clipboard, saying when a secret lands on it and when it is cleared, and never what it holds.</summary>

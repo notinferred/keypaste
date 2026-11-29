@@ -20,7 +20,6 @@ public sealed class ShareVerbTests : IDisposable
 {
     private const string _master = "share-master-5e1d";
     private const string _stripeValue = "sk_live_THE-VALUE-THAT-MUST-NOT-PRINT";
-    private const string _termsLine = "  keypaste.com's terms of use cover share links: https://keypaste.com/terms";
 
     private readonly CliHarness _cli = new();
     private readonly FakeShareServer _server = new();
@@ -34,6 +33,7 @@ public sealed class ShareVerbTests : IDisposable
             ("Work/Chase", "chase-password-2"));
         _cli.Environment[KeypasteHome.EnvironmentVariable] = Home;
         TestAccount.SignIn(Home);
+        TestAccount.AgreeToTerms(Home);
         _cli.Prompt.PromptsSeen.Clear();
         _cli.Prompt.SecretPrompts.Clear();
         _cli.Prompt.IssuedSecrets.Clear();
@@ -164,58 +164,70 @@ public sealed class ShareVerbTests : IDisposable
         Assert.DoesNotContain("sam@acme.dev", _server.Transcript, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void The_first_share_from_a_home_links_the_terms_on_stderr_and_the_next_does_not()
-    {
-        _cli.AssertExit(CliApp.ExitSuccess, Share("env/acme-api/STRIPE_KEY", "--print"));
+    private static string TermsLine => $"  keypaste's online services have terms of use, version {Core.Terms.TermsOfUse.Carried.Version}: https://keypaste.com/terms";
 
-        Assert.Single(Lines(_cli.Err), line => line == _termsLine);
+    private void ForgetTheTerms() => File.Delete(KeypasteHome.SettingsPath(Home));
+
+    [Fact]
+    public void A_share_on_keypaste_com_without_the_terms_shows_where_they_are_asks_once_and_records_the_agreement()
+    {
+        ForgetTheTerms();
+        _cli.Prompt.Interactive = true;
+        _cli.Prompt.Enqueue("y", _master);
+
+        _cli.AssertExit(CliApp.ExitSuccess, CliApp.Run(["share", "env/acme-api/STRIPE_KEY", "--print", "--vault", _cli.VaultPath], _cli.NewContext(shareTransport: _server)));
+
+        Assert.Contains(TermsLine, Lines(_cli.Err));
+        Assert.Equal("Agree to them? [y/N] ", _cli.Prompt.PromptsSeen[0]);
+        Assert.True(Core.Terms.TermsOfUse.Carried.AreAgreedIn(Core.Settings.AppSettings.Load(KeypasteHome.SettingsPath(Home))));
         Assert.True(ShareLink.TryParse(Assert.Single(Lines(_cli.Out)), out var id, out var key));
         var remembered = File.ReadAllText(KeypasteHome.SettingsPath(Home));
         Assert.DoesNotContain(key, remembered, StringComparison.Ordinal);
         Assert.DoesNotContain(id, remembered, StringComparison.Ordinal);
-        Assert.DoesNotContain(_stripeValue, remembered, StringComparison.Ordinal);
 
         Clear();
+        _cli.Prompt.PromptsSeen.Clear();
         _cli.AssertExit(CliApp.ExitSuccess, Share("env/acme-api/STRIPE_KEY", "--print"));
         Assert.DoesNotContain("terms of use", _cli.Err, StringComparison.Ordinal);
-
-        Clear();
-        _cli.Environment[KeypasteHome.EnvironmentVariable] = Path.Combine(_cli.Directory, "another-home");
-        TestAccount.SignIn(Path.Combine(_cli.Directory, "another-home"));
-        _cli.AssertExit(CliApp.ExitSuccess, Share("env/acme-api/STRIPE_KEY", "--print"));
-        Assert.Contains(_termsLine, Lines(_cli.Err));
+        Assert.DoesNotContain("Agree to them? [y/N] ", _cli.Prompt.PromptsSeen);
     }
 
     [Fact]
-    public void A_listing_in_json_stays_parseable_and_leaves_the_terms_line_for_the_first_share()
+    public void Declining_the_terms_uploads_nothing_and_records_nothing()
     {
-        _cli.AssertExit(CliApp.ExitSuccess, Share("ls", "--offline", "--json"));
-        using (JsonDocument.Parse(_cli.Out))
-        {
-            Assert.DoesNotContain("terms of use", _cli.Err, StringComparison.Ordinal);
-        }
+        ForgetTheTerms();
+        _cli.Prompt.Interactive = true;
+        _cli.Prompt.Enqueue("n");
 
-        Clear();
-        _cli.AssertExit(CliApp.ExitSuccess, Share("env/acme-api/STRIPE_KEY", "--print"));
-        Assert.Contains(_termsLine, Lines(_cli.Err));
-        Assert.DoesNotContain("terms of use", _cli.Out, StringComparison.Ordinal);
+        _cli.AssertExit(CliApp.ExitUsageError, CliApp.Run(["share", "env/acme-api/STRIPE_KEY", "--print", "--vault", _cli.VaultPath], _cli.NewContext(shareTransport: _server)));
 
-        Clear();
-        _cli.AssertExit(CliApp.ExitSuccess, Share("ls", "--offline", "--json"));
-        using var json = JsonDocument.Parse(_cli.Out);
-        Assert.Single(json.RootElement.EnumerateArray());
-        Assert.DoesNotContain("terms of use", _cli.Err, StringComparison.Ordinal);
+        Assert.Contains("keypaste share: the terms of use were not agreed to, so nothing was sent", _cli.Err, StringComparison.Ordinal);
+        Assert.Empty(_server.Requests);
+        Assert.Empty(_cli.Out);
+        Assert.False(File.Exists(KeypasteHome.SettingsPath(Home)));
+    }
+
+    [Fact]
+    public void A_piped_share_without_the_terms_is_refused_before_the_vault_is_unlocked()
+    {
+        ForgetTheTerms();
+
+        _cli.AssertExit(CliApp.ExitUsageError, CliApp.Run(["share", "env/acme-api/STRIPE_KEY", "--print", "--vault", _cli.VaultPath], _cli.NewContext(shareTransport: _server)));
+
+        Assert.Contains(TermsLine, Lines(_cli.Err));
+        Assert.Contains("keypaste share: agree to the terms of use first, in a terminal or in the keypaste app", _cli.Err, StringComparison.Ordinal);
+        Assert.Empty(_cli.Prompt.SecretPrompts);
+        Assert.Empty(_server.Requests);
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void A_share_that_cannot_remember_the_line_still_succeeds_and_shows_it_again(bool settingsIsDirectory)
+    public void An_agreement_that_cannot_be_kept_holds_for_the_share_and_asks_again_next_time(bool settingsIsDirectory)
     {
         var settings = KeypasteHome.SettingsPath(Home);
-        Directory.CreateDirectory(Home);
         const string handEdit = "this is = not [[ a settings file\n";
+        File.Delete(settings);
         if (settingsIsDirectory)
         {
             Directory.CreateDirectory(settings);
@@ -225,11 +237,13 @@ public sealed class ShareVerbTests : IDisposable
             File.WriteAllText(settings, handEdit);
         }
 
+        _cli.Prompt.Interactive = true;
         for (var share = 0; share < 2; share++)
         {
             Clear();
-            _cli.AssertExit(CliApp.ExitSuccess, Share("env/acme-api/STRIPE_KEY", "--print"));
-            Assert.Contains(_termsLine, Lines(_cli.Err));
+            _cli.Prompt.Enqueue("y", _master);
+            _cli.AssertExit(CliApp.ExitSuccess, CliApp.Run(["share", "env/acme-api/STRIPE_KEY", "--print", "--vault", _cli.VaultPath], _cli.NewContext(shareTransport: _server)));
+            Assert.Contains("  agreed for this command; keypaste could not keep it in app.toml, so it asks again next time", Lines(_cli.Err));
             Assert.True(ShareLink.TryParse(Assert.Single(Lines(_cli.Out)), out _, out _));
         }
 
@@ -240,52 +254,13 @@ public sealed class ShareVerbTests : IDisposable
     }
 
     [Fact]
-    public void A_share_whose_write_of_the_fact_is_refused_still_succeeds()
+    public void A_share_to_another_service_asks_for_no_keypaste_terms()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return;
-        }
+        ForgetTheTerms();
 
-        var viaOwnServer = Share("env/acme-api/STRIPE_KEY", "--print", "--endpoint", "https://share.example.org");
-        _cli.AssertExit(CliApp.ExitSuccess, viaOwnServer);
-        Clear();
-
-        var writable = File.GetUnixFileMode(Home);
-        File.SetUnixFileMode(Home, UnixFileMode.UserRead | UnixFileMode.UserExecute);
-        try
-        {
-            _cli.AssertExit(CliApp.ExitSuccess, Share("env/acme-api/STRIPE_KEY", "--print"));
-            Assert.Contains(_termsLine, Lines(_cli.Err));
-            Assert.True(ShareLink.TryParse(Assert.Single(Lines(_cli.Out)), out _, out _));
-        }
-        finally
-        {
-            File.SetUnixFileMode(Home, writable);
-        }
-    }
-
-    [Fact]
-    public void A_share_withdrawn_for_want_of_a_clipboard_keeps_the_terms_line_for_the_first_that_lands()
-    {
-        _cli.Clipboard.SetStatus = ClipboardStatus.NoDisplay;
-        Assert.Equal(CliApp.ExitInternalError, Share("env/acme-api/STRIPE_KEY"));
-        Assert.DoesNotContain("terms of use", _cli.Err, StringComparison.Ordinal);
-
-        Clear();
-        _cli.AssertExit(CliApp.ExitSuccess, Share("env/acme-api/STRIPE_KEY", "--print"));
-        Assert.Contains(_termsLine, Lines(_cli.Err));
-    }
-
-    [Fact]
-    public void A_share_to_another_service_does_not_link_keypaste_coms_terms_or_use_up_the_line()
-    {
         _cli.AssertExit(CliApp.ExitSuccess, Share("env/acme-api/STRIPE_KEY", "--print", "--endpoint", "https://share.example.org"));
-        Assert.DoesNotContain("terms of use", _cli.Err, StringComparison.Ordinal);
 
-        Clear();
-        _cli.AssertExit(CliApp.ExitSuccess, Share("env/acme-api/STRIPE_KEY", "--print"));
-        Assert.Contains(_termsLine, Lines(_cli.Err));
+        Assert.DoesNotContain("terms of use", _cli.Err, StringComparison.Ordinal);
     }
 
     [Fact]

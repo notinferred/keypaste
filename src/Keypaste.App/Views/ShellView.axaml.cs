@@ -37,7 +37,6 @@ internal sealed partial class ShellView : UserControl
         nav.ContainerPrepared += OnSidebarRowPrepared;
         nav.AddHandler(KeyDownEvent, OnSidebarKeyDown, RoutingStrategies.Tunnel);
         var rail = this.FindControl<ListBox>("RailNav")!;
-        rail.ContainerPrepared += OnRailPlacePrepared;
         rail.AddHandler(TappedEvent, OnRailPlaceTapped);
         nav.AddHandler(PointerPressedEvent, OnHeadingPressed, RoutingStrategies.Tunnel);
 
@@ -200,14 +199,6 @@ internal sealed partial class ShellView : UserControl
         e.Container.Classes.Set("heading", heading);
         e.Container.Classes.Set("vault", e.Container.DataContext is VaultRow);
         e.Container.Classes.Set("group", e.Container.DataContext is ProjectRow);
-    }
-
-    /// <summary>Access waits for later on the rail: dimmed, never chosen, its tooltip saying so.</summary>
-    private static void OnRailPlacePrepared(object? sender, ContainerPreparedEventArgs e)
-    {
-        var later = e.Container.DataContext is NavItem { IsLater: true };
-        e.Container.IsEnabled = !later;
-        e.Container.Classes.Set("later", later);
     }
 
     /// <summary>The list does not hear a press on its selected row, but the rail's Items still lists every item of the vault in view from a place or a project.</summary>

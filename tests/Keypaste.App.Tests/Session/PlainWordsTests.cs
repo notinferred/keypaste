@@ -8,7 +8,6 @@ using CommunityToolkit.Mvvm.Input;
 using Keypaste.App.Navigation;
 using Keypaste.App.Notifications;
 using Keypaste.App.Session;
-using Keypaste.App.Terms;
 using Keypaste.App.Tests.Rendering;
 using Keypaste.App.Tests.Views;
 using Keypaste.App.ViewModels;
@@ -16,6 +15,7 @@ using Keypaste.App.Views;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Internal;
+using Keypaste.Core.Terms;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;
 using Xunit;
@@ -173,8 +173,8 @@ public sealed partial class PlainWordsTests
     });
 
     /// <summary>
-    /// The screens a person meets before the shell: the first-launch screen
-    /// and the terms it links, the welcome with and without KeePassXC's databases, the lock screen with a YubiKey chosen, with
+    /// The screens a person meets before the shell: the terms of use as the first online service asks for them
+    /// and the terms they link, the welcome with and without KeePassXC's databases, the lock screen with a YubiKey chosen, with
     /// Windows Hello and Touch ID offered, and after an access change, the create form, each step of the KeePass database import dialog,
     /// and each of the export import dialog's.
     /// </summary>
@@ -184,8 +184,10 @@ public sealed partial class PlainWordsTests
         var said = new List<(string Where, string Text)>();
         var picker = new FakeVaultFilePicker();
 
-        var notice = Show(new FirstLaunchView { DataContext = new FirstLaunchViewModel(TermsOfUse.Carried, _ => { }) });
-        said.AddRange(Shown(notice, "the first-launch screen"));
+        var notice = new TermsAgreementWindow { DataContext = new TermsAgreementViewModel(TermsOfUse.Carried, Resources.Strings.AgreeingSendsYourSignInLink, () => { }) };
+        notice.Show();
+        RenderedShell.Drain();
+        said.AddRange(Shown(notice, "the terms of use asked for"));
         notice.Close();
 
         var terms = new TermsWindow { DataContext = TermsOfUse.Carried };

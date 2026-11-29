@@ -3,6 +3,7 @@ using Keypaste.App.Clipboard;
 using Keypaste.App.Globalization;
 using Keypaste.App.Resources;
 using Keypaste.App.Session;
+using Keypaste.App.Terms;
 using Keypaste.Core;
 using Keypaste.Core.Account;
 using Keypaste.Core.Sharing;
@@ -93,6 +94,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     private readonly ShareService _service;
     private readonly Action<string> _showToast;
     private readonly bool _misconfigured;
+    private readonly TermsGate? _terms;
     private Dictionary<string, EntryName> _entries = new(StringComparer.Ordinal);
     private EntryName? _item;
 
@@ -107,6 +109,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     /// <param name="what">The entry an item's Share… opened this for, fixed for the dialog; null for Settings' list of links.</param>
     /// <param name="cancel">What the dialog's Cancel does.</param>
     /// <param name="account">Signs this computer in to the keypaste account links on keypaste.com need; null where links go elsewhere.</param>
+    /// <param name="terms">Asks for the terms of use before a link on keypaste.com is made or signed in for; null asks nothing.</param>
     internal SharingViewModel(
         AppVaultSession session,
         ClipboardCountdown clipboard,
@@ -115,7 +118,8 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         string? unavailable = null,
         EntryName? what = null,
         Action? cancel = null,
-        AccountSignIn? account = null)
+        AccountSignIn? account = null,
+        TermsGate? terms = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(clipboard);
@@ -151,7 +155,8 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 
         if (account is not null)
         {
-            SignIn = new AccountSignInViewModel(account, session.Clock);
+            SignIn = new AccountSignInViewModel(account, session.Clock, terms);
+            _terms = terms;
             SignIn.SignedIn += (_, _) => NeedsAccount = false;
             SignIn.PropertyChanged += (_, e) =>
             {
@@ -429,6 +434,12 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         if (RequirePassphrase && !Passphrase.HasValue)
         {
             Error = "Type the passphrase the recipient will need, or turn the passphrase off.";
+            return;
+        }
+
+        // A link on keypaste.com is one of keypaste's online services; one made elsewhere is not keypaste's to ask terms for.
+        if (_terms is not null && !await _terms.AgreedFirstAsync(Strings.AgreeingMakesTheShareLink).ConfigureAwait(true))
+        {
             return;
         }
 

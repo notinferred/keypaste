@@ -41,9 +41,6 @@ internal sealed partial class NavItem : ObservableObject
     /// <summary>Whether the mark is a ring: this app is not answering agents for the vault.</summary>
     internal bool DotStopped => !DotLive && !DotDanger;
 
-    /// <summary>Whether the slot is kept for later: dimmed, never chosen, and named so in its tooltip.</summary>
-    internal bool IsLater => Destination.Kind == DestinationKind.Access;
-
     /// <summary>Whether the badge shows: Security's count of what needs review.</summary>
     internal bool HasBadge => Count.Length > 0;
 

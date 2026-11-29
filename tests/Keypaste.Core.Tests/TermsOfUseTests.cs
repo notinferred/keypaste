@@ -1,10 +1,11 @@
 using System.Globalization;
-using Keypaste.App.Terms;
+using Keypaste.Core.Settings;
+using Keypaste.Core.Terms;
 using Xunit;
 
-namespace Keypaste.App.Tests;
+namespace Keypaste.Core.Tests;
 
-/// <summary>The terms of use the first run shows are read from the one copy the app carries, dated, in headed paragraphs.</summary>
+/// <summary>The terms of use are read from the one copy keypaste carries, dated, in headed paragraphs, and agreed to by their date.</summary>
 public sealed class TermsOfUseTests
 {
     [Fact]
@@ -38,4 +39,18 @@ public sealed class TermsOfUseTests
     [InlineData("## One\nDraft version 2027-01-02\n## Two\nfirst\n")]
     public void Terms_in_another_form_are_refused(string text) =>
         Assert.Throws<FormatException>(() => TermsOfUse.Parse(text));
+
+    [Fact]
+    public void Only_an_agreement_to_this_date_counts_and_agreeing_keeps_every_other_setting()
+    {
+        var terms = TermsOfUse.Parse("Title\nVersion 2027-01-02\n## One\nfirst\n");
+        var earlier = AppSettings.Default with { TermsAgreed = "2026-01-01", SendCrashReports = false };
+
+        Assert.False(terms.AreAgreedIn(AppSettings.Default));
+        Assert.False(terms.AreAgreedIn(earlier));
+
+        var agreed = terms.AgreedIn(earlier);
+        Assert.True(terms.AreAgreedIn(agreed));
+        Assert.Equal(earlier with { TermsAgreed = "2027-01-02" }, agreed);
+    }
 }

@@ -8,7 +8,7 @@ namespace Keypaste.Processes.Tests;
 /// The desktop app's crash reports across real processes: tests/Keypaste.AppDriver runs keypaste-app's own start on a headless
 /// display, crash reports composed as that start composes them, and stands in on loopback for api.keypaste.com's /v1/crash.
 /// </summary>
-/// <remarks>The first-launch screen and what a UI-thread exception does inside the app are App.Tests' <c>CrashJourneyTests</c>.</remarks>
+/// <remarks>A first start, which asks for no terms, and what a UI-thread exception does inside the app are App.Tests' <c>CrashJourneyTests</c>.</remarks>
 public sealed class CrashReportTests
 {
     private const string _entry = "SENTINEL-ENTRY-2b7d90";
@@ -41,7 +41,6 @@ public sealed class CrashReportTests
 
         using var again = Launch(setup, home, endpoint.Url);
         again.WaitForOutput("^screen unlock");
-        Assert.DoesNotContain(again.Output, line => line == "screen first-launch");
         endpoint.Process.WaitForOutput("^received 1", within: _firstPass + RunningProcess.Wait);
         Assert.Equal(sent, File.ReadAllBytes(Path.Combine(endpoint.Folder, "1.json")));
         var head = File.ReadAllLines(Path.Combine(endpoint.Folder, "1.head"));
@@ -80,8 +79,8 @@ public sealed class CrashReportTests
         var home = setup.Home("held");
         using (var first = Launch(setup, home, silent.Url))
         {
-            Agree(first);
             first.WaitForOutput("^screen unlock");
+            ReportsOn(first);
             first.Send($"unlock {setup.Vault}");
             first.WaitForOutput("^screen shell");
             first.Send($"crash {_message}");
@@ -109,7 +108,7 @@ public sealed class CrashReportTests
     }
 
     [Fact]
-    public void Nothing_is_kept_before_Continue_an_older_date_asks_again_and_an_app_toml_that_does_not_read_is_left_as_it_is()
+    public void A_first_start_opens_on_unlock_keeping_nothing_an_older_date_waits_for_the_new_terms_and_an_app_toml_that_does_not_read_is_left_as_it_is()
     {
         using var setup = new Setup();
         using var endpoint = Endpoint.Start(setup, silent: false);
@@ -117,18 +116,18 @@ public sealed class CrashReportTests
         var passed = setup.Home("passed");
         using (var app = Launch(setup, passed, endpoint.Url))
         {
-            app.WaitForOutput("^screen first-launch");
-            Assert.False(File.Exists(Path.Combine(passed, "app.toml")), "the screen wrote app.toml before Continue");
-            Assert.False(Directory.Exists(Path.Combine(passed, "crash-reports")), "the app wrote an outbox before Continue");
+            app.WaitForOutput("^screen unlock");
+            Assert.False(File.Exists(Path.Combine(passed, "app.toml")), "a first start wrote app.toml before anything was asked");
+            Assert.False(Directory.Exists(Path.Combine(passed, "crash-reports")), "a first start wrote an outbox before reports were turned on");
             Quit(app);
         }
 
         using (var app = Launch(setup, passed, endpoint.Url))
         {
-            Agree(app);
             app.WaitForOutput("^screen unlock");
+            ReportsOn(app);
             AssertChose(passed, 1);
-            Assert.True(File.Exists(Path.Combine(passed, "crash-reports", "running")), "agreeing set no run marker");
+            Assert.True(File.Exists(Path.Combine(passed, "crash-reports", "running")), "turning reports on set no run marker");
             Quit(app);
         }
 
@@ -137,10 +136,9 @@ public sealed class CrashReportTests
         File.WriteAllText(Path.Combine(older, "app.toml"), "[[settings]]\nsend_crash_reports = 1\nterms = \"2020-01-01\"\n");
         using (var app = Launch(setup, older, endpoint.Url))
         {
-            app.WaitForOutput("^screen first-launch");
-            Assert.False(File.Exists(Path.Combine(older, "crash-reports", "running")), "the run marker was set before the new terms were agreed to");
-            app.Send("continue send");
             app.WaitForOutput("^screen unlock");
+            Assert.False(File.Exists(Path.Combine(older, "crash-reports", "running")), "the run marker was set before the new terms were agreed to");
+            ReportsOn(app);
             AssertChose(older, 1);
             Assert.DoesNotContain("terms = \"2020-01-01\"", File.ReadAllText(Path.Combine(older, "app.toml")), StringComparison.Ordinal);
             Quit(app);
@@ -153,7 +151,6 @@ public sealed class CrashReportTests
         using (var app = Launch(setup, broken, endpoint.Url))
         {
             app.WaitForOutput("^screen unlock");
-            Assert.DoesNotContain(app.Output, line => line == "screen first-launch");
             Quit(app);
         }
 
@@ -168,8 +165,8 @@ public sealed class CrashReportTests
         var home = setup.Home("killed");
         using (var app = Launch(setup, home, url: ""))
         {
-            Agree(app);
             app.WaitForOutput("^screen unlock");
+            ReportsOn(app);
             Assert.True(File.Exists(Path.Combine(home, "crash-reports", "running")), "a run sending reports set no run marker");
             app.Kill();
         }
@@ -216,13 +213,12 @@ public sealed class CrashReportTests
         }
 
         using var app = Launch(setup, home, url);
+        app.WaitForOutput("^screen unlock");
         if (switchedOn)
         {
-            Agree(app);
+            ReportsOn(app);
         }
 
-        app.WaitForOutput("^screen unlock");
-        Assert.False(!switchedOn && app.Output.Contains("screen first-launch"), "the first-launch screen showed over a kept send_crash_reports = 0");
         app.Send($"unlock {setup.Vault}");
         app.WaitForOutput("^screen shell");
         app.Send($"copy {_entry}");
@@ -245,10 +241,10 @@ public sealed class CrashReportTests
         return app;
     }
 
-    private static void Agree(RunningProcess app)
+    private static void ReportsOn(RunningProcess app)
     {
-        app.WaitForOutput("^screen first-launch");
-        app.Send("continue send");
+        app.Send("reports on");
+        app.WaitForOutput("^reports on");
     }
 
     private static void Quit(RunningProcess app)

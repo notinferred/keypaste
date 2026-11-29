@@ -1,6 +1,9 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.VisualTree;
 using Keypaste.App.Navigation;
+using Keypaste.App.Resources;
 using Keypaste.App.Tests.Rendering;
 using Keypaste.App.ViewModels;
 using Keypaste.App.Views;
@@ -109,6 +112,35 @@ public sealed class OneGeneratorTests
         Assert.True(shell.Named<Button>("CloseStandaloneGenerator").IsEffectivelyVisible);
         Assert.False(shell.Named<Button>("CloseGenerator").IsEffectivelyVisible);
     });
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(200)]
+    public Task The_length_and_word_count_show_their_largest_number_whole(int zoom) => HeadlessSession.On(() =>
+    {
+        InterfaceZoom.Set(zoom);
+        using var shell = new RenderedShell("keypaste-one-generator-digits-");
+        shell.Shell.OpenGeneratorCommand.Execute(null);
+        RenderedShell.Drain();
+        var generator = (GeneratorViewModel)shell.Window.GetVisualDescendants().OfType<GeneratorOptions>().Single().DataContext!;
+        generator.Length = GeneratorViewModel.MaximumLength;
+        RenderedShell.Drain();
+        AssertWhole(shell, Strings.Length);
+
+        generator.UseWords = true;
+        generator.WordCount = GeneratorViewModel.MaximumWords;
+        RenderedShell.Drain();
+        AssertWhole(shell, Strings.Words);
+    });
+
+    private static void AssertWhole(RenderedShell shell, string stepper)
+    {
+        shell.Frame();
+        var box = shell.Window.GetVisualDescendants().OfType<NumericUpDown>().Single(control => control.IsEffectivelyVisible && AutomationProperties.GetName(control) == stepper);
+        var text = box.GetVisualDescendants().OfType<TextPresenter>().Single();
+        var shown = box.GetVisualDescendants().OfType<ScrollContentPresenter>().Single();
+        Assert.True(text.TextLayout.Width <= shown.Bounds.Width + 0.5, $"{stepper} draws {text.TextLayout.Width:F1} of text in {shown.Bounds.Width:F1}");
+    }
 
     private static void AssertOneSheetOverTheWindow(RenderedShell shell)
     {
