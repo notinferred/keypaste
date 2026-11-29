@@ -1,3 +1,4 @@
+using System.Net;
 using Keypaste.Core.Account;
 using Xunit;
 
@@ -113,6 +114,53 @@ public sealed class AccountSignInTests : IDisposable
         _clock.Advance(AccountSignIn.PollInterval);
 
         Assert.Equal(SignInEnd.SignedIn, (await waiting).End);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.TooManyRequests, 60)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, 2)]
+    public async Task APollTurnedAwayForNow_IsAskedAgainWhenTheServiceSays(HttpStatusCode refusal, int seconds)
+    {
+        var (started, _) = await SignIn.StartAsync("new@acme.dev", CancellationToken.None);
+        _server.PollRefusals.Enqueue(refusal);
+        var waiting = SignIn.WaitAsync(started!, CancellationToken.None);
+        await Polled(2);
+
+        _server.Confirm(started!.Id);
+        _clock.Advance(TimeSpan.FromSeconds(seconds) - TimeSpan.FromMilliseconds(1));
+        Assert.Equal(2, _server.Requests.Count);
+        _clock.Advance(TimeSpan.FromMilliseconds(1));
+
+        Assert.Equal(SignInEnd.SignedIn, (await waiting).End);
+    }
+
+    /// <summary>A clock hours ahead of the service's still polls; only the service's 410 ends the wait.</summary>
+    [Fact]
+    public async Task AClockAheadOfTheServices_StillWaitsForTheLink()
+    {
+        _server.Now = _clock.GetUtcNow() - TimeSpan.FromHours(2);
+        var (started, _) = await SignIn.StartAsync("new@acme.dev", CancellationToken.None);
+        var waiting = SignIn.WaitAsync(started!, CancellationToken.None);
+        await Polled(2);
+
+        _server.Confirm(started!.Id);
+        _clock.Advance(AccountSignIn.PollInterval);
+
+        Assert.Equal(SignInEnd.SignedIn, (await waiting).End);
+    }
+
+    /// <summary>Signing out ends the token this computer had; a sign-in saved meanwhile is a newer one, and the sign-out still succeeded.</summary>
+    [Fact]
+    public async Task ASignOutRacedByANewerSignIn_Succeeds_AndKeepsTheNewer()
+    {
+        TestAccount.SignIn(Path.Combine(_directory, "home"));
+        var newer = new SignedInAccount(TestAccount.Id, TestAccount.Email, "kpa_ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA", TestAccount.IssuedAt);
+        _server.OnRequest = _ => Store.Save(newer);
+
+        var change = await SignIn.SignOutAsync(everywhere: false, CancellationToken.None);
+
+        Assert.True(change.Ok, change.Message);
+        Assert.Equal(newer, Store.Read());
     }
 
     [Fact]

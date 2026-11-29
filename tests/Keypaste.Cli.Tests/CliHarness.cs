@@ -106,7 +106,15 @@ internal sealed class CliHarness : IDisposable
         ExportReaders = ExportReaders,
         ShareTransport = shareTransport,
         HostRegistryRoot = HostRegistryRoot,
+        OnInterrupt = interrupted =>
+        {
+            Interrupt = interrupted;
+            return new CancellationTokenSource();
+        },
     };
+
+    /// <summary>Presses Ctrl+C for the verb that trapped it last, or null before one has.</summary>
+    internal Action? Interrupt { get; private set; }
 
     /// <summary>Creates a vault with one entry per supplied spec, via the CLI itself.</summary>
     /// <remarks>

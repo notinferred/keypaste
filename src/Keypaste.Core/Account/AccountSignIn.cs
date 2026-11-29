@@ -75,18 +75,21 @@ public sealed class AccountSignIn(AccountClient client, AccountStore store, Time
             return (null, "give the email address to sign in with, such as sam@example.com");
         }
 
-        var (started, _, message) = await _client.LoginAsync(address, ct).ConfigureAwait(false);
+        var (started, _, message) = await _client.LoginAsync(address, _clock.GetUtcNow(), ct).ConfigureAwait(false);
         return (started, message);
     }
 
     /// <summary>Polls until the link is confirmed, expires or <paramref name="ct"/> stops the wait, and keeps the token it brings.</summary>
     /// <remarks>
-    /// The service says when the link has expired; a poll that does not reach it is tried again until a minute past the
-    /// link's expiry, since a sign-in outlives a moment offline.
+    /// The service says when the link has expired, so this computer's clock ends the wait only after polls that did not get
+    /// an answer: one that does not reach the service, or that the service turns away for now and says when to ask again,
+    /// is tried again until a minute past the link's expiry, since a sign-in outlives a moment offline.
     /// </remarks>
     public async Task<SignInOutcome> WaitAsync(LoginStarted login, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(login);
+
+        var giveUp = login.ExpiresAt + _collectGrace;
 
         while (true)
         {
@@ -95,12 +98,7 @@ public sealed class AccountSignIn(AccountClient client, AccountStore store, Time
                 return new SignInOutcome(SignInEnd.Cancelled, null, string.Empty);
             }
 
-            if (_clock.GetUtcNow() >= login.ExpiresAt + _collectGrace)
-            {
-                return new SignInOutcome(SignInEnd.Expired, null, string.Empty);
-            }
-
-            (LoginPoll State, SignedInAccount? Account, ShareFailure Failure) poll;
+            LoginPollAnswer poll;
             try
             {
                 poll = await _client.PollAsync(login, _clock.GetUtcNow(), ct).ConfigureAwait(false);
@@ -127,13 +125,26 @@ public sealed class AccountSignIn(AccountClient client, AccountStore store, Time
                 case LoginPoll.Expired:
                     return new SignInOutcome(SignInEnd.Expired, null, string.Empty);
 
-                case LoginPoll.Failed when poll.Failure is not ShareFailure.Network:
+                case LoginPoll.Failed when poll.Failure is not (ShareFailure.Network or ShareFailure.RateLimited or ShareFailure.Unavailable):
                     return new SignInOutcome(SignInEnd.Failed, null, AccountClient.Describe(poll.Failure));
+            }
+
+            var wait = PollInterval;
+            if (poll.State == LoginPoll.Failed)
+            {
+                var left = giveUp - _clock.GetUtcNow();
+                if (left <= TimeSpan.Zero)
+                {
+                    return new SignInOutcome(SignInEnd.Expired, null, string.Empty);
+                }
+
+                wait = poll.RetryAfter is { } asked && asked > wait ? asked : wait;
+                wait = wait < left ? wait : left;
             }
 
             try
             {
-                await Task.Delay(PollInterval, _clock, ct).ConfigureAwait(false);
+                await Task.Delay(wait, _clock, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -202,8 +213,9 @@ public sealed class AccountSignIn(AccountClient client, AccountStore store, Time
         return Forgotten(account);
     }
 
+    /// <summary>Forgets the token the service ended; a sign-in made meanwhile holds another token and stays.</summary>
     private AccountChange Forgotten(SignedInAccount account) =>
-        _store.Forget(account.Token) || _store.Read() is null
+        _store.Forget(account.Token) || _store.Read()?.Token != account.Token
             ? new AccountChange(true, string.Empty)
             : new AccountChange(false, $"the service was told, but {_store.Path} could not be removed; delete it");
 }

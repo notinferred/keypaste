@@ -244,12 +244,28 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
         return request;
     }
 
+    /// <summary>What <see cref="ExchangeAsync"/> read of one answer.</summary>
+    /// <param name="Status">The status.</param>
+    /// <param name="Body">At most <see cref="MaximumResponseBytes"/> of the body, or none on a failure.</param>
+    /// <param name="Failure">Why the answer could not be read, or <see cref="ShareFailure.None"/>.</param>
+    /// <param name="Gone">Whether it is the share service's 404 for a share it no longer has.</param>
+    /// <param name="RetryAfter">How long the server asked to be left alone for, as <c>Retry-After</c> said in seconds, or null.</param>
+    /// <param name="ServerTime">The server's clock, as <c>Date</c> said it, or null.</param>
+    internal sealed record Answer(HttpStatusCode Status, byte[] Body, ShareFailure Failure, bool Gone, TimeSpan? RetryAfter, DateTimeOffset? ServerTime);
+
     /// <summary>
     /// Sends one request and reads at most <see cref="MaximumResponseBytes"/> of its answer within <paramref name="timeout"/>.
     /// A redirect, or a longer body, is <see cref="ShareFailure.Protocol"/>; a lost connection or the timeout is <see cref="ShareFailure.Network"/>.
     /// </summary>
     internal static async Task<(HttpStatusCode Status, byte[] Body, ShareFailure Failure, bool Gone)> SendAsync(
         HttpMessageHandler handler, HttpRequestMessage request, TimeSpan timeout, CancellationToken ct)
+    {
+        var answer = await ExchangeAsync(handler, request, timeout, ct).ConfigureAwait(false);
+        return (answer.Status, answer.Body, answer.Failure, answer.Gone);
+    }
+
+    /// <summary>As <see cref="SendAsync(HttpMessageHandler, HttpRequestMessage, TimeSpan, CancellationToken)"/>, with the headers that say when to ask again and what time the server has.</summary>
+    internal static async Task<Answer> ExchangeAsync(HttpMessageHandler handler, HttpRequestMessage request, TimeSpan timeout, CancellationToken ct)
     {
         using var client = new HttpClient(handler, disposeHandler: false) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
 
@@ -262,14 +278,17 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
         {
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
 
+            var retryAfter = response.Headers.RetryAfter?.Delta is { } delta && delta >= TimeSpan.Zero ? delta : (TimeSpan?)null;
+            var serverTime = response.Headers.Date;
+
             if ((int)response.StatusCode is >= 300 and < 400)
             {
-                return (response.StatusCode, [], ShareFailure.Protocol, false);
+                return new Answer(response.StatusCode, [], ShareFailure.Protocol, false, null, null);
             }
 
             if (response.Content.Headers.ContentLength > MaximumResponseBytes)
             {
-                return (response.StatusCode, [], ShareFailure.Protocol, false);
+                return new Answer(response.StatusCode, [], ShareFailure.Protocol, false, null, null);
             }
 
             var gone = response.StatusCode == HttpStatusCode.NotFound
@@ -288,14 +307,14 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
                 }
 
                 return read > MaximumResponseBytes
-                    ? (response.StatusCode, [], ShareFailure.Protocol, false)
-                    : (response.StatusCode, body[..read], ShareFailure.None, gone);
+                    ? new Answer(response.StatusCode, [], ShareFailure.Protocol, false, null, null)
+                    : new Answer(response.StatusCode, body[..read], ShareFailure.None, gone, retryAfter, serverTime);
             }
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException
                                        || (ex is OperationCanceledException && !ct.IsCancellationRequested))
         {
-            return (default, [], ShareFailure.Network, false);
+            return new Answer(default, [], ShareFailure.Network, false, null, null);
         }
     }
 

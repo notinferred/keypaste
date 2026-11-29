@@ -45,6 +45,7 @@ on:
       - 'tests/Keypaste.Core.Tests/HardwareKeys/SoftwareYubiKey.cs'
       - 'tests/Keypaste.Core.Tests/ManualClock.cs'
       - 'tests/Keypaste.Core.Tests/FakeShareServer.cs'
+      - 'tests/Keypaste.Core.Tests/TestAccount.cs'
       - 'tests/Keypaste.Core.Tests/FakeCrashServer.cs'
       - 'tests/Keypaste.Core.Tests/CheapKeyDerivation.cs'
       - 'tests/Keypaste.Core.Tests/ProjectVariables.cs'

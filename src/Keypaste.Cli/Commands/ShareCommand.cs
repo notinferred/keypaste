@@ -167,7 +167,8 @@ internal static class ShareCommand
                 .GetAwaiter().GetResult();
             if (!outcome.Ok)
             {
-                return Refuse(context, outcome.Message, CliApp.ExitInternalError);
+                // Needing an account is one answer however it was learned, here or before the vault was opened.
+                return Refuse(context, outcome.Message, outcome.Failure == ShareFailure.AccountRequired ? CliApp.ExitUsageError : CliApp.ExitInternalError);
             }
 
             if (print)

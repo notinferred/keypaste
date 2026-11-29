@@ -502,7 +502,7 @@ public sealed class ShareVerbTests : IDisposable
 
         var exit = Share("env/acme-api/STRIPE_KEY");
 
-        Assert.Equal(CliApp.ExitInternalError, exit);
+        Assert.Equal(CliApp.ExitUsageError, exit);
         Assert.Contains("keypaste share: sharing to keypaste.com needs a free keypaste account; run `keypaste account login`", _cli.Err, StringComparison.Ordinal);
         Assert.Empty(_server.Shares);
         Assert.Null(new AccountStore(Home).Read());

@@ -29,7 +29,7 @@ Both solutions write into `artifacts/`.
 
 - **The one-core rule.** Every rule lives once, in Core. The CLI, the desktop, the bridge and the relay adapt it and add none of their own.
 - **Only `Core/Internal/` touches KeePassLib.** Core references it under the `KeePass` extern alias, which only `Internal/` files declare ([law 6](../SECURITY.md#security-laws)).
-- **Banned symbols.** Each `src` project's `BannedSymbols.txt`, plus the shared `src/BannedSymbols.*.txt`, bans the network outside the share, account and crash clients, file writes in the front ends, and a vault in the bridge and the relay ([law 11](../SECURITY.md#security-laws)). An exception needs a `#pragma` that `BanExemptionsTests` lists.
+- **Banned symbols.** Each `src` project's `BannedSymbols.txt`, plus the shared `src/BannedSymbols.*.txt`, bans the network outside the share, account and crash clients, file writes in the front ends, and a vault or the keypaste account in the bridge and the relay ([law 11](../SECURITY.md#security-laws)). An exception needs a `#pragma` that `BanExemptionsTests` lists.
 - **Project references.** `Directory.Build.targets` holds which project may reference which, and that only the CLI links libsodium.
 - **Culture.** In Core, Infrastructure and the desktop, `.editorconfig` and Meziantou.Analyzer require every culture-sensitive call to say ordinal, invariant or current. `verify.sh backend` runs Core's tests under Turkish, German and Arabic.
 - **Source rule tests** (`*SourceRulesTests`, `DispatchOrderTests`) hold what the compiler cannot see, each saying why.

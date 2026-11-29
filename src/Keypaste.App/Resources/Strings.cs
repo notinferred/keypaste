@@ -447,6 +447,7 @@ public static class Strings
     public static string NoKeysYetAddTheFirstOneX0cbcf7 => Manager.GetString("NoKeysYetAddTheFirstOneX0cbcf7", CultureInfo.CurrentUICulture)!;
     public static string NoLinksYet => Manager.GetString("NoLinksYet", CultureInfo.CurrentUICulture)!;
     public static string NoNameSoItUsesTheDefaults => Manager.GetString("NoNameSoItUsesTheDefaults", CultureInfo.CurrentUICulture)!;
+    public static string NoNewLinkValue => Manager.GetString("NoNewLinkValue", CultureInfo.CurrentUICulture)!;
     public static string NoProjectYetCreateOneInEnvironments => Manager.GetString("NoProjectYetCreateOneInEnvironments", CultureInfo.CurrentUICulture)!;
     public static string NoProjectsYet => Manager.GetString("NoProjectsYet", CultureInfo.CurrentUICulture)!;
     public static string NoTokensYet => Manager.GetString("NoTokensYet", CultureInfo.CurrentUICulture)!;

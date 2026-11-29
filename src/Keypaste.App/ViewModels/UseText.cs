@@ -72,6 +72,9 @@ internal static class UseText
         return string.Format(CultureInfo.CurrentCulture, Strings.WaitingExpiresInValue, words);
     }
 
+    /// <summary>Why Send again sent no new link, and that the one before still works.</summary>
+    internal static string NoNewLink(string why) => string.Format(CultureInfo.CurrentCulture, Strings.NoNewLinkValue, why);
+
     internal static string SignedInAs(string email) => string.Format(CultureInfo.CurrentCulture, Strings.SignedInAsValue, email);
 
     /// <summary>The keypaste account, and the day this computer signed in to it, as Settings › Account says it.</summary>

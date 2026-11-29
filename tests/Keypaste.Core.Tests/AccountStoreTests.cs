@@ -112,6 +112,35 @@ public sealed class AccountStoreTests : IDisposable
         Assert.False(Store.Forget());
     }
 
+    /// <summary>Forgetting a refused token while a newer sign-in is saved never deletes the newer one.</summary>
+    [Fact]
+    public void ForgettingAnOldToken_NeverDeletesANewerSignInSavedAtTheSameTime()
+    {
+        var newer = new SignedInAccount(TestAccount.Id, TestAccount.Email, "kpa_ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA", TestAccount.IssuedAt);
+        TestAccount.SignIn(Home);
+        var store = new AccountStore(Home) { Deciding = () => Store.Save(newer) };
+
+        Assert.True(store.Forget(TestAccount.Token));
+
+        Assert.Equal(newer, Store.Read());
+        Assert.Empty(Directory.GetFiles(Home, "*.forgetting"));
+    }
+
+    [Fact]
+    public void ForgettingAnotherToken_PutsTheSignInBack_UnlessANewerOneTookItsPlace()
+    {
+        var newer = new SignedInAccount(TestAccount.Id, TestAccount.Email, "kpa_ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA", TestAccount.IssuedAt);
+        var signedIn = TestAccount.SignIn(Home);
+
+        Assert.False(Store.Forget(newer.Token));
+        Assert.Equal(signedIn, Store.Read());
+
+        var store = new AccountStore(Home) { Deciding = () => Store.Save(newer) };
+        Assert.False(store.Forget("kpa_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"));
+        Assert.Equal(newer, Store.Read());
+        Assert.Empty(Directory.GetFiles(Home, "*.forgetting"));
+    }
+
     [Fact]
     public void Forget_RemovesADamagedFile()
     {

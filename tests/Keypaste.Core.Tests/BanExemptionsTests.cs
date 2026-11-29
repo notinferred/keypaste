@@ -48,6 +48,23 @@ public sealed class BanExemptionsTests
     [Fact]
     public void Bans_are_switched_off_only_where_listed() => Assert.Equal(_exemptions, Exemptions(Sources()));
 
+    /// <summary>An agent reaches keypaste through the bridge, and a page through the relay, so neither may read the token that makes links as the person.</summary>
+    [Fact]
+    public void The_bridge_and_the_relay_cannot_reach_the_keypaste_account()
+    {
+        var root = VendoredWordList.RepoRoot();
+        var noVault = File.ReadAllLines(Path.Combine(root, "src", "BannedSymbols.NoVault.txt"));
+        var props = File.ReadAllText(Path.Combine(root, "src", "Directory.Build.props"));
+
+        Assert.Contains(noVault, line => line.StartsWith("T:Keypaste.Core.Account.AccountStore;", StringComparison.Ordinal));
+        Assert.Contains(noVault, line => line.StartsWith("T:Keypaste.Core.Account.AccountSignIn;", StringComparison.Ordinal));
+        foreach (var project in new[] { "Keypaste.Mcp", "Keypaste.Browser" })
+        {
+            Assert.Matches($@"'{project}'"">[^<]*\bNoVault\b", props);
+            Assert.DoesNotContain(Exemptions(Sources()).Keys, path => path.StartsWith($"src/{project}/", StringComparison.Ordinal));
+        }
+    }
+
     [Fact]
     public void Nothing_else_mentions_the_ban() => Assert.Empty(OtherMentions(Sources()));
 

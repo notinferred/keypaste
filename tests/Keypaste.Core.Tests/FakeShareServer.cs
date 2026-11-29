@@ -65,7 +65,10 @@ internal sealed class FakeShareServer : HttpMessageHandler
     /// <summary>Whether a mailed link is confirmed as soon as it is sent, as a person quick with their mail would.</summary>
     internal bool ConfirmAtOnce { get; set; }
 
-    /// <summary>The address every mailed sign-in went to, in order.</summary>
+    /// <summary>What the next polls answer before the sign-in is looked at: 429 as the rate limiter sends it, or 503 as a database the service cannot reach does.</summary>
+    internal Queue<HttpStatusCode> PollRefusals { get; } = new();
+
+    /// <summary>The address every mailed sign-in went to, in order, as typed.</summary>
     internal List<string> Mailed { get; } = [];
 
     /// <summary>Presses Confirm on the page a mailed link opens.</summary>
@@ -167,7 +170,7 @@ internal sealed class FakeShareServer : HttpMessageHandler
         {
             using var document = JsonDocument.Parse(body);
             var email = document.RootElement.TryGetProperty("email", out var given) && given.ValueKind == JsonValueKind.String
-                ? given.GetString()!.Trim().ToLowerInvariant()
+                ? given.GetString()!.Trim().Normalize(NormalizationForm.FormC)
                 : string.Empty;
             if (!AccountStore.IsEmail(email))
             {
@@ -181,14 +184,21 @@ internal sealed class FakeShareServer : HttpMessageHandler
             Logins[id] = new Login(email, poll, code, expires, ConfirmAtOnce);
             Mailed.Add(email);
 
-            return Json(HttpStatusCode.Accepted, string.Create(
+            var started = Json(HttpStatusCode.Accepted, string.Create(
                 CultureInfo.InvariantCulture,
                 $"{{\"id\":\"{id}\",\"poll\":\"{poll}\",\"code\":\"{code}\",\"expires_at\":\"{expires.UtcDateTime:yyyy-MM-dd'T'HH:mm:ss'Z'}\"}}"));
+            started.Headers.Date = Now;
+            return started;
         }
 
         if (path.StartsWith("/v1/account/login/", StringComparison.Ordinal) && path.EndsWith("/poll", StringComparison.Ordinal) && method == HttpMethod.Post)
         {
             var id = path["/v1/account/login/".Length..^"/poll".Length];
+            if (PollRefusals.TryDequeue(out var refusal))
+            {
+                return refusal == HttpStatusCode.TooManyRequests ? TooManyRequests() : Json(refusal, "{\"error\":\"accounts are not available\"}");
+            }
+
             using var document = JsonDocument.Parse(body);
             var poll = document.RootElement.TryGetProperty("poll", out var sent) && sent.ValueKind == JsonValueKind.String ? sent.GetString()! : string.Empty;
             if (poll.Length != 43)
@@ -207,7 +217,7 @@ internal sealed class FakeShareServer : HttpMessageHandler
             }
 
             Logins.Remove(id);
-            var made = Accounts.FirstOrDefault(pair => pair.Value.Email == login.Email).Key;
+            var made = Accounts.FirstOrDefault(pair => Canonical(pair.Value.Email) == Canonical(login.Email)).Key;
             if (made is null)
             {
                 made = Guid.NewGuid().ToString();
@@ -216,7 +226,7 @@ internal sealed class FakeShareServer : HttpMessageHandler
 
             var token = AccountStore.TokenPrefix + Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
             Tokens[token] = made;
-            return Json(HttpStatusCode.OK, $"{{\"token\":\"{token}\",\"account\":\"{made}\",\"email\":\"{login.Email}\"}}");
+            return Json(HttpStatusCode.OK, $"{{\"token\":\"{token}\",\"account\":\"{made}\",\"email\":\"{Accounts[made].Email}\"}}");
         }
 
         if (account is null)
@@ -264,6 +274,17 @@ internal sealed class FakeShareServer : HttpMessageHandler
 
         return NotFound();
     }
+
+    /// <summary>The service's rate limiter's answer, which asks to be left alone for a minute.</summary>
+    internal static HttpResponseMessage TooManyRequests()
+    {
+        var response = Json(HttpStatusCode.TooManyRequests, "{\"error\":\"too many requests\"}");
+        response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(60));
+        return response;
+    }
+
+    /// <summary>One account per address as the service counts it: the local part and domain lowercased; it also folds +tags and Gmail's dots, which no test needs.</summary>
+    private static string Canonical(string email) => email.ToLowerInvariant();
 
     /// <summary>The service's 401 for a missing, malformed, unknown or idle token.</summary>
     internal static HttpResponseMessage AccountRequiredAnswer()

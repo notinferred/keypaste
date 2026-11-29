@@ -259,6 +259,67 @@ public sealed class AccountJourneyTests : IDisposable
         window.Close();
     });
 
+    /// <summary>Send again that the service turns away keeps the link sent before, which still signs in.</summary>
+    [Fact]
+    public Task A_refused_Send_again_keeps_waiting_on_the_link_before() => HeadlessSession.On(async () =>
+    {
+        var (shell, window) = Open();
+        using var _ = shell;
+        OpenAccountSettings(shell);
+
+        TypeInto(window, "SignInEmail", "new@acme.dev");
+        Press(window, Named<Button>(window, "AccountSendSignInLink"));
+        await Until(() => Shows(window, "SignInWaiting"));
+        var first = _server.Logins.Keys.Single();
+
+        _server.Answer = request => request.RequestUri!.AbsolutePath == "/v1/account/login"
+            ? FakeShareServer.Json(System.Net.HttpStatusCode.TooManyRequests, "{\"error\":\"too many sign-in emails to this address\"}")
+            : null;
+        Press(window, Named<Button>(window, "AccountSendSignInAgain"));
+        await Until(() => Shows(window, "SignInError"));
+
+        Assert.Equal("No new link was sent: Too many sign-in emails were asked for; try again later. The link sent before still works.", Text(window, "SignInError"));
+        Assert.True(Shows(window, "SignInWaiting"));
+
+        _server.Answer = null;
+        _server.Confirm(first);
+        Poll();
+        await Until(() => Shows(window, "AccountSignedIn"));
+        Assert.Equal("new@acme.dev", Store.Read()!.Email);
+        window.Close();
+    });
+
+    /// <summary>Closing the sheet while its email is still being asked for starts no wait, so nothing signs in unseen.</summary>
+    [Fact]
+    public Task Closing_the_Share_sheet_while_a_send_is_in_flight_signs_nothing_in() => HeadlessSession.On(async () =>
+    {
+        _server.ConfirmAtOnce = true;
+        var (shell, window) = Open();
+        using var _ = shell;
+        shell.ShareCommand.Press(_example);
+        WindowInput.Drain();
+
+        TypeInto(window, "SignInEmail", "new@acme.dev");
+        var held = new TaskCompletionSource();
+        _server.Held = held.Task;
+        var signIn = shell.Share!.SignIn!;
+        Press(window, Named<Button>(window, "SendSignInLink"));
+        Assert.True(signIn.IsSending);
+        Press(window, Named<Button>(window, "CancelSignIn"));
+        Assert.False(shell.HasShare);
+
+        _server.Held = null;
+        held.SetResult();
+        await Until(() => !signIn.IsSending);
+        await signIn.Waiting;
+        Poll();
+        WindowInput.Drain();
+
+        Assert.Single(_server.Requests);
+        Assert.Null(Store.Read());
+        window.Close();
+    });
+
     [Fact]
     public Task Closing_the_Share_sheet_while_waiting_stops_the_sign_in() => HeadlessSession.On(async () =>
     {

@@ -126,6 +126,54 @@ public sealed class AccountViewModelTests : IDisposable
         Assert.Equal("Signed in as new@acme.dev.", screen.Message);
     }
 
+    /// <summary>Leaving Settings while the email is still being asked for starts no wait, so nothing signs in unseen.</summary>
+    [Fact]
+    public async Task LeavingWhileASendIsInFlight_StartsNoWait()
+    {
+        _server.ConfirmAtOnce = true;
+        var held = new TaskCompletionSource();
+        _server.Held = held.Task;
+        var screen = Screen();
+        screen.SignIn.Email = "new@acme.dev";
+
+        var sending = screen.SignIn.SendCommand.ExecuteAsync(null);
+        Assert.True(screen.SignIn.IsSending);
+        Assert.False(screen.SignIn.SendCommand.CanExecute(null));
+        Assert.False(screen.SignIn.SendAgainCommand.CanExecute(null));
+        screen.Dispose();
+        _server.Held = null;
+        held.SetResult();
+        await sending;
+        await screen.SignIn.Waiting;
+
+        Assert.Single(_server.Requests);
+        Assert.Null(Store.Read());
+    }
+
+    /// <summary>Cancel pressed while Send again is being asked for stops the wait, and the new link starts none.</summary>
+    [Fact]
+    public async Task CancelDuringSendAgain_StartsNoWait()
+    {
+        using var screen = Screen();
+        screen.SignIn.Email = "new@acme.dev";
+        await screen.SignIn.SendCommand.ExecuteAsync(null);
+        Assert.True(screen.SignIn.IsWaiting);
+
+        var held = new TaskCompletionSource();
+        _server.Held = held.Task;
+        var again = screen.SignIn.SendAgainCommand.ExecuteAsync(null);
+        screen.SignIn.StopCommand.Execute(null);
+        _server.Held = null;
+        held.SetResult();
+        await again;
+        await screen.SignIn.Waiting;
+
+        Assert.False(screen.SignIn.IsWaiting);
+        Assert.True(screen.SignIn.IsAsking);
+        Assert.Equal(2, _server.Mailed.Count);
+        Assert.Null(Store.Read());
+    }
+
     [Fact]
     public async Task AnAddressThatIsNotOne_IsSaidUnderTheField()
     {

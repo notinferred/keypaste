@@ -37,6 +37,11 @@ public sealed class AccountStore(string home)
 
     private const int _tokenBytes = 32;
 
+    private const int _attempts = 5;
+
+    /// <summary>Runs once <see cref="Forget"/> has decided and before it removes anything, so a test can save a sign-in in that moment.</summary>
+    internal Action? Deciding { get; init; }
+
     /// <summary>The file.</summary>
     public string Path { get; } = KeypasteHome.AccountPath(home ?? throw new ArgumentNullException(nameof(home)));
 
@@ -74,19 +79,21 @@ public sealed class AccountStore(string home)
     }
 
     /// <summary>The sign-in, or null when there is none or the file does not read as one.</summary>
-    public SignedInAccount? Read()
+    public SignedInAccount? Read() => ReadFrom(Path);
+
+    private static SignedInAccount? ReadFrom(string path)
     {
         byte[] bytes;
 
         try
         {
-            var info = new FileInfo(Path);
+            var info = new FileInfo(path);
             if (!info.Exists || info.Length > MaximumBytes)
             {
                 return null;
             }
 
-            bytes = File.ReadAllBytes(Path);
+            bytes = File.ReadAllBytes(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -139,27 +146,71 @@ public sealed class AccountStore(string home)
         }
 
         HomeFiles.CreateOwnerOnlyFolder(System.IO.Path.GetDirectoryName(Path)!);
-        HomeFiles.Replace(Path, buffer.ToArray());
+        var contents = buffer.ToArray();
+        Retrying(() => HomeFiles.Replace(Path, contents));
     }
 
     /// <summary>Signs this computer out, or only if the sign-in still holds <paramref name="token"/>, so a newer sign-in survives an older one's refusal.</summary>
+    /// <remarks>
+    /// The file is moved aside before it is read, so a sign-in saved meanwhile lands beside it rather than being deleted
+    /// unread; one that is not the token's goes back unless a newer sign-in took its place, which wins.
+    /// </remarks>
     /// <param name="token">The token that was refused, or null to sign out whatever is there.</param>
-    /// <returns>Whether the file was removed.</returns>
+    /// <returns>Whether a sign-in was removed.</returns>
     public bool Forget(string? token = null)
     {
-        if (!File.Exists(Path) || (token is not null && !string.Equals(Read()?.Token, token, StringComparison.Ordinal)))
-        {
-            return false;
-        }
+        var aside = Path + "." + Guid.NewGuid().ToString("N") + ".forgetting";
 
         try
         {
-            HomeFiles.Delete(Path);
-            return true;
+            if (!File.Exists(Path))
+            {
+                return false;
+            }
+
+            Retrying(() => HomeFiles.MoveWithoutReplacing(Path, aside));
+
+            var ours = token is null || string.Equals(ReadFrom(aside)?.Token, token, StringComparison.Ordinal);
+            Deciding?.Invoke();
+
+            if (ours)
+            {
+                Retrying(() => HomeFiles.Delete(aside));
+                return true;
+            }
+
+            try
+            {
+                Retrying(() => HomeFiles.MoveWithoutReplacing(aside, Path));
+            }
+            catch (IOException) when (File.Exists(Path))
+            {
+                HomeFiles.Delete(aside);
+            }
+
+            return false;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return false;
+        }
+    }
+
+    /// <summary>Runs a file change, trying again a few times while another program, such as Windows' indexer or an antivirus, holds the file open.</summary>
+    /// <remarks>A token arrives once, so a sign-in lost to a moment's sharing violation could only be had again by a new email.</remarks>
+    private static void Retrying(Action change)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                change();
+                return;
+            }
+            catch (IOException ex) when (attempt < _attempts && ex is not (FileNotFoundException or DirectoryNotFoundException) && OperatingSystem.IsWindows())
+            {
+                Thread.Sleep(TimeSpan.FromMilliseconds(50 * attempt));
+            }
         }
     }
 

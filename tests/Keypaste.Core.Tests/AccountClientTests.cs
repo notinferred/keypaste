@@ -106,7 +106,7 @@ public sealed class AccountClientTests : IDisposable
     [Fact]
     public async Task EveryRoute_GoesToTheDefaultEndpoint()
     {
-        var (started, _, _) = await Client.LoginAsync("sam@acme.dev", CancellationToken.None);
+        var (started, _, _) = await Client.LoginAsync("sam@acme.dev", _now, CancellationToken.None);
         await Client.PollAsync(started!, _now, CancellationToken.None);
         await Client.ReadAsync(TestAccount.Token, CancellationToken.None);
         await Client.SignOutAsync(TestAccount.Token, everywhere: false, CancellationToken.None);
@@ -119,7 +119,7 @@ public sealed class AccountClientTests : IDisposable
     [Fact]
     public async Task Login_PostsTheAddress_AndReadsTheCodeAndPollSecret()
     {
-        var (started, failure, _) = await Client.LoginAsync("sam@acme.dev", CancellationToken.None);
+        var (started, failure, _) = await Client.LoginAsync("sam@acme.dev", _now, CancellationToken.None);
 
         Assert.Equal(ShareFailure.None, failure);
         var login = _server.Logins[started!.Id];
@@ -138,12 +138,12 @@ public sealed class AccountClientTests : IDisposable
     [Fact]
     public async Task Poll_Waits_ThenTakesTheTokenOnce_ThenFindsItGone()
     {
-        var (started, _, _) = await Client.LoginAsync("new@acme.dev", CancellationToken.None);
+        var (started, _, _) = await Client.LoginAsync("new@acme.dev", _now, CancellationToken.None);
 
         Assert.Equal(LoginPoll.Waiting, (await Client.PollAsync(started!, _now, CancellationToken.None)).State);
 
         _server.Confirm(started!.Id);
-        var (state, account, _) = await Client.PollAsync(started, _now, CancellationToken.None);
+        var (state, account, _, _) = await Client.PollAsync(started, _now, CancellationToken.None);
         Assert.Equal(LoginPoll.SignedIn, state);
         Assert.Equal("new@acme.dev", account!.Email);
         Assert.True(AccountStore.IsToken(account.Token));
@@ -162,7 +162,7 @@ public sealed class AccountClientTests : IDisposable
     public async Task ALoginIdThatIsNotOneTheServerMakes_IsNeverPolled()
     {
         _server.Answer = _ => FakeShareServer.Json(HttpStatusCode.Accepted, "{\"id\":\"../../share\",\"poll\":\"p\",\"code\":\"1234\",\"expires_at\":\"2026-09-24T14:55:00Z\"}");
-        var (started, failure, _) = await Client.LoginAsync("sam@acme.dev", CancellationToken.None);
+        var (started, failure, _) = await Client.LoginAsync("sam@acme.dev", _now, CancellationToken.None);
         Assert.Null(started);
         Assert.Equal(ShareFailure.Protocol, failure);
 
@@ -174,12 +174,12 @@ public sealed class AccountClientTests : IDisposable
     [Fact]
     public async Task ATokenThatIsNotOneTheServerMakes_SignsNothingIn()
     {
-        var (started, _, _) = await Client.LoginAsync("sam@acme.dev", CancellationToken.None);
+        var (started, _, _) = await Client.LoginAsync("sam@acme.dev", _now, CancellationToken.None);
         _server.Answer = request => request.RequestUri!.AbsolutePath.EndsWith("/poll", StringComparison.Ordinal)
             ? FakeShareServer.Json(HttpStatusCode.OK, $"{{\"token\":\"not-a-token\",\"account\":\"{TestAccount.Id}\",\"email\":\"sam@acme.dev\"}}")
             : null;
 
-        var (state, account, failure) = await Client.PollAsync(started!, _now, CancellationToken.None);
+        var (state, account, failure, _) = await Client.PollAsync(started!, _now, CancellationToken.None);
 
         Assert.Equal(LoginPoll.Failed, state);
         Assert.Null(account);
@@ -191,7 +191,7 @@ public sealed class AccountClientTests : IDisposable
     {
         _server.Answer = _ => Redirect();
 
-        Assert.Equal(ShareFailure.Protocol, (await Client.LoginAsync("sam@acme.dev", CancellationToken.None)).Failure);
+        Assert.Equal(ShareFailure.Protocol, (await Client.LoginAsync("sam@acme.dev", _now, CancellationToken.None)).Failure);
         Assert.Equal(LoginPoll.Failed, (await Client.PollAsync(new LoginStarted("abc", "def", "1234", _now.AddMinutes(1)), _now, CancellationToken.None)).State);
         Assert.Equal(ShareFailure.Protocol, (await Client.ReadAsync(TestAccount.Token, CancellationToken.None)).Failure);
         Assert.Equal(ShareFailure.Protocol, await Client.SignOutAsync(TestAccount.Token, everywhere: true, CancellationToken.None));
@@ -257,11 +257,75 @@ public sealed class AccountClientTests : IDisposable
     {
         _server.Answer = _ => FakeShareServer.Json(status, "{\"error\":\"that is not an address\"}");
 
-        var (started, failure, message) = await Client.LoginAsync("sam@acme.dev", CancellationToken.None);
+        var (started, failure, message) = await Client.LoginAsync("sam@acme.dev", _now, CancellationToken.None);
 
         Assert.Null(started);
         Assert.Equal(expected, failure);
-        Assert.Equal(status == HttpStatusCode.BadRequest ? "api.keypaste.com refused the request: that is not an address" : AccountClient.Describe(expected), message);
+        Assert.Equal(
+            status switch
+            {
+                HttpStatusCode.BadRequest => "api.keypaste.com refused the request: that is not an address",
+                HttpStatusCode.TooManyRequests => AccountClient.TooManySignInEmails,
+                _ => AccountClient.Describe(expected),
+            },
+            message);
+    }
+
+    /// <summary>A computer whose clock is hours off still gets the link's whole lifetime, counted from the service's own clock.</summary>
+    [Fact]
+    public async Task ALinksExpiry_IsCountedOnThisComputersClock()
+    {
+        _server.Now = _now - TimeSpan.FromHours(2);
+
+        var (started, _, _) = await Client.LoginAsync("sam@acme.dev", _now, CancellationToken.None);
+
+        Assert.Equal(_now.AddMinutes(15), started!.ExpiresAt);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.TooManyRequests, ShareFailure.RateLimited, 60)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, ShareFailure.Unavailable, null)]
+    public async Task APollTurnedAwayForNow_SaysWhyAndWhenToAskAgain(HttpStatusCode status, ShareFailure expected, int? seconds)
+    {
+        var (started, _, _) = await Client.LoginAsync("sam@acme.dev", _now, CancellationToken.None);
+        _server.PollRefusals.Enqueue(status);
+
+        var poll = await Client.PollAsync(started!, _now, CancellationToken.None);
+
+        Assert.Equal(LoginPoll.Failed, poll.State);
+        Assert.Equal(expected, poll.Failure);
+        Assert.Equal(seconds is { } after ? TimeSpan.FromSeconds(after) : null, poll.RetryAfter);
+    }
+
+    [Fact]
+    public void TooManyRequestsAnywhereButSigningIn_SaysSoWithoutNamingEmails()
+    {
+        Assert.Equal("api.keypaste.com has had too many requests from this address; try again in a minute", AccountClient.Describe(ShareFailure.RateLimited));
+        Assert.DoesNotContain("email", AccountClient.Describe(ShareFailure.RateLimited), StringComparison.Ordinal);
+    }
+
+    /// <summary>The service keeps the address as it was first typed, and counts one account however it is cased.</summary>
+    [Fact]
+    public async Task TheAddress_KeepsTheCaseItWasFirstTypedIn()
+    {
+        _server.ConfirmAtOnce = true;
+
+        var (first, _, _) = await Client.LoginAsync("New@Acme.Dev", _now, CancellationToken.None);
+        var (_, signedIn, _, _) = await Client.PollAsync(first!, _now, CancellationToken.None);
+        var (again, _, _) = await Client.LoginAsync("new@acme.dev", _now, CancellationToken.None);
+        var (_, second, _, _) = await Client.PollAsync(again!, _now, CancellationToken.None);
+
+        Assert.Equal("New@Acme.Dev", signedIn!.Email);
+        Assert.Equal("New@Acme.Dev", second!.Email);
+        Assert.Equal(signedIn.AccountId, second.AccountId);
+    }
+
+    [Fact]
+    public void TheTransport_KeepsTheSystemsProxy()
+    {
+        using var transport = ShareClient.CreateTransport();
+
+        Assert.True(Assert.IsType<SocketsHttpHandler>(transport).UseProxy);
     }
 
     [Fact]
@@ -269,7 +333,7 @@ public sealed class AccountClientTests : IDisposable
     {
         _server.Unreachable = true;
 
-        Assert.Equal(ShareFailure.Network, (await Client.LoginAsync("sam@acme.dev", CancellationToken.None)).Failure);
+        Assert.Equal(ShareFailure.Network, (await Client.LoginAsync("sam@acme.dev", _now, CancellationToken.None)).Failure);
         Assert.Equal("api.keypaste.com could not be reached", AccountClient.Describe(ShareFailure.Network));
     }
 }

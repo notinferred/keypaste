@@ -59,7 +59,13 @@ internal static class AccountCommand
         context.Stderr.WriteLine($"  open the link we sent to {Shown(email.Trim())} and check it shows {style.Paint(context.Stderr, Tone.Accent, started.Code)}");
         context.Stderr.WriteLine(style.Paint(context.Stderr, Tone.Muted, string.Create(CultureInfo.InvariantCulture, $"  waiting… (expires in {minutes} minute{(minutes == 1 ? string.Empty : "s")})")));
 
-        var outcome = signIn.WaitAsync(started, CancellationToken.None).GetAwaiter().GetResult();
+        using var stop = new CancellationTokenSource();
+        SignInOutcome outcome;
+        using (context.OnInterrupt(stop.Cancel))
+        {
+            outcome = signIn.WaitAsync(started, stop.Token).GetAwaiter().GetResult();
+        }
+
         return outcome.End switch
         {
             SignInEnd.SignedIn => Done(context, $"signed in as {Shown(outcome.Account!.Email)}"),

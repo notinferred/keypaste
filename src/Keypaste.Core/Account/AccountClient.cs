@@ -11,7 +11,7 @@ namespace Keypaste.Core.Account;
 /// <param name="Id">The sign-in's id, which the poll's path names.</param>
 /// <param name="Poll">The secret only this computer holds, which proves the poll is its own.</param>
 /// <param name="Code">The 4 digits the emailed page shows, which the person checks against this computer's.</param>
-/// <param name="ExpiresAt">When the link stops working.</param>
+/// <param name="ExpiresAt">When the link stops working, on this computer's clock: the lifetime the service gave, counted from when its answer arrived.</param>
 public sealed record LoginStarted(string Id, string Poll, string Code, DateTimeOffset ExpiresAt)
 {
     /// <inheritdoc/>
@@ -33,6 +33,13 @@ public enum LoginPoll
     /// <summary>The service could not be asked, or answered something else.</summary>
     Failed = 3,
 }
+
+/// <summary>What one poll found.</summary>
+/// <param name="State">Waiting, signed in, expired or failed.</param>
+/// <param name="Account">The account, when signed in.</param>
+/// <param name="Failure">Why it failed, or <see cref="ShareFailure.None"/>.</param>
+/// <param name="RetryAfter">How long the service asked to be left alone for, or null.</param>
+public sealed record LoginPollAnswer(LoginPoll State, SignedInAccount? Account, ShareFailure Failure, TimeSpan? RetryAfter = null);
 
 /// <summary>What the service holds about the signed-in account.</summary>
 /// <param name="Email">The address it signs in with.</param>
@@ -58,13 +65,20 @@ public sealed partial class AccountClient(HttpMessageHandler handler)
     /// <summary>How long one exchange may take, from sending the request to reading the last body byte.</summary>
     internal TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(15);
 
+    /// <summary>What a refused login says when the service has sent this address, or this computer, all the sign-in emails it may for now.</summary>
+    public const string TooManySignInEmails = "too many sign-in emails were asked for; try again later";
+
     /// <summary>Asks the service to mail a sign-in link to <paramref name="email"/>.</summary>
-    public async Task<(LoginStarted? Started, ShareFailure Failure, string Message)> LoginAsync(string email, CancellationToken ct)
+    /// <param name="email">The address.</param>
+    /// <param name="now">This computer's time, which the link's expiry is counted on, so a clock set wrong does not end the wait early.</param>
+    /// <param name="ct">Cancels the request.</param>
+    public async Task<(LoginStarted? Started, ShareFailure Failure, string Message)> LoginAsync(string email, DateTimeOffset now, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(email);
 
         using var request = Json(HttpMethod.Post, "/v1/account/login", json => json.WriteString("email", email));
-        var (status, body, failure, _) = await SendAsync(request, ct).ConfigureAwait(false);
+        var answer = await ExchangeAsync(request, ct).ConfigureAwait(false);
+        var (status, body, failure) = (answer.Status, answer.Body, answer.Failure);
 
         if (failure != ShareFailure.None)
         {
@@ -74,7 +88,12 @@ public sealed partial class AccountClient(HttpMessageHandler handler)
         if (status != HttpStatusCode.Accepted)
         {
             var mapped = Map(status);
-            return (null, mapped, mapped == ShareFailure.Refused ? Refusal(body) : Describe(mapped));
+            return (null, mapped, mapped switch
+            {
+                ShareFailure.Refused => Refusal(body),
+                ShareFailure.RateLimited => TooManySignInEmails,
+                _ => Describe(mapped),
+            });
         }
 
         if (!ShareClient.TryRead(body, out var root)
@@ -86,37 +105,39 @@ public sealed partial class AccountClient(HttpMessageHandler handler)
             return (null, ShareFailure.Protocol, Describe(ShareFailure.Protocol));
         }
 
-        return (new LoginStarted(id, poll, code, expires), ShareFailure.None, string.Empty);
+        var expiresHere = answer.ServerTime is { } serverTime ? now + (expires - serverTime) : expires;
+        return (new LoginStarted(id, poll, code, expiresHere), ShareFailure.None, string.Empty);
     }
 
     /// <summary>Asks once whether the link was confirmed; the service hands the token over on the first poll after it is, and never again.</summary>
     /// <param name="login">The sign-in <see cref="LoginAsync"/> started.</param>
     /// <param name="now">When this computer is signed in, should it be.</param>
     /// <param name="ct">Cancels the request.</param>
-    public async Task<(LoginPoll State, SignedInAccount? Account, ShareFailure Failure)> PollAsync(LoginStarted login, DateTimeOffset now, CancellationToken ct)
+    public async Task<LoginPollAnswer> PollAsync(LoginStarted login, DateTimeOffset now, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(login);
 
         if (!IsId(login.Id))
         {
-            return (LoginPoll.Failed, null, ShareFailure.Refused);
+            return new LoginPollAnswer(LoginPoll.Failed, null, ShareFailure.Refused);
         }
 
         using var request = Json(HttpMethod.Post, $"/v1/account/login/{login.Id}/poll", json => json.WriteString("poll", login.Poll));
-        var (status, body, failure, _) = await SendAsync(request, ct).ConfigureAwait(false);
+        var answer = await ExchangeAsync(request, ct).ConfigureAwait(false);
+        var (status, body, failure) = (answer.Status, answer.Body, answer.Failure);
 
         if (failure != ShareFailure.None)
         {
-            return (LoginPoll.Failed, null, failure);
+            return new LoginPollAnswer(LoginPoll.Failed, null, failure);
         }
 
         switch (status)
         {
             case HttpStatusCode.Accepted:
-                return (LoginPoll.Waiting, null, ShareFailure.None);
+                return new LoginPollAnswer(LoginPoll.Waiting, null, ShareFailure.None);
 
             case HttpStatusCode.Gone:
-                return (LoginPoll.Expired, null, ShareFailure.None);
+                return new LoginPollAnswer(LoginPoll.Expired, null, ShareFailure.None);
 
             case HttpStatusCode.OK:
                 if (!ShareClient.TryRead(body, out var root)
@@ -124,13 +145,13 @@ public sealed partial class AccountClient(HttpMessageHandler handler)
                     || !ShareClient.TryString(root, "account", out var account) || !Guid.TryParse(account, out _)
                     || !ShareClient.TryString(root, "email", out var email) || !AccountStore.IsEmail(email))
                 {
-                    return (LoginPoll.Failed, null, ShareFailure.Protocol);
+                    return new LoginPollAnswer(LoginPoll.Failed, null, ShareFailure.Protocol);
                 }
 
-                return (LoginPoll.SignedIn, new SignedInAccount(account, email, token, now), ShareFailure.None);
+                return new LoginPollAnswer(LoginPoll.SignedIn, new SignedInAccount(account, email, token, now), ShareFailure.None);
 
             default:
-                return (LoginPoll.Failed, null, Map(status));
+                return new LoginPollAnswer(LoginPoll.Failed, null, Map(status), answer.RetryAfter);
         }
     }
 
@@ -194,7 +215,7 @@ public sealed partial class AccountClient(HttpMessageHandler handler)
         ShareFailure.None => string.Empty,
         ShareFailure.Unavailable => $"{Endpoint.Host} is not taking sign-ins right now",
         ShareFailure.Refused => $"{Endpoint.Host} refused the request",
-        ShareFailure.RateLimited => "too many sign-in emails were asked for; try again later",
+        ShareFailure.RateLimited => $"{Endpoint.Host} has had too many requests from this address; try again in a minute",
         ShareFailure.Network => $"{Endpoint.Host} could not be reached",
         ShareFailure.AccountRequired => "this computer's sign-in has ended; sign in again",
         _ => $"{Endpoint.Host} answered something keypaste does not understand",
@@ -233,6 +254,9 @@ public sealed partial class AccountClient(HttpMessageHandler handler)
 
     private Task<(HttpStatusCode Status, byte[] Body, ShareFailure Failure, bool Gone)> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
         ShareClient.SendAsync(_handler, request, Timeout, ct);
+
+    private Task<ShareClient.Answer> ExchangeAsync(HttpRequestMessage request, CancellationToken ct) =>
+        ShareClient.ExchangeAsync(_handler, request, Timeout, ct);
 
     private static ShareFailure Map(HttpStatusCode status) => status switch
     {

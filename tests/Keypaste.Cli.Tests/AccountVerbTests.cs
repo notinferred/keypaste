@@ -50,6 +50,23 @@ public sealed class AccountVerbTests : IDisposable
     }
 
     [Fact]
+    public void Login_CtrlC_StopsWaiting_AndSignsNothingIn()
+    {
+        _server.OnRequest = seen =>
+        {
+            if (seen.Uri.AbsolutePath.EndsWith("/poll", StringComparison.Ordinal))
+            {
+                _cli.Interrupt!();
+            }
+        };
+
+        _cli.AssertExit(CliApp.ExitInternalError, Account("login", "new@acme.dev"));
+
+        Assert.EndsWith(Lines("keypaste account: stopped waiting; nothing was signed in"), _cli.Err, StringComparison.Ordinal);
+        Assert.Null(Store.Read());
+    }
+
+    [Fact]
     public void Login_AsksForTheAddress_WhenNoneIsGiven()
     {
         _server.ConfirmAtOnce = true;
@@ -84,7 +101,13 @@ public sealed class AccountVerbTests : IDisposable
     [Fact]
     public void Login_ALinkThatExpires_SignsNothingIn()
     {
-        _server.Now = _cli.Clock.Now - TimeSpan.FromMinutes(20);
+        _server.OnRequest = seen =>
+        {
+            if (seen.Uri.AbsolutePath.EndsWith("/poll", StringComparison.Ordinal))
+            {
+                _server.Now += TimeSpan.FromMinutes(16);
+            }
+        };
 
         _cli.AssertExit(CliApp.ExitInternalError, Account("login", "new@acme.dev"));
 

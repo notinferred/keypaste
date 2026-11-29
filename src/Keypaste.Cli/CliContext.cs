@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Keypaste.Cli.Clipboard;
 using Keypaste.Cli.Execution;
 using Keypaste.Cli.Prompting;
@@ -79,6 +80,26 @@ internal sealed class CliContext
 #pragma warning disable RS0030 // share's transport, which tests replace.
     internal HttpMessageHandler? ShareTransport { get; init; }
 #pragma warning restore RS0030
+
+    /// <summary>Runs the action on Ctrl+C in place of ending the process, until the returned registration is disposed; tests press it themselves.</summary>
+    internal Func<Action, IDisposable> OnInterrupt { get; init; } = TrapInterrupt;
+
+    private static IDisposable TrapInterrupt(Action interrupted)
+    {
+        try
+        {
+            return PosixSignalRegistration.Create(PosixSignal.SIGINT, signal =>
+            {
+                signal.Cancel = true;
+                interrupted();
+            });
+        }
+        catch (PlatformNotSupportedException)
+        {
+            // Without the trap, Ctrl+C ends the process as it always did.
+            return new CancellationTokenSource();
+        }
+    }
 
     /// <summary>Builds the context the real program uses.</summary>
     /// <remarks>
