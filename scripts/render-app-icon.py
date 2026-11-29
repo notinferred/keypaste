@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Renders the app icon from the brand's tiles.
+"""Renders the app icon from the brand's tiles, each on its platform's grid.
 
 Reads assets/brand/keypaste-app-icon.svg and keypaste-favicon.svg, which
 scripts/outline-brand-marks.py writes, and writes src/Keypaste.App/Assets/keypaste.ico (PNG payloads
-at 16-256 px), keypaste-256.png, packaging/linux/com.keypaste.app.svg and packaging/macos/keypaste.icns
-(PNG payloads at 128-1024 px). Sizes up to 16 px use the favicon cut, whose larger k keeps its serifs
-apart that small. Needs Pillow.
+at 16-256 px), keypaste-256.png (the tile alone, for the tray and Claude Desktop),
+packaging/linux/com.keypaste.app.svg and .png, and packaging/macos/keypaste.icns (PNG payloads at
+128-1024 px). Sizes up to 16 px use the favicon cut, whose larger k keeps its serifs apart that
+small. Needs Pillow.
 
     python scripts/render-app-icon.py
 """
@@ -16,20 +17,26 @@ import struct
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 BRAND = ROOT / "assets" / "brand"
 ASSETS = ROOT / "src" / "Keypaste.App" / "Assets"
 LINUX_SVG = ROOT / "packaging" / "linux" / "com.keypaste.app.svg"
+LINUX_PNG = LINUX_SVG.with_suffix(".png")
 MACOS_ICNS = ROOT / "packaging" / "macos" / "keypaste.icns"
 
 SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256]
 SUPERSAMPLE = 16
 CURVE_STEPS = 24
 ICNS_TYPES = {128: b"ic07", 256: b"ic08", 512: b"ic09", 1024: b"ic10"}
-# Apple's icon grid draws the tile at 824 of 1024 px, so the Dock and Finder show it at the size of its neighbours.
+# Apple's macOS app icon template draws the tile at 824 of 1024 px with a 185.4 px radius, over a shadow 12 px down,
+# blurred 28 px, of black at 50%, so the Dock and Finder show it at the size of its neighbours.
 MACOS_TILE = 824 / 1024
+MACOS_RADIUS = 185.4 / 824 * 64
+MACOS_SHADOW = {"offset": 12 / 1024, "blur": 28 / 1024, "opacity": 0.5}
+# GNOME's app icon template draws a square app icon at 104 of 128 px, centred.
+LINUX_TILE = 104 / 128
 SVG = "{http://www.w3.org/2000/svg}"
 
 
@@ -116,11 +123,41 @@ def ico(images):
     return header + entries + b"".join(payloads)
 
 
-def macos(design, size):
-    tile = round(size * MACOS_TILE)
+def on_canvas(design, size, margin, radius=None, shadow=None):
+    """The tile centred on a transparent canvas of size px, margin px in from each edge, over its shadow if it has one."""
+    tile = size - 2 * margin
+    art = design if radius is None else {**design, "radius": radius}
+    image = render(art, tile, supersample=4 if tile > 256 else SUPERSAMPLE)
     canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    canvas.paste(render(design, tile, supersample=4), ((size - tile) // 2,) * 2)
+    if shadow:
+        alpha = image.getchannel("A").point(lambda value: round(value * shadow["opacity"]))
+        cast = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        cast.paste(Image.new("RGBA", image.size, (0, 0, 0, 255)), (margin, margin + round(size * shadow["offset"])), alpha)
+        # A blur of b px, as design tools give it, is a Gaussian whose standard deviation is b / 2.
+        canvas = cast.filter(ImageFilter.GaussianBlur(size * shadow["blur"] / 2))
+    canvas.alpha_composite(image, (margin, margin))
     return canvas
+
+
+def windows_margin(size):
+    """Fluent's plated icons fill most of the canvas: 2 px in at 48 px, in whole pixels so the edge stays crisp, never 0."""
+    return max(1, round(size / 24))
+
+
+def share_margin(size, share):
+    return round(size * (1 - share) / 2)
+
+
+def linux_svg():
+    """The app icon's drawing at 256 px, scaled onto GNOME's grid."""
+    opening, rest = (BRAND / "keypaste-app-icon.svg").read_text(encoding="utf-8").split("\n", 1)
+    body = rest.rsplit("</svg>", 1)[0]
+    offset = 64 * (1 - LINUX_TILE) / 2
+    drawing = "".join(f"  {line}\n" for line in body.splitlines())
+    return (
+        opening.replace('width="1024" height="1024"', 'width="256" height="256"', 1)
+        + f'\n  <g transform="translate({offset:g} {offset:g}) scale({LINUX_TILE:g})">\n{drawing}  </g>\n</svg>\n'
+    )
 
 
 def icns(images):
@@ -135,14 +172,15 @@ def icns(images):
 
 def main():
     app_icon, favicon = tile("keypaste-app-icon.svg"), tile("keypaste-favicon.svg")
-    images = [render(favicon if size <= 16 else app_icon, size) for size in SIZES]
-    (ASSETS / "keypaste.ico").write_bytes(ico(images))
-    images[-1].save(ASSETS / "keypaste-256.png", format="PNG", optimize=True)
-    linux = (BRAND / "keypaste-app-icon.svg").read_text(encoding="utf-8").replace('width="1024" height="1024"', 'width="256" height="256"', 1)
-    LINUX_SVG.write_text(linux, encoding="utf-8", newline="\n")
+    windows = [on_canvas(favicon if size <= 16 else app_icon, size, windows_margin(size)) for size in SIZES]
+    (ASSETS / "keypaste.ico").write_bytes(ico(windows))
+    render(app_icon, 256).save(ASSETS / "keypaste-256.png", format="PNG", optimize=True)
+    LINUX_SVG.write_text(linux_svg(), encoding="utf-8", newline="\n")
+    on_canvas(app_icon, 256, share_margin(256, LINUX_TILE)).save(LINUX_PNG, format="PNG", optimize=True)
+    macos = [on_canvas(app_icon, size, share_margin(size, MACOS_TILE), MACOS_RADIUS, MACOS_SHADOW) for size in ICNS_TYPES]
     MACOS_ICNS.parent.mkdir(exist_ok=True)
-    MACOS_ICNS.write_bytes(icns([macos(app_icon, size) for size in ICNS_TYPES]))
-    print(f"wrote keypaste.ico ({', '.join(map(str, SIZES))}), keypaste-256.png, {LINUX_SVG.name} and {MACOS_ICNS.name}")
+    MACOS_ICNS.write_bytes(icns(macos))
+    print(f"wrote keypaste.ico ({', '.join(map(str, SIZES))}), keypaste-256.png, {LINUX_SVG.name}, {LINUX_PNG.name} and {MACOS_ICNS.name}")
 
 
 if __name__ == "__main__":

@@ -51,7 +51,7 @@ cp -R "$payload"/. "$appdir/usr/bin/"
 install -m 755 "$ROOT/packaging/linux/AppRun" "$appdir/AppRun"
 cp "$ROOT/packaging/linux/$ID.svg" "$appdir/"
 cp "$ROOT/packaging/linux/$ID.svg" "$icons/scalable/apps/"
-cp "$ROOT/src/Keypaste.App/Assets/keypaste-256.png" "$icons/256x256/apps/$ID.png"
+cp "$ROOT/packaging/linux/$ID.png" "$icons/256x256/apps/"
 # Thumbnailers read .DirIcon as a PNG; left absent, appimagetool links it to the SVG.
 cp "$icons/256x256/apps/$ID.png" "$appdir/.DirIcon"
 sed "s/{version}/$version/g" "$ROOT/packaging/linux/$ID.desktop" > "$appdir/$ID.desktop"

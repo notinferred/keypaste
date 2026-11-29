@@ -43,10 +43,10 @@ WORDMARK = {"text": "keypaste", "weight": 500, "tracking": -0.015, "dot": 1.45, 
 INK_DARK, INK_LIGHT, TILE = "#F2F2F0", "#111214", "#1D1E22"
 # The dot is system blue: its dark-mode value on a dark ground and the tiles, its light-mode value on a light ground.
 DOT_ON_DARK, DOT_ON_LIGHT = "#0A84FF", "#007AFF"
-# The glyph's share of a 64-unit tile: the app icon's, and the favicon cut's, larger so its serifs survive 16 px.
-APP_ICON = {"height": 0.46, "radius": 15}
-FAVICON = {"height": 0.66, "radius": 12}
-MAX_WIDTH = 0.62
+# The glyph's share of a 64-unit tile, by height or by width: the app icon's, and the favicon cut's, larger so its
+# serifs survive 16 px.
+APP_ICON = {"height": 0.575, "radius": 15}
+FAVICON = {"width": 0.775, "radius": 12}
 
 
 def number(value):
@@ -125,11 +125,8 @@ def outline(data, mark):
 def placed_in_tile(mark, cut):
     """The outline moved and scaled into a 64-unit tile, centred, as the app icon and favicon draw it."""
     aspect = mark["width"] / mark["height"]
-    height = 64 * cut["height"]
-    width = height * aspect
-    if width > 64 * MAX_WIDTH:
-        width = 64 * MAX_WIDTH
-        height = width / aspect
+    width = 64 * cut["width"] if "width" in cut else 64 * cut["height"] * aspect
+    height = width / aspect
     scale = height / mark["height"]
     x, y = (64 - width) / 2, (64 - height) / 2
 

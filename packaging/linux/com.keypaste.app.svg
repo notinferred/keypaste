@@ -1,5 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64" role="img" aria-label="keypaste">
-  <rect width="64" height="64" rx="15" fill="#1D1E22"/>
-  <path fill="#F2F2F0" d="M23.23 43.07V40.55L27.86 37.09L32.33 43.07H29.29V46.72H39.95V43.07H37.54L31.06 34.7L37.06 30.21H39.71V26.56H26.51V30.21H31.66L23.23 36.73V17.28H15.43V20.93H18.89V43.07H15.43V46.72H26.14V43.07Z"/>
-  <path fill="#0A84FF" d="M42.93 46.72H48.57V41.08H42.93Z"/>
+  <g transform="translate(6 6) scale(0.8125)">
+    <rect width="64" height="64" rx="15" fill="#1D1E22"/>
+    <path fill="#F2F2F0" d="M21.04 45.83V42.69L26.82 38.36L32.41 45.83H28.61V50.4H41.93V45.83H38.93L30.82 35.38L38.32 29.76H41.63V25.2H25.14V29.76H31.57L21.04 37.92V13.6H11.28V18.17H15.62V45.83H11.28V50.4H24.68V45.83Z"/>
+    <path fill="#0A84FF" d="M45.66 50.4H52.72V43.35H45.66Z"/>
+  </g>
 </svg>
