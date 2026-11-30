@@ -70,6 +70,26 @@ internal static class UseText
         _ => string.Format(CultureInfo.CurrentCulture, Strings.ShareOpenedValueMore, left),
     };
 
+    /// <summary>Who sent a share, as keypaste's server attests it: "From alice@example.com".</summary>
+    internal static string ShareFrom(string sender) => string.Format(CultureInfo.CurrentCulture, Strings.ShareFromValue, sender);
+
+    /// <summary>What opening a share tells its sender: who opened it where the open carries the keypaste sign-in, else only that it was opened.</summary>
+    internal static string ShareOpeningTells(string? opensAs) => opensAs is null
+        ? Strings.ShareOpeningTellsThemItWasOpened
+        : string.Format(CultureInfo.CurrentCulture, Strings.ShareOpeningTellsThemAsValue, opensAs);
+
+    /// <summary>A link's receipt for its sender: "Not opened yet", or each open as "Opened by bob@example.com · 29 Nov" or "Opened (not signed in) · 29 Nov".</summary>
+    internal static IReadOnlyList<string> ShareReceipt(IReadOnlyList<Core.Sharing.ShareOpenReceipt> opens)
+    {
+        ArgumentNullException.ThrowIfNull(opens);
+
+        return opens.Count == 0
+            ? [Strings.ShareNotOpenedYet]
+            : [.. opens.Select(open => open.By is { } by
+                ? string.Format(CultureInfo.CurrentCulture, Strings.ShareOpenedByValueOnValue, EntryNameSanitizer.SanitizeProse(by).Text, PersonTime.MonthDay(open.At.ToLocalTime()))
+                : string.Format(CultureInfo.CurrentCulture, Strings.ShareOpenedNotSignedInOnValue, PersonTime.MonthDay(open.At.ToLocalTime())))];
+    }
+
     /// <summary>"It expires in 6 days.", rounded down so it never claims more time than is left, as the link's page says it.</summary>
     internal static string ShareExpiresIn(TimeSpan left) => string.Format(CultureInfo.CurrentCulture, Strings.ShareExpiresInValue, ShareTimeLeft(left));
 

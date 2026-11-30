@@ -46,6 +46,12 @@ internal sealed record SharingRow(string Id, string What, string Detail, string 
     internal bool IsConfirming { get; init; }
 
     internal string ConfirmText => $"Revoke the link to {What}? It stops working for good.";
+
+    /// <summary>
+    /// Who opened it and when, one open a line, as the share server attests it to the sender; empty before the server was
+    /// asked, where it keeps no receipt, or where the line would only repeat <see cref="Status"/>.
+    /// </summary>
+    internal string Receipt { get; init; } = string.Empty;
 }
 
 /// <summary>One of an item's fields the Share sheet offers, checked to go in the link.</summary>
@@ -69,8 +75,8 @@ internal sealed partial class ShareFieldChoice(string Name, string Label) : Obse
 /// The link carries the key, which keypaste does not keep, so the sheet that made it shows it until Done, with Copy, and the
 /// list of links can never show it again. It goes to the clipboard as every copied value does, cleared by the same countdown.
 /// Everything read out of the vault goes on <see cref="Dispose"/>, which the shell calls on every lock. Nothing is asked of
-/// the network because the screen opened: statuses are checked on request, and whether the share server takes links is
-/// learned from its answer.
+/// the network because the screen opened: statuses and who opened each link are checked on request, and whether the share
+/// server takes links is learned from its answer.
 /// </remarks>
 internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 {
@@ -626,7 +632,20 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 
         var wanted = Selected?.Id;
         var listed = await _service.ListAsync(vault, online, CancellationToken.None).ConfigureAwait(true);
-        Rows = [.. listed.Select(share => Row(share, online, tells))];
+        List<SharingRow> rows = [];
+        foreach (var share in listed)
+        {
+            var row = Row(share, online, tells);
+            if (online && share.Status != "expired" && await _service.ReceiptAsync(vault, share.Info, CancellationToken.None).ConfigureAwait(true) is { } opens)
+            {
+                var receipt = string.Join("\n", UseText.ShareReceipt(opens));
+                row = row with { Receipt = receipt == row.Status ? string.Empty : receipt };
+            }
+
+            rows.Add(row);
+        }
+
+        Rows = rows;
         Selected = wanted is null ? null : Rows.FirstOrDefault(row => row.Id == wanted);
 
         if (online)

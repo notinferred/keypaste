@@ -189,6 +189,9 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// <summary>Whether the item carries the favorite tag, which lists it in Favorites.</summary>
     internal bool IsFavorite { get; init; }
 
+    /// <summary>Whether the item carries the shared tag, which lists it in Shared with me.</summary>
+    internal bool IsShared { get; init; }
+
     /// <summary>Whether a project tag makes the item one of a project's variables.</summary>
     internal bool InProject { get; init; }
 

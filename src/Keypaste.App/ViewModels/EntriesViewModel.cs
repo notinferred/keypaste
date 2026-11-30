@@ -130,7 +130,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     [ObservableProperty]
     internal partial string ListSubtitle { get; set; } = string.Empty;
 
-    /// <summary>Whether the list holds the items of several vaults, as All Accounts and Favorites do, each row naming its vault.</summary>
+    /// <summary>Whether the list holds the items of several vaults, as All Accounts, Favorites and Shared with me do, each row naming its vault.</summary>
     internal bool ListsSeveralVaults => _alsoListed.Count > 0;
 
     /// <summary>The vaults whose items the list holds, this one first.</summary>
@@ -223,6 +223,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             ? $"No items match “{DisplayTextSanitizer.Sanitize(query, 64).Text}”."
             : Place == ItemPlace.Favorites
                 ? Strings.NoFavoritesYet
+            : Place == ItemPlace.Shared
+                ? Strings.NoSharedItemsYet
             : Place != ItemPlace.All
                 ? $"No items in {ListTitle}. {Strings.NewItemAddsOneHere}"
                 : "No items in this vault yet.";
@@ -676,6 +678,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         IReadOnlyList<VaultEntry> entries;
         IReadOnlyDictionary<string, DateTimeOffset> modified;
         HashSet<(string, string)> favorites;
+        HashSet<(string, string)> shared;
         Dictionary<(string GroupPath, string Title), IReadOnlyList<string>> tags;
 
         try
@@ -684,6 +687,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             modified = vault.ReadModifiedTimes();
             tags = TagsByName(vault);
             favorites = [.. tags.Where(tagged => tagged.Value.Contains(ItemPlaces.FavoriteTag, StringComparer.Ordinal)).Select(tagged => tagged.Key)];
+            shared = [.. tags.Where(tagged => tagged.Value.Contains(Core.Sharing.ShareReceipt.SharedTag, StringComparer.Ordinal)).Select(tagged => tagged.Key)];
         }
         catch (ObjectDisposedException) when (!ReferenceEquals(session, _session))
         {
@@ -708,6 +712,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 Url = entry.Url,
                 Modified = modified.TryGetValue(entry.Uuid!, out var changed) ? changed : null,
                 IsFavorite = favorites.Contains((entry.GroupPath, entry.Title)),
+                IsShared = shared.Contains((entry.GroupPath, entry.Title)),
                 InProject = tags.GetValueOrDefault((entry.GroupPath, entry.Title), []).Any(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member),
                 ChangedText = modified.TryGetValue(entry.Uuid!, out var at) ? UseText.Changed(at) : string.Empty,
             })];
@@ -927,7 +932,12 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
         List<EntryRow> rows = [];
 
-        foreach (var row in Sorted().Where(row => Place == ItemPlace.Favorites ? row.IsFavorite : ItemPlaces.Holds(Place, row.Kind)))
+        foreach (var row in Sorted().Where(row => Place switch
+                 {
+                     ItemPlace.Favorites => row.IsFavorite,
+                     ItemPlace.Shared => row.IsShared,
+                     _ => ItemPlaces.Holds(Place, row.Kind),
+                 }))
         {
             if (query.Length == 0)
             {

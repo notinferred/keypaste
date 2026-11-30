@@ -1,5 +1,7 @@
 #pragma warning disable RS0030 // Opening a share drives the share client.
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using Keypaste.Core.Account;
 using Keypaste.Core.Ownership;
 
 namespace Keypaste.Core.Sharing;
@@ -79,6 +81,12 @@ public enum ShareOpenEnd
 
     /// <summary>The service could not be asked, or what it sent does not open with the link's key.</summary>
     Failed = 4,
+
+    /// <summary>
+    /// The service no longer takes this computer's keypaste sign-in, so nothing opened and no view is spent. It is never
+    /// opened without the sign-in in its place, since the person was told it would open as their account.
+    /// </summary>
+    SignInExpired = 5,
 }
 
 /// <summary>Whether asking for a share spent one of its views, which a front end says when what it fetched does not show.</summary>
@@ -107,21 +115,33 @@ public sealed record ShareOpened(ShareOpenEnd End, SharePayload? Payload, int? V
     /// <summary>Whether this ask spent a view.</summary>
     public ShareViewSpent Spent { get; init; }
 
+    /// <summary>The sender's keypaste account address, as keypaste's server attests it, or null where it is not known.</summary>
+    public string? SharedBy { get; init; }
+
+    /// <summary>The keypaste account an open sends, which tells the sender who opened it, or null where it opens without one.</summary>
+    public SignedInAccount? OpensAs { get; init; }
+
     /// <inheritdoc/>
-    public override string ToString() => $"ShareOpened {{ End = {End}, Payload = {Payload}, ViewsLeft = {ViewsLeft}, ExpiresAt = {ExpiresAt}, Spent = {Spent}, Message = {Message} }}";
+    public override string ToString() => $"ShareOpened {{ End = {End}, Payload = {Payload}, ViewsLeft = {ViewsLeft}, ExpiresAt = {ExpiresAt}, Spent = {Spent}, SharedBy = {SharedBy}, OpensAs = {OpensAs?.Email}, Message = {Message} }}";
 }
 
 /// <summary>
 /// Opens a share link on this computer: asks the service whether it still opens, checks a passphrase against the envelope's
-/// check before spending a view, then spends one, fetches the envelope and decrypts it here. Nothing in it needs an account
-/// or a vault, and nothing it reads is written anywhere.
+/// check before spending a view, then spends one, fetches the envelope and decrypts it here. Nothing in it needs a vault,
+/// and nothing it reads is written anywhere.
 /// </summary>
+/// <remarks>
+/// Given the keypaste sign-in, a link on keypaste's own service opens as that account, which its sender is then shown; a
+/// front end says so before Open, from <see cref="ShareOpened.OpensAs"/>, and hands that same account back to
+/// <see cref="OpenAsync"/>, so an open never names someone the person was not told it would.
+/// </remarks>
 /// <param name="client">The share service the link's own endpoint is reached through.</param>
-public sealed class ShareOpener(ShareClient client)
+/// <param name="accounts">The keypaste sign-in to open as, or null to open every link without one.</param>
+public sealed class ShareOpener(ShareClient client, AccountStore? accounts = null)
 {
     private readonly ShareClient _client = client ?? throw new ArgumentNullException(nameof(client));
 
-    /// <summary>Whether the share still opens and whether it needs a passphrase, spending no view.</summary>
+    /// <summary>Whether the share still opens, whether it needs a passphrase, who sent it and who it would open as, spending no view.</summary>
     public async Task<ShareOpened> PeekAsync(ShareAddress address, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(address);
@@ -131,15 +151,20 @@ public sealed class ShareOpener(ShareClient client)
 
         return failure != ShareFailure.None || status is null ? new ShareOpened(ShareOpenEnd.Failed, null, null, at.Describe(failure))
             : !status.Exists ? new ShareOpened(ShareOpenEnd.Gone, null, null, ShareClient.GoneMessage)
-            : status.NeedsPassphrase ? new ShareOpened(ShareOpenEnd.NeedsPassphrase, null, status.ViewsLeft, "this link needs the passphrase its sender gave you") { ExpiresAt = status.ExpiresAt }
-            : new ShareOpened(ShareOpenEnd.Opened, null, status.ViewsLeft, string.Empty) { ExpiresAt = status.ExpiresAt };
+            : new ShareOpened(status.NeedsPassphrase ? ShareOpenEnd.NeedsPassphrase : ShareOpenEnd.Opened, null, status.ViewsLeft, status.NeedsPassphrase ? "this link needs the passphrase its sender gave you" : string.Empty)
+            {
+                ExpiresAt = status.ExpiresAt,
+                SharedBy = status.SharedBy,
+                OpensAs = address.IsElsewhere ? null : accounts?.Read(),
+            };
     }
 
     /// <summary>Opens the share, spending one of its views, once a passphrase it needs has been checked.</summary>
     /// <param name="address">The link.</param>
     /// <param name="passphrase">The passphrase its sender gave, or empty.</param>
+    /// <param name="opensAs">The account the person was told it opens as, from <see cref="PeekAsync"/>, or null to open it without one.</param>
     /// <param name="ct">Cancels the requests.</param>
-    public async Task<ShareOpened> OpenAsync(ShareAddress address, ReadOnlyMemory<char> passphrase, CancellationToken ct)
+    public async Task<ShareOpened> OpenAsync(ShareAddress address, ReadOnlyMemory<char> passphrase, SignedInAccount? opensAs, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(address);
 
@@ -168,9 +193,17 @@ public sealed class ShareOpener(ShareClient client)
                 : new ShareOpened(ShareOpenEnd.Failed, null, status.ViewsLeft, "the link's key does not open this share; it may have been copied incompletely");
         }
 
-        var (envelope, opened) = await at.OpenAsync(address.Id, ct).ConfigureAwait(false);
+        var token = address.IsElsewhere ? null : opensAs?.Token;
+        var (envelope, opened) = await at.OpenAsync(address.Id, token, ct).ConfigureAwait(false);
         if (envelope is null)
         {
+            // The service no longer takes this token, so this computer asks to be signed in again, as making a link does.
+            if (opened == ShareFailure.AccountRequired && token is not null)
+            {
+                accounts?.Forget(token);
+                return new ShareOpened(ShareOpenEnd.SignInExpired, null, status.ViewsLeft, SignInExpiredMessage) { SharedBy = status.SharedBy };
+            }
+
             // An open sent with no answer back may have been spent on the service; one it answered with a refusal was not.
             return opened switch
             {
@@ -183,11 +216,15 @@ public sealed class ShareOpener(ShareClient client)
         }
 
         var left = Math.Max(0, status.ViewsLeft - 1);
-        return ShareCrypto.TryOpen(envelope, address.Key, passphrase.Span, out var payload, out var error)
-            ? new ShareOpened(ShareOpenEnd.Opened, payload, left, string.Empty) { ExpiresAt = status.ExpiresAt, Spent = ShareViewSpent.Yes }
+        var sharedBy = envelope.SharedBy ?? status.SharedBy;
+        return ShareCrypto.TryOpen(envelope.Envelope, address.Key, passphrase.Span, out var payload, out var error)
+            ? new ShareOpened(ShareOpenEnd.Opened, payload, left, string.Empty) { ExpiresAt = status.ExpiresAt, Spent = ShareViewSpent.Yes, SharedBy = sharedBy, OpensAs = token is null ? null : opensAs }
             : new ShareOpened(ShareOpenEnd.Failed, null, left, error + (left == 0 ? "; opening it used its last view, so the link won't open again" : "; opening it used one of its views"))
-            { Spent = ShareViewSpent.Yes };
+            { Spent = ShareViewSpent.Yes, SharedBy = sharedBy };
     }
+
+    /// <summary>What a front end says when the service no longer takes the sign-in a link was to open as.</summary>
+    public const string SignInExpiredMessage = "your keypaste sign-in has expired, so the link did not open; sign in again to open it as you; no view was used";
 
     private const string _noViewUsed = "; no view was used";
 }
@@ -200,12 +237,19 @@ public sealed record ShareReceived(EntryName Name, IReadOnlyList<string> Skipped
 /// <summary>Writes a share that was opened into a vault, as a new item or into one field of an item there. None of these save.</summary>
 public static class ShareReceipt
 {
-    /// <summary>The share's fields as a new item at the vault's top level, as New makes one, under <paramref name="title"/>.</summary>
+    /// <summary>The tag a new item made from a share carries, which lists it under Shared with me and which KeePassXC shows.</summary>
+    public const string SharedTag = "shared";
+
+    /// <summary>
+    /// The share's fields as a new item at the vault's top level, as New makes one, under <paramref name="title"/>, tagged
+    /// <see cref="SharedTag"/> and with a last line in its notes saying who shared it and when.
+    /// </summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="payload">What the share held.</param>
     /// <param name="title">The new item's title, which no item at the top level may have.</param>
+    /// <param name="sharedBy">The sender's address as keypaste's server attested it, or null where it is not known.</param>
     /// <exception cref="VaultException">The title is taken or refused. Nothing is changed.</exception>
-    public static ShareReceived AddItem(Vault vault, SharePayload payload, string title)
+    public static ShareReceived AddItem(Vault vault, SharePayload payload, string title, string? sharedBy)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(payload);
@@ -233,10 +277,23 @@ public static class ShareReceipt
             Username = Standard("username"),
             Password = Standard("password"),
             Url = Standard("url"),
-            Notes = Standard("notes"),
+            Notes = WithSharedLine(Standard("notes"), sharedBy, payload.Created),
         };
-        vault.CreateEntry(entry, custom, []);
+        vault.CreateEntry(entry, custom, [SharedTag]);
         return new ShareReceived(EntryName.Of(entry), skipped);
+    }
+
+    /// <summary>
+    /// The notes with one line after them: "Shared by alice@example.com on 29 Nov 2026", or "Shared on 29 Nov 2026" where the
+    /// sender is not known. The day is this computer's, of when the share was made; it is the item's own text, so it is not translated.
+    /// </summary>
+    public static string WithSharedLine(string notes, string? sharedBy, DateTimeOffset sharedAt)
+    {
+        ArgumentNullException.ThrowIfNull(notes);
+
+        var day = sharedAt.ToLocalTime().ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+        var line = sharedBy is null ? $"Shared on {day}" : $"Shared by {sharedBy} on {day}";
+        return notes.Length == 0 ? line : notes.TrimEnd() + "\n\n" + line;
     }
 
     /// <summary>The share's title, or the first free variant of it at the vault's top level: <c>Title (2)</c>, <c>Title (3)</c>.</summary>

@@ -86,6 +86,15 @@ internal sealed class FakeShareServer : HttpMessageHandler
     /// <summary>How many times each share was opened, by id.</summary>
     internal Dictionary<string, int> Opened { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>Each share's opens, by id, as its receipt answers them: when, and the account it was opened as or null.</summary>
+    internal Dictionary<string, List<(DateTimeOffset At, string? By)>> Opens { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Answers as a server from before identities: no <c>shared_by</c>, no receipts, and a bearer on an open ignored.</summary>
+    internal bool BeforeIdentities { get; set; }
+
+    // A receipt outlives its share, as the service keeps it for 30 days.
+    private readonly Dictionary<string, string> _revokeHashes = new(StringComparer.Ordinal);
+
     /// <summary>The text of every request, for a scan.</summary>
     internal string Transcript => string.Join("\n", Requests.Select(r => $"{r.Method} {r.Uri}\n{r.Headers}\n{r.Body}"));
 
@@ -149,6 +158,20 @@ internal sealed class FakeShareServer : HttpMessageHandler
         var id = parts[0];
         var live = Shares.TryGetValue(id, out var share) && share.ViewsLeft > 0 && share.ExpiresAt > Now;
 
+        if (request.Method == HttpMethod.Get && parts is [_, "receipt"])
+        {
+            var hash = _revokeHashes.GetValueOrDefault(id) ?? share?.RevokeSha256;
+            if (BeforeIdentities || hash is null || hash != Sha256(bearer ?? string.Empty))
+            {
+                return NotFound();
+            }
+
+            var opened = string.Join(",", Opens.GetValueOrDefault(id, []).Select(open => string.Create(
+                CultureInfo.InvariantCulture,
+                $"{{\"at\":\"{open.At.UtcDateTime:yyyy-MM-dd'T'HH:mm:ss'Z'}\",\"by\":{(open.By is null ? "null" : $"\"{open.By}\"")}}}")));
+            return Json(HttpStatusCode.OK, $"{{\"opened\":[{opened}]}}");
+        }
+
         if (request.Method == HttpMethod.Get)
         {
             if (!live)
@@ -161,7 +184,7 @@ internal sealed class FakeShareServer : HttpMessageHandler
             var root = envelope.RootElement;
             return Json(HttpStatusCode.OK, string.Create(
                 CultureInfo.InvariantCulture,
-                $"{{\"views_left\":{share.ViewsLeft},\"expires_at\":\"{share.ExpiresAt:O}\",\"kdf\":{Raw(root, "kdf", "null")},\"check_iv\":{Raw(root, "check_iv", "\"x\"")},\"check\":{Raw(root, "check", "\"y\"")}}}"));
+                $"{{\"views_left\":{share.ViewsLeft},\"expires_at\":\"{share.ExpiresAt:O}\",\"kdf\":{Raw(root, "kdf", "null")},\"check_iv\":{Raw(root, "check_iv", "\"x\"")},\"check\":{Raw(root, "check", "\"y\"")}{SharedBy(share)}}}"));
         }
 
         if (request.Method == HttpMethod.Post && parts is [_, "open"])
@@ -171,8 +194,27 @@ internal sealed class FakeShareServer : HttpMessageHandler
                 return Gone();
             }
 
+            // As the service answers a token it does not take: nothing opened and no view spent, never an anonymous open in its place.
+            string? openedBy = null;
+            if (bearer is not null && !BeforeIdentities)
+            {
+                if (!Tokens.TryGetValue(bearer, out var opener))
+                {
+                    return Json(HttpStatusCode.Unauthorized, "{\"error\":\"sign in again\"}");
+                }
+
+                openedBy = Accounts[opener].Email;
+            }
+
             var left = share!.ViewsLeft - 1;
             Opened[id] = Opened.GetValueOrDefault(id) + 1;
+            _revokeHashes.TryAdd(id, share.RevokeSha256);
+            if (!BeforeIdentities)
+            {
+                Opens.TryAdd(id, []);
+                Opens[id].Add((Now, openedBy));
+            }
+
             if (left == 0)
             {
                 Shares.Remove(id);
@@ -182,7 +224,7 @@ internal sealed class FakeShareServer : HttpMessageHandler
                 Shares[id] = share with { ViewsLeft = left };
             }
 
-            return Json(HttpStatusCode.OK, $"{{\"envelope\":{share.Envelope},\"views_left\":{left}}}");
+            return Json(HttpStatusCode.OK, $"{{\"envelope\":{share.Envelope},\"views_left\":{left}{SharedBy(share)}}}");
         }
 
         if (request.Method == HttpMethod.Delete)
@@ -199,6 +241,12 @@ internal sealed class FakeShareServer : HttpMessageHandler
 
         return NotFound();
     }
+
+    /// <summary>The <c>shared_by</c> member a status or open answer ends with: the account's address, null for a share made without one, nothing before identities.</summary>
+    private string SharedBy(Share share) =>
+        BeforeIdentities ? string.Empty
+        : share.Account is { } account && Accounts.TryGetValue(account, out var holder) ? $",\"shared_by\":\"{holder.Email}\""
+        : ",\"shared_by\":null";
 
     // A test that plants a share by hand may give an envelope of any shape; the status then answers as for a share with no passphrase.
     private static string Raw(JsonElement root, string name, string otherwise) =>
@@ -409,6 +457,7 @@ internal sealed class FakeShareServer : HttpMessageHandler
         var id = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(16));
         var expires = Now.AddSeconds(root.GetProperty("ttl_seconds").GetInt32());
 
+        _revokeHashes[id] = root.GetProperty("revoke_sha256").GetString()!;
         Shares[id] = new Share(
             root.GetProperty("envelope").GetRawText(),
             root.GetProperty("views").GetInt32(),

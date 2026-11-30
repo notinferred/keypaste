@@ -42,7 +42,7 @@ public sealed class ShareOpeningTests : IDisposable
         var link = await ShareAsync(ShareService.WholeItem);
         Assert.True(ShareAddress.TryRead(link, out var address));
 
-        var opened = await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, CancellationToken.None);
+        var opened = await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, null, CancellationToken.None);
 
         Assert.Equal(ShareOpenEnd.Opened, opened.End);
         Assert.Equal("Chase", opened.Payload!.Title);
@@ -62,7 +62,7 @@ public sealed class ShareOpeningTests : IDisposable
         var link = await ShareAsync(ShareService.Pick(["username", "Recovery codes"]));
         Assert.True(ShareAddress.TryRead(link, out var address));
 
-        var opened = await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, CancellationToken.None);
+        var opened = await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, null, CancellationToken.None);
 
         Assert.Equal(["username", "Recovery codes"], opened.Payload!.Fields.Select(field => field.Name));
         using var vault = _fixture.Open();
@@ -90,7 +90,7 @@ public sealed class ShareOpeningTests : IDisposable
         Assert.True(ShareAddress.TryRead(handed, out var address));
         Assert.False(address.IsElsewhere);
 
-        var opened = await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, CancellationToken.None);
+        var opened = await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, null, CancellationToken.None);
         Assert.Equal(ShareFixture.ChasePassword, Assert.Single(opened.Payload!.Fields).Value);
     }
 
@@ -102,11 +102,11 @@ public sealed class ShareOpeningTests : IDisposable
         var id = address.Id;
 
         Assert.Equal(ShareOpenEnd.NeedsPassphrase, (await Opener.PeekAsync(address, CancellationToken.None)).End);
-        Assert.Equal(ShareOpenEnd.NeedsPassphrase, (await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, CancellationToken.None)).End);
-        Assert.Equal(ShareOpenEnd.WrongPassphrase, (await Opener.OpenAsync(address, "wrong horse battery staple now".ToCharArray(), CancellationToken.None)).End);
+        Assert.Equal(ShareOpenEnd.NeedsPassphrase, (await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, null, CancellationToken.None)).End);
+        Assert.Equal(ShareOpenEnd.WrongPassphrase, (await Opener.OpenAsync(address, "wrong horse battery staple now".ToCharArray(), null, CancellationToken.None)).End);
         Assert.False(_fixture.Server.Opened.ContainsKey(id));
 
-        var opened = await Opener.OpenAsync(address, "correct horse battery staple now".ToCharArray(), CancellationToken.None);
+        var opened = await Opener.OpenAsync(address, "correct horse battery staple now".ToCharArray(), null, CancellationToken.None);
         Assert.Equal(ShareOpenEnd.Opened, opened.End);
         Assert.Equal(1, _fixture.Server.Opened[id]);
     }
@@ -117,8 +117,8 @@ public sealed class ShareOpeningTests : IDisposable
         var link = await ShareAsync("password");
         Assert.True(ShareAddress.TryRead(link, out var address));
 
-        Assert.Equal(ShareOpenEnd.Opened, (await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, CancellationToken.None)).End);
-        var again = await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, CancellationToken.None);
+        Assert.Equal(ShareOpenEnd.Opened, (await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, null, CancellationToken.None)).End);
+        var again = await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, null, CancellationToken.None);
 
         Assert.Equal(ShareOpenEnd.Gone, again.End);
         Assert.Equal(ShareClient.GoneMessage, again.Message);
@@ -151,7 +151,7 @@ public sealed class ShareOpeningTests : IDisposable
         envelope["ct"] = (ct[0] == 'A' ? "B" : "A") + ct[1..];
         _fixture.Server.Shares[address.Id] = held with { Envelope = envelope.ToJsonString() };
 
-        var opened = await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, CancellationToken.None);
+        var opened = await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, null, CancellationToken.None);
 
         Assert.Equal(ShareOpenEnd.Failed, opened.End);
         Assert.Equal(ShareViewSpent.Yes, opened.Spent);
@@ -171,7 +171,7 @@ public sealed class ShareOpeningTests : IDisposable
             }
         };
 
-        var opened = await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, CancellationToken.None);
+        var opened = await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, null, CancellationToken.None);
 
         Assert.Equal(ShareOpenEnd.Failed, opened.End);
         Assert.Equal(ShareViewSpent.Maybe, opened.Spent);
@@ -185,7 +185,7 @@ public sealed class ShareOpeningTests : IDisposable
         Assert.True(ShareAddress.TryRead(link, out var address));
         _fixture.Server.Unreachable = true;
 
-        var opened = await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, CancellationToken.None);
+        var opened = await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, null, CancellationToken.None);
 
         Assert.Equal(ShareOpenEnd.Failed, opened.End);
         Assert.Equal(ShareViewSpent.No, opened.Spent);
@@ -219,12 +219,12 @@ public sealed class ShareOpeningTests : IDisposable
         PlantCustomFields();
         var link = await ShareAsync(ShareService.WholeItem);
         Assert.True(ShareAddress.TryRead(link, out var address));
-        var payload = (await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, CancellationToken.None)).Payload!;
+        var payload = (await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, null, CancellationToken.None)).Payload!;
 
         using var vault = _fixture.Open();
         vault.AddEntry(new VaultEntry { Title = "Chase" });
         var title = ShareReceipt.FreeTitle(vault, payload.Title);
-        var received = ShareReceipt.AddItem(vault, payload, title);
+        var received = ShareReceipt.AddItem(vault, payload, title, sharedBy: null);
 
         Assert.Equal("Chase (2)", received.Name.Title);
         Assert.Empty(received.Skipped);

@@ -58,11 +58,14 @@ public sealed class ShareLinkJourneyTests : IDisposable
         AppClock.Start);
 
     /// <summary>A share someone else made, held by the fake service as the real one holds it, and its link.</summary>
-    private string Plant(SharePayload payload, int views = 1)
+    /// <param name="payload">What it holds.</param>
+    /// <param name="views">How many times it opens.</param>
+    /// <param name="sender">The id of the account that made it, which the service names, or null for one made without an account.</param>
+    private string Plant(SharePayload payload, int views = 1, string? sender = null)
     {
         var sealedShare = ShareCrypto.Seal(payload, ReadOnlySpan<char>.Empty);
         var id = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(16));
-        _server.Shares[id] = new FakeShareServer.Share(sealedShare.Envelope, views, _server.Now.AddDays(1), new string('0', 64));
+        _server.Shares[id] = new FakeShareServer.Share(sealedShare.Envelope, views, _server.Now.AddDays(1), new string('0', 64), sender);
         return ShareLink.Format(ShareEndpoint.Default, id, sealedShare.Key);
     }
 
@@ -109,7 +112,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
         await Until(() => Shows(window, "SharedLink"));
 
         Assert.True(ShareAddress.TryRead(_clipboard.Content!, out var address));
-        var opened = await new ShareOpener(new ShareClient(_server, ShareEndpoint.Default)).OpenAsync(address, ReadOnlyMemory<char>.Empty, CancellationToken.None);
+        var opened = await new ShareOpener(new ShareClient(_server, ShareEndpoint.Default)).OpenAsync(address, ReadOnlyMemory<char>.Empty, null, CancellationToken.None);
         Assert.Contains(opened.Payload!.Fields, field => field is { Name: "password", Value: TempVault.ExamplePassword, Protected: true });
         window.Close();
     });
@@ -209,6 +212,100 @@ public sealed class ShareLinkJourneyTests : IDisposable
         Press(window, Visible<Button>(window, "OpenReceived"));
         await Until(() => Shows(window, "ReceivedFields"));
     }
+
+    private const string _aliceId = "a11ce000-0000-4000-8000-000000000001";
+
+    private void Alice() => _server.Accounts[_aliceId] = new FakeShareServer.Account("alice@example.com", AppClock.Start);
+
+    private IEnumerable<FakeShareServer.Seen> OpensSent => _server.Requests.Where(seen => seen.Method == HttpMethod.Post && seen.Uri.AbsolutePath.EndsWith("/open", StringComparison.Ordinal));
+
+    /// <summary>Signed in, the sheet names the sender and says the open names this account, which it then sends; the item it adds is marked as shared.</summary>
+    [Fact]
+    public Task Signed_in_the_sheet_names_the_sender_and_says_the_open_names_you() => HeadlessSession.On(async () =>
+    {
+        Alice();
+        var (shell, window) = Open();
+        using var _ = shell;
+        shell.TakeLink(Handed(Plant(_sam, sender: _aliceId)));
+        await shell.ReceivedOpening;
+        WindowInput.Drain();
+
+        Assert.Equal("From alice@example.com", Visible<TextBlock>(window, "ReceiveSender").Text);
+        Assert.Equal($"Opening tells them you received it as {TestAccount.Email}.", Visible<TextBlock>(window, "ReceivePrivacy").Text);
+
+        Press(window, Visible<Button>(window, "OpenReceived"));
+        await Until(() => Shows(window, "ReceivedFields"));
+        Assert.Contains($"Authorization: Bearer {TestAccount.Token}", Assert.Single(OpensSent).Headers, StringComparison.Ordinal);
+        Assert.Equal("From alice@example.com", Visible<TextBlock>(window, "ReceivedSender").Text);
+
+        Press(window, Visible<Button>(window, "AddReceivedToVault"));
+        await Until(() => !shell.HasReceived);
+        var made = Find("Sam's bank")!;
+        Assert.Contains(ShareReceipt.SharedTag, _session.Unlocked!.Tags(EntryName.Of(made))!);
+        Assert.StartsWith("Shared by alice@example.com on ", made.Notes, StringComparison.Ordinal);
+        await Until(() => shell.SidebarRows.OfType<PlaceRow>().Any(row => row is { IsTop: true, Place: ItemPlace.Shared, Count: "1" }));
+        window.Close();
+    });
+
+    /// <summary>Signed out, the sheet says the sender learns only that it was opened, and the open carries no token.</summary>
+    [Fact]
+    public Task Signed_out_the_sheet_says_the_sender_learns_only_that_it_was_opened() => HeadlessSession.On(async () =>
+    {
+        new Core.Account.AccountStore(_fixture.Home).Forget();
+        var (shell, window) = Open();
+        using var _ = shell;
+
+        await OpenReadyAsync(shell, window, Plant(_sam));
+
+        Assert.DoesNotContain("Authorization", Assert.Single(OpensSent).Headers, StringComparison.Ordinal);
+        Assert.Equal(Resources.Strings.ShareOpeningTellsThemItWasOpened, shell.Received!.PrivacyText);
+        window.Close();
+    });
+
+    /// <summary>A sign-in the service no longer takes opens nothing: the sheet says so and offers the sign-in, never an open without it.</summary>
+    [Fact]
+    public Task An_expired_sign_in_opens_nothing_and_offers_to_sign_in_again() => HeadlessSession.On(async () =>
+    {
+        var (shell, window) = Open();
+        using var _ = shell;
+        var link = Plant(_sam);
+        shell.TakeLink(Handed(link));
+        await shell.ReceivedOpening;
+        WindowInput.Drain();
+        _server.Tokens.Remove(TestAccount.Token);
+
+        Press(window, Visible<Button>(window, "OpenReceived"));
+        await Until(() => Shows(window, "ReceiveSendSignInLink"));
+
+        Assert.Equal(Resources.Strings.ShareSignInExpired, Visible<TextBlock>(window, "ReceiveStatus").Text);
+        Assert.False(Shows(window, "OpenReceived"));
+        Assert.Equal(TestAccount.Email, Visible<TextBox>(window, "SignInEmail").Text);
+        Assert.False(shell.Received!.OpenCommand.CanExecute(null));
+        Assert.Same(shell.Received.SignIn!.SendCommand, shell.Received.ConfirmCommand);
+        Assert.Single(OpensSent);
+        Assert.Empty(_server.Opened);
+        Assert.True(ShareAddress.TryRead(link, out var address));
+        Assert.Equal(1, _server.Shares[address.Id].ViewsLeft);
+        window.Close();
+    });
+
+    /// <summary>A service that names no sender leaves the sender's line out, and the link opens as before.</summary>
+    [Fact]
+    public Task A_service_that_names_no_sender_leaves_the_line_out() => HeadlessSession.On(async () =>
+    {
+        _server.BeforeIdentities = true;
+        var (shell, window) = Open();
+        using var _ = shell;
+
+        await OpenReadyAsync(shell, window, Plant(_sam));
+
+        Assert.False(Shows(window, "ReceivedSender"));
+        Assert.Empty(shell.Received!.SenderText);
+        Press(window, Visible<Button>(window, "AddReceivedToVault"));
+        await Until(() => !shell.HasReceived);
+        Assert.StartsWith("Shared on ", Find("Sam's bank")!.Notes, StringComparison.Ordinal);
+        window.Close();
+    });
 
     [Fact]
     public Task A_handed_link_says_it_opens_once_before_anything_is_spent() => HeadlessSession.On(async () =>

@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctl="using:Keypaste.App.Controls"
              xmlns:vm="using:Keypaste.App.ViewModels"
+             xmlns:views="using:Keypaste.App.Views"
              x:Class="Keypaste.App.Views.ReceiveShareView"
              x:DataType="vm:ReceiveShareViewModel">
 
@@ -38,6 +39,25 @@
                   IsVisible="{Binding OffersOpen}"
                   Content="{Binding OpenLabel}"
                   Command="{Binding OpenCommand}" />
+          <!-- The sign-in expired: the sheet sends the sign-in link in place of Open, then sends it again. -->
+          <Panel Grid.Column="1" IsVisible="{Binding NeedsSignIn}">
+            <Button x:Name="ReceiveSendSignInLink"
+                    Classes="primary lg"
+                    Classes.busy="{Binding SignIn.SendCommand.IsRunning, FallbackValue=False}"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    IsVisible="{Binding SignIn.IsAsking, FallbackValue=False}"
+                    Content="{x:Static res:Strings.SendSignInLink}"
+                    Command="{Binding SignIn.SendCommand, FallbackValue={x:Null}}" />
+            <Button x:Name="ReceiveSendSignInAgain"
+                    Classes="lg"
+                    Classes.busy="{Binding SignIn.SendAgainCommand.IsRunning, FallbackValue=False}"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    IsVisible="{Binding SignIn.IsWaiting, FallbackValue=False}"
+                    Content="{x:Static res:Strings.SendAgain}"
+                    Command="{Binding SignIn.SendAgainCommand, FallbackValue={x:Null}}" />
+          </Panel>
         </Grid>
 
         <!-- Closing, a lock or a quit would drop a share whose link will not open again: Cancel holds the keyboard, and Return is not the action. -->
@@ -83,9 +103,11 @@
             </Button>
           </Grid>
 
-          <!-- Before it opens: what is happening, or why it did not open and whether a view was used, a pasted link,
-               how often and until when it opens, and a passphrase. -->
+          <!-- Before it opens: who sent it, what is happening, or why it did not open and whether a view was used, a pasted
+               link, how often and until when it opens, what opening tells the sender, and a passphrase. -->
           <StackPanel Spacing="12" IsVisible="{Binding ShowsStatus}">
+            <TextBlock x:Name="ReceiveSender" Classes="row-title" TextWrapping="Wrap" Text="{Binding SenderText}"
+                       IsVisible="{Binding SenderText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <TextBlock x:Name="ReceiveStatus" Classes="size-13" Classes.danger="{Binding IsError}" TextWrapping="Wrap"
                        IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                        ctl:Announcer.Says="{Binding Status}" Text="{Binding Status}" />
@@ -94,8 +116,13 @@
                 <TextBlock x:Name="ReceiveOpensOnce" Classes="row-title" TextWrapping="Wrap" ctl:Announcer.Says="{Binding OpensWarning}" Text="{Binding OpensWarning}" />
                 <TextBlock x:Name="ReceiveExpires" Classes="caption" TextWrapping="Wrap" Text="{Binding ExpiresText}"
                            IsVisible="{Binding ExpiresText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock x:Name="ReceivePrivacy" Classes="caption" TextWrapping="Wrap" Text="{Binding PrivacyText}"
+                           IsVisible="{Binding PrivacyText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
             </Border>
+            <Panel IsVisible="{Binding NeedsSignIn}">
+              <views:AccountSignInView DataContext="{Binding SignIn}" />
+            </Panel>
             <StackPanel Spacing="6" IsVisible="{Binding AsksLink}">
               <TextBlock Classes="label" Text="{x:Static res:Strings.ShareLinkToOpen}" />
               <TextBox x:Name="ReceiveLink" Classes="mono" AutomationProperties.Name="{x:Static res:Strings.ShareLinkToOpen}" MaxLength="512" Text="{Binding LinkText}" />
@@ -115,6 +142,8 @@
           <StackPanel Spacing="12" IsVisible="{Binding IsOpened}">
             <StackPanel Spacing="2">
               <TextBlock x:Name="ReceivedTitle" Classes="row-title" TextTrimming="CharacterEllipsis" Text="{Binding SharedTitle}" />
+              <TextBlock x:Name="ReceivedSender" Classes="caption" TextWrapping="Wrap" Text="{Binding SenderText}"
+                         IsVisible="{Binding SenderText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               <TextBlock x:Name="ReceivedViewsLeft" Classes="caption" TextWrapping="Wrap" ctl:Announcer.Says="{Binding ViewsLeftText}" Text="{Binding ViewsLeftText}" />
             </StackPanel>
 

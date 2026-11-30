@@ -39,6 +39,9 @@ internal enum ItemPlace
 
     /// <summary>Items of a kind no other place lists: identities, SSH keys and Wi-Fi networks.</summary>
     Other = 10,
+
+    /// <summary>Items added from a share link, which carry <see cref="Core.Sharing.ShareReceipt.SharedTag"/>.</summary>
+    Shared = 11,
 }
 
 /// <summary>The words, icon and kinds of each place.</summary>
@@ -63,6 +66,7 @@ internal static class ItemPlaces
         ItemPlace.Other => Strings.OtherPlace,
         ItemPlace.Trash => Strings.Trash,
         ItemPlace.Favorites => Strings.Favorites,
+        ItemPlace.Shared => Strings.SharedWithMe,
         _ => Strings.AllItems,
     };
 
@@ -78,6 +82,7 @@ internal static class ItemPlaces
         ItemPlace.Other => "ellipsis",
         ItemPlace.Trash => "trash",
         ItemPlace.Favorites => "star",
+        ItemPlace.Shared => "users",
         _ => "inbox",
     };
 
@@ -193,7 +198,9 @@ internal sealed class VaultSection
 
             var projects = ProjectCatalog.Read(vault).Projects;
             _counts[ItemPlace.Environments] = projects.Count;
-            _counts[ItemPlace.Favorites] = vault.ReadTags().Count(tagged => tagged.Tags.Contains(ItemPlaces.FavoriteTag, StringComparer.Ordinal));
+            var tagged = vault.ReadTags();
+            _counts[ItemPlace.Favorites] = tagged.Count(item => item.Tags.Contains(ItemPlaces.FavoriteTag, StringComparer.Ordinal));
+            _counts[ItemPlace.Shared] = tagged.Count(item => item.Tags.Contains(Core.Sharing.ShareReceipt.SharedTag, StringComparer.Ordinal));
             Projects = projects;
             _counted = new WeakReference<Vault>(vault);
         }
@@ -205,8 +212,8 @@ internal sealed class VaultSection
     }
 }
 
-/// <summary>A row of the sidebar that goes somewhere: one of a vault's places, or Favorites or All Accounts across the open vaults.</summary>
-/// <param name="Vault">The vault whose place it is, or null for Favorites and All Accounts.</param>
+/// <summary>A row of the sidebar that goes somewhere: one of a vault's places, or Favorites, Shared with me or All Accounts across the open vaults.</summary>
+/// <param name="Vault">The vault whose place it is, or null for Favorites, Shared with me and All Accounts.</param>
 /// <param name="Place">What it lists.</param>
 /// <param name="Count">The number at its right, or empty.</param>
 internal sealed record PlaceRow(VaultSection? Vault, ItemPlace Place, string Count)

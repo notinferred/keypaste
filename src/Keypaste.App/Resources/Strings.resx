@@ -90,6 +90,8 @@
   <data name="VaultLabel" xml:space="preserve"><value>Vault</value></data>
   <data name="Logins" xml:space="preserve"><value>Logins</value></data>
   <data name="NoFavoritesYet" xml:space="preserve"><value>No favorites yet. The star on an item adds it here.</value></data>
+  <data name="SharedWithMe" xml:space="preserve"><value>Shared with me</value></data>
+  <data name="NoSharedItemsYet" xml:space="preserve"><value>Nothing shared with you yet. A share link you add to a vault shows here.</value></data>
   <data name="Older" xml:space="preserve"><value>Older</value></data>
   <data name="OnThisMac" xml:space="preserve"><value>On this Mac</value></data>
   <data name="OnThisPc" xml:space="preserve"><value>On this PC</value></data>
@@ -865,6 +867,13 @@
   <data name="ShareOpensOnce" xml:space="preserve"><value>This opens once. After you open it, the link stops working.</value></data>
   <data name="ShareOpensValueMoreTimes" xml:space="preserve"><value>This opens {0} more times. Opening it here uses one.</value></data>
   <data name="ShareExpiresInValue" xml:space="preserve"><value>It expires in {0}.</value></data>
+  <data name="ShareFromValue" xml:space="preserve"><value>From {0}</value></data>
+  <data name="ShareOpeningTellsThemAsValue" xml:space="preserve"><value>Opening tells them you received it as {0}.</value></data>
+  <data name="ShareOpeningTellsThemItWasOpened" xml:space="preserve"><value>Opening tells them it was opened.</value></data>
+  <data name="ShareSignInExpired" xml:space="preserve"><value>Your keypaste sign-in has expired, so the link didn&apos;t open and no view was used. Sign in again to open it as you.</value></data>
+  <data name="ShareNotOpenedYet" xml:space="preserve"><value>Not opened yet</value></data>
+  <data name="ShareOpenedByValueOnValue" xml:space="preserve"><value>Opened by {0} · {1}</value></data>
+  <data name="ShareOpenedNotSignedInOnValue" xml:space="preserve"><value>Opened (not signed in) · {0}</value></data>
   <data name="ShareOpenedLastView" xml:space="preserve"><value>This link won&apos;t open again. Copy what you need or add it to a vault.</value></data>
   <data name="ShareOpenedOneMore" xml:space="preserve"><value>It opens once more. Copy what you need or add it to a vault.</value></data>
   <data name="ShareOpenedValueMore" xml:space="preserve"><value>It opens {0} more times. Copy what you need or add it to a vault.</value></data>

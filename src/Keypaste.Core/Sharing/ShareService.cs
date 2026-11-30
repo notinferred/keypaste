@@ -379,7 +379,25 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
         return rows;
     }
 
-    /// <summary>Whether a link may last this long: <see cref="MinimumTtl"/> to <see cref="MaximumTtl"/>, in whole seconds, which is what the server is sent.</summary>
+    /// <summary>When a recorded share was opened and by whom, as its server keeps that for 30 days, or null where that is not known.</summary>
+    /// <param name="vault">The open vault, which holds the share's revoke token.</param>
+    /// <param name="info">The share.</param>
+    /// <param name="ct">Cancels the request.</param>
+    public async Task<IReadOnlyList<ShareOpenReceipt>?> ReceiptAsync(Vault vault, ShareInfo info, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(info);
+
+        if (!new ShareStore(vault).TryGetRevokeToken(info.Id, out var token) || !ShareEndpoint.TryParseRecorded(info.Endpoint, out var endpoint))
+        {
+            return null;
+        }
+
+        var (opens, _) = await _client.WithEndpoint(endpoint).ReceiptAsync(info.Id, token, ct).ConfigureAwait(false);
+        return opens;
+    }
+
+    /// <summary>Whether a link may last this long:<see cref="MinimumTtl"/> to <see cref="MaximumTtl"/>, in whole seconds, which is what the server is sent.</summary>
     /// <param name="ttl">How long the link would open for.</param>
     /// <returns><see langword="true"/> when a share may be made for that long.</returns>
     public static bool IsValidTtl(TimeSpan ttl) =>

@@ -94,7 +94,7 @@ internal static class ShareOpenCommand
             ShareReceived received;
             try
             {
-                received = ShareReceipt.AddItem(vault, opened.Payload!, title ?? ShareReceipt.FreeTitle(vault, opened.Payload!.Title));
+                received = ShareReceipt.AddItem(vault, opened.Payload!, title ?? ShareReceipt.FreeTitle(vault, opened.Payload!.Title), opened.SharedBy);
                 vault.Save();
             }
             catch (Exception ex) when (ex is VaultException or IOException or UnauthorizedAccessException)
@@ -131,7 +131,8 @@ internal static class ShareOpenCommand
         ShareOpened opened;
         try
         {
-            opened = opener.OpenAsync(address, typed, CancellationToken.None).GetAwaiter().GetResult();
+            // The CLI opens without the keypaste sign-in, since nothing on its way to the open says the sender would see it.
+            opened = opener.OpenAsync(address, typed, opensAs: null, CancellationToken.None).GetAwaiter().GetResult();
         }
         finally
         {
@@ -156,6 +157,10 @@ internal static class ShareOpenCommand
         var done = context.ConsoleStyle.Glyph(context.Stderr, Mark.Done);
 
         context.Stderr.WriteLine($"  {done} opened {Clean(payload.Title)}{left}{via}");
+        if (opened.SharedBy is { } sender)
+        {
+            context.Stderr.WriteLine($"  from {Clean(sender)}");
+        }
 
         if (received is not null)
         {
@@ -176,6 +181,7 @@ internal static class ShareOpenCommand
             CliJson.WriteArray(context.Stdout, payload.Fields, (json, field) =>
             {
                 json.WriteString("title", payload.Title);
+                json.WriteString("shared_by", opened.SharedBy);
                 json.WriteString("name", field.Name);
                 json.WriteString("value", field.Value);
                 json.WriteBoolean("protected", field.Protected);

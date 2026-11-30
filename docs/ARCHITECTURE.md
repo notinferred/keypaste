@@ -113,7 +113,7 @@ The app's Run on macOS carries a launch pass in `KEYPASTE_LAUNCH`, which the own
 
 - `keypaste lock` and `keypaste doctor` attach to the owner as the bridge does. `doctor` (`Core/Health/`) opens no vault and writes nothing.
 - `keypaste` alone reports status and starts nothing (`Commands/StatusCommand.cs`).
-- `keypaste share` seals one field and uploads the ciphertext to api.keypaste.com's `/v1/share`, with the keypaste account's token, which `Core/Account/` keeps and which no other endpoint is sent. `keypaste account` signs in by an emailed link and polls `/v1/account/login/<id>/poll` for the token. Both ask for the terms of use first unless `app.toml` records them agreed to (`Cli/OnlineTerms.cs`).
+- `keypaste share` seals one field and uploads the ciphertext to api.keypaste.com's `/v1/share`, with the keypaste account's token, which `Core/Account/` keeps and which no other endpoint is sent. The app's receive sheet sends that token when it opens a link on keypaste.com, so the link's sender sees who opened it (`Core/Sharing/ShareOpening.cs`); `keypaste share open` sends none. `keypaste account` signs in by an emailed link and polls `/v1/account/login/<id>/poll` for the token. Both ask for the terms of use first unless `app.toml` records them agreed to (`Cli/OnlineTerms.cs`).
 
 ## Request paths
 

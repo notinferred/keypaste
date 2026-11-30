@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using Keypaste.Core.Account;
 
 namespace Keypaste.Core.Sharing;
 
@@ -54,7 +55,20 @@ public sealed record ShareStatus(bool Exists, int ViewsLeft, DateTimeOffset? Exp
 {
     /// <summary>Whether opening it needs a passphrase, as the check's key derivation says.</summary>
     public bool NeedsPassphrase { get; init; }
+
+    /// <summary>The sender's keypaste account address as the server attests it, or null for a share made without one or a server that does not say.</summary>
+    public string? SharedBy { get; init; }
 }
+
+/// <summary>What the server spent a view on: the envelope, and who made the share as it attests.</summary>
+/// <param name="Envelope">The envelope, which only the link's key decrypts.</param>
+/// <param name="SharedBy">The sender's keypaste account address, or null where the server does not say.</param>
+public sealed record ShareEnvelope(string Envelope, string? SharedBy);
+
+/// <summary>One time a share was opened, as the server recorded it for its sender.</summary>
+/// <param name="At">When it was opened.</param>
+/// <param name="By">The keypaste account address the recipient opened it as, or null when they were not signed in.</param>
+public sealed record ShareOpenReceipt(DateTimeOffset At, string? By);
 
 /// <summary>Speaks <c>/v1/share</c> on one endpoint. It never sends a key or a plaintext byte, and opening a share asks only for its envelope.</summary>
 /// <remarks>
@@ -195,12 +209,22 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
         }
 
         var check = CheckOf(root);
-        return (new ShareStatus(true, left, expires, check) { NeedsPassphrase = check is not null && root.GetProperty("kdf").ValueKind == JsonValueKind.Object }, ShareFailure.None);
+        return (new ShareStatus(true, left, expires, check)
+        {
+            NeedsPassphrase = check is not null && root.GetProperty("kdf").ValueKind == JsonValueKind.Object,
+            SharedBy = AddressOf(root, "shared_by"),
+        }, ShareFailure.None);
     }
 
     /// <summary>Opens a share: the server spends one of its views and answers its envelope, which only the link's key decrypts.</summary>
-    /// <returns>The envelope, or null with <see cref="ShareFailure.Gone"/> where the share no longer opens.</returns>
-    public async Task<(string? Envelope, ShareFailure Failure)> OpenAsync(string id, CancellationToken ct)
+    /// <param name="id">The share's id.</param>
+    /// <param name="accountToken">The recipient's keypaste account token, which tells the sender who opened it; sent only to <see cref="ShareEndpoint.Default"/>.</param>
+    /// <param name="ct">Cancels the request.</param>
+    /// <returns>
+    /// The envelope, or null with <see cref="ShareFailure.Gone"/> where the share no longer opens, or with
+    /// <see cref="ShareFailure.AccountRequired"/> where the server refused the token and spent no view.
+    /// </returns>
+    public async Task<(ShareEnvelope? Opened, ShareFailure Failure)> OpenAsync(string id, string? accountToken, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(id);
 
@@ -210,6 +234,12 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
         }
 
         using var request = Request(HttpMethod.Post, "/v1/share/" + id + "/open");
+        var sendsToken = accountToken is not null && ShareEndpoint.IsDefault(Endpoint);
+        if (sendsToken)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accountToken);
+        }
+
         var (status, body, failure, gone) = await SendAsync(request, ct).ConfigureAwait(false);
 
         if (failure != ShareFailure.None)
@@ -222,6 +252,11 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
             return (null, ShareFailure.Gone);
         }
 
+        if (status == HttpStatusCode.Unauthorized && sendsToken)
+        {
+            return (null, ShareFailure.AccountRequired);
+        }
+
         if (status != HttpStatusCode.OK)
         {
             return (null, Map(status));
@@ -232,8 +267,65 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
             return (null, ShareFailure.Protocol);
         }
 
-        return (envelope.GetRawText(), ShareFailure.None);
+        return (new ShareEnvelope(envelope.GetRawText(), AddressOf(root, "shared_by")), ShareFailure.None);
     }
+
+    /// <summary>Asks when a share was opened and by whom, as the server keeps it for 30 days for whoever holds the revoke token.</summary>
+    /// <param name="id">The share's id.</param>
+    /// <param name="revokeToken">The token its sender holds to revoke it.</param>
+    /// <param name="ct">Cancels the request.</param>
+    /// <returns>Every open, oldest first, or null with the failure where the server has no receipt or does not keep them.</returns>
+    public async Task<(IReadOnlyList<ShareOpenReceipt>? Opens, ShareFailure Failure)> ReceiptAsync(string id, string revokeToken, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        ArgumentNullException.ThrowIfNull(revokeToken);
+
+        if (!ShareLink.IsId(id))
+        {
+            return (null, ShareFailure.Refused);
+        }
+
+        using var request = Request(HttpMethod.Get, "/v1/share/" + id + "/receipt");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", revokeToken);
+
+        var (status, body, failure, _) = await SendAsync(request, ct).ConfigureAwait(false);
+
+        if (failure != ShareFailure.None)
+        {
+            return (null, failure);
+        }
+
+        if (status != HttpStatusCode.OK)
+        {
+            return (null, Map(status));
+        }
+
+        if (!TryRead(body, out var root) || !root.TryGetProperty("opened", out var opened) || opened.ValueKind != JsonValueKind.Array)
+        {
+            return (null, ShareFailure.Protocol);
+        }
+
+        List<ShareOpenReceipt> opens = [];
+        foreach (var open in opened.EnumerateArray())
+        {
+            // An address that does not read as one is not shown as "not signed in", which would say something the server did not.
+            if (open.ValueKind != JsonValueKind.Object || !TryTime(open, "at", out var at)
+                || (open.TryGetProperty("by", out var by) && by.ValueKind != JsonValueKind.Null && AddressOf(open, "by") is null))
+            {
+                return (null, ShareFailure.Protocol);
+            }
+
+            opens.Add(new ShareOpenReceipt(at, AddressOf(open, "by")));
+        }
+
+        return ([.. opens.OrderBy(open => open.At)], ShareFailure.None);
+    }
+
+    /// <summary>A keypaste account address the server named, or null where it named none or something that does not read as one whole.</summary>
+    private static string? AddressOf(JsonElement root, string name) =>
+        TryString(root, name, out var address) && AccountStore.IsEmail(address) && !EntryNameSanitizer.SanitizeProse(address, AccountStore.MaximumEmailLength).WasAltered
+            ? address
+            : null;
 
     /// <summary>The status answer's key derivation and check as an envelope without ciphertext, or null when it carries none whole.</summary>
     private static string? CheckOf(JsonElement root)

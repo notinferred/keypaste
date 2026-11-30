@@ -72,6 +72,8 @@
                         <StackPanel Spacing="2" VerticalAlignment="Center">
                           <TextBlock Classes="mono size-13" Text="{Binding What}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding What}" />
                           <TextBlock Classes="caption" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
+                          <TextBlock Name="ShareReceipt" Classes="caption" Text="{Binding Receipt}" TextWrapping="Wrap"
+                                     IsVisible="{Binding Receipt, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                           <Border Classes="dot" Classes.ok="{Binding IsOk}" Classes.info="{Binding IsInfo}" />

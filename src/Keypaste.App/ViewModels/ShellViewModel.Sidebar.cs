@@ -164,7 +164,7 @@ internal sealed partial class ShellViewModel
     }
 
     /// <summary>
-    /// The sidebar in reading order: Favorites, then the one vault's places, or, with several vaults, All Accounts, the local account's
+    /// The sidebar in reading order: Favorites, Shared with me once it holds an item, then the one vault's places, or, with several vaults, All Accounts, the local account's
     /// heading and each vault with its places; the projects under a vault's Environments while they are in view.
     /// </summary>
     /// <remarks>One list, so the arrow keys walk the sidebar as a person reads it; Left and Right fold a vault.</remarks>
@@ -215,9 +215,9 @@ internal sealed partial class ShellViewModel
                 return SidebarRows.OfType<VaultRow>().FirstOrDefault(row => row.Vault == _itemsVault);
             }
 
-            if (_place == ItemPlace.Favorites)
+            if (_place is ItemPlace.Favorites or ItemPlace.Shared)
             {
-                return SidebarRows.OfType<PlaceRow>().FirstOrDefault(row => row.IsTop && row.Place == ItemPlace.Favorites);
+                return SidebarRows.OfType<PlaceRow>().FirstOrDefault(row => row.IsTop && row.Place == _place);
             }
 
             if (_place != ItemPlace.All)
@@ -686,6 +686,13 @@ internal sealed partial class ShellViewModel
     private List<object> SidebarOf()
     {
         List<object> rows = [new PlaceRow(null, ItemPlace.Favorites, Shown(Account.Vaults.Sum(vault => vault.CountOf(ItemPlace.Favorites))))];
+
+        // Shared with me waits until an item from a share link is added, or while it is the place in view.
+        var shared = Account.Vaults.Sum(vault => vault.CountOf(ItemPlace.Shared));
+        if (shared > 0 || _place == ItemPlace.Shared)
+        {
+            rows.Add(new PlaceRow(null, ItemPlace.Shared, Shown(shared)));
+        }
 
         if (ShowsAccounts)
         {

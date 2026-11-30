@@ -1,6 +1,8 @@
 using Keypaste.App.Clipboard;
 using Keypaste.App.Session;
+using Keypaste.App.Terms;
 using Keypaste.Core;
+using Keypaste.Core.Account;
 using Keypaste.Core.Sharing;
 
 namespace Keypaste.App.ViewModels;
@@ -95,6 +97,9 @@ internal enum ShareLeave
 /// says what it did and offers Undo.
 /// </summary>
 /// <remarks>
+/// Before Open it names the sender as keypaste's server attests it, and says what opening tells them: who opened it, where
+/// this computer is signed in to a keypaste account, which the open then carries. Where the server no longer takes that
+/// sign-in nothing opens, and the sheet offers to sign in again rather than opening without it.
 /// A link made on a host other than keypaste's own asks first, naming the host, since any page could hand keypaste a link
 /// to anywhere. What it shows stays until it is added or the person closes it; while the link would not open again, closing,
 /// a lock or a quit the person asked for asks first. A lock that must happen drops it, and the shell says so.
@@ -109,7 +114,11 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     private readonly Action _close;
     private readonly TimeProvider _clock;
     private readonly HashSet<string> _kept = new(StringComparer.Ordinal);
+    private readonly AccountSignIn? _account;
+    private readonly TermsGate? _terms;
     private SharePayload? _payload;
+    private string? _sharedBy;
+    private SignedInAccount? _opensAs;
     private Action? _afterLeave;
     private bool _letGo;
     private bool _disposed;
@@ -121,6 +130,8 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     /// <param name="done">Says what an add did, with its Undo.</param>
     /// <param name="close">Closes the sheet.</param>
     /// <param name="clock">Says how long the link has left.</param>
+    /// <param name="account">Signs this computer in again where the server no longer takes its sign-in; null offers no sign-in.</param>
+    /// <param name="terms">Asks for the terms of use before that sign-in; null asks nothing.</param>
     internal ReceiveShareViewModel(
         ShareAddress? address,
         ShareOpener opener,
@@ -128,7 +139,9 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         Func<IReadOnlyList<SaveInChoice>> places,
         Action<string, ToastAction?> done,
         Action close,
-        TimeProvider? clock = null)
+        TimeProvider? clock = null,
+        AccountSignIn? account = null,
+        TermsGate? terms = null)
     {
         ArgumentNullException.ThrowIfNull(opener);
         ArgumentNullException.ThrowIfNull(clipboard);
@@ -143,6 +156,8 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         _done = done;
         _close = close;
         _clock = clock ?? TimeProvider.System;
+        _account = account;
+        _terms = terms;
         Passphrase = new SecretField(clipboard);
         OpenCommand = new AsyncRelayCommand(OpenPressedAsync, () => !IsBusy && (AsksLink ? LinkText.Trim().Length > 0 : AsksHost || CanRetry || IsReady && (!NeedsPassphrase || Passphrase.HasValue)));
         Passphrase.PropertyChanged += (_, _) => OpenCommand.NotifyCanExecuteChanged();
@@ -218,6 +233,26 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     /// <summary>How long the link still opens, in words, or empty where the service did not say.</summary>
     [ObservableProperty]
     internal partial string ExpiresText { get; private set; } = string.Empty;
+
+    /// <summary>"From alice@example.com", as keypaste's server attests the sender, or empty where it does not say.</summary>
+    [ObservableProperty]
+    internal partial string SenderText { get; private set; } = string.Empty;
+
+    /// <summary>What opening tells the sender: who opened it where this computer's keypaste sign-in goes with the open, else only that it was.</summary>
+    [ObservableProperty]
+    internal partial string PrivacyText { get; private set; } = string.Empty;
+
+    /// <summary>Whether the server no longer takes this computer's sign-in, so the sheet asks for it again in place of Open.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ConfirmCommand))]
+    internal partial bool NeedsSignIn { get; private set; }
+
+    /// <summary>The sign-in the sheet shows while <see cref="NeedsSignIn"/>, or null where it offers none.</summary>
+    [ObservableProperty]
+    internal partial AccountSignInViewModel? SignIn { get; private set; }
+
+    /// <summary>The sign-in again that started, for a test to wait on.</summary>
+    internal Task SigningIn { get; private set; } = Task.CompletedTask;
 
     /// <summary>Whether the link needs its passphrase.</summary>
     [ObservableProperty]
@@ -403,6 +438,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     internal System.Windows.Input.ICommand? ConfirmCommand =>
         IsAskingToLeave ? null
         : IsOpened ? (IsAddingToItem ? AddToItemCommand : AddToVaultCommand)
+        : NeedsSignIn ? (SignIn is { IsWaiting: false } signIn ? signIn.SendCommand : null)
         : OpenCommand;
 
     /// <summary>What Escape presses: it takes back a question to leave, and otherwise closes as Close does.</summary>
@@ -451,9 +487,11 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
 
         Fields = [];
         _payload = null;
+        _opensAs = null;
         _afterLeave = null;
         TargetField = null;
         Passphrase.Dispose();
+        SignIn?.Dispose();
     }
 
     private void Address(ShareAddress address)
@@ -523,7 +561,11 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
                 NeedsPassphrase = peeked.End == ShareOpenEnd.NeedsPassphrase;
                 OpensWarning = UseText.ShareOpensWarning(peeked.ViewsLeft ?? 1);
                 ExpiresText = peeked.ExpiresAt is { } expires ? UseText.ShareExpiresIn(expires - _clock.GetUtcNow()) : string.Empty;
+                Sender(peeked.SharedBy);
+                _opensAs = peeked.OpensAs;
+                PrivacyText = UseText.ShareOpeningTells(_opensAs is { } account ? EntryNameSanitizer.SanitizeProse(account.Email).Text : null);
                 Status = NeedsPassphrase ? Resources.Strings.ThisLinkNeedsItsPassphrase : string.Empty;
+                OffersOpen = true;
                 IsReady = true;
                 return;
 
@@ -553,7 +595,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         ShareOpened opened;
         try
         {
-            opened = await _opener.OpenAsync(address, typed, CancellationToken.None).ConfigureAwait(true);
+            opened = await _opener.OpenAsync(address, typed, _opensAs, CancellationToken.None).ConfigureAwait(true);
         }
         finally
         {
@@ -588,6 +630,10 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
                 Fail(opened.Message, retry: false);
                 return;
 
+            case ShareOpenEnd.SignInExpired:
+                AskToSignInAgain();
+                return;
+
             default:
                 // A view that was used cannot be asked for again; one that may have been can, and the service says which.
                 Fail(opened.Message, retry: opened.Spent != ShareViewSpent.Yes || opened.ViewsLeft > 0);
@@ -606,9 +652,55 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         Status = SharingViewModel.Sentence(message) + (retry ? string.Empty : " " + Resources.Strings.AskWhoeverSentItForANewLink);
     }
 
+    /// <summary>
+    /// Puts the sign-in in place of Open: the sign-in this computer had is gone, and the person was told the link opens as
+    /// it, so it does not open without one. Once signed in, the sheet asks the service again and says who it opens as.
+    /// </summary>
+    private void AskToSignInAgain()
+    {
+        var expired = _opensAs;
+        _opensAs = null;
+        IsReady = false;
+        NeedsPassphrase = false;
+        Passphrase.Clear();
+        IsError = true;
+        CanRetry = false;
+        OffersOpen = false;
+        Status = Resources.Strings.ShareSignInExpired;
+
+        if (_account is null || SignIn is not null)
+        {
+            NeedsSignIn = SignIn is not null;
+            return;
+        }
+
+        var signIn = new AccountSignInViewModel(_account, _clock, _terms) { Email = expired?.Email ?? string.Empty };
+        signIn.SignedIn += (_, _) =>
+        {
+            NeedsSignIn = false;
+            SigningIn = PeekAsync();
+        };
+        signIn.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(AccountSignInViewModel.IsWaiting))
+            {
+                OnPropertyChanged(nameof(ConfirmCommand));
+            }
+        };
+        SignIn = signIn;
+        NeedsSignIn = true;
+    }
+
+    private void Sender(string? sharedBy)
+    {
+        _sharedBy = sharedBy;
+        SenderText = sharedBy is null ? string.Empty : UseText.ShareFrom(EntryNameSanitizer.SanitizeProse(sharedBy).Text);
+    }
+
     private void Show(ShareOpened opened)
     {
         _payload = opened.Payload!;
+        Sender(opened.SharedBy ?? _sharedBy);
         Passphrase.Clear();
         NeedsPassphrase = false;
         IsReady = false;
@@ -631,7 +723,8 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         }
 
         var title = Title.Trim();
-        var write = place.Session.Write(vault => ShareReceipt.AddItem(vault, payload, title), _ => true);
+        var sharedBy = _sharedBy;
+        var write = place.Session.Write(vault => ShareReceipt.AddItem(vault, payload, title, sharedBy), _ => true);
         if (write.Problem("add it again") is { } problem)
         {
             Error = problem;

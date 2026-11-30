@@ -523,6 +523,72 @@ public sealed class SharingViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Refresh_SaysWhoOpenedALink_AsTheServerAttestsIt()
+    {
+        using var screen = Screen();
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        screen.Views = 3;
+        await screen.CreateCommand.PressAsync();
+        var id = Assert.Single(screen.Rows).Id;
+        var first = _server.Now.AddHours(1);
+        var second = _server.Now.AddHours(2);
+        _server.Shares[id] = _server.Shares[id] with { ViewsLeft = 1 };
+        _server.Opens[id] = [(first, "bob@example.com"), (second, null)];
+
+        await screen.RefreshCommand.PressAsync();
+
+        var row = Assert.Single(screen.Rows);
+        Assert.Equal("2 of 3 views used", row.Status);
+        Assert.Equal(
+            $"Opened by bob@example.com · {Globalization.PersonTime.MonthDay(first.ToLocalTime())}\nOpened (not signed in) · {Globalization.PersonTime.MonthDay(second.ToLocalTime())}",
+            row.Receipt);
+    }
+
+    [Fact]
+    public async Task Refresh_ALinkNotOpenedYet_SaysSoOnce()
+    {
+        using var screen = Screen();
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        await screen.CreateCommand.PressAsync();
+
+        await screen.RefreshCommand.PressAsync();
+
+        var row = Assert.Single(screen.Rows);
+        Assert.Equal("Not opened yet", row.Status);
+        Assert.Empty(row.Receipt);
+    }
+
+    [Fact]
+    public async Task Refresh_ALinkThatNoLongerOpens_SaysWhetherAnyoneOpenedIt()
+    {
+        using var screen = Screen();
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        await screen.CreateCommand.PressAsync();
+        _server.OpenAll(Assert.Single(screen.Rows).Id);
+
+        await screen.RefreshCommand.PressAsync();
+
+        var row = Assert.Single(screen.Rows);
+        Assert.Equal("Opened or revoked", row.Status);
+        Assert.Equal("Not opened yet", row.Receipt);
+    }
+
+    [Fact]
+    public async Task Refresh_AServerThatKeepsNoReceipts_ShowsNoReceiptLine()
+    {
+        using var screen = Screen();
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        await screen.CreateCommand.PressAsync();
+        _server.BeforeIdentities = true;
+
+        await screen.RefreshCommand.PressAsync();
+
+        var row = Assert.Single(screen.Rows);
+        Assert.Equal("Not opened yet", row.Status);
+        Assert.Empty(row.Receipt);
+    }
+
+    [Fact]
     public async Task Opening_TheScreen_AsksTheServerNothing()
     {
         using (var first = Screen())

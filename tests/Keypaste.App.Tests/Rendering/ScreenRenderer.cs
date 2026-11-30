@@ -2253,7 +2253,7 @@ public sealed class ScreenRenderer
 
     /// <summary>
     /// Four links as the vault would remember them, one per status, and a share server that knows
-    /// the two still open: one untouched, one opened once.
+    /// the two still open: one untouched, one opened once, whose receipt names who opened it.
     /// </summary>
     private static FakeShareServer DemoShares(Vault vault, ManualClock clock)
     {
@@ -2270,6 +2270,10 @@ public sealed class ScreenRenderer
             if (viewsLeft is { } left)
             {
                 server.Shares[id] = new FakeShareServer.Share("{}", left, created + ttl, FakeShareServer.Sha256("demo-revoke-" + id));
+                if (left < views)
+                {
+                    server.Opens[id] = [(created + TimeSpan.FromHours(3), "jordan@acme.dev")];
+                }
             }
         }
 
@@ -2334,14 +2338,16 @@ public sealed class ScreenRenderer
         dialog.DoneCommand.Press();
         Wait(shell.Clipboard.ClearNowAsync());
 
-        // A link someone sent, of the demo's AWS login: the warning before a view is spent, the sheet once open, and its close question.
+        // A link someone sent, of the demo's AWS login: its sender and what opening tells them before a view is spent, the sheet once open, and its close question.
         var received = new SharePayload(
             "aws-console",
             [new ShareField("username", "maya.ortiz"), new ShareField("password", "demo-aws-51Nf", Protected: true), new ShareField("url", "https://console.aws.amazon.com")],
             shares.Now);
         var sealedShare = ShareCrypto.Seal(received, ReadOnlySpan<char>.Empty);
         var id = System.Buffers.Text.Base64Url.EncodeToString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
-        shares.Shares[id] = new FakeShareServer.Share(sealedShare.Envelope, 1, shares.Now.AddDays(1), new string('0', 64));
+        const string maya = "3a7c0b52-6a43-4d1e-9b1f-0d5a2c9e7f10";
+        shares.Accounts[maya] = new FakeShareServer.Account("maya@acme.dev", shares.Now);
+        shares.Shares[id] = new FakeShareServer.Share(sealedShare.Envelope, 1, shares.Now.AddDays(1), new string('0', 64), maya);
         Assert.True(ShareAddress.TryRead(ShareLink.Format(ShareEndpoint.Default, id, sealedShare.Key), out var address));
         shell.OpenReceived(address);
         Wait(shell.ReceivedOpening);

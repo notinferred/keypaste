@@ -1318,7 +1318,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         CloseReceived();
 #pragma warning disable RS0030 // The shell makes the share service's client.
         var transport = ShareTransport ?? (_ownShareTransport ??= ShareClient.CreateTransport());
-        var opener = new ShareOpener(new ShareClient(transport, ShareEndpoint.Default));
+        var opener = new ShareOpener(new ShareClient(transport, ShareEndpoint.Default), new AccountStore(Core.Audit.KeypasteHome.Resolve(Home)));
 #pragma warning restore RS0030
         var received = new ReceiveShareViewModel(
             address,
@@ -1327,7 +1327,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             () => [.. Account.Vaults.Where(vault => vault.Session.IsUnlocked).Select(vault => new SaveInChoice(vault.Session, Account.Title, vault.Title))],
             (said, undo) => Toasts.Show(said, ToastTone.Success, undo),
             CloseReceived,
-            _clock);
+            _clock,
+            AccountSignIn(),
+            Terms);
         Received = received;
         ReceivedOpening = received.StartAsync();
     }

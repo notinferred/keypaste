@@ -746,6 +746,34 @@ public sealed class ShareVerbTests : IDisposable
     }
 
     [Fact]
+    public void Open_names_the_sender_the_server_attests_and_opens_without_the_sign_in()
+    {
+        var link = CreatePrinted("--field", "item");
+
+        _cli.Prompt.Enqueue(_master);
+        _cli.AssertExit(CliApp.ExitSuccess, Open(link, "--add", "--reveal", "--vault", _cli.VaultPath));
+
+        Assert.Contains($"  from {TestAccount.Email}", _cli.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("Authorization", _server.Requests.Single(request => request.Uri.AbsolutePath.EndsWith("/open", StringComparison.Ordinal)).Headers, StringComparison.Ordinal);
+        using var vault = ClaimedVault.Open(_cli.VaultPath, _master);
+        var added = vault.ReadEntries().Single(entry => entry.GroupPath.Length == 0 && entry.Title == "STRIPE_KEY");
+        Assert.Contains(ShareReceipt.SharedTag, vault.Tags(EntryName.Of(added))!);
+        Assert.StartsWith($"Shared by {TestAccount.Email} on ", added.Notes, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Open_from_a_server_that_names_no_sender_prints_no_sender_line()
+    {
+        var link = CreatePrinted();
+        _server.BeforeIdentities = true;
+
+        _cli.AssertExit(CliApp.ExitSuccess, Open(link, "--reveal"));
+
+        Assert.Contains("opened STRIPE_KEY", _cli.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("from ", _cli.Err, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Open_add_with_a_wrong_master_password_spends_no_view()
     {
         var link = CreatePrinted();
