@@ -298,7 +298,6 @@
   <data name="NotStoredSendItAnotherWayThanXdd068f" xml:space="preserve"><value>Not stored. Send it another way than the link.</value></data>
   <data name="Notes" xml:space="preserve"><value>Notes</value></data>
   <data name="NothingInThisLogMatchesThisFilter" xml:space="preserve"><value>Nothing in this log matches this filter.</value></data>
-  <data name="Now" xml:space="preserve"><value>Now</value></data>
   <data name="OnThisMachine" xml:space="preserve"><value>On this machine</value></data>
   <data name="Open" xml:space="preserve"><value>Open</value></data>
   <data name="OpenAKeypasteVault" xml:space="preserve"><value>Open a keypaste vault</value></data>
@@ -429,7 +428,6 @@
   <data name="TheTokenAsAnObject" xml:space="preserve"><value>the token</value></data>
   <data name="TheVaultIsSavedOnceTheKeyX6aa2e0" xml:space="preserve"><value>The vault is saved once the key answers. Cancel leaves the change unsaved.</value></data>
   <data name="Theme" xml:space="preserve"><value>Theme</value></data>
-  <data name="Then" xml:space="preserve"><value>Then</value></data>
   <data name="ThroughAnAgentOrATokenAXbc5a7a" xml:space="preserve"><value>Through an agent or a token, a prod stage is asked about live every time, whatever is always allowed.</value></data>
   <data name="TimeDaysAgoShort" xml:space="preserve"><value>{0}d ago</value></data>
   <data name="TimeHoursAgoShort" xml:space="preserve"><value>{0}h ago</value></data>
@@ -536,6 +534,7 @@
   <data name="WindowMenu" xml:space="preserve"><value>Window</value></data>
   <data name="RevokeToken" xml:space="preserve"><value>Revoke token</value></data>
   <data name="ExampleProjectDirectory" xml:space="preserve"><value>~/code/acme-api</value></data>
+  <data name="ExampleUsername" xml:space="preserve"><value>user</value></data>
   <data name="ExampleWebAddress" xml:space="preserve"><value>https://example.com</value></data>
   <data name="ForgetRecentVaults" xml:space="preserve"><value>Forget recent vaults</value></data>
   <data name="RemovePairing" xml:space="preserve"><value>Remove pairing</value></data>

@@ -1192,6 +1192,8 @@ public sealed class ScreenRenderer
         entries.Detail!.History.ToggleCommand.Press();
         WindowInput.Drain();
         entries.Detail.History.Selected = entries.Detail.History.Rows[0];
+        WindowInput.Drain();
+        window.GetVisualDescendants().OfType<Border>().Single(card => card.Name == "RevisionCard").BringIntoView();
         Save(window, output, "14-secrets-history");
         entries.Detail.History.ToggleCommand.Press();
 

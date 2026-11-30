@@ -3,126 +3,20 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctl="using:Keypaste.App.Controls"
              xmlns:vm="using:Keypaste.App.ViewModels"
-             xmlns:views="using:Keypaste.App.Views"
              x:Class="Keypaste.App.Views.EditItemSheet"
              x:DataType="vm:EntriesViewModel"
              IsVisible="{Binding Detail.IsEditing, FallbackValue=False}"
              ctl:ShowInView.OnShow="True">
 
   <UserControl.Styles>
-    <!--
-      Inputs as Passwords draws them, by the founder's direction (2026-11-29): no box, the value at its row's end in the value's own face
-      and the placeholder grey, the row a step lighter while it is typed in, and an accent line under the input with the keyboard in it,
-      the focus ring's colour at 3:1, so a person with no pointer still sees where the caret is.
-    -->
-    <Style Selector="ctl|FieldRow.item-field">
-      <Setter Property="Margin" Value="6,0" />
-      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
-    </Style>
-    <Style Selector="ctl|FieldRow.item-field /template/ Grid#Columns">
-      <Setter Property="Margin" Value="8,6" />
-    </Style>
-    <Style Selector="ctl|FieldRow.item-field /template/ Border#Rule">
-      <Setter Property="Margin" Value="8,0" />
-    </Style>
-    <Style Selector="ctl|FieldRow.item-field:focus-within">
-      <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
-    </Style>
-
-    <Style Selector="TextBox.bare">
-      <Setter Property="TextAlignment" Value="Right" />
-      <Setter Property="Padding" Value="0,6" />
-      <Setter Property="MinHeight" Value="28" />
-    </Style>
-    <Style Selector="TextBox.bare.lines, TextBox.bare.mono">
-      <Setter Property="TextAlignment" Value="Left" />
-    </Style>
-    <Style Selector="TextBox.bare /template/ Border#PART_BorderElement,
-                     TextBox.bare:pointerover /template/ Border#PART_BorderElement,
-                     TextBox.bare:focus /template/ Border#PART_BorderElement,
-                     ctl|UsernameBox.bare /template/ TextBox#PART_TextBox /template/ Border#PART_BorderElement,
-                     ctl|UsernameBox.bare /template/ TextBox#PART_TextBox:pointerover /template/ Border#PART_BorderElement,
-                     ctl|UsernameBox.bare /template/ TextBox#PART_TextBox:focus /template/ Border#PART_BorderElement,
-                     AutoCompleteBox.bare /template/ TextBox#PART_TextBox /template/ Border#PART_BorderElement,
-                     AutoCompleteBox.bare /template/ TextBox#PART_TextBox:pointerover /template/ Border#PART_BorderElement,
-                     AutoCompleteBox.bare /template/ TextBox#PART_TextBox:focus /template/ Border#PART_BorderElement">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderBrush" Value="Transparent" />
-      <Setter Property="BorderThickness" Value="0,0,0,2" />
-      <Setter Property="BoxShadow" Value="none" />
-      <Setter Property="CornerRadius" Value="0" />
-    </Style>
-    <Style Selector="TextBox.bare:focus /template/ Border#PART_BorderElement,
-                     ctl|UsernameBox.bare /template/ TextBox#PART_TextBox:focus /template/ Border#PART_BorderElement,
-                     AutoCompleteBox.bare /template/ TextBox#PART_TextBox:focus /template/ Border#PART_BorderElement">
-      <Setter Property="BorderBrush" Value="{DynamicResource KpFocusRing}" />
-    </Style>
-    <Style Selector="ctl|UsernameBox.bare /template/ TextBox#PART_TextBox, AutoCompleteBox.bare /template/ TextBox#PART_TextBox">
-      <Setter Property="TextAlignment" Value="Right" />
-      <Setter Property="Padding" Value="0,6" />
-      <Setter Property="MinHeight" Value="28" />
-    </Style>
-    <Style Selector="ctl|MaskedInput.bare">
-      <Setter Property="MinHeight" Value="28" />
-    </Style>
-    <Style Selector="ctl|MaskedInput.bare /template/ Border#Frame,
-                     ctl|MaskedInput.bare:pointerover /template/ Border#Frame,
-                     ctl|MaskedInput.bare:focus /template/ Border#Frame">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderBrush" Value="Transparent" />
-      <Setter Property="BorderThickness" Value="0,0,0,2" />
-      <Setter Property="BoxShadow" Value="none" />
-      <Setter Property="CornerRadius" Value="0" />
-      <Setter Property="Padding" Value="0,4" />
-    </Style>
-    <Style Selector="ctl|MaskedInput.bare:focus /template/ Border#Frame">
-      <Setter Property="BorderBrush" Value="{DynamicResource KpFocusRing}" />
-    </Style>
-    <Style Selector="ctl|MaskedInput.bare /template/ TextBlock">
-      <Setter Property="HorizontalAlignment" Value="Right" />
-    </Style>
-    <!-- A text box aligns its text by the screen, not by the language, so under right to left its row's end is its left. -->
-    <Style Selector="views|EditItemSheet[FlowDirection=RightToLeft] TextBox.bare:not(.lines):not(.mono):not(.title-field), views|EditItemSheet[FlowDirection=RightToLeft] AutoCompleteBox.bare:not(.mono) /template/ TextBox#PART_TextBox">
-      <Setter Property="TextAlignment" Value="Left" />
-    </Style>
-    <!-- A masked box draws left to right whatever the language, so under right to left its row's end is its left. -->
-    <Style Selector="views|EditItemSheet[FlowDirection=RightToLeft] ctl|MaskedInput.bare /template/ TextBlock">
-      <Setter Property="HorizontalAlignment" Value="Left" />
-    </Style>
-
-    <!-- The title, as the item heads its pane: large, bold and centred, with no box. -->
-    <Style Selector="TextBox.title-field">
-      <Setter Property="TextAlignment" Value="Center" />
-      <Setter Property="HorizontalAlignment" Value="Stretch" />
-    </Style>
-    <!-- A label at the left reads level with its input's first line, whatever caption the input has under it. -->
-    <Style Selector="ctl|FieldRow.adaptive:not(:narrow) /template/ TextBlock#Label">
-      <Setter Property="VerticalAlignment" Value="Top" />
-      <Setter Property="Margin" Value="0,6,0,0" />
-    </Style>
-    <!-- Every row keeps the room of Generate, so the values' ends line up. -->
-    <Style Selector="ctl|FieldRow.adaptive /template/ ContentPresenter#Actions">
-      <Setter Property="VerticalAlignment" Value="Top" />
-      <Setter Property="MinWidth" Value="28" />
-    </Style>
-    <!-- A custom field names itself in its row, so its name takes the label's room. -->
-    <Style Selector="ctl|FieldRow.named /template/ TextBlock#Label">
-      <Setter Property="IsVisible" Value="False" />
-    </Style>
-    <Style Selector="ctl|FieldRow.named /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Grid.Column" Value="0" />
-      <Setter Property="Grid.ColumnSpan" Value="2" />
-    </Style>
-    <Style Selector="Button.add-field /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
-    </Style>
+    <StyleInclude Source="avares://keypaste-app/Views/ItemSheetStyles.axaml" />
   </UserControl.Styles>
 
   <!-- Edit, as a sheet over the window, as Passwords edits: the tile and the title centred, then each field's row with its input at the row's end,
        then Cancel and Save. The whole item is one edit behind the one Save; Return saves unless the field takes lines, and Escape, as Cancel, asks about a draft. -->
   <Border Classes="backdrop" Padding="24">
     <Border x:Name="EditSheet"
-            Classes="dialog"
+            Classes="dialog item-sheet"
             Width="520"
             MaxWidth="520"
             HorizontalAlignment="Center"

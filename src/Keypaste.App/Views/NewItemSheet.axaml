@@ -9,32 +9,27 @@
              IsVisible="{Binding IsAdding, FallbackValue=False}">
 
   <UserControl.Resources>
-    <!-- A custom field's row: a template's own named, one the person adds with its name typed in it. -->
+    <!-- A custom field's row, as Edit draws one: a template's own labelled by its name, one the person adds with its name typed in it before its value. -->
     <DataTemplate x:Key="CustomFieldRow" x:DataType="vm:NewItemCustomField">
-      <ctl:FieldRow Classes="adaptive" Label="{Binding Name}" Classes.named="{Binding !IsPreset}">
+      <ctl:FieldRow Classes="item-field adaptive" Label="{Binding Name}" Classes.named="{Binding !IsPreset}">
         <ctl:FieldRow.Actions>
-          <Button Classes="icon ghost sm" Command="{Binding RemoveCommand}" ToolTip.Tip="{Binding Spoken, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Spoken, StringFormat={x:Static res:Strings.RemoveValue}}">
+          <Button Classes="icon ghost sm remove-row" Command="{Binding RemoveCommand}" ToolTip.Tip="{Binding Spoken, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Spoken, StringFormat={x:Static res:Strings.RemoveValue}}">
             <ctl:KpIcon Icon="x" Size="14" />
           </Button>
         </ctl:FieldRow.Actions>
-        <StackPanel Spacing="6">
-          <DockPanel>
-            <StackPanel DockPanel.Dock="Left" Width="150" Margin="0,0,8,0" Spacing="6" IsVisible="{Binding !IsPreset}">
-              <TextBlock Classes="label" Text="{x:Static res:Strings.FieldName}" />
-              <TextBox Classes="mono" Text="{Binding Name}" PlaceholderText="STRIPE_SECRET_KEY" AutomationProperties.Name="{x:Static res:Strings.FieldName}" />
-            </StackPanel>
-            <StackPanel Spacing="6">
-              <TextBlock Classes="label" Text="{x:Static res:Strings.FieldValue}" IsVisible="{Binding !IsPreset}" />
-              <Panel>
-                <ctl:MaskedInput AllowsPaste="True"
-                                 IsVisible="{Binding IsProtected}"
-                                 Sink="{Binding Secret}"
-                                 MaskedLength="{Binding Secret.MaskedLength}"
-                                 AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
-                <TextBox IsVisible="{Binding !IsProtected}" Text="{Binding Value}" AutomationProperties.Name="{Binding Spoken}" />
-              </Panel>
-            </StackPanel>
-          </DockPanel>
+        <StackPanel Spacing="4">
+          <Grid ColumnDefinitions="Auto,*">
+            <TextBox Classes="bare mono" Width="150" Margin="0,0,8,0" IsVisible="{Binding !IsPreset}" Text="{Binding Name}" PlaceholderText="STRIPE_SECRET_KEY" AutomationProperties.Name="{x:Static res:Strings.FieldName}" />
+            <Panel Grid.Column="1">
+              <ctl:MaskedInput Classes="bare"
+                               AllowsPaste="True"
+                               IsVisible="{Binding IsProtected}"
+                               Sink="{Binding Secret}"
+                               MaskedLength="{Binding Secret.MaskedLength}"
+                               AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
+              <TextBox Classes="bare" IsVisible="{Binding !IsProtected}" Text="{Binding Value}" AutomationProperties.Name="{Binding Spoken}" />
+            </Panel>
+          </Grid>
           <TextBlock Classes="caption danger" TextWrapping="Wrap" IsVisible="{Binding HasNameProblem}" ctl:Announcer.Says="{Binding NameProblem}" Text="{Binding NameProblem}" />
         </StackPanel>
       </ctl:FieldRow>
@@ -42,7 +37,20 @@
   </UserControl.Resources>
 
   <UserControl.Styles>
-    <!-- A template's tile: its icon in the primary text on the active ground over its name, the pointed or focused tile on the accent's tint. -->
+    <StyleInclude Source="avares://keypaste-app/Views/ItemSheetStyles.axaml" />
+
+    <!-- Every row keeps the room of Generate and a ×, so the inputs' ends line up; a × shows only while its row is pointed at or holds the keyboard. -->
+    <Style Selector="Border.item-sheet ctl|FieldRow.adaptive /template/ ContentPresenter#Actions">
+      <Setter Property="MinWidth" Value="56" />
+    </Style>
+    <Style Selector="Button.remove-row">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="ctl|FieldRow:pointerover Button.remove-row, ctl|FieldRow:focus-within Button.remove-row">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+
+    <!-- A template's tile, calm: its icon in the primary text on a grey ground over its name, the pointed tile a step lighter, never the accent, so Save keeps the sheet's one. -->
     <Style Selector="Button.template-tile">
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -66,63 +74,42 @@
     <Style Selector="Button.template-tile Border.template-icon ctl|KpIcon">
       <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
     </Style>
-    <Style Selector="Button.template-tile:pointerover Border.template-icon, Button.template-tile:focus-visible Border.template-icon">
-      <Setter Property="Background" Value="{DynamicResource KpAccentTint}" />
-    </Style>
-    <Style Selector="Button.template-tile:pointerover Border.template-icon ctl|KpIcon, Button.template-tile:focus-visible Border.template-icon ctl|KpIcon">
-      <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
-    </Style>
-    <!-- A row whose name is typed in it, or that holds only a button, gives its content the label's room. -->
-    <!-- A label at the left reads level with its field's first line, whatever caption the field has under it. -->
-    <Style Selector="ctl|FieldRow.adaptive:not(:narrow) /template/ TextBlock#Label">
-      <Setter Property="VerticalAlignment" Value="Top" />
-      <Setter Property="Margin" Value="0,8,0,0" />
-    </Style>
-    <!-- Every row keeps the room of a ×, so the fields' right edges line up; the × shows only while its row is pointed at or holds the keyboard. -->
-    <Style Selector="ctl|FieldRow.adaptive /template/ ContentPresenter#Actions">
-      <Setter Property="VerticalAlignment" Value="Top" />
-      <Setter Property="Margin" Value="0,2,0,0" />
-      <Setter Property="MinWidth" Value="28" />
-      <Setter Property="Opacity" Value="0" />
-    </Style>
-    <Style Selector="ctl|FieldRow.adaptive:pointerover /template/ ContentPresenter#Actions, ctl|FieldRow.adaptive:focus-within /template/ ContentPresenter#Actions">
-      <Setter Property="Opacity" Value="1" />
-    </Style>
-    <Style Selector="ctl|FieldRow.named /template/ TextBlock#Label">
-      <Setter Property="IsVisible" Value="False" />
-    </Style>
-    <Style Selector="ctl|FieldRow.named /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Grid.Column" Value="0" />
-      <Setter Property="Grid.ColumnSpan" Value="2" />
-    </Style>
-    <Style Selector="Button.add-field /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
-    </Style>
   </UserControl.Styles>
 
-  <!-- New item, as a sheet over the window: the grid of templates, then the chosen template's form. -->
+  <!-- New item, as Edit's sheet over the window: the templates' tiles when none was named, then the item's tile and title centred,
+       each field's row with its input at the row's end, and Cancel and Save. Return saves unless the field takes lines, and Escape, as Cancel, asks about a draft. -->
   <Border Classes="backdrop" Padding="24">
-    <Panel>
+    <Border x:Name="NewItemDialog"
+            Classes="dialog item-sheet"
+            Width="520"
+            MaxWidth="520"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Top"
+            Margin="0,24,0,0"
+            KeyboardNavigation.TabNavigation="Cycle"
+            AutomationProperties.Name="{x:Static res:Strings.NewItem}"
+            ctl:FormKeys.Confirm="{Binding ConfirmAddCommand}" ctl:FormKeys.Cancel="{Binding CancelAddCommand}" ctl:FormKeys.Draft="{Binding NewItemDraft}">
+      <DockPanel DataContext="{Binding NewItem}" x:DataType="vm:NewItemViewModel">
 
-      <Border x:Name="TemplateSheet"
-              Classes="dialog"
-              Width="600"
-              MaxWidth="600"
-              HorizontalAlignment="Center"
-              VerticalAlignment="Top"
-              Margin="0,24,0,0"
-              KeyboardNavigation.TabNavigation="Cycle"
-              IsVisible="{Binding NewItem.IsChoosingTemplate, FallbackValue=False}"
-              ctl:FormKeys.Cancel="{Binding CancelAddCommand}">
-        <DockPanel DataContext="{Binding NewItem}" x:DataType="vm:NewItemViewModel">
-          <TextBlock DockPanel.Dock="Top" Margin="0,0,0,12" Classes="dialog-title" Text="{x:Static res:Strings.NewItem}" />
-
-          <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8" Margin="0,12,0,0">
+        <StackPanel DockPanel.Dock="Bottom" Spacing="12" Margin="0,16,0,0">
+          <StackPanel x:Name="FillsInBrowserNote" Orientation="Horizontal" Spacing="6" IsVisible="{Binding FillsInBrowser}">
+            <ctl:KpIcon Icon="globe" Size="14" Foreground="{DynamicResource KpTextMuted}" />
+            <TextBlock Classes="caption" VerticalAlignment="Center" Text="{x:Static res:Strings.FillsInYourBrowser}" />
+          </StackPanel>
+          <!-- A refusal, such as a title another item has, says what to do next where Save is. -->
+          <Border Classes="note problem" IsVisible="{Binding HasError}">
+            <Grid ColumnDefinitions="Auto,*">
+              <ctl:KpIcon Icon="alert-triangle" Size="14" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource KpDanger}" />
+              <TextBlock ctl:MachineRuns.InText="True" x:Name="NewItemError" Grid.Column="1" ctl:Announcer.Says="{Binding Error}" Text="{Binding Error}" TextWrapping="Wrap" VerticalAlignment="Center" Classes="secondary size-13" />
+            </Grid>
+          </Border>
+          <Border Classes="divider" Margin="-20,0" />
+          <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
             <TextBlock Classes="label" VerticalAlignment="Center" Text="{x:Static res:Strings.SaveIn}" IsVisible="{Binding ShowsSaveIn}" />
-            <ComboBox x:Name="TemplateSaveIn"
+            <ComboBox x:Name="NewItemSaveIn"
                       Grid.Column="1"
+                      MaxWidth="240"
                       IsVisible="{Binding ShowsSaveIn}"
-                      MaxWidth="320"
                       AutomationProperties.Name="{x:Static res:Strings.SaveIn}"
                       ItemsSource="{Binding Places}"
                       SelectedItem="{Binding SaveIn}">
@@ -135,112 +122,82 @@
                 </DataTemplate>
               </ComboBox.ItemTemplate>
             </ComboBox>
-            <Button x:Name="CancelTemplate" Grid.Column="3" Content="{x:Static res:Strings.Cancel}" Command="{Binding $parent[views:NewItemSheet].((vm:EntriesViewModel)DataContext).CancelAddCommand, FallbackValue={x:Null}}" />
+            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8">
+              <Button x:Name="CancelNewItem" Content="{x:Static res:Strings.Cancel}" Command="{Binding $parent[views:NewItemSheet].((vm:EntriesViewModel)DataContext).CancelAddCommand, FallbackValue={x:Null}}" />
+              <Button x:Name="CreateItem" Classes="primary" IsVisible="{Binding !IsChoosingTemplate}" Content="{x:Static res:Strings.Save}" Command="{Binding $parent[views:NewItemSheet].((vm:EntriesViewModel)DataContext).ConfirmAddCommand, FallbackValue={x:Null}}" />
+            </StackPanel>
           </Grid>
-          <Border DockPanel.Dock="Bottom" Classes="divider" Margin="-20,8,-20,0" />
+        </StackPanel>
 
-          <!-- The viewport reaches 4px past the tiles, so a tile's focus ring, drawn outside it, is not clipped at the grid's edges. -->
-          <ScrollViewer Margin="-4" HorizontalScrollBarVisibility="Disabled">
-            <ItemsControl x:Name="TemplateTiles" Margin="4" ItemsSource="{Binding Templates}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <UniformGrid Columns="4" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:TemplateChoice">
-                  <Button Classes="ghost template-tile"
-                          Command="{Binding $parent[ItemsControl].((vm:NewItemViewModel)DataContext).ChooseTemplateCommand}"
-                          CommandParameter="{Binding Template}"
-                          AutomationProperties.Name="{Binding Label}">
-                    <StackPanel Spacing="8">
-                      <Border Classes="template-icon" Width="44" Height="44" CornerRadius="{DynamicResource KpRadiusLargeTile}" HorizontalAlignment="Center">
-                        <ctl:KpIcon Icon="{Binding Icon}" Size="26" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                      </Border>
-                      <TextBlock Classes="label" Text="{Binding Label}" TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center" />
-                    </StackPanel>
-                  </Button>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ScrollViewer>
-        </DockPanel>
-      </Border>
-
-      <Border x:Name="NewItemDialog"
-              Classes="dialog"
-              Width="520"
-              MaxWidth="520"
-              HorizontalAlignment="Center"
-              VerticalAlignment="Top"
-              Margin="0,24,0,0"
-              KeyboardNavigation.TabNavigation="Cycle"
-              IsVisible="{Binding !NewItem.IsChoosingTemplate, FallbackValue=False}"
-              ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmAddCommand}" ctl:FormKeys.Cancel="{Binding CancelAddCommand}" ctl:FormKeys.Draft="{Binding NewItemDraft}">
         <Panel>
-          <DockPanel DataContext="{Binding NewItem}" x:DataType="vm:NewItemViewModel">
-
-            <StackPanel DockPanel.Dock="Top" Spacing="12" Margin="0,0,0,16">
-              <!-- Where the item's monogram will be, holding its template's icon until it exists. -->
-              <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="6">
-                <Panel Classes="tile" Width="44" Height="44">
-                  <Rectangle RadiusX="10" RadiusY="10" Stroke="{DynamicResource KpBorderDefault}" StrokeThickness="1" StrokeDashArray="3,3" />
-                  <ctl:KpIcon Icon="{Binding SelectedTemplate.Icon, FallbackValue=plus}" Size="20" Foreground="{DynamicResource KpTextMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Panel>
-                <TextBox x:Name="NewItemTitle" Grid.Column="1" VerticalAlignment="Center" Classes="title size-20" FontWeight="Bold" AutomationProperties.Name="{x:Static res:Strings.Title}" Text="{Binding Title}" />
-                <StackPanel Grid.Row="1" Grid.Column="1" Spacing="6">
-                  <TextBlock x:Name="NewItemTitleProblem" ctl:ShowInView.Scrolls="True"
-                             Classes="caption danger"
-                             TextWrapping="Wrap"
-                             IsVisible="{Binding HasTitleProblem}"
-                             ctl:Announcer.Says="{Binding TitleProblem}" Text="{Binding TitleProblem}" />
-                </StackPanel>
-              </Grid>
+          <!-- The templates, when the way in named none: the sheet's head as the form will have it, then one card of tiles, each opening its form here. -->
+          <StackPanel x:Name="TemplateSheet" Spacing="16" IsVisible="{Binding IsChoosingTemplate, FallbackValue=False}">
+            <StackPanel Spacing="10" Margin="0,8,0,0">
+              <Panel Width="64" Height="64" HorizontalAlignment="Center">
+                <Rectangle RadiusX="14" RadiusY="14" Stroke="{DynamicResource KpBorderDefault}" StrokeThickness="1" StrokeDashArray="3,3" />
+                <ctl:KpIcon Icon="plus" Size="26" Foreground="{DynamicResource KpTextMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Panel>
+              <TextBlock Classes="title size-20" FontWeight="Bold" TextAlignment="Center" HorizontalAlignment="Center" Text="{x:Static res:Strings.NewItem}" />
             </StackPanel>
-
-            <StackPanel DockPanel.Dock="Bottom" Spacing="12" Margin="0,16,0,0">
-              <StackPanel x:Name="FillsInBrowserNote" Orientation="Horizontal" Spacing="6" IsVisible="{Binding FillsInBrowser}">
-                <ctl:KpIcon Icon="globe" Size="14" Foreground="{DynamicResource KpTextMuted}" />
-                <TextBlock Classes="caption" VerticalAlignment="Center" Text="{x:Static res:Strings.FillsInYourBrowser}" />
-              </StackPanel>
-              <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
-                <TextBlock Classes="label" VerticalAlignment="Center" Text="{x:Static res:Strings.SaveIn}" IsVisible="{Binding ShowsSaveIn}" />
-                <ComboBox x:Name="NewItemSaveIn"
-                          Grid.Column="1"
-                          MaxWidth="260"
-                          IsVisible="{Binding ShowsSaveIn}"
-                          AutomationProperties.Name="{x:Static res:Strings.SaveIn}"
-                          ItemsSource="{Binding Places}"
-                          SelectedItem="{Binding SaveIn}">
-                  <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="vm:SaveInChoice">
-                      <StackPanel Orientation="Horizontal" Spacing="6">
-                        <ctl:KpIcon Icon="users" Size="14" />
-                        <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      </StackPanel>
+            <Border Classes="group">
+              <!-- The tiles keep clear of the viewport's rounded clip, so a tile's focus ring, drawn 4px outside it, is whole. -->
+              <ScrollViewer Margin="2" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl x:Name="TemplateTiles" Margin="12" ItemsSource="{Binding Templates}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <UniformGrid Columns="4" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TemplateChoice">
+                      <Button Classes="ghost template-tile"
+                              Command="{Binding $parent[ItemsControl].((vm:NewItemViewModel)DataContext).ChooseTemplateCommand}"
+                              CommandParameter="{Binding Template}"
+                              AutomationProperties.Name="{Binding Label}">
+                        <StackPanel Spacing="8">
+                          <Border Classes="template-icon" Width="44" Height="44" CornerRadius="{DynamicResource KpRadiusLargeTile}" HorizontalAlignment="Center">
+                            <ctl:KpIcon Icon="{Binding Icon}" Size="26" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                          </Border>
+                          <TextBlock Classes="label" Text="{Binding Label}" TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center" />
+                        </StackPanel>
+                      </Button>
                     </DataTemplate>
-                  </ComboBox.ItemTemplate>
-                </ComboBox>
-              <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8">
-                <Button x:Name="CancelNewItem" Content="{x:Static res:Strings.Cancel}" Command="{Binding $parent[views:NewItemSheet].((vm:EntriesViewModel)DataContext).CancelAddCommand, FallbackValue={x:Null}}" />
-                <Button x:Name="CreateItem" Classes="primary" Content="{x:Static res:Strings.Save}" Command="{Binding $parent[views:NewItemSheet].((vm:EntriesViewModel)DataContext).ConfirmAddCommand, FallbackValue={x:Null}}" />
-              </StackPanel>
-              </Grid>
-            </StackPanel>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Border>
+          </StackPanel>
 
-            <ScrollViewer x:Name="NewItemRows" HorizontalScrollBarVisibility="Disabled">
-              <StackPanel Spacing="12">
-                <Border Classes="group" IsVisible="{Binding HasPresetRows}">
-                  <ctl:GroupedRows>
+          <ScrollViewer x:Name="NewItemRows" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsChoosingTemplate, FallbackValue=False}" ctl:ShowInView.OnShow="True">
+            <StackPanel Spacing="16">
 
-                    <ctl:FieldRow x:Name="KeyNameRow" Classes="adaptive" Label="{x:Static res:Strings.Name}" IsVisible="{Binding ShowsKey}">
+              <!-- One card: where the item's tile will be, holding its template's icon until it exists, and the title, then the template's fields. -->
+              <Border Classes="group">
+                <StackPanel>
+                  <StackPanel Spacing="10" Margin="14,20,14,12">
+                    <Panel x:Name="NewItemTile" Width="64" Height="64" HorizontalAlignment="Center">
+                      <Rectangle RadiusX="14" RadiusY="14" Stroke="{DynamicResource KpBorderDefault}" StrokeThickness="1" StrokeDashArray="3,3" />
+                      <ctl:KpIcon Icon="{Binding SelectedTemplate.Icon, FallbackValue=plus}" Size="26" Foreground="{DynamicResource KpTextMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Panel>
+                    <TextBox x:Name="NewItemTitle" Classes="bare title title-field size-20" FontWeight="Bold" Text="{Binding Title}" PlaceholderText="{x:Static res:Strings.Title}" AutomationProperties.Name="{x:Static res:Strings.Title}" />
+                    <TextBlock x:Name="NewItemTitleProblem" ctl:ShowInView.Scrolls="True"
+                               Classes="caption danger"
+                               TextWrapping="Wrap"
+                               TextAlignment="Center"
+                               IsVisible="{Binding HasTitleProblem}"
+                               ctl:Announcer.Says="{Binding TitleProblem}" Text="{Binding TitleProblem}" />
+                  </StackPanel>
+                  <Border Classes="divider" Margin="14,0" IsVisible="{Binding HasPresetRows}" />
+                  <ctl:GroupedRows IsVisible="{Binding HasPresetRows}">
+
+                    <ctl:FieldRow x:Name="KeyNameRow" Classes="item-field adaptive" Label="{x:Static res:Strings.Name}" IsVisible="{Binding ShowsKey}">
                       <ctl:FieldRow.Actions>
-                        <Button Classes="icon ghost sm" Command="{Binding RemoveKeyCommand}" ToolTip.Tip="{x:Static res:Strings.RemoveKey}" AutomationProperties.Name="{x:Static res:Strings.RemoveKey}">
+                        <Button Classes="icon ghost sm remove-row" Command="{Binding RemoveKeyCommand}" ToolTip.Tip="{x:Static res:Strings.RemoveKey}" AutomationProperties.Name="{x:Static res:Strings.RemoveKey}">
                           <ctl:KpIcon Icon="x" Size="14" />
                         </Button>
                       </ctl:FieldRow.Actions>
-                      <StackPanel Spacing="6">
-                        <TextBox x:Name="NewItemKeyName" AutomationProperties.Name="{x:Static res:Strings.Name}" Classes="mono" Text="{Binding KeyName}" PlaceholderText="OPENAI_API_KEY" ToolTip.Tip="{x:Static res:Strings.TheNameAProjectReadsItUnderX9a2ebe}" />
+                      <StackPanel Spacing="4">
+                        <TextBox x:Name="NewItemKeyName" AutomationProperties.Name="{x:Static res:Strings.Name}" Classes="bare mono" Text="{Binding KeyName}" PlaceholderText="OPENAI_API_KEY" ToolTip.Tip="{x:Static res:Strings.TheNameAProjectReadsItUnderX9a2ebe}" />
                         <TextBlock x:Name="NewItemKeyNameProblem" ctl:ShowInView.Scrolls="True"
                                    Classes="caption danger"
                                    TextWrapping="Wrap"
@@ -249,9 +206,10 @@
                       </StackPanel>
                     </ctl:FieldRow>
 
-                    <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.Key}" IsVisible="{Binding ShowsKey}">
-                      <StackPanel Spacing="6">
+                    <ctl:FieldRow Classes="item-field adaptive" Label="{x:Static res:Strings.Key}" IsVisible="{Binding ShowsKey}">
+                      <StackPanel Spacing="4">
                         <ctl:MaskedInput x:Name="NewItemKeyValue"
+                                         Classes="bare"
                                          AllowsPaste="True"
                                          Sink="{Binding KeyValue}"
                                          MaskedLength="{Binding KeyValue.MaskedLength}"
@@ -259,46 +217,45 @@
                         <TextBlock x:Name="NewItemKeyValueProblem" ctl:ShowInView.Scrolls="True"
                                    Classes="caption danger"
                                    TextWrapping="Wrap"
+                                   TextAlignment="End"
                                    IsVisible="{Binding HasKeyValueProblem}"
                                    ctl:Announcer.Says="{Binding KeyValueProblem}" Text="{Binding KeyValueProblem}" />
-                        <TextBlock Classes="caption"
-                                   IsVisible="{Binding KeyValue.Note.Length}"
-                                   Text="{Binding KeyValue.Note}" />
+                        <TextBlock Classes="caption" TextAlignment="End" TextWrapping="Wrap" IsVisible="{Binding KeyValue.Note.Length}" Text="{Binding KeyValue.Note}" />
                       </StackPanel>
                     </ctl:FieldRow>
 
                     <!-- Masked, since a connection string holds the password; pasting one fills the rows under it. -->
-                    <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.ConnectionString}" IsVisible="{Binding ShowsConnectionString}">
+                    <ctl:FieldRow Classes="item-field adaptive" Label="{x:Static res:Strings.ConnectionString}" IsVisible="{Binding ShowsConnectionString}">
                       <ctl:FieldRow.Actions>
-                        <Button Classes="icon ghost sm" Command="{Binding RemoveConnectionStringCommand}" ToolTip.Tip="{x:Static res:Strings.RemoveConnectionString}" AutomationProperties.Name="{x:Static res:Strings.RemoveConnectionString}">
+                        <Button Classes="icon ghost sm remove-row" Command="{Binding RemoveConnectionStringCommand}" ToolTip.Tip="{x:Static res:Strings.RemoveConnectionString}" AutomationProperties.Name="{x:Static res:Strings.RemoveConnectionString}">
                           <ctl:KpIcon Icon="x" Size="14" />
                         </Button>
                       </ctl:FieldRow.Actions>
-                      <StackPanel Spacing="6">
+                      <StackPanel Spacing="4">
                         <ctl:MaskedInput x:Name="NewItemConnectionString"
+                                         Classes="bare"
                                          AllowsPaste="True"
                                          Sink="{Binding ConnectionString}"
                                          MaskedLength="{Binding ConnectionString.MaskedLength}"
                                          AutomationProperties.Name="{x:Static res:Strings.ConnectionString}" />
-                        <TextBlock Classes="caption" TextWrapping="Wrap" IsVisible="{Binding !HasConnectionStringNote}" Text="{x:Static res:Strings.PasteAConnectionStringToFillTheFields}" />
+                        <TextBlock Classes="caption" TextAlignment="End" TextWrapping="Wrap" IsVisible="{Binding !HasConnectionStringNote}" Text="{x:Static res:Strings.PasteAConnectionStringToFillTheFields}" />
                         <TextBlock x:Name="NewItemConnectionStringNote"
                                    Classes="caption danger"
+                                   TextAlignment="End"
                                    TextWrapping="Wrap"
                                    IsVisible="{Binding HasConnectionStringNote}"
                                    ctl:Announcer.Says="{Binding ConnectionStringNote}" Text="{Binding ConnectionStringNote}" />
-                        <TextBlock Classes="caption"
-                                   IsVisible="{Binding ConnectionString.Note.Length}"
-                                   Text="{Binding ConnectionString.Note}" />
+                        <TextBlock Classes="caption" TextAlignment="End" TextWrapping="Wrap" IsVisible="{Binding ConnectionString.Note.Length}" Text="{Binding ConnectionString.Note}" />
                       </StackPanel>
                     </ctl:FieldRow>
 
-                    <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.Host}" IsVisible="{Binding ShowsHost}">
+                    <ctl:FieldRow Classes="item-field adaptive" Label="{x:Static res:Strings.Host}" IsVisible="{Binding ShowsHost}">
                       <ctl:FieldRow.Actions>
-                        <Button Classes="icon ghost sm" Command="{Binding RemoveHostCommand}" ToolTip.Tip="{Binding Source={x:Static res:Strings.Host}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.Host}, StringFormat={x:Static res:Strings.RemoveValue}}">
+                        <Button Classes="icon ghost sm remove-row" Command="{Binding RemoveHostCommand}" ToolTip.Tip="{Binding Source={x:Static res:Strings.Host}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.Host}, StringFormat={x:Static res:Strings.RemoveValue}}">
                           <ctl:KpIcon Icon="x" Size="14" />
                         </Button>
                       </ctl:FieldRow.Actions>
-                      <TextBox x:Name="NewItemHost" AutomationProperties.Name="{x:Static res:Strings.Host}" Classes="mono" Text="{Binding Host}" PlaceholderText="{Binding HostExample}" />
+                      <TextBox x:Name="NewItemHost" AutomationProperties.Name="{x:Static res:Strings.Host}" Classes="bare" Text="{Binding Host}" PlaceholderText="{Binding HostExample}" />
                     </ctl:FieldRow>
 
                     <!-- A template's own fields come next, so a database's port and name sit under its host and a Wi-Fi's network name above its password. -->
@@ -310,14 +267,17 @@
                       </ItemsControl.ItemsPanel>
                     </ItemsControl>
 
-                    <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.Username}" IsVisible="{Binding ShowsUsername}">
+                    <ctl:FieldRow Classes="item-field adaptive" Label="{x:Static res:Strings.Username}" IsVisible="{Binding ShowsUsername}">
                       <ctl:FieldRow.Actions>
-                        <Button Classes="icon ghost sm" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static vm:NewItemField.Username}" ToolTip.Tip="{Binding Source={x:Static res:Strings.Username}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.Username}, StringFormat={x:Static res:Strings.RemoveValue}}">
+                        <Button Classes="icon ghost sm remove-row" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static vm:NewItemField.Username}" ToolTip.Tip="{Binding Source={x:Static res:Strings.Username}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.Username}, StringFormat={x:Static res:Strings.RemoveValue}}">
                           <ctl:KpIcon Icon="x" Size="14" />
                         </Button>
                       </ctl:FieldRow.Actions>
-                      <!-- Completes the best of the usernames this vault already uses in grey as one is typed; Tab takes it, Down lists the others. -->
+                      <!-- Lists the usernames this vault already uses that hold what is typed, under the row, since its text keeps to the row's end. -->
                       <ctl:UsernameBox x:Name="NewEntryUsername"
+                                       Classes="bare"
+                                       ListsAsTyped="True"
+                                       PlaceholderText="{x:Static res:Strings.ExampleUsername}"
                                        AutomationProperties.Name="{x:Static res:Strings.Username}"
                                        Text="{Binding Username, Mode=TwoWay}"
                                        ItemsSource="{Binding UsedUsernames}"
@@ -326,54 +286,52 @@
                                        ctl:Announcer.Says="{Binding SuggestedUsernamesSpoken}" />
                     </ctl:FieldRow>
 
-                    <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.Password}" IsVisible="{Binding ShowsPassword}">
+                    <!-- A new password starts generated; Generate is the row's one lasting control, at its end as in Edit, after its ×. -->
+                    <ctl:FieldRow Classes="item-field adaptive" Label="{x:Static res:Strings.Password}" IsVisible="{Binding ShowsPassword}">
                       <ctl:FieldRow.Actions>
-                        <Button Classes="icon ghost sm" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static vm:NewItemField.Password}" ToolTip.Tip="{Binding Source={x:Static res:Strings.Password}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.Password}, StringFormat={x:Static res:Strings.RemoveValue}}">
-                          <ctl:KpIcon Icon="x" Size="14" />
-                        </Button>
-                      </ctl:FieldRow.Actions>
-                      <StackPanel Spacing="6">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                          <ctl:MaskedInput x:Name="NewEntryPassword"
-                                           Grid.Column="0"
-                                           AllowsPaste="True"
-                                           Sink="{Binding Password}"
-                                           MaskedLength="{Binding Password.MaskedLength}"
-                                           AutomationProperties.Name="{x:Static res:Strings.Password}" />
+                        <StackPanel Orientation="Horizontal" Spacing="0">
+                          <Button Classes="icon ghost sm remove-row" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static vm:NewItemField.Password}" ToolTip.Tip="{Binding Source={x:Static res:Strings.Password}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.Password}, StringFormat={x:Static res:Strings.RemoveValue}}">
+                            <ctl:KpIcon Icon="x" Size="14" />
+                          </Button>
                           <Button x:Name="NewEntryGenerate"
-                                  Grid.Column="1"
-                                  Classes="icon ghost"
-                                  VerticalAlignment="Center"
+                                  Classes="icon ghost sm"
                                   Command="{Binding OpenGeneratorCommand}"
                                   ToolTip.Tip="{x:Static res:Strings.GenerateAPassword}"
                                   AutomationProperties.Name="{x:Static res:Strings.GenerateAPassword}">
-                            <ctl:KpIcon Icon="wand-2" Size="16" />
+                            <ctl:KpIcon Icon="wand-2" Size="14" />
                           </Button>
-                        </Grid>
-                        <TextBlock Classes="caption"
-                                   IsVisible="{Binding Password.Note.Length}"
-                                   Text="{Binding Password.Note}" />
+                        </StackPanel>
+                      </ctl:FieldRow.Actions>
+                      <StackPanel Spacing="4">
+                        <ctl:MaskedInput x:Name="NewEntryPassword"
+                                         Classes="bare"
+                                         AllowsPaste="True"
+                                         Sink="{Binding Password}"
+                                         MaskedLength="{Binding Password.MaskedLength}"
+                                         AutomationProperties.Name="{x:Static res:Strings.Password}" />
+                        <TextBlock Classes="caption" TextAlignment="End" TextWrapping="Wrap" IsVisible="{Binding Password.Note.Length}" Text="{Binding Password.Note}" />
                       </StackPanel>
                     </ctl:FieldRow>
 
-                    <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.URL}" IsVisible="{Binding ShowsUrl}">
+                    <ctl:FieldRow Classes="item-field adaptive" Label="{x:Static res:Strings.URL}" IsVisible="{Binding ShowsUrl}">
                       <ctl:FieldRow.Actions>
-                        <Button Classes="icon ghost sm" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static vm:NewItemField.Url}" ToolTip.Tip="{Binding Source={x:Static res:Strings.URL}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.URL}, StringFormat={x:Static res:Strings.RemoveValue}}">
+                        <Button Classes="icon ghost sm remove-row" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static vm:NewItemField.Url}" ToolTip.Tip="{Binding Source={x:Static res:Strings.URL}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.URL}, StringFormat={x:Static res:Strings.RemoveValue}}">
                           <ctl:KpIcon Icon="x" Size="14" />
                         </Button>
                       </ctl:FieldRow.Actions>
-                      <TextBox x:Name="NewEntryUrl" AutomationProperties.Name="{x:Static res:Strings.URL}" Text="{Binding Url}" PlaceholderText="{x:Static res:Strings.ExampleWebAddress}" />
+                      <TextBox x:Name="NewEntryUrl" Classes="bare" AutomationProperties.Name="{x:Static res:Strings.URL}" Text="{Binding Url}" PlaceholderText="{x:Static res:Strings.ExampleWebAddress}" />
                     </ctl:FieldRow>
 
                     <!-- Masked as the password is: a setup key is the seed every code is computed from. -->
-                    <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.OneTimeCode}" IsVisible="{Binding ShowsOneTimeCode}">
+                    <ctl:FieldRow Classes="item-field adaptive" Label="{x:Static res:Strings.OneTimeCode}" IsVisible="{Binding ShowsOneTimeCode}">
                       <ctl:FieldRow.Actions>
-                        <Button Classes="icon ghost sm" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static vm:NewItemField.OneTimeCode}" ToolTip.Tip="{Binding Source={x:Static res:Strings.OneTimeCode}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.OneTimeCode}, StringFormat={x:Static res:Strings.RemoveValue}}">
+                        <Button Classes="icon ghost sm remove-row" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static vm:NewItemField.OneTimeCode}" ToolTip.Tip="{Binding Source={x:Static res:Strings.OneTimeCode}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.OneTimeCode}, StringFormat={x:Static res:Strings.RemoveValue}}">
                           <ctl:KpIcon Icon="x" Size="14" />
                         </Button>
                       </ctl:FieldRow.Actions>
-                      <StackPanel Spacing="6">
+                      <StackPanel Spacing="4">
                         <ctl:MaskedInput x:Name="NewItemOneTimeCode"
+                                         Classes="bare"
                                          AllowsPaste="True"
                                          Sink="{Binding OneTimeCode}"
                                          MaskedLength="{Binding OneTimeCode.MaskedLength}"
@@ -381,82 +339,28 @@
                                          AutomationProperties.Name="{x:Static res:Strings.OneTimeCode}" />
                         <TextBlock x:Name="NewItemOneTimeCodeProblem" ctl:ShowInView.Scrolls="True"
                                    Classes="caption danger"
+                                   TextAlignment="End"
                                    TextWrapping="Wrap"
                                    IsVisible="{Binding HasOneTimeCodeProblem}"
                                    ctl:Announcer.Says="{Binding OneTimeCodeProblem}" Text="{Binding OneTimeCodeProblem}" />
-                        <TextBlock Classes="caption"
-                                   IsVisible="{Binding OneTimeCode.Note.Length}"
-                                   Text="{Binding OneTimeCode.Note}" />
+                        <TextBlock Classes="caption" TextAlignment="End" TextWrapping="Wrap" IsVisible="{Binding OneTimeCode.Note.Length}" Text="{Binding OneTimeCode.Note}" />
                       </StackPanel>
                     </ctl:FieldRow>
 
-                    <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.Notes}" IsVisible="{Binding ShowsNotes}">
+                    <ctl:FieldRow Classes="item-field adaptive top-label" Label="{x:Static res:Strings.Notes}" IsVisible="{Binding ShowsNotes}">
                       <ctl:FieldRow.Actions>
-                        <Button Classes="icon ghost sm" VerticalAlignment="Top" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static vm:NewItemField.Notes}" ToolTip.Tip="{Binding Source={x:Static res:Strings.Notes}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.Notes}, StringFormat={x:Static res:Strings.RemoveValue}}">
+                        <Button Classes="icon ghost sm remove-row" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static vm:NewItemField.Notes}" ToolTip.Tip="{Binding Source={x:Static res:Strings.Notes}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.Notes}, StringFormat={x:Static res:Strings.RemoveValue}}">
                           <ctl:KpIcon Icon="x" Size="14" />
                         </Button>
                       </ctl:FieldRow.Actions>
-                      <TextBox x:Name="NewItemNotes" AutomationProperties.Name="{x:Static res:Strings.Notes}"
-                               MinHeight="80"
-                               AcceptsReturn="True"
-                               TextWrapping="Wrap"
-                               Text="{Binding Notes}" />
+                      <TextBox x:Name="NewItemNotes" Classes="bare lines" AutomationProperties.Name="{x:Static res:Strings.Notes}" MinHeight="56" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Text="{Binding Notes}" />
                     </ctl:FieldRow>
-
-                    <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.Tags}" IsVisible="{Binding ShowsTags}">
-                      <ctl:FieldRow.Actions>
-                        <Button Classes="icon ghost sm" VerticalAlignment="Top" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static vm:NewItemField.Tags}" ToolTip.Tip="{Binding Source={x:Static res:Strings.Tags}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.Tags}, StringFormat={x:Static res:Strings.RemoveValue}}">
-                          <ctl:KpIcon Icon="x" Size="14" />
-                        </Button>
-                      </ctl:FieldRow.Actions>
-                      <StackPanel Spacing="8">
-                        <ItemsControl ItemsSource="{Binding ShownTags}" IsVisible="{Binding ShownTags.Count}">
-                          <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                              <WrapPanel Orientation="Horizontal" />
-                            </ItemsPanelTemplate>
-                          </ItemsControl.ItemsPanel>
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:EntryTagChip">
-                              <Border Classes="chip tag" Margin="0,0,6,6" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}">
-                                <DockPanel>
-                                  <Button DockPanel.Dock="Right" Classes="chip-remove"
-                                          AutomationProperties.Name="{Binding RemoveLabel}"
-                                          ToolTip.Tip="{Binding RemoveLabel}"
-                                          Command="{Binding RemoveCommand}">
-                                    <ctl:KpIcon Icon="x" Size="14" />
-                                  </Button>
-                                  <ctl:KpIcon DockPanel.Dock="Left" Margin="0,0,4,0" Icon="shield-check" Size="14" Foreground="{DynamicResource KpTextSecondary}" IsVisible="{Binding IsProtected}" />
-                                  <ctl:KpIcon DockPanel.Dock="Left" Margin="0,0,4,0" Icon="alert-triangle" Size="14" Foreground="{DynamicResource KpTextSecondary}" IsVisible="{Binding IsMalformed}" />
-                                  <TextBlock Margin="0,0,4,0" Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
-                                </DockPanel>
-                              </Border>
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" ctl:FormKeys.Confirm="{Binding AddTagCommand}">
-                          <!-- Suggests the vault's project tags as one is typed; choosing one fills the box for Add tag. -->
-                          <AutoCompleteBox x:Name="NewItemTag"
-                                           AutomationProperties.Name="{x:Static res:Strings.Tags}"
-                                           Classes="mono"
-                                           Text="{Binding DraftTag, Mode=TwoWay}"
-                                           ItemsSource="{Binding TagSuggestions}"
-                                           FilterMode="ContainsOrdinal"
-                                           PlaceholderText="env:project:prod" />
-                          <Button Grid.Column="1" Classes="ghost sm" Content="{x:Static res:Strings.AddTag}" Command="{Binding AddTagCommand}" />
-                        </Grid>
-                        <TextBlock x:Name="NewItemTagProblem"
-                                   Classes="caption danger"
-                                   TextWrapping="Wrap"
-                                   IsVisible="{Binding HasTagProblem}"
-                                   ctl:Announcer.Says="{Binding TagProblem}" Text="{Binding TagProblem}" />
-                      </StackPanel>
-                    </ctl:FieldRow>
-
                   </ctl:GroupedRows>
-                </Border>
+                </StackPanel>
+              </Border>
 
-                <!-- Every template takes custom fields the person adds, each taking its name in its row; a template's own are among its rows above. -->
+              <!-- Every template takes custom fields the person adds, each taking its name in its row; a template's own are among its rows above. Add field is the card's last row. -->
+              <StackPanel Spacing="6">
                 <TextBlock Classes="section-heading" Text="{x:Static res:Strings.CustomFields}" />
                 <Border Classes="group">
                   <ctl:GroupedRows>
@@ -467,7 +371,7 @@
                         </ItemsPanelTemplate>
                       </ItemsControl.ItemsPanel>
                     </ItemsControl>
-                    <ctl:FieldRow Classes="named">
+                    <ctl:FieldRow Classes="item-field named">
                       <Button x:Name="AddFieldMenu"
                               Classes="ghost sm add-field"
                               HorizontalAlignment="Left"
@@ -497,20 +401,69 @@
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
                 </Border>
-
-                <TextBlock ctl:MachineRuns.InText="True" x:Name="NewItemError"
-                           Classes="caption danger"
-                           TextWrapping="Wrap"
-                           IsVisible="{Binding HasError}"
-                           ctl:Announcer.Says="{Binding Error}" Text="{Binding Error}" />
               </StackPanel>
-            </ScrollViewer>
 
-          </DockPanel>
+              <!-- The item's tags, a project's among them, in a card of their own as Edit has them. -->
+              <Border Classes="group" IsVisible="{Binding ShowsTags}">
+                <ctl:GroupedRows>
+                  <ctl:FieldRow Classes="item-field adaptive" Label="{x:Static res:Strings.Tags}">
+                    <ctl:FieldRow.Actions>
+                      <Button Classes="icon ghost sm remove-row" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static vm:NewItemField.Tags}" ToolTip.Tip="{Binding Source={x:Static res:Strings.Tags}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.Tags}, StringFormat={x:Static res:Strings.RemoveValue}}">
+                        <ctl:KpIcon Icon="x" Size="14" />
+                      </Button>
+                    </ctl:FieldRow.Actions>
+                    <StackPanel Spacing="6">
+                      <ItemsControl ItemsSource="{Binding ShownTags}" IsVisible="{Binding ShownTags.Count}" HorizontalAlignment="Right">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" ItemsAlignment="End" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:EntryTagChip">
+                            <Border Classes="chip tag" Margin="6,0,0,6" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}">
+                              <DockPanel>
+                                <Button DockPanel.Dock="Right" Classes="chip-remove"
+                                        AutomationProperties.Name="{Binding RemoveLabel}"
+                                        ToolTip.Tip="{Binding RemoveLabel}"
+                                        Command="{Binding RemoveCommand}">
+                                  <ctl:KpIcon Icon="x" Size="14" />
+                                </Button>
+                                <ctl:KpIcon DockPanel.Dock="Left" Margin="0,0,4,0" Icon="shield-check" Size="14" Foreground="{DynamicResource KpTextSecondary}" IsVisible="{Binding IsProtected}" />
+                                <ctl:KpIcon DockPanel.Dock="Left" Margin="0,0,4,0" Icon="alert-triangle" Size="14" Foreground="{DynamicResource KpTextSecondary}" IsVisible="{Binding IsMalformed}" />
+                                <TextBlock Margin="0,0,4,0" Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
+                              </DockPanel>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <!-- Suggests the vault's project tags as one is typed; choosing one fills the box for Add tag. The box takes what the button leaves. -->
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" ctl:FormKeys.Confirm="{Binding AddTagCommand}">
+                        <AutoCompleteBox x:Name="NewItemTag"
+                                         AutomationProperties.Name="{x:Static res:Strings.Tags}"
+                                         Classes="bare mono"
+                                         Text="{Binding DraftTag, Mode=TwoWay}"
+                                         ItemsSource="{Binding TagSuggestions}"
+                                         FilterMode="ContainsOrdinal"
+                                         PlaceholderText="env:project:prod" />
+                        <Button Grid.Column="1" Classes="ghost sm" Content="{x:Static res:Strings.AddTag}" Command="{Binding AddTagCommand}" />
+                      </Grid>
+                      <TextBlock x:Name="NewItemTagProblem"
+                                 Classes="caption danger"
+                                 TextAlignment="End"
+                                 TextWrapping="Wrap"
+                                 IsVisible="{Binding HasTagProblem}"
+                                 ctl:Announcer.Says="{Binding TagProblem}" Text="{Binding TagProblem}" />
+                    </StackPanel>
+                  </ctl:FieldRow>
+                </ctl:GroupedRows>
+              </Border>
+
+            </StackPanel>
+          </ScrollViewer>
         </Panel>
-      </Border>
-
-    </Panel>
+      </DockPanel>
+    </Border>
   </Border>
 
 </UserControl>

@@ -7,13 +7,13 @@ using Keypaste.App.Controls;
 
 namespace Keypaste.App.Views;
 
-/// <summary>New item's sheet over the window: its grid takes the keyboard on its first tile.</summary>
+/// <summary>New item's sheet over the window: its grid of templates takes the keyboard on its first tile.</summary>
 internal sealed partial class NewItemSheet : UserControl
 {
     public NewItemSheet()
     {
         AvaloniaXamlLoader.Load(this);
-        this.FindControl<Border>("TemplateSheet")!.PropertyChanged += (sender, change) =>
+        this.FindControl<Control>("TemplateSheet")!.PropertyChanged += (sender, change) =>
         {
             if (change.Property == IsVisibleProperty && change.NewValue is true)
             {

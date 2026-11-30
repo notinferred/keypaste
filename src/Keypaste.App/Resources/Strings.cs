@@ -256,6 +256,7 @@ public static class Strings
     public static string EverythingRunInThatTerminalCanReadX8c42c2 => Manager.GetString("EverythingRunInThatTerminalCanReadX8c42c2", CultureInfo.CurrentUICulture)!;
     public static string ExampleItemTitle => Manager.GetString("ExampleItemTitle", CultureInfo.CurrentUICulture)!;
     public static string ExampleProjectDirectory => Manager.GetString("ExampleProjectDirectory", CultureInfo.CurrentUICulture)!;
+    public static string ExampleUsername => Manager.GetString("ExampleUsername", CultureInfo.CurrentUICulture)!;
     public static string ExampleWebAddress => Manager.GetString("ExampleWebAddress", CultureInfo.CurrentUICulture)!;
     public static string ExitFullScreen => Manager.GetString("ExitFullScreen", CultureInfo.CurrentUICulture)!;
     public static string ExpiredValue => Manager.GetString("ExpiredValue", CultureInfo.CurrentUICulture)!;
@@ -477,7 +478,6 @@ public static class Strings
     public static string Notes => Manager.GetString("Notes", CultureInfo.CurrentUICulture)!;
     public static string NothingHasAskedKeypasteForAValueYet => Manager.GetString("NothingHasAskedKeypasteForAValueYet", CultureInfo.CurrentUICulture)!;
     public static string NothingInThisLogMatchesThisFilter => Manager.GetString("NothingInThisLogMatchesThisFilter", CultureInfo.CurrentUICulture)!;
-    public static string Now => Manager.GetString("Now", CultureInfo.CurrentUICulture)!;
     public static string Off => Manager.GetString("Off", CultureInfo.CurrentUICulture)!;
     public static string Older => Manager.GetString("Older", CultureInfo.CurrentUICulture)!;
     public static string On => Manager.GetString("On", CultureInfo.CurrentUICulture)!;
@@ -746,7 +746,6 @@ public static class Strings
     public static string TheValueToSave => Manager.GetString("TheValueToSave", CultureInfo.CurrentUICulture)!;
     public static string TheVaultIsSavedOnceTheKeyX6aa2e0 => Manager.GetString("TheVaultIsSavedOnceTheKeyX6aa2e0", CultureInfo.CurrentUICulture)!;
     public static string Theme => Manager.GetString("Theme", CultureInfo.CurrentUICulture)!;
-    public static string Then => Manager.GetString("Then", CultureInfo.CurrentUICulture)!;
     public static string TheseRulesApplyToEachOne => Manager.GetString("TheseRulesApplyToEachOne", CultureInfo.CurrentUICulture)!;
     public static string ThisComputer => Manager.GetString("ThisComputer", CultureInfo.CurrentUICulture)!;
     public static string ThisDesktopReportsNoLightOrDark => Manager.GetString("ThisDesktopReportsNoLightOrDark", CultureInfo.CurrentUICulture)!;

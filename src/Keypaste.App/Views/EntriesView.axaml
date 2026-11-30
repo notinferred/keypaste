@@ -677,175 +677,132 @@
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
                   </Border>
-                  <!-- History, once somebody asked for it: under the row that opened it. -->
-                  <Border x:Name="HistoryForm" Classes="form" IsVisible="{Binding History.IsOpen}">
-                    <StackPanel Spacing="12">
-
-                      <Grid ColumnDefinitions="*,Auto">
-                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
-                          <ctl:KpIcon Icon="history" Size="14" Foreground="{DynamicResource KpTextMuted}" />
-                          <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.History}" VerticalAlignment="Center" />
-                        </StackPanel>
-                        <Button Grid.Column="1" Classes="link" Content="{Binding History.ToggleLabel}" Command="{Binding History.ToggleCommand}" />
-                      </Grid>
+                  <!-- History, once somebody asked for it: under the row that opened it, its revisions as rows of when and what changed, newest first. -->
+                  <StackPanel x:Name="HistoryForm" Spacing="16" IsVisible="{Binding History.IsOpen}">
+                    <StackPanel Spacing="6">
+                      <TextBlock Classes="section-heading" Text="{x:Static res:Strings.EarlierVersions}" />
 
                       <TextBlock x:Name="HistoryEmpty"
                                  Classes="caption"
+                                 TextWrapping="Wrap"
                                  IsVisible="{Binding History.ShowsEmptyNote}"
                                  Text="{Binding History.EmptyNote}" />
 
-                      <ListBox x:Name="Revisions"
-                               AutomationProperties.Name="{x:Static res:Strings.EarlierVersions}"
-                               MaxHeight="180"
-                               ItemsSource="{Binding History.Rows}"
-                               SelectedItem="{Binding History.Selected}">
-                        <ListBox.ItemTemplate>
-                          <DataTemplate x:DataType="vm:EntryRevisionRow">
-                            <Grid ColumnDefinitions="Auto,*">
-                              <TextBlock Grid.Column="0" Classes="mono size-12" Text="{Binding When}" />
-                              <TextBlock Grid.Column="1"
-                                         x:Name="RevisionChanges"
-                                         Text="{Binding Changes}"
-                                         Margin="12,0,0,0"
-                                         Classes="muted size-13"
-                                         TextTrimming="CharacterEllipsis" />
-                            </Grid>
-                          </DataTemplate>
-                        </ListBox.ItemTemplate>
-                      </ListBox>
-
-                      <!-- What the chosen revision held against the entry as it is now, only where they differ. Its password
-                           can be read only while Reveal shows it, and copied as the current one is. Custom fields by
-                           name and protection, and the tags: never a field's value. -->
-                      <StackPanel Spacing="12" IsVisible="{Binding History.HasSelection}">
-                        <Grid ColumnDefinitions="40,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="4" IsVisible="{Binding History.Selected.PasswordDiffers}">
-                          <TextBlock Grid.ColumnSpan="2" Classes="label" Text="{x:Static res:Strings.Password}" Margin="0,0,0,2" />
-                          <TextBlock Grid.Row="1" Classes="caption" Text="{x:Static res:Strings.Then}" VerticalAlignment="Center" />
-                          <Grid Grid.Row="1" Grid.Column="1" ColumnDefinitions="*,Auto,Auto">
-                            <TextBlock Classes="caption" Text="{x:Static res:Strings.Empty}" IsVisible="{Binding !History.Selected.HasPassword}" />
-                            <ctl:RevealedValue Grid.Column="0"
-                                               x:Name="RevisionPassword"
-                                               Source="{Binding History.Selected}"
-                                               MaskedLength="{Binding History.Selected.MaskedLength}"
-                                               AutomationProperties.Name="{Binding History.Selected.Subject}"
-                                               FontFamily="{DynamicResource KpMono}"
-                                               HorizontalAlignment="Left"
-                                               VerticalAlignment="Center"
-                                               Foreground="{DynamicResource KpTextSecondary}" />
-                            <ctl:RevealButton Grid.Column="1"
-                                              x:Name="RevealRevisionPassword"
-                                              Classes="ghost in-field size-12"
-                                              Margin="0,0,6,0"
-                                              IsVisible="{Binding History.Selected.HasPassword}"
-                                              Target="{Binding #RevisionPassword}"
-                                              ShowsWord="True"
-                                              Subject="{Binding History.Selected.Subject}" />
-                            <Button Grid.Column="2" x:Name="CopyRevisionPassword" Classes="sm" Content="{x:Static res:Strings.Copy}"
-                                    IsVisible="{Binding History.Selected.HasPassword}"
-                                    AutomationProperties.Name="{x:Static res:Strings.CopyThisRevisionsPassword}"
-                                    Command="{Binding History.Selected.CopyPasswordCommand}" />
-                          </Grid>
-                          <TextBlock Grid.Row="2" Classes="caption" Text="{x:Static res:Strings.Now}" />
-                          <Panel Grid.Row="2" Grid.Column="1">
-                            <TextBlock Classes="mono secondary size-14" Text="{Binding PasswordMask}" />
-                            <TextBlock Classes="caption" Text="{x:Static res:Strings.Empty}" IsVisible="{Binding !HasPassword}" />
-                          </Panel>
-                        </Grid>
-                        <Grid ColumnDefinitions="40,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="4" IsVisible="{Binding History.Selected.UsernameDiffers}">
-                          <TextBlock Grid.ColumnSpan="2" Classes="label" Text="{x:Static res:Strings.Username}" Margin="0,0,0,2" />
-                          <TextBlock Grid.Row="1" Classes="caption" Text="{x:Static res:Strings.Then}" />
-                          <Panel Grid.Row="1" Grid.Column="1">
-                            <TextBlock Classes="mono" Text="{Binding History.Selected.DisplayUsername}" TextWrapping="Wrap" />
-                            <TextBlock Classes="caption" Text="{x:Static res:Strings.Empty}" IsVisible="{Binding History.Selected.DisplayUsername, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
-                          </Panel>
-                          <TextBlock Grid.Row="2" Classes="caption" Text="{x:Static res:Strings.Now}" />
-                          <Panel Grid.Row="2" Grid.Column="1">
-                            <TextBlock Classes="mono" Text="{Binding DisplayUsername}" TextWrapping="Wrap" />
-                            <TextBlock Classes="caption" Text="{x:Static res:Strings.Empty}" IsVisible="{Binding DisplayUsername, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
-                          </Panel>
-                        </Grid>
-                        <Grid ColumnDefinitions="40,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="4" IsVisible="{Binding History.Selected.UrlDiffers}">
-                          <TextBlock Grid.ColumnSpan="2" Classes="label" Text="{x:Static res:Strings.URL}" Margin="0,0,0,2" />
-                          <TextBlock Grid.Row="1" Classes="caption" Text="{x:Static res:Strings.Then}" />
-                          <Panel Grid.Row="1" Grid.Column="1">
-                            <TextBlock Classes="mono" Text="{Binding History.Selected.DisplayUrl}" TextWrapping="Wrap" />
-                            <TextBlock Classes="caption" Text="{x:Static res:Strings.Empty}" IsVisible="{Binding History.Selected.DisplayUrl, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
-                          </Panel>
-                          <TextBlock Grid.Row="2" Classes="caption" Text="{x:Static res:Strings.Now}" />
-                          <Panel Grid.Row="2" Grid.Column="1">
-                            <TextBlock Classes="mono" Text="{Binding DisplayUrl}" TextWrapping="Wrap" />
-                            <TextBlock Classes="caption" Text="{x:Static res:Strings.Empty}" IsVisible="{Binding DisplayUrl, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
-                          </Panel>
-                        </Grid>
-                        <Grid ColumnDefinitions="40,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="4" IsVisible="{Binding History.Selected.NotesDiffer}">
-                          <TextBlock Grid.ColumnSpan="2" Classes="label" Text="{x:Static res:Strings.Notes}" Margin="0,0,0,2" />
-                          <TextBlock Grid.Row="1" Classes="caption" Text="{x:Static res:Strings.Then}" />
-                          <Panel Grid.Row="1" Grid.Column="1">
-                            <TextBlock Classes="size-13" Text="{Binding History.Selected.DisplayNotes}" TextWrapping="Wrap" />
-                            <TextBlock Classes="caption" Text="{x:Static res:Strings.Empty}" IsVisible="{Binding History.Selected.DisplayNotes, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
-                          </Panel>
-                          <TextBlock Grid.Row="2" Classes="caption" Text="{x:Static res:Strings.Now}" />
-                          <Panel Grid.Row="2" Grid.Column="1">
-                            <TextBlock Classes="size-13" Text="{Binding DisplayNotes}" TextWrapping="Wrap" />
-                            <TextBlock Classes="caption" Text="{x:Static res:Strings.Empty}" IsVisible="{Binding DisplayNotes, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
-                          </Panel>
-                        </Grid>
-                        <Grid ColumnDefinitions="40,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="4" IsVisible="{Binding History.Selected.FieldNamesDiffer}">
-                          <TextBlock Grid.ColumnSpan="2" Classes="label" Text="{x:Static res:Strings.CustomFields}" Margin="0,0,0,2" />
-                          <TextBlock Grid.Row="1" Classes="caption" Text="{x:Static res:Strings.Then}" />
-                          <Panel Grid.Row="1" Grid.Column="1">
-                            <TextBlock x:Name="RevisionFields" Classes="mono size-12" Text="{Binding History.Selected.FieldsSummary}" TextWrapping="Wrap" />
-                            <TextBlock Classes="caption" Text="{x:Static res:Strings.None}" IsVisible="{Binding History.Selected.FieldsSummary, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
-                          </Panel>
-                          <TextBlock Grid.Row="2" Classes="caption" Text="{x:Static res:Strings.Now}" />
-                          <Panel Grid.Row="2" Grid.Column="1">
-                            <TextBlock Classes="mono size-12" Text="{Binding FieldsSummary}" TextWrapping="Wrap" />
-                            <TextBlock Classes="caption" Text="{x:Static res:Strings.None}" IsVisible="{Binding FieldsSummary, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
-                          </Panel>
-                        </Grid>
-                        <Grid ColumnDefinitions="40,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="4" IsVisible="{Binding History.Selected.TagsDiffer}">
-                          <TextBlock Grid.ColumnSpan="2" Classes="label" Text="{x:Static res:Strings.Tags}" Margin="0,0,0,2" />
-                          <TextBlock Grid.Row="1" Classes="caption" Text="{x:Static res:Strings.Then}" />
-                          <Panel Grid.Row="1" Grid.Column="1">
-                            <TextBlock x:Name="RevisionTags" Classes="mono size-12" Text="{Binding History.Selected.TagsSummary}" TextWrapping="Wrap" />
-                            <TextBlock Classes="caption" Text="{x:Static res:Strings.None}" IsVisible="{Binding History.Selected.TagsSummary, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
-                          </Panel>
-                          <TextBlock Grid.Row="2" Classes="caption" Text="{x:Static res:Strings.Now}" />
-                          <Panel Grid.Row="2" Grid.Column="1">
-                            <TextBlock Classes="mono size-12" Text="{Binding TagsSummary}" TextWrapping="Wrap" />
-                            <TextBlock Classes="caption" Text="{x:Static res:Strings.None}" IsVisible="{Binding TagsSummary, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
-                          </Panel>
-                        </Grid>
-                      </StackPanel>
-
-                      <StackPanel Spacing="6" IsVisible="{Binding History.HasSelection}">
-                        <Button x:Name="RestoreRevision"
-                                Classes="sm"
-                                Content="{x:Static res:Strings.RestoreThisRevision}"
-                                Command="{Binding History.RestoreCommand}"
-                                HorizontalAlignment="Left" />
-
-                        <!-- A restore that puts back other project tags is written only after the person has seen what
-                             it does to the item's projects, as every tag change is. -->
-                        <Border Classes="form" IsVisible="{Binding History.IsConfirmingRestore}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding History.ConfirmRestoreCommand}" ctl:FormKeys.Cancel="{Binding History.CancelRestoreCommand}">
-                          <StackPanel Spacing="8">
-                            <ItemsControl ItemsSource="{Binding History.RestoreLines}">
-                              <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="x:String">
-                                  <TextBlock Text="{Binding}" TextWrapping="Wrap" />
-                                </DataTemplate>
-                              </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                              <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding History.CancelRestoreCommand}" />
-                              <Button Classes="primary" Content="{x:Static res:Strings.Restore}" Command="{Binding History.ConfirmRestoreCommand}" />
-                            </StackPanel>
-                          </StackPanel>
-                        </Border>
-                      </StackPanel>
-
+                      <Border Classes="group" IsVisible="{Binding History.Rows.Count}">
+                        <ListBox x:Name="Revisions"
+                                 AutomationProperties.Name="{x:Static res:Strings.EarlierVersions}"
+                                 MaxHeight="220"
+                                 Margin="6"
+                                 ItemsSource="{Binding History.Rows}"
+                                 SelectedItem="{Binding History.Selected}">
+                          <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:EntryRevisionRow">
+                              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                                <TextBlock Grid.Column="0" Classes="primary size-13" Text="{Binding When}" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1"
+                                           x:Name="RevisionChanges"
+                                           Text="{Binding Changes}"
+                                           Classes="secondary size-13"
+                                           HorizontalAlignment="Right"
+                                           TextAlignment="Right"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" />
+                              </Grid>
+                            </DataTemplate>
+                          </ListBox.ItemTemplate>
+                        </ListBox>
+                      </Border>
                     </StackPanel>
-                  </Border>
+
+                    <!-- What the chosen revision held where the item differs now, each a row of its label and the old value, as the item's own rows read.
+                         Its password is dots until the pointer rests on it or Space shows it, and a click or Copy copies it as the current one is copied.
+                         Custom fields by name and protection, and the tags: never a field's value. Restore is its one quiet action. -->
+                    <Border x:Name="RevisionCard" Classes="group" IsVisible="{Binding History.HasSelection}">
+                      <StackPanel>
+                        <ctl:GroupedRows DataContext="{Binding History.Selected}" x:DataType="vm:EntryRevisionRow">
+                          <ctl:FieldRow Classes="item-field" ActionsFirst="True" Label="{x:Static res:Strings.Password}" IsVisible="{Binding PasswordDiffers}">
+                            <Panel>
+                              <TextBlock Classes="value" Text="{x:Static res:Strings.Empty}" IsVisible="{Binding !HasPassword}" />
+                              <ctl:PressToCopy x:Name="CopyRevisionPassword"
+                                               Classes="quiet"
+                                               RevealsOnHover="True"
+                                               IsVisible="{Binding HasPassword}"
+                                               Command="{Binding CopyPasswordCommand}"
+                                               ToolTip.Tip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}"
+                                               AutomationProperties.Name="{x:Static res:Strings.CopyThisRevisionsPassword}">
+                                <!-- Not a TextBlock: its automation peer would publish its text as the element's name. -->
+                                <ctl:RevealedValue x:Name="RevisionPassword"
+                                                   Source="{Binding}"
+                                                   MaskedLength="{Binding MaskedLength}"
+                                                   AutomationProperties.Name="{Binding Subject}"
+                                                   FontFamily="{DynamicResource KpMono}"
+                                                   Width="{Binding $parent[ctl:PressToCopy].ValueWidth}"
+                                                   WrapsShownValue="True"
+                                                   HorizontalAlignment="Left"
+                                                   VerticalAlignment="Center"
+                                                   ClipToBounds="True" />
+                              </ctl:PressToCopy>
+                            </Panel>
+                          </ctl:FieldRow>
+                          <ctl:FieldRow Classes="item-field" ActionsFirst="True" Label="{x:Static res:Strings.Username}" IsVisible="{Binding UsernameDiffers}">
+                            <Panel>
+                              <SelectableTextBlock x:Name="RevisionUsername" Classes="value" Text="{Binding DisplayUsername}" TextTrimming="CharacterEllipsis" />
+                              <TextBlock Classes="value" Text="{x:Static res:Strings.Empty}" IsVisible="{Binding DisplayUsername, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                            </Panel>
+                          </ctl:FieldRow>
+                          <ctl:FieldRow Classes="item-field" ActionsFirst="True" Label="{x:Static res:Strings.URL}" IsVisible="{Binding UrlDiffers}">
+                            <Panel>
+                              <SelectableTextBlock x:Name="RevisionUrl" Classes="value" Text="{Binding DisplayUrl}" TextTrimming="CharacterEllipsis" />
+                              <TextBlock Classes="value" Text="{x:Static res:Strings.Empty}" IsVisible="{Binding DisplayUrl, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                            </Panel>
+                          </ctl:FieldRow>
+                          <ctl:FieldRow Classes="item-field top-label" ActionsFirst="True" Label="{x:Static res:Strings.Notes}" IsVisible="{Binding NotesDiffer}">
+                            <Panel>
+                              <SelectableTextBlock x:Name="RevisionNotes" Text="{Binding DisplayNotes}" TextWrapping="Wrap" LineHeight="19.5" HorizontalAlignment="Right" Classes="secondary size-13" />
+                              <TextBlock Classes="value" Text="{x:Static res:Strings.Empty}" IsVisible="{Binding DisplayNotes, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                            </Panel>
+                          </ctl:FieldRow>
+                          <ctl:FieldRow Classes="item-field top-label" ActionsFirst="True" Label="{x:Static res:Strings.CustomFields}" IsVisible="{Binding FieldNamesDiffer}">
+                            <Panel>
+                              <TextBlock x:Name="RevisionFields" Classes="value mono" Text="{Binding FieldsSummary}" TextWrapping="Wrap" />
+                              <TextBlock Classes="value" Text="{x:Static res:Strings.None}" IsVisible="{Binding FieldsSummary, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                            </Panel>
+                          </ctl:FieldRow>
+                          <ctl:FieldRow Classes="item-field top-label" ActionsFirst="True" Label="{x:Static res:Strings.Tags}" IsVisible="{Binding TagsDiffer}">
+                            <Panel>
+                              <TextBlock x:Name="RevisionTags" Classes="value mono" Text="{Binding TagsSummary}" TextWrapping="Wrap" />
+                              <TextBlock Classes="value" Text="{x:Static res:Strings.None}" IsVisible="{Binding TagsSummary, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                            </Panel>
+                          </ctl:FieldRow>
+                        </ctl:GroupedRows>
+                        <Border Classes="divider" />
+                        <Button x:Name="RestoreRevision"
+                                Classes="ghost sm"
+                                Margin="14,8"
+                                HorizontalAlignment="Right"
+                                Content="{x:Static res:Strings.RestoreThisRevision}"
+                                Command="{Binding History.RestoreCommand}" />
+                      </StackPanel>
+                    </Border>
+
+                    <!-- A restore that puts back other project tags is written only after the person has seen what
+                         it does to the item's projects, as every tag change is. -->
+                    <Border Classes="note" IsVisible="{Binding History.IsConfirmingRestore}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding History.ConfirmRestoreCommand}" ctl:FormKeys.Cancel="{Binding History.CancelRestoreCommand}">
+                      <StackPanel Spacing="8">
+                        <ItemsControl ItemsSource="{Binding History.RestoreLines}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                              <TextBlock Text="{Binding}" TextWrapping="Wrap" Classes="primary size-13" />
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding History.CancelRestoreCommand}" />
+                          <Button Classes="primary" Content="{x:Static res:Strings.Restore}" Command="{Binding History.ConfirmRestoreCommand}" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Border>
+                  </StackPanel>
 
 
                   <!-- The pane's smaller forms: an attachment's removal, a project tag change, a field's removal and the one-time code's setup and removal. -->

@@ -421,7 +421,7 @@ public sealed class NewItemTests : IDisposable
     }
 
     [Fact]
-    public void The_grid_comes_first_and_a_tile_opens_its_form_titled_and_holding_no_draft()
+    public void The_grid_comes_first_and_a_tile_opens_its_form_untitled_and_holding_no_draft()
     {
         _entries.ChooseTemplateCommand.Press();
         var form = _entries.NewItem!;
@@ -436,7 +436,8 @@ public sealed class NewItemTests : IDisposable
 
         Assert.False(form.IsChoosingTemplate);
         Assert.Equal(ItemTemplate.Card, form.Template);
-        Assert.Equal("New card", form.Title);
+        Assert.Equal(string.Empty, form.Title);
+        Assert.False(form.HasTitleProblem, "an untouched title is refused before Save");
         Assert.Null(form.UnsavedDraft);
         Assert.False(form.ChooseTemplateCommand.CanExecute(ItemTemplate.Login));
     }

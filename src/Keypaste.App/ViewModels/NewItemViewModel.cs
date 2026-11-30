@@ -30,22 +30,22 @@ internal enum ItemTemplate
 internal sealed record PresetField(string Name, bool IsProtected);
 
 /// <summary>One template as New item's grid, the list's "+" and the menus show it, with the fields it presets.</summary>
-internal sealed record TemplateChoice(ItemTemplate Template, string Label, string Icon, string NewTitle)
+internal sealed record TemplateChoice(ItemTemplate Template, string Label, string Icon)
 {
     /// <summary>Every template, in the grid's order.</summary>
     internal static IReadOnlyList<TemplateChoice> All { get; } =
     [
-        new(ItemTemplate.Login, "Login", "globe", "New login"),
-        new(ItemTemplate.ApiKey, "API key", "key", "New API key"),
-        new(ItemTemplate.Environment, "Environment", "braces", "New environment"),
-        new(ItemTemplate.Card, "Card", "credit-card", "New card"),
-        new(ItemTemplate.Note, "Note", "file-text", "New note"),
-        new(ItemTemplate.Identity, "Identity", "id-card", "New identity"),
-        new(ItemTemplate.SshKey, "SSH key", "key-square", "New SSH key"),
-        new(ItemTemplate.Server, "Server", "server", "New server"),
-        new(ItemTemplate.Database, "Database", "database", "New database"),
-        new(ItemTemplate.Wifi, "Wi-Fi", "wifi", "New Wi-Fi network"),
-        new(ItemTemplate.Blank, "Blank item", "plus", "New item"),
+        new(ItemTemplate.Login, "Login", "globe"),
+        new(ItemTemplate.ApiKey, "API key", "key"),
+        new(ItemTemplate.Environment, "Environment", "braces"),
+        new(ItemTemplate.Card, "Card", "credit-card"),
+        new(ItemTemplate.Note, "Note", "file-text"),
+        new(ItemTemplate.Identity, "Identity", "id-card"),
+        new(ItemTemplate.SshKey, "SSH key", "key-square"),
+        new(ItemTemplate.Server, "Server", "server"),
+        new(ItemTemplate.Database, "Database", "database"),
+        new(ItemTemplate.Wifi, "Wi-Fi", "wifi"),
+        new(ItemTemplate.Blank, "Blank item", "plus"),
     ];
 
     /// <summary>The templates the list's "+" offers where its place holds every kind, before More templates….</summary>
@@ -327,8 +327,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
         _template = template;
         var choice = TemplateChoice.Of(template);
-        _presetTitle = choice.NewTitle;
-        Title = _presetTitle;
         ApplyTemplate(choice);
 
         if (choice.Tag is { } tag)
@@ -402,8 +400,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     /// <summary>Whether the item will fill in the browser, which any item with a username, a password and a website does, whatever its template.</summary>
     internal bool FillsInBrowser => _hasUsername && _hasPassword && _hasUrl;
 
-    /// <summary>Whether any standard field is in the form, whose group shows above the custom fields.</summary>
-    internal bool HasPresetRows => _hasKey || _hasHost || _hasConnectionString || _hasUsername || _hasPassword || _hasUrl || _hasOneTimeCode || _added.Count > 0 || PresetCustomFields.Count > 0;
+    /// <summary>Whether any standard field is in the form, whose rows show under the title; the tags have a card of their own.</summary>
+    internal bool HasPresetRows => _hasKey || _hasHost || _hasConnectionString || _hasUsername || _hasPassword || _hasUrl || _hasOneTimeCode || ShowsNotes || PresetCustomFields.Count > 0;
 
     /// <summary>The template's own custom fields, such as a card's Number, drawn among its rows.</summary>
     internal IReadOnlyList<NewItemCustomField> PresetCustomFields => [.. CustomFields.Where(custom => custom.IsPreset)];

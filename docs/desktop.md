@@ -101,7 +101,7 @@ A copied secret clears after twenty seconds, and sooner on lock or quit. Each co
 
 ### Add an item
 
-New in the sidebar offers Login, API key, Environment, Card and Note, and More templates… (`Shift+Ctrl/Cmd+N`) opens the full grid. Save in, at the top of the form, picks the vault.
+New in the sidebar offers Login, API key, Environment, Card and Note, and More templates… (`Shift+Ctrl/Cmd+N`) opens the full grid in the same sheet, where a tile opens its form. The form is Edit's sheet: the template's tile and an empty title, Title in grey, centred, then a row for each field with its input at the row's end and a grey example, such as `user` and `https://example.com`, Generate at the password's end, Add field…, and Cancel and Save at the bottom right. Save waits for a title, and Return saves except in the notes. Save in, beside Cancel, picks the vault when more than one is open.
 
 - A template only presets fields; Add field… adds any field.
 - An API key is kept as a protected field named like a variable, such as `OPENAI_API_KEY`.
@@ -130,7 +130,7 @@ Edit › Undo (`Ctrl/Cmd+Z`) reverses the last delete or duplicate, until the ne
 
 ### Restore an earlier version
 
-Show history lists an item's earlier revisions, and Restore this revision makes one current. As in KeePass, the item becomes that revision whole, so attachments and fields added since are dropped. The title stays, since a revision holds values and the title is how agents and references find the item; Edit changes it back.
+Show history lists an item's earlier revisions by when each was saved and what it holds that the item doesn't now. Choosing one shows a card of those fields, each its label at the left and the old value at the row's end; an old password shows while the pointer rests on it or by Space, and a click or Copy copies it, clearing the clipboard as every copy does. Restore this revision, under the card, makes it current. As in KeePass, the item becomes that revision whole, so attachments and fields added since are dropped. The title stays, since a revision holds values and the title is how agents and references find the item; Edit changes it back.
 
 ### Share an item
 

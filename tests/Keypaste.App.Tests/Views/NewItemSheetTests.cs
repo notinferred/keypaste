@@ -12,7 +12,7 @@ using Xunit;
 
 namespace Keypaste.App.Tests.Views;
 
-/// <summary>New item is a sheet over the whole window: the grid of templates, whose tile opens its form, and the form's rows, custom fields and Save.</summary>
+/// <summary>New item is Edit's sheet over the whole window: the grid of templates in it when none was named, whose tile opens its form there, and the form's rows, custom fields and Save.</summary>
 public sealed class NewItemSheetTests
 {
     [Fact]
@@ -30,9 +30,11 @@ public sealed class NewItemSheetTests
             open();
             RenderedShell.Drain();
 
-            var grid = shell.Named<Border>("TemplateSheet");
+            var grid = shell.Named<Panel>("TemplateSheet");
+            var sheet = shell.Named<Border>("NewItemDialog");
             Assert.True(grid.IsEffectivelyVisible);
-            Assert.False(shell.Named<Border>("NewItemDialog").IsEffectivelyVisible);
+            Assert.True(sheet.IsEffectivelyVisible, "the grid is not in the form's sheet");
+            Assert.False(shell.Named<ScrollViewer>("NewItemRows").IsEffectivelyVisible);
             var tiles = shell.Named<ItemsControl>("TemplateTiles").GetVisualDescendants().OfType<Button>().ToList();
             Assert.Equal(TemplateChoice.All.Select(choice => choice.Label), tiles.Select(Avalonia.Automation.AutomationProperties.GetName));
             Assert.Same(tiles[0], shell.Window.FocusManager?.GetFocusedElement());
@@ -45,7 +47,7 @@ public sealed class NewItemSheetTests
             RenderedShell.Drain();
 
             Assert.False(grid.IsEffectivelyVisible);
-            Assert.True(shell.Named<Border>("NewItemDialog").IsEffectivelyVisible);
+            Assert.True(sheet.IsEffectivelyVisible);
             Assert.Equal(ItemTemplate.ApiKey, items.NewItem!.Template);
             Assert.True(shell.Named<TextBox>("NewItemKeyName").IsEffectivelyVisible);
 
@@ -56,10 +58,114 @@ public sealed class NewItemSheetTests
 
         shell.Shell.NewItemCommand.Execute(null);
         RenderedShell.Drain();
-        shell.Tap(shell.Named<Button>("CancelTemplate"));
+        shell.Tap(shell.Named<Button>("CancelNewItem"));
         RenderedShell.Drain();
         Assert.False(items.IsAdding);
     });
+
+    /// <summary>A template's tile is calm: its icon in the primary text on a grey ground, pointed or not, never the accent, so the sheet's one accent stays Save's.</summary>
+    [Fact]
+    public Task A_tile_keeps_its_icon_grey_and_never_takes_the_accent() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-new-item-calm-tiles-");
+        shell.Show<EntriesViewModel>(DestinationKind.Entries).ChooseTemplateCommand.Press();
+        RenderedShell.Drain();
+        var tile = shell.Named<ItemsControl>("TemplateTiles").GetVisualDescendants().OfType<Button>().First();
+        var ground = tile.GetVisualDescendants().OfType<Border>().Single(border => border.Classes.Contains("template-icon"));
+        var resting = ground.Background;
+
+        shell.Hover(tile);
+        tile.Focus(NavigationMethod.Tab);
+        RenderedShell.Drain();
+
+        Assert.Equal(resting, ground.Background);
+        Assert.NotEqual(Token(shell, "KpAccentTint"), ground.Background);
+        Assert.Equal(Token(shell, "KpTextPrimary"), tile.GetVisualDescendants().OfType<KpIcon>().Single().Foreground);
+    });
+
+    /// <summary>
+    /// New item reads as Edit does (founder, 2026-11-29): the same sheet, its tile and an empty title centred with Title in grey, then borderless rows,
+    /// each input at its row's end with a grey example, Generate a quiet icon at the password's end, Add field the custom fields' last row, and Cancel
+    /// and Save at the bottom right.
+    /// </summary>
+    [Fact]
+    public Task New_item_is_Edits_sheet_with_its_tile_and_title_centred_and_borderless_rows() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-new-item-as-edit-");
+        var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        items.BeginAddCommand.Execute(null);
+        RenderedShell.Drain();
+
+        var sheet = shell.Named<Border>("NewItemDialog");
+        Assert.Contains("item-sheet", sheet.Classes);
+        Assert.Equal(520, sheet.Width);
+
+        var title = shell.Named<TextBox>("NewItemTitle");
+        Assert.Equal(string.Empty, title.Text ?? string.Empty);
+        Assert.Equal(Strings.Title, title.PlaceholderText);
+        Assert.Contains("bare", title.Classes);
+        Assert.Contains("title-field", title.Classes);
+        Assert.Equal(Avalonia.Media.TextAlignment.Center, title.TextAlignment);
+        var tile = shell.Named<Panel>("NewItemTile");
+        Assert.True(Math.Abs(Centre(tile, shell) - Centre(sheet, shell)) < 1, "the tile is not centred");
+
+        var rows = shell.Named<ScrollViewer>("NewItemRows").GetVisualDescendants().OfType<FieldRow>().Where(row => row.IsEffectivelyVisible).ToList();
+        Assert.NotEmpty(rows);
+        Assert.All(rows, row => Assert.Contains("item-field", row.Classes));
+
+        var url = shell.Named<TextBox>("NewEntryUrl");
+        Assert.Contains("bare", url.Classes);
+        Assert.Equal(Avalonia.Media.TextAlignment.Right, url.TextAlignment);
+        Assert.Equal(Strings.ExampleWebAddress, url.PlaceholderText);
+        var username = shell.Named<UsernameBox>("NewEntryUsername");
+        Assert.Contains("bare", username.Classes);
+        Assert.Equal(Strings.ExampleUsername, username.PlaceholderText);
+        Assert.Contains("bare", shell.Named<MaskedInput>("NewEntryPassword").Classes);
+
+        var generate = shell.Named<Button>("NewEntryGenerate");
+        Assert.Contains("ghost", generate.Classes);
+        Assert.Contains("sm", generate.Classes);
+        Assert.True(Left(generate, shell) > Left(shell.Named<MaskedInput>("NewEntryPassword"), shell), "Generate is not at the password's end");
+
+        Assert.Contains("add-field", shell.Named<Button>("AddFieldMenu").Classes);
+        Assert.NotNull(shell.Named<Button>("AddFieldMenu").FindAncestorOfType<FieldRow>());
+
+        var save = shell.Named<Button>("CreateItem");
+        var cancel = shell.Named<Button>("CancelNewItem");
+        Assert.True(Left(cancel, shell) < Left(save, shell), "Cancel is not before Save");
+        Assert.True(Left(sheet, shell) + sheet.Bounds.Width - (Left(save, shell) + save.Bounds.Width) < 40, "Save is not at the sheet's right");
+        Assert.True(Top(save, shell) > Top(shell.Named<ScrollViewer>("NewItemRows"), shell), "Save is not under the rows");
+        Assert.False(save.IsEffectivelyEnabled, "Save does not wait for a title");
+
+        title.Text = "github";
+        RenderedShell.Drain();
+        Assert.True(save.IsEffectivelyEnabled);
+    });
+
+    /// <summary>A database's connection string is a borderless masked row like the rest, still filling the rows under it when one is pasted.</summary>
+    [Fact]
+    public Task A_databases_connection_string_is_a_borderless_row_that_fills_the_rest() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-new-item-connection-");
+        var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        items.BeginAddOfKindCommand.Press(ItemTemplate.Database);
+        RenderedShell.Drain();
+
+        var connection = shell.Named<MaskedInput>("NewItemConnectionString");
+        Assert.Contains("bare", connection.Classes);
+        Assert.Contains("item-field", connection.FindAncestorOfType<FieldRow>()!.Classes);
+
+        shell.Clipboard.Plant("postgres://app:pw@db.example.com:5432/shop");
+        await items.NewItem!.ConnectionString.Paste();
+        RenderedShell.Drain();
+        Assert.Equal("db.example.com", shell.Named<TextBox>("NewItemHost").Text);
+        Assert.Contains("bare", shell.Named<TextBox>("NewItemHost").Classes);
+    });
+
+    private static object? Token(RenderedShell shell, string key) =>
+        shell.Window.TryFindResource(key, shell.Window.ActualThemeVariant, out var value) ? value : null;
+
+    private static double Centre(Visual control, RenderedShell shell) => Left(control, shell) + (control.Bounds.Width / 2);
 
     [Fact]
     public Task A_focused_tiles_ring_shows_whole_with_a_gap_and_the_tiles_corners() => HeadlessSession.On(() =>
@@ -115,7 +221,7 @@ public sealed class NewItemSheetTests
             var sheet = shell.Named<Border>("NewItemDialog");
             Assert.True(sheet.IsEffectivelyVisible);
             Assert.Equal(kind, items.NewItem!.Template);
-            Assert.Equal(TemplateChoice.Of(kind).NewTitle, shell.Named<TextBox>("NewItemTitle").Text);
+            Assert.Equal(string.Empty, shell.Named<TextBox>("NewItemTitle").Text ?? string.Empty);
             Assert.Null(shell.Shell.GeneratorDialog);
 
             items.CancelAddCommand.Execute(null);
@@ -130,7 +236,6 @@ public sealed class NewItemSheetTests
         using var shell = new RenderedShell("keypaste-new-item-rows-");
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
 
-        // New item keeps its outlined boxes; Edit's rows are borderless as Passwords edits (founder, 2026-11-29), so their heights no longer match.
         items.BeginAddCommand.Execute(null);
         RenderedShell.Drain();
 

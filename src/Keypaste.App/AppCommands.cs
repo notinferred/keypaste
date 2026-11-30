@@ -633,7 +633,11 @@ internal sealed class AppCommands
     private bool CanCopy(bool text) =>
         SelectedText() is not null
         || (TextToCopy() is { } field ? text && field.CanCopy
+        : FocusedRevision() is { } revision ? revision.CopyPasswordCommand.CanExecute(null)
         : (!InField() || SearchHoldsNoSelection()) && Pane() is { } detail && detail.CopyPasswordCommand.CanExecute(null));
+
+    // An earlier version's password holding the keyboard is what Copy copies, never the item's password now.
+    private EntryRevisionRow? FocusedRevision() => Focus() is PressToCopy { DataContext: EntryRevisionRow revision } ? revision : null;
 
     // A value selected in the item view, such as part of a username or the notes, copies the selection, never the password.
     private SelectableTextBlock? SelectedText() => Focus() is SelectableTextBlock { SelectedText.Length: > 0 } selected ? selected : null;
@@ -647,6 +651,10 @@ internal sealed class AppCommands
         else if (TextToCopy() is { } field)
         {
             field.Copy();
+        }
+        else if (FocusedRevision() is { } revision)
+        {
+            revision.CopyPasswordCommand.Press();
         }
         else
         {

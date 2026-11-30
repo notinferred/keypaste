@@ -26,7 +26,7 @@ public sealed class ItemAddMenuTests
 
         Menus.Choose(menu, Menus.Item(menu, "MoreTemplates"));
 
-        Assert.True(shell.Named<Border>("TemplateSheet").IsEffectivelyVisible);
+        Assert.True(shell.Named<Panel>("TemplateSheet").IsEffectivelyVisible);
         Assert.False(menu.IsOpen);
     });
 

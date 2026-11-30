@@ -270,7 +270,7 @@ public sealed class EachFactOnceTests
         Assert.DoesNotContain(shell.Named<ListBox>("RailNav").GetVisualDescendants().OfType<Border>(), border => border.Name == "RailBadge" && border.IsEffectivelyVisible);
     });
 
-    /// <summary>Then and Now show what changed, and the revision's row names it; a custom field's value is never read to say so.</summary>
+    /// <summary>The chosen revision's card shows only what changed, and the revision's row names it; a custom field's value is never read to say so.</summary>
     [Fact]
     public Task History_compares_only_what_changed() => HeadlessSession.On(() =>
     {
@@ -285,7 +285,7 @@ public sealed class EachFactOnceTests
         Assert.False(revision.UsernameDiffers);
         Assert.False(revision.TitleDiffers);
         Assert.Equal("Password", revision.Changes);
-        Assert.False(shell.Named<TextBlock>("RevisionFields").IsEffectivelyVisible);
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBlock>(), text => text.Name == "RevisionFields" && text.IsEffectivelyVisible);
         Assert.True(shell.Named<RevealedValue>("RevisionPassword").IsEffectivelyVisible);
     });
 
