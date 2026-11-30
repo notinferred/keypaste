@@ -16,7 +16,7 @@ keypaste keeps your passwords, API keys and project values in a KeePass file on 
 
 - **Your vault, your file.** A standard KDBX file with no account or cloud. KeePassXC opens it too, and keypaste writes no cryptography of its own.
 - **Agents ask, you decide.** An agent gets one field per request, only after you allow it. Every request, allowed or refused, goes in a local log.
-- **No more `.env` files.** `keypaste run myapp -- npm start` gives a project's values to the command and writes nothing to disk.
+- **Your env lives in your vault.** `keypaste run myapp -- npm start` gives a project's values to the command and writes nothing to disk.
 - **Works with your tools.** `keypaste setup` connects Claude Code and Codex, and prints the configuration for Cursor and Claude Desktop.
 
 ## Install
