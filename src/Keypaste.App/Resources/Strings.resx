@@ -581,7 +581,7 @@
   <data name="WhenItAsks" xml:space="preserve"><value>When it asks</value></data>
   <data name="KeypasteCantWriteItsAuditLog" xml:space="preserve"><value>keypaste is refusing agent requests because it can't write its audit log. Free some disk space or close the other keypaste, and the next request tries again. Agents says why.</value></data>
   <data name="KeypasteIsRefusingEveryAgentRequest" xml:space="preserve"><value>keypaste is refusing every agent request because its audit log won't open. Fix the log file, and the next request opens it again. Agents says why.</value></data>
-  <data name="AnotherDevicesChangesWerentMerged" xml:space="preserve"><value>Another device's changes weren't merged. Review them in Recommendations.</value></data>
+  <data name="AnotherDevicesChangesWerentMerged" xml:space="preserve"><value>Another device's changes weren't merged. Review them in Security.</value></data>
   <data name="ChangesFromAnotherDevice" xml:space="preserve"><value>Changes from another device</value></data>
   <data name="ASyncToolKeptThisCopyBecauseTwoDevicesSavedAtOnce" xml:space="preserve"><value>A sync tool kept this copy because two devices saved at once. Its changes are not in your vault yet.</value></data>
   <data name="ReviewAndMerge" xml:space="preserve"><value>Review and merge</value></data>

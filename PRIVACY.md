@@ -1,6 +1,6 @@
 # keypaste privacy policy
 
-Version 2026-11-29.
+Version 2026-11-30.
 
 Dan I Ochoa Barrios, an individual doing business as keypaste ("keypaste", "we", "us"), publishes keypaste and runs its services. This policy says what keypaste's app, command line, MCP bridge, browser extension, services and website send to us, what we keep, and what you can ask of us. Our [terms of use](https://keypaste.com/terms/) cover the rest.
 
@@ -34,7 +34,7 @@ If you enter your email address in the form on keypaste.com, we add it to the ke
 
 ## The website
 
-keypaste.com and its subdomains set no cookies and run no advertising. They count visits with Cloudflare Web Analytics, which records the page, the site that linked to it, your country, browser, operating system and device type, and how fast the page loaded, without cookies or an identifier for you. Cloudflare keeps the detail 7 days and a sample for six months. We see totals and don't sell them. The home and download pages ask GitHub for keypaste's star count from your browser, so GitHub sees that request under [its own privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+keypaste.com and its subdomains set no cookies and run no advertising. They count visits with Cloudflare Web Analytics, which records the page, the site that linked to it, your country, browser, operating system and device type, and how fast the page loaded, without cookies or an identifier for you. Cloudflare keeps the detail 7 days and a sample for six months. We see totals and don't sell them. The home page asks GitHub for keypaste's star count from your browser, so GitHub sees that request under [its own privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
 ## Your IP address
 

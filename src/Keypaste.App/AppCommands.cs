@@ -113,7 +113,7 @@ internal sealed class AppCommands
 {
     internal static string ImportHeader => Strings.ImportFromAnotherAppLabel;
     internal static string GenerateHeader => Strings.GeneratePasswordXf22f07;
-    internal const string HelpAddress = "https://keypaste.com/docs/";
+    internal const string HelpAddress = "https://keypaste.com/help/";
     internal const string ProblemAddress = "https://github.com/notinferred/keypaste/issues";
     internal const string SourceAddress = "https://github.com/notinferred/keypaste";
 
