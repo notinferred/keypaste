@@ -65,7 +65,7 @@ namespace Keypaste.Core.Ownership;
 /// attaching bridge says about its client is display only (T-3).
 /// </para>
 /// </remarks>
-public sealed class SessionAuthority : IApproverHandler
+public sealed partial class SessionAuthority : IApproverHandler
 {
     /// <summary>Who a set released to <c>keypaste run --session</c> is listed as given to.</summary>
     public const string RunnerClient = "keypaste run";

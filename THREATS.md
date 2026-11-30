@@ -26,7 +26,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 
 | Asset | Threats |
 |---|---|
-| Secret values: passwords, custom fields, project variables, one-time codes, attachments | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-35, T-38, T-56, T-64 |
+| Secret values: passwords, custom fields, project variables, one-time codes, attachments | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-35, T-38, T-56, T-64, T-65 |
 | The master password and the vault's other factors: key file, YubiKey, the copy quick unlock keeps | T-7, T-20, T-22, T-27, T-28, T-37, T-44 |
 | Item titles, sites and how items connect | T-1, T-4, T-24, T-55 |
 | The person's decision at a prompt | T-2, T-11, T-41, T-56 |
@@ -41,7 +41,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 
 | Adversary | What it can do | Threats |
 |---|---|---|
-| The model, and the agent it drives | Compose requests from attacker-written context, write a request's reason, use every tool its bridge offers, and with a shell run `keypaste` itself | T-2, T-4, T-8, T-11, T-35, T-41, T-54 to T-57 |
+| The model, and the agent it drives | Compose requests from attacker-written context, write a request's reason, use every tool its bridge offers, and with a shell run `keypaste` itself | T-2, T-4, T-8, T-11, T-35, T-41, T-54 to T-57, T-65 |
 | Anyone who can write the vault | Plant titles, fields, tags and values through a shared, synced or KeePassXC-edited copy | T-1, T-13, T-43 |
 | An impersonating MCP client | Start the bridge under any name or label | T-3, T-14, T-36 |
 | A same-user process | Everything in assumption 1 | T-14, T-15, T-30, T-34, T-42, T-48, T-50, T-62, T-63 |
@@ -561,6 +561,16 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 **Mitigation.** The tool exists only under `--allow-run`, for labels the person turned run on. Every command is asked, Allow once only, showing the program, arguments, directory, variable names and reason, and output is scrubbed of each value.
 
 **Limit.** An approved run can leak a value encoded past the scrubber, to a file or over the network, and any same-user process can read the child's environment. Runs give no confidentiality against an agent with its own shell.
+
+**Status.** Unreleased.
+
+### T-65 — A terminal allowed to load a stage keeps loading it
+
+**Threat.** A program running in, or after, a terminal the person allowed has the stage's values loaded into its environment without being asked: an agent CLI started from that shell, a process that reuses the shell's process id, an agent that runs `keypaste` from its own shell, or one typing into an editor's terminal.
+
+**Mitigation.** A shell load is asked the first time in each shell, Deny or Allow in this terminal, naming the project, stage, variable names, folder, the shell and the app it runs in. The allow is held only in the approver's memory, for that shell's process id, start time and, on Linux and macOS, terminal as the system reads them, and only until the vault locks; a reused id has another start time and is asked again. The asking `keypaste` must be the shell's child, or reached only through subshells of the same shell program, so Node, an agent's CLI or any other program in between is refused unasked, and on Linux and macOS a shell with no terminal is refused. A reload under the allow is released only for the same names, items and protection the person saw. A protected stage never loads into a shell. In VS Code's and Cursor's terminals Return does not allow. A refusal, or a question nobody answered, holds that shell back for a minute (T-11), and another shell is asked on its own. Every load, each reload included, is recorded before it is released, as `prompt` or `shell-grant` (T-6, T-16), and asking whether an allow still stands releases and records nothing.
+
+**Limit.** Whatever the shell starts inherits the loaded values, an agent CLI included unless the hook strips them first, which is best effort. The folder is the hook's claim. A same-user process can read the shell's environment, type into the terminal, or start a real interactive shell under a program it controls (assumption 1). Which app a shell runs in is read from its parent processes, so Deny is the default only where that names VS Code or Cursor. Windows reads no terminal, so there the binding is the process id and start time alone. Values already loaded stay in the shell after a lock until its next prompt.
 
 **Status.** Unreleased.
 

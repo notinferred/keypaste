@@ -258,7 +258,7 @@ public sealed class ApproverListener : IDisposable
     /// <summary>The bound a reply to this kind of request is written under: an env set's, which only its runner reads, or one frame.</summary>
     private static int MaximumReplyFrameBytes(ApproverMessageKind request) => request switch
     {
-        ApproverMessageKind.EnvProfile or ApproverMessageKind.TokenEnv => ApproverProtocol.MaximumEnvReplyFrameBytes,
+        ApproverMessageKind.EnvProfile or ApproverMessageKind.TokenEnv or ApproverMessageKind.ShellLoad => ApproverProtocol.MaximumEnvReplyFrameBytes,
 
         // The encoder holds every reply but an attachment's to one frame.
         ApproverMessageKind.Credential => ApproverProtocol.MaximumAttachmentReplyFrameBytes,
@@ -355,6 +355,14 @@ public sealed class ApproverListener : IDisposable
             case ApproverMessageKind.EnvProfile when ApproverProtocol.TryDecode(frame, out EnvRequest? envProfile):
                 return ApproverProtocol.Encode(
                     await _handler.ReleaseEnvAsync(envProfile, connectionId, cancellationToken).ConfigureAwait(false));
+
+            case ApproverMessageKind.ShellLoad when ApproverProtocol.TryDecode(frame, out ShellLoadRequest? shellLoad):
+                return ApproverProtocol.Encode(
+                    await _handler.LoadShellAsync(shellLoad, connectionId, cancellationToken).ConfigureAwait(false));
+
+            case ApproverMessageKind.ShellAlive when ApproverProtocol.TryDecodeAlive(frame, out ShellLoadRequest? shellAlive):
+                return ApproverProtocol.Encode(
+                    await _handler.IsShellGrantAliveAsync(shellAlive, connectionId, cancellationToken).ConfigureAwait(false));
 
             case ApproverMessageKind.Lock when ApproverProtocol.TryDecode(frame, out LockRequest? lockNow):
                 return ApproverProtocol.Encode(

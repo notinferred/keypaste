@@ -99,6 +99,18 @@ The prompt names the project, variable names, source items, command, directory a
 
 A Run or Open terminal you press in the desktop app, or Run again in its Dock or tray menu, is your answer and isn't asked, except in a protected stage; its line's method is `pressed` ([desktop guide](desktop.md#run-a-command-with-a-projects-variables)).
 
+<a id="shell-loads"></a>
+
+### Shell loads
+
+keypaste's shell hook loads a mapped folder's stage into an interactive terminal while the app or `keypaste approve` holds the vault unlocked. The first load in a terminal asks, naming the project, stage, variable names, folder, the shell and the app it runs in, with Deny and **Allow in this terminal** (`t` at the terminal). Allowing lets that shell load the same names again, without asking, each time it enters the folder, until the vault locks; a lock ends every terminal's allow. A set whose names, items or protection changed is asked about again.
+
+- keypaste binds the allow to the shell it reads from the system: its process id, its start time and, on Linux and macOS, its terminal. The shell must have started the asking `keypaste` itself, or through subshells of the same shell. Anything else in between, such as Node or an agent's command, is refused without asking, and so is a shell with no terminal.
+- A protected stage such as `prod` never loads into a shell; use `keypaste run`.
+- In VS Code's or Cursor's terminal, where an agent can type, Return doesn't allow: Deny is the default.
+- Refusing, or not answering, holds that terminal's next load back for a minute. Another terminal is asked on its own.
+- Every load is logged before it is released, the first as `prompt` and each reload as `shell-grant`. Asking whether a terminal's allow still stands releases and logs nothing.
+
 ## When you say no
 
 A refusal tells the agent not to retry, and that field is refused for a minute without asking. Changing that kind in agent settings ends the wait. A timeout allows a retry.
@@ -177,6 +189,8 @@ The next record starts a new file. Check the archive with `keypaste log verify -
 | `prompt` | You answered |
 | `picked` | A login filled at your pick in keypaste's list in the page |
 | `pressed` | A run you started with Run, Open terminal or Run again in the app |
+| `shell-grant` | A stage loaded again into a terminal you allowed, unasked ([shell loads](#shell-loads)) |
+| `protected` / `unbound` | A shell load refused unasked: a protected stage, or not from the interactive shell it named |
 | `allowed` / `blocked` | Released or refused without asking by a setting or kept answer |
 | `exposure` | A listing |
 | `out-of-scope` | Out of reach or absent, one answer for both |
@@ -191,6 +205,8 @@ The next record starts a new file. Check the archive with `keypaste log verify -
 | `invalid-request` / `failed` / `not-initialized` | Bad arguments, an error, a call before the handshake |
 
 v0.3.0 lines may carry `grant-cache`, `policy` or `policy-limit`, which 1.0.0 never writes.
+`keypaste log verify` checks the chain, not the words, so a line with a method this version doesn't know still verifies, and Activity shows it as allowed or denied by its `decision`.
+
 
 <a id="the-honest-limits"></a>
 

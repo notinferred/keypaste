@@ -76,6 +76,9 @@ internal sealed class AppAuthority : IDisposable
     /// <summary>The session agents are answered from.</summary>
     internal AppVaultSession Session { get; }
 
+    /// <summary>What answers each request under the live unlock, or null while locked.</summary>
+    internal Core.Ownership.SessionAuthority? Answering => _host.Answering;
+
     /// <summary>What agents configured for the vault meet here now.</summary>
     /// <remarks>
     /// Reading it is not activity. A session past its idle deadline reads as locked and locks, as an

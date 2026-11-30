@@ -68,6 +68,28 @@ public interface IApproverHandler
     /// <returns>The whole set, or why none of it was released.</returns>
     ValueTask<EnvReply> ReleaseEnvAsync(EnvRequest request, string connectionId, CancellationToken cancellationToken);
 
+    /// <summary>Loads a project's stage into the interactive shell that started the asking <c>keypaste</c>.</summary>
+    /// <param name="request">The stage, the shell and the attachment it is made under.</param>
+    /// <param name="connectionId">Who is asking.</param>
+    /// <param name="cancellationToken">Cancelled when the connection goes away.</param>
+    /// <returns>The set, or why none of it.</returns>
+    ValueTask<EnvReply> LoadShellAsync(ShellLoadRequest request, string connectionId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return ValueTask.FromResult(new EnvReply(
+            EnvResolved.Refused(request.Project, EnvOutcome.NoSession, profile: request.Stage),
+            "this keypaste process does not load shells"));
+    }
+
+    /// <summary>Whether the shell a request names still holds its grant; releases nothing and records nothing.</summary>
+    /// <param name="request">The stage, the shell and the attachment it is made under.</param>
+    /// <param name="connectionId">Who is asking.</param>
+    /// <param name="cancellationToken">Cancelled when the connection goes away.</param>
+    /// <returns>Whether the grant stands.</returns>
+    ValueTask<ShellAliveReply> IsShellGrantAliveAsync(ShellLoadRequest request, string connectionId, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(new ShellAliveReply(false, "this keypaste process does not load shells"));
+
     /// <summary>Locks now.</summary>
     /// <param name="request">The attachment it is made under.</param>
     /// <param name="connectionId">Who is asking.</param>

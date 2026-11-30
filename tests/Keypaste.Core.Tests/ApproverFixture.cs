@@ -244,6 +244,9 @@ internal sealed class FakeChannel : IApprovalChannel
 
     internal EnvReleasePrompt? LastEnvPrompt { get; private set; }
 
+    /// <summary>The last shell's load asked about.</summary>
+    internal ShellLoadPrompt? LastShellPrompt { get; private set; }
+
     internal RunPrompt? LastRunPrompt { get; private set; }
 
     /// <summary>The last linked set asked about.</summary>
@@ -316,6 +319,12 @@ internal sealed class FakeChannel : IApprovalChannel
     public ValueTask<ApprovalAnswer> AskAsync(ItemChangePrompt prompt, CancellationToken cancellationToken)
     {
         LastChangePrompt = prompt;
+        return AnswerAsync(cancellationToken);
+    }
+
+    public ValueTask<ApprovalAnswer> AskAsync(ShellLoadPrompt prompt, CancellationToken cancellationToken)
+    {
+        LastShellPrompt = prompt;
         return AnswerAsync(cancellationToken);
     }
 

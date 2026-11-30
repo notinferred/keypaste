@@ -291,6 +291,20 @@ public sealed class ApprovalGate : IDisposable
         return AskThroughAsync([cooldownKey], new Asked(null, null, prompt, null), token => _channel.AskAsync(prompt, token), cancellationToken);
     }
 
+    /// <summary>Asks a human whether a shell may load a project's stage, under the same window and slot, cooling down unanswered requests too.</summary>
+    /// <param name="cooldownKey">The shell and the stage it asked for: another shell asking is another request.</param>
+    /// <param name="prompt">What the human is shown.</param>
+    /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
+    /// <returns>The answer, which allows nothing unless <see cref="ApprovalAnswers.Releases"/> says otherwise.</returns>
+    /// <remarks>A hook asks again at each prompt the shell draws, so a question nobody answered holds the next one back as a refusal does (THREATS.md T-11), unless the owner withdrew it by a lock or a reload.</remarks>
+    public ValueTask<ApprovalAnswer> AskAsync(string cooldownKey, ShellLoadPrompt prompt, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(cooldownKey);
+        ArgumentNullException.ThrowIfNull(prompt);
+
+        return AskThroughAsync([cooldownKey], new Asked(null, null, null, null), token => _channel.AskAsync(prompt, token), cancellationToken, coolUnanswered: true);
+    }
+
     /// <summary>Asks a human about an agent's run, under the same window, slot and cooldown.</summary>
     /// <param name="cooldownKeys">
     /// Each identity under which a refusal holds the next run back: a run cooling under any of them is

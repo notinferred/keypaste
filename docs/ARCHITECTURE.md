@@ -109,6 +109,8 @@ It opens the vault, reads an env set, closes the vault and starts the child thro
 
 The app's Run on macOS carries a launch pass in `KEYPASTE_LAUNCH`, which the owner takes in place of asking and no child inherits.
 
+A shell hook's load (`Core/Ipc/ShellMessages.cs`, `ApproverProtocol.Shell.cs`) is answered by `Ownership/SessionAuthority.Shell.cs`: `Ownership/ShellBinding.cs` finds the interactive shell above the connection through `PeerLineage`'s chain, `Ownership/ShellGrants.cs` holds each shell's Allow in this terminal until the lock, in memory only, and `Approval/ShellLoadPrompt.cs` is what the person is asked.
+
 ### Other verbs
 
 - `keypaste lock` and `keypaste doctor` attach to the owner as the bridge does. `doctor` (`Core/Health/`) opens no vault and writes nothing.

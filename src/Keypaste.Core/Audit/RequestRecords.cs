@@ -707,6 +707,40 @@ public static class RequestRecords
             session,
             vault);
 
+    /// <summary>Who a shell's load is recorded as asked by: <c>keypaste hook</c> and the shell's kind.</summary>
+    /// <param name="shell">The shell's kind.</param>
+    /// <returns>The client name.</returns>
+    public static string ShellHook(ShellKind shell) => $"keypaste hook {shell.Wire()}";
+
+    /// <summary>The line for a shell hook's load of a project's stage.</summary>
+    /// <param name="shell">The shell's kind, which names the client.</param>
+    /// <param name="project">The project asked for.</param>
+    /// <param name="stage">The stage asked for.</param>
+    /// <param name="method">How it was decided: <see cref="AuditMethod.Prompt"/> for the person's answer, <see cref="AuditMethod.ShellGrant"/> for a load under it.</param>
+    /// <param name="reply">The owner's answer; a released set gives the line its entries and its count.</param>
+    /// <param name="into">Which shell, as keypaste read it, and the folder, which a release's reason ends in; null when no shell was found.</param>
+    /// <param name="session">The session the request named.</param>
+    /// <param name="vault">The vault's identity key.</param>
+    /// <returns>The record to append.</returns>
+    public static AuditRecord ShellLoad(
+        ShellKind shell,
+        string project,
+        string stage,
+        AuditMethod method,
+        EnvReply reply,
+        string? into,
+        string? session,
+        string? vault) =>
+        SetRun(
+            new AuditClient(ShellHook(shell), CoreInfo.Version, null),
+            project,
+            stage,
+            method,
+            reply,
+            said => into is null ? said : $"{said}, {into}",
+            session,
+            vault);
+
     /// <summary>The line for a <c>keypaste run --token</c> request.</summary>
     /// <param name="project">The project asked for.</param>
     /// <param name="profile">The profile asked for.</param>

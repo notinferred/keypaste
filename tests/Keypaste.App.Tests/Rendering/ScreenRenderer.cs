@@ -1712,6 +1712,8 @@ public sealed class ScreenRenderer
         var preview = new EnvPreview("acme-api", ["DATABASE_URL", "STRIPE_SECRET_KEY", "STRIPE_RESTRICTED_KEY_FOR_WEBHOOK_SIGNING_IN_PRODUCTION"]);
         var env = EnvReleasePrompt.For(preview, ["npm", "run", "migrate"], directory) with { Identity = new RequesterIdentity(EnvReleasePrompt.RunnerName, "Terminal", true) };
         DrawWindow(new EnvApprovalWindow(new EnvApprovalViewModel(env)), output, "91b-env-approval");
+        var shell = ShellLoadPrompt.For(preview with { Profile = "dev" }, directory, "zsh (pid 4242)", "Cursor");
+        DrawWindow(new ShellApprovalWindow(new ShellApprovalViewModel(shell)), output, "91b2-shell-approval");
 
         var run = new RunPrompt
         {

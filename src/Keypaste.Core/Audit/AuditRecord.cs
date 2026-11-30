@@ -187,6 +187,16 @@ public enum AuditMethod
     /// <summary>A project's run started because the person pressed Run, or Run again, in keypaste's own window or menu, which no other program can press.</summary>
     /// <remarks>Nobody was shown a card about this run, so it is never written as <see cref="Prompt"/>; a protected stage's run is always asked.</remarks>
     Pressed = 41,
+
+    /// <summary>A project's stage loaded into an interactive shell again, unasked, under the person's Allow in this terminal for that shell earlier in the same unlock.</summary>
+    /// <remarks>Nobody was shown this load, so it is never written as <see cref="Prompt"/>; a set whose names, items or protection changed is asked again.</remarks>
+    ShellGrant = 42,
+
+    /// <summary>A protected stage's set, which a shell never loads by itself, refused before anybody was asked.</summary>
+    Protected = 43,
+
+    /// <summary>A shell's load whose asker the system did not show as keypaste started by that interactive shell, refused before anybody was asked.</summary>
+    Unbound = 44,
 }
 
 /// <summary>How many lookups of one tool with one decision a summary line folds.</summary>

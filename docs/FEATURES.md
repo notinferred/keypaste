@@ -55,6 +55,7 @@ The guides use the 1.0.0 names.
 | Terminal approver `keypaste agent`, with time-limited grants and `policy.toml` rules | `v0.3.0` | |
 | Approvals: Deny, Allow once, and Always allow for a labelled agent's field, in `keypaste approve` or the desktop | 1.0.0 | Up to three waiting per agent, 45 seconds each ([T-36]) |
 | Runs and terminal edits asked each time | 1.0.0 | No standing answer |
+| Shell loads: a mapped folder's stage into an interactive terminal, Deny or Allow in this terminal, then reloaded unasked in that shell until the lock; protected stages never | 1.0.0 | Bound to the shell's process, start time and terminal; every load logged ([T-65]) |
 | Agent settings: each kind of value is Ask, Allow or Block, with per-agent rules; passkeys always blocked | 1.0.0 | Allow releases with nobody asked ([T-13], [T-14]) |
 | Exposure: `--expose` globs | `v0.3.0` | 1.0.0: `setup` and Connect register `--expose '**'` ([T-4]) |
 | Vault reach: `--all-vaults`, every vault of the local account read at each bridge start, Connect's default; Only these pins vaults with `--vault`; an agent's Vaults row and Change… | 1.0.0 | Reaches vaults added later; under another `KEYPASTE_HOME` or with `KEYPASTE_APPROVER`, Only these alone ([T-63]) |
@@ -152,3 +153,4 @@ These tests run against source; `v0.3.0` passed its own release's gate. This is 
 [T-51]: ../THREATS.md#t-51--a-notification-is-read-by-more-than-the-person
 [T-54]: ../THREATS.md#t-54--an-agent-asks-the-person-to-save-a-value
 [T-63]: ../THREATS.md#t-63--all-vaults-reaches-vaults-added-later
+[T-65]: ../THREATS.md#t-65--a-terminal-allowed-to-load-a-stage-keeps-loading-it

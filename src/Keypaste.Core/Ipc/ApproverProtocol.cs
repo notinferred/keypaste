@@ -470,6 +470,8 @@ public static partial class ApproverProtocol
                 ItemChangeKind => ApproverMessageKind.ItemChange,
                 FindKind => ApproverMessageKind.Find,
                 SetKind => ApproverMessageKind.Set,
+                ShellLoadKind => ApproverMessageKind.ShellLoad,
+                ShellAliveKind => ApproverMessageKind.ShellAlive,
                 _ => ApproverMessageKind.Unknown,
             };
         }

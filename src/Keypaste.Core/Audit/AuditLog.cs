@@ -843,6 +843,9 @@ public sealed class AuditLog : IDisposable
         AuditMethod.Compaction => AuditCompaction.Method,
         AuditMethod.Picked => "picked",
         AuditMethod.Pressed => "pressed",
+        AuditMethod.ShellGrant => "shell-grant",
+        AuditMethod.Protected => "protected",
+        AuditMethod.Unbound => "unbound",
         _ => "unknown",
     };
 

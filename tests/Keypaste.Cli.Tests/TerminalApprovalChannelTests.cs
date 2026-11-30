@@ -968,4 +968,38 @@ public sealed class TerminalApprovalChannelTests
 
         public override long GetTimestamp() => Interlocked.Add(ref _stamp, Prompting.ConsoleSecretPrompt.ArmingDelay.Ticks);
     }
+
+    private static ShellLoadPrompt Shell(string? app = "Terminal") =>
+        ShellLoadPrompt.For(new EnvPreview("billing", ["DATABASE_URL", "TOKEN"]), "/home/me/billing", "zsh (pid 4242)", app);
+
+    /// <summary><c>keypaste approve</c> answers a shell's load too: <c>t</c> alone allows it in that terminal, and the card names the stage, names, folder, shell and app.</summary>
+    [Theory]
+    [InlineData("t", ApprovalAnswer.ApprovedOnce)]
+    [InlineData("T", ApprovalAnswer.ApprovedOnce)]
+    [InlineData("o", ApprovalAnswer.Denied)]
+    [InlineData("y", ApprovalAnswer.Denied)]
+    [InlineData("", ApprovalAnswer.Denied)]
+    public async Task A_shells_load_is_allowed_in_that_terminal_by_t_alone(string answer, ApprovalAnswer expected)
+    {
+        var rig = Build(answer);
+
+        Assert.Equal(expected, await rig.Channel.AskAsync(Shell(), Token));
+
+        var said = rig.Stderr.ToString();
+        Assert.Contains("  stage        dev", said, StringComparison.Ordinal);
+        Assert.Contains("  variables    DATABASE_URL TOKEN", said, StringComparison.Ordinal);
+        Assert.Contains("  folder       /home/me/billing", said, StringComparison.Ordinal);
+        Assert.Contains("  shell        zsh (pid 4242)", said, StringComparison.Ordinal);
+        Assert.Contains("  in           Terminal", said, StringComparison.Ordinal);
+        Assert.Contains(expected == ApprovalAnswer.ApprovedOnce ? "allowed in that terminal" : "denied. Nothing was loaded.", said, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_shell_in_an_editors_terminal_is_warned_about()
+    {
+        var rig = Build("d");
+
+        Assert.Equal(ApprovalAnswer.Denied, await rig.Channel.AskAsync(Shell("Cursor"), Token));
+        Assert.Contains("Cursor can run agents in its terminal", rig.Stderr.ToString(), StringComparison.Ordinal);
+    }
 }

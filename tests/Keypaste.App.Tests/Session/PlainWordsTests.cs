@@ -382,6 +382,8 @@ public sealed partial class PlainWordsTests
         var env = EnvReleasePrompt.For(preview, ["npm", "test"], "/home/maya/billing");
 
         yield return ("the env prompt", new EnvApprovalWindow(new EnvApprovalViewModel(env)));
+        yield return ("the shell prompt", new ShellApprovalWindow(new ShellApprovalViewModel(ShellLoadPrompt.For(preview, "/home/maya/billing", "zsh (pid 4242)", "Terminal"))));
+        yield return ("the shell prompt in an editor", new ShellApprovalWindow(new ShellApprovalViewModel(ShellLoadPrompt.For(preview, "/home/maya/billing", "zsh (pid 4242)", "Cursor"))));
 
         var run = new RunPrompt
         {

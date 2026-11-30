@@ -204,6 +204,18 @@ internal sealed class SessionHost : IDisposable
         }
     }
 
+    /// <summary>What answers each request under the live unlock, or null while locked.</summary>
+    internal SessionAuthority? Answering
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _hosted?.Authority;
+            }
+        }
+    }
+
     /// <summary>The rules the authority answering agents decides by, and why the file's are ignored when they are.</summary>
     /// <param name="rules">The rules, when something here answers agents and the file could be read.</param>
     /// <param name="ignored">Why the file's rules are ignored, or null.</param>
@@ -518,6 +530,8 @@ internal sealed class SessionHost : IDisposable
 
         /// <summary>The session the authority answers the run Terminal starts under while the launch endpoint still accepts, or null.</summary>
         internal string? Launching => _launching is { IsCompleted: false } ? _server.Authority.Serving : null;
+
+        internal SessionAuthority Authority => _server.Authority;
 
         internal ApproverActivity Activity => AnswersAgents ? _server.Authority.Activity : ApproverActivity.None;
 

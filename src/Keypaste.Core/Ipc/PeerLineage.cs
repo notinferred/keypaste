@@ -12,6 +12,9 @@ internal sealed record PeerLineage(string? Executable, bool IsKeypaste, IReadOnl
     /// <summary>The script the parent runs, its links followed to the file itself, when the parent is a <see cref="ScriptHosts">script host</see> given an absolute path; otherwise null.</summary>
     internal string? ParentScript { get; init; }
 
+    /// <summary>The caller and then each process <see cref="Ancestors"/> names, as the system described them, nearest first; empty when nothing could be read.</summary>
+    internal IReadOnlyList<ProcessFacts> Chain { get; init; } = [];
+
     /// <summary>How many processes above the caller are read; a terminal is a few levels up, and nothing past this changes a prompt.</summary>
     internal const int MaximumDepth = 12;
 
@@ -52,6 +55,7 @@ internal sealed record PeerLineage(string? Executable, bool IsKeypaste, IReadOnl
         List<string> ancestors = [];
         string? parentScript = null;
         var current = tree.Of(id);
+        List<ProcessFacts> chain = current is null ? [] : [current];
 
         while (current is { Parent: > 1 and var parentId } && ancestors.Count < MaximumDepth)
         {
@@ -66,10 +70,11 @@ internal sealed record PeerLineage(string? Executable, bool IsKeypaste, IReadOnl
             }
 
             ancestors.Add(parentPath);
+            chain.Add(parent);
             current = parent;
         }
 
-        return new PeerLineage(path, keypaste, ancestors) { ParentScript = parentScript };
+        return new PeerLineage(path, keypaste, ancestors) { ParentScript = parentScript, Chain = chain };
     }
 
     /// <summary>The first argument after a script host's own options, and after <c>run</c> for Bun, as the file it names; null for anything else.</summary>

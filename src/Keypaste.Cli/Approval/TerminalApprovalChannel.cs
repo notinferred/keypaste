@@ -387,6 +387,87 @@ internal sealed class TerminalApprovalChannel : IApprovalChannel
         return AnswerAsync(started, always: null, cancellationToken);
     }
 
+    /// <summary>Shows a shell's request to load a stage and reads <c>t</c> to allow it in that terminal; anything else, Enter included, denies it.</summary>
+    public async ValueTask<ApprovalAnswer> AskAsync(ShellLoadPrompt request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var started = _clock.GetTimestamp();
+        _console.WriteLine(Render(request, RuleLine));
+
+        char choice;
+
+        try
+        {
+            choice = await ChooseAsync("t", () => InTerminal(Remaining(started)), cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception unanswered) when (IsUnanswerable(unanswered))
+        {
+            return Unanswered(unanswered, "Nothing was loaded.");
+        }
+
+        var answer = choice == 't' ? ApprovalAnswer.ApprovedOnce : ApprovalAnswer.Denied;
+
+        _console.WriteLine(string.Join(
+            Environment.NewLine,
+            answer == ApprovalAnswer.ApprovedOnce
+                ? _console.Paint(Tone.Ok, "keypaste: allowed in that terminal until keypaste locks.")
+                : _console.Paint(Tone.Danger, "keypaste: denied. Nothing was loaded."),
+            RuleLine));
+
+        return answer;
+    }
+
+    /// <summary>A shell's load: the project, stage, names, folder, and the shell and app keypaste read from the system.</summary>
+    internal static string Render(ShellLoadPrompt request, string rule)
+    {
+        List<string> lines =
+        [
+            string.Empty,
+            rule,
+            "keypaste: a terminal is asking to load a project's variables.",
+            string.Empty,
+            $"  project      {request.Project}",
+            $"  stage        {request.Stage}",
+            $"  variables    {(request.Keys.Count == 0 ? "(none)" : string.Join(' ', request.Keys))}",
+        ];
+
+        lines.AddRange(request.FileLines.Select(line => $"  injects      {line}"));
+
+        if (request.Entries.Count > 0)
+        {
+            lines.Add($"  from         {string.Join(", ", request.Entries.Distinct(StringComparer.Ordinal))}");
+        }
+
+        lines.Add($"  folder       {request.Directory}");
+        lines.Add($"  shell        {request.Shell}");
+        lines.Add($"  in           {request.App ?? "an app keypaste could not name"}");
+
+        if (request.DirectoryWasAltered)
+        {
+            lines.Add(string.Empty);
+            lines.Add("  Characters that cannot be shown were scrubbed from the folder above.");
+        }
+
+        lines.Add(string.Empty);
+        lines.Add(request.DenyByDefault
+            ? $"  No value is shown here. {request.App} can run agents in its terminal; allow only a terminal you opened yourself."
+            : "  No value is shown here. Allow only a terminal you opened yourself.");
+        lines.Add(string.Empty);
+        lines.Add("  [d] deny: the terminal gets nothing.");
+        lines.Add("  [t] this terminal: it gets every value now, and again each time it enters the folder, until keypaste locks.");
+
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    /// <summary>The choice line for a shell's load: deny first, and the one key that allows it in that terminal.</summary>
+    private string InTerminal(int secondsLeft) =>
+        _console.Paint(Tone.Accent, "[d] deny  ")
+        + _console.Paint(Tone.Ok, "[t] this terminal")
+        + "  "
+        + _console.Paint(Tone.Accent, string.Create(CultureInfo.InvariantCulture, $"{secondsLeft,2}s {_console.Glyph(Mark.Prompt)}"))
+        + " ";
+
     public ValueTask<ApprovalAnswer> AskAsync(RunPrompt request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);

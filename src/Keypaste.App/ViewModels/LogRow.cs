@@ -35,6 +35,9 @@ internal sealed record LogRow
 
     private const string _none = "—";
 
+    /// <summary>How a shell hook's lines name their client, <c>keypaste hook</c> and the shell.</summary>
+    private const string _shellHook = "keypaste hook ";
+
     /// <summary>A cell's text, or null where it says it holds nothing, which sorts as blank.</summary>
     internal static string? UnlessNone(string text) => text == _none ? null : text;
 
@@ -295,6 +298,8 @@ internal sealed record LogRow
         // The prompt's words: a person allowed it once or for a while, an Always allow row allowed it, or a rule did.
         return entry.Method switch
         {
+            "prompt" when entry.Name.StartsWith(_shellHook, StringComparison.Ordinal) => ("Allowed in this terminal", LogTone.Ok),
+            "shell-grant" => ("Loaded again in that terminal", LogTone.Ok),
             "prompt" => (entry.GrantedSeconds is > 0 and var seconds ? $"Allowed for {Lifetime(TimeSpan.FromSeconds(seconds))}" : Strings.AllowedOnce, LogTone.Ok),
             "always-allowed" => (Strings.AlwaysAllowed, LogTone.Ok),
             // policy: released by a policy.toml rule, in a line written before agents had modes.

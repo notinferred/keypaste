@@ -48,6 +48,8 @@ namespace Keypaste.Core.Ipc;
 [JsonSerializable(typeof(BrowserReplyFrame))]
 [JsonSerializable(typeof(BrowserListReplyFrame))]
 [JsonSerializable(typeof(BrowserFillReplyFrame))]
+[JsonSerializable(typeof(ShellRequestFrame))]
+[JsonSerializable(typeof(ShellAliveReplyFrame))]
 internal sealed partial class ApproverJsonContext : JsonSerializerContext
 {
 }
@@ -295,6 +297,29 @@ internal sealed class AttachedFrame(string kind, string vault, string session)
     public string Kind => kind;
     public string Vault => vault;
     public string Session => session;
+}
+
+internal sealed class ShellRequestFrame(string kind, ShellLoadRequest request)
+{
+    public int V { get; } = ApproverProtocol.Version;
+    public string Kind => kind;
+    public string Vault => request.Vault;
+    public string Session => request.Session;
+    public string Project => request.Project;
+    public string Stage => request.Stage;
+    public string Directory => request.Directory;
+    public string Shell => request.Shell.Wire();
+    public int ShellPid => request.ShellPid;
+    public long? ShellStart => request.ShellStart;
+    public IReadOnlyList<string>? FileLines => request.FileLines;
+}
+
+internal sealed class ShellAliveReplyFrame(ShellAliveReply reply)
+{
+    public int V { get; } = ApproverProtocol.Version;
+    public string Kind { get; } = ApproverProtocol.ShellAliveKind;
+    public bool Alive => reply.Alive;
+    public string Reason => reply.Reason;
 }
 
 internal sealed class WithdrawFrame

@@ -10,7 +10,8 @@ namespace Keypaste.Core.Ipc;
 /// <param name="Parent">The id of the process that started it, or null.</param>
 /// <param name="Started">When it started, in the system's own units, which only compare with another process's; null when unknown.</param>
 /// <param name="Arguments">Its command line, the program first, or null when the system did not say.</param>
-internal sealed record ProcessFacts(int Pid, string? Path, int? Parent, long? Started, IReadOnlyList<string>? Arguments = null);
+/// <param name="Terminal">Its controlling terminal's device number on Linux and macOS, or null when it has none, on Windows, or when the system did not say.</param>
+internal sealed record ProcessFacts(int Pid, string? Path, int? Parent, long? Started, IReadOnlyList<string>? Arguments = null, long? Terminal = null);
 
 /// <summary>Reads processes by id, so a pipe's caller can be traced to the app that started it.</summary>
 internal interface IProcessTree
@@ -69,10 +70,12 @@ internal sealed class SystemProcessTree : IProcessTree
         var fields = stat[(stat.LastIndexOf(')') + 2)..].Split(' ');
         var parent = int.Parse(fields[1], CultureInfo.InvariantCulture);
         var started = long.Parse(fields[19], CultureInfo.InvariantCulture);
+        var terminal = long.Parse(fields[4], CultureInfo.InvariantCulture);
         var path = new FileInfo(string.Create(CultureInfo.InvariantCulture, $"/proc/{pid}/exe")).LinkTarget;
         var arguments = File.ReadAllText(string.Create(CultureInfo.InvariantCulture, $"/proc/{pid}/cmdline")).Split('\0', StringSplitOptions.RemoveEmptyEntries);
 
-        return new ProcessFacts(pid, path, parent, started, arguments);
+        // tty_nr is 0 for a process with no controlling terminal.
+        return new ProcessFacts(pid, path, parent, started, arguments, terminal == 0 ? null : terminal);
     }
 
     [SupportedOSPlatform("macos")]
@@ -90,7 +93,10 @@ internal sealed class SystemProcessTree : IProcessTree
         var path = length > 0 ? System.Text.Encoding.UTF8.GetString(buffer, 0, length) : null;
         var started = (checked((long)info.StartSeconds) * 1_000_000) + (long)info.StartMicroseconds;
 
-        return new ProcessFacts(pid, path, (int)info.Parent, started, MacArgumentsOf(pid));
+        // e_tdev is NODEV, all bits set, for a process with no controlling terminal.
+        long? terminal = info.Terminal == uint.MaxValue ? null : info.Terminal;
+
+        return new ProcessFacts(pid, path, (int)info.Parent, started, MacArgumentsOf(pid), terminal);
     }
 
     /// <summary>A process's arguments from <c>KERN_PROCARGS2</c>: their count, the executable's path, padding, then each argument.</summary>
@@ -198,12 +204,15 @@ internal sealed class SystemProcessTree : IProcessTree
         }
     }
 
-    /// <summary>macOS's 136-byte <c>struct proc_bsdinfo</c>, of which the parent and the start time are read.</summary>
+    /// <summary>macOS's 136-byte <c>struct proc_bsdinfo</c>, of which the parent, the controlling terminal and the start time are read.</summary>
     [StructLayout(LayoutKind.Explicit, Size = 136)]
     private struct MacBsdInfo
     {
         [FieldOffset(16)]
         public uint Parent;
+
+        [FieldOffset(108)]
+        public uint Terminal;
 
         [FieldOffset(120)]
         public ulong StartSeconds;

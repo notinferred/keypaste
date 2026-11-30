@@ -74,6 +74,18 @@ public interface IApprovalChannel
     ValueTask<ApprovalAnswer> AskAsync(EnvReleasePrompt prompt, CancellationToken cancellationToken) =>
         ValueTask.FromResult(ApprovalAnswer.NoChannel);
 
+    /// <summary>Shows a shell's request to load a project's stage and waits for the person's answer.</summary>
+    /// <param name="prompt">What to show. Already sanitized; render it as inert text.</param>
+    /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
+    /// <returns>What the person said, or why they were not asked.</returns>
+    /// <remarks>
+    /// Deny and Allow in this terminal only, the allow returned as <see cref="ApprovalAnswer.ApprovedOnce"/>: the prompt says
+    /// what it keeps, and keypaste keeps it. Where <see cref="ShellLoadPrompt.DenyByDefault"/> says so, no key but the allow's own
+    /// allows. A channel that cannot show this has asked nobody, which is a no.
+    /// </remarks>
+    ValueTask<ApprovalAnswer> AskAsync(ShellLoadPrompt prompt, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(ApprovalAnswer.NoChannel);
+
     /// <summary>Shows an agent's request to run a command with secrets to a human and waits for their answer.</summary>
     /// <param name="prompt">What to show. Already checked and sanitized; render it as inert text.</param>
     /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
