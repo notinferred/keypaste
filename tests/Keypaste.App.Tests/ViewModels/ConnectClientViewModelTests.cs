@@ -80,6 +80,9 @@ public sealed class ConnectClientViewModelTests : IDisposable
         IWebLauncher? web = null,
         IReadOnlyList<string>? accountVaults = null,
         bool offersSetupPrompt = false,
+        McpVaultReach? current = null,
+        bool changesReach = false,
+        Action<string>? saved = null,
         params string[] listed) =>
         new(
             Unlocked(home ?? DefaultHome),
@@ -100,7 +103,10 @@ public sealed class ConnectClientViewModelTests : IDisposable
             clipboard,
             web,
             accountVaults,
-            offersSetupPrompt);
+            offersSetupPrompt,
+            current,
+            changesReach,
+            saved);
 
     private static Func<McpBridgeTargetResult> Serving(McpServerCommand server) =>
         () => new McpBridgeTargetResult(new McpBridgeTarget(server, Link: null, Note: null), Error: null);
@@ -118,8 +124,8 @@ public sealed class ConnectClientViewModelTests : IDisposable
         return session;
     }
 
-    private McpServerRegistration Expected(string label) =>
-        Registration(_server, new McpServerPins([_fixture.Path_], null, null), label);
+    private static McpServerRegistration Expected(string label) =>
+        Registration(_server, McpServerPins.EveryVault, label);
 
     private static McpServerRegistration Registration(McpServerCommand server, McpServerPins pins, string label)
     {
@@ -156,21 +162,28 @@ public sealed class ConnectClientViewModelTests : IDisposable
         return path;
     }
 
+    /// <summary>A new connection reaches every vault of the local account, read each time the tool starts keypaste, so it names none.</summary>
     [Fact]
-    public async Task Connecting_the_chosen_vault_names_it_so_the_tool_keeps_reaching_only_it()
+    public async Task A_new_connection_reaches_all_vaults_with_one_flag_and_names_none()
     {
         Assert.Equal(Core.Settings.ChooseOutcome.Chosen, Core.Settings.ChosenVault.Choose(DefaultHome, _fixture.Path_, onlyIfNone: false));
         using var model = Model();
 
         await model.PreviewAsync();
 
+        Assert.True(model.OffersAllVaults);
+        Assert.True(model.ReachesAll);
+        Assert.Empty(model.AllVaultsUnavailable);
         Assert.Equal(Plan("claude-code", Expected("claude-code")), model.Preview);
 
         await model.ConfirmCommand.PressAsync();
-        Assert.Contains(_runner.Changes, change => change.Contains("--vault", StringComparison.Ordinal));
+        Assert.Contains(_runner.Changes, change => change.Contains(" mcp --all-vaults --client-label", StringComparison.Ordinal));
+        Assert.DoesNotContain(_runner.Changes, change => change.Contains("--vault", StringComparison.Ordinal));
+        Assert.True(model.Registered!.AllVaults);
+        Assert.StartsWith("Connected Claude Code to all your vaults.", model.Message, StringComparison.Ordinal);
     }
 
-    /// <summary>The vault in view is chosen by default; each other vault the account holds can be chosen too, and each chosen is pinned.</summary>
+    /// <summary>All vaults leads; Only these offers the vault in view, chosen, and each other vault the account holds, and each chosen is pinned.</summary>
     [Fact]
     public async Task Connect_offers_the_accounts_other_vaults_and_writes_each_one_chosen()
     {
@@ -182,6 +195,10 @@ public sealed class ConnectClientViewModelTests : IDisposable
         Assert.True(model.ChoosesVaults);
         Assert.Equal([(_fixture.Path_, true), (acme, false)], model.Vaults.Select(vault => (vault.Path, vault.IsChosen)));
         Assert.Equal(Plan("claude-code", Expected("claude-code")), model.Preview);
+
+        model.ReachesOnlyThese = true;
+        await model.Choosing;
+        Assert.Equal(Plan("claude-code", Registration(_server, new McpServerPins([_fixture.Path_], null, null), "claude-code")), model.Preview);
 
         model.Vaults[1].IsChosen = true;
         await model.Choosing;
@@ -201,6 +218,7 @@ public sealed class ConnectClientViewModelTests : IDisposable
         using var model = Model(accountVaults: [_fixture.Path_, Path.Combine(_fixture.Home, "Acme.kdbx")]);
         await model.PreviewAsync();
 
+        model.ReachesOnlyThese = true;
         model.Vaults[0].IsChosen = false;
         await model.Choosing;
 
@@ -215,6 +233,15 @@ public sealed class ConnectClientViewModelTests : IDisposable
     {
         using var model = Model(home: _fixture.Home, accountVaults: [_fixture.Path_, Path.Combine(_fixture.Home, "Acme.kdbx")]);
         await model.PreviewAsync();
+
+        // All vaults is shown unavailable, saying why, rather than falling back unseen.
+        Assert.False(model.OffersAllVaults);
+        Assert.False(model.ReachesAll);
+        Assert.Equal("All vaults works only while keypaste uses its usual home and pipes, so Claude Code can reach only the vaults ticked.", model.AllVaultsUnavailable);
+        Assert.True(model.HasPlan);
+        model.ReachesAll = true;
+        Assert.False(model.ReachesAll);
+        await model.Choosing;
 
         model.Vaults[1].IsChosen = true;
         await model.Choosing;
@@ -234,6 +261,119 @@ public sealed class ConnectClientViewModelTests : IDisposable
         Assert.Single(model.Vaults);
     }
 
+    /// <summary>Under another home a single vault is pinned as before, the log and pipe with it, since All vaults can't be found there.</summary>
+    [Fact]
+    public async Task Under_another_home_one_vault_is_pinned_and_all_vaults_says_why_not()
+    {
+        using var model = Model(home: _fixture.Home);
+
+        await model.PreviewAsync();
+
+        Assert.False(model.ChoosesVaults);
+        Assert.False(model.ReachesAll);
+        Assert.Contains("--vault", model.Preview, StringComparison.Ordinal);
+        Assert.DoesNotContain("--all-vaults", model.Preview, StringComparison.Ordinal);
+    }
+
+    /// <summary>A connection made before All vaults pins its vaults, and Change… opens on Only these with exactly those ticked.</summary>
+    [Fact]
+    public async Task An_existing_pinned_connection_reads_as_only_these_with_its_vaults_ticked()
+    {
+        var acme = Path.Combine(_fixture.Home, "Acme.kdbx");
+        var gone = Path.Combine(_fixture.Home, "Gone.kdbx");
+        var current = McpVaultReach.Of(["mcp", "--vault", acme, "--vault", gone, "--client-label", "cursor"], chosenVault: null);
+        Seed(Path.Combine(".cursor", "mcp.json"), """{"mcpServers": {}}""");
+        using var model = Model("cursor", accountVaults: [_fixture.Path_, acme], current: current, changesReach: true);
+
+        await model.PreviewAsync();
+
+        Assert.Equal("Vaults Cursor can reach", model.Title);
+        Assert.True(model.ChoosesVaults);
+        Assert.False(model.ReachesAll);
+        Assert.True(model.ReachesOnlyThese);
+        Assert.Equal([(_fixture.Path_, false), (acme, true), (gone, true)], model.Vaults.Select(vault => (vault.Path, vault.IsChosen)));
+        Assert.Equal("Save", model.ActionLabel);
+        Assert.False(model.ShowsConfig);
+        Assert.False(model.OffersInstallLink);
+        Assert.Equal(Plan("cursor", Registration(_server, new McpServerPins([acme, gone], null, null), "cursor")), model.Preview);
+    }
+
+    /// <summary>A connection of all vaults opens on All vaults, and even one vault is a choice there, since All vaults covers those added later.</summary>
+    [Fact]
+    public async Task Change_opens_on_all_vaults_for_a_tool_reaching_them_even_with_one_vault()
+    {
+        using var model = Model("cursor", accountVaults: [_fixture.Path_], current: McpVaultReach.Everything, changesReach: true);
+
+        await model.PreviewAsync();
+
+        Assert.True(model.ChoosesVaults);
+        Assert.True(model.ReachesAll);
+        Assert.Equal([(_fixture.Path_, true)], model.Vaults.Select(vault => (vault.Path, vault.IsChosen)));
+    }
+
+    /// <summary>Save rewrites only keypaste's entry in the tool's file, as Connect does, keeping the first original, and says what it did.</summary>
+    [Fact]
+    public async Task Save_rewrites_the_tools_registration_keeping_its_backup_and_says_so()
+    {
+        var acme = Path.Combine(_fixture.Home, "Acme.kdbx");
+        var pinned = Registration(_server, new McpServerPins([acme], null, null), "cursor");
+        var seed = new JsonObject
+        {
+            ["mcpServers"] = new JsonObject
+            {
+                ["other"] = new JsonObject { ["command"] = "other" },
+                ["keypaste"] = pinned.FileEntry(typed: false),
+            },
+        }.ToJsonString();
+        var file = Seed(Path.Combine(".cursor", "mcp.json"), seed);
+        var backup = McpConfigFile.BackupPath(file);
+        string? said = null;
+        var ran = 0;
+        var current = McpVaultReach.Of([.. pinned.CommandLine().Skip(1)], chosenVault: null);
+        using var model = Model("cursor", ran: () => ran++, accountVaults: [_fixture.Path_, acme], current: current, changesReach: true, saved: message => said = message);
+
+        await model.PreviewAsync();
+        Assert.Equal(seed, File.ReadAllText(file));
+        Assert.Equal($"Save edits {Path.Combine("~", ".cursor", "mcp.json")} and keeps a backup.", model.ActionNote);
+
+        model.ReachesAll = true;
+        await model.Choosing;
+        await model.ConfirmCommand.PressAsync();
+
+        var entry = JsonNode.Parse(File.ReadAllText(file))!["mcpServers"]!;
+        Assert.Equal(Expected("cursor").FileEntry(typed: false).ToJsonString(), entry["keypaste"]!.ToJsonString());
+        Assert.Equal("other", (string?)entry["other"]!["command"]);
+        Assert.Equal(seed, File.ReadAllText(backup));
+        Assert.Equal("Saved. Cursor can reach all your vaults. Restart Cursor to load it.", said);
+        Assert.Equal(1, ran);
+        Assert.False(model.IsChecking);
+        Assert.Empty(_bridges);
+    }
+
+    /// <summary>Only these pins exactly the vaults ticked, as Connect always has, over a registration of all vaults.</summary>
+    [Fact]
+    public async Task Save_of_only_these_pins_exactly_the_vaults_ticked()
+    {
+        var acme = Path.Combine(_fixture.Home, "Acme.kdbx");
+        var file = Seed(Path.Combine(".cursor", "mcp.json"), new JsonObject
+        {
+            ["mcpServers"] = new JsonObject { ["keypaste"] = Expected("cursor").FileEntry(typed: false) },
+        }.ToJsonString());
+        string? said = null;
+        using var model = Model("cursor", accountVaults: [_fixture.Path_, acme], current: McpVaultReach.Everything, changesReach: true, saved: message => said = message);
+
+        await model.PreviewAsync();
+        model.ReachesOnlyThese = true;
+        await model.Choosing;
+        model.Vaults[1].IsChosen = true;
+        await model.Choosing;
+        await model.ConfirmCommand.PressAsync();
+
+        var pinned = Registration(_server, new McpServerPins([_fixture.Path_, acme], null, null), "cursor");
+        Assert.Equal(pinned.FileEntry(typed: false).ToJsonString(), JsonNode.Parse(File.ReadAllText(file))!["mcpServers"]!["keypaste"]!.ToJsonString());
+        Assert.Equal($"Saved. Cursor can reach {Path.GetFileNameWithoutExtension(_fixture.Path_)}, Acme. Restart Cursor to load it.", said);
+    }
+
     [Fact]
     public async Task The_pane_shows_the_plan_core_composed_with_the_vault_when_it_opens()
     {
@@ -243,7 +383,7 @@ public sealed class ConnectClientViewModelTests : IDisposable
 
         Assert.Equal("Connect Claude Code", model.Title);
         Assert.Equal(Plan("claude-code", Expected("claude-code")), model.Preview);
-        Assert.Contains("--vault", model.Preview, StringComparison.Ordinal);
+        Assert.Contains("--all-vaults", model.Preview, StringComparison.Ordinal);
         Assert.DoesNotContain("--audit-log", model.Preview, StringComparison.Ordinal);
         Assert.DoesNotContain("--approver", model.Preview, StringComparison.Ordinal);
         Assert.Empty(_runner.Changes);
@@ -308,7 +448,7 @@ public sealed class ConnectClientViewModelTests : IDisposable
 
         Assert.Equal(shown, string.Join('\n', _runner.Changes));
         Assert.Contains("--client-label claude-code", shown, StringComparison.Ordinal);
-        Assert.StartsWith("Connected Claude Code to this vault.", model.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Connected Claude Code to all your vaults.", model.Message, StringComparison.Ordinal);
         Assert.Equal("claude-code", model.Registered!.ClientLabel);
         Assert.Equal(1, ran);
         Assert.False(model.IsBusy);
@@ -363,7 +503,7 @@ public sealed class ConnectClientViewModelTests : IDisposable
 
         await model.ConfirmCommand.PressAsync();
 
-        Assert.Equal("Connected Cursor to this vault. Restart Cursor to load it.", model.Message);
+        Assert.Equal("Connected Cursor to all your vaults. Restart Cursor to load it.", model.Message);
         Assert.Equal(Expected("cursor").FileEntry(typed: false).ToJsonString(), JsonNode.Parse(File.ReadAllText(file))!["mcpServers"]!["keypaste"]!.ToJsonString());
         Assert.Equal("other", (string?)JsonNode.Parse(File.ReadAllText(file))!["mcpServers"]!["other"]!["command"]);
         Assert.Equal(seed, File.ReadAllText(backup));
@@ -629,7 +769,7 @@ public sealed class ConnectClientViewModelTests : IDisposable
 
         var server = new McpServerCommand(link.LinkPath, [McpServerLocator.BridgeArgument]);
         Assert.Equal(
-            $"create {link.LinkPath}, a script that starts {_image} cli\n" + Plan("claude-code", Registration(server, new McpServerPins([_fixture.Path_], null, null), "claude-code")),
+            $"create {link.LinkPath}, a script that starts {_image} cli\n" + Plan("claude-code", Registration(server, McpServerPins.EveryVault, "claude-code")),
             model.Preview);
         Assert.Contains($"It first creates {link.LinkPath}, which starts this AppImage.", model.ActionTip, StringComparison.Ordinal);
         Assert.Equal(0, link.Links);

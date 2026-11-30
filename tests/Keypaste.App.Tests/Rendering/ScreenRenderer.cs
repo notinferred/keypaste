@@ -849,7 +849,11 @@ public sealed class ScreenRenderer
         var waiting = AskAsync(zed, serving, demo.Path, "zed", Allowing.HeldEntry, Allowing.HeldField);
         await WaitUntilAsync(() => authority.Activity.Waiting.Count == 1);
 
-        var tools = new FakeTools(Path.Combine(demo.Home, "computer")).ClaudeCode(connected: true).Cursor(connected: false).GeminiUnreadable();
+        // Claude Code was connected before All vaults, so its registration pins two vaults, which its Vaults row names.
+        var tools = new FakeTools(Path.Combine(demo.Home, "computer"))
+            .ClaudeCode(connected: true, "mcp", "--vault", Path.Combine(demo.Home, "acme.kdbx"), "--vault", Path.Combine(demo.Home, "personal.kdbx"), "--client-label", "claude-code")
+            .Cursor(connected: false)
+            .GeminiUnreadable();
         using var browsers = new TempBrowserHosts();
         browsers.Profile(Core.Browser.HostBrowser.Chrome, withExtension: true);
         browsers.Profile(Core.Browser.HostBrowser.Edge, withExtension: false);
@@ -899,6 +903,20 @@ public sealed class ScreenRenderer
         window.Width = 960;
         Save(window, output, "27-agents-settings-narrow");
         window.Width = _width;
+
+        // A connected tool's rules start with Vaults, naming the vaults its registration pins.
+        agents.Open(claudeRow);
+        Save(window, output, "27b-agents-tool-vaults");
+
+        // Vaults' Change…: Only these with the vaults the registration pins ticked. This home is not the machine's usual one, so All
+        // vaults says why it can't be chosen, and several vaults can't be pinned until one is unticked.
+        agents.ChangeReachCommand.Press(claudeRow);
+        await agents.Opening;
+        Save(window, output, "24d-agents-vaults-change");
+        agents.Connection!.Vaults[^1].IsChosen = false;
+        await agents.Connection.Choosing;
+        Save(window, output, "24e-agents-vaults-one");
+        agents.CloseSheetCommand.Execute(null);
 
         claudeRow.IsOpen = false;
         agents.ConnectCommand.Press(agents.Rows.Single(row => row.Key == "cursor"));

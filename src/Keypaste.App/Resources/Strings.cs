@@ -328,6 +328,7 @@ public static class Strings
     public static string Imported => Manager.GetString("Imported", CultureInfo.CurrentUICulture)!;
     public static string InTheNotesOfValue => Manager.GetString("InTheNotesOfValue", CultureInfo.CurrentUICulture)!;
     public static string InValue => Manager.GetString("InValue", CultureInfo.CurrentUICulture)!;
+    public static string IncludingVaultsYouAddLater => Manager.GetString("IncludingVaultsYouAddLater", CultureInfo.CurrentUICulture)!;
     public static string ItHoldsYourPasswordsUnencryptedAndKeypasteXdcf75b => Manager.GetString("ItHoldsYourPasswordsUnencryptedAndKeypasteXdcf75b", CultureInfo.CurrentUICulture)!;
     public static string Item => Manager.GetString("Item", CultureInfo.CurrentUICulture)!;
     public static string ItemForTheNewKey => Manager.GetString("ItemForTheNewKey", CultureInfo.CurrentUICulture)!;
@@ -490,6 +491,7 @@ public static class Strings
     public static string OneMinute => Manager.GetString("OneMinute", CultureInfo.CurrentUICulture)!;
     public static string OneTimeCode => Manager.GetString("OneTimeCode", CultureInfo.CurrentUICulture)!;
     public static string OneTimeCodesAndAttachmentsStay => Manager.GetString("OneTimeCodesAndAttachmentsStay", CultureInfo.CurrentUICulture)!;
+    public static string OnlyThese => Manager.GetString("OnlyThese", CultureInfo.CurrentUICulture)!;
     public static string Open => Manager.GetString("Open", CultureInfo.CurrentUICulture)!;
     public static string OpenAKeypasteVault => Manager.GetString("OpenAKeypasteVault", CultureInfo.CurrentUICulture)!;
     public static string OpenAVault => Manager.GetString("OpenAVault", CultureInfo.CurrentUICulture)!;
@@ -829,7 +831,9 @@ public static class Strings
     public static string VaultAccess => Manager.GetString("VaultAccess", CultureInfo.CurrentUICulture)!;
     public static string VaultForAgentsAndTheCLI => Manager.GetString("VaultForAgentsAndTheCLI", CultureInfo.CurrentUICulture)!;
     public static string VaultLabel => Manager.GetString("VaultLabel", CultureInfo.CurrentUICulture)!;
+    public static string Vaults => Manager.GetString("Vaults", CultureInfo.CurrentUICulture)!;
     public static string VaultsThisToolCanReach => Manager.GetString("VaultsThisToolCanReach", CultureInfo.CurrentUICulture)!;
+    public static string VaultsValueCanReach => Manager.GetString("VaultsValueCanReach", CultureInfo.CurrentUICulture)!;
     public static string Version => Manager.GetString("Version", CultureInfo.CurrentUICulture)!;
     public static string View => Manager.GetString("View", CultureInfo.CurrentUICulture)!;
     public static string ViewMenu => Manager.GetString("ViewMenu", CultureInfo.CurrentUICulture)!;

@@ -34,7 +34,7 @@ public sealed partial class ConnectClientTests
         Assert.Equal("claude mcp remove --scope user keypaste", plan[0]);
         Assert.Equal(2, plan.Count);
         Assert.StartsWith("claude mcp add --scope user --transport stdio keypaste -- ", plan[1], StringComparison.Ordinal);
-        Assert.Matches(@" mcp --vault .*vault\.kdbx --client-label claude-code --allow-run --expose \*\*$", plan[1]);
+        Assert.EndsWith(" mcp --all-vaults --client-label claude-code --allow-run --expose **", plan[1], StringComparison.Ordinal);
 
         Assert.False(File.Exists(home.ClaudeConfig), "a plan shown and not run wrote the tool's configuration");
         var connected = ToolHome.Say(app, "^check end", "confirm");
@@ -77,12 +77,12 @@ public sealed partial class ConnectClientTests
         ToolHome.AssertClean(home.ClaudeConfig, session);
         Assert.Equal("connect", ToolHome.State(app, _claude));
 
-        // With another vault chosen, Connect still pins the vault in view, and that bridge still reaches the app.
+        // With another vault chosen, All vaults still reaches the vault the app holds, which the local account lists.
         var other = Path.Combine(home.Root, "other.kdbx");
         home.Keypaste("init", Workspace.Master, Workspace.Master, other);
         home.Keypaste("use", other);
         var pinned = ToolHome.Say(app, "^preview end", $"connect {_claude}").Preview();
-        Assert.Matches(@" --vault .*vault\.kdbx --client-label claude-code --allow-run --expose \*\*$", pinned[1]);
+        Assert.EndsWith(" mcp --all-vaults --client-label claude-code --allow-run --expose **", pinned[1], StringComparison.Ordinal);
         var repinned = ToolHome.Say(app, "^check end", "confirm");
         Assert.StartsWith("Connected Claude Code", repinned.Message(), StringComparison.Ordinal);
         Assert.Equal(pinned[1][(pinned[1].IndexOf("keypaste -- ", StringComparison.Ordinal) + "keypaste -- ".Length)..], home.Registered());
@@ -122,7 +122,7 @@ public sealed partial class ConnectClientTests
         Assert.False(File.Exists($"{home.CursorConfig}.keypaste-backup"), "a plan shown and not run kept a backup");
 
         var connected = ToolHome.Say(app, "^check end", "confirm");
-        Assert.Equal("Connected Cursor to this vault. Restart Cursor to load it.", connected.Message());
+        Assert.Equal("Connected Cursor to all your vaults. Restart Cursor to load it.", connected.Message());
         Assert.Equal(seed, File.ReadAllBytes($"{home.CursorConfig}.keypaste-backup"));
         Assert.Equal(System.Text.Encoding.UTF8.GetString(seed), WithoutKeypaste(File.ReadAllText(home.CursorConfig)));
         var written = JsonDocument.Parse(string.Join('\n', File.ReadAllLines(home.CursorConfig).Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal))));

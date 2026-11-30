@@ -7,8 +7,9 @@ using Keypaste.Core.Settings;
 namespace Keypaste.App.ViewModels;
 
 /// <summary>
-/// One AI tool in the Connect sheet: Add it for me, which connects the tool to the vaults the person chooses, the one in
-/// view by default, and its server entry to copy under Set it up by hand; or Disconnect. Once connected, it checks that the tool can reach keypaste.
+/// One AI tool in the Connect sheet: Add it for me, which connects the tool to the vaults the person chooses, all of them by
+/// default, and its server entry to copy under Set it up by hand; or Disconnect; or Vaults' Change…, which saves another choice
+/// of vaults the same way. Once connected, it checks that the tool can reach keypaste.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -40,10 +41,13 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     private readonly IWebLauncher? _web;
     private readonly CancellationTokenSource _closing = new();
     private readonly bool _offersSetupPrompt;
+    private readonly Action<string>? _saved;
 
     private McpServerRegistration? _pendingRegistration;
     private McpConnectionCheck? _check;
     private bool _disposed;
+    private readonly bool _composes;
+    private int _previews;
 
     /// <param name="session">The vault the tool is connected to.</param>
     /// <param name="connector">The machine, the tools' own commands, the bridge and the check.</param>
@@ -54,6 +58,9 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     /// <param name="web">What opens the tool's install link, or null to offer no opening.</param>
     /// <param name="accountVaults">The vaults of the local account the tool may also be allowed, or null for the one in view alone.</param>
     /// <param name="offersSetupPrompt">Whether a terminal runs keypaste, so the tool could follow its setup prompt.</param>
+    /// <param name="current">What the tool's registration reaches now, which the choice starts from; null for a tool not connected.</param>
+    /// <param name="changesReach">Whether it only changes which vaults a connected tool reaches, behind Save.</param>
+    /// <param name="saved">Called with what Save did, once it has.</param>
     internal ConnectClientViewModel(
         AppVaultSession session,
         ClientConnector connector,
@@ -63,7 +70,10 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         ClipboardCountdown? clipboard = null,
         IWebLauncher? web = null,
         IReadOnlyList<string>? accountVaults = null,
-        bool offersSetupPrompt = false)
+        bool offersSetupPrompt = false,
+        McpVaultReach? current = null,
+        bool changesReach = false,
+        Action<string>? saved = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(connector);
@@ -75,9 +85,13 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         _clipboard = clipboard;
         _web = web;
         _offersSetupPrompt = offersSetupPrompt;
+        _saved = saved;
         Client = client;
         Removes = removes;
-        Vaults = Choices(session.VaultPath, accountVaults ?? []);
+        ChangesReach = changesReach && !removes;
+        OffersAllVaults = McpServerLocator.TryPinAllVaults(connector.Machine, session.Home, connector.ApproverOverride, out _);
+        Vaults = Choices(session.VaultPath, accountVaults ?? [], current);
+        ReachesAll = OffersAllVaults && (current is null || current.AllVaults);
         ConfigText = ConnectSheetViewModel.ServerEntry(client.Id);
 
         foreach (var vault in Vaults)
@@ -89,6 +103,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         OpenInstallLinkCommand = new AsyncRelayCommand(OpenInstallLinkAsync, () => OffersInstallLink && _web is not null);
         CopyConfigCommand = new AsyncRelayCommand(CopyConfigAsync, () => _clipboard is not null);
         CopySetupPromptCommand = new AsyncRelayCommand(CopySetupPromptAsync, () => OffersSetupPrompt && _clipboard is not null);
+        _composes = true;
     }
 
     /// <summary>The tool it connects or disconnects.</summary>
@@ -97,14 +112,20 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     /// <summary>Whether it disconnects the tool.</summary>
     internal bool Removes { get; }
 
+    /// <summary>Whether it changes which vaults a connected tool reaches, behind Cancel and Save, rather than connecting it.</summary>
+    internal bool ChangesReach { get; }
+
     /// <summary>What the sheet is headed by.</summary>
-    internal string Title => Removes ? $"Disconnect {Client.DisplayName}" : $"Connect {Client.DisplayName}";
+    internal string Title =>
+        Removes ? $"Disconnect {Client.DisplayName}"
+        : ChangesReach ? UseText.VaultsCanReach(Client.DisplayName)
+        : $"Connect {Client.DisplayName}";
 
     /// <summary>The server entry for the tool's MCP configuration, under the tool's own id, for setting it up by hand.</summary>
     internal string ConfigText { get; }
 
-    /// <summary>Whether the entry to copy is offered: connecting, not disconnecting.</summary>
-    internal bool ShowsConfig => !Removes;
+    /// <summary>Whether the entry to copy is offered: connecting, not disconnecting or changing its vaults.</summary>
+    internal bool ShowsConfig => !Removes && !ChangesReach;
 
     /// <summary>Whether Set it up by hand, holding the entry, is open; closed at first, since Add it for me leads.</summary>
     [ObservableProperty]
@@ -114,16 +135,57 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     internal string SetupPrompt => UseText.SetupPromptFor(Client.Id);
 
     /// <summary>Whether the setup prompt is shown: connecting, while a terminal runs keypaste.</summary>
-    internal bool OffersSetupPrompt => !Removes && _offersSetupPrompt;
+    internal bool OffersSetupPrompt => !Removes && !ChangesReach && _offersSetupPrompt;
 
     /// <summary>Copies the setup prompt.</summary>
     internal AsyncRelayCommand CopySetupPromptCommand { get; }
 
-    /// <summary>The vaults the tool may be allowed, the one in view first and chosen; any others the local account holds follow, unchosen.</summary>
+    /// <summary>
+    /// The vaults Only these may allow: the one in view first, then the others the local account holds and any other the tool
+    /// reaches now; those it reaches now are chosen, else the one in view.
+    /// </summary>
     internal IReadOnlyList<ConnectVault> Vaults { get; }
 
-    /// <summary>Whether a choice of vaults is offered: connecting, with more than one to choose from.</summary>
-    internal bool ChoosesVaults => !Removes && Vaults.Count > 1;
+    /// <summary>Whether a choice of vaults is offered: changing them, or connecting with more than one to choose from.</summary>
+    internal bool ChoosesVaults => !Removes && (ChangesReach || Vaults.Count > 1);
+
+    /// <summary>
+    /// Whether All vaults can be registered: under keypaste's usual home with no pipe set, since a tool may start the bridge
+    /// without either, and only the usual home's account and pipes are then found.
+    /// </summary>
+    internal bool OffersAllVaults { get; }
+
+    /// <summary>Why All vaults can't be chosen here, under the choice; empty while it can.</summary>
+    internal string AllVaultsUnavailable => OffersAllVaults
+        ? string.Empty
+        : $"All vaults works only while keypaste uses its usual home and pipes, so {Client.DisplayName} can reach only the vaults ticked.";
+
+    /// <summary>Whether All vaults is chosen: every vault of the local account, read each time the tool starts keypaste.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ReachesOnlyThese))]
+    internal partial bool ReachesAll { get; set; }
+
+    /// <summary>Whether Only these is chosen, which shows the vaults to tick.</summary>
+    internal bool ReachesOnlyThese
+    {
+        get => !ReachesAll;
+        set => ReachesAll = !value;
+    }
+
+    partial void OnReachesAllChanged(bool value)
+    {
+        if (value && !OffersAllVaults)
+        {
+            ReachesAll = false;
+            return;
+        }
+
+        // The choice the pane opens with is composed by the first PreviewAsync, not while the pane is still being made.
+        if (_composes)
+        {
+            Choosing = PreviewAsync();
+        }
+    }
 
     /// <summary>The plan composed again after the person last changed which vaults are chosen.</summary>
     internal Task Choosing { get; private set; } = Task.CompletedTask;
@@ -147,8 +209,8 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     [ObservableProperty]
     internal partial string ActionTip { get; private set; } = string.Empty;
 
-    /// <summary>The action's words: Add it for me, or Disconnect.</summary>
-    internal string ActionLabel => Removes ? Resources.Strings.Disconnect : Resources.Strings.AddItForMe;
+    /// <summary>The action's words: Add it for me, Disconnect, or Save.</summary>
+    internal string ActionLabel => Removes ? Resources.Strings.Disconnect : ChangesReach ? Resources.Strings.Save : Resources.Strings.AddItForMe;
 
     /// <summary>Whether a plan is ready to run.</summary>
     internal bool HasPlan => Pending is not null;
@@ -203,8 +265,8 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     [NotifyCanExecuteChangedFor(nameof(OpenInstallLinkCommand))]
     internal partial string? InstallLink { get; private set; }
 
-    /// <summary>Whether Open in the tool is offered: until the tool is connected.</summary>
-    internal bool OffersInstallLink => InstallLink is not null && Registered is null;
+    /// <summary>Whether Open in the tool is offered: until the tool is connected, and never for a change of its vaults.</summary>
+    internal bool OffersInstallLink => InstallLink is not null && Registered is null && !ChangesReach;
 
     internal string OpenInstallLinkLabel => $"Open in {Client.DisplayName}";
 
@@ -223,11 +285,13 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     {
         Forget();
         InstallLink = null;
+        var preview = ++_previews;
 
         // A tool may start the bridge without KEYPASTE_HOME or KEYPASTE_APPROVER, and Gemini CLI strips both. The vaults
         // chosen are pinned even when one is the chosen vault, so the tool keeps reaching those alone whatever is opened or
         // chosen later.
         List<string> chosen = [.. Vaults.Where(vault => vault.IsChosen).Select(vault => vault.Path)];
+        McpServerPins? pins;
 
         if (_session.VaultPath is null)
         {
@@ -235,13 +299,20 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
             return;
         }
 
-        if (chosen.Count == 0)
+        if (ReachesAll)
+        {
+            if (!McpServerLocator.TryPinAllVaults(_connector.Machine, _session.Home, _connector.ApproverOverride, out pins))
+            {
+                Message = AllVaultsUnavailable;
+                return;
+            }
+        }
+        else if (chosen.Count == 0)
         {
             Message = $"Choose a vault {Client.DisplayName} may reach.";
             return;
         }
-
-        if (!McpServerLocator.TryPin(_connector.Machine, _session.Home, _connector.ApproverOverride, chosen, chosenVault: null, out var pins))
+        else if (!McpServerLocator.TryPin(_connector.Machine, _session.Home, _connector.ApproverOverride, chosen, chosenVault: null, out pins))
         {
             Message = chosen.Count > 1
                 ? $"{Client.DisplayName} can reach several vaults only while keypaste uses its usual home and pipes. Choose one vault."
@@ -267,6 +338,12 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         var machine = _connector.Machine;
         var detection = await Task.Run(() => McpClientSetup.Detect(client, machine, _connector.Runner)).ConfigureAwait(true);
 
+        // A choice changed while the tool was looked for has composed its own plan, which this one must not replace.
+        if (preview != _previews)
+        {
+            return;
+        }
+
         if (!detection.Found)
         {
             Message = NotInstalled(client);
@@ -274,7 +351,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         }
 
         // Inside an AppImage the registration starts a link only the action makes, so the tool's own link would start nothing.
-        if (target.Link is null && McpInstallLink.TryCreate(client, machine.Platform, registration, out var installLink, out _))
+        if (target.Link is null && !ChangesReach && McpInstallLink.TryCreate(client, machine.Platform, registration, out var installLink, out _))
         {
             InstallLink = installLink;
         }
@@ -292,14 +369,23 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         Describe(plan, ConnectNotes(client, target));
     }
 
-    /// <summary>The vault in view, chosen, then each other vault the account holds, unchosen.</summary>
-    private static List<ConnectVault> Choices(string? inView, IReadOnlyList<string> accountVaults)
+    /// <summary>
+    /// The vault in view, then each other vault the account holds, then any other the tool reaches now; those it reaches now
+    /// are chosen, or the one in view when it reaches every vault, none or it is not connected.
+    /// </summary>
+    private static List<ConnectVault> Choices(string? inView, IReadOnlyList<string> accountVaults, McpVaultReach? current)
     {
-        List<ConnectVault> choices = inView is null ? [] : [new ConnectVault(inView, chosen: true)];
+        IReadOnlyList<string> reached = current is { AllVaults: false, VaultPaths.Count: > 0 } ? current.VaultPaths : inView is null ? [] : [inView];
+        List<ConnectVault> choices = [];
 
-        foreach (var vault in accountVaults.Where(vault => !choices.Any(choice => ChosenVault.Same(choice.Path, vault))))
+        IEnumerable<string> listed = inView is null ? accountVaults : accountVaults.Prepend(inView);
+
+        foreach (var vault in listed.Concat(reached))
         {
-            choices.Add(new ConnectVault(vault, chosen: false));
+            if (!choices.Any(choice => ChosenVault.Same(choice.Path, vault)))
+            {
+                choices.Add(new ConnectVault(vault, chosen: reached.Any(path => ChosenVault.Same(path, vault))));
+            }
         }
 
         return choices;
@@ -366,7 +452,8 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         Message = result.Status switch
         {
             McpSetupStatus.Done when removing => $"Disconnected. {name} can no longer start keypaste for this vault." + Afterwards(client, removing),
-            McpSetupStatus.Done => $"Connected {name} to {(registration?.VaultPaths.Count > 1 ? "these vaults" : "this vault")}." + Afterwards(client, removing),
+            McpSetupStatus.Done when ChangesReach => $"Saved. {name} can reach {Reached(registration)}." + Afterwards(client, removing),
+            McpSetupStatus.Done => $"Connected {name} to {(registration?.AllVaults == true ? "all your vaults" : registration?.VaultPaths.Count > 1 ? "these vaults" : "this vault")}." + Afterwards(client, removing),
             McpSetupStatus.NotConnected => NotConnected(client),
             McpSetupStatus.NotInstalled => $"{name} could not be started, so nothing was changed. Check that it is installed, then try again.",
             McpSetupStatus.LinkFailed when plan.Steps.OfType<McpBridgeLink>().FirstOrDefault() is { } link =>
@@ -387,6 +474,13 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
 
         Registered = result.Status == McpSetupStatus.Done && !removing ? registration : null;
         _ran?.Invoke();
+
+        // A saved change needs no check: the tool was connected before, and the sheet closes on what Save said.
+        if (ChangesReach && Registered is not null)
+        {
+            _saved?.Invoke(Message);
+            return;
+        }
 
         if (Registered is { } connected)
         {
@@ -480,6 +574,11 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         OnPropertyChanged(nameof(IsBusy));
     }
 
+    private static string Reached(McpServerRegistration? registration) =>
+        registration is null || registration.AllVaults
+            ? "all your vaults"
+            : string.Join(", ", registration.VaultPaths.Select(System.IO.Path.GetFileNameWithoutExtension));
+
     private static string NotInstalled(McpClient client) => client.Executable is { } command
         ? $"{client.DisplayName} is not installed here: `{command}` could not be started. Install it, then connect it."
         : $"{client.DisplayName} is not installed here.";
@@ -517,7 +616,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     /// <summary>Says in one line what the plan changes, with its whole display and every full path in the tooltip.</summary>
     private void Describe(McpSetupPlan plan, List<string> notes)
     {
-        var verb = Removes ? Resources.Strings.Disconnect : Resources.Strings.AddItForMe;
+        var verb = ActionLabel;
 
         if (plan.Steps.OfType<McpConfigEdit>().FirstOrDefault() is { } edit)
         {

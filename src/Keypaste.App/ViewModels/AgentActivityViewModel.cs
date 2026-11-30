@@ -59,6 +59,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     private readonly CancellationTokenSource _closing = new();
     private int _looks;
     private string? _server;
+    private string? _chosenVault;
 
     private readonly ObservableCollection<ActivityRow> _waiting = [];
     private readonly ObservableCollection<object> _listed = [];
@@ -98,6 +99,8 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
         ConnectCommand = new RelayCommand<AgentRow>(row => Open(row, removes: false), row => row is { OffersConnect: true } && CanConnect);
         RepairCommand = new RelayCommand<AgentRow>(row => Open(row, removes: false), row => row is { OffersRepair: true } && CanConnect);
         DisconnectCommand = new RelayCommand<AgentRow>(row => Open(row, removes: true), row => row is { OffersDisconnect: true } && CanConnect);
+        ChangeReachCommand = new RelayCommand<AgentRow>(row => Open(row, removes: false, changesReach: true), row => row is { ShowsReach: true } && CanConnect);
+        _chosenVault = ChosenVault.Read(home);
         CloseSheetCommand = new RelayCommand(CloseSheet, () => Connection is not { IsBusy: true });
 
         Refresh();
@@ -278,15 +281,21 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     /// <summary>Opens the sheet that disconnects a tool.</summary>
     internal RelayCommand<AgentRow> DisconnectCommand { get; }
 
+    /// <summary>Opens the sheet that changes which vaults a connected tool reaches.</summary>
+    internal RelayCommand<AgentRow> ChangeReachCommand { get; }
+
     /// <summary>Closes the sheet, unless its plan or check is running.</summary>
     internal RelayCommand CloseSheetCommand { get; }
 
-    /// <summary>A tool's part of the Connect sheet, connecting or disconnecting it, or null.</summary>
+    /// <summary>A tool's part of the Connect sheet, connecting or disconnecting it or changing its vaults, or null.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSheet), nameof(HasConnection))]
+    [NotifyPropertyChangedFor(nameof(HasSheet), nameof(HasConnection), nameof(ShowsDone))]
     internal partial ConnectClientViewModel? Connection { get; private set; }
 
     internal bool HasConnection => Connection is not null;
+
+    /// <summary>Whether the sheet ends with Done; a change of a tool's vaults ends with its own Cancel and Save.</summary>
+    internal bool ShowsDone => Connection is not { ChangesReach: true };
 
     /// <summary>The tool's part composing its plan, or a completed task.</summary>
     internal Task Opening { get; private set; } = Task.CompletedTask;
@@ -536,6 +545,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
             }
 
             row.OffersRepair = row.Presence?.State == McpToolState.Connected && row.Tool is { } tool && _server is { } server && Differs(row.Launch, server, tool.Id);
+            row.ReadReach(_chosenVault);
             listed.Add(row);
         }
 
@@ -808,13 +818,15 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
 
             _findings = found;
             _server = connector.FindServer().Target?.Server.Path;
+            _chosenVault = ChosenVault.Read(_home);
             IsLooking = false;
             ReadClients(force: false);
         });
     }
 
     /// <summary>Opens a tool's part of the Connect sheet, closing what is open, and composes its plan.</summary>
-    private void Open(AgentRow? row, bool removes)
+    /// <remarks>A tool connected already starts from the vaults it reaches, so neither Repair… nor Change… widens it unasked.</remarks>
+    private void Open(AgentRow? row, bool removes, bool changesReach = false)
     {
         if (row?.Tool is not { } tool || _authority is null || _connector is null || !CanConnect)
         {
@@ -833,11 +845,21 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
             clipboard: _clipboard,
             web: _web,
             accountVaults: LocalAccount.Vaults(_authority.Session.Home),
-            offersSetupPrompt: OffersSetupPrompt);
+            offersSetupPrompt: OffersSetupPrompt,
+            current: row.Launch is { } launch ? McpVaultReach.Of(launch.Arguments, ChosenVault.Read(_authority.Session.Home)) : null,
+            changesReach: changesReach,
+            saved: Saved);
         pane.PropertyChanged += OnConnectionChanged;
         Connection = pane;
         RaiseConnectCommands();
         Opening = pane.PreviewAsync();
+    }
+
+    /// <summary>Closes the sheet once Save has changed a tool's vaults, and says what it did.</summary>
+    private void Saved(string said)
+    {
+        CloseSheet();
+        _toast(said, ToastTone.Success);
     }
 
     private void CloseSheet()
@@ -868,6 +890,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
         ConnectCommand.NotifyCanExecuteChanged();
         RepairCommand.NotifyCanExecuteChanged();
         DisconnectCommand.NotifyCanExecuteChanged();
+        ChangeReachCommand.NotifyCanExecuteChanged();
         CloseSheetCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(ToolActionsTip));
     }

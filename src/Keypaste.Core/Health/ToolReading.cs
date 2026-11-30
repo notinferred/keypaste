@@ -104,7 +104,7 @@ public sealed record ToolReading(McpClient Tool, McpEntryReading Reading, string
             }
         }
 
-        if (PinnedVaults(arguments).FirstOrDefault(vault => !File.Exists(vault)) is { } vault)
+        if (McpVaultReach.Of(arguments, chosenVault: null).VaultPaths.FirstOrDefault(vault => !File.Exists(vault)) is { } vault)
         {
             return Said(HealthStatus.Fix, "names a vault that is not there", vault, setup) with { Version = version };
         }
@@ -163,22 +163,4 @@ public sealed record ToolReading(McpClient Tool, McpEntryReading Reading, string
 
     private static bool Named(string name, string program, StringComparison comparison) =>
         string.Equals(name, program, comparison) || string.Equals(name, program + ".exe", comparison);
-
-    /// <summary>Each vault a registration pins, one <c>--vault</c> each.</summary>
-    private static IEnumerable<string> PinnedVaults(IReadOnlyList<string> arguments)
-    {
-        const string Option = "--vault";
-
-        for (var i = 1; i < arguments.Count; i++)
-        {
-            if (arguments[i].StartsWith(Option + "=", StringComparison.Ordinal))
-            {
-                yield return arguments[i][(Option.Length + 1)..];
-            }
-            else if (string.Equals(arguments[i], Option, StringComparison.Ordinal) && i + 1 < arguments.Count)
-            {
-                yield return arguments[++i];
-            }
-        }
-    }
 }

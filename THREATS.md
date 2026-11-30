@@ -44,7 +44,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 | The model, and the agent it drives | Compose requests from attacker-written context, write a request's reason, use every tool its bridge offers, and with a shell run `keypaste` itself | T-2, T-4, T-8, T-11, T-35, T-41, T-54 to T-57 |
 | Anyone who can write the vault | Plant titles, fields, tags and values through a shared, synced or KeePassXC-edited copy | T-1, T-13, T-43 |
 | An impersonating MCP client | Start the bridge under any name or label | T-3, T-14, T-36 |
-| A same-user process | Everything in assumption 1 | T-14, T-15, T-30, T-34, T-42, T-48, T-50, T-62 |
+| A same-user process | Everything in assumption 1 | T-14, T-15, T-30, T-34, T-42, T-48, T-50, T-62, T-63 |
 | Another local user | Bind or pre-create the approver's pipe | T-10, T-29 |
 | Someone holding a copy of the vault | Guess its password offline | T-20, T-27, T-37 |
 | Someone at or watching the screen | Walk up, look, record, read notifications | T-23, T-25, T-51 |
@@ -103,7 +103,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** A connected agent tries to see or reach more items than intended: titles can reveal banks, employers and recovery accounts, and a wider view brings more values into an Allow's reach.
 
-**Mitigation.** An agent sees only what its bridge's `--expose` reaches (`**` as `keypaste setup` and Connect register it, otherwise `tag:env:*`): titles, groups, tags, Website and, unless Settings hides it, the username. Every other value is decided by its category, no listing or search argument widens the view, and the approver re-checks every request. With several vaults open, a bridge reaches only the vaults its `--vault` names.
+**Mitigation.** An agent sees only what its bridge's `--expose` reaches (`**` as `keypaste setup` and Connect register it, otherwise `tag:env:*`): titles, groups, tags, Website and, unless Settings hides it, the username. Every other value is decided by its category, no listing or search argument widens the view, and the approver re-checks every request. With several vaults open, a bridge reaches only the vaults its `--vault` names, or with `--all-vaults` those of the local account (T-63).
 
 **Limit.** A wide view with a category set to Allow releases every such value unasked; `--expose "**"` reaches every item whole. A variable naming another field by placeholder carries that field out (T-8).
 
@@ -240,6 +240,16 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 **Limit.** Such an agent can take another agent's label, with its run, Allows and answers, or change its `--vault` or `--expose`. No setting covers `keypaste run` from an agent's own shell.
 
 **Status.** Unreleased; `v0.3.0` labels select `policy.toml` rules the same way.
+
+### T-63 — All vaults reaches vaults added later
+
+**Threat.** A tool connected to All vaults, which Connect registers by default, reaches a vault the person adds to keypaste later without ever choosing it for that tool, and so does anything that can write `app.toml`'s list of the local account's vaults.
+
+**Mitigation.** The bridge's `--all-vaults` reads the local account's list in `app.toml` once at each start, and asks those vaults alone: neither `KEYPASTE_VAULT` nor the chosen vault widens it, a vault the account no longer holds is not asked from the next start, and an unreadable list reaches none. It is refused beside a `--vault` or a pinned approver, and Connect writes it only under keypaste's usual home with no `KEYPASTE_APPROVER`, saying so where it can't. The bridge opens no vault (security law 11): each request still goes to that vault's approver, which asks or applies the agent's settings and records it before answering. Only these pins the vaults ticked, as before, and Agents shows each tool's Vaults.
+
+**Limit.** A same-user process that writes `app.toml` adds a vault to every All-vaults tool's reach, as it could already edit a tool's `--vault` (T-36). A bridge already running keeps the list it read until its tool restarts it. An Allow covers its category in every vault the tool reaches (T-14).
+
+**Status.** Unreleased.
 
 ### T-38 — One secret shared by two stages
 

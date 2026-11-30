@@ -47,6 +47,7 @@ public static class BridgeEntry
                 home,
                 Environment.GetEnvironmentVariable(ApproverEndpoint.EnvironmentVariable),
                 ChosenVault.Read(home),
+                () => LocalAccount.Vaults(home),
                 out var options,
                 out var error))
         {

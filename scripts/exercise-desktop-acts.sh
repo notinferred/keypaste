@@ -19,7 +19,7 @@
 #   notes-flag     a KEY=value line in notes flagged in Security's recommendations and moved to a field first-run
 #   project-run    the item tagged into a project, whose Run starts a child that receives the field   field
 #   edit-rerun     the value replaced in the item's Edit, and the next Run's child receives the new one project-run
-#   connect        Agents' Connect registers Claude Code pinned to this vault; that command answers   first-run
+#   connect        Agents' Connect registers Claude Code with All vaults; that command answers        first-run
 #   approve-deny   Allow off without focus, a click only focusing it, its request allowed once, one denied connect, field
 #   restore        a revision, an item from Trash and a backup restored                               edit-rerun
 #   change-access  the master password changed in Settings: the old one refused, the new one unlocks  first-run
@@ -201,16 +201,17 @@ evidence_edit_rerun() {
 }
 
 evidence_connect() {
-  local registration vaulted tools
+  local registration vaulted reach tools
   registration="$(fact_of "$1" connect registration)"
   vaulted="$(fact_of "$1" connect vault_arg)"
+  reach="$(fact_of "$1" connect reach)"
   tools="$(fact_of "$1" connect tools)"
   if [ -z "$registration" ]; then contradict "Connect completed and Claude Code's configuration holds no keypaste"
-  # Connect pins the vault in view, the one vault here.
-  elif [ "${vaulted##*[/\\]}" != "$VAULT_NAME" ]; then
-    contradict "Claude Code was registered with --vault '${vaulted:-none}', not this vault's $VAULT_NAME: $registration"
+  # A new connection reaches All vaults, the local account's, which the bridge reads at its start, so it names no vault.
+  elif [ "$reach" != all ] || [ -n "$vaulted" ]; then
+    contradict "Claude Code was registered with ${reach:-no} --all-vaults and --vault '${vaulted:-none}', not All vaults alone: $registration"
   elif [[ " $tools " != *' request_credential '* ]]; then contradict "the registered command answered without request_credential among its tools: ${tools:-none}"
-  else pass "Agents' Connect registered '$(fact_of "$1" connect command)' for Claude Code with --vault $vaulted, and that command answered as $(fact_of "$1" connect server)"
+  else pass "Agents' Connect registered '$(fact_of "$1" connect command)' for Claude Code with --all-vaults, and that command answered as $(fact_of "$1" connect server)"
   fi
 }
 
@@ -959,6 +960,7 @@ read_registration() {
   while IFS= read -r line; do [ -z "$line" ] || REG_ENV+=("$line"); done < <(jq -r '.env // {} | to_entries[] | "\(.key)=\(.value)"' <<< "$entry" | tr -d "$CR")
   fact command "${REG_CMD[*]}"
   fact vault_arg "$(jq -r '[.args[]?] as $a | [range(0; $a | length - 1) | select($a[.] == "--vault") | $a[. + 1]] | join(" ")' <<< "$entry" | tr -d "$CR")"
+  fact reach "$(jq -r 'if [.args[]?] | index("--all-vaults") then "all" else "" end' <<< "$entry" | tr -d "$CR")"
   # Git Bash starts a Windows path once it is its own spelling of it.
   if [ "$PLATFORM" = windows ]; then REG_CMD[0]="$(cygpath -u "${REG_CMD[0]}")"; fi
   echo "the registration starts ${REG_CMD[*]}"
@@ -1372,7 +1374,8 @@ selftest() {
         '{"act":"edit-rerun","fact":"child_field_sha256","value":"b2"}' \
         '{"act":"connect","fact":"registration","value":"{\"type\":\"stdio\",\"command\":\"/home/runner/.local/bin/keypaste\",\"args\":[\"mcp\"]}"}' \
         '{"act":"connect","fact":"command","value":"/home/runner/.local/bin/keypaste mcp"}' \
-        '{"act":"connect","fact":"vault_arg","value":"/home/runner/vaults/acts.kdbx"}' \
+        '{"act":"connect","fact":"vault_arg","value":""}' \
+        '{"act":"connect","fact":"reach","value":"all"}' \
         '{"act":"connect","fact":"server","value":"{\"name\":\"keypaste\"}"}' \
         '{"act":"connect","fact":"tools","value":"list_entries request_credential"}' \
         '{"act":"approve-deny","fact":"expected_sha256","value":"b2"}' \
@@ -1463,7 +1466,9 @@ selftest() {
   passing rerun-old
   set_fact rerun-old edit-rerun child_field_sha256 a1
   passing vault-path
-  set_fact vault-path connect vault_arg ''
+  set_fact vault-path connect reach ''
+  passing pinned-vault
+  set_fact pinned-vault connect vault_arg '/home/runner/vaults/acts.kdbx'
   passing no-tool
   set_fact no-tool connect tools 'list_entries'
   passing automatic
@@ -1531,7 +1536,8 @@ selftest() {
   expect child-unset edit-rerun unreached
   expect rerun-old edit-rerun contradiction 'old value'
   expect rerun-old restore unreached 'edit-rerun did not pass'
-  expect vault-path connect contradiction "not this vault's"
+  expect vault-path connect contradiction 'not All vaults alone'
+  expect pinned-vault connect contradiction 'not All vaults alone'
   expect vault-path approve-deny unreached 'connect did not pass'
   expect vault-path lock-refused unreached 'connect did not pass'
   expect no-tool connect contradiction 'request_credential'

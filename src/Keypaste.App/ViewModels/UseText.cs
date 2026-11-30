@@ -32,6 +32,9 @@ internal static class UseText
     /// <summary>An agent's When it asks row, naming the agent.</summary>
     internal static string WhenAsks(string agent) => string.Format(CultureInfo.CurrentCulture, Strings.WhenValueAsks, agent);
 
+    /// <summary>The title of the sheet that changes which vaults a tool reaches, naming the tool.</summary>
+    internal static string VaultsCanReach(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.VaultsValueCanReach, tool);
+
     /// <summary>A menu entry marked as the default Settings › Agents sets.</summary>
     internal static string Default(string entry) => string.Format(CultureInfo.CurrentCulture, Strings.ValueDefault, entry);
 

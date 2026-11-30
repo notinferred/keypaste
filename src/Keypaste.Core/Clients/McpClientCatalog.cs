@@ -172,7 +172,7 @@ public sealed record McpServerCommand(string Path, IReadOnlyList<string> Argumen
 /// <summary>What a registration fixes with the bridge's own flags rather than leaving to the environment it starts in.</summary>
 /// <param name="VaultPaths">
 /// The vaults for <c>--vault</c>, one flag each, which the tool may reach through one bridge; none so the bridge uses the
-/// vault the person chose.
+/// vault the person chose, or every vault of the local account under <see cref="AllVaults"/>.
 /// </param>
 /// <param name="AuditLogPath">The log for <c>--audit-log</c>, or null for the one under the bridge's own home.</param>
 /// <param name="ApproverName">The pipe for <c>--approver</c>, or null for the one the bridge derives; only with one vault.</param>
@@ -181,15 +181,22 @@ public sealed record McpServerPins(IReadOnlyList<string> VaultPaths, string? Aud
     /// <summary>Nothing pinned: the bridge follows the chosen vault, under the home it resolves.</summary>
     public static McpServerPins None { get; } = new(VaultPaths: [], AuditLogPath: null, ApproverName: null);
 
-    /// <summary>Whether the two pin the same vaults, in order, the same log and the same pipe.</summary>
+    /// <summary>Every vault of the local account, as the bridge reads them at each start, under the home it resolves.</summary>
+    public static McpServerPins EveryVault { get; } = None with { AllVaults = true };
+
+    /// <summary>Whether <c>--all-vaults</c> is pinned in place of any <c>--vault</c>.</summary>
+    public bool AllVaults { get; init; }
+
+    /// <summary>Whether the two pin the same vaults, in order, or both every vault, the same log and the same pipe.</summary>
     public bool Equals(McpServerPins? other) =>
         other is not null
+        && AllVaults == other.AllVaults
         && VaultPaths.SequenceEqual(other.VaultPaths, StringComparer.Ordinal)
         && string.Equals(AuditLogPath, other.AuditLogPath, StringComparison.Ordinal)
         && string.Equals(ApproverName, other.ApproverName, StringComparison.Ordinal);
 
     /// <inheritdoc/>
-    public override int GetHashCode() => HashCode.Combine(VaultPaths.Count, AuditLogPath, ApproverName);
+    public override int GetHashCode() => HashCode.Combine(AllVaults, VaultPaths.Count, AuditLogPath, ApproverName);
 }
 
 /// <summary>
@@ -219,6 +226,9 @@ public sealed record McpServerRegistration(
 
     /// <summary>What a bridge may name when the person gives no globs: every item outside keypaste's own groups.</summary>
     public const string WideExposure = "**";
+
+    /// <summary>Whether the bridge is started with <c>--all-vaults</c>, reaching every vault of the local account it reads at each start.</summary>
+    public bool AllVaults { get; init; }
 
     /// <summary>
     /// Builds a registration the bridge will accept, or says why not before anything is written.
@@ -264,9 +274,15 @@ public sealed record McpServerRegistration(
         }
 
         // The bridge refuses one pipe for several vaults, since it is one owner's.
-        if (pins.ApproverName is not null && pins.VaultPaths.Count > 1)
+        if (pins.ApproverName is not null && (pins.VaultPaths.Count > 1 || pins.AllVaults))
         {
             error = "approver: it names one vault's owner, so it goes with one vault";
+            return false;
+        }
+
+        if (pins.AllVaults && pins.VaultPaths.Count > 0)
+        {
+            error = "all vaults: it reaches every vault of the local account, so it names none";
             return false;
         }
 
@@ -282,7 +298,10 @@ public sealed record McpServerRegistration(
             Absolute(pins.AuditLogPath),
             pins.ApproverName,
             clientLabel,
-            expose.Count == 0 ? [WideExposure] : [.. expose]);
+            expose.Count == 0 ? [WideExposure] : [.. expose])
+        {
+            AllVaults = pins.AllVaults,
+        };
         error = string.Empty;
         return true;
     }
@@ -292,9 +311,14 @@ public sealed record McpServerRegistration(
     {
         List<string> line = [Server.Path, .. Server.Arguments];
 
+        if (AllVaults)
+        {
+            line.Add(McpVaultReach.AllVaultsOption);
+        }
+
         foreach (var vault in VaultPaths)
         {
-            line.Add("--vault");
+            line.Add(McpVaultReach.VaultOption);
             line.Add(vault);
         }
 

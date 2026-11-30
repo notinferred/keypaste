@@ -73,7 +73,7 @@ It refuses to start without its audit log. It then holds the unlocked vault and 
 
 ### The bridge
 
-- `Mcp/BridgeVaults.cs` holds a route to each `--vault`'s owner, each an `ApproverConnection.cs`. A search asks every route at once; a request goes to the item's vault, and an item more than one vault could hold is refused.
+- `Mcp/BridgeVaults.cs` holds a route to each `--vault`'s owner, or under `--all-vaults` each vault of the local account as `ServerOptions.cs` reads it at start, each an `ApproverConnection.cs`. A search asks every route at once; a request goes to the item's vault, and an item more than one vault could hold is refused.
 - A locked vault answers as locked without holding up another (`Mcp/LockedApp.cs`).
 - It writes an audit line only for a call no owner recorded (`McpAudit.cs`).
 - `Program.StartsBridge` decides from the arguments alone.

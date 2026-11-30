@@ -32,6 +32,10 @@ internal sealed record ServerOptions
         "path",
         "a vault to ask, once for each vault this agent may reach, or set KEYPASTE_VAULT; without either, the vault chosen in the keypaste app or with `keypaste use`");
 
+    private static readonly Option<bool> _allVaults = Syntax.Flag(
+        "--all-vaults",
+        "ask every vault of this computer's local account, as app.toml lists them each time the bridge starts, in place of --vault");
+
     private static readonly Option<string[]> _expose = Syntax.Values(
         "--expose",
         "glob",
@@ -68,7 +72,7 @@ internal sealed record ServerOptions
                 + "`keypaste approve` in the person's own terminal, so no agent can cause a master password prompt to appear. with "
                 + "nothing holding the vault, every request is denied. `keypaste clients` lists agents and turns run on or off.")
         {
-            _help, _vault, _expose, _clientLabel, _allowRun, _auditLog, _approver,
+            _help, _vault, _allVaults, _expose, _clientLabel, _allowRun, _auditLog, _approver,
         },
     };
 
@@ -97,12 +101,24 @@ internal sealed record ServerOptions
     /// <summary>Whether <c>--allow-run</c> was given: the run tool is offered only then.</summary>
     internal bool AllowRun { get; init; }
 
+    /// <summary>Parses the command line of a bridge whose local account holds no vault.</summary>
+    internal static bool TryParse(
+        string[] argv,
+        string? vaultFromEnvironment,
+        string? homeFromEnvironment,
+        string? approverFromEnvironment,
+        string? chosenVault,
+        [NotNullWhen(true)] out ServerOptions? options,
+        out string error) =>
+        TryParse(argv, vaultFromEnvironment, homeFromEnvironment, approverFromEnvironment, chosenVault, static () => [], out options, out error);
+
     /// <summary>Parses the command line.</summary>
     /// <param name="argv">The arguments, excluding the program name.</param>
     /// <param name="vaultFromEnvironment">The value of <c>KEYPASTE_VAULT</c>, or null.</param>
     /// <param name="homeFromEnvironment">The value of <c>KEYPASTE_HOME</c>, or null.</param>
     /// <param name="approverFromEnvironment">The value of <c>KEYPASTE_APPROVER</c>, or null.</param>
     /// <param name="chosenVault">The vault chosen in <c>app.toml</c>, or null.</param>
+    /// <param name="accountVaults">Reads the vaults the local account holds in <c>app.toml</c>, only under <c>--all-vaults</c>.</param>
     /// <param name="options">The parsed options, on success.</param>
     /// <param name="error">A message naming the problem, or empty on success.</param>
     /// <returns><see langword="true"/> when the server may start.</returns>
@@ -112,10 +128,12 @@ internal sealed record ServerOptions
         string? homeFromEnvironment,
         string? approverFromEnvironment,
         string? chosenVault,
+        Func<IReadOnlyList<string>> accountVaults,
         [NotNullWhen(true)] out ServerOptions? options,
         out string error)
     {
         ArgumentNullException.ThrowIfNull(argv);
+        ArgumentNullException.ThrowIfNull(accountVaults);
 
         options = null;
 
@@ -143,6 +161,7 @@ internal sealed record ServerOptions
         }
 
         var named = line.GetValue(_vault) ?? [];
+        var allVaults = line.GetValue(_allVaults);
         var label = line.GetValue(_clientLabel);
         var auditPath = line.GetValue(_auditLog);
         var approver = line.GetValue(_approver);
@@ -171,7 +190,32 @@ internal sealed record ServerOptions
         // configured" is diagnosable, and one that exits leaves the client's log as the only clue.
         List<string> paths = [];
 
-        if (named.Length == 0)
+        if (allVaults)
+        {
+            if (named.Length > 0)
+            {
+                error = "--all-vaults: it asks every vault of the local account, so it goes with no --vault";
+                return false;
+            }
+
+            // A pinned pipe is one owner's, so it cannot stand for every vault.
+            if (approver is { Length: > 0 } || approverFromEnvironment is { Length: > 0 })
+            {
+                error = "--approver: it names one vault's owner, so it can't go with --all-vaults";
+                return false;
+            }
+
+            // The account's list alone, read now: neither KEYPASTE_VAULT nor the chosen vault widens it, and a vault the account
+            // no longer holds is not asked once this bridge starts again.
+            foreach (var path in accountVaults().Where(held => held.Length > 0).Select(Path.GetFullPath))
+            {
+                if (!paths.Any(held => PathIdentity.SameFile(held, path)))
+                {
+                    paths.Add(path);
+                }
+            }
+        }
+        else if (named.Length == 0)
         {
             if (VaultLocation.TryResolve(null, vaultFromEnvironment, chosenVault, out var resolved, out _))
             {

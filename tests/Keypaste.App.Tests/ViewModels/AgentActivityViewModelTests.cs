@@ -366,6 +366,50 @@ public sealed class AgentActivityViewModelTests
         Assert.False(model.HasSheet);
     }
 
+    /// <summary>
+    /// A connected tool's rules name the vaults its registration reaches, All vaults or each pinned one; Change… opens a sheet
+    /// of its own, ended by its Cancel and Save rather than Done, on those vaults. A tool merely found has no Vaults row.
+    /// </summary>
+    [Fact]
+    public async Task A_connected_tools_vaults_row_names_what_it_reaches_and_Change_opens_on_it()
+    {
+        await using var app = await App.StartAsync();
+        var acme = Path.Combine(app.Fixture.Home, "acme.kdbx");
+        var tools = app.Tools().ClaudeCode(connected: true, "mcp", "--vault", app.Fixture.Path_, "--vault", acme, "--client-label", "claude-code").Cursor(connected: false);
+        using var model = app.Model(tools.Connector());
+        await model.Looking.WaitAsync(_connect, Token);
+        var claude = Row(model, "claude-code");
+
+        Assert.True(claude.ShowsReach);
+        Assert.Equal($"{Path.GetFileNameWithoutExtension(app.Fixture.Path_)}, acme", claude.ReachSummary);
+        Assert.False(Row(model, "cursor").ShowsReach);
+        Assert.False(model.ChangeReachCommand.CanExecute(Row(model, "cursor")));
+
+        model.ChangeReachCommand.Press(claude);
+        await model.Opening.WaitAsync(_connect, Token);
+
+        var sheet = model.Connection!;
+        Assert.True(sheet.ChangesReach);
+        Assert.False(model.ShowsDone);
+        Assert.True(sheet.ReachesOnlyThese);
+        Assert.Equal([app.Fixture.Path_, acme], sheet.Vaults.Where(vault => vault.IsChosen).Select(vault => vault.Path));
+
+        model.CloseSheetCommand.Press();
+        Assert.Null(model.Connection);
+        Assert.True(model.ShowsDone);
+    }
+
+    [Fact]
+    public async Task A_tool_registered_with_all_vaults_reads_as_All_vaults()
+    {
+        await using var app = await App.StartAsync();
+        var tools = app.Tools().ClaudeCode(connected: true, "mcp", "--all-vaults", "--client-label", "claude-code");
+        using var model = app.Model(tools.Connector());
+        await model.Looking.WaitAsync(_connect, Token);
+
+        Assert.Equal("All vaults", Row(model, "claude-code").ReachSummary);
+    }
+
     private static AgentRow Row(AgentActivityViewModel model, string key) => model.Rows.Single(row => row.Key == key);
 
     private static int Probes(FakeTools tools) => tools.Runner.Calls.Count(call => call.EndsWith(" --version", StringComparison.Ordinal));

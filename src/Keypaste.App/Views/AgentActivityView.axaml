@@ -227,9 +227,8 @@
                                   Command="{Binding $parent[UserControl].((vm:AgentActivityViewModel)DataContext).GiveNameCommand}"
                                   CommandParameter="{Binding}" />
                         </WrapPanel>
-                      </StackPanel>
-                      <ctl:FieldRow.Actions>
-                        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding OffersToolActions}">
+                        <!-- Under the status rather than at the row's end, so both stay in reach however narrow or zoomed the row is. -->
+                        <WrapPanel ItemSpacing="8" LineSpacing="8" IsVisible="{Binding OffersToolActions}">
                           <Button Name="RepairTool" Classes="sm" Content="{x:Static res:Strings.RepairLabel}"
                                   IsVisible="{Binding OffersRepair}"
                                   Command="{Binding $parent[UserControl].((vm:AgentActivityViewModel)DataContext).RepairCommand}"
@@ -242,8 +241,8 @@
                                   Command="{Binding $parent[UserControl].((vm:AgentActivityViewModel)DataContext).DisconnectCommand}"
                                   CommandParameter="{Binding}"
                                   AutomationProperties.Name="{Binding Title, StringFormat={x:Static res:Strings.DisconnectValue}}" />
-                        </StackPanel>
-                      </ctl:FieldRow.Actions>
+                        </WrapPanel>
+                      </StackPanel>
                     </ctl:FieldRow>
                     <ctl:FieldRow Label="{x:Static res:Strings.RunningIn}" Classes="top-label" IsVisible="{Binding HasSessions}">
                       <StackPanel Spacing="2">
@@ -273,6 +272,16 @@
                   </StackPanel>
                   <Border Classes="group">
                     <ctl:GroupedRows>
+                      <!-- Which vaults the connected tool's registration reaches; Change… saves another choice into it. -->
+                      <ctl:FieldRow Label="{x:Static res:Strings.Vaults}" IsVisible="{Binding ShowsReach}">
+                        <TextBlock Name="ReachSummary" Classes="size-13" Text="{Binding ReachSummary}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ReachSummary}" />
+                        <ctl:FieldRow.Actions>
+                          <Button Name="ChangeReach" Classes="link" Content="{x:Static res:Strings.ChangeEllipsis}"
+                                  AutomationProperties.Name="{Binding Source={x:Static res:Strings.Vaults}, StringFormat={x:Static res:Strings.ChangeValue}}"
+                                  Command="{Binding $parent[UserControl].((vm:AgentActivityViewModel)DataContext).ChangeReachCommand}"
+                                  CommandParameter="{Binding}" />
+                        </ctl:FieldRow.Actions>
+                      </ctl:FieldRow>
                       <ctl:FieldRow Label="{x:Static res:Strings.CanSee}">
                         <TextBlock Name="CanSeeText" Classes="size-13" TextWrapping="Wrap"
                                    Text="{Binding $parent[UserControl].((vm:AgentActivityViewModel)DataContext).CanSee}" />
@@ -458,9 +467,19 @@
           <StackPanel Spacing="16" DataContext="{Binding Connection}" x:DataType="vm:ConnectClientViewModel">
             <TextBlock Classes="dialog-title" Text="{Binding Title}" />
 
+            <!-- All vaults, read each time the tool starts keypaste, or Only these with the vaults to tick; Change… heads it with its title alone. -->
             <StackPanel Name="ConnectVaults" Classes="section" IsVisible="{Binding ChoosesVaults}">
-              <TextBlock Classes="section-heading" Text="{x:Static res:Strings.VaultsThisToolCanReach}" />
-              <ItemsControl ItemsSource="{Binding Vaults}">
+              <TextBlock Classes="section-heading" Text="{x:Static res:Strings.VaultsThisToolCanReach}" IsVisible="{Binding !ChangesReach}" />
+              <RadioButton Name="ReachAllVaults" Classes="size-13" GroupName="VaultReach" IsChecked="{Binding ReachesAll}" IsEnabled="{Binding OffersAllVaults}"
+                           AutomationProperties.Name="{x:Static res:Strings.AllVaults}" AutomationProperties.HelpText="{x:Static res:Strings.IncludingVaultsYouAddLater}">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="{x:Static res:Strings.AllVaults}" />
+                  <TextBlock Classes="caption" Text="{x:Static res:Strings.IncludingVaultsYouAddLater}" />
+                </StackPanel>
+              </RadioButton>
+              <TextBlock Name="AllVaultsUnavailable" Classes="caption" TextWrapping="Wrap" Text="{Binding AllVaultsUnavailable}" IsVisible="{Binding !OffersAllVaults}" />
+              <RadioButton Name="ReachOnlyThese" Classes="size-13" GroupName="VaultReach" Content="{x:Static res:Strings.OnlyThese}" IsChecked="{Binding ReachesOnlyThese}" />
+              <ItemsControl Name="ReachVaults" ItemsSource="{Binding Vaults}" Margin="24,0,0,0" IsVisible="{Binding ReachesOnlyThese}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:ConnectVault">
                     <CheckBox Content="{Binding Name}" IsChecked="{Binding IsChosen}" />
@@ -470,7 +489,7 @@
             </StackPanel>
 
             <StackPanel Classes="section" IsVisible="{Binding HasPlan}">
-              <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <WrapPanel ItemSpacing="8" LineSpacing="8" IsVisible="{Binding !ChangesReach}">
                 <Button Classes.busy="{Binding IsRunning}" Name="RunConnection"
                         Classes.primary="{Binding !Removes}"
                         Classes.danger="{Binding Removes}"
@@ -490,6 +509,12 @@
             </StackPanel>
 
             <TextBlock Name="ConnectMessage" Classes="body" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding HasMessage}" TextWrapping="Wrap" />
+
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" IsVisible="{Binding ChangesReach}">
+              <Button Name="CancelReach" Content="{x:Static res:Strings.Cancel}"
+                      Command="{Binding $parent[UserControl].((vm:AgentActivityViewModel)DataContext).CloseSheetCommand}" />
+              <Button Name="SaveReach" Classes="primary" Classes.busy="{Binding IsRunning}" Content="{x:Static res:Strings.Save}" Command="{Binding ConfirmCommand}" />
+            </StackPanel>
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding HasCheckMessage}">
               <ctl:KpIcon Icon="check" Size="14" Foreground="{DynamicResource KpOk}" IsVisible="{Binding Reaches}" VerticalAlignment="Center" />
               <ctl:KpIcon Icon="alert-triangle" Size="14" Foreground="{DynamicResource KpDanger}" IsVisible="{Binding !Reaches}" VerticalAlignment="Center" />
@@ -522,7 +547,7 @@
           </StackPanel>
           </Panel>
 
-          <Button Name="CloseSheet" Classes="lg" HorizontalAlignment="Right" Content="{x:Static res:Strings.Done}" Command="{Binding CloseSheetCommand}" />
+          <Button Name="CloseSheet" Classes="lg" HorizontalAlignment="Right" Content="{x:Static res:Strings.Done}" Command="{Binding CloseSheetCommand}" IsVisible="{Binding ShowsDone}" />
         </StackPanel>
       </ScrollViewer>
     </Border>

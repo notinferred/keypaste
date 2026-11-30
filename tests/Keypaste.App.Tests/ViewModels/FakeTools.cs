@@ -42,11 +42,21 @@ internal sealed class FakeTools
 
     internal McpClientMachine Machine => McpClientMachine.From(name => _variables.GetValueOrDefault(name), McpClientMachine.CurrentPlatform);
 
-    /// <summary>Claude Code installed, holding keypaste or not.</summary>
-    internal FakeTools ClaudeCode(bool connected)
+    /// <summary>Claude Code installed, holding keypaste or not, started with <paramref name="arguments"/> when any are given.</summary>
+    internal FakeTools ClaudeCode(bool connected, params string[] arguments)
     {
         Plant("claude");
-        Seed(".claude.json", connected ? Holding : _empty);
+        Seed(".claude.json", !connected ? _empty : arguments.Length == 0 ? Holding : new System.Text.Json.Nodes.JsonObject
+        {
+            ["mcpServers"] = new System.Text.Json.Nodes.JsonObject
+            {
+                ["keypaste"] = new System.Text.Json.Nodes.JsonObject
+                {
+                    ["command"] = "k",
+                    ["args"] = new System.Text.Json.Nodes.JsonArray([.. arguments.Select(argument => (System.Text.Json.Nodes.JsonNode?)argument)]),
+                },
+            },
+        }.ToJsonString());
         return this;
     }
 

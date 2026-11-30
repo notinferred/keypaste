@@ -348,6 +348,77 @@ public sealed class McpServerLocatorTests : IDisposable
         Assert.Null(pins);
     }
 
+    /// <summary>All vaults is one flag the bridge resolves against the local account at each start, so it needs the home and pipes a tool finds unaided.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("{home}/.keypaste")]
+    public void Under_the_default_home_all_vaults_is_pinned_as_its_one_flag(string? home)
+    {
+        Assert.True(McpServerLocator.TryPinAllVaults(Machine(), home?.Replace("{home}", Home, StringComparison.Ordinal), null, out var pins));
+        Assert.Equal(McpServerPins.EveryVault, pins);
+        Assert.True(pins.AllVaults);
+        Assert.Empty(pins.VaultPaths);
+        Assert.NotEqual(McpServerPins.None, pins);
+    }
+
+    /// <summary>Under another home a tool may start the bridge without it, finding another account and other pipes, and a set pipe is one owner's.</summary>
+    [Fact]
+    public void All_vaults_under_another_home_or_with_a_set_approver_cannot_be_pinned()
+    {
+        Assert.False(McpServerLocator.TryPinAllVaults(Machine(), Path.Combine(_directory, "custom"), null, out var pins));
+        Assert.Null(pins);
+        Assert.False(McpServerLocator.TryPinAllVaults(Machine(), null, "keypaste-test-pipe", out pins));
+        Assert.Null(pins);
+    }
+
+    [Fact]
+    public void A_registration_of_all_vaults_starts_the_bridge_with_all_vaults_and_no_vault()
+    {
+        var server = new McpServerCommand(Path.Combine(_directory, McpServerLocator.ExecutableName), [McpServerLocator.BridgeArgument]);
+
+        Assert.True(McpServerRegistration.TryCreate(server, McpServerPins.EveryVault, "cursor", [], out var registration, out var error), error);
+
+        Assert.True(registration.AllVaults);
+        Assert.Equal(
+            [server.Path, "mcp", "--all-vaults", "--client-label", "cursor", "--allow-run", "--expose", "**"],
+            registration.CommandLine());
+        Assert.Equal(McpVaultReach.Everything, McpVaultReach.Of([.. registration.CommandLine().Skip(1)], chosenVault: null));
+    }
+
+    /// <summary>The bridge refuses --all-vaults beside a --vault or a pipe, so no registration may hold either with it.</summary>
+    [Fact]
+    public void All_vaults_beside_a_vault_or_a_pipe_is_refused_before_anything_is_written()
+    {
+        var server = new McpServerCommand(Path.Combine(_directory, McpServerLocator.ExecutableName), [McpServerLocator.BridgeArgument]);
+
+        Assert.False(McpServerRegistration.TryCreate(server, McpServerPins.EveryVault with { VaultPaths = [Path.Combine(_directory, "a.kdbx")] }, "cursor", [], out _, out var named));
+        Assert.False(McpServerRegistration.TryCreate(server, McpServerPins.EveryVault with { ApproverName = "keypaste-test-pipe" }, "cursor", [], out _, out var piped));
+
+        Assert.StartsWith("all vaults:", named, StringComparison.Ordinal);
+        Assert.StartsWith("approver:", piped, StringComparison.Ordinal);
+    }
+
+    /// <summary>A connection made before All vaults pins its vaults, and reads as those vaults; one naming none follows the chosen vault.</summary>
+    [Fact]
+    public void An_existing_registration_reads_as_the_vaults_it_pins()
+    {
+        var personal = Path.Combine(_directory, "Personal.kdbx");
+        var acme = Path.Combine(_directory, "Acme.kdbx");
+        var chosen = Path.Combine(_directory, "chosen.kdbx");
+
+        var pinned = McpVaultReach.Of(["mcp", "--vault", personal, $"--vault={acme}", "--client-label", "cursor", "--allow-run"], chosen);
+        var unpinned = McpVaultReach.Of(["mcp", "--client-label", "cursor"], chosen);
+        var nothing = McpVaultReach.Of(["mcp", "--client-label", "cursor"], chosenVault: null);
+
+        Assert.False(pinned.AllVaults);
+        Assert.Equal([personal, acme], pinned.VaultPaths);
+        Assert.False(unpinned.AllVaults);
+        Assert.Equal([chosen], unpinned.VaultPaths);
+        Assert.Empty(nothing.VaultPaths);
+        Assert.True(McpVaultReach.Of(["mcp", "--all-vaults", "--client-label", "cursor"], chosen).AllVaults);
+    }
+
     private static string Owner(string home, string vault) =>
         ApproverEndpoint.Resolve(null, null, VaultIdentity.Of(KeypasteHome.Resolve(home), vault))!;
 

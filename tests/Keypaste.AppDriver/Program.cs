@@ -1528,6 +1528,9 @@ internal sealed class Driver(string home)
             return refused;
         }
 
+        // The app's OpenVaults lists each vault it unlocks in the local account, which a tool connected to All vaults reaches.
+        Keypaste.Core.Settings.LocalAccount.Hold(session.Home, vault);
+
         Console.Out.WriteLine(Report(authority) is AuthorityStatus.Serving serving
             ? $"holding session {serving.Session} as process {serving.Owner.ProcessId} on {serving.Endpoint}"
             : $"holding session {session.SessionId} as process {Environment.ProcessId}, not served");

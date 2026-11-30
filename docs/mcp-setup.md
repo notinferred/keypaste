@@ -41,7 +41,7 @@ Running it again is safe and updates a moved vault path. It exits 0 when any too
 
 ## Connect from the desktop app
 
-In Agents, the + opens the Connect sheet. It offers the tools found on this computer, once a terminal runs keypaste a setup prompt to paste into an AI tool, and under Set it up by hand the server entry to add yourself. The prompt has the tool preview its own `keypaste setup --client <id> --dry-run`, which changes nothing, and leaves running `keypaste setup --client <id>` to you. Connect… leads with Add it for me and shows what it changes, and nothing is written until you press it; the tool's own entry is under Set it up by hand. A connected tool reaches only the vaults chosen when it was connected, and has Repair… and Disconnect…. [The desktop guide](desktop.md) covers the screen.
+In Agents, the + opens the Connect sheet. It offers the tools found on this computer, once a terminal runs keypaste a setup prompt to paste into an AI tool, and under Set it up by hand the server entry to add yourself. The prompt has the tool preview its own `keypaste setup --client <id> --dry-run`, which changes nothing, and leaves running `keypaste setup --client <id>` to you. Connect… leads with Add it for me and shows what it changes, and nothing is written until you press it; the tool's own entry is under Set it up by hand. With more than one vault, Connect asks which vaults the tool can reach: All vaults, the default, which includes vaults you add later, or Only these, with the vaults to tick. A connected tool's Rules show its Vaults, and their Change… saves another choice into the tool's configuration, keeping the same backup, with no need to connect it again. A tool connected before All vaults keeps the vaults it pins until you save. A connected tool has Repair… and Disconnect…. [The desktop guide](desktop.md) covers the screen.
 
 ## Each tool
 
@@ -106,9 +106,12 @@ Restart Claude Desktop. It does not see your shell's variables, so with `KEYPAST
 
 ## Which vault the bridge reaches
 
+- With `--all-vaults`, as Connect registers by default, every vault of this computer's local account, the vaults the app lists under On this Mac or On this PC, read from `app.toml` each time the bridge starts. A vault added to the account is reached from the tool's next start, and one closed in the app is not. Nothing outside that list is reached, `KEYPASTE_VAULT` and the chosen vault included, and `--all-vaults` refuses a `--vault` or `--approver` beside it ([THREATS](../THREATS.md) T-63).
 - The vault named by `--vault` or `KEYPASTE_VAULT`, or each vault when `--vault` is given several times.
-- Otherwise, the vault chosen in the app's Settings or with `keypaste use <path>`. A running bridge keeps its vault until its tool restarts it.
+- Otherwise, the vault chosen in the app's Settings or with `keypaste use <path>`. A running bridge keeps its vaults until its tool restarts it.
 - With none, the bridge is refused.
+
+`--all-vaults` finds the account and each vault's approver under keypaste's usual home, `~/.keypaste`. A tool may start the bridge without `KEYPASTE_HOME` or `KEYPASTE_APPROVER`, so with either set in the app, Connect offers Only these alone and says why.
 
 A key file goes to the approver (`--keyfile <path>` or `KEYPASTE_KEYFILE`), never to the bridge.
 
@@ -145,7 +148,7 @@ With no `--expose`, the bridge sees only `tag:env:*`: the variables of items tag
 | `request_item_change` | Asks to move an item to Trash, mark it expired or delete one it created; tags `needs-update` without asking ([Approvals](approvals.md#item-changes), T-57). |
 | `run` | Runs a command with secrets, with `--allow-run` ([below](#running-a-command-with-secrets---allow-run)). |
 
-With several `--vault`s, results name each item's vault, and a request takes `vault` when a name is in more than one.
+With several vaults, through `--vault`s or `--all-vaults`, results name each item's vault, and a request takes `vault` when a name is in more than one.
 
 Item names are data: anyone who can edit the vault can use them for prompt injection ([THREATS](../THREATS.md) T-1).
 

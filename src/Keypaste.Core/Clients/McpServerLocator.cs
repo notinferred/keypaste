@@ -219,6 +219,29 @@ public static class McpServerLocator
         return true;
     }
 
+    /// <summary>What a registration reaching every vault of the local account pins: <c>--all-vaults</c>, which the bridge resolves at each start.</summary>
+    /// <param name="machine">The machine, whose home names the default <c>.keypaste</c>.</param>
+    /// <param name="home"><c>KEYPASTE_HOME</c>, or the app's home; null or empty when unset.</param>
+    /// <param name="approverOverride"><c>KEYPASTE_APPROVER</c>; null or empty when unset.</param>
+    /// <param name="pins">The flags, when every vault can be reached.</param>
+    /// <returns>
+    /// False under a home other than the default, whose account and pipes a tool may start the bridge without, and with a pipe set,
+    /// which is one vault's owner.
+    /// </returns>
+    public static bool TryPinAllVaults(
+        McpClientMachine machine,
+        string? home,
+        string? approverOverride,
+        [NotNullWhen(true)] out McpServerPins? pins)
+    {
+        ArgumentNullException.ThrowIfNull(machine);
+
+        pins = approverOverride is not { Length: > 0 } && (home is not { Length: > 0 } || IsDefaultHome(machine, home))
+            ? McpServerPins.EveryVault
+            : null;
+        return pins is not null;
+    }
+
     internal static bool TryForSetup(
         string? processPath,
         McpAppImage? appImage,

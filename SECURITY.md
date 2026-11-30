@@ -134,7 +134,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - The local pipe admits only the current user (v0.3.0) [T-10].
 - Each vault has one approver; CLI edits go to it and wait for you (unreleased) [T-29] [T-43].
 - Agent settings hold only while sealed, each vault's apart under its own key; otherwise every value is asked (unreleased) [T-15].
-- A tool Connect sets up reaches only the vaults it was connected to, through one bridge that asks each vault's own approver (unreleased) [T-4].
+- A tool Connect sets up reaches the vaults chosen for it: All vaults, the local account's as the bridge reads them at each start, by default, or only those ticked, through one bridge that asks each vault's own approver (unreleased) [T-4] [T-63].
 - The app's prompt says Verified only when the system shows keypaste's own program on the pipe, started by the AI tool its label names, and Not verified otherwise. It decides nothing (unreleased) [T-3].
 
 **Limits**
@@ -288,3 +288,4 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 [T-58]: THREATS.md#t-58--a-page-that-is-not-the-items-site
 [T-59]: THREATS.md#t-59--keypaste-believes-the-extension-about-which-page-asks-and-whether-the-person-picked
 [T-60]: THREATS.md#t-60--the-extension-someone-elses-code-receives-passwords
+[T-63]: THREATS.md#t-63--all-vaults-reaches-vaults-added-later

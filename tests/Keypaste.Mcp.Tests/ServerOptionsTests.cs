@@ -128,6 +128,85 @@ public sealed class ServerOptionsTests
         Assert.StartsWith("--approver:", fromEnvironment, StringComparison.Ordinal);
     }
 
+    private static bool ParseAll(IReadOnlyList<string> account, out ServerOptions? options, out string error, string? vaultFromEnvironment = null, string? chosenVault = null, string? approverFromEnvironment = null, params string[] argv) =>
+        ServerOptions.TryParse(argv, vaultFromEnvironment, null, approverFromEnvironment, chosenVault, () => account, out options, out error);
+
+    /// <summary>--all-vaults asks each vault the local account holds, each through its own owner's pipe, read when the bridge starts.</summary>
+    [Fact]
+    public void AllVaults_AsksEachVaultOfTheLocalAccount_ThroughItsOwnPipe()
+    {
+        string[] account = [Path.GetFullPath("Personal.kdbx"), Path.GetFullPath("work/Acme.kdbx"), Path.GetFullPath("Personal.kdbx")];
+
+        Assert.True(ParseAll(account, out var options, out var error, argv: ["--all-vaults"]), error);
+
+        Assert.Equal(account[..2], options!.Vaults.Select(vault => vault.Path));
+        Assert.Equal(["Personal", "Acme"], options.Vaults.Select(vault => vault.Name));
+        Assert.Equal(2, options.Vaults.Select(vault => vault.PipeName).Distinct().Count());
+    }
+
+    /// <summary>T-63: a vault added to the account is asked from the bridge's next start, and one removed is not, with no change to the tool's configuration.</summary>
+    [Fact]
+    public void AllVaults_FollowsTheAccount_FromEachStart()
+    {
+        var personal = Path.GetFullPath("Personal.kdbx");
+        var acme = Path.GetFullPath("Acme.kdbx");
+        List<string> account = [personal];
+
+        Assert.True(ParseAll(account, out var first, out _, argv: ["--all-vaults"]));
+        account.Add(acme);
+        Assert.True(ParseAll(account, out var added, out _, argv: ["--all-vaults"]));
+        account.Remove(personal);
+        Assert.True(ParseAll(account, out var removed, out _, argv: ["--all-vaults"]));
+
+        Assert.Equal([personal], first!.Vaults.Select(vault => vault.Path));
+        Assert.Equal([personal, acme], added!.Vaults.Select(vault => vault.Path));
+        Assert.Equal([acme], removed!.Vaults.Select(vault => vault.Path));
+    }
+
+    /// <summary>T-63: neither KEYPASTE_VAULT nor the chosen vault widens --all-vaults past the account's list, and an empty account reaches nothing.</summary>
+    [Fact]
+    public void AllVaults_NeverReachesAVaultOutsideTheAccount()
+    {
+        var held = Path.GetFullPath("held.kdbx");
+
+        Assert.True(ParseAll([held], out var options, out _, vaultFromEnvironment: "env.kdbx", chosenVault: "chosen.kdbx", argv: ["--all-vaults"]));
+        Assert.True(ParseAll([], out var empty, out _, vaultFromEnvironment: "env.kdbx", chosenVault: "chosen.kdbx", argv: ["--all-vaults"]));
+
+        Assert.Equal([held], options!.Vaults.Select(vault => vault.Path));
+        Assert.Empty(empty!.Vaults);
+    }
+
+    /// <summary>The account is read only for --all-vaults, so a registration pinning its vaults reaches those alone, as before.</summary>
+    [Fact]
+    public void WithoutAllVaults_TheAccountIsNotRead_AndTheVaultsNamedAreAsked()
+    {
+        var read = false;
+
+        Assert.True(ServerOptions.TryParse(["--vault", "a.kdbx"], null, null, null, null, () =>
+        {
+            read = true;
+            return [Path.GetFullPath("b.kdbx")];
+        }, out var options, out _));
+
+        Assert.False(read);
+        Assert.Equal([Path.GetFullPath("a.kdbx")], options!.Vaults.Select(vault => vault.Path));
+    }
+
+    /// <summary>--all-vaults with a --vault, or with a pipe from the flag or the environment, is refused at startup rather than reaching some of them.</summary>
+    [Fact]
+    public void AllVaults_WithAVaultOrAPinnedPipe_IsRefusedAtStartup()
+    {
+        string[] account = [Path.GetFullPath("a.kdbx")];
+
+        Assert.False(ParseAll(account, out _, out var named, argv: ["--all-vaults", "--vault", "a.kdbx"]));
+        Assert.False(ParseAll(account, out _, out var flagged, argv: ["--all-vaults", "--approver", "pinned"]));
+        Assert.False(ParseAll(account, out _, out var fromEnvironment, approverFromEnvironment: "pinned", argv: ["--all-vaults"]));
+
+        Assert.StartsWith("--all-vaults:", named, StringComparison.Ordinal);
+        Assert.StartsWith("--approver:", flagged, StringComparison.Ordinal);
+        Assert.StartsWith("--approver:", fromEnvironment, StringComparison.Ordinal);
+    }
+
     /// <summary>a bridge never looks for its approver on a locked app's pipe, however the name is cased.</summary>
     [Theory]
     [InlineData("keypaste-locked-0123")]

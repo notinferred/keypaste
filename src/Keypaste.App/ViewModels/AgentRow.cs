@@ -207,6 +207,33 @@ internal sealed partial class AgentRow : ObservableObject, IDisposable
 
     partial void OnOffersRepairChanged(bool value) => OnPropertyChanged(nameof(OffersToolActions));
 
+    /// <summary>Which vaults the connected tool reaches, as its registration says; null for a row that is no connected tool.</summary>
+    internal McpVaultReach? Reach { get; private set; }
+
+    /// <summary>Its Vaults row: All vaults, or the names of the vaults it reaches; empty where there is no row.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsReach))]
+    internal partial string ReachSummary { get; private set; } = string.Empty;
+
+    /// <summary>Whether the rules show its Vaults row, with Change…: a tool whose configuration holds keypaste's entry.</summary>
+    internal bool ShowsReach => ReachSummary.Length > 0;
+
+    /// <summary>Reads which vaults the tool reaches from its registration again.</summary>
+    /// <param name="chosenVault">The vault chosen with <c>keypaste use</c>, which a registration naming none follows; or null.</param>
+    internal void ReadReach(string? chosenVault)
+    {
+        Reach = Tool is not null && Presence?.State == McpToolState.Connected && Launch is { } launch
+            ? McpVaultReach.Of(launch.Arguments, chosenVault)
+            : null;
+        ReachSummary = Reach switch
+        {
+            null => string.Empty,
+            { AllVaults: true } => Resources.Strings.AllVaults,
+            { VaultPaths.Count: 0 } => "—",
+            var reach => string.Join(", ", reach.VaultPaths.Select(System.IO.Path.GetFileNameWithoutExtension)),
+        };
+    }
+
     /// <summary>Re-reads the open settings, after a change made elsewhere on the screen.</summary>
     internal void ReadSettings() => _settings?.Refresh();
 

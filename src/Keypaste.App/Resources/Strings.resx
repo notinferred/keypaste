@@ -545,6 +545,10 @@
   <data name="RemoveTag" xml:space="preserve"><value>Remove tag</value></data>
   <data name="ConnectLabel" xml:space="preserve"><value>Connect…</value></data>
   <data name="VaultsThisToolCanReach" xml:space="preserve"><value>Vaults this tool can reach</value></data>
+  <data name="Vaults" xml:space="preserve"><value>Vaults</value></data>
+  <data name="VaultsValueCanReach" xml:space="preserve"><value>Vaults {0} can reach</value></data>
+  <data name="OnlyThese" xml:space="preserve"><value>Only these</value></data>
+  <data name="IncludingVaultsYouAddLater" xml:space="preserve"><value>Including vaults you add later.</value></data>
   <data name="AgentsAlwaysSeeAnItemsTitleGroupTagsAndURL" xml:space="preserve"><value>Agents always see an item's title, group, tags and URL. Turning this off hides only the username, which they then ask for.</value></data>
   <data name="AgentsSeeUsernames" xml:space="preserve"><value>Agents see usernames</value></data>
   <data name="EachKindOfValueIsAskedAllowedOrBlocked" xml:space="preserve"><value>These hold for every agent on this computer. Ask puts each request to you, Allow releases without asking, and Block refuses without asking. Passkeys are always blocked.</value></data>
