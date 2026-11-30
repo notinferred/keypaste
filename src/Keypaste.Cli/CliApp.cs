@@ -175,7 +175,7 @@ internal static class CliApp
         ("SECRETS",
         [
             GetCommand.Command, ShowCommand.Command, SetCommand.Command, FieldCommand.Command, AttachmentCommand.Command,
-            RotateCommand.Command, RunCommand.Command, EnvCommand.Command,
+            RotateCommand.Command, RunCommand.Command, EnvCommand.Command, HookCommand.Command, HookCommand.Stage,
         ]),
         ("AGENTS",
         [

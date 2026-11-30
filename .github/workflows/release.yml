@@ -293,6 +293,16 @@ jobs:
         shell: bash
         run: scripts/verify-run-injection.sh
 
+      - name: Verify the shell hook loads into real interactive shells and writes nothing to disk
+        if: runner.os != 'Windows'
+        shell: bash
+        run: scripts/verify-shell-hook.sh
+
+      - name: Verify the PowerShell hook installs and loads nothing without a console
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./scripts/verify-shell-hook.ps1
+
       - name: Verify run forwards signals and exit codes
         if: runner.os != 'Windows'
         shell: bash

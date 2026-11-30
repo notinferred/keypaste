@@ -79,6 +79,9 @@ internal sealed class CliHarness : IDisposable
     /// <summary>Whether stdout is to be taken for a terminal; by default it is redirected.</summary>
     internal bool StdoutIsTerminal { get; set; }
 
+    /// <summary>Whether the verb is told stderr reaches a terminal.</summary>
+    internal bool StderrIsTerminal { get; set; }
+
     /// <summary>The readers <c>import</c> asks about a file that is not a KeePass database; by default the shipped ones.</summary>
     internal IReadOnlyList<IExportReader> ExportReaders { get; set; } = ExportImport.Readers;
 
@@ -103,6 +106,7 @@ internal sealed class CliHarness : IDisposable
         ProcessPath = ProcessPath ?? Path.Combine(Directory, McpServerLocator.ExecutableName),
         AppImage = () => AppImage,
         StdoutIsTerminal = StdoutIsTerminal,
+        StderrIsTerminal = StderrIsTerminal,
         ExportReaders = ExportReaders,
         ShareTransport = shareTransport,
         HostRegistryRoot = HostRegistryRoot,

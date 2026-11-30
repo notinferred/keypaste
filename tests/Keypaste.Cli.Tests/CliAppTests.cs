@@ -175,7 +175,7 @@ public sealed class CliAppTests
             .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0])
             .ToList();
 
-        Assert.Equal(28, verbs.Count);
+        Assert.Equal(30, verbs.Count);
 
         foreach (var verb in verbs.Where(verb => !Program.StartsBridge([verb, "--help"])))
         {
@@ -204,6 +204,8 @@ public sealed class CliAppTests
             "  rotate      replace a secret with a new generated one",
             "  run         run a command with secrets in its environment",
             "  env         import, export and diff .env stages",
+            "  hook        load a folder's secrets into your terminal",
+            "  stage       switch the stage loaded in this terminal",
             "",
             "AGENTS",
             "  setup       connect this computer's AI tools to your vault",

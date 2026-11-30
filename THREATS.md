@@ -520,7 +520,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Mitigation.** A run from a terminal or an agent is released only after the person allows it, Allow once only (T-34); no agent setting releases it. A terminal's `keypaste run` asks the app or `keypaste approve` whenever one holds the vault unlocked, so it is recorded by that holder like an agent's, where opening the vault itself left no record; `--session` asks only the holder. The prompt shows the project, variables, items, command and directory, never a value. The desktop app starts no run of its own. Every run is recorded before its set is released (T-6), and the values go only to the child's environment.
 
-**Limit.** The command and directory are the runner's claim, so allow only a run you started. The child keeps its values after a lock. A `keypaste run` with nothing holding the vault unlocked, with its standard input piped, or with `--no-session`, opens the vault itself with the master password and is not audited; piped, it reads the password from that input, so the line is never left for the child.
+**Limit.** The command and directory are the runner's claim, so allow only a run you started. A terminal's shell hook asks for a whole set too, under its own per-terminal allow (T-65). The child keeps its values after a lock. A `keypaste run` with nothing holding the vault unlocked, with its standard input piped, or with `--no-session`, opens the vault itself with the master password and is not audited; piped, it reads the password from that input, so the line is never left for the child.
 
 **Status.** Unreleased; `v0.3.0` has only the standalone `keypaste run`.
 
@@ -528,7 +528,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** Whoever controls a cloned repository's `.env.keypaste` chooses what a run injects, including literals such as `HTTPS_PROXY` or `NODE_OPTIONS` that send secrets elsewhere.
 
-**Mitigation.** `run` uses `./.env.keypaste` on its own only when `projects.json` maps the directory to the one project it names; anything else needs `--env-file`. It lists every literal before opening the vault.
+**Mitigation.** `run` uses `./.env.keypaste` on its own only when `projects.json` maps the directory to the one project it names; anything else needs `--env-file`. It lists every literal before opening the vault. The shell hook reads no file in the folder: it loads only the stage `projects.json` maps the folder to, and refuses `NODE_OPTIONS` and the other names that change how the shell runs (T-65).
 
 **Limit.** A file the person names can still add literals, which the person must read.
 
@@ -558,7 +558,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** A same-user process repeats a command a person once allowed, to have an env set released again.
 
-**Mitigation.** Every `keypaste run` that asks the vault's holder without the app's launch pass is a new request offered only Deny and Allow once, and no rule or remembered answer releases it. Run again repeats a run only at the person's own press in the app's menu (T-30).
+**Mitigation.** Every `keypaste run` that asks the vault's holder without the app's launch pass is a new request offered only Deny and Allow once, and no rule or remembered answer releases it. Run again repeats a run only at the person's own press in the app's menu (T-30). The shell hook's Allow in this terminal is the one remembered answer, and it releases only to the shell it was given, until the lock (T-65).
 
 **Limit.** What a run says it will start is its claim (T-30).
 
@@ -576,11 +576,13 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 ### T-65 — A terminal allowed to load a stage keeps loading it
 
-**Threat.** A program running in, or after, a terminal the person allowed has the stage's values loaded into its environment without being asked: an agent CLI started from that shell, a process that reuses the shell's process id, an agent that runs `keypaste` from its own shell, or one typing into an editor's terminal.
+**Threat.** A program running in, or after, a terminal the person allowed has the stage's values loaded into its environment without being asked: an agent CLI started from that shell, a process that reuses the shell's process id, an agent that runs `keypaste` from its own shell, or one typing into an editor's terminal. A value or name chosen by whoever writes the vault makes the shell run code, or a shell writes a value somewhere it stays.
 
 **Mitigation.** A shell load is asked the first time in each shell, Deny or Allow in this terminal, naming the project, stage, variable names, folder, the shell and the app it runs in. The allow is held only in the approver's memory, for that shell's process id, start time and, on Linux and macOS, terminal as the system reads them, and only until the vault locks; a reused id has another start time and is asked again. The asking `keypaste` must be the shell's child, or reached only through subshells of the same shell program, so Node, an agent's CLI or any other program in between is refused unasked, and on Linux and macOS a shell with no terminal is refused. A reload under the allow is released only for the same names, items and protection the person saw. A protected stage never loads into a shell. In VS Code's and Cursor's terminals Return does not allow. A refusal, or a question nobody answered, holds that shell back for a minute (T-11), and another shell is asked on its own. Every load, each reload included, is recorded before it is released, as `prompt` or `shell-grant` (T-6, T-16), and asking whether an allow still stands releases and records nothing.
 
-**Limit.** Whatever the shell starts inherits the loaded values, an agent CLI included unless the hook strips them first, which is best effort. The folder is the hook's claim. A same-user process can read the shell's environment, type into the terminal, or start a real interactive shell under a program it controls (assumption 1). Which app a shell runs in is read from its parent processes, so Deny is the default only where that names VS Code or Cursor. Windows reads no terminal, so there the binding is the process id and start time alone. Values already loaded stay in the shell after a lock until its next prompt.
+On the terminal's side, `keypaste hook export` never opens the vault, answers only with a terminal on its standard input and standard error, and loads nothing where `CLAUDECODE` or `CODEX_SANDBOX` says an agent runs the shell. The folder is the mapping `projects.json` holds, never a file in it (T-31). The hook runs only from the prompt of an interactive shell, so `-c` shells and scripts never load. Each value is quoted for its shell (single quotes for zsh and bash, fish's own, JSON for PowerShell, which sets each value with `[Environment]::SetEnvironmentVariable` and runs none of it), a value holding NUL is refused, and a name that changes how the shell runs or finds programs, such as `PATH`, a prompt, `IFS` or a loader variable, is never loaded and is named on the terminal. Nothing is written to disk: no here-document, tracing off while the hook runs, nothing in history, and the shell's state between prompts holds names only. Deny or Ctrl+C holds for that terminal until it leaves the folder; leaving or a lock unloads at the next prompt and puts back each earlier value. Just before `claude`, `codex`, `cursor-agent` or `aider` starts, zsh, bash and fish stop exporting the loaded names, and export them again at the next prompt.
+
+**Limit.** Whatever the shell starts inherits the loaded values, and keeps them after a lock. Stripping them from agent CLIs reads the command as typed, so a tool started through a script, `npx`, another name or another program still inherits them, and PowerShell never strips. A shell started inside a loaded one inherits the values and never unloads them. The folder is the hook's claim. A same-user process can read the shell's environment, type into the terminal, or start a real interactive shell under a program it controls (assumption 1); the agent markers are advisory, since an agent can unset them. Which app a shell runs in is read from its parent processes, so Deny is the default only where that names VS Code or Cursor. Windows reads no terminal, so there the binding is the process id and start time alone. Values already loaded stay in the shell after a lock until its next prompt.
 
 **Status.** Unreleased.
 

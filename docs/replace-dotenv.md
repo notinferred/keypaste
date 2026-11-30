@@ -181,7 +181,7 @@ Ordinary entries: `env/dev/.env`, tagged `env:dev`, with a protected field per v
 
 ### Can I keep using `direnv`?
 
-Use `keypaste run` inside the command `direnv` starts. Values exported into an interactive shell reach every process it starts.
+You don't need it. keypaste's [shell hook](cli/hook.md) loads a mapped folder's variables into your terminal when you enter the folder, after you allow that terminal once, and unloads them when you leave or keypaste locks. Like direnv's, the values reach every process the terminal starts; for one command, use `keypaste run`.
 
 ### Why did my value change when I imported it?
 

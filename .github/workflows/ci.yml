@@ -186,6 +186,11 @@ jobs:
         shell: powershell
         run: ./scripts/verify.ps1 --list
 
+      - name: Verify the PowerShell hook installs and loads nothing without a console
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./scripts/verify-shell-hook.ps1
+
   # Hosted macOS runners are scarce and a job left queued is cancelled, so each workflow keeps its macOS work in one job.
   macos:
     name: backend, integration and compat (macos-15)
@@ -257,7 +262,7 @@ jobs:
           key: nuget-${{ runner.os }}-${{ github.workflow }}-${{ github.job }}-${{ hashFiles('**/packages.lock.json') }}
 
       - name: Install the native toolchain
-        run: bash scripts/apt-install.sh --no-install-recommends clang zlib1g-dev
+        run: bash scripts/apt-install.sh --no-install-recommends clang zlib1g-dev zsh
 
       # As release.yml builds it; Linux carries none and finds the system's.
       - name: Build the libargon2 the CLI carries
@@ -303,6 +308,10 @@ jobs:
       - name: Verify run injects a variable and writes nothing to disk
         shell: bash
         run: scripts/verify-run-injection.sh
+
+      - name: Verify the shell hook loads into real interactive shells and writes nothing to disk
+        shell: bash
+        run: scripts/verify-shell-hook.sh
 
       - name: Verify run forwards signals and exit codes
         shell: bash

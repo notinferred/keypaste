@@ -40,7 +40,7 @@ namespace Keypaste.AppDriver;
 /// <c>SessionLifecycleTests</c> can relaunch after a crash. With <c>--held-prompt</c> a request
 /// that needs a person is put in front of one who never answers, printing <c>asking</c> and then
 /// <c>withdrawn</c>, so <c>LockBoundaryTests</c> can lock the app with a real request
-/// waiting at its session. With <c>--approving-prompt</c> a person approves every request,
+/// waiting at its session. With <c>--approving-prompt</c> a person approves every request, a shell hook's load included,
 /// printing <c>asking</c> and <c>approved</c>, and the lines <c>edit</c> and <c>delete</c>
 /// act on the held vault through the entries screen, so
 /// <c>CurrentStateTests</c> can change it between two real requests. With
@@ -1432,6 +1432,13 @@ internal sealed class Driver(string home)
         public ValueTask<ApprovalAnswer> AskAsync(TerminalEditPrompt prompt, CancellationToken cancellationToken)
         {
             Console.Out.WriteLine($"edit-asking command={prompt.Command} item={prompt.Item}");
+            Console.Out.WriteLine("approved");
+            return ValueTask.FromResult(ApprovalAnswer.ApprovedOnce);
+        }
+
+        public ValueTask<ApprovalAnswer> AskAsync(ShellLoadPrompt prompt, CancellationToken cancellationToken)
+        {
+            Console.Out.WriteLine($"shell-asking project={prompt.Project} stage={prompt.Stage} shell={prompt.Shell}");
             Console.Out.WriteLine("approved");
             return ValueTask.FromResult(ApprovalAnswer.ApprovedOnce);
         }

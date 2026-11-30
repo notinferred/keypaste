@@ -120,6 +120,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - A linked set of up to four fields is allowed together, asked every time, and logged one line per field (unreleased) [T-56].
 - `keypaste run` from a terminal, while the app or `keypaste approve` holds the vault unlocked, and the `run` tool get a whole env set for a child process, asked every time and logged by that holder. With nothing holding the vault, with its standard input piped, or with `--no-session`, `keypaste run` opens the vault itself with the master password, unlogged as in v0.3.0, so a password piped to it is read and never left for the child (unreleased) [T-30] [T-35].
 - Copy as .env in the app puts a stage's values on the clipboard, all or none, through the countdown that clears it and with the secret markers; a protected stage asks first (unreleased) [T-19] [T-66].
+- The shell hook loads a mapped folder's stage into an interactive terminal only through the app or `keypaste approve`, after you allow that terminal, and reloads it there unasked only until the vault locks. A protected stage never loads, a terminal an AI agent's markers name gets nothing, and every load is logged before it is released (unreleased) [T-65].
 - A scoped token releases its sets to `keypaste run --token` with no prompt, except protected sets (unreleased) [T-32].
 - Agents see an item's title, group, tags and website unasked, and its username unless Settings hides it (unreleased) [T-4].
 - An agent sees only what its bridge's `--expose` reaches (v0.3.0) [T-4].
@@ -212,10 +213,12 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 ### Plaintext and file limits
 
 - `keypaste run` passes values only in the child's environment and writes no environment file, which `verify-run-injection.sh` checks (v0.3.0) [T-30].
+- The shell hook passes values only to the shell's memory: no file, no here-document, tracing off while it runs and nothing in history, which `verify-shell-hook.sh` checks in real zsh and bash. PowerShell sets each value from JSON data and runs none of it. It never loads a name that changes how the shell runs, such as `PATH`, `PROMPT_COMMAND` or `LD_PRELOAD` (unreleased) [T-65].
 
 **Limits**
 
 - The child keeps those values after a lock, and process inspection and logs can expose them.
+- A terminal the hook loaded keeps the values until its next prompt after a lock, and everything it starts inherits them and keeps them; stripping them from AI agents' tools is best effort (unreleased) [T-65].
 - `env set project KEY=value` puts the value in shell history; the command warns (v0.3.0).
 - A variable's earlier values, up to ten, stay in the vault's encrypted history.
 - `env export --dotenv` writes plaintext, owner-only except on Windows, where the file inherits directory permissions (v0.3.0).

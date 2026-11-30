@@ -43,6 +43,7 @@ Both solutions write into `artifacts/`.
 | `keypaste mcp`, the bridge | The AI tool | Never opens one ([law 11](../SECURITY.md#security-laws)) | `Mcp/BridgeEntry.cs` |
 | Browser relay | The browser, for keypaste's extension | Never opens one | `Browser/BrowserEntry.cs` |
 | `keypaste run` | The person | Opens, reads and closes it, or asks the approver | `Cli/Commands/RunCommand.cs`, `Core/Launch/EnvLaunch.cs` |
+| `keypaste hook export` | An interactive shell's prompt, through the hook `keypaste hook init` prints | Never opens one; asks the approver, or loads nothing | `Cli/Commands/HookCommand.cs`, `Core/Shell/` |
 | Other verbs | The person | Saving verbs take the vault's claim | `Cli/CliApp.cs` |
 
 ### Ownership
@@ -111,6 +112,10 @@ The app's Run on macOS carries a launch pass in `KEYPASTE_LAUNCH`, which the own
 
 A shell hook's load (`Core/Ipc/ShellMessages.cs`, `ApproverProtocol.Shell.cs`) is answered by `Ownership/SessionAuthority.Shell.cs`: `Ownership/ShellBinding.cs` finds the interactive shell above the connection through `PeerLineage`'s chain, `Ownership/ShellGrants.cs` holds each shell's Allow in this terminal until the lock, in memory only, and `Approval/ShellLoadPrompt.cs` is what the person is asked.
 
+### The shell hook
+
+`keypaste hook init <shell>` prints `Core/Shell/ShellScripts.cs`'s script for that shell, naming this `keypaste` by its absolute path. At each prompt the script runs `keypaste hook export` (`Cli/Commands/HookCommand.cs`), which finds the directory's mapping in `projects.json`, attaches to the approver as `keypaste lock` does (`Cli/SessionPipe.cs`), and asks whether the shell's allow still stands or for the stage. `Core/Shell/ShellExport.cs` prints what the shell applies, and `HookState.cs` the names-only state the shell keeps between prompts. It never opens the vault.
+
 ### Other verbs
 
 - `keypaste lock` and `keypaste doctor` attach to the owner as the bridge does. `doctor` (`Core/Health/`) opens no vault and writes nothing.
@@ -173,6 +178,7 @@ Paths are in `src/Keypaste.Core/`.
 | The terms of use for keypaste's online services and their one agreement in `app.toml`, which the app and the CLI both ask for | `Terms/` |
 | Import | `Import/`, `Internal/KeePassInterop.Import.cs` |
 | Starting a program with an env set | `Launch/` |
+| The shell hook: each shell's script and install line, quoting a value for each shell, refused names, and the names-only state a shell keeps | `Shell/ShellScripts.cs`, `Shell/ShellExport.cs`, `Shell/HookState.cs` |
 | A project's folder and stage (`projects.json`), its `.env` against the stage (`FolderEnvScan.cs`), Move into keypaste (`FolderAdoption.cs`), `.gitignore` (`GitIgnore.cs`) | `Projects/` |
 | Password and passphrase generation | `PasswordGenerator.cs`, `PassphraseRecipe.cs`, `WordList.cs` |
 | Secret input and display | `SecretBuffer.cs`, `SecretInput.cs`, `DisplayTextSanitizer.cs`, `EntryNameSanitizer.cs`, `Clipboard/` |
@@ -218,7 +224,7 @@ Paths are in `src/Keypaste.Core/`.
 | Local verification | `scripts/verify.sh` or `verify.ps1` ([CONTRIBUTING](../CONTRIBUTING.md#verification)) |
 | KeePassXC compatibility | `Keypaste.Core.Tests.KeePassXC`, `scripts/verify-keepassxc-*.sh` |
 | Across process boundaries | `Keypaste.Processes.Tests` |
-| Shipped processes end to end | `verify-mcp-stdio.sh`, `verify-approval-e2e.sh`, `verify-policy-e2e.sh`, `verify-log-chain.sh`, `verify-run-injection.sh`, `verify-run-signals.sh` |
+| Shipped processes end to end | `verify-mcp-stdio.sh`, `verify-approval-e2e.sh`, `verify-policy-e2e.sh`, `verify-log-chain.sh`, `verify-run-injection.sh`, `verify-run-signals.sh`, `verify-shell-hook.sh` and `.ps1` |
 | Real AI tools | `verify-real-tools.sh`, ci's `tools` jobs only |
 | Published transcripts | `verify-demo.sh` |
 | Extension and browser fill | `verify-extension-load.sh`, `verify-browser-fill.sh` |

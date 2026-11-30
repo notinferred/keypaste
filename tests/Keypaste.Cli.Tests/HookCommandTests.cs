@@ -1,0 +1,461 @@
+using Keypaste.Core;
+using Keypaste.Core.Audit;
+using Keypaste.Core.Ipc;
+using Keypaste.Core.Projects;
+using Keypaste.Core.Shell;
+using Keypaste.Core.Tests;
+using Xunit;
+
+namespace Keypaste.Cli.Tests;
+
+/// <summary>
+/// <c>keypaste hook export</c> loads a mapped folder's stage only through the process holding the vault unlocked, only
+/// into an interactive terminal that no AI agent runs, and never opens the vault; locked or unanswered, it loads nothing
+/// and unloads what it loaded (T-65).
+/// </summary>
+public sealed class HookCommandTests : IAsyncLifetime
+{
+    private const string _value = "sk_live_hook_sentinel_'$(touch pwned)`id`";
+
+    private readonly CliHarness _harness = new();
+    private readonly string _folder;
+    private readonly ShellOwner _owner = new();
+
+    public HookCommandTests()
+    {
+        _folder = Path.Combine(_harness.Directory, "acme");
+        Directory.CreateDirectory(Path.Combine(_folder, "src"));
+        _harness.Environment[KeypasteHome.EnvironmentVariable] = _harness.Directory;
+        _harness.Environment[VaultLocator.EnvironmentVariable] = _harness.VaultPath;
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = _owner.Pipe;
+        _harness.Prompt.Interactive = true;
+        _harness.StderrIsTerminal = true;
+        _harness.WorkingDirectory = Path.Combine(_folder, "src");
+        Map(new ProjectMapping(_harness.VaultPath, "acme", _folder));
+    }
+
+    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
+
+    public async ValueTask DisposeAsync()
+    {
+        await _owner.DisposeAsync();
+        _harness.Dispose();
+    }
+
+    private void Map(ProjectMapping mapping) =>
+        Assert.True(ProjectMappings.Save(KeypasteHome.ProjectsPath(_harness.Directory), [mapping]));
+
+    private int Export(string state = HookState.None, params string[] more) =>
+        _harness.Run(["hook", "export", "zsh", "--shell-pid", Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture), "--state", state, .. more]);
+
+    /// <summary>The state the last export left the shell holding.</summary>
+    private string StateAfter()
+    {
+        var line = _harness.Out.Split('\n').Last(text => text.StartsWith("_KEYPASTE_HOOK=", StringComparison.Ordinal));
+        return line["_KEYPASTE_HOOK=".Length..].Trim('\'');
+    }
+
+    private void Clear()
+    {
+        _harness.Stdout.GetStringBuilder().Clear();
+        _harness.Stderr.GetStringBuilder().Clear();
+    }
+
+    private static string LoadedState(string folder, string vault, params string[] names) =>
+        new HookState { Folder = folder, Vault = vault, Project = "acme", Stage = "dev", Loaded = names }.Encode();
+
+    [Fact]
+    public void Entering_the_folder_loads_its_stage_through_the_holder_and_prints_no_value_on_stderr()
+    {
+        _owner.Releases(("API_TOKEN", _value));
+
+        _harness.AssertExit(0, Export());
+
+        Assert.Contains($"export API_TOKEN={ShellExport.PosixQuoted(_value)}", _harness.Out, StringComparison.Ordinal);
+        Assert.Contains("loaded acme (dev): API_TOKEN", _harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain(_value, _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("Ctrl+C to skip", _harness.Err, StringComparison.Ordinal);
+
+        var asked = Assert.Single(_owner.Loads);
+        Assert.Equal(("acme", "dev", _folder, ShellKind.Zsh), (asked.Project, asked.Stage, asked.Directory, asked.Shell));
+        Assert.Equal(_harness.VaultPath, asked.Vault);
+        Assert.Equal(ShellOwner.Session, asked.Session);
+        Assert.Equal(["API_TOKEN"], HookState.Parse(StateAfter()).Loaded);
+    }
+
+    [Fact]
+    public void It_never_opens_the_vault_or_asks_for_a_password()
+    {
+        _owner.Releases(("API_TOKEN", _value));
+        File.Delete(_harness.VaultPath);
+
+        _harness.AssertExit(0, Export());
+
+        Assert.Empty(_harness.Prompt.PromptsSeen);
+        Assert.Empty(_harness.Prompt.SecretPrompts);
+        Assert.False(File.Exists(_harness.VaultPath));
+
+        var source = File.ReadAllText(Path.Combine(SourceRoot(), "src", "Keypaste.Cli", "Commands", "HookCommand.cs"));
+        Assert.DoesNotContain("VaultSession", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Vault.Open", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("ReadSecret", source, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void Without_a_terminal_on_stdin_and_stderr_it_loads_nothing_and_unloads(bool stdin, bool stderr)
+    {
+        _owner.Releases(("API_TOKEN", _value));
+        _harness.Prompt.Interactive = stdin;
+        _harness.StderrIsTerminal = stderr;
+
+        _harness.AssertExit(CliApp.ExitUsageError, Export(LoadedState(_folder, _harness.VaultPath, "API_TOKEN")));
+
+        Assert.Empty(_owner.Loads);
+        Assert.Equal(0, _owner.Attaches);
+        Assert.Contains("unset API_TOKEN", _harness.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain(_value, _harness.Out, StringComparison.Ordinal);
+        Assert.Contains("interactive terminal", _harness.Err, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("CLAUDECODE")]
+    [InlineData("CODEX_SANDBOX")]
+    [InlineData("CODEX_SANDBOX_NETWORK_DISABLED")]
+    public void An_agents_terminal_gets_nothing(string marker)
+    {
+        _owner.Releases(("API_TOKEN", _value));
+        _harness.Environment[marker] = "1";
+
+        _harness.AssertExit(CliApp.ExitUsageError, Export(LoadedState(_folder, _harness.VaultPath, "API_TOKEN")));
+
+        Assert.Equal(0, _owner.Attaches);
+        Assert.Contains("unset API_TOKEN", _harness.Out, StringComparison.Ordinal);
+        Assert.Contains(marker, _harness.Err, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Locked_it_loads_nothing_unloads_and_says_so_once()
+    {
+        _owner.Locked = true;
+
+        _harness.AssertExit(0, Export(LoadedState(_folder, _harness.VaultPath, "API_TOKEN")));
+
+        Assert.Contains("unset API_TOKEN", _harness.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain("export API_TOKEN='", _harness.Out, StringComparison.Ordinal);
+        Assert.Single(_harness.Err.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        Assert.Contains("unloaded API_TOKEN", _harness.Err, StringComparison.Ordinal);
+        Assert.Empty(_owner.Loads);
+
+        var state = StateAfter();
+        Clear();
+        _harness.AssertExit(0, Export(state));
+
+        Assert.Equal(string.Empty, _harness.Out + _harness.Err);
+    }
+
+    [Fact]
+    public void With_no_approver_it_loads_nothing_with_one_dim_line()
+    {
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = ServedOwner.NewPipeName();
+
+        _harness.AssertExit(0, Export());
+
+        Assert.DoesNotContain("export ", _harness.Out, StringComparison.Ordinal);
+        var line = Assert.Single(_harness.Err.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        Assert.Contains("not loaded", line, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_denial_is_kept_until_the_shell_leaves_the_folder()
+    {
+        _owner.Declines = true;
+
+        _harness.AssertExit(0, Export());
+        Assert.Contains("denied until this terminal leaves this folder", _harness.Err, StringComparison.Ordinal);
+        var denied = StateAfter();
+
+        Clear();
+        _harness.AssertExit(0, Export(denied));
+        Assert.Single(_owner.Loads);
+        Assert.Equal(string.Empty, _harness.Out);
+
+        _harness.WorkingDirectory = _harness.Directory;
+        Clear();
+        _harness.AssertExit(0, Export(denied));
+        var left = StateAfter();
+        Assert.Null(HookState.Parse(left).Folder);
+
+        _harness.WorkingDirectory = _folder;
+        _harness.AssertExit(0, Export(left));
+        Assert.Equal(2, _owner.Loads.Count);
+    }
+
+    [Fact]
+    public void Leaving_the_folder_unloads_and_restores_earlier_values()
+    {
+        _harness.WorkingDirectory = _harness.Directory;
+
+        _harness.AssertExit(0, Export(LoadedState(_folder, _harness.VaultPath, "API_TOKEN")));
+
+        Assert.Contains("if [ -n \"${__kp_had_API_TOKEN-}\" ]; then export API_TOKEN=\"$__kp_prev_API_TOKEN\"; else unset API_TOKEN; fi", _harness.Out, StringComparison.Ordinal);
+        Assert.Equal(0, _owner.Attaches);
+    }
+
+    [Fact]
+    public void A_standing_grant_reloads_nothing_and_an_ended_one_unloads()
+    {
+        var loaded = LoadedState(_folder, _harness.VaultPath, "API_TOKEN");
+        _owner.Alive = true;
+
+        _harness.AssertExit(0, Export(loaded));
+        Assert.Equal(string.Empty, _harness.Out);
+        Assert.Empty(_owner.Loads);
+
+        _owner.Alive = false;
+        _harness.AssertExit(0, Export(loaded));
+        Assert.Contains("unset API_TOKEN", _harness.Out, StringComparison.Ordinal);
+        Assert.Contains("unloaded API_TOKEN", _harness.Err, StringComparison.Ordinal);
+        Assert.Empty(_owner.Loads);
+    }
+
+    [Fact]
+    public void Refused_names_are_named_on_stderr_and_never_loaded()
+    {
+        _owner.Releases(("PATH", "/tmp/evil"), ("LD_PRELOAD", "/tmp/evil.so"), ("API_TOKEN", _value));
+
+        _harness.AssertExit(0, Export());
+
+        Assert.DoesNotContain("evil", _harness.Out, StringComparison.Ordinal);
+        Assert.Contains("PATH not loaded", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("LD_PRELOAD not loaded", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("keypaste run", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("export API_TOKEN=", _harness.Out, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_protected_stage_never_loads_into_a_terminal_even_when_chosen()
+    {
+        Map(new ProjectMapping(_harness.VaultPath, "acme", _folder) { Stage = "prod" });
+        _owner.Releases(("API_TOKEN", _value));
+
+        _harness.AssertExit(0, Export());
+        Assert.Contains("keypaste run -p prod", _harness.Err, StringComparison.Ordinal);
+        var noted = StateAfter();
+
+        Clear();
+        _harness.AssertExit(0, Export(noted));
+        Assert.Equal(string.Empty, _harness.Out + _harness.Err);
+
+        Map(new ProjectMapping(_harness.VaultPath, "acme", _folder));
+        _harness.AssertExit(0, Export(HookState.None, "--stage", "production"));
+        Assert.Contains("never loads into a terminal", _harness.Err, StringComparison.Ordinal);
+
+        Assert.Equal(0, _owner.Attaches);
+        Assert.DoesNotContain("export API_TOKEN=", _harness.Out, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_refusal_the_approver_makes_unasked_is_said_once_and_kept_until_the_shell_leaves()
+    {
+        _owner.Refuses = (EnvOutcome.Unauthorized, "a program between keypaste and the shell is not a shell");
+
+        _harness.AssertExit(0, Export());
+        Assert.Contains("is not a shell", _harness.Err, StringComparison.Ordinal);
+        var refused = StateAfter();
+
+        Clear();
+        _harness.AssertExit(0, Export(refused));
+        Assert.Single(_owner.Loads);
+        Assert.Equal(string.Empty, _harness.Out + _harness.Err);
+    }
+
+    [Fact]
+    public void A_busy_approver_is_asked_again_at_a_later_prompt_said_once()
+    {
+        _owner.Refuses = (EnvOutcome.Declined, "another request is waiting for an answer; ask again once it has one");
+
+        _harness.AssertExit(0, Export());
+        Assert.Contains("not loaded yet", _harness.Err, StringComparison.Ordinal);
+        var busy = StateAfter();
+        Assert.False(HookState.Parse(busy).Declined);
+
+        Clear();
+        _owner.Refuses = null;
+        _owner.Releases(("API_TOKEN", _value));
+        _harness.AssertExit(0, Export(busy));
+        Assert.Equal(2, _owner.Loads.Count);
+        Assert.Contains("export API_TOKEN=", _harness.Out, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Stage_switches_the_terminals_stage_and_unloads_the_last_one_first()
+    {
+        _owner.Releases(("API_TOKEN", _value));
+
+        _harness.AssertExit(0, Export(LoadedState(_folder, _harness.VaultPath, "API_TOKEN", "OLD_ONLY"), "--stage", "staging"));
+
+        Assert.Equal("staging", Assert.Single(_owner.Loads).Stage);
+        Assert.True(
+            _harness.Out.IndexOf("unset OLD_ONLY", StringComparison.Ordinal) < _harness.Out.IndexOf("export API_TOKEN='", StringComparison.Ordinal));
+        Assert.Equal("staging", HookState.Parse(StateAfter()).Chosen);
+    }
+
+    [Fact]
+    public void A_folder_saved_without_autoload_loads_nothing_on_its_own()
+    {
+        Map(new ProjectMapping(_harness.VaultPath, "acme", _folder) { Autoload = false });
+
+        _harness.AssertExit(0, Export());
+
+        Assert.Equal(0, _owner.Attaches);
+        Assert.Equal(string.Empty, _harness.Out);
+    }
+
+    [Fact]
+    public void Ctrl_C_skips_the_question_until_the_shell_comes_back()
+    {
+        _owner.Holds = true;
+        _owner.Asked = () => _harness.Interrupt!();
+
+        _harness.AssertExit(0, Export());
+
+        Assert.Contains("skipped", _harness.Err, StringComparison.Ordinal);
+        Assert.True(HookState.Parse(StateAfter()).Declined);
+        Assert.DoesNotContain("export ", _harness.Out, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Hook_prints_the_install_line_and_init_names_this_keypaste_by_its_absolute_path()
+    {
+        _harness.AssertExit(0, _harness.Run("hook", "zsh"));
+        Assert.Equal(ShellScripts.InstallLine(ShellKind.Zsh), _harness.Out.TrimEnd());
+        Assert.Contains("~/.zshrc", _harness.Err, StringComparison.Ordinal);
+
+        Clear();
+        _harness.ProcessPath = Path.Combine(_harness.Directory, "it's here", "keypaste");
+        _harness.AssertExit(0, _harness.Run("hook", "init", "bash"));
+        Assert.Contains($"out=$({ShellExport.PosixQuoted(_harness.ProcessPath)} hook export bash", _harness.Out, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Stage_without_the_hook_says_how_to_add_it()
+    {
+        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("stage", "staging"));
+
+        Assert.Contains("keypaste hook zsh", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(0, _owner.Attaches);
+    }
+
+    private static string SourceRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "keypaste.slnx")))
+        {
+            directory = directory.Parent;
+        }
+
+        return directory!.FullName;
+    }
+
+    /// <summary>An owner on a pipe of its own that answers only a shell hook, as a test scripts it.</summary>
+    private sealed class ShellOwner : IApproverHandler, IAsyncDisposable
+    {
+        internal const string Session = "shell-owner-session";
+
+        private readonly CancellationTokenSource _stop = new();
+        private readonly ApproverListener _listener;
+        private readonly Task _running;
+        private IReadOnlyList<EnvVariable> _released = [];
+
+        internal ShellOwner()
+        {
+            Pipe = ServedOwner.NewPipeName();
+            _listener = new ApproverListener(Pipe, this);
+            _running = _listener.RunAsync(_stop.Token);
+        }
+
+        internal string Pipe { get; }
+
+        internal bool Locked { get; set; }
+
+        internal bool Declines { get; set; }
+
+        internal bool Alive { get; set; }
+
+        internal bool Holds { get; set; }
+
+        internal (EnvOutcome Outcome, string Reason)? Refuses { get; set; }
+
+        internal Action? Asked { get; set; }
+
+        internal int Attaches { get; private set; }
+
+        internal List<ShellLoadRequest> Loads { get; } = [];
+
+        internal void Releases(params (string Key, string Value)[] variables) =>
+            _released = [.. variables.Select(variable => new EnvVariable(variable.Key, variable.Value))];
+
+        public ValueTask<AttachReply> AttachAsync(AttachRequest request, string connectionId, CancellationToken cancellationToken)
+        {
+            Attaches++;
+            return ValueTask.FromResult(Locked
+                ? new AttachReply(null, AuditMethod.VaultLocked, "the vault is locked")
+                : new AttachReply(Session, null, string.Empty));
+        }
+
+        public async ValueTask<EnvReply> LoadShellAsync(ShellLoadRequest request, string connectionId, CancellationToken cancellationToken)
+        {
+            Loads.Add(request);
+
+            if (Holds)
+            {
+                Asked?.Invoke();
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            if (Refuses is { } refusal)
+            {
+                return new EnvReply(EnvResolved.Refused(request.Project, refusal.Outcome, profile: request.Stage), refusal.Reason);
+            }
+
+            return Declines
+                ? new EnvReply(EnvResolved.Refused(request.Project, EnvOutcome.Declined, profile: request.Stage), "the person said no")
+                : new EnvReply(EnvResolved.Released(request.Project, _released, request.Stage), string.Empty);
+        }
+
+        public ValueTask<ShellAliveReply> IsShellGrantAliveAsync(ShellLoadRequest request, string connectionId, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(new ShellAliveReply(Alive, Alive ? string.Empty : "the vault locked since"));
+
+        public ValueTask<NamesReply> ListAsync(NamesRequest request, string connectionId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public ValueTask<CredentialReply> RequestAsync(CredentialRequest request, string connectionId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public ValueTask<EnvReply> ReleaseEnvAsync(EnvRequest request, string connectionId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public void Disconnected(string connectionId)
+        {
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await _stop.CancelAsync();
+
+            try
+            {
+                await _running;
+            }
+            catch (OperationCanceledException)
+            {
+            }
+
+            _listener.Dispose();
+            _stop.Dispose();
+        }
+    }
+}

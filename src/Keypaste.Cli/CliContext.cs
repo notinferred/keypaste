@@ -58,6 +58,9 @@ internal sealed class CliContext
     /// <summary>Whether stdout reaches a terminal rather than a pipe or a file, whether or not it is coloured.</summary>
     internal bool StdoutIsTerminal { get; init; }
 
+    /// <summary>Whether stderr reaches a terminal, which the shell hook needs to show what it waits for.</summary>
+    internal bool StderrIsTerminal { get; init; }
+
     /// <summary>What time it is, for the commands that take a relative span.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
 
@@ -124,6 +127,7 @@ internal sealed class CliContext
             ProcessRunner = processRunner,
             ConsoleStyle = new SystemConsoleStyle(environment, stdout, stderr),
             StdoutIsTerminal = !Console.IsOutputRedirected,
+            StderrIsTerminal = !Console.IsErrorRedirected,
             AppImage = McpAppImage.ForThisProcess,
         };
     }
