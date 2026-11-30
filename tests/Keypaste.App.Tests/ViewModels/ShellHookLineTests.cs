@@ -1,4 +1,5 @@
 using Keypaste.App.ViewModels;
+using Keypaste.Core.Ipc;
 using Xunit;
 
 namespace Keypaste.App.Tests.ViewModels;
@@ -17,9 +18,9 @@ public sealed class ShellHookLineTests
     [Fact]
     public void Windows_takes_PowerShell_and_an_unknown_shell_the_platforms_own()
     {
-        Assert.Equal(HookShell.PowerShell, ShellHookLine.Current("/usr/bin/bash", windows: true));
-        Assert.Equal(OperatingSystem.IsMacOS() ? HookShell.Zsh : HookShell.Bash, ShellHookLine.Current(null, windows: false));
-        Assert.Equal(OperatingSystem.IsMacOS() ? HookShell.Zsh : HookShell.Bash, ShellHookLine.Current("/bin/tcsh", windows: false));
+        Assert.Equal(ShellKind.PowerShell, ShellHookLine.Current("/usr/bin/bash", windows: true));
+        Assert.Equal(OperatingSystem.IsMacOS() ? ShellKind.Zsh : ShellKind.Bash, ShellHookLine.Current(null, windows: false));
+        Assert.Equal(OperatingSystem.IsMacOS() ? ShellKind.Zsh : ShellKind.Bash, ShellHookLine.Current("/bin/tcsh", windows: false));
     }
 
     [Theory]
@@ -29,7 +30,7 @@ public sealed class ShellHookLineTests
     [InlineData("PowerShell", "keypaste hook init pwsh | Out-String | Invoke-Expression", "$PROFILE")]
     public void Each_shell_gets_its_line_and_its_file(string name, string line, string file)
     {
-        var shell = Enum.Parse<HookShell>(name);
+        var shell = Enum.Parse<ShellKind>(name);
         Assert.Equal(line, ShellHookLine.For(shell));
         Assert.Equal(file, ShellHookLine.File(shell));
     }

@@ -17,8 +17,9 @@
 #                  agreement or crash-report answer in app.toml, and Diagnostics saying crash reports are off
 #   field          a key kept as a custom field from the item's pane                                  first-run
 #   notes-flag     a KEY=value line in notes flagged in Security's recommendations and moved to a field first-run
-#   project-run    the item tagged into a project, whose Run starts a child that receives the field   field
-#   edit-rerun     the value replaced in the item's Edit, and the next Run's child receives the new one project-run
+#   project-run    the item tagged into a project and its folder set in the app; `keypaste run` there field
+#                  asks the app, and the child it starts receives the field
+#   edit-rerun     the value replaced in the item's Edit, and the next run's child receives the new one project-run
 #   connect        Agents' Connect registers Claude Code with All vaults; that command answers        first-run
 #   approve-deny   Allow off without focus, a click only focusing it, its request allowed once, one denied connect, field
 #   restore        a revision, an item from Trash and a backup restored                               edit-rerun
@@ -58,6 +59,7 @@ readonly PROJECT='acts'
 readonly TOOL='Claude Code'
 # A prompt's title names the vault that asked.
 readonly PROMPT="keypaste: an agent is asking for a credential, in ${VAULT_NAME%.kdbx}"
+readonly RUN_PROMPT="keypaste: a run is asking for an environment, in ${VAULT_NAME%.kdbx}"
 readonly CR=$'\r'
 readonly TAB=$'\t'
 
@@ -174,14 +176,20 @@ evidence_notes_flag() {
 }
 
 evidence_project_run() {
-  local tagged got want
+  local tagged got want mapped folder platform
   tagged="$(fact_of "$1" project-run tagged_ms)"
   got="$(fact_of "$1" project-run child_field_sha256)"
   want="$(fact_of "$1" setup value1_sha256)"
+  mapped="$(fact_of "$1" project-run mapped_directory)"
+  folder="$(fact_of "$1" setup run_dir)"
+  platform="$(fact_of "$1" run platform)"
   if ! measured "$tagged"; then contradict 'adding the project tag completed and the vault file did not change'
-  elif [ -z "$got" ] || [ "$got" = unset ]; then contradict "the child the Run started ran without $FIELD: $(fact_of "$1" project-run child)"
+  elif [ -z "$mapped" ]; then contradict "the folder's Save completed and projects.json maps no folder to $PROJECT"
+  elif [ "$(path_key "$mapped" "$platform")" != "$(path_key "$folder" "$platform")" ]; then
+    contradict "projects.json maps $PROJECT to $mapped, not the run folder $folder"
+  elif [ -z "$got" ] || [ "$got" = unset ]; then contradict "the child keypaste run started in the project's folder ran without $FIELD: $(fact_of "$1" project-run child)"
   elif [ "$got" != "$want" ]; then contradict "the child received a $FIELD whose SHA-256 is $got, not the field's $want"
-  else pass "the project's Run started a child that received $FIELD with the field's value"
+  else pass "the folder set in the app mapped $PROJECT, and keypaste run there, allowed in the app, started a child that received $FIELD with the field's value"
   fi
 }
 
@@ -194,9 +202,9 @@ evidence_edit_rerun() {
   new="$(fact_of "$1" setup value2_sha256)"
   if ! measured "$replaced"; then contradict "Edit's Save completed and the vault file did not change"
   elif [ "$stored" != "$new" ]; then contradict "after Edit's Save the CLI reads a $FIELD whose SHA-256 is ${stored:-nothing}, not the new value's"
-  elif [ "$got" = "$old" ]; then contradict 'the next Run'\''s child still received the old value'
-  elif [ "$got" != "$new" ]; then contradict "the next Run's child received a $FIELD whose SHA-256 is ${got:-nothing}, not the new value's"
-  else pass "after the value was replaced in the item's Edit, the next Run's child received the new one"
+  elif [ "$got" = "$old" ]; then contradict 'the next run'\''s child still received the old value'
+  elif [ "$got" != "$new" ]; then contradict "the next run's child received a $FIELD whose SHA-256 is ${got:-nothing}, not the new value's"
+  else pass "after the value was replaced in the item's Edit, the next keypaste run's child received the new one"
   fi
 }
 
@@ -463,11 +471,12 @@ make_values() {
   fact value1_sha256 "$(sha256_text "$VALUE1")"
   fact value2_sha256 "$(sha256_text "$VALUE2")"
   fact note_sha256 "$(sha256_text "$NOTE_VALUE")"
+  fact run_dir "$(native "$RUN_DIR")"
   child_scripts
   echo "values made; the vault is $VAULT_NATIVE"
 }
 
-# The child a project's Run starts: it writes the SHA-256 of each variable it is named, or unset, and its process id.
+# The child `keypaste run` starts in the project's folder: it writes the SHA-256 of each variable it is named, or unset, and its process id.
 child_scripts() {
   # shellcheck disable=SC2016 # the child expands these, not this script.
   printf '%s\n' \
@@ -498,13 +507,12 @@ child_scripts() {
     'Move-Item -Force -LiteralPath "$out.partial" -Destination $out' > "$RUN_DIR/child.ps1"
 }
 
-# The command the project runs, as a person types it into the app; it names a variable outside the project too.
+# The command `keypaste run` starts, one word per element; it names a variable outside the project too.
 child_command() {
   if [ "$PLATFORM" = windows ]; then
-    printf 'powershell -NoProfile -ExecutionPolicy Bypass -File "%s" "%s" %s %s' \
-      "$(native "$RUN_DIR/child.ps1")" "$(native "$RUN_DIR/report.txt")" "$FIELD" "$NOTE_KEY"
+    CHILD=(powershell -NoProfile -ExecutionPolicy Bypass -File "$(native "$RUN_DIR/child.ps1")" "$(native "$RUN_DIR/report.txt")" "$FIELD" "$NOTE_KEY")
   else
-    printf "sh '%s' '%s' %s %s" "$RUN_DIR/child.sh" "$RUN_DIR/report.txt" "$FIELD" "$NOTE_KEY"
+    CHILD=(sh "$RUN_DIR/child.sh" "$RUN_DIR/report.txt" "$FIELD" "$NOTE_KEY")
   fi
 }
 
@@ -913,26 +921,56 @@ wait_for_file() {
   return 1
 }
 
-# run_child: Run in a terminal, which starts at its press for a stage that is not protected, then what the child reported.
-run_child() {
-  rm -f "$RUN_DIR/report.txt"
-  attempt run drive invoke id:RunProject || return 1
-  attempt child wait_for_file "$RUN_DIR/report.txt" 60 || return 1
-  fact child "$(tr '\n' ' ' < "$RUN_DIR/report.txt" | tr -d "$CR")"
-  fact child_field_sha256 "$(awk -F '\t' -v k="$FIELD" '$1 == k { print $2 }' "$RUN_DIR/report.txt" | tr -d "$CR")"
-  close_terminals
+# The folder projects.json maps the project to for this vault, as the app saved it.
+mapped_directory() {
+  jq -r --arg p "$PROJECT" '[.projects[]? | select(.project == $p) | .directory] | first // empty' "$HOME_DIR/projects.json" 2> /dev/null | tr -d "$CR"
 }
 
-# The terminal a Run leaves open after its command.
-close_terminals() {
-  case "$PLATFORM" in
-    windows)
-      powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name = 'cmd.exe'\" | Where-Object { \$_.CommandLine -like '*child.ps1*' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }" \
-        > /dev/null 2>&1 || true
-      ;;
-    macos) pkill -x Terminal 2> /dev/null || true ;;
-    linux) pkill -x xterm 2> /dev/null || true ;;
-  esac
+# `keypaste run` in the project's folder, naming no project, so the folder's mapping alone finds it; it asks the app.
+start_run() {
+  child_command
+  (cd "$RUN_DIR" && exec "$KP" run --session -- "${CHILD[@]}") < /dev/null > "$RUN_DIR/run.log" 2>&1 &
+  RUN_PID=$!
+  echo "keypaste run --session -- ${CHILD[*]} started as $RUN_PID in $RUN_DIR"
+}
+
+# The run prompt's Allow once, pressed once it is enabled: it waits for the prompt to be in front.
+allow_run() {
+  local reading end=$((SECONDS + 15))
+  while :; do
+    reading="$(drive --window "$RUN_PROMPT" enabled id:AllowOnce 2>&1 | tail -n 1 | tr -d "$CR")"
+    [ "$reading" != enabled ] || break
+    [ "$SECONDS" -lt "$end" ] || { echo "Allow once is $reading after 15 s"; return 1; }
+    sleep 0.2
+  done
+  drive --window "$RUN_PROMPT" invoke id:AllowOnce
+}
+
+wait_run() {
+  local code=0
+  wait "$RUN_PID" || code=$?
+  RUN_PID=''
+  echo "keypaste run exited $code: $(tail -n 5 "$RUN_DIR/run.log" | tr -d "$CR")"
+  [ "$code" = 0 ]
+}
+
+# run_child: keypaste run in the project's folder, allowed in the app's prompt, then what the child reported.
+run_child() {
+  rm -f "$RUN_DIR/report.txt"
+  attempt run start_run || return 1
+  attempt prompt drive --window "$RUN_PROMPT" window 60 || { stop_run; return 1; }
+  screenshot run-prompt "$RUN_PROMPT"
+  attempt allow allow_run || { stop_run; return 1; }
+  attempt child wait_for_file "$RUN_DIR/report.txt" 60 || { stop_run; return 1; }
+  attempt run-exit wait_run || return 1
+  fact child "$(tr '\n' ' ' < "$RUN_DIR/report.txt" | tr -d "$CR")"
+  fact child_field_sha256 "$(awk -F '\t' -v k="$FIELD" '$1 == k { print $2 }' "$RUN_DIR/report.txt" | tr -d "$CR")"
+}
+
+# A run still waiting on its prompt, ended with the act that started it.
+stop_run() {
+  [ -z "${RUN_PID:-}" ] || kill "$RUN_PID" 2> /dev/null || true
+  RUN_PID=''
 }
 
 # --- the MCP client -------------------------------------------------------------------------------
@@ -1080,12 +1118,13 @@ act_project_run() {
   saved tagged_ms confirm-tag drive invoke id:SaveEdit || return 1
   attempt project open_project || return 1
   attempt key-row drive find "$FIELD" || return 1
+  # The folder's form, which the folder line's Change… also opens; Choose folder… there opens a file dialog no driver reaches.
   attempt project-menu drive invoke id:ProjectMore || return 1
-  attempt where-it-runs drive click id:ProjectWhereItRuns || return 1
-  attempt directory drive set-named id:LaunchDirectory "$(native "$RUN_DIR")" || return 1
-  attempt command drive set-named id:LaunchCommand "$(child_command)" || return 1
-  attempt save-command drive invoke id:SaveLaunch || return 1
-  fact command "$(child_command)"
+  attempt change-folder drive click id:ProjectFolder || return 1
+  attempt folder drive set-named id:FolderPath "$(native "$RUN_DIR")" || return 1
+  attempt save-folder drive invoke id:SaveFolder || return 1
+  attempt folder-line drive read id:FolderLinePath || return 1
+  fact mapped_directory "$(mapped_directory)"
   run_child
 }
 
@@ -1318,8 +1357,8 @@ run_all() {
   fi
   CURRENT=run
   exec 8>&- 2> /dev/null || true
+  stop_run
   app_stop
-  close_terminals
   rm -rf "$MCP_DIR" 2> /dev/null || true
   if [ -f "$AUDIT" ]; then cp "$AUDIT" "$OUT/audit.jsonl"; fi
   fact finished true
@@ -1358,6 +1397,7 @@ selftest() {
         '{"act":"setup","fact":"value1_sha256","value":"a1"}' \
         '{"act":"setup","fact":"value2_sha256","value":"b2"}' \
         '{"act":"setup","fact":"note_sha256","value":"c3"}' \
+        '{"act":"setup","fact":"run_dir","value":"/home/runner/work/acts/run"}' \
         '{"act":"first-run","fact":"chosen_vault","value":"/home/runner/work/acts/vault/acts.kdbx"}' \
         '{"act":"first-run","fact":"unlock_ms","value":"2100"}' \
         '{"act":"first-run","fact":"database","value":"Cipher: AES 256-bit KDF: Argon2d (8 rounds, 65536 KB) Recycle bin is enabled."}' \
@@ -1368,6 +1408,7 @@ selftest() {
         '{"act":"notes-flag","fact":"field_sha256","value":"c3"}' \
         '{"act":"notes-flag","fact":"notes_hold_line","value":"false"}' \
         '{"act":"project-run","fact":"tagged_ms","value":"280"}' \
+        '{"act":"project-run","fact":"mapped_directory","value":"/home/runner/work/acts/run"}' \
         '{"act":"project-run","fact":"child_field_sha256","value":"a1"}' \
         '{"act":"edit-rerun","fact":"replaced_ms","value":"310"}' \
         '{"act":"edit-rerun","fact":"field_sha256","value":"b2"}' \
@@ -1463,6 +1504,10 @@ selftest() {
   set_fact notes-unread notes-flag notes_hold_line 'unread: no such entry'
   passing child-unset
   set_fact child-unset project-run child_field_sha256 unset
+  passing folder-unmapped
+  drop_fact folder-unmapped project-run mapped_directory
+  passing folder-elsewhere
+  set_fact folder-elsewhere project-run mapped_directory /home/runner/work/other
   passing rerun-old
   set_fact rerun-old edit-rerun child_field_sha256 a1
   passing vault-path
@@ -1534,6 +1579,8 @@ selftest() {
   expect notes-unread notes-flag unreached 'could not read'
   expect child-unset project-run contradiction 'without ACTS_FIELD'
   expect child-unset edit-rerun unreached
+  expect folder-unmapped project-run contradiction 'maps no folder'
+  expect folder-elsewhere project-run contradiction 'not the run folder'
   expect rerun-old edit-rerun contradiction 'old value'
   expect rerun-old restore unreached 'edit-rerun did not pass'
   expect vault-path connect contradiction 'not All vaults alone'

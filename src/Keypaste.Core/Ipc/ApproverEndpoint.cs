@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using Keypaste.Core.Ownership;
 
 namespace Keypaste.Core.Ipc;
@@ -13,8 +14,13 @@ namespace Keypaste.Core.Ipc;
 /// socket and leaves its file mode to the umask, the listener refuses a peer running as another user
 /// when it accepts it and a client refuses a listener running as another user when it connects.
 /// That is one code path, no
-/// <c>System.IO.Pipes.AccessControl</c> dependency, no hand-rolled <c>PipeSecurity</c>, and no
-/// <c>sun_path</c> length problem to discover on somebody's long home directory (SECURITY.md law 9).
+/// <c>System.IO.Pipes.AccessControl</c> dependency and no hand-rolled <c>PipeSecurity</c> (SECURITY.md law 9).
+/// </para>
+/// <para>
+/// <b>On Unix the socket sits in each process's <c>TMPDIR</c></b>, so a process with another
+/// <c>TMPDIR</c> than the owner's looks in another place, and a long one makes a path longer than a
+/// socket address holds (104 bytes on macOS, 108 on Linux). <see cref="SocketPathProblem"/> says so,
+/// and a connection to such a path is no connection.
 /// </para>
 /// <para>
 /// <b>The name carries a per-user, per-vault discriminator</b> (<see cref="VaultIdentity.Key"/>)
@@ -38,6 +44,9 @@ public static class ApproverEndpoint
 
     /// <summary>The longest name this will accept, since a pipe name is also a path component.</summary>
     public const int MaximumLength = 96;
+
+    // .NET puts a pipe that is not a path here, read once per process as its own pipes read it.
+    private static readonly string _pipePrefix = Path.Combine(Path.GetTempPath(), "CoreFxPipe_");
 
     /// <summary>Which pipe a vault's owner listens on and a bridge for that vault connects to.</summary>
     /// <param name="fromFlag">A name given on the command line, or null.</param>
@@ -109,6 +118,33 @@ public static class ApproverEndpoint
 
         error = string.Empty;
         return true;
+    }
+
+    /// <summary>Why this process could not use <paramref name="pipeName"/>'s socket, or null when it can.</summary>
+    /// <param name="pipeName">The pipe name.</param>
+    /// <returns>Null on Windows, whose pipe names are not paths, and wherever the socket's path fits a socket address.</returns>
+    public static string? SocketPathProblem(string pipeName)
+    {
+        ArgumentNullException.ThrowIfNull(pipeName);
+
+        if (OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
+        var path = Path.IsPathRooted(pipeName) ? pipeName : _pipePrefix + pipeName;
+
+        try
+        {
+            // Asked of the runtime, which refuses a path longer than this platform's socket address holds.
+            _ = new UnixDomainSocketEndPoint(path);
+            return null;
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return $"the socket it would use, {path}, is longer than this system allows, because TMPDIR names a long folder ({Path.GetTempPath()}); " +
+                "run keypaste with the TMPDIR the keypaste app has, your system's own";
+        }
     }
 
     private static string Checked(string name, string argument) =>

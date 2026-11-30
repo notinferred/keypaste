@@ -1,4 +1,5 @@
 using System.Text;
+using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
 using Xunit;
 
@@ -121,4 +122,18 @@ public sealed class ApproverShellProtocolTests
     [InlineData(ShellKind.Unknown, "zsh", false)]
     public void Each_kind_runs_as_its_own_programs_only(ShellKind kind, string program, bool runs) =>
         Assert.Equal(runs, kind.RunsAs(program));
+
+    /// <summary>A refusal's code travels with it, and a reply from an owner that sends none reads as no code.</summary>
+    [Fact]
+    public void An_env_replys_refusal_code_round_trips()
+    {
+        var busy = new EnvReply(EnvResolved.Refused("billing", EnvOutcome.Declined, profile: "dev"), "busy") { Refusal = AuditMethod.Busy };
+        var plain = new EnvReply(EnvResolved.Refused("billing", EnvOutcome.Declined, profile: "dev"), "no");
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(busy), out EnvReply? decoded));
+        Assert.Equal(AuditMethod.Busy, decoded.Refusal);
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(plain), out EnvReply? none));
+        Assert.Null(none.Refusal);
+        Assert.DoesNotContain("method", Encoding.UTF8.GetString(ApproverProtocol.Encode(plain)), StringComparison.Ordinal);
+    }
 }

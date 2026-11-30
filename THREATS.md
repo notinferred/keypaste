@@ -297,7 +297,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** A line or agent-facing text presents an unasked release as a person's approval.
 
-**Mitigation.** Each authority has its own method in the log: `prompt` for a person's answer, `picked` for a login filled at the person's pick in the page, `pressed` for a run started at the person's press of Run or Run again in the app, `allowed` for an Allow, `blocked` for a Block and `rules-changed` for a settings change. Agent-facing text uses the same words.
+**Mitigation.** Each authority has its own method in the log: `prompt` for a person's answer, `picked` for a login filled at the person's pick in the page, `pressed` for a run the app's own Run started, in logs written while it had one, `allowed` for an Allow, `blocked` for a Block and `rules-changed` for a settings change. Agent-facing text uses the same words.
 
 **Limit.** Editing the vocabulary later breaks the chain unless the attacker repairs it too (T-5).
 
@@ -321,7 +321,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Mitigation.** The pipe admits only the current user (`PipeOptions.CurrentUserOnly`), and the approver answers only bridges attached to its current session. Nothing that unlocks a vault crosses the pipe, frames are capped, and at most 64 connections are served.
 
-**Limit.** Another user can pre-create the Unix socket path, so requests fail closed. There is no confidentiality against root or same-user processes, and the connecting program each line records is advisory. Cross-user refusal is untested and rests on .NET's documented pipe behavior.
+**Limit.** Another user can pre-create the Unix socket path, so requests fail closed. On Unix the socket sits under each process's `TMPDIR`, so a process with another `TMPDIR` doesn't find the approver, and one whose `TMPDIR` makes the path too long for a socket is told so; both fail closed. There is no confidentiality against root or same-user processes, and the connecting program each line records is advisory. Cross-user refusal is untested and rests on .NET's documented pipe behavior.
 
 **Status.** `v0.3.0` for the per-user pipe; session binding and the recorded program unreleased.
 
@@ -558,7 +558,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** A same-user process repeats a command a person once allowed, to have an env set released again.
 
-**Mitigation.** Every `keypaste run` that asks the vault's holder without the app's launch pass is a new request offered only Deny and Allow once, and no rule or remembered answer releases it. Run again repeats a run only at the person's own press in the app's menu (T-30). The shell hook's Allow in this terminal is the one remembered answer, and it releases only to the shell it was given, until the lock (T-65).
+**Mitigation.** Every `keypaste run` that asks the vault's holder without the app's launch pass is a new request offered only Deny and Allow once, and no rule or remembered answer releases it. The shell hook's Allow in this terminal is the one remembered answer, and it releases only to the shell it was given, until the lock (T-65).
 
 **Limit.** What a run says it will start is its claim (T-30).
 

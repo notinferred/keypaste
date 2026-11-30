@@ -911,7 +911,12 @@ public static partial class ApproverProtocol
 
             reply = new EnvReply(
                 EnvResolved.Refused(project, outcome, [.. problems.Select(pair => new EnvProblem(pair.Key, pair.Value))], profile),
-                reason);
+                reason)
+            {
+                Refusal = TryInteger(root, "method", out var method)
+                    ? Enum.IsDefined((AuditMethod)method) ? (AuditMethod)method : AuditMethod.Failed
+                    : null,
+            };
             return true;
         }
     }

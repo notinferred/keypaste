@@ -65,7 +65,8 @@ public static class ProjectInference
         return true;
     }
 
-    private static string Normal(string directory) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
+    // Links resolved on both sides: a shell reports its directory resolved (macOS's /tmp is /private/tmp), while a mapping keeps the path the person chose.
+    private static string Normal(string directory) => PathIdentity.Canonical(directory);
 
     private static bool Contains(string ancestor, string directory)
     {

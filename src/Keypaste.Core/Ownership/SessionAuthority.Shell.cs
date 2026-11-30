@@ -41,7 +41,7 @@ public sealed partial class SessionAuthority
 
         if (!TryAdmit(request.Vault, request.Session, connectionId, out var admitted, out var refusal))
         {
-            var unadmitted = Refused(request.Project, request.Stage, refusal);
+            var unadmitted = Refused(request.Project, request.Stage, refusal) with { Refusal = refusal.Method };
             return _recorder.Recorded(
                 unadmitted,
                 RequestRecords.ShellLoad(request.Shell, request.Project, request.Stage, refusal.Method, unadmitted, null, session: null, VaultNamed(request.Vault)));
@@ -53,6 +53,11 @@ public sealed partial class SessionAuthority
             (how, reason) => (how, Refused(request.Project, request.Stage, OutcomeOf(how), reason), (ShellDecision?)null),
             CancellationToken.None,
             cancellationToken).ConfigureAwait(false);
+
+        if (decided.Set.Outcome != EnvOutcome.Resolved)
+        {
+            decided = decided with { Refusal = method };
+        }
 
         var reply = _recorder.Recorded(
             decided,

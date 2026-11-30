@@ -64,6 +64,17 @@ public sealed class ApproverClientTests
         Assert.Single(handler.Received);
     }
 
+    /// <summary>A pipe whose socket path this system cannot hold is no approver, never an exception that skips the caller's refusal.</summary>
+    [Fact]
+    public async Task A_socket_path_too_long_for_this_system_is_no_connection()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "a Windows pipe name is not a file path");
+
+        var longest = new string('k', ApproverEndpoint.MaximumLength);
+
+        Assert.Null(await ApproverClient.TryConnectAsync(longest, TimeSpan.FromMilliseconds(100), Token));
+    }
+
     /// <summary>A listener on its own pipe, torn down with the test.</summary>
     private sealed class Host : IAsyncDisposable
     {

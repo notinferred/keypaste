@@ -275,6 +275,7 @@ public sealed class HookCommandTests : IAsyncLifetime
     public void A_busy_approver_is_asked_again_at_a_later_prompt_said_once()
     {
         _owner.Refuses = (EnvOutcome.Declined, "another request is waiting for an answer; ask again once it has one");
+        _owner.RefusalMethod = AuditMethod.Busy;
 
         _harness.AssertExit(0, Export());
         Assert.Contains("not loaded yet", _harness.Err, StringComparison.Ordinal);
@@ -287,6 +288,36 @@ public sealed class HookCommandTests : IAsyncLifetime
         _harness.AssertExit(0, Export(busy));
         Assert.Equal(2, _owner.Loads.Count);
         Assert.Contains("export API_TOKEN=", _harness.Out, StringComparison.Ordinal);
+    }
+
+    /// <summary>Busy and a moment's cooldown are told from a person's Deny by the reply's code, never by its words.</summary>
+    [Theory]
+    [InlineData(AuditMethod.Busy, "the approver has a question open")]
+    [InlineData(AuditMethod.Cooldown, "refused just now")]
+    public void Busy_and_cooldown_are_asked_again_by_their_code_whatever_the_words(AuditMethod method, string reason)
+    {
+        _owner.Refuses = (EnvOutcome.Declined, reason);
+        _owner.RefusalMethod = method;
+
+        _harness.AssertExit(0, Export());
+
+        Assert.Contains("not loaded yet", _harness.Err, StringComparison.Ordinal);
+        Assert.False(HookState.Parse(StateAfter()).Declined);
+    }
+
+    /// <summary>A Deny is kept until the shell leaves, even worded as busy, and so is a refusal carrying no code.</summary>
+    [Theory]
+    [InlineData(AuditMethod.Prompt)]
+    [InlineData(null)]
+    public void A_deny_worded_as_busy_is_kept_as_a_deny(AuditMethod? method)
+    {
+        _owner.Refuses = (EnvOutcome.Declined, "another request is waiting for an answer; ask again once it has one");
+        _owner.RefusalMethod = method;
+
+        _harness.AssertExit(0, Export());
+
+        Assert.Contains("denied until this terminal leaves this folder", _harness.Err, StringComparison.Ordinal);
+        Assert.True(HookState.Parse(StateAfter()).Declined);
     }
 
     [Fact]
@@ -389,6 +420,8 @@ public sealed class HookCommandTests : IAsyncLifetime
 
         internal (EnvOutcome Outcome, string Reason)? Refuses { get; set; }
 
+        internal AuditMethod? RefusalMethod { get; set; }
+
         internal Action? Asked { get; set; }
 
         internal int Attaches { get; private set; }
@@ -418,7 +451,7 @@ public sealed class HookCommandTests : IAsyncLifetime
 
             if (Refuses is { } refusal)
             {
-                return new EnvReply(EnvResolved.Refused(request.Project, refusal.Outcome, profile: request.Stage), refusal.Reason);
+                return new EnvReply(EnvResolved.Refused(request.Project, refusal.Outcome, profile: request.Stage), refusal.Reason) { Refusal = RefusalMethod };
             }
 
             return Declines

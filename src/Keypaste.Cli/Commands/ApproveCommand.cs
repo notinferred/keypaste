@@ -105,6 +105,12 @@ internal static class ApproveCommand
             return CliApp.ExitUsageError;
         }
 
+        if (ApproverEndpoint.SocketPathProblem(pipeName) is { } problem)
+        {
+            context.Stderr.WriteLine($"keypaste: agents could not reach this approver: {problem}");
+            return CliApp.ExitUsageError;
+        }
+
         if (!AuditLog.TryOpen(
                 KeypasteHome.AuditPath(context.Environment.Get(KeypasteHome.EnvironmentVariable)),
                 TimeProvider.System,

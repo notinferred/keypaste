@@ -14,6 +14,12 @@ $ErrorActionPreference = 'Stop'
 
 function Fail([string]$why) { Write-Error "verify-shell-hook: FAILED - $why"; exit 1 }
 
+# keypaste with its stderr dropped; PowerShell 5.1 under 'Stop' turns a native program's stderr into a terminating error even when redirected.
+function Invoke-Keypaste {
+    $ErrorActionPreference = 'Continue'
+    $input | & $keypaste @args 2>$null
+}
+
 $keypaste = $env:KEYPASTE_BIN
 if (-not $keypaste) { $keypaste = Join-Path $PSScriptRoot '..\artifacts\bin\Keypaste.Cli\release\keypaste.exe' }
 if (-not (Test-Path $keypaste)) { $keypaste = "$keypaste.exe" }
@@ -27,7 +33,7 @@ $env:KEYPASTE_VAULT = Join-Path $work 'vault.kdbx'
 Remove-Item Env:\CLAUDECODE -ErrorAction SilentlyContinue
 
 try {
-    $line = & $keypaste hook pwsh 2>$null
+    $line = Invoke-Keypaste hook pwsh
     if ($line -ne 'keypaste hook init pwsh | Out-String | Invoke-Expression') { Fail "hook pwsh printed '$line'" }
 
     $mapping = @{ projects = @(@{ vault = $env:KEYPASTE_VAULT; project = 'acme'; directory = (Join-Path $work 'acme') }) }
@@ -44,11 +50,13 @@ try {
 
     $state = 'v1.' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(
         '{"folder":"x","loaded":["KP_GATE"],"declined":false,"noted":false}')).TrimEnd('=').Replace('+', '-').Replace('/', '_')
-    $answer = 'no console' | & $keypaste hook export powershell --shell-pid $PID --state $state 2>$null
+    $answer = 'no console' | Invoke-Keypaste hook export powershell --shell-pid $PID --state $state
     if ($LASTEXITCODE -eq 0) { Fail 'hook export answered without a console' }
     $data = ($answer -join "`n") | ConvertFrom-Json
     if (@($data.set).Count -ne 0 -or @($data.unset) -notcontains 'KP_GATE') { Fail "hook export without a console did not only unload: $answer" }
 
+    # The refused export above left its exit code, which the runner's PowerShell step would report as the script's.
+    $global:LASTEXITCODE = 0
     Write-Output 'verify-shell-hook: PASSED'
 }
 finally {

@@ -396,6 +396,7 @@ public static class Strings
     public static string LineValue => Manager.GetString("LineValue", CultureInfo.CurrentUICulture)!;
     public static string Link => Manager.GetString("Link", CultureInfo.CurrentUICulture)!;
     public static string LinkItInSettings => Manager.GetString("LinkItInSettings", CultureInfo.CurrentUICulture)!;
+    public static string LinkKeypasteBeforeTheShellHook => Manager.GetString("LinkKeypasteBeforeTheShellHook", CultureInfo.CurrentUICulture)!;
     public static string LinkTheKeypasteCommand => Manager.GetString("LinkTheKeypasteCommand", CultureInfo.CurrentUICulture)!;
     public static string LinkTheKeypasteCommandEllipsis => Manager.GetString("LinkTheKeypasteCommandEllipsis", CultureInfo.CurrentUICulture)!;
     public static string LinksCantBeShownAgain => Manager.GetString("LinksCantBeShownAgain", CultureInfo.CurrentUICulture)!;

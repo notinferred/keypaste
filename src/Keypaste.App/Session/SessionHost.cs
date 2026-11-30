@@ -667,6 +667,11 @@ internal sealed class SessionHost : IDisposable
                 return (null, $"the {ApproverEndpoint.EnvironmentVariable} setting cannot name a pipe: {ex.Message}");
             }
 
+            if (ApproverEndpoint.SocketPathProblem(pipe) is { } problem)
+            {
+                return (null, $"keypaste could not listen for agents: {problem}");
+            }
+
             try
             {
                 server.Bind(pipe);

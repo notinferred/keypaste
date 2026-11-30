@@ -124,7 +124,8 @@ public sealed class ApproverClient : IAsyncDisposable
 
             return pipe;
         }
-        catch (Exception ex) when (ex is OperationCanceledException or TimeoutException or IOException or UnauthorizedAccessException)
+        // ArgumentOutOfRangeException: a socket path too long for this system (ApproverEndpoint.SocketPathProblem), which nothing can listen on.
+        catch (Exception ex) when (ex is OperationCanceledException or TimeoutException or IOException or UnauthorizedAccessException or ArgumentOutOfRangeException)
         {
             await pipe.DisposeAsync().ConfigureAwait(false);
             return null;

@@ -265,6 +265,7 @@ internal sealed class EnvReplyFrame(EnvReply reply)
     public string Profile => reply.Set.Profile;
     public int Outcome => (int)reply.Set.Outcome;
     public string Reason => reply.Reason;
+    public int? Method => (int?)reply.Refusal;
     public IEnumerable<ProblemRow> Problems => ProblemRow.Of(reply.Set);
     public IEnumerable<VariableRow>? Variables => VariableRow.Of(reply.Set);
 }

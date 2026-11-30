@@ -158,6 +158,14 @@ jobs:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ github.workflow }}-${{ github.job }}-${{ hashFiles('**/packages.lock.json') }}
 
+      # The pinned sources and tools a build downloads, named by their SHA-256 and checked against it on every use, so
+      # most runs fetch none (fetch-pinned-asset.sh).
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/keypaste-pinned
+          key: pinned-${{ runner.os }}-${{ github.job }}-${{ hashFiles('scripts/build-libsodium.sh', 'scripts/build-argon2.sh', 'scripts/install-keepassxc.sh', 'scripts/install-real-tools.sh', 'scripts/verify-browser-fill.sh', 'scripts/verify-extension-load.sh') }}
+          restore-keys: pinned-${{ runner.os }}-
+
       # Every push checks what KeePassXC reads of what keypaste writes (SECURITY.md law 14). A stalled apt mirror
       # otherwise holds the job for its whole limit.
       - name: Install keepassxc-cli
@@ -213,6 +221,14 @@ jobs:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ github.workflow }}-${{ github.job }}-${{ hashFiles('**/packages.lock.json') }}
 
+      # The pinned sources and tools a build downloads, named by their SHA-256 and checked against it on every use, so
+      # most runs fetch none (fetch-pinned-asset.sh).
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/keypaste-pinned
+          key: pinned-${{ runner.os }}-${{ github.job }}-${{ hashFiles('scripts/build-libsodium.sh', 'scripts/build-argon2.sh', 'scripts/install-keepassxc.sh', 'scripts/install-real-tools.sh', 'scripts/verify-browser-fill.sh', 'scripts/verify-extension-load.sh') }}
+          restore-keys: pinned-${{ runner.os }}-
+
       - name: Install GNU timeout and keepassxc-cli
         shell: bash
         env:
@@ -260,6 +276,14 @@ jobs:
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ github.workflow }}-${{ github.job }}-${{ hashFiles('**/packages.lock.json') }}
+
+      # The pinned sources and tools a build downloads, named by their SHA-256 and checked against it on every use, so
+      # most runs fetch none (fetch-pinned-asset.sh).
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/keypaste-pinned
+          key: pinned-${{ runner.os }}-${{ github.job }}-${{ hashFiles('scripts/build-libsodium.sh', 'scripts/build-argon2.sh', 'scripts/install-keepassxc.sh', 'scripts/install-real-tools.sh', 'scripts/verify-browser-fill.sh', 'scripts/verify-extension-load.sh') }}
+          restore-keys: pinned-${{ runner.os }}-
 
       - name: Install the native toolchain
         run: bash scripts/apt-install.sh --no-install-recommends clang zlib1g-dev zsh
@@ -380,6 +404,14 @@ jobs:
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ github.workflow }}-${{ github.job }}-${{ hashFiles('**/packages.lock.json') }}
+
+      # The pinned sources and tools a build downloads, named by their SHA-256 and checked against it on every use, so
+      # most runs fetch none (fetch-pinned-asset.sh).
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/keypaste-pinned
+          key: pinned-${{ runner.os }}-${{ github.job }}-${{ hashFiles('scripts/build-libsodium.sh', 'scripts/build-argon2.sh', 'scripts/install-keepassxc.sh', 'scripts/install-real-tools.sh', 'scripts/verify-browser-fill.sh', 'scripts/verify-extension-load.sh') }}
+          restore-keys: pinned-${{ runner.os }}-
 
       - name: Install GNU timeout (macOS)
         if: runner.os == 'macOS'

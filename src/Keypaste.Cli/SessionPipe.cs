@@ -46,7 +46,9 @@ internal static class SessionPipe
 
         if (client is null)
         {
-            return SessionAttachment.Nobody;
+            return ApproverEndpoint.SocketPathProblem(pipe) is { } problem
+                ? new SessionAttachment(null, null, $"keypaste can't reach the process holding the vault: {problem}")
+                : SessionAttachment.Nobody;
         }
 
         var attached = await client.AttachAsync(new AttachRequest(vaultPath), cancellationToken);

@@ -168,6 +168,14 @@ jobs:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ github.workflow }}-${{ github.job }}-${{ hashFiles('**/packages.lock.json') }}
 
+      # The pinned sources and tools a build downloads, named by their SHA-256 and checked against it on every use, so
+      # most runs fetch none (fetch-pinned-asset.sh).
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/keypaste-pinned
+          key: pinned-${{ runner.os }}-${{ github.job }}-${{ hashFiles('scripts/build-libsodium.sh', 'scripts/build-argon2.sh', 'scripts/install-keepassxc.sh', 'scripts/install-real-tools.sh', 'scripts/verify-browser-fill.sh', 'scripts/verify-extension-load.sh') }}
+          restore-keys: pinned-${{ runner.os }}-
+
       - name: Restore, build and test desktop and consistency
         shell: bash
         run: bash scripts/verify.sh desktop
@@ -206,6 +214,14 @@ jobs:
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ github.workflow }}-${{ github.job }}-${{ hashFiles('**/packages.lock.json') }}
+
+      # The pinned sources and tools a build downloads, named by their SHA-256 and checked against it on every use, so
+      # most runs fetch none (fetch-pinned-asset.sh).
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/keypaste-pinned
+          key: pinned-${{ runner.os }}-${{ github.job }}-${{ hashFiles('scripts/build-libsodium.sh', 'scripts/build-argon2.sh', 'scripts/install-keepassxc.sh', 'scripts/install-real-tools.sh', 'scripts/verify-browser-fill.sh', 'scripts/verify-extension-load.sh') }}
+          restore-keys: pinned-${{ runner.os }}-
 
       - name: Restore (locked) and build the observer
         shell: bash
@@ -251,6 +267,14 @@ jobs:
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ github.workflow }}-${{ github.job }}-${{ hashFiles('**/packages.lock.json') }}
+
+      # The pinned sources and tools a build downloads, named by their SHA-256 and checked against it on every use, so
+      # most runs fetch none (fetch-pinned-asset.sh).
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/keypaste-pinned
+          key: pinned-${{ runner.os }}-${{ github.job }}-${{ hashFiles('scripts/build-libsodium.sh', 'scripts/build-argon2.sh', 'scripts/install-keepassxc.sh', 'scripts/install-real-tools.sh', 'scripts/verify-browser-fill.sh', 'scripts/verify-extension-load.sh') }}
+          restore-keys: pinned-${{ runner.os }}-
 
       - name: Install the extension's locked dependencies and build it
         shell: bash
@@ -305,6 +329,14 @@ jobs:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ github.workflow }}-${{ github.job }}-${{ hashFiles('**/packages.lock.json') }}
 
+      # The pinned sources and tools a build downloads, named by their SHA-256 and checked against it on every use, so
+      # most runs fetch none (fetch-pinned-asset.sh).
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/keypaste-pinned
+          key: pinned-${{ runner.os }}-${{ github.job }}-${{ hashFiles('scripts/build-libsodium.sh', 'scripts/build-argon2.sh', 'scripts/install-keepassxc.sh', 'scripts/install-real-tools.sh', 'scripts/verify-browser-fill.sh', 'scripts/verify-extension-load.sh') }}
+          restore-keys: pinned-${{ runner.os }}-
+
       - name: Install GNU timeout
         env:
           HOMEBREW_NO_AUTO_UPDATE: '1'
@@ -358,6 +390,14 @@ jobs:
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
         with:
           global-json-file: global.json
+
+      # The pinned sources and tools a build downloads, named by their SHA-256 and checked against it on every use, so
+      # most runs fetch none (fetch-pinned-asset.sh).
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/keypaste-pinned
+          key: pinned-${{ runner.os }}-${{ github.job }}-${{ hashFiles('scripts/build-libsodium.sh', 'scripts/build-argon2.sh', 'scripts/install-keepassxc.sh', 'scripts/install-real-tools.sh', 'scripts/verify-browser-fill.sh', 'scripts/verify-extension-load.sh') }}
+          restore-keys: pinned-${{ runner.os }}-
 
       - name: Restore (locked)
         run: dotnet restore keypaste.app.slnx --locked-mode

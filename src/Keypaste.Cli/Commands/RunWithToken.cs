@@ -274,6 +274,11 @@ internal static class RunWithToken
 
         await using var client = await ApproverClient.TryConnectAsync(pipe, TimeSpan.FromMilliseconds(500), bound.Token);
 
+        if (client is null && ApproverEndpoint.SocketPathProblem(pipe) is { } problem)
+        {
+            return (null, $"keypaste can't reach the process holding the vault: {problem}");
+        }
+
         if (client is null)
         {
             return (null, $"nothing holds {RunCommand.OneLine(vaultPath)} unlocked; unlock it in the keypaste app or start `keypaste approve`");

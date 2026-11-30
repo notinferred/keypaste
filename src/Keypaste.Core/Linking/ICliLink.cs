@@ -72,6 +72,9 @@ public sealed record CliLinkStatus(
 {
     /// <summary>Gets whether this copy's start re-points the link: one keypaste wrote that names a copy that is gone or older, or this copy at another version.</summary>
     public bool Stale { get; init; }
+
+    /// <summary>Gets whether a terminal finds no keypaste and linking this copy would give it one: nothing at the link's path, no other copy on PATH, and a copy that can be linked.</summary>
+    public bool NeedsLink => State == CliLinkState.Absent && EarlierCopy is null && !Translocated;
 }
 
 /// <summary>What a link or a replacement did.</summary>

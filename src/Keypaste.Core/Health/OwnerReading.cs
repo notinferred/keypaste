@@ -74,6 +74,12 @@ public sealed record OwnerReading(OwnerAnswer Answer, OwnerKind? Kind, string? V
         var pipe = ApproverEndpoint.Resolve(null, named, VaultIdentity.Of(home, vault))!;
         await using var client = await ApproverClient.TryConnectAsync(pipe, _connectWait, cancellationToken).ConfigureAwait(false);
 
+        if (client is null && ApproverEndpoint.SocketPathProblem(pipe) is { } problem)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Found(OwnerAnswer.NothingListening, version: null, HealthStatus.Fix, $"keypaste can't reach the process holding the vault: {problem}", fix: null);
+        }
+
         if (client is null)
         {
             cancellationToken.ThrowIfCancellationRequested();

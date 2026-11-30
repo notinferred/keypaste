@@ -72,12 +72,17 @@
                     <!-- The line that loads a project folder's stage into a terminal; keypaste never edits the shell's file. -->
                     <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.ShellHook}">
                       <StackPanel Spacing="4">
-                        <TextBlock Name="ShellHookLine" Classes="mono size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpTextPrimary}" Text="{Binding ShellHookText}" />
-                        <TextBlock Name="ShellHookNote" Classes="caption" TextWrapping="Wrap" ctl:MachineRuns.InText="True" Text="{Binding ShellHookNote}" />
+                        <TextBlock Name="ShellHookLine" Classes="size-13" Classes.mono="{Binding !ShellHookNeedsLink}" TextWrapping="Wrap" Foreground="{DynamicResource KpTextPrimary}"
+                                   Text="{Binding ShellHookStatus}" />
+                        <TextBlock Name="ShellHookNote" Classes="caption" TextWrapping="Wrap" ctl:MachineRuns.InText="True" Text="{Binding ShellHookNote}" IsVisible="{Binding !ShellHookNeedsLink}" />
                       </StackPanel>
                       <ctl:FieldRow.Actions>
-                        <Button Name="CopyShellHook" Classes="sm" Content="{x:Static res:Strings.Copy}" Command="{Binding CopyShellHookCommand}"
-                                AutomationProperties.Name="{x:Static res:Strings.CopyTheShellHookLine}" />
+                        <Panel>
+                          <Button Name="CopyShellHook" Classes="sm" Content="{x:Static res:Strings.Copy}" Command="{Binding CopyShellHookCommand}" IsVisible="{Binding !ShellHookNeedsLink}"
+                                  AutomationProperties.Name="{x:Static res:Strings.CopyTheShellHookLine}" />
+                          <Button Name="LinkCliForShellHook" Classes="sm" Content="{x:Static res:Strings.Link}" Command="{Binding LinkCliCommand}" IsVisible="{Binding ShellHookNeedsLink}"
+                                  AutomationProperties.Name="{x:Static res:Strings.LinkTheKeypasteCommand}" />
+                        </Panel>
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
                   </ctl:GroupedRows>

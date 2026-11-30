@@ -545,6 +545,11 @@ internal static class RunCommand
 
         await using var client = await ApproverClient.TryConnectAsync(pipe, TimeSpan.FromMilliseconds(500), bound.Token);
 
+        if (client is null && ApproverEndpoint.SocketPathProblem(pipe) is { } problem)
+        {
+            return (null, NotStarted($"keypaste can't reach the process holding the vault: {problem}"));
+        }
+
         if (client is null)
         {
             return (null, request.Launch is null

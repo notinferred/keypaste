@@ -579,7 +579,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// </summary>
     internal void OfferCliLink()
     {
-        if (_disposed || CliLink?.Read() is not { State: CliLinkState.Absent, Translocated: false, EarlierCopy: null })
+        if (_disposed || CliLink?.Read() is not { NeedsLink: true })
         {
             return;
         }

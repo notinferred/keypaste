@@ -154,11 +154,12 @@ classify() {
   # The env run needs only an unlocked app; the approval needs only an installed one.
   blocked="$after_unlock"
   if judge add-variable; then
-    ran="$(fact_of "$dir" run_output)"; got="$(fact_of "$dir" get_output)"
-    if [ "$(fact_of "$dir" vault_changed_by_variable)" != true ]; then result=contradiction; why='Add completed and the vault file did not change'
+    ran="$(fact_of "$dir" run_output)"; got="$(fact_of "$dir" get_output)"; typed="$(fact_of "$dir" variable_value)"
+    if [ "$(fact_of "$dir" vault_changed_by_variable)" != true ]; then result=contradiction; why='Save completed and the vault file did not change'
     elif [ -z "$ran" ] || [ -z "$got" ]; then result=contradiction; why="keypaste run or get printed nothing for $VARIABLE"
     elif [ "$ran" != "$got" ]; then result=contradiction; why='keypaste run injected a value other than the one keypaste get reads'
-    else result=pass; why="keypaste run injected the $VARIABLE the app added"
+    elif [ "$ran" != "$typed" ]; then result=contradiction; why="keypaste run injected a $VARIABLE other than the one typed in the app"
+    else result=pass; why="keypaste run injected the $VARIABLE=value typed into the project's last row"
     fi
   fi
   emit env-run
@@ -367,11 +368,15 @@ first_session() {
   if wait_for_change "$before"; then fact vault_changed_by_edit true; else fact vault_changed_by_edit false; return 0; fi
 
   # Environments opens the vault's first project, its only one here, whose row then holds the sidebar's selection.
+  # Its last row takes NAME=value, typed as a person does; Return shows what saving writes, and Save writes it.
+  VARIABLE_VALUE="app-added-$RANDOM$RANDOM"
+  fact variable_value "$VARIABLE_VALUE"
   before="$(sha256_of "$VAULT")"
   act open-project go PlaceEnvironments \
-    && act begin-variable drive invoke id:AddVariable \
-    && act variable-name drive set-named id:NewKeyName "$VARIABLE" \
-    && act add-variable drive invoke id:AddKey \
+    && act begin-variable drive focus id:PasteLine \
+    && act variable-line drive type "$VARIABLE=$VARIABLE_VALUE" \
+    && act variable-preview drive key Return \
+    && act add-variable drive invoke id:SavePaste \
     || return 0
   if wait_for_change "$before"; then fact vault_changed_by_variable true; else fact vault_changed_by_variable false; fi
 }
@@ -534,6 +539,7 @@ selftest() {
       '{"fact":"vault_changed_by_variable","value":"true"}' \
       '{"fact":"get_output","value":"generated"}' \
       '{"fact":"run_output","value":"generated"}' \
+      '{"fact":"variable_value","value":"generated"}' \
       '{"fact":"agent_activity","value":"Keypaste approve (process 4242) holds this vault, and agents reach it there."}' \
       '{"fact":"mcp_error","value":"false"}' \
       '{"fact":"username_readback","value":"edited-in-app-1"}' \
@@ -622,6 +628,9 @@ selftest() {
   set_fact edit-unsaved vault_changed_by_edit false
   passing env-mismatch
   set_fact env-mismatch run_output other
+  passing env-not-typed
+  set_fact env-not-typed run_output other
+  set_fact env-not-typed get_output other
   passing automatic-release
   set_fact automatic-release audit_method automatic
   passing denied
@@ -707,6 +716,7 @@ selftest() {
   expect edit-unsaved edit contradiction
   expect env-mismatch env-run contradiction
   expect env-mismatch edit pass
+  expect env-not-typed env-run contradiction
   expect automatic-release approval contradiction
   expect denied approval contradiction
   expect no-agent-screen approval unreached

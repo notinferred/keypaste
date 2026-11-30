@@ -28,6 +28,7 @@ The hook runs at each prompt. It acts only in a folder `projects.json` maps to a
 - **Entering the folder or a folder inside it** loads the folder's stage, `dev` unless you chose another. The first time in each terminal, keypaste asks you in its window: Deny, or Allow in this terminal. While it waits, the terminal shows `allow in the keypaste window, Ctrl+C to skip`, for up to 45 seconds.
 - **After you allow,** that terminal reloads the stage without asking each time it comes back to the folder, until keypaste locks.
 - **Deny, Ctrl+C or no answer** loads nothing, and that terminal doesn't ask again until it leaves the folder.
+- **Another question open in keypaste,** or a refusal of the same load a moment ago, loads nothing yet, and the terminal asks again at a later prompt.
 - **Leaving the folder** unloads the variables and puts back any value a name had before.
 - **Locking keypaste,** or quitting it, unloads them at the terminal's next prompt. While it is locked, the hook loads nothing and says so in one dim line.
 - **A protected stage** such as `prod` never loads into a terminal. Use `keypaste run -p prod -- <command>` for one command.
@@ -64,5 +65,5 @@ The values go only into the shell's memory. The hook writes no file and uses no 
 - Everything the terminal starts inherits the values, as it would from a `.env` loaded by direnv. A program started from the terminal keeps them after you leave or lock.
 - A shell started inside a loaded terminal inherits the values and doesn't unload them.
 - Any program running as you can read a process's environment or type into your terminal ([THREATS](../../THREATS.md#t-65--a-terminal-allowed-to-load-a-stage-keeps-loading-it)).
-- The hook follows the vault `keypaste` uses, from `KEYPASTE_VAULT` or `keypaste use`, and the folder as the system names it, with links resolved.
+- The hook follows the vault `keypaste` uses, from `KEYPASTE_VAULT` or `keypaste use`, and the folder with links resolved, so a folder saved through a link, such as macOS's `/tmp`, matches either way.
 - The hook runs `keypaste` at each prompt, which takes a few milliseconds.

@@ -5,6 +5,7 @@ using Keypaste.App.Resources;
 using Keypaste.App.Session;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Ipc;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
 using Keypaste.Core.Recent;
@@ -530,16 +531,22 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     internal Clipboard.ClipboardCountdown? Clipboard { get; init; }
 
     /// <summary>The shell this person uses, whose hook line General shows.</summary>
-    internal HookShell HookShell { get; init; } = ShellHookLine.Current(Environment.GetEnvironmentVariable("SHELL"), OperatingSystem.IsWindows());
+    internal ShellKind HookShell { get; init; } = ShellHookLine.Current(Environment.GetEnvironmentVariable("SHELL"), OperatingSystem.IsWindows());
 
     /// <summary>The line that loads a project folder's stage into this person's terminal, for them to add to their shell's file.</summary>
     internal string ShellHookText => ShellHookLine.For(HookShell);
+
+    /// <summary>Whether a terminal can't run keypaste yet, so the hook's line would fail until the command is linked.</summary>
+    internal bool ShellHookNeedsLink => CliStatus is { NeedsLink: true };
+
+    /// <summary>The hook row's line: Link first while a terminal can't run keypaste, then the line to add.</summary>
+    internal string ShellHookStatus => ShellHookNeedsLink ? Resources.Strings.LinkKeypasteBeforeTheShellHook : ShellHookText;
 
     /// <summary>Where <see cref="ShellHookText"/> goes, and what it does.</summary>
     internal string ShellHookNote => UseText.ShellHookNote(ShellHookLine.File(HookShell));
 
     /// <summary>Copies <see cref="ShellHookText"/>, plainly: it holds no value.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanCopyShellHook))]
     private async Task CopyShellHookAsync()
     {
         if (Clipboard is { } clipboard)
@@ -547,6 +554,8 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
             await clipboard.CopyPlainAsync(ShellHookText, Resources.Strings.ShellHook).ConfigureAwait(true);
         }
     }
+
+    private bool CanCopyShellHook() => !ShellHookNeedsLink;
 
     /// <summary>Links the <c>keypaste</c> a terminal runs to this app's own, or null where Settings offers no link (Windows, and an app with no <c>keypaste</c> beside it).</summary>
     internal ICliLink? CliLink { get; init; }
@@ -813,6 +822,9 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
             OnPropertyChanged(nameof(OffersCliLink));
             OnPropertyChanged(nameof(OffersCliReplace));
             OnPropertyChanged(nameof(HasCliLinkNote));
+            OnPropertyChanged(nameof(ShellHookNeedsLink));
+            OnPropertyChanged(nameof(ShellHookStatus));
+            CopyShellHookCommand.NotifyCanExecuteChanged();
             LinkCliCommand.NotifyCanExecuteChanged();
             BeginReplaceCliCommand.NotifyCanExecuteChanged();
         }

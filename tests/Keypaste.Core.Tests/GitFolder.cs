@@ -33,5 +33,14 @@ internal sealed class GitFolder : IDisposable
     internal ProcessResult Git(params string[] arguments) =>
         Runner.Run("git", ["-C", Path_, .. arguments], null, new UTF8Encoding(false), _timeout);
 
-    public void Dispose() => Directory.Delete(Path_, recursive: true);
+    public void Dispose()
+    {
+        // git writes its objects read-only, which Windows refuses to delete.
+        foreach (var file in Directory.EnumerateFiles(Path_, "*", SearchOption.AllDirectories))
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+
+        Directory.Delete(Path_, recursive: true);
+    }
 }

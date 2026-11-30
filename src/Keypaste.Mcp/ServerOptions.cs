@@ -271,6 +271,12 @@ internal sealed record ServerOptions
             return false;
         }
 
+        if (vaults.Select(vault => ApproverEndpoint.SocketPathProblem(vault.PipeName)).FirstOrDefault(problem => problem is not null) is { } unreachable)
+        {
+            error = $"keypaste can't reach the process holding the vault: {unreachable}";
+            return false;
+        }
+
         var homeLog = KeypasteHome.AuditPath(homeFromEnvironment);
         var log = auditPath is { Length: > 0 } ? Path.GetFullPath(auditPath) : homeLog;
 

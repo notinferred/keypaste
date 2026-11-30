@@ -53,8 +53,7 @@ identity() {
   security import "$p12" -k "$KEYCHAIN" -f pkcs12 -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign > /dev/null
   rm -f "$p12"
   # The runner image's keychains may lack the intermediate that issues Developer ID G2 certificates.
-  curl -fsSL --retry 3 -o "$g2" "$G2_URL"
-  [ "$(shasum -a 256 "$g2" | cut -d' ' -f1)" = "$G2_SHA256" ] || die "Apple's Developer ID G2 intermediate is not the one pinned"
+  "$(dirname "${BASH_SOURCE[0]}")/fetch-pinned-asset.sh" "$G2_URL" "$G2_SHA256" "$g2" > /dev/null || die "Apple's Developer ID G2 intermediate is not the one pinned"
   local imported
   if ! imported="$(security import "$g2" -k "$KEYCHAIN" 2>&1)"; then
     case "$imported" in *'already exists'*) ;; *) die "the Developer ID G2 intermediate did not import: $imported" ;; esac

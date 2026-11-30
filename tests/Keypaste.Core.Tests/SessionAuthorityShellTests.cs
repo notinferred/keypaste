@@ -354,6 +354,7 @@ public sealed class SessionAuthorityShellTests : IDisposable
         var cooling = await client.LoadShellAsync(Load(), Token);
 
         Assert.Equal(EnvOutcome.Declined, cooling?.Set.Outcome);
+        Assert.Equal(AuditMethod.Cooldown, cooling?.Refusal);
         Assert.Equal(1, _fixture.Channel.Asked);
         Assert.Equal("cooldown", AuditLines()[^1].GetProperty("method").GetString());
 
@@ -361,6 +362,23 @@ public sealed class SessionAuthorityShellTests : IDisposable
 
         Assert.Equal(EnvOutcome.Resolved, (await client.LoadShellAsync(Load(), Token))?.Set.Outcome);
         Assert.Equal(2, _fixture.Channel.Asked);
+    }
+
+    /// <summary>Each refusal carries its code beside its words, so a terminal tells a person's Deny from a busy approver.</summary>
+    [Theory]
+    [InlineData(ApprovalAnswer.Denied, AuditMethod.Prompt)]
+    [InlineData(ApprovalAnswer.Busy, AuditMethod.Busy)]
+    [InlineData(ApprovalAnswer.TimedOut, AuditMethod.TimedOut)]
+    public async Task A_refused_load_carries_its_code(ApprovalAnswer answer, AuditMethod code)
+    {
+        _fixture.Channel.Answer = answer;
+        await using var owner = StartOwner(InShell());
+        await using var client = await AttachedAsync(owner);
+
+        var reply = await client.LoadShellAsync(Load(), Token);
+
+        Assert.Equal(EnvOutcome.Declined, reply?.Set.Outcome);
+        Assert.Equal(code, reply?.Refusal);
     }
 
     /// <summary>The lock forgets every grant: the shell is asked again in the next unlock, and its alive question says no.</summary>

@@ -316,7 +316,7 @@ internal static class HookCommand
                 context.Stderr.WriteLine($"keypaste hook: the keypaste process released another set than {Shown(request.Project)} ({request.Stage}), so nothing loaded");
                 return;
 
-            case EnvOutcome.Declined when IsBusy(reply.Reason):
+            case EnvOutcome.Declined when reply.Refusal is AuditMethod.Busy or AuditMethod.Cooldown:
                 // Asked again at a later prompt, said once.
                 if (!turn.State.Noted)
                 {
@@ -362,14 +362,6 @@ internal static class HookCommand
             ? $"keypaste: {Shown(request.Project)} ({request.Stage}) has nothing this terminal can load"
             : $"keypaste: loaded {Shown(request.Project)} ({request.Stage}): {string.Join(", ", loaded.Select(variable => variable.Key))}"));
     }
-
-    /// <summary>
-    /// Whether a declined load was refused for another question waiting or a refusal a moment ago, rather than by the
-    /// person: the approver says so only in its words, and anything else is kept as a denial, which asks less, not more.
-    /// </summary>
-    private static bool IsBusy(string reason) =>
-        reason.StartsWith("another request is waiting", StringComparison.Ordinal)
-        || reason.StartsWith("the same request was refused a moment ago", StringComparison.Ordinal);
 
     /// <summary>Nothing holds the vault unlocked: what was loaded unloads, and the shell is told once per folder.</summary>
     private static void Unavailable(HookTurn turn, string why, CliContext context)

@@ -398,6 +398,9 @@ public sealed record EnvRequest(string Project, IReadOnlyList<string> Command, s
 /// <param name="Reason">keypaste's own words for a refusal, or empty.</param>
 public sealed record EnvReply(EnvResolved Set, string Reason)
 {
+    /// <summary>A refusal's code, as its audit line records it, so a caller tells a busy approver or a cooldown from a person's Deny; null when none was sent.</summary>
+    public AuditMethod? Refusal { get; init; }
+
     /// <summary>A description with every value left out.</summary>
     /// <returns>The outcome, and never a value.</returns>
     public override string ToString() => $"EnvReply {{ Outcome = {Set.Outcome}, Variables = {Set.Variables.Count} }}";

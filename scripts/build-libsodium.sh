@@ -162,7 +162,8 @@ fi
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 "$ROOT/scripts/fetch-pinned-asset.sh" "$URL" "$SHA256" "$work/libsodium.tar.gz" >&2
-curl -fsSL --retry 3 -o "$work/libsodium.tar.gz.minisig" "$URL.minisig" || die "could not download $URL.minisig"
+# Unpinned: upstream's Minisign key is its check.
+"$ROOT/scripts/fetch-pinned-asset.sh" --unpinned "$URL.minisig" "$work/libsodium.tar.gz.minisig" >&2
 mkdir "$work/signature" "$work/out"
 verify_signature "$work/libsodium.tar.gz" "$work/libsodium.tar.gz.minisig" "$work/signature"
 tar -xzf "$work/libsodium.tar.gz" -C "$work"

@@ -155,6 +155,20 @@ public sealed class RunSessionTests : IDisposable
     }
 
     [Fact]
+    public void An_approver_whose_socket_path_is_too_long_fails_closed_saying_why()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "a Windows pipe name is not a file path");
+
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = new string('k', ApproverEndpoint.MaximumLength);
+
+        Assert.NotEqual(0, Run("dev"));
+
+        Assert.Contains("TMPDIR", _harness.Err, StringComparison.Ordinal);
+        Assert.Empty(_harness.Prompt.PromptsSeen);
+        Assert.Empty(_harness.ProcessLauncher.Started);
+    }
+
+    [Fact]
     public void A_keyfile_with_session_and_an_approver_without_it_are_usage_errors()
     {
         _harness.AssertExit(

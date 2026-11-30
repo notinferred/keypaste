@@ -84,12 +84,63 @@ public sealed class ProjectInferenceTests
     }
 
     [Fact]
+    public void A_folder_saved_through_a_link_matches_the_directory_the_shell_resolves()
+    {
+        InLinkedFolder((real, link) =>
+        {
+            var mapping = new ProjectMapping(_vault, "acme-api", link, "npm start");
+
+            Assert.True(ProjectInference.TryInfer([mapping], _vault, Path.Combine(real, "src"), out var found, out var error), error);
+            Assert.Equal(link, found.Directory);
+        });
+    }
+
+    [Fact]
+    public void A_folder_saved_by_its_resolved_path_matches_a_directory_reached_through_a_link()
+    {
+        InLinkedFolder((real, link) =>
+        {
+            var mapping = new ProjectMapping(_vault, "acme-api", real, "npm start");
+
+            Assert.True(ProjectInference.TryInfer([mapping], _vault, link, out var found, out var error), error);
+            Assert.Equal(real, found.Directory);
+        });
+    }
+
+    [Fact]
     public void The_whole_mapping_comes_back_with_its_stage()
     {
         var mapping = Map("acme-api", "a") with { Stage = "staging", Autoload = false, Command = null };
 
         Assert.True(ProjectInference.TryInfer([mapping], _vault, Dir("a", "src"), out var found, out _));
         Assert.Equal(mapping, found);
+    }
+
+    private static void InLinkedFolder(Action<string, string> test)
+    {
+        var home = Directory.CreateTempSubdirectory("keypaste-inference-folder-").FullName;
+
+        try
+        {
+            var real = Directory.CreateDirectory(Path.Combine(home, "real")).FullName;
+            Directory.CreateDirectory(Path.Combine(real, "src"));
+            var link = Path.Combine(home, "link");
+
+            try
+            {
+                Directory.CreateSymbolicLink(link, real);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Assert.Skip($"this machine cannot create symbolic links: {ex.Message}");
+            }
+
+            test(real, link);
+        }
+        finally
+        {
+            Directory.Delete(home, recursive: true);
+        }
     }
 
     private static bool Infer(IReadOnlyList<ProjectMapping> mappings, string directory, out string? project, out string error)
