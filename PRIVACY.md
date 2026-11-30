@@ -18,6 +18,10 @@ A report never holds: anything from your vault; your master password or key file
 
 A report waits on your computer until it can be sent, and you can see it under Settings › Advanced › Diagnostics. Turning reports off stops collection and deletes reports waiting to be sent. Reports go over HTTPS to api.keypaste.com. We keep a report 90 days after the same failure was last reported, and a deleted report can remain in PlanetScale's backups until those expire. Only keypaste's maintainers read them. Because a report holds no identifier, we can't find your particular report; if you ask, we can delete every report for a given version.
 
+## Update checks
+
+The desktop app asks dl.keypaste.com whether a newer version exists when you choose Check now in Settings and, unless you turn off Check for updates automatically there, when it opens and once a day; that request tells us only the version you run and your IP address, and downloading an update you chose also tells us which package your computer needs.
+
 ## Share links
 
 `keypaste share` encrypts a value on your computer before uploading it. Our services store only the encrypted value, which they can't open because the key stays in the link, along with how many views are left, when the link expires, and a fingerprint of the code that cancels it. A link opens 1 to 10 times within 5 minutes to 7 days. It is deleted after its last view, within about 30 minutes after it expires, or when you cancel it. Making a link on keypaste.com needs a keypaste account. Opening a link needs none: the keypaste app or command line asks our services for the encrypted value, which tells them the link's id and your IP address, and decrypts it on your computer. The share page in your browser never decrypts or shows it. Whoever holds a link made with a keypaste account can see that account's email address. When you open a link in the keypaste app while signed in to a keypaste account, the app sends your sign-in token, and we record your account's email address with when you opened it; otherwise we record only when it was opened. We show these records to the link's maker and delete them 30 days after the link was made.

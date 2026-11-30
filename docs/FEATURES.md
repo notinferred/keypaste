@@ -93,6 +93,7 @@ Every row is 1.0.0. [The desktop guide](desktop.md) describes the app. Screens a
 | System notifications while in the background | No person has seen one ([T-51]) |
 | Drag and drop, and Open With for `.kdbx` | Never run for real |
 | Crash reports, off unless chosen | The service that receives them is not switched on yet |
+| Updates: a check at launch and daily, Check now, and Update to … in the app menu and Settings | Installs only on a click, after the checksum and, on macOS and Windows, the signer match; the first update from a real release is unproven ([T-67]) |
 
 ## Browser extension
 
@@ -157,3 +158,4 @@ These tests run against source; `v0.3.0` passed its own release's gate. This is 
 [T-54]: ../THREATS.md#t-54--an-agent-asks-the-person-to-save-a-value
 [T-63]: ../THREATS.md#t-63--all-vaults-reaches-vaults-added-later
 [T-65]: ../THREATS.md#t-65--a-terminal-allowed-to-load-a-stage-keeps-loading-it
+[T-67]: ../THREATS.md#t-67--an-update-replaces-the-app

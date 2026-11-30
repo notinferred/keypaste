@@ -45,6 +45,7 @@ public sealed class BanExemptionsTests
         ["src/Keypaste.Core/Sharing/ShareClient.cs"] = 1,
         ["src/Keypaste.Core/Sharing/ShareOpening.cs"] = 1,
         ["src/Keypaste.Core/Sharing/ShareService.cs"] = 1,
+        ["src/Keypaste.Core/Updates/UpdateClient.cs"] = 1,
     };
 
     [Fact]

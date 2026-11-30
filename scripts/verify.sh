@@ -282,6 +282,7 @@ selftests=(
   'scripts/exercise-desktop-upgrade.sh --selftest'
   'scripts/exercise-desktop-acts.sh --selftest'
   'scripts/third-party-notices.sh --selftest'
+  'scripts/publish-update-feed.sh --selftest'
 )
 
 check_scripts() {

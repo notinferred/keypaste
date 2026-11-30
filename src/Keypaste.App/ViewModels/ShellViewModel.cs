@@ -909,6 +909,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             BrowserHosts = Authority is null || BrowserHosts is not { } hosts ? null : new BrowserHostsViewModel(hosts.Hosts, hosts.Unavailable),
             AgentDefaults = AuthorityOf(vault.Session) is { } authority ? new AgentRulesViewModel(authority) : null,
             Account = new AccountViewModel(AccountSignIn(), _clock, Terms),
+            Updates = Updates,
             VaultChoices = VaultChoices(withAll: false),
             ShowVault = choice => ShowAnother(choice, chosen => _settingsVault = chosen, () =>
             {
@@ -1136,6 +1137,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     /// <summary>Asks for the terms of use the first time the person signs in or makes a share link; null asks nothing, as a test without them does.</summary>
     internal TermsGate? Terms { get; init; }
+
+    /// <summary>The app's updates, which Settings › General draws; none where the app composed none.</summary>
+    internal AppUpdates? Updates { get; init; }
 
     /// <summary>The app's crash reports, which Settings switches and Diagnostics lists, told each screen's name; none where the app composed none.</summary>
     internal CrashReporting? Crashes

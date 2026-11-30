@@ -86,6 +86,7 @@ internal static class Program
                         HandedLink = HandedLink.FromArguments(args),
                         BrowserHostsFor = () => browserHosts,
                         GlobalShortcutFor = PlatformShortcut.ForThisProcess,
+                        UpdaterFor = CoreUpdater.ForThisProcess,
                     },
                     showsInDock: !hidden).StartWithClassicDesktopLifetime(args);
             }),

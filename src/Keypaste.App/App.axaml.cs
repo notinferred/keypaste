@@ -26,6 +26,7 @@ using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Recent;
+using Keypaste.Core.Updates;
 
 namespace Keypaste.App;
 
@@ -61,6 +62,7 @@ internal sealed partial class App : Application, IDisposable
     private IClassicDesktopStyleApplicationLifetime? _desktop;
     private AppTray? _tray;
     private SearchShortcut? _searchShortcut;
+    private AppUpdates? _updates;
     private QuickSearchWindow? _quickSearch;
     private ActivityWatch? _quickSearchActivity;
     private bool _quickSearchFromKeypaste;
@@ -205,6 +207,11 @@ internal sealed partial class App : Application, IDisposable
         }
 
         _activity = Observe(_window, _vaults, TimeProvider.System, () => _shell?.ClearCountdown());
+        _updates = new AppUpdates(UpdaterFor?.Invoke(KeypasteHome.Resolve(home)), preferences, TimeProvider.System, action => Dispatcher.UIThread.Post(action))
+        {
+            Relaunch = QuitIntoUpdate,
+        };
+        _updates.Start();
         _commands = Commands(_window, _session, home);
         _shortcuts = new Shortcuts(_window, _commands);
         _minimize = Watch(_window, _preferences, _session, () => _unlock?.CancelPendingRestore(), _vaults.LockAll);
@@ -309,6 +316,12 @@ internal sealed partial class App : Application, IDisposable
 
     /// <summary>The system-wide chord the search shortcut registers; this platform's when <c>Program</c> starts the app, none unless a test gives one.</summary>
     internal Func<IGlobalShortcut>? GlobalShortcutFor { get; init; }
+
+    /// <summary>The running copy's updater, given keypaste's home; Core's when <c>Program</c> starts the app, none unless a test gives one, so no test reaches dl.keypaste.com.</summary>
+    internal Func<string, IAppUpdater?>? UpdaterFor { get; init; }
+
+    /// <summary>The app's updates, which the app menu and Settings draw; none before launch or after quitting.</summary>
+    internal AppUpdates? Updates => _updates;
 
     /// <summary>The system's notifications; this platform's unless a test gives others.</summary>
     internal ISystemNotifications? Notifications { get; init; }
@@ -733,6 +746,7 @@ internal sealed partial class App : Application, IDisposable
             HideOthers = mac ? MacDock.HideOthers : null,
             ShowAll = mac ? MacDock.ShowAll : null,
             Search = SearchAtPersonsAct,
+            Updates = _updates,
         });
     }
 
@@ -777,6 +791,21 @@ internal sealed partial class App : Application, IDisposable
         }
 
         QuitNow();
+    }
+
+    /// <summary>A verified update: what finishes it starts once quitting is certain, so a quit the person cancels leaves no update waiting on it.</summary>
+    private void QuitIntoUpdate(UpdateInstall install)
+    {
+        void Go()
+        {
+            install.Relaunch(Environment.ProcessId);
+            QuitNow();
+        }
+
+        if (!AskedBeforeDroppingShare(ShareLeave.Quit, Go))
+        {
+            Go();
+        }
     }
 
     private void QuitNow()
@@ -1327,6 +1356,7 @@ internal sealed partial class App : Application, IDisposable
             HandBack = HandBackToBrowser,
             Tools = ClientConnector.ForThisProcess,
             Crashes = Crashes,
+            Updates = _updates,
             Terms = _terms,
             Vaults = _vaults,
         };
@@ -1497,6 +1527,8 @@ internal sealed partial class App : Application, IDisposable
         _tray = null;
         _searchShortcut?.Dispose();
         _searchShortcut = null;
+        _updates?.Dispose();
+        _updates = null;
 
         if (_activatable is not null)
         {

@@ -1,0 +1,57 @@
+name: update-feed
+
+# Points the desktop app's updater at a release: writes https://dl.keypaste.com/latest.json, which every
+# installed copy that checks for updates reads (THREATS.md T-67). Dispatched by hand at docs/RELEASE.md's
+# step 8, once the version is published, installation-verified and marked advertised in
+# release-targets.json on main, so no green run promotes itself into every installed copy.
+#
+# scripts/publish-update-feed.sh holds the decision: a release version only, advertised for the app in
+# the definition, whole in the bucket, and later than the version the feed names now.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'The release to offer, such as 1.0.1: published for the app and advertised in release-targets.json on main.'
+        required: true
+        type: string
+      notes:
+        description: 'One line on what changed, at most 200 characters, shown beside Update to <version>. Optional.'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-feed
+  cancel-in-progress: false
+
+env:
+  R2_BUCKET: keypaste-public-dl
+
+jobs:
+  feed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # The definition read is main's, where advertising a version is a reviewed commit.
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Check the feed's refusals still hold
+        shell: bash
+        run: scripts/publish-update-feed.sh --selftest
+
+      - name: Write the feed
+        shell: bash
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          VERSION: ${{ inputs.version }}
+          NOTES: ${{ inputs.notes }}
+        run: scripts/publish-update-feed.sh "$VERSION" "$NOTES"

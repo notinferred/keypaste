@@ -135,8 +135,13 @@ internal static class AppMenu
             Command = new RelayCommand(command.Run, command.CanRun),
             CommandParameter = command,
             Gesture = command.Shown,
+            IsVisible = command.IsShown,
         };
-        command.Reworded += () => item.Header = command.HeaderNow;
+        command.Reworded += () =>
+        {
+            item.Header = command.HeaderNow;
+            item.IsVisible = command.IsShown;
+        };
         return item;
     }
 
@@ -203,12 +208,17 @@ internal static class AppMenu
     private static MenuItem Item(AppCommand command, List<Action> made)
     {
         var relay = new RelayCommand(command.Run, command.CanRun);
-        var item = new MenuItem { Header = command.HeaderNow, Command = relay, InputGesture = command.Shown };
-        command.Reworded += () => item.Header = command.HeaderNow;
+        var item = new MenuItem { Header = command.HeaderNow, Command = relay, InputGesture = command.Shown, IsVisible = command.IsShown };
+        command.Reworded += () =>
+        {
+            item.Header = command.HeaderNow;
+            item.IsVisible = command.IsShown;
+        };
         made.Add(() =>
         {
             relay.NotifyCanExecuteChanged();
             item.Header = command.HeaderNow;
+            item.IsVisible = command.IsShown;
         });
         return item;
     }

@@ -236,6 +236,28 @@ public sealed class AppSettingsTests : IDisposable
         Assert.DoesNotContain("[[recommendations]]", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
     }
 
+    /// <summary>Checking for updates is on until turned off, kept beside what its section holds, and written only once turned off.</summary>
+    [Fact]
+    public void Checking_for_updates_is_on_until_a_0_turns_it_off()
+    {
+        Assert.True(AppSettings.Load(SettingsFile).CheckForUpdates);
+
+        File.WriteAllText(SettingsFile, "[[settings]]\ntheme = \"dark\"\n\n[[updates]]\ncheck_automatically = 0\nnote = \"kept\"\n");
+        Assert.False(AppSettings.Load(SettingsFile).CheckForUpdates);
+
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { CheckForUpdates = true }));
+        var text = File.ReadAllText(SettingsFile);
+        Assert.True(AppSettings.Load(SettingsFile).CheckForUpdates);
+        Assert.Contains("note = \"kept\"", text, StringComparison.Ordinal);
+        Assert.Single(text.Split('\n'), line => line == "[[updates]]");
+
+        File.Delete(SettingsFile);
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default));
+        Assert.DoesNotContain("[[updates]]", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default with { CheckForUpdates = false }));
+        Assert.False(AppSettings.Load(SettingsFile).CheckForUpdates);
+    }
+
     /// <summary>The search shortcut is kept as the app writes it, in a section of its own; with nothing chosen the file has no section, and the app's default holds.</summary>
     [Fact]
     public void The_search_shortcut_round_trips_as_text_beside_what_its_section_holds_and_is_absent_until_chosen()

@@ -1,0 +1,199 @@
+using System.Globalization;
+using Keypaste.Core.Processes;
+using Keypaste.Infrastructure;
+
+namespace Keypaste.Core.Updates;
+
+/// <summary>
+/// Readies a release's DMG on macOS: copies its <c>keypaste.app</c> beside the installed one and checks the copy, then
+/// leaves the swap to a script that runs once the app has quit.
+/// </summary>
+/// <remarks>
+/// The copy must pass <c>codesign --verify --deep --strict</c>, be signed with the running app's team ID and bundle
+/// identifier, be assessed by Gatekeeper as notarized Developer ID code, and say the offered version. Until the app
+/// quits nothing replaces the installed bundle, whose code the running process still loads from.
+/// </remarks>
+internal sealed class MacBundleUpdate(IProcessRunner runner, IUpdateLauncher launcher) : IPlatformUpdate
+{
+    internal const string Hdiutil = "/usr/bin/hdiutil";
+    internal const string Ditto = "/usr/bin/ditto";
+    internal const string Codesign = "/usr/bin/codesign";
+    internal const string Spctl = "/usr/sbin/spctl";
+    internal const string Plutil = "/usr/bin/plutil";
+    internal const string Shell = "/bin/sh";
+    internal const string Opener = "/usr/bin/open";
+
+    /// <summary>What Gatekeeper's assessment names as the source of notarized Developer ID code.</summary>
+    internal const string NotarizedSource = "source=Notarized Developer ID";
+
+    /// <summary>
+    /// Waits for process $1 to end, swaps bundle $3 in at $2 by two renames in one folder, puts the old bundle back from
+    /// $4 if the second fails, and opens whatever is at $2 with $5.
+    /// </summary>
+    internal const string FinishScript = """
+        while kill -0 "$1" 2>/dev/null; do sleep 0.2; done
+        if mv "$2" "$4"; then
+          if mv "$3" "$2"; then rm -rf "$4"; else mv "$4" "$2"; rm -rf "$3"; fi
+        else
+          rm -rf "$3"
+        fi
+        exec "$5" "$2"
+        """;
+
+    private const string _updatePrefix = ".keypaste-update-";
+    private const string _previousPrefix = ".keypaste-previous-";
+
+    private static readonly TimeSpan _toolTime = TimeSpan.FromMinutes(3);
+
+    /// <inheritdoc/>
+    public UpdateInstall Prepare(string package, SemanticVersion version, UpdateTarget target, string staging)
+    {
+        var bundle = target.InstalledPath;
+        var parent = Path.GetDirectoryName(bundle)!;
+        RemoveLeftovers(parent);
+
+        // The updater's empty folder under keypaste's home is the image's mount point.
+        var mount = staging;
+
+        if (!Run(Hdiutil, "attach", package, "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount).Succeeded)
+        {
+            return UpdateInstall.Refused(UpdateRefusal.SignatureInvalid);
+        }
+
+        var staged = Path.Combine(parent, _updatePrefix + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(6)) + ".app");
+
+        try
+        {
+            var source = Path.Combine(mount, "keypaste.app");
+
+            if (!Directory.Exists(source))
+            {
+                return UpdateInstall.Refused(UpdateRefusal.SignatureInvalid);
+            }
+
+            if (!Run(Ditto, source, staged).Succeeded)
+            {
+                Delete(staged);
+                return UpdateInstall.Refused(UpdateRefusal.CannotReplace);
+            }
+        }
+        finally
+        {
+            Run(Hdiutil, "detach", mount, "-force");
+        }
+
+        if (Check(staged, bundle, version) is { } refusal)
+        {
+            Delete(staged);
+            return UpdateInstall.Refused(refusal);
+        }
+
+        var previous = Path.Combine(parent, _previousPrefix + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(6)) + ".app");
+
+        return UpdateInstall.Ready(processId => launcher.Start(
+            Shell,
+            ["-c", FinishScript, "keypaste-update", processId.ToString(CultureInfo.InvariantCulture), bundle, staged, previous, Opener]));
+    }
+
+    private UpdateRefusal? Check(string staged, string bundle, SemanticVersion version)
+    {
+        if (!Run(Codesign, "--verify", "--deep", "--strict", staged).Succeeded)
+        {
+            return UpdateRefusal.SignatureInvalid;
+        }
+
+        var running = Signer(bundle);
+
+        if (running.Team is null)
+        {
+            return UpdateRefusal.UnsignedRunningCopy;
+        }
+
+        var update = Signer(staged);
+
+        if (!string.Equals(update.Team, running.Team, StringComparison.Ordinal) || !string.Equals(update.Identifier, running.Identifier, StringComparison.Ordinal))
+        {
+            return UpdateRefusal.WrongPublisher;
+        }
+
+        var assessment = Run(Spctl, "--assess", "--type", "execute", "-vv", staged);
+
+        if (!assessment.Succeeded || !(assessment.StandardError + assessment.StandardOutput).Contains(NotarizedSource, StringComparison.Ordinal))
+        {
+            return UpdateRefusal.NotNotarized;
+        }
+
+        var shown = Run(Plutil, "-extract", "CFBundleShortVersionString", "raw", "-o", "-", Path.Combine(staged, "Contents", "Info.plist"));
+
+        return shown.Succeeded && string.Equals(shown.StandardOutput.Trim(), version.ToString(), StringComparison.Ordinal)
+            ? null
+            : UpdateRefusal.NotNewer;
+    }
+
+    /// <summary>The team ID and identifier <c>codesign</c> reads from a bundle's signature; no team for ad hoc or unsigned code.</summary>
+    private (string? Team, string? Identifier) Signer(string path)
+    {
+        var shown = Run(Codesign, "-d", "--verbose=2", path);
+
+        if (!shown.Succeeded)
+        {
+            return (null, null);
+        }
+
+        string? team = null;
+        string? identifier = null;
+
+        foreach (var line in (shown.StandardError + "\n" + shown.StandardOutput).Split('\n'))
+        {
+            if (line.StartsWith("TeamIdentifier=", StringComparison.Ordinal))
+            {
+                team = line["TeamIdentifier=".Length..].Trim();
+            }
+            else if (line.StartsWith("Identifier=", StringComparison.Ordinal))
+            {
+                identifier = line["Identifier=".Length..].Trim();
+            }
+        }
+
+        return (team is { Length: > 0 } and not "not set" ? team : null, identifier);
+    }
+
+    private ProcessResult Run(string tool, params string[] arguments) =>
+        runner.Run(tool, arguments, null, new UTF8Encoding(false), _toolTime);
+
+    // An update the app never relaunched into, or an old bundle a finished swap could not remove, is the updater's own.
+    private static void RemoveLeftovers(string parent)
+    {
+        try
+        {
+            foreach (var leftover in Directory.EnumerateDirectories(parent, ".keypaste-*.app"))
+            {
+                var name = Path.GetFileName(leftover);
+
+                if (name.StartsWith(_updatePrefix, StringComparison.Ordinal) || name.StartsWith(_previousPrefix, StringComparison.Ordinal))
+                {
+                    Delete(leftover);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // What cannot be listed cannot be in the way: the new copy takes a name of its own.
+        }
+    }
+
+    private static void Delete(string directory)
+    {
+        try
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A hidden leftover beside the app, removed by the next update.
+        }
+    }
+}

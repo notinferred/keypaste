@@ -81,7 +81,7 @@ public sealed class AppMenuTests : IDisposable
 
         var app = AppMenu.Native(commands.AppMenu);
         Assert.Equal(["About keypaste…", "Settings…", "Hide keypaste", "Hide others", "Show all", "Quit keypaste"],
-            app.Items.OfType<NativeMenuItem>().Where(item => item is not NativeMenuItemSeparator).Select(item => item.Header));
+            app.Items.OfType<NativeMenuItem>().Where(item => item is not NativeMenuItemSeparator && item.IsVisible).Select(item => item.Header));
         Assert.Equal(new KeyGesture(Key.Q, KeyModifiers.Meta), Item(app, "Quit keypaste").Gesture);
     });
 

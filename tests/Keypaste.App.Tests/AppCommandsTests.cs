@@ -494,5 +494,5 @@ public sealed class AppCommandsTests : IDisposable
     };
 
     private static IEnumerable<string> Headers(IEnumerable<AppMenuEntry> entries) =>
-        entries.OfType<AppCommand>().Select(command => command.Header);
+        entries.OfType<AppCommand>().Where(command => command.IsShown).Select(command => command.Header);
 }

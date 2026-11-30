@@ -220,6 +220,26 @@ public sealed class ScreenRenderer
         DrawPolish(demo, output);
         DrawEmptyVault(demo, output);
         DrawSeveralVaults(demo, output);
+        DrawUpdates(demo, output);
+    }
+
+    /// <summary>Settings › General's Updates while a release is offered, with its line on what changed, and while it downloads.</summary>
+    private static void DrawUpdates(DemoVault demo, string output)
+    {
+        using var updater = new RenderedUpdater();
+        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: demo.Home);
+        var preferences = new DesktopPreferences(demo.Home);
+        using var updates = new AppUpdates(updater, preferences, new ManualClock(AppClock.Start), action => action());
+        using var settings = new SettingsViewModel(session, demo.Home, preferences, _ => { }, new FakeVaultFilePicker()) { Updates = updates };
+
+        Wait(updates.CheckNowCommand.ExecuteAsync(null));
+        var window = Show(new SettingsView { DataContext = settings });
+        window.Height = 1900 * InterfaceZoom.Factor;
+        Save(window, output, "04d-settings-update-available");
+
+        _ = updates.UpdateCommand.ExecuteAsync(null);
+        Save(window, output, "04e-settings-updating");
+        window.Close();
     }
 
     /// <summary>
@@ -2766,6 +2786,31 @@ public sealed class ScreenRenderer
     private static string Slug(string title) => title.ToLowerInvariant().Replace(' ', '-');
 
     /// <summary>A vault that looks lived in: logins in groups, and projects whose keys are fields of tagged entries.</summary>
+    /// <summary>An updater offering 1.0.1 to 1.0.0, whose download stops at 45% so a frame can hold it.</summary>
+    private sealed class RenderedUpdater : IAppUpdater
+    {
+        public Infrastructure.SemanticVersion Running => Infrastructure.SemanticVersion.TryParse("1.0.0", out var running) ? running : default;
+
+        public Task<Core.Updates.UpdateCheck> CheckAsync(CancellationToken ct) =>
+            Task.FromResult(new Core.Updates.UpdateCheck(true, new Core.Updates.UpdateFeed(
+                Infrastructure.SemanticVersion.TryParse("1.0.1", out var offered) ? offered : default,
+                "Quick search opens from any app, and the idle lock keeps its time across a sleep.")));
+
+        public Task<Core.Updates.UpdateInstall> InstallAsync(Core.Updates.UpdateFeed offer, IProgress<Core.Updates.UpdateProgress>? progress, CancellationToken ct)
+        {
+            progress?.Report(new Core.Updates.UpdateProgress(Core.Updates.UpdateStage.Downloading, 0.45));
+            return new TaskCompletionSource<Core.Updates.UpdateInstall>().Task;
+        }
+
+        public void ClearStaging()
+        {
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+
     private sealed class DemoVault : IDisposable
     {
         private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-screens-").FullName;

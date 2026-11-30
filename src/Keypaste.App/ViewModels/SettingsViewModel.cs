@@ -348,6 +348,23 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         }
     }
 
+    /// <summary>The app's updates, which General's Updates section draws; null where the app composed none.</summary>
+    internal AppUpdates? Updates { get; init; }
+
+    /// <summary>Settings › General's Check for updates automatically: a check at launch and every 24 hours.</summary>
+    internal bool CheckForUpdates
+    {
+        get => _settings.CheckForUpdates;
+        set
+        {
+            if (_settings.CheckForUpdates != value)
+            {
+                Persist(_settings with { CheckForUpdates = value });
+                OnPropertyChanged();
+            }
+        }
+    }
+
     /// <summary>The words for where the app stays: the menu bar on macOS, the tray elsewhere.</summary>
 #pragma warning disable CA1822
     internal string StayInTrayLabel => OperatingSystem.IsMacOS()

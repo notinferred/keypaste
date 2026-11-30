@@ -943,4 +943,28 @@
   <data name="PasteUseCapitals" xml:space="preserve"><value>use capital letters, digits and _</value></data>
   <data name="PasteReservedPrefix" xml:space="preserve"><value>KPEX_, KPXC_ and KP2A_ are KeePass's own</value></data>
   <data name="PasteStandardName" xml:space="preserve"><value>named like an item's standard field</value></data>
+  <data name="Updates" xml:space="preserve"><value>Updates</value></data>
+  <data name="CheckForUpdatesAutomatically" xml:space="preserve"><value>Check for updates automatically</value></data>
+  <data name="CheckForUpdatesHelp" xml:space="preserve"><value>Asks dl.keypaste.com for a new version when keypaste opens and once a day, sending only keypaste's version. Nothing installs until you choose Update.</value></data>
+  <data name="CheckNow" xml:space="preserve"><value>Check now</value></data>
+  <data name="CheckForUpdatesNow" xml:space="preserve"><value>Check for updates now</value></data>
+  <data name="UpdateToValue" xml:space="preserve"><value>Update to {0}</value></data>
+  <data name="KeypasteVersionValue" xml:space="preserve"><value>keypaste {0}</value></data>
+  <data name="ThisCopyCannotUpdateItself" xml:space="preserve"><value>This copy of keypaste can't update itself. Get new versions from keypaste.com.</value></data>
+  <data name="CheckingForUpdates" xml:space="preserve"><value>Checking for updates…</value></data>
+  <data name="KeypasteIsUpToDate" xml:space="preserve"><value>keypaste is up to date.</value></data>
+  <data name="UpdateCheckFailed" xml:space="preserve"><value>Couldn't reach dl.keypaste.com. Check your connection, then choose Check now.</value></data>
+  <data name="KeypasteValueIsAvailable" xml:space="preserve"><value>keypaste {0} is available.</value></data>
+  <data name="DownloadingKeypasteValue" xml:space="preserve"><value>Downloading keypaste {0}…</value></data>
+  <data name="VerifyingKeypasteValue" xml:space="preserve"><value>Checking keypaste {0}'s checksum and signature…</value></data>
+  <data name="RestartingKeypaste" xml:space="preserve"><value>Restarting keypaste…</value></data>
+  <data name="UpdatesNotCheckedYet" xml:space="preserve"><value>Not checked yet.</value></data>
+  <data name="UpdateRefusedUnreachable" xml:space="preserve"><value>The download didn't finish, so nothing changed. Check your connection, then try again.</value></data>
+  <data name="UpdateRefusedChecksum" xml:space="preserve"><value>The download doesn't match the release's published checksum, so nothing changed. Try again later, or download keypaste from keypaste.com.</value></data>
+  <data name="UpdateRefusedSignature" xml:space="preserve"><value>The download isn't intact, signed keypaste code, so nothing changed. Download keypaste from keypaste.com instead.</value></data>
+  <data name="UpdateRefusedPublisher" xml:space="preserve"><value>The download is signed by someone other than keypaste's developer, so nothing changed. Download keypaste from keypaste.com instead.</value></data>
+  <data name="UpdateRefusedUnsignedCopy" xml:space="preserve"><value>This copy of keypaste isn't signed, so it can't confirm who signed the update. Download keypaste from keypaste.com instead.</value></data>
+  <data name="UpdateRefusedNotarization" xml:space="preserve"><value>Apple hasn't notarized the download, so nothing changed. Download keypaste from keypaste.com instead.</value></data>
+  <data name="UpdateRefusedNotNewer" xml:space="preserve"><value>The download isn't a newer keypaste, so nothing changed.</value></data>
+  <data name="UpdateRefusedCannotReplace" xml:space="preserve"><value>keypaste can't write to the folder it's installed in, so nothing changed. Move keypaste to a folder you can write to, or download the update from keypaste.com.</value></data>
 </root>

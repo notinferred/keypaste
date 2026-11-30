@@ -17,7 +17,7 @@ The packages are a Windows MSI, a Linux AppImage and a macOS DMG holding `keypas
 
 The macOS `keypaste.app` is signed with keypaste's Developer ID and notarized, and the DMG carries its stapled ticket, so macOS opens a downloaded copy once you confirm it. The MSI and the programs in it are signed with keypaste's Authenticode identity. The AppImage is unsigned; check it against its checksum and attestation ([SECURITY](../SECURITY.md#verifying-a-release)).
 
-To upgrade, install a newer MSI, or replace the AppImage or `keypaste.app`. Upgrading or uninstalling never touches your vault or `~/.keypaste`.
+To upgrade, choose Update to … in the app menu or Settings › General when keypaste offers a new version, or install a newer MSI, or replace the AppImage or `keypaste.app` yourself. keypaste checks dl.keypaste.com when it opens and once a day while Check for updates automatically is on, and Check now asks at once. Update downloads the package, refuses it unless its SHA-256 matches the release's published checksum and, on macOS, it is notarized and signed by the same Developer ID team as the running app, or on Windows signed by the same publisher, then quits and opens the new version; any vault open locks as on any quit, and nothing needs a vault. A copy run from the disk image, an archive or a source build updates the way it was installed. Upgrading or uninstalling never touches your vault or `~/.keypaste`.
 
 ## Get started
 

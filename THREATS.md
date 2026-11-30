@@ -35,7 +35,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 | The vault's contents and its newest state | T-26, T-29, T-43, T-54, T-57 |
 | Logins released to a browser, and browser pairings | T-48 to T-50, T-58 to T-60 |
 | Scoped tokens, share links, launch passes and the keypaste account | T-32 to T-34, T-42, T-62 |
-| That a download is its tagged source | T-9, T-21 |
+| That a download is its tagged source, and an update the developer's | T-9, T-21, T-67 |
 
 ## Adversaries
 
@@ -49,7 +49,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 | Someone holding a copy of the vault | Guess its password offline | T-20, T-27, T-37 |
 | Someone at or watching the screen | Walk up, look, record, read notifications | T-23, T-25, T-51 |
 | A web page | Pose as an item's site, trick a click | T-58, T-59 |
-| The supply chain | A compromised dependency, Actions runner, extension, store account or share host | T-9, T-21, T-33, T-60 |
+| The supply chain | A compromised dependency, Actions runner, extension, store account, share host or download origin | T-9, T-21, T-33, T-60, T-67 |
 | No attacker | Edits, syncs, merges, cultures and duplicate titles | T-28, T-52, T-53, T-64 |
 
 ## Trust boundaries
@@ -622,7 +622,7 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Threat.** Values, names or the audit log leave the machine through keypaste, its dependencies or a crash report (security laws 3 and 5).
 
-**Mitigation.** The audit log stays local, and the bridge speaks only over standard input and output and a local pipe. The build keeps keypaste's code off the network outside share links and the keypaste account that makes them, and packages are pinned by content hash. Only the desktop sends crash reports, once the person says yes, holding only code identifiers, the version and the system, shown exactly as sent.
+**Mitigation.** The audit log stays local, and the bridge speaks only over standard input and output and a local pipe. The build keeps keypaste's code off the network outside share links, the keypaste account that makes them, crash reports and the desktop app's update checks, which send dl.keypaste.com only the running version (T-67), and packages are pinned by content hash. Only the desktop sends crash reports, once the person says yes, holding only code identifiers, the version and the system, shown exactly as sent.
 
 **Limit.** Any package in the process could use the network, bounded only by its pin. A report shows api.keypaste.com the sender's IP address, and Settings asks for reports as a switch of its own, off by default, with the terms of use agreed to before the first report, which has not been checked against EU consent law.
 
@@ -637,6 +637,16 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 **Limit.** The attestation cannot detect a compromised workflow run, which attests what it built. Builds are not reproducible. Binaries up to `v0.3.0` are unsigned; from 1.0.0 the Windows and macOS ones are signed, the macOS ones notarized, and the Linux ones stay unsigned.
 
 **Status.** `v0.3.0`, the first release with an attestation; desktop packages unreleased ([RELEASE](docs/RELEASE.md)).
+
+### T-67 — An update replaces the app
+
+**Threat.** Whoever controls what dl.keypaste.com serves, or the network between it and the app, offers an older, altered or someone else's app, and the updater installs it in place of keypaste, which then holds the person's master password and vaults.
+
+**Mitigation.** The updater asks only `https://dl.keypaste.com/latest.json`, follows no redirect, and sends only the running version. The feed names a version and nothing else that is acted on: the app builds the package's and checksum's addresses from that version under the same origin. A later version by strict semver is offered, never the same, an earlier one or a prerelease to a release, and nothing installs without the person's click. The package downloads into keypaste's home, must match the release's published SHA-256, and is checked again by its platform before anything is replaced: on macOS the copied `keypaste.app` must pass `codesign --verify --deep --strict`, carry the running app's team ID and bundle identifier, be assessed by Gatekeeper as notarized Developer ID code and say the offered version, and it is swapped in by two renames only once the app has quit, the old bundle put back if the second fails; on Windows the MSI's Authenticode signature must be valid and name the running program's publisher, by subject and Artifact Signing's identity-validation usage, and the MSI's major upgrade removes the old version only once the new one commits; on Linux the AppImage is renamed over the installed one with its executable bit. A refusal, a failed check or an interrupted download deletes what it downloaded and leaves the installed app as it was. Updating reads no vault, so it works while every vault is locked, and quitting into it locks them as any quit does. `scripts/publish-update-feed.sh` writes the feed only for a release `release-targets.json` records advertised for the app and the bucket holds whole, and never moves it back.
+
+**Limit.** On Linux the checksum is the only check: it comes from the same origin as the AppImage, so whoever can replace both there runs code on the next update, as for a downloaded AppImage (T-21); the app does not check the build attestation. A release workflow that signs with keypaste's own identity passes every check (T-21). Whoever blocks or freezes the feed keeps the app on its version; Settings says when a check could not reach the origin, not that a release was withheld. A same-user process can change the package between its check and its install (assumption 1). The Windows publisher check rests on Microsoft's identity validation, and a renewed identity that changed its validation usage would be refused until the person installs the update by hand. The request shows dl.keypaste.com the IP address and the running version.
+
+**Status.** Unreleased.
 
 ### T-39 — The terminal's `keypaste` is whatever its PATH entry or link names
 

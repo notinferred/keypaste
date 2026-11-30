@@ -29,7 +29,7 @@ Both solutions write into `artifacts/`.
 
 - **The one-core rule.** Every rule lives once, in Core. The CLI, the desktop, the bridge and the relay adapt it and add none of their own.
 - **Only `Core/Internal/` touches KeePassLib.** Core references it under the `KeePass` extern alias, which only `Internal/` files declare ([law 6](../SECURITY.md#security-laws)).
-- **Banned symbols.** Each `src` project's `BannedSymbols.txt`, plus the shared `src/BannedSymbols.*.txt`, bans the network outside the share, account and crash clients, file writes in the front ends, and a vault or the keypaste account in the bridge and the relay ([law 11](../SECURITY.md#security-laws)). An exception needs a `#pragma` that `BanExemptionsTests` lists.
+- **Banned symbols.** Each `src` project's `BannedSymbols.txt`, plus the shared `src/BannedSymbols.*.txt`, bans the network outside the share, account, crash and update clients, file writes in the front ends, and a vault or the keypaste account in the bridge and the relay ([law 11](../SECURITY.md#security-laws)). An exception needs a `#pragma` that `BanExemptionsTests` lists.
 - **Project references.** `Directory.Build.targets` holds which project may reference which, and that only the CLI links libsodium.
 - **Culture.** In Core, Infrastructure and the desktop, `.editorconfig` and Meziantou.Analyzer require every culture-sensitive call to say ordinal, invariant or current. `verify.sh backend` runs Core's tests under Turkish, German and Arabic.
 - **Source rule tests** (`*SourceRulesTests`, `DispatchOrderTests`) hold what the compiler cannot see, each saying why.
@@ -64,6 +64,7 @@ Both solutions write into `artifacts/`.
 - Quick unlock: `Session/QuickUnlockCopies.cs`, with `Session/WindowsHello.cs` and `Session/TouchId.cs` as `MachineQuickUnlock.cs` picks them.
 - The search shortcut: `GlobalShortcuts/SearchShortcut.cs` keeps `app.toml`'s chord registered through `IGlobalShortcut`, which `PlatformShortcut.cs` picks: Carbon's hot keys, Windows's `RegisterHotKey` or X11's `XGrabKey`. A press runs `App.SearchAtPersonsAct`, as Search… in the tray and Dock does: a waiting prompt first, then quick search or, as `app.toml` chooses, Items' search. Quick search (`Views/QuickSearchWindow.axaml`, `ViewModels/QuickSearchViewModel.cs`) wraps an `EntriesViewModel` over every unlocked vault from `ShellViewModel.QuickSearch`, and copies through its panes' commands and the shell's `ClipboardCountdown`. With every vault locked it asks quick unlock first, else shows the unlock screen; any lock closes it.
 - A browser's Unlock… and New login… come through `SessionBrowsers.ShowAsync` to `App.ShowAsked`. Once the vault Unlock… named opens, or the new login, started from `Core/Browser/NewLoginPage.cs`, is saved or cancelled, `App.HandBackToBrowser` hides keypaste so the browser is in front.
+- Updates: `App/AppUpdates.cs` checks at launch and every 24 hours while Settings › General's switch is on, and shows Update to … in the app menu and Settings; a click runs `Core/Updates/Updater.cs`, then quits into the update. It never needs a vault.
 - Agents › Connect registers an AI tool through `Core/Clients/`. `App/Terms/TermsGate.cs` asks for the terms of use the first time the person signs in, makes a share link on keypaste.com or turns crash reports on, and `App/CrashReporting.cs` sends crash reports only under the terms the person accepted.
 
 The [desktop guide](desktop.md) describes what the person sees.
@@ -195,6 +196,7 @@ Paths are in `src/Keypaste.Core/`.
 | `keypaste doctor` checks | `Health/` |
 | Last used and release ledger | `Activity/` |
 | Running a program and capturing output | `Processes/` |
+| The desktop's updates: `latest.json`'s feed, the client pinned to dl.keypaste.com, the checksum, each platform's signature checks and swap (T-67) | `Updates/` |
 
 ### Front ends
 
@@ -245,5 +247,5 @@ Unshipped helpers the tests and gates drive:
 
 - `release-targets.json` defines the release targets; the `build-*.sh`, `publish-*.sh`, `sign-windows.sh`, `release-completion.sh` and `require-*.sh` scripts implement [RELEASE](RELEASE.md).
 - `packaging/claude-desktop/` is the Claude Desktop extension, a launcher for the installed `keypaste mcp`. Nothing publishes it yet.
-- `.github/workflows/` holds `ci.yml` (backend), `app.yml` (desktop), `release.yml`, `install*.yml`, `upgrade-desktop.yml`, `dco.yml`, `dependency-notices.yml` and `dev.yml`. [CONTRIBUTING](../CONTRIBUTING.md#ci) says what each covers.
+- `.github/workflows/` holds `ci.yml` (backend), `app.yml` (desktop), `release.yml`, `update-feed.yml`, `install*.yml`, `upgrade-desktop.yml`, `dco.yml`, `dependency-notices.yml` and `dev.yml`. [CONTRIBUTING](../CONTRIBUTING.md#ci) says what each covers.
 - keypaste.com and the services at `api.keypaste.com` and `share.keypaste.com` live in private repositories. The product builds and releases without them; the shared vectors are the product's, in `tests/vectors/`.

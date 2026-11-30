@@ -44,6 +44,11 @@ internal sealed record AppCommand(string Header, IReadOnlyList<KeyGesture> Keys,
 
     internal string HeaderNow => Says?.Invoke() ?? Header;
 
+    /// <summary>Whether its menu item shows now, where that follows a state; always otherwise.</summary>
+    internal Func<bool>? Shows { get; init; }
+
+    internal bool IsShown => Shows?.Invoke() ?? true;
+
     /// <summary>Raised when <see cref="Says"/> would answer differently, for the menu item drawn from it.</summary>
     internal event Action? Reworded;
 
@@ -92,6 +97,9 @@ internal sealed class AppCommandHost
 
     /// <summary>Brings keypaste forward with its search ready, as the search shortcut and the tray's Search… do.</summary>
     internal Action? Search { get; init; }
+
+    /// <summary>The app's updates, whose Update to … the app menu shows while a release is offered.</summary>
+    internal AppUpdates? Updates { get; init; }
 }
 
 /// <summary>
@@ -152,18 +160,31 @@ internal sealed class AppCommands
         KeyGesture[] Chord(Key key, KeyModifiers also = KeyModifiers.None) => [new(key, command | also)];
 
         var about = new AppCommand(Strings.AboutKeypaste, [], () => host.About is not null, () => host.About?.Invoke());
+
+        // Shown only while a release is offered, and quiet: one menu item, nothing over the person's work.
+        var update = new AppCommand(Strings.UpdateToValue, [], () => host.Updates?.UpdateCommand.CanExecute(null) == true, () => host.Updates?.UpdateCommand.Execute(null))
+        {
+            Says = () => host.Updates?.UpdateHeader ?? Strings.UpdateToValue,
+            Shows = () => host.Updates?.IsAvailable == true,
+        };
+
+        if (host.Updates is { } updates)
+        {
+            updates.Changed += update.Reword;
+        }
+
         var settings = new AppCommand(Strings.SettingsLabel, Chord(Key.OemComma), () => Unmodal() is not null, () => Go(DestinationKind.Settings));
         var quit = new AppCommand(Strings.QuitKeypaste, Chord(Key.Q), () => host.Quit is not null, () => host.Quit?.Invoke());
         AppMenu = Mac
             ?
             [
-                about, _line, settings, _line,
+                about, update, _line, settings, _line,
                 new AppCommand(Strings.HideKeypaste, Chord(Key.H), () => host.Hide is not null, () => host.Hide?.Invoke()),
                 new AppCommand(Strings.HideOthers, Chord(Key.H, KeyModifiers.Alt), () => host.HideOthers is not null, () => host.HideOthers?.Invoke()),
                 new AppCommand(Strings.ShowAll, [], () => host.ShowAll is not null, () => host.ShowAll?.Invoke()),
                 _line, quit,
             ]
-            : [about, _line, settings, _line, quit];
+            : [about, update, _line, settings, _line, quit];
 
         _openVault = new AppCommand(Strings.OpenVault, Chord(Key.O), CanOpenVault, () => OpenVault(null));
         var lockNow = new AppCommand(

@@ -78,7 +78,7 @@ Each target's OS floor in the definition carries one of these `floor_evidence` v
 5. Dispatch `notarize.yml` with `mode=submit`, the tag's `app_run` and the release run as `release_run`; once Apple has answered, dispatch `mode=finish` with that `submit_run`, again until nothing is pending. Then re-run the release run's failed jobs: it takes the stapled DMG, publishes, attests, and verifies what the public origin serves.
 6. Add the version to `published[]` in the definition by hand, unadvertised. A green run never promotes itself.
 7. Dispatch `install.yml` with that `version` to exercise the published download before any page points at it.
-8. Once it passes, mark the version advertised and update [install.md](install.md) and the other download pages. Until then, the last verified release stays advertised.
+8. Once it passes, mark the version advertised and update [install.md](install.md) and the other download pages. Until then, the last verified release stays advertised. For a release with the desktop app, once that commit is on `main`, dispatch `update-feed.yml` with the version and an optional one-line note, so installed copies offer it.
 9. Record the result under [Published releases](#published-releases), keeping a successful run for every claimed result.
 
 A release that includes the desktop app also needs the [manual desktop checklist](desktop-checklist.md), run on the packages being released, before step 8.
@@ -109,7 +109,7 @@ A signing claim needs a verified identity and delivered files. Package managers 
 
 ### Publication
 
-[publish-release.sh](../scripts/publish-release.sh) is the only writer to the R2 bucket; GitHub Releases are not a distribution channel.
+[publish-release.sh](../scripts/publish-release.sh) is the only writer of version prefixes in the R2 bucket, and [publish-update-feed.sh](../scripts/publish-update-feed.sh) the only writer of `latest.json`; GitHub Releases are not a distribution channel.
 
 - It rechecks hashes, adds source and licences, writes a manifest and Sigstore bundle per component into one version prefix, and limits which files upload.
 - It refuses unless a listing shows the prefix empty and a positive control lists an existing release. [verify-release-destination.sh](../scripts/verify-release-destination.sh) tests these refusals without credentials.
@@ -118,6 +118,10 @@ A signing claim needs a verified identity and delivered files. Package managers 
 - macOS publishes from `notarize.yml`. `release.yml`'s `notarized` job finds the finish run for the tag's app run and this release run, and [require-notarized-macos.sh](../scripts/require-notarized-macos.sh) holds it to them: the stapled DMG seals the same code as the one `app.yml` attested for the tag and Gatekeeper accepts it, and the notarized CLI archive is this run's own bytes, whose code runs quarantined. The publish job then publishes the stapled DMG and attests it.
 
 [verify-release-matrix.sh](../scripts/verify-release-matrix.sh) holds the definition, workflows, projects and download pages to each other. keypaste.com's repository checks its own download page.
+
+### Update feed
+
+`https://dl.keypaste.com/latest.json`, `{"schema": 1, "version": "1.0.1", "notes": "…"}`, is the one mutable file on the origin: the release the desktop app's updater offers. The app builds every other address from its version, `v<version>/keypaste-app-<version>-<rid>.<ext>` and its `.sha256`, so the feed cannot point elsewhere. [update-feed.yml](../.github/workflows/update-feed.yml), dispatched by hand on `main`, runs [publish-update-feed.sh](../scripts/publish-update-feed.sh), which writes it only for a release version the definition records published for the app and advertised, whose desktop manifest the bucket holds, and that is later than the version the feed names now. The feed is not signed: no key the pipeline holds is one the app could check, so the installed bytes carry the checks instead ([THREATS](../THREATS.md) T-67).
 
 ### Desktop packages
 

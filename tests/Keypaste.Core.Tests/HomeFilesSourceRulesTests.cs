@@ -27,6 +27,8 @@ public sealed partial class HomeFilesSourceRulesTests
         ["BrowserHosts.cs"] = "a browser's native host manifest",
         ["LoginItem.cs"] = "the system's open-at-login entry",
         ["LinuxCliLink.cs"] = "the terminal's keypaste link",
+        ["MacBundleUpdate.cs"] = "an update's keypaste.app beside the installed one",
+        ["LinuxAppImageUpdate.cs"] = "an update's AppImage beside the installed one",
     };
 
     [Fact]

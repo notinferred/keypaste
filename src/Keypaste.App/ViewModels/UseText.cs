@@ -35,6 +35,9 @@ internal static class UseText
     /// <summary>The title of the sheet that changes which vaults a tool reaches, naming the tool.</summary>
     internal static string VaultsCanReach(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.VaultsValueCanReach, tool);
 
+    /// <summary>A sentence of the app's updates naming a version, such as Update to 1.0.1.</summary>
+    internal static string Version(string label, string version) => string.Format(CultureInfo.CurrentCulture, label, version);
+
     /// <summary>A menu entry marked as the default Settings › Agents sets.</summary>
     internal static string Default(string entry) => string.Format(CultureInfo.CurrentCulture, Strings.ValueDefault, entry);
 

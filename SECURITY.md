@@ -191,6 +191,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - The search shortcut, ⌃⌘K or Alt+Shift+K until changed, is registered through the system's own hot key or key grab, which hands keypaste that chord alone and reads no other key. It only opens quick search, or brings forward the window, the unlock screen or a waiting prompt, which comes on Deny and disarmed. Quick search names items by title, username and vault, copies only at the person's key through the same clearing copy, keeps a fixed window title and closes on any lock [T-7] [T-11] [T-19].
 - Notifications carry fixed words only [T-51].
 - Crash reports are sent only after you agree, hold no value, name or path, and never come from the CLI or bridge [T-9]. [PRIVACY](PRIVACY.md#crash-reports) lists what a report holds.
+- An update installs only when you choose Update, never a version older than or the same as the running one, and never a prerelease to a release. It comes only from dl.keypaste.com, must match the release's published SHA-256, and on macOS must be notarized and signed with the running app's Developer ID team, on Windows signed by the running program's publisher. A failed check or an interrupted download changes nothing, and updating never needs the vault [T-67].
 - Each save keeps the last five copies in `<vault>.backups`, plus the newest of each of the last seven days and four weeks, restorable from the unlock screen [T-26]. Deleting moves an item to Trash; v0.3.0 deletes permanently.
 - A save is refused, and replaces nothing, when the new file drops an item without recording a deletion or differs from the open vault, a hardware-key vault's included. The backup and the new file are flushed to the drive (on macOS with `F_FULLFSYNC`) before the rename that puts the file in place, and the save says so when the system won't flush the vault's folder after the rename.
 
@@ -200,6 +201,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - A closed window is not a locked vault: until a lock, anyone at the computer can open the window again from the Dock, the menu bar or the tray [T-23].
 - Clipboard managers can ignore keypaste's markers [T-19].
 - `recent.toml` shows where vaults and key files are [T-24].
+- On Linux an update's only check is its checksum, which comes from the same origin as the AppImage [T-67].
 - An earlier master password and write access to the directory roll the vault back [T-26]; keep backups off the disk too.
 
 ### Memory
@@ -293,3 +295,4 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 [T-59]: THREATS.md#t-59--keypaste-believes-the-extension-about-which-page-asks-and-whether-the-person-picked
 [T-60]: THREATS.md#t-60--the-extension-someone-elses-code-receives-passwords
 [T-63]: THREATS.md#t-63--all-vaults-reaches-vaults-added-later
+[T-67]: THREATS.md#t-67--an-update-replaces-the-app

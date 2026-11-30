@@ -75,6 +75,7 @@ Iterate a runner-only probe on a branch with `gh workflow run <workflow> --ref <
 |---|---|
 | `ci.yml` | Every push to any branch, every pull request, dispatch and a weekly schedule, so `ci ok` reports on every commit |
 | `app.yml` | Pushes that touch desktop, CLI, core or shared build and test inputs, every pull request and dispatch; packages matching version tags |
+| `update-feed.yml` | Dispatch on `main` only: writes `latest.json`, the release installed copies offer ([RELEASE](docs/RELEASE.md#update-feed)) |
 | `install-desktop-main.yml` | Each successful `app` run on `main`: installs that run's Linux package and performs the install exercise and the desktop acts as a rehearsal. Windows and macOS are dispatched by hand. |
 
 The workflow files own the exact triggers.

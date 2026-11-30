@@ -211,6 +211,46 @@
                 </Border>
               </StackPanel>
 
+              <!-- Updates: the switch, where they stand and the one click that installs; nothing here opens over the person's work. -->
+              <StackPanel Classes="section" IsVisible="{Binding Updates, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Updates}" />
+                <Border Classes="group">
+                  <ctl:GroupedRows>
+                    <ctl:FieldRow Label="{x:Static res:Strings.CheckForUpdatesAutomatically}" IsVisible="{Binding Updates.CanUpdateItself, FallbackValue=False}">
+                      <ctl:FieldRow.Actions>
+                        <ToggleSwitch Name="CheckForUpdates"
+                                      AutomationProperties.Name="{x:Static res:Strings.CheckForUpdatesAutomatically}"
+                                      AutomationProperties.HelpText="{x:Static res:Strings.CheckForUpdatesHelp}"
+                                      ToolTip.Tip="{x:Static res:Strings.CheckForUpdatesHelp}"
+                                      IsChecked="{Binding CheckForUpdates}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                    <ctl:FieldRow Classes="adaptive" Label="{Binding Updates.VersionLabel, FallbackValue=''}">
+                      <StackPanel Spacing="4">
+                        <TextBlock Name="UpdateStatus" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpTextPrimary}"
+                                   ctl:Announcer.Says="{Binding Updates.Status, FallbackValue=''}" Text="{Binding Updates.Status, FallbackValue=''}" />
+                        <TextBlock Name="UpdateNotes" Classes="caption" TextWrapping="Wrap" Text="{Binding Updates.Notes, FallbackValue=''}" IsVisible="{Binding Updates.HasNotes, FallbackValue=False}" />
+                        <ProgressBar Name="UpdateProgress" Classes="thin" Minimum="0" Maximum="100"
+                                     Value="{Binding Updates.Percent, FallbackValue=0}"
+                                     IsIndeterminate="{Binding !Updates.HasPercent, FallbackValue=True}"
+                                     IsVisible="{Binding Updates.IsUpdating, FallbackValue=False}"
+                                     AutomationProperties.Name="{Binding Updates.Status, FallbackValue=''}" />
+                      </StackPanel>
+                      <ctl:FieldRow.Actions>
+                        <Panel>
+                          <Button Name="CheckForUpdatesNow" Classes="sm" Content="{x:Static res:Strings.CheckNow}" Command="{Binding Updates.CheckNowCommand, FallbackValue={x:Null}}"
+                                  IsVisible="{Binding Updates.OffersCheckNow, FallbackValue=False}"
+                                  AutomationProperties.Name="{x:Static res:Strings.CheckForUpdatesNow}" />
+                          <Button Name="UpdateNow" Classes="sm" Content="{Binding Updates.UpdateHeader, FallbackValue=''}" Command="{Binding Updates.UpdateCommand, FallbackValue={x:Null}}"
+                                  IsVisible="{Binding Updates.IsAvailable, FallbackValue=False}"
+                                  AutomationProperties.Name="{Binding Updates.UpdateHeader, FallbackValue=''}" />
+                        </Panel>
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                  </ctl:GroupedRows>
+                </Border>
+              </StackPanel>
+
               <StackPanel Classes="section">
                 <TextBlock Classes="section-heading" Text="{x:Static res:Strings.History}" />
                 <Border Classes="group">

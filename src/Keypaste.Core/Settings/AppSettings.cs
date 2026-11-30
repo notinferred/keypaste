@@ -120,6 +120,8 @@ public sealed record AppSettings
     internal const string SearchShortcutKey = "search";
     internal const string SearchOpensKey = "opens";
     internal const string AccountVaultPathKey = "path";
+    internal const string UpdatesSectionName = "updates";
+    internal const string CheckForUpdatesKey = "check_automatically";
 
     /// <summary>How many days before an item expires Recommendations lists it, until chosen.</summary>
     public const int DefaultExpiryReminderDays = 14;
@@ -234,6 +236,10 @@ public sealed record AppSettings
     /// <remarks>In <c>[[shortcut]]</c> beside the chord, written only once the keypaste window is chosen.</remarks>
     public SearchOpens SearchOpens { get; init; }
 
+    /// <summary>Whether the desktop app asks dl.keypaste.com for a new version at launch and once a day; on until turned off.</summary>
+    /// <remarks>In its own section, <c>[[updates]]</c>, written only once turned off, since <c>[[settings]]</c> already holds seven of the eight keys a section may.</remarks>
+    public bool CheckForUpdates { get; init; } = true;
+
     /// <summary>Reads the preferences.</summary>
     /// <param name="path">The file, from <see cref="KeypasteHome.SettingsPath"/>.</param>
     /// <returns>What the file asked for, or <see cref="Default"/> when it asked for nothing usable.</returns>
@@ -323,6 +329,12 @@ public sealed record AppSettings
             && appearance.TryGet(ReduceTransparencyKey, out var reduce) && reduce.Value.Kind == TomlValueKind.Number)
         {
             settings = settings with { ReduceTransparency = reduce.Value.Number != 0 };
+        }
+
+        if (document.Tables.FirstOrDefault(IsUpdatesSection) is { } updates
+            && updates.TryGet(CheckForUpdatesKey, out var check) && check.Value.Kind == TomlValueKind.Number)
+        {
+            settings = settings with { CheckForUpdates = check.Value.Number != 0 };
         }
 
         if (document.Tables.FirstOrDefault(IsShortcutSection) is { } shortcut)
@@ -466,6 +478,7 @@ public sealed record AppSettings
         var recommendations = existing.Tables.FirstOrDefault(IsRecommendationsSection);
         var appearance = existing.Tables.FirstOrDefault(IsAppearanceSection);
         var shortcut = existing.Tables.FirstOrDefault(IsShortcutSection);
+        var updates = existing.Tables.FirstOrDefault(IsUpdatesSection);
 
         try
         {
@@ -534,12 +547,22 @@ public sealed record AppSettings
                 }
             }
 
+            if (updates is not null || !settings.CheckForUpdates)
+            {
+                writer.BlankLine().Table(UpdatesSectionName).Number(CheckForUpdatesKey, settings.CheckForUpdates ? 1 : 0, "0 stops the desktop app asking dl.keypaste.com for a new version");
+
+                if (updates is not null && !TryWrite(writer, updates.Pairs.Where(pair => !string.Equals(pair.Key, CheckForUpdatesKey, StringComparison.Ordinal))))
+                {
+                    return false;
+                }
+            }
+
             foreach (var vault in settings.AccountVaults.Where(CanRecord))
             {
                 writer.BlankLine().Table(AccountVaultSectionName).Text(AccountVaultPathKey, RecentVaults.Portable(vault), _accountVaultComment);
             }
 
-            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !IsAccountVaultSection(other)))
+            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !IsAccountVaultSection(other)))
             {
                 writer.BlankLine().Table(table.Name);
 
@@ -619,6 +642,8 @@ public sealed record AppSettings
     private static bool IsRecommendationsSection(TomlTable table) => string.Equals(table.Name, RecommendationsSectionName, StringComparison.Ordinal);
 
     private static bool IsAppearanceSection(TomlTable table) => string.Equals(table.Name, AppearanceSectionName, StringComparison.Ordinal);
+
+    private static bool IsUpdatesSection(TomlTable table) => string.Equals(table.Name, UpdatesSectionName, StringComparison.Ordinal);
 
     private static bool IsShortcutSection(TomlTable table) => string.Equals(table.Name, ShortcutSectionName, StringComparison.Ordinal);
 
