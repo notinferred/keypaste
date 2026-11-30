@@ -82,7 +82,7 @@ internal sealed partial class ProjectLaunchViewModel : ObservableObject, IDispos
         {
             Mapping = mapping;
             Directory = mapping.Directory;
-            Command = mapping.Command;
+            Command = mapping.Command ?? string.Empty;
         }
     }
 
@@ -236,7 +236,8 @@ internal sealed partial class ProjectLaunchViewModel : ObservableObject, IDispos
             return;
         }
 
-        var mapping = new ProjectMapping(vault, _project, directory, command);
+        // The folder's stage and the rest of what it was saved with stay.
+        var mapping = (ProjectMappings.Find(mappings, vault, _project) ?? new ProjectMapping(vault, _project, directory)) with { Directory = directory, Command = command };
 
         if (!ProjectMappings.Save(MappingsPath, ProjectMappings.Put(mappings, mapping)))
         {
@@ -324,7 +325,7 @@ internal sealed partial class ProjectLaunchViewModel : ObservableObject, IDispos
                     pressed = true;
                     return ValueTask.FromResult(true);
                 case Ask.Card:
-                    return AskAsync(preview, run ? mapping.Command : target!.FileName, target!.WorkingDirectory ?? string.Empty, run, token);
+                    return AskAsync(preview, run ? mapping.Command ?? string.Empty : target!.FileName, target!.WorkingDirectory ?? string.Empty, run, token);
                 default:
                     unaskable = unrecordable is null;
                     return ValueTask.FromResult(false);
@@ -448,7 +449,7 @@ internal sealed partial class ProjectLaunchViewModel : ObservableObject, IDispos
                     pressed = true;
                     return ValueTask.FromResult(true);
                 case Ask.Card:
-                    return AskAsync(preview, run ? mapping.Command : TerminalOpen.ShownName, plan.Directory, run, token);
+                    return AskAsync(preview, run ? mapping.Command ?? string.Empty : TerminalOpen.ShownName, plan.Directory, run, token);
                 default:
                     unaskable = unrecordable is null;
                     return ValueTask.FromResult(false);
@@ -542,7 +543,7 @@ internal sealed partial class ProjectLaunchViewModel : ObservableObject, IDispos
     {
         if (run)
         {
-            _launching.Started?.Invoke(new ProjectRun(mapping.Vault, _project, resolved.Profile, mapping.Directory, mapping.Command) { Protected = resolved.RequiresLiveApproval });
+            _launching.Started?.Invoke(new ProjectRun(mapping.Vault, _project, resolved.Profile, mapping.Directory, mapping.Command ?? string.Empty) { Protected = resolved.RequiresLiveApproval });
         }
     }
 

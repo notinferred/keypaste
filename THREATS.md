@@ -26,7 +26,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 
 | Asset | Threats |
 |---|---|
-| Secret values: passwords, custom fields, project variables, one-time codes, attachments | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-35, T-38, T-56 |
+| Secret values: passwords, custom fields, project variables, one-time codes, attachments | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-35, T-38, T-56, T-64 |
 | The master password and the vault's other factors: key file, YubiKey, the copy quick unlock keeps | T-7, T-20, T-22, T-27, T-28, T-37, T-44 |
 | Item titles, sites and how items connect | T-1, T-4, T-24, T-55 |
 | The person's decision at a prompt | T-2, T-11, T-41, T-56 |
@@ -50,7 +50,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 | Someone at or watching the screen | Walk up, look, record, read notifications | T-23, T-25, T-51 |
 | A web page | Pose as an item's site, trick a click | T-58, T-59 |
 | The supply chain | A compromised dependency, Actions runner, extension, store account or share host | T-9, T-21, T-33, T-60 |
-| No attacker | Edits, syncs, merges, cultures and duplicate titles | T-28, T-52, T-53 |
+| No attacker | Edits, syncs, merges, cultures and duplicate titles | T-28, T-52, T-53, T-64 |
 
 ## Trust boundaries
 
@@ -581,6 +581,16 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 **Mitigation.** The token only makes share links, names its account on a link the app opens, and manages its account; it reads no vault, carries no key, and is sent to api.keypaste.com alone. The file is owner-only, the service keeps only its SHA-256, it is deleted after 180 days unused, and Sign out of every computer or `keypaste account logout --everywhere` revokes every copy. A sign-in link works once, within 15 minutes. Its page confirms nothing: it hands the link to keypaste, and keypaste confirms it only when this computer asked for that sign-in, which it keeps in the owner-only `~/.keypaste/account-pending.json` until it ends, so a link mailed because somebody else asked to sign in as you finds nothing to confirm and keypaste says it was started on another computer. Where the link opens on a computer without keypaste, its page shows a code that only the computer holding the sign-in's poll secret can send, five tries at most. An account makes at most 50 links a day.
 
 **Limit.** A same-user process can read the token and the pending sign-ins (assumption 1), and so can a proxy or certificate setting in the person's shell, such as `HTTPS_PROXY` or an added root certificate, on the token's way to api.keypaste.com. Once a day's 300 sign-in emails to new addresses are used up, a sign-in answers differently for an address that has an account, so on such a day anyone can learn whether an address has one; making the day that busy takes a few hundred sign-ins from a handful of connections. Someone who starts a sign-in to the person's address and gets them to read out the page's code is still signed in as them.
+
+**Status.** Unreleased.
+
+### T-64 — Moving a folder's .env into keypaste could lose or leave its values
+
+**Threat.** Move into keypaste reads a project folder's plain `.env`, puts its values in the vault and can delete the file. A save landing while it runs, a step failing halfway or a `.env.keypaste` already there could delete values that never reached the vault, overwrite someone's reference file, or leave a `.env` that git still commits. Asking git about a repository could start a program its configuration names.
+
+**Mitigation.** Everything is checked before anything is written, and one name the stage refuses stops the whole move. The values reach the vault first; `.env.keypaste` is only ever created, never written over a different one; `.env` is added to the folder's `.gitignore`; and `.env` is deleted last, only when asked and only while it holds the bytes that were read, by the rename-then-check `env pull` uses. A failed step stops the rest and says how far the move got. keypaste passes git only file names, with `core.fsmonitor` off, and warns when git tracks `.env` or would ignore `.env.keypaste`.
+
+**Limit.** Deleting `.env` removes neither a copy in git history, in every clone, nor one in a backup. Without git installed, whether `.env` is tracked or `.env.keypaste` ignored is not checked, and the move says so. The values exist as ordinary strings while the move runs, as in every `.env` read.
 
 **Status.** Unreleased.
 

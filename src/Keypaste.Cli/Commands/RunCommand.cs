@@ -206,9 +206,10 @@ internal static class RunCommand
 
     /// <summary>
     /// Decides what runs: the named project, else <c>--env-file</c>, else the project
-    /// <c>projects.json</c> maps this directory to, with its <c>.env.keypaste</c> only when that file
-    /// names nothing but env references to that project and literals.
+    /// <c>projects.json</c> maps this directory to, in the folder's stage unless <c>-p</c> names one, with its
+    /// <c>.env.keypaste</c> only when that file names nothing but env references to that project and literals.
     /// </summary>
+    /// <remarks>A discovered file keeps the stage it names unless <c>-p</c> is given, as before folders had a stage.</remarks>
     private static bool TryChoose(
         ParseResult line, IReadOnlyList<string> projects, string? envFile, string profile, string vaultPath, CliContext context, out RunSet set, out int exit)
     {
@@ -249,7 +250,7 @@ internal static class RunCommand
         if (!EnvCommand.TryInferProject(
             context,
             vaultPath,
-            out var project,
+            out var mapping,
             out var inferError,
             hasFile ? $"pass {EnvFile.Name} {EnvReferenceFile.FileName} or name a project" : EnvCommand.NameAProject))
         {
@@ -257,9 +258,11 @@ internal static class RunCommand
             return false;
         }
 
+        var project = mapping.Project;
+
         if (!hasFile)
         {
-            set = new RunSet(project, profile, null, project);
+            set = new RunSet(project, EnvCommand.StageOf(line, profile, mapping), null, project);
             return true;
         }
 

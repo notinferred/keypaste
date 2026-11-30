@@ -155,7 +155,7 @@ Paths are in `src/Keypaste.Core/`.
 | Merging another program's save; sync conflicted copies | `VaultMerge.cs`, `Internal/KeePassInterop.Merge.cs`, `Ownership/VaultFileWatch.cs`, `ConflictedCopies.cs` |
 | The KDBX boundary | `Internal/KeePassInterop.cs` and `KeePassInterop.<Concern>.cs` |
 | Key derivation | `Internal/NativeArgon2.cs`, `KdbxFormat.cs`, `VaultKeyDerivation.cs` |
-| Env sets and dotenv | `EnvStore.cs`, `EnvResolution.cs`, `EnvImport.cs`, `DotEnv.cs`, `DotEnvWriter.cs` |
+| Env sets and dotenv: where a new key goes (`EnvStore.HomeFor`), a paste's preview (`EnvPastePlan.cs`), Copy as .env (`EnvDotEnvCopy.cs`) | `EnvStore.cs`, `EnvResolution.cs`, `EnvImport.cs`, `DotEnv.cs`, `DotEnvWriter.cs` |
 | Project tags, `env:<project>[:<stage>]` | `TagRules.cs`, `ProjectTag.cs`, `ProjectCatalog.cs` |
 | Profiles, matrix, diffs | `EnvProfileNames.cs`, `EnvMatrix.cs`, `EnvDiff.cs` |
 | `kp://` references | `KpReference.cs`, `EnvReferenceFile.cs`, `EnvReferenceResolution.cs` |
@@ -171,7 +171,7 @@ Paths are in `src/Keypaste.Core/`.
 | The terms of use for keypaste's online services and their one agreement in `app.toml`, which the app and the CLI both ask for | `Terms/` |
 | Import | `Import/`, `Internal/KeePassInterop.Import.cs` |
 | Starting a program with an env set | `Launch/` |
-| Where a project runs (`projects.json`) | `Projects/` |
+| A project's folder and stage (`projects.json`), its `.env` against the stage (`FolderEnvScan.cs`), Move into keypaste (`FolderAdoption.cs`), `.gitignore` (`GitIgnore.cs`) | `Projects/` |
 | Password and passphrase generation | `PasswordGenerator.cs`, `PassphraseRecipe.cs`, `WordList.cs` |
 | Secret input and display | `SecretBuffer.cs`, `SecretInput.cs`, `DisplayTextSanitizer.cs`, `EntryNameSanitizer.cs`, `Clipboard/` |
 | What an agent may name | `EntryExposure.cs` |

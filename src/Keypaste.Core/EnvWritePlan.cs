@@ -18,7 +18,31 @@ public enum EnvWriteChange
 /// <param name="Change">What the write does to it.</param>
 /// <param name="Entry">The entry holding it, or the one it is added to.</param>
 /// <param name="Field">The field holding it, named as the key.</param>
-public sealed record EnvKeyWrite(string Key, EnvWriteChange Change, EntryName Entry, string Field);
+public sealed record EnvKeyWrite(string Key, EnvWriteChange Change, EntryName Entry, string Field)
+{
+    /// <summary>
+    /// The other environments, of this project or another, that <see cref="Entry"/> is tagged into, in ordinal order:
+    /// each one gains or changes this key too when it is written.
+    /// </summary>
+    public IReadOnlyList<ProjectMembership> AlsoIn { get; init; } = [];
+
+    /// <inheritdoc/>
+    public bool Equals(EnvKeyWrite? other) =>
+        other is not null
+        && string.Equals(Key, other.Key, StringComparison.Ordinal)
+        && Change == other.Change
+        && Entry == other.Entry
+        && string.Equals(Field, other.Field, StringComparison.Ordinal)
+        && AlsoIn.SequenceEqual(other.AlsoIn);
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(Key, Change, Entry, Field, AlsoIn.Count);
+}
+
+/// <summary>Where an environment's new keys go when nobody names an item: an entry tagged into it, or one to create.</summary>
+/// <param name="Entry">The entry's name.</param>
+/// <param name="Creates">Whether it does not exist yet and a write creates it, tagged into the environment.</param>
+public sealed record EnvHome(EntryName Entry, bool Creates);
 
 /// <summary>What writing keys to one environment of a project would do, planned before anything is written.</summary>
 /// <remarks>
@@ -37,7 +61,8 @@ public sealed class EnvWritePlan
         IReadOnlyDictionary<string, string> values,
         string tag,
         bool createsHome,
-        string? refusal)
+        string? refusal,
+        EntryName? home = null)
     {
         Project = project;
         Environment = environment;
@@ -46,6 +71,7 @@ public sealed class EnvWritePlan
         Tag = tag;
         CreatesHome = createsHome;
         Refusal = refusal;
+        Home = home ?? EnvStore.HomeEntry(project, environment);
     }
 
     /// <summary>The project written to.</summary>
@@ -63,8 +89,8 @@ public sealed class EnvWritePlan
     /// <summary>Whether applying creates the environment's home entry (<see cref="EnvStore.HomeEntry"/>).</summary>
     public bool CreatesHome { get; }
 
-    /// <summary>The environment's home entry.</summary>
-    public EntryName Home => EnvStore.HomeEntry(Project, Environment);
+    /// <summary>The environment's home entry: the one a new key goes on when no entry is named, and the one <see cref="CreatesHome"/> creates.</summary>
+    public EntryName Home { get; }
 
     /// <summary>The names that would be added, ordinal-sorted.</summary>
     public IReadOnlyList<string> Created => Named(EnvWriteChange.New);

@@ -266,7 +266,7 @@ The app keeps this computer's settings in `~/.keypaste` (or `KEYPASTE_HOME`), be
 | `recent.toml` | Recent vaults, their key file paths and YubiKey slots |
 | `app.toml` | App settings, your answer on crash reports and the date of the terms of use you agreed to |
 | `crash-reports/` | Reports waiting to be sent while Send crash reports is on |
-| `projects.json` | Each project's saved directory and command |
+| `projects.json` | Each project's folder for a vault, its stage there (`dev` unless set), whether the shell hook loads it, and its command when one was saved |
 | `recommendations.json` | Dismissed findings |
 | `save-counts/` | Each vault's last seen save count, so an older copy is noticed |
 

@@ -105,7 +105,8 @@ internal static class EnvExportCommand
         }
         else if (EnvCommand.TryInferProject(context, vaultPath, out var inferred, out var inferError))
         {
-            project = inferred;
+            project = inferred.Project;
+            profile = EnvCommand.StageOf(line, profile, inferred);
         }
         else
         {

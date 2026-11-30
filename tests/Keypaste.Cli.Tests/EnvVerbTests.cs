@@ -451,7 +451,7 @@ public sealed class EnvVerbTests
 
     /// <summary>Maps a fresh directory to a project in <c>projects.json</c> under a home inside the harness.</summary>
     /// <returns>The mapped directory.</returns>
-    internal static string MapProject(CliHarness harness, string project)
+    internal static string MapProject(CliHarness harness, string project, string stage = Core.EnvProfileNames.Default)
     {
         var home = Path.Combine(harness.Directory, "home");
         var directory = Path.Combine(harness.Directory, "work", project);
@@ -460,7 +460,7 @@ public sealed class EnvVerbTests
         harness.Environment[Core.Audit.KeypasteHome.EnvironmentVariable] = home;
         Assert.True(Core.Projects.ProjectMappings.Save(
             Core.Audit.KeypasteHome.ProjectsPath(home),
-            [new Core.Projects.ProjectMapping(Path.GetFullPath(harness.VaultPath), project, directory, "npm start")]));
+            [new Core.Projects.ProjectMapping(Path.GetFullPath(harness.VaultPath), project, directory, "npm start") { Stage = stage }]));
 
         return directory;
     }

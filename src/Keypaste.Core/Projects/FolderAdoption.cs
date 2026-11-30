@@ -1,0 +1,306 @@
+using Keypaste.Core.Processes;
+
+namespace Keypaste.Core.Projects;
+
+/// <summary>One step of moving a folder's <c>.env</c> into keypaste, in the order they run.</summary>
+public enum FolderAdoptionStep
+{
+    /// <summary>The values are written to the stage and the vault saved.</summary>
+    Vault = 0,
+
+    /// <summary><c>.env.keypaste</c> is written with a reference for each name.</summary>
+    ReferenceFile = 1,
+
+    /// <summary><c>.env</c> is added to the folder's <c>.gitignore</c>, inside a git work tree.</summary>
+    GitIgnore = 2,
+
+    /// <summary><c>.env</c> is deleted, only while it holds what was read.</summary>
+    DeleteDotEnv = 3,
+}
+
+/// <summary>What the person should know before moving a folder's <c>.env</c>, from git.</summary>
+[Flags]
+public enum FolderAdoptionWarnings
+{
+    /// <summary>Nothing.</summary>
+    None = 0,
+
+    /// <summary>git tracks <c>.env</c>, so its values are in the repository's history whatever happens to the file now.</summary>
+    DotEnvTracked = 1,
+
+    /// <summary>git would ignore <c>.env.keypaste</c>, so the references would not be committed for others.</summary>
+    ReferenceFileIgnored = 2,
+
+    /// <summary>The folder is in a git work tree, but git could not be asked, so neither of the above was checked.</summary>
+    GitUnchecked = 4,
+}
+
+/// <summary>Runs an edit on the open vault, and saves the vault when the edit says it changed something.</summary>
+/// <param name="edit">The edit; it returns whether it changed the vault, and when false nothing may be saved.</param>
+/// <returns>Null when the edit ran and whatever it changed was saved; otherwise why not, and nothing was saved.</returns>
+public delegate string? VaultWriter(Func<Vault, bool> edit);
+
+/// <summary>How far moving a folder's <c>.env</c> into keypaste got.</summary>
+/// <param name="Done">The steps that completed, in order.</param>
+/// <param name="Failed">The step that failed, after which nothing ran; null when every step asked for completed.</param>
+/// <param name="Problem">Why it failed, naming files and never a value; empty otherwise.</param>
+/// <param name="Cleanup">What became of <c>.env</c> when its deletion was asked for; null otherwise.</param>
+public sealed record FolderAdoptionResult(IReadOnlyList<FolderAdoptionStep> Done, FolderAdoptionStep? Failed, string Problem, SourceCleanup? Cleanup)
+{
+    /// <summary>Whether every step asked for completed.</summary>
+    public bool Succeeded => Failed is null;
+}
+
+/// <summary>
+/// Moves a project folder's plain <c>.env</c> into keypaste: its values into the stage, a <c>.env.keypaste</c> of references
+/// beside it, <c>.env</c> into <c>.gitignore</c>, and then, if asked, <c>.env</c> deleted.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <see cref="Prepare"/> reads and checks everything and writes nothing, so a refusal leaves the folder and the vault as they
+/// were. <see cref="Apply"/> runs the steps of <see cref="FolderAdoptionStep"/> in order and stops at the first that fails,
+/// each step either done whole or not at all. The values reach the vault before anything in the folder changes, and
+/// <c>.env</c> is deleted last, only when every other step succeeded and it still holds the bytes that were read
+/// (<see cref="SourceSnapshot"/>), so a failure at any point loses no value.
+/// </para>
+/// <para>
+/// Between the two calls this holds the file's text, as every <c>.env</c> read does (<see cref="DotEnv"/>'s remarks).
+/// </para>
+/// </remarks>
+public sealed class FolderAdoption
+{
+    private readonly string _text;
+    private readonly SourceSnapshot? _read;
+    private readonly IProcessRunner _git;
+    private readonly string _references;
+
+    private FolderAdoption(string folder, string project, string stage, IProcessRunner git, string text, SourceSnapshot? read, string references)
+    {
+        Folder = folder;
+        Project = project;
+        Stage = stage;
+        _git = git;
+        _text = text;
+        _read = read;
+        _references = references;
+    }
+
+    /// <summary>The project's folder.</summary>
+    public string Folder { get; }
+
+    /// <summary>The project.</summary>
+    public string Project { get; }
+
+    /// <summary>The stage the values go to.</summary>
+    public string Stage { get; }
+
+    /// <summary>The <c>.env</c> moved.</summary>
+    public string DotEnvPath => Path.Combine(Folder, FolderEnvScan.DotEnvName);
+
+    /// <summary>The reference file written beside it.</summary>
+    public string ReferencePath => Path.Combine(Folder, EnvReferenceFile.FileName);
+
+    /// <summary>Why the file cannot be moved, naming files and lines and never a value; null when it can.</summary>
+    public string? Refusal { get; private init; }
+
+    /// <summary>Each name and what moving does to it in the stage: new, replaces or unchanged, and which other stages change too.</summary>
+    public IReadOnlyList<EnvPasteRow> Rows { get; private init; } = [];
+
+    /// <summary>Whether <c>.env.keypaste</c> is written; false when the same file is already there.</summary>
+    public bool WritesReferenceFile { get; private init; }
+
+    /// <summary>The git work tree the folder is in, or null.</summary>
+    public string? Repository { get; private init; }
+
+    /// <summary>What the person should know first.</summary>
+    public FolderAdoptionWarnings Warnings { get; private init; }
+
+    /// <summary>Reads a folder's <c>.env</c> and checks that it can be moved into a stage, writing nothing.</summary>
+    /// <param name="vault">The open vault, only read.</param>
+    /// <param name="folder">The project's folder, as a full path.</param>
+    /// <param name="project">The project.</param>
+    /// <param name="stage">The stage.</param>
+    /// <param name="git">What asks git about the folder; null for git itself.</param>
+    /// <returns>The plan, or why there is none in <see cref="Refusal"/>.</returns>
+    /// <remarks>
+    /// Refused when the file is missing, unreadable or holds a <c>kp://</c> reference, when any name would be refused by the
+    /// stage, and when a different <c>.env.keypaste</c> is already there, since moving only part of a file would leave the
+    /// rest to be deleted with it.
+    /// </remarks>
+    /// <exception cref="ObjectDisposedException">The vault has been disposed.</exception>
+    public static FolderAdoption Prepare(Vault vault, string folder, string project, string stage, IProcessRunner? git = null)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentException.ThrowIfNullOrEmpty(folder);
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(stage);
+
+        git ??= new SystemProcessRunner();
+
+        if (!Path.IsPathFullyQualified(folder) || !Directory.Exists(folder))
+        {
+            return Refused(folder, project, stage, git, $"there is no folder at {folder}");
+        }
+
+        var dotenv = Path.Combine(folder, FolderEnvScan.DotEnvName);
+
+        if (!DotEnvFile.TryRead(dotenv, out var bytes, out var failure, out var readError))
+        {
+            return Refused(folder, project, stage, git, failure == DotEnvFileFailure.Missing ? $"there is no .env in {folder}" : $"{dotenv}: {readError}");
+        }
+
+        var read = SourceSnapshot.Take(dotenv, bytes);
+        var decoded = DotEnv.TryDecode(bytes, out var text, out var decodeError);
+        CryptographicOperations.ZeroMemory(bytes);
+
+        if (!decoded)
+        {
+            return Refused(folder, project, stage, git, $"{dotenv}: {decodeError}");
+        }
+
+        var plan = EnvImport.PlanText(new EnvStore(vault), project, stage, text);
+
+        if (plan.Refusal is { } refusal)
+        {
+            return Refused(folder, project, stage, git, $"{dotenv}: {refusal}");
+        }
+
+        if (plan.RefusesAny)
+        {
+            var refused = plan.Rows.Where(row => row.Change == EnvPasteChange.Refused).Select(row => row.Reason).Distinct(StringComparer.Ordinal);
+            return Refused(folder, project, stage, git, $"{dotenv}: {string.Join("; ", refused)}");
+        }
+
+        var references = EnvReferenceFile.Format(project, stage, [.. plan.Rows.Select(row => row.Key)]);
+        var referencePath = Path.Combine(folder, EnvReferenceFile.FileName);
+        var writes = true;
+
+        if (File.Exists(referencePath) || Directory.Exists(referencePath))
+        {
+            if (!DotEnvFile.TryRead(referencePath, out var existing, out _, out var existingError))
+            {
+                return Refused(folder, project, stage, git, $"{referencePath} is already there and could not be read ({existingError})");
+            }
+
+            if (!existing.AsSpan().SequenceEqual(Encoding.UTF8.GetBytes(references)))
+            {
+                return Refused(folder, project, stage, git, $"{referencePath} is already there with other contents, and keypaste never writes over it");
+            }
+
+            writes = false;
+        }
+
+        var dotenvState = GitIgnore.Inspect(dotenv, git);
+        var warnings = FolderAdoptionWarnings.None;
+
+        if (dotenvState.Repository is not null)
+        {
+            var referenceState = GitIgnore.Inspect(referencePath, git);
+
+            warnings |= dotenvState.Tracked == true ? FolderAdoptionWarnings.DotEnvTracked : FolderAdoptionWarnings.None;
+            warnings |= referenceState.Ignored == true ? FolderAdoptionWarnings.ReferenceFileIgnored : FolderAdoptionWarnings.None;
+            warnings |= dotenvState.Tracked is null || referenceState.Ignored is null ? FolderAdoptionWarnings.GitUnchecked : FolderAdoptionWarnings.None;
+        }
+
+        return new FolderAdoption(folder, project, stage, git, text, read, references)
+        {
+            Rows = plan.Rows,
+            WritesReferenceFile = writes,
+            Repository = dotenvState.Repository,
+            Warnings = warnings,
+        };
+    }
+
+    /// <summary>Runs every step, in order, stopping at the first that fails.</summary>
+    /// <param name="writeVault">Runs the vault step's edit on the open vault and saves it.</param>
+    /// <param name="deleteDotEnv">Whether <c>.env</c> is deleted at the end, while it still holds what was read.</param>
+    /// <returns>How far it got, and why it stopped.</returns>
+    /// <remarks>
+    /// The vault step fails, writing nothing, when <c>.env</c> changed since <see cref="Prepare"/> read it or the stage no
+    /// longer plans what <see cref="Rows"/> shows; the person then prepares again.
+    /// </remarks>
+    public FolderAdoptionResult Apply(VaultWriter writeVault, bool deleteDotEnv)
+    {
+        ArgumentNullException.ThrowIfNull(writeVault);
+
+        List<FolderAdoptionStep> done = [];
+
+        if (Refusal is not null || _read is null)
+        {
+            return new FolderAdoptionResult(done, FolderAdoptionStep.Vault, Refusal ?? string.Empty, null);
+        }
+
+        if (!_read.Matches(DotEnvPath))
+        {
+            return new FolderAdoptionResult(done, FolderAdoptionStep.Vault, $"{DotEnvPath} changed after keypaste read it, so nothing was moved; look at it again", null);
+        }
+
+        string? stopped = null;
+        var failure = writeVault(vault =>
+        {
+            var store = new EnvStore(vault);
+            var plan = EnvImport.PlanText(store, Project, Stage, _text);
+
+            if (plan.Refusal is not null || plan.RefusesAny || !plan.Rows.SequenceEqual(Rows))
+            {
+                stopped = $"'{Project}/{Stage}' changed since this was shown, so nothing was moved; look at it again";
+                return false;
+            }
+
+            if (!plan.WritesAnything)
+            {
+                return false;
+            }
+
+            if (!store.TryApply(plan.Write, out var rejection))
+            {
+                stopped = rejection;
+                return false;
+            }
+
+            return true;
+        });
+
+        if ((failure ?? stopped) is { } vaultProblem)
+        {
+            return new FolderAdoptionResult(done, FolderAdoptionStep.Vault, vaultProblem, null);
+        }
+
+        done.Add(FolderAdoptionStep.Vault);
+
+        if (WritesReferenceFile && !EnvReferenceFile.TryWrite(ReferencePath, _references, replace: false, out var writeError))
+        {
+            return new FolderAdoptionResult(done, FolderAdoptionStep.ReferenceFile, writeError, null);
+        }
+
+        done.Add(FolderAdoptionStep.ReferenceFile);
+
+        if (Repository is not null)
+        {
+            if (GitIgnore.EnsureIgnored(Folder, FolderEnvScan.DotEnvName, _git, out var ignoreError) == GitIgnoreOutcome.Failed)
+            {
+                return new FolderAdoptionResult(done, FolderAdoptionStep.GitIgnore, $"{Path.Combine(Folder, GitIgnore.FileName)}: {ignoreError}", null);
+            }
+
+            done.Add(FolderAdoptionStep.GitIgnore);
+        }
+
+        if (!deleteDotEnv)
+        {
+            return new FolderAdoptionResult(done, null, string.Empty, null);
+        }
+
+        var cleanup = _read.DeleteIfUnchanged(DotEnvPath, out var detail);
+
+        return cleanup switch
+        {
+            SourceCleanup.Deleted or SourceCleanup.Missing => new FolderAdoptionResult([.. done, FolderAdoptionStep.DeleteDotEnv], null, string.Empty, cleanup),
+            SourceCleanup.Changed => new FolderAdoptionResult(done, FolderAdoptionStep.DeleteDotEnv, $"{DotEnvPath} changed after keypaste read it, so it was kept", cleanup),
+            SourceCleanup.Stranded => new FolderAdoptionResult(done, FolderAdoptionStep.DeleteDotEnv, $"{DotEnvPath} could not be removed and is now at {detail}", cleanup),
+            _ => new FolderAdoptionResult(done, FolderAdoptionStep.DeleteDotEnv, $"{DotEnvPath} was kept: keypaste could not check that it still holds what was read ({detail})", cleanup),
+        };
+    }
+
+    private static FolderAdoption Refused(string folder, string project, string stage, IProcessRunner git, string refusal) =>
+        new(folder, project, stage, git, string.Empty, null, string.Empty) { Refusal = refusal };
+}

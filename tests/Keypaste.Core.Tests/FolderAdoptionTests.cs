@@ -1,0 +1,256 @@
+using Keypaste.Core.Projects;
+using Xunit;
+
+namespace Keypaste.Core.Tests;
+
+/// <summary>
+/// Moving a folder's <c>.env</c> into keypaste checks everything before writing, then runs its steps in order and stops at
+/// the first failure, each step whole or not at all; <c>.env</c> goes last, only while it holds what was read, so no failure
+/// loses a value.
+/// </summary>
+public sealed class FolderAdoptionTests : IDisposable
+{
+    private const string _dotenv = "DATABASE_URL=postgres://db-secret\nAPI_KEY=api-secret\n";
+    private static readonly EntryName _home = new("env/acme", ".env");
+
+    private readonly GitFolder _folder = new();
+    private readonly string _vaults = Directory.CreateTempSubdirectory("keypaste-adoption-").FullName;
+    private readonly Vault _vault;
+
+    public FolderAdoptionTests()
+    {
+        _vault = ClaimedVault.Create(Path.Combine(_vaults, "vault.kdbx"), EnvStoreTests.MasterPassword);
+    }
+
+    public void Dispose()
+    {
+        _vault.Dispose();
+        _folder.Dispose();
+        Directory.Delete(_vaults, recursive: true);
+    }
+
+    private static string References => EnvReferenceFile.Format("acme", "dev", ["DATABASE_URL", "API_KEY"]);
+
+    [Fact]
+    public void Every_step_runs_in_a_git_work_tree_and_the_folder_ends_with_references_only()
+    {
+        _folder.Init();
+        File.WriteAllText(_folder.File_(".env"), _dotenv);
+        ProjectVariables.Set(_vault, "acme", "API_KEY", "old-key");
+
+        var adoption = Prepare();
+
+        Assert.Null(adoption.Refusal);
+        Assert.Equal(
+            [("DATABASE_URL", EnvPasteChange.New), ("API_KEY", EnvPasteChange.Replaces)],
+            adoption.Rows.Select(row => (row.Key, row.Change)));
+        Assert.True(adoption.WritesReferenceFile);
+        Assert.Equal(FolderAdoptionWarnings.None, adoption.Warnings);
+        Assert.NotNull(adoption.Repository);
+
+        var result = adoption.Apply(Writer, deleteDotEnv: true);
+
+        Assert.True(result.Succeeded, result.Problem);
+        Assert.Equal(
+            [FolderAdoptionStep.Vault, FolderAdoptionStep.ReferenceFile, FolderAdoptionStep.GitIgnore, FolderAdoptionStep.DeleteDotEnv],
+            result.Done);
+        Assert.Equal(SourceCleanup.Deleted, result.Cleanup);
+        Assert.False(File.Exists(_folder.File_(".env")));
+        Assert.Equal(References, File.ReadAllText(_folder.File_(".env.keypaste")));
+        Assert.Equal("/.env\n", File.ReadAllText(_folder.File_(".gitignore")));
+        Assert.Equal("postgres://db-secret", _vault.ReadField(_home, "DATABASE_URL"), StringComparer.Ordinal);
+        Assert.Equal("api-secret", _vault.ReadField(_home, "API_KEY"), StringComparer.Ordinal);
+        Assert.Equal(SavedRead.Current, _vault.ReadSaved(out _));
+    }
+
+    [Fact]
+    public void Outside_git_there_is_no_gitignore_step_and_dotenv_is_kept_unless_asked()
+    {
+        File.WriteAllText(_folder.File_(".env"), _dotenv);
+
+        var result = Prepare().Apply(Writer, deleteDotEnv: false);
+
+        Assert.True(result.Succeeded, result.Problem);
+        Assert.Equal([FolderAdoptionStep.Vault, FolderAdoptionStep.ReferenceFile], result.Done);
+        Assert.Null(result.Cleanup);
+        Assert.Equal(_dotenv, File.ReadAllText(_folder.File_(".env")));
+        Assert.False(File.Exists(_folder.File_(".gitignore")));
+    }
+
+    [Fact]
+    public void Git_warnings_name_a_tracked_dotenv_and_an_ignored_reference_file()
+    {
+        _folder.Init();
+        File.WriteAllText(_folder.File_(".env"), _dotenv);
+        File.WriteAllText(_folder.File_(".gitignore"), ".env.*\n");
+        Assert.True(_folder.Git("add", ".env").Succeeded);
+
+        Assert.Equal(FolderAdoptionWarnings.DotEnvTracked | FolderAdoptionWarnings.ReferenceFileIgnored, Prepare().Warnings);
+        Assert.Equal(FolderAdoptionWarnings.GitUnchecked, Prepare(new GitIgnoreTests.MissingGit()).Warnings);
+    }
+
+    [Fact]
+    public void The_same_reference_file_already_there_is_kept_and_not_written()
+    {
+        File.WriteAllText(_folder.File_(".env"), _dotenv);
+        File.WriteAllText(_folder.File_(".env.keypaste"), References);
+
+        var adoption = Prepare();
+        Assert.False(adoption.WritesReferenceFile);
+        Assert.True(adoption.Apply(Writer, deleteDotEnv: true).Succeeded);
+        Assert.Equal(References, File.ReadAllText(_folder.File_(".env.keypaste")));
+    }
+
+    [Theory]
+    [InlineData("no-dotenv", "there is no .env")]
+    [InlineData("unreadable", "line 2")]
+    [InlineData("reference", "kp:// reference")]
+    [InlineData("refused-name", "lower_case")]
+    [InlineData("other-references", "keypaste never writes over it")]
+    public void Prepare_refuses_and_writes_nothing(string situation, string reason)
+    {
+        switch (situation)
+        {
+            case "unreadable":
+                File.WriteAllText(_folder.File_(".env"), "A=1\nB=\"unclosed-secret\n");
+                break;
+            case "reference":
+                File.WriteAllText(_folder.File_(".env"), "A=kp://acme/dev/A\n");
+                break;
+            case "refused-name":
+                File.WriteAllText(_folder.File_(".env"), "GOOD=1\nlower_case=2\n");
+                break;
+            case "other-references":
+                File.WriteAllText(_folder.File_(".env"), _dotenv);
+                File.WriteAllText(_folder.File_(".env.keypaste"), "# mine\n");
+                break;
+        }
+
+        var before = Directory.GetFiles(_folder.Path_).Select(File.ReadAllText).ToList();
+        var adoption = Prepare();
+
+        Assert.Contains(reason, adoption.Refusal, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret", adoption.Refusal, StringComparison.Ordinal);
+        Assert.False(adoption.Apply(Writer, deleteDotEnv: true).Succeeded);
+        Assert.Equal(before, Directory.GetFiles(_folder.Path_).Select(File.ReadAllText).ToList());
+        Assert.Null(_vault.Find(_home));
+    }
+
+    [Fact]
+    public void A_dotenv_changed_after_it_was_read_stops_before_the_vault_and_writes_nothing()
+    {
+        _folder.Init();
+        File.WriteAllText(_folder.File_(".env"), _dotenv);
+        var adoption = Prepare();
+        File.AppendAllText(_folder.File_(".env"), "ADDED=later\n");
+
+        var result = adoption.Apply(Writer, deleteDotEnv: true);
+
+        Assert.Equal((FolderAdoptionStep.Vault, 0), (result.Failed, result.Done.Count));
+        Assert.Contains("changed after keypaste read it", result.Problem, StringComparison.Ordinal);
+        AssertNothingWritten(_dotenv + "ADDED=later\n");
+    }
+
+    [Fact]
+    public void A_vault_that_cannot_be_saved_stops_there_and_the_folder_is_untouched()
+    {
+        _folder.Init();
+        File.WriteAllText(_folder.File_(".env"), _dotenv);
+
+        var result = Prepare().Apply(_ => "the vault is locked", deleteDotEnv: true);
+
+        Assert.Equal((FolderAdoptionStep.Vault, "the vault is locked"), (result.Failed, result.Problem));
+        Assert.Empty(result.Done);
+        AssertNothingWritten(_dotenv);
+    }
+
+    [Fact]
+    public void A_stage_changed_since_the_preview_stops_at_the_vault_and_saves_nothing()
+    {
+        File.WriteAllText(_folder.File_(".env"), _dotenv);
+        var adoption = Prepare();
+        ProjectVariables.Set(_vault, "acme", "API_KEY", "api-secret");
+        _vault.Save();
+
+        var result = adoption.Apply(Writer, deleteDotEnv: true);
+
+        Assert.Equal(FolderAdoptionStep.Vault, result.Failed);
+        Assert.Contains("changed since this was shown", result.Problem, StringComparison.Ordinal);
+        Assert.Null(_vault.ReadField(_home, "DATABASE_URL"));
+        AssertNothingWritten(_dotenv);
+    }
+
+    [Fact]
+    public void A_reference_file_that_appears_meanwhile_is_never_written_over_and_dotenv_is_kept()
+    {
+        _folder.Init();
+        File.WriteAllText(_folder.File_(".env"), _dotenv);
+        var adoption = Prepare();
+        File.WriteAllText(_folder.File_(".env.keypaste"), "# someone else's\n");
+
+        var result = adoption.Apply(Writer, deleteDotEnv: true);
+
+        Assert.Equal(FolderAdoptionStep.ReferenceFile, result.Failed);
+        Assert.Equal([FolderAdoptionStep.Vault], result.Done);
+        Assert.Equal("# someone else's\n", File.ReadAllText(_folder.File_(".env.keypaste")));
+        Assert.Equal(_dotenv, File.ReadAllText(_folder.File_(".env")));
+        Assert.False(File.Exists(_folder.File_(".gitignore")));
+    }
+
+    [Fact]
+    public void A_gitignore_that_cannot_be_written_stops_there_and_dotenv_is_kept()
+    {
+        _folder.Init();
+        File.WriteAllText(_folder.File_(".env"), _dotenv);
+        var adoption = Prepare();
+        Directory.CreateDirectory(_folder.File_(".gitignore"));
+
+        var result = adoption.Apply(Writer, deleteDotEnv: true);
+
+        Assert.Equal(FolderAdoptionStep.GitIgnore, result.Failed);
+        Assert.Equal([FolderAdoptionStep.Vault, FolderAdoptionStep.ReferenceFile], result.Done);
+        Assert.Equal(_dotenv, File.ReadAllText(_folder.File_(".env")));
+    }
+
+    /// <summary>A save landing while the vault is written: the values read are in keypaste, and what was saved since is kept.</summary>
+    [Fact]
+    public void A_dotenv_changed_during_the_move_is_kept_with_what_was_saved_into_it()
+    {
+        _folder.Init();
+        File.WriteAllText(_folder.File_(".env"), _dotenv);
+
+        var result = Prepare().Apply(
+            edit =>
+            {
+                File.AppendAllText(_folder.File_(".env"), "SAVED=meanwhile\n");
+                return Writer(edit);
+            },
+            deleteDotEnv: true);
+
+        Assert.Equal((FolderAdoptionStep.DeleteDotEnv, SourceCleanup.Changed), (result.Failed, result.Cleanup));
+        Assert.Equal([FolderAdoptionStep.Vault, FolderAdoptionStep.ReferenceFile, FolderAdoptionStep.GitIgnore], result.Done);
+        Assert.Equal(_dotenv + "SAVED=meanwhile\n", File.ReadAllText(_folder.File_(".env")));
+        Assert.Equal("api-secret", _vault.ReadField(_home, "API_KEY"), StringComparer.Ordinal);
+    }
+
+    private FolderAdoption Prepare(Keypaste.Core.Processes.IProcessRunner? git = null) =>
+        FolderAdoption.Prepare(_vault, _folder.Path_, "acme", "dev", git ?? GitFolder.Runner);
+
+    private string? Writer(Func<Vault, bool> edit)
+    {
+        if (edit(_vault))
+        {
+            _vault.Save();
+        }
+
+        return null;
+    }
+
+    private void AssertNothingWritten(string dotenv)
+    {
+        Assert.Equal(dotenv, File.ReadAllText(_folder.File_(".env")));
+        Assert.False(File.Exists(_folder.File_(".env.keypaste")));
+        Assert.False(File.Exists(_folder.File_(".gitignore")));
+        Assert.Null(_vault.ReadField(_home, "DATABASE_URL"));
+    }
+}

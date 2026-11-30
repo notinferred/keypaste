@@ -2,12 +2,19 @@ using System.Text.Json;
 
 namespace Keypaste.Core.Projects;
 
-/// <summary>Where a project's command runs on this machine, and which env set it runs with.</summary>
+/// <summary>A project's folder on this machine, for one vault: which stage it uses there, and the command it runs, when one is known.</summary>
 /// <param name="Vault">The vault file holding the set, as a full path.</param>
 /// <param name="Project">The project, as its entries' tags name it.</param>
-/// <param name="Directory">The working directory, as a full path.</param>
-/// <param name="Command">The line a person would type to run it.</param>
-public sealed record ProjectMapping(string Vault, string Project, string Directory, string Command);
+/// <param name="Directory">The folder, as a full path.</param>
+/// <param name="Command">The line a person would type to run it, or null when none is known.</param>
+public sealed record ProjectMapping(string Vault, string Project, string Directory, string? Command = null)
+{
+    /// <summary>The stage the folder uses when none is named: what <c>keypaste run</c> and the shell hook load there.</summary>
+    public string Stage { get; init; } = EnvProfileNames.Default;
+
+    /// <summary>Whether the shell hook loads the stage into a terminal entering the folder, after the person allows it there.</summary>
+    public bool Autoload { get; init; } = true;
+}
 
 /// <summary>
 /// The desktop app's project mappings, in <c>projects.json</c> under keypaste's home.
@@ -30,7 +37,7 @@ public static class ProjectMappings
     /// <summary>The longest command accepted, in characters.</summary>
     public const int MaximumCommandLength = 4096;
 
-    private static readonly string[] _fields = ["vault", "project", "directory", "command"];
+    private static readonly string[] _fields = ["vault", "project", "directory", "command", "stage", "autoload"];
 
     /// <summary>Reads the mappings.</summary>
     /// <param name="path">The file, from <see cref="Audit.KeypasteHome.ProjectsPath"/>.</param>
@@ -82,18 +89,23 @@ public static class ProjectMappings
 
     /// <summary>Whether a directory and command can be saved and run.</summary>
     /// <param name="directory">The working directory.</param>
-    /// <param name="command">The command.</param>
+    /// <param name="command">The command, or null for a folder with none.</param>
     /// <param name="error">Why not, when this returns false.</param>
     /// <returns>Whether they are usable.</returns>
-    public static bool IsUsable(string directory, string command, out string error)
+    public static bool IsUsable(string directory, string? command, out string error)
     {
         ArgumentNullException.ThrowIfNull(directory);
-        ArgumentNullException.ThrowIfNull(command);
 
         if (!Path.IsPathFullyQualified(directory))
         {
             error = "Choose the project's directory as a full path.";
             return false;
+        }
+
+        if (command is null)
+        {
+            error = string.Empty;
+            return true;
         }
 
         if (string.IsNullOrWhiteSpace(command))
@@ -123,6 +135,12 @@ public static class ProjectMappings
     /// file's other top-level properties stay, so a version older than the one that wrote them drops none.
     /// A mapping <see cref="TryLoad"/> read and the caller left out is gone.
     /// </para>
+    /// <para>
+    /// A mapping with no command is written without one, so a caller keeping a known command passes the loaded mapping
+    /// changed with <c>with</c>. Release 1.0.0 reads only a mapping with a command, and skips but keeps one without.
+    /// <c>stage</c> is written only when it is not <c>dev</c> and <c>autoload</c> only when false, so a mapping that
+    /// changes neither is written exactly as 1.0.0 wrote it.
+    /// </para>
     /// <para>Owner-only on Unix; on Windows the file inherits the profile's ACL, as <c>app.toml</c> does.</para>
     /// </remarks>
     public static bool Save(string path, IReadOnlyList<ProjectMapping> mappings)
@@ -146,7 +164,21 @@ public static class ProjectMappings
                 writer.WriteString("vault", mapping.Vault);
                 writer.WriteString("project", mapping.Project);
                 writer.WriteString("directory", mapping.Directory);
-                writer.WriteString("command", mapping.Command);
+
+                if (mapping.Command is { } command)
+                {
+                    writer.WriteString("command", command);
+                }
+
+                if (!string.Equals(mapping.Stage, EnvProfileNames.Default, StringComparison.Ordinal))
+                {
+                    writer.WriteString("stage", mapping.Stage);
+                }
+
+                if (!mapping.Autoload)
+                {
+                    writer.WriteBoolean("autoload", false);
+                }
 
                 if (Array.Find(items, item => Names(item, mapping)) is { ValueKind: JsonValueKind.Object } before)
                 {
@@ -239,16 +271,44 @@ public static class ProjectMappings
     private static JsonElement.ArrayEnumerator Projects(JsonDocument document) =>
         document.RootElement.GetProperty("projects").EnumerateArray();
 
-    /// <summary>The mapping an element of the file describes, or null when a field is missing or unusable.</summary>
-    private static ProjectMapping? Read(JsonElement item) =>
-        Text(item, "vault") is { } vault
-        && Text(item, "project") is { } project
-        && Text(item, "directory") is { } directory
-        && Text(item, "command") is { } command
-        && Path.IsPathFullyQualified(vault)
-        && IsUsable(directory, command, out _)
-            ? new ProjectMapping(vault, project, directory, command)
+    /// <summary>
+    /// The mapping an element of the file describes, or null when a field is missing or unusable: <c>vault</c>,
+    /// <c>project</c> and <c>directory</c> are required, and <c>command</c>, <c>stage</c> and <c>autoload</c> optional.
+    /// </summary>
+    private static ProjectMapping? Read(JsonElement item)
+    {
+        if (Text(item, "vault") is not { } vault
+            || Text(item, "project") is not { } project
+            || Text(item, "directory") is not { } directory
+            || !Path.IsPathFullyQualified(vault)
+            || !Optional(item, "command", JsonValueKind.String, out var command)
+            || !Optional(item, "stage", JsonValueKind.String, out var stage)
+            || !Optional(item, "autoload", JsonValueKind.True, out var autoload))
+        {
+            return null;
+        }
+
+        var run = command?.GetString() is { Length: > 0 } line ? line : null;
+        var named = stage?.GetString() ?? EnvProfileNames.Default;
+
+        return IsUsable(directory, run, out _) && EnvProfileNames.IsValid(named, out _)
+            ? new ProjectMapping(vault, project, directory, run) { Stage = named, Autoload = autoload?.GetBoolean() ?? true }
             : null;
+    }
+
+    /// <summary>An optional property: absent, or of the kind wanted (<see cref="JsonValueKind.True"/> standing for either boolean).</summary>
+    private static bool Optional(JsonElement item, string name, JsonValueKind kind, out JsonElement? value)
+    {
+        value = null;
+
+        if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty(name, out var found))
+        {
+            return true;
+        }
+
+        value = found;
+        return kind == JsonValueKind.True ? found.ValueKind is JsonValueKind.True or JsonValueKind.False : found.ValueKind == kind;
+    }
 
     /// <summary>Whether an element of the file names the same vault and project as <paramref name="mapping"/>.</summary>
     private static bool Names(JsonElement item, ProjectMapping mapping) =>

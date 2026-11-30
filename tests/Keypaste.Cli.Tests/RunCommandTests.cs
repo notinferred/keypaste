@@ -316,6 +316,21 @@ public sealed class RunCommandTests
     }
 
     [Fact]
+    public void Run_InAFolderMappedToAStage_UsesThatStageUnlessPNamesOne()
+    {
+        using var harness = Profiled();
+        harness.WorkingDirectory = EnvVerbTests.MapProject(harness, "acme-api", "staging");
+
+        harness.Prompt.Enqueue(Master);
+        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--vault", harness.VaultPath, "--", "node"));
+        Assert.Equal("staging-db", harness.ProcessLauncher.Environment["DATABASE_URL"]);
+
+        harness.Prompt.Enqueue(Master);
+        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "-p", "dev", "--vault", harness.VaultPath, "--", "node"));
+        Assert.Equal("dev-db", harness.ProcessLauncher.Environment["DATABASE_URL"]);
+    }
+
+    [Fact]
     public void Run_EnvFile_ResolvesReferences()
     {
         using var harness = Profiled();

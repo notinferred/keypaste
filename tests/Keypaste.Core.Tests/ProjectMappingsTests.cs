@@ -138,10 +138,97 @@ public sealed class ProjectMappingsTests : IDisposable
     [InlineData(null, "", false)]
     [InlineData(null, "make\nrm -rf /", false)]
     [InlineData(null, "npm run dev", true)]
-    public void A_mapping_needs_a_full_directory_and_one_line_of_command(string? directory, string command, bool usable)
+    [InlineData(null, null, true)]
+    [InlineData("relative/dir", null, false)]
+    public void A_mapping_needs_a_full_directory_and_one_line_of_command(string? directory, string? command, bool usable)
     {
         Assert.Equal(usable, ProjectMappings.IsUsable(directory ?? _directory, command, out var error));
         Assert.Equal(usable, error.Length == 0);
+    }
+
+    /// <summary>A file exactly as release 1.0.0 writes it reads with the default stage and autoload, and saves back unchanged.</summary>
+    [Fact]
+    public void A_file_written_by_1_0_0_keeps_working_and_saves_back_as_1_0_0_wrote_it()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(File_)!);
+        var vault = Path.Combine(_directory, "a.kdbx");
+        var written = $$"""
+            {
+              "projects": [
+                {
+                  "vault": {{JsonSerializer.Serialize(vault)}},
+                  "project": "acme-api",
+                  "directory": {{JsonSerializer.Serialize(_directory)}},
+                  "command": "npm start"
+                }
+              ]
+            }
+            """.ReplaceLineEndings("\n");
+        File.WriteAllText(File_, written);
+
+        Assert.True(ProjectMappings.TryLoad(File_, out var loaded));
+        var mapping = Assert.Single(loaded);
+        Assert.Equal((EnvProfileNames.Default, true, "npm start"), (mapping.Stage, mapping.Autoload, mapping.Command));
+
+        Assert.True(ProjectMappings.Save(File_, loaded));
+        Assert.Equal(written, File.ReadAllText(File_).ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public void A_folder_with_no_command_and_its_own_stage_round_trips_and_writes_no_command()
+    {
+        var mapping = new ProjectMapping(Path.Combine(_directory, "a.kdbx"), "acme-api", _directory) { Stage = "staging", Autoload = false };
+
+        Assert.True(ProjectMappings.Save(File_, [mapping]));
+
+        using (var document = JsonDocument.Parse(File.ReadAllBytes(File_)))
+        {
+            var item = Assert.Single(document.RootElement.GetProperty("projects").EnumerateArray());
+            Assert.Equal(["vault", "project", "directory", "stage", "autoload"], item.EnumerateObject().Select(property => property.Name));
+        }
+
+        Assert.True(ProjectMappings.TryLoad(File_, out var loaded));
+        Assert.Equal(mapping, Assert.Single(loaded));
+    }
+
+    /// <summary>Changing the folder from a mapping loaded with a command keeps the command, so 1.0.0's <c>keypaste run</c> still finds it.</summary>
+    [Fact]
+    public void Changing_the_stage_of_a_loaded_mapping_keeps_its_command_and_what_it_does_not_know()
+    {
+        WriteFile();
+        Assert.True(ProjectMappings.TryLoad(File_, out var loaded));
+
+        Assert.True(ProjectMappings.Save(File_, ProjectMappings.Put(loaded, Assert.Single(loaded) with { Stage = "qa" })));
+
+        using var document = JsonDocument.Parse(File.ReadAllBytes(File_));
+        var ops = Item(document.RootElement.GetProperty("projects").EnumerateArray().ToList(), "ops");
+        Assert.Equal("make", ops.GetProperty("command").GetString());
+        Assert.Equal("qa", ops.GetProperty("stage").GetString());
+        Assert.Equal("pwsh", ops.GetProperty("shell").GetString());
+    }
+
+    [Fact]
+    public void A_mapping_with_an_unusable_stage_or_autoload_is_skipped_and_kept()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(File_)!);
+        var vault = JsonEncodedText.Encode(Path.Combine(_directory, "a.kdbx"));
+        var directory = JsonEncodedText.Encode(_directory);
+        File.WriteAllText(File_, $$"""
+            { "projects": [
+              { "vault": "{{vault}}", "project": "bad-stage", "directory": "{{directory}}", "stage": "Not A Stage" },
+              { "vault": "{{vault}}", "project": "bad-autoload", "directory": "{{directory}}", "autoload": "yes" },
+              { "vault": "{{vault}}", "project": "bad-command", "directory": "{{directory}}", "command": 7 },
+              { "vault": "{{vault}}", "project": "empty-command", "directory": "{{directory}}", "command": "", "stage": "prod" }
+            ] }
+            """);
+
+        Assert.True(ProjectMappings.TryLoad(File_, out var loaded));
+        var only = Assert.Single(loaded);
+        Assert.Equal(("empty-command", null, "prod"), (only.Project, only.Command, only.Stage));
+
+        Assert.True(ProjectMappings.Save(File_, loaded));
+        using var document = JsonDocument.Parse(File.ReadAllBytes(File_));
+        Assert.Equal(4, document.RootElement.GetProperty("projects").GetArrayLength());
     }
 
     /// <summary>A file a newer version might write: a top-level property, a mapping with a relative directory and a note, and one with a shell.</summary>

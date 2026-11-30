@@ -421,6 +421,111 @@ public sealed class EnvStoreTests : IDisposable
         Assert.Equal(["billing"], ProjectCatalog.Read(vault).Projects.Select(project => project.Name));
     }
 
+    [Fact]
+    public void HomeFor_AnEmptyVault_CreatesTheConventionalHome()
+    {
+        using var vault = ClaimedVault.Create(NewVaultPath(), MasterPassword);
+
+        Assert.Equal(new EnvHome(_home, Creates: true), new EnvStore(vault).HomeFor("billing", "dev"));
+        Assert.Equal(new EnvHome(new EntryName("env/billing", ".env.staging"), Creates: true), new EnvStore(vault).HomeFor("billing", "staging"));
+    }
+
+    [Fact]
+    public void HomeFor_UsesTheTaggedHome()
+    {
+        using var vault = ClaimedVault.Create(NewVaultPath(), MasterPassword);
+        ProjectVariables.Set(vault, "billing", "TOKEN", "t");
+
+        Assert.Equal(new EnvHome(_home, Creates: false), new EnvStore(vault).HomeFor("billing", "dev"));
+    }
+
+    [Fact]
+    public void HomeFor_AnUntaggedHome_FallsBackToAnItemInTheProjectsGroupTaggedIntoTheStage()
+    {
+        using var vault = ClaimedVault.Create(NewVaultPath(), MasterPassword);
+        vault.AddEntry(new VaultEntry { GroupPath = "env/billing", Title = ".env", Password = "kept" });
+        var shared = new EntryName("env/billing", "shared");
+        Tagged(vault, shared, ["env:billing", "env:billing:staging"]);
+        Tagged(vault, _stripe, ["env:billing"]);
+
+        Assert.Equal(new EnvHome(shared, Creates: false), new EnvStore(vault).HomeFor("billing", "dev"));
+    }
+
+    [Fact]
+    public void HomeFor_AnUntaggedHomeAndNoTaggedItemInTheGroup_CreatesTheFirstFreeTitle()
+    {
+        using var vault = ClaimedVault.Create(NewVaultPath(), MasterPassword);
+        vault.AddEntry(new VaultEntry { GroupPath = "env/billing", Title = ".env", Password = "kept" });
+        vault.AddEntry(new VaultEntry { GroupPath = "env/billing", Title = ".env (2)", Password = "kept too" });
+        Tagged(vault, _stripe, ["env:billing"]);
+
+        Assert.Equal(new EnvHome(new EntryName("env/billing", ".env (3)"), Creates: true), new EnvStore(vault).HomeFor("billing", "dev"));
+    }
+
+    [Fact]
+    public void HomeFor_ATaggedHomeSharingItsNameWithAnotherItem_IsNotWrittenByName()
+    {
+        using var vault = ClaimedVault.Create(NewVaultPath(), MasterPassword);
+        Tagged(vault, _home, ["env:billing"]);
+        vault.AddEntry(new VaultEntry { GroupPath = _home.GroupPath, Title = _home.Title, Password = "someone else's" });
+
+        Assert.Equal(new EnvHome(new EntryName("env/billing", ".env (2)"), Creates: true), new EnvStore(vault).HomeFor("billing", "dev"));
+    }
+
+    /// <summary>Where <see cref="Set_AHomeEntryNotTaggedIntoTheEnvironment_IsRefusedNamingIt"/> refuses, a write at home goes on a new tagged item and leaves the untagged one alone.</summary>
+    [Fact]
+    public void PlanAtHome_AnUntaggedHome_WritesANewTaggedItem_AndLeavesTheUntaggedOneAlone()
+    {
+        using var vault = ClaimedVault.Create(NewVaultPath(), MasterPassword);
+        vault.AddEntry(new VaultEntry { GroupPath = "env/billing", Title = ".env", Password = "kept" });
+        var store = new EnvStore(vault);
+        var created = new EntryName("env/billing", ".env (2)");
+
+        var plan = store.PlanAtHome("billing", "dev", [new("NEW_KEY", "v")]);
+
+        Assert.Null(plan.Refusal);
+        Assert.True(plan.CreatesHome);
+        Assert.Equal(created, plan.Home);
+        Assert.Equal(new EnvKeyWrite("NEW_KEY", EnvWriteChange.New, created, "NEW_KEY"), Assert.Single(plan.Keys));
+        Assert.True(store.TryApply(plan, out var rejection), rejection);
+
+        Assert.Equal(["env:billing"], vault.Tags(created));
+        Assert.Equal("v", vault.ReadField(created, "NEW_KEY"), StringComparer.Ordinal);
+        Assert.Null(vault.ReadField(_home, "NEW_KEY"));
+        Assert.Equal("kept", vault.Find(_home)?.Password, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void PlanAtHome_SaysWhichOtherStagesAKeyChanges()
+    {
+        using var vault = ClaimedVault.Create(NewVaultPath(), MasterPassword);
+        Tagged(vault, _stripe, ["env:billing", "env:billing:staging", "env:shop:dev"], ("STRIPE_KEY", "s1", true));
+        var shared = new EntryName("env/billing", "shared");
+        Tagged(vault, shared, ["env:billing:staging", "env:billing"]);
+
+        var plan = new EnvStore(vault).PlanAtHome("billing", "dev", [new("STRIPE_KEY", "s2"), new("FRESH", "f")]);
+
+        Assert.Null(plan.Refusal);
+        Assert.False(plan.CreatesHome);
+        Assert.Equal(
+            [
+                new EnvKeyWrite("FRESH", EnvWriteChange.New, shared, "FRESH") { AlsoIn = [new("billing", "staging")] },
+                new EnvKeyWrite("STRIPE_KEY", EnvWriteChange.Replaces, _stripe, "STRIPE_KEY") { AlsoIn = [new("billing", "staging"), new("shop", "dev")] },
+            ],
+            plan.Keys);
+    }
+
+    [Fact]
+    public void Plan_AKeyOnASharedItem_SaysWhichOtherStagesItChanges()
+    {
+        using var vault = ClaimedVault.Create(NewVaultPath(), MasterPassword);
+        Tagged(vault, _stripe, ["env:billing:staging", "env:billing"], ("STRIPE_KEY", "s1", true));
+
+        var key = Assert.Single(new EnvStore(vault).Plan("billing", "staging", [new("STRIPE_KEY", "s2")]).Keys);
+
+        Assert.Equal([new ProjectMembership("billing", "dev")], key.AlsoIn);
+    }
+
     private string NewVaultPath()
     {
         return System.IO.Path.Combine(_directory, Guid.NewGuid().ToString("N") + ".kdbx");

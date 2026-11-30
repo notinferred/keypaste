@@ -560,14 +560,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <param name="entry">The entry.</param>
     /// <param name="environment">The environment it is being shown in, left out.</param>
     internal IReadOnlyList<string> Elsewhere(EntryName entry, string environment) =>
-    [
-        .. (_catalog?.EnvironmentsOf(entry) ?? [])
-            .Where(membership => !(string.Equals(membership.Project, Name, StringComparison.Ordinal)
-                && string.Equals(membership.Environment, environment, StringComparison.Ordinal)))
-            .Select(membership => string.Equals(membership.Project, Name, StringComparison.Ordinal)
-                ? EntryNameSanitizer.Sanitize(membership.Environment).Text
-                : EntryNameSanitizer.SanitizePath(membership.ToString()).Text),
-    ];
+        [.. (_catalog?.AlsoIn(entry, Name, environment) ?? []).Select(membership => membership.ShownFrom(Name))];
 
     /// <summary>", which billing/dev and billing/staging read" for an entry more than one environment reads; empty otherwise.</summary>
     private string ReadBy(EntryName entry)

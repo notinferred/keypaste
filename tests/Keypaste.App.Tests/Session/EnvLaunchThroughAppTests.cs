@@ -484,7 +484,7 @@ public sealed class EnvLaunchThroughAppTests : IDisposable
         var launch = Mapped(screen, out var pipeName);
         launch.Command = Longest(launch.Command);
         launch.SaveCommand.Press();
-        Assert.Equal(ProjectMappings.MaximumCommandLength, launch.Mapping?.Command.Length);
+        Assert.Equal(ProjectMappings.MaximumCommandLength, launch.Mapping?.Command?.Length);
 
         using var pipe = Listen(pipeName);
         var connected = pipe.WaitForConnectionAsync(Cancel);

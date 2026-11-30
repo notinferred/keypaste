@@ -1,3 +1,4 @@
+using System.Globalization;
 using Keypaste.Core.Approval;
 
 namespace Keypaste.Core;
@@ -51,6 +52,27 @@ public sealed class EnvStore(Vault vault)
             string.Equals(environment, EnvProfileNames.Default, StringComparison.Ordinal) ? HomeTitle : HomeTitle + "." + environment);
     }
 
+    /// <summary>
+    /// Where an environment's new keys go without anybody choosing an item: its home entry when that is tagged into it, else
+    /// an entry in <c>env/&lt;project&gt;</c> tagged into it, else a home entry to create under the first free title.
+    /// </summary>
+    /// <param name="project">The project name.</param>
+    /// <param name="stage">The environment's name.</param>
+    /// <returns>The entry, and whether a write creates it.</returns>
+    /// <remarks>
+    /// An entry qualifies only when no other live entry shares its group and title, so a write by name reaches exactly
+    /// it. The created title is <see cref="HomeEntry"/>'s, or that title followed by <c> (2)</c>, <c> (3)</c> and so on
+    /// when an entry KeePassXC or a person made already holds it, so no entry outside the stage is ever written.
+    /// </remarks>
+    /// <exception cref="ObjectDisposedException">The vault has been disposed.</exception>
+    public EnvHome HomeFor(string project, string stage)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(stage);
+
+        return HomeIn(_vault.ReadEnvSnapshot(), project, stage);
+    }
+
     /// <summary>Plans writing keys to one environment of a project, checking everything before anything is written.</summary>
     /// <param name="project">The project name.</param>
     /// <param name="environment">The environment's name.</param>
@@ -75,16 +97,101 @@ public sealed class EnvStore(Vault vault)
             return EnvWritePlan.Refused(project, environment, invalid);
         }
 
+        var judged = Judge(_vault.ReadEnvSnapshot(), project, environment, tag, variables, entry, home: null);
+        return judged.ToPlan(project, environment, tag);
+    }
+
+    /// <summary>Plans writing keys to one environment, every new key going on <see cref="HomeFor"/>'s entry, so no item is ever asked for.</summary>
+    /// <param name="project">The project name.</param>
+    /// <param name="environment">The environment's name.</param>
+    /// <param name="variables">The keys and their values, each key once.</param>
+    /// <returns>What writing would do, or why it cannot, naming each key and entry concerned.</returns>
+    /// <remarks>An existing key is written where it lives, as <see cref="Plan"/> writes it, and each key says which other environments it also changes.</remarks>
+    /// <exception cref="ObjectDisposedException">The vault has been disposed.</exception>
+    public EnvWritePlan PlanAtHome(string project, string environment, IReadOnlyList<KeyValuePair<string, string>> variables)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(environment);
+        ArgumentNullException.ThrowIfNull(variables);
+
+        if (!ProjectTag.TryFor(project, environment, out var tag, out var invalid))
+        {
+            return EnvWritePlan.Refused(project, environment, invalid);
+        }
+
         var snapshot = _vault.ReadEnvSnapshot();
+        var judged = Judge(snapshot, project, environment, tag, variables, entry: null, HomeIn(snapshot, project, environment));
+        return judged.ToPlan(project, environment, tag);
+    }
+
+    /// <summary>
+    /// Judges each key on its own, at home, and plans writing only those nothing refuses: what a preview shows row by row.
+    /// </summary>
+    /// <param name="project">The project name, which must be valid with <paramref name="environment"/>.</param>
+    /// <param name="environment">The environment's name.</param>
+    /// <param name="variables">The keys and their values, each key once.</param>
+    /// <param name="refused">Each refused key with why, naming entries and never a value, in the order given.</param>
+    /// <returns>The plan of every key not refused, with no refusal of its own.</returns>
+    internal EnvWritePlan PlanEachAtHome(
+        string project, string environment, IReadOnlyList<KeyValuePair<string, string>> variables, out IReadOnlyList<KeyValuePair<string, string>> refused)
+    {
+        if (!ProjectTag.TryFor(project, environment, out var tag, out var invalid))
+        {
+            refused = [];
+            return EnvWritePlan.Refused(project, environment, invalid);
+        }
+
+        var snapshot = _vault.ReadEnvSnapshot();
+        var judged = Judge(snapshot, project, environment, tag, variables, entry: null, HomeIn(snapshot, project, environment));
+        refused = judged.Refusals;
+        return (judged with { Refusals = [] }).ToPlan(project, environment, tag);
+    }
+
+    /// <summary>Each key's write, each refusal with its key, and whether the target is a home entry to create.</summary>
+    private sealed record Judgement(
+        List<EnvKeyWrite> Keys,
+        Dictionary<string, string> Values,
+        IReadOnlyList<KeyValuePair<string, string>> Refusals,
+        bool CreatesHome,
+        EntryName Home)
+    {
+        public EnvWritePlan ToPlan(string project, string environment, string tag) =>
+            Refusals.Count > 0
+                ? EnvWritePlan.Refused(project, environment, string.Join("; ", Refusals.Select(refusal => refusal.Value)))
+                : new EnvWritePlan(
+                    project,
+                    environment,
+                    [.. Keys.OrderBy(key => key.Key, StringComparer.Ordinal)],
+                    Values,
+                    tag,
+                    CreatesHome && Keys.Any(key => key.Change == EnvWriteChange.New),
+                    null,
+                    Home);
+    }
+
+    /// <summary>
+    /// Judges every key against the vault: where it lives or goes, or why not. A new key goes on the home given without
+    /// judging it, or else on the entry named or the conventional home, judged.
+    /// </summary>
+    private static Judgement Judge(
+        EnvSnapshot snapshot,
+        string project,
+        string environment,
+        string tag,
+        IReadOnlyList<KeyValuePair<string, string>> variables,
+        EntryName? entry,
+        EnvHome? home)
+    {
         var members = EnvResolution.Members(snapshot, project, environment, out _);
-        var target = entry ?? HomeEntry(project, environment);
+        var target = home?.Entry ?? entry ?? HomeEntry(project, environment);
         var where = $"'{project}/{environment}'";
-        List<string> refusals = [];
+        List<KeyValuePair<string, string>> refusals = [];
         List<EnvKeyWrite> keys = [];
         Dictionary<string, string> values = new(StringComparer.Ordinal);
         string? targetProblem = null;
-        var targetJudged = false;
-        var createsHome = false;
+        var targetJudged = home is not null;
+        var createsHome = home?.Creates ?? false;
+        var targetAlso = AlsoIn(snapshot, target, project, environment);
 
         foreach (var (key, value) in variables)
         {
@@ -97,7 +204,7 @@ public sealed class EnvStore(Vault vault)
             if (members.FirstOrDefault(member => string.Equals(member.Key, key, StringComparison.OrdinalIgnoreCase)
                 && !string.Equals(member.Key, key, StringComparison.Ordinal)) is { } alike)
             {
-                refusals.Add($"{where} already has '{alike.Key}', which differs from '{key}' only in case ({Where([alike])})");
+                refusals.Add(new(key, $"{where} already has '{alike.Key}', which differs from '{key}' only in case ({Where([alike])})"));
                 continue;
             }
 
@@ -108,7 +215,7 @@ public sealed class EnvStore(Vault vault)
 
             if (holding.Count > 1)
             {
-                refusals.Add($"{key} is on more than one item ({Where(holding)}); name the one to write");
+                refusals.Add(new(key, $"{key} is on more than one item ({Where(holding)}); name the one to write"));
                 continue;
             }
 
@@ -118,7 +225,7 @@ public sealed class EnvStore(Vault vault)
 
                 if (!FieldNameRules.IsWritable(key, out var unwritable))
                 {
-                    refusals.Add($"{unwritable} ({Where([member])})");
+                    refusals.Add(new(key, $"{unwritable} ({Where([member])})"));
                     continue;
                 }
 
@@ -126,13 +233,16 @@ public sealed class EnvStore(Vault vault)
                     key,
                     string.Equals(member.Value, value, StringComparison.Ordinal) ? EnvWriteChange.Unchanged : EnvWriteChange.Replaces,
                     member.Entry.Name,
-                    member.Field));
+                    member.Field)
+                {
+                    AlsoIn = AlsoIn(member.Entry, project, environment),
+                });
                 continue;
             }
 
             if (!IsNewFieldName(key, out var badName))
             {
-                refusals.Add(badName);
+                refusals.Add(new(key, badName));
                 continue;
             }
 
@@ -140,33 +250,74 @@ public sealed class EnvStore(Vault vault)
             {
                 targetJudged = true;
                 targetProblem = JudgeTarget(snapshot, target, explicitly: entry is not null, project, environment, tag, out createsHome);
-
-                if (targetProblem is not null)
-                {
-                    refusals.Add(targetProblem);
-                }
             }
 
-            if (targetProblem is null)
+            if (targetProblem is not null)
             {
-                keys.Add(new EnvKeyWrite(key, EnvWriteChange.New, target, key));
+                refusals.Add(new(key, targetProblem));
+                continue;
             }
+
+            keys.Add(new EnvKeyWrite(key, EnvWriteChange.New, target, key) { AlsoIn = targetAlso });
         }
 
-        if (refusals.Count > 0)
-        {
-            return EnvWritePlan.Refused(project, environment, string.Join("; ", refusals));
-        }
-
-        return new EnvWritePlan(
-            project,
-            environment,
-            [.. keys.OrderBy(key => key.Key, StringComparer.Ordinal)],
-            values,
-            tag,
-            createsHome,
-            null);
+        // The target's refusal is the same sentence for every new key, so the plan's refusal says it once.
+        var distinct = refusals.DistinctBy(refusal => refusal.Value, StringComparer.Ordinal).ToList();
+        return new Judgement(keys, values, home is null ? distinct : refusals, createsHome, target);
     }
+
+    /// <summary><see cref="HomeFor"/> over a snapshot already read.</summary>
+    private static EnvHome HomeIn(EnvSnapshot snapshot, string project, string stage)
+    {
+        var home = HomeEntry(project, stage);
+        var group = home.GroupPath;
+        var live = snapshot.Entries.Where(entry => !ReservedGroups.IsReserved(entry.Entry.GroupPath)).ToList();
+        var counts = live.GroupBy(entry => entry.Name).ToDictionary(same => same.Key, same => same.Count());
+
+        bool Unique(EnvEntry entry) => counts[entry.Name] == 1;
+
+        if (live.FirstOrDefault(entry => entry.Name == home) is { } conventional && Unique(conventional) && conventional.IsTaggedInto(project, stage))
+        {
+            return new EnvHome(home, Creates: false);
+        }
+
+        if (live
+            .Where(entry => string.Equals(entry.Entry.GroupPath, group, StringComparison.Ordinal) && entry.IsTaggedInto(project, stage) && Unique(entry))
+            .OrderBy(entry => entry.Entry.Title, StringComparer.Ordinal)
+            .FirstOrDefault() is { } tagged)
+        {
+            return new EnvHome(tagged.Name, Creates: false);
+        }
+
+        var free = home;
+
+        for (var n = 2; counts.ContainsKey(free); n++)
+        {
+            free = new EntryName(group, string.Create(CultureInfo.InvariantCulture, $"{home.Title} ({n})"));
+        }
+
+        return new EnvHome(free, Creates: true);
+    }
+
+    /// <summary>The other environments the entry named <paramref name="name"/> serves; none when no single live entry has that name.</summary>
+    private static IReadOnlyList<ProjectMembership> AlsoIn(EnvSnapshot snapshot, EntryName name, string project, string environment) =>
+        snapshot.Entries.Where(entry => !ReservedGroups.IsReserved(entry.Entry.GroupPath) && entry.Name == name).ToList() is [var only]
+            ? AlsoIn(only, project, environment)
+            : [];
+
+    /// <summary>The other environments an entry's own tags put it in, besides <paramref name="project"/>/<paramref name="environment"/>, in ordinal order.</summary>
+    private static IReadOnlyList<ProjectMembership> AlsoIn(EnvEntry entry, string project, string environment) =>
+    [
+        .. entry.Tags
+            .Select(ProjectTag.Read)
+            .Where(tag => tag.Kind == ProjectTagKind.Member)
+            .Select(tag => new ProjectMembership(tag.Project!, tag.Environment!))
+            .Where(membership => !(string.Equals(membership.Project, project, StringComparison.Ordinal)
+                && string.Equals(membership.Environment, environment, StringComparison.Ordinal)))
+            .Distinct()
+            .OrderBy(membership => membership.Project, StringComparer.Ordinal)
+            .ThenBy(membership => membership.Environment, StringComparer.Ordinal),
+    ];
 
     /// <summary>Writes every new and replaced key of a plan, one revision per entry. The caller must <see cref="Vault.Save"/> to persist it.</summary>
     /// <param name="plan">A plan made against this vault, with no refusal.</param>

@@ -125,6 +125,39 @@ public sealed class ProjectsTests
         }
     }
 
+    /// <summary>A home keypaste creates beside an untagged <c>.env</c> KeePassXC made is an ordinary tagged entry KeePassXC opens, and its <c>.env</c> stays as it was.</summary>
+    [Fact]
+    public void A_home_created_under_a_free_title_beside_KeePassXCs_untagged_one_opens_in_KeePassXC()
+    {
+        using var file = Imported($"""
+            <?xml version="1.0" encoding="utf-8" standalone="yes"?>
+            <KeePassFile><Meta><Generator>keypaste-tests</Generator></Meta><Root><Group><UUID>{Uuid("hroot")}</UUID><Name>Root</Name>
+            <Group><UUID>{Uuid("henv")}</UUID><Name>env</Name>
+              <Group><UUID>{Uuid("hbilling")}</UUID><Name>billing</Name>
+                <Entry><UUID>{Uuid("hdotenv")}</UUID><String><Key>Title</Key><Value>.env</Value></String>
+                  <String><Key>Password</Key><Value ProtectInMemory="True">kept-c1b</Value></String></Entry>
+              </Group>
+            </Group>
+            </Group></Root></KeePassFile>
+            """);
+
+        using (var vault = file.Open())
+        {
+            var store = new EnvStore(vault);
+            var plan = store.PlanAtHome("billing", "dev", [new("API_KEY", "home-c1b")]);
+            Assert.Equal(new EntryName("env/billing", ".env (2)"), plan.Home);
+            Assert.True(store.TryApply(plan, out var rejection), rejection);
+            vault.Save();
+        }
+
+        Assert.Equal(["home-c1b", "env:billing"], KeePassXcCli.Show(file.Path_, "env/billing/.env (2)", "API_KEY", "Tags"));
+        Assert.Equal(["kept-c1b"], KeePassXcCli.Show(file.Path_, "env/billing/.env", "Password"));
+        var export = file.Current();
+        Assert.True(KeePassXcVault.IsProtected(KeePassXcVault.Entry(export, ".env (2)"), "API_KEY"));
+        Assert.Null(KeePassXcVault.StringValue(KeePassXcVault.Entry(export, ".env"), "API_KEY"));
+        Assert.True(string.IsNullOrEmpty(KeePassXcVault.Entry(export, ".env").Element("Tags")?.Value));
+    }
+
     private static KeePassXcVault Imported(string seed)
     {
         var file = new KeePassXcVault();

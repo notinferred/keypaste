@@ -74,8 +74,8 @@ public sealed class ProjectInferenceTests
             var link = VaultSaveTests.Link(Path.Combine(home, "link.kdbx"), target);
             var mapping = new ProjectMapping(target, "acme-api", home, "npm start");
 
-            Assert.True(ProjectInference.TryInfer([mapping], link, home, out var project, out _));
-            Assert.Equal("acme-api", project);
+            Assert.True(ProjectInference.TryInfer([mapping], link, home, out var found, out _));
+            Assert.Equal("acme-api", found.Project);
         }
         finally
         {
@@ -83,8 +83,21 @@ public sealed class ProjectInferenceTests
         }
     }
 
-    private static bool Infer(IReadOnlyList<ProjectMapping> mappings, string directory, out string? project, out string error) =>
-        ProjectInference.TryInfer(mappings, _vault, directory, out project, out error);
+    [Fact]
+    public void The_whole_mapping_comes_back_with_its_stage()
+    {
+        var mapping = Map("acme-api", "a") with { Stage = "staging", Autoload = false, Command = null };
+
+        Assert.True(ProjectInference.TryInfer([mapping], _vault, Dir("a", "src"), out var found, out _));
+        Assert.Equal(mapping, found);
+    }
+
+    private static bool Infer(IReadOnlyList<ProjectMapping> mappings, string directory, out string? project, out string error)
+    {
+        var found = ProjectInference.TryInfer(mappings, _vault, directory, out var mapping, out error);
+        project = mapping?.Project;
+        return found;
+    }
 
     private static ProjectMapping Map(string project, params string[] directory) =>
         new(_vault, project, Dir(directory), "npm start");

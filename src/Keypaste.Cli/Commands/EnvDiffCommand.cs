@@ -54,7 +54,7 @@ internal static class EnvDiffCommand
         }
         else if (EnvCommand.TryInferProject(context, path, out var inferred, out var inferError))
         {
-            project = inferred;
+            project = inferred.Project;
         }
         else
         {

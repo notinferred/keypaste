@@ -110,7 +110,7 @@ keypaste run -p staging acme-api -- npm start
 - `env diff` names a key one stage lacks or cannot release, and a value two stages share. It never prints a value.
 - `prod`, `production` and their `-*` forms are [protected stages](policy.md#protected-stages): every run that asks the app or `keypaste approve` is asked live.
 
-`keypaste env export acme-api -p staging > .env.keypaste` writes a `kp://` reference per variable, such as `DATABASE_URL=kp://acme-api/staging/DATABASE_URL`, which can be committed. `keypaste run --env-file .env.keypaste -- npm start` resolves every reference or starts nothing. Once the desktop app has saved a directory for a project, `keypaste run -- npm start` there finds the project itself.
+`keypaste env export acme-api -p staging > .env.keypaste` writes a `kp://` reference per variable, such as `DATABASE_URL=kp://acme-api/staging/DATABASE_URL`, which can be committed. `keypaste run --env-file .env.keypaste -- npm start` resolves every reference or starts nothing. Once the desktop app has saved a folder for a project, `keypaste run -- npm start` there finds the project itself, in the stage set for that folder (`dev` unless you chose another); `-p` still picks one.
 
 A reference file's literal values are listed before the vault opens, because a cloned repository's file can set values such as `HTTPS_PROXY`.
 

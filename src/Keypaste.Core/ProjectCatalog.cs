@@ -25,6 +25,18 @@ public sealed record ProjectMembership(string Project, string Environment)
 {
     /// <inheritdoc/>
     public override string ToString() => $"{Project}/{Environment}";
+
+    /// <summary>How a screen showing <paramref name="openProject"/> names this environment: by its own name when it is that project's, else as <c>project/environment</c>.</summary>
+    /// <param name="openProject">The project on screen.</param>
+    /// <returns>The name, sanitized for display.</returns>
+    public string ShownFrom(string openProject)
+    {
+        ArgumentNullException.ThrowIfNull(openProject);
+
+        return string.Equals(Project, openProject, StringComparison.Ordinal)
+            ? EntryNameSanitizer.Sanitize(Environment).Text
+            : EntryNameSanitizer.SanitizePath(ToString()).Text;
+    }
 }
 
 /// <summary>
@@ -70,6 +82,23 @@ public sealed class ProjectCatalog
         ArgumentNullException.ThrowIfNull(entry);
 
         return _memberships.TryGetValue(entry, out var found) ? found : [];
+    }
+
+    /// <summary>The environments an entry serves besides one, in the order <see cref="EnvironmentsOf"/> gives: what else a write to it changes.</summary>
+    /// <param name="entry">The entry.</param>
+    /// <param name="project">The project of the environment left out.</param>
+    /// <param name="environment">The environment left out.</param>
+    /// <returns>The other environments, of this project or another.</returns>
+    public IReadOnlyList<ProjectMembership> AlsoIn(EntryName entry, string project, string environment)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(environment);
+
+        return
+        [
+            .. EnvironmentsOf(entry).Where(membership => !(string.Equals(membership.Project, project, StringComparison.Ordinal)
+                && string.Equals(membership.Environment, environment, StringComparison.Ordinal))),
+        ];
     }
 
     /// <summary>

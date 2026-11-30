@@ -12,32 +12,32 @@ public static class ProjectInference
     /// <summary>Why no project was inferred when no mapping covers the directory.</summary>
     public const string NotMapped = "this directory is not mapped to a project";
 
-    /// <summary>The project mapped to a directory or its nearest mapped ancestor, for one vault.</summary>
+    /// <summary>The mapping of a directory or its nearest mapped ancestor, for one vault.</summary>
     /// <param name="mappings">The mappings.</param>
     /// <param name="vaultPath">The vault in use; mappings of other vaults are ignored.</param>
     /// <param name="directory">The directory, as a full path.</param>
-    /// <param name="project">The project, when this returns true.</param>
+    /// <param name="mapping">The mapping, with its project and stage, when this returns true.</param>
     /// <param name="error">Why none, in words a front end prefixes with its own verb.</param>
     /// <returns>Whether exactly one project is mapped there.</returns>
     public static bool TryInfer(
         IReadOnlyList<ProjectMapping> mappings,
         string vaultPath,
         string directory,
-        [NotNullWhen(true)] out string? project,
+        [NotNullWhen(true)] out ProjectMapping? mapping,
         out string error)
     {
         ArgumentNullException.ThrowIfNull(mappings);
         ArgumentNullException.ThrowIfNull(vaultPath);
         ArgumentNullException.ThrowIfNull(directory);
 
-        project = null;
+        mapping = null;
 
         var here = Normal(directory);
 
         var candidates = mappings
-            .Where(mapping => PathIdentity.SameFile(mapping.Vault, vaultPath))
-            .Select(mapping => (mapping.Project, Directory: Normal(mapping.Directory)))
-            .Where(mapping => Contains(mapping.Directory, here))
+            .Where(candidate => PathIdentity.SameFile(candidate.Vault, vaultPath))
+            .Select(candidate => (Mapping: candidate, Directory: Normal(candidate.Directory)))
+            .Where(candidate => Contains(candidate.Directory, here))
             .ToList();
 
         if (candidates.Count == 0)
@@ -46,10 +46,10 @@ public static class ProjectInference
             return false;
         }
 
-        var nearest = candidates.Max(mapping => mapping.Directory.Length);
-        var projects = candidates
-            .Where(mapping => mapping.Directory.Length == nearest)
-            .Select(mapping => mapping.Project)
+        var nearest = candidates.Max(candidate => candidate.Directory.Length);
+        var closest = candidates.Where(candidate => candidate.Directory.Length == nearest).Select(candidate => candidate.Mapping).ToList();
+        var projects = closest
+            .Select(candidate => candidate.Project)
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)
             .ToList();
@@ -60,7 +60,7 @@ public static class ProjectInference
             return false;
         }
 
-        project = projects[0];
+        mapping = closest[0];
         error = string.Empty;
         return true;
     }

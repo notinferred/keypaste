@@ -134,6 +134,118 @@ public sealed class EnvImportTests : IDisposable
         Assert.Throws<ArgumentException>(() => EnvImport.Plan(new EnvStore(vault), "dev", document));
     }
 
+    [Fact]
+    public void A_paste_is_shown_row_by_row_by_name_and_saving_writes_only_what_it_showed()
+    {
+        using var vault = Opened(created =>
+        {
+            ProjectVariables.Set(created, "dev", "SAME", "same-value");
+            ProjectVariables.Set(created, "dev", "OLD", "old-value");
+            TaggedStripe(created);
+            Assert.True(created.AddTag(_stripe, "env:dev:staging"));
+        });
+        var store = new EnvStore(vault);
+
+        var plan = EnvImport.PlanText(store, "dev", "dev", "SAME=same-value\nOLD=new-value\nSTRIPE_KEY=sk-new\nFRESH=fresh-value\n");
+
+        Assert.Null(plan.Refusal);
+        Assert.False(plan.RefusesAny);
+        Assert.Equal(
+            [
+                new EnvPasteRow("SAME", 1, EnvPasteChange.Unchanged, string.Empty) { Entry = _home },
+                new EnvPasteRow("OLD", 2, EnvPasteChange.Replaces, string.Empty) { Entry = _home },
+                new EnvPasteRow("STRIPE_KEY", 3, EnvPasteChange.Replaces, string.Empty) { Entry = _stripe, AlsoIn = [new("dev", "staging")] },
+                new EnvPasteRow("FRESH", 4, EnvPasteChange.New, string.Empty) { Entry = _home },
+            ],
+            plan.Rows);
+        Assert.True(store.TryApply(plan.Write, out var rejection), rejection);
+        Assert.Equal("new-value", vault.ReadField(_home, "OLD"), StringComparer.Ordinal);
+        Assert.Equal("sk-new", vault.ReadField(_stripe, "STRIPE_KEY"), StringComparer.Ordinal);
+        Assert.Equal("fresh-value", vault.ReadField(_home, "FRESH"), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void One_typed_line_into_an_empty_stage_creates_its_home()
+    {
+        using var vault = Opened(_ => { });
+        var store = new EnvStore(vault);
+
+        var plan = EnvImport.PlanText(store, "dev", "staging", "API_KEY=abc");
+
+        var created = new EntryName("env/dev", ".env.staging");
+        Assert.Equal([new EnvPasteRow("API_KEY", 1, EnvPasteChange.New, string.Empty) { Entry = created }], plan.Rows);
+        Assert.True(plan.Write.CreatesHome);
+        Assert.True(store.TryApply(plan.Write, out var rejection), rejection);
+        Assert.Equal(["env:dev:staging"], vault.Tags(created));
+    }
+
+    [Fact]
+    public void A_refused_line_is_named_with_its_reason_and_never_its_value_and_the_rest_are_still_saved()
+    {
+        using var vault = Opened(created => ProjectVariables.Set(created, "dev", "TOKEN", "old-token"));
+        var store = new EnvStore(vault);
+
+        var plan = EnvImport.PlanText(
+            store,
+            "dev",
+            "dev",
+            "GOOD=good-secret\nREF=kp://dev/dev/OTHER\nToken=case-secret\nlower_case=lower-secret\nMIXED=1\nMixed=2\n");
+
+        Assert.Null(plan.Refusal);
+        Assert.True(plan.RefusesAny);
+        Assert.Equal(
+            [
+                ("GOOD", EnvPasteChange.New),
+                ("REF", EnvPasteChange.Refused),
+                ("Token", EnvPasteChange.Refused),
+                ("lower_case", EnvPasteChange.Refused),
+                ("MIXED", EnvPasteChange.Refused),
+                ("Mixed", EnvPasteChange.Refused),
+            ],
+            plan.Rows.Select(row => (row.Key, row.Change)));
+        Assert.Contains("kp:// reference", plan.Rows[1].Reason, StringComparison.Ordinal);
+        Assert.Contains("only in case", plan.Rows[2].Reason, StringComparison.Ordinal);
+        Assert.Contains("only in case", plan.Rows[4].Reason, StringComparison.Ordinal);
+        Assert.All(plan.Rows.Where(row => row.Change == EnvPasteChange.Refused), row => Assert.NotEmpty(row.Reason));
+        Assert.All(plan.Rows, row => Assert.DoesNotContain("secret", row.Reason, StringComparison.Ordinal));
+
+        Assert.Equal(["GOOD"], plan.Write.Created);
+        Assert.True(store.TryApply(plan.Write, out var rejection), rejection);
+        Assert.Equal(["GOOD", "TOKEN"], vault.Fields(_home)!.Select(field => field.Name));
+    }
+
+    [Fact]
+    public void A_paste_with_an_unreadable_line_saves_nothing_and_never_shows_a_value()
+    {
+        using var vault = Opened(_ => { });
+
+        var plan = EnvImport.PlanText(new EnvStore(vault), "dev", "dev", "GOOD=1\nBAD LINE hunter2\nQUOTED=\"never-closed-secret\n");
+
+        Assert.NotNull(plan.Refusal);
+        Assert.False(plan.WritesAnything);
+        Assert.Empty(plan.Write.Keys);
+        Assert.All(plan.Rows, row => Assert.Equal((string.Empty, EnvPasteChange.Refused), (row.Key, row.Change)));
+        Assert.Equal([2, 3], plan.Rows.Select(row => row.Line));
+        Assert.DoesNotContain("hunter2", plan.Refusal, StringComparison.Ordinal);
+        Assert.DoesNotContain("never-closed-secret", plan.Refusal, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("dev", "dev", "")]
+    [InlineData("dev", "dev", "# only a comment\n\n")]
+    [InlineData("dev", "Not A Stage", "A=1")]
+    [InlineData("", "dev", "A=1")]
+    public void A_paste_with_nothing_to_save_or_no_valid_stage_is_refused_whole(string project, string stage, string text)
+    {
+        using var vault = Opened(_ => { });
+
+        var plan = EnvImport.PlanText(new EnvStore(vault), project, stage, text);
+
+        Assert.NotNull(plan.Refusal);
+        Assert.False(plan.WritesAnything);
+        Assert.Equal(plan.Refusal, plan.Write.Refusal);
+    }
+
     private static DotEnvDocument Parsed(string text)
     {
         Assert.True(DotEnv.TryParse(text, out var document));
