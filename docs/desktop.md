@@ -167,19 +167,32 @@ After importing an export, delete it: it holds your passwords unencrypted.
 
 ## Projects and environments
 
-Environments lists the vault's projects. Pick a stage, such as `dev` or `prod`, and everything you do goes to it.
+Environments lists the vault's projects. Pick a stage, such as `dev` or `prod`, and everything you do goes to it. The screen manages values; `keypaste run` and the shell hook run your programs with them.
 
-- **Variables.** The stage's table shows each name, its masked value and the item it comes from, and flags "Missing in prod" or "Same as staging".
+- **Variables.** The stage is one card of rows, as an item is: each name at the left and its masked value at the row's end. Rest the pointer on a value or press Space to show it, and click it or press Return to copy it through the clipboard that clears itself. A row flags "Missing in prod" or says "Same as staging", and names the item it lives on only when that is not the item most of the stage's values are on. Its context menu, or Project › Key in the menu bar, copies, replaces or removes it.
+- **Paste.** The last row takes `NAME=value`, typed and ended with Return, or a whole `.env` pasted with Ctrl/Cmd+V; Project › Paste .env pastes from anywhere. Before anything is saved it lists each name as new, replaces the current value, unchanged or refused, and which other stages change with it, such as "also changes dev"; no value is shown: the row shows a name as you type it and dots for its value, and masks anything typed that can't be a name. Save writes every name that is not refused. You never choose an item: a new name goes on the stage's home item, and a name the stage already has is written where it lives.
+- **Copy ▾.** Copy as .env puts the stage's values on the clipboard as a `.env`, through the clipboard that clears itself, and asks first for a protected stage such as `prod`. Copy references copies the `kp://` lines, which hold no value and are safe to share. Copy run command copies `keypaste run -p <stage> <project> -- npm start` for a terminal, with `--vault '<this vault's path>'` when this vault isn't the one chosen for the terminal or another open vault has a project of the same name. When the vault's path or the project's name holds characters a terminal could run or change, the app offers no command and says why.
 - **Items in each stage.** Edit › Items in each stage adds or removes another item's stage tag, after naming what changes.
 - **`.env` files.** Edit › Import .env… reads a file through the same checks as `keypaste env pull` and previews each name before writing. Edit › Export .env.keypaste… writes references, never a value.
 
-### Run a command with a project's variables
+### The project's folder
 
-Run with keypaste shows the stage's command, such as `keypaste run -p dev <project> -- npm start`, to copy. While the app holds the vault, `keypaste run` in a terminal asks the app instead of opening the vault, so you type no password, and Activity lists the run. With its input piped, as in a script, it opens the vault itself and reads the master password from the pipe. The command adds `--vault '<this vault's path>'` when this vault isn't the one chosen for the terminal, or when another open vault has a project of the same name, so the run reaches this vault. When the vault's file path or the project's name holds characters a terminal could run or change, the app shows no command and says why. The app asks before releasing the variables to a command run in a terminal, every time.
+Under the project's name is the folder it lives in on this computer, shortened as Finder shortens it with the whole path in its tooltip, and the stage that folder uses. Choose folder… picks one, using `dev`; Change… sets another folder or stage. `keypaste run` and the shell hook use that stage in that folder. The folder is saved in `projects.json` on this computer, never in the vault.
 
-Run… asks for a directory and a command and saves them; from then on the button reads Run and opens a terminal running the command there. Pressing Run, or Edit › Open terminal, is your answer, so it starts at once, and Activity lists it as You pressed Run or You pressed Open terminal. A protected stage such as `prod` still asks first, on a card.
+When the folder holds a plain `.env` with names the stage doesn't have, a banner says how many and offers Move into keypaste. It first lists each name and what moving does to it, never a value, and what git says: that git tracks `.env`, so its values are in the repository's history and should be rotated, or that git ignores `.env.keypaste`. Moving then:
 
-Run again, in the Dock menu on a Mac and in the menu bar or tray icon's menu, runs the last command Run started once more, in the same project, stage and directory. It is off until something has run, while that vault is locked, and after a Run of a protected stage, which asks on its card in the project.
+1. saves the values to the stage;
+2. writes `.env.keypaste` beside it, a `kp://` reference for each name, never over a different one already there;
+3. adds `.env` to the folder's `.gitignore`, inside a git repository;
+4. deletes `.env`, while Delete .env afterward is ticked, as it is at first, and only if the file still holds what keypaste read.
+
+Deleting does not overwrite the disk or reach backups or git history. Not now hides the banner until you open the project again.
+
+### Run a program with a project's variables
+
+The app doesn't start programs. In a terminal, `keypaste run <project> -- <command>` starts one with the stage's variables; while the app holds the vault, it asks the app instead of opening the vault, so you type no password, and Activity lists the run. With its input piped, as in a script, it opens the vault itself and reads the master password from the pipe. The app asks before releasing the variables to a command run in a terminal, every time.
+
+Settings › General shows the shell hook's line for your shell, such as `eval "$(keypaste hook init zsh)"`, with Copy. Add it to your shell's file once; keypaste never edits it. Then entering a project's folder in a terminal loads its stage into that terminal while keypaste is unlocked, after you allow it once for that terminal. A protected stage never loads on its own.
 
 The values go into that terminal's environment, so everything run there can read them. Locking the app does not take them back.
 
@@ -251,7 +264,7 @@ Settings › This vault › Vault access › Change… changes the master passwo
 
 The vault locks after thirty minutes without keyboard or mouse input; Settings accepts one minute to eight hours, and idle locking cannot be turned off. An agent's request never counts as activity. `Ctrl/Cmd+L` and Lock in the menu bar or tray icon's menu lock at once, so does quitting, and Settings can also lock on minimize.
 
-Closing the window with Keep in menu bar, or Keep in tray, on leaves keypaste running with your vaults unlocked: agents are still answered and Run again still works, until a lock. On a Mac the Dock icon stays while a vault is unlocked, so the Dock and ⌘Tab still reach keypaste. With the setting off, closing the window quits.
+Closing the window with Keep in menu bar, or Keep in tray, on leaves keypaste running with your vaults unlocked: agents are still answered, until a lock. On a Mac the Dock icon stays while a vault is unlocked, so the Dock and ⌘Tab still reach keypaste. With the setting off, closing the window quits.
 
 Locking refuses waiting and later agent requests until you unlock. Values already released to an agent, a terminal or the clipboard are not recalled. [SECURITY](../SECURITY.md) states the memory and clipboard limits.
 

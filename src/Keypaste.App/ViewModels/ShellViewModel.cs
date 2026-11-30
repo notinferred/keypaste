@@ -832,7 +832,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             DestinationKind.Settings => Settings(),
             DestinationKind.AgentActivity => Activity(),
             DestinationKind.Entries => ItemsScreen(),
-            DestinationKind.EnvSets => new EnvSetsViewModel(_itemsVault.Session, Clipboard, _picker, LaunchingFor(AuthorityOf(_itemsVault.Session)), ShowToast, name => OpenEntry(name, itemsVault))
+            DestinationKind.EnvSets => new EnvSetsViewModel(_itemsVault.Session, Clipboard, _picker, ShowToast, name => OpenEntry(name, itemsVault))
             {
                 ProjectElsewhere = project => HasProjectElsewhere(itemsVault, project),
                 RunCommandCopied = OfferCliLink,
@@ -903,6 +903,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             OffersTheme = OffersTheme,
             Login = LoginItem,
             CliLink = CliLink,
+            Clipboard = Clipboard,
             SearchShortcut = GlobalSearch,
             BrowserFill = Authority is null ? null : new BrowserFillViewModel(Authority, _post),
             BrowserHosts = Authority is null || BrowserHosts is not { } hosts ? null : new BrowserHostsViewModel(hosts.Hosts, hosts.Unavailable),
@@ -1132,9 +1133,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     /// <summary>What Agents finds and connects AI tools through each time it opens; none looks for no tools.</summary>
     internal Func<ClientConnector?> Tools { get; init; } = () => null;
-
-    /// <summary>What Run and Open terminal start a project's terminal with, given the authority of the vault the project is in; the platform's own unless given.</summary>
-    internal Func<AppAuthority?, ProjectLaunching> LaunchingFor { get; init; } = ProjectLaunching.ForThisMachine;
 
     /// <summary>Asks for the terms of use the first time the person signs in or makes a share link; null asks nothing, as a test without them does.</summary>
     internal TermsGate? Terms { get; init; }

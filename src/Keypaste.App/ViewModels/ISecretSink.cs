@@ -40,3 +40,11 @@ internal interface ISecretSink
     /// <returns>A task that completes when the clipboard has answered and the buffer reflects it.</returns>
     Task Paste();
 }
+
+/// <summary>A sink whose field submits what was entered on Return, such as a line pasted into a list.</summary>
+internal interface ISubmittingSink : ISecretSink
+{
+    /// <summary>Takes what was entered.</summary>
+    /// <returns>A task that completes when it has been taken.</returns>
+    Task Submit();
+}

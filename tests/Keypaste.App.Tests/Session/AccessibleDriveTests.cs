@@ -1,6 +1,7 @@
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Keypaste.App.Navigation;
 using Keypaste.App.Tests.Rendering;
 using Keypaste.App.ViewModels;
@@ -20,7 +21,7 @@ namespace Keypaste.App.Tests.Session;
 public sealed class AccessibleDriveTests
 {
     [Fact]
-    public Task An_entry_is_edited_a_key_added_and_the_vault_locked_by_name() => HeadlessSession.On(() =>
+    public Task An_entry_is_edited_a_variable_pasted_and_the_vault_locked_by_name() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-drive-");
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -36,9 +37,14 @@ public sealed class AccessibleDriveTests
 
         Select(shell, "Environments");
         Select(shell, "billing");
-        Named<IInvokeProvider>(shell, "Add a key to dev", AutomationControlType.Button).Invoke();
-        Named<IValueProvider>(shell, "New key", AutomationControlType.Edit).SetValue("APP_ADDED");
-        Named<IInvokeProvider>(shell, "Add", AutomationControlType.Button).Invoke();
+
+        // The paste row publishes no value, so it takes keystrokes as a screen reader's user types them, and its preview's Save by name.
+        Find(shell, "New variables: type NAME=value, or paste a .env", AutomationControlType.Custom).SetFocus();
+        RenderedShell.Drain();
+        WindowInput.Type(shell.Window, "APP_ADDED=added-by-keys");
+        shell.Window.KeyPressQwerty(Avalonia.Input.PhysicalKey.Enter, Avalonia.Input.RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(Avalonia.Input.PhysicalKey.Enter, Avalonia.Input.RawInputModifiers.None);
+        Named<IInvokeProvider>(shell, "Add 1", AutomationControlType.Button).Invoke();
         RenderedShell.Drain();
 
         Assert.Contains(EnvResolution.List(shell.Session.Unlocked!, "billing", "dev").Variables, variable => variable.Key == "APP_ADDED");

@@ -1,6 +1,7 @@
 using Keypaste.App.Clipboard;
 using Keypaste.App.Session;
 using Keypaste.App.Tests.Clipboard;
+using Keypaste.App.Tests.ViewModels;
 using Keypaste.App.ViewModels;
 using Keypaste.Cli;
 using Xunit;
@@ -21,7 +22,7 @@ public sealed class ProfileSetInTheAppIsWhatTheCliRunsTests
     private const string _staging = "sk_staging_consistency_7e21";
 
     [Fact]
-    public void ProfileSetInTheAppIsWhatTheCliRuns()
+    public async Task ProfileSetInTheAppIsWhatTheCliRuns()
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
         Assert.Equal(CliApp.ExitSuccess, fixture.Run("env", "set", "billing", "DATABASE_URL=dev-db"));
@@ -38,15 +39,7 @@ public sealed class ProfileSetInTheAppIsWhatTheCliRunsTests
         Assert.Equal(["DATABASE_URL"], project.Variables.Select(row => row.Key));
 
         project.SelectedProfile = "staging";
-        project.BeginAddCommand.Execute(null);
-        project.NewKey = "STRIPE_KEY";
-        project.GenerateValue = false;
-        foreach (var c in _staging)
-        {
-            project.NewValue.Type(c);
-        }
-
-        project.ConfirmAddCommand.Execute(null);
+        await EnvPasting.SaveAsync(project, "STRIPE_KEY=" + _staging);
         Assert.Null(screen.Error);
         Assert.Equal(["dev", "staging", "prod"], project.Columns.Select(stage => stage.Name));
         Assert.Equal("Missing in dev and prod", project.Rows.Single(row => row.Key == "STRIPE_KEY").MissingNote);

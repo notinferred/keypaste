@@ -31,10 +31,8 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     private const int _shownCandidates = 50;
 
     private readonly AppVaultSession _session;
-    private const string _keyNeedsAName = "The key needs a name. Type one, such as STRIPE_KEY.";
 
     private readonly Action<string?> _report;
-    private string? _newKeyRefusal;
     private bool _emptyProfileRefused;
     private readonly Action<string?, ToastTone> _announce;
     private readonly IVaultFilePicker? _picker;
@@ -42,9 +40,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     private ProjectCatalog? _catalog;
     private EnvEntryCandidate? _chosenEntry;
-    private IReadOnlyList<string> _referenceKeys = [];
     private string _selectedProfile = EnvProfileNames.Default;
-    private bool _generateValue = true;
     private GeneratePasswordViewModel? _generatorPanel;
 
     internal EnvProjectViewModel(
@@ -54,9 +50,9 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         Action<string?> report,
         Action<string?, ToastTone>? announce = null,
         IVaultFilePicker? picker = null,
-        ProjectLaunching? launching = null,
         Action? imported = null,
-        Action? projectsChanged = null)
+        Action? projectsChanged = null,
+        Core.Processes.IProcessRunner? git = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(clipboard);
@@ -70,20 +66,15 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         Clipboard = clipboard;
         Name = name;
 
-        BeginAddCommand = new RelayCommand(BeginAdd, () => !IsAdding);
-        CancelAddCommand = new RelayCommand(CancelAdd, () => IsAdding);
-        ConfirmAddCommand = new RelayCommand(ConfirmAdd, () => IsAdding);
         ConfirmRemoveCommand = new RelayCommand(ConfirmRemove, () => Removing is not null);
         CancelRemoveCommand = new RelayCommand(() => Removing = null, () => Removing is not null);
 
-        NewValue = new SecretField(clipboard);
+        Paste = new EnvPasteViewModel(session, clipboard, name, () => SelectedProfile, report, _announce, Reload);
+        Paste.PropertyChanged += OnPasteChanged;
         ReplacementValue = new SecretField(clipboard);
-        GenerateCommand = new RelayCommand(() => GenerateValue = true);
         GenerateIntoCommand = new RelayCommand<SecretField>(GenerateInto);
         OpenGeneratorCommand = new RelayCommand<SecretField>(OpenGeneratorFor);
 
-        // A generated value is in its field, where it can be seen and replaced, and follows the choices.
-        NewValue.GeneratedValueReplaced += (_, _) => SetProperty(ref _generateValue, false, nameof(GenerateValue));
         // While the panel is open, its Apply is what changes these choices, and the value it hands over is the one shown.
         Generator.PropertyChanged += (_, _) =>
         {
@@ -92,18 +83,13 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
                 return;
             }
 
-            if (_generateValue && IsAdding)
-            {
-                GenerateInto(NewValue);
-            }
-            else if (ReplacementValue.IsGenerated)
+            if (ReplacementValue.IsGenerated)
             {
                 GenerateInto(ReplacementValue);
             }
         };
         ConfirmReplaceCommand = new RelayCommand(ConfirmReplace, () => Replacing is not null);
         CancelReplaceCommand = new RelayCommand(CancelReplace, () => Replacing is not null);
-        ExportReferencesCommand = new AsyncRelayCommand(ExportReferencesAsync, () => _picker is not null);
         BeginAddProfileCommand = new RelayCommand(BeginAddProfile, () => !IsAddingProfile);
         ConfirmAddProfileCommand = new RelayCommand(ConfirmAddProfile, () => IsAddingProfile);
         CancelAddProfileCommand = new RelayCommand(() => IsAddingProfile = false, () => IsAddingProfile);
@@ -113,20 +99,22 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         CancelTagChangeCommand = new RelayCommand(CancelTagChange, () => PendingTagChange is not null);
 
         Import = new EnvImportViewModel(session, name, picker, report, _announce, imported ?? Reload);
-        Launch = new ProjectLaunchViewModel(session, name, picker, launching ?? ProjectLaunching.ForThisMachine(authority: null), report, _announce);
-        Launch.PropertyChanged += OnLaunchChanged;
+        Folder = new ProjectFolderViewModel(session, name, picker, report, _announce, KeysOf, Reload) { Git = git };
+        Folder.PropertyChanged += OnFolderChanged;
+        Copy = new EnvCopyMenu(session, clipboard, name, () => SelectedProfile, () => Folder.Mapping?.Directory, () => Folder.Mapping?.Command, picker, report, _announce);
+        Copy.PropertyChanged += OnCopyChanged;
         Import.PropertyChanged += OnImportChanged;
 
         Reload();
     }
 
     /// <summary>The project's name, as the vault holds it. Addresses the set, and must stay
-    /// executable in <see cref="RunCommand"/>.</summary>
+    /// executable in <see cref="EnvCopyMenu.RunCommand"/>.</summary>
     internal string Name { get; }
 
     /// <summary>The name as the card draws it.</summary>
     /// <remarks>
-    /// <see cref="RunCommand"/> deliberately keeps <see cref="Name"/> instead: it is a line somebody
+    /// <see cref="EnvCopyMenu.RunCommand"/> deliberately keeps <see cref="Name"/> instead: it is a line somebody
     /// pastes into a shell, and a scrubbed one would not run. A project whose name needs scrubbing can
     /// only have been tagged outside keypaste, and the card above the command shows the drawn form.
     /// </remarks>
@@ -147,24 +135,17 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>Picks the tile's hue from the name, so a project keeps its colour.</summary>
     internal Guid Hue => new(SHA256.HashData(Encoding.UTF8.GetBytes(Name)).AsSpan(0, 16));
 
-    /// <summary>What the header says under the name: how many stages, and the vault.</summary>
-    internal string Subtitle
-    {
-        get
-        {
-            var stages = Columns.Count == 1 ? "1 stage" : Invariant($"{Columns.Count} stages");
-
-            return _session.VaultPath is { } vault
-                ? $"{stages} · {EntryNameSanitizer.Sanitize(Path.GetFileNameWithoutExtension(vault)).Text}"
-                : stages;
-        }
-    }
-
     /// <summary>Imports a <c>.env</c> into this project.</summary>
     internal EnvImportViewModel Import { get; }
 
-    /// <summary>Where this project runs on this machine, and its Run and Open terminal.</summary>
-    internal ProjectLaunchViewModel Launch { get; }
+    /// <summary>The project's folder on this computer.</summary>
+    internal ProjectFolderViewModel Folder { get; }
+
+    /// <summary>The last row of the selected stage: a line typed or a <c>.env</c> pasted, previewed before it is saved.</summary>
+    internal EnvPasteViewModel Paste { get; }
+
+    /// <summary>What the selected stage copies or exports.</summary>
+    internal EnvCopyMenu Copy { get; }
 
     /// <summary>Whether the project shows its items rather than its keys.</summary>
     [ObservableProperty]
@@ -191,30 +172,19 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>What the card says under its name.</summary>
     internal string Summary => Count == 1 ? "1 variable" : $"{Count} variables";
 
-    /// <summary>The command that injects the selected profile, for the copy helper and the card, or null when the vault's path or the project's name gets none.</summary>
-    /// <remarks>
-    /// It names the project and the profile, so it runs from any directory and not only the one <c>projects.json</c>
-    /// maps, and the vault where <see cref="CopiedRunCommand.NamesVault"/> says a terminal needs it; the command is the
-    /// mapped one, or <c>npm start</c> to edit.
-    /// </remarks>
-    internal string? RunCommand => _session.VaultPath is { } vault
-        ? CopiedRunCommand.For(CopiedRunCommand.NamesVault(vault, _session.Home, ProjectElsewhere(Name)) ? vault : null, Name, SelectedProfile, Launch.Mapping?.Command ?? "npm start")
-        : null;
+    /// <summary>Whether another open vault has a project of this name, which the copied run command then names its vault for.</summary>
+    internal Func<string, bool> ProjectElsewhere
+    {
+        get => Copy.ProjectElsewhere;
+        init => Copy.ProjectElsewhere = value;
+    }
 
-    /// <summary>Whether another open vault has a project of this name, which <see cref="RunCommand"/> then names its vault for.</summary>
-    internal Func<string, bool> ProjectElsewhere { get; init; } = static _ => false;
-
-    /// <summary>Told once <see cref="RunCommand"/> is copied, so the window can offer to link the <c>keypaste</c> it runs; none tells nobody.</summary>
-    internal Action? RunCommandCopied { get; init; }
-
-    /// <summary>Whether the card offers <see cref="RunCommand"/>, which a vault path or a name a terminal could run never gets.</summary>
-    internal bool HasRunCommand => RunCommand is not null;
-
-    /// <summary>What the card says in place of <see cref="RunCommand"/> when it offers none, or empty.</summary>
-    internal string RunCommandNote =>
-        HasRunCommand ? string.Empty
-        : CopiedRunCommand.IsCopyable(Name, OperatingSystem.IsWindows()) ? CopiedRunCommand.NoCommandForVaultNote
-        : CopiedRunCommand.NoCommandNote;
+    /// <summary>Told once the run command is copied, so the window can offer to link the <c>keypaste</c> it runs; none tells nobody.</summary>
+    internal Action? RunCommandCopied
+    {
+        get => Copy.RunCommandCopied;
+        init => Copy.RunCommandCopied = value;
+    }
 
     /// <summary>The project's profiles: <c>dev</c> first, protected ones last.</summary>
     [ObservableProperty]
@@ -225,7 +195,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// no variable yet, placed before any protected one.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Subtitle))]
     internal partial IReadOnlyList<EnvProfileColumn> Columns { get; private set; } = [];
 
     /// <summary>Every variable of the project, as the selected stage holds it. Holds no value.</summary>
@@ -234,14 +203,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     internal partial IReadOnlyList<EnvKeyRow> Rows { get; private set; } = [];
 
     internal bool HasRows => Rows.Count > 0;
-
-    /// <summary>The title of the item holding most of the selected stage's variables, which the From column's heading names once, or null.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FromHeading))]
-    internal partial string? CommonSourceTitle { get; private set; }
-
-    /// <summary>"From .env.staging", or "From item" when no one item holds most of the variables.</summary>
-    internal string FromHeading => CommonSourceTitle is { } title ? UseText.FromItem(title) : Resources.Strings.FromItem;
 
     /// <summary>Whether the selected profile is protected, so every release of it is asked live.</summary>
     internal bool SelectedIsProtected => EnvProfileNames.IsProtected(SelectedProfile);
@@ -264,9 +225,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     internal RelayCommand CancelAddProfileCommand { get; }
 
-    /// <summary>Asks where to save <see cref="ReferencePreview"/> and writes it there.</summary>
-    internal AsyncRelayCommand ExportReferencesCommand { get; }
-
     /// <summary>Every key against every profile. Holds no value.</summary>
     [ObservableProperty]
     internal partial EnvMatrix? Matrix { get; private set; }
@@ -286,11 +244,10 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
             if (SetProperty(ref _selectedProfile, value))
             {
-                OnPropertyChanged(nameof(RunCommand));
                 OnPropertyChanged(nameof(SelectedIsProtected));
-                OnPropertyChanged(nameof(ReferencePreview));
+                Copy.Changed();
                 Import.Profile = value;
-                Launch.Profile = value;
+                Paste.Forget();
                 Revealed = null;
                 Removing = null;
                 CancelReplace();
@@ -298,54 +255,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
                 Reload();
             }
         }
-    }
-
-    /// <summary>The <c>.env.keypaste</c> the selected profile exports: references only, safe to commit.</summary>
-    internal string ReferencePreview => EnvReferenceFile.Format(Name, SelectedProfile, _referenceKeys);
-
-    /// <summary>Writes <see cref="ReferencePreview"/> to a file, never a value.</summary>
-    /// <param name="path">The file.</param>
-    /// <param name="replace">Whether an existing file may be replaced.</param>
-    /// <returns>What happened, in a sentence the screen shows.</returns>
-    internal string ExportReferences(string path, bool replace = false) => Export(path, replace, out _);
-
-    private string Export(string path, bool replace, out bool written)
-    {
-        ArgumentNullException.ThrowIfNull(path);
-        written = false;
-
-        if (_session.Unlocked is not { } vault)
-        {
-            return "The vault is locked. Unlock it, then try again.";
-        }
-
-        var target = Path.GetFullPath(path);
-        var overVault = $"{target} is a vault, so nothing was written. Choose another file.";
-
-        if (VaultOverwriteRule.Check(vault.Path, target) != VaultOverwrite.None)
-        {
-            return overVault;
-        }
-
-        if (File.Exists(target) && !replace)
-        {
-            return $"{target} already exists, so nothing was written. Replace it to overwrite it.";
-        }
-
-        var export = EnvReferenceExport.Run(vault, Name, SelectedProfile, target, replace);
-        written = export.Outcome == EnvReferenceExportOutcome.Written;
-
-        return export.Outcome switch
-        {
-            EnvReferenceExportOutcome.Written =>
-                $"Wrote {(export.Count == 1 ? "1 reference" : $"{export.Count} references")} to {target}. It holds no value and is safe to commit.",
-            EnvReferenceExportOutcome.NoProject or EnvReferenceExportOutcome.NoProfile =>
-                $"{DisplayName}/{SelectedProfile} has no variables yet, so nothing was written.",
-            EnvReferenceExportOutcome.Refused =>
-                $"{EntryNameSanitizer.SanitizeProse(export.Problem, 1024).Text.TrimEnd('.')}. Nothing was written. Correct that, then export again.",
-            EnvReferenceExportOutcome.OverVault => overVault,
-            _ => $"{target} could not be written: {export.Problem?.TrimEnd('.')}. Choose another place.",
-        };
     }
 
     /// <summary>Which variable is revealed right now, by name. Never its value.</summary>
@@ -373,10 +282,10 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         newValue?.ConfirmRemove(true);
     }
 
-    /// <summary>Whether a form or confirmation is open, whose action then takes the accent from Run.</summary>
+    /// <summary>Whether a form, preview or confirmation is open, whose action then takes the accent from the folder banner's Move into keypaste.</summary>
     internal bool IsFormOpen =>
-        IsAdding || IsAddingProfile || IsReplacing || IsRemoving || IsAddingEntry || IsConfirmingTagChange
-        || Launch.IsSettingUp || Launch.IsConfirming || Import.IsPreviewing || Import.IsOfferingDelete;
+        Paste.IsPreviewing || IsAddingProfile || IsReplacing || IsRemoving || IsAddingEntry || IsConfirmingTagChange
+        || Folder.IsSettingUp || Folder.IsReviewingMove || Copy.IsConfirmingCopy || Import.IsPreviewing || Import.IsOfferingDelete;
 
     /// <summary>The variable whose value is being replaced, or null.</summary>
     /// <remarks>
@@ -401,42 +310,14 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>The key and the item in <see cref="ReplacePrompt"/>, for its mono runs.</summary>
     internal string? ReplaceWords => Replacing is { } row ? $"{row.DisplayKey}|{ApprovalPrompt.Shown(row.Source.Entry)}" : null;
 
-    /// <summary>The value being entered for a new variable, when it is not being generated.</summary>
-    internal SecretField NewValue { get; }
-
     /// <summary>The value replacing an existing variable value.</summary>
     internal SecretField ReplacementValue { get; }
-
-    /// <summary>Whether to generate the new variable value rather than take one already in hand.</summary>
-    /// <remarks>
-    /// On by default, so a new variable gets a generated value. Turning it off
-    /// shows <see cref="NewValue"/>, which is how somebody stores a key a provider gave them.
-    /// </remarks>
-    internal bool GenerateValue
-    {
-        get => _generateValue;
-        set
-        {
-            var changed = SetProperty(ref _generateValue, value);
-
-            if (value && IsAdding)
-            {
-                GenerateInto(NewValue);
-            }
-            else if (!value && changed)
-            {
-                NewValue.Clear();
-            }
-        }
-    }
-
-    /// <summary>Generate, beside the new value: a generated value in place of what it holds.</summary>
-    internal RelayCommand GenerateCommand { get; }
 
     /// <summary>Generate, beside a form's value: a generated value in place of what the field holds.</summary>
     internal RelayCommand<SecretField> GenerateIntoCommand { get; }
 
-    private void GenerateInto(SecretField? field)
+    /// <summary>Puts a generated value in a form's field, or why none can be generated under the replace form.</summary>
+    internal void GenerateInto(SecretField? field)
     {
         if (field is null)
         {
@@ -455,14 +336,11 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         }
     }
 
-    /// <summary>What to generate, while <see cref="GenerateValue"/> is on.</summary>
+    /// <summary>What Generate puts in the replace form's value.</summary>
     internal GeneratorViewModel Generator { get; } = new();
 
     /// <summary>Generate, beside a form's value: the generator, whose Apply puts its value in that field.</summary>
     internal RelayCommand<SecretField> OpenGeneratorCommand { get; }
-
-    /// <summary>The generator while it is open for the new key's value, else null.</summary>
-    internal GeneratePasswordViewModel? NewValueGenerator => GeneratorFor(NewValue);
 
     /// <summary>The generator while it is open for a replacement value, else null.</summary>
     internal GeneratePasswordViewModel? ReplacementGenerator => GeneratorFor(ReplacementValue);
@@ -483,11 +361,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     private void ApplyGenerated(SecretField field, SecretField value)
     {
-        if (ReferenceEquals(field, NewValue))
-        {
-            SetProperty(ref _generateValue, true, nameof(GenerateValue));
-        }
-
         field.TakeFrom(value);
         ReplaceProblem = null;
     }
@@ -507,16 +380,15 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         {
             _generatorPanel = value;
             OnPropertyChanged(nameof(GeneratorPanel));
-            OnPropertyChanged(nameof(NewValueGenerator));
             OnPropertyChanged(nameof(ReplacementGenerator));
         }
     }
 
-    partial void OnIsAddingChanged(bool value)
+    private void OnPasteChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (!value && GeneratorFor(NewValue) is not null)
+        if (e.PropertyName == nameof(EnvPasteViewModel.IsPreviewing))
         {
-            CloseGenerator();
+            OnPropertyChanged(nameof(IsFormOpen));
         }
     }
 
@@ -572,34 +444,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             : $", which {string.Join(", ", environments[..^1])} and {environments[^1]} read";
     }
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsFormOpen))]
-    [NotifyCanExecuteChangedFor(nameof(BeginAddCommand), nameof(CancelAddCommand), nameof(ConfirmAddCommand))]
-    internal partial bool IsAdding { get; private set; }
-
-    /// <summary>The name of the variable being added.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NewKeyProblem), nameof(HasNewKeyProblem))]
-    internal partial string NewKey { get; set; } = string.Empty;
-
-    /// <summary>Why the name typed cannot be added, or null: what Add refused it for, or an emptied name, then core's rule for a new key, which an existing key of this environment already passed.</summary>
-    internal string? NewKeyProblem =>
-        _newKeyRefusal
-        ?? (NewKey.Trim() is { Length: > 0 } key
-            && !Variables.Any(variable => string.Equals(variable.Key, key, StringComparison.Ordinal))
-            && !EnvStore.IsNewFieldName(key, out var error)
-                ? EntryNameSanitizer.SanitizeProse(error, 1024).Text
-                : null);
-
-    partial void OnNewKeyChanged(string value) => _newKeyRefusal = null;
-
-    private void RefuseNewKey(string? refusal)
-    {
-        _newKeyRefusal = refusal;
-        OnPropertyChanged(nameof(NewKeyProblem));
-        OnPropertyChanged(nameof(HasNewKeyProblem));
-    }
-
     /// <summary>Why the environment name typed cannot be used, or null; an empty name only once Add is pressed on it.</summary>
     internal string? NewProfileProblem =>
         (NewProfile.Trim().Length > 0 || _emptyProfileRefused) && !EnvProfileNames.IsValid(NewProfile.Trim(), out var invalid) ? invalid : null;
@@ -608,35 +452,16 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     partial void OnNewProfileChanged(string value) => _emptyProfileRefused = false;
 
-    internal bool HasNewKeyProblem => NewKeyProblem is not null;
-
     /// <summary>What leaving would lose: the first form here holding what was typed, or null.</summary>
-    internal string? UnsavedDraft => ProfileDraft() ?? KeyDraft() ?? ReplaceDraft() ?? Launch.UnsavedDraft;
+    internal string? UnsavedDraft => ProfileDraft() ?? Paste.Draft() ?? ReplaceDraft() ?? Folder.UnsavedDraft;
 
     internal Func<string?> ProfileDraft => () => IsAddingProfile && NewProfile.Trim().Length > 0 ? "this new stage" : null;
-
-    internal Func<string?> KeyDraft => () =>
-        IsAdding && (NewKey.Trim().Length > 0 || (NewValue.HasValue && !NewValue.IsGenerated)) ? "this new key" : null;
 
     internal Func<string?> ReplaceDraft => () =>
         IsReplacing && ReplacementValue.HasValue && !ReplacementValue.IsGenerated ? "this new value" : null;
 
     /// <summary>What Return does on the tag change's confirmation: nothing when the change takes keys away, which is its danger form.</summary>
     internal ICommand? TagChangeReturnCommand => TagChangeAdds ? ConfirmTagChangeCommand : null;
-
-    /// <summary>The entries a new key can go on: the selected profile's home entry first, then the entries tagged into it.</summary>
-    [ObservableProperty]
-    internal partial IReadOnlyList<EnvEntryChoice> EntryChoices { get; private set; } = [];
-
-    /// <summary>The entry the new key goes on.</summary>
-    [ObservableProperty]
-    internal partial EnvEntryChoice? NewEntry { get; set; }
-
-    internal RelayCommand BeginAddCommand { get; }
-
-    internal RelayCommand CancelAddCommand { get; }
-
-    internal RelayCommand ConfirmAddCommand { get; }
 
     internal RelayCommand ConfirmRemoveCommand { get; }
 
@@ -745,12 +570,10 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         if (_session.Unlocked is not { } vault)
         {
             Variables = [];
-            EntryChoices = [];
-            NewEntry = null;
             _catalog = null;
             Environments = [];
             CloseEntryForms();
-            _referenceKeys = [];
+            Copy.Refresh([]);
             Profiles = [];
             Matrix = null;
             Columns = [];
@@ -758,11 +581,10 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
             // A half-entered value is as much a secret as a stored one, and the screen is about to
             // be disposed anyway. Clearing here means the lock holds on whichever path runs.
-            NewValue.Clear();
+            Paste.Forget();
+            Folder.Forget();
             ReplacementValue.Clear();
-            IsAdding = false;
             Replacing = null;
-            OnPropertyChanged(nameof(ReferencePreview));
             return;
         }
 
@@ -771,7 +593,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         Profiles = matrix.Profiles;
 
         var listing = EnvResolution.List(vault, Name, SelectedProfile);
-        _referenceKeys = [.. listing.Variables.Select(variable => variable.Key).Distinct(StringComparer.Ordinal)];
+        IReadOnlyList<string> referenceKeys = [.. listing.Variables.Select(variable => variable.Key).Distinct(StringComparer.Ordinal)];
 
         // A key two entries hold has no one value to copy, replace or remove; its cell says so,
         // and the entry pane edits each copy.
@@ -788,24 +610,12 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
                 .Select(pair => new EnvVariableRow(this, pair.Second, pair.First.Value.Length)),
         ];
 
-        var home = EnvStore.HomeEntry(Name, SelectedProfile);
         _catalog = ProjectCatalog.Read(vault);
-        var tagged = MembersOf(SelectedProfile);
-
-        var homeExists = vault.ReadEntries().Any(entry => EntryName.Of(entry) == home);
-
-        EntryChoices =
-        [
-            new EnvEntryChoice(
-                tagged.Contains(home) ? home : null,
-                homeExists ? ApprovalPrompt.Shown(home) : $"{ApprovalPrompt.Shown(home)}, created on first use"),
-            .. tagged.Where(entry => entry != home).Select(entry => new EnvEntryChoice(entry, ApprovalPrompt.Shown(entry))),
-        ];
-        NewEntry = EntryChoices[0];
 
         Layout();
         ListEnvironments(vault);
-        OnPropertyChanged(nameof(ReferencePreview));
+        Folder.Refresh([.. Columns.Select(column => column.Name)]);
+        Copy.Refresh(referenceKeys);
     }
 
     /// <summary>The entries tagged into one of this project's environments.</summary>
@@ -878,7 +688,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             .ThenBy(held => held.Key, StringComparer.Ordinal)
             .FirstOrDefault();
 
-        CommonSourceTitle = common?.First().SourceTitles[0];
         Rows = [.. rows.Select(row => row with { CommonSource = common?.Key })];
 
         Columns =
@@ -924,8 +733,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
         if (state == EnvCellState.Missing && string.Equals(SelectedProfile, profile, StringComparison.Ordinal))
         {
-            BeginAdd();
-            NewKey = key;
+            Paste.BeginSet(key);
         }
     }
 
@@ -956,42 +764,33 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         IsAddingProfile = false;
         NewProfile = string.Empty;
         SelectedProfile = profile;
-        BeginAdd();
+        Paste.AskForFocus();
     }
 
-    private async Task ExportReferencesAsync()
+    private void OnCopyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (_picker is null || await _picker.PickReferenceFileAsync(EnvReferenceFile.FileName, Launch.Mapping?.Directory).ConfigureAwait(true) is not { } path)
-        {
-            return;
-        }
-
-        // The save dialog has already asked before replacing a file, so its answer is the person's.
-        var message = Export(path, replace: true, out var written);
-
-        if (written)
-        {
-            _report(null);
-            _announce(message, ToastTone.Success);
-        }
-        else
-        {
-            _report(message);
-        }
-    }
-
-    private void OnLaunchChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(ProjectLaunchViewModel.Mapping))
-        {
-            OnPropertyChanged(nameof(RunCommand));
-            OnPropertyChanged(nameof(RunLabel));
-        }
-
-        if (e.PropertyName is nameof(ProjectLaunchViewModel.IsSettingUp) or nameof(ProjectLaunchViewModel.IsConfirming))
+        if (e.PropertyName == nameof(EnvCopyMenu.IsConfirmingCopy))
         {
             OnPropertyChanged(nameof(IsFormOpen));
-            StartRunCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    /// <summary>The names a stage holds, which the folder's <c>.env</c> is set against; no value is kept.</summary>
+    private IReadOnlyList<string> KeysOf(string stage) =>
+        _session.Unlocked is { } vault
+            ? [.. EnvResolution.List(vault, Name, stage).Variables.Select(variable => variable.Key).Distinct(StringComparer.Ordinal)]
+            : [];
+
+    private void OnFolderChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ProjectFolderViewModel.Mapping))
+        {
+            Copy.Changed();
+        }
+
+        if (e.PropertyName is nameof(ProjectFolderViewModel.IsSettingUp) or nameof(ProjectFolderViewModel.IsReviewingMove))
+        {
+            OnPropertyChanged(nameof(IsFormOpen));
         }
     }
 
@@ -1097,72 +896,14 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         CloseEntryForms();
         Environments = [];
         _catalog = null;
-        Launch.PropertyChanged -= OnLaunchChanged;
+        Folder.PropertyChanged -= OnFolderChanged;
+        Copy.PropertyChanged -= OnCopyChanged;
+        Paste.PropertyChanged -= OnPasteChanged;
         Import.PropertyChanged -= OnImportChanged;
         CloseGenerator();
-        NewValue.Dispose();
+        Paste.Dispose();
         ReplacementValue.Dispose();
         Import.Dispose();
-        Launch.Dispose();
-    }
-
-    /// <summary>Run…: starts the project in a terminal, or, where this copy of keypaste can open none, copies its run command and says so.</summary>
-    [RelayCommand(CanExecute = nameof(CanStartRun))]
-    private async Task StartRunAsync()
-    {
-        if (Launch.IsSupported)
-        {
-            await Launch.RunOrSetUpCommand.ExecuteAsync(null).ConfigureAwait(true);
-            return;
-        }
-
-        if (RunCommand is { } command)
-        {
-            await Clipboard.CopyPlainAsync(command, "Run command").ConfigureAwait(true);
-            _announce(Resources.Strings.TerminalCantOpenHereSoTheRunCommandWasCopied, ToastTone.Information);
-            RunCommandCopied?.Invoke();
-        }
-    }
-
-    private bool CanStartRun() => Launch.IsSupported ? !Launch.IsConfirming : HasRunCommand;
-
-    /// <summary>Run's words: Run… while pressing it opens the form for a directory and command, and Run once one is saved.</summary>
-    internal string RunLabel => Launch.IsSupported && !Launch.IsMapped ? Resources.Strings.RunProject : Resources.Strings.RunSavedProject;
-
-    [RelayCommand(CanExecute = nameof(HasRunCommand))]
-    private async Task CopyRunCommandAsync()
-    {
-        if (RunCommand is { } command)
-        {
-            await Clipboard.CopyPlainAsync(command, "Run command").ConfigureAwait(true);
-            RunCommandCopied?.Invoke();
-        }
-    }
-
-    private void BeginAdd()
-    {
-        ShowingItems = false;
-        CloseEntryForms();
-        NewKey = string.Empty;
-        RefuseNewKey(null);
-        NewEntry = EntryChoices.Count > 0 ? EntryChoices[0] : null;
-        NewValue.Clear();
-        IsAdding = true;
-        _report(null);
-
-        if (_generateValue)
-        {
-            GenerateInto(NewValue);
-        }
-    }
-
-    private void CancelAdd()
-    {
-        IsAdding = false;
-        NewKey = string.Empty;
-        RefuseNewKey(null);
-        NewValue.Clear();
-        _report(null);
     }
 
     private void CancelReplace()
@@ -1176,56 +917,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         ReplaceProblem = null;
         Replacing = null;
         ReplacementValue.Clear();
-    }
-
-    private void ConfirmAdd()
-    {
-        if (!_session.IsUnlocked)
-        {
-            _report("The vault is locked. Unlock it, then try again.");
-            return;
-        }
-
-        var key = NewKey.Trim();
-
-        if (key.Length == 0)
-        {
-            RefuseNewKey(_keyNeedsAName);
-            return;
-        }
-
-        // The generator's options, open under the field, already say why.
-        if (GenerateValue && Generator.Recipe is null)
-        {
-            return;
-        }
-
-        var value = NewValue.Compose();
-
-        // Core's rules, not ones written next to this message: keypaste env set refuses the same
-        // names and entries for the same reasons, and the two must not drift.
-        var write = _session.Write(
-            vault => new EnvStore(vault).Set(Name, SelectedProfile, key, value, NewEntry?.Entry),
-            plan => plan.Refusal is null && plan.WritesAnything);
-
-        if (write.Value?.Refusal is { } refusal)
-        {
-            RefuseNewKey(EntryNameSanitizer.SanitizeProse(refusal, 1024).Text);
-            return;
-        }
-
-        if (write.Problem("add this again") is { } problem)
-        {
-            _report(problem);
-            return;
-        }
-
-        IsAdding = false;
-        NewKey = string.Empty;
-        RefuseNewKey(null);
-        NewValue.Clear();
-        _report(null);
-        Reload();
     }
 
     /// <summary>
@@ -1375,7 +1066,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     private void CloseKeyForms()
     {
-        IsAdding = false;
         IsAddingProfile = false;
         Removing = null;
         CancelReplaceQuietly();
@@ -1433,7 +1123,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        IsAdding = false;
         IsAddingProfile = false;
         Removing = null;
         CancelReplaceQuietly();

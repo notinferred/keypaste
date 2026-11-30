@@ -1,0 +1,78 @@
+using Keypaste.App.Clipboard;
+using Keypaste.App.Session;
+using Keypaste.App.Tests.Clipboard;
+using Keypaste.App.ViewModels;
+using Keypaste.Cli;
+using Xunit;
+
+namespace Keypaste.Consistency.Tests;
+
+/// <summary>
+/// A whole <c>.env</c> pasted into a stage in Environments is exactly what <c>keypaste run</c> injects, value for value, and
+/// what <c>keypaste env export --dotenv</c> and Copy as .env give back.
+/// </summary>
+/// <remarks>
+/// The mutations this must catch: the screen parsing a pasted line differently from the CLI's reader (quotes, an
+/// <c>export</c> prefix, an inline comment, a value holding <c>=</c> or <c>#</c>), a key landing on an item other than the
+/// stage's home, a replaced value written to a second item instead of where it lives, and Copy as .env formatting a
+/// value so it reads back as another.
+/// </remarks>
+public sealed class DotEnvPastedInTheAppIsWhatTheCliRunsTests
+{
+    private const string _pasted =
+        "# copied from the old .env\n" +
+        "export DATABASE_URL=postgres://app:p%40ss@db:5432/app?sslmode=require\n" +
+        "STRIPE_KEY=\"sk_test_paste_7c1e\"\n" +
+        "SIGNING_SECRET='a b#c=d'\n" +
+        "QUOTED_HASH=\"has # inside\"\n" +
+        "\n" +
+        "EMPTY=\n";
+
+    [Fact]
+    public async Task A_pasted_dotenv_is_what_keypaste_run_injects()
+    {
+        using var fixture = new VaultFixture(("seed", "seed-password"));
+        Assert.True(fixture.Run("env", "set", "billing", "STRIPE_KEY=sk_test_before") == CliApp.ExitSuccess, fixture.Cli.Err);
+        Assert.Equal(UnlockOutcome.Opened, fixture.Unlock());
+
+        var clipboard = new FakeClipboard();
+        clipboard.Plant(_pasted);
+        using var countdown = new ClipboardCountdown(clipboard, TimeProvider.System);
+        using var screen = new EnvSetsViewModel(fixture.Session, countdown);
+        screen.OpenCommand.Execute("billing");
+        var project = screen.OpenProject!;
+
+        await project.Paste.PasteCommand.ExecuteAsync(null);
+        Assert.True(project.Paste.IsPreviewing, screen.Error);
+        Assert.Equal(
+            [("DATABASE_URL", "new"), ("STRIPE_KEY", "replaces the current value"), ("SIGNING_SECRET", "new"), ("QUOTED_HASH", "new"), ("EMPTY", "new")],
+            project.Paste.Rows.Select(row => (row.Key, row.Change)));
+        Assert.Equal("Add 4 · Replace 1", project.Paste.SaveLabel);
+
+        project.Paste.ConfirmCommand.Execute(null);
+        Assert.Null(screen.Error);
+
+        Assert.True(fixture.Run("run", "billing", "--", "deploy") == CliApp.ExitSuccess, fixture.Cli.Err);
+        var injected = fixture.Cli.ProcessLauncher.Environment;
+        Assert.Equal("postgres://app:p%40ss@db:5432/app?sslmode=require", injected["DATABASE_URL"]);
+        Assert.Equal("sk_test_paste_7c1e", injected["STRIPE_KEY"]);
+        Assert.Equal("a b#c=d", injected["SIGNING_SECRET"]);
+        Assert.Equal("has # inside", injected["QUOTED_HASH"]);
+        Assert.Equal(string.Empty, injected["EMPTY"]);
+
+        // Every key sits on the stage's one home item, the replaced one where it already lived.
+        Assert.Equal(
+            ["DATABASE_URL", "EMPTY", "QUOTED_HASH", "SIGNING_SECRET", "STRIPE_KEY"],
+            fixture.Unlocked.Fields(Core.EnvStore.HomeEntry("billing", "dev"))!.Select(field => field.Name).Order(StringComparer.Ordinal));
+
+        // Copy as .env gives back what keypaste env export --dotenv writes.
+        var file = Path.Combine(Path.GetDirectoryName(fixture.VaultPath)!, "exported.env");
+        Assert.True(fixture.Run("env", "export", "billing", file, "--dotenv", "--yes") == CliApp.ExitSuccess, fixture.Cli.Err);
+        var exported = File.ReadAllText(file);
+        await project.Copy.CopyDotEnvCommand.ExecuteAsync(null);
+        await countdown.SettledAsync();
+        Assert.Null(screen.Error);
+        Assert.True(clipboard.ContentWasSetAsASecret);
+        Assert.Equal(exported.TrimEnd('\n'), clipboard.Content!.TrimEnd('\n'));
+    }
+}

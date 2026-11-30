@@ -290,4 +290,46 @@ internal static class UseText
 
         return [.. clients.Take(MaximumLines)];
     }
+
+    /// <summary>A paste's save button, counting what it adds and replaces: "Add 2 · Replace 1", "Add 1" or "Replace 3"; "Save" when it would write nothing.</summary>
+    internal static string SaveCounts(int added, int replaced) =>
+        (added, replaced) switch
+        {
+            ( > 0, > 0) => string.Format(CultureInfo.CurrentCulture, Strings.AddValueReplaceValue, added, replaced),
+            ( > 0, _) => string.Format(CultureInfo.CurrentCulture, Strings.AddValue, added),
+            (_, > 0) => string.Format(CultureInfo.CurrentCulture, Strings.ReplaceCountValue, replaced),
+            _ => Strings.Save,
+        };
+
+    /// <summary>What a paste's save did, for its toast: "Saved 3 variables in dev."</summary>
+    internal static string Saved(int count, string stage) => count == 1
+        ? string.Format(CultureInfo.CurrentCulture, Strings.SavedOneVariableInValue, stage)
+        : string.Format(CultureInfo.CurrentCulture, Strings.SavedVariablesInValue, count, stage);
+
+    /// <summary>"Line 3", for a line of a paste that names no variable.</summary>
+    internal static string Line(int line) => string.Format(CultureInfo.CurrentCulture, Strings.LineValue, line);
+
+    /// <summary>"also changes dev and staging", under a pasted name whose item other stages read.</summary>
+    internal static string AlsoChanges(IReadOnlyList<string> stages) =>
+        string.Format(CultureInfo.CurrentCulture, Strings.AlsoChangesValue, stages.Count switch
+        {
+            1 => stages[0],
+            _ => string.Format(CultureInfo.CurrentCulture, Strings.ValueAndValue, string.Join(", ", stages.Take(stages.Count - 1)), stages[^1]),
+        });
+
+    /// <summary>The banner over a project whose folder holds a plain .env with names its stage lacks.</summary>
+    internal static string FoundDotEnv(int count, string stage) => count == 1
+        ? string.Format(CultureInfo.CurrentCulture, Strings.FoundDotEnvWithOneValue, stage)
+        : string.Format(CultureInfo.CurrentCulture, Strings.FoundDotEnvWithValue, count, stage);
+
+    /// <summary>What a project folder's stage is for, in its line's tooltip.</summary>
+    internal static string FolderUsesStage(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.FolderUsesStageValue, stage);
+
+    /// <summary>What Copy as .env asks before a protected stage's values leave.</summary>
+    internal static string CopyProtected(string stage, int count) => count == 1
+        ? string.Format(CultureInfo.CurrentCulture, Strings.CopyOneProtectedValue, stage)
+        : string.Format(CultureInfo.CurrentCulture, Strings.CopyProtectedValues, stage, count);
+
+    /// <summary>Where the shell hook's line goes, and what it does.</summary>
+    internal static string ShellHookNote(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ShellHookNoteValue, file);
 }

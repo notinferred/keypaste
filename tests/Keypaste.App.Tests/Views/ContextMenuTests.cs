@@ -260,7 +260,7 @@ public sealed class ContextMenuTests
         RenderedShell.Drain();
 
         var menu = RightClick(shell.Window, Container(nav, billing));
-        Assert.Equal(["Open project", "-", "Add a key…", "Add stage…", "Add item…", "-", "Run in a terminal", "Open terminal", "Copy the command", "Export .env.keypaste…"], Headers(menu));
+        Assert.Equal(["Open project", "-", "Add variable", "Paste .env", "Add stage…", "Add item…", "-", "Copy as .env", "Copy references", "Copy run command", "Export .env.keypaste…", "-", "Change folder…"], Headers(menu));
         Choose(menu, "Open project");
 
         Assert.Equal("billing", Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject?.Name);

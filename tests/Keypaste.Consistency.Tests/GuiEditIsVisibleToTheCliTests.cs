@@ -180,7 +180,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
     /// here.
     /// </remarks>
     [Fact]
-    public void A_variable_set_in_the_gui_is_listed_by_keypaste_env_ls()
+    public async Task A_variable_set_in_the_gui_is_listed_by_keypaste_env_ls()
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
         using var screen = EnvSets(fixture);
@@ -192,9 +192,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
         var project = screen.Model.OpenProject;
         Assert.NotNull(project);
 
-        project.BeginAddCommand.Execute(null);
-        project.NewKey = "STRIPE_KEY";
-        project.ConfirmAddCommand.Execute(null);
+        await EnvPasting.SaveAsync(project, "STRIPE_KEY=sk_gui_consistency_4a1d");
 
         Assert.Null(screen.Model.Error);
 
@@ -213,7 +211,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
     /// stored. A name the GUI accepted but <c>EnvNameRules</c> rejects would stop here.
     /// </remarks>
     [Fact]
-    public void A_variable_set_in_the_gui_is_injected_by_keypaste_run()
+    public async Task A_variable_set_in_the_gui_is_injected_by_keypaste_run()
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
         using var screen = EnvSets(fixture);
@@ -221,9 +219,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
         screen.Model.OpenCommand.Execute("billing");
         var project = screen.Model.OpenProject!;
 
-        project.BeginAddCommand.Execute(null);
-        project.NewKey = "STRIPE_KEY";
-        project.ConfirmAddCommand.Execute(null);
+        await EnvPasting.SaveAsync(project, "STRIPE_KEY=sk_gui_consistency_4a1d");
 
         Assert.Null(screen.Model.Error);
 
@@ -238,7 +234,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
     }
 
     [Fact]
-    public void A_variable_removed_in_the_gui_is_gone_from_keypaste_env_ls()
+    public async Task A_variable_removed_in_the_gui_is_gone_from_keypaste_env_ls()
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
         using var screen = EnvSets(fixture);
@@ -246,9 +242,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
         screen.Model.OpenCommand.Execute("billing");
         var project = screen.Model.OpenProject!;
 
-        project.BeginAddCommand.Execute(null);
-        project.NewKey = "STRIPE_KEY";
-        project.ConfirmAddCommand.Execute(null);
+        await EnvPasting.SaveAsync(project, "STRIPE_KEY=sk_gui_consistency_4a1d");
 
         Assert.Equal(CliApp.ExitSuccess, fixture.Run("env", "ls", "billing"));
         Assert.Contains("STRIPE_KEY", fixture.Cli.Out, StringComparison.Ordinal);
@@ -277,7 +271,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
     [InlineData("HAS SPACE")]
     [InlineData("HAS-HYPHEN")]
     [InlineData("")]
-    public void The_gui_refuses_every_variable_name_the_cli_refuses(string key)
+    public async Task The_gui_refuses_every_variable_name_the_cli_refuses(string key)
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
         using var screen = EnvSets(fixture);
@@ -285,11 +279,9 @@ public sealed class GuiEditIsVisibleToTheCliTests
         screen.Model.OpenCommand.Execute("billing");
         var project = screen.Model.OpenProject!;
 
-        project.BeginAddCommand.Execute(null);
-        project.NewKey = key;
-        project.ConfirmAddCommand.Execute(null);
+        await EnvPasting.PreviewAsync(project, key + "=value-for-" + key);
 
-        var guiRefused = project.HasNewKeyProblem;
+        var guiRefused = !project.Paste.CanSave;
 
         var cliExit = fixture.RunAnswering(["value-for-" + key], "env", "set", "billing", key);
 

@@ -214,10 +214,9 @@ internal sealed class RenderedShell : IDisposable
                 // Each custom field has a value box while the item is edited; API_TOKEN's is the protected one.
                 return Window.GetVisualDescendants().OfType<MaskedInput>().Single(input => input.Name == name && input.DataContext is EditedFieldRow { OpenedName: "API_TOKEN" });
 
-            case "NewEnvValue":
-                var project = OpenProject();
-                project.BeginAddCommand.Press();
-                project.GenerateValue = false;
+            case "PasteLine":
+                // Typed with no = after it, which the row draws only as dots.
+                OpenProject();
                 break;
 
             case "ReplacementEnvValue":

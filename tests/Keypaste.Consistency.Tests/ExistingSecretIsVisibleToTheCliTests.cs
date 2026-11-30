@@ -121,7 +121,7 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
     }
 
     [Fact]
-    public void A_variable_value_typed_in_the_gui_is_injected_by_keypaste_run()
+    public async Task A_variable_value_typed_in_the_gui_is_injected_by_keypaste_run()
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
         using var screen = EnvSets(fixture);
@@ -129,11 +129,7 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
         screen.Model.OpenCommand.Execute("billing");
         var project = screen.Model.OpenProject!;
 
-        project.BeginAddCommand.Execute(null);
-        project.NewKey = "STRIPE_KEY";
-        project.GenerateValue = false;
-        Enter(project.NewValue, _typed);
-        project.ConfirmAddCommand.Execute(null);
+        await EnvPasting.SaveAsync(project, "STRIPE_KEY=" + _typed);
 
         Assert.Null(screen.Model.Error);
 
@@ -155,11 +151,11 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
         screen.Model.OpenCommand.Execute("billing");
         var project = screen.Model.OpenProject!;
 
-        project.BeginAddCommand.Execute(null);
-        project.NewKey = "STRIPE_KEY";
-        project.GenerateValue = false;
-        await project.NewValue.Paste();
-        project.ConfirmAddCommand.Execute(null);
+        // Into a row holding NAME=, a paste is the value.
+        project.Paste.BeginSet("STRIPE_KEY");
+        await project.Paste.Paste();
+        await project.Paste.Submit();
+        project.Paste.ConfirmCommand.Execute(null);
 
         Assert.Null(screen.Model.Error);
 

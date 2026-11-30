@@ -1,5 +1,6 @@
 using Keypaste.App.Session;
 using Keypaste.App.Tests.Clipboard;
+using Keypaste.App.Tests.ViewModels;
 using Keypaste.App.ViewModels;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
@@ -141,9 +142,9 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.True(_personal.Watch.Merging.IsCompleted);
     }
 
-    /// <summary>A project in the second vault starts its Run through that vault's authority, whose log its History line goes in, not the first vault's.</summary>
+    /// <summary>A project in the second vault shows that vault's variables, and a line pasted into it is saved there, not in the first vault.</summary>
     [Fact]
-    public void A_project_in_the_second_vault_runs_through_that_vaults_authority()
+    public async Task A_project_in_the_second_vault_reads_and_writes_that_vault()
     {
         using (var acme = ClaimedVault.Open(AcmePath, TempVault.Password))
         {
@@ -152,21 +153,19 @@ public sealed class OpenVaultsTests : IDisposable
         }
 
         UnlockBoth();
-        List<AppAuthority?> launchedThrough = [];
         using var shell = new ShellViewModel(_personal.Session, _fixture.Home, _personal.Authority, clock: _clock)
         {
             Vaults = _vaults,
-            LaunchingFor = authority =>
-            {
-                launchedThrough.Add(authority);
-                return ProjectLaunching.ForThisMachine(authority);
-            },
         };
 
         shell.SelectedSidebarRow = shell.SidebarRows.OfType<PlaceRow>().Single(row => row.Vault?.Title == "acme" && row.Place == ItemPlace.Environments);
 
-        Assert.IsType<EnvSetsViewModel>(shell.Content);
-        Assert.Same(_acme.Authority, Assert.Single(launchedThrough));
+        var project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
+        Assert.Equal(["DATABASE_URL"], project.Variables.Select(variable => variable.Key));
+        await EnvPasting.SaveAsync(project, "QUEUE_URL=acme-queue");
+
+        Assert.Equal("acme-queue", _acme.Session.Unlocked!.ReadField(EnvStore.HomeEntry("acme-api", "dev"), "QUEUE_URL"));
+        Assert.Empty(EnvResolution.List(_personal.Session.Unlocked!, "acme-api", "dev").Variables);
     }
 
     /// <summary>Your change to the second vault meeting another program's change to the same item is merged and saved there, the notice naming that vault.</summary>

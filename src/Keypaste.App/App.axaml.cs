@@ -70,7 +70,6 @@ internal sealed partial class App : Application, IDisposable
     private ISystemNotifications? _notifications;
     private (string Path, string? Keyfile, int? HardwareKeySlot)? _openNext;
     private HandedLink? _heldLink;
-    private ProjectRun? _lastRun;
     private int _unlockScreens;
     private string? _unlockForBrowser;
     private bool _shuttingDown;
@@ -241,8 +240,6 @@ internal sealed partial class App : Application, IDisposable
         _tray = new AppTray(
             OpenWindowAtPersonsAct,
             SearchAtPersonsAct,
-            () => _ = RunAgainAsync(),
-            () => CanRunAgain,
             LockAtPersonsAct,
             () => _vaults?.Unlocked.Count > 0,
             Quit);
@@ -342,9 +339,6 @@ internal sealed partial class App : Application, IDisposable
 
     /// <summary>The browsers' hosts Settings turns on and off; the user's own unless a test or <c>Program</c> gives others.</summary>
     internal Func<BrowserHostSetup> BrowserHostsFor { get; init; } = BrowserHostSetup.ForThisProcess;
-
-    /// <summary>What a project's Run and Open terminal start with, given the authority; the platform's own unless a test gives another.</summary>
-    internal Func<AppAuthority?, ProjectLaunching> LaunchingFor { get; init; } = ProjectLaunching.ForThisMachine;
 
     /// <summary>Shows the Dock icon while the main window is open or a vault is unlocked, so ⌘Tab and the Dock reach the app, and hides it while the app is only in the menu bar; set on macOS alone, and by a test.</summary>
     internal Action<bool>? DockIcon { get; init; }
@@ -610,54 +604,6 @@ internal sealed partial class App : Application, IDisposable
         }
     }
 
-    /// <summary>Whether Run again has a command to start: the last one a Run started, while its vault is unlocked, unless its stage is protected, whose run is asked on its card.</summary>
-    internal bool CanRunAgain => _lastRun is { Protected: false } && RunAgainVault() is not null;
-
-    /// <summary>
-    /// Run again in the Dock or tray menu: starts once more the last command a Run started, in its project, stage and
-    /// directory. It is the person's press in keypaste's own menu, so it starts as a Run does, recorded as pressed.
-    /// </summary>
-    /// <returns>Completes once the run started or was refused, which brings the window forward to say why.</returns>
-    internal async Task RunAgainAsync()
-    {
-        if (_lastRun is not { Protected: false } last || RunAgainVault() is not { } vault)
-        {
-            return;
-        }
-
-        string? refused = null;
-        using var launch = new ProjectLaunchViewModel(
-            vault.Session,
-            last.Project,
-            picker: null,
-            LaunchingFor(vault.Authority) with { Started = Remember },
-            said => refused = said ?? refused,
-            (said, tone) =>
-            {
-                if (said is not null)
-                {
-                    _shell?.ShowToast(said, tone);
-                }
-            });
-
-        await launch.RunAgainAsync(last).ConfigureAwait(true);
-
-        if (refused is not null)
-        {
-            OpenWindow();
-            _shell?.ShowToast(refused, ToastTone.Warning);
-        }
-    }
-
-    private OpenVault? RunAgainVault() =>
-        _lastRun is { } last && _vaults?.Holding(last.Vault) is { Session.IsUnlocked: true } vault ? vault : null;
-
-    private void Remember(ProjectRun run)
-    {
-        _lastRun = run;
-        Dispatcher.UIThread.Post(() => _tray?.Refresh());
-    }
-
     private void OnActivated(object? sender, ActivatedEventArgs e)
     {
         if (e.Kind == ActivationKind.Reopen)
@@ -786,8 +732,6 @@ internal sealed partial class App : Application, IDisposable
             Hide = mac ? MacDock.Hide : null,
             HideOthers = mac ? MacDock.HideOthers : null,
             ShowAll = mac ? MacDock.ShowAll : null,
-            RunAgain = () => _ = RunAgainAsync(),
-            CanRunAgain = () => CanRunAgain,
             Search = SearchAtPersonsAct,
         });
     }
@@ -1382,7 +1326,6 @@ internal sealed partial class App : Application, IDisposable
             BrowserHosts = BrowserHostsFor(),
             HandBack = HandBackToBrowser,
             Tools = ClientConnector.ForThisProcess,
-            LaunchingFor = authority => LaunchingFor(authority) with { Started = Remember },
             Crashes = Crashes,
             Terms = _terms,
             Vaults = _vaults,

@@ -5,6 +5,7 @@ using Avalonia.VisualTree;
 using Keypaste.App.Controls;
 using Keypaste.App.Navigation;
 using Keypaste.App.Tests.Rendering;
+using Keypaste.App.Tests.ViewModels;
 using Keypaste.App.ViewModels;
 using Xunit;
 
@@ -52,30 +53,23 @@ public sealed partial class InteractionRulesTests
     }
 
     [Fact]
-    public Task A_key_left_empty_says_so_under_its_field_and_not_at_the_top_of_the_page() => HeadlessSession.On(() =>
+    public Task A_refused_pasted_line_says_why_in_its_preview_and_not_at_the_top_of_the_page() => HeadlessSession.On(async () =>
     {
-        using var shell = new RenderedShell("keypaste-empty-key-");
+        using var shell = new RenderedShell("keypaste-refused-line-");
         var project = shell.OpenProject();
         var page = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content);
 
-        project.BeginAddCommand.Press();
-        RenderedShell.Drain();
-        Assert.False(project.HasNewKeyProblem);
-
-        project.ConfirmAddCommand.Press();
+        await EnvPasting.PreviewAsync(project, "lower case=value");
         RenderedShell.Drain();
 
-        Assert.Equal("The key needs a name. Type one, such as STRIPE_KEY.", shell.Named<TextBlock>("NewKeyProblem").Text);
-        var drawn = (Avalonia.Media.ISolidColorBrush)shell.Named<TextBlock>("NewKeyProblem").Foreground!;
-        Assert.True(shell.Window.TryFindResource("KpDanger", shell.Window.ActualThemeVariant, out var danger), "no danger colour");
-        Assert.Equal(((Avalonia.Media.ISolidColorBrush)danger!).Color, drawn.Color);
+        var row = Assert.Single(project.Paste.Rows);
+        Assert.True(row.IsRefused);
+        Assert.NotEmpty(row.Change);
+        Assert.False(project.Paste.ConfirmCommand.CanExecute(null));
         Assert.Null(page.Error);
 
-        project.NewKey = "STRIPE_KEY";
-        Assert.False(project.HasNewKeyProblem);
-
-        project.CancelAddCommand.Press();
-        Assert.False(project.HasNewKeyProblem);
+        project.Paste.CancelCommand.Execute(null);
+        Assert.False(project.Paste.IsPreviewing);
     });
 
     [Fact]

@@ -170,6 +170,27 @@ internal sealed class AvaloniaClipboard(TopLevel topLevel) : IAppClipboard
     }
 
     /// <inheritdoc/>
+    public async Task<PasteOutcome> TryPasteLinesIntoAsync(SecretBuffer destination)
+    {
+        if (topLevel.Clipboard is not { } clipboard)
+        {
+            return PasteOutcome.Unavailable;
+        }
+
+        try
+        {
+#pragma warning disable RS0030 // Read only into the caller's buffer.
+            var text = await clipboard.TryGetTextAsync().ConfigureAwait(true);
+#pragma warning restore RS0030
+            return text is null ? PasteOutcome.Empty : SecretInput.AcceptLines(text, destination);
+        }
+        catch (Exception e) when (e is PlatformNotSupportedException or InvalidOperationException or TimeoutException)
+        {
+            return PasteOutcome.Unavailable;
+        }
+    }
+
+    /// <inheritdoc/>
     public async Task<bool> TryClearAsync()
     {
         if (topLevel.Clipboard is not { } clipboard)

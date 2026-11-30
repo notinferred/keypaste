@@ -27,7 +27,6 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     private string? _newProjectRefusal;
     private readonly ClipboardCountdown _clipboard;
     private readonly IVaultFilePicker? _picker;
-    private readonly ProjectLaunching _launching;
     private readonly Action<string, ToastTone>? _toast;
     private readonly Action<EntryName>? _openItem;
 
@@ -38,7 +37,6 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         AppVaultSession session,
         ClipboardCountdown clipboard,
         IVaultFilePicker? picker = null,
-        ProjectLaunching? launching = null,
         Action<string, ToastTone>? toast = null,
         Action<EntryName>? openItem = null)
     {
@@ -48,7 +46,6 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         _session = session;
         _clipboard = clipboard;
         _picker = picker;
-        _launching = launching ?? ProjectLaunching.ForThisMachine(authority: null);
         _toast = toast;
         _openItem = openItem;
 
@@ -178,6 +175,9 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     /// <summary>Told once a run command is copied, so the window can offer to link the <c>keypaste</c> it runs; none tells nobody.</summary>
     internal Action? RunCommandCopied { get; init; }
 
+    /// <summary>What a project's folder asks git through, for a test to answer in its place; null for git itself.</summary>
+    internal Core.Processes.IProcessRunner? FolderGit { get; init; }
+
     internal RelayCommand CloseCommand { get; }
 
     internal RelayCommand BeginAddCommand { get; }
@@ -306,9 +306,9 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
                 message => Error = message,
                 Announce,
                 _picker,
-                _launching,
                 Reload,
-                RefreshProjects)
+                RefreshProjects,
+                FolderGit)
             {
                 ProjectElsewhere = ProjectElsewhere,
                 RunCommandCopied = RunCommandCopied,

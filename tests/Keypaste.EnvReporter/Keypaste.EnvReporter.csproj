@@ -4,8 +4,8 @@
     <OutputType>Exe</OutputType>
     <RootNamespace>Keypaste.EnvReporter</RootNamespace>
 
-    <!-- Not a test project: the real child the app's Run starts in EnvLaunchThroughAppTests, which reports what its
-         own environment holds over a pipe rather than through a file. -->
+    <!-- Not a test project: the real child the run and capture tests start, which reports what its own environment
+         holds over a pipe rather than through a file. -->
     <IsTestProject>false</IsTestProject>
   </PropertyGroup>
 

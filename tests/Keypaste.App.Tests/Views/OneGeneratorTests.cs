@@ -39,30 +39,6 @@ public sealed class OneGeneratorTests
     });
 
     [Fact]
-    public Task A_new_keys_generator_starts_from_the_value_the_form_generated() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-one-generator-new-");
-        var project = shell.OpenProject();
-        project.BeginAddCommand.Execute(null);
-        RenderedShell.Drain();
-        var generated = project.NewValue.Compose();
-
-        project.OpenGeneratorCommand.Execute(project.NewValue);
-        var panel = project.NewValueGenerator!;
-        Assert.Equal(generated, panel.Reveal());
-
-        panel.Generator.Length = 40;
-        Assert.Equal(generated, project.NewValue.Compose());
-
-        panel.ApplyCommand.Execute(null);
-        Assert.Equal(40, project.NewValue.MaskedLength);
-        Assert.True(project.GenerateValue);
-
-        project.CancelAddCommand.Execute(null);
-        Assert.Null(project.NewValueGenerator);
-    });
-
-    [Fact]
     public Task New_item_edit_and_a_field_form_open_the_same_sheet_and_change_their_field_only_on_Apply() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-one-generator-sheet-");

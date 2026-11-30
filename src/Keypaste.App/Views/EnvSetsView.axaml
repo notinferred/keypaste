@@ -9,9 +9,18 @@
              x:DataType="vm:EnvSetsViewModel">
 
   <!-- A row action keeps its word as its content, for the accessibility name, and draws its icon. -->
+  <!-- One name of a paste or a move as its preview shows it: the name, the other stages it changes, and what saving does to it, never a value. -->
   <UserControl.Resources>
-    <DataTemplate x:Key="ReplaceGlyph"><ctl:KpIcon Icon="pencil" Size="14" /></DataTemplate>
-    <DataTemplate x:Key="RemoveGlyph"><ctl:KpIcon Icon="trash-2" Size="14" /></DataTemplate>
+    <DataTemplate x:Key="PasteRow" x:DataType="vm:EnvPastePreviewRow">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,2">
+        <StackPanel Spacing="2" VerticalAlignment="Center">
+          <TextBlock Classes="mono primary size-13" Text="{Binding Key}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Key}" />
+          <TextBlock Classes="size-11 muted" Text="{Binding Also}" IsVisible="{Binding HasAlso}" TextWrapping="Wrap" />
+        </StackPanel>
+        <TextBlock Grid.Column="1" Classes="size-13 secondary" Classes.danger="{Binding IsRefused}" Text="{Binding Change}" TextWrapping="Wrap" MaxWidth="320"
+                   TextAlignment="Right" VerticalAlignment="Center" ToolTip.Tip="{Binding Tip}" />
+      </Grid>
+    </DataTemplate>
   </UserControl.Resources>
 
   <UserControl.Styles>
@@ -20,16 +29,6 @@
       <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
     </Style>
 
-    <!-- A row's reveal, replace and remove show while the row is hovered or holds focus, and while its value shows, so its Hide is there for as long as the value is. -->
-    <Style Selector="Border.variable-row StackPanel.row-actions">
-      <Setter Property="Opacity" Value="0" />
-    </Style>
-    <Style Selector="Border.variable-row StackPanel.row-actions.asks">
-      <Setter Property="IsVisible" Value="False" />
-    </Style>
-    <Style Selector="Border.variable-row:pointerover StackPanel.row-actions, Border.variable-row:focus-within StackPanel.row-actions, Border.variable-row StackPanel.row-actions.shows-value">
-      <Setter Property="Opacity" Value="1" />
-    </Style>
     <Style Selector="Border.member-row StackPanel.row-actions">
       <Setter Property="Opacity" Value="0" />
     </Style>
@@ -37,22 +36,28 @@
       <Setter Property="Opacity" Value="1" />
     </Style>
 
-    <!-- Add variable and Set value are actions drawn as accent text, not links, so they keep the arrow cursor. -->
+    <!-- The paste row sits in the card as a row does: no edge, the 2px accent line under it while it has the keyboard, as Edit's inputs. -->
+    <Style Selector="ctl|MaskedInput.paste-row">
+      <Setter Property="MinHeight" Value="28" />
+    </Style>
+    <Style Selector="ctl|MaskedInput.paste-row /template/ Border#Frame">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0,0,0,2" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="0,4" />
+    </Style>
+    <Style Selector="ctl|MaskedInput.paste-row:pointerover /template/ Border#Frame">
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="ctl|MaskedInput.paste-row:focus /template/ Border#Frame">
+      <Setter Property="BorderBrush" Value="{DynamicResource KpFocusRing}" />
+      <Setter Property="BoxShadow" Value="none" />
+    </Style>
+
+    <!-- Set value is an action drawn as accent text, not links, so they keep the arrow cursor. -->
     <Style Selector="Button.link.accent.table-action">
       <Setter Property="Cursor" Value="Arrow" />
-    </Style>
-
-    <!-- The columns of the variables table, the last a fixed one for the row's actions: the head and every row size them alike. -->
-    <Style Selector="Grid.variable-columns">
-      <Setter Property="ColumnSpacing" Value="12" />
-    </Style>
-
-    <!-- The quiet command line under the table: the group's surface, its words in the secondary text. -->
-    <Style Selector="Border.command-line">
-      <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
-      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
-      <Setter Property="Padding" Value="14,4,6,4" />
-      <Setter Property="MinHeight" Value="38" />
     </Style>
 
     <Style Selector="Border.banner">
@@ -164,16 +169,92 @@
             <DataTemplate DataType="vm:EnvProjectViewModel">
               <StackPanel Spacing="16">
 
-                <!-- The project's tile, name, and how many stages it has in which vault, as an item's pane heads it. -->
+                <!-- The project's tile and name, as an item's pane heads it, and under the name the folder it lives in on this computer and the stage that folder uses. -->
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
                   <ctl:Monogram Title="{Binding DisplayName}" Initials="{Binding Initials}" Id="{Binding Hue}" Size="52" VerticalAlignment="Center" />
                   <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                     <TextBlock x:Name="ProjectTitle" Classes="title" Text="{Binding DisplayName}" TextWrapping="Wrap" />
-                    <TextBlock x:Name="ProjectSubtitle" Classes="caption" Text="{Binding Subtitle}" />
+                    <WrapPanel x:Name="FolderLine" Orientation="Horizontal" ToolTip.Tip="{Binding Folder.FolderTip}">
+                      <!-- Finder's way with a long path: its start and end kept, the middle cut, the whole path in the tooltip. -->
+                      <TextBlock Name="FolderLinePath" Classes="mono secondary size-12" Text="{Binding Folder.FolderLine}" IsVisible="{Binding Folder.IsMapped}"
+                                 TextTrimming="PrefixCharacterEllipsis" MaxWidth="360" VerticalAlignment="Center" Margin="0,0,6,0" />
+                      <TextBlock Classes="caption" Text="{Binding Folder.FolderLine}" IsVisible="{Binding !Folder.IsMapped}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                      <TextBlock Classes="caption" Text="·" IsVisible="{Binding Folder.IsMapped}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                      <TextBlock Classes="mono secondary size-12" Text="{Binding Folder.StageLine}" IsVisible="{Binding Folder.IsMapped}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                      <Button Name="ChangeFolder" Classes="link" Content="{x:Static res:Strings.ChangeLabel}" Command="{Binding Folder.SetUpCommand}" IsVisible="{Binding Folder.IsMapped}"
+                              VerticalAlignment="Center" AutomationProperties.Name="{x:Static res:Strings.ChangeFolderLabel}" />
+                      <Button Name="ChooseFolder" Classes="link" Content="{x:Static res:Strings.ChooseFolderLabel}" Command="{Binding Folder.ChooseFolderCommand}" IsVisible="{Binding !Folder.IsMapped}"
+                              VerticalAlignment="Center" />
+                    </WrapPanel>
                   </StackPanel>
                 </Grid>
 
-                <!-- The stages as one segmented control, a stage missing values counting them; then Edit's menu and Run…, the one filled accent while no form is open. -->
+                <!-- The folder and the stage it uses, saved to projects.json; never a value. -->
+                <Border Classes="card filled" IsVisible="{Binding Folder.IsSettingUp}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding Folder.SaveCommand}" ctl:FormKeys.Cancel="{Binding Folder.CancelSetUpCommand}">
+                  <StackPanel Spacing="8">
+                    <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.ProjectFolder}" />
+                    <TextBlock Classes="label" Text="{x:Static res:Strings.Folder}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                      <TextBox Name="FolderPath" Classes="mono" Text="{Binding Folder.Directory}"
+                               PlaceholderText="{x:Static res:Strings.ExampleProjectDirectory}" AutomationProperties.Name="{x:Static res:Strings.Folder}" />
+                      <Button Grid.Column="1" Content="{x:Static res:Strings.Choose}" Command="{Binding Folder.ChooseDirectoryCommand}" />
+                    </Grid>
+                    <TextBlock Classes="label" Text="{x:Static res:Strings.StageInThisFolder}" />
+                    <ComboBox Name="FolderStage" ItemsSource="{Binding Folder.Stages}" SelectedItem="{Binding Folder.Stage}" MinWidth="160"
+                              AutomationProperties.Name="{x:Static res:Strings.StageInThisFolder}" />
+                    <TextBlock Classes="caption" TextWrapping="Wrap" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words="keypaste run"
+                               Text="{x:Static res:Strings.KeypasteRunAndYourShellUseThisStageHere}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding Folder.CancelSetUpCommand}" />
+                      <Button Name="SaveFolder" Classes="primary" Content="{x:Static res:Strings.Save}" Command="{Binding Folder.SaveCommand}" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+
+                <!-- A plain .env in the folder with names the stage lacks: offered once per opening, asked before anything moves. -->
+                <Border Name="MoveBanner" Classes="banner" Background="{DynamicResource KpBgPanel}">
+                  <Border.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                      <Binding Path="Folder.OffersMove" />
+                      <Binding Path="!Folder.IsReviewingMove" />
+                    </MultiBinding>
+                  </Border.IsVisible>
+                  <ctl:HeaderRow Spacing="12">
+                    <TextBlock Classes="size-13 primary" Text="{Binding Folder.BannerText}" TextWrapping="Wrap" VerticalAlignment="Center"
+                               ctl:MachineRuns.InText="True" ctl:MachineRuns.Words=".env" ToolTip.Tip="{Binding Folder.FolderTip}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <Button Classes="sm ghost" Content="{x:Static res:Strings.NotNow}" Command="{Binding Folder.DismissCommand}" />
+                      <Button Name="MoveIntoKeypaste" Classes="sm" Classes.primary="{Binding !IsFormOpen}" Content="{x:Static res:Strings.MoveIntoKeypasteLabel}" Command="{Binding Folder.BeginMoveCommand}" />
+                    </StackPanel>
+                  </ctl:HeaderRow>
+                </Border>
+
+                <!-- What moving the folder's .env does, by name, and what git says first; written only on Move. -->
+                <Border Name="MoveReview" Classes="card filled" IsVisible="{Binding Folder.IsReviewingMove}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding Folder.ConfirmMoveCommand}" ctl:FormKeys.Cancel="{Binding Folder.CancelMoveCommand}">
+                  <StackPanel Spacing="8">
+                    <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.MoveDotEnvIntoKeypaste}" />
+                    <TextBlock Classes="caption danger" Text="{Binding Folder.MoveRefusal}" IsVisible="{Binding Folder.HasMoveRefusal}" TextWrapping="Wrap"
+                               ctl:Announcer.Says="{Binding Folder.MoveRefusal}" />
+                    <ItemsControl ItemsSource="{Binding Folder.MoveRows}" ItemTemplate="{StaticResource PasteRow}" />
+                    <ItemsControl ItemsSource="{Binding Folder.MoveNotes}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                          <TextBlock Classes="caption" Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,4" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words=".env|.env.keypaste|.gitignore" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Spacing="4" IsVisible="{Binding !Folder.HasMoveRefusal}">
+                      <CheckBox Name="DeleteDotEnvAfterward" IsChecked="{Binding Folder.DeleteAfterward}" Content="{x:Static res:Strings.DeleteDotEnvAfterward}" />
+                      <TextBlock Classes="caption" Margin="24,0,0,0" Text="{Binding Folder.DeleteWarning}" TextWrapping="Wrap" IsVisible="{Binding Folder.DeleteAfterward}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding Folder.CancelMoveCommand}" />
+                      <Button Name="ConfirmMove" Classes="primary" Content="{x:Static res:Strings.MoveIntoKeypaste}" Command="{Binding Folder.ConfirmMoveCommand}" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+
+                <!-- The stages as one segmented control, a stage missing values counting them; then Copy ▾ and Edit's menu. -->
                 <ctl:HeaderRow Spacing="12">
                   <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                     <Border Classes="segmented" AutomationProperties.Name="{x:Static res:Strings.Stages}">
@@ -208,74 +289,46 @@
                   </StackPanel>
 
                   <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button Name="CopyMenu" AutomationProperties.Name="{x:Static res:Strings.CopyMenu}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="{x:Static res:Strings.Copy}" VerticalAlignment="Center" />
+                        <ctl:KpIcon Icon="chevron-down" Size="14" />
+                      </StackPanel>
+                      <Button.Flyout>
+                        <ctl:ButtonMenu Placement="BottomEdgeAlignedRight">
+                          <MenuItem Name="CopyAsDotEnv" Header="{x:Static res:Strings.CopyAsDotEnv}" Command="{Binding Copy.CopyDotEnvCommand}" />
+                          <MenuItem Name="CopyReferences" Header="{x:Static res:Strings.CopyReferences}" Command="{Binding Copy.CopyReferencesCommand}" />
+                          <MenuItem Name="CopyRunCommand" Header="{x:Static res:Strings.CopyRunCommand}" Command="{Binding Copy.CopyRunCommandCommand}"
+                                    ToolTip.Tip="{Binding Copy.RunCommandNote}" ToolTip.ShowOnDisabled="True" />
+                        </ctl:ButtonMenu>
+                      </Button.Flyout>
+                    </Button>
                     <Button Name="ProjectMore" Content="{x:Static res:Strings.Edit}"
                             AutomationProperties.Name="{x:Static res:Strings.Edit}">
                       <Button.Flyout>
-                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                        <ctl:ButtonMenu Placement="BottomEdgeAlignedRight">
                           <MenuItem Name="ProjectItems" Header="{x:Static res:Strings.ItemsInEachStageLabel}" Command="{Binding ShowItemsCommand}" />
                           <MenuItem Name="ProjectAddStage" Header="{x:Static res:Strings.AddStageLabel}" Command="{Binding BeginAddProfileCommand}" />
-                          <MenuItem Name="ProjectWhereItRuns" Header="{x:Static res:Strings.WhereItRunsLabel}" Command="{Binding Launch.SetUpCommand}" />
-                          <MenuItem Name="ProjectOpenTerminal" Header="{x:Static res:Strings.OpenTerminal}" Command="{Binding Launch.OpenTerminalCommand}" />
+                          <MenuItem Name="ProjectPasteEnv" Header="{x:Static res:Strings.PasteDotEnvLabel}" Command="{Binding Paste.PasteCommand}" />
+                          <MenuItem Name="ProjectFolder" Header="{x:Static res:Strings.ChangeFolderLabel}" Command="{Binding Folder.SetUpCommand}" />
                           <Separator />
                           <MenuItem Name="ProjectImportEnv" Header="{x:Static res:Strings.ImportEnvLabel}" Command="{Binding Import.ChooseCommand}" />
-                          <MenuItem Name="ProjectExportEnv" Header="{x:Static res:Strings.ExportEnvKeypasteLabel}" Command="{Binding ExportReferencesCommand}" />
-                        </MenuFlyout>
+                          <MenuItem Name="ProjectExportEnv" Header="{x:Static res:Strings.ExportEnvKeypasteLabel}" Command="{Binding Copy.ExportReferencesCommand}" />
+                        </ctl:ButtonMenu>
                       </Button.Flyout>
-                    </Button>
-                    <Button Name="RunProject" Classes.primary="{Binding !IsFormOpen}" Command="{Binding StartRunCommand}"
-                            AutomationProperties.Name="{x:Static res:Strings.RunInATerminal}"
-                            ToolTip.Tip="{x:Static res:Strings.RunInATerminal}">
-                      <StackPanel Orientation="Horizontal" Spacing="6">
-                        <ctl:KpIcon Icon="play" Size="14" />
-                        <TextBlock Text="{Binding RunLabel}" VerticalAlignment="Center" />
-                      </StackPanel>
                     </Button>
                   </StackPanel>
                 </ctl:HeaderRow>
 
-                <!-- The confirmation names the command, the directory and the variables' names, never a value. -->
-                <Border Classes="card" IsVisible="{Binding Launch.IsConfirming}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding Launch.ConfirmLaunchCommand}" ctl:FormKeys.Cancel="{Binding Launch.CancelLaunchCommand}" BorderBrush="{DynamicResource KpBorderStrong}"
-                        Background="{DynamicResource KpBgCard}" Padding="16">
-                  <StackPanel Spacing="6">
-                    <TextBlock Classes="body primary" Text="{Binding Launch.ConfirmTitle}" />
-                    <TextBlock Classes="mono primary" Text="{Binding Launch.ConfirmStarts}" TextWrapping="Wrap" />
-                    <TextBlock Classes="caption" Text="{Binding Launch.ConfirmDirectory, StringFormat={x:Static res:Strings.InValue}}" TextWrapping="Wrap" />
-                    <TextBlock Classes="mono secondary size-12" Text="{Binding Launch.ConfirmKeys}" TextWrapping="Wrap" />
-                    <TextBlock Classes="caption" Text="{Binding Launch.ConfirmSources}" TextWrapping="Wrap" />
-                    <TextBlock Classes="caption" Text="{x:Static res:Strings.EverythingRunInThatTerminalCanReadX8c42c2}" />
-                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
-                      <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding Launch.CancelLaunchCommand}" />
-                      <Button Name="StartRun" Classes="primary" Content="{x:Static res:Strings.Start}" Command="{Binding Launch.ConfirmLaunchCommand}" />
-                    </StackPanel>
-                  </StackPanel>
-                </Border>
-
-                <!-- Where Run starts the command on this computer: a directory and a command, saved to projects.json. -->
-                <Border Classes="card filled" IsVisible="{Binding Launch.IsSettingUp}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding Launch.SaveCommand}" ctl:FormKeys.Cancel="{Binding Launch.CancelSetUpCommand}">
+                <!-- Copy as .env on a protected stage asks before its values leave. -->
+                <Border Name="CopyQuestion" Classes="card" IsVisible="{Binding Copy.IsConfirmingCopy}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding Copy.ConfirmCopyCommand}" ctl:FormKeys.Cancel="{Binding Copy.CancelCopyCommand}"
+                        BorderBrush="{DynamicResource KpBorderStrong}" Background="{DynamicResource KpBgCard}" Padding="16">
                   <StackPanel Spacing="8">
-                    <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.OnThisMachine}" />
-                    <TextBlock Classes="label" Text="{x:Static res:Strings.ProjectDirectory}" />
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                      <TextBox Name="LaunchDirectory" Classes="mono" Text="{Binding Launch.Directory}"
-                               PlaceholderText="{x:Static res:Strings.ExampleProjectDirectory}" AutomationProperties.Name="{x:Static res:Strings.ProjectDirectory}" />
-                      <Button Grid.Column="1" Content="{x:Static res:Strings.Choose}" Command="{Binding Launch.ChooseDirectoryCommand}" />
-                    </Grid>
-                    <TextBlock Classes="label" Text="{x:Static res:Strings.Command}" />
-                    <TextBox Name="LaunchCommand" Classes="mono" Text="{Binding Launch.Command}" PlaceholderText="npm start"
-                             AutomationProperties.Name="{x:Static res:Strings.Command}" />
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                      <TextBlock Classes="caption" TextWrapping="Wrap" VerticalAlignment="Center" Text="{x:Static res:Strings.TheCommandAndProgramsRunningAsYouCanReadTheseValues}" />
-                      <Button Grid.Column="1" Classes="link" VerticalAlignment="Center" Content="{x:Static res:Strings.LearnMore}" AutomationProperties.Name="{x:Static res:Strings.LearnMoreAboutWhoCanReadTheValues}">
-                        <Button.Flyout>
-                          <Flyout Placement="Bottom">
-                            <TextBlock MaxWidth="320" Classes="size-13" TextWrapping="Wrap" Text="{x:Static res:Strings.ValuesGoOnlyIntoTheCommandsEnvironmentXdfe02c}" />
-                          </Flyout>
-                        </Button.Flyout>
-                      </Button>
-                    </Grid>
+                    <TextBlock Classes="body primary" Text="{Binding Copy.CopyQuestion}" TextWrapping="Wrap" />
+                    <TextBlock Classes="caption" Text="{x:Static res:Strings.TheClipboardClearsItself}" TextWrapping="Wrap" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                      <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding Launch.CancelSetUpCommand}" />
-                      <Button Name="SaveLaunch" Classes="primary" Content="{x:Static res:Strings.Save}" Command="{Binding Launch.SaveCommand}" />
+                      <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding Copy.CancelCopyCommand}" />
+                      <Button Name="ConfirmCopy" Classes="primary" Content="{x:Static res:Strings.CopyValues}" Command="{Binding Copy.ConfirmCopyCommand}" />
                     </StackPanel>
                   </StackPanel>
                 </Border>
@@ -313,53 +366,39 @@
                 </Border>
 
                 <StackPanel Spacing="16" IsVisible="{Binding ShowingKeys}">
-                  <!-- The selected stage's variables as a grouped table: the name, the value masked, and the item it comes from. A value
-                       is drawn by a control that publishes nothing to the accessibility bus (THREATS.md T-22). -->
+                  <!-- The selected stage's variables as one card of rows, each its name at the left and its value at the row's end, as an open item's
+                       are: a click copies the value, the pointer resting on it or Space shows it, and the row's context menu replaces or removes it.
+                       A value is drawn by a control that publishes nothing to the accessibility bus (THREATS.md T-22). The last row takes a pasted line. -->
                   <StackPanel Spacing="6">
-                    <Grid Classes="variable-columns" Margin="14,0">
-                      <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="3*" MinWidth="120" MaxWidth="200" />
-                        <ColumnDefinition Width="4*" />
-                        <ColumnDefinition Width="*" MaxWidth="160" />
-                        <ColumnDefinition Width="96" />
-                      </Grid.ColumnDefinitions>
-                      <TextBlock Classes="th" Text="{x:Static res:Strings.Variable}" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Grid.Column="1" Classes="th" Text="{x:Static res:Strings.ValueLabel}" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Name="FromHeading" Grid.Column="2" Classes="th" Text="{Binding FromHeading}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FromHeading}" />
-                    </Grid>
                     <Border Classes="group">
                       <StackPanel>
                         <ItemsControl Name="VariableRows" ItemsSource="{Binding Rows}">
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:EnvKeyRow">
-                              <Border Classes="variable-row" Background="Transparent" ClipToBounds="True">
+                              <Border Classes="variable-row" Background="Transparent">
                                 <Panel>
-                                  <Grid Classes="variable-columns" Margin="14,8" MinHeight="24" RowDefinitions="Auto,Auto">
-                                    <Grid.ColumnDefinitions>
-                                      <ColumnDefinition Width="3*" MinWidth="120" MaxWidth="200" />
-                                      <ColumnDefinition Width="4*" />
-                                      <ColumnDefinition Width="*" MaxWidth="160" />
-                                      <ColumnDefinition Width="96" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                                  <Grid Margin="14,8" MinHeight="24" ColumnDefinitions="Auto,*" ColumnSpacing="12" RowDefinitions="Auto,Auto">
+                                    <StackPanel Spacing="2" VerticalAlignment="Center" MaxWidth="320">
                                       <TextBlock Classes="mono primary" Classes.flagged="{Binding IsFlagged}" Text="{Binding DisplayKey}"
                                                  TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DisplayKey}" />
                                       <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding IsFlagged}">
                                         <ctl:KpIcon Icon="alert-triangle" Size="14" Foreground="{DynamicResource KpWarn}" VerticalAlignment="Center" />
-                                        <TextBlock Classes="size-11 flagged" Text="{Binding MissingNote}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <TextBlock Classes="size-11 flagged" Text="{Binding MissingNote}" TextWrapping="Wrap" VerticalAlignment="Center" />
                                       </StackPanel>
+                                      <!-- The item a value lives on, only where it is not the one most of the stage's values are on. -->
+                                      <TextBlock Classes="size-11 muted" Text="{Binding FromNote}" IsVisible="{Binding FromNote.Length}" TextWrapping="Wrap"
+                                                 ToolTip.Tip="{Binding FromTip}" />
                                     </StackPanel>
 
                                     <Panel Grid.Column="1" VerticalAlignment="Center" ToolTip.Tip="{Binding Selected.Tip}">
-                                      <!-- Pressing the value copies it; its reveal is the row's own toggle. "Same as" stands where the dots would, and a shown value covers it. -->
                                       <ContentControl Content="{Binding Variable}" IsVisible="{Binding HasVariable}" ClipToBounds="False">
                                         <ContentControl.ContentTemplate>
                                           <DataTemplate x:DataType="vm:EnvVariableRow">
-                                            <ctl:PressToCopy Command="{Binding CopyValueCommand}" Margin="-6,-4"
+                                            <ctl:PressToCopy Classes="quiet" RevealsOnHover="True" Command="{Binding CopyValueCommand}"
                                                              AutomationProperties.Name="{Binding DisplayKey, StringFormat={x:Static res:Strings.CopyValue}}">
-                                              <!-- At the width the value has, so a reveal changes no size. -->
-                                              <Panel Width="{Binding $parent[ctl:PressToCopy].ValueWidth}" HorizontalAlignment="Left">
-                                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
+                                              <Panel Width="{Binding $parent[ctl:PressToCopy].ValueWidth}" HorizontalAlignment="Right">
+                                                <!-- "Same as" stands where the dots would, and a shown value covers it. -->
+                                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" HorizontalAlignment="Right"
                                                             IsVisible="{Binding $parent[Border].((vm:EnvKeyRow)DataContext).IsSameAs, FallbackValue={x:False}}">
                                                   <ctl:KpIcon Icon="link" Size="14" Foreground="{DynamicResource KpTextMuted}" />
                                                   <TextBlock Classes="muted" Text="{Binding $parent[Border].((vm:EnvKeyRow)DataContext).SameAsNote, FallbackValue={x:Null}}" TextTrimming="CharacterEllipsis" />
@@ -367,20 +406,19 @@
                                                 <ctl:RevealedValue Source="{Binding}"
                                                                    MaskedLength="{Binding $parent[Border].((vm:EnvKeyRow)DataContext).MaskedLength, FallbackValue=10}"
                                                                    Width="{Binding $parent[ctl:PressToCopy].ValueWidth}"
-                                                                   HorizontalAlignment="Left"
+                                                                   KeepsToEnd="True"
                                                                    FontFamily="{DynamicResource KpMono}"
                                                                    VerticalAlignment="Center"
                                                                    TextOptions.TextRenderingMode="Antialias"
                                                                    Foreground="{DynamicResource KpTextSecondary}"
-                                                                   RevealBackground="{DynamicResource KpBgHover}"
-                                                                   KeepsClear="110" />
+                                                                   RevealBackground="{DynamicResource KpBgHover}" />
                                               </Panel>
                                             </ctl:PressToCopy>
                                           </DataTemplate>
                                         </ContentControl.ContentTemplate>
                                       </ContentControl>
                                       <!-- A value two items hold has no one value to copy or reveal; the item pane edits each. -->
-                                      <TextBlock Classes="mono secondary size-13" Text="{Binding Selected.Label}" VerticalAlignment="Center">
+                                      <TextBlock Classes="mono secondary size-13" Text="{Binding Selected.Label}" VerticalAlignment="Center" HorizontalAlignment="Right">
                                         <TextBlock.IsVisible>
                                           <MultiBinding Converter="{x:Static BoolConverters.And}">
                                             <Binding Path="HasValue" />
@@ -389,34 +427,12 @@
                                         </TextBlock.IsVisible>
                                       </TextBlock>
                                       <Button Classes="link accent table-action" Content="{x:Static res:Strings.SetValue}" Command="{Binding Selected.Act}"
-                                              IsVisible="{Binding IsMissingHere}" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                              IsVisible="{Binding IsMissingHere}" VerticalAlignment="Center" HorizontalAlignment="Right"
                                               AutomationProperties.Name="{Binding DisplayKey, StringFormat={x:Static res:Strings.SetAValueForValue}}" />
                                     </Panel>
 
-                                    <TextBlock Grid.Column="2" Classes="caption" TextWrapping="NoWrap" Text="{Binding From}" TextTrimming="CharacterEllipsis"
-                                               VerticalAlignment="Center" ToolTip.Tip="{Binding FromTip}" />
-
-                                    <!-- Its own column, so the item's name is never under them; shown while hovered or focused, and gone while the row asks to remove. -->
-                                    <ContentControl Grid.Column="3" Content="{Binding Variable}" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                      <ContentControl.ContentTemplate>
-                                        <DataTemplate x:DataType="vm:EnvVariableRow">
-                                          <StackPanel Classes="row-actions" Classes.asks="{Binding IsConfirmingRemove}" Orientation="Horizontal" Spacing="4">
-                                            <ctl:RevealButton Classes="ghost icon sm"
-                                                              TargetSource="{Binding}"
-                                                              Subject="{Binding DisplayKey}" />
-                                            <Button Classes="ghost icon sm" Content="{x:Static res:Strings.Replace}" ContentTemplate="{StaticResource ReplaceGlyph}" AutomationProperties.Name="{Binding DisplayKey, StringFormat={x:Static res:Strings.ReplaceValue}}"
-                                                    ToolTip.Tip="{x:Static res:Strings.ReplaceTheValue}"
-                                                    Command="{Binding ReplaceCommand}" />
-                                            <Button Classes="ghost icon sm" Content="{x:Static res:Strings.Remove}" ContentTemplate="{StaticResource RemoveGlyph}" AutomationProperties.Name="{Binding DisplayKey, StringFormat={x:Static res:Strings.RemoveValue}}"
-                                                    ToolTip.Tip="{x:Static res:Strings.RemoveThisKeyFromItsItem}"
-                                                    Command="{Binding RemoveCommand}" />
-                                          </StackPanel>
-                                        </DataTemplate>
-                                      </ContentControl.ContentTemplate>
-                                    </ContentControl>
-
                                     <!-- Removing asks in the row it removes from. -->
-                                    <ContentControl Grid.Row="1" Grid.ColumnSpan="4" Content="{Binding Variable}" IsVisible="{Binding Variable.IsConfirmingRemove, FallbackValue={x:False}}">
+                                    <ContentControl Grid.Row="1" Grid.ColumnSpan="2" Content="{Binding Variable}" IsVisible="{Binding Variable.IsConfirmingRemove, FallbackValue={x:False}}">
                                       <ContentControl.ContentTemplate>
                                         <DataTemplate x:DataType="vm:EnvVariableRow">
                                           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,8,0,0" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelRemoveCommand}">
@@ -438,20 +454,40 @@
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>
 
-                        <TextBlock Classes="caption" Margin="14,10,14,0" IsVisible="{Binding !HasRows}"
-                                   Text="{Binding SelectedProfile, StringFormat={x:Static res:Strings.NoKeysYetAddTheFirstOneX0cbcf7}}" />
-                        <Button Name="AddVariable" Classes="link accent table-action" Margin="14,10" HorizontalAlignment="Left" Command="{Binding BeginAddCommand}"
-                                AutomationProperties.Name="{Binding SelectedProfile, StringFormat={x:Static res:Strings.AddAKeyToValue}}">
-                          <StackPanel Orientation="Horizontal" Spacing="8">
-                            <ctl:KpIcon Icon="plus" Size="14" />
-                            <TextBlock Classes="size-13" Text="{x:Static res:Strings.AddVariable}" VerticalAlignment="Center" />
-                          </StackPanel>
-                        </Button>
+                        <!-- The last row is a live input: NAME=value typed, or a whole .env pasted. It shows a name and dots, never a value. -->
+                        <Grid Margin="14,6" ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                          <TextBlock Classes="label" Text="{x:Static res:Strings.New}" VerticalAlignment="Center" />
+                          <ctl:MaskedInput x:Name="PasteLine" Grid.Column="1" Classes="paste-row"
+                                           AllowsPaste="True"
+                                           Sink="{Binding Paste}"
+                                           MaskedLength="{Binding Paste.MaskedLength}"
+                                           Shown="{Binding Paste.Shown}"
+                                           PlaceholderText="{x:Static res:Strings.NameValueOrPasteAWholeEnv}"
+                                           ctl:FocusOn.Requests="{Binding Paste.FocusRequests}"
+                                           ToolTip.Tip="{x:Static res:Strings.PasteRowTip}"
+                                           AutomationProperties.Name="{x:Static res:Strings.NewVariables}" />
+                        </Grid>
                       </StackPanel>
                     </Border>
+                    <TextBlock Classes="caption" Margin="14,0" TextWrapping="Wrap" IsVisible="{Binding Paste.HasNote}" Text="{Binding Paste.Note}" ctl:Announcer.Says="{Binding Paste.Note}" />
+                    <TextBlock Classes="caption" Margin="14,4,14,0" TextWrapping="Wrap" IsVisible="{Binding !HasRows}" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words="NAME=value|.env"
+                               Text="{Binding SelectedProfile, StringFormat={x:Static res:Strings.NoVariablesInValueYet}}" />
                     <TextBlock Classes="caption" Margin="14,4,14,0" TextWrapping="Wrap" IsVisible="{Binding SelectedIsProtected}"
                                Text="{x:Static res:Strings.ThroughAnAgentOrATokenAXbc5a7a}" />
                   </StackPanel>
+
+                  <!-- What saving a paste does, a line for each name and never a value; written only on its button. -->
+                  <Border Name="PastePreview" Classes="card filled" IsVisible="{Binding Paste.IsPreviewing}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding Paste.ConfirmCommand}" ctl:FormKeys.Cancel="{Binding Paste.CancelCommand}">
+                    <StackPanel Spacing="8">
+                      <TextBlock Classes="dialog-title" Text="{Binding SelectedProfile, StringFormat={x:Static res:Strings.PasteIntoValue}}" TextWrapping="Wrap" />
+                      <ItemsControl ItemsSource="{Binding Paste.Rows}" ItemTemplate="{StaticResource PasteRow}" />
+                      <TextBlock Classes="caption" Text="{Binding Paste.Notes}" IsVisible="{Binding Paste.HasNotes}" TextWrapping="Wrap" ctl:Announcer.Says="{Binding Paste.Notes}" />
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding Paste.CancelCommand}" />
+                        <Button Name="SavePaste" Classes="primary" Content="{Binding Paste.SaveLabel}" Command="{Binding Paste.ConfirmCommand}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
 
                   <!-- A form opens under the table, beside the rows that open it. -->
                   <Border Classes="card filled" IsVisible="{Binding IsAddingProfile}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmAddProfileCommand}" ctl:FormKeys.Cancel="{Binding CancelAddProfileCommand}" ctl:FormKeys.Draft="{Binding ProfileDraft}">
@@ -463,71 +499,13 @@
                       <StackPanel Orientation="Horizontal" Spacing="8">
                         <TextBox Classes="mono" Text="{Binding NewProfile}" PlaceholderText="staging" Width="200" AutomationProperties.Name="{x:Static res:Strings.StageName}" />
                         <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelAddProfileCommand}" />
-                        <Button Classes="primary" Content="{x:Static res:Strings.AddKey}" Command="{Binding ConfirmAddProfileCommand}" />
+                        <Button Classes="primary" Content="{x:Static res:Strings.AddStage}" Command="{Binding ConfirmAddProfileCommand}" />
                       </StackPanel>
                       <TextBlock x:Name="NewProfileProblem" ctl:ShowInView.Scrolls="True"
                                  Classes="caption danger"
                                  TextWrapping="Wrap"
                                  IsVisible="{Binding HasNewProfileProblem}"
                                  ctl:Announcer.Says="{Binding NewProfileProblem}" Text="{Binding NewProfileProblem}" />
-                    </StackPanel>
-                  </Border>
-
-                  <Border Classes="card filled" IsVisible="{Binding IsAdding}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmAddCommand}" ctl:FormKeys.Cancel="{Binding CancelAddCommand}" ctl:FormKeys.Draft="{Binding KeyDraft}">
-                    <StackPanel Spacing="8">
-                      <TextBlock Classes="dialog-title" Text="{Binding SelectedProfile, StringFormat={x:Static res:Strings.AddAKeyToValue}}" />
-                      <StackPanel Spacing="6">
-                        <TextBlock Classes="label" Text="{x:Static res:Strings.KeyName}" />
-                        <TextBox Name="NewKeyName" Classes="mono" Text="{Binding NewKey}" PlaceholderText="STRIPE_KEY" Width="320" HorizontalAlignment="Left"
-                                 AutomationProperties.Name="{x:Static res:Strings.NewKey}" />
-                      </StackPanel>
-                      <TextBlock x:Name="NewKeyProblem" ctl:ShowInView.Scrolls="True"
-                                 Classes="caption danger"
-                                 TextWrapping="Wrap"
-                                 IsVisible="{Binding HasNewKeyProblem}"
-                                 ctl:Announcer.Says="{Binding NewKeyProblem}" Text="{Binding NewKeyProblem}" ctl:MachineRuns.Words="STRIPE_KEY" />
-                      <!-- A new key is a protected field of the item chosen here: the stage's home item, or one of the items tagged into it. -->
-                      <StackPanel Spacing="6">
-                        <TextBlock Classes="label" Text="{x:Static res:Strings.ItemForTheNewKey}" />
-                        <ComboBox ItemsSource="{Binding EntryChoices}"
-                                  SelectedItem="{Binding NewEntry}"
-                                  MinWidth="320"
-                                  AutomationProperties.Name="{x:Static res:Strings.ItemForTheNewKey}">
-                          <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:EnvEntryChoice">
-                              <TextBlock Text="{Binding Display}" FontFamily="{DynamicResource KpMono}" />
-                            </DataTemplate>
-                          </ComboBox.ItemTemplate>
-                        </ComboBox>
-                      </StackPanel>
-                      <TextBlock Classes="label" Text="{x:Static res:Strings.ValueLabel}" />
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <ctl:MaskedInput x:Name="NewEnvValue"
-                                         AllowsPaste="True"
-                                         Width="420"
-                                         Sink="{Binding NewValue}"
-                                         MaskedLength="{Binding NewValue.MaskedLength}"
-                                         AutomationProperties.Name="{x:Static res:Strings.ValueLabel}" />
-                        <Button x:Name="NewEnvGenerate"
-                                Classes="icon ghost"
-                                VerticalAlignment="Center"
-                                Command="{Binding OpenGeneratorCommand}"
-                                CommandParameter="{Binding NewValue}"
-                                ToolTip.Tip="{x:Static res:Strings.GenerateAValue}"
-                                AutomationProperties.Name="{x:Static res:Strings.GenerateAValue}">
-                          <ctl:KpIcon Icon="wand-2" Size="16" />
-                        </Button>
-                      </StackPanel>
-                      <TextBlock Classes="caption" IsVisible="{Binding GenerateValue}"
-                                 Text="{x:Static res:Strings.GeneratedTypeOrPasteToUseYourX7a2ef9}" />
-                      <TextBlock Classes="caption" IsVisible="{Binding !GenerateValue}"
-                                 Text="{x:Static app:ShortcutText.Paste}" />
-                      <TextBlock Classes="caption" IsVisible="{Binding NewValue.Note.Length}"
-                                 Text="{Binding NewValue.Note}" />
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelAddCommand}" />
-                        <Button Name="AddKey" Classes="primary" Content="{x:Static res:Strings.Add}" Command="{Binding ConfirmAddCommand}" />
-                      </StackPanel>
                     </StackPanel>
                   </Border>
 
@@ -566,24 +544,6 @@
                     </StackPanel>
                   </Border>
 
-                  <!-- The same run from a terminal: the selected stage's command, quiet, with its copy. -->
-                  <StackPanel Spacing="6">
-                    <TextBlock Classes="section-heading" Text="{x:Static res:Strings.RunWithKeypaste}" />
-                    <Border Classes="command-line" IsVisible="{Binding HasRunCommand}">
-                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                        <ctl:KpIcon Icon="terminal" Size="16" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
-                        <TextBlock Name="RunCommandLine" Grid.Column="1" Classes="mono secondary" Text="{Binding RunCommand}"
-                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                                   ToolTip.Tip="{Binding RunCommand}" />
-                        <Button Grid.Column="2" Classes="icon ghost sm"
-                                ToolTip.Tip="{x:Static res:Strings.CopyTheCommand}" Command="{Binding CopyRunCommandCommand}"
-                                AutomationProperties.Name="{x:Static res:Strings.CopyTheCommand}">
-                          <ctl:KpIcon Icon="copy" Size="16" />
-                        </Button>
-                      </Grid>
-                    </Border>
-                    <TextBlock Classes="caption" Margin="14,0" Text="{Binding RunCommandNote}" IsVisible="{Binding !HasRunCommand}" />
-                  </StackPanel>
                 </StackPanel>
 
                 <StackPanel Spacing="16" IsVisible="{Binding ShowingItems}">

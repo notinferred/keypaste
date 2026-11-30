@@ -526,6 +526,28 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     /// <summary>The recent-vaults file, read once for the screen and again after Settings writes it.</summary>
     private IReadOnlyList<RecentVault> RecentList => _recentVaults ??= RecentVaults.Load(KeypasteHome.RecentPath(_home));
 
+    /// <summary>The clipboard the shell hook's line is copied through; none copies nothing.</summary>
+    internal Clipboard.ClipboardCountdown? Clipboard { get; init; }
+
+    /// <summary>The shell this person uses, whose hook line General shows.</summary>
+    internal HookShell HookShell { get; init; } = ShellHookLine.Current(Environment.GetEnvironmentVariable("SHELL"), OperatingSystem.IsWindows());
+
+    /// <summary>The line that loads a project folder's stage into this person's terminal, for them to add to their shell's file.</summary>
+    internal string ShellHookText => ShellHookLine.For(HookShell);
+
+    /// <summary>Where <see cref="ShellHookText"/> goes, and what it does.</summary>
+    internal string ShellHookNote => UseText.ShellHookNote(ShellHookLine.File(HookShell));
+
+    /// <summary>Copies <see cref="ShellHookText"/>, plainly: it holds no value.</summary>
+    [RelayCommand]
+    private async Task CopyShellHookAsync()
+    {
+        if (Clipboard is { } clipboard)
+        {
+            await clipboard.CopyPlainAsync(ShellHookText, Resources.Strings.ShellHook).ConfigureAwait(true);
+        }
+    }
+
     /// <summary>Links the <c>keypaste</c> a terminal runs to this app's own, or null where Settings offers no link (Windows, and an app with no <c>keypaste</c> beside it).</summary>
     internal ICliLink? CliLink { get; init; }
 

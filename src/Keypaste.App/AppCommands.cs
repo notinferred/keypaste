@@ -90,12 +90,6 @@ internal sealed class AppCommandHost
 
     internal Action? ShowAll { get; init; }
 
-    /// <summary>Starts once more the last command a Run started, as the Dock menu's Run again does.</summary>
-    internal Action? RunAgain { get; init; }
-
-    /// <summary>Whether Run again has a command to start, its vault unlocked.</summary>
-    internal Func<bool> CanRunAgain { get; init; } = static () => false;
-
     /// <summary>Brings keypaste forward with its search ready, as the search shortcut and the tray's Search… do.</summary>
     internal Action? Search { get; init; }
 }
@@ -187,7 +181,7 @@ internal sealed class AppCommands
             });
         var removePairing = Routed(Strings.RemovePairing, () => Settings()?.BrowserFill, browser => browser.AskRemoveCommand, _ => Target<PairingItem>());
         var changeBrowserHost = Routed(Strings.TurnOnForThisBrowser, () => Settings()?.BrowserHosts, hosts => hosts.ChangeCommand, _ => Target<BrowserHostRow>()) with { Says = () => Target<BrowserHostRow>()?.ActionName ?? Strings.TurnOnForThisBrowser };
-        var exportReferences = Routed(Strings.ExportEnvKeypasteLabel, Project, project => project.ExportReferencesCommand);
+        var exportReferences = Routed(Strings.ExportEnvKeypasteLabel, Project, project => project.Copy.ExportReferencesCommand);
         var newProject = Routed(Strings.NewProjectLabel, Unmodal, shell => shell.NewProjectCommand);
         var importFromAnotherApp = new AppCommand(ImportHeader, [], CanImport, () => Unmodal()?.ImportCommand.Press());
         var importEnv = new AppCommand(Strings.ImportEnvLabel, [], () => Unmodal() is not null, () => Unmodal()?.ImportEnvCommand.Press());
@@ -349,12 +343,14 @@ internal sealed class AppCommands
         var saveAttachment = Routed(Strings.SaveAttachmentLabel, Attachment, attachment => attachment.SaveCommand);
         var replaceAttachment = Routed(Strings.ReplaceAttachmentLabel, Attachment, attachment => attachment.ReplaceCommand);
         var removeAttachment = Routed(Strings.RemoveAttachment, Attachment, attachment => attachment.RemoveCommand);
-        var addKey = Routed(Strings.AddAKeyLabel, Project, project => project.BeginAddCommand);
+        var addKey = Routed(Strings.AddVariable, Project, project => project.Paste.FocusCommand);
         var addStage = Routed(Strings.AddStageLabel, Project, project => project.BeginAddProfileCommand);
         var addItem = Routed(Strings.AddItem, EnvironmentInView, environment => environment.AddEntry);
-        var copyRunCommand = Routed(Strings.CopyTheCommand, Project, project => project.CopyRunCommandCommand);
-        var runInTerminal = Routed(Strings.RunInATerminal, Project, project => project.Launch.RunProjectCommand);
-        var openTerminal = Routed(Strings.OpenTerminal, Project, project => project.Launch.OpenTerminalCommand);
+        var copyRunCommand = Routed(Strings.CopyRunCommand, Project, project => project.Copy.CopyRunCommandCommand);
+        var copyDotEnv = Routed(Strings.CopyAsDotEnv, Project, project => project.Copy.CopyDotEnvCommand);
+        var copyReferences = Routed(Strings.CopyReferences, Project, project => project.Copy.CopyReferencesCommand);
+        var pasteDotEnv = Routed(Strings.PasteDotEnvLabel, Project, project => project.Paste.PasteCommand);
+        var changeFolder = Routed(Strings.ChangeFolderLabel, Project, project => project.Folder.SetUpCommand);
         var copyVariable = Routed(Strings.CopyValueMenu, Variable, variable => variable.CopyValueCommand);
         var replaceVariable = Routed(Strings.ReplaceValueLabel, Variable, variable => variable.ReplaceCommand);
         var removeVariable = Routed(Strings.RemoveKey, Variable, variable => variable.RemoveCommand);
@@ -402,7 +398,7 @@ internal sealed class AppCommands
         _paneMenu = [copyUsername, copyPassword, copyTotp, copyUrl, openUrl, _line, editFields, favorite, share];
         _trashMenu = [restore, _line, purge, emptyTrash];
         _revisionMenu = [copyRevision, restoreRevision];
-        _projectMenu = [openProject, _line, addKey, addStage, addItem, _line, runInTerminal, openTerminal, copyRunCommand, exportReferences];
+        _projectMenu = [openProject, _line, addKey, pasteDotEnv, addStage, addItem, _line, copyDotEnv, copyReferences, copyRunCommand, exportReferences, _line, changeFolder];
         _vaultMenu = [new AppCommand(Strings.LockThisVault, [], () => Unmodal() is not null && Target<VaultRow>() is { IsLocked: false }, LockVault), _line, new AppCommand(Strings.CloseVault, [], () => Unmodal() is { Vaults: not null } && Target<VaultRow>() is not null, CloseVault)];
         _agentMenu = [agentSettings, connect, repair, _line, disconnect];
         _fieldMenu = [copyField, generateField, protectField, _line, removeField];
@@ -439,8 +435,9 @@ internal sealed class AppCommands
         var projects = new AppMenuGroup(Strings.Project,
         [
             openProject, _line,
-            addKey, addStage, addItem, _line,
-            runInTerminal, openTerminal, copyRunCommand, _line,
+            addKey, pasteDotEnv, addStage, addItem, _line,
+            copyDotEnv, copyReferences, copyRunCommand, _line,
+            changeFolder, _line,
             Folder(Strings.KeyMenu, copyVariable, replaceVariable, _line, removeVariable),
             removeMember,
         ]);
@@ -461,7 +458,6 @@ internal sealed class AppCommands
         Dock =
         [
             new AppCommand(AppTray.SearchHeader, [], () => host.Search is not null, () => host.Search?.Invoke()),
-            new AppCommand(Strings.RunAgain, [], () => host.RunAgain is not null && host.CanRunAgain(), () => host.RunAgain?.Invoke()),
             lockNow,
             new AppCommand(_openVault.Header, [], CanOpenVault, OpenVaultFromDock),
         ];

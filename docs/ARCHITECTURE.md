@@ -42,7 +42,7 @@ Both solutions write into `artifacts/`.
 | `keypaste approve` | The person, in a terminal | Holds one unlocked, as its approver | `Cli/Commands/ApproveCommand.cs` |
 | `keypaste mcp`, the bridge | The AI tool | Never opens one ([law 11](../SECURITY.md#security-laws)) | `Mcp/BridgeEntry.cs` |
 | Browser relay | The browser, for keypaste's extension | Never opens one | `Browser/BrowserEntry.cs` |
-| `keypaste run` | The person, or Terminal for the app's Run | Opens, reads and closes it, or asks the approver | `Cli/Commands/RunCommand.cs`, `Core/Launch/EnvLaunch.cs` |
+| `keypaste run` | The person | Opens, reads and closes it, or asks the approver | `Cli/Commands/RunCommand.cs`, `Core/Launch/EnvLaunch.cs` |
 | Other verbs | The person | Saving verbs take the vault's claim | `Cli/CliApp.cs` |
 
 ### Ownership
@@ -59,7 +59,7 @@ Both solutions write into `artifacts/`.
 - `App/Session/SessionHost.cs` serves each vault to agents. `WindowApprovalChannel.cs` asks the person, one prompt at a time across all vaults, in a window under `Views/`.
 - While locked, `App/Session/LockedNotice.cs` tells the person when a bridge finds the vault locked.
 - All vaults lock together on idle, `Ctrl/Cmd+L`, the tray's Lock (`App/AppTray.cs`) and quitting. Closing the window into the tray hides it and locks none, so agents are still answered. One locks alone for `keypaste lock`, an access change or a refused reload.
-- A project's Run and Open terminal (`ViewModels/ProjectLaunchViewModel.cs`) start at their press, logged as `pressed`; a protected stage's ask on its card. Run again in the Dock and tray menus starts the last `Session/ProjectLaunching.cs` `ProjectRun` once more (`App.RunAgainAsync`), and is off after a protected one.
+- Environments (`Views/EnvSetsView.axaml`): `ViewModels/EnvProjectViewModel.cs` holds a project's stages and rows; `EnvPasteViewModel.cs` its paste row and preview through `Core/EnvImport.cs`'s `PlanText`; `EnvCopyMenu.cs` Copy ▾, Copy as .env through `Core/EnvDotEnvCopy.cs`; `ProjectFolderViewModel.cs` its folder and stage in `projects.json`, and Move into keypaste through `Core/Projects/FolderAdoption.cs`. The app starts no program: `keypaste run` and the shell hook do.
 - Quick unlock: `Session/QuickUnlockCopies.cs`, with `Session/WindowsHello.cs` and `Session/TouchId.cs` as `MachineQuickUnlock.cs` picks them.
 - The search shortcut: `GlobalShortcuts/SearchShortcut.cs` keeps `app.toml`'s chord registered through `IGlobalShortcut`, which `PlatformShortcut.cs` picks: Carbon's hot keys, Windows's `RegisterHotKey` or X11's `XGrabKey`. A press runs `App.SearchAtPersonsAct`, as Search… in the tray and Dock does: a waiting prompt first, then quick search or, as `app.toml` chooses, Items' search. Quick search (`Views/QuickSearchWindow.axaml`, `ViewModels/QuickSearchViewModel.cs`) wraps an `EntriesViewModel` over every unlocked vault from `ShellViewModel.QuickSearch`, and copies through its panes' commands and the shell's `ClipboardCountdown`. With every vault locked it asks quick unlock first, else shows the unlock screen; any lock closes it.
 - A browser's Unlock… and New login… come through `SessionBrowsers.ShowAsync` to `App.ShowAsked`. Once the vault Unlock… named opens, or the new login, started from `Core/Browser/NewLoginPage.cs`, is saved or cancelled, `App.HandBackToBrowser` hides keypaste so the browser is in front.
@@ -136,7 +136,7 @@ A browser request:
 3. `Core/Ownership/SessionBrowsers.cs` decides, bound to the proven pairing.
 4. The relay seals the reply.
 
-A Run from the app on macOS: `App/ViewModels/ProjectLaunchViewModel.cs` → `SessionAuthority.IssueLaunch` (`Core/Approval/LaunchPasses.cs`) → Terminal → `keypaste run --session` → `Core/Ownership/LaunchEndpoint.cs`, which takes the pass and releases the set without asking, then records it as `pressed`, or `prompt` for one confirmed on its card. On Windows and Linux `SessionAuthority.RecordAppRun` writes the same line before the terminal starts.
+`SessionAuthority.IssueLaunch` (`Core/Approval/LaunchPasses.cs`), `Core/Ownership/LaunchEndpoint.cs` and `SessionAuthority.RecordAppRun` served the app's own Run, which it no longer has; nothing in the app calls them.
 
 ## Where each concern lives
 
@@ -232,7 +232,7 @@ Unshipped helpers the tests and gates drive:
 | `AppDriver` | The desktop: one act, a served vault, a clicked prompt, the crash route on loopback |
 | `FakeMcpClient` | Claude Code, so the connect gate never writes a real client's configuration |
 | `FakeBrowser` | keypaste's extension talking to a host |
-| `EnvReporter` | The child of the app's Run, reporting its environment |
+| `EnvReporter` | The child the run and capture tests start, reporting its environment |
 | `TxfContender`, `PoolStarver`, `VaultSaver`, `MinimizeObserver` | Processes particular probes drive |
 
 ## Packaging, workflows and services

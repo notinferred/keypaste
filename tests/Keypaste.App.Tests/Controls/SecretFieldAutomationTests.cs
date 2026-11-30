@@ -96,13 +96,13 @@ public sealed class SecretFieldAutomationTests
         });
 
     [Fact]
-    public Task The_new_variable_value_surface_depends_on_the_length_and_not_the_characters() =>
+    public Task The_paste_rows_surface_depends_on_the_length_and_not_the_characters() =>
         HeadlessSession.On(() =>
         {
             using var screen = new EnvScreen();
             screen.BeginAdd();
 
-            Assert.Equal(_alpha.Length, Differential(screen.Window, screen.NewEnvValue).Length);
+            Assert.Equal(_alpha.Length, Differential(screen.Window, screen.PasteLine).Length);
         });
 
     [Fact]
@@ -143,8 +143,8 @@ public sealed class SecretFieldAutomationTests
 
         using var env = new EnvScreen();
         env.BeginAdd();
-        Type(env.Window, env.NewEnvValue, _fixture);
-        AssertShowsTheMask(env.NewEnvValue);
+        Type(env.Window, env.PasteLine, _fixture);
+        AssertShowsTheMask(env.PasteLine);
 
         env.BeginReplace();
         Type(env.Window, env.ReplacementEnvValue, _fixture);
@@ -185,7 +185,7 @@ public sealed class SecretFieldAutomationTests
 
         using var env = new EnvScreen();
         env.BeginAdd();
-        Type(env.Window, env.NewEnvValue, _fixture);
+        Type(env.Window, env.PasteLine, _fixture);
         AutomationSurface.AssertNothingExposes(env.Window, _fixture);
 
         env.BeginReplace();
@@ -465,14 +465,13 @@ public sealed class SecretFieldAutomationTests
 
         internal EnvProjectViewModel Project => Model.OpenProject!;
 
-        internal MaskedInput NewEnvValue => Field("NewEnvValue");
+        internal MaskedInput PasteLine => Field("PasteLine");
 
         internal MaskedInput ReplacementEnvValue => Field("ReplacementEnvValue");
 
         internal void BeginAdd()
         {
-            Project.BeginAddCommand.Press();
-            Project.GenerateValue = false;
+            Project.Paste.Clear();
             Drain();
         }
 

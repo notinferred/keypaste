@@ -7,6 +7,7 @@ using Avalonia.VisualTree;
 using Keypaste.App.Controls;
 using Keypaste.App.Navigation;
 using Keypaste.App.Tests.Rendering;
+using Keypaste.App.Tests.ViewModels;
 using Keypaste.App.ViewModels;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
@@ -23,7 +24,7 @@ public sealed class KeepUnsavedWorkTests
     public static TheoryData<string> ConfirmingForms =>
     [
         "new item", "rotate", "add field",
-        "edit", "new project", "new environment", "add key", "replace key", "new token", "tag change",
+        "edit", "new project", "new environment", "paste preview", "replace key", "new token", "tag change",
         "restore revision", "import env",
     ];
 
@@ -96,10 +97,10 @@ public sealed class KeepUnsavedWorkTests
                 profiling.BeginAddProfileCommand.Press();
                 return new Form(() => profiling.IsAddingProfile, () => profiling.NewProfile = "staging", Writes: false);
 
-            case "add key":
-                var adding = shell.OpenProject();
-                adding.BeginAddCommand.Press();
-                return new Form(() => adding.IsAdding, () => adding.NewKey = "ANOTHER_KEY");
+            case "paste preview":
+                var pasting = shell.OpenProject();
+                EnvPasting.PreviewAsync(pasting, "ANOTHER_KEY=another").GetAwaiter().GetResult();
+                return new Form(() => pasting.Paste.IsPreviewing, () => { });
 
             case "replace key":
                 var replacing = shell.OpenProject();
@@ -291,7 +292,6 @@ public sealed class KeepUnsavedWorkTests
     [InlineData("edit")]
     [InlineData("new project")]
     [InlineData("new environment")]
-    [InlineData("add key")]
     [InlineData("new token")]
     public Task Escape_on_a_form_holding_a_draft_asks_first(string name) => HeadlessSession.On(() =>
     {
@@ -448,14 +448,15 @@ public sealed class KeepUnsavedWorkTests
     });
 
     [Fact]
-    public Task A_project_directory_or_command_not_saved_is_asked_about_on_leaving_and_kept_on_Cancel() => HeadlessSession.On(() =>
+    public Task A_project_folder_not_saved_is_asked_about_on_leaving_and_kept_on_Cancel() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
         var project = shell.OpenProject();
         Assert.Null(project.UnsavedDraft);
 
-        project.Launch.Command = "npm start";
-        Assert.Equal("this project's directory and command", project.UnsavedDraft);
+        project.Folder.SetUpCommand.Press();
+        project.Folder.Directory = "/somewhere/else";
+        Assert.Equal("this project's folder", project.UnsavedDraft);
 
         var settings = Destinations.All.First(place => place.Shortcut > 0 && place.Kind == DestinationKind.Settings);
         Assert.True(shell.Shell.GoTo(settings.Shortcut));
@@ -463,7 +464,7 @@ public sealed class KeepUnsavedWorkTests
         Assert.True(shell.Shell.HasDiscardPrompt);
         Assert.Equal(DestinationKind.EnvSets, shell.Shell.Current.Kind);
         shell.Shell.KeepDraftCommand.Press();
-        Assert.Equal("npm start", project.Launch.Command);
+        Assert.Equal("/somewhere/else", project.Folder.Directory);
     });
 
     // Only a vault with no Trash asks, and what its question costs is named on the button.
@@ -486,20 +487,20 @@ public sealed class KeepUnsavedWorkTests
         using var shell = new RenderedShell(seed: vault => ProjectVariables.Set(vault, "shop", "SHOP_KEY", "value"));
         var project = shell.OpenProject();
         RenderedShell.Drain();
-        project.Launch.SetUpCommand.Press();
-        project.Launch.Command = "npm start";
+        project.Folder.SetUpCommand.Press();
+        project.Folder.Directory = "/somewhere/else";
 
         shell.Shell.OpenProjectCommand.Press("shop");
         RenderedShell.Drain();
 
-        Assert.Equal("Discard this project's directory and command?", shell.Shell.DiscardPrompt);
+        Assert.Equal("Discard this project's folder?", shell.Shell.DiscardPrompt);
         Assert.Same(project, Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject);
 
         shell.Shell.KeepDraftCommand.Press();
         RenderedShell.Drain();
 
         Assert.Same(project, Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject);
-        Assert.Equal("npm start", project.Launch.Command);
+        Assert.Equal("/somewhere/else", project.Folder.Directory);
 
         shell.Shell.OpenProjectCommand.Press("shop");
         RenderedShell.Drain();
@@ -606,7 +607,6 @@ public sealed class KeepUnsavedWorkTests
     [InlineData("NewItemKeyNameProblem", "Name the key as a project reads it")]
     [InlineData("NewItemTagProblem", "")]
     [InlineData("TitleProblem", "That is not a name")]
-    [InlineData("NewKeyProblem", "cannot be a project's variable")]
     public Task An_error_appears_under_its_field_as_it_is_typed(string error, string says) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
@@ -614,15 +614,6 @@ public sealed class KeepUnsavedWorkTests
 
         switch (error)
         {
-            case "NewKeyProblem":
-                var project = shell.OpenProject();
-                project.BeginAddCommand.Press();
-                field = "New key";
-                RenderedShell.Drain();
-                Assert.False(shell.Named<TextBlock>(error).IsEffectivelyVisible);
-                project.NewKey = "lower case";
-                break;
-
             case "TitleProblem":
                 var editing = shell.OpenPane();
                 editing.EditCommand.Press();

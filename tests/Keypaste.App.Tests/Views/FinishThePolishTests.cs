@@ -285,7 +285,7 @@ public sealed class FinishThePolishTests
 
         var root = (Visual)ShellViewOf(shell);
         var stages = BoundsIn(root, shell.Named<ItemsControl>("StageSegments")).Union(BoundsIn(root, Named("Add stage")));
-        foreach (var action in new[] { Named("Edit"), Named("Run in a terminal") })
+        foreach (var action in new[] { Named("Edit"), Named("Copy menu") })
         {
             var actionBounds = BoundsIn(root, action);
             Assert.False(stages.Intersects(actionBounds), $"The stages at {stages} overlap {AutomationProperties.GetName(action)} at {actionBounds} at {width}");

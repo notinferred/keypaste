@@ -40,5 +40,9 @@ internal sealed class NoClipboard : IAppClipboard
         Task.FromResult(PasteOutcome.Unavailable);
 
     /// <inheritdoc/>
+    public Task<PasteOutcome> TryPasteLinesIntoAsync(SecretBuffer destination) =>
+        Task.FromResult(PasteOutcome.Unavailable);
+
+    /// <inheritdoc/>
     public Task<bool> TryClearAsync() => Task.FromResult(false);
 }

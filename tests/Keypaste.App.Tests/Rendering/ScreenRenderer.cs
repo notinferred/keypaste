@@ -24,7 +24,6 @@ using Keypaste.Core.Account;
 using Keypaste.Core.Activity;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Launch;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Sharing;
 using Keypaste.Core.Tests;
@@ -2175,7 +2174,7 @@ public sealed class ScreenRenderer
         window.Close();
     }
 
-    /// <summary>A project in its own shell, with a file picker so Import and Export draw enabled.</summary>
+    /// <summary>A project in its own shell, with a file picker so Import and Export draw enabled, in each state the screen reaches.</summary>
     private static void DrawEnv(DemoVault demo, string output)
     {
         using var session = new AppVaultSession(new ManualClock(AppClock.Start));
@@ -2185,20 +2184,22 @@ public sealed class ScreenRenderer
             Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(demo.Path, master.Value));
         }
 
-        using var shell = new ShellViewModel(session, demo.Home, null, clipboard: new FakeClipboard(), clock: new ManualClock(AppClock.Start), picker: new FakeVaultFilePicker());
+        var clipboard = new FakeClipboard();
+        using var shell = new ShellViewModel(session, demo.Home, null, clipboard: clipboard, clock: new ManualClock(AppClock.Start), picker: new FakeVaultFilePicker());
         var window = new MainWindow { Width = _width, Height = 1000 };
         window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
         window.Show();
 
         shell.Current = Destinations.Of(DestinationKind.EnvSets);
-        var project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
+        var screen = Assert.IsType<EnvSetsViewModel>(shell.Content);
+        var project = screen.OpenProject!;
         Save(window, output, "40b-env-dev");
         project.SelectedProfile = "staging";
         Save(window, output, "40-env-staging");
 
-        project.Launch.SetUpCommand.Press();
-        Save(window, output, "43-env-where-it-runs");
-        project.Launch.CancelSetUpCommand.Press();
+        project.Folder.SetUpCommand.Press();
+        Save(window, output, "43-env-folder");
+        project.Folder.CancelSetUpCommand.Press();
 
         Revealing(window, "REDIS_URL", () => Save(window, output, "42-env-revealed"));
 
@@ -2207,17 +2208,44 @@ public sealed class ScreenRenderer
         Revealing(window, "DATABASE_URL", () => Save(window, output, "45-env-narrow-revealed"));
         window.Width = _width;
 
-        project.BeginAddCommand.Press();
-        Save(window, output, "41-env-add");
-        project.OpenGeneratorCommand.Press(project.NewValue);
-        Save(window, output, "41d-env-add-generator");
-        project.NewValueGenerator!.CancelCommand.Press();
-        project.ConfirmAddCommand.Press();
-        Save(window, output, "41c-env-key-needs-a-name");
+        // The paste row while a line is typed: the name, then a dot for each character of the value.
+        foreach (var c in "STRIPE_WEBHOOK_SECRET=whsec_demo_render")
+        {
+            project.Paste.Type(c);
+        }
+
+        Save(window, output, "41-env-paste-typing");
+        project.Paste.Clear();
+
+        // A whole .env pasted: new, replaced, unchanged and refused lines, by name only.
+        clipboard.Plant("STRIPE_WEBHOOK_SECRET=whsec_demo\nSENTRY_DSN=https://demo@sentry.example/1\nDATABASE_URL=postgres://replaced\nREDIS_URL=redis://localhost:6379\nlower_case=refused\n");
+        project.Paste.PasteCommand.Execute(null);
+        WindowInput.Drain();
+        Save(window, output, "41b-env-paste-preview");
         window.Width = 720 * InterfaceZoom.Factor;
-        Save(window, output, "41b-env-add-720");
+        Save(window, output, "41c-env-paste-preview-720");
         window.Width = _width;
-        project.CancelAddCommand.Press();
+        project.Paste.CancelCommand.Press();
+
+        SaveMenu(window, "CopyMenu", output, "41d-env-copy-menu");
+
+        project.SelectedProfile = "prod";
+        project.Copy.CopyDotEnvCommand.Execute(null);
+        WindowInput.Drain();
+        Save(window, output, "41e-env-copy-protected");
+        project.Copy.CancelCopyCommand.Press();
+        project.SelectedProfile = "staging";
+
+        // The folder mapped, holding a plain .env with names the stage lacks: the banner, then the move's review.
+        var folder = Directory.CreateDirectory(Path.Combine(demo.Home, "acme-api")).FullName;
+        File.WriteAllText(Path.Combine(folder, ".env"), "SENTRY_DSN=https://demo@sentry.example/1\nFEATURE_FLAGS=beta\nDATABASE_URL=postgres://local\n");
+        project.Folder.SetUpCommand.Press();
+        project.Folder.Directory = folder;
+        project.Folder.SaveCommand.Press();
+        Save(window, output, "41f-env-folder-banner");
+        project.Folder.BeginMoveCommand.Press();
+        Save(window, output, "41g-env-move-review");
+        project.Folder.CancelMoveCommand.Press();
 
         project.Environments[0].AddEntry.Press();
         project.ChosenEntry = project.EntryCandidates[0];
@@ -2232,24 +2260,20 @@ public sealed class ScreenRenderer
         Save(window, output, "47-env-remove-entry");
         project.CancelTagChangeCommand.Press();
 
+        // A stage with no variable yet, and a new project with none at all: the paste row is the next step.
+        project.SelectedProfile = "qa";
+        Save(window, output, "41h-env-empty-stage");
+        screen.BeginAddCommand.Press();
+        screen.NewProject = "fresh-api";
+        screen.ConfirmAddCommand.Press();
+        Save(window, output, "41i-env-empty-project");
+        screen.OpenCommand.Press("acme-api");
+
         // A tag KeePassXC or a phone app wrote with a capital, left unsaved.
+        project = screen.OpenProject!;
         session.Unlocked!.AddTag(project.Environments[0].Members[0].Entry, "env:acme-api:Prod");
-        var screen = Assert.IsType<EnvSetsViewModel>(shell.Content);
         screen.Reload();
         Save(window, output, "48-env-ignored-tag");
-
-        // A copy of keypaste that does not run as keypaste.app on macOS, whose Run… copies the run command instead.
-        using (var copyOnly = new ShellViewModel(session, demo.Home, null, clipboard: new FakeClipboard(), clock: new ManualClock(AppClock.Start), picker: new FakeVaultFilePicker())
-        {
-            LaunchingFor = _ => new ProjectLaunching(new TerminalLaunch(launcher: null), new DetachedProcessLauncher(), EnvironmentMerge.Inherited),
-        })
-        {
-            window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = copyOnly };
-            copyOnly.Current = Destinations.Of(DestinationKind.EnvSets);
-            ((EnvSetsViewModel)copyOnly.Content!).OpenCommand.Press("acme-api");
-            WindowInput.Drain();
-            Save(window, output, "49-env-terminal-unavailable");
-        }
 
         window.Close();
 
@@ -2689,6 +2713,8 @@ public sealed class ScreenRenderer
     /// <summary>A button's menu open, as the window draws it and as the menu's own window does.</summary>
     private static void SaveMenu(Window window, string button, string output, string name)
     {
+        // A size set just before is laid out first, so the menu opens where the button now is, as it does under a person's click.
+        WindowInput.Drain();
         var (menu, drawn) = Menus.Open(window.GetVisualDescendants().OfType<Button>().Single(control => control.Name == button));
         Save(window, output, name);
         Save(drawn, output, $"{name}-popup");

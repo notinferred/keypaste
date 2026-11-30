@@ -63,6 +63,11 @@ internal interface IAppClipboard
     /// </remarks>
     Task<PasteOutcome> TryPasteIntoAsync(SecretBuffer destination);
 
+    /// <summary>Appends what the clipboard holds to a buffer as lines, such as a whole <c>.env</c>, without handing it back.</summary>
+    /// <param name="destination">The buffer to append to.</param>
+    /// <returns>What happened, decided by <see cref="Core.SecretInput.AcceptLines"/>.</returns>
+    Task<PasteOutcome> TryPasteLinesIntoAsync(SecretBuffer destination);
+
     /// <returns>Whether it emptied.</returns>
     Task<bool> TryClearAsync();
 }

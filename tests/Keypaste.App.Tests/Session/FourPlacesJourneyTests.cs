@@ -123,8 +123,8 @@ public sealed class FourPlacesJourneyTests
             Press(main, Row(main, "Nav", row => row is ProjectRow { Name: "billing" }));
             var env = Assert.IsType<EnvSetsViewModel>(shell.Content);
             Assert.Equal(["STRIPE_KEY"], env.OpenProject!.Variables.Select(row => row.Key));
-            Assert.True(Named<Button>(main, "RunProject").IsEffectivelyEnabled);
-            AccentElements.AssertOne(main, Named<Button>(main, "RunProject"), "a project's variables, whose Run… copies the run command where no terminal opens");
+            Assert.True(Named<Button>(main, "CopyMenu").IsEffectivelyEnabled);
+            AccentElements.AssertOne(main, null, "a project's variables, which have no primary action while nothing is open");
             Assert.False(shell.HasBack);
             Press(main, Row(main, "Nav", row => row is PlaceRow { Place: ItemPlace.All, IsTop: false }));
             Assert.IsType<EntriesViewModel>(shell.Content);

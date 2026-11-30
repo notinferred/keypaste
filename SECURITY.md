@@ -119,7 +119,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - One approval releases one field (v0.3.0), or one field or attachment (unreleased).
 - A linked set of up to four fields is allowed together, asked every time, and logged one line per field (unreleased) [T-56].
 - `keypaste run` from a terminal, while the app or `keypaste approve` holds the vault unlocked, and the `run` tool get a whole env set for a child process, asked every time and logged by that holder. With nothing holding the vault, with its standard input piped, or with `--no-session`, `keypaste run` opens the vault itself with the master password, unlogged as in v0.3.0, so a password piped to it is read and never left for the child (unreleased) [T-30] [T-35].
-- A Run or Open terminal you press in keypaste's own window, or Run again in its Dock or menu bar or tray menu, is your answer, since no agent request and no command in a terminal can press a button in keypaste's window or menus: it starts with no prompt, puts the values only in the child's environment, and is logged as `pressed` before they are released. A protected stage's Run and Open terminal still ask on its card, and Run again is off after one (unreleased) [T-30].
+- Copy as .env in the app puts a stage's values on the clipboard, all or none, through the countdown that clears it and with the secret markers; a protected stage asks first (unreleased) [T-19] [T-66].
 - A scoped token releases its sets to `keypaste run --token` with no prompt, except protected sets (unreleased) [T-32].
 - Agents see an item's title, group, tags and website unasked, and its username unless Settings hides it (unreleased) [T-4].
 - An agent sees only what its bridge's `--expose` reaches (v0.3.0) [T-4].
@@ -142,7 +142,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - Client labels are unauthenticated, so whoever starts a bridge gets what an Allow gives, even under another agent's label. Verified doesn't stop a process of the same user [T-3] [T-14] [T-36].
 - A rule covers the vault's current contents, so a new field or tag changes what an Allow releases [T-13].
 - Nobody reads the reason behind an unasked release, and timing reveals which categories are Allow [T-12] [T-17].
-- A run's command is the runner's claim, and a run can leak values its scrubber misses. A Run pressed in the app starts the command `projects.json` held when its project opened, which any program running as you can change, and nothing shows it again before the press [T-30] [T-35].
+- A run's command is the runner's claim, and a run can leak values its scrubber misses [T-30] [T-35].
 - A token bundle can't be revoked; rotate its values [T-32].
 - There is no prompt limit across items [T-11].
 - Nothing recalls a client's copies or revokes a credential at its issuer [T-12].
@@ -272,6 +272,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 [T-32]: THREATS.md#t-32--a-scoped-token-is-a-bearer-credential
 [T-33]: THREATS.md#t-33--whoever-holds-a-share-link-can-open-it
 [T-62]: THREATS.md#t-62--a-share-token-is-a-bearer-for-making-links
+[T-66]: THREATS.md#t-66--copy-as-env-puts-a-whole-stage-on-the-clipboard
 [T-35]: THREATS.md#t-35--a-run-keeps-values-out-of-the-result-not-out-of-the-agents-reach
 [T-36]: THREATS.md#t-36--an-agents-settings-bind-only-the-bridge-that-names-them
 [T-37]: THREATS.md#t-37--a-yubikey-protects-a-copied-vault-not-an-unlocked-one-and-a-lost-key-locks-it

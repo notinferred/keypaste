@@ -64,22 +64,22 @@ public sealed class GeneratedPassphraseTests : IDisposable
     }
 
     [Fact]
-    public void An_added_variable_can_have_a_generated_passphrase()
+    public void A_replaced_variable_can_have_a_generated_passphrase()
     {
         using (var context = New())
         {
             var project = Billing(context);
 
-            project.BeginAddCommand.Press();
-            project.NewKey = "DATABASE_URL";
+            project.BeginReplace(project.Variables.Single(row => row.Key == "STRIPE_KEY"));
             project.Generator.UseWords = true;
             project.Generator.WordCount = 8;
-            project.ConfirmAddCommand.Press();
+            project.GenerateIntoCommand.Execute(project.ReplacementValue);
+            project.ConfirmReplaceCommand.Press();
 
             Assert.Null(context.EnvSets.Error);
         }
 
-        AssertIsAPassphrase(RereadHomeField("DATABASE_URL"), 8, PasswordGenerator.DefaultSeparator);
+        AssertIsAPassphrase(RereadHomeField("STRIPE_KEY"), 8, PasswordGenerator.DefaultSeparator);
     }
 
     [Fact]

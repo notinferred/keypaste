@@ -93,6 +93,15 @@ internal sealed class FakeClipboard : IAppClipboard
             : SecretInput.Accept(Content ?? string.Empty, destination));
     }
 
+    public Task<PasteOutcome> TryPasteLinesIntoAsync(SecretBuffer destination)
+    {
+        ReadCount++;
+
+        return Task.FromResult(ReadFails
+            ? PasteOutcome.Unavailable
+            : SecretInput.AcceptLines(Content ?? string.Empty, destination));
+    }
+
     public Task<bool> TryClearAsync()
     {
         Content = null;

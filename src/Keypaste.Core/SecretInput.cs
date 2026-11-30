@@ -83,6 +83,36 @@ public static class SecretInput
         return PasteOutcome.Pasted;
     }
 
+    /// <summary>Appends pasted lines, such as a whole <c>.env</c>, to a buffer, if every character in them is one a file of lines holds.</summary>
+    /// <param name="text">The clipboard's text.</param>
+    /// <param name="destination">The buffer to append to. Untouched unless the result is <see cref="PasteOutcome.Pasted"/>.</param>
+    /// <returns>What happened.</returns>
+    /// <remarks>
+    /// Line breaks and tabs are part of such text; any other control character is refused whole, for the reason
+    /// <see cref="Accept"/> refuses one, and text of nothing but whitespace is empty.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="destination"/> is null.</exception>
+    public static PasteOutcome AcceptLines(ReadOnlySpan<char> text, SecretBuffer destination)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+
+        if (text.IsWhiteSpace())
+        {
+            return PasteOutcome.Empty;
+        }
+
+        foreach (var c in text)
+        {
+            if (char.IsControl(c) && c is not ('\n' or '\r' or '\t'))
+            {
+                return PasteOutcome.Refused;
+            }
+        }
+
+        destination.Append(text);
+        return PasteOutcome.Pasted;
+    }
+
     /// <summary>
     /// Drops one trailing line break, in any of the three spellings, and no more than one.
     /// </summary>

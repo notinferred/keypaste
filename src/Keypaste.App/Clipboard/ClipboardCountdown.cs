@@ -225,6 +225,12 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     internal Task<PasteOutcome> TryPasteIntoAsync(SecretBuffer destination) =>
         _clipboard.TryPasteIntoAsync(destination);
 
+    /// <summary>Reads the clipboard into a buffer as lines, such as a whole <c>.env</c>, as <see cref="TryPasteIntoAsync"/> reads one value.</summary>
+    /// <param name="destination">The buffer to append to.</param>
+    /// <returns>What happened.</returns>
+    internal Task<PasteOutcome> TryPasteLinesIntoAsync(SecretBuffer destination) =>
+        _clipboard.TryPasteLinesIntoAsync(destination);
+
     /// <summary>
     /// Stops counting and clears, because the vault has locked or the app is going away.
     /// </summary>

@@ -14,7 +14,7 @@ using Xunit;
 
 namespace Keypaste.App.Tests.ViewModels;
 
-/// <summary>A project's profiles on the Env Sets screen: the matrix, the profile edits go to, its references and its run command.</summary>
+/// <summary>A project's stages on the Environments screen: the matrix, the stage edits go to, its folder, its references and its run command.</summary>
 public sealed class EnvProfilesTests : IDisposable
 {
     private const string _prodValue = "prod-value-sentinel";
@@ -58,7 +58,7 @@ public sealed class EnvProfilesTests : IDisposable
     }
 
     [Fact]
-    public void SelectingAProfile_EditsThatProfile()
+    public async Task SelectingAProfile_EditsThatProfile()
     {
         using var screen = new EnvSetsViewModel(_session, _countdown);
         var project = Open(screen);
@@ -66,9 +66,7 @@ public sealed class EnvProfilesTests : IDisposable
         project.SelectedProfile = "staging";
         Assert.Empty(project.Variables);
 
-        project.BeginAddCommand.Press();
-        project.NewKey = "STAGING_ONLY";
-        project.ConfirmAddCommand.Press();
+        await EnvPasting.SaveAsync(project, "STAGING_ONLY=staging-only");
         Assert.Null(screen.Error);
 
         Assert.Equal(["STAGING_ONLY"], project.Variables.Select(row => row.Key));
@@ -126,8 +124,9 @@ public sealed class EnvProfilesTests : IDisposable
         Assert.Empty(_session.Unlocked.ReadRecycled());
     }
 
+    /// <summary>No item is asked for: a new key goes on the stage's home item, one the stage holds is written where it lives, and a name no field can have is refused.</summary>
     [Fact]
-    public void Add_OffersTheHomeEntryAndTheTaggedEntries_AndWritesOnTheOneChosen()
+    public async Task A_pasted_line_goes_on_the_home_item_or_where_its_key_lives()
     {
         var stripe = TaggedStripe("env:acme-api:staging");
         var home = new EntryName("env/acme-api", ".env.staging");
@@ -135,32 +134,21 @@ public sealed class EnvProfilesTests : IDisposable
         var project = Open(screen);
         project.SelectedProfile = "staging";
 
-        project.BeginAddCommand.Press();
-        Assert.Equal(
-            [new EnvEntryChoice(null, "env/acme-api/.env.staging, created on first use"), new EnvEntryChoice(stripe, "services/Stripe")],
-            project.EntryChoices);
-        Assert.Equal(project.EntryChoices[0], project.NewEntry);
-
-        project.NewKey = "WEBHOOK_SECRET";
-        project.NewEntry = project.EntryChoices[1];
-        project.ConfirmAddCommand.Press();
+        await EnvPasting.SaveAsync(project, "HOME_KEY=home-value");
         Assert.Null(screen.Error);
-        Assert.Equal(20, _session.Unlocked!.ReadField(stripe, "WEBHOOK_SECRET")?.Length);
-        Assert.Null(_session.Unlocked.Find(home));
-
-        project.BeginAddCommand.Press();
-        project.NewKey = "HOME_KEY";
-        project.ConfirmAddCommand.Press();
-        Assert.Null(screen.Error);
-        Assert.Equal(["env:acme-api:staging"], _session.Unlocked.Tags(home));
+        Assert.Equal(["env:acme-api:staging"], _session.Unlocked!.Tags(home));
         Assert.True(Assert.Single(_session.Unlocked.Fields(home)!).IsProtected);
-        Assert.Equal(new EnvEntryChoice(home, "env/acme-api/.env.staging"), project.EntryChoices[0]);
+        Assert.Null(_session.Unlocked.ReadField(stripe, "HOME_KEY"));
 
-        project.BeginAddCommand.Press();
-        project.NewKey = "lower_case";
-        project.ConfirmAddCommand.Press();
-        Assert.Contains("'lower_case' cannot be a project's variable", project.NewKeyProblem, StringComparison.Ordinal);
-        Assert.True(project.IsAdding);
+        await EnvPasting.SaveAsync(project, "STRIPE_KEY=stripe-replaced");
+        Assert.Equal("stripe-replaced", _session.Unlocked.ReadField(stripe, "STRIPE_KEY"));
+        Assert.Single(_session.Unlocked.Fields(home)!);
+
+        await EnvPasting.PreviewAsync(project, "lower_case=value");
+        var refused = Assert.Single(project.Paste.Rows);
+        Assert.Equal("use capital letters, digits and _", refused.Change);
+        Assert.Contains("'lower_case' cannot be a project's variable", refused.Tip, StringComparison.Ordinal);
+        Assert.False(project.Paste.ConfirmCommand.CanExecute(null));
         Assert.Single(_session.Unlocked.Fields(home)!);
     }
 
@@ -170,21 +158,21 @@ public sealed class EnvProfilesTests : IDisposable
         using var screen = new EnvSetsViewModel(_session, _countdown);
         var project = Open(screen);
 
-        Assert.EndsWith("DATABASE_URL=kp://acme-api/dev/DATABASE_URL\n", project.ReferencePreview, StringComparison.Ordinal);
+        Assert.EndsWith("DATABASE_URL=kp://acme-api/dev/DATABASE_URL\n", project.Copy.ReferencePreview, StringComparison.Ordinal);
 
         project.SelectedProfile = "prod";
         Assert.EndsWith(
             "DATABASE_URL=kp://acme-api/prod/DATABASE_URL\nSENTRY_DSN=kp://acme-api/prod/SENTRY_DSN\n",
-            project.ReferencePreview,
+            project.Copy.ReferencePreview,
             StringComparison.Ordinal);
-        Assert.DoesNotContain(_prodValue, project.ReferencePreview, StringComparison.Ordinal);
+        Assert.DoesNotContain(_prodValue, project.Copy.ReferencePreview, StringComparison.Ordinal);
 
         var path = Path.Combine(_fixture.Home, EnvReferenceFile.FileName);
-        Assert.StartsWith("Wrote 2 references", project.ExportReferences(path), StringComparison.Ordinal);
-        Assert.Equal(project.ReferencePreview, File.ReadAllText(path));
-        Assert.Contains("already exists", project.ExportReferences(path), StringComparison.Ordinal);
-        Assert.StartsWith("Wrote", project.ExportReferences(path, replace: true), StringComparison.Ordinal);
-        Assert.Contains("is a vault", project.ExportReferences(_fixture.Path_, replace: true), StringComparison.Ordinal);
+        Assert.StartsWith("Wrote 2 references", project.Copy.ExportReferences(path), StringComparison.Ordinal);
+        Assert.Equal(project.Copy.ReferencePreview, File.ReadAllText(path));
+        Assert.Contains("already exists", project.Copy.ExportReferences(path), StringComparison.Ordinal);
+        Assert.StartsWith("Wrote", project.Copy.ExportReferences(path, replace: true), StringComparison.Ordinal);
+        Assert.Contains("is a vault", project.Copy.ExportReferences(_fixture.Path_, replace: true), StringComparison.Ordinal);
         Assert.DoesNotContain(_prodValue, File.ReadAllText(path), StringComparison.Ordinal);
     }
 
@@ -195,11 +183,10 @@ public sealed class EnvProfilesTests : IDisposable
         using var screen = new EnvSetsViewModel(_session, _countdown);
         var project = Open(screen);
 
-        Assert.Equal($"keypaste run {NamedVault} -p dev acme-api -- npm start", project.RunCommand);
+        Assert.Equal($"keypaste run {NamedVault} -p dev acme-api -- npm start", project.Copy.RunCommand);
 
         project.SelectedProfile = "prod";
-        Assert.Equal($"keypaste run {NamedVault} -p prod acme-api -- npm start", project.RunCommand);
-        Assert.Equal("prod", project.Launch.Profile);
+        Assert.Equal($"keypaste run {NamedVault} -p prod acme-api -- npm start", project.Copy.RunCommand);
         Assert.Equal("prod", project.Import.Profile);
 
         var directory = Directory.CreateTempSubdirectory("keypaste-profiles-run-").FullName;
@@ -210,7 +197,7 @@ public sealed class EnvProfilesTests : IDisposable
                 [new ProjectMapping(Path.GetFullPath(_fixture.Path_), "acme-api", directory, "dotnet run")]));
 
             screen.OpenCommand.Press("acme-api");
-            Assert.Equal($"keypaste run {NamedVault} -p dev acme-api -- dotnet run", screen.OpenProject!.RunCommand);
+            Assert.Equal($"keypaste run {NamedVault} -p dev acme-api -- dotnet run", screen.OpenProject!.Copy.RunCommand);
         }
         finally
         {
@@ -229,35 +216,17 @@ public sealed class EnvProfilesTests : IDisposable
 
         using (var screen = new EnvSetsViewModel(_session, _countdown))
         {
-            Assert.Equal("keypaste run -p dev acme-api -- npm start", Open(screen).RunCommand);
+            Assert.Equal("keypaste run -p dev acme-api -- npm start", Open(screen).Copy.RunCommand);
             Assert.Equal("keypaste run acme-api -- ", screen.RunCommandFor("acme-api"));
         }
 
         using var shared = new EnvSetsViewModel(_session, _countdown) { ProjectElsewhere = project => project == "acme-api" };
 
-        Assert.Equal($"keypaste run {NamedVault} -p dev acme-api -- npm start", Open(shared).RunCommand);
+        Assert.Equal($"keypaste run {NamedVault} -p dev acme-api -- npm start", Open(shared).Copy.RunCommand);
         Assert.Equal($"keypaste run {NamedVault} acme-api -- ", shared.RunCommandFor("acme-api"));
         Assert.Equal("keypaste run billing -- ", shared.RunCommandFor("billing"));
     }
 
-    /// <summary>Run reads Run… while pressing it opens the form for a directory and command, and Run once one is saved.</summary>
-    [Fact]
-    public void Run_reads_Run_with_an_ellipsis_until_a_directory_and_command_are_saved()
-    {
-        using var screen = new EnvSetsViewModel(_session, _countdown, launching: new ProjectLaunching(new Core.Launch.TerminalLaunch("launcher"), new Core.Launch.DetachedProcessLauncher(), Core.Launch.EnvironmentMerge.Inherited));
-        var project = Open(screen);
-        var changed = new List<string?>();
-        project.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
-
-        Assert.Equal("Run…", project.RunLabel);
-
-        project.Launch.Directory = _fixture.Home;
-        project.Launch.Command = "npm start";
-        project.Launch.SaveCommand.Press();
-
-        Assert.Equal("Run", project.RunLabel);
-        Assert.Contains(nameof(EnvProjectViewModel.RunLabel), changed);
-    }
 
     /// <summary>A project whose name starts with <c>-</c> is copied by <c>--project=</c>, which <c>keypaste run</c> takes whole on every platform, and any other name as the operand.</summary>
     [Fact]
@@ -266,10 +235,10 @@ public sealed class EnvProfilesTests : IDisposable
         using var screen = new EnvSetsViewModel(_session, _countdown);
 
         screen.OpenCommand.Press("-web");
-        Assert.Equal($"keypaste run {NamedVault} -p dev --project=-web -- npm start", screen.OpenProject!.RunCommand);
+        Assert.Equal($"keypaste run {NamedVault} -p dev --project=-web -- npm start", screen.OpenProject!.Copy.RunCommand);
 
         screen.OpenCommand.Press("acme-api");
-        Assert.Equal($"keypaste run {NamedVault} -p dev acme-api -- npm start", screen.OpenProject!.RunCommand);
+        Assert.Equal($"keypaste run {NamedVault} -p dev acme-api -- npm start", screen.OpenProject!.Copy.RunCommand);
 
         Assert.Equal($"keypaste run {NamedVault} --project=--help -- ", screen.RunCommandFor("--help"));
         Assert.Equal($"keypaste run {NamedVault} acme-api -- ", screen.RunCommandFor("acme-api"));
@@ -389,10 +358,10 @@ public sealed class EnvProfilesTests : IDisposable
 
         if (!CopiedRunCommand.IsCopyable(project, OperatingSystem.IsWindows()))
         {
-            Assert.False(card.HasRunCommand);
-            Assert.Null(card.RunCommand);
-            Assert.Equal(CopiedRunCommand.NoCommandNote, card.RunCommandNote);
-            Assert.False(card.CopyRunCommandCommand.CanExecute(null));
+            Assert.False(card.Copy.HasRunCommand);
+            Assert.Null(card.Copy.RunCommand);
+            Assert.Equal(CopiedRunCommand.NoCommandNote, card.Copy.RunCommandNote);
+            Assert.False(card.Copy.CopyRunCommandCommand.CanExecute(null));
             Assert.Null(screen.RunCommandFor(project));
             return;
         }
@@ -400,10 +369,10 @@ public sealed class EnvProfilesTests : IDisposable
         var byOption = project.StartsWith('-') || (!OperatingSystem.IsWindows() && project.Any(c => c is '\'' or '‘' or '’' or '‚' or '‛'));
         var named = byOption ? "--project=" + project : project;
 
-        Assert.True(card.HasRunCommand);
-        Assert.Empty(card.RunCommandNote);
-        Assert.True(card.CopyRunCommandCommand.CanExecute(null));
-        Assert.Equal(["run", "--vault", _fixture.Path_, "-p", "dev", named, "--", "npm", "start"], Pasted(card.RunCommand!));
+        Assert.True(card.Copy.HasRunCommand);
+        Assert.Empty(card.Copy.RunCommandNote);
+        Assert.True(card.Copy.CopyRunCommandCommand.CanExecute(null));
+        Assert.Equal(["run", "--vault", _fixture.Path_, "-p", "dev", named, "--", "npm", "start"], Pasted(card.Copy.RunCommand!));
         Assert.Equal(["run", "--vault", _fixture.Path_, named, "--", "npm", "start"], Pasted(screen.RunCommandFor(project) + "npm start"));
     }
 
@@ -440,19 +409,19 @@ public sealed class EnvProfilesTests : IDisposable
 
         if (!CopiedRunCommand.IsCopyableVault(vault, OperatingSystem.IsWindows()))
         {
-            Assert.False(card.HasRunCommand);
-            Assert.Null(card.RunCommand);
-            Assert.Equal(CopiedRunCommand.NoCommandForVaultNote, card.RunCommandNote);
-            Assert.False(card.CopyRunCommandCommand.CanExecute(null));
+            Assert.False(card.Copy.HasRunCommand);
+            Assert.Null(card.Copy.RunCommand);
+            Assert.Equal(CopiedRunCommand.NoCommandForVaultNote, card.Copy.RunCommandNote);
+            Assert.False(card.Copy.CopyRunCommandCommand.CanExecute(null));
             Assert.Null(screen.RunCommandFor("acme-api"));
             return;
         }
 
         string[] named = !OperatingSystem.IsWindows() && vault.Any(c => c is '\'' or '‘' or '’' or '‚' or '‛') ? ["--vault=" + vault] : ["--vault", vault];
 
-        Assert.True(card.HasRunCommand);
-        Assert.Empty(card.RunCommandNote);
-        Assert.Equal(["run", .. named, "-p", "dev", "acme-api", "--", "npm", "start"], Pasted(card.RunCommand!));
+        Assert.True(card.Copy.HasRunCommand);
+        Assert.Empty(card.Copy.RunCommandNote);
+        Assert.Equal(["run", .. named, "-p", "dev", "acme-api", "--", "npm", "start"], Pasted(card.Copy.RunCommand!));
         Assert.Equal(["run", .. named, "acme-api", "--", "npm", "start"], Pasted(screen.RunCommandFor("acme-api") + "npm start"));
     }
 
@@ -480,34 +449,36 @@ public sealed class EnvProfilesTests : IDisposable
     }
 
     [Fact]
-    public void The_header_names_the_project_its_stages_and_its_vault()
+    public void The_header_names_the_project_and_the_folder_it_lives_in()
     {
         using var screen = new EnvSetsViewModel(_session, _countdown);
         var project = Open(screen);
 
         Assert.Equal("AA", project.Initials);
-        Assert.Equal($"2 stages · {Path.GetFileNameWithoutExtension(_fixture.Path_)}", project.Subtitle);
+        Assert.False(project.Folder.IsMapped);
+        Assert.Equal("No folder on this computer", project.Folder.FolderLine);
 
         screen.OpenCommand.Press("billing");
         Assert.Equal("BI", screen.OpenProject!.Initials);
-        Assert.StartsWith("1 stage ·", screen.OpenProject.Subtitle, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task Run_with_nowhere_to_run_asks_where_and_Save_closes_the_form()
+    public void Change_folder_saves_the_folder_and_its_stage_and_Save_closes_the_form()
     {
-        using var screen = new EnvSetsViewModel(_session, _countdown, launching: new ProjectLaunching(new Core.Launch.TerminalLaunch("launcher"), new Core.Launch.DetachedProcessLauncher(), Core.Launch.EnvironmentMerge.Inherited));
-        var launch = Open(screen).Launch;
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var folder = Open(screen).Folder;
 
-        await launch.RunOrSetUpCommand.PressAsync();
-        Assert.True(launch.IsSettingUp);
-        Assert.Null(launch.LastStart);
+        folder.SetUpCommand.Press();
+        Assert.True(folder.IsSettingUp);
+        Assert.Equal(["dev", "prod"], folder.Stages);
 
-        launch.Directory = _fixture.Home;
-        launch.Command = "npm start";
-        launch.SaveCommand.Press();
-        Assert.False(launch.IsSettingUp);
-        Assert.True(launch.IsMapped);
+        folder.Directory = _fixture.Home;
+        folder.Stage = "prod";
+        folder.SaveCommand.Press();
+        Assert.Null(screen.Error);
+        Assert.False(folder.IsSettingUp);
+        Assert.Equal("prod", folder.StageLine);
+        Assert.Equal("prod", folder.Mapping?.Stage);
     }
 
     [Fact]
@@ -524,7 +495,7 @@ public sealed class EnvProfilesTests : IDisposable
         Assert.Equal("Same as dev", database.SameAsNote);
         Assert.Equal(0, database.MaskedLength);
         Assert.Empty(database.From);
-        Assert.Equal("From .env.staging", project.FromHeading);
+        Assert.Empty(database.FromNote);
         Assert.Equal("Missing in dev and staging", project.Rows.Single(row => row.Key == "SENTRY_DSN").MissingNote);
     }
 
@@ -549,13 +520,15 @@ public sealed class EnvProfilesTests : IDisposable
         Assert.Equal("DATABASE_URL", database.Variable?.Key);
         Assert.False(database.IsFlagged);
         Assert.Empty(database.From);
-        Assert.Equal("From .env", project.FromHeading);
+        Assert.Empty(database.FromNote);
 
+        // Set value puts the name in the paste row and gives it the keyboard; the value is typed or pasted after it.
+        var asked = project.Paste.FocusRequests;
         sentry.Selected.Act.Press();
         Assert.Equal("dev", project.SelectedProfile);
-        Assert.True(project.IsAdding);
-        Assert.Equal("SENTRY_DSN", project.NewKey);
-        project.CancelAddCommand.Press();
+        Assert.Equal("SENTRY_DSN=", project.Paste.Shown);
+        Assert.Equal(asked + 1, project.Paste.FocusRequests);
+        project.Paste.Clear();
 
         project.Columns.Single(column => column.Name == "prod").Select.Press();
         Assert.Equal("prod", project.SelectedProfile);
@@ -563,9 +536,10 @@ public sealed class EnvProfilesTests : IDisposable
 
         project.BeginAddProfileCommand.Press();
         project.NewProfile = "staging";
+        var beforeStage = project.Paste.FocusRequests;
         project.ConfirmAddProfileCommand.Press();
         Assert.Equal(["dev", "staging", "prod"], project.Columns.Select(column => column.Name));
-        Assert.True(project.IsAdding);
+        Assert.Equal(beforeStage + 1, project.Paste.FocusRequests);
 
         foreach (var text in project.Rows.SelectMany(row => row.Cells).SelectMany(cell => new[] { cell.Label, cell.Note, cell.Tip ?? string.Empty }))
         {
@@ -584,15 +558,15 @@ public sealed class EnvProfilesTests : IDisposable
         using var screen = new EnvSetsViewModel(_session, _countdown, picker);
         var project = Open(screen);
 
-        await project.ExportReferencesCommand.PressAsync();
+        await project.Copy.ExportReferencesCommand.PressAsync();
 
         Assert.Equal(1, picker.Calls);
-        Assert.Equal(project.ReferencePreview, File.ReadAllText(path));
+        Assert.Equal(project.Copy.ReferencePreview, File.ReadAllText(path));
         Assert.StartsWith("Wrote 1 reference", screen.Notice, StringComparison.Ordinal);
         Assert.Null(screen.Error);
 
         picker.Path = _fixture.Path_;
-        await project.ExportReferencesCommand.PressAsync();
+        await project.Copy.ExportReferencesCommand.PressAsync();
         Assert.Contains("is a vault", screen.Error, StringComparison.Ordinal);
     }
 
@@ -617,12 +591,13 @@ public sealed class EnvProfilesTests : IDisposable
         Assert.Equal(["services/Stripe · also staging, billing/dev", "services/Stripe · also dev, billing/dev", ""], cells.Select(cell => cell.FullSourceNote));
         var stripeRow = project.Rows.Single(row => row.Key == "STRIPE_KEY");
         Assert.Equal("Stripe", stripeRow.From);
+        Assert.Equal("From Stripe", stripeRow.FromNote);
         Assert.Equal("services/Stripe · also staging, billing/dev", stripeRow.FromTip);
         Assert.Equal("Missing in prod", stripeRow.MissingNote);
 
         var named = project.Rows.Single(row => row.Key == "DATABASE_URL");
         Assert.Empty(named.From);
-        Assert.Equal("From .env", project.FromHeading);
+        Assert.Empty(named.FromNote);
         Assert.Equal("env/acme-api/.env", named.FromTip);
         Assert.Equal("••••••, from env/acme-api/.env", named.Spoken);
         Assert.Contains("env/acme-api/.env", named.Selected.Tip, StringComparison.Ordinal);
@@ -648,13 +623,13 @@ public sealed class EnvProfilesTests : IDisposable
         var project = Open(screen);
 
         project.ShowItemsCommand.Press();
-        project.BeginAddCommand.Press();
-        Assert.True(project.IsAdding);
+        project.BeginReplace(project.Variables[0]);
+        Assert.True(project.IsReplacing);
         Assert.True(project.ShowingKeys);
 
         project.Environments[0].AddEntry.Press();
         Assert.True(project.IsAddingEntry);
-        Assert.False(project.IsAdding);
+        Assert.False(project.IsReplacing);
         Assert.True(project.ShowingItems);
 
         project.ShowKeysCommand.Press();
@@ -775,38 +750,22 @@ public sealed class EnvProfilesTests : IDisposable
         Assert.Equal(["env:acme-api:prod"], saved.Tags(odd));
     }
 
-    [Fact]
-    public async Task Run_where_no_terminal_opens_copies_the_run_command_and_says_so()
-    {
-        var clipboard = new FakeClipboard();
-        using var countdown = new ClipboardCountdown(clipboard, new ManualClock(AppClock.Start));
-        List<string> toasts = [];
-        using var screen = new EnvSetsViewModel(_session, countdown, launching: new ProjectLaunching(new Core.Launch.TerminalLaunch(launcher: null), new Core.Launch.DetachedProcessLauncher(), Core.Launch.EnvironmentMerge.Inherited), toast: (message, _) => toasts.Add(message));
-        var project = Open(screen);
-
-        Assert.False(project.Launch.IsSupported);
-        Assert.True(project.StartRunCommand.CanExecute(null));
-        await project.StartRunCommand.PressAsync();
-
-        Assert.Equal(project.RunCommand, clipboard.Content);
-        Assert.Contains(toasts, toast => toast.Contains("copied the run command", StringComparison.Ordinal));
-        Assert.False(project.Launch.IsSettingUp);
-    }
 
     [Fact]
-    public void An_open_form_takes_the_accent_from_Run()
+    public async Task An_open_form_or_preview_takes_the_accent_from_the_banner()
     {
         TaggedStripe();
         using var screen = new EnvSetsViewModel(_session, _countdown);
         var project = Open(screen);
 
         Assert.False(project.IsFormOpen);
-        project.BeginAddCommand.Press();
+        await EnvPasting.PreviewAsync(project, "NEW_KEY=value");
         Assert.True(project.IsFormOpen);
-        project.CancelAddCommand.Press();
-        project.Launch.SetUpCommand.Press();
+        project.Paste.CancelCommand.Execute(null);
+        Assert.False(project.IsFormOpen);
+        project.Folder.SetUpCommand.Press();
         Assert.True(project.IsFormOpen);
-        project.Launch.CancelSetUpCommand.Press();
+        project.Folder.CancelSetUpCommand.Press();
         Assert.False(project.IsFormOpen);
     }
 

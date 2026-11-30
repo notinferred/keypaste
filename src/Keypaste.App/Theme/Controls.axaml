@@ -27,7 +27,12 @@
                        IsVisible="{TemplateBinding Display, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
             <TextBlock Text="{TemplateBinding Display}"
                        VerticalAlignment="Center"
-                       Foreground="{DynamicResource KpTextPrimary}" />
+                       Foreground="{DynamicResource KpTextPrimary}"
+                       IsVisible="{TemplateBinding Shown, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+            <ctl:DrawnText Text="{TemplateBinding Shown}"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource KpTextPrimary}"
+                           IsVisible="{TemplateBinding Shown, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           </Panel>
         </Border>
       </ControlTemplate>

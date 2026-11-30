@@ -15,11 +15,11 @@ internal static class CopiedRunCommand
 {
     /// <summary>What the card says in place of the command for a project whose name gets none.</summary>
     internal const string NoCommandNote =
-        "This project's name holds characters a terminal could run, so keypaste offers no command to copy. Rename the project, or use Run in a terminal below.";
+        "This project's name holds characters a terminal could run, so keypaste offers no command to copy. Rename the project to copy one.";
 
     /// <summary>What the card says in place of the command when the vault's file path gets none.</summary>
     internal const string NoCommandForVaultNote =
-        "This vault's file path holds characters a terminal could run or change, so keypaste offers no command to copy. Move or rename the vault file, or use Run in a terminal below.";
+        "This vault's file path holds characters a terminal could run or change, so keypaste offers no command to copy. Move or rename the vault file to copy one.";
 
     /// <summary>The line for this platform's shells, or null when the vault's path or the project's name gets none.</summary>
     /// <param name="vault">The vault's file when the line names it, or null when a terminal reaches it unnamed.</param>

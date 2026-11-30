@@ -67,7 +67,7 @@ public sealed class AppCommandsTests : IDisposable
 
         // Windows reports AltGr as Ctrl+Alt, so no chord there holds Alt.
         Assert.DoesNotContain(other.All.SelectMany(command => command.Keys), chord => chord.KeyModifiers.HasFlag(KeyModifiers.Alt));
-        Assert.Equal(["Search…", "Run again", "Lock", "Open vault…"], Headers(mac.Dock));
+        Assert.Equal(["Search…", "Lock", "Open vault…"], Headers(mac.Dock));
     }
 
     [Fact]
@@ -143,7 +143,7 @@ public sealed class AppCommandsTests : IDisposable
 
         foreach (var header in new[]
         {
-            "Rotate", "Show history", "Copy reference", "Add field…", "New project…", "Export .env.keypaste…", "Run in a terminal", "Empty Trash",
+            "Rotate", "Show history", "Copy reference", "Add field…", "New project…", "Export .env.keypaste…", "Copy as .env", "Empty Trash",
             "New token…", "Revoke token", "Revoke link", "Activity", "Copy the one-time code", "Check log integrity", "Check status", "Clear the clipboard now", "Remove field", "Save attachment…", "Remove key",
             "Add one-time code…", "Replace the one-time code…", "Remove the one-time code",
         })
@@ -151,7 +151,7 @@ public sealed class AppCommandsTests : IDisposable
             Assert.NotNull(Find(commands, header));
         }
 
-        foreach (var header in new[] { "Rotate", "Add field…", "Empty Trash", "Revoke token", "Revoke link", "Copy the one-time code", "Check log integrity", "Check status", "Clear the clipboard now", "Run in a terminal", "Add one-time code…", "Replace the one-time code…", "Remove the one-time code" })
+        foreach (var header in new[] { "Rotate", "Add field…", "Empty Trash", "Revoke token", "Revoke link", "Copy the one-time code", "Check log integrity", "Check status", "Clear the clipboard now", "Copy as .env", "Add one-time code…", "Replace the one-time code…", "Remove the one-time code" })
         {
             Assert.False(Find(commands, header).CanRun(), $"{header} is on with nothing to act on");
         }

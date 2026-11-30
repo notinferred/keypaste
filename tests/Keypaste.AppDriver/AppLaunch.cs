@@ -327,6 +327,8 @@ internal static class AppLaunch
 
         public Task<PasteOutcome> TryPasteIntoAsync(SecretBuffer destination) => inner.TryPasteIntoAsync(destination);
 
+        public Task<PasteOutcome> TryPasteLinesIntoAsync(SecretBuffer destination) => inner.TryPasteLinesIntoAsync(destination);
+
         public async Task<bool> TryClearAsync()
         {
             var cleared = await inner.TryClearAsync().ConfigureAwait(true);

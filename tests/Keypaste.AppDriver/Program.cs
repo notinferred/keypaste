@@ -48,11 +48,7 @@ namespace Keypaste.AppDriver;
 /// a headless display: <c>prompt</c> prints what the window shows and <c>prompt withdrawn</c> when it
 /// comes down, and the lines <c>once</c>, <c>always</c>, <c>allow</c>, <c>deny</c> and <c>close</c> click its buttons through
 /// the display's hit-testing or close it, so <c>DesktopApprovalTests</c> can answer a
-/// real request as a person would. With <c>--terminal-bundle</c> on macOS, the line
-/// <c>terminal</c> saves a project's directory and command on the Env Sets screen and presses Run in
-/// a terminal or Open terminal and then Start, so Terminal opens that <c>keypaste.app</c>'s launcher
-/// and the run it starts asks this hold for the set, which <c>MacTerminalRunTests</c>
-/// watches.
+/// real request as a person would.
 /// </para>
 /// <para>
 /// A hold prints a <c>merged</c> line for each merge of another program's save the session makes, the notice's own words
@@ -80,7 +76,7 @@ internal static class Program
         "       field-rm <vault> <entry-path> <name>\n" +
         "       tag-add <vault> <entry-path> <tag> [--decline]\n" +
         "       tag-rm <vault> <entry-path> <tag> [--decline]\n" +
-        "       env-add <vault> <project> <environment> <KEY> [--entry <entry-path>]\n" +
+        "       env-add <vault> <project> <environment> <KEY>\n" +
         "       env-set <vault> <project> <environment> <KEY> [--decline]\n" +
         "       env-rm <vault> <project> <environment> <KEY>\n" +
         "       env-import <vault> <project> <environment> <file>\n" +
@@ -95,7 +91,7 @@ internal static class Program
         "       tag-restore <vault> <entry-path> <tag>\n" +
         "       tags-dismiss <vault> <entry-path> <tag>\n" +
         "       tags-again <vault> <entry-path> <tag>\n" +
-        "       hold <vault> [--locked] [--held-prompt | --approving-prompt] [--terminal-bundle <keypaste.app>]\n" +
+        "       hold <vault> [--locked] [--held-prompt | --approving-prompt]\n" +
         "            (then per line of standard input: lock, unlock, status, edit <entry-path> [password], delete <entry-path>,\n" +
         "             restore <title>, notice, reload, merge,\n" +
         "             and with the app's own\n" +
@@ -105,8 +101,7 @@ internal static class Program
         "             setting <label> row <scope>, setting <label> row-mode <scope> <word>, setting <label> use-vault;\n" +
         "             pairings, unpair <name>, which list Settings › Browser fill's pairings and press Remove;\n" +
         "             browser-status, browser-on <browser>, browser-off <browser>, which list Settings › Browser fill's browsers\n" +
-        "             and press Turn on or Turn off, set up under the KEYPASTE_DRIVER_BROWSER_ folders;\n" +
-        "             and on macOS with --terminal-bundle: terminal <run | open> <project> <directory> [command, the rest of the line])\n" +
+        "             and press Turn on or Turn off, set up under the KEYPASTE_DRIVER_BROWSER_ folders)\n" +
         "       launch [--background]\n" +
         "            (runs the app as keypaste-app does, on a headless display, until standard input closes;\n" +
         "             per line of standard input: notice open, which presses a locked notice's Unlock… once armed;\n" +
@@ -150,8 +145,7 @@ internal static class Program
                 ["tag-add", var vault, var entry, var tag, "--decline"] => await driver.AddTagAsync(vault, entry, tag, decline: true).ConfigureAwait(true),
                 ["tag-rm", var vault, var entry, var tag] => await driver.RemoveTagAsync(vault, entry, tag, decline: false).ConfigureAwait(true),
                 ["tag-rm", var vault, var entry, var tag, "--decline"] => await driver.RemoveTagAsync(vault, entry, tag, decline: true).ConfigureAwait(true),
-                ["env-add", var vault, var project, var environment, var key] => await driver.AddEnvKeyAsync(vault, project, environment, key, null).ConfigureAwait(true),
-                ["env-add", var vault, var project, var environment, var key, "--entry", var entry] => await driver.AddEnvKeyAsync(vault, project, environment, key, entry).ConfigureAwait(true),
+                ["env-add", var vault, var project, var environment, var key] => await driver.AddEnvKeyAsync(vault, project, environment, key).ConfigureAwait(true),
                 ["env-set", var vault, var project, var environment, var key] => await driver.ReplaceEnvKeyAsync(vault, project, environment, key, decline: false).ConfigureAwait(true),
                 ["env-set", var vault, var project, var environment, var key, "--decline"] => await driver.ReplaceEnvKeyAsync(vault, project, environment, key, decline: true).ConfigureAwait(true),
                 ["env-rm", var vault, var project, var environment, var key] => await driver.RemoveEnvKeyAsync(vault, project, environment, key).ConfigureAwait(true),
@@ -194,7 +188,6 @@ internal static class Program
     {
         var locked = false;
         Func<IApprovalChannel>? prompt = null;
-        string? terminalBundle = null;
 
         for (var i = 0; i < options.Length; i++)
         {
@@ -209,9 +202,6 @@ internal static class Program
                 case "--approving-prompt" when prompt is null:
                     prompt = () => new Driver.ApprovingPrompt();
                     break;
-                case "--terminal-bundle" when terminalBundle is null && i + 1 < options.Length:
-                    terminalBundle = Path.GetFullPath(options[++i]);
-                    break;
                 default:
                     return Usage();
             }
@@ -219,11 +209,11 @@ internal static class Program
 
         if (prompt is not null)
         {
-            return await driver.HoldAsync(vault, prompt, locked, screen: null, terminalBundle).ConfigureAwait(true);
+            return await driver.HoldAsync(vault, prompt, locked, screen: null).ConfigureAwait(true);
         }
 
         using var screen = new PromptScreen();
-        return await driver.HoldAsync(vault, screen.Open, locked, screen, terminalBundle).ConfigureAwait(true);
+        return await driver.HoldAsync(vault, screen.Open, locked, screen).ConfigureAwait(true);
     }
 
     // KeePassXC can store a name keypaste refuses to create, so this writes below the product's rules.
@@ -458,22 +448,32 @@ internal sealed class Driver(string home)
         return entries.Error is not null ? Refused(entries.Error) : null;
     }
 
-    internal Task<int> AddEnvKeyAsync(string vault, string project, string environment, string key, string? entry) =>
+    internal Task<int> AddEnvKeyAsync(string vault, string project, string environment, string key) =>
         WithProjectAsync(vault, project, environment, (screen, open) =>
         {
-            Press(open.BeginAddCommand, "Add a key");
-            open.NewKey = key;
+            // The paste row: NAME=value typed, Return, then Save, as a person's keystrokes reach it.
+            open.Paste.BeginSet(key);
 
-            if (entry is not null)
+            foreach (var c in _newPassword)
             {
-                open.NewEntry = open.EntryChoices.SingleOrDefault(choice => choice.Entry is { } named && ApprovalPrompt.Shown(named) == entry)
-                    ?? throw new DriverException($"'{entry}' is not offered for a new key in {project}/{environment}");
+                open.Paste.Type(c);
             }
 
-            open.GenerateValue = false;
-            Type(open.NewValue);
-            Press(open.ConfirmAddCommand, "Add");
-            return open.IsAdding || screen.Error is not null ? Refused(screen.Error) : Did($"added {key} to {project}/{environment}");
+            open.Paste.Submit().GetAwaiter().GetResult();
+
+            foreach (var row in open.Paste.Rows)
+            {
+                Console.Out.WriteLine($"paste: {row.Key} {row.Change}{(row.HasAlso ? $", {row.Also}" : string.Empty)}");
+            }
+
+            if (!open.Paste.CanSave)
+            {
+                open.Paste.CancelCommand.Execute(null);
+                return Refused(screen.Error ?? string.Join("; ", open.Paste.Rows.Select(row => $"{row.Key} {row.Change}")));
+            }
+
+            Press(open.Paste.ConfirmCommand, open.Paste.SaveLabel);
+            return screen.Error is not null ? Refused(screen.Error) : Did($"added {key} to {project}/{environment}");
         });
 
     internal Task<int> ReplaceEnvKeyAsync(string vault, string project, string environment, string key, bool decline) =>
@@ -496,7 +496,7 @@ internal sealed class Driver(string home)
     internal Task<int> ExportEnvAsync(string vault, string project, string environment, string file) =>
         WithProjectAsync(vault, project, environment, (screen, open) =>
         {
-            var said = open.ExportReferences(Path.GetFullPath(file), replace: true);
+            var said = open.Copy.ExportReferences(Path.GetFullPath(file), replace: true);
             return said.StartsWith("Wrote", StringComparison.Ordinal) ? Did(said) : Refused(said);
         });
 
@@ -532,7 +532,7 @@ internal sealed class Driver(string home)
             {
                 screen.OpenCommand.Execute(project);
                 var open = screen.OpenProject ?? throw new DriverException($"'{project}' did not open: {screen.Error}");
-                Console.Out.WriteLine($"project {open.DisplayName}{(open.Launch.Mapping is { } mapping ? $" runs {mapping.Command} in {mapping.Directory}" : string.Empty)}");
+                Console.Out.WriteLine($"project {open.DisplayName}{(open.Folder.Mapping is { } mapping ? $" lives in {mapping.Directory} on {mapping.Stage}" : string.Empty)}");
 
                 foreach (var environment in open.Environments)
                 {
@@ -915,7 +915,7 @@ internal sealed class Driver(string home)
         }
     }
 
-    internal async Task<int> HoldAsync(string vault, Func<IApprovalChannel> prompt, bool startLocked, PromptScreen? screen, string? terminalBundle)
+    internal async Task<int> HoldAsync(string vault, Func<IApprovalChannel> prompt, bool startLocked, PromptScreen? screen)
     {
         // The authority owns the session from here, and disposing it is quitting.
 #pragma warning disable CA2000
@@ -1059,11 +1059,6 @@ internal sealed class Driver(string home)
                         .AnswerAsync(answer).ConfigureAwait(true);
                     break;
 
-                case ["terminal", ("run" or "open") and var kind, var project, var directory, .. var rest]:
-                    await TerminalAsync(session, authority, terminalBundle, kind == "run", project, directory, rest.Length == 0 ? null : command.Split(' ', 5)[4])
-                        .ConfigureAwait(true);
-                    break;
-
                 default:
                     throw new DriverException($"hold does not understand '{command}'");
             }
@@ -1200,50 +1195,6 @@ internal sealed class Driver(string home)
     {
         using var model = OpenActivity(authority);
         Press(model.ShowPromptCommand, "Show the prompt");
-    }
-
-    /// <summary>
-    /// Saves a project's directory and command, or keeps the saved command when none is given, on the
-    /// Env Sets screen, presses Run in a terminal or Open terminal and then Start, and prints what the
-    /// card asked and what the screen said.
-    /// </summary>
-    private async Task TerminalAsync(AppVaultSession session, AppAuthority authority, string? bundle, bool run, string project, string directory, string? command)
-    {
-        if (bundle is null || !OperatingSystem.IsMacOS())
-        {
-            throw new DriverException("hold opens Terminal only on macOS, with --terminal-bundle");
-        }
-
-        using var countdown = new ClipboardCountdown(NoClipboard.Instance, TimeProvider.System);
-        using var screen = new EnvSetsViewModel(session, countdown, _picker, ProjectLaunching.ForMacBundle(authority, bundle));
-
-        screen.OpenCommand.Execute(project);
-        var launch = (screen.OpenProject ?? throw new DriverException($"'{project}' did not open: {screen.Error}")).Launch;
-
-        launch.Directory = directory;
-        launch.Command = command ?? launch.Command;
-        Press(launch.SaveCommand, "Save");
-
-        var button = run ? launch.RunProjectCommand : launch.OpenTerminalCommand;
-
-        if (screen.Error is not null || !button.CanExecute(null))
-        {
-            Console.Out.WriteLine($"terminal refused: {screen.Error ?? launch.UnsupportedReason ?? "the button is disabled"}");
-            return;
-        }
-
-        var launching = button.ExecuteAsync(null);
-
-        if (launch.IsConfirming)
-        {
-            Console.Out.WriteLine(
-                $"terminal-card title={launch.ConfirmTitle} starts={launch.ConfirmStarts} directory={launch.ConfirmDirectory} " +
-                $"keys={launch.ConfirmKeys} sources={launch.ConfirmSources}");
-            Press(launch.ConfirmLaunchCommand, "Start");
-        }
-
-        await launching.ConfigureAwait(true);
-        Console.Out.WriteLine(screen.Error is { } error ? $"terminal refused: {error}" : $"terminal launched: {screen.Notice}");
     }
 
     // Its ticks are posted nowhere and it looks for no tools: each command reads once, and a timer thread

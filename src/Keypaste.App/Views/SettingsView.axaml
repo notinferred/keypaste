@@ -69,6 +69,17 @@
                         </Panel>
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
+                    <!-- The line that loads a project folder's stage into a terminal; keypaste never edits the shell's file. -->
+                    <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.ShellHook}">
+                      <StackPanel Spacing="4">
+                        <TextBlock Name="ShellHookLine" Classes="mono size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpTextPrimary}" Text="{Binding ShellHookText}" />
+                        <TextBlock Name="ShellHookNote" Classes="caption" TextWrapping="Wrap" ctl:MachineRuns.InText="True" Text="{Binding ShellHookNote}" />
+                      </StackPanel>
+                      <ctl:FieldRow.Actions>
+                        <Button Name="CopyShellHook" Classes="sm" Content="{x:Static res:Strings.Copy}" Command="{Binding CopyShellHookCommand}"
+                                AutomationProperties.Name="{x:Static res:Strings.CopyTheShellHookLine}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
                   </ctl:GroupedRows>
                 </Border>
                 <Border Name="CliReplaceForm" Classes="form danger" IsVisible="{Binding IsConfirmingCliReplace}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelReplaceCliCommand}">

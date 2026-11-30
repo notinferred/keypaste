@@ -74,7 +74,7 @@ Everything after `--` is the command. While the desktop app or `keypaste approve
 
 - **Only the app.** `--session` asks the app or `keypaste approve` and never opens the vault itself, so with neither it starts nothing.
 - **Never the app.** `--no-session` always opens the vault with the master password. With the password piped in, as a script does, it opens the vault itself without the flag too.
-- **From the desktop.** Environments can import the `.env` and open a terminal running the project's command ([desktop](desktop.md#environments)).
+- **From the desktop.** Environments takes a pasted `.env` or imports the file, and Move into keypaste moves a project folder's `.env` in, writes `.env.keypaste` and deletes the file. Copy ▾ copies the run command ([desktop](desktop.md#environments)).
 
 The child gets the variables in its environment and keypaste's stdin, stdout and stderr. keypaste closes the vault before starting it, passes signals to it, and returns its exit code. The child can still log or forward the values, and locking the vault cannot take them back ([SECURITY](../SECURITY.md)).
 

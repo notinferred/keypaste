@@ -24,7 +24,7 @@ internal sealed partial class EnvImportViewModel : ObservableObject, IDisposable
 {
     private const int _problemsShown = 10;
 
-    private const string _overwrites =
+    internal const string OverwriteWarning =
         "Deleting removes the file but does not overwrite the disk blocks it used: on an SSD, a copy-on-write file system " +
         "or a volume with snapshots or backups, its contents can outlive it. If these values may have leaked, rotate them.";
 
@@ -279,9 +279,9 @@ internal sealed partial class EnvImportViewModel : ObservableObject, IDisposable
         {
             _leftover = read;
             DeleteWarning = GitRepository.Find(path) is { } repository
-                ? $"{_overwrites} It is inside the git repository at {repository}, and deleting it does not remove it from git history: " +
+                ? $"{OverwriteWarning} It is inside the git repository at {repository}, and deleting it does not remove it from git history: " +
                     "if it was ever committed, its values are in the repository and every clone, so treat them as leaked. git log --oneline -- <path> there shows whether it was."
-                : _overwrites;
+                : OverwriteWarning;
             Leftover = path;
             return string.Empty;
         }
@@ -349,10 +349,13 @@ internal sealed partial class EnvImportViewModel : ObservableObject, IDisposable
         _ => "unchanged",
     };
 
-    private static string NotesOf(DotEnvDocument document)
+    private static string NotesOf(DotEnvDocument document) => NotesOf(document.Notes);
+
+    /// <summary>What reading a <c>.env</c> interpreted, as a preview says it under its names.</summary>
+    internal static string NotesOf(IReadOnlyList<DotEnvNote> read)
     {
-        var comments = string.Join(", ", document.Notes.Where(n => n.Kind == DotEnvNoteKind.InlineCommentRemoved).Select(n => n.Key));
-        var literal = string.Join(", ", document.Notes.Where(n => n.Kind == DotEnvNoteKind.LiteralInterpolation).Select(n => n.Key));
+        var comments = string.Join(", ", read.Where(n => n.Kind == DotEnvNoteKind.InlineCommentRemoved).Select(n => n.Key));
+        var literal = string.Join(", ", read.Where(n => n.Kind == DotEnvNoteKind.LiteralInterpolation).Select(n => n.Key));
         List<string> notes = [];
 
         if (comments.Length > 0)

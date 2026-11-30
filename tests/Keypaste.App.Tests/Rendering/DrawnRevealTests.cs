@@ -116,20 +116,21 @@ public sealed class DrawnRevealTests
         AssertNoSecretExposed(shell);
     });
 
+    /// <summary>An env value shows by Space on its row, as an item's password does, until Space again; the row keeps the keyboard.</summary>
     [Fact]
-    public Task Space_on_an_env_values_Reveal_button_draws_it_until_Space_again() => HeadlessSession.On(() =>
+    public Task Space_on_an_env_value_draws_it_until_Space_again() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
         var (cell, value) = shell.Open("env");
         var style = TextStyle.Of(cell);
-        var button = shell.Window.GetVisualDescendants().OfType<RevealButton>().Single(candidate => candidate.DataContext is EnvVariableRow);
-        button.Focus();
+        var row = Assert.IsType<PressToCopy>(shell.ToggleOf(cell));
+        row.Focus(NavigationMethod.Tab);
         RenderedShell.Drain();
 
         TapSpace(shell);
         var shown = shell.Frame();
-        Assert.True(shown.Shows(value, style, shown.Of(cell, shell.Window)), "Space on the Reveal button does not draw the value");
-        Assert.True(button.IsFocused, "the toggle lost focus");
+        Assert.True(shown.Shows(value, style, shown.Of(cell, shell.Window)), "Space on the value's row does not draw the value");
+        Assert.True(row.IsFocused, "the row lost focus");
 
         TapSpace(shell);
         var hidden = shell.Frame();
@@ -179,64 +180,55 @@ public sealed class DrawnRevealTests
         Assert.Null(RevealedValue.Shown);
     });
 
-    /// <summary>The keyboard's way to a value on Env: Tab reaches the row's button, the row's actions show for it, Space reveals, and Hide stays in view after focus moves on.</summary>
+    /// <summary>The keyboard's way to a value on Env: Tab reaches the value, named by its key and never by its value, Space shows it, and Tab on hides it again.</summary>
     [Fact]
-    public Task On_Env_Tab_reaches_Reveal_and_its_Hide_stays_in_view_while_the_value_shows() => HeadlessSession.On(() =>
+    public Task On_Env_Tab_reaches_a_value_Space_shows_it_and_leaving_hides_it() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
         var (cell, value) = shell.Open("env");
         var style = TextStyle.Of(cell);
-        var toggle = shell.ToggleOf(cell);
-        var actions = toggle.FindAncestorOfType<StackPanel>()!;
-        Assert.Equal(0, actions.Opacity);
+        var row = Assert.IsType<PressToCopy>(shell.ToggleOf(cell));
 
-        for (var tab = 0; tab < 200 && !toggle.IsFocused; tab++)
+        for (var tab = 0; tab < 200 && !row.IsFocused; tab++)
         {
             shell.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
             shell.Window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
             RenderedShell.Drain();
         }
 
-        Assert.True(toggle.IsFocused, "Tab does not reach the row's Reveal button");
-        Assert.Equal(1, actions.Opacity);
-        Assert.Equal("Reveal STRIPE_KEY", AutomationProperties.GetName(toggle));
+        Assert.True(row.IsFocused, "Tab does not reach the value");
+        Assert.Equal("Copy STRIPE_KEY", AutomationProperties.GetName(row));
 
         TapSpace(shell);
         var shown = shell.Frame();
-        Assert.True(shown.Shows(value, style, shown.Of(cell, shell.Window)), "Space on the Reveal button does not draw the value");
-        Assert.Equal("Hide STRIPE_KEY", AutomationProperties.GetName(toggle));
+        Assert.True(shown.Shows(value, style, shown.Of(cell, shell.Window)), "Space on the value does not draw it");
 
-        shell.Window.GetVisualDescendants().OfType<Button>()
-            .First(button => button.IsEffectivelyVisible && button.Focusable && !button.GetVisualAncestors().OfType<Border>().Any(border => border.Classes.Contains("variable-row")))
-            .Focus();
+        shell.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
         RenderedShell.Drain();
-        Assert.False(toggle.IsFocused);
-        Assert.True(cell.IsRevealed);
-        Assert.Equal(1, actions.Opacity);
-
-        cell.EndReveal();
-        RenderedShell.Drain();
-        Assert.Equal(0, actions.Opacity);
+        Assert.False(row.IsFocused);
+        Assert.False(cell.IsRevealed);
+        AssertNoSecretIn(shell.Frame(), style);
     });
 
-    /// <summary>A long value runs on over its neighbours but stops short of its row's actions, so Hide stays in view at the window's narrowest.</summary>
+    /// <summary>A long value shown at the window's narrowest stays inside its row, cut short rather than drawn past the card's edge.</summary>
     [Fact]
-    public Task A_long_value_on_Env_leaves_Hide_uncovered() => HeadlessSession.On(() =>
+    public Task A_long_value_on_Env_stays_inside_its_row() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell(seed: vault => ProjectVariables.Set(vault, "billing", "LONG_KEY", new string('x', 400)));
         shell.Window.Width = 720;
         shell.OpenProject();
         RenderedShell.Drain();
         var cell = shell.Window.GetVisualDescendants().OfType<RevealedValue>().Single(value => value.DataContext is EnvVariableRow { Key: "LONG_KEY" });
-        var toggle = shell.ToggleOf(cell);
+        var row = cell.GetVisualAncestors().OfType<Border>().First(border => border.Classes.Contains("variable-row"));
 
         cell.BeginReveal();
         RenderedShell.Drain();
 
         Assert.True(cell.IsRevealed);
         var valueEnds = cell.TranslatePoint(new Point(cell.ShownRoom, 0), shell.Window)!.Value.X;
-        var hideStarts = toggle.TranslatePoint(default, shell.Window)!.Value.X;
-        Assert.True(valueEnds <= hideStarts, $"the value ends at {valueEnds} and Hide starts at {hideStarts}");
+        var rowEnds = row.TranslatePoint(new Point(row.Bounds.Width, 0), shell.Window)!.Value.X;
+        Assert.True(valueEnds <= rowEnds, $"the value ends at {valueEnds} and its row at {rowEnds}");
         cell.EndReveal();
     });
 

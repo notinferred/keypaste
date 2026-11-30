@@ -83,7 +83,7 @@ Every row is 1.0.0. [The desktop guide](desktop.md) describes the app. Screens a
 | Restore a backup from the unlock screen; export an encrypted copy | Nothing recovers a forgotten password or lost key file ([T-26], [T-37]) |
 | Lock: manual, idle (30 minutes by default), optionally on minimize; closing the window keeps vaults unlocked | Delivered values stay delivered ([T-23]) |
 | Security: secrets in notes, dropped project tags, weak, reused or expiring passwords, weak key derivation, sync conflicts | YAML-style or multi-line values in notes are not found |
-| Environments: stages, masked variables, import, export, Run, Open terminal, and Run again in the Dock and tray menus | Locking does not stop a started terminal ([T-23]); Run starts what `projects.json` holds, unasked ([T-30]) |
+| Environments: stages, masked variables, paste a `NAME=value` or a whole `.env` with a preview, Copy as .env, references or the run command, the project's folder and stage, Move into keypaste, import and export | Copy as .env puts the whole stage on the clipboard ([T-66]); deleting `.env` leaves git history and backups ([T-64]) |
 | Agents: Connect an AI tool…, settings, kept answers, the waiting request, Activity | |
 | Prompt window, saying Verified when keypaste checked who asks | Verified never shown for a real AI tool ([T-3]) |
 | Share links and scoped tokens | Links on keypaste.com need a keypaste account, signed in from Share… or Settings › Account |
@@ -143,6 +143,8 @@ These tests run against source; `v0.3.0` passed its own release's gate. This is 
 [T-32]: ../THREATS.md#t-32--a-scoped-token-is-a-bearer-credential
 [T-33]: ../THREATS.md#t-33--whoever-holds-a-share-link-can-open-it
 [T-62]: ../THREATS.md#t-62--a-share-token-is-a-bearer-for-making-links
+[T-64]: ../THREATS.md#t-64--moving-a-folders-env-into-keypaste-could-lose-or-leave-its-values
+[T-66]: ../THREATS.md#t-66--copy-as-env-puts-a-whole-stage-on-the-clipboard
 [T-35]: ../THREATS.md#t-35--a-run-keeps-values-out-of-the-result-not-out-of-the-agents-reach
 [T-36]: ../THREATS.md#t-36--an-agents-settings-bind-only-the-bridge-that-names-them
 [T-37]: ../THREATS.md#t-37--a-yubikey-protects-a-copied-vault-not-an-unlocked-one-and-a-lost-key-locks-it

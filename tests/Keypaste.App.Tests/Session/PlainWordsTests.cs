@@ -36,7 +36,8 @@ public sealed partial class PlainWordsTests
     [GeneratedRegex(@"\b(grants?|granted|entry|entries|exposure|exposed|expose|sessions?|kdbx|stdio|profiles?|clients?|(?-i:recycle bins?)|keyfiles?|the root|ceilings?|selectors?|unlock id|relay|(?-i:(?<!(?:command's|its|their) )environments?\b(?! variables?)))", RegexOptions.IgnoreCase)]
     private static partial Regex Retired();
 
-    [GeneratedRegex(@"`[^`]*`|--[a-z][a-z-]*|\bkeypaste [a-z]+(?: (?:revoke|verify))?|\b[a-z]+(?:_[a-z]+)+\b|\b[\w-]+\.(?:toml|jsonl?|kdbx)\b|\bKEYPASTE_[A-Z_]+\b|kp://\S*")]
+    // A shell variable, such as PowerShell's $PROFILE, is machine text like a flag or a file name.
+    [GeneratedRegex(@"`[^`]*`|--[a-z][a-z-]*|\bkeypaste [a-z]+(?: (?:revoke|verify))?|\b[a-z]+(?:_[a-z]+)+\b|\b[\w-]+\.(?:toml|jsonl?|kdbx)\b|\bKEYPASTE_[A-Z_]+\b|\$[A-Z_]+\b|kp://\S*")]
     private static partial Regex Interface();
 
     [Fact]
@@ -115,7 +116,7 @@ public sealed partial class PlainWordsTests
 
         project.CancelAddEntryCommand.Press();
         project.ShowKeysCommand.Press();
-        project.Launch.SetUpCommand.Press();
+        project.Folder.SetUpCommand.Press();
         project.BeginAddProfileCommand.Press();
         RenderedShell.Drain();
         said.AddRange(Shown(shell.Window, "a project's stage and run forms"));

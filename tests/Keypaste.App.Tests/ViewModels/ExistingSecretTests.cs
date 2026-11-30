@@ -282,17 +282,13 @@ public sealed class ExistingSecretTests : IDisposable
     }
 
     [Fact]
-    public void A_typed_variable_value_is_what_the_vault_holds_afterwards()
+    public async Task A_typed_variable_value_is_what_the_vault_holds_afterwards()
     {
         using (var context = New())
         {
             var project = Billing(context);
 
-            project.BeginAddCommand.Press();
-            project.NewKey = "DATABASE_URL";
-            project.GenerateValue = false;
-            Enter(project.NewValue, _typed);
-            project.ConfirmAddCommand.Press();
+            await EnvPasting.SaveAsync(project, "DATABASE_URL=" + _typed);
 
             Assert.Null(context.EnvSets.Error);
         }
@@ -308,11 +304,11 @@ public sealed class ExistingSecretTests : IDisposable
             context.Clipboard.Plant(_pasted);
             var project = Billing(context);
 
-            project.BeginAddCommand.Press();
-            project.NewKey = "DATABASE_URL";
-            project.GenerateValue = false;
-            await project.NewValue.Paste();
-            project.ConfirmAddCommand.Press();
+            // Into a row holding NAME=, a paste is the value.
+            project.Paste.BeginSet("DATABASE_URL");
+            await project.Paste.Paste();
+            await project.Paste.Submit();
+            project.Paste.ConfirmCommand.Execute(null);
 
             Assert.Null(context.EnvSets.Error);
         }
@@ -359,7 +355,7 @@ public sealed class ExistingSecretTests : IDisposable
     }
 
     [Fact]
-    public void The_variable_buffers_are_empty_after_a_save_a_cancel_and_a_lock()
+    public async Task The_variable_buffers_are_empty_after_a_save_a_cancel_and_a_lock()
     {
         using var context = New();
         var project = Billing(context);
@@ -371,12 +367,27 @@ public sealed class ExistingSecretTests : IDisposable
         Assert.Null(context.EnvSets.Error);
         Assert.True(project.ReplacementValue.IsZeroed);
 
-        project.BeginAddCommand.Press();
-        project.GenerateValue = false;
-        Enter(project.NewValue, _typed);
-        project.CancelAddCommand.Press();
+        foreach (var c in "NEW_KEY=" + _typed)
+        {
+            project.Paste.Type(c);
+        }
 
-        Assert.True(project.NewValue.IsZeroed);
+        project.Paste.Clear();
+        Assert.True(project.Paste.IsZeroed);
+
+        foreach (var c in "NEW_KEY=" + _typed)
+        {
+            project.Paste.Type(c);
+        }
+
+        await project.Paste.Submit();
+        project.Paste.CancelCommand.Execute(null);
+        Assert.True(project.Paste.IsZeroed);
+
+        foreach (var c in "NEW_KEY=" + _typed)
+        {
+            project.Paste.Type(c);
+        }
 
         project.BeginReplace(project.Variables.Single(row => row.Key == "STRIPE_KEY"));
         Enter(project.ReplacementValue, _pasted);
@@ -385,7 +396,7 @@ public sealed class ExistingSecretTests : IDisposable
         context.EnvSets.Reload();
 
         Assert.True(project.ReplacementValue.IsZeroed);
-        Assert.True(project.NewValue.IsZeroed);
+        Assert.True(project.Paste.IsZeroed);
     }
 
     /// <summary>

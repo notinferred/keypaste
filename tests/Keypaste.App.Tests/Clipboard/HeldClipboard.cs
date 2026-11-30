@@ -93,6 +93,15 @@ internal sealed class HeldClipboard : IAppClipboard
             : SecretInput.Accept(Content ?? string.Empty, destination);
     }
 
+    public async Task<PasteOutcome> TryPasteLinesIntoAsync(SecretBuffer destination)
+    {
+        await Held(_reads, HoldReads).ConfigureAwait(true);
+
+        return ReadFails
+            ? PasteOutcome.Unavailable
+            : SecretInput.AcceptLines(Content ?? string.Empty, destination);
+    }
+
     public async Task<bool> TryClearAsync()
     {
         await Held(_writes, HoldWrites).ConfigureAwait(true);

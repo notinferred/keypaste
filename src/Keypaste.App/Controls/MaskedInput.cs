@@ -49,6 +49,11 @@ internal sealed class MaskedInput : TemplatedControl
     internal static readonly StyledProperty<string> DisplayProperty =
         AvaloniaProperty.Register<MaskedInput, string>(nameof(Display), string.Empty);
 
+    /// <summary>What the field draws in place of its dots, when its sink says what may be shown, such as a variable's name before its masked value; empty draws dots.</summary>
+    /// <remarks>Drawn by <see cref="DrawnText"/>, which publishes nothing, and never a value.</remarks>
+    internal static readonly StyledProperty<string?> ShownProperty =
+        AvaloniaProperty.Register<MaskedInput, string?>(nameof(Shown));
+
     /// <summary>Where the characters go, when the field is bound to one.</summary>
     /// <remarks>
     /// Bound rather than subscribed, so a field inside a <c>DataTemplate</c> can have one; a field
@@ -100,6 +105,12 @@ internal sealed class MaskedInput : TemplatedControl
     {
         get => GetValue(PlaceholderTextProperty);
         set => SetValue(PlaceholderTextProperty, value);
+    }
+
+    internal string? Shown
+    {
+        get => GetValue(ShownProperty);
+        set => SetValue(ShownProperty, value);
     }
 
     internal ISecretSink? Sink
@@ -186,6 +197,13 @@ internal sealed class MaskedInput : TemplatedControl
             case Key.Enter:
                 Submitted?.Invoke(this, EventArgs.Empty);
                 e.Handled = Submitted is not null;
+
+                if (Sink is ISubmittingSink submitting)
+                {
+                    PasteCompleted = submitting.Submit();
+                    e.Handled = true;
+                }
+
                 break;
 
             default:

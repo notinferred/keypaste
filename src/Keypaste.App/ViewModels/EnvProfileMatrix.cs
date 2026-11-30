@@ -84,10 +84,10 @@ internal sealed record EnvKeyRow(string Key, IReadOnlyList<EnvProfileCell> Cells
 
     internal bool HasProblem => Problem.Length > 0;
 
-    /// <summary>The item holding most of the stage's variables, which the column's heading names in place of each row.</summary>
+    /// <summary>The item holding most of the stage's variables, which no row names.</summary>
     internal string? CommonSource { get; init; }
 
-    /// <summary>The item the value comes from, by title, where it is not the one the heading names, or how many items hold it.</summary>
+    /// <summary>The item the value comes from, by title, where it is not the one most of the stage's values are on, or how many items hold it.</summary>
     internal string From => (Selected.Sources, Selected.SourceTitles) switch
     {
         (_, []) => string.Empty,
@@ -95,6 +95,9 @@ internal sealed record EnvKeyRow(string Key, IReadOnlyList<EnvProfileCell> Cells
         (_, [var only]) => only,
         (_, var several) => Invariant($"{several.Count} items"),
     };
+
+    /// <summary>"From Stripe" under the name, where the value is not on the item most of the stage's values are on; empty otherwise.</summary>
+    internal string FromNote => From.Length > 0 ? UseText.FromItem(From) : string.Empty;
 
     /// <summary>The items by path, and the other stages one item serves, for the tooltip and the screen reader.</summary>
     internal string FromTip => Selected.FullSourceNote;
@@ -124,7 +127,7 @@ internal sealed record EnvProfileCell(
     /// <summary>The items holding the variable in this stage, as a prompt shows them.</summary>
     internal IReadOnlyList<string> Sources { get; init; } = [];
 
-    /// <summary>The same items by title, as the table's From item column names them.</summary>
+    /// <summary>The same items by title, as a row names one under its name.</summary>
     internal IReadOnlyList<string> SourceTitles { get; init; } = [];
 
     /// <summary>The other stages the one source item serves, which a change to its value reaches too.</summary>

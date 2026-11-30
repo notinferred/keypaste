@@ -3,46 +3,38 @@ using Avalonia.Platform;
 
 namespace Keypaste.App;
 
-/// <summary>The icon in the macOS menu bar or the Windows and Linux tray, with Open, Search…, Run again, Lock and Quit.</summary>
+/// <summary>The icon in the macOS menu bar or the Windows and Linux tray, with Open, Search…, Lock and Quit.</summary>
 internal sealed class AppTray : IDisposable
 {
     internal const string OpenHeader = "Open keypaste";
     internal const string SearchHeader = "Search…";
-    internal const string RunAgainHeader = "Run again";
     internal const string LockHeader = "Lock";
     internal const string QuitHeader = "Quit keypaste";
 
     private readonly Func<bool> _canLock;
-    private readonly Func<bool> _canRunAgain;
     private readonly NativeMenuItem _open;
     private readonly NativeMenuItem _search;
-    private readonly NativeMenuItem _runAgain;
     private readonly NativeMenuItem _lock;
     private readonly NativeMenuItem _quit;
     private TrayIcon? _icon;
 
-    internal AppTray(Action open, Action search, Action runAgain, Func<bool> canRunAgain, Action lockNow, Func<bool> canLock, Action quit)
+    internal AppTray(Action open, Action search, Action lockNow, Func<bool> canLock, Action quit)
     {
         ArgumentNullException.ThrowIfNull(open);
         ArgumentNullException.ThrowIfNull(search);
-        ArgumentNullException.ThrowIfNull(runAgain);
-        ArgumentNullException.ThrowIfNull(canRunAgain);
         ArgumentNullException.ThrowIfNull(lockNow);
         ArgumentNullException.ThrowIfNull(canLock);
         ArgumentNullException.ThrowIfNull(quit);
 
         _canLock = canLock;
-        _canRunAgain = canRunAgain;
         _open = new NativeMenuItem(OpenHeader) { Command = new RelayCommand(open) };
         _search = new NativeMenuItem(SearchHeader) { Command = new RelayCommand(search) };
-        _runAgain = new NativeMenuItem(RunAgainHeader) { Command = new RelayCommand(runAgain, canRunAgain) };
         _lock = new NativeMenuItem(LockHeader) { Command = new RelayCommand(lockNow, canLock) };
         _quit = new NativeMenuItem(QuitHeader) { Command = new RelayCommand(quit) };
 
         Menu = new NativeMenu();
         Menu.Add(_open);
         Menu.Add(_search);
-        Menu.Add(_runAgain);
         Menu.Add(_lock);
         Menu.Add(new NativeMenuItemSeparator());
         Menu.Add(_quit);
@@ -85,12 +77,8 @@ internal sealed class AppTray : IDisposable
         }
     }
 
-    /// <summary>Lock is offered only while a vault is open, and Run again only while the vault of the last command a Run started is.</summary>
-    internal void Refresh()
-    {
-        _lock.IsEnabled = _canLock();
-        _runAgain.IsEnabled = _canRunAgain();
-    }
+    /// <summary>Lock is offered only while a vault is open.</summary>
+    internal void Refresh() => _lock.IsEnabled = _canLock();
 
     public void Dispose()
     {

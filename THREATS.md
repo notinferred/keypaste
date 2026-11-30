@@ -26,7 +26,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 
 | Asset | Threats |
 |---|---|
-| Secret values: passwords, custom fields, project variables, one-time codes, attachments | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-35, T-38, T-56, T-64, T-65 |
+| Secret values: passwords, custom fields, project variables, one-time codes, attachments | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-35, T-38, T-56, T-64, T-65, T-66 |
 | The master password and the vault's other factors: key file, YubiKey, the copy quick unlock keeps | T-7, T-20, T-22, T-27, T-28, T-37, T-44 |
 | Item titles, sites and how items connect | T-1, T-4, T-24, T-55 |
 | The person's decision at a prompt | T-2, T-11, T-41, T-56 |
@@ -371,9 +371,19 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** Another process queries AT-SPI or Windows UI Automation for secrets typed into the desktop app.
 
-**Mitigation.** Every field that takes a secret is a `MaskedInput`, which exposes only a fixed name and the mask length. The app has no webview.
+**Mitigation.** Every field that takes a secret is a `MaskedInput`, which exposes only a fixed name and the mask length. Environments' paste row is one too: it draws what is typed only while it is a variable name, capital letters, digits and `_` starting with a letter, and dots for a value after `=` and for anything typed that no name holds; and a pasted `.env` goes from the clipboard into a buffer and is shown only by name. The app has no webview.
 
-**Limit.** Keystrokes and pastes arrive as strings that cannot be wiped, and keyloggers are outside this control (T-18).
+**Limit.** Keystrokes and pastes arrive as strings that cannot be wiped, and keyloggers are outside this control (T-18). A secret made only of capital letters, digits and `_`, typed into the paste row before any `=`, is drawn as if it were a name.
+
+**Status.** Unreleased.
+
+### T-66 — Copy as .env puts a whole stage on the clipboard
+
+**Threat.** Environments' Copy as .env puts every value of a stage on the clipboard at once, where another process, a clipboard manager, history or a remote session can read them all, and a process driving the window could press it.
+
+**Mitigation.** It is the person's own copy, through the clipboard that clears itself, on lock and on quit, with the secret markers (T-19). A protected stage, by name or by an item's tag, asks first in the window, with Cancel first. The stage is copied whole or not at all, as `env export --dotenv` writes it, so a copy missing a variable is never mistaken for the stage. Copy references and Copy run command hold no value.
+
+**Limit.** Everything T-19 says of one value holds for the whole stage at once. A same-user process driving the window through UI Automation, AT-SPI or macOS accessibility can press Copy as .env, and confirm a protected stage's question, then read the clipboard (assumption 1).
 
 **Status.** Unreleased.
 
@@ -508,9 +518,9 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** Anything running as the user that can start `keypaste run`, an agent with a shell included, asks for a project's whole env set while the app or `keypaste approve` holds the vault.
 
-**Mitigation.** A run from a terminal or an agent is released only after the person allows it, Allow once only (T-34); no agent setting releases it. A terminal's `keypaste run` asks the app or `keypaste approve` whenever one holds the vault unlocked, so it is recorded by that holder like an agent's, where opening the vault itself left no record; `--session` asks only the holder. The prompt shows the project, variables, items, command and directory, never a value. A Run or Open terminal pressed in keypaste's own window, or Run again in its Dock or menu bar or tray menu, is the person's answer, since no agent request and no command in a terminal can press a button in keypaste's window or menus: it starts with no prompt, on macOS under the app's own launch pass (T-42), and is recorded as `pressed`. A protected stage's Run and Open terminal are still asked on its card, and Run again is off after one. Every run is recorded before its set is released (T-6), and the values go only to the child's environment.
+**Mitigation.** A run from a terminal or an agent is released only after the person allows it, Allow once only (T-34); no agent setting releases it. A terminal's `keypaste run` asks the app or `keypaste approve` whenever one holds the vault unlocked, so it is recorded by that holder like an agent's, where opening the vault itself left no record; `--session` asks only the holder. The prompt shows the project, variables, items, command and directory, never a value. The desktop app starts no run of its own. Every run is recorded before its set is released (T-6), and the values go only to the child's environment.
 
-**Limit.** The command and directory are the runner's claim, so allow only a run you started. A Run pressed in the app starts the command `projects.json` held when its project opened, which any same-user process can change, and nothing shows it again before the press; Run again starts the command the last Run started. A same-user process driving the window through UI Automation, AT-SPI or macOS accessibility can press Run, as it could press the card's Start before. The child keeps its values after a lock. A `keypaste run` with nothing holding the vault unlocked, with its standard input piped, or with `--no-session`, opens the vault itself with the master password and is not audited; piped, it reads the password from that input, so the line is never left for the child.
+**Limit.** The command and directory are the runner's claim, so allow only a run you started. The child keeps its values after a lock. A `keypaste run` with nothing holding the vault unlocked, with its standard input piped, or with `--no-session`, opens the vault itself with the master password and is not audited; piped, it reads the password from that input, so the line is never left for the child.
 
 **Status.** Unreleased; `v0.3.0` has only the standalone `keypaste run`.
 
