@@ -31,7 +31,8 @@ internal sealed class RelayRig : IAsyncDisposable
         _relayOutput = new AnonymousPipeClientStream(PipeDirection.Out, _fromRelay.ClientSafePipeHandle);
 
         List<RelayVault> vaults = [.. new[] { "vault" }.Concat(others).Select(Vault)];
-        Options = new RelayOptions(BrowserIdentity.ChromeWebStore, vaults);
+        Vaults = vaults;
+        Options = new RelayOptions(BrowserIdentity.ChromeWebStore, () => vaults);
         Owner = new FakeOwner(vaults[0].PipeName);
 
         if (owner)
@@ -52,11 +53,14 @@ internal sealed class RelayRig : IAsyncDisposable
 
     internal RelayOptions Options { get; }
 
+    /// <summary>The vaults the relay finds, the first the one it asks first.</summary>
+    internal IReadOnlyList<RelayVault> Vaults { get; }
+
     /// <summary>The first vault, which the relay asks first.</summary>
-    internal string VaultPath => Options.Vaults[0].Path;
+    internal string VaultPath => Vaults[0].Path;
 
     /// <summary>Where the app open and locked on the first vault listens.</summary>
-    internal string LockedAppName => Options.Vaults[0].LockedAppName;
+    internal string LockedAppName => Vaults[0].LockedAppName;
 
     /// <summary>The first vault's owner.</summary>
     internal FakeOwner Owner { get; }

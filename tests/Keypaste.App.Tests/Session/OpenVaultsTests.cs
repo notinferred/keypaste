@@ -417,6 +417,27 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.Equal("test", Assert.IsType<EntriesViewModel>(shell.Content).ListSubtitle);
     }
 
+    /// <summary>
+    /// A closed vault is forgotten everywhere it was listed, so the unlock screen does not offer it again and agents, the CLI
+    /// and the browser are not left on it: the chosen vault becomes the most recent one still there.
+    /// </summary>
+    [Fact]
+    public void Closing_a_vault_forgets_it_in_the_recent_list_and_the_account_and_chooses_another_in_its_place()
+    {
+        UnlockBoth();
+        var recent = KeypasteHome.RecentPath(_fixture.Home);
+        Assert.True(Core.Recent.RecentVaults.Save(recent, [new(AcmePath, _clock.GetUtcNow()), new(_fixture.Path_, _clock.GetUtcNow().AddHours(-1))]));
+        Assert.Equal(ChooseOutcome.Chosen, ChosenVault.Choose(_fixture.Home, AcmePath, onlyIfNone: false));
+        using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
+
+        shell.CloseVault(shell.Account.Vaults.Single(vault => vault.Title == "acme"));
+
+        Assert.Equal([_fixture.Path_], Core.Recent.RecentVaults.Load(recent).Select(vault => vault.Path));
+        Assert.Equal([_fixture.Path_], LocalAccount.Vaults(_fixture.Home));
+        Assert.Equal(_fixture.Path_, ChosenVault.Read(_fixture.Home));
+        Assert.True(File.Exists(AcmePath));
+    }
+
     [Fact]
     public void The_account_lists_its_other_vaults_locked_after_an_unlock_and_a_pages_unlock_shows_that_vaults_form()
     {

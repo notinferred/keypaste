@@ -74,6 +74,64 @@ public sealed class LockScreenTests : IDisposable
         Assert.Same(row, model.SelectedRecent);
     }
 
+    /// <summary>A listed vault whose file is gone says so and offers Locate… and Remove from list, and removing it forgets it on every list.</summary>
+    [Fact]
+    public void A_missing_vault_is_shown_missing_and_removing_it_forgets_it_everywhere()
+    {
+        var gone = Path.Combine(_vault.Home, "gone.kdbx");
+        RememberWithGone(gone);
+        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var model = new UnlockViewModel(session, _vault.Home, new FakeVaultFilePicker(), () => { });
+
+        model.SelectedRecent = model.Recent.Single(row => row.Path == gone);
+
+        Assert.False(model.Recent.Single(row => row.Path == gone).Exists);
+        Assert.Null(model.SelectedPath);
+        Assert.True(model.HasLooseError);
+        Assert.Equal(gone, model.MissingPath);
+
+        model.ForgetMissingCommand.Execute(null);
+
+        Assert.False(model.HasMissing);
+        Assert.False(model.HasMessage);
+        Assert.Equal([_vault.Path_], model.Recent.Select(row => row.Path));
+        Assert.Equal([_vault.Path_], Core.Recent.RecentVaults.Load(Core.Audit.KeypasteHome.RecentPath(_vault.Home)).Select(vault => vault.Path));
+        Assert.Equal([_vault.Path_], Core.Settings.LocalAccount.Vaults(_vault.Home));
+        Assert.Equal(_vault.Path_, Core.Settings.ChosenVault.Read(_vault.Home));
+    }
+
+    /// <summary>Locate… on a missing vault lists the file the person found in its place, on every list, and selects it.</summary>
+    [Fact]
+    public async Task A_missing_vault_located_elsewhere_takes_its_place_and_is_selected()
+    {
+        var gone = Path.Combine(_vault.Home, "gone.kdbx");
+        RememberWithGone(gone);
+        var moved = Path.Combine(_vault.Home, "moved.kdbx");
+        KeePassInterop.WriteForeignUnchecked(moved, Encoding.UTF8.GetBytes("moved"), null, "Argon2id", "ChaCha20");
+        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var model = new UnlockViewModel(session, _vault.Home, new FakeVaultFilePicker { ExistingPath = moved }, () => { });
+        model.SelectedRecent = model.Recent.Single(row => row.Path == gone);
+
+        await model.LocateMissingAsync();
+
+        Assert.Equal(Path.GetFullPath(moved), model.SelectedPath);
+        Assert.False(model.HasMissing);
+        Assert.Equal([_vault.Path_, Path.GetFullPath(moved)], model.Recent.Select(row => row.Path));
+        Assert.Equal([_vault.Path_, Path.GetFullPath(moved)], Core.Settings.LocalAccount.Vaults(_vault.Home));
+        Assert.Equal(Path.GetFullPath(moved), Core.Settings.ChosenVault.Read(_vault.Home));
+    }
+
+    /// <summary>The vault this test opens, then one whose file is gone, which every list names and is the chosen vault.</summary>
+    private void RememberWithGone(string gone)
+    {
+        Core.Recent.RecentVaults.Save(
+            Core.Audit.KeypasteHome.RecentPath(_vault.Home),
+            [new(_vault.Path_, DateTimeOffset.UtcNow), new(gone, DateTimeOffset.UtcNow.AddHours(-1))]);
+        Assert.True(Core.Settings.LocalAccount.Hold(_vault.Home, _vault.Path_));
+        Assert.True(Core.Settings.LocalAccount.Hold(_vault.Home, gone));
+        Assert.Equal(Core.Settings.ChooseOutcome.Chosen, Core.Settings.ChosenVault.Choose(_vault.Home, gone, onlyIfNone: false));
+    }
+
     [Fact]
     public void An_in_place_file_arrives_with_its_keyfile()
     {

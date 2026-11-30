@@ -40,6 +40,7 @@ Nothing is written until every check passes.
 
 Drag a `.kdbx` onto the window, choose Open a vault…, or pick it from the recent list.
 
+- **A vault that moved.** A recent vault whose file is gone is listed as Missing. Choosing it offers Locate…, which lists the file you pick in its place, with its key file, and Remove from list, which forgets it as [closing a vault](#use-several-vaults) does.
 - **Key file.** Choose it with Key file… under Unlock.
 - **YubiKey.** Choose YubiKey… (slot 2 by default), programmed for HMAC-SHA1 challenge-response, and touch the key when asked. Every save asks again. The CLI reaches such a vault only through the app while the app holds it. No physical YubiKey has been tested.
 - **Windows Hello and Touch ID.** After an idle lock or a lock you made, Unlock with Windows Hello, or Unlock with Touch ID on a Mac, reopens the vault. Quitting, `keypaste lock`, a changed password or key file, and on a Mac an added or removed fingerprint need the master password. Bringing keypaste forward yourself, from the Dock, the menu bar or tray icon, the [search shortcut](#search-from-any-app), your browser's Unlock… or the notification that an agent asked for a locked vault, asks Windows Hello or Touch ID at once where they can reopen it, unless another vault is unlocked. If you cancel it, the button stays. An agent's request alone never asks.
@@ -51,7 +52,7 @@ One vault has one approver at a time: while `keypaste approve` holds it in a ter
 
 Add vault…, at the foot of the sidebar or in the File menu, opens or creates another vault. Each vault has its own connection and settings for agents.
 
-Search covers every unlocked vault. Settings, Agents and Security act on the vault you pick at their top, and so do Settings' Share links and Scoped tokens. An item's Share… shares from the item's own vault, and closes if that vault locks. A vault's heading menu locks or closes just that vault; Lock locks them all.
+Search covers every unlocked vault. Settings, Agents and Security act on the vault you pick at their top, and so do Settings' Share links and Scoped tokens. An item's Share… shares from the item's own vault, and closes if that vault locks. A vault's heading menu locks or closes just that vault; Lock locks them all. Closing a vault forgets it: the recent list no longer offers it, keypaste no longer lists it after an unlock, and if it was the vault chosen for agents and the terminal, the vault you opened most recently that is still there is chosen instead. Its file stays where it is.
 
 When an agent asks for a locked vault, keypaste shows one notice. You see another after a vault opens, or after every vault locks again once that notice is gone. With another vault unlocked, Open keypaste on the notice only brings the window forward; unlock the asked vault from its own unlock form.
 
@@ -106,7 +107,7 @@ New in the sidebar offers Login, API key, Environment, Card and Note, and More t
 - A template only presets fields; Add field… adds any field.
 - An API key is kept as a protected field named like a variable, such as `OPENAI_API_KEY`.
 - A card or identity is tagged so agent settings treat its protected fields as card or identity values.
-- Any item with a username, a password and a website fills in your browser.
+- Any item with a username, a password and a website fills in your browser. keypaste's list on a page names the matching logins of every vault unlocked in keypaste at that moment.
 - New login… in keypaste's list on a page opens a login in the site's vault, titled with the page's site, such as `github.com`, with the page's address as its website and the username that vault uses most, which typing replaces. The title and website come from the address your browser shows for the tab, never from the page. Save and Cancel hide keypaste again, as the browser's Unlock… does.
 
 The password generator, opened from a password field, makes random characters, 8 to 256 of them, or an EFF word-list passphrase.

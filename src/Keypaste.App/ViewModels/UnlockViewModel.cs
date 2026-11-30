@@ -108,6 +108,8 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
 
         ResumeCommand = new AsyncRelayCommand(ResumeAsync, () => !Busy && OffersQuickUnlock);
         BrowseCommand = new AsyncRelayCommand(BrowseAsync, () => !Busy && IsOpening);
+        LocateMissingCommand = new AsyncRelayCommand(LocateMissingAsync);
+        ForgetMissingCommand = new RelayCommand(ForgetMissing);
         StartCreateCommand = new AsyncRelayCommand(StartCreateAsync, () => !Busy && IsOpening);
         CancelCreateCommand = new AsyncRelayCommand(CancelCreateAsync, () => !Busy);
         StartRestoreCommand = new RelayCommand(StartRestore, () => !Busy && HasBackups && IsOpening);
@@ -438,6 +440,19 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
     /// <summary>What a screen reader hears of it.</summary>
     internal string? NewFileNotice => NewFileLocation is { } location ? $"keypaste hasn't opened this file before: {location}" : null;
 
+    /// <summary>The listed vault whose file is gone, while the screen says so and offers to locate or remove it; otherwise null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMissing))]
+    internal partial string? MissingPath { get; private set; }
+
+    internal bool HasMissing => MissingPath is not null;
+
+    /// <summary>Asks where the missing vault is now, and lists that file in its place everywhere it was listed.</summary>
+    internal AsyncRelayCommand LocateMissingCommand { get; }
+
+    /// <summary>Forgets the missing vault everywhere it was listed.</summary>
+    internal RelayCommand ForgetMissingCommand { get; }
+
     /// <summary>The row the recent list has selected, which drives <see cref="SelectedPath"/>.</summary>
     internal RecentVaultItem? SelectedRecent
     {
@@ -452,7 +467,10 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
             }
             else if (value is not null && !OfferForRestore(value.Path, "That file isn't there any more"))
             {
-                Fail("That file isn't there any more. Choose it from where it is now.");
+                // Nothing stays selected, so the screen shows what to do about the missing file rather than another vault's form.
+                SelectedPath = null;
+                Fail("That file isn't there any more. Locate it where it is now, or remove it from the list.");
+                MissingPath = value.Path;
             }
         }
     }
@@ -1001,14 +1019,13 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
         Reload();
     }
 
-    /// <summary>Forgets one vault and rewrites the list.</summary>
+    /// <summary>Forgets one vault everywhere it was listed, as <see cref="RememberedVaults.Forget"/> does, and lists what is left.</summary>
     internal void Forget(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
 
-        var recent = KeypasteHome.RecentPath(_home);
-        _remembered = RecentVaults.Forget(RecentVaults.Load(recent), path);
-        RecentVaults.Save(recent, _remembered);
+        RememberedVaults.Forget(_home, path);
+        _remembered = RecentVaults.Load(KeypasteHome.RecentPath(_home));
 
         if (_selectedPath is not null && string.Equals(_selectedPath, System.IO.Path.GetFullPath(path), PathIdentity.Comparison))
         {
@@ -1101,6 +1118,37 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
         if (await _picker.PickExistingAsync().ConfigureAwait(true) is { } path && Offer(path))
         {
             FileChosen?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>Asks where the missing vault is now; a vault picked there takes its place on every list and is selected.</summary>
+    internal async Task LocateMissingAsync()
+    {
+        if (_disposed || MissingPath is not { } missing || await _picker.PickExistingAsync().ConfigureAwait(true) is not { } path)
+        {
+            return;
+        }
+
+        // Moved before it is offered, so the selection reads the key file the missing entry was opened with.
+        if (KdbxHeader.IsVaultFile(path))
+        {
+            RememberedVaults.Relocate(_home, missing, path);
+            _remembered = RecentVaults.Load(KeypasteHome.RecentPath(_home));
+            Project();
+        }
+
+        if (Offer(path))
+        {
+            FileChosen?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private void ForgetMissing()
+    {
+        if (MissingPath is { } missing)
+        {
+            Forget(missing);
+            Message = string.Empty;
         }
     }
 
@@ -1501,6 +1549,8 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
 
     private void Say(string text, bool failed)
     {
+        // Whatever the screen says next, it no longer says the file is missing.
+        MissingPath = null;
         Failed = failed;
 
         if (SetProperty(ref _message, text, nameof(Message)))

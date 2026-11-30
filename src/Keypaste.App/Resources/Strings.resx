@@ -332,6 +332,8 @@
   <data name="Refresh" xml:space="preserve"><value>Refresh</value></data>
   <data name="Reload" xml:space="preserve"><value>Reload</value></data>
   <data name="Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="RemoveFromList" xml:space="preserve"><value>Remove from list</value></data>
+  <data name="LocateEllipsis" xml:space="preserve"><value>Locate…</value></data>
   <data name="RemoveThePairingValue" xml:space="preserve"><value>Remove the pairing {0}</value></data>
   <data name="RemoveThisKeyFromItsItem" xml:space="preserve"><value>Remove this key from its item</value></data>
   <data name="RemoveValue" xml:space="preserve"><value>Remove {0}</value></data>

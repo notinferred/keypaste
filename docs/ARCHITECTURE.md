@@ -92,7 +92,7 @@ It refuses to start without its audit log. It then holds the unlocked vault and 
 ### The browser relay
 
 - `Relay.cs` speaks the extension's protocol; `NativeMessages.cs` frames messages and `NonceLedger.cs` keeps nonces. It sends the owner only typed requests over `Core/Ipc/BrowserLink.cs` and writes no audit line.
-- `RelayOptions.cs` picks the owners it may reach from `app.toml`'s local account.
+- `RelayOptions.cs` finds the owners it may reach again at each attach, as a browser keeps one relay running: the vaults whose claims the app or `keypaste approve` holds, then the chosen vault and `app.toml`'s local account.
 - The NaCl box is `Sodium.cs` alone, over libsodium, which [build-libsodium.sh](../scripts/build-libsodium.sh) builds from its signed release. `KnownAnswers.cs` holds the vectors `keypaste --selftest` checks.
 - On the owner's side, `Core/Ownership/SessionBrowsers.cs` handles pairing, list, release and show. `Core/Browser/BrowserPairings.cs` keeps pairings in `browsers.json`, sealed under each unlocked vault's key.
 

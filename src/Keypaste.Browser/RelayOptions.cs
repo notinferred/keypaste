@@ -14,22 +14,23 @@ namespace Keypaste.Browser;
 /// <param name="LockedAppName">Where the app listens while it is open and locked on the vault.</param>
 internal sealed record RelayVault(string Path, string PipeName, string LockedAppName);
 
-/// <summary>Who started the relay, and the vaults whose owners it may reach, as <c>keypaste mcp</c> with no arguments finds the first.</summary>
+/// <summary>Who started the relay, and how it finds the vaults whose owners it may reach.</summary>
 /// <param name="Identity">The KeePassXC-Browser build the browser named.</param>
 /// <param name="Vaults">
-/// The vault <c>keypaste mcp</c> with no arguments would ask first, then each other vault of the local account; none when no vault is
-/// chosen or held, which answers every request as locked.
+/// The vaults to try, found again each time the relay attaches, because a browser keeps one relay running while the app opens,
+/// closes and swaps vaults; none when no vault is held, chosen or in the account, which answers every request as locked.
 /// </param>
 /// <remarks>
 /// One owner answers for every vault unlocked in its process, so the relay needs one that is unlocked, whichever: the app's
 /// list spans its unlocked vaults and names its locked ones, and releases each login from its own vault. Trying each vault's pipe
 /// in turn is what keeps one locked vault from making the extension say keypaste is locked.
 /// </remarks>
-internal sealed record RelayOptions(BrowserIdentity Identity, IReadOnlyList<RelayVault> Vaults)
+internal sealed record RelayOptions(BrowserIdentity Identity, Func<IReadOnlyList<RelayVault>> Vaults)
 {
     /// <summary>
-    /// Finds the vault from <c>KEYPASTE_VAULT</c>, then the vault chosen in <c>app.toml</c>, then the local account's others, and their
-    /// pipes; a browser passes no flags. A set <c>KEYPASTE_APPROVER</c> names one owner's pipe, so it is the first vault's alone.
+    /// Finds, at each attach, the vaults the app or <c>keypaste approve</c> holds unlocked now, then the vault from
+    /// <c>KEYPASTE_VAULT</c> or chosen in <c>app.toml</c>, then the local account's others, and their pipes; a browser passes
+    /// no flags. A set <c>KEYPASTE_APPROVER</c> names one owner's pipe, so it is the chosen vault's alone.
     /// </summary>
     /// <param name="identity">The build the browser named.</param>
     /// <param name="environment">Reads an environment variable.</param>
@@ -47,32 +48,12 @@ internal sealed record RelayOptions(BrowserIdentity Identity, IReadOnlyList<Rela
 
         var home = environment(KeypasteHome.EnvironmentVariable);
         var approver = environment(ApproverEndpoint.EnvironmentVariable);
-
-        // No vault is not fatal, as it is not for the bridge: each request is answered as locked, which the extension shows.
-        List<string> paths = [];
-
-        if (VaultLocation.TryResolve(null, environment(VaultLocation.EnvironmentVariable), ChosenVault.Read(home), out var first, out _))
-        {
-            paths.Add(first);
-        }
-
-        if (approver is not { Length: > 0 })
-        {
-            paths.AddRange(LocalAccount.Vaults(home).Where(held => !paths.Any(path => ChosenVault.Same(path, held))));
-        }
-
-        List<RelayVault> vaults = [];
+        var named = environment(VaultLocation.EnvironmentVariable);
 
         try
         {
-            // Checked with no vault to reach through it too, so a malformed name never waits for one.
+            // Checked before any vault is found, so a malformed name never waits for one.
             _ = ApproverEndpoint.Resolve(null, approver, null);
-
-            foreach (var path in paths)
-            {
-                var vault = VaultIdentity.Of(KeypasteHome.Resolve(home), path);
-                vaults.Add(new RelayVault(path, ApproverEndpoint.Resolve(null, approver, vault)!, LockedAppEndpoint.NameFor(vault)));
-            }
         }
         catch (ArgumentException ex)
         {
@@ -80,7 +61,61 @@ internal sealed record RelayOptions(BrowserIdentity Identity, IReadOnlyList<Rela
             return false;
         }
 
-        options = new RelayOptions(identity, vaults);
+        options = new RelayOptions(identity, () => Find(home, approver, named));
         return true;
+    }
+
+    private static List<RelayVault> Find(string? home, string? approver, string? named)
+    {
+        var resolvedHome = KeypasteHome.Resolve(home);
+        List<string> paths = [];
+
+        void Add(string path)
+        {
+            if (!paths.Any(listed => ChosenVault.Same(listed, path)))
+            {
+                paths.Add(path);
+            }
+        }
+
+        var anyOwner = approver is not { Length: > 0 };
+
+        if (anyOwner)
+        {
+            foreach (var holder in VaultClaim.Holders(resolvedHome).Where(holder => holder.Kind is OwnerKind.DesktopApp or OwnerKind.TerminalAgent))
+            {
+                Add(holder.VaultPath);
+            }
+        }
+
+        // No vault is not fatal, as it is not for the bridge: each request is answered as locked, which the extension shows.
+        if (VaultLocation.TryResolve(null, named, ChosenVault.Read(home), out var chosen, out _))
+        {
+            Add(chosen);
+        }
+
+        if (anyOwner)
+        {
+            foreach (var held in LocalAccount.Vaults(home))
+            {
+                Add(held);
+            }
+        }
+
+        return [.. paths.Select(path => Vault(resolvedHome, approver, path)).OfType<RelayVault>()];
+    }
+
+    /// <summary>The vault with its pipes, or null for a path no vault can be named by, which is skipped rather than ending the relay.</summary>
+    private static RelayVault? Vault(string home, string? approver, string path)
+    {
+        try
+        {
+            var vault = VaultIdentity.Of(home, path);
+            return new RelayVault(path, ApproverEndpoint.Resolve(null, approver, vault)!, LockedAppEndpoint.NameFor(vault));
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
     }
 }

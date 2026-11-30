@@ -512,9 +512,11 @@ internal sealed class Relay : IAsyncDisposable
             await OwnerEndedAsync(stop).ConfigureAwait(false);
         }
 
+        var vaults = _options.Vaults();
+
         // The owner the link reached last is asked first, then each other vault's, so one locked vault leaves the relay
         // on another that is unlocked.
-        foreach (var vault in _options.Vaults.OrderBy(vault => vault == _reached ? 0 : 1))
+        foreach (var vault in vaults.OrderBy(vault => vault == _reached ? 0 : 1))
         {
             if (await AttachThroughAsync(vault, connectTimeout, stop).ConfigureAwait(false) is { } session)
             {
@@ -526,7 +528,7 @@ internal sealed class Relay : IAsyncDisposable
 
         if (knock)
         {
-            foreach (var vault in _options.Vaults)
+            foreach (var vault in vaults)
             {
                 if (await LockedAppEndpoint.TellAsync(vault.LockedAppName, stop).ConfigureAwait(false))
                 {

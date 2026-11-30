@@ -120,6 +120,38 @@ public sealed class VaultClaimTests : IDisposable
         next.Dispose();
     }
 
+    /// <summary>
+    /// The holders a home's claims name are the vaults held now: a released claim leaves its empty <c>.lock</c> behind, which
+    /// names nobody and keeps no later claim out.
+    /// </summary>
+    [Fact]
+    public void Holders_names_each_vault_held_now_and_none_a_released_claim_left_its_lock_for()
+    {
+        Assert.Empty(VaultClaim.Holders(_home));
+
+        Assert.True(VaultClaim.TryAcquire(_home, Vault("a.kdbx"), OwnerKind.DesktopApp, out var a, out _));
+        Assert.True(VaultClaim.TryAcquire(_home, Vault("b.kdbx"), OwnerKind.TerminalAgent, out var b, out _));
+
+        using (a)
+        {
+            using (b)
+            {
+                Assert.Equal(
+                    new[] { a.Owner, b.Owner }.OrderBy(owner => VaultIdentityKey(owner.VaultPath), StringComparer.Ordinal),
+                    VaultClaim.Holders(_home));
+            }
+
+            Assert.Equal([a.Owner], VaultClaim.Holders(_home));
+        }
+
+        Assert.Empty(VaultClaim.Holders(_home));
+        Assert.Equal(2, Directory.GetFiles(Path.Combine(_home, VaultClaim.DirectoryName), "*.lock").Length);
+        Assert.True(VaultClaim.TryAcquire(_home, Vault("b.kdbx"), OwnerKind.DesktopApp, out var again, out _));
+        again.Dispose();
+    }
+
+    private string VaultIdentityKey(string path) => VaultIdentity.Of(_home, path).Key;
+
     [Fact]
     public void AClaimNeedsNoVaultYet_SoCreatingOneIsCoveredToo()
     {

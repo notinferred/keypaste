@@ -388,6 +388,7 @@ public static class Strings
     public static string LinkTheKeypasteCommandEllipsis => Manager.GetString("LinkTheKeypasteCommandEllipsis", CultureInfo.CurrentUICulture)!;
     public static string LinksCantBeShownAgain => Manager.GetString("LinksCantBeShownAgain", CultureInfo.CurrentUICulture)!;
     public static string LinksYouMadeFromAnItemsMenuXfaa446 => Manager.GetString("LinksYouMadeFromAnItemsMenuXfaa446", CultureInfo.CurrentUICulture)!;
+    public static string LocateEllipsis => Manager.GetString("LocateEllipsis", CultureInfo.CurrentUICulture)!;
     public static string LockAfter => Manager.GetString("LockAfter", CultureInfo.CurrentUICulture)!;
     public static string LockAndOpen => Manager.GetString("LockAndOpen", CultureInfo.CurrentUICulture)!;
     public static string LockLabel => Manager.GetString("LockLabel", CultureInfo.CurrentUICulture)!;
@@ -553,6 +554,7 @@ public static class Strings
     public static string RemoveConnectionString => Manager.GetString("RemoveConnectionString", CultureInfo.CurrentUICulture)!;
     public static string RemoveField => Manager.GetString("RemoveField", CultureInfo.CurrentUICulture)!;
     public static string RemoveFromFavorites => Manager.GetString("RemoveFromFavorites", CultureInfo.CurrentUICulture)!;
+    public static string RemoveFromList => Manager.GetString("RemoveFromList", CultureInfo.CurrentUICulture)!;
     public static string RemoveKey => Manager.GetString("RemoveKey", CultureInfo.CurrentUICulture)!;
     public static string RemovePairing => Manager.GetString("RemovePairing", CultureInfo.CurrentUICulture)!;
     public static string RemoveTag => Manager.GetString("RemoveTag", CultureInfo.CurrentUICulture)!;

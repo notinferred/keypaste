@@ -168,6 +168,29 @@ public sealed class VaultClaim : IDisposable
         return Holder(Path.Combine(home, DirectoryName, VaultIdentity.Of(home, vaultPath).Key + ".owner"));
     }
 
+    /// <summary>Every holder the claims in <paramref name="home"/> name, as each named itself, for display and for finding an owner to ask.</summary>
+    /// <param name="home">keypaste's home directory.</param>
+    /// <returns>The holders, by their claim's file name; none when the folder cannot be read.</returns>
+    /// <remarks>As with <see cref="HolderOf"/>, a holder can have died since, so only the process that answers decides anything.</remarks>
+    public static IReadOnlyList<VaultOwner> Holders(string home)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(home);
+
+        string[] files;
+
+        try
+        {
+            files = Directory.GetFiles(Path.Combine(home, DirectoryName), "*.owner");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+
+        Array.Sort(files, StringComparer.Ordinal);
+        return [.. files.Select(Holder).OfType<VaultOwner>().Where(owner => owner.VaultPath.Length > 0)];
+    }
+
     /// <summary>Releases the vault for another process.</summary>
     public void Dispose()
     {

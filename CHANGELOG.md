@@ -46,6 +46,10 @@ An item list or an agent's request reading the vault no longer fails, or closes 
 
 On a Mac, Open at login stays off and Settings offers no Link when keypaste runs from the disk image or from the temporary copy macOS makes of a downloaded app: Settings says to move keypaste to Applications first, so neither the login item nor `/usr/local/bin/keypaste` points at an app that is gone once you eject or quit it.
 
+Your browser's list of logins on a page now comes from the vaults unlocked in keypaste at that moment. It kept to the vaults chosen or listed in keypaste when the browser started, so a vault you opened after that could read as locked until the browser restarted.
+
+Close vault now forgets the vault everywhere keypaste listed it: the unlock screen's recent vaults, the vaults listed after an unlock, and the vault chosen for agents and the terminal, which passes to the vault you opened most recently that is still there. A recent vault whose file is gone offers Locate…, which lists the file where it is now in its place, and Remove from list.
+
 When keypaste is locked, the browser extension's toolbar popup shows Locked with its unlock button instead of Can't reach keypaste, and it finds an unlocked vault when another of your vaults is locked.
 
 `keypaste get` and `keypaste share` leave the clipboard alone when it clears if you copied something else in the meantime. `keypaste get` closes the vault and forgets the master password before it waits to clear the clipboard, and its `--timeout` refuses more than 4294967 seconds, about 49 days, instead of crashing and leaving the secret on the clipboard. `keypaste share --ttl` with a very large number says which spans it takes instead of crashing. `keypaste` on its own says the vault was chosen in the app or with `keypaste use`, and `keypaste approve --help` says each agent's settings are kept on this computer, sealed with the vault's key, not in the vault.

@@ -317,7 +317,7 @@ public sealed class RelayTests
         Assert.Equal("Acme", (string?)Assert.Single(list.Message!["entries"]!.AsArray())!["vault"]);
         Assert.Equal("vault", (string?)list.Message["lockedVaults"]![0]);
         Assert.Equal(
-            new BrowserListRequest(_pairing, key, "https://github.com/login") { Vault = rig.Options.Vaults[1].Path, Session = "session-acme" },
+            new BrowserListRequest(_pairing, key, "https://github.com/login") { Vault = rig.Vaults[1].Path, Session = "session-acme" },
             Assert.IsType<BrowserListRequest>(acme.Asked[^1]));
         Assert.Empty(rig.Owner.Asked);
     }
@@ -387,7 +387,7 @@ public sealed class RelayTests
         Assert.Equal(hash, (string?)told.Message!["hash"]);
         Assert.True(waited < _extensionStatusTimer, $"get-databasehash waited {(int)waited.TotalMilliseconds} ms on the owners' pipes, past the extension's timer");
         Assert.Equal(
-            new AttachRequest(rig.Options.Vaults[2].Path) { Browser = BrowserIdentity.ChromeWebStore.Caller },
+            new AttachRequest(rig.Vaults[2].Path) { Browser = BrowserIdentity.ChromeWebStore.Caller },
             Assert.IsType<AttachRequest>(Assert.Single(rig.Others["Acme"].Heard)));
     }
 

@@ -332,7 +332,7 @@ internal sealed partial class ShellViewModel
         ShowVault(section);
     }
 
-    /// <summary>A vault's menu: closes it and takes it out of the local account; its file stays where it is.</summary>
+    /// <summary>A vault's menu: closes it and forgets it in the recent list, the local account and the chosen vault; its file stays where it is.</summary>
     internal void CloseVault(VaultSection vault)
     {
         ArgumentNullException.ThrowIfNull(vault);

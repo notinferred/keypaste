@@ -199,16 +199,16 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
         }
     }
 
-    /// <summary>Closes a vault and takes it out of the local account; its file stays where it is.</summary>
+    /// <summary>Closes a vault and forgets it everywhere it was listed, as <see cref="RememberedVaults.Forget"/> does; its file stays where it is.</summary>
     /// <param name="vault">An open vault.</param>
-    /// <returns>Whether the account no longer holds it.</returns>
+    /// <returns>Whether no list names it any more.</returns>
     internal bool Remove(OpenVault vault)
     {
         ArgumentNullException.ThrowIfNull(vault);
 
         var path = PathOf(vault.Session);
         Close(vault);
-        return path is null || LocalAccount.Release(vault.Session.Home, path);
+        return path is null || RememberedVaults.Forget(vault.Session.Home, path);
     }
 
     private OpenVault Place(AppVaultSession session)

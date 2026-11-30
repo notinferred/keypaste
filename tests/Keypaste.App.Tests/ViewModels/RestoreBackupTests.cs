@@ -276,7 +276,7 @@ public sealed class RestoreBackupTests : IDisposable
         unlock.SelectedRecent = Assert.Single(unlock.Recent);
 
         Assert.Null(unlock.SelectedPath);
-        Assert.Equal("That file isn't there any more. Choose it from where it is now.", unlock.Message);
+        Assert.Equal("That file isn't there any more. Locate it where it is now, or remove it from the list.", unlock.Message);
         Assert.False(unlock.StartRestoreCommand.CanExecute(null));
     }
 
