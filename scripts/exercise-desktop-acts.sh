@@ -21,7 +21,7 @@
 #   edit-rerun     the value replaced in the item's Edit, and the next Run's child receives the new one project-run
 #   connect        Agents' Connect registers Claude Code pinned to this vault; that command answers   first-run
 #   approve-deny   Allow off without focus, a click only focusing it, its request allowed once, one denied connect, field
-#   restore        a revision, an item from Trash and a backup restored                               field
+#   restore        a revision, an item from Trash and a backup restored                               edit-rerun
 #   change-access  the master password changed in Settings: the old one refused, the new one unlocks  first-run
 #   lock-refused   Lock, and a request after it refused as the locked app's no-approver      connect
 #   timing         first-run's unlock and field's save, timed                                         first-run
@@ -76,8 +76,10 @@ usage() {
 needs() {
   case "$1" in
     field | notes-flag | connect | change-access | timing) echo first-run ;;
-    project-run | restore) echo field ;;
+    project-run) echo field ;;
     edit-rerun) echo project-run ;;
+    # The revision it restores is the one edit-rerun's save made, which holds the value edit-rerun replaced.
+    restore) echo edit-rerun ;;
     approve-deny) echo connect field ;;
     lock-refused) echo connect ;;
   esac
@@ -1067,10 +1069,13 @@ act_notes_flag() {
 act_project_run() {
   attempt items go RailEntries || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
-  attempt tag-open drive toggle id:AddTagToggle || return 1
-  attempt tag drive set-named id:NewTag "env:$PROJECT" || return 1
-  attempt add-tag drive invoke id:AddTag || return 1
-  saved tagged_ms confirm-tag drive invoke id:ConfirmTagChange || return 1
+  # A tag is added in Edit; its first Save only says which project the tag puts the item in, and Save again writes it.
+  attempt edit drive invoke id:EditItem || return 1
+  attempt tag drive set-named id:EditTag "env:$PROJECT" || return 1
+  attempt add-tag drive invoke id:EditAddTag || return 1
+  attempt save-asks drive invoke id:SaveEdit || return 1
+  attempt project-line drive find-prefix "env:$PROJECT puts " || return 1
+  saved tagged_ms confirm-tag drive invoke id:SaveEdit || return 1
   attempt project open_project || return 1
   attempt key-row drive find "$FIELD" || return 1
   attempt project-menu drive invoke id:ProjectMore || return 1
@@ -1525,6 +1530,7 @@ selftest() {
   expect child-unset project-run contradiction 'without ACTS_FIELD'
   expect child-unset edit-rerun unreached
   expect rerun-old edit-rerun contradiction 'old value'
+  expect rerun-old restore unreached 'edit-rerun did not pass'
   expect vault-path connect contradiction "not this vault's"
   expect vault-path approve-deny unreached 'connect did not pass'
   expect vault-path lock-refused unreached 'connect did not pass'
