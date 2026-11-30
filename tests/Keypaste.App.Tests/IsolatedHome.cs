@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Keypaste.Core.Audit;
+using Xunit;
 
 namespace Keypaste.App.Tests;
 
@@ -21,3 +22,7 @@ internal static class IsolatedHome
     /// <summary>A module initializer takes no arguments, so the assembly compiling this file names its home.</summary>
     private static string Prefix(Assembly suite) => $"{suite.GetName().Name!.Replace('.', '-').ToLowerInvariant()}-home-";
 }
+
+// An app a test launches signs in, and opens shares as, this one home's account, so tests that rely on it take turns.
+[CollectionDefinition(nameof(ProcessHomeAccount))]
+public sealed class ProcessHomeAccount;

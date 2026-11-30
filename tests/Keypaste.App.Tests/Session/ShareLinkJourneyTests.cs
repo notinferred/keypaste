@@ -11,6 +11,7 @@ using Keypaste.App.Tests.Rendering;
 using Keypaste.App.ViewModels;
 using Keypaste.App.Views;
 using Keypaste.Core;
+using Keypaste.Core.Audit;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Sharing;
 using Keypaste.Core.Tests;
@@ -26,6 +27,7 @@ namespace Keypaste.App.Tests.Session;
 /// undone; closing, a lock or a quit asks first while the link will not open again; one made elsewhere asks first; and one
 /// handed while every vault is locked waits for the unlock.
 /// </summary>
+[Collection(nameof(ProcessHomeAccount))]
 public sealed class ShareLinkJourneyTests : IDisposable
 {
     private static readonly EntryName _example = new(string.Empty, "example");
@@ -68,6 +70,9 @@ public sealed class ShareLinkJourneyTests : IDisposable
         _server.Shares[id] = new FakeShareServer.Share(sealedShare.Envelope, views, _server.Now.AddDays(1), new string('0', 64), sender);
         return ShareLink.Format(ShareEndpoint.Default, id, sealedShare.Key);
     }
+
+    /// <summary>Signs in, as the fixture's home is, the process's home (<see cref="IsolatedHome"/>), which an app this test launches reads.</summary>
+    private static void SignInTheAppsHome() => TestAccount.SignIn(KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable)));
 
     private static HandedLink Handed(string link)
     {
@@ -663,6 +668,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
     public Task A_link_handed_while_locked_waits_for_the_unlock_then_opens() => HeadlessSession.On(async () =>
     {
         _session.Dispose();
+        SignInTheAppsHome();
         var link = Plant(_sam);
         using var lifetime = new ClassicDesktopStyleApplicationLifetime();
         ClosingTheMainWindowTests.Attach(lifetime);
@@ -698,6 +704,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
     public Task The_menus_Lock_and_Quit_ask_first_and_a_lock_that_cannot_ask_says_the_share_is_gone() => HeadlessSession.On(async () =>
     {
         _session.Dispose();
+        SignInTheAppsHome();
         var link = Plant(_sam);
         using var lifetime = new ClassicDesktopStyleApplicationLifetime();
         ClosingTheMainWindowTests.Attach(lifetime);

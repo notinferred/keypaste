@@ -41,6 +41,7 @@ namespace Keypaste.App.Tests.Session;
 /// journey asserts only on records carrying its own client name.
 /// </para>
 /// </remarks>
+[Collection(nameof(ProcessHomeAccount))]
 public sealed class FourPlacesJourneyTests
 {
     private const string _client = "four-places-journey";
