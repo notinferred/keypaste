@@ -610,8 +610,8 @@
                              Return saves, Escape cancels. A paste into the Name that holds NAME=value lines is previewed instead. -->
                         <Border Name="AddRow" Classes="add-row" ctl:FormKeys.Confirm="{Binding Paste.SaveNewCommand}" ctl:FormKeys.Cancel="{Binding Paste.CancelNewCommand}">
                           <Grid Margin="14,8" ColumnDefinitions="2*,3*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12">
-                            <TextBlock Classes="label" Text="{x:Static res:Strings.Name}" />
-                            <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.Value}" />
+                            <TextBlock Classes="label" Text="{x:Static res:Strings.Name}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.Value}" TextTrimming="CharacterEllipsis" />
                             <TextBox x:Name="NewVariableName" Grid.Row="1" Classes="bare mono" MinWidth="48" HorizontalAlignment="Stretch"
                                      Text="{Binding Paste.NewName}" PlaceholderText="API_KEY"
                                      ctl:EnvNameInput.Paste="{Binding Paste.PasteIntoNameCommand}"

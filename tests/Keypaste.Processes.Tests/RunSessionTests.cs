@@ -90,7 +90,7 @@ public sealed class RunSessionTests
 
         using (var run = Run(workspace, "ci", "agent-yes"))
         {
-            approve.WaitForError("is asking for a project's variables");
+            approve.WaitForError("is asking for an environment's variables");
             approve.WaitForError("variables    DB_URL DEPLOY_KEY");
             approve.WaitForError("^  command      .*agent-yes");
             approve.Send("o");
@@ -99,7 +99,7 @@ public sealed class RunSessionTests
 
         using (var run = Run(workspace, "ci", "agent-no"))
         {
-            approve.WaitForError("is asking for a project's variables", 2);
+            approve.WaitForError("is asking for an environment's variables", 2);
             approve.Send("n");
             AssertRefused(run, "said no");
         }
