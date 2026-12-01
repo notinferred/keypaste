@@ -134,7 +134,7 @@ public sealed class EnvTagVerbTests : IDisposable
         _harness.AssertExit(CliApp.ExitSuccess, Run("env", "ls"));
 
         Assert.Equal("billing\n  dev\n    services/Stripe\n  prod  protected\n    services/Database\n", Out);
-        Assert.Contains("'services/Odd' has the tag 'env:billing:Prod', which puts it in no project", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("'services/Odd' has the tag 'env:billing:Prod', which puts it in no environment", _harness.Err, StringComparison.Ordinal);
         Assert.Contains("still asked about live", _harness.Err, StringComparison.Ordinal);
     }
 

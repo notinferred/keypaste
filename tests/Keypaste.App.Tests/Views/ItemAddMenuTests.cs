@@ -41,6 +41,15 @@ public sealed class ItemAddMenuTests
             var (menu, _) = shell.OpenMenu("SidebarNew");
             Menus.Choose(menu, menu.Items.OfType<MenuItem>().Single(entry => Equals(entry.CommandParameter, kind.Template)));
 
+            // An environment is a project's stage: Environment… names a new project, not an item no project holds.
+            if (kind.Template == ItemTemplate.Environment)
+            {
+                Assert.True(Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).IsAdding);
+                Assert.False(menu.IsOpen);
+                items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+                continue;
+            }
+
             Assert.True(items.IsAdding);
             Assert.Equal(kind.Template, items.NewItem!.Template);
             Assert.True(shell.Named<Border>("NewItemDialog").IsEffectivelyVisible);
@@ -80,6 +89,14 @@ public sealed class ItemAddMenuTests
         {
             command.Run();
             RenderedShell.Drain();
+
+            if (kind.Template == ItemTemplate.Environment)
+            {
+                Assert.True(Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).IsAdding);
+                items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+                continue;
+            }
+
             Assert.Equal(kind.Template, items.NewItem!.Template);
             items.CancelAddCommand.Execute(null);
         }

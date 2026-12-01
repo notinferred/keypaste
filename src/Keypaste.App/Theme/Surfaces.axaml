@@ -48,6 +48,19 @@
     <Setter Property="Padding" Value="16,8" />
   </Style>
 
+  <!-- The clipboard's toast, Copied, fades in over 180 ms each time it appears and moves nothing: a dissolve is what Reduce Motion asks for in place of motion, so it holds there too. -->
+  <Style Selector="Border.toast#ClipboardToast">
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.18" Easing="CubicEaseOut" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Border.toast#ClipboardToast[IsVisible=True]">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
   <Style Selector="Border.backdrop">
     <Setter Property="Background" Value="{DynamicResource KpBackdrop}" />
   </Style>

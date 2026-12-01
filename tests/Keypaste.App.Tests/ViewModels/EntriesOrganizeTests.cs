@@ -160,7 +160,7 @@ public sealed class EntriesOrganizeTests : IDisposable
             Assert.Null(entries.Error);
             Assert.Equal(new EntryName("env/billing", "STRIPE_KEY (copy)"), entries.Selected?.Name);
             Assert.Equal(
-                "Duplicated STRIPE_KEY as STRIPE_KEY (copy). The copy leaves out the project tag env:billing, because a project takes one item for each variable. Tag the copy to put it in another environment.",
+                "Duplicated STRIPE_KEY as STRIPE_KEY (copy). The copy leaves out the environment tag env:billing, because an environment takes one item for each variable. Tag the copy to put it in another environment.",
                 entries.Notice);
 
             Select(entries, "servers", "production");

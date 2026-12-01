@@ -16,7 +16,7 @@ namespace Keypaste.Cli;
 /// </summary>
 /// <remarks>
 /// Every field is a seam so the whole CLI runs in-process in tests: no real console, no real
-/// clipboard, no real environment variables, and no test that waits twenty seconds.
+/// clipboard, no real environment variables, and no test that waits out the clipboard clear.
 /// </remarks>
 internal sealed class CliContext
 {

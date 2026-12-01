@@ -128,7 +128,7 @@ public sealed record SettingsReading(string Name, string Path, HealthFinding? Fi
     private static HealthFinding? ProjectsJson(string name, string path) =>
         ProjectMappings.TryLoad(path, out _)
             ? null
-            : Unparsed(name, "could not be read", path, "fix or delete it; deleting forgets which folder each project runs in");
+            : Unparsed(name, "could not be read", path, "fix or delete it; deleting forgets which folder each environment runs in");
 
     private static HealthFinding? RecommendationsJson(string name, string path) =>
         RecommendationDismissals.TryLoad(path, out _)

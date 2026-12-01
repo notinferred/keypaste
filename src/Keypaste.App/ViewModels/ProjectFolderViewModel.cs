@@ -67,6 +67,9 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         ChooseFolderCommand = new AsyncRelayCommand(ChooseFolderAsync, () => _picker is not null);
         BeginMoveCommand = new RelayCommand(BeginMove, () => OffersMove && !IsReviewingMove);
         ConfirmMoveCommand = new RelayCommand(ConfirmMove, () => IsReviewingMove && _adoption is { Refusal: null });
+        ImportKeepCommand = new RelayCommand(ImportKeep, () => IsReviewingMove && _adoption is { ImportRefusal: null });
+        ChooseFileCommand = new AsyncRelayCommand(ChooseFileAsync, () => _picker is not null);
+        ChooseFolderOfFileCommand = new AsyncRelayCommand(ChooseFolderOfFileAsync, () => _picker is not null);
         CancelMoveCommand = new RelayCommand(CancelMove, () => IsReviewingMove);
 
         if (ProjectMappings.TryLoad(MappingsPath, out var mappings)
@@ -94,10 +97,12 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     [ObservableProperty]
     internal partial IReadOnlyList<string> Stages { get; private set; } = [EnvProfileNames.Default];
 
+    partial void OnStagesChanged(IReadOnlyList<string> value) => OnPropertyChanged(nameof(ReviewStages));
+
     /// <summary>What leaving would lose: a folder or stage the form changed, or null.</summary>
     internal string? UnsavedDraft =>
         IsSettingUp && (Directory.Trim() != (Mapping?.Directory ?? string.Empty) || Stage != (Mapping?.Stage ?? EnvProfileNames.Default))
-            ? "this project's folder"
+            ? "this environment's folder"
             : null;
 
     /// <summary>The saved mapping, or null until a folder is chosen.</summary>
@@ -134,7 +139,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(BeginMoveCommand))]
     internal partial FolderEnvScan? Scan { get; private set; }
 
-    /// <summary>Whether the banner offers Move into keypaste: the folder's <c>.env</c> holds plain values under names its stage lacks, and Not now was not pressed.</summary>
+    /// <summary>Whether the banner offers Import…: the folder's <c>.env</c> holds plain values under names its stage lacks, and Not now was not pressed.</summary>
     internal bool OffersMove => !_dismissed && Scan is { OffersMove: true };
 
     /// <summary>"Found a .env in this folder with 6 variables that aren't in dev yet."</summary>
@@ -144,8 +149,37 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
     /// <summary>Whether the move's review waits for an answer.</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(BeginMoveCommand), nameof(ConfirmMoveCommand), nameof(CancelMoveCommand))]
+    [NotifyCanExecuteChangedFor(nameof(BeginMoveCommand), nameof(ConfirmMoveCommand), nameof(CancelMoveCommand), nameof(ImportKeepCommand))]
     internal partial bool IsReviewingMove { get; private set; }
+
+    /// <summary>The review's heading: the file and the stage it goes to, such as "prod.env into dev".</summary>
+    [ObservableProperty]
+    internal partial string ReviewTitle { get; private set; } = string.Empty;
+
+    /// <summary>Why Import and convert to references is off while Import and keep the file is not, such as another .env.keypaste beside the file; empty otherwise.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMoveOnlyRefusal))]
+    internal partial string MoveOnlyRefusal { get; private set; } = string.Empty;
+
+    internal bool HasMoveOnlyRefusal => MoveOnlyRefusal.Length > 0;
+
+    /// <summary>The stage a chosen file goes to: the one the screen shows.</summary>
+    internal Func<string> SelectedStage { get; init; } = static () => EnvProfileNames.Default;
+
+    /// <summary>Import .env…: a file from anywhere, reviewed with its two choices.</summary>
+    internal AsyncRelayCommand ChooseFileCommand { get; }
+
+    /// <summary>Import from folder…: a folder chosen where a dialog hides dot-files, its .env and .env.* files offered.</summary>
+    internal AsyncRelayCommand ChooseFolderOfFileCommand { get; }
+
+    /// <summary>The line under Import .env… saying how to show hidden files, where the platform's dialog hides them; empty elsewhere.</summary>
+    /// <remarks>macOS's panel shows them, as keypaste opens it, and Windows does not hide dot-files.</remarks>
+    internal string HiddenFilesHint { get; } = OperatingSystem.IsLinux() ? Strings.HiddenFilesLinux : string.Empty;
+
+    internal bool HasHiddenFilesHint => HiddenFilesHint.Length > 0;
+
+    /// <summary>Import and keep the file: the values go into the stage and the file stays exactly as it is.</summary>
+    internal RelayCommand ImportKeepCommand { get; }
 
     /// <summary>What moving does to each name, never a value.</summary>
     [ObservableProperty]
@@ -162,22 +196,70 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
     internal bool HasMoveRefusal => MoveRefusal.Length > 0;
 
-    /// <summary>Whether <c>.env</c> is deleted once everything else is done; on by default.</summary>
-    [ObservableProperty]
-    internal partial bool DeleteAfterward { get; set; } = true;
-
-    /// <summary>What deleting the file does not undo: disk blocks, backups and git history.</summary>
+    /// <summary>What converting, which removes the old file, does not undo: disk blocks, backups and git history; the convert button's tooltip.</summary>
     [ObservableProperty]
     internal partial string DeleteWarning { get; private set; } = string.Empty;
 
-    /// <summary>Move into keypaste: reads the folder's <c>.env</c> and shows what moving it does, writing nothing.</summary>
+    /// <summary>Import…: reads the folder's <c>.env</c> and shows what moving it does, writing nothing.</summary>
     internal RelayCommand BeginMoveCommand { get; }
 
     internal RelayCommand ConfirmMoveCommand { get; }
 
     internal RelayCommand CancelMoveCommand { get; }
 
+    internal const string OverwriteWarning =
+        "Deleting removes the file but does not overwrite the disk blocks it used: on an SSD, a copy-on-write file system " +
+        "or a volume with snapshots or backups, its contents can outlive it. If these values may have leaked, rotate them.";
+
     private string MappingsPath => KeypasteHome.ProjectsPath(_session.Home);
+
+    /// <summary>Takes the environment's folder out of <c>projects.json</c>, as deleting the environment does; false when the file could not be written.</summary>
+    internal bool RemoveMapping()
+    {
+        if (_session.VaultPath is not { } vault || Mapping is null)
+        {
+            return true;
+        }
+
+        return ProjectMappings.TryLoad(MappingsPath, out var mappings) && ProjectMappings.Save(MappingsPath, ProjectMappings.Remove(mappings, vault, _project));
+    }
+
+    /// <summary>Keeps the environment's folder and stage under its new name, as renaming it does; false when the file could not be written.</summary>
+    internal bool RenameMapping(string renamed)
+    {
+        if (_session.VaultPath is not { } vault || Mapping is null)
+        {
+            return true;
+        }
+
+        return ProjectMappings.TryLoad(MappingsPath, out var mappings) && ProjectMappings.Save(MappingsPath, ProjectMappings.Rename(mappings, vault, _project, renamed));
+    }
+
+    /// <summary>Keeps the folder on a stage under its new name when it used the stage that was renamed; false when the file could not be written.</summary>
+    internal bool RenameStage(string stage, string renamed)
+    {
+        if (_session.VaultPath is not { } vault || Mapping is not { } mapping || !string.Equals(mapping.Stage, stage, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        var moved = mapping with { Stage = renamed };
+
+        if (!ProjectMappings.TryLoad(MappingsPath, out var mappings) || !ProjectMappings.Save(MappingsPath, ProjectMappings.Put(mappings, moved)))
+        {
+            return false;
+        }
+
+        Mapping = moved;
+        Stage = renamed;
+        return true;
+    }
+
+    /// <summary>The folder's own <c>.env.keypaste</c>, which a rename can point at the new name, or null with no folder.</summary>
+    internal string? ReferencePath => Mapping is { } mapping ? Path.Combine(mapping.Directory, EnvReferenceFile.FileName) : null;
+
+    /// <summary>The file as a line shows it, the home folder as <c>~</c>.</summary>
+    internal static string ShownPath(string path) => Shown(Tilde(path));
 
     /// <summary>Reads the folder's <c>.env</c> again and offers the stages the project has, after the project reads the vault.</summary>
     internal void Refresh(IReadOnlyList<string> stages)
@@ -298,31 +380,229 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
     private void BeginMove()
     {
-        if (Mapping is not { } mapping || _session.Unlocked is not { } vault)
+        if (Mapping is not { } mapping)
+        {
+            return;
+        }
+
+        Begin([Path.Combine(mapping.Directory, FolderEnvScan.DotEnvName)], mapping.Stage);
+    }
+
+    private async Task ChooseFileAsync()
+    {
+        if (_picker is not null && await _picker.PickDotEnvAsync(Mapping?.Directory).ConfigureAwait(true) is { } path)
+        {
+            // macOS's panel takes a folder too, for the files it holds.
+            if (System.IO.Directory.Exists(path))
+            {
+                BeginFolder(path);
+            }
+            else
+            {
+                ReviewFile(path);
+            }
+        }
+    }
+
+    private async Task ChooseFolderOfFileAsync()
+    {
+        if (_picker is not null && await _picker.PickDotEnvFolderAsync(Mapping?.Directory).ConfigureAwait(true) is { } folder)
+        {
+            BeginFolder(folder);
+        }
+    }
+
+    private void BeginFolder(string folder)
+    {
+        var found = FolderEnvScan.Candidates(folder);
+
+        if (found.Count == 0)
+        {
+            _report($"There is no .env in {Shown(folder)}. Choose the folder that holds it, or the file itself.");
+            return;
+        }
+
+        Begin(found, null);
+    }
+
+    /// <summary>Reads a <c>.env</c> from anywhere and shows what bringing it into a stage does, with its two choices; writes nothing.</summary>
+    internal void ReviewFile(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        Begin([Path.GetFullPath(path)], null);
+    }
+
+    /// <summary>The files a chosen folder holds, when it holds more than one, for the review's File menu.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OffersFiles))]
+    internal partial IReadOnlyList<string> ReviewFiles { get; private set; } = [];
+
+    internal bool OffersFiles => ReviewFiles.Count > 1;
+
+    /// <summary>The file reviewed, by name; choosing another reviews that one.</summary>
+    internal string? ReviewFileName
+    {
+        get => _reviewed is null ? null : Path.GetFileName(_reviewed);
+        set
+        {
+            if (value is not null && _files.FirstOrDefault(path => string.Equals(Path.GetFileName(path), value, StringComparison.Ordinal)) is { } path && path != _reviewed)
+            {
+                _reviewed = path;
+                ReviewStage = StageFor(path, null);
+            }
+        }
+    }
+
+    /// <summary>The stages the review's Stage menu offers: the environment's, then New stage….</summary>
+    internal IReadOnlyList<string> ReviewStages => [.. Stages.Union(ReviewStage is { } chosen && chosen != Strings.NewStageLabel ? [chosen] : [], StringComparer.Ordinal), Strings.NewStageLabel];
+
+    /// <summary>The stage the file goes to; New stage… asks for a name.</summary>
+    internal string? ReviewStage
+    {
+        get => _reviewStage;
+        set
+        {
+            if (value is null || !SetProperty(ref _reviewStage, value))
+            {
+                return;
+            }
+
+            OnPropertyChanged(nameof(ReviewStages));
+            OnPropertyChanged(nameof(IsNamingStage));
+
+            if (!IsNamingStage)
+            {
+                Prepare(value);
+            }
+            else if (EnvProfileNames.IsValid(NewReviewStage, out _))
+            {
+                Prepare(NewReviewStage);
+            }
+        }
+    }
+
+    /// <summary>Whether New stage… is chosen, so its name is typed beside the menu.</summary>
+    internal bool IsNamingStage => string.Equals(_reviewStage, Strings.NewStageLabel, StringComparison.Ordinal);
+
+    /// <summary>The new stage's name, in lower case with dashes as it is typed; the stage is made when the file is brought in.</summary>
+    internal string NewReviewStage
+    {
+        get => _newReviewStage;
+        set
+        {
+            if (SetProperty(ref _newReviewStage, EnvNameTyping.Stage(value ?? string.Empty)) && IsNamingStage && EnvProfileNames.IsValid(_newReviewStage, out _))
+            {
+                Prepare(_newReviewStage);
+            }
+        }
+    }
+
+    private IReadOnlyList<string> _files = [];
+    private string? _reviewed;
+    private string? _reviewStage;
+    private string _newReviewStage = string.Empty;
+
+    private void Begin(IReadOnlyList<string> files, string? stage)
+    {
+        if (_session.Unlocked is null)
         {
             _report("The vault is locked. Unlock it, then try again.");
             return;
         }
 
-        var adoption = FolderAdoption.Prepare(vault, mapping.Directory, _project, mapping.Stage, Git);
+        _files = files;
+        _reviewed = files[0];
+        ReviewFiles = [.. files.Select(Path.GetFileName).OfType<string>()];
+        OnPropertyChanged(nameof(ReviewFileName));
+        _newReviewStage = string.Empty;
+        OnPropertyChanged(nameof(NewReviewStage));
+        _reviewStage = null;
+        ReviewStage = StageFor(files[0], stage);
+    }
+
+    /// <summary>The stage a file goes to at first: the one asked for, else one its name says, such as .env.staging, else the one the screen shows.</summary>
+    /// <remarks>.env.production goes to prod only where the environment already uses prod, so it never splits one stage in two.</remarks>
+    private string StageFor(string path, string? asked)
+    {
+        if (asked is not null)
+        {
+            return asked;
+        }
+
+        var name = Path.GetFileName(path);
+
+        if (name.StartsWith(FolderEnvScan.DotEnvName + ".", StringComparison.Ordinal)
+            && EnvNameTyping.Stage(name[(FolderEnvScan.DotEnvName.Length + 1)..]) is { Length: > 0 } suffix
+            && suffix is not ("local" or "example" or "sample" or "template" or "defaults")
+            && EnvProfileNames.IsValid(suffix, out _))
+        {
+            return suffix == "production" && Stages.Contains("prod", StringComparer.Ordinal) ? "prod" : suffix;
+        }
+
+        return SelectedStage();
+    }
+
+    private void Prepare(string stage)
+    {
+        if (_session.Unlocked is not { } vault || _reviewed is null)
+        {
+            return;
+        }
+
+        Review(FolderAdoption.PrepareFile(vault, _reviewed, _project, stage, Git));
+    }
+
+    private void Review(FolderAdoption adoption)
+    {
         _adoption = adoption;
-        MoveRefusal = adoption.Refusal is { } refusal ? EntryNameSanitizer.SanitizeProse(refusal, 1024).Text.TrimEnd('.') + ". Nothing was moved." : string.Empty;
+        var file = Path.GetFileName(adoption.DotEnvPath);
+        ReviewTitle = UseText.ImportFile(Shown(file));
+        MoveRefusal = adoption.ImportRefusal is { } refusal ? EntryNameSanitizer.SanitizeProse(refusal, 1024).Text.TrimEnd('.') + ". Nothing was brought in." : string.Empty;
+        MoveOnlyRefusal = adoption.ImportRefusal is null && adoption.Refusal is { } moveOnly ? EntryNameSanitizer.SanitizeProse(moveOnly, 1024).Text.TrimEnd('.') + ", so it can only be imported and kept." : string.Empty;
         MoveRows = [.. adoption.Rows.Select(row => EnvPastePreviewRow.Of(row, _project))];
         MoveNotes = NotesFor(adoption);
         DeleteWarning = adoption.Repository is { } repository
-            ? $"{EnvImportViewModel.OverwriteWarning} It is inside the git repository at {Shown(repository)}, and deleting it does not remove it from git history."
-            : EnvImportViewModel.OverwriteWarning;
-        DeleteAfterward = true;
+            ? $"{OverwriteWarning} It is inside the git repository at {Shown(repository)}, and deleting it does not remove it from git history."
+            : OverwriteWarning;
         IsReviewingMove = true;
         ConfirmMoveCommand.NotifyCanExecuteChanged();
+        ImportKeepCommand.NotifyCanExecuteChanged();
         _report(null);
+    }
+
+    private void ImportKeep()
+    {
+        if (_adoption is not { ImportRefusal: null } adoption)
+        {
+            return;
+        }
+
+        var result = adoption.ImportOnly(edit =>
+        {
+            var write = _session.Write(edit, changed => changed);
+            return write.Outcome is WriteOutcome.Saved or WriteOutcome.NothingToSave ? null : write.Problem("import it again");
+        });
+
+        var file = Shown(Path.GetFileName(adoption.DotEnvPath));
+        CancelMove();
+
+        if (!result.Succeeded)
+        {
+            _report(Shown($"Nothing was imported: {result.Problem.TrimEnd('.')}."));
+            return;
+        }
+
+        _moved();
+        Refresh(Stages);
+        _report(null);
+        _announce(UseText.ImportedKeepingFile(file), ToastTone.Success);
     }
 
     private static List<string> NotesFor(FolderAdoption adoption)
     {
         List<string> notes = [];
 
-        if (adoption.Refusal is not null)
+        if (adoption.ImportRefusal is not null)
         {
             return notes;
         }
@@ -365,7 +645,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
                 var write = _session.Write(edit, changed => changed);
                 return write.Outcome is WriteOutcome.Saved or WriteOutcome.NothingToSave ? null : write.Problem("move it again");
             },
-            DeleteAfterward);
+            deleteDotEnv: true);
 
         CancelMove();
 
@@ -383,7 +663,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         }
 
         _report(null);
-        _announce(result.Cleanup is SourceCleanup.Deleted ? Strings.MovedIntoKeypasteAndDeleted : Strings.MovedIntoKeypaste, ToastTone.Success);
+        _announce(UseText.Converted(Shown(Path.GetFileName(adoption.DotEnvPath))), ToastTone.Success);
     }
 
     private void CancelMove()
@@ -392,9 +672,11 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         MoveRows = [];
         MoveNotes = [];
         MoveRefusal = string.Empty;
+        MoveOnlyRefusal = string.Empty;
         DeleteWarning = string.Empty;
         IsReviewingMove = false;
         ConfirmMoveCommand.NotifyCanExecuteChanged();
+        ImportKeepCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>Where a move stopped, before why.</summary>

@@ -16,7 +16,7 @@ internal static class SidebarSteps
         return shell;
     }
 
-    /// <summary>The project row named <paramref name="name"/>, Environments opened first.</summary>
+    /// <summary>The environment named <paramref name="name"/>, as the shell knows it, Environments opened first; choosing it opens it.</summary>
     internal static ProjectRow ProjectRowNamed(this ShellViewModel shell, string name) =>
-        shell.ShowEnvironments().SidebarRows.OfType<ProjectRow>().Single(row => row.Name == name);
+        shell.ShowEnvironments().Projects.Single(row => row.Name == name);
 }

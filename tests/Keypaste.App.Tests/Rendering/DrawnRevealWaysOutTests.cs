@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -268,20 +267,9 @@ public sealed class DrawnRevealWaysOutTests
 
     private static void OpenSidebarMenu(RenderedShell shell)
     {
-        var nav = shell.Named<ListBox>("Nav");
-        var billing = shell.Shell.ProjectRowNamed("billing");
+        // The sidebar's New menu, there on every screen: a menu opening over a shown value takes it off the frame.
+        var (menu, _) = shell.OpenMenu("SidebarNew");
         RenderedShell.Drain();
-        var container = Assert.IsAssignableFrom<Control>(nav.ContainerFromItem(billing));
-        container.BringIntoView();
-        RenderedShell.Drain();
-        shell.Window.UpdateLayout();
-
-        var centre = container.TranslatePoint(new Point(container.Bounds.Width / 2, container.Bounds.Height / 2), shell.Window)!.Value;
-        shell.Window.MouseDown(centre, MouseButton.Right);
-        shell.Window.MouseUp(centre, MouseButton.Right);
-        RenderedShell.Drain();
-
-        var menu = container.GetSelfAndVisualAncestors().Concat(container.GetVisualDescendants()).OfType<Control>().Select(FlyoutBase.GetAttachedFlyout).OfType<MenuFlyout>().First();
         Assert.True(menu.IsOpen, "the sidebar's menu did not open");
         menu.Hide();
     }

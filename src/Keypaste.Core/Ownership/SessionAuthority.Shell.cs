@@ -20,6 +20,18 @@ public sealed partial class SessionAuthority
     /// <summary>How many shells hold a grant under the live unlock.</summary>
     internal int ShellGrantCount => _shellGrants.Count;
 
+    /// <summary>Ends every terminal's grant to load a stage that was just renamed, so a terminal asks again for it by its new name.</summary>
+    /// <param name="project">The environment.</param>
+    /// <param name="stage">The stage's old name.</param>
+    /// <returns>How many grants ended.</returns>
+    public int EndShellGrants(string project, string stage)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(stage);
+
+        return _shellGrants.End(project, stage);
+    }
+
     /// <inheritdoc/>
     /// <remarks>
     /// <para>

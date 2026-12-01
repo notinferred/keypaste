@@ -128,6 +128,32 @@ public sealed class SessionAuthorityShellTests : IDisposable
         Assert.All(lines, line => Assert.Equal("granted", line.GetProperty("decision").GetString()));
     }
 
+    /// <summary>A stage renamed while a terminal holds a grant to load it ends that grant: the stage the person allowed is gone, and the new name is asked about.</summary>
+    [Fact]
+    public async Task Renaming_a_stage_ends_a_terminals_grant_to_load_it()
+    {
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(InShell());
+
+        await using (var client = await AttachedAsync(owner))
+        {
+            Assert.Equal(EnvOutcome.Resolved, (await client.LoadShellAsync(Load(), Token))?.Set.Outcome);
+        }
+
+        Assert.Equal(1, owner.Authority.ShellGrantCount);
+        Assert.Equal(0, owner.Authority.EndShellGrants("billing", "staging"));
+        Assert.Equal(1, owner.Authority.ShellGrantCount);
+        Assert.Equal(1, owner.Authority.EndShellGrants("billing", "dev"));
+        Assert.Equal(0, owner.Authority.ShellGrantCount);
+
+        await using (var again = await AttachedAsync(owner))
+        {
+            await again.LoadShellAsync(Load(), Token);
+        }
+
+        Assert.Equal(2, _fixture.Channel.Asked);
+    }
+
     /// <summary>A set that changed since the person allowed it is asked about again, as the names it now holds.</summary>
     [Fact]
     public async Task A_set_with_a_new_name_is_asked_again_under_the_grant()

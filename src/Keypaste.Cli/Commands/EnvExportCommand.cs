@@ -32,7 +32,7 @@ internal static class EnvExportCommand
     /// <summary>The file used when the command is given no path.</summary>
     internal const string DefaultFileName = ".env";
 
-    private static readonly Argument<string?> _project = Syntax.Optional("project", "the project, or the one projects.json maps this directory to");
+    private static readonly Argument<string?> _project = Syntax.Optional("project", "the environment, or the one projects.json maps this directory to");
     private static readonly Argument<string?> _file = Syntax.Optional("file", "where to write");
     private static readonly Option<bool> _dotenv = Syntax.Flag("--dotenv", $"write the values instead, as a .env file, ./{DefaultFileName} by default");
     private static readonly Option<bool> _stdout = Syntax.Flag("--stdout", "print the values rather than write them");
@@ -57,7 +57,7 @@ internal static class EnvExportCommand
 
         if (dotenv && named is null)
         {
-            return Fail(context, "expected a project and an optional path to write");
+            return Fail(context, "expected an environment and an optional path to write");
         }
 
         if (!EnvCommand.TryProfile(line, out var profile, out var profileError))

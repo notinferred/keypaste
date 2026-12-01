@@ -60,7 +60,7 @@ public sealed class AppMenuTests : IDisposable
 
         var bar = AppMenu.Bar(commands);
         var menus = bar.Items.OfType<NativeMenuItem>().ToDictionary(item => item.Header!, item => item.Menu!, StringComparer.Ordinal);
-        Assert.Equal(["File", "Edit", "Item", "Project", "Agents", "View", "Window", "Help"], menus.Keys);
+        Assert.Equal(["File", "Edit", "Item", "Environment", "Agents", "View", "Window", "Help"], menus.Keys);
 
         var newItem = Item(menus["File"], "New item…");
         Assert.Equal(new KeyGesture(Key.N, KeyModifiers.Meta), newItem.Gesture);
@@ -93,7 +93,7 @@ public sealed class AppMenuTests : IDisposable
 
         var flyout = AppMenu.Flyout(commands);
         var groups = flyout.Items.OfType<MenuItem>().ToDictionary(item => (string)item.Header!, StringComparer.Ordinal);
-        Assert.Equal(["keypaste", "File", "Edit", "Item", "Project", "Agents", "View", "Window", "Help"], groups.Keys);
+        Assert.Equal(["keypaste", "File", "Edit", "Item", "Environment", "Agents", "View", "Window", "Help"], groups.Keys);
 
         var settings = Child(groups["keypaste"], "Settings…");
         Assert.Equal(new KeyGesture(Key.OemComma, KeyModifiers.Control), settings.InputGesture);

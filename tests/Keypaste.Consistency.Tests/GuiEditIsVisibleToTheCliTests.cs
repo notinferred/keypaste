@@ -1,5 +1,6 @@
 using Keypaste.App.Clipboard;
 using Keypaste.App.Session;
+using Keypaste.App.Tests.Clipboard;
 using Keypaste.App.Tests.ViewModels;
 using Keypaste.App.ViewModels;
 using Keypaste.Cli;
@@ -257,16 +258,19 @@ public sealed class GuiEditIsVisibleToTheCliTests
     }
 
     /// <summary>
-    /// The GUI refuses every variable name the CLI refuses, for the same reason.
+    /// A name pasted into the GUI, which keeps its case as the CLI's does, is refused exactly when the CLI refuses it.
     /// </summary>
     /// <remarks>
     /// The mutation this rules out is the one that always happens: a form needs an error message, so
     /// somebody writes a regular expression next to it. Both sides are driven with the same table
-    /// and required to agree. The GUI accepting <c>STRIPE_KEY</c> above, and <c>env set</c>
-    /// succeeding across this project, keep that agreement from being two refusals.
+    /// and required to agree. A typed name is normalized before either could refuse it, so the paste is
+    /// what carries a name as written. The GUI accepting <c>STRIPE_KEY</c> above and <c>lowercase</c> here,
+    /// and <c>env set</c> succeeding across this project, keep that agreement from being two refusals.
     /// </remarks>
     [Theory]
     [InlineData("lowercase")]
+    [InlineData("PASSWORD")]
+    [InlineData("kpxc_note")]
     [InlineData("1LEADING_DIGIT")]
     [InlineData("HAS SPACE")]
     [InlineData("HAS-HYPHEN")]
@@ -274,12 +278,16 @@ public sealed class GuiEditIsVisibleToTheCliTests
     public async Task The_gui_refuses_every_variable_name_the_cli_refuses(string key)
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
-        using var screen = EnvSets(fixture);
+        Assert.Equal(UnlockOutcome.Opened, fixture.Unlock());
+        var clipboard = new FakeClipboard();
+        using var countdown = new ClipboardCountdown(clipboard, TimeProvider.System);
+        using var screen = new EnvSetsViewModel(fixture.Session, countdown);
 
-        screen.Model.OpenCommand.Execute("billing");
-        var project = screen.Model.OpenProject!;
+        screen.OpenCommand.Execute("billing");
+        var project = screen.OpenProject!;
 
-        await EnvPasting.PreviewAsync(project, key + "=value-for-" + key);
+        clipboard.Plant(key + "=value-for-" + key + "\n");
+        await project.Paste.PasteCommand.ExecuteAsync(null);
 
         var guiRefused = !project.Paste.CanSave;
 

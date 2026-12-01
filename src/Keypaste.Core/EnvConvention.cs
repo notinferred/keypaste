@@ -38,7 +38,7 @@ public static class EnvConvention
     /// deeper than the project listing looks, with the same result: a silent write to nowhere.
     /// </remarks>
     public static bool IsValidProject(string project, out string error) =>
-        VaultNameRules.IsValidName(project, "project name", out error);
+        VaultNameRules.IsValidName(project, "environment name", out error);
 
     /// <summary>
     /// Whether a custom field is named as a project variable: <c>[A-Z][A-Z0-9_]{0,127}</c>, not
@@ -57,6 +57,51 @@ public static class EnvConvention
             && !name.StartsWith("KPXC_", StringComparison.Ordinal)
             && !name.StartsWith("KP2A_", StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// Whether a custom field of one of a project's own items is one of its variables: any name a shell can export,
+    /// <c>[A-Za-z_][A-Za-z0-9_]{0,127}</c>, lower case included, except the prefixes <see cref="IsEnvNamedField"/> leaves to
+    /// KeePassXC and KeePass2Android, in any case, and an item's standard field names.
+    /// </summary>
+    /// <param name="name">The field's name.</param>
+    /// <returns><see langword="true"/> if such a field on a home item is a variable.</returns>
+    /// <remarks>
+    /// Only keypaste's own items, in <see cref="GroupPath"/>, hold nothing but variables, so only there can a lower-case
+    /// field be one. On any other item tagged into a project, a login or a card, only <see cref="IsEnvNamedField"/>'s
+    /// capitals count, so its ordinary fields never join an environment.
+    /// </remarks>
+    public static bool IsHomeVariableName(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        return IsEnvNamedField(name)
+            || (name.Length <= 128
+                && IsValidKey(name, out _)
+                && !name.StartsWith("KPEX_", StringComparison.OrdinalIgnoreCase)
+                && !name.StartsWith("KPXC_", StringComparison.OrdinalIgnoreCase)
+                && !name.StartsWith("KP2A_", StringComparison.OrdinalIgnoreCase)
+                && !FieldNameRules.IsStandard(name));
+    }
+
+    /// <summary>Whether an item in <paramref name="groupPath"/> is one of <paramref name="project"/>'s own: in its <see cref="GroupPath"/>, where keypaste creates them.</summary>
+    /// <param name="groupPath">The item's group.</param>
+    /// <param name="project">The project.</param>
+    /// <returns><see langword="true"/> for the project's own group.</returns>
+    public static bool IsHomeGroup(string groupPath, string project)
+    {
+        ArgumentNullException.ThrowIfNull(groupPath);
+        ArgumentNullException.ThrowIfNull(project);
+
+        return string.Equals(groupPath, GroupPath(project), StringComparison.Ordinal);
+    }
+
+    /// <summary>Whether a field of an item in <paramref name="groupPath"/> is one of <paramref name="project"/>'s variables, once the item is tagged into it.</summary>
+    /// <param name="name">The field's name.</param>
+    /// <param name="groupPath">The item's group.</param>
+    /// <param name="project">The project.</param>
+    /// <returns><see cref="IsHomeVariableName"/> on the project's own items, <see cref="IsEnvNamedField"/> on any other.</returns>
+    public static bool IsVariableField(string name, string groupPath, string project) =>
+        IsHomeGroup(groupPath, project) ? IsHomeVariableName(name) : IsEnvNamedField(name);
 
     /// <summary>Whether a variable name is one keypaste is willing to create.</summary>
     /// <param name="key">The variable name to check.</param>

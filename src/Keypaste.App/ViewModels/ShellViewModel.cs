@@ -836,6 +836,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             {
                 ProjectElsewhere = project => HasProjectElsewhere(itemsVault, project),
                 RunCommandCopied = OfferCliLink,
+                StageRenamed = (project, stage) => AuthorityOf(itemsVault)?.Answering?.EndShellGrants(project, stage),
             },
             DestinationKind.Trash => new TrashViewModel(_itemsVault.Session, Tables.Trash),
             DestinationKind.Sharing => Sharing(SettingsVault().Session),
@@ -1038,7 +1039,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         IReadOnlyList<AppVaultSession> others = _allAccounts ? [.. unlocked.Where(vault => vault != home).Select(vault => vault.Session)] : [];
         var inView = ReferenceEquals(home.Session, _session);
         _contentSpansVaults = _allAccounts;
-        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { AskDiscard = AskDiscard, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, PaneLabels = Tables.ItemLabels, ShowActivity = () => Current = Destinations.Of(DestinationKind.Log), Place = _place, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), SaveInPlaces = () => [.. Account.Vaults.Select(vault => new SaveInChoice(vault.Session, Account.Title, vault.Title))] };
+        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { AskDiscard = AskDiscard, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, PaneLabels = Tables.ItemLabels, ShowActivity = () => Current = Destinations.Of(DestinationKind.Log), Place = _place, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), SaveInPlaces = () => [.. Account.Vaults.Select(vault => new SaveInChoice(vault.Session, Account.Title, vault.Title))], StartProject = NewProject };
 
         entries.ClearSearchBox = () => Search = string.Empty;
 
@@ -1110,6 +1111,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private void FollowOpenProject(EnvSetsViewModel projects)
     {
         _openProject = projects.OpenProject?.Name;
+        RebuildSidebar();
         OnPropertyChanged(nameof(SelectedSidebarRow));
     }
 
@@ -1407,7 +1409,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
             if ((Content as EnvSetsViewModel)?.OpenProject is { } open)
             {
-                open.Import.ChooseCommand.Press();
+                open.Folder.ChooseFileCommand.Press();
             }
         });
     }

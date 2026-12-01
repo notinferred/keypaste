@@ -76,7 +76,7 @@ public sealed class ContextMenuTests
     {
         using var shell = new RenderedShell("keypaste-context-variable-");
         var project = shell.OpenProject();
-        var row = shell.Window.GetVisualDescendants().OfType<Border>().First(border => border.DataContext is EnvKeyRow && border.Classes.Contains("variable-row"));
+        var row = shell.Window.GetVisualDescendants().OfType<FieldRow>().First(field => field.DataContext is EnvKeyRow && field.Classes.Contains("variable-row"));
 
         var menu = RightClick(shell.Window, row);
         Assert.Equal(["Copy value", "Replace value…", "-", "Remove key"], Headers(menu));
@@ -93,7 +93,7 @@ public sealed class ContextMenuTests
     {
         using var shell = new RenderedShell("keypaste-context-key-rows-", vault => ProjectVariables.Set(vault, "billing", "OTHER_KEY", "other"));
         var project = shell.OpenProject();
-        var rows = shell.Window.GetVisualDescendants().OfType<Border>().Where(border => border.DataContext is EnvKeyRow && border.Classes.Contains("variable-row")).ToList();
+        var rows = shell.Window.GetVisualDescendants().OfType<FieldRow>().Where(field => field.DataContext is EnvKeyRow && field.Classes.Contains("variable-row")).ToList();
         Assert.True(rows.Count >= 2, "the project needs two keys");
 
         rows[0].GetVisualDescendants().OfType<Button>().First(button => button.DataContext is EnvVariableRow && button.IsEffectivelyVisible).Focus();
@@ -252,22 +252,26 @@ public sealed class ContextMenuTests
     });
 
     [Fact]
-    public Task A_projects_menu_opens_it() => HeadlessSession.On(() =>
+    public Task An_environments_row_menu_renames_and_deletes_it() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-context-project-");
-        var nav = shell.Named<ListBox>("Nav");
-        var billing = shell.Shell.ProjectRowNamed("billing");
+        shell.Shell.ShowEnvironments();
         RenderedShell.Drain();
+        var list = shell.Named<ListBox>("EnvironmentRows");
+        var screen = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content);
+        var billing = screen.Rows.Single(row => row.Name == "billing");
 
-        var menu = RightClick(shell.Window, Container(nav, billing));
-        Assert.Equal(["Open project", "-", "Add variable", "Paste .env", "Add stage…", "Add item…", "-", "Copy as .env", "Copy references", "Copy run command", "Export .env.keypaste…", "-", "Change folder…"], Headers(menu));
-        Choose(menu, "Open project");
+        var menu = RightClick(shell.Window, Container(list, billing));
+        Assert.Equal(
+            ["Add variable", "Paste .env", "Import .env…", "Add stage…", "Add item…", "-", "Copy as .env", "Copy references", "Copy run command", "Export .env.keypaste…", "-", "Change folder…", "-", "Rename environment…", "Delete environment…"],
+            Headers(menu));
+        Choose(menu, "Rename environment…");
+        Assert.True(screen.OpenProject!.IsRenaming);
+        screen.OpenProject.CancelRenameCommand.Execute(null);
 
-        Assert.Equal("billing", Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject?.Name);
-        Assert.Equal(billing, shell.Shell.SelectedSidebarRow);
-
-        var open = FromTheKeyboard(shell.Window, Container(nav, billing), PhysicalKey.ContextMenu, RawInputModifiers.None);
-        Assert.False(Item(open, "Open project").IsEffectivelyEnabled);
+        Choose(FromTheKeyboard(shell.Window, Container(list, billing), PhysicalKey.ContextMenu, RawInputModifiers.None), "Delete environment…");
+        Assert.True(screen.OpenProject.IsConfirmingDelete);
+        Assert.Contains("1 item moves to Trash: env/billing/.env.", screen.OpenProject.DeleteLines);
     });
 
     /// <summary>With nothing to warn about, the agents list starts where the items list does, with no empty notice band above it.</summary>

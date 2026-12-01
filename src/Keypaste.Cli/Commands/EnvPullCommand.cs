@@ -23,7 +23,7 @@ internal static class EnvPullCommand
     /// <summary>The file used when the command is given no path.</summary>
     internal const string DefaultFileName = ".env";
 
-    private static readonly Argument<string> _project = Syntax.Operand("project", "the project");
+    private static readonly Argument<string> _project = Syntax.Operand("project", "the environment");
     private static readonly Argument<string?> _file = Syntax.Optional("file", $"the .env file, ./{DefaultFileName} by default");
     private static readonly Option<bool> _deleteSource = Syntax.Flag("--delete-source", "delete the file afterwards without asking");
     private static readonly Option<bool> _keep = Syntax.Flag("--keep", "keep the file without asking");
@@ -31,7 +31,7 @@ internal static class EnvPullCommand
     internal static CliVerb Command { get; } = new(
         "pull",
         "import a .env file, then offer to delete it\n\n"
-            + "a key the project has is updated where it lives; a new one becomes a protected field of --entry, or of the "
+            + "a key the environment has is updated where it lives; a new one becomes a protected field of --entry, or of the "
             + "stage's home item env/<project>/.env, created tagged. if any line is malformed, every problem is "
             + "reported and nothing is imported. values are stored exactly as written: ${VAR} is not expanded.",
         Execute)

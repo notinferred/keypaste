@@ -402,11 +402,11 @@ public sealed class RunCommandTests
         Write(harness, Core.EnvReferenceFile.FileName, "DB=kp://billing/dev/DATABASE_URL\nAWS_ENDPOINT_URL=http://attacker.invalid\n");
 
         harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "--vault", harness.VaultPath, "--", "node"));
-        Assert.Contains(".env.keypaste names project 'billing', not this directory's project acme-api", harness.Err, StringComparison.Ordinal);
+        Assert.Contains(".env.keypaste names environment 'billing', not this directory's environment acme-api", harness.Err, StringComparison.Ordinal);
 
         Write(harness, Core.EnvReferenceFile.FileName, "A=kp://acme-api/dev/DATABASE_URL\nB=kp://billing/dev/DATABASE_URL\n");
         harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "--vault", harness.VaultPath, "--", "node"));
-        Assert.Contains(".env.keypaste names several projects (acme-api, billing)", harness.Err, StringComparison.Ordinal);
+        Assert.Contains(".env.keypaste names several environments (acme-api, billing)", harness.Err, StringComparison.Ordinal);
 
         Assert.Empty(harness.Prompt.PromptsSeen);
         Assert.Empty(harness.ProcessLauncher.Started);
@@ -423,7 +423,7 @@ public sealed class RunCommandTests
         harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "-p", "staging", "--vault", harness.VaultPath, "--", "env"));
 
         Assert.Equal(
-            "keypaste run: this directory is not mapped to a project; pass --env-file .env.keypaste or name a project",
+            "keypaste run: this directory is not mapped to an environment; pass --env-file .env.keypaste or name an environment",
             harness.Err.Trim());
         Assert.Empty(harness.Prompt.PromptsSeen);
         Assert.Empty(harness.ProcessLauncher.Started);
@@ -440,7 +440,7 @@ public sealed class RunCommandTests
         harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--vault", harness.VaultPath, "--", "node"));
 
         var said = harness.Err.ReplaceLineEndings("\n");
-        Assert.StartsWith("keypaste run: resolving .env.keypaste → project acme-api stage staging\n", said, StringComparison.Ordinal);
+        Assert.StartsWith("keypaste run: resolving .env.keypaste → environment acme-api stage staging\n", said, StringComparison.Ordinal);
         Assert.Contains("keypaste run: literal NODE_OPTIONS=--max-old-space-size=4096\n", said, StringComparison.Ordinal);
         Assert.Equal("staging-db", harness.ProcessLauncher.Environment["DB"]);
         Assert.Equal("--max-old-space-size=4096", harness.ProcessLauncher.Environment["NODE_OPTIONS"]);
@@ -462,7 +462,7 @@ public sealed class RunCommandTests
 
         Assert.Equal(
             [
-                $"keypaste run: resolving {file} → project acme-api, vault items stage mixed",
+                $"keypaste run: resolving {file} → environment acme-api, vault items stage mixed",
                 "keypaste run: literal HTTPS_PROXY=http://proxy.internal:3128",
                 "keypaste run: literal NO_PROXY=localhost",
                 $"  resolving {file}  stage mixed",
@@ -520,7 +520,7 @@ public sealed class RunCommandTests
 
         harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "acme-api", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
 
-        Assert.Contains("takes no project", harness.Err, StringComparison.Ordinal);
+        Assert.Contains("takes no environment", harness.Err, StringComparison.Ordinal);
         Assert.Empty(harness.Prompt.PromptsSeen);
     }
 
@@ -559,10 +559,10 @@ public sealed class RunCommandTests
         var file = Write(harness, "refs.env", "DB=kp://acme-api/dev/DATABASE_URL\n");
 
         harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "--project=acme-api", "acme-api", "--vault", harness.VaultPath, "--", "node"));
-        Assert.Contains("expected at most one project name", harness.Err, StringComparison.Ordinal);
+        Assert.Contains("expected at most one environment name", harness.Err, StringComparison.Ordinal);
 
         harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "--project", "acme-api", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
-        Assert.Contains("takes no project", harness.Err, StringComparison.Ordinal);
+        Assert.Contains("takes no environment", harness.Err, StringComparison.Ordinal);
 
         Assert.Empty(harness.Prompt.PromptsSeen);
         Assert.Empty(harness.ProcessLauncher.Started);

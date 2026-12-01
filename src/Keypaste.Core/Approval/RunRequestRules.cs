@@ -267,7 +267,7 @@ public static class RunRequestRules
 
         if (!EnvConvention.IsValidProject(run.Project!, out _))
         {
-            return new("project", "must be an env project name");
+            return new("project", "must be an environment name");
         }
 
         if (run.Profile is { } profile && !EnvProfileNames.IsValid(profile, out _))

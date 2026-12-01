@@ -49,7 +49,7 @@ internal static class RunWithToken
 
         if (projects.Count > 1)
         {
-            return Fail(context, "expected at most one project name");
+            return Fail(context, "expected at most one environment name");
         }
 
         if (line.GetValue(CliOptions.Keyfile) is not null)
@@ -205,7 +205,7 @@ internal static class RunWithToken
     {
         if (project is null)
         {
-            return Fail(context, "expected a project name");
+            return Fail(context, "expected an environment name");
         }
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var vaultPath, out var locateError))

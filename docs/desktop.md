@@ -58,7 +58,7 @@ When an agent asks for a locked vault, keypaste shows one notice. You see anothe
 
 ### Use keypaste in a terminal
 
-A project's copied run command and the other `keypaste` commands in this guide need `keypaste` on the terminal's `PATH`. The MSI puts it there on Windows. On macOS and Linux, Settings › keypaste in a terminal links it: on macOS as `/usr/local/bin/keypaste`, after an administrator password, and on Linux as `~/.local/bin/keypaste`. Until it is linked, copying a run command offers Link the keypaste command… there.
+An environment's copied run command and the other `keypaste` commands in this guide need `keypaste` on the terminal's `PATH`. The MSI puts it there on Windows. On macOS and Linux, Settings › keypaste in a terminal links it: on macOS as `/usr/local/bin/keypaste`, after an administrator password, and on Linux as `~/.local/bin/keypaste`. Until it is linked, copying a run command offers Link the keypaste command… there.
 
 On a Mac, move keypaste.app to Applications and open it from there before you link the command or turn on Open at login. A copy run from the mounted disk image, or from the temporary copy macOS makes of a downloaded app, can't be linked or opened at login, because it is gone once you eject or quit it.
 
@@ -84,7 +84,7 @@ While you type, `Down` and `Up` choose through the matches and `Return` chooses 
 `⌃⌘K` on a Mac, or `Alt+Shift+K` on Windows and Linux, opens quick search from whatever app you are in: a small window that searches every unlocked vault as [Search](#search) does. Search… in the menu bar or tray icon's menu, and in the Dock menu on a Mac, does the same.
 
 - Each match shows its title, username and vault, never a password, note or field's value. The first match is chosen as you type, and `Down` and `Up` choose another.
-- `Return` copies the chosen item's password, which clears after twenty seconds as any [copy](#copy-and-reveal) does, and closes quick search so the app you were in has the keyboard back; on a Mac keypaste hides, as Hide keypaste does. `Shift+Ctrl/Cmd+C` copies the username and `Ctrl/Cmd+T` the one-time code the same way.
+- `Return` copies the chosen item's password, which clears after 15 seconds as any [copy](#copy-and-reveal) does, and closes quick search so the app you were in has the keyboard back; on a Mac keypaste hides, as Hide keypaste does. `Shift+Ctrl/Cmd+C` copies the username and `Ctrl/Cmd+T` the one-time code the same way.
 - `Ctrl/Cmd+Return`, or Open in keypaste, opens the item in keypaste's window. `Escape` closes quick search, and so do clicking another window and any lock.
 - With every vault locked it asks Windows Hello or Touch ID first where they can reopen a vault, then opens; if you cancel, nothing more shows. Where neither can, it shows the unlock screen.
 - With an agent's request waiting, it brings that request's prompt forward instead, with Deny holding the keyboard and the allows waiting a second, as always.
@@ -96,7 +96,9 @@ While you type, `Down` and `Up` choose through the matches and `Return` chooses 
 
 Select an item, then click a field's value to copy it; `Ctrl/Cmd+C` copies the password, `Shift+Ctrl/Cmd+C` the username and `Ctrl/Cmd+T` the one-time code, as the Item menu and the item's context menu do. A password, one-time code or custom field shows while the pointer rests on its row, in a window in front, and hides when the pointer moves off. From the keyboard, Space shows or hides the focused one, and `Return` copies it. It hides again when you leave the item or the window, when a menu opens and on lock.
 
-A copied secret clears after twenty seconds, and sooner on lock or quit. Each copy asks clipboard managers not to keep it. Nothing clears it if the app is killed, and keypaste cannot make a clipboard manager honour the request ([THREATS](../THREATS.md) T-19).
+A value you click says Copied with a check where it was for about a second, then shows again, and nothing else on the screen moves; with Reduce motion on, the change is instant. Every copy, clicked or from a menu or a shortcut, also shows the clipboard's toast with its countdown and Clear now.
+
+A copied secret clears after 15 seconds, and sooner on lock or quit. Each copy asks clipboard managers not to keep it. Nothing clears it if the app is killed, and keypaste cannot make a clipboard manager honour the request ([THREATS](../THREATS.md) T-19).
 
 <a id="new-item-and-the-generator"></a>
 
@@ -118,9 +120,9 @@ The item's toolbar, at the top right of its pane, holds the star, Share, Edit an
 
 - **Title.** Agent settings and a bridge's `--expose` match titles, so a new title can take an item out of an agent's view or bring it in; the form says so under the title.
 - **Passwords and protected values.** Their boxes start empty and keep what the item holds until you type or generate a new one, and what you type shows as dots.
-- **Custom fields.** Add field adds a row with a name, a value and a shield that starts on; the bin removes a row. Add field… in the item's ⋯ menu opens Edit with a new row, its name ready to type. Renaming a field a project reads as a variable, or adding or removing a project tag, lists what it changes before Save writes it; Save again writes it.
+- **Custom fields.** Add field adds a row with a name, a value and a shield that starts on; the bin removes a row. Add field… in the item's ⋯ menu opens Edit with a new row, its name ready to type. Renaming a field an environment reads as a variable, or adding or removing an environment tag, lists what it changes before Save writes it; Save again writes it.
 - **One-time code.** Paste a site's setup key or `otpauth://` link, and the item shows the live code.
-- **Tags.** A project tag such as `env:billing:prod` shows as its project and stage.
+- **Tags.** An environment tag such as `env:billing:prod` shows as its environment and stage.
 - **Rotate.** Replaces the password with a generated one and keeps the old one in history. It changes the vault only, not the credential at its provider.
 
 ### Delete and undo
@@ -165,34 +167,39 @@ After importing an export, delete it: it holds your passwords unencrypted.
 
 <a id="environments"></a>
 
-## Projects and environments
+## Environments
 
-Environments lists the vault's projects. Pick a stage, such as `dev` or `prod`, and everything you do goes to it. The screen manages values; `keypaste run` and the shell hook run your programs with them.
+Environments lists the vault's environments in a column, as All items lists items: each one's tile, its name, and a line such as "3 stages · ~/code/acme-api", with a search above them. Choose one to see it beside the list, or, in a narrow window, in its place with a way back. Inside an environment, pick a stage, such as `dev` or `prod`, and everything you do goes to it. The screen manages values; `keypaste run` and the shell hook run your programs with them.
 
-- **Variables.** The stage is one card of rows, as an item is: each name at the left and its masked value at the row's end. Rest the pointer on a value or press Space to show it, and click it or press Return to copy it through the clipboard that clears itself. A row flags "Missing in prod" or says "Same as staging", and names the item it lives on only when that is not the item most of the stage's values are on. Its context menu, or Project › Key in the menu bar, copies, replaces or removes it.
-- **Paste.** The last row takes `NAME=value`, typed and ended with Return, or a whole `.env` pasted with Ctrl/Cmd+V; Project › Paste .env pastes from anywhere. Before anything is saved it lists each name as new, replaces the current value, unchanged or refused, and which other stages change with it, such as "also changes dev"; no value is shown: the row shows a name as you type it and dots for its value, and masks anything typed that can't be a name. Save writes every name that is not refused. You never choose an item: a new name goes on the stage's home item, and a name the stage already has is written where it lives.
-- **Copy ▾.** Copy as .env puts the stage's values on the clipboard as a `.env`, through the clipboard that clears itself, and asks first for a protected stage such as `prod`. Copy references copies the `kp://` lines, which hold no value and are safe to share. Copy run command copies `keypaste run -p <stage> <project> -- npm start` for a terminal, with `--vault '<this vault's path>'` when this vault isn't the one chosen for the terminal or another open vault has a project of the same name. When the vault's path or the project's name holds characters a terminal could run or change, the app offers no command and says why.
-- **Items in each stage.** Edit › Items in each stage adds or removes another item's stage tag, after naming what changes.
-- **`.env` files.** Edit › Import .env… reads a file through the same checks as `keypaste env pull` and previews each name before writing. Edit › Export .env.keypaste… writes references, never a value.
+- **New and Import.** The list's + offers New environment… and Import .env…, which names a new environment and brings a `.env` into it, whatever else the list holds. File › New environment and New › Environment… start the same form; a new environment is listed and open at once, and its first variable saves it in the vault.
+- **Rename and delete.** An environment's ⋯ menu, its row's context menu and the Environment menu in the menu bar offer Rename environment… and Delete environment…. Rename shows what it changes, the `env:` tags and its own group `env/<name>`, and offers to update the `kp://` references in its folder's `.env.keypaste`. Delete says exactly what happens first, such as "2 items move to Trash: env/acme-api/.env, env/acme-api/.env.prod." and "'Stripe' stays, untagged.": its own items go to Trash, from where they come back with the environment, and every other item tagged into it keeps everything but those tags.
 
-### The project's folder
+- **Variables.** The stage is one card of an item's rows: each name at the left and its masked value at the row's end. Rest the pointer on a value or press Space to show it on a face as wide as the value, and click it or press Return to copy it through the clipboard that clears itself; the value says Copied where it was, as an item's does, and the clipboard's toast counts down. A row flags "Missing in prod" or says "Same as staging", and names the item it lives on only when that is not the item most of the stage's values are on. Its context menu, or Project › Key in the menu bar, copies, replaces or removes it.
+- **Add a variable.** The last row has a Name and a Value. The Name becomes a variable's name as you type it: letters in capitals, a space or a dash as `_`, a leading digit after `_`, anything else left out, so nothing typed is refused; typing `=` moves on to the Value. The Value is masked, with Generate beside it. Return saves and Escape cancels. A new name is saved at once on the stage's home item; a name the stage already has, or one on an item other stages read, shows what changes first, such as "also changes dev". A name keypaste won't keep, such as `URL`, says why under the row when you press Save.
+- **Paste.** Paste `NAME=value` lines or a whole `.env` into the Name, or anywhere in the card with Ctrl/Cmd+V; Project › Paste .env pastes from anywhere. Before anything is saved it lists each name as new, replaces the current value, unchanged or refused, and which other stages change with it; no value is shown. A pasted name keeps its case, so `api_url` stays lower case. A paste into the Name that is neither lines nor a name in capitals goes to the Value, since it may be a secret. Save writes every name that is not refused. You never choose an item: a new name goes on the stage's home item, and a name the stage already has is written where it lives.
+- **Copy ▾.** Copy as .env puts the stage's values on the clipboard as a `.env`, through the clipboard that clears itself, and asks first for a protected stage such as `prod`. Copy references copies the `kp://` lines, which hold no value and are safe to share. Copy run command copies `keypaste run -p <stage> <environment> -- npm start` for a terminal, with `--vault '<this vault's path>'` when this vault isn't the one chosen for the terminal or another open vault has an environment of the same name. When the vault's path or the environment's name holds characters a terminal could run or change, the app offers no command and says why.
+- **Items in each stage.** ⋯ › Items in each stage adds or removes another item's stage tag, after naming what changes. On such an item only fields named in capitals are variables; on the stage's home item any name a shell can export is.
+- **Stages.** Add stage… in ⋯ adds one. Double-click a stage's tab, or choose Rename stage… in its context menu or ⋯, to rename it in place: the name turns lower case with dashes as you type, Return saves and Escape cancels. Before saving it says what changes: the items whose `env:<environment>:<stage>` tag moves to the new name, the stage's home item `.env.<stage>` retitled with it, and whether the stage becomes or stops being protected, as renaming `prod` to `qa` does. It offers to update the folder's `.env.keypaste` references, moves the folder's saved stage if it was this one, and a terminal allowed to load the old stage asks again. A name another stage has is refused, and `dev` keeps its name, since it is the stage a command uses when it names none.
+- **`.env` files.** ⋯ › Import .env… takes a `.env` from anywhere, whatever its name, through the same checks as `keypaste env pull`, opening in the environment's folder. On a Mac the dialog shows hidden files, so `.env` is listed; elsewhere ⋯ › Import from folder… takes the folder and offers its `.env` and `.env.*` files, and on Linux the menu says Ctrl+H shows hidden files in the dialog. The review shows each name and what git says before anything is written, with a Stage menu: the stage in view, or one the file's name says, so `.env.staging` goes to `staging` and `.env.production` to `prod` where the environment already uses `prod`; New stage… names one, made by the import. Changing it updates the list. Then **Import and keep the file** saves the values and leaves the file exactly as it is, or **Import and convert to references** saves the values and replaces the file with `.env.keypaste`, the steps below. A different `.env.keypaste` already beside the file leaves only Import and keep the file. Dropping a `.env` on the window opens the same review. ⋯ › Export .env.keypaste… writes references, never a value.
 
-Under the project's name is the folder it lives in on this computer, shortened as Finder shortens it with the whole path in its tooltip, and the stage that folder uses. Choose folder… picks one, using `dev`; Change… sets another folder or stage. `keypaste run` and the shell hook use that stage in that folder. The folder is saved in `projects.json` on this computer, never in the vault.
+### The environment's folder
 
-When the folder holds a plain `.env` with names the stage doesn't have, a banner says how many and offers Move into keypaste. It first lists each name and what moving does to it, never a value, and what git says: that git tracks `.env`, so its values are in the repository's history and should be rotated, or that git ignores `.env.keypaste`. Moving then:
+Under the environment's name is the folder it lives in on this computer, shortened as Finder shortens it with the whole path in its tooltip, and the stage that folder uses. Choose folder… picks one, using `dev`; Change… sets another folder or stage. `keypaste run` and the shell hook use that stage in that folder. The folder is saved in `projects.json` on this computer, never in the vault.
+
+When the folder holds a plain `.env` with names the stage doesn't have, a banner says how many and offers Import…, into the folder's stage unless you choose another. It first lists each name and what importing does to it, never a value, and what git says: that git tracks `.env`, so its values are in the repository's history and should be rotated, or that git ignores `.env.keypaste`. Then it offers the same two choices. Import and convert to references, stopping at the first step that fails:
 
 1. saves the values to the stage;
-2. writes `.env.keypaste` beside it, a `kp://` reference for each name, never over a different one already there;
+2. writes `.env.keypaste` beside it, a `kp://` reference for each name, never over a different one already there; the references get their own name so a tool that reads `.env` directly never loads them as values;
 3. adds `.env` to the folder's `.gitignore`, inside a git repository;
-4. deletes `.env`, while Delete .env afterward is ticked, as it is at first, and only if the file still holds what keypaste read.
+4. removes `.env`, only if it still holds what keypaste read; one changed since is kept, and the screen says so.
 
-Deleting does not overwrite the disk or reach backups or git history. Not now hides the banner until you open the project again.
+Removing the file does not overwrite the disk or reach backups or git history. Not now hides the banner until you open the environment again.
 
-### Run a program with a project's variables
+### Run a program with an environment's variables
 
-The app doesn't start programs. In a terminal, `keypaste run <project> -- <command>` starts one with the stage's variables; while the app holds the vault, it asks the app instead of opening the vault, so you type no password, and Activity lists the run. With its input piped, as in a script, it opens the vault itself and reads the master password from the pipe. The app asks before releasing the variables to a command run in a terminal, every time.
+The app doesn't start programs. In a terminal, `keypaste run <environment> -- <command>` starts one with the stage's variables; while the app holds the vault, it asks the app instead of opening the vault, so you type no password, and Activity lists the run. With its input piped, as in a script, it opens the vault itself and reads the master password from the pipe. The app asks before releasing the variables to a command run in a terminal, every time.
 
-Settings › General shows the shell hook's line for your shell, such as `eval "$(keypaste hook init zsh)"`, with Copy; on a Mac or Linux, until a terminal can run `keypaste`, it says so and offers Link first, and shows the line once the command is linked. Add it to your shell's file once; keypaste never edits it. Then entering a project's folder in a terminal loads its stage into that terminal while keypaste is unlocked, after you allow it once for that terminal. A protected stage never loads on its own.
+Settings › General shows the shell hook's line for your shell, such as `eval "$(keypaste hook init zsh)"`, with Copy; on a Mac or Linux, until a terminal can run `keypaste`, it says so and offers Link first, and shows the line once the command is linked. Add it to your shell's file once; keypaste never edits it. Then entering an environment's folder in a terminal loads its stage into that terminal while keypaste is unlocked, after you allow it once for that terminal. A protected stage never loads on its own.
 
 The values go into that terminal's environment, so everything run there can read them. Locking the app does not take them back.
 
@@ -279,7 +286,7 @@ The app keeps this computer's settings in `~/.keypaste` (or `KEYPASTE_HOME`), be
 | `recent.toml` | Recent vaults, their key file paths and YubiKey slots |
 | `app.toml` | App settings, your answer on crash reports and the date of the terms of use you agreed to |
 | `crash-reports/` | Reports waiting to be sent while Send crash reports is on |
-| `projects.json` | Each project's folder for a vault, its stage there (`dev` unless set), whether the shell hook loads it, and its command when one was saved |
+| `projects.json` | Each environment's folder for a vault, its stage there (`dev` unless set), whether the shell hook loads it, and its command when one was saved |
 | `recommendations.json` | Dismissed findings |
 | `save-counts/` | Each vault's last seen save count, so an older copy is noticed |
 

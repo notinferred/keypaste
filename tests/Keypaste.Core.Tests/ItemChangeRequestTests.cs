@@ -284,7 +284,7 @@ public sealed class ItemChangeRequestTests : IDisposable
     {
         var reply = await ChangeAsync(Change("env/acme/dev", ItemChangeRules.MarkNeedsUpdate) with { Exposure = ["tag:env:acme:*"] });
 
-        Assert.Contains("project tag", reply.Reason, StringComparison.Ordinal);
+        Assert.Contains("environment tag", reply.Reason, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -5,7 +5,6 @@ using Avalonia.VisualTree;
 using Keypaste.App.Controls;
 using Keypaste.App.Navigation;
 using Keypaste.App.Tests.Rendering;
-using Keypaste.App.Tests.ViewModels;
 using Keypaste.App.ViewModels;
 using Xunit;
 
@@ -59,7 +58,8 @@ public sealed partial class InteractionRulesTests
         var project = shell.OpenProject();
         var page = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content);
 
-        await EnvPasting.PreviewAsync(project, "lower case=value");
+        shell.Clipboard.Plant("kpxc_note=value\n");
+        await project.Paste.PasteCommand.ExecuteAsync(null);
         RenderedShell.Drain();
 
         var row = Assert.Single(project.Paste.Rows);

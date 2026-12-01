@@ -29,7 +29,7 @@ public sealed class KeepUnsavedWorkTests
     ];
 
     public static TheoryData<string> DangerForms =>
-        ["delete item", "remove field", "remove key", "remove attachment", "revoke token", "change access", "delete .env file", "delete for good", "empty trash"];
+        ["delete item", "remove field", "remove key", "remove attachment", "revoke token", "change access", "delete for good", "empty trash"];
 
     private static void Seed(Vault vault)
     {
@@ -57,14 +57,6 @@ public sealed class KeepUnsavedWorkTests
     {
         switch (name)
         {
-            case "delete .env file":
-                var offering = shell.OpenProject();
-                var imported = Path.Combine(Path.GetDirectoryName(shell.Session.VaultPath)!, "import.env");
-                File.WriteAllText(imported, "IMPORTED_KEY=value\n");
-                offering.Import.Preview(imported);
-                offering.Import.ConfirmCommand.Press();
-                return new Form(() => offering.Import.IsOfferingDelete, () => { }, IsDanger: true);
-
             case "delete for good":
                 var seeding = shell.Show<EntriesViewModel>(DestinationKind.Entries);
                 seeding.Selected = seeding.Rows.Single(row => row.Title == "spare");
@@ -99,7 +91,7 @@ public sealed class KeepUnsavedWorkTests
 
             case "paste preview":
                 var pasting = shell.OpenProject();
-                EnvPasting.PreviewAsync(pasting, "ANOTHER_KEY=another").GetAwaiter().GetResult();
+                EnvPasting.PreviewAsync(pasting, "STRIPE_KEY=another").GetAwaiter().GetResult();
                 return new Form(() => pasting.Paste.IsPreviewing, () => { });
 
             case "replace key":
@@ -116,8 +108,8 @@ public sealed class KeepUnsavedWorkTests
                 var importing = shell.OpenProject();
                 var file = Path.Combine(Path.GetDirectoryName(shell.Session.VaultPath)!, "import.env");
                 File.WriteAllText(file, "IMPORTED_KEY=value\n");
-                importing.Import.Preview(file);
-                return new Form(() => importing.Import.IsPreviewing, () => { });
+                importing.Folder.ReviewFile(file);
+                return new Form(() => importing.Folder.IsReviewingMove, () => { });
 
             case "revoke token":
                 var revoking = shell.Show<ScopedTokensViewModel>(DestinationKind.Tokens);
@@ -456,7 +448,7 @@ public sealed class KeepUnsavedWorkTests
 
         project.Folder.SetUpCommand.Press();
         project.Folder.Directory = "/somewhere/else";
-        Assert.Equal("this project's folder", project.UnsavedDraft);
+        Assert.Equal("this environment's folder", project.UnsavedDraft);
 
         var settings = Destinations.All.First(place => place.Shortcut > 0 && place.Kind == DestinationKind.Settings);
         Assert.True(shell.Shell.GoTo(settings.Shortcut));
@@ -493,7 +485,7 @@ public sealed class KeepUnsavedWorkTests
         shell.Shell.OpenProjectCommand.Press("shop");
         RenderedShell.Drain();
 
-        Assert.Equal("Discard this project's folder?", shell.Shell.DiscardPrompt);
+        Assert.Equal("Discard this environment's folder?", shell.Shell.DiscardPrompt);
         Assert.Same(project, Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject);
 
         shell.Shell.KeepDraftCommand.Press();
@@ -604,7 +596,7 @@ public sealed class KeepUnsavedWorkTests
 
     [Theory]
     [InlineData("NewItemTitleProblem", "That is not a name")]
-    [InlineData("NewItemKeyNameProblem", "Name the key as a project reads it")]
+    [InlineData("NewItemKeyNameProblem", "Name the key as an environment reads it")]
     [InlineData("NewItemTagProblem", "")]
     [InlineData("TitleProblem", "That is not a name")]
     public Task An_error_appears_under_its_field_as_it_is_typed(string error, string says) => HeadlessSession.On(() =>

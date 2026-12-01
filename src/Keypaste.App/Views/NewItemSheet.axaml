@@ -445,7 +445,7 @@
                                          Text="{Binding DraftTag, Mode=TwoWay}"
                                          ItemsSource="{Binding TagSuggestions}"
                                          FilterMode="ContainsOrdinal"
-                                         PlaceholderText="env:project:prod" />
+                                         PlaceholderText="env:billing:prod" />
                         <Button Grid.Column="1" Classes="ghost sm" Content="{x:Static res:Strings.AddTag}" Command="{Binding AddTagCommand}" />
                       </Grid>
                       <TextBlock x:Name="NewItemTagProblem"

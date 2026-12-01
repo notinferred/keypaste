@@ -117,7 +117,7 @@ public sealed partial class ApproverHandler
         var reach = exposure.Reach(name, _source.Tags(name));
 
         return reach == ExposureReach.None ? "the item is outside what this agent can see through this bridge"
-            : !EntryExposure.Permits(reach, field) ? "this agent reaches the item through a project tag, which lets it see only the item's project variables"
+            : !EntryExposure.Permits(reach, field) ? "this agent reaches the item through an environment tag, which lets it see only the item's environment variables"
             : null;
     }
 

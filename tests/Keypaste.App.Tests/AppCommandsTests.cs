@@ -46,8 +46,8 @@ public sealed class AppCommandsTests : IDisposable
         var mac = Commands(shell: null, mac: true);
         var other = Commands(shell: null, mac: false);
 
-        Assert.Equal(["File", "Edit", "Item", "Project", "Agents", "View", "Window", "Help"], mac.Menus.Select(menu => menu.Header));
-        Assert.Equal(["File", "Edit", "Item", "Project", "Agents", "View", "Window", "Help"], other.Menus.Select(menu => menu.Header));
+        Assert.Equal(["File", "Edit", "Item", "Environment", "Agents", "View", "Window", "Help"], mac.Menus.Select(menu => menu.Header));
+        Assert.Equal(["File", "Edit", "Item", "Environment", "Agents", "View", "Window", "Help"], other.Menus.Select(menu => menu.Header));
         Assert.Equal(["About keypaste…", "Settings…", "Hide keypaste", "Hide others", "Show all", "Quit keypaste"], Headers(mac.AppMenu));
         Assert.Equal(["About keypaste…", "Settings…", "Quit keypaste"], Headers(other.AppMenu));
 
@@ -143,7 +143,7 @@ public sealed class AppCommandsTests : IDisposable
 
         foreach (var header in new[]
         {
-            "Rotate", "Show history", "Copy reference", "Add field…", "New project…", "Export .env.keypaste…", "Copy as .env", "Empty Trash",
+            "Rotate", "Show history", "Copy reference", "Add field…", "New environment…", "Export .env.keypaste…", "Copy as .env", "Empty Trash",
             "New token…", "Revoke token", "Revoke link", "Activity", "Copy the one-time code", "Check log integrity", "Check status", "Clear the clipboard now", "Remove field", "Save attachment…", "Remove key",
             "Add one-time code…", "Replace the one-time code…", "Remove the one-time code",
         })

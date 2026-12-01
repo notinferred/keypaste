@@ -10,6 +10,19 @@ public sealed class FolderEnvScanTests : IDisposable
 
     public void Dispose() => _folder.Dispose();
 
+    /// <summary>A folder offers its .env first, then its .env.* files by name, never .env.keypaste, which holds references, nor anything else.</summary>
+    [Fact]
+    public void A_folders_candidates_are_its_dotenv_files_and_never_its_references()
+    {
+        foreach (var name in new[] { ".env.staging", ".env", ".env.keypaste", ".env.local", "package.json", "env.txt" })
+        {
+            File.WriteAllText(_folder.File_(name), "A=1\n");
+        }
+
+        Assert.Equal([".env", ".env.local", ".env.staging"], FolderEnvScan.Candidates(_folder.Path_).Select(Path.GetFileName));
+        Assert.Empty(FolderEnvScan.Candidates(Path.Combine(_folder.Path_, "missing")));
+    }
+
     [Fact]
     public void A_plain_dotenv_lists_the_names_the_stage_lacks_and_holds_and_never_a_value()
     {

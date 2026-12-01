@@ -204,8 +204,7 @@ internal sealed partial class ShellViewModel
             switch (_current.Kind)
             {
                 case DestinationKind.EnvSets:
-                    return (object?)(_openProject is { } open ? SidebarRows.OfType<ProjectRow>().FirstOrDefault(row => row.Name == open) : null)
-                        ?? PlaceRowOf(_itemsVault, ItemPlace.Environments);
+                    return PlaceRowOf(_itemsVault, ItemPlace.Environments);
                 case DestinationKind.Trash:
                     return PlaceRowOf(_itemsVault, ItemPlace.Trash);
             }
@@ -538,7 +537,17 @@ internal sealed partial class ShellViewModel
 
     /// <summary>One of New's templates: its form, saving in the vault in view.</summary>
     [RelayCommand]
-    private void NewItemOfKind(ItemTemplate kind) => OnItemsPlace()?.BeginAddOfKindCommand.Press(kind);
+    private void NewItemOfKind(ItemTemplate kind)
+    {
+        // An environment is a project's stage, which Environments creates; an item of that kind alone is in no project.
+        if (kind == ItemTemplate.Environment)
+        {
+            NewProject();
+            return;
+        }
+
+        OnItemsPlace()?.BeginAddOfKindCommand.Press(kind);
+    }
 
     /// <summary>The heading of New's menu, naming the vault it adds to.</summary>
     internal string NewItemHeading => $"New in {_itemsVault.Title}";
@@ -721,12 +730,8 @@ internal sealed partial class ShellViewModel
                     continue;
                 }
 
+                // Environments lists its environments in its own column, as All items lists items, so the sidebar holds only the place.
                 rows.Add(new PlaceRow(vault, place, place == ItemPlace.Trash ? string.Empty : Shown(count)));
-
-                if (place == ItemPlace.Environments && vault == _itemsVault && _current.Kind == DestinationKind.EnvSets)
-                {
-                    rows.AddRange(_projects);
-                }
             }
         }
 

@@ -383,10 +383,14 @@ internal sealed partial class KeePassInterop
             List<string> names = [];
 
             // A value is read only from an entry a project tag names, so no other entry's fields are held.
-            if (tags.Any(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member))
+            List<ProjectTag> members = [.. tags.Select(ProjectTag.Read).Where(tag => tag.Kind == ProjectTagKind.Member)];
+
+            if (members.Count > 0)
             {
+                // A project's own item can hold lower-case variables; which project's they are is EnvResolution's to say.
+                bool home = members.Any(tag => tag.Project is { } project && EnvConvention.IsHomeGroup(groupPath, project));
                 fields.AddRange(entry.Strings
-                    .Where(field => !PwDefs.IsStandardField(field.Key) && EnvConvention.IsEnvNamedField(field.Key))
+                    .Where(field => !PwDefs.IsStandardField(field.Key) && (home ? EnvConvention.IsHomeVariableName(field.Key) : EnvConvention.IsEnvNamedField(field.Key)))
                     .OrderBy(field => field.Key, StringComparer.Ordinal)
                     .Select(field => new KeyValuePair<string, string>(field.Key, field.Value.ReadString())));
                 names.AddRange(entry.Strings

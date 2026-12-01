@@ -9,7 +9,7 @@ namespace Keypaste.Cli.Commands;
 /// <remarks>The field leaves the entry tagged into the environment, whose history keeps the value; no entry is deleted.</remarks>
 internal static class EnvRemoveCommand
 {
-    private static readonly Argument<string> _project = Syntax.Operand("project", "the project");
+    private static readonly Argument<string> _project = Syntax.Operand("project", "the environment");
     private static readonly Argument<string> _key = Syntax.Operand("KEY", "the variable");
 
     internal static CliVerb Command { get; } = new("rm", "remove a variable", Execute)

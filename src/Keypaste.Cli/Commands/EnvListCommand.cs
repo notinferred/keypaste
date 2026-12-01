@@ -24,10 +24,10 @@ internal static class EnvListCommand
     /// <summary>The longest name drawn. Generous: this is a listing of the reader's own vault.</summary>
     private const int _displayLength = 512;
 
-    private static readonly Argument<string?> _project = Syntax.Optional("project", "one project's stages, items and variables");
-    private static readonly Option<bool> _profiles = Syntax.Flag("--profiles", "the project's stages only");
+    private static readonly Argument<string?> _project = Syntax.Optional("project", "one environment's stages, items and variables");
+    private static readonly Option<bool> _profiles = Syntax.Flag("--profiles", "the environment's stages only");
 
-    internal static CliVerb Command { get; } = new("ls", "list projects and tagged items, or variables", Execute)
+    internal static CliVerb Command { get; } = new("ls", "list environments and tagged items, or variables", Execute)
     {
         _project, CliOptions.Profile, _profiles, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
     };
@@ -45,7 +45,7 @@ internal static class EnvListCommand
 
         if (project is null && (profiles || line.GetValue(CliOptions.Profile) is not null))
         {
-            return Fail(context, "-p and --profiles are about one project; name it");
+            return Fail(context, "-p and --profiles are about one environment; name it");
         }
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
@@ -218,7 +218,7 @@ internal static class EnvListCommand
     {
         foreach (var problem in problems)
         {
-            var sentence = $"'{Path(problem.Entry)}' has the tag '{problem.Tag}', which puts it in no project: {problem.Problem}"
+            var sentence = $"'{Path(problem.Entry)}' has the tag '{problem.Tag}', which puts it in no environment: {problem.Problem}"
                 + (problem.Protects ? "; every release of the item is still asked about live" : string.Empty);
             context.Stderr.WriteLine($"warning: {EntryNameSanitizer.SanitizeProse(sentence, _displayLength).Text}");
         }

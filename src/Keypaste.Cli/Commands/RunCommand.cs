@@ -45,7 +45,7 @@ namespace Keypaste.Cli.Commands;
 internal static class RunCommand
 {
     /// <summary>The project's name, even one starting with <c>-</c>, which an operand cannot carry.</summary>
-    internal static Option<string> Project { get; } = Syntax.Value("--project", "name", "the project, even one whose name starts with -");
+    internal static Option<string> Project { get; } = Syntax.Value("--project", "name", "the environment, even one whose name starts with -");
 
     internal static Option<string> EnvFile { get; } = Syntax.Value("--env-file", "file", "run with the variables a reference file names");
 
@@ -56,16 +56,16 @@ internal static class RunCommand
         Syntax.Flag("--no-session", "open the vault here with its master password, even while the app or `keypaste approve` holds it");
 
     /// <summary>Every operand, the child's command included, which <see cref="Projects"/> takes back out.</summary>
-    private static readonly Argument<string[]> _operands = Syntax.Operands("project", "the project, or the one projects.json maps this directory to");
+    private static readonly Argument<string[]> _operands = Syntax.Operands("project", "the environment, or the one projects.json maps this directory to");
 
     internal static CliVerb Command { get; } = new(
         "run",
         "run a command with secrets in its environment\n\n"
-            + "nothing is written to disk, and the vault is closed before the command starts. with no project, the one "
+            + "nothing is written to disk, and the vault is closed before the command starts. with no environment, the one "
             + $"projects.json maps this directory to is used, and its {EnvReferenceFile.FileName} only when that file names "
-            + "nothing but that project's variables.\n\n"
+            + "nothing but that environment's variables.\n\n"
             + "run from a terminal while the keypaste app or `keypaste approve` holds the vault unlocked, that process is asked "
-            + "instead and no password is typed here: it shows you the project, its variable names, the command and this directory, "
+            + "instead and no password is typed here: it shows you the environment, its variable names, the command and this directory, "
             + "and logs the run. with standard input piped, the vault is opened here with the password it reads from it. "
             + "--session asks only it, --no-session always opens the vault here, and a token releases only what its scope "
             + "covers. everything after the -- "
@@ -107,14 +107,14 @@ internal static class RunCommand
 
         if (projects.Count > 1)
         {
-            return Fail(context, "expected at most one project name");
+            return Fail(context, "expected at most one environment name");
         }
 
         var envFile = line.GetValue(EnvFile);
 
         if (envFile is not null && projects.Count == 1)
         {
-            return Fail(context, $"{EnvFile.Name} names the variables to run with, so it takes no project");
+            return Fail(context, $"{EnvFile.Name} names the variables to run with, so it takes no environment");
         }
 
         if (!EnvCommand.TryProfile(line, out var profile, out var profileError))
@@ -169,7 +169,7 @@ internal static class RunCommand
                     $"{OneLine(set.Label)} line {hidden.Line}: the value of {OneLine(hidden.Name)} is too long or holds characters that cannot be shown on one line");
             }
 
-            context.Stderr.WriteLine($"keypaste run: resolving {OneLine(set.Label)} {Arrow(context.Stderr)} project {OneLine(set.Project)} stage {OneLine(set.Profile)}");
+            context.Stderr.WriteLine($"keypaste run: resolving {OneLine(set.Label)} {Arrow(context.Stderr)} environment {OneLine(set.Project)} stage {OneLine(set.Profile)}");
 
             foreach (var literal in file.Lines.Where(fileLine => fileLine.Reference is null))
             {
@@ -236,7 +236,7 @@ internal static class RunCommand
                 exit = Fail(
                     context,
                     $"{OneLine(envFile)} names no {KpReferences.Scheme} reference, so it looks like a plaintext .env; nothing was started and none of its values were shown. " +
-                    $"Import it with `keypaste env pull <project> {OneLine(envFile)}`, then run with the project or an `env export` reference file");
+                    $"Import it with `keypaste env pull <project> {OneLine(envFile)}`, then run with the environment or an `env export` reference file");
                 return false;
             }
 
@@ -252,7 +252,7 @@ internal static class RunCommand
             vaultPath,
             out var mapping,
             out var inferError,
-            hasFile ? $"pass {EnvFile.Name} {EnvReferenceFile.FileName} or name a project" : EnvCommand.NameAProject))
+            hasFile ? $"pass {EnvFile.Name} {EnvReferenceFile.FileName} or name an environment" : EnvCommand.NameAProject))
         {
             exit = Fail(context, inferError);
             return false;
@@ -275,7 +275,7 @@ internal static class RunCommand
         {
             exit = Fail(
                 context,
-                $"{EnvReferenceFile.FileName} names {Shown(what)}, not this directory's project {project}; " +
+                $"{EnvReferenceFile.FileName} names {Shown(what)}, not this directory's environment {project}; " +
                 $"pass {EnvFile.Name} {EnvReferenceFile.FileName} to use it");
             return false;
         }
@@ -494,7 +494,7 @@ internal static class RunCommand
 
         if (envs.Count != references.Count || envs.Select(env => env.Project).Distinct(StringComparer.Ordinal).Count() > 1)
         {
-            unaskable = "item references and several projects need the vault opened directly";
+            unaskable = "item references and several environments need the vault opened directly";
             return false;
         }
 

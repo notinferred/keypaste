@@ -96,9 +96,9 @@ public sealed class EnvImportTests : IDisposable
         using var vault = Opened(_ => { });
         var store = new EnvStore(vault);
 
-        var plan = EnvImport.Plan(store, "dev", Parsed("GOOD=1\nlower_case=2\n"));
+        var plan = EnvImport.Plan(store, "dev", Parsed("GOOD=1\nkpxc_note=2\n"));
 
-        Assert.StartsWith("'lower_case' cannot be a project's variable", plan.Refusal, StringComparison.Ordinal);
+        Assert.StartsWith("'kpxc_note' cannot be an environment's variable", plan.Refusal, StringComparison.Ordinal);
         Assert.False(plan.WritesAnything);
         Assert.Empty(vault.ReadEntries());
     }
@@ -189,7 +189,7 @@ public sealed class EnvImportTests : IDisposable
             store,
             "dev",
             "dev",
-            "GOOD=good-secret\nREF=kp://dev/dev/OTHER\nToken=case-secret\nlower_case=lower-secret\nMIXED=1\nMixed=2\n");
+            "GOOD=good-secret\nREF=kp://dev/dev/OTHER\nToken=case-secret\nlower_case=lower-secret\nMIXED=1\nMixed=2\nkpxc_note=kept-secret\n");
 
         Assert.Null(plan.Refusal);
         Assert.True(plan.RefusesAny);
@@ -198,20 +198,22 @@ public sealed class EnvImportTests : IDisposable
                 ("GOOD", EnvPasteChange.New),
                 ("REF", EnvPasteChange.Refused),
                 ("Token", EnvPasteChange.Refused),
-                ("lower_case", EnvPasteChange.Refused),
+                ("lower_case", EnvPasteChange.New),
                 ("MIXED", EnvPasteChange.Refused),
                 ("Mixed", EnvPasteChange.Refused),
+                ("kpxc_note", EnvPasteChange.Refused),
             ],
             plan.Rows.Select(row => (row.Key, row.Change)));
         Assert.Contains("kp:// reference", plan.Rows[1].Reason, StringComparison.Ordinal);
         Assert.Contains("only in case", plan.Rows[2].Reason, StringComparison.Ordinal);
         Assert.Contains("only in case", plan.Rows[4].Reason, StringComparison.Ordinal);
+        Assert.Contains("KPEX_, KPXC_ or KP2A_", plan.Rows[6].Reason, StringComparison.Ordinal);
         Assert.All(plan.Rows.Where(row => row.Change == EnvPasteChange.Refused), row => Assert.NotEmpty(row.Reason));
         Assert.All(plan.Rows, row => Assert.DoesNotContain("secret", row.Reason, StringComparison.Ordinal));
 
-        Assert.Equal(["GOOD"], plan.Write.Created);
+        Assert.Equal(["GOOD", "lower_case"], plan.Write.Created);
         Assert.True(store.TryApply(plan.Write, out var rejection), rejection);
-        Assert.Equal(["GOOD", "TOKEN"], vault.Fields(_home)!.Select(field => field.Name));
+        Assert.Equal(["GOOD", "TOKEN", "lower_case"], vault.Fields(_home)!.Select(field => field.Name).Order(StringComparer.Ordinal));
     }
 
     [Fact]

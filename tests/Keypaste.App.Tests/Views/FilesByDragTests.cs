@@ -328,7 +328,7 @@ public sealed class FilesByDragTests
 
         var project = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject!;
         Assert.Equal("billing", project.Name);
-        Assert.True(project.Import.IsPreviewing);
+        Assert.True(project.Folder.IsReviewingMove);
         Assert.Null(shell.Session.Unlocked!.Find(new EntryName(string.Empty, "ADDED_KEY")));
     });
 

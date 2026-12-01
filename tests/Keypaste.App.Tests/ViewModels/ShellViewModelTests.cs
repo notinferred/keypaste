@@ -81,7 +81,8 @@ public sealed class ShellViewModelTests : IDisposable
         shell.SelectedSidebarRow = shell.Place(ItemPlace.Environments);
         Assert.IsType<EnvSetsViewModel>(shell.Content);
         Assert.False(shell.HasBack);
-        Assert.Contains(shell.SidebarRows, row => row is ProjectRow { Name: "billing" });
+        Assert.Equal(["billing"], Assert.IsType<EnvSetsViewModel>(shell.Content).Rows.Select(row => row.Name));
+        Assert.DoesNotContain(shell.SidebarRows, row => row is ProjectRow);
     }
 
     [Fact]
@@ -296,39 +297,68 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.DoesNotContain(env.OpenProject.Rows, row => row.Key == "OLD_KEY");
     }
 
+    /// <summary>
+    /// Environments lists every environment in its own column, as All items lists items, and choosing a row opens it, with one
+    /// environment or several; the sidebar keeps Environments chosen.
+    /// </summary>
     [Fact]
-    public void Choosing_a_project_row_opens_it_and_selects_that_row_until_another_place()
+    public void Environments_lists_its_environments_and_choosing_one_switches_to_it()
     {
-        using var shell = Shell();
-
-        shell.SelectedSidebarRow = shell.ProjectRowNamed("billing");
-
-        var env = Assert.IsType<EnvSetsViewModel>(shell.Content);
-        Assert.Equal("billing", env.OpenProject?.Name);
-        Assert.Equal(new ProjectRow("billing", 2), shell.SelectedSidebarRow);
-        Assert.False(shell.HasBack);
-
-        shell.SelectedSidebarRow = shell.Place(ItemPlace.All);
-
-        Assert.IsType<EntriesViewModel>(shell.Content);
-        Assert.Equal(shell.Place(ItemPlace.All), shell.SelectedSidebarRow);
-        Assert.DoesNotContain(shell.SidebarRows, row => row is ProjectRow);
-    }
-
-    /// <summary>Environments opens its first project itself, and the sidebar highlights that project under the vault's Environments rather than a place.</summary>
-    [Fact]
-    public void The_project_Environments_opens_is_the_row_the_sidebar_highlights()
-    {
+        ProjectVariables.Set(_session.Unlocked!, "shop", "SHOP_KEY", "shop-value");
+        _session.Unlocked!.Save();
         using var shell = Shell();
 
         shell.SelectedSidebarRow = shell.Place(ItemPlace.Environments);
 
         var env = Assert.IsType<EnvSetsViewModel>(shell.Content);
-        Assert.Equal("billing", env.OpenProject?.Name);
-        Assert.Equal(new ProjectRow("billing", 2), shell.SelectedSidebarRow);
-
-        env.CloseCommand.Execute(null);
+        Assert.Equal(["billing", "shop"], env.Rows.Select(row => row.Name));
+        Assert.Equal(["1 stage", "1 stage"], env.Rows.Select(row => row.Subtitle));
+        Assert.Equal("billing", env.SelectedRow?.Name);
         Assert.Equal(shell.Place(ItemPlace.Environments), shell.SelectedSidebarRow);
+
+        env.SelectedRow = env.Rows[1];
+        Assert.Equal("shop", env.OpenProject?.Name);
+        Assert.Equal(["SHOP_KEY"], env.OpenProject!.Variables.Select(row => row.Key));
+
+        env.SelectedRow = env.Rows[0];
+        Assert.Equal("billing", env.OpenProject?.Name);
+
+        env.ListSearch = "sh";
+        Assert.Equal(["shop"], env.Rows.Select(row => row.Name));
+        env.ListSearch = "nothing";
+        Assert.True(env.ShowsNoMatch);
+    }
+
+    /// <summary>
+    /// With one environment, a second could be neither made nor imported from a file: both lived only in the empty state, hidden
+    /// once one existed. They are the list's own now, whatever it holds.
+    /// </summary>
+    [Fact]
+    public void With_one_environment_another_can_still_be_made_or_imported_from_a_file()
+    {
+        var picker = new FakeVaultFilePicker { DotEnvPath = Path.Combine(_fixture.Home, "second.env") };
+        File.WriteAllText(picker.DotEnvPath, "SECOND_KEY=second\n");
+        using var shell = new ShellViewModel(_session, _fixture.Home, authority: null, clock: _clock, picker: picker);
+        shell.SelectedSidebarRow = shell.Place(ItemPlace.Environments);
+        var env = Assert.IsType<EnvSetsViewModel>(shell.Content);
+        Assert.Single(env.Rows);
+
+        Assert.True(env.BeginImportCommand.CanExecute(null));
+        env.BeginImportCommand.Execute(null);
+        env.NewProject = "second";
+        env.ConfirmAddCommand.Execute(null);
+
+        var second = env.OpenProject!;
+        Assert.Equal("second", second.Name);
+        Assert.True(SpinWait.SpinUntil(() => second.Folder.IsReviewingMove, TimeSpan.FromSeconds(5)), env.Error ?? "no review");
+        Assert.Equal("Import second.env", second.Folder.ReviewTitle);
+        Assert.Equal("dev", second.Folder.ReviewStage);
+        second.Folder.ImportKeepCommand.Execute(null);
+
+        Assert.Null(env.Error);
+        Assert.Equal(["billing", "second"], env.Rows.Select(row => row.Name));
+        Assert.Equal("second", env.SelectedRow?.Name);
+        Assert.True(File.Exists(picker.DotEnvPath));
     }
 
     [Fact]
@@ -342,6 +372,52 @@ public sealed class ShellViewModelTests : IDisposable
         shell.GoTo(1);
         shell.ImportEnvCommand.Press();
         Assert.Equal("billing", Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject?.Name);
+    }
+
+    /// <summary>
+    /// New › Environment… starts a project, as File › New project does, from any place: an item of that kind on its own
+    /// carries no project tag, so it never showed under Environments, which was the only way to a second project.
+    /// </summary>
+    [Fact]
+    public void New_Environment_starts_a_project_in_Environments_rather_than_a_loose_item()
+    {
+        using var shell = Shell();
+        shell.SelectedSidebarRow = shell.ProjectRowNamed("billing");
+
+        shell.NewItemOfKindCommand.Press(ItemTemplate.Environment);
+
+        var env = Assert.IsType<EnvSetsViewModel>(shell.Content);
+        Assert.True(env.IsAdding);
+
+        shell.GoTo(1);
+        var entries = Assert.IsType<EntriesViewModel>(shell.Content);
+        entries.ChooseTemplateCommand.Press();
+        entries.NewItem!.ChooseTemplateCommand.Press(ItemTemplate.Environment);
+        Assert.True(Assert.IsType<EnvSetsViewModel>(shell.Content).IsAdding);
+    }
+
+    /// <summary>A second environment is listed while it is open with nothing in it, and its first variable saves it and keeps it open.</summary>
+    [Fact]
+    public async Task A_second_projects_first_variable_lists_it_and_keeps_it_open()
+    {
+        using var shell = Shell();
+        shell.SelectedSidebarRow = shell.ProjectRowNamed("billing");
+        shell.NewItemOfKindCommand.Press(ItemTemplate.Environment);
+        var env = Assert.IsType<EnvSetsViewModel>(shell.Content);
+        env.NewProject = "second";
+        env.ConfirmAddCommand.Press();
+        Assert.Equal("second", env.OpenProject?.Name);
+        Assert.Equal("second", env.SelectedRow?.Name);
+
+        await EnvPasting.SaveAsync(env.OpenProject!, "NEW_KEY=v1");
+
+        Assert.Null(env.Error);
+        Assert.Same(env, shell.Content);
+        Assert.Equal("second", env.OpenProject?.Name);
+        Assert.Equal(["billing", "second"], env.Projects);
+        Assert.Equal(["billing", "second"], shell.Projects.Select(project => project.Name));
+        Assert.Equal("second", env.SelectedRow?.Name);
+        Assert.Equal(shell.Place(ItemPlace.Environments), shell.SelectedSidebarRow);
     }
 
     [Fact]

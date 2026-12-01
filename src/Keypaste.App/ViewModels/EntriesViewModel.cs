@@ -1084,7 +1084,19 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     private void BeginAdd() => Open(ItemPlaces.TemplateOf(Place) ?? ItemTemplate.Login);
 
-    private void BeginAddOfKind(ItemTemplate kind) => Open(kind);
+    private void BeginAddOfKind(ItemTemplate kind)
+    {
+        if (kind == ItemTemplate.Environment && StartProject is { } start)
+        {
+            start();
+            return;
+        }
+
+        Open(kind);
+    }
+
+    /// <summary>What New › Environment… does: starts a project in Environments, since a project is what an environment is; null opens an item's form.</summary>
+    internal Action? StartProject { get; init; }
 
     private void ChooseTemplate() => Open(null);
 
@@ -1099,7 +1111,10 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
         Notice = null;
         Error = null;
-        NewItem = new NewItemViewModel(SaveInChoices(), _clipboard, template);
+        NewItem = new NewItemViewModel(SaveInChoices(), _clipboard, template)
+        {
+            StartProject = StartProject is { } start ? () => { CloseAdd(); start(); } : null,
+        };
     }
 
     private IReadOnlyList<SaveInChoice> SaveInChoices()
@@ -1322,9 +1337,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         var tags = string.Join(", ", dropped.Select(tag => EntryNameSanitizer.Sanitize(tag).Text));
-        var which = dropped.Count == 1 ? $"the project tag {tags}" : $"the project tags {tags}";
+        var which = dropped.Count == 1 ? $"the environment tag {tags}" : $"the environment tags {tags}";
 
-        return $"{made} The copy leaves out {which}, because a project takes one item for each variable. Tag the copy to put it in another environment.";
+        return $"{made} The copy leaves out {which}, because an environment takes one item for each variable. Tag the copy to put it in another environment.";
     }
 
     /// <summary>

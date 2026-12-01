@@ -15,6 +15,14 @@ internal sealed record EnvProfileColumn(string Name, bool IsProtected, bool IsSe
     /// <summary>How many variables another stage holds have no value here, which the segment shows as a count.</summary>
     internal int MissingCount { get; init; }
 
+    /// <summary>Whether its name is being edited in place.</summary>
+    internal bool IsRenaming { get; init; }
+
+    /// <summary>Rename stage…, from a double-click on the segment or its menu; none for dev, which keeps its name.</summary>
+    internal RelayCommand? Rename { get; init; }
+
+    internal bool CanRename => Rename is not null;
+
     internal bool HasMissing => MissingCount > 0;
 
     internal string MissingCountText => MissingCount.ToString(System.Globalization.CultureInfo.CurrentCulture);
@@ -62,7 +70,7 @@ internal sealed record EnvKeyRow(string Key, IReadOnlyList<EnvProfileCell> Cells
     internal bool IsFlagged => MissingIn.Count > 0;
 
     /// <summary>"Missing in prod", under the name.</summary>
-    internal string MissingNote => IsFlagged ? "Missing in " + Words.And(MissingIn) : string.Empty;
+    internal string MissingNote => IsFlagged ? UseText.MissingIn(MissingIn) : string.Empty;
 
     /// <summary>Whether the selected stage has no value, so the row offers to set one.</summary>
     internal bool IsMissingHere => Selected.IsMissing;
@@ -71,7 +79,7 @@ internal sealed record EnvKeyRow(string Key, IReadOnlyList<EnvProfileCell> Cells
     internal bool IsSameAs => Selected.State == EnvCellState.Set && Selected.SameValueAs.Count > 0;
 
     /// <summary>"Same as staging".</summary>
-    internal string SameAsNote => IsSameAs ? "Same as " + Words.And([.. Selected.SameValueAs.Select(stage => EntryNameSanitizer.Sanitize(stage).Text)]) : string.Empty;
+    internal string SameAsNote => IsSameAs ? UseText.SameAs([.. Selected.SameValueAs.Select(stage => EntryNameSanitizer.Sanitize(stage).Text)]) : string.Empty;
 
     /// <summary>How many dots stand for the value; none where the row says it repeats another stage's, so a shown value covers the words.</summary>
     internal int MaskedLength => IsSameAs ? 0 : 10;
@@ -98,6 +106,9 @@ internal sealed record EnvKeyRow(string Key, IReadOnlyList<EnvProfileCell> Cells
 
     /// <summary>"From Stripe" under the name, where the value is not on the item most of the stage's values are on; empty otherwise.</summary>
     internal string FromNote => From.Length > 0 ? UseText.FromItem(From) : string.Empty;
+
+    /// <summary>Whether anything shows under the name: where it is missing, or the item it comes from.</summary>
+    internal bool HasDetail => IsFlagged || FromNote.Length > 0;
 
     /// <summary>The items by path, and the other stages one item serves, for the tooltip and the screen reader.</summary>
     internal string FromTip => Selected.FullSourceNote;
@@ -193,6 +204,6 @@ internal static class Words
     {
         0 => string.Empty,
         1 => names[0],
-        _ => $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}",
+        _ => UseText.And(names),
     };
 }

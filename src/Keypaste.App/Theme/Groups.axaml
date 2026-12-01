@@ -1,6 +1,7 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:ctl="using:Keypaste.App.Controls">
+        xmlns:ctl="using:Keypaste.App.Controls"
+        xmlns:res="using:Keypaste.App.Resources">
 
   <!--
     Grouped rows, the design's one container on every screen: inset panels as System Settings draws them.
@@ -10,7 +11,7 @@
       Border.group           a group's surface, a step off the window with no line round it and radius 10, filling its column and holding a
                              ctl:GroupedRows of rows with hairlines between them; each row insets itself 14
       Border.group.padded    the same surface round content that is not rows, a notice or a form, inset 14 by 12
-      ctl:FieldRow           a row: label, value, quiet actions; add stacked to put the label above, adaptive to put it above only while the row is narrow, mono-label for a machine name, continues for a row that goes on from the one above,
+      ctl:FieldRow           a row: label, value, quiet actions, and an optional Detail under the label; add stacked to put the label above, adaptive to put it above only while the row is narrow, mono-label for a machine name, continues for a row that goes on from the one above,
                              ActionsFirst for label, actions, then the value at the row's end;
                              ctl:FieldRow.LabelWidth on an ancestor gives its rows one label column that dragging resizes
       ctl:FieldRow.item-field  an item's row as Passwords reads one: its label in the primary text at the left, its value in the secondary text at the row's end
@@ -70,6 +71,10 @@
                             Grid.Column="2"
                             VerticalAlignment="Center"
                             Content="{TemplateBinding Actions}" />
+          <ContentPresenter Name="Detail"
+                            Grid.Row="1"
+                            Content="{TemplateBinding Detail}"
+                            IsVisible="{TemplateBinding Detail, Converter={x:Static ObjectConverters.IsNotNull}}" />
         </Grid>
         </Panel>
         </Border>
@@ -156,9 +161,14 @@
                               HorizontalAlignment="Stretch"
                               HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                               VerticalContentAlignment="Center" />
+            <!-- Copied, drawn where the value is: always laid out, so showing it moves nothing. -->
+            <StackPanel Name="CopiedMark" Orientation="Horizontal" Spacing="4" Opacity="0" IsHitTestVisible="False" VerticalAlignment="Center"
+                        HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}">
+              <ctl:KpIcon Icon="check" Size="14" Foreground="{DynamicResource KpOk}" VerticalAlignment="Center" />
+              <TextBlock Text="{x:Static res:Strings.Copied}" Foreground="{DynamicResource KpOk}" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </StackPanel>
             <Panel Grid.Column="1" Width="14" Height="14" VerticalAlignment="Center">
               <ctl:KpIcon Name="CopyGlyph" Icon="copy" Size="14" Foreground="{DynamicResource KpTextMuted}" Opacity="0" />
-              <ctl:KpIcon Name="CheckGlyph" Icon="check" Size="14" Foreground="{DynamicResource KpOk}" Opacity="0" />
             </Panel>
           </Grid>
         </Border>
@@ -195,8 +205,30 @@
   <Style Selector="Button.press-to-copy:copied /template/ ctl|KpIcon#CopyGlyph">
     <Setter Property="Opacity" Value="0" />
   </Style>
-  <Style Selector="Button.press-to-copy:copied /template/ ctl|KpIcon#CheckGlyph">
+  <!-- A click's copy, as Passwords confirms one: the value gives way to Copied where it was, quickly in, held, then back. -->
+  <Style Selector="Button.press-to-copy /template/ ContentPresenter#Value, Button.press-to-copy /template/ StackPanel#CopiedMark">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.2" Easing="CubicEaseOut" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.press-to-copy:copied /template/ ContentPresenter#Value, Button.press-to-copy:copied /template/ StackPanel#CopiedMark">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.1" Easing="CubicEaseOut" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.press-to-copy:copied /template/ ContentPresenter#Value">
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+  <Style Selector="Button.press-to-copy:copied /template/ StackPanel#CopiedMark">
     <Setter Property="Opacity" Value="1" />
+  </Style>
+  <!-- Reduce Motion: the swap is instant both ways. -->
+  <Style Selector="Button.press-to-copy.instant /template/ ContentPresenter#Value, Button.press-to-copy.instant /template/ StackPanel#CopiedMark">
+    <Setter Property="Transitions" Value="{x:Null}" />
   </Style>
   <!-- On a group's panel the window's hover is nearly its ground, so a pointed control in a group takes the active ground and a press a step beyond. -->
   <Style Selector="Border.group Button.press-to-copy:pointerover /template/ Border#Surface">
@@ -241,12 +273,20 @@
     <Setter Property="Template">
       <ControlTemplate>
         <Border Name="Surface" Background="Transparent" CornerRadius="{DynamicResource KpRadiusField}" Padding="{TemplateBinding Padding}">
-          <ContentPresenter Name="Value"
-                            Content="{TemplateBinding Content}"
-                            ContentTemplate="{TemplateBinding ContentTemplate}"
-                            HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                            VerticalContentAlignment="Center" />
+          <Panel>
+            <ContentPresenter Name="Value"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              HorizontalAlignment="Stretch"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="Center" />
+            <!-- Copied, drawn where the value is: always laid out, so showing it moves nothing. -->
+            <StackPanel Name="CopiedMark" Orientation="Horizontal" Spacing="4" Opacity="0" IsHitTestVisible="False" VerticalAlignment="Center"
+                        HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}">
+              <ctl:KpIcon Icon="check" Size="14" Foreground="{DynamicResource KpOk}" VerticalAlignment="Center" />
+              <TextBlock Text="{x:Static res:Strings.Copied}" Foreground="{DynamicResource KpOk}" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </StackPanel>
+          </Panel>
         </Border>
       </ControlTemplate>
     </Setter>

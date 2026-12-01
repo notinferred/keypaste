@@ -67,9 +67,9 @@ public sealed class ClipboardClearTests
     }
 
     [Fact]
-    public void The_default_window_is_twenty_seconds()
+    public void The_default_window_is_fifteen_seconds()
     {
-        Assert.Equal(TimeSpan.FromSeconds(20), ClipboardClear.DefaultWindow);
+        Assert.Equal(TimeSpan.FromSeconds(15), ClipboardClear.DefaultWindow);
     }
 
     private static byte[] Hash(string text) =>

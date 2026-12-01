@@ -124,7 +124,7 @@ public sealed class EnvProfilesTests : IDisposable
         Assert.Empty(_session.Unlocked.ReadRecycled());
     }
 
-    /// <summary>No item is asked for: a new key goes on the stage's home item, one the stage holds is written where it lives, and a name no field can have is refused.</summary>
+    /// <summary>No item is asked for: a new key goes on the stage's home item, one the stage holds is written where it lives, and a name no field can have is refused on Save, keeping the row.</summary>
     [Fact]
     public async Task A_pasted_line_goes_on_the_home_item_or_where_its_key_lives()
     {
@@ -144,11 +144,12 @@ public sealed class EnvProfilesTests : IDisposable
         Assert.Equal("stripe-replaced", _session.Unlocked.ReadField(stripe, "STRIPE_KEY"));
         Assert.Single(_session.Unlocked.Fields(home)!);
 
-        await EnvPasting.PreviewAsync(project, "lower_case=value");
-        var refused = Assert.Single(project.Paste.Rows);
-        Assert.Equal("use capital letters, digits and _", refused.Change);
-        Assert.Contains("'lower_case' cannot be a project's variable", refused.Tip, StringComparison.Ordinal);
-        Assert.False(project.Paste.ConfirmCommand.CanExecute(null));
+        EnvPasting.Fill(project, "url=value");
+        Assert.Equal("URL", project.Paste.NewName);
+        project.Paste.SaveNewCommand.Execute(null);
+        Assert.Equal("'URL' is named like one of an item's standard fields, which no environment releases as a variable.", project.Paste.NewProblem);
+        Assert.False(project.Paste.IsPreviewing);
+        Assert.Equal("URL", project.Paste.NewName);
         Assert.Single(_session.Unlocked.Fields(home)!);
     }
 
@@ -187,7 +188,6 @@ public sealed class EnvProfilesTests : IDisposable
 
         project.SelectedProfile = "prod";
         Assert.Equal($"keypaste run {NamedVault} -p prod acme-api -- npm start", project.Copy.RunCommand);
-        Assert.Equal("prod", project.Import.Profile);
 
         var directory = Directory.CreateTempSubdirectory("keypaste-profiles-run-").FullName;
         try
@@ -522,13 +522,13 @@ public sealed class EnvProfilesTests : IDisposable
         Assert.Empty(database.From);
         Assert.Empty(database.FromNote);
 
-        // Set value puts the name in the paste row and gives it the keyboard; the value is typed or pasted after it.
-        var asked = project.Paste.FocusRequests;
+        // Set value puts the name in the add row and gives its Value the keyboard; the value is typed or pasted there.
+        var asked = project.Paste.ValueFocusRequests;
         sentry.Selected.Act.Press();
         Assert.Equal("dev", project.SelectedProfile);
-        Assert.Equal("SENTRY_DSN=", project.Paste.Shown);
-        Assert.Equal(asked + 1, project.Paste.FocusRequests);
-        project.Paste.Clear();
+        Assert.Equal("SENTRY_DSN", project.Paste.NewName);
+        Assert.Equal(asked + 1, project.Paste.ValueFocusRequests);
+        project.Paste.Forget();
 
         project.Columns.Single(column => column.Name == "prod").Select.Press();
         Assert.Equal("prod", project.SelectedProfile);
@@ -724,7 +724,7 @@ public sealed class EnvProfilesTests : IDisposable
         Assert.Equal("Odd's tag Prod isn't a stage name.", cased.Sentence);
         Assert.Equal("Change to prod", cased.FixLabel);
         var broken = screen.MalformedTags.Single(problem => !problem.HasFix);
-        Assert.StartsWith("Odd has the tag env:acme-api:Bad_Stage, which puts it in no project: ", broken.Sentence, StringComparison.Ordinal);
+        Assert.StartsWith("Odd has the tag env:acme-api:Bad_Stage, which puts it in no environment: ", broken.Sentence, StringComparison.Ordinal);
         Assert.DoesNotContain("Odd", Open(screen).Environments.SelectMany(environment => environment.Members).Select(member => member.Display));
     }
 
@@ -759,7 +759,7 @@ public sealed class EnvProfilesTests : IDisposable
         var project = Open(screen);
 
         Assert.False(project.IsFormOpen);
-        await EnvPasting.PreviewAsync(project, "NEW_KEY=value");
+        await EnvPasting.PreviewAsync(project, "STRIPE_KEY=another-value");
         Assert.True(project.IsFormOpen);
         project.Paste.CancelCommand.Execute(null);
         Assert.False(project.IsFormOpen);
@@ -767,132 +767,6 @@ public sealed class EnvProfilesTests : IDisposable
         Assert.True(project.IsFormOpen);
         project.Folder.CancelSetUpCommand.Press();
         Assert.False(project.IsFormOpen);
-    }
-
-    /// <summary>Once a file is imported the screen offers to delete it, as <c>keypaste env pull</c> does, and keeps it byte for byte unless Delete is pressed.</summary>
-    [Fact]
-    public void An_imported_file_is_offered_for_deletion_and_kept_unless_Delete_is_pressed()
-    {
-        var folder = Directory.CreateTempSubdirectory("keypaste-import-").FullName;
-        try
-        {
-            var file = Path.Combine(folder, ".env");
-            var written = Encoding.UTF8.GetBytes("FRESH=fresh-sentinel\n");
-            File.WriteAllBytes(file, written);
-
-            using var screen = new EnvSetsViewModel(_session, _countdown);
-            var import = Imported(screen, file);
-
-            Assert.True(import.IsOfferingDelete);
-            Assert.Equal(file, import.Leftover);
-            Assert.Contains("does not overwrite the disk blocks", import.DeleteWarning, StringComparison.Ordinal);
-            Assert.Equal("Imported 1 variable into acme-api/dev.", screen.Notice);
-
-            import.KeepSourceCommand.Press();
-
-            Assert.False(import.IsOfferingDelete);
-            Assert.False(import.DeleteSourceCommand.CanExecute(null));
-            Assert.Equal(written, File.ReadAllBytes(file));
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
-    }
-
-    [Fact]
-    public void Delete_removes_the_imported_file_and_leaves_nothing_beside_it()
-    {
-        var folder = Directory.CreateTempSubdirectory("keypaste-import-").FullName;
-        try
-        {
-            var file = Path.Combine(folder, ".env");
-            File.WriteAllText(file, "FRESH=fresh-sentinel\n");
-
-            using var screen = new EnvSetsViewModel(_session, _countdown);
-            var import = Imported(screen, file);
-            import.DeleteSourceCommand.Press();
-
-            Assert.Null(screen.Error);
-            Assert.Equal($"Deleted {file}.", screen.Notice);
-            Assert.False(import.IsOfferingDelete);
-            Assert.Empty(Directory.GetFileSystemEntries(folder));
-            Assert.Equal("fresh-sentinel", _session.Unlocked!.ReadField(ProjectVariables.Home("acme-api"), "FRESH"));
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
-    }
-
-    /// <summary>The deletion is bound to the bytes the preview read: a file edited since is kept, whether before Import or before Delete.</summary>
-    [Fact]
-    public void A_file_edited_after_it_was_read_is_kept()
-    {
-        var folder = Directory.CreateTempSubdirectory("keypaste-import-").FullName;
-        try
-        {
-            var file = Path.Combine(folder, ".env");
-            File.WriteAllText(file, "FRESH=fresh-sentinel\n");
-
-            using var screen = new EnvSetsViewModel(_session, _countdown);
-            var import = Imported(screen, file);
-            File.WriteAllText(file, "FRESH=fresh-sentinel\nADDED=later\n");
-            import.DeleteSourceCommand.Press();
-
-            Assert.Equal("FRESH=fresh-sentinel\nADDED=later\n", File.ReadAllText(file));
-            Assert.Contains("was not deleted: it changed after keypaste read it", screen.Error, StringComparison.Ordinal);
-            Assert.Single(Directory.GetFileSystemEntries(folder));
-
-            File.WriteAllText(file, "OTHER=one\n");
-            import.Preview(file);
-            File.WriteAllText(file, "OTHER=two\n");
-            import.ConfirmCommand.Press();
-
-            Assert.False(import.IsOfferingDelete);
-            Assert.Contains("changed after keypaste read it, so what it holds now was not imported, and it was left in place.", screen.Notice, StringComparison.Ordinal);
-            Assert.Equal("OTHER=two\n", File.ReadAllText(file));
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
-    }
-
-    /// <summary>A file inside a git repository is offered with the warning that deleting it leaves it in the repository's history.</summary>
-    [Fact]
-    public void A_file_inside_a_git_repository_is_offered_with_the_history_warning()
-    {
-        var folder = Directory.CreateTempSubdirectory("keypaste-import-").FullName;
-        try
-        {
-            Directory.CreateDirectory(Path.Combine(folder, ".git"));
-            var file = Path.Combine(Directory.CreateDirectory(Path.Combine(folder, "config")).FullName, ".env");
-            File.WriteAllText(file, "FRESH=fresh-sentinel\n");
-
-            using var screen = new EnvSetsViewModel(_session, _countdown);
-            var import = Imported(screen, file);
-
-            Assert.True(import.IsOfferingDelete);
-            Assert.Contains($"inside the git repository at {folder}", import.DeleteWarning, StringComparison.Ordinal);
-            Assert.Contains("does not remove it from git history", import.DeleteWarning, StringComparison.Ordinal);
-            Assert.Contains("every clone", import.DeleteWarning, StringComparison.Ordinal);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
-    }
-
-    /// <summary>Imports <paramref name="file"/> into acme-api's dev environment through the screen.</summary>
-    private static EnvImportViewModel Imported(EnvSetsViewModel screen, string file)
-    {
-        var import = Open(screen).Import;
-        import.Preview(file);
-        Assert.True(import.IsPreviewing, screen.Error);
-        import.ConfirmCommand.Press();
-        Assert.Null(screen.Error);
-        return import;
     }
 
     /// <summary>An ordinary entry holding <paramref name="key"/> as a field, with these tags, saved.</summary>

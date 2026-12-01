@@ -48,16 +48,24 @@ internal static class ReachableControls
     }
 
     /// <summary>Text in the same cell that a drawn value lies over, leaving out the text kept under it to hold the cell's width, which is not painted.</summary>
+    /// <remarks>A value or text faded out, as a click's Copied stands in for the value it covers, paints nothing, so neither overprints.</remarks>
     private static TextBlock? Overprinted(RevealedValue value, TopLevel window)
     {
+        if (!Painted(value))
+        {
+            return null;
+        }
+
         var box = InWindow(value, window);
         var scale = Scale(value, window);
         var width = Math.Min(box.Width, value.MaskedLength * value.FontSize * _dotAdvance * scale);
         var dots = new Rect(value.HasMirrorTransform ? box.Right - width : box.Left, box.Top, width, box.Height);
 
         return value.FindAncestorOfType<Panel>()?.GetVisualDescendants().OfType<TextBlock>()
-            .FirstOrDefault(block => block.IsEffectivelyVisible && !block.Classes.Contains("under") && block.Text is { Length: > 0 } && InWindow(block, window).Deflate(_slack).Intersects(dots.Deflate(_slack)));
+            .FirstOrDefault(block => block.IsEffectivelyVisible && Painted(block) && !block.Classes.Contains("under") && block.Text is { Length: > 0 } && InWindow(block, window).Deflate(_slack).Intersects(dots.Deflate(_slack)));
     }
+
+    private static bool Painted(Visual visual) => visual.Opacity > 0 && visual.GetVisualAncestors().All(ancestor => ancestor.Opacity > 0);
 
     private static bool Counts(Control control) =>
         control.IsEffectivelyVisible

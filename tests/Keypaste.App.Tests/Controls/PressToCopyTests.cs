@@ -10,7 +10,7 @@ using Xunit;
 
 namespace Keypaste.App.Tests.Controls;
 
-/// <summary>Pressing a value copies it through the existing clipboard path, by Tab and a key as by a pointer, shows a check for about a second, and never names the value.</summary>
+/// <summary>Pressing a value copies it through the existing clipboard path, by Tab and a key as by a pointer, confirms it where it was pressed for about a second, and never names the value.</summary>
 public sealed class PressToCopyTests
 {
     private static PressToCopy Open(RenderedShell shell, ManualClock clock, string name)
@@ -24,7 +24,7 @@ public sealed class PressToCopyTests
     }
 
     [Fact]
-    public Task A_press_copies_the_secret_through_the_clearing_clipboard_and_shows_a_check_for_a_second() => HeadlessSession.On(() =>
+    public Task A_press_copies_the_secret_through_the_clearing_clipboard_and_says_Copied_where_it_was_pressed() => HeadlessSession.On(() =>
     {
         var clock = new ManualClock();
         using var shell = new RenderedShell("keypaste-press-copy-");
@@ -33,16 +33,37 @@ public sealed class PressToCopyTests
         Assert.DoesNotContain(":copied", value.Classes);
         shell.Tap(value);
         RenderedShell.Drain();
+        shell.Frame();
 
         Assert.True(shell.Shell.Clipboard.IsCounting, "the copy did not go through the clearing clipboard");
         Assert.Equal(RenderedShell.Current, shell.Clipboard.Content);
         Assert.True(shell.Clipboard.ContentWasSetAsASecret);
         Assert.Contains(":copied", value.Classes);
 
+        // Confirmed in place, and the clipboard's countdown toast shows beside it.
+        Assert.True(shell.Shell.Clipboard.IsVisible);
+        Assert.Equal(15, shell.Shell.Clipboard.SecondsLeft);
+        var copied = value.Bounds;
+        Assert.Equal(TimeSpan.FromSeconds(1.2), PressToCopy.CheckShownFor);
+
         clock.Advance(PressToCopy.CheckShownFor);
         RenderedShell.Drain();
+        shell.Frame();
 
         Assert.DoesNotContain(":copied", value.Classes);
+        Assert.Equal(copied, value.Bounds);
+    });
+
+    [Fact]
+    public Task A_copy_with_no_place_clicked_still_shows_the_toast() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-press-toast-");
+        _ = Open(shell, new ManualClock(), "CopyPasswordValue");
+
+        await shell.Shell.Clipboard.CopyAsync("SENTINEL-MENU-COPY-5d1e", "Password");
+
+        Assert.True(shell.Shell.Clipboard.IsVisible);
+        Assert.Equal(15, shell.Shell.Clipboard.SecondsLeft);
     });
 
     [Fact]
@@ -57,6 +78,7 @@ public sealed class PressToCopyTests
 
         Assert.NotNull(shell.Shell.Clipboard.Failure);
         Assert.DoesNotContain(":copied", value.Classes);
+        Assert.True(shell.Shell.Clipboard.IsVisible, "a failed copy must still say so in the toast");
     });
 
     [Theory]

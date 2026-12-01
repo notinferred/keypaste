@@ -446,7 +446,7 @@ public sealed class EnvVerbTests
 
         harness.WorkingDirectory = harness.Directory;
         Assert.Equal(CliApp.ExitUsageError, harness.Run("env", "diff", "--vault", harness.VaultPath));
-        Assert.Contains("this directory is not mapped to a project; name a project", harness.Err, StringComparison.Ordinal);
+        Assert.Contains("this directory is not mapped to an environment", harness.Err, StringComparison.Ordinal);
     }
 
     /// <summary>Maps a fresh directory to a project in <c>projects.json</c> under a home inside the harness.</summary>

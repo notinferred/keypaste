@@ -224,7 +224,7 @@ public sealed partial class ApproverHandler
         if (query.IsEmpty)
         {
             return ValueTask.FromResult(
-                new FindReply(false, [], "a search names text, a host, a kind, a related item or a project", true) { Refusal = AuditMethod.InvalidRequest });
+                new FindReply(false, [], "a search names text, a host, a kind, a related item or an environment", true) { Refusal = AuditMethod.InvalidRequest });
         }
 
         if (!_lister.TryIndex(exposure, rules.ShowsUsername, rules.ShowsLinkedHosts, out var index, out var failure))
@@ -325,7 +325,7 @@ public sealed partial class ApproverHandler
 
         if (!EntryExposure.Permits(reach, request.Field))
         {
-            return Refused(AuditMethod.OutOfScope, "this agent reaches the item through a project tag, which lets it see only the item's project variables");
+            return Refused(AuditMethod.OutOfScope, "this agent reaches the item through an environment tag, which lets it see only the item's environment variables");
         }
 
         var display = ApprovalPrompt.Shown(name);

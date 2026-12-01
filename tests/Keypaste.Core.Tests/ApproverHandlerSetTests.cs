@@ -165,7 +165,7 @@ public sealed class ApproverHandlerSetTests
         var reply = await fixture.Handler.RequestSetAsync(Set() with { Exposure = ["env/**", "tag:env:billing"] }, "conn-1", Token);
 
         Assert.Equal(AuditMethod.OutOfScope, reply.Method);
-        Assert.Contains("project tag", reply.Reason, StringComparison.Ordinal);
+        Assert.Contains("environment tag", reply.Reason, StringComparison.Ordinal);
         Assert.Equal(0, fixture.Channel.Asked);
     }
 

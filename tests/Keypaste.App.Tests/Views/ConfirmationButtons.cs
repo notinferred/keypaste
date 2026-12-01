@@ -25,10 +25,14 @@ internal static class ConfirmationButtons
 
             Assert.True(row.Count > 1, "Cancel is drawn with no action beside it");
             Assert.All(row.Where(button => !ReferenceEquals(button, cancel)), action => Assert.True(
-                X(action, window) > X(cancel, window),
+                Below(action, cancel, window) || X(action, window) > X(cancel, window),
                 $"{action.Content} is drawn before Cancel"));
         }
     }
 
     private static double X(Button button, Window window) => button.TranslatePoint(default, window)!.Value.X;
+
+    // A row that wraps at a narrow width or a large zoom reads on: what wrapped to the next line comes after Cancel.
+    private static bool Below(Button action, Button cancel, Window window) =>
+        action.TranslatePoint(default, window)!.Value.Y >= cancel.TranslatePoint(default, window)!.Value.Y + cancel.Bounds.Height;
 }

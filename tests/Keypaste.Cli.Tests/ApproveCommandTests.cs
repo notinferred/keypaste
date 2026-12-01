@@ -61,9 +61,9 @@ public sealed class ApproveCommandTests : IDisposable
     [Fact]
     public void WithACategoryAllowed_ItNamesItAndStopsClaimingEveryValueWaits()
     {
-        var text = Announced(null, "passwords", "project variables");
+        var text = Announced(null, "passwords", "environment variables");
 
-        Assert.Contains("keypaste: released to every agent without asking, by this computer's rules: passwords, project variables", text, StringComparison.Ordinal);
+        Assert.Contains("keypaste: released to every agent without asking, by this computer's rules: passwords, environment variables", text, StringComparison.Ordinal);
         Assert.Contains("keypaste: every other value waits for you to say yes", text, StringComparison.Ordinal);
     }
 

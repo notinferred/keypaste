@@ -233,9 +233,9 @@ internal sealed record EnvMember(string Key, string Value, EnvEntry Entry, strin
 /// Each value leaves with the KeePass placeholders naming its own entry's fields filled in
 /// (<see cref="KeePassPlaceholders"/>). A refusal names each variable, why and the entries
 /// concerned, never a value: a key on two entries, an expired entry, a custom field named like a
-/// standard one in another case, and a value holding a placeholder keypaste cannot fill in. Two keys
-/// cannot differ only in case, since a variable's field is named in capitals
-/// (<see cref="EnvConvention.IsEnvNamedField"/>).
+/// standard one in another case, two keys differing only in case, which a project's own items can hold since a
+/// variable there may be lower case (<see cref="EnvConvention.IsVariableField"/>), and a value holding a placeholder
+/// keypaste cannot fill in.
 /// </para>
 /// </remarks>
 public static class EnvResolution
@@ -456,7 +456,9 @@ public static class EnvResolution
             .ToList();
 
         exists = tagged.Count > 0;
-        return [.. tagged.SelectMany(entry => entry.Fields.Select(field => new EnvMember(field.Key, field.Value, entry, field.Key)))];
+        return [.. tagged.SelectMany(entry => entry.Fields
+            .Where(field => EnvConvention.IsVariableField(field.Key, entry.Entry.GroupPath, project))
+            .Select(field => new EnvMember(field.Key, field.Value, entry, field.Key)))];
     }
 
     /// <summary>Whether a vault holds a project: an entry tagged into any of its environments.</summary>
@@ -495,6 +497,17 @@ public static class EnvResolution
         foreach (var same in members.GroupBy(member => member.Key, StringComparer.Ordinal).Where(group => group.Count() > 1))
         {
             yield return new EnvProblem(same.Key, $"is on more than one item ({Where([.. same])})");
+        }
+
+        // Windows holds one variable where Linux holds two, so a set with names differing only in case means different things.
+        foreach (var alike in members.GroupBy(member => member.Key, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Select(member => member.Key).Distinct(StringComparer.Ordinal).Count() > 1))
+        {
+            foreach (var member in alike)
+            {
+                var others = alike.Select(other => other.Key).Where(key => !string.Equals(key, member.Key, StringComparison.Ordinal)).Distinct(StringComparer.Ordinal);
+                yield return new EnvProblem(member.Key, $"differs only in case from {string.Join(", ", others)} ({Where([member])})");
+            }
         }
     }
 

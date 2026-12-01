@@ -9,8 +9,10 @@ using Keypaste.App.Clipboard;
 namespace Keypaste.App.Controls;
 
 /// <summary>
-/// A value that copies when pressed: by pointer, Enter or Space. A copy glyph shows on hover and focus, and a check for
-/// about a second after a press, except in <c>Classes="quiet"</c>, which draws the value alone, flush with its row's end.
+/// A value that copies when pressed: by pointer, Enter or Space. A copy glyph shows on hover and focus, except in
+/// <c>Classes="quiet"</c>, which draws the value alone, flush with its row's end. A press that copies confirms where it was
+/// pressed, as Passwords does: the value gives way to a check and Copied for <see cref="CheckShownFor"/>, beside the
+/// clipboard's toast and its countdown.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -25,7 +27,7 @@ namespace Keypaste.App.Controls;
 /// </remarks>
 internal sealed class PressToCopy : Button
 {
-    internal static readonly TimeSpan CheckShownFor = TimeSpan.FromSeconds(1);
+    internal static readonly TimeSpan CheckShownFor = TimeSpan.FromSeconds(1.2);
 
     /// <summary>The clock <see cref="CheckShownFor"/> runs on, inherited so a test can set it on a window.</summary>
     internal static readonly AttachedProperty<TimeProvider> ClockProperty =
@@ -62,6 +64,11 @@ internal sealed class PressToCopy : Button
     public PressToCopy()
     {
         Classes.Add("press-to-copy");
+
+        if (ReducedMotion.IsAsked)
+        {
+            Classes.Add("instant");
+        }
         AddHandler(PointerReleasedEvent, OnReleasedOverText, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(SelectableTextBlock.CopyingToClipboardEvent, OnCopyingSelection, RoutingStrategies.Bubble);
     }
@@ -231,6 +238,7 @@ internal sealed class PressToCopy : Button
 
         var clipboard = GetValue(ClipboardProperty);
         var landedBefore = clipboard?.Landings;
+
         base.OnClick();
 
         if (clipboard is not null && Command is IAsyncRelayCommand { ExecutionTask: { } copying })

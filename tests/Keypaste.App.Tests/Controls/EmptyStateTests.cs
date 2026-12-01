@@ -29,5 +29,5 @@ public sealed class EmptyStateTests
 
     [Fact]
     public Task A_helper_and_a_step_are_drawn_under_the_line() => HeadlessSession.On(() =>
-        Assert.Equal((true, true), Shown(new EmptyState { Text = "No projects yet", Helper = "A project is the items one app runs with.", Content = new Button { Content = "New project…" } })));
+        Assert.Equal((true, true), Shown(new EmptyState { Text = "No environments yet", Helper = "A project is the items one app runs with.", Content = new Button { Content = "New environment…" } })));
 }

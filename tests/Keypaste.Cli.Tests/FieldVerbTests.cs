@@ -176,7 +176,7 @@ public sealed class FieldVerbTests : IDisposable
         _harness.Prompt.Enqueue(_master);
         _harness.AssertExit(CliApp.ExitSuccess, Run("get", "api/Stripe", "--field", "STRIPE_SECRET_KEY"));
         Assert.Equal(_secret, copied);
-        Assert.Equal(TimeSpan.FromSeconds(20), _harness.ClearStrategy.RequestedDelay);
+        Assert.Equal(TimeSpan.FromSeconds(15), _harness.ClearStrategy.RequestedDelay);
         Assert.True(_harness.ClearStrategy.Cleared);
         Assert.DoesNotContain(_secret, _harness.Out, StringComparison.Ordinal);
 

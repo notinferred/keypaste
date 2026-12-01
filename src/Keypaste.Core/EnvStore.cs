@@ -80,8 +80,8 @@ public sealed class EnvStore(Vault vault)
     /// <param name="entry">The entry a new key goes on, which must be tagged into the environment, and the one written when several hold a key; null for the home entry.</param>
     /// <returns>What writing would do, or why it cannot, naming each key and entry concerned.</returns>
     /// <remarks>
-    /// An existing key is written where it lives, on the tagged entry holding it. A new key must be a field a project releases (<see cref="EnvConvention.IsEnvNamedField"/>,
-    /// and no standard name), and goes on <paramref name="entry"/> or the home entry, which is created
+    /// An existing key is written where it lives, on the tagged entry holding it. A new key must be a field a project releases (<see cref="EnvConvention.IsVariableField"/>
+    /// for the entry it goes on, and no standard name), and goes on <paramref name="entry"/> or the home entry, which is created
     /// tagged when missing. A key several entries hold, unless <paramref name="entry"/> is one of them,
     /// and a key differing from another only in case, are refused.
     /// </remarks>
@@ -240,7 +240,7 @@ public sealed class EnvStore(Vault vault)
                 continue;
             }
 
-            if (!IsNewFieldName(key, out var badName))
+            if (!IsNewFieldName(key, EnvConvention.IsHomeGroup(target.GroupPath, project), out var badName))
             {
                 refusals.Add(new(key, badName));
                 continue;
@@ -427,21 +427,24 @@ public sealed class EnvStore(Vault vault)
 
     /// <summary>Whether a key may become a new field of a project, and if not, why.</summary>
     /// <param name="key">The variable's name.</param>
+    /// <param name="onHome">Whether the field goes on one of the project's own items, in <c>env/&lt;project&gt;</c>, where a lower-case name is a variable too.</param>
     /// <param name="error">Why not, otherwise empty.</param>
     /// <returns>Whether a project would release a field of that name.</returns>
-    public static bool IsNewFieldName(string key, out string error)
+    public static bool IsNewFieldName(string key, bool onHome, out string error)
     {
         ArgumentNullException.ThrowIfNull(key);
 
         if (FieldNameRules.IsStandard(key))
         {
-            error = $"'{key}' is named like one of an item's standard fields, which no project releases as a variable";
+            error = $"'{key}' is named like one of an item's standard fields, which no environment releases as a variable";
             return false;
         }
 
-        if (!EnvConvention.IsEnvNamedField(key))
+        if (onHome ? !EnvConvention.IsHomeVariableName(key) : !EnvConvention.IsEnvNamedField(key))
         {
-            error = $"'{key}' cannot be a project's variable: a variable is a field named with capital letters, digits and '_', starting with a letter and not with KPEX_, KPXC_ or KP2A_";
+            error = onHome
+                ? $"'{key}' cannot be an environment's variable: a variable is named with letters, digits and '_', starting with a letter or '_' and not with KPEX_, KPXC_ or KP2A_"
+                : $"'{key}' cannot be a variable on this item: outside the environment's own items, a variable is a field named with capital letters, digits and '_', starting with a letter and not with KPEX_, KPXC_ or KP2A_";
             return false;
         }
 

@@ -18,10 +18,10 @@ namespace Keypaste.Cli.Commands;
 /// </remarks>
 internal static class EnvTagCommand
 {
-    private static readonly Argument<string> _project = Syntax.Operand("project", "the project");
+    private static readonly Argument<string> _project = Syntax.Operand("project", "the environment");
     private static readonly Argument<string> _item = Syntax.Operand("item", "the item");
 
-    internal static CliVerb Tag { get; } = new("tag", "put an item in a project through its env: tag", (line, context) => Execute(line, context, tagging: true))
+    internal static CliVerb Tag { get; } = new("tag", "put an item in an environment through its env: tag", (line, context) => Execute(line, context, tagging: true))
     {
         _project, _item, CliOptions.Profile, CliOptions.Yes, CliOptions.Vault, CliOptions.Keyfile,
     };

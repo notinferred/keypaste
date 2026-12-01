@@ -21,7 +21,7 @@ public static class SaveRequestRules
 
         if (item == project)
         {
-            return new CredentialRequestProblem("item", "names an item and a field, or a project, an environment and a key, and not both");
+            return new CredentialRequestProblem("item", "names an item and a field, or an environment, a stage and a key, and not both");
         }
 
         if (project)

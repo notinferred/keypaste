@@ -172,7 +172,7 @@ public sealed partial class LanguageAndRegionTests
     {
         var kept = new HashSet<string>(StringComparer.Ordinal)
         {
-            "keypaste", "API_KEY", "Work/github", "~/code/acme-api", "db.example.com:5432", "env:project:prod", "https://", "OPENAI_API_KEY", "STRIPE_SECRET_KEY", "billing-api", "npm start", "staging", "STRIPE_KEY", "FIELD_NAME", "ci-staging", "read:acme-api/staging/*",
+            "keypaste", "API_KEY", "Work/github", "~/code/acme-api", "db.example.com:5432", "env:billing:prod", "https://", "OPENAI_API_KEY", "STRIPE_SECRET_KEY", "billing-api", "npm start", "staging", "STRIPE_KEY", "FIELD_NAME", "ci-staging", "read:acme-api/staging/*",
         };
         var prompts = new[] { "PromptHead", "ApprovalWindow", "ItemPickWindow", "EnvApprovalWindow", "ShellApprovalWindow", "RunApprovalWindow", "PairingWindow", "TerminalEditWindow", "LockedNoticeWindow", "TermsWindow", "SaveValueWindow", "SetApprovalWindow", "ItemChangeWindow" };
         var app = Path.Combine(RepoRoot(), "src", "Keypaste.App");

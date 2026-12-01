@@ -148,12 +148,22 @@ public sealed class DrawnRevealTests
     public Task A_click_on_a_masked_cell_leaves_it_masked(string surface) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
+        var clock = new ManualClock();
         shell.Window.Width = _roomForValues;
+        shell.Window.SetValue(PressToCopy.ClockProperty, clock);
         var (cell, _) = shell.Open(surface);
         var style = TextStyle.Of(cell);
 
         shell.Tap(cell);
         WindowInput.Leave(shell.Window);
+        RenderedShell.Drain();
+
+        // A copy says Copied where the value was, showing neither the value nor its dots, then the dots come back.
+        AssertNoSecretIn(shell.Frame(), style);
+        clock.Advance(PressToCopy.CheckShownFor);
+        RenderedShell.Drain();
+        Thread.Sleep(TimeSpan.FromMilliseconds(300));
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick(30);
         RenderedShell.Drain();
 
         var frame = shell.Frame();
@@ -220,7 +230,7 @@ public sealed class DrawnRevealTests
         shell.OpenProject();
         RenderedShell.Drain();
         var cell = shell.Window.GetVisualDescendants().OfType<RevealedValue>().Single(value => value.DataContext is EnvVariableRow { Key: "LONG_KEY" });
-        var row = cell.GetVisualAncestors().OfType<Border>().First(border => border.Classes.Contains("variable-row"));
+        var row = cell.GetVisualAncestors().OfType<FieldRow>().First(field => field.Classes.Contains("variable-row"));
 
         cell.BeginReveal();
         RenderedShell.Drain();

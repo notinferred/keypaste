@@ -451,28 +451,39 @@ internal sealed class Driver(string home)
     internal Task<int> AddEnvKeyAsync(string vault, string project, string environment, string key) =>
         WithProjectAsync(vault, project, environment, (screen, open) =>
         {
-            // The paste row: NAME=value typed, Return, then Save, as a person's keystrokes reach it.
+            // The add row: the name in Name, the value typed into Value, then Save, as a person's keystrokes reach it.
             open.Paste.BeginSet(key);
 
             foreach (var c in _newPassword)
             {
-                open.Paste.Type(c);
+                open.Paste.NewValue.Type(c);
             }
 
-            open.Paste.Submit().GetAwaiter().GetResult();
+            Press(open.Paste.SaveNewCommand, "Save");
 
-            foreach (var row in open.Paste.Rows)
+            if (open.Paste.NewProblem is { } problem)
             {
-                Console.Out.WriteLine($"paste: {row.Key} {row.Change}{(row.HasAlso ? $", {row.Also}" : string.Empty)}");
+                open.Paste.CancelNewCommand.Execute(null);
+                return Refused(problem);
             }
 
-            if (!open.Paste.CanSave)
+            // A value the stage holds already, or one other stages read, is shown before it is saved.
+            if (open.Paste.IsPreviewing)
             {
-                open.Paste.CancelCommand.Execute(null);
-                return Refused(screen.Error ?? string.Join("; ", open.Paste.Rows.Select(row => $"{row.Key} {row.Change}")));
+                foreach (var row in open.Paste.Rows)
+                {
+                    Console.Out.WriteLine($"paste: {row.Key} {row.Change}{(row.HasAlso ? $", {row.Also}" : string.Empty)}");
+                }
+
+                if (!open.Paste.CanSave)
+                {
+                    open.Paste.CancelCommand.Execute(null);
+                    return Refused(screen.Error ?? string.Join("; ", open.Paste.Rows.Select(row => $"{row.Key} {row.Change}")));
+                }
+
+                Press(open.Paste.ConfirmCommand, open.Paste.SaveLabel);
             }
 
-            Press(open.Paste.ConfirmCommand, open.Paste.SaveLabel);
             return screen.Error is not null ? Refused(screen.Error) : Did($"added {key} to {project}/{environment}");
         });
 
@@ -592,19 +603,22 @@ internal sealed class Driver(string home)
     internal Task<int> ImportEnvAsync(string vault, string project, string environment, string file) =>
         WithProjectAsync(vault, project, environment, (screen, open) =>
         {
-            open.Import.Preview(Path.GetFullPath(file));
+            open.Folder.ReviewFile(Path.GetFullPath(file));
 
-            if (!open.Import.IsPreviewing)
+            if (!open.Folder.IsReviewingMove || open.Folder.HasMoveRefusal)
             {
-                return Refused(screen.Error);
+                var refusal = screen.Error ?? open.Folder.MoveRefusal;
+                open.Folder.CancelMoveCommand.Execute(null);
+                return Refused(refusal);
             }
 
-            foreach (var row in open.Import.Rows)
+            foreach (var row in open.Folder.MoveRows)
             {
-                Console.Out.WriteLine($"previewed: {row}");
+                Console.Out.WriteLine($"previewed: {row.Key}  {row.Change}");
             }
 
-            Press(open.Import.ConfirmCommand, "Import");
+            // Import and keep the file: the driver's file stays where the script left it.
+            Press(open.Folder.ImportKeepCommand, "Import and keep the file");
             return screen.Error is not null ? Refused(screen.Error) : Did($"imported {file} into {project}/{environment}");
         });
 

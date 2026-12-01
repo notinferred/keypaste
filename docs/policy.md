@@ -29,8 +29,8 @@ Each kind is Ask, Allow or Block for every agent. Ask is the default.
 | Kind | What it holds |
 |---|---|
 | Passwords | An item's password |
-| Custom fields | A custom field of an item in no project, other than a card's or identity's protected field |
-| Project variables | A custom field of an item tagged `env:<project>` or `env:<project>:<stage>` |
+| Custom fields | A custom field of an item in no environment, other than a card's or identity's protected field |
+| Environment variables | A custom field of an item tagged `env:<project>` or `env:<project>:<stage>` |
 | Card values | A protected custom field of an item tagged `Credit Card` |
 | Identity values | A protected custom field of an item tagged `Identity` |
 | One-time codes | An item's current code, never its seed |

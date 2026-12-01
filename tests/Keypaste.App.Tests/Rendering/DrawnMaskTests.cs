@@ -36,7 +36,7 @@ public sealed class DrawnMaskTests
     public static TheoryData<string> ShellFields =>
     [
         "CurrentPassword", "AccessNewPassword", "AccessConfirmPassword",
-        "NewEntryPassword", "NewItemKeyValue", "ReplacementPassword", "PasteLine", "ReplacementEnvValue",
+        "NewEntryPassword", "NewItemKeyValue", "ReplacementPassword", "NewVariableValue", "ReplacementEnvValue",
         "EditedFieldValue",
         "SharePassphrase",
     ];

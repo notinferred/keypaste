@@ -155,7 +155,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     /// <param name="label">What it was.</param>
     /// <returns>A task that completes when the copy has been attempted.</returns>
     /// <remarks>
-    /// The <c>keypaste run &lt;project&gt; --</c> helper. Taking a command line back twenty seconds
+    /// The <c>keypaste run &lt;project&gt; --</c> helper. Taking a command line back seconds
     /// after somebody asked for it would be a small hostility, and there is nothing to protect. It
     /// is not owned, so a lock arriving a moment later leaves it exactly where it landed.
     /// </remarks>

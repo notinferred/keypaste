@@ -38,12 +38,13 @@ public sealed class ImportedDotEnvIsVisibleToTheCliTests : IDisposable
         using var countdown = new ClipboardCountdown(new FakeClipboard(), TimeProvider.System);
         using var screen = new EnvSetsViewModel(fixture.Session, countdown);
         screen.OpenCommand.Execute("billing");
-        var import = screen.OpenProject!.Import;
+        var folder = screen.OpenProject!.Folder;
 
-        import.Preview(file);
-        Assert.True(import.IsPreviewing, screen.Error);
-        import.ConfirmCommand.Execute(null);
+        folder.ReviewFile(file);
+        Assert.True(folder.IsReviewingMove, screen.Error);
+        folder.ImportKeepCommand.Execute(null);
         Assert.Null(screen.Error);
+        Assert.True(File.Exists(file));
 
         Assert.Equal(CliApp.ExitSuccess, fixture.Run("env", "ls", "billing"));
         Assert.Equal(["dev", "env/billing/.env", "DATABASE_URL", "STRIPE_KEY"], fixture.Cli.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));

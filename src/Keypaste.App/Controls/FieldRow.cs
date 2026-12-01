@@ -31,6 +31,10 @@ internal sealed class FieldRow : ContentControl
     internal static readonly StyledProperty<object?> ActionsProperty =
         AvaloniaProperty.Register<FieldRow, object?>(nameof(Actions));
 
+    /// <summary>A line or two under the label, such as where a variable is missing; none by default. For a row whose label stays at its left.</summary>
+    internal static readonly StyledProperty<object?> DetailProperty =
+        AvaloniaProperty.Register<FieldRow, object?>(nameof(Detail));
+
     /// <summary>Whether the row reads label, actions, then the value at its end.</summary>
     internal static readonly StyledProperty<bool> ActionsFirstProperty =
         AvaloniaProperty.Register<FieldRow, bool>(nameof(ActionsFirst));
@@ -215,5 +219,11 @@ internal sealed class FieldRow : ContentControl
     {
         get => GetValue(ActionsProperty);
         set => SetValue(ActionsProperty, value);
+    }
+
+    internal object? Detail
+    {
+        get => GetValue(DetailProperty);
+        set => SetValue(DetailProperty, value);
     }
 }

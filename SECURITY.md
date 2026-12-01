@@ -185,7 +185,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 ### The desktop app (unreleased)
 
 - Secret fields show automation only their length [T-22]. A value shows while the pointer rests on it in a window in front, or until you hide it, leave its item or window, or the vault locks [T-25].
-- Copies clear after 20 seconds if unchanged, as `keypaste get` does in v0.3.0 [T-19].
+- Copies clear after 15 seconds if unchanged, as `keypaste get` does [T-19].
 - Several vaults can be open at once, each with its own claim and pipe. The idle lock, `Ctrl/Cmd+L`, Lock in the menu bar or tray and quitting lock them all. Closing the window into the menu bar or tray locks none: they stay unlocked and keep answering agents until one of those, or `keypaste lock` [T-23] [T-29].
 - The idle lock comes after 30 minutes by default, and at most 8 hours [T-23].
 - The search shortcut, ⌃⌘K or Alt+Shift+K until changed, is registered through the system's own hot key or key grab, which hands keypaste that chord alone and reads no other key. It only opens quick search, or brings forward the window, the unlock screen or a waiting prompt, which comes on Deny and disarmed. Quick search names items by title, username and vault, copies only at the person's key through the same clearing copy, keeps a fixed window title and closes on any lock [T-7] [T-11] [T-19].

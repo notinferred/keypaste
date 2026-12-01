@@ -128,10 +128,11 @@ internal sealed class ShowInView : AvaloniaObject
                     .Where(element => element.IsEffectivelyVisible && element.IsEffectivelyEnabled)
                     .ToList();
 
-                var buttons = shown.Where(element => element is Button).ToList();
+                // A check box is a toggle, which Return would flip: never what a form's keyboard starts on.
+                var buttons = shown.Where(element => element is Button and not Avalonia.Controls.Primitives.ToggleButton).ToList();
                 var confirm = buttons.Any(button => button.Classes.Contains("danger"))
                     ? null
-                    : buttons.FirstOrDefault(button => !button.Classes.Contains("ghost"));
+                    : buttons.FirstOrDefault(button => button.Classes.Contains("primary")) ?? buttons.FirstOrDefault(button => !button.Classes.Contains("ghost"));
 
                 // A form with no field takes the keyboard on its confirm, unless that is a danger one, when Return reaches only its quiet button.
                 (shown.FirstOrDefault(element => element is TextBox or MaskedInput)

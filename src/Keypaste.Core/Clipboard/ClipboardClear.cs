@@ -21,11 +21,11 @@ public static class ClipboardClear
 {
     /// <summary>How long a secret stays on the clipboard unless a caller says otherwise.</summary>
     /// <remarks>
-    /// Twenty seconds is long enough to switch windows and paste, and short enough that walking
+    /// Fifteen seconds is long enough to switch windows and paste, and short enough that walking
     /// away mid-task does not leave a password behind. Stated once so the CLI's default and the
     /// app's countdown cannot drift apart into two documented numbers.
     /// </remarks>
-    public static TimeSpan DefaultWindow { get; } = TimeSpan.FromSeconds(20);
+    public static TimeSpan DefaultWindow { get; } = TimeSpan.FromSeconds(15);
 
     /// <summary>
     /// Whether a clipboard should be cleared, given what it holds now and what keypaste put there.

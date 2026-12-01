@@ -1,7 +1,6 @@
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
-using Avalonia.Headless;
 using Keypaste.App.Navigation;
 using Keypaste.App.Tests.Rendering;
 using Keypaste.App.ViewModels;
@@ -38,13 +37,12 @@ public sealed class AccessibleDriveTests
         Select(shell, "Environments");
         Select(shell, "billing");
 
-        // The paste row publishes no value, so it takes keystrokes as a screen reader's user types them, and its preview's Save by name.
-        Find(shell, "New variables: type NAME=value, or paste a .env", AutomationControlType.Custom).SetFocus();
+        // The add row's Name takes its value by name; its Value publishes none, so it takes keystrokes as a screen reader's user types them, and Save by name.
+        Named<IValueProvider>(shell, "Name of the new variable", AutomationControlType.Edit).SetValue("app added");
+        Find(shell, "Value of the new variable", AutomationControlType.Custom).SetFocus();
         RenderedShell.Drain();
-        WindowInput.Type(shell.Window, "APP_ADDED=added-by-keys");
-        shell.Window.KeyPressQwerty(Avalonia.Input.PhysicalKey.Enter, Avalonia.Input.RawInputModifiers.None);
-        shell.Window.KeyReleaseQwerty(Avalonia.Input.PhysicalKey.Enter, Avalonia.Input.RawInputModifiers.None);
-        Named<IInvokeProvider>(shell, "Add 1", AutomationControlType.Button).Invoke();
+        WindowInput.Type(shell.Window, "added-by-keys");
+        Named<IInvokeProvider>(shell, "Save", AutomationControlType.Button).Invoke();
         RenderedShell.Drain();
 
         Assert.Contains(EnvResolution.List(shell.Session.Unlocked!, "billing", "dev").Variables, variable => variable.Key == "APP_ADDED");

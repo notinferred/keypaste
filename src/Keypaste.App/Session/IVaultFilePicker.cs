@@ -56,6 +56,13 @@ internal interface IVaultFilePicker
     /// <summary>Asks which directory a project runs in. Null when the person cancelled.</summary>
     Task<string?> PickFolderAsync();
 
+    /// <summary>Asks which <c>.env</c> to import, the dialog opening in <paramref name="startIn"/> when there is one. Null when the person cancelled.</summary>
+    Task<string?> PickDotEnvAsync(string? startIn) => PickDotEnvAsync();
+
+    /// <summary>Asks which folder holds the <c>.env</c> to import, the dialog opening in <paramref name="startIn"/> when there is one. Null when the person cancelled.</summary>
+    /// <remarks>A folder can always be chosen, where a dialog that hides dot-files cannot show <c>.env</c> itself.</remarks>
+    Task<string?> PickDotEnvFolderAsync(string? startIn) => PickFolderAsync();
+
     /// <summary>Asks where a <c>.env.keypaste</c> of references should go. Null when the person cancelled.</summary>
     /// <param name="suggestedName">The file name the dialog starts with.</param>
     /// <param name="directory">Where the dialog opens, when the project has a mapped directory.</param>

@@ -23,7 +23,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Session;
 
 /// <summary>
-/// What the app shows and a screen reader says holds item, stage, allowance, what an agent
+/// What the app shows and a screen reader says holds item, stage, environment, allowance, what an agent
 /// can see, KeePass database and AI tool, never the words those replaced.
 /// </summary>
 /// <remarks>
@@ -33,7 +33,7 @@ namespace Keypaste.App.Tests.Session;
 /// </remarks>
 public sealed partial class PlainWordsTests
 {
-    [GeneratedRegex(@"\b(grants?|granted|entry|entries|exposure|exposed|expose|sessions?|kdbx|stdio|profiles?|clients?|(?-i:recycle bins?)|keyfiles?|the root|ceilings?|selectors?|unlock id|relay|(?-i:(?<!(?:command's|its|their) )environments?\b(?! variables?)))", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(grants?|granted|entry|entries|exposure|exposed|expose|sessions?|kdbx|stdio|profiles?|clients?|(?-i:recycle bins?)|keyfiles?|the root|ceilings?|selectors?|unlock id|relay|projects?)", RegexOptions.IgnoreCase)]
     private static partial Regex Retired();
 
     // A shell variable, such as PowerShell's $PROFILE, is machine text like a flag or a file name.

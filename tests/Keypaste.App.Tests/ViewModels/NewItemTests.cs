@@ -588,9 +588,9 @@ public sealed class NewItemTests : IDisposable
 
     [Theory]
     [InlineData("github", "otp", "is already in that group")]
-    [InlineData("OpenAI", "otp", "Name the key as a project reads it")]
-    [InlineData("OpenAI", "api key", "Name the key as a project reads it")]
-    [InlineData("OpenAI", "KPXC_KEY", "Name the key as a project reads it")]
+    [InlineData("OpenAI", "otp", "Name the key as an environment reads it")]
+    [InlineData("OpenAI", "api key", "Name the key as an environment reads it")]
+    [InlineData("OpenAI", "KPXC_KEY", "Name the key as an environment reads it")]
     public void A_refused_item_writes_nothing_and_keeps_the_form_open(string title, string key, string says)
     {
         var before = File.ReadAllBytes(_vaultPath);

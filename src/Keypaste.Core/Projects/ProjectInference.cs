@@ -10,7 +10,7 @@ namespace Keypaste.Core.Projects;
 public static class ProjectInference
 {
     /// <summary>Why no project was inferred when no mapping covers the directory.</summary>
-    public const string NotMapped = "this directory is not mapped to a project";
+    public const string NotMapped = "this directory is not mapped to an environment";
 
     /// <summary>The mapping of a directory or its nearest mapped ancestor, for one vault.</summary>
     /// <param name="mappings">The mappings.</param>
@@ -56,7 +56,7 @@ public static class ProjectInference
 
         if (projects.Count > 1)
         {
-            error = $"this directory is mapped to more than one project ({string.Join(", ", projects)}); name one";
+            error = $"this directory is mapped to more than one environment ({string.Join(", ", projects)}); name one";
             return false;
         }
 

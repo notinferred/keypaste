@@ -49,7 +49,7 @@ internal static class HookCommand
         "hook",
         "load a folder's secrets into your terminal\n\n"
             + "prints the line to add to your shell's startup file; keypaste never edits it. once added, entering a folder "
-            + "projects.json maps to a project loads its stage into that terminal while the keypaste app or `keypaste approve` "
+            + "projects.json maps to an environment loads its stage into that terminal while the keypaste app or `keypaste approve` "
             + "holds the vault unlocked: the first time, it asks you there, and then that terminal keeps its answer until the vault locks. "
             + "leaving the folder or locking unloads it and puts back any earlier values. a protected stage such as prod never "
             + "loads on its own. shells: zsh, bash (Git Bash too), fish and pwsh (PowerShell 5.1 and 7).",

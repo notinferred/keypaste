@@ -57,12 +57,12 @@ public sealed record ProjectTag(string Tag, ProjectTagKind Kind, string? Project
 
         if (!tag.StartsWith(Prefix, StringComparison.Ordinal))
         {
-            return Malformed($"a project tag starts '{Prefix}' in lower case");
+            return Malformed($"an environment tag starts '{Prefix}' in lower case");
         }
 
         if (parts.Length > 2)
         {
-            return Malformed("a project tag is env:<project> or env:<project>:<stage>, and a project name has no ':'");
+            return Malformed("an environment tag is env:<project> or env:<project>:<stage>, and an environment name has no ':'");
         }
 
         if (!EnvConvention.IsValidProject(parts[0], out var projectError))
@@ -100,7 +100,7 @@ public sealed record ProjectTag(string Tag, ProjectTagKind Kind, string? Project
 
         if (project.Contains(':', StringComparison.Ordinal))
         {
-            error = "a project name in a tag cannot contain ':'";
+            error = "an environment name in a tag cannot contain ':'";
             return false;
         }
 

@@ -195,7 +195,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** Something changes the vault after the person set a rule (a new field, a tag, a move, a sync or a merge), so the rule covers values the person never pictured.
 
-**Mitigation.** A field's category comes from its standard place or the item's project tag, never its name, and every unasked release names its category. The app warns when renaming moves items into or out of an agent's view, and a tag change made in keypaste names the stage joined.
+**Mitigation.** A field's category comes from its standard place or the item's project tag, never its name, and every unasked release names its category. On an item tagged into a project, only fields named in capitals are its variables, so a login's or card's ordinary fields never join a stage; only the project's own items, under `env/<project>`, count a lower-case name. The app warns when renaming moves items into or out of an agent's view, and a tag change made in keypaste names the stage joined.
 
 **Limit.** A rule covers whatever values of its category exist when a request arrives. A pattern not ending in exactly `**` constrains the title, so `env/dev*` matches `env/devops_ROOT_TOKEN`. Nothing previews which values a rule covers, and a tag added in KeePassXC or by a merge says nothing.
 
@@ -339,7 +339,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** Another process, a clipboard manager or history, or a remote session reads a value copied with `keypaste get` or the desktop.
 
-**Mitigation.** The bridge and `keypaste approve` never touch the clipboard. The CLI and the desktop clear a copied value after 20 seconds, and the desktop also on lock and quit. Copies opt out of Windows Clipboard History, and the desktop's carry secret markers for macOS and KDE managers.
+**Mitigation.** The bridge and `keypaste approve` never touch the clipboard. The CLI and the desktop clear a copied value after 15 seconds, and the desktop also on lock and quit. Copies opt out of Windows Clipboard History, and the desktop's carry secret markers for macOS and KDE managers.
 
 **Limit.** Managers may ignore the markers, nothing stops a process reading the clipboard, and remote sessions can copy it elsewhere. A crash, forced quit or power loss skips the clear. A process that can type keys, as any same-user program can on Windows and X11, can press the search shortcut, type a title and press Return in quick search, as it could in the window, and so put a password on the clipboard it then reads.
 
@@ -371,9 +371,9 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** Another process queries AT-SPI or Windows UI Automation for secrets typed into the desktop app.
 
-**Mitigation.** Every field that takes a secret is a `MaskedInput`, which exposes only a fixed name and the mask length. Environments' paste row is one too: it draws what is typed only while it is a variable name, capital letters, digits and `_` starting with a letter, and dots for a value after `=` and for anything typed that no name holds; and a pasted `.env` goes from the clipboard into a buffer and is shown only by name. The app has no webview.
+**Mitigation.** Every field that takes a secret is a `MaskedInput`, which exposes only a fixed name and the mask length. Environments' add row has a Name, a text box that shows only a variable's name, and a Value, which is a `MaskedInput`; typing `=` in the Name moves to the Value. A paste into the Name never enters the box: it is read into a buffer, and lines with `=` are previewed by name only, a lone name in capitals becomes the name, and anything else goes into the Value. A pasted `.env` anywhere in the list is shown only by name. The app has no webview.
 
-**Limit.** Keystrokes and pastes arrive as strings that cannot be wiped, and keyloggers are outside this control (T-18). A secret made only of capital letters, digits and `_`, typed into the paste row before any `=`, is drawn as if it were a name.
+**Limit.** Keystrokes and pastes arrive as strings that cannot be wiped, and keyloggers are outside this control (T-18). A secret typed into the Name, rather than pasted, shows there in capitals and is published as the box's text.
 
 **Status.** Unreleased.
 
@@ -608,9 +608,9 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 ### T-64 — Moving a folder's .env into keypaste could lose or leave its values
 
-**Threat.** Move into keypaste reads a project folder's plain `.env`, puts its values in the vault and can delete the file. A save landing while it runs, a step failing halfway or a `.env.keypaste` already there could delete values that never reached the vault, overwrite someone's reference file, or leave a `.env` that git still commits. Asking git about a repository could start a program its configuration names.
+**Threat.** Import and convert to references reads a plain `.env`, the folder's or one chosen from anywhere, puts its values in the vault and replaces the file with `.env.keypaste`. A save landing while it runs, a step failing halfway or a `.env.keypaste` already there could delete values that never reached the vault, overwrite someone's reference file, or leave a `.env` that git still commits. Asking git about a repository could start a program its configuration names.
 
-**Mitigation.** Everything is checked before anything is written, and one name the stage refuses stops the whole move. The values reach the vault first; `.env.keypaste` is only ever created, never written over a different one; `.env` is added to the folder's `.gitignore`; and `.env` is deleted last, only when asked and only while it holds the bytes that were read, by the rename-then-check `env pull` uses. A failed step stops the rest and says how far the move got. keypaste passes git only file names, with `core.fsmonitor` off, and warns when git tracks `.env` or would ignore `.env.keypaste`.
+**Mitigation.** Everything is checked before anything is written, and one name the stage refuses stops the whole move. The values reach the vault first; `.env.keypaste` is only ever created, never written over a different one; `.env` is added to the folder's `.gitignore`; and the old file is removed last, only while it holds the bytes that were read, and kept, saying so, when it changed, by the rename-then-check `env pull` uses. A failed step stops the rest and says how far the move got. keypaste passes git only file names, with `core.fsmonitor` off, and warns when git tracks `.env` or would ignore `.env.keypaste`.
 
 **Limit.** Deleting `.env` removes neither a copy in git history, in every clone, nor one in a backup. Without git installed, whether `.env` is tracked or `.env.keypaste` ignored is not checked, and the move says so. The values exist as ordinary strings while the move runs, as in every `.env` read.
 

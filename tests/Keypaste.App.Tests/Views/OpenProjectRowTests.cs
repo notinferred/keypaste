@@ -10,11 +10,11 @@ using Xunit;
 
 namespace Keypaste.App.Tests.Views;
 
-/// <summary>The drawn sidebar chooses the project Environments opened, under its vault's Environments, though the list had chosen the place as its rows were replaced.</summary>
+/// <summary>The drawn list of environments chooses the one Environments opened, and the sidebar keeps its Environments row.</summary>
 public sealed class OpenProjectRowTests
 {
     [Fact]
-    public Task The_sidebar_draws_the_project_Environments_opened_as_chosen() => HeadlessSession.On(() =>
+    public Task The_list_draws_the_environment_Environments_opened_as_chosen() => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
 
@@ -40,8 +40,11 @@ public sealed class OpenProjectRowTests
         shell.Current = Destinations.Of(DestinationKind.EnvSets);
         WindowInput.Drain();
 
+        var list = window.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "EnvironmentRows");
+        Assert.Equal("acme-api", Assert.IsType<EnvListRow>(list.SelectedItem).Name);
+        Assert.Equal(["acme-api", "acme-web"], list.Items.OfType<EnvListRow>().Select(row => row.Name));
         var nav = window.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "Nav");
-        Assert.Equal(new ProjectRow("acme-api", 1), nav.SelectedItem);
+        Assert.Equal(shell.Place(ItemPlace.Environments), nav.SelectedItem);
         window.Close();
     });
 }

@@ -304,10 +304,10 @@ public sealed class ExistingSecretTests : IDisposable
             context.Clipboard.Plant(_pasted);
             var project = Billing(context);
 
-            // Into a row holding NAME=, a paste is the value.
+            // Set value puts the name in the add row; a paste into its Value is the value, which replaces the stage's.
             project.Paste.BeginSet("DATABASE_URL");
-            await project.Paste.Paste();
-            await project.Paste.Submit();
+            await project.Paste.NewValue.Paste();
+            project.Paste.SaveNewCommand.Execute(null);
             project.Paste.ConfirmCommand.Execute(null);
 
             Assert.Null(context.EnvSets.Error);
@@ -367,27 +367,15 @@ public sealed class ExistingSecretTests : IDisposable
         Assert.Null(context.EnvSets.Error);
         Assert.True(project.ReplacementValue.IsZeroed);
 
-        foreach (var c in "NEW_KEY=" + _typed)
-        {
-            project.Paste.Type(c);
-        }
-
-        project.Paste.Clear();
+        EnvPasting.Fill(project, "NEW_KEY=" + _typed);
+        project.Paste.CancelNewCommand.Execute(null);
         Assert.True(project.Paste.IsZeroed);
 
-        foreach (var c in "NEW_KEY=" + _typed)
-        {
-            project.Paste.Type(c);
-        }
-
-        await project.Paste.Submit();
+        await EnvPasting.PreviewAsync(project, "STRIPE_KEY=" + _typed);
         project.Paste.CancelCommand.Execute(null);
         Assert.True(project.Paste.IsZeroed);
 
-        foreach (var c in "NEW_KEY=" + _typed)
-        {
-            project.Paste.Type(c);
-        }
+        EnvPasting.Fill(project, "NEW_KEY=" + _typed);
 
         project.BeginReplace(project.Variables.Single(row => row.Key == "STRIPE_KEY"));
         Enter(project.ReplacementValue, _pasted);

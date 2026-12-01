@@ -25,7 +25,7 @@ namespace Keypaste.Cli.Commands;
 /// </remarks>
 internal static class EnvSetCommand
 {
-    private static readonly Argument<string> _project = Syntax.Operand("project", "the project");
+    private static readonly Argument<string> _project = Syntax.Operand("project", "the environment");
     private static readonly Argument<string> _assignment = Syntax.Operand("KEY[=value]", "the variable, and its value unless you are asked for it");
 
     internal static CliVerb Command { get; } = new("set", "set a variable, prompting for the value", Execute)

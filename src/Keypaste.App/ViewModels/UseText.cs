@@ -309,6 +309,55 @@ internal static class UseText
         ? string.Format(CultureInfo.CurrentCulture, Strings.SavedOneVariableInValue, stage)
         : string.Format(CultureInfo.CurrentCulture, Strings.SavedVariablesInValue, count, stage);
 
+    /// <summary>What adding one variable did, for its toast: "Saved API_KEY in dev."</summary>
+    internal static string SavedVariable(string key, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.SavedVariableInValue, key, stage);
+
+    /// <summary>"Missing in prod", under a variable some stages lack.</summary>
+    internal static string MissingIn(IReadOnlyList<string> stages) => string.Format(CultureInfo.CurrentCulture, Strings.MissingInValue, Words.And(stages));
+
+    /// <summary>"Same as staging", where a value repeats other stages'.</summary>
+    internal static string SameAs(IReadOnlyList<string> stages) => string.Format(CultureInfo.CurrentCulture, Strings.SameAsValue, Words.And(stages));
+
+    /// <summary>"dev, staging and prod", for two names or more.</summary>
+    internal static string And(IReadOnlyList<string> names) =>
+        string.Format(CultureInfo.CurrentCulture, Strings.ValueAndValue, string.Join(", ", names.Take(names.Count - 1)), names[^1]);
+
+    /// <summary>A list row's second line: "3 stages · ~/code/acme-api", "1 stage", or "Nothing saved yet" for one just made.</summary>
+    internal static string EnvironmentSubtitle(int stages, string? folder)
+    {
+        var count = stages switch
+        {
+            0 => Strings.NothingSavedYet,
+            1 => Strings.OneStage,
+            _ => string.Format(CultureInfo.CurrentCulture, Strings.StagesValue, stages),
+        };
+
+        return folder is null ? count : $"{count} · {folder}";
+    }
+
+    /// <summary>A file review's heading: "Import .env.staging".</summary>
+    internal static string ImportFile(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ImportFileValue, file);
+
+    /// <summary>"Imported prod.env. The file is as it was."</summary>
+    internal static string ImportedKeepingFile(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ImportedKeepingFileValue, file);
+
+    /// <summary>"Imported .env and converted it to references in .env.keypaste."</summary>
+    internal static string Converted(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ConvertedValue, file);
+
+    /// <summary>"Delete acme-api?"</summary>
+    internal static string DeleteEnvironment(string name) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteEnvironmentValue, name);
+
+    /// <summary>"Deleted acme-api."</summary>
+    internal static string DeletedEnvironment(string name) => string.Format(CultureInfo.CurrentCulture, Strings.DeletedEnvironmentValue, name);
+
+    /// <summary>"Renamed acme-api to billing."</summary>
+    internal static string RenamedEnvironment(string from, string to) => string.Format(CultureInfo.CurrentCulture, Strings.RenamedEnvironmentValue, from, to);
+
+    /// <summary>"Update 3 references in ~/code/acme-api/.env.keypaste".</summary>
+    internal static string UpdateReferences(int count, string path) => count == 1
+        ? string.Format(CultureInfo.CurrentCulture, Strings.UpdateOneReferenceValue, path)
+        : string.Format(CultureInfo.CurrentCulture, Strings.UpdateReferencesValue, count, path);
+
     /// <summary>"Line 3", for a line of a paste that names no variable.</summary>
     internal static string Line(int line) => string.Format(CultureInfo.CurrentCulture, Strings.LineValue, line);
 

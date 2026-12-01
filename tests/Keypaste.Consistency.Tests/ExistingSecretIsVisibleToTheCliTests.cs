@@ -151,10 +151,10 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
         screen.Model.OpenCommand.Execute("billing");
         var project = screen.Model.OpenProject!;
 
-        // Into a row holding NAME=, a paste is the value.
+        // Set value puts the name in the add row; a paste into its Value is the value, which replaces the stage's.
         project.Paste.BeginSet("STRIPE_KEY");
-        await project.Paste.Paste();
-        await project.Paste.Submit();
+        await project.Paste.NewValue.Paste();
+        project.Paste.SaveNewCommand.Execute(null);
         project.Paste.ConfirmCommand.Execute(null);
 
         Assert.Null(screen.Model.Error);

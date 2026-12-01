@@ -18,7 +18,7 @@ namespace Keypaste.Cli.Clipboard;
 /// <b>Windows writing is the exception.</b> <c>clip.exe</c> cannot express the
 /// formats that opt a value out of Clipboard History and Cloud Clipboard, so on Windows the
 /// trade was never subprocess-versus-P/Invoke — it was P/Invoke versus leaving the password in
-/// Win+V after the twenty seconds are up. Writing and clearing go through
+/// Win+V after the clear window is up. Writing and clearing go through
 /// <see cref="WindowsClipboardWriter"/>; reading still shells out, because reading leaks nothing.
 /// </para>
 /// <para>

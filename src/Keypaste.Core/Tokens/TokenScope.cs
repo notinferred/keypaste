@@ -87,7 +87,7 @@ public sealed record TokenScope(string Project, string Profile, string? Key)
 
         if (!EnvConvention.IsValidProject(project, out error) || project.Contains(',', StringComparison.Ordinal) || project.Contains(':', StringComparison.Ordinal) || project == "*")
         {
-            error = $"'{Shown(text)}' does not name a project: {(error.Length > 0 ? error : "a project is one name, without ',', ':' or a wildcard")}";
+            error = $"'{Shown(text)}' does not name an environment: {(error.Length > 0 ? error : "an environment is one name, without ',', ':' or a wildcard")}";
             return false;
         }
 

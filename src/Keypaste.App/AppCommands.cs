@@ -130,6 +130,7 @@ internal sealed class AppCommands
     private readonly IReadOnlyList<AppMenuEntry> _trashMenu;
     private readonly IReadOnlyList<AppMenuEntry> _revisionMenu;
     private readonly IReadOnlyList<AppMenuEntry> _projectMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _stageMenu;
     private readonly IReadOnlyList<AppMenuEntry> _vaultMenu;
     private readonly IReadOnlyList<AppMenuEntry> _agentMenu;
     private readonly IReadOnlyList<AppMenuEntry> _fieldMenu;
@@ -376,11 +377,9 @@ internal sealed class AppCommands
         var replaceVariable = Routed(Strings.ReplaceValueLabel, Variable, variable => variable.ReplaceCommand);
         var removeVariable = Routed(Strings.RemoveKey, Variable, variable => variable.RemoveCommand);
         var removeMember = Routed(Strings.TakeOutOfThisStage, () => Project() is not null ? Target<EnvMemberRow>() : null, member => member.Remove);
-        var openProject = new AppCommand(
-            Strings.OpenProject,
-            [],
-            () => Unmodal() is { } shell && Target<ProjectRow>() is { } project && !Equals(shell.SelectedSidebarRow, project),
-            OpenProject);
+        var renameProject = Routed(Strings.RenameEnvironmentLabel, Project, project => project.BeginRenameCommand);
+        var deleteProject = Routed(Strings.DeleteEnvironmentLabel, Project, project => project.BeginDeleteCommand);
+        var importIntoProject = Routed(Strings.ImportEnvLabel, Project, project => project.Folder.ChooseFileCommand);
         var agentSettings = new AppCommand(
             Strings.AgentSettingsLabel,
             [],
@@ -419,7 +418,8 @@ internal sealed class AppCommands
         _paneMenu = [copyUsername, copyPassword, copyTotp, copyUrl, openUrl, _line, editFields, favorite, share];
         _trashMenu = [restore, _line, purge, emptyTrash];
         _revisionMenu = [copyRevision, restoreRevision];
-        _projectMenu = [openProject, _line, addKey, pasteDotEnv, addStage, addItem, _line, copyDotEnv, copyReferences, copyRunCommand, exportReferences, _line, changeFolder];
+        _stageMenu = [new AppCommand(Strings.RenameStageLabel, [], () => Target<EnvProfileColumn>() is { CanRename: true }, () => Target<EnvProfileColumn>()?.Rename?.Execute(null))];
+        _projectMenu = [addKey, pasteDotEnv, importIntoProject, addStage, addItem, _line, copyDotEnv, copyReferences, copyRunCommand, exportReferences, _line, changeFolder, _line, renameProject, deleteProject];
         _vaultMenu = [new AppCommand(Strings.LockThisVault, [], () => Unmodal() is not null && Target<VaultRow>() is { IsLocked: false }, LockVault), _line, new AppCommand(Strings.CloseVault, [], () => Unmodal() is { Vaults: not null } && Target<VaultRow>() is not null, CloseVault)];
         _agentMenu = [agentSettings, connect, repair, _line, disconnect];
         _fieldMenu = [copyField, generateField, protectField, _line, removeField];
@@ -455,10 +455,10 @@ internal sealed class AppCommands
 
         var projects = new AppMenuGroup(Strings.Project,
         [
-            openProject, _line,
-            addKey, pasteDotEnv, addStage, addItem, _line,
+            addKey, pasteDotEnv, importIntoProject, addStage, addItem, _line,
             copyDotEnv, copyReferences, copyRunCommand, _line,
             changeFolder, _line,
+            renameProject, deleteProject, _line,
             Folder(Strings.KeyMenu, copyVariable, replaceVariable, _line, removeVariable),
             removeMember,
         ]);
@@ -703,7 +703,7 @@ internal sealed class AppCommands
 
     /// <summary>Whether <paramref name="row"/> is a kind of row that has a context menu.</summary>
     internal static bool HasContextMenu(object? row) =>
-        row is EntryRow or EntryDetailViewModel or TrashRow or EntryRevisionRow or ProjectRow or VaultRow or AgentRow or EntryFieldRow or EntryAttachmentRow
+        row is EntryRow or EntryDetailViewModel or TrashRow or EntryRevisionRow or EnvListRow or EnvProfileColumn or VaultRow or AgentRow or EntryFieldRow or EntryAttachmentRow
             or EnvKeyRow or EnvVariableRow or EnvMemberRow or ScopedTokenRow or SharingRow or CrashReportRow
             or EntryTagChip or RecommendationRow or LostTagRow or PasswordRow or ReminderRow or PairingItem or BrowserHostRow;
 
@@ -730,7 +730,10 @@ internal sealed class AppCommands
             case EntryRevisionRow revision when Items()?.Detail is { } detail:
                 detail.History.Selected = revision;
                 return _revisionMenu;
-            case ProjectRow:
+            case EnvProfileColumn when Project() is not null:
+                return Bound(_stageMenu, row);
+            case EnvListRow environment when shell.Content is EnvSetsViewModel screen:
+                screen.SelectedRow = environment;
                 return Bound(_projectMenu, row);
             case VaultRow:
                 return Bound(_vaultMenu, row);
@@ -826,7 +829,7 @@ internal sealed class AppCommands
 
     // The project open, unless a context menu opened on a project's row that is not this one.
     private EnvProjectViewModel? Project() =>
-        (Unmodal()?.Content as EnvSetsViewModel)?.OpenProject is { } open && (_context is not ProjectRow row || string.Equals(row.Name, open.Name, StringComparison.Ordinal))
+        (Unmodal()?.Content as EnvSetsViewModel)?.OpenProject is { } open && (_context is not EnvListRow row || string.Equals(row.Name, open.Name, StringComparison.Ordinal))
             ? open
             : null;
 
@@ -854,14 +857,6 @@ internal sealed class AppCommands
             });
 
     private TrashViewModel? Trash() => Unmodal()?.Content as TrashViewModel;
-
-    private void OpenProject()
-    {
-        if (Unmodal() is { } shell && Target<ProjectRow>() is { } project)
-        {
-            shell.SelectedSidebarRow = project;
-        }
-    }
 
     // Locks the one vault, leaving the others open, as its sidebar heading's menu offers.
     private void LockVault()

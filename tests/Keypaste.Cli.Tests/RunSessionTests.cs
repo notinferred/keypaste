@@ -299,7 +299,7 @@ public sealed class RunSessionTests : IDisposable
 
         _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("run", "--session", "--env-file", file, "--vault", _harness.VaultPath, "--", "deploy"));
 
-        Assert.Contains("item references and several projects need the vault opened directly; run without --session", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("item references and several environments need the vault opened directly; run without --session", _harness.Err, StringComparison.Ordinal);
         Assert.Null(owner.Channel.Last);
         Assert.Empty(_harness.ProcessLauncher.Started);
         Assert.Empty(_harness.Prompt.PromptsSeen);

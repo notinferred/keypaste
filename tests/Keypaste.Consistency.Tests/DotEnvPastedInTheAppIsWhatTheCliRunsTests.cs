@@ -75,4 +75,47 @@ public sealed class DotEnvPastedInTheAppIsWhatTheCliRunsTests
         Assert.True(clipboard.ContentWasSetAsASecret);
         Assert.Equal(exported.TrimEnd('\n'), clipboard.Content!.TrimEnd('\n'));
     }
+
+    /// <summary>
+    /// A lower-case name pasted into a stage, or set with <c>keypaste env set</c>, lands on the stage's home and both front ends
+    /// list and run it; a lower-case field of a login tagged into the stage is a variable to neither.
+    /// </summary>
+    [Fact]
+    public async Task A_lower_case_name_on_the_home_is_a_variable_to_both_front_ends_and_a_tagged_logins_is_to_neither()
+    {
+        using var fixture = new VaultFixture(("seed", "seed-password"));
+        Assert.True(fixture.Run("env", "set", "billing", "api_url=https://api.example") == CliApp.ExitSuccess, fixture.Cli.Err);
+        Assert.Equal(UnlockOutcome.Opened, fixture.Unlock());
+        var login = new Core.EntryName("services", "Stripe");
+        fixture.Unlocked.AddEntry(new Core.VaultEntry { GroupPath = "services", Title = "Stripe", Password = "stripe-login" });
+        Assert.True(fixture.Unlocked.SetFields(login, [new Core.FieldWrite("STRIPE_KEY", "sk_test_lower"), new Core.FieldWrite("region", "eu", Protect: false)]));
+        Assert.True(fixture.Unlocked.AddTag(login, "env:billing"));
+        fixture.Unlocked.Save();
+
+        var clipboard = new FakeClipboard();
+        clipboard.Plant("signing_secret=lower-paste-3a1f\n");
+        using var countdown = new ClipboardCountdown(clipboard, TimeProvider.System);
+        using var screen = new EnvSetsViewModel(fixture.Session, countdown);
+        screen.OpenCommand.Execute("billing");
+        var project = screen.OpenProject!;
+
+        await project.Paste.PasteCommand.ExecuteAsync(null);
+        Assert.Equal([("signing_secret", "new")], project.Paste.Rows.Select(row => (row.Key, row.Change)));
+        project.Paste.ConfirmCommand.Execute(null);
+        Assert.Null(screen.Error);
+
+        Assert.Equal(["STRIPE_KEY", "api_url", "signing_secret"], project.Variables.Select(row => row.Key));
+
+        Assert.True(fixture.Run("run", "billing", "--", "deploy") == CliApp.ExitSuccess, fixture.Cli.Err);
+        var injected = fixture.Cli.ProcessLauncher.Environment;
+        Assert.Equal("https://api.example", injected["api_url"]);
+        Assert.Equal("lower-paste-3a1f", injected["signing_secret"]);
+        Assert.False(injected.ContainsKey("region"));
+
+        // A kp:// reference to a lower-case name resolves as the app shows it.
+        var references = Path.Combine(Path.GetDirectoryName(fixture.VaultPath)!, ".env.keypaste");
+        File.WriteAllText(references, "SIGNING=kp://billing/dev/signing_secret\n");
+        Assert.True(fixture.Run("run", "--env-file", references, "--", "deploy") == CliApp.ExitSuccess, fixture.Cli.Err);
+        Assert.Equal("lower-paste-3a1f", fixture.Cli.ProcessLauncher.Environment["SIGNING"]);
+    }
 }

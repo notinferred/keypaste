@@ -48,7 +48,7 @@ internal static class EnvCommand
 
         if (!ProjectMappings.TryLoad(path, out var mappings))
         {
-            error = $"{path} could not be read, so no project could be found for this directory; name one";
+            error = $"{path} could not be read, so no environment could be found for this directory; name one";
             return false;
         }
 
@@ -74,5 +74,5 @@ internal static class EnvCommand
         line.GetValue(CliOptions.Profile) is null ? mapping.Stage : named;
 
     /// <summary>What a verb that could not infer a project asks for.</summary>
-    internal const string NameAProject = "name a project, as in: keypaste run -p dev acme-api -- npm start";
+    internal const string NameAProject = "name an environment, as in: keypaste run -p dev acme-api -- npm start";
 }

@@ -39,7 +39,7 @@ public sealed class ClipboardCountdownTests
         Assert.True(countdown.IsCounting);
         Assert.True(countdown.IsVisible);
         Assert.Equal("Password", countdown.Label);
-        Assert.Equal(20, countdown.SecondsLeft);
+        Assert.Equal(15, countdown.SecondsLeft);
         Assert.Equal(1d, countdown.Fraction);
     }
 
@@ -51,7 +51,7 @@ public sealed class ClipboardCountdownTests
 
         await countdown.CopyAsync(Secret, "Password");
 
-        clock.Advance(TimeSpan.FromSeconds(19));
+        clock.Advance(TimeSpan.FromSeconds(14));
         Assert.Equal(Secret, clipboard.Content);
         Assert.Equal(1, countdown.SecondsLeft);
 
@@ -190,11 +190,11 @@ public sealed class ClipboardCountdownTests
         using var _disposable = countdown;
 
         await countdown.CopyAsync(Secret, "Password");
-        clock.Advance(TimeSpan.FromSeconds(15));
+        clock.Advance(TimeSpan.FromSeconds(10));
 
         await countdown.CopyAsync("SENTINEL-OTHER-PASSWORD-f62c81", "STRIPE_KEY");
 
-        Assert.Equal(20, countdown.SecondsLeft);
+        Assert.Equal(15, countdown.SecondsLeft);
         Assert.Equal("STRIPE_KEY", countdown.Label);
 
         // The first countdown's deadline would have been here. Nothing must happen at it.
@@ -202,7 +202,7 @@ public sealed class ClipboardCountdownTests
         Assert.Equal("SENTINEL-OTHER-PASSWORD-f62c81", clipboard.Content);
         Assert.Equal(0, clipboard.ClearCount);
 
-        clock.Advance(TimeSpan.FromSeconds(15));
+        clock.Advance(TimeSpan.FromSeconds(10));
         Assert.Null(clipboard.Content);
     }
 

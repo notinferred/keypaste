@@ -63,7 +63,7 @@ public sealed class GetTotpVerbTests : IDisposable
         Assert.Equal(_code, copied);
         Assert.DoesNotContain(_code, _harness.Out, StringComparison.Ordinal);
         Assert.DoesNotContain(_code, _harness.Err, StringComparison.Ordinal);
-        Assert.Equal(TimeSpan.FromSeconds(20), _harness.ClearStrategy.RequestedDelay);
+        Assert.Equal(TimeSpan.FromSeconds(15), _harness.ClearStrategy.RequestedDelay);
         Assert.True(_harness.ClearStrategy.Cleared);
         Assert.Null(_harness.Clipboard.Content);
     }

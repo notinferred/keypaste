@@ -3,27 +3,48 @@ using Xunit;
 
 namespace Keypaste.App.Tests.ViewModels;
 
-/// <summary>Types a line into a project's paste row as MaskedInput hands it keystrokes, and saves what its preview shows.</summary>
+/// <summary>Enters a variable in a project's add row, the Name as the box gives it and the Value as MaskedInput hands it keystrokes, and saves it.</summary>
 internal static class EnvPasting
 {
-    /// <summary>Types <paramref name="line"/> and presses Return, which shows the preview.</summary>
-    internal static async Task PreviewAsync(EnvProjectViewModel project, string line)
+    /// <summary>Fills Name and Value from <paramref name="line"/>, <c>NAME=value</c>, as they are typed.</summary>
+    internal static void Fill(EnvProjectViewModel project, string line)
     {
-        foreach (var c in line)
-        {
-            project.Paste.Type(c);
-        }
+        var equals = line.IndexOf('=', StringComparison.Ordinal);
+        project.Paste.NewName = line[..equals];
+        project.Paste.NewValue.Clear();
 
-        await project.Paste.Submit();
-        Assert.True(project.Paste.IsPreviewing, "Return showed no preview");
+        foreach (var c in line[(equals + 1)..])
+        {
+            project.Paste.NewValue.Type(c);
+        }
     }
 
-    /// <summary>Types <paramref name="line"/>, presses Return and saves.</summary>
-    internal static async Task SaveAsync(EnvProjectViewModel project, string line)
+    /// <summary>Fills the row and presses Save on a variable that is previewed first: one that replaces a value or changes another stage.</summary>
+    internal static Task PreviewAsync(EnvProjectViewModel project, string line)
     {
-        await PreviewAsync(project, line);
-        Assert.True(project.Paste.ConfirmCommand.CanExecute(null), string.Join("; ", project.Paste.Rows.Select(row => $"{row.Key} {row.Change}")));
-        project.Paste.ConfirmCommand.Execute(null);
-        Assert.False(project.Paste.IsPreviewing, "the save left its preview up");
+        Fill(project, line);
+        Assert.True(project.Paste.SaveNewCommand.CanExecute(null), $"Save is off for {project.Paste.NewName}");
+        project.Paste.SaveNewCommand.Execute(null);
+        Assert.True(project.Paste.IsPreviewing, project.Paste.NewProblem ?? "Save showed no preview");
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Fills the row and saves it, through its preview when it shows one.</summary>
+    internal static Task SaveAsync(EnvProjectViewModel project, string line)
+    {
+        Fill(project, line);
+        Assert.True(project.Paste.SaveNewCommand.CanExecute(null), $"Save is off for {project.Paste.NewName}");
+        project.Paste.SaveNewCommand.Execute(null);
+        Assert.Null(project.Paste.NewProblem);
+
+        if (project.Paste.IsPreviewing)
+        {
+            Assert.True(project.Paste.ConfirmCommand.CanExecute(null), string.Join("; ", project.Paste.Rows.Select(row => $"{row.Key} {row.Change}")));
+            project.Paste.ConfirmCommand.Execute(null);
+            Assert.False(project.Paste.IsPreviewing, "the save left its preview up");
+        }
+
+        Assert.False(project.Paste.HasDraft, "the save left the row filled");
+        return Task.CompletedTask;
     }
 }

@@ -105,7 +105,7 @@ public sealed class FolderAdoptionTests : IDisposable
     [InlineData("no-dotenv", "there is no .env")]
     [InlineData("unreadable", "line 2")]
     [InlineData("reference", "kp:// reference")]
-    [InlineData("refused-name", "lower_case")]
+    [InlineData("refused-name", "kpxc_note")]
     [InlineData("other-references", "keypaste never writes over it")]
     public void Prepare_refuses_and_writes_nothing(string situation, string reason)
     {
@@ -118,7 +118,7 @@ public sealed class FolderAdoptionTests : IDisposable
                 File.WriteAllText(_folder.File_(".env"), "A=kp://acme/dev/A\n");
                 break;
             case "refused-name":
-                File.WriteAllText(_folder.File_(".env"), "GOOD=1\nlower_case=2\n");
+                File.WriteAllText(_folder.File_(".env"), "GOOD=1\nkpxc_note=2\n");
                 break;
             case "other-references":
                 File.WriteAllText(_folder.File_(".env"), _dotenv);
@@ -231,6 +231,47 @@ public sealed class FolderAdoptionTests : IDisposable
         Assert.Equal([FolderAdoptionStep.Vault, FolderAdoptionStep.ReferenceFile, FolderAdoptionStep.GitIgnore], result.Done);
         Assert.Equal(_dotenv + "SAVED=meanwhile\n", File.ReadAllText(_folder.File_(".env")));
         Assert.Equal("api-secret", _vault.ReadField(_home, "API_KEY"), StringComparer.Ordinal);
+    }
+
+    /// <summary>A .env from anywhere, whatever its name, imports into the stage and stays exactly as it was when kept.</summary>
+    [Fact]
+    public void A_file_from_anywhere_imports_and_is_kept_byte_for_byte()
+    {
+        var file = _folder.File_("prod.env");
+        File.WriteAllText(file, _dotenv);
+        File.WriteAllText(_folder.File_(".env.keypaste"), "# someone else's\n");
+        var before = File.ReadAllBytes(file);
+
+        var adoption = FolderAdoption.PrepareFile(_vault, file, "acme", "dev", GitFolder.Runner);
+
+        Assert.Contains("keypaste never writes over it", adoption.Refusal, StringComparison.Ordinal);
+        Assert.Null(adoption.ImportRefusal);
+        Assert.Equal(file, adoption.DotEnvPath);
+        Assert.False(adoption.Apply(Writer, deleteDotEnv: true).Succeeded);
+
+        var result = adoption.ImportOnly(Writer);
+
+        Assert.True(result.Succeeded, result.Problem);
+        Assert.Equal([FolderAdoptionStep.Vault], result.Done);
+        Assert.Equal("api-secret", _vault.ReadField(_home, "API_KEY"));
+        Assert.Equal(before, File.ReadAllBytes(file));
+        Assert.Equal("# someone else's\n", File.ReadAllText(_folder.File_(".env.keypaste")));
+    }
+
+    /// <summary>Moving a file named otherwise writes .env.keypaste beside it and ignores the file by its own name.</summary>
+    [Fact]
+    public void Moving_a_file_named_otherwise_writes_references_beside_it_and_ignores_it_by_name()
+    {
+        _folder.Init();
+        var file = _folder.File_("local.env");
+        File.WriteAllText(file, _dotenv);
+
+        var result = FolderAdoption.PrepareFile(_vault, file, "acme", "dev", GitFolder.Runner).Apply(Writer, deleteDotEnv: true);
+
+        Assert.True(result.Succeeded, result.Problem);
+        Assert.False(File.Exists(file));
+        Assert.Equal(References, File.ReadAllText(_folder.File_(".env.keypaste")));
+        Assert.Equal("/local.env\n", File.ReadAllText(_folder.File_(".gitignore")));
     }
 
     private FolderAdoption Prepare(Keypaste.Core.Processes.IProcessRunner? git = null) =>

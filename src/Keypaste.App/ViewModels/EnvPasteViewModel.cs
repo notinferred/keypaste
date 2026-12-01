@@ -6,22 +6,24 @@ using Keypaste.Core;
 namespace Keypaste.App.ViewModels;
 
 /// <summary>
-/// The last row of a stage's variables: type <c>NAME=value</c> or paste a whole <c>.env</c>, see what saving would do,
-/// by name only, then save it.
+/// The last row of a stage's variables: a Name and a Value to add one, and a paste of <c>NAME=value</c> lines or a whole
+/// <c>.env</c>, which shows what saving would do, by name only, before it is saved.
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>A value never sits in a control that publishes text (T-22).</b> What is typed goes into a
-/// <see cref="SecretBuffer"/> through <see cref="Controls.MaskedInput"/>, which draws only the name before the first
-/// <c>=</c> and dots for the rest, and a paste is read from the clipboard straight into a buffer and never drawn at all.
+/// <b>A value never sits in a control that publishes text (T-22).</b> The Name is a variable's name, which may show. The
+/// Value is a <see cref="SecretField"/> behind <see cref="Controls.MaskedInput"/>, which draws dots. A paste is read from
+/// the clipboard straight into a buffer and never drawn: lines with <c>=</c> go to the preview, a lone name to the Name,
+/// and anything else, which could be a secret pasted in the wrong field, to the Value.
 /// </para>
 /// <para>
-/// <b>Planning and writing are core's.</b> <see cref="EnvImport.PlanText"/> judges each line and puts every new key on
-/// the stage's home item, so no item is asked for and <c>keypaste env set</c> agrees. Saving plans again against the vault
-/// as it is then and writes only when that plan says what the preview showed.
+/// <b>Planning and writing are core's.</b> A new name goes on the stage's home item (<see cref="EnvStore.PlanAtHome"/>),
+/// so no item is asked for and <c>keypaste env set</c> agrees, and is saved at once. Anything else, a value replaced, an
+/// item other stages read or a paste, is previewed first; saving plans again against the vault as it is then and writes
+/// only when that plan says what the preview showed.
 /// </para>
 /// </remarks>
-internal sealed partial class EnvPasteViewModel : ObservableObject, ISubmittingSink, IDisposable
+internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
 {
     private readonly AppVaultSession _session;
     private readonly ClipboardCountdown _clipboard;
@@ -30,10 +32,12 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, ISubmittingS
     private readonly Action<string?> _report;
     private readonly Action<string?, ToastTone> _announce;
     private readonly Action _saved;
-    private readonly SecretBuffer _line = new();
 
-    private SecretBuffer? _pending;
+    private SecretBuffer? _pendingText;
+    private (string Key, SecretBuffer Value)? _pendingVariable;
+    private string _newName = string.Empty;
     private IReadOnlyList<EnvPasteRow> _shownRows = [];
+    private IReadOnlyList<EnvKeyWrite> _shownKeys = [];
     private bool _disposed;
 
     /// <param name="session">The vault the project is in.</param>
@@ -60,50 +64,62 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, ISubmittingS
         _announce = announce;
         _saved = saved;
 
+        NewValue = new SecretField(clipboard);
+        NewValue.PropertyChanged += (_, _) => DraftChanged();
+
+        SaveNewCommand = new RelayCommand(SaveNew, () => CanSaveNew);
+        CancelNewCommand = new RelayCommand(Forget, () => HasDraft);
         ConfirmCommand = new RelayCommand(Confirm, () => CanSave);
         CancelCommand = new RelayCommand(Cancel, () => IsPreviewing);
         PasteCommand = new AsyncRelayCommand(PasteDotEnvAsync);
+        PasteIntoNameCommand = new AsyncRelayCommand(PasteIntoNameAsync);
         FocusCommand = new RelayCommand(AskForFocus);
     }
 
-    /// <summary>Add variable: gives the row the keyboard.</summary>
-    internal RelayCommand FocusCommand { get; }
-
-    /// <summary>How many characters the row holds, for its dots.</summary>
-    internal int MaskedLength => _line.Length;
-
-    /// <summary>
-    /// What the row draws: a variable's name as typed while every character so far can be one, then once <c>=</c> is typed a dot
-    /// for each character of the value; null, which draws only dots, as soon as a character no name holds comes before any <c>=</c>.
-    /// </summary>
-    /// <remarks>
-    /// A name is upper-case letters, digits and <c>_</c>, starting with a letter (<see cref="EnvConvention.IsEnvNamedField"/>), so
-    /// it is never a value typed in the wrong place; anything else typed is masked whole, and a value is never drawn (T-22).
-    /// </remarks>
-    internal string? Shown
+    /// <summary>The new variable's name as typed: capitals, digits and <c>_</c>, normalized as it is typed (<see cref="EnvNameTyping"/>).</summary>
+    internal string NewName
     {
-        get
-        {
-            var text = _line.Value;
-
-            if (text.IsEmpty)
-            {
-                return null;
-            }
-
-            var equals = text.IndexOf('=');
-            var name = equals < 0 ? text : text[..equals];
-
-            if (name.IsEmpty || !EnvConvention.IsEnvNamedField(new string(name)))
-            {
-                return null;
-            }
-
-            return equals < 0 ? new string(name) : new string(name) + "=" + new string('•', text.Length - equals - 1);
-        }
+        get => _newName;
+        set => SetNameAsIs(EnvNameTyping.Normalize(value ?? string.Empty));
     }
 
-    /// <summary>What became of the last paste when nothing came of it, such as a clipboard holding something no file holds; empty otherwise.</summary>
+    /// <summary>The new variable's value, masked.</summary>
+    internal SecretField NewValue { get; }
+
+    /// <summary>Whether a name or a value has been entered and not saved.</summary>
+    internal bool HasDraft => !_disposed && (NewName.Length > 0 || NewValue.HasValue);
+
+    /// <summary>Whether there is a name to save: one a shell can export. A name core refuses, such as a standard field's, says why on Save, never while typing.</summary>
+    internal bool CanSaveNew => !_disposed && NewName.Length > 0 && EnvConvention.IsValidKey(NewName, out _);
+
+    /// <summary>Why the last Save did not go in, under the row; null otherwise.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNewProblem))]
+    internal partial string? NewProblem { get; private set; }
+
+    internal bool HasNewProblem => NewProblem is not null;
+
+    /// <summary>Save: adds the variable at once, or previews a value it replaces or an item other stages read.</summary>
+    internal RelayCommand SaveNewCommand { get; }
+
+    /// <summary>Cancel: forgets the name and the value.</summary>
+    internal RelayCommand CancelNewCommand { get; }
+
+    /// <summary>Add variable: gives the Name the keyboard.</summary>
+    internal RelayCommand FocusCommand { get; }
+
+    /// <summary>A paste into the Name: lines with <c>=</c> are previewed, a lone name is the name, anything else goes into the Value.</summary>
+    internal AsyncRelayCommand PasteIntoNameCommand { get; }
+
+    /// <summary>Asks the Name for the keyboard; the view focuses it each time this changes.</summary>
+    [ObservableProperty]
+    internal partial int FocusRequests { get; private set; }
+
+    /// <summary>Asks the Value for the keyboard; the view focuses it each time this changes.</summary>
+    [ObservableProperty]
+    internal partial int ValueFocusRequests { get; private set; }
+
+    /// <summary>What became of the last paste when nothing came of it, or where it went; empty otherwise.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNote))]
     internal partial string Note { get; private set; } = string.Empty;
@@ -126,51 +142,46 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, ISubmittingS
 
     internal bool HasNotes => Notes.Length > 0;
 
-    /// <summary>The save button's words, counting what it adds and replaces, such as "Add 2 · Replace 1".</summary>
+    /// <summary>The preview's save button, counting what it adds and replaces, such as "Add 2 · Replace 1".</summary>
     [ObservableProperty]
     internal partial string SaveLabel { get; private set; } = string.Empty;
 
-    /// <summary>Whether saving would write anything.</summary>
+    /// <summary>Whether saving the preview would write anything.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
     internal partial bool CanSave { get; private set; }
 
-    /// <summary>Asks the row's field for the keyboard; the view focuses it each time this changes.</summary>
-    [ObservableProperty]
-    internal partial int FocusRequests { get; private set; }
-
     /// <summary>Writes what the preview shows.</summary>
     internal RelayCommand ConfirmCommand { get; }
 
-    /// <summary>Drops the preview and what was pasted.</summary>
+    /// <summary>Drops the preview and what it holds.</summary>
     internal RelayCommand CancelCommand { get; }
 
-    /// <summary>Paste .env: plans whatever the clipboard holds, from the menu, wherever the keyboard is.</summary>
+    /// <summary>Paste .env: plans whatever the clipboard holds, from the menu or a paste anywhere in the list.</summary>
     internal AsyncRelayCommand PasteCommand { get; }
 
-    /// <summary>Whether nothing typed or pasted is held: the row's buffer zeroed and no preview's text kept.</summary>
-    internal bool IsZeroed => _disposed || (_line.IsZeroed && _pending is null);
+    /// <summary>Whether nothing typed or pasted is held: the Value's buffer zeroed and no preview's text kept.</summary>
+    internal bool IsZeroed => _disposed || (NewValue.IsZeroed && _pendingText is null && _pendingVariable is null);
 
-    /// <summary>What leaving would lose: a line typed or a preview not saved, or null.</summary>
-    internal Func<string?> Draft => () => _line.Length > 0 || IsPreviewing ? "this paste" : null;
+    /// <summary>What leaving would lose: a variable entered or a preview not saved, or null.</summary>
+    internal Func<string?> Draft => () => HasDraft || IsPreviewing ? "this new variable" : null;
 
-    /// <summary>Puts <c>KEY=</c> in the row and gives it the keyboard, for a value a stage is missing.</summary>
+    /// <summary>Puts a name a stage is missing in the Name and gives the Value the keyboard.</summary>
     internal void BeginSet(string key)
     {
         ArgumentNullException.ThrowIfNull(key);
 
         Cancel();
-        _line.Clear();
-        _line.Append(key);
-        _line.Append('=');
-        LineChanged();
-        AskForFocus();
+        NewValue.Clear();
+        Note = string.Empty;
+        SetNameAsIs(key);
+        ValueFocusRequests++;
     }
 
-    /// <summary>Gives the row the keyboard, as Add variable does.</summary>
+    /// <summary>Gives the Name the keyboard, as Add variable does.</summary>
     internal void AskForFocus() => FocusRequests++;
 
-    /// <summary>Forgets everything typed, pasted and planned, as a lock or a change of stage does.</summary>
+    /// <summary>Forgets everything entered, pasted and planned, as Cancel, a lock or a change of stage does.</summary>
     internal void Forget()
     {
         if (_disposed)
@@ -179,77 +190,11 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, ISubmittingS
         }
 
         Cancel();
-        _line.Clear();
+        NewValue.Clear();
+        SetNameAsIs(string.Empty);
         Note = string.Empty;
-        LineChanged();
-    }
-
-    /// <inheritdoc/>
-    public void Type(char value)
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        Cancel();
-        Note = string.Empty;
-        _line.Append(value);
-        LineChanged();
-    }
-
-    /// <inheritdoc/>
-    public void Backspace()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _line.Backspace();
-        LineChanged();
-    }
-
-    /// <inheritdoc/>
-    public void Clear() => Forget();
-
-    /// <inheritdoc/>
-    /// <remarks>
-    /// Into a row holding <c>NAME=</c> it pastes the value, as one; otherwise it plans the whole paste, which may be a
-    /// single <c>NAME=value</c> or a whole <c>.env</c>.
-    /// </remarks>
-    public async Task Paste()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        if (_line.Value.IndexOf('=') > 0)
-        {
-            var outcome = await _clipboard.TryPasteIntoAsync(_line).ConfigureAwait(true);
-            Note = outcome == PasteOutcome.Pasted ? string.Empty : SecretField.NoteFor(outcome);
-            LineChanged();
-            return;
-        }
-
-        await PasteDotEnvAsync().ConfigureAwait(true);
-    }
-
-    /// <inheritdoc/>
-    public Task Submit()
-    {
-        if (_disposed || _line.Length == 0)
-        {
-            return Task.CompletedTask;
-        }
-
-        var text = new SecretBuffer();
-        text.Append(_line.Value);
-        _line.Clear();
-        LineChanged();
-        Plan(text);
-        return Task.CompletedTask;
+        NewProblem = null;
+        DraftChanged();
     }
 
     /// <summary>Nothing typed or pasted outlives this.</summary>
@@ -262,7 +207,108 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, ISubmittingS
 
         Forget();
         _disposed = true;
-        _line.Dispose();
+        NewValue.Dispose();
+        DraftChanged();
+    }
+
+    /// <summary>A name a stage already holds keeps its case: only what is typed is normalized.</summary>
+    private void SetNameAsIs(string key)
+    {
+        if (SetProperty(ref _newName, key, nameof(NewName)))
+        {
+            NewProblem = null;
+            DraftChanged();
+        }
+    }
+
+    private void SaveNew()
+    {
+        if (!CanSaveNew || _session.Unlocked is not { } vault)
+        {
+            return;
+        }
+
+        var key = NewName;
+        var value = new SecretBuffer();
+        value.Append(NewValue.Compose());
+        var plan = PlanVariable(new EnvStore(vault), key, value);
+
+        if (plan.Refusal is { } refused)
+        {
+            value.Dispose();
+            NewProblem = EntryNameSanitizer.SanitizeProse(refused, 1024).Text.TrimEnd('.') + ".";
+            return;
+        }
+
+        // A new name on the stage's own item changes nothing else, so it goes in at once; anything more is shown first.
+        if (plan.Keys is [{ Change: EnvWriteChange.New, AlsoIn.Count: 0 }])
+        {
+            if (Write(key, value, plan.Keys))
+            {
+                NewValue.Clear();
+                SetNameAsIs(string.Empty);
+                AskForFocus();
+            }
+
+            value.Dispose();
+            return;
+        }
+
+        Cancel();
+        _pendingVariable = (key, value);
+        _shownKeys = plan.Keys;
+        Rows = [.. plan.Keys.Select(write => EnvPastePreviewRow.Of(write, _project))];
+        Notes = string.Empty;
+        SaveLabel = UseText.SaveCounts(plan.Created.Count, plan.Updated.Count);
+        CanSave = plan.WritesAnything;
+        IsPreviewing = true;
+        NewValue.Clear();
+        SetNameAsIs(string.Empty);
+        _report(null);
+    }
+
+    private EnvWritePlan PlanVariable(EnvStore store, string key, SecretBuffer value) =>
+        store.PlanAtHome(_project, _stage(), [new(key, new string(value.Value))]);
+
+    private async Task PasteIntoNameAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var text = new SecretBuffer();
+        var outcome = await _clipboard.TryPasteLinesIntoAsync(text).ConfigureAwait(true);
+
+        if (_disposed || outcome != PasteOutcome.Pasted)
+        {
+            Note = _disposed ? string.Empty : SecretField.NoteFor(outcome);
+            text.Dispose();
+            return;
+        }
+
+        var pasted = text.Value.Trim();
+
+        if (pasted.IndexOfAny('=', '\n') >= 0)
+        {
+            Note = string.Empty;
+            Plan(text);
+            return;
+        }
+
+        // Only a name already in a variable's shape shows; anything else may be a value pasted in the wrong place.
+        if (EnvConvention.IsEnvNamedField(new string(pasted)))
+        {
+            NewName = new string(pasted);
+            Note = string.Empty;
+            text.Dispose();
+            return;
+        }
+
+        text.Dispose();
+        await NewValue.Paste().ConfigureAwait(true);
+        Note = NewValue.Note.Length > 0 ? NewValue.Note : Strings.PastedIntoValue;
+        ValueFocusRequests++;
     }
 
     private async Task PasteDotEnvAsync()
@@ -283,12 +329,10 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, ISubmittingS
         }
 
         Note = string.Empty;
-        _line.Clear();
-        LineChanged();
         Plan(text);
     }
 
-    /// <summary>Plans the text against the stage and shows the preview, keeping the text until Save or Cancel.</summary>
+    /// <summary>Plans pasted text against the stage and shows the preview, keeping the text until Save or Cancel.</summary>
     private void Plan(SecretBuffer text)
     {
         Cancel();
@@ -300,14 +344,13 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, ISubmittingS
             return;
         }
 
-        var stage = _stage();
-        var plan = EnvImport.PlanText(new EnvStore(vault), _project, stage, text.Value);
+        var plan = EnvImport.PlanText(new EnvStore(vault), _project, _stage(), text.Value);
 
-        _pending = text;
+        _pendingText = text;
         _shownRows = plan.Rows;
         Rows = [.. plan.Rows.Select(row => EnvPastePreviewRow.Of(row, _project))];
         var refusal = plan.Refusal is { } refused ? EntryNameSanitizer.SanitizeProse(refused, 1024).Text.TrimEnd('.') + "." : string.Empty;
-        Notes = string.Join(" ", new[] { refusal, EnvImportViewModel.NotesOf(plan.Notes) }.Where(note => note.Length > 0));
+        Notes = string.Join(" ", new[] { refusal, NotesOf(plan.Notes) }.Where(note => note.Length > 0));
         SaveLabel = UseText.SaveCounts(
             plan.Rows.Count(row => row.Change == EnvPasteChange.New),
             plan.Rows.Count(row => row.Change == EnvPasteChange.Replaces));
@@ -318,9 +361,12 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, ISubmittingS
 
     private void Cancel()
     {
-        _pending?.Dispose();
-        _pending = null;
+        _pendingText?.Dispose();
+        _pendingText = null;
+        _pendingVariable?.Value.Dispose();
+        _pendingVariable = null;
         _shownRows = [];
+        _shownKeys = [];
         Rows = [];
         Notes = string.Empty;
         SaveLabel = string.Empty;
@@ -330,7 +376,18 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, ISubmittingS
 
     private void Confirm()
     {
-        if (_pending is not { } text)
+        if (_pendingVariable is { } variable)
+        {
+            if (Write(variable.Key, variable.Value, _shownKeys))
+            {
+                Cancel();
+                AskForFocus();
+            }
+
+            return;
+        }
+
+        if (_pendingText is not { } text)
         {
             return;
         }
@@ -348,52 +405,125 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, ISubmittingS
 
                 if (!plan.Rows.SequenceEqual(shown))
                 {
-                    stopped = $"{EntryNameSanitizer.Sanitize(_project).Text}/{EntryNameSanitizer.Sanitize(stage).Text} changed since this was shown, so nothing was saved. Check the list, then paste again.";
+                    stopped = Changed(stage);
                     return false;
                 }
 
-                if (!plan.WritesAnything)
-                {
-                    return false;
-                }
-
-                if (!store.TryApply(plan.Write, out var rejection))
-                {
-                    stopped = EntryNameSanitizer.SanitizeProse(rejection, 1024).Text;
-                    return false;
-                }
-
-                return true;
+                return plan.WritesAnything && Applied(store, plan.Write, ref stopped);
             },
             changed => changed);
 
-        if (stopped is not null)
+        if (Stopped(stopped) || !Wrote(write))
         {
-            Cancel();
-            _report(stopped);
-            _saved();
             return;
         }
 
-        if (write.Problem("paste it again") is { } problem && write.Outcome != WriteOutcome.NothingToSave)
-        {
-            _report(problem);
-            return;
-        }
-
-        var added = shown.Count(row => row.Change == EnvPasteChange.New);
-        var replaced = shown.Count(row => row.Change == EnvPasteChange.Replaces);
+        var saved = shown.Count(row => row.Change is EnvPasteChange.New or EnvPasteChange.Replaces);
         Cancel();
-        _report(null);
-        _announce(UseText.Saved(added + replaced, EntryNameSanitizer.Sanitize(stage).Text), ToastTone.Success);
+        _announce(UseText.Saved(saved, EntryNameSanitizer.Sanitize(stage).Text), ToastTone.Success);
         _saved();
         AskForFocus();
     }
 
-    private void LineChanged()
+    /// <summary>Writes one variable, planned again on the vault as it is now and only if that plan is the one shown or judged.</summary>
+    private bool Write(string key, SecretBuffer value, IReadOnlyList<EnvKeyWrite> shown)
     {
-        OnPropertyChanged(nameof(MaskedLength));
-        OnPropertyChanged(nameof(Shown));
+        var stage = _stage();
+        string? stopped = null;
+
+        var write = _session.Write(
+            vault =>
+            {
+                var store = new EnvStore(vault);
+                var plan = PlanVariable(store, key, value);
+
+                if (!plan.Keys.SequenceEqual(shown) || plan.Refusal is not null)
+                {
+                    stopped = Changed(stage);
+                    return false;
+                }
+
+                return plan.WritesAnything && Applied(store, plan, ref stopped);
+            },
+            changed => changed);
+
+        if (Stopped(stopped) || !Wrote(write))
+        {
+            return false;
+        }
+
+        _announce(UseText.SavedVariable(EntryNameSanitizer.Sanitize(key).Text, EntryNameSanitizer.Sanitize(stage).Text), ToastTone.Success);
+        _saved();
+        return true;
+    }
+
+    private string Changed(string stage) =>
+        $"{EntryNameSanitizer.Sanitize(_project).Text}/{EntryNameSanitizer.Sanitize(stage).Text} changed since this was shown, so nothing was saved. Check the list, then try again.";
+
+    private static bool Applied(EnvStore store, EnvWritePlan plan, ref string? stopped)
+    {
+        if (store.TryApply(plan, out var rejection))
+        {
+            return true;
+        }
+
+        stopped = EntryNameSanitizer.SanitizeProse(rejection, 1024).Text;
+        return false;
+    }
+
+    /// <summary>Shows why a save stopped, drops what it held and reads the stage again; false when nothing stopped it.</summary>
+    private bool Stopped(string? stopped)
+    {
+        if (stopped is null)
+        {
+            return false;
+        }
+
+        Cancel();
+        _report(stopped);
+        _saved();
+        return true;
+    }
+
+    /// <summary>Whether the write went in or had nothing to save; otherwise says what to do.</summary>
+    private bool Wrote(WriteResult<bool> write)
+    {
+        if (write.Problem("save it again") is { } problem && write.Outcome != WriteOutcome.NothingToSave)
+        {
+            _report(problem);
+            return false;
+        }
+
+        _report(null);
+        return true;
+    }
+
+    /// <summary>What reading a <c>.env</c> interpreted, as a preview says it under its names.</summary>
+    internal static string NotesOf(IReadOnlyList<DotEnvNote> read)
+    {
+        var comments = string.Join(", ", read.Where(n => n.Kind == DotEnvNoteKind.InlineCommentRemoved).Select(n => n.Key));
+        var literal = string.Join(", ", read.Where(n => n.Kind == DotEnvNoteKind.LiteralInterpolation).Select(n => n.Key));
+        List<string> notes = [];
+
+        if (comments.Length > 0)
+        {
+            notes.Add($"A trailing ' #' comment was removed from {comments}; quote the value if the '#' was part of it.");
+        }
+
+        if (literal.Length > 0)
+        {
+            notes.Add($"Values are stored exactly as written; ${{...}} is not expanded in {literal}.");
+        }
+
+        return DisplayTextSanitizer.Sanitize(string.Join(" ", notes), 2048).Text;
+    }
+
+    private void DraftChanged()
+    {
+        OnPropertyChanged(nameof(HasDraft));
+        OnPropertyChanged(nameof(CanSaveNew));
+        SaveNewCommand?.NotifyCanExecuteChanged();
+        CancelNewCommand?.NotifyCanExecuteChanged();
     }
 }
 
@@ -419,22 +549,35 @@ internal sealed record EnvPastePreviewRow(string Key, string Change, string Also
             EnvPasteChange.Unchanged => Strings.PasteUnchanged,
             _ => ShortReason(row),
         },
-        row.AlsoIn.Count == 0 ? string.Empty : UseText.AlsoChanges([.. row.AlsoIn.Select(membership => membership.ShownFrom(project))]),
+        AlsoChanges(row.AlsoIn, project),
         row.Change == EnvPasteChange.Refused)
     {
         Tip = row.Change == EnvPasteChange.Refused ? EntryNameSanitizer.SanitizeProse(row.Reason, 1024).Text : null,
     };
 
+    /// <summary>How a screen of <paramref name="project"/> shows one key of a variable's write.</summary>
+    internal static EnvPastePreviewRow Of(EnvKeyWrite write, string project) => new(
+        EntryNameSanitizer.Sanitize(write.Key).Text,
+        write.Change switch
+        {
+            EnvWriteChange.New => Strings.PasteAdds,
+            EnvWriteChange.Replaces => Strings.PasteReplaces,
+            _ => Strings.PasteUnchanged,
+        },
+        AlsoChanges(write.AlsoIn, project),
+        false);
+
+    private static string AlsoChanges(IReadOnlyList<ProjectMembership> also, string project) =>
+        also.Count == 0 ? string.Empty : UseText.AlsoChanges([.. also.Select(membership => membership.ShownFrom(project))]);
+
     /// <summary>A refused line's reason in a few words where the name is what is wrong; the whole reason otherwise.</summary>
     private static string ShortReason(EnvPasteRow row)
     {
         var key = row.Key;
-        var shaped = key.Length > 0 && char.IsAsciiLetterUpper(key[0]) && key.All(c => char.IsAsciiLetterUpper(c) || char.IsAsciiDigit(c) || c == '_');
 
         return key.Length == 0 ? EntryNameSanitizer.SanitizeProse(row.Reason, 1024).Text
-            : !shaped ? Strings.PasteUseCapitals
             : FieldNameRules.IsStandard(key) ? Strings.PasteStandardName
-            : !EnvConvention.IsEnvNamedField(key) ? Strings.PasteReservedPrefix
+            : !EnvConvention.IsHomeVariableName(key) ? Strings.PasteReservedPrefix
             : EntryNameSanitizer.SanitizeProse(row.Reason, 1024).Text;
     }
 }

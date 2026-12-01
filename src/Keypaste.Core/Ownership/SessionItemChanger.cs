@@ -105,7 +105,7 @@ public sealed class SessionItemChanger
             case ExposureReach.None:
                 return Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see through this bridge");
             case ExposureReach.ProjectFields:
-                return Refused(AuditMethod.OutOfScope, "this agent reaches the item through a project tag, which shows it only the item's project variables and lets it change nothing");
+                return Refused(AuditMethod.OutOfScope, "this agent reaches the item through an environment tag, which shows it only the item's environment variables and lets it change nothing");
         }
 
         var zone = _clock.LocalTimeZone;

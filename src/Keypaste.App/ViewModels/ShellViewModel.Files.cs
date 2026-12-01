@@ -145,6 +145,6 @@ internal sealed partial class ShellViewModel
     private void PreviewDotEnv(string project, string path) => Leave(() =>
     {
         ShowProject(project);
-        (Content as EnvSetsViewModel)?.OpenProject?.Import.Preview(path);
+        (Content as EnvSetsViewModel)?.OpenProject?.Folder.ReviewFile(path);
     });
 }

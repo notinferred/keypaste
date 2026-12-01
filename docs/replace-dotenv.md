@@ -74,7 +74,7 @@ Everything after `--` is the command. While the desktop app or `keypaste approve
 
 - **Only the app.** `--session` asks the app or `keypaste approve` and never opens the vault itself, so with neither it starts nothing.
 - **Never the app.** `--no-session` always opens the vault with the master password. With the password piped in, as a script does, it opens the vault itself without the flag too.
-- **From the desktop.** Environments takes a pasted `.env` or imports the file, and Move into keypaste moves a project folder's `.env` in, writes `.env.keypaste` and deletes the file. Copy ▾ copies the run command ([desktop](desktop.md#environments)).
+- **From the desktop.** Environments takes a pasted `.env` or imports the file into the stage you choose, then Import and keep the file saves its values and leaves it as it is, or Import and convert to references saves them and replaces the file with `.env.keypaste`, removing the old file only if it is unchanged since it was read. Copy ▾ copies the run command ([desktop](desktop.md#environments)).
 
 The child gets the variables in its environment and keypaste's stdin, stdout and stderr. keypaste closes the vault before starting it, passes signals to it, and returns its exit code. The child can still log or forward the values, and locking the vault cannot take them back ([SECURITY](../SECURITY.md)).
 
@@ -107,10 +107,11 @@ keypaste run -p staging acme-api -- npm start
 ```
 
 - A stage's variables live on the item `env/<project>/.env` or `.env.<stage>`; `--entry` names another.
+- On those items, keypaste's own under `env/<project>`, any name a shell can export is a variable, lower case included, such as `api_url`. On any other item tagged into the stage, such as a login, only fields named in capitals are, so its ordinary fields never join the stage.
 - `env diff` names a key one stage lacks or cannot release, and a value two stages share. It never prints a value.
 - `prod`, `production` and their `-*` forms are [protected stages](policy.md#protected-stages): every run that asks the app or `keypaste approve` is asked live.
 
-`keypaste env export acme-api -p staging > .env.keypaste` writes a `kp://` reference per variable, such as `DATABASE_URL=kp://acme-api/staging/DATABASE_URL`, which can be committed. `keypaste run --env-file .env.keypaste -- npm start` resolves every reference or starts nothing. Once the desktop app has saved a folder for a project, `keypaste run -- npm start` there finds the project itself, in the stage set for that folder (`dev` unless you chose another); `-p` still picks one.
+`keypaste env export acme-api -p staging > .env.keypaste` writes a `kp://` reference per variable, such as `DATABASE_URL=kp://acme-api/staging/DATABASE_URL` or `kp://acme-api/staging/api_url`, which can be committed. `keypaste run --env-file .env.keypaste -- npm start` resolves every reference or starts nothing. Once the desktop app has saved a folder for a project, `keypaste run -- npm start` there finds the project itself, in the stage set for that folder (`dev` unless you chose another); `-p` still picks one.
 
 A reference file's literal values are listed before the vault opens, because a cloned repository's file can set values such as `HTTPS_PROXY`.
 

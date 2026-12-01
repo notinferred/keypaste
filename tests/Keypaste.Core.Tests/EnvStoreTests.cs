@@ -216,8 +216,8 @@ public sealed class EnvStoreTests : IDisposable
     /// names a tag can hold. Each of these would otherwise be written and then never reach a child.
     /// </summary>
     [Theory]
-    [InlineData("billing", "dev", "api_key")]
-    [InlineData("billing", "dev", "Mixed_Case")]
+    [InlineData("billing", "dev", "kpxc_x")]
+    [InlineData("billing", "dev", "password")]
     [InlineData("billing", "dev", "KPXC_X")]
     [InlineData("billing", "dev", "URL")]
     [InlineData("billing", "dev", "PASSWORD")]
@@ -524,6 +524,62 @@ public sealed class EnvStoreTests : IDisposable
         var key = Assert.Single(new EnvStore(vault).Plan("billing", "staging", [new("STRIPE_KEY", "s2")]).Keys);
 
         Assert.Equal([new ProjectMembership("billing", "dev")], key.AlsoIn);
+    }
+
+    /// <summary>
+    /// A project's own item, which keypaste creates under env/&lt;project&gt;, holds only variables, so a lower-case name there is
+    /// one; a login tagged into the stage keeps its ordinary fields out of the environment, so only its capitals count.
+    /// </summary>
+    [Fact]
+    public void A_lower_case_name_is_a_variable_on_the_stages_home_and_not_on_a_tagged_login()
+    {
+        using var vault = ClaimedVault.Create(NewVaultPath(), MasterPassword);
+        vault.AddEntry(new VaultEntry { GroupPath = "services", Title = "Stripe", Password = "login" });
+        Assert.True(vault.SetFields(_stripe, [new FieldWrite("STRIPE_KEY", "sk"), new FieldWrite("region", "eu", Protect: false)]));
+        Assert.True(vault.AddTag(_stripe, "env:billing"));
+        var store = new EnvStore(vault);
+
+        var home = store.PlanAtHome("billing", "dev", [new("api_url", "https://api"), new("_private", "p")]);
+        Assert.Null(home.Refusal);
+        Assert.True(store.TryApply(home, out var rejection), rejection);
+        vault.Save();
+
+        Assert.Equal(
+            [new EnvVariable("STRIPE_KEY", "sk"), new EnvVariable("_private", "p"), new EnvVariable("api_url", "https://api")],
+            EnvResolution.Resolve(vault, "billing", TimeProvider.System).Variables);
+
+        var onLogin = store.Plan("billing", "dev", [new("token", "t")], _stripe);
+        Assert.Equal(
+            "'token' cannot be a variable on this item: outside the environment's own items, a variable is a field named with capital letters, digits and '_', starting with a letter and not with KPEX_, KPXC_ or KP2A_",
+            onLogin.Refusal);
+        Assert.Null(vault.ReadField(_stripe, "token"));
+
+        // Still refused at home: a standard field's name and KeePassXC's prefixes, in any case.
+        foreach (var name in new[] { "password", "kpxc_note", "Kp2a_x" })
+        {
+            Assert.NotNull(store.PlanAtHome("billing", "dev", [new(name, "x")]).Refusal);
+        }
+    }
+
+    /// <summary>Two names differing only in case are one variable on Windows and two on Linux, so a set holding both is never released.</summary>
+    [Fact]
+    public void A_set_holding_names_differing_only_in_case_is_refused_naming_both()
+    {
+        using var vault = ClaimedVault.Create(NewVaultPath(), MasterPassword);
+        vault.AddEntry(new VaultEntry { GroupPath = "services", Title = "Stripe", Password = "login" });
+        Assert.True(vault.SetFields(_stripe, [new FieldWrite("API_URL", "upper")]));
+        Assert.True(vault.AddTag(_stripe, "env:billing"));
+        vault.AddEntry(new VaultEntry { GroupPath = _home.GroupPath, Title = _home.Title });
+        Assert.True(vault.SetFields(_home, [new FieldWrite("api_url", "lower")]));
+        Assert.True(vault.AddTag(_home, "env:billing"));
+        vault.Save();
+
+        var resolved = EnvResolution.Resolve(vault, "billing", TimeProvider.System);
+
+        Assert.Equal(EnvOutcome.Unusable, resolved.Outcome);
+        Assert.Equal(["API_URL", "api_url"], resolved.Problems.Select(problem => problem.Key).Order(StringComparer.Ordinal));
+        Assert.All(resolved.Problems, problem => Assert.Contains("differs only in case", problem.Reason, StringComparison.Ordinal));
+        Assert.Empty(resolved.Variables);
     }
 
     private string NewVaultPath()

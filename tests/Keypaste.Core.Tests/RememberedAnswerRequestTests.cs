@@ -255,7 +255,7 @@ public sealed class RememberedAnswerRequestTests : IDisposable
         var reply = await RunAsync();
 
         Assert.Equal(AuditMethod.Blocked, reply.Method);
-        Assert.Contains("the person blocks project variables for this agent", reply.Reason, StringComparison.Ordinal);
+        Assert.Contains("the person blocks environment variables for this agent", reply.Reason, StringComparison.Ordinal);
         Assert.Null(_channel.LastRunPrompt);
     }
 

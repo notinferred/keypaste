@@ -356,7 +356,7 @@ public sealed class TerminalLaunch
 
         if (command is not null && string.IsNullOrWhiteSpace(command))
         {
-            refusal = "the project has no command to run";
+            refusal = "the environment has no command to run";
             return false;
         }
 

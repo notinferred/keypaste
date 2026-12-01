@@ -67,6 +67,20 @@ internal sealed class ShellGrants
         }
     }
 
+    /// <summary>Forgets every shell's grant to load one stage, as renaming the stage does: a shell asks again for the stage by its new name.</summary>
+    /// <param name="project">The environment.</param>
+    /// <param name="stage">The stage's old name.</param>
+    /// <returns>How many grants ended.</returns>
+    internal int End(string project, string stage)
+    {
+        lock (_gate)
+        {
+            var ended = _grants.Keys.Where(key => string.Equals(key.Project, project, StringComparison.Ordinal) && string.Equals(key.Stage, stage, StringComparison.Ordinal)).ToList();
+            ended.ForEach(key => _grants.Remove(key));
+            return ended.Count;
+        }
+    }
+
     /// <summary>Starts holding grants for <paramref name="lifetime"/>, forgetting any other unlock's, and forgets them all as it ends.</summary>
     private bool Serves(SessionLifetime lifetime)
     {

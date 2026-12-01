@@ -328,7 +328,7 @@ public sealed class TerminalApprovalChannelTests
 
         var shown = rig.Stderr.ToString();
         Assert.Contains(
-            "  project      billing" + Environment.NewLine + "  stage        staging" + Environment.NewLine + "  asked by     token ci-deploy" + Environment.NewLine,
+            "  environment  billing" + Environment.NewLine + "  stage        staging" + Environment.NewLine + "  asked by     token ci-deploy" + Environment.NewLine,
             shown,
             StringComparison.Ordinal);
     }
@@ -625,7 +625,7 @@ public sealed class TerminalApprovalChannelTests
         Assert.Equal(ApprovalAnswer.Denied, await nothing.Channel.AskAsync(EnvPrompt("npm", "run", "deploy"), Token));
 
         var shown = once.Stderr.ToString();
-        Assert.Contains("project      billing", shown, StringComparison.Ordinal);
+        Assert.Contains("environment  billing", shown, StringComparison.Ordinal);
         Assert.Contains("stage        dev", shown, StringComparison.Ordinal);
         Assert.Contains("variables    DATABASE_URL STRIPE_KEY", shown, StringComparison.Ordinal);
         Assert.Contains("from         env/billing/DATABASE_URL, env/billing/STRIPE_KEY", shown, StringComparison.Ordinal);
@@ -653,7 +653,7 @@ public sealed class TerminalApprovalChannelTests
             "  runs         /usr/bin/npm",
             "  command      npm run migrate",
             "  in           /home/me/acme/api",
-            "  project      acme-api",
+            "  environment  acme-api",
             "  stage        dev",
             "  injects      DATABASE_URL        env/acme-api/DATABASE_URL        inject only",
             "  injects      STRIPE_SECRET_KEY   env/acme-api/STRIPE_SECRET_KEY   inject only",

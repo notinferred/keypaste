@@ -213,7 +213,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
     internal const string ConnectionStringField = "Connection string";
 
-    private const string _keyNameRule = "Name the key as a project reads it: capitals, digits and _, such as OPENAI_API_KEY.";
+    private const string _keyNameRule = "Name the key as an environment reads it: capitals, digits and _, such as OPENAI_API_KEY.";
 
     private IReadOnlyList<string> _projectTags = [];
     private ItemTemplate? _template;
@@ -312,6 +312,9 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(UsernameFilter));
     }
 
+    /// <summary>What the grid's Environment tile does instead of a form: starts a project in Environments; null opens the form.</summary>
+    internal Action? StartProject { get; init; }
+
     /// <summary>Whether the grid of templates shows, before a template's form.</summary>
     internal bool IsChoosingTemplate => _template is null;
 
@@ -322,6 +325,12 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     {
         if (_template is not null)
         {
+            return;
+        }
+
+        if (template == ItemTemplate.Environment && StartProject is { } start)
+        {
+            start();
             return;
         }
 
@@ -392,7 +401,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         new(NewItemField.Url, "Website", "link"),
         new(NewItemField.OneTimeCode, "One-time code", "clock"),
         new(NewItemField.Notes, "Notes", "file-text"),
-        new(NewItemField.Tags, "Tags and project", "tag"),
+        new(NewItemField.Tags, "Tags and environment", "tag"),
         new(NewItemField.CustomField, "Custom field", "plus"),
         new(NewItemField.ProtectedField, "Protected field", "shield-check"),
     ];

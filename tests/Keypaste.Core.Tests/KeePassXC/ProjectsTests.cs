@@ -158,6 +158,26 @@ public sealed class ProjectsTests
         Assert.True(string.IsNullOrEmpty(KeePassXcVault.Entry(export, ".env").Element("Tags")?.Value));
     }
 
+    /// <summary>A lower-case variable keypaste writes on a project's own item is an ordinary custom field to KeePassXC, and a tagged login's own field stays out of the set.</summary>
+    [Fact]
+    public void A_lower_case_variable_on_a_home_opens_in_KeePassXC_and_a_tagged_logins_field_stays_ordinary()
+    {
+        using var file = Imported(FieldsSeed(databaseUrl: "db-c1b", extra: ""));
+
+        using (var vault = file.Open())
+        {
+            var store = new EnvStore(vault);
+            Assert.True(store.TryApply(store.PlanAtHome("billing", "dev", [new("api_url", "lower-c1b")]), out var rejection), rejection);
+            vault.Save();
+        }
+
+        Assert.Equal(["lower-c1b", "env:billing"], KeePassXcCli.Show(file.Path_, "env/billing/.env", "api_url", "Tags"));
+        using var reopened = file.Open();
+        var released = EnvResolution.Resolve(reopened, "billing", TimeProvider.System).Variables;
+        Assert.Contains(new EnvVariable("api_url", "lower-c1b"), released);
+        Assert.DoesNotContain(released, variable => string.Equals(variable.Key, "Region", StringComparison.OrdinalIgnoreCase));
+    }
+
     private static KeePassXcVault Imported(string seed)
     {
         var file = new KeePassXcVault();

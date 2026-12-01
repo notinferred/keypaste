@@ -455,7 +455,7 @@ public static class TerminalEdits
 
         if (ReservedGroups.IsReserved(name.GroupPath))
         {
-            return Refused(EditRefusalKind.Invalid, $"{Shown(entry.Path)} is in keypaste's own group; it belongs to no project");
+            return Refused(EditRefusalKind.Invalid, $"{Shown(entry.Path)} is in keypaste's own group; it belongs to no environment");
         }
 
         var matching = (vault.Tags(name) ?? [])

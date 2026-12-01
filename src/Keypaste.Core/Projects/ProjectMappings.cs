@@ -87,6 +87,34 @@ public static class ProjectMappings
         return [.. mappings.Where(other => !Same(other, placed.Vault, placed.Project)), placed];
     }
 
+    /// <summary>The mappings with one environment of one vault taken out, as deleting it does.</summary>
+    /// <param name="mappings">The mappings.</param>
+    /// <param name="vault">The vault file.</param>
+    /// <param name="project">The environment.</param>
+    /// <returns>The new list.</returns>
+    public static IReadOnlyList<ProjectMapping> Remove(IReadOnlyList<ProjectMapping> mappings, string vault, string project)
+    {
+        ArgumentNullException.ThrowIfNull(mappings);
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(project);
+
+        return [.. mappings.Where(mapping => !Same(mapping, Path.GetFullPath(vault), project))];
+    }
+
+    /// <summary>The mappings with one environment of one vault under its new name, its folder and stage kept, as renaming it does.</summary>
+    /// <param name="mappings">The mappings.</param>
+    /// <param name="vault">The vault file.</param>
+    /// <param name="project">The environment's name now.</param>
+    /// <param name="renamed">Its new name.</param>
+    /// <returns>The new list.</returns>
+    public static IReadOnlyList<ProjectMapping> Rename(IReadOnlyList<ProjectMapping> mappings, string vault, string project, string renamed)
+    {
+        ArgumentNullException.ThrowIfNull(mappings);
+        ArgumentNullException.ThrowIfNull(renamed);
+
+        return Find(mappings, vault, project) is { } mapping ? Put(Remove(mappings, vault, project), mapping with { Project = renamed }) : mappings;
+    }
+
     /// <summary>Whether a directory and command can be saved and run.</summary>
     /// <param name="directory">The working directory.</param>
     /// <param name="command">The command, or null for a folder with none.</param>
@@ -98,7 +126,7 @@ public static class ProjectMappings
 
         if (!Path.IsPathFullyQualified(directory))
         {
-            error = "Choose the project's directory as a full path.";
+            error = "Choose the environment's directory as a full path.";
             return false;
         }
 

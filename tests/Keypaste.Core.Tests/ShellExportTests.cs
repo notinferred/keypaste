@@ -134,6 +134,8 @@ public sealed class ShellExportTests : IDisposable
     [InlineData("AWS_SECRET_ACCESS_KEY")]
     [InlineData("PATHS")]
     [InlineData("HOMEBREW_TOKEN")]
+    [InlineData("database_url")]
+    [InlineData("_private_key")]
     public void Ordinary_names_load(string name) => Assert.False(ShellExport.IsRefused(name, out _));
 
     [Fact]

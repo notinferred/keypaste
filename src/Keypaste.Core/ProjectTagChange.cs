@@ -13,7 +13,7 @@ namespace Keypaste.Core;
 /// <param name="Read">What the first tag says about projects.</param>
 /// <param name="Moves">Whether the change puts the entry in the environment or takes it out, rather than leaving it as it was through another tag.</param>
 /// <param name="Fields">
-/// The fields a project releases (<see cref="EnvConvention.IsEnvNamedField"/>) that join or leave, in ordinal order: the
+/// The fields a project releases (<see cref="EnvConvention.IsVariableField"/>) that join or leave, in ordinal order: the
 /// entry's own, or for a restore that puts the entry in an environment, the revision's, which the restore puts back.
 /// </param>
 public sealed record ProjectTagChange(EntryName Entry, IReadOnlyList<string> Tags, bool Adding, ProjectTag Read, bool Moves, IReadOnlyList<string> Fields)
@@ -118,6 +118,7 @@ public sealed record ProjectTagChange(EntryName Entry, IReadOnlyList<string> Tag
         int? revision)
     {
         var read = ProjectTag.Read(tags[0]);
+        fields = [.. fields.Where(name => EnvConvention.IsVariableField(name, entry.GroupPath, read.Project ?? string.Empty))];
         List<string> after = adding ? [.. held.Union(tags, StringComparer.Ordinal)] : [.. held.Except(tags, StringComparer.Ordinal)];
 
         bool InEnvironment(List<string> carried) =>
@@ -134,9 +135,9 @@ public sealed record ProjectTagChange(EntryName Entry, IReadOnlyList<string> Tag
         };
     }
 
-    /// <summary>The names of the fields a project releases, in ordinal order.</summary>
+    /// <summary>The names of the fields some project could release, in ordinal order; which one does is <see cref="EnvConvention.IsVariableField"/>'s, by the project.</summary>
     private static List<string> Variables(IReadOnlyList<EntryField>? fields) =>
-        [.. (fields ?? []).Select(field => field.Name).Where(EnvConvention.IsEnvNamedField).Order(StringComparer.Ordinal)];
+        [.. (fields ?? []).Select(field => field.Name).Where(EnvConvention.IsHomeVariableName).Order(StringComparer.Ordinal)];
 
     /// <summary>The tags starting <c>env:</c> among these, in groups that read alike: one environment's tags together, and each malformed tag alone.</summary>
     private static List<List<string>> Alike(IEnumerable<string> tags) =>
@@ -168,7 +169,7 @@ public sealed record ProjectTagChange(EntryName Entry, IReadOnlyList<string> Tag
 
             return
             [
-                $"{tags} puts {entry} in no project: {problem}.",
+                $"{tags} puts {entry} in no environment: {problem}.",
                 Read.Protects
                     ? Adding
                         ? "While the item carries it, every agent request for the item is asked live."

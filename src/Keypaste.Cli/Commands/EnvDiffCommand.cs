@@ -15,7 +15,7 @@ internal static class EnvDiffCommand
 {
     private const int _keyColumn = 18;
 
-    private static readonly Argument<string?> _first = Syntax.Optional("project", "the project, or the one projects.json maps this directory to");
+    private static readonly Argument<string?> _first = Syntax.Optional("project", "the environment, or the one projects.json maps this directory to");
     private static readonly Argument<string?> _second = Syntax.Optional("stage", "a stage to compare");
     private static readonly Argument<string?> _third = Syntax.Optional("other", "the stage to compare it with");
 

@@ -78,6 +78,10 @@ internal sealed class RevealedValue : Control
     internal static readonly StyledProperty<bool> WrapsShownValueProperty =
         AvaloniaProperty.Register<RevealedValue, bool>(nameof(WrapsShownValue));
 
+    /// <summary>Whether a shown value's face is only as wide as the value, inside the cell, rather than the whole cell and on past it.</summary>
+    internal static readonly StyledProperty<bool> HugsShownValueProperty =
+        AvaloniaProperty.Register<RevealedValue, bool>(nameof(HugsShownValue));
+
     /// <summary>Whether the dots and a shown value keep to the cell's end instead of its start.</summary>
     internal static readonly StyledProperty<bool> KeepsToEndProperty =
         AvaloniaProperty.Register<RevealedValue, bool>(nameof(KeepsToEnd));
@@ -93,7 +97,7 @@ internal sealed class RevealedValue : Control
 
     static RevealedValue()
     {
-        AffectsRender<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, RevealBackgroundProperty, KeepsToEndProperty);
+        AffectsRender<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, RevealBackgroundProperty, KeepsToEndProperty, HugsShownValueProperty);
         AffectsMeasure<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, WrapsShownValueProperty);
     }
 
@@ -149,6 +153,12 @@ internal sealed class RevealedValue : Control
     {
         get => GetValue(KeepsToEndProperty);
         set => SetValue(KeepsToEndProperty, value);
+    }
+
+    internal bool HugsShownValue
+    {
+        get => GetValue(HugsShownValueProperty);
+        set => SetValue(HugsShownValueProperty, value);
     }
 
     internal bool WrapsShownValue
@@ -253,9 +263,11 @@ internal sealed class RevealedValue : Control
     {
         var text = Layout();
 
-        if (_shown is not null && WrapsShownValue && availableSize.Width is > 0 and < double.PositiveInfinity && text.Width > availableSize.Width)
+        var wraps = HugsShownValue ? availableSize.Width - (2 * _revealInset) : availableSize.Width;
+
+        if (_shown is not null && WrapsShownValue && wraps is > 0 and < double.PositiveInfinity && text.Width > wraps)
         {
-            text.MaxTextWidth = availableSize.Width;
+            text.MaxTextWidth = wraps;
         }
 
         return new Size(text.Width, text.Height);
@@ -287,11 +299,13 @@ internal sealed class RevealedValue : Control
         // clipping ancestor allows; past that it is cut with an ellipsis.
         var room = Room(bounds.Width);
 
+        var wraps = HugsShownValue ? bounds.Width - (2 * _revealInset) : bounds.Width;
+
         if (WrapsShownValue)
         {
-            if (text.WidthIncludingTrailingWhitespace > bounds.Width + 1)
+            if (text.WidthIncludingTrailingWhitespace > wraps + 1)
             {
-                text.MaxTextWidth = Math.Max(1, bounds.Width);
+                text.MaxTextWidth = Math.Max(1, wraps);
             }
         }
         else if (text.WidthIncludingTrailingWhitespace > room + 1)
@@ -301,8 +315,16 @@ internal sealed class RevealedValue : Control
             text.Trimming = TextTrimming.CharacterEllipsis;
         }
 
-        var width = Math.Max(bounds.Width, Math.Min(room, text.WidthIncludingTrailingWhitespace + _revealInset));
-        var face = new Rect(-_revealInset, -2, width + _revealInset, bounds.Height + 4);
+        // A face as wide as the value stays inside the cell, so the value ends its inset short of where the dots end.
+        var drawn = text.WidthIncludingTrailingWhitespace;
+        var hugged = Math.Min(drawn, Math.Max(0, bounds.Width - (2 * _revealInset)));
+        var start = !KeepsToEnd || HasMirrorTransform ? 0
+            : HugsShownValue ? EndOffset(bounds.Width - _revealInset, hugged)
+            : EndOffset(bounds.Width, drawn);
+        var width = Math.Max(bounds.Width, Math.Min(room, drawn + _revealInset));
+        var face = HugsShownValue
+            ? new Rect(start - _revealInset, -2, hugged + (2 * _revealInset), bounds.Height + 4)
+            : new Rect(-_revealInset, -2, width + _revealInset, bounds.Height + 4);
 
         using (context.PushClip(face))
         {
@@ -311,7 +333,7 @@ internal sealed class RevealedValue : Control
                 context.DrawRectangle(background, null, face, 4, 4);
             }
 
-            context.DrawText(text, KeepsToEnd && !HasMirrorTransform ? new Point(EndOffset(bounds.Width, text.WidthIncludingTrailingWhitespace), 0) : default);
+            context.DrawText(text, new Point(start, 0));
         }
     }
 
@@ -410,7 +432,7 @@ internal sealed class RevealedValue : Control
     /// <summary>How wide a shown value may be drawn: the control's own width, or with a face, up to the clipping ancestor's edge.</summary>
     private double Room(double own)
     {
-        if (RevealBackground is null)
+        if (RevealBackground is null || HugsShownValue)
         {
             return Math.Max(0, own);
         }

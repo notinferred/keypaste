@@ -206,6 +206,7 @@ public sealed class ScreenRenderer
         DrawUnlock(demo, output);
         DrawShell(demo, output);
         DrawEnv(demo, output);
+        DrawNoEnvironments(output);
         DrawApproval(output);
         DrawComponents(output);
         DrawComponentStates(output);
@@ -472,6 +473,7 @@ public sealed class ScreenRenderer
         SetDrawnState(shell, nameof(shell.Countdown), string.Empty);
 
         Wait(entries.Detail!.CopyPasswordCommand.PressAsync());
+        LetTheToastFadeIn();
         Save(window, output, "61-clipboard-countdown");
         shell.Clipboard.ClearNowCommand.Press();
         WindowInput.Drain();
@@ -1143,6 +1145,10 @@ public sealed class ScreenRenderer
         entries.Selected = entries.Rows.First(row => row.Title == "github");
         Save(window, output, "10-secrets-login");
         DrawRevealed(window, output, "CurrentPassword", "10b-secrets-login-revealed");
+        PressValue(window, "CopyPasswordValue");
+        Save(window, output, "10c-secrets-login-copied");
+        shell.Clipboard.ClearNowCommand.Execute(null);
+        WindowInput.Drain();
 
         entries.Selected = entries.Rows.First(row => row.Name == _apiHome);
         Save(window, output, "11-secrets-home-entry");
@@ -2223,22 +2229,29 @@ public sealed class ScreenRenderer
 
         Revealing(window, "REDIS_URL", () => Save(window, output, "42-env-revealed"));
 
+        // A click on a value copies it: Copied where it was clicked, as Passwords does, and the clipboard's countdown toast; the row stays as it was.
+        PressValue(window, "CopyVariable:DATABASE_URL");
+        Save(window, output, "42b-env-copied");
+        shell.Clipboard.ClearNowCommand.Execute(null);
+        WindowInput.Drain();
+
         window.Width = 960;
         Save(window, output, "44-env-narrow");
         Revealing(window, "DATABASE_URL", () => Save(window, output, "45-env-narrow-revealed"));
         window.Width = _width;
 
-        // The paste row while a line is typed: the name, then a dot for each character of the value.
-        foreach (var c in "STRIPE_WEBHOOK_SECRET=whsec_demo_render")
+        // The add row while a variable is typed: the name in capitals as typed, a dot for each character of the value.
+        project.Paste.NewName = "stripe webhook-secret";
+        foreach (var c in "whsec_demo_render")
         {
-            project.Paste.Type(c);
+            project.Paste.NewValue.Type(c);
         }
 
-        Save(window, output, "41-env-paste-typing");
-        project.Paste.Clear();
+        Save(window, output, "41-env-add-row");
+        project.Paste.Forget();
 
         // A whole .env pasted: new, replaced, unchanged and refused lines, by name only.
-        clipboard.Plant("STRIPE_WEBHOOK_SECRET=whsec_demo\nSENTRY_DSN=https://demo@sentry.example/1\nDATABASE_URL=postgres://replaced\nREDIS_URL=redis://localhost:6379\nlower_case=refused\n");
+        clipboard.Plant("STRIPE_WEBHOOK_SECRET=whsec_demo\nSENTRY_DSN=https://demo@sentry.example/1\nDATABASE_URL=postgres://replaced\nREDIS_URL=redis://localhost:6379\nkpxc_note=refused\n");
         project.Paste.PasteCommand.Execute(null);
         WindowInput.Drain();
         Save(window, output, "41b-env-paste-preview");
@@ -2248,6 +2261,44 @@ public sealed class ScreenRenderer
         project.Paste.CancelCommand.Press();
 
         SaveMenu(window, "CopyMenu", output, "41d-env-copy-menu");
+        SaveMenu(window, "ProjectMore", output, "41k-env-more-menu");
+        SaveMenu(window, "NewEnvironmentMenu", output, "41l-env-new-menu");
+
+        // Choosing another environment in the list switches the detail to it, and back.
+        screen.SelectedRow = screen.Rows.Single(row => row.Name == "acme-web");
+        Save(window, output, "40c-env-list-switched");
+        screen.SelectedRow = screen.Rows.Single(row => row.Name == "acme-api");
+        project = screen.OpenProject!;
+        project.SelectedProfile = "staging";
+
+        // Rename… and Delete…, each saying what it changes before anything is written.
+        project.BeginRenameCommand.Execute(null);
+        project.RenameTo = "billing-api";
+        Save(window, output, "49-env-rename");
+        project.CancelRenameCommand.Execute(null);
+        project.BeginDeleteCommand.Execute(null);
+        Save(window, output, "49b-env-delete");
+        project.CancelDeleteCommand.Execute(null);
+
+        // A .env from anywhere, with its two choices.
+        var downloads = Directory.CreateDirectory(Path.Combine(demo.Home, "downloads")).FullName;
+        var chosen = Path.Combine(downloads, "staging.env");
+        File.WriteAllText(chosen, "SENTRY_DSN=https://demo@sentry.example/1\nFEATURE_FLAGS=beta\n");
+        project.Folder.ReviewFile(chosen);
+        Save(window, output, "49c-env-import-choices");
+        SaveDropDown(window, "ReviewStage", output, "49d-env-import-stage-menu");
+        project.Folder.ReviewStage = Resources.Strings.NewStageLabel;
+        project.Folder.NewReviewStage = "Preview EU";
+        Save(window, output, "49e-env-import-new-stage");
+        project.Folder.CancelMoveCommand.Execute(null);
+
+        // A stage renamed in place, from a double-click on its tab: prod to release stops it being protected, and says so.
+        project.Columns.Single(column => column.Name == "prod").Rename!.Execute(null);
+        project.StageRenameTo = "release";
+        Save(window, output, "49f-env-stage-rename");
+        project.StageRenameTo = "staging";
+        Save(window, output, "49g-env-stage-rename-taken");
+        project.CancelRenameStageCommand.Execute(null);
 
         project.SelectedProfile = "prod";
         project.Copy.CopyDotEnvCommand.Execute(null);
@@ -2303,6 +2354,40 @@ public sealed class ScreenRenderer
             cell.BeginReveal();
             draw();
             cell.EndReveal();
+        }
+    }
+
+    /// <summary>Environments in a vault that holds none yet: the empty state, with New environment and Import .env.</summary>
+    private static void DrawNoEnvironments(string output)
+    {
+        var folder = Directory.CreateTempSubdirectory("keypaste-render-none-").FullName;
+
+        try
+        {
+            var path = Path.Combine(folder, "fresh.kdbx");
+            using (var created = ClaimedVault.Create(path, _master))
+            {
+                created.Save();
+            }
+
+            using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+
+            using (var master = TempVault.Secret(_master))
+            {
+                Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(path, master.Value));
+            }
+
+            using var shell = new ShellViewModel(session, folder, null, clipboard: new FakeClipboard(), clock: new ManualClock(AppClock.Start), picker: new FakeVaultFilePicker());
+            var window = new MainWindow { Width = _width, Height = _height };
+            window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
+            window.Show();
+            shell.Current = Destinations.Of(DestinationKind.EnvSets);
+            Save(window, output, "41j-env-none");
+            window.Close();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
         }
     }
 
@@ -2739,6 +2824,43 @@ public sealed class ScreenRenderer
         Save(window, output, name);
         Save(drawn, output, $"{name}-popup");
         menu.Hide();
+        WindowInput.Drain();
+    }
+
+    /// <summary>A combo box's list opened, drawn with the window and on its own, as a person sees it after clicking.</summary>
+    private static void SaveDropDown(Window window, string box, string output, string name)
+    {
+        WindowInput.Drain();
+        var combo = window.GetVisualDescendants().OfType<ComboBox>().Single(control => control.Name == box);
+        combo.IsDropDownOpen = true;
+        WindowInput.Drain();
+        Save(window, output, name);
+
+        if (combo.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.Popup>().FirstOrDefault()?.Child is { } list && TopLevel.GetTopLevel(list) is { } drawn and not Window)
+        {
+            Save(drawn, output, $"{name}-popup");
+        }
+
+        combo.IsDropDownOpen = false;
+        WindowInput.Drain();
+    }
+
+    /// <summary>Presses a value as a click does, by its name or automation id, and waits out the fade to Copied.</summary>
+    private static void PressValue(Window window, string name)
+    {
+        var value = window.GetVisualDescendants().OfType<PressToCopy>()
+            .First(control => control.IsEffectivelyVisible && (control.Name == name || Avalonia.Automation.AutomationProperties.GetAutomationId(control) == name));
+        var peer = Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(value);
+        ((Avalonia.Automation.Provider.IInvokeProvider)peer).Invoke();
+        WindowInput.Drain();
+        LetTheToastFadeIn();
+    }
+
+    /// <summary>The clipboard toast's fade runs on the render clock's real time, which forced ticks barely move, so its frame waits it out.</summary>
+    private static void LetTheToastFadeIn()
+    {
+        Thread.Sleep(TimeSpan.FromMilliseconds(250));
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         WindowInput.Drain();
     }
 

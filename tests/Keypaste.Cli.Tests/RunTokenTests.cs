@@ -143,7 +143,7 @@ public sealed class RunTokenTests : IDisposable
         Assert.Equal("web-key", _harness.ProcessLauncher.Environment["KEY"]);
 
         _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("run", "--bundle", BundlePath, "--project=-web", "web", "--", "deploy"));
-        Assert.Contains("expected at most one project name", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("expected at most one environment name", _harness.Err, StringComparison.Ordinal);
         Assert.Equal(3, _harness.ProcessLauncher.Started.Count);
     }
 

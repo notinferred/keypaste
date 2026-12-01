@@ -1,6 +1,10 @@
+using System.Security.Cryptography;
+using System.Text;
 using Keypaste.App.Clipboard;
 using Keypaste.App.Session;
 using Keypaste.Core;
+using Keypaste.Core.Audit;
+using Keypaste.Core.Projects;
 
 namespace Keypaste.App.ViewModels;
 
@@ -56,6 +60,8 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         CancelAddCommand = new RelayCommand(CancelAdd, () => IsAdding);
         ConfirmAddCommand = new RelayCommand(ConfirmAdd, () => IsAdding);
         BeginImportCommand = new RelayCommand(BeginImport, () => !IsAdding);
+        RenameRowCommand = new RelayCommand<EnvListRow>(row => Act(row, project => project.BeginRenameCommand));
+        DeleteRowCommand = new RelayCommand<EnvListRow>(row => Act(row, project => project.BeginDeleteCommand));
         ConfirmFixCommand = new RelayCommand(ConfirmFix, () => PendingFix is not null);
         CancelFixCommand = new RelayCommand(() => PendingFix = null, () => PendingFix is not null);
 
@@ -65,12 +71,101 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     /// <inheritdoc/>
     public string? UnsavedDraft => NewProjectDraft() ?? OpenProject?.UnsavedDraft;
 
-    internal Func<string?> NewProjectDraft => () => IsAdding && NewProject.Trim().Length > 0 ? "this new project" : null;
+    internal Func<string?> NewProjectDraft => () => IsAdding && NewProject.Trim().Length > 0 ? "this new environment" : null;
 
-    /// <summary>Every project in the vault, by name.</summary>
+    /// <summary>Every environment in the vault, by name.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasProjects), nameof(IsEmpty))]
     internal partial IReadOnlyList<string> Projects { get; private set; } = [];
+
+    partial void OnProjectsChanged(IReadOnlyList<string> value) => ListRows();
+
+    /// <summary>The list's rows, as Items lists items: every environment, and one just made that holds nothing yet, matching the search.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedRow), nameof(ShowsNoMatch))]
+    internal partial IReadOnlyList<EnvListRow> Rows { get; private set; } = [];
+
+    /// <summary>How many environments the list holds, beside its title.</summary>
+    internal string ListCount => _listed.Count > 0 ? _listed.Count.ToString(System.Globalization.CultureInfo.CurrentCulture) : string.Empty;
+
+    /// <summary>The list's search, by name.</summary>
+    internal string ListSearch
+    {
+        get => _listSearch;
+        set
+        {
+            if (SetProperty(ref _listSearch, value ?? string.Empty))
+            {
+                ListRows();
+            }
+        }
+    }
+
+    /// <summary>Whether the search hides every environment.</summary>
+    internal bool ShowsNoMatch => _listed.Count > 0 && Rows.Count == 0;
+
+    /// <summary>The row of the open environment; choosing another opens it.</summary>
+    internal EnvListRow? SelectedRow
+    {
+        get => Rows.FirstOrDefault(row => string.Equals(row.Name, _open?.Name, StringComparison.Ordinal));
+        set
+        {
+            // Rebuilt rows equal the old ones, and the list writes its old choice back while it takes them: only a person's choice opens one.
+            if (!_listing && value is not null && !string.Equals(value.Name, _open?.Name, StringComparison.Ordinal))
+            {
+                Open(value.Name);
+            }
+        }
+    }
+
+    /// <summary>A row's Rename…, from its context menu: opens it and asks for the new name.</summary>
+    internal RelayCommand<EnvListRow> RenameRowCommand { get; }
+
+    /// <summary>A row's Delete…, from its context menu: opens it and says what deleting does.</summary>
+    internal RelayCommand<EnvListRow> DeleteRowCommand { get; }
+
+    private IReadOnlyList<EnvListRow> _listed = [];
+    private string _listSearch = string.Empty;
+    private bool _listing;
+
+    /// <summary>Builds the rows from the catalog read last, with each one's stages and folder.</summary>
+    private void ListRows()
+    {
+        var mappings = _session.VaultPath is { } vault && ProjectMappings.TryLoad(KeypasteHome.ProjectsPath(_session.Home), out var read) ? (vault, read) : default;
+        var names = Projects.ToList();
+
+        if (_open is { } open && !names.Contains(open.Name, StringComparer.Ordinal))
+        {
+            names.Add(open.Name);
+        }
+
+        _listed =
+        [
+            .. names.Select(name =>
+            {
+                var stages = _stages.GetValueOrDefault(name);
+                var folder = mappings.read is { } list && ProjectMappings.Find(list, mappings.vault, name) is { } mapping ? ProjectFolderViewModel.ShownPath(mapping.Directory) : null;
+                return new EnvListRow(name, UseText.EnvironmentSubtitle(stages, folder));
+            }),
+        ];
+
+        var search = ListSearch.Trim();
+        _listing = true;
+
+        try
+        {
+            Rows = search.Length == 0 ? _listed : [.. _listed.Where(row => row.DisplayName.Contains(search, StringComparison.OrdinalIgnoreCase))];
+        }
+        finally
+        {
+            _listing = false;
+        }
+
+        OnPropertyChanged(nameof(SelectedRow));
+        OnPropertyChanged(nameof(ListCount));
+    }
+
+    private Dictionary<string, int> _stages = new(StringComparer.Ordinal);
 
     internal bool HasProjects => Projects.Count > 0;
 
@@ -112,6 +207,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
             {
                 OnPropertyChanged(nameof(HasOpenProject));
                 OnPropertyChanged(nameof(IsEmpty));
+                ListRows();
                 // Disposed on the way out: it holds a reveal slot and a table read from an open
                 // vault, and leaving it alive would keep both after the card was closed.
                 previous?.Dispose();
@@ -175,6 +271,9 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     /// <summary>Told once a run command is copied, so the window can offer to link the <c>keypaste</c> it runs; none tells nobody.</summary>
     internal Action? RunCommandCopied { get; init; }
 
+    /// <summary>Told an environment and a stage's old name once the stage is renamed, so the approver ends terminals' grants to load it.</summary>
+    internal Action<string, string>? StageRenamed { get; init; }
+
     /// <summary>What a project's folder asks git through, for a test to answer in its place; null for git itself.</summary>
     internal Core.Processes.IProcessRunner? FolderGit { get; init; }
 
@@ -233,7 +332,9 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     private void ReadCatalog(Vault vault)
     {
         var catalog = ProjectCatalog.Read(vault);
+        _stages = catalog.Projects.ToDictionary(listing => listing.Name, listing => listing.Environments.Count, StringComparer.Ordinal);
         Projects = [.. catalog.Projects.Select(listing => listing.Name)];
+        ListRows();
         PendingFix = null;
         MalformedTags = [.. catalog.Problems.Select(Row)];
 
@@ -312,6 +413,17 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
             {
                 ProjectElsewhere = ProjectElsewhere,
                 RunCommandCopied = RunCommandCopied,
+                StageRenamed = StageRenamed,
+                Renamed = renamed =>
+                {
+                    RefreshProjects();
+                    Open(renamed);
+                },
+                Deleted = () =>
+                {
+                    OpenProject = null;
+                    Reload();
+                },
             };
     }
 
@@ -368,6 +480,24 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         Reload();
     }
 
+    private void Act(EnvListRow? row, Func<EnvProjectViewModel, RelayCommand> command)
+    {
+        if (row is null)
+        {
+            return;
+        }
+
+        if (!string.Equals(row.Name, _open?.Name, StringComparison.Ordinal))
+        {
+            Open(row.Name);
+        }
+
+        if (OpenProject is { } project)
+        {
+            command(project).Execute(null);
+        }
+    }
+
     private void BeginImport()
     {
         BeginAdd();
@@ -410,7 +540,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
 
         if (ProjectCatalog.Read(vault).Projects.Any(listing => string.Equals(listing.Name, project, StringComparison.Ordinal)))
         {
-            RefuseNewProject($"'{project}' already exists. Choose another name, or open it from the sidebar.");
+            RefuseNewProject($"'{project}' already exists. Choose another name, or open it from the list.");
             return;
         }
 
@@ -424,7 +554,34 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         if (_importsOnceCreated)
         {
             _importsOnceCreated = false;
-            OpenProject?.Import.ChooseCommand.Press();
+            OpenProject?.Folder.ChooseFileCommand.Press();
         }
     }
+}
+
+/// <summary>One environment as the list shows it: its tile, its name and a line such as "3 stages · ~/code/acme-api".</summary>
+/// <param name="Name">The environment, as the vault holds it.</param>
+/// <param name="Subtitle">Its stages and its folder on this computer.</param>
+internal sealed record EnvListRow(string Name, string Subtitle)
+{
+    internal string DisplayName => EntryNameSanitizer.Sanitize(Name).Text;
+
+    internal string Initials => InitialsOf(DisplayName);
+
+    internal Guid Hue => HueOf(Name);
+
+    /// <summary>Two letters for a tile: the first of its first two words, or its first two.</summary>
+    internal static string InitialsOf(string displayName)
+    {
+        var words = displayName.Split(['-', '_', '.', ' '], StringSplitOptions.RemoveEmptyEntries);
+        var letters = words.Length >= 2 ? $"{words[0][0]}{words[1][0]}" : displayName.Length >= 2 ? displayName[..2] : displayName;
+
+        return letters.ToUpperInvariant();
+    }
+
+    /// <summary>The tile's hue from the name, so an environment keeps its colour wherever it is drawn.</summary>
+    internal static Guid HueOf(string name) => new(SHA256.HashData(Encoding.UTF8.GetBytes(name)).AsSpan(0, 16));
+
+    /// <summary>What a screen reader says for the row: its name and its line.</summary>
+    public override string ToString() => $"{DisplayName}, {Subtitle}";
 }

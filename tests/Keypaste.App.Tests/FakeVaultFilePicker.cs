@@ -94,6 +94,24 @@ internal sealed class FakeVaultFilePicker : IVaultFilePicker
 
     public Task<string?> PickDotEnvAsync() => Task.FromResult(DotEnvPath);
 
+    /// <summary>The folder the last <c>.env</c> or folder picker was asked to open in.</summary>
+    internal string? StartedIn { get; private set; }
+
+    /// <summary>What <see cref="PickDotEnvFolderAsync"/> answers. Null is a cancelled picker.</summary>
+    internal string? DotEnvFolder { get; set; }
+
+    public Task<string?> PickDotEnvAsync(string? startIn)
+    {
+        StartedIn = startIn;
+        return Task.FromResult(DotEnvPath);
+    }
+
+    public Task<string?> PickDotEnvFolderAsync(string? startIn)
+    {
+        StartedIn = startIn;
+        return Task.FromResult(DotEnvFolder);
+    }
+
     public Task<string?> PickFolderAsync() => Task.FromResult(FolderPath);
 
     /// <summary>What <see cref="PickReferenceFileAsync"/> answers. Null is a cancelled picker.</summary>

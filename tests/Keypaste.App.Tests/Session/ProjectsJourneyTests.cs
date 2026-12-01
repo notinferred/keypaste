@@ -21,7 +21,7 @@ namespace Keypaste.App.Tests.Session;
 /// Through the app as launch composes it, Environments shows both projects,
 /// where each value lives, the entry two stages share and the tag that puts its entry in no
 /// project; it adds an entry to a stage, takes another out, replaces the shared value, saves a
-/// typed <c>NAME=value</c> on the stage's home item with no item asked for, imports a <c>.env</c>,
+/// variable typed in the add row on the stage's home item with no item asked for, imports a <c>.env</c>,
 /// sets the project's folder and moves the plain <c>.env</c> found there into keypaste, and a declined
 /// or refused act writes nothing. Every value lands where <c>keypaste run</c> reads it.
 /// </summary>
@@ -102,7 +102,7 @@ public sealed class ProjectsJourneyTests
 
                 // Both projects under the vault's Environments, each value's entry, the entry two stages share and the ignored tag.
                 Press(main, Row(main, "Nav", row => row is PlaceRow { Place: ItemPlace.Environments }));
-                Press(main, Row(main, "Nav", row => row is ProjectRow { Name: "billing" }));
+                Press(main, Row(main, "EnvironmentRows", row => row is EnvListRow { Name: "billing" }));
                 var screen = Assert.IsType<EnvSetsViewModel>(shell.Content);
                 var names = AutomationNames(main);
                 Assert.Contains("web", names);
@@ -159,33 +159,34 @@ public sealed class ProjectsJourneyTests
                 Assert.Null(screen.Error);
                 Assert.Equal(_replaced, unlocked.ReadField(stripe, "STRIPE_KEY"));
 
-                // A typed NAME=value lands on the stage's home item, no item asked for; a name no field can have is refused, writing nothing.
-                WindowInput.Click(main, Named<MaskedInput>(main, "PasteLine"));
-                WindowInput.Type(main, "api_key=" + _typed);
+                // A variable typed in the add row lands on the stage's home item at once, no item asked for: the name in capitals as it is
+                // typed, = moving to the Value; a name core refuses says why under the row on Save and writes nothing.
+                WindowInput.Click(main, Named<TextBox>(main, "NewVariableName"));
+                WindowInput.Type(main, "url=" + _typed);
+                Assert.Equal("URL", project.Paste.NewName);
                 Assert.DoesNotContain(_typed, AutomationNames(main));
-                Key(main, PhysicalKey.Enter, RawInputModifiers.None);
-                Assert.True(project.Paste.IsPreviewing, screen.Error);
-                Assert.True(Assert.Single(project.Paste.Rows).IsRefused);
-                Assert.False(project.Paste.ConfirmCommand.CanExecute(null));
+                Unchanged(vault, () => Key(main, PhysicalKey.Enter, RawInputModifiers.None));
+                Assert.NotNull(project.Paste.NewProblem);
+                Key(main, PhysicalKey.Escape, RawInputModifiers.None);
+                Assert.False(project.Paste.HasDraft);
+                WindowInput.Click(main, Named<TextBox>(main, "NewVariableName"));
+                WindowInput.Type(main, "new key=" + _typed);
                 Assert.DoesNotContain(_typed, AutomationNames(main));
-                Unchanged(vault, () => Press(main, ByCommand(main, project.Paste.CancelCommand)));
-                WindowInput.Click(main, Named<MaskedInput>(main, "PasteLine"));
-                WindowInput.Type(main, "NEW_KEY=" + _typed);
+                AssertOneRevealed(main, Named<Button>(main, "SaveNewVariable"), "the add row");
                 Key(main, PhysicalKey.Enter, RawInputModifiers.None);
-                Assert.Equal([new EnvPastePreviewRow("NEW_KEY", "new", string.Empty, false)], project.Paste.Rows);
-                AssertOneRevealed(main, Named<Button>(main, "SavePaste"), "the paste preview");
-                Press(main, Named<Button>(main, "SavePaste"));
                 Assert.Null(screen.Error);
+                Assert.False(project.Paste.IsPreviewing);
                 Assert.Equal(["env:billing"], Saved(vault, home));
                 Assert.Equal(_typed, unlocked.ReadField(home, "NEW_KEY"));
                 Assert.True(unlocked.Fields(home)!.Single(field => field.Name == "NEW_KEY").IsProtected);
 
-                // A .env imported, previewed first.
+                // A .env from anywhere imported, its file kept as it was, after its review.
                 ChooseFromMore(main, "ProjectImportEnv");
-                await Until(() => project.Import.IsPreviewing, () => screen.Error ?? "no preview");
-                AssertOneRevealed(main, ByCommand(main, project.Import.ConfirmCommand), "the import preview");
-                Press(main, ByCommand(main, project.Import.ConfirmCommand));
+                await Until(() => project.Folder.IsReviewingMove, () => screen.Error ?? "no review");
+                AssertOneRevealed(main, Named<Button>(main, "ConfirmMove"), "the import's review");
+                Press(main, Named<Button>(main, "ImportKeep"));
                 Assert.Null(screen.Error);
+                Assert.True(File.Exists(dotEnv));
                 Assert.Equal(_imported, unlocked.ReadField(home, "IMPORTED_KEY"));
 
                 // References only, for keypaste run to resolve.

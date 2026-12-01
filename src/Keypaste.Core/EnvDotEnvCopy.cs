@@ -72,7 +72,7 @@ public sealed class EnvDotEnvCopy : IDisposable
 
         if (listing.Outcome != EnvOutcome.Resolved)
         {
-            return Refused(listing.Outcome, listing.Outcome == EnvOutcome.NoProject ? $"there is no project '{project}'" : $"'{project}' has no '{stage}' stage");
+            return Refused(listing.Outcome, listing.Outcome == EnvOutcome.NoProject ? $"there is no environment '{project}'" : $"'{project}' has no '{stage}' stage");
         }
 
         if (EnvReferenceExport.RepeatedKey(listing) is { } repeated)

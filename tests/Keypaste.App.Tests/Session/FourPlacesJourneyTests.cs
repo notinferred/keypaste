@@ -120,7 +120,7 @@ public sealed class FourPlacesJourneyTests
 
             // A project's variables, from its row under the vault's Environments; the vault's All items returns to Items.
             Press(main, Row(main, "Nav", row => row is PlaceRow { Place: ItemPlace.Environments }));
-            Press(main, Row(main, "Nav", row => row is ProjectRow { Name: "billing" }));
+            Press(main, Row(main, "EnvironmentRows", row => row is EnvListRow { Name: "billing" }));
             var env = Assert.IsType<EnvSetsViewModel>(shell.Content);
             Assert.Equal(["STRIPE_KEY"], env.OpenProject!.Variables.Select(row => row.Key));
             Assert.True(Named<Button>(main, "CopyMenu").IsEffectivelyEnabled);

@@ -27,7 +27,7 @@ The guides use the 1.0.0 names.
 | Vaults: `init`, `--vault` or `KEYPASTE_VAULT` | `v0.3.0` | 1.0.0 adds a default vault, chosen in the app or with `keypaste use` |
 | Key files: `--keyfile` or `KEYPASTE_KEYFILE`, all four KeePass forms | 1.0.0 | `init` takes none; a YubiKey vault is refused, pointing to the desktop |
 | `keypaste access`: change the master password, add, replace or remove a key file | 1.0.0 | Keeps the replaced file as a backup; never removes the password ([T-28]) |
-| Items: `add`, `ls`, `get` to a clipboard cleared after twenty seconds, `rm` | `v0.3.0` | |
+| Items: `add`, `ls`, `get` to a clipboard cleared after 15 seconds, `rm` | `v0.3.0` | |
 | Items: `search`, `show`, `rotate`, custom fields, `attachment` up to 5 MiB, `get <entry> totp` | 1.0.0 | Trash and backups are the desktop's |
 | Passwords: `--generate`, `--length`, `--no-symbols`, `--no-lookalikes` | `v0.3.0` | |
 | Passphrases: `--words`, `--separator`, and `keypaste generate`, which stores nothing | 1.0.0 | EFF word list |
@@ -84,7 +84,7 @@ Every row is 1.0.0. [The desktop guide](desktop.md) describes the app. Screens a
 | Restore a backup from the unlock screen; export an encrypted copy | Nothing recovers a forgotten password or lost key file ([T-26], [T-37]) |
 | Lock: manual, idle (30 minutes by default), optionally on minimize; closing the window keeps vaults unlocked | Delivered values stay delivered ([T-23]) |
 | Security: secrets in notes, dropped project tags, weak, reused or expiring passwords, weak key derivation, sync conflicts | YAML-style or multi-line values in notes are not found |
-| Environments: stages, masked variables, paste a `NAME=value` or a whole `.env` with a preview, Copy as .env, references or the run command, the project's folder and stage, Move into keypaste, import and export | Copy as .env puts the whole stage on the clipboard ([T-66]); deleting `.env` leaves git history and backups ([T-64]) |
+| Environments: a list of environments with search, rename and delete with a preview, stages with rename in place, variables as an item's rows, Name and Value to add one, paste `NAME=value` lines or a whole `.env` with a preview, lower-case names on a project's own items, Copy as .env, references or the run command, the project's folder and stage, import a `.env` from anywhere into a chosen stage, hidden files shown on a Mac, keeping it or converting it to references, export | Copy as .env puts the whole stage on the clipboard ([T-66]); deleting `.env` leaves git history and backups ([T-64]) |
 | Agents: Connect an AI tool…, settings, kept answers, the waiting request, Activity | |
 | Prompt window, saying Verified when keypaste checked who asks | Verified never shown for a real AI tool ([T-3]) |
 | Share links and scoped tokens | Links on keypaste.com need a keypaste account, signed in from Share… or Settings › Account |
