@@ -64,7 +64,7 @@ Windows 10 1809 or later. The floor follows [.NET 10 support](https://github.com
 
 ## Loading a folder's variables into your terminal
 
-The source build headed for 1.0.0 adds a shell hook for zsh, bash, fish and PowerShell. `keypaste hook zsh` (or `bash`, `fish`, `pwsh`) prints the one line to add to your shell's startup file; keypaste never edits it. [The hook's page](cli/hook.md) has the lines and what they do.
+keypaste has a shell hook for zsh, bash, fish and PowerShell. `keypaste hook zsh` (or `bash`, `fish`, `pwsh`) prints the one line to add to your shell's startup file; keypaste never edits it. [The hook's page](cli/hook.md) has the lines and what they do.
 
 ## Checking the download
 

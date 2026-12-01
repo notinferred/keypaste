@@ -4,15 +4,13 @@ keypaste asks you before an agent gets a value, but only while the agent cannot 
 
 Claude Code, Codex and Cursor can each confine their agent's commands. Set your tool's sandbox as its section shows. Each tool's behavior comes from its documentation as read on 2026-10-21 ([Sources](#sources)).
 
-This guide describes the unpublished 1.0.0 source build. For `v0.3.0`, protect `policy.toml` in place of `agents/`, and the `keypaste-mcp` binary as the program the tools start ([FEATURES](FEATURES.md)).
-
 ## What to protect
 
 The agent's commands must not write these paths:
 
 | Path | Why |
 |---|---|
-| `~/.keypaste` (`%USERPROFILE%\.keypaste`, or the folder `KEYPASTE_HOME` names) | [Agent settings](policy.md#where-they-are-kept), the vault bridges ask for, the [audit log](approvals.md#the-audit-log), and which process holds a vault |
+| `~/.keypaste` (`%USERPROFILE%\.keypaste`, or the folder `KEYPASTE_HOME` names) | [Agent settings](policy.md#where-they-are-kept), the vault bridges ask for, the [audit log](audit-log.md), and which process holds a vault |
 | Each tool's MCP configuration: `~/.claude.json` and `.mcp.json`; `~/.codex/config.toml` (or `$CODEX_HOME/config.toml`) and `.codex/config.toml`; `~/.cursor/mcp.json` and `.cursor/mcp.json` | It names the program the tool starts as keypaste, with its label, vault and reach (T-36) |
 | The vault and its `<vault>.backups` folder | Your items and how you get them back |
 | The `keypaste` the tools start: the path `keypaste setup` prints, `/Applications/keypaste.app`, the AppImage, `%LOCALAPPDATA%\Programs\keypaste`, `~/.local/bin/keypaste` | Whatever is there is the bridge every tool starts |

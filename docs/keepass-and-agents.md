@@ -4,14 +4,12 @@
 
 A coding agent that needs a credential often asks you to paste it into the chat, where it stays. keypaste lets the agent ask your KeePass vault for one value instead, and you decide each time.
 
-> This page describes the source build headed for 1.0.0. The published `v0.3.0` differs ([FEATURES](FEATURES.md)).
-
 <a id="the-stance"></a>
 
 ## What stays the same
 
 - **Your file.** The vault is a KDBX file on your computer, with no account or network. KeePassXC opens it ([compatibility tests](FEATURES.md#keepassxc-compatibility)).
-- **Your items.** They stay ordinary KeePass entries ([what KeePassXC sees](replace-dotenv.md#what-does-keepassxc-see)).
+- **Your items.** They stay ordinary KeePass entries ([what KeePassXC sees](cli/env.md#what-keepassxc-sees)).
 - **Where it lives.** An existing file can stay where it is ([below](#using-your-keepass-file)).
 
 <a id="one-credential-one-question-one-line-in-a-log"></a>
@@ -55,26 +53,7 @@ keypaste: an agent is asking for a credential.
 
 ## Using your KeePass file
 
-To keep a file where it is:
-
-```
-keypaste import old.kdbx --in-place
-```
-
-From then on `--vault old.kdbx`, `KEYPASTE_VAULT` or `keypaste use old.kdbx` opens it.
-
-To copy it into the vault you already use:
-
-```
-keypaste import old.kdbx --vault mine.kdbx --dry-run
-keypaste import old.kdbx --vault mine.kdbx --into old
-```
-
-- The source file is only read, never written.
-- Entries keep their fields, attachments, tags, icons, times and history, under `--into`.
-- If one row cannot land, nothing is written.
-
-The desktop's Import from another app does the same, and takes other password managers' exports.
+keypaste can keep editing an existing KeePass file where it is, or copy it into the vault you already use. The source file is only read when copied. [Import](import.md) shows both.
 
 ## Why approve locally
 
@@ -92,4 +71,4 @@ Other password managers offer agent access with their own approval and delivery 
 - The log records the release, not later use.
 - keypaste cannot verify the agent's reason.
 
-[SECURITY](../SECURITY.md) and [THREATS](../THREATS.md) state the guarantees and limits. Today's download is the pre-1.0 CLI and bridge ([RELEASE](RELEASE.md)).
+[SECURITY](../SECURITY.md) and [THREATS](../THREATS.md) state the guarantees and limits.

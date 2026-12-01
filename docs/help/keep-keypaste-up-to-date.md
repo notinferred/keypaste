@@ -1,0 +1,37 @@
+# Keep keypaste up to date
+
+Get each new version of keypaste, and choose when it installs.
+
+**Before you start:** keypaste [installed](install-keypaste.md) from keypaste.com. On a Mac, open it from Applications.
+
+## Let keypaste check for you
+
+keypaste looks for a new version when it opens and once a day. To turn that off, open **Settings › General** and, under **Updates**, turn off **Check for updates automatically**. A check sends only the version you run, and your IP address as any request does ([what we see](https://keypaste.com/privacy/#update-checks)).
+
+## Check now
+
+1. Open **Settings › General**.
+2. Under **Updates**, click **Check now**.
+
+keypaste says it's up to date, or which version is available.
+
+## Install an update
+
+1. When a new version is out, **Update to** and its number show in **Settings › General** and in the app menu, with a line on what changed.
+2. Click it. keypaste downloads the update and checks it is really keypaste's: its checksum everywhere, and on a Mac or Windows its signature too.
+3. keypaste quits and opens the new version. Unlock your vault again, since quitting always locks it.
+
+Nothing installs until you choose it. Your vaults and settings stay as they were.
+
+## If it doesn't work
+
+- **"This copy of keypaste can't update itself."** It runs from the disk image, an archive or a source build. On a Mac, drag keypaste into Applications and open it from there. Otherwise, download the new version from [keypaste.com/download](https://keypaste.com/download/) and install it as before.
+- **"Couldn't reach dl.keypaste.com."** Check your connection, then click **Check now**.
+- **keypaste says nothing changed** because the download didn't match or wasn't signed by keypaste. Your copy is untouched. Download keypaste from [keypaste.com/download](https://keypaste.com/download/) instead.
+- **"keypaste can't write to the folder it's installed in."** Move keypaste to a folder you can write to, such as Applications, or download the update from keypaste.com.
+
+## Related
+
+- [Install keypaste](install-keypaste.md)
+- [Back up and restore your vault](back-up-and-restore-your-vault.md)
+- [Full details](../desktop.md#install)

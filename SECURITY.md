@@ -243,7 +243,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 
 - Lines after the last checkpoint are unsigned, and the tail can be deleted without trace unless you kept an anchor; keypaste keeps none [T-5].
 - A browser fill's line names the site, as its origin, where each item was filled or refused (unreleased).
-- Kept forever, the log grows until archived ([archiving it](docs/mcp-setup.md#archiving-it)), and it can hold sensitive text agents wrote.
+- Kept forever, the log grows until archived ([archiving it](docs/audit-log.md#archiving-it)), and it can hold sensitive text agents wrote.
 
 [T-1]: THREATS.md#t-1--prompt-injection-through-entry-names
 [T-2]: THREATS.md#t-2--prompt-injection-through-the-agents-stated-reason

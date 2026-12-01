@@ -1,8 +1,6 @@
-# Load a folder's variables into your terminal
+# keypaste hook
 
-`keypaste hook` puts a project's variables into your terminal when you `cd` into the project's folder, and takes them out when you leave or keypaste locks. It is keypaste's answer to direnv, with the values coming from your vault instead of a file.
-
-> This page describes the source build headed for 1.0.0. The published `v0.3.0` has no hook ([FEATURES](../FEATURES.md)).
+`keypaste hook` puts an environment's variables into your terminal when you `cd` into its folder, and takes them out when you leave or keypaste locks. It is keypaste's answer to direnv, with the values coming from your vault instead of a file.
 
 ## Install
 
@@ -23,7 +21,7 @@ Open a new terminal. The line runs `keypaste hook init`, which prints the hook w
 
 ## What happens
 
-The hook runs at each prompt. It acts only in a folder `projects.json` maps to a project, which you set in the app's Environments screen (the folder line), and only while the app or `keypaste approve` holds the vault unlocked.
+The hook runs at each prompt. It acts only in a folder `projects.json` maps to an environment, which you set in the app's Environments screen with the folder line under the environment's name, and only while the app or `keypaste approve` holds the vault unlocked.
 
 - **Entering the folder or a folder inside it** loads the folder's stage, `dev` unless you chose another. The first time in each terminal, keypaste asks you in its window: Deny, or Allow in this terminal. While it waits, the terminal shows `allow in the keypaste window, Ctrl+C to skip`, for up to 45 seconds.
 - **After you allow,** that terminal reloads the stage without asking each time it comes back to the folder, until keypaste locks.

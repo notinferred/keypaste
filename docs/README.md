@@ -1,0 +1,12 @@
+# keypaste documentation
+
+- [Help](help/README.md): using the keypaste app, one task per page, from installing it to sharing and backups.
+- [Developers](developers/README.md): connecting AI tools, a project's variables, CI, and the reference for the `keypaste` command.
+
+Both are also published at [keypaste.com/help](https://keypaste.com/help/) and [keypaste.com/developers](https://keypaste.com/developers/).
+
+The full versions of some topics stay here: [the desktop app](desktop.md), [browser fill](browser-fill.md), [share links](share-links.md), [import](import.md), [approvals](approvals.md) and [running agents safely](safe-agents.md). [SECURITY](../SECURITY.md) and [THREATS](../THREATS.md) set out what keypaste guarantees and what it leaves open.
+
+## For contributors
+
+[Features](FEATURES.md), [Architecture](ARCHITECTURE.md), [Release](RELEASE.md) and the [desktop checklist](desktop-checklist.md) describe how keypaste is built, tested and released. [CONTRIBUTING](../CONTRIBUTING.md) covers verification and CI.

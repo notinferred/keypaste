@@ -2,7 +2,7 @@
 
 The desktop app opens the same `.kdbx` vaults as the CLI and KeePassXC. While a vault is unlocked, the app also answers your AI agents for it: an agent asks through `keypaste mcp`, the app shows you the request, and nothing is released unless you allow it or an agent setting you confirmed allows it.
 
-The app arrives with keypaste 1.0.0, which is not published yet; until then you can [build it from source](#build-it-from-source). [FEATURES](FEATURES.md) lists what each version has.
+The app arrived with keypaste 1.0.0. Download it from [keypaste.com/download](https://keypaste.com/download/), or [build it from source](#build-it-from-source). [FEATURES](FEATURES.md) lists what each version has.
 
 ## Install
 
@@ -137,15 +137,7 @@ Show history lists an item's earlier revisions by when each was saved and what i
 
 ### Share an item
 
-The share button beside an item's star, or Share… in its menu, makes a link in one step: the whole item is checked, or pick the fields it carries, then Create and copy link. The link is copied and stays in the sheet, with Copy, until Done, under "Opens once. Expires in 24 hours." or the terms you chose; Revoke link takes it back. keypaste doesn't keep the link's key, so copy it then: Settings › Share links lists each link and its status but can't show the link again. Its Check status also says who opened each link, "Opened by bob@example.com · 29 Nov", "Opened (not signed in) · 29 Nov" or "Not opened yet", as keypaste.com recorded it. A link carries the item's title, username, password, website, notes and custom fields, each marked protected or not; its one-time code and attachments stay behind, and a link holds 16 KB at most. Choose an expiry, a number of views and an optional passphrase. The item is encrypted on this machine and only ciphertext goes to api.keypaste.com; the key is in the link. Whoever holds the link can open it until its views or time run out ([THREATS](../THREATS.md)).
-
-### Open a link sent to you
-
-A share link opens in keypaste, never in a browser: share.keypaste.com's page offers Open in keypaste, which hands the link to the app, and Get keypaste. File › Open share link… takes a pasted link. keypaste first asks whether it still opens, which spends nothing, and says so before anything is spent: "This opens once. After you open it, the link stops working.", or how many more times it opens, and when it expires. It names the sender, "From alice@example.com", as keypaste.com knows them, and says what opening tells them: "Opening tells them you received it as bob@example.com." while you're signed in to a keypaste account, which the open then sends, or "Opening tells them it was opened." If keypaste.com no longer takes your sign-in, nothing opens and no view is used: the sheet asks you to sign in again rather than opening the link without it. Open then fetches it, with its passphrase if it has one, decrypts it here and shows its fields in the sheet: click a value to copy it, rest the pointer on a protected one to see it, then Add to vault, which makes a new item at the vault's top level under the title you give, tagged `shared` and listed under Shared with me, with a last line in its notes such as "Shared by alice@example.com on 29 Nov 2026", or Add to an item's field, which replaces that field on an item you pick and keeps the old value in its history. Each says what it did and offers Undo; adding one field leaves the sheet on the others. What it shows stays until you add it or close the sheet, and while the link won't open again, closing, Lock and Quit first ask "This link won't open again. Close anyway?". A lock keypaste must make, such as the idle lock, closes the sheet and the unlock screen says the share is gone. If the link no longer opens, can't be reached or doesn't decrypt, the sheet says so and whether a view was used, with Try again where it can help. A link made on another host asks before keypaste fetches anything from it. A link opened while every vault is locked waits for the unlock. Opening a link needs no account.
-
-### Your keypaste account
-
-Making a link on keypaste.com needs a free keypaste account. Signed out, Share… asks for your email, and Return sends a sign-in link. Open it on this computer: its page hands it to keypaste, which finishes signing in, but only if this computer asked for that sign-in; a link somebody else asked to be mailed to you does nothing, and keypaste says it was started on another computer. If you open the email on a computer without keypaste, its page shows a code: type it into the waiting sheet. Settings › Account shows the account you're signed in to, signs this computer or every computer out, and deletes the account, which stops its links opening. The app and `keypaste account` share one sign-in.
+The share button beside an item's star, or Share… in its menu, makes a link that opens a set number of times, and File › Open share link… opens one sent to you. [Share links](share-links.md) covers both and the keypaste account that making a link needs.
 
 <a id="terms-of-use"></a>
 
@@ -161,9 +153,7 @@ An item's username and website are text you can select: a click copies the whole
 
 ### Import from another app
 
-File › Import… takes another KeePass file or another password manager's export and previews where each item will land. Nothing is replaced, and the import copies everything or nothing. An encrypted export is refused with how to make one keypaste reads.
-
-After importing an export, delete it: it holds your passwords unencrypted.
+File › Import… takes another KeePass file or another password manager's export and previews where each item will land ([Import](import.md)).
 
 <a id="environments"></a>
 
@@ -174,9 +164,9 @@ Environments lists the vault's environments in a column, as All items lists item
 - **New and Import.** The list's + offers New environment… and Import .env…, which names a new environment and brings a `.env` into it, whatever else the list holds. File › New environment and New › Environment… start the same form; a new environment is listed and open at once, and its first variable saves it in the vault.
 - **Rename and delete.** An environment's ⋯ menu, its row's context menu and the Environment menu in the menu bar offer Rename environment… and Delete environment…. Rename shows what it changes, the `env:` tags and its own group `env/<name>`, and offers to update the `kp://` references in its folder's `.env.keypaste`. Delete says exactly what happens first, such as "2 items move to Trash: env/acme-api/.env, env/acme-api/.env.prod." and "'Stripe' stays, untagged.": its own items go to Trash, from where they come back with the environment, and every other item tagged into it keeps everything but those tags.
 
-- **Variables.** The stage is one card of an item's rows: each name at the left and its masked value at the row's end. Rest the pointer on a value or press Space to show it on a face as wide as the value, and click it or press Return to copy it through the clipboard that clears itself; the value says Copied where it was, as an item's does, and the clipboard's toast counts down. A row flags "Missing in prod" or says "Same as staging", and names the item it lives on only when that is not the item most of the stage's values are on. Its context menu, or Project › Key in the menu bar, copies, replaces or removes it.
+- **Variables.** The stage is one card of an item's rows: each name at the left and its masked value at the row's end. Rest the pointer on a value or press Space to show it on a face as wide as the value, and click it or press Return to copy it through the clipboard that clears itself; the value says Copied where it was, as an item's does, and the clipboard's toast counts down. A row flags "Missing in prod" or says "Same as staging", and names the item it lives on only when that is not the item most of the stage's values are on. Its context menu, or Environment › Key in the menu bar, copies, replaces or removes it.
 - **Add a variable.** The last row has a Name and a Value. The Name becomes a variable's name as you type it: letters in capitals, a space or a dash as `_`, a leading digit after `_`, anything else left out, so nothing typed is refused; typing `=` moves on to the Value. The Value is masked, with Generate beside it. Return saves and Escape cancels. A new name is saved at once on the stage's home item; a name the stage already has, or one on an item other stages read, shows what changes first, such as "also changes dev". A name keypaste won't keep, such as `URL`, says why under the row when you press Save.
-- **Paste.** Paste `NAME=value` lines or a whole `.env` into the Name, or anywhere in the card with Ctrl/Cmd+V; Project › Paste .env pastes from anywhere. Before anything is saved it lists each name as new, replaces the current value, unchanged or refused, and which other stages change with it; no value is shown. A pasted name keeps its case, so `api_url` stays lower case. A paste into the Name that is neither lines nor a name in capitals goes to the Value, since it may be a secret. Save writes every name that is not refused. You never choose an item: a new name goes on the stage's home item, and a name the stage already has is written where it lives.
+- **Paste.** Paste `NAME=value` lines or a whole `.env` into the Name, or anywhere in the card with Ctrl/Cmd+V; Environment › Paste .env pastes from anywhere. Before anything is saved it lists each name as new, replaces the current value, unchanged or refused, and which other stages change with it; no value is shown. A pasted name keeps its case, so `api_url` stays lower case. A paste into the Name that is neither lines nor a name in capitals goes to the Value, since it may be a secret. Save writes every name that is not refused. You never choose an item: a new name goes on the stage's home item, and a name the stage already has is written where it lives.
 - **Copy ▾.** Copy as .env puts the stage's values on the clipboard as a `.env`, through the clipboard that clears itself, and asks first for a protected stage such as `prod`. Copy references copies the `kp://` lines, which hold no value and are safe to share. Copy run command copies `keypaste run -p <stage> <environment> -- npm start` for a terminal, with `--vault '<this vault's path>'` when this vault isn't the one chosen for the terminal or another open vault has an environment of the same name. When the vault's path or the environment's name holds characters a terminal could run or change, the app offers no command and says why.
 - **Items in each stage.** ⋯ › Items in each stage adds or removes another item's stage tag, after naming what changes. On such an item only fields named in capitals are variables; on the stage's home item any name a shell can export is.
 - **Stages.** Add stage… in ⋯ adds one. Double-click a stage's tab, or choose Rename stage… in its context menu or ⋯, to rename it in place: the name turns lower case with dashes as you type, Return saves and Escape cancels. Before saving it says what changes: the items whose `env:<environment>:<stage>` tag moves to the new name, the stage's home item `.env.<stage>` retitled with it, and whether the stage becomes or stops being protected, as renaming `prod` to `qa` does. It offers to update the folder's `.env.keypaste` references, moves the folder's saved stage if it was this one, and a terminal allowed to load the old stage asks again. A name another stage has is refused, and `dev` keeps its name, since it is the stage a command uses when it names none.
@@ -279,16 +269,7 @@ Settings also holds Open keypaste at login, the [search shortcut](#search-from-a
 
 ### Files it keeps
 
-The app keeps this computer's settings in `~/.keypaste` (or `KEYPASTE_HOME`), beside the audit log and each vault's agent settings in `agents/`. None of it travels with the vault.
-
-| File | Holds |
-|---|---|
-| `recent.toml` | Recent vaults, their key file paths and YubiKey slots |
-| `app.toml` | App settings, your answer on crash reports and the date of the terms of use you agreed to |
-| `crash-reports/` | Reports waiting to be sent while Send crash reports is on |
-| `projects.json` | Each environment's folder for a vault, its stage there (`dev` unless set), whether the shell hook loads it, and its command when one was saved |
-| `recommendations.json` | Dismissed findings |
-| `save-counts/` | Each vault's last seen save count, so an older copy is noticed |
+The app keeps this computer's settings in `~/.keypaste` (or `KEYPASTE_HOME`), beside the audit log and each vault's agent settings in `agents/`. None of it travels with the vault. [Files and environment variables](files.md) lists each file.
 
 ## Keyboard shortcuts
 

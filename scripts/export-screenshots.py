@@ -7,9 +7,11 @@ Runs Keypaste.App.Tests.Rendering.ScreenRenderer (about six minutes) and writes:
                                      window margin, with its rounded corners clear and without its time-left bar
   assets/screenshots/items-*.png     the Items screen with a login open, 1280 x 800
   assets/screenshots/share-receive-*.png  a share link opened in keypaste, its sheet over Items, 1280 x 800
+  docs/help/images/<name>.png and <name>-dark.png  the part of a screen each Help page shows, light and dark
 
 With --site, it also writes the same images into a keypaste-site checkout's public/app/, as prompt-*.png,
-items-*.png and share-receive-*.png, and the frames its promotional images show into brand/promo/frames/. --frames reuses a folder the
+items-*.png and share-receive-*.png, the Environments screen and Activity's browser fills as env-*.png and
+browser-fill-*.png, and the frames its promotional images show into brand/promo/frames/. --frames reuses a folder the
 renderer already wrote instead of running it again. Items stays at 100%: the renderer's 200% frames zoom the
 interface inside the same 1280 x 800 window, so they show less of the app, not the same view sharper. Needs Pillow.
 
@@ -47,6 +49,27 @@ PROMO_FRAMES = {
     "browser": ("zoom-150/light/04-settings-browser", None),
     "browser-activity": ("light/04-settings-activity-log-browser", None),
     "share-receive": (f"zoom-150/light/{RECEIVE_FRAME}", None),
+}
+
+# Each Help page's image: its name, its frame under the palette's folder, and the box kept, or "prompt" for a prompt
+# window cut from its black margin. Dialogs come from the 200% frames, so they stay sharp on a high-density screen.
+HELP_IMAGES = {
+    "first-screen": ("zoom-200/{palette}/00a-first-run-welcome", (340, 250, 1100, 720)),
+    "unlock-touch-id": ("zoom-200/{palette}/00g-first-run-windows-hello", (560, 280, 1350, 760)),
+    "connect-ai-tool": ("{palette}/24-agents-connect", (0, 32, 960, 440)),
+    "agent-request": ("zoom-200/{palette}/91-approval", "prompt"),
+    "pair-browser": ("zoom-200/{palette}/91m-pairing", "prompt"),
+    "share-sheet": ("zoom-200/{palette}/12-items-share", (274, 41, 1169, 1001)),
+    "receive-share": ("zoom-200/{palette}/12-items-share-receive", (233, 107, 1209, 938)),
+    "share-links-status": ("zoom-200/{palette}/04-settings-share-links", (140, 180, 1400, 860)),
+    "import-preview": ("zoom-200/{palette}/94-import-mapped", (190, 304, 1248, 737)),
+    "restore-backup": ("zoom-200/{palette}/84-lock-restore", (620, 180, 1290, 900)),
+}
+HELP_IMAGES_DIR = ROOT / "docs" / "help" / "images"
+# The site's home page figures beyond the prompt, Items and a received share: each name and its frame's box.
+SITE_FRAMES = {
+    "env": ("{palette}/40-env-staging", (0, 0, 1280, 800)),
+    "browser-fill": ("{palette}/04-settings-activity-log-browser", (0, 0, 1280, 340)),
 }
 
 
@@ -114,6 +137,18 @@ def main():
                 Image.open(items).convert("RGB").save(folder / f"items-{palette}.png", optimize=True)
                 Image.open(receive).convert("RGB").save(folder / f"share-receive-{palette}.png", optimize=True)
                 print(f"{folder}: {prompt_name}-{palette}.png {approval.size[0]} x {approval.size[1]}, items-{palette}.png, share-receive-{palette}.png")
+            HELP_IMAGES_DIR.mkdir(parents=True, exist_ok=True)
+            suffix = "" if palette == "light" else f"-{palette}"
+            for name, (frame, box) in HELP_IMAGES.items():
+                path = frames / f"{frame.format(palette=palette)}.png"
+                image = prompt(path) if box == "prompt" else Image.open(path).convert("RGB").crop(box)
+                image.save(HELP_IMAGES_DIR / f"{name}{suffix}.png", optimize=True)
+            print(f"{HELP_IMAGES_DIR}: {len(HELP_IMAGES)} images{suffix}")
+            if options.site:
+                for name, (frame, box) in SITE_FRAMES.items():
+                    image = Image.open(frames / f"{frame.format(palette=palette)}.png").convert("RGB")
+                    (image.crop(box) if box else image).save(options.site / "public" / "app" / f"{name}-{palette}.png", optimize=True)
+                print(f"{options.site / 'public' / 'app'}: {', '.join(f'{name}-{palette}.png' for name in SITE_FRAMES)}")
         if options.site:
             promo = options.site / "brand" / "promo" / "frames"
             promo.mkdir(parents=True, exist_ok=True)

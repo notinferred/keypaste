@@ -2,8 +2,6 @@
 
 In about sixty seconds, a deploy fails for want of a key, Claude asks keypaste for it, you allow it once, the deploy runs, and the log shows what happened. The terminal output is captured from real keypaste processes; Claude's actions and wording vary between runs.
 
-> This demo runs the source build headed for 1.0.0. The published `v0.3.0` differs ([FEATURES](FEATURES.md)).
-
 ## Before you start
 
 - `keypaste` [built from source](install.md#building-from-source), with `artifacts/bin/Keypaste.Cli/release/` first on `PATH`, so an older installed `keypaste` does not run.
@@ -38,7 +36,7 @@ At the value prompt, paste this fake key:
 sk_test_EXAMPLE_ONLY_not_a_real_key_0000
 ```
 
-The key is now a variable of the project `demo`, which an agent with no settings of its own can see.
+The key is now a variable of the environment `demo`, which an agent with no settings of its own can see.
 
 ## 2. Connect Claude Code
 
@@ -50,7 +48,7 @@ claude mcp add --transport stdio --scope local keypaste \
 ```
 
 - `--client-label claude-code` is the name the log records and the agent's [settings](policy.md) follow.
-- With no `--expose`, the bridge reaches only project variables, where `env set` put the key.
+- With no `--expose`, the bridge reaches only environment variables, where `env set` put the key.
 - The master password goes into the approver, never into client configuration ([Connect an AI tool](mcp-setup.md)).
 
 <a id="000--start-the-approver"></a>
@@ -160,7 +158,7 @@ keypaste log --since 5m
   2026-07-27 09:57:42  claude-code  env/demo/.env  granted   prompt
 ```
 
-`exposure` is a listing, and `prompt` the request you approved. The value is never logged; item names and the agent's reason are. `keypaste log verify` checks the hash chain ([Approvals](approvals.md#knowing-it-has-not-been-edited)).
+`exposure` is a listing, and `prompt` the request you approved. The value is never logged; item names and the agent's reason are. `keypaste log verify` checks the hash chain ([Approvals](audit-log.md#knowing-it-has-not-been-edited)).
 
 Ask again and it asks again: Allow once keeps nothing.
 

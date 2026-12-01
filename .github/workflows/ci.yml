@@ -61,7 +61,7 @@ jobs:
         shell: bash
         env:
           BEFORE: ${{ github.event.before }}
-          UNREAD: '^(docs/(ARCHITECTURE|FEATURES|mcp-setup|replace-dotenv|policy|approvals|desktop|desktop-checklist|safe-agents)\.md|docs/(screenshots|demo)/.*|(README|CHANGELOG|THREATS|SECURITY|THIRD_PARTY_NOTICES|CONTRIBUTING)\.md|LICENSE|\.claude/.*|extension|extension/.*)$'
+          UNREAD: '^(docs/(README|ARCHITECTURE|FEATURES|start|mcp-setup|mcp|replace-dotenv|run-in-ci|share-links|browser-fill|import|references|files|policy|approvals|audit-log|desktop|desktop-checklist|safe-agents)\.md|docs/(cli|help|developers)/[a-zA-Z-]+\.md|docs/(screenshots|demo|help/images)/.*|(README|CHANGELOG|THREATS|SECURITY|THIRD_PARTY_NOTICES|CONTRIBUTING)\.md|LICENSE|\.claude/.*|extension|extension/.*)$'
         run: |
           set -euo pipefail
           code=true
