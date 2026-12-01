@@ -428,12 +428,11 @@
     {
       "version": "1.0.0",
       "tag": "v1.0.0",
-      "component": "cli",
+      "component": "app",
       "date": "2026-12-01",
       "origin": "https://dl.keypaste.com/v1.0.0/",
       "rids": [
         "linux-x64",
-        "linux-arm64",
         "osx-arm64",
         "win-x64"
       ],
@@ -443,11 +442,12 @@
     {
       "version": "1.0.0",
       "tag": "v1.0.0",
-      "component": "app",
+      "component": "cli",
       "date": "2026-12-01",
       "origin": "https://dl.keypaste.com/v1.0.0/",
       "rids": [
         "linux-x64",
+        "linux-arm64",
         "osx-arm64",
         "win-x64"
       ],
