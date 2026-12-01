@@ -1,6 +1,8 @@
 using Avalonia.Automation;
+using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using Keypaste.App.Controls;
 using Keypaste.App.Navigation;
 using Keypaste.App.Tests.Rendering;
@@ -29,8 +31,10 @@ public sealed class PressToCopyTests
         var clock = new ManualClock();
         using var shell = new RenderedShell("keypaste-press-copy-");
         var value = Open(shell, clock, "CopyPasswordValue");
+        Control Mark() => value.GetVisualDescendants().OfType<Control>().Single(control => control.Name == "CopiedMark");
 
         Assert.DoesNotContain(":copied", value.Classes);
+        Assert.False(Mark().IsEffectivelyVisible, "Copied is in the row before any copy");
         shell.Tap(value);
         RenderedShell.Drain();
         shell.Frame();
@@ -43,6 +47,7 @@ public sealed class PressToCopyTests
         // Confirmed in place, and the clipboard's countdown toast shows beside it.
         Assert.True(shell.Shell.Clipboard.IsVisible);
         Assert.Equal(15, shell.Shell.Clipboard.SecondsLeft);
+        Assert.True(Mark().IsEffectivelyVisible);
         var copied = value.Bounds;
         Assert.Equal(TimeSpan.FromSeconds(1.2), PressToCopy.CheckShownFor);
 
@@ -52,6 +57,11 @@ public sealed class PressToCopyTests
 
         Assert.DoesNotContain(":copied", value.Classes);
         Assert.Equal(copied, value.Bounds);
+
+        // Once its fade back has run, Copied leaves the row again.
+        clock.Advance(TimeSpan.FromMilliseconds(250));
+        RenderedShell.Drain();
+        Assert.False(Mark().IsEffectivelyVisible, "Copied stays in the row after its fade");
     });
 
     [Fact]

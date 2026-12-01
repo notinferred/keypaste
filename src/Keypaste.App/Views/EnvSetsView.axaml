@@ -230,10 +230,11 @@
                         Icon="layers"
                         Text="{x:Static res:Strings.NoProjectsYet}">
           <StackPanel Spacing="8" HorizontalAlignment="Center">
-            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" IsVisible="{Binding !IsAdding}">
+            <!-- Wraps in a long language rather than running past the empty state's width. -->
+            <WrapPanel ItemSpacing="8" LineSpacing="8" HorizontalAlignment="Center" IsVisible="{Binding !IsAdding}">
               <Button Classes="sm" Content="{x:Static res:Strings.NewProjectLabel}" AutomationProperties.Name="{x:Static res:Strings.NewProject}" Command="{Binding BeginAddCommand}" />
               <Button Classes="sm" Content="{x:Static res:Strings.ImportEnvLabel}" Command="{Binding BeginImportCommand}" />
-            </StackPanel>
+            </WrapPanel>
             <Button Classes="link" HorizontalAlignment="Center" Content="{x:Static res:Strings.LearnMore}" AutomationProperties.Name="{x:Static res:Strings.LearnMoreAboutProjects}">
               <Button.Flyout>
                 <Flyout Placement="Bottom">
@@ -539,7 +540,7 @@
                   <StackPanel Spacing="6">
                     <Border Name="VariablesCard" Classes="group" ctl:PasteAnywhere.Command="{Binding Paste.PasteCommand}">
                       <ctl:GroupedRows>
-                        <ItemsControl Name="VariableRows" ItemsSource="{Binding Rows}" IsVisible="{Binding HasRows}" ctl:FieldRow.LabelWidth="240">
+                        <ItemsControl Name="VariableRows" ItemsSource="{Binding Rows}" IsVisible="{Binding HasRows}" ctl:FieldRow.LabelWidth="180">
                           <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
                           </ItemsControl.ItemsPanel>

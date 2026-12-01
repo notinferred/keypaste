@@ -55,7 +55,10 @@ internal sealed class PressToCopy : Button
 
     private const double _glyphAndGap = 22;
 
+    private static readonly TimeSpan _fadeBack = TimeSpan.FromMilliseconds(250);
+
     private ITimer? _check;
+    private ITimer? _fade;
     private double _valueWidth;
     private double _glyphRoom = _glyphAndGap;
     private bool _commandClicked;
@@ -256,12 +259,33 @@ internal sealed class PressToCopy : Button
             return;
         }
 
+        _fade?.Dispose();
+        PseudoClasses.Set(":uncopying", false);
         PseudoClasses.Set(":copied", true);
         _check?.Dispose();
         _check = GetValue(ClockProperty).CreateTimer(
-            _ => Dispatcher.UIThread.Post(() => PseudoClasses.Set(":copied", false)),
+            _ => Dispatcher.UIThread.Post(EndCheck),
             null,
             CheckShownFor,
+            Timeout.InfiniteTimeSpan);
+    }
+
+    // Copied stays in the tree while it fades back, then leaves it; with Reduce Motion there is no fade to wait for.
+    private void EndCheck()
+    {
+        PseudoClasses.Set(":copied", false);
+
+        if (Classes.Contains("instant"))
+        {
+            return;
+        }
+
+        PseudoClasses.Set(":uncopying", true);
+        _fade?.Dispose();
+        _fade = GetValue(ClockProperty).CreateTimer(
+            _ => Dispatcher.UIThread.Post(() => PseudoClasses.Set(":uncopying", false)),
+            null,
+            _fadeBack,
             Timeout.InfiniteTimeSpan);
     }
 
@@ -269,7 +293,10 @@ internal sealed class PressToCopy : Button
     {
         _check?.Dispose();
         _check = null;
+        _fade?.Dispose();
+        _fade = null;
         PseudoClasses.Set(":copied", false);
+        PseudoClasses.Set(":uncopying", false);
         base.OnDetachedFromVisualTree(e);
     }
 }
