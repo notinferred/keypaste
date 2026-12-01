@@ -377,7 +377,7 @@
         "osx-arm64",
         "win-x64"
       ],
-      "advertised": true,
+      "advertised": false,
       "provenance": true
     },
     {
@@ -437,7 +437,7 @@
         "osx-arm64",
         "win-x64"
       ],
-      "advertised": false,
+      "advertised": true,
       "provenance": true
     },
     {
@@ -451,7 +451,7 @@
         "osx-arm64",
         "win-x64"
       ],
-      "advertised": false,
+      "advertised": true,
       "provenance": true
     }
   ]

@@ -191,9 +191,15 @@ printed="$("$found" --version)"
 [ "$printed" = "$EXPECT" ] \
   || die "installed binary reports '$printed', the documentation installs '$EXPECT'"
 
+# From 1.0.0 the CLI is its own bridge (`keypaste mcp`); earlier releases shipped a separate keypaste-mcp.
 mcp="$(dirname "$found")/keypaste-mcp"
-[ -x "$mcp" ] || [ -x "$mcp.exe" ] || mcp="$(command -v keypaste-mcp 2>/dev/null || true)"
-[ -n "$mcp" ] || die "keypaste installed but keypaste-mcp did not; an MCP client needs both"
+if [ -x "$mcp" ] || [ -x "$mcp.exe" ] || command -v keypaste-mcp >/dev/null 2>&1; then
+  bridge="keypaste-mcp"
+elif "$found" mcp --help >/dev/null 2>&1; then
+  bridge="keypaste mcp"
+else
+  die "keypaste installed but its bridge did not: neither keypaste-mcp nor 'keypaste mcp --help' works, and an MCP client needs one"
+fi
 
 # ---------------------------------------------------------------------------
 # It installed. Now make it do the two things the page says it is for, because "the binary starts"
@@ -244,7 +250,7 @@ exercise() {
 
 exercise "$found" "$SCRATCH/home"
 
-echo "the $OS install block works: keypaste $printed and keypaste-mcp, from a clean machine,"
+echo "the $OS install block works: keypaste $printed and its bridge ($bridge), from a clean machine,"
 echo "and the installed binary creates a vault and injects into a child process."
 
 [ "$NEGATIVE" = "--negative" ] || exit 0
