@@ -193,6 +193,16 @@ jobs:
         shell: bash
         run: bash scripts/verify.sh desktop-gates
 
+      - name: Keep the test reports and their timings
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-test-results-${{ matrix.os }}
+          path: artifacts/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
   # What the platform clipboard offers after the app copies a secret, after its clear and after a
   # plain copy: the nspasteboard.org types on macOS, Klipper's hint on X11. The readings go to
   # the log, since nothing in this workflow uploads before the installer is signed.
@@ -359,6 +369,16 @@ jobs:
       - name: Drive the desktop gates
         shell: bash
         run: bash scripts/verify.sh desktop-gates
+
+      - name: Keep the test reports and their timings
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-test-results-macos-15
+          path: artifacts/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Build the observer
         shell: bash

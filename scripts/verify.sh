@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+invocation="verify.sh${*:+ $*}"
 
 usage() {
   cat <<'USAGE'
@@ -13,6 +14,9 @@ profiles, which run in sequence. A failed run names every failed profile, prints
 output and the command that resumes; --from <profile> resumes at that profile, in the order
 workflows, scripts, format, backend, integration, desktop, desktop-gates. Each profile's
 output is held in artifacts/verify/<profile>.log. Hosted CI runs the same profiles as jobs.
+Every run ends with a table of each step's seconds and result, also appended to $GITHUB_STEP_SUMMARY when set,
+and each test run writes a TRX report under artifacts/test-results/<profile>/, whose slowest tests and
+classes scripts/slowest-tests.sh lists.
 
 workflows      Workflow syntax, expressions and embedded shell checks (pinned actionlint via Docker).
 scripts        Offline release/diagnostic fixtures and shell syntax, run in parallel; no build or
@@ -126,6 +130,39 @@ if [ -n "$from" ]; then
 fi
 
 log_dir=''
+current_profile=''
+
+# Each timed step appends "start<TAB>seconds<TAB>result<TAB>label" here; profiles running in parallel lanes share it.
+# Measurement never decides a verdict, so a failure to record or report is ignored.
+timings_file=''
+record_timing() {
+  local start="$1" code="$2" label="$3" result
+  [ -n "$timings_file" ] || return 0
+  case "$code" in
+    0) result=ok ;;
+    *[!0-9]*) result="$code" ;;
+    *) result="exit $code" ;;
+  esac
+  printf '%s\t%s\t%s\t%s\n' "$start" "$((SECONDS - start))" "$result" "$label" >> "$timings_file" 2>/dev/null || true
+}
+# Errexit does not apply inside a command whose status is tested, so each timed command is one whose status is its last.
+timed() {
+  local label="$1" start=$SECONDS code=0
+  shift
+  "$@" || code=$?
+  record_timing "$start" "$code" "$label"
+  return "$code"
+}
+
+begin_profile() {
+  current_profile="$1"
+  if [ "$list" = false ] && [ -d "artifacts/test-results/$1" ]; then rm -rf "artifacts/test-results/$1" || true; fi
+}
+# One results directory per test run, so the projects of a solution run keep the report names they choose.
+trx=()
+trx_options() {
+  trx=(--results-directory "$PWD/artifacts/test-results/$current_profile/$1" --report-xunit-trx)
+}
 
 run() {
   printf '+ '; printf '%q ' "$@"; printf '\n'
@@ -133,15 +170,17 @@ run() {
 }
 
 prepare() {
-  run dotnet restore "$1" --locked-mode
-  run dotnet build "$1" --no-restore -c Release -warnaserror
+  local name
+  name="$(basename "${1%.*}")"
+  timed "restore $name" run dotnet restore "$1" --locked-mode
+  timed "build $name" run dotnet build "$1" --no-restore -c Release -warnaserror
 }
 
 # The libargon2 the app and the CLI carry on Windows and macOS, built before them so every build that runs or tests them
 # derives with the shipped file. The compile check runs nothing, so it builds without it.
 argon2=true
 build_argon2() {
-  if [ "$argon2" = true ]; then run bash scripts/build-argon2.sh; fi
+  if [ "$argon2" = true ]; then timed libargon2 run bash scripts/build-argon2.sh; fi
 }
 
 # Test runner lines a failed run prints, repeated as annotations so the run's summary names them.
@@ -153,20 +192,25 @@ annotate_failures() {
 }
 
 run_tests() {
-  local held code=0
+  local label="$1" held code=0 start=$SECONDS
+  shift
   printf '+ '; printf '%q ' "$@"; printf '\n'
   [ "$list" = false ] || return 0
-  if [ "${GITHUB_ACTIONS:-}" != true ]; then "$@"; return; fi
-  held="$(mktemp)"
-  "$@" 2>&1 | tee "$held" || code=$?
-  if [ "$code" != 0 ]; then annotate_failures "$held"; fi
-  rm -f "$held"
+  if [ "${GITHUB_ACTIONS:-}" != true ]; then
+    "$@" || code=$?
+  else
+    held="$(mktemp)"
+    "$@" 2>&1 | tee "$held" || code=$?
+    if [ "$code" != 0 ]; then annotate_failures "$held"; fi
+    rm -f "$held"
+  fi
+  record_timing "$start" "$code" "$label"
   return "$code"
 }
 
 # The shared libsodium Keypaste.Browser's tests load, built only where they run.
 build_libsodium() {
-  run bash scripts/build-libsodium.sh
+  timed libsodium run bash scripts/build-libsodium.sh
 }
 
 # Each test project builds the programs its tests start through its own references, but Processes.Tests, which
@@ -190,13 +234,15 @@ prepare_projects() {
   for dir in ${programs[@]+"${programs[@]}"} "${projects[@]}"; do prepare "$(project_file "$dir")"; done
 }
 test_projects() {
-  local i=0 options
+  local i=0 options name
   while [ "$i" -lt "${#projects[@]}" ]; do
-    options=()
+    name="$(basename "${projects[$i]%.csproj}")"
+    trx_options "$name"
+    options=("${trx[@]}")
     if [ "${projects[$i]}" = tests/Keypaste.App.Tests ]; then options+=(--long-running 120); fi
     # shellcheck disable=SC2206 # class names hold no spaces or glob characters
     if [ -n "${project_classes[$i]}" ]; then options+=(--filter-class ${project_classes[$i]}); fi
-    run_tests dotnet test "$(project_file "${projects[$i]}")" --no-build -c Release ${options[@]+-- "${options[@]}"}
+    run_tests "test $name" dotnet test "$(project_file "${projects[$i]}")" --no-build -c Release -- "${options[@]}"
     i=$((i + 1))
   done
 }
@@ -218,12 +264,14 @@ test_cultures() {
   local culture
   [ "$(uname -s)" = Linux ] || return 0
   for culture in tr-TR de-DE ar-SA; do
+    trx_options "core-$culture"
     DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=0 KEYPASTE_TEST_CULTURE="$culture" \
-      run_tests dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release -- --filter-not-namespace Keypaste.Core.Tests.KeePassXC
+      run_tests "test Core.Tests $culture" dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release -- --filter-not-namespace Keypaste.Core.Tests.KeePassXC "${trx[@]}"
   done
 }
 test_backend() {
-  run_tests dotnet test keypaste.slnx --no-build -c Release
+  trx_options solution
+  run_tests 'test keypaste.slnx' dotnet test keypaste.slnx --no-build -c Release -- "${trx[@]}"
   test_cultures
 }
 # One process drives one headless UI thread, so App.Tests runs as three processes split by measured time: the screen
@@ -233,33 +281,43 @@ app_test_shards=(
   "--filter-namespace Keypaste.App.Tests.Rendering --filter-not-class Keypaste.App.Tests.Rendering.ScreenRenderer"
   "--filter-not-namespace Keypaste.App.Tests.Rendering"
 )
+app_test_shard_names=(ScreenRenderer 'other rendering' 'everything else')
 test_desktop() {
-  local shard i code=0 pids=()
-  run_tests dotnet test tests/Keypaste.App.Windows.Tests/Keypaste.App.Windows.Tests.csproj --no-build -c Release
+  local shard i code=0 pids=() report
+  trx_options app-windows
+  run_tests 'test App.Windows.Tests' dotnet test tests/Keypaste.App.Windows.Tests/Keypaste.App.Windows.Tests.csproj --no-build -c Release -- "${trx[@]}"
   mkdir -p artifacts/test-logs
   for i in "${!app_test_shards[@]}"; do
     read -r -a shard <<<"${app_test_shards[$i]}"
     # Run directly: under dotnet test the test program starts no hang-dump controller, so --hangdump never fires.
-    run_tests dotnet artifacts/bin/Keypaste.App.Tests/release/Keypaste.App.Tests.dll \
+    run_tests "test App.Tests shard $i (${app_test_shard_names[$i]})" dotnet artifacts/bin/Keypaste.App.Tests/release/Keypaste.App.Tests.dll \
       "${shard[@]}" --hangdump --hangdump-timeout 20m --hangdump-type mini --results-directory "$PWD/artifacts/test-logs/app-$i" \
+      --report-xunit-trx --report-xunit-trx-filename "app-$i.trx" \
       >"artifacts/test-logs/app-$i.log" 2>&1 &
     pids+=("$!")
   done
   for i in "${!pids[@]}"; do
     wait "${pids[$i]}" || code=$?
     cat "artifacts/test-logs/app-$i.log"
+    # The shard's results directory holds its hang dumps, kept with the logs; its report joins the others.
+    report="artifacts/test-logs/app-$i/app-$i.trx"
+    if [ -f "$report" ]; then
+      mkdir -p "artifacts/test-results/$current_profile/app-shard-$i" && mv "$report" "artifacts/test-results/$current_profile/app-shard-$i/" || true
+    fi
   done
   [ "$code" = 0 ] || return "$code"
-  run_tests dotnet test tests/Keypaste.Consistency.Tests/Keypaste.Consistency.Tests.csproj --no-build -c Release
+  trx_options consistency
+  run_tests 'test Consistency.Tests' dotnet test tests/Keypaste.Consistency.Tests/Keypaste.Consistency.Tests.csproj --no-build -c Release -- "${trx[@]}"
 }
 check_desktop_gates() {
-  run_tests dotnet test tests/Keypaste.Processes.Tests/Keypaste.Processes.Tests.csproj --no-build -c Release
+  trx_options processes
+  run_tests 'test Processes.Tests' dotnet test tests/Keypaste.Processes.Tests/Keypaste.Processes.Tests.csproj --no-build -c Release -- "${trx[@]}"
   # A machine with no ICU is a Linux machine; .NET on Windows and macOS uses the system's own.
   if [ "$(uname -s)" = Linux ]; then integration_script scripts/verify-no-icu.sh --unlock-and-save; fi
   # The macOS install and upgrade legs run under the stock bash 3.2.
   if [ "$(uname -s)" = Darwin ]; then
-    run /bin/bash scripts/exercise-desktop-install.sh --selftest
-    run /bin/bash scripts/exercise-desktop-upgrade.sh --selftest
+    timed 'selftest exercise-desktop-install (bash 3.2)' run /bin/bash scripts/exercise-desktop-install.sh --selftest
+    timed 'selftest exercise-desktop-upgrade (bash 3.2)' run /bin/bash scripts/exercise-desktop-upgrade.sh --selftest
   fi
 }
 
@@ -296,10 +354,11 @@ check_scripts() {
   work="$(mktemp -d)"
   for i in "${!selftests[@]}"; do
     (
-      code=0
+      code=0 start=$SECONDS
       # shellcheck disable=SC2086
       bash ${selftests[$i]} > "$work/$i.log" 2>&1 || code=$?
       echo "$code" > "$work/$i.code"
+      record_timing "$start" "$code" "selftest $(basename "${selftests[$i]%% *}" .sh)"
     ) &
   done
   wait
@@ -338,8 +397,8 @@ scripts_image=keypaste-verify-scripts
 
 profile_scripts() {
   if ! scripts_in_container; then check_scripts; return; fi
-  run docker build -q -t "$scripts_image" scripts/container
-  run env MSYS_NO_PATHCONV=1 docker run --rm --user 1000:1000 -e HOME=/tmp -e VERIFY_SCRIPTS_NATIVE=1 \
+  timed 'scripts image' run docker build -q -t "$scripts_image" scripts/container
+  timed 'scripts in container' run env MSYS_NO_PATHCONV=1 docker run --rm --user 1000:1000 -e HOME=/tmp -e VERIFY_SCRIPTS_NATIVE=1 \
     -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
     -v "$(host_root):/repo:ro" -w /repo "$scripts_image" bash scripts/verify.sh scripts
   if [ "$list" = true ]; then check_scripts; fi
@@ -348,39 +407,43 @@ profile_scripts() {
 profile_workflows() {
   local root
   root="$(host_root)"
-  run env MSYS_NO_PATHCONV=1 docker run --rm -v "$root:/repo:ro" -w /repo \
+  timed actionlint run env MSYS_NO_PATHCONV=1 docker run --rm -v "$root:/repo:ro" -w /repo \
     rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
-  run env MSYS_NO_PATHCONV=1 docker run --rm -v "$root:/repo:ro" -w /repo --entrypoint shellcheck \
+  timed shellcheck run env MSYS_NO_PATHCONV=1 docker run --rm -v "$root:/repo:ro" -w /repo --entrypoint shellcheck \
     rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 \
     scripts/verify.sh scripts/verify-clipboard-markers.sh scripts/verify-extension-load.sh scripts/verify-browser-fill.sh \
     scripts/verify-desktop-candidate.sh scripts/require-notarized-macos.sh scripts/exercise-desktop-install.sh scripts/exercise-desktop-upgrade.sh scripts/exercise-desktop-acts.sh \
     scripts/build-windows-installer.sh scripts/build-macos-app.sh scripts/sign-macos.sh scripts/macos-signing.sh scripts/verify-macos-signature.sh scripts/build-macos-dmg.sh scripts/verify-macos-cli-link.sh scripts/install-keepassxc.sh scripts/fetch-pinned-asset.sh scripts/apt-install.sh scripts/build-argon2.sh scripts/build-libsodium.sh \
     scripts/build-upgrade-candidates.sh scripts/break-msi-cabinet.sh scripts/install-real-tools.sh scripts/verify-real-tools.sh scripts/build-claude-desktop-extension.sh \
-    scripts/lib/*.sh packaging/macos/keypaste-launch.command
+    scripts/slowest-tests.sh scripts/lib/*.sh packaging/macos/keypaste-launch.command
 }
 
 # A gate writes to a file, so a process it leaves running on Windows cannot hold the step open past its timeout.
 integration_script() {
-  local log code=0
-  log="artifacts/gates/$(basename "$1" .sh).log"
+  local log code=0 name start=$SECONDS
+  name="$(basename "$1" .sh)"
+  log="artifacts/gates/$name.log"
   mkdir -p artifacts/gates
   run "$timeout_command" --verbose --kill-after=10s 8m bash "$@" >"$log" 2>&1 || code=$?
   cat "$log"
+  record_timing "$start" "$code" "$name"
   return "$code"
 }
 
 # dotnet format runs no build and reads only the projects it is given; Core is in both solutions.
 profile_format() {
-  local target
+  local target name
   for target in keypaste.slnx keypaste.app.slnx tests/Keypaste.Consistency.Tests/Keypaste.Consistency.Tests.csproj; do
-    run dotnet restore "$target" --locked-mode
-    run dotnet format "$target" --no-restore --verify-no-changes --exclude third_party/
+    name="$(basename "${target%.*}")"
+    timed "restore $name" run dotnet restore "$target" --locked-mode
+    timed "format $name" run dotnet format "$target" --no-restore --verify-no-changes --exclude third_party/
   done
 }
 
 # The build servers would otherwise stay resident after a development machine's check, even a failed one.
+stop_build_servers=false
 stop_build_servers_on_exit() {
-  if [ "$list" = false ]; then trap 'dotnet build-server shutdown >/dev/null 2>&1 || true' EXIT; fi
+  stop_build_servers=true
 }
 profile_compile() {
   stop_build_servers_on_exit
@@ -447,15 +510,16 @@ profile_integration() {
 profile_compat() {
   if [ "$phase" != test-only ]; then prepare_backend; fi
   export KP_COMPAT_PASSWORD=keypaste-local-compat-fixture
-  run bash scripts/make-compat-fixture.sh artifacts/compat/local.kdbx
-  run bash scripts/verify-keepassxc-compat.sh artifacts/compat/local.kdbx
-  run bash scripts/verify-keepassxc-writeback.sh artifacts/compat/local-writeback.kdbx
+  timed make-compat-fixture run bash scripts/make-compat-fixture.sh artifacts/compat/local.kdbx
+  timed verify-keepassxc-compat run bash scripts/verify-keepassxc-compat.sh artifacts/compat/local.kdbx
+  timed verify-keepassxc-writeback run bash scripts/verify-keepassxc-writeback.sh artifacts/compat/local-writeback.kdbx
   if [ "$phase" != test-only ]; then
-    KEYPASTE_KEEPASSXC=required run_tests dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release -- --filter-namespace Keypaste.Core.Tests.KeePassXC
+    trx_options core-keepassxc
+    KEYPASTE_KEEPASSXC=required run_tests 'test Core.Tests KeePassXC' dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release -- --filter-namespace Keypaste.Core.Tests.KeePassXC "${trx[@]}"
   fi
   prepare tests/Keypaste.AppDriver/Keypaste.AppDriver.csproj
-  run bash scripts/verify-keepassxc-keyfile.sh artifacts/compat/local-keyfile.kdbx
-  run bash scripts/verify-keepassxc-xml-attach.sh artifacts/compat/local-xml-attach
+  timed verify-keepassxc-keyfile run bash scripts/verify-keepassxc-keyfile.sh artifacts/compat/local-keyfile.kdbx
+  timed verify-keepassxc-xml-attach run bash scripts/verify-keepassxc-xml-attach.sh artifacts/compat/local-xml-attach
 }
 
 profile_tools() {
@@ -534,15 +598,17 @@ execute_profile() {
   esac
   if [ -n "$built" ] && [ -e "$log_dir/$built.status" ] && [ ! -e "$log_dir/$built.prepared" ]; then
     echo blocked > "$log_dir/$p.status"
+    record_timing "$SECONDS" 'not run' "profile $p"
     echo "verify: not run $p: $built did not build"
     return
   fi
   echo "verify: start $p"
   set +e
-  ( set -e; "profile_${p//-/_}" ) > "$log_dir/$p.log" 2>&1
+  ( set -e; begin_profile "$p"; "profile_${p//-/_}" ) > "$log_dir/$p.log" 2>&1
   code=$?
   set -e
   echo "$code" > "$log_dir/$p.status"
+  record_timing "$start" "$code" "profile $p"
   if [ "$code" = 0 ]; then
     echo "verify: ok    $p $((SECONDS - start))s"
   else
@@ -561,7 +627,7 @@ run_selection() {
   local p status failed=() blocked=() first_code=0 start=$SECONDS
   plan_profiles
   if [ "$list" = true ]; then
-    for p in "${planned[@]}"; do "profile_${p//-/_}"; done
+    for p in "${planned[@]}"; do begin_profile "$p"; "profile_${p//-/_}"; done
     return
   fi
   for p in "${planned[@]}"; do require_for "$p"; done
@@ -596,11 +662,49 @@ run_selection() {
   exit "$first_code"
 }
 
+# The steps in order of start, longest first so a profile precedes its own steps, then the whole run.
+timings_table() {
+  printf '### %s\n\n| Step | Seconds | Result |\n|---|--:|---|\n' "$invocation"
+  sort -t "$(printf '\t')" -k1,1n -k2,2nr "$timings_file" | awk -F '\t' '{ printf "| %s | %s | %s |\n", $4, $2, $3 }'
+  record_timing 0 "$1" total
+  tail -n 1 "$timings_file" | awk -F '\t' '{ printf "| **%s** | %s | %s |\n", $4, $2, $3 }'
+}
+# The job summary also lists the slowest tests of the profiles run; a local run names the command that does.
+report_timings() {
+  local table p dirs=()
+  [ -n "$timings_file" ] || return 0
+  table="$(timings_table "$1")"
+  rm -f "$timings_file"
+  printf '\n%s\n' "$table"
+  for p in ${planned[@]+"${planned[@]}"} ${profile:+"$profile"}; do
+    if [ -d "artifacts/test-results/$p" ]; then dirs+=("artifacts/test-results/$p"); fi
+  done
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    {
+      printf '%s\n\n' "$table"
+      if [ "${#dirs[@]}" -gt 0 ]; then bash scripts/slowest-tests.sh "${dirs[@]}" || true; fi
+    } >> "$GITHUB_STEP_SUMMARY"
+  elif [ "${#dirs[@]}" -gt 0 ]; then
+    printf 'Slowest tests: bash scripts/slowest-tests.sh %s\n' "${dirs[*]}"
+  fi
+}
+finish() {
+  local code=$?
+  if [ "$stop_build_servers" = true ]; then dotnet build-server shutdown >/dev/null 2>&1 || true; fi
+  report_timings "$code" || true
+  exit "$code"
+}
+if [ "$list" = false ]; then
+  timings_file="$(mktemp 2>/dev/null)" || timings_file=''
+  trap finish EXIT
+fi
+
 if [ -z "$profile" ]; then
   run_selection
   exit 0
 fi
 case "$profile" in test|compile) use_pinned_sdk ;; esac
 if [ "$list" = false ]; then require_for "$profile"; fi
+begin_profile "$profile"
 "profile_${profile//-/_}"
 if [ "$list" = false ]; then printf 'Verification passed: %s (%s)\n' "$profile" "$phase"; fi
