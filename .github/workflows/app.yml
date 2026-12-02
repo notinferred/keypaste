@@ -5,6 +5,8 @@ name: app
 on:
   push:
     branches: [main]
+    # The plan job decides which jobs a run needs. These paths stay until ci.yml takes app's jobs, because
+    # install-desktop-main.yml installs the package of every successful run on main, and a run for documents makes none.
     paths:
       - 'src/Keypaste.App/**'
       - 'tests/Keypaste.App.Tests/**'
@@ -112,7 +114,32 @@ jobs:
   # toward a release.
   # .github/actions/setup keeps the caches every job on a runner OS shares with ci.yml's. package keeps only its pinned
   # downloads, which fetch-pinned-asset.sh checks on every use, so it restores NuGet fresh and builds its native libraries.
+  # plan decides which areas the change can affect, as ci.yml's plan job does, and each job runs only for its own. On
+  # main the push paths above already chose to run, so the plan is everything and the run packages.
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      desktop: ${{ steps.plan.outputs.desktop }}
+      extension: ${{ steps.plan.outputs.extension }}
+      packaging: ${{ steps.plan.outputs.packaging }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          # The commit main held is in history.
+          fetch-depth: 0
+
+      - name: Plan the areas the change can affect
+        id: plan
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: bash scripts/verify.sh plan --before "$BEFORE" --push-paths-filtered
+
   targets:
+    needs: plan
+    if: ${{ needs.plan.outputs.desktop == 'true' || needs.plan.outputs.packaging == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     outputs:
@@ -149,6 +176,8 @@ jobs:
   # and the session's lifecycle.
   desktop:
     name: desktop tests and gates (${{ matrix.os }})
+    needs: plan
+    if: ${{ needs.plan.outputs.desktop == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -198,6 +227,8 @@ jobs:
   # the log, since nothing in this workflow uploads before the installer is signed.
   clipboard-markers:
     name: clipboard markers (ubuntu-24.04)
+    needs: plan
+    if: ${{ needs.plan.outputs.desktop == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -232,6 +263,8 @@ jobs:
   # a held vault. The zips' bytes depend on Node's zlib, so Node is pinned exactly.
   extension:
     name: extension (ubuntu-24.04)
+    needs: plan
+    if: ${{ needs.plan.outputs.extension == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -299,7 +332,8 @@ jobs:
   # The gates' scripts run under macOS's stock bash 3.2.
   macos:
     name: desktop tests, gates and clipboard markers (macos-15)
-    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+    needs: plan
+    if: ${{ needs.plan.outputs.desktop == 'true' && !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
     runs-on: macos-15
     timeout-minutes: 50
     steps:
@@ -356,7 +390,8 @@ jobs:
 
   package:
     name: publish + selftest (${{ matrix.os }})
-    needs: targets
+    needs: [plan, targets]
+    if: ${{ needs.plan.outputs.desktop == 'true' || needs.plan.outputs.packaging == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -770,7 +805,7 @@ jobs:
   ok:
     name: app ok
     if: always()
-    needs: [targets, desktop, clipboard-markers, extension, macos, package]
+    needs: [plan, targets, desktop, clipboard-markers, extension, macos, package]
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:

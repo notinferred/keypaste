@@ -2,7 +2,7 @@ name: ci
 
 on:
   # A branch push runs the fast tier, Linux only; main's push adds Windows; every other run adds macOS. The workflow runs on
-  # every push so that ci ok reports on every commit, as main's ruleset requires; the changes job filters within it.
+  # every push so that ci ok reports on every commit, as main's ruleset requires; the plan job filters within it.
   push:
     branches: ['**']
   pull_request:
@@ -42,36 +42,29 @@ jobs:
   # .github/actions/setup keeps the caches every job on a runner OS shares with app.yml's: the NuGet packages, the pinned
   # downloads and the built native libraries; release.yml caches none.
   # checks runs first, and the jobs that build and test start only once it passes; format runs beside them.
-  # A push that changes only documents no job reads, or only the extension, which app.yml tests, runs checks alone. Every
-  # other event runs every job, because a release counts only a ci run that skipped none.
-  changes:
-    name: what changed
+  # plan decides which areas the change can affect (scripts/plan-areas.txt), and each job runs only for its own. A
+  # branch push compares with its merge-base with main and main's push with the commit main held; every other event
+  # plans everything, because a release counts only a ci run that skipped none.
+  plan:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     outputs:
-      code: ${{ steps.classify.outputs.code }}
+      docs_only: ${{ steps.plan.outputs.docs_only }}
+      backend: ${{ steps.plan.outputs.backend }}
+      desktop: ${{ steps.plan.outputs.desktop }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          # The merge-base with main and the commit main held are both in history.
           fetch-depth: 0
 
-      # Keep pages verify-demo.sh checks out of this list.
-      - name: Decide whether the push changed what the build reads
-        id: classify
+      - name: Plan the areas the change can affect
+        id: plan
         shell: bash
         env:
           BEFORE: ${{ github.event.before }}
-          UNREAD: '^(docs/(README|ARCHITECTURE|FEATURES|start|mcp-setup|mcp|replace-dotenv|run-in-ci|share-links|browser-fill|import|references|files|policy|approvals|audit-log|desktop|desktop-checklist|safe-agents)\.md|docs/(cli|help|developers)/[a-zA-Z-]+\.md|docs/(screenshots|demo|help/images)/.*|(README|CHANGELOG|THREATS|SECURITY|THIRD_PARTY_NOTICES|CONTRIBUTING)\.md|LICENSE|\.claude/.*|extension|extension/.*)$'
-        run: |
-          set -euo pipefail
-          code=true
-          # A new branch's push names no commit before it, and a rewritten one may name a commit this clone lacks.
-          if [ "$GITHUB_EVENT_NAME" = push ] && [ -n "${BEFORE//0/}" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            changed="$(git diff --name-only "$BEFORE" "$GITHUB_SHA")"
-            if [ -n "$changed" ] && ! grep -qvE "$UNREAD" <<< "$changed"; then code=false; fi
-          fi
-          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+        run: bash scripts/verify.sh plan --before "$BEFORE"
 
   checks:
     name: scripts + workflows
@@ -107,10 +100,31 @@ jobs:
           version="$(sed -n 's:.*<VersionPrefix>\(.*\)</VersionPrefix>.*:\1:p' Directory.Build.props)"
           bash scripts/build-claude-desktop-extension.sh "$version" "$RUNNER_TEMP/claude-desktop"
 
+  # WorkflowRulesTests checks how the workflows run the scripts, such as each one's executable bit, which no compiler
+  # reads. The backend jobs run it with the rest of Core's tests; a change of more than documents that plans no backend
+  # runs it here alone, so a script's edit never goes unchecked and never builds the whole backend.
+  rules:
+    name: workflow rules
+    needs: plan
+    if: ${{ !inputs.only_tools && needs.plan.outputs.docs_only == 'false' && needs.plan.outputs.backend == 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - uses: ./.github/actions/setup
+
+      - name: Check the workflows' and scripts' rules
+        shell: bash
+        run: bash scripts/verify.sh test Keypaste.Core.Tests.WorkflowRulesTests
+
   # dotnet format reports what the build cannot, import order and this. qualification, once for every project.
   format:
-    needs: changes
-    if: ${{ !inputs.only_tools && needs.changes.outputs.code == 'true' }}
+    needs: plan
+    if: ${{ !inputs.only_tools && (needs.plan.outputs.backend == 'true' || needs.plan.outputs.desktop == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -131,8 +145,8 @@ jobs:
   # the demo pages against what the binaries print, then what KeePassXC reads of what the built CLI and app write.
   test:
     name: test (${{ matrix.os }})
-    needs: [changes, checks]
-    if: ${{ !inputs.only_tools && needs.changes.outputs.code == 'true' }}
+    needs: [plan, checks]
+    if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -197,8 +211,8 @@ jobs:
   # Hosted macOS runners are scarce and a job left queued is cancelled, so each workflow keeps its macOS work in one job.
   macos:
     name: backend, integration and compat (macos-15)
-    needs: [changes, checks]
-    if: ${{ !inputs.only_tools && github.event_name != 'push' }}
+    needs: [plan, checks]
+    if: ${{ !inputs.only_tools && github.event_name != 'push' && needs.plan.outputs.backend == 'true' }}
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -249,8 +263,8 @@ jobs:
 
   aot:
     name: aot publish (linux-x64)
-    needs: [changes, checks]
-    if: ${{ !inputs.only_tools && needs.changes.outputs.code == 'true' && !(github.event_name == 'push' && github.ref != 'refs/heads/main') }}
+    needs: [plan, checks]
+    if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'true' && !(github.event_name == 'push' && github.ref != 'refs/heads/main') }}
     # NativeAOT inherits the build machine's glibc floor, which must match release.yml.
     runs-on: ubuntu-22.04
     timeout-minutes: 19
@@ -401,7 +415,7 @@ jobs:
   ok:
     name: ci ok
     if: always()
-    needs: [changes, checks, format, test, macos, aot, tools]
+    needs: [plan, checks, rules, format, test, macos, aot, tools]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:

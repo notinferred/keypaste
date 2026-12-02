@@ -8,6 +8,7 @@ usage() {
 Usage: bash scripts/verify.sh [--from <profile>] [--list]
        bash scripts/verify.sh <profile> [--list] [--prepare-only|--test-only]
        bash scripts/verify.sh test <class or project>... [--list]
+       bash scripts/verify.sh plan [--base <rev>] [--before <commit>] [--paths <file>]
 
 With no profile, runs every profile but compat and tools: workflows and scripts beside the dotnet
 profiles, which run in sequence. A failed run names every failed profile, prints their held
@@ -40,6 +41,9 @@ tools          Prepare the backend, and connect keypaste to the real AI tools in
                registration back with the tool's own command where it has one, else at the file level, and remove
                it again. It writes those tools' own configuration, so it runs only on a GitHub runner, after
                scripts/install-real-tools.sh. Never run without being named.
+plan           Print which areas the change can affect, one key=true|false line each, as scripts/plan.sh decides from
+               scripts/plan-areas.txt: by default against the merge-base with origin/main. CI's jobs run by it. Never
+               run without being named.
 
 --list prints the selection and commands without executing them. Backend, desktop, desktop-gates
 and integration accept --prepare-only and --test-only for CI or a build already prepared by this
@@ -81,6 +85,12 @@ while [ "$#" -gt 0 ]; do
     --prepare-only|--test-only)
       [ "$phase" = all ] || bad_usage 'choose only one phase'
       phase="${1#--}"
+      ;;
+    # plan's options are its own, so they are not read here.
+    plan)
+      [ -z "$profile" ] || bad_usage 'choose one profile'
+      shift
+      exec bash scripts/plan.sh "$@"
       ;;
     format|backend|desktop|desktop-gates|scripts|workflows|integration|compat|tools|compile|test)
       [ -z "$profile" ] || bad_usage 'choose one profile'
@@ -341,6 +351,7 @@ selftests=(
   'scripts/exercise-desktop-acts.sh --selftest'
   'scripts/third-party-notices.sh --selftest'
   'scripts/publish-update-feed.sh --selftest'
+  'scripts/plan.sh --selftest'
 )
 
 check_scripts() {
@@ -415,7 +426,7 @@ profile_workflows() {
     scripts/verify-desktop-candidate.sh scripts/require-notarized-macos.sh scripts/exercise-desktop-install.sh scripts/exercise-desktop-upgrade.sh scripts/exercise-desktop-acts.sh \
     scripts/build-windows-installer.sh scripts/build-macos-app.sh scripts/sign-macos.sh scripts/macos-signing.sh scripts/verify-macos-signature.sh scripts/build-macos-dmg.sh scripts/verify-macos-cli-link.sh scripts/install-keepassxc.sh scripts/fetch-pinned-asset.sh scripts/apt-install.sh scripts/build-argon2.sh scripts/build-libsodium.sh \
     scripts/build-upgrade-candidates.sh scripts/break-msi-cabinet.sh scripts/install-real-tools.sh scripts/verify-real-tools.sh scripts/build-claude-desktop-extension.sh \
-    scripts/slowest-tests.sh scripts/lib/*.sh packaging/macos/keypaste-launch.command
+    scripts/slowest-tests.sh scripts/plan.sh scripts/lib/*.sh packaging/macos/keypaste-launch.command
 }
 
 # A gate writes to a file, so a process it leaves running on Windows cannot hold the step open past its timeout.

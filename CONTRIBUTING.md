@@ -39,11 +39,12 @@ Work in short bursts that leave nothing running. Long suites run in CI.
 | `bash scripts/verify.sh compile` | Before each push | Restores and builds both solutions and the consistency project with warnings as errors, and checks formatting |
 | `bash scripts/verify.sh test <class or tests/project>...` | For the classes a change touches | Builds their projects and the programs their tests start, runs them, and stops the build servers |
 | `bash scripts/verify.sh compat` | With `keepassxc-cli` on `PATH`, or `KPXC_CLI` pointing at it | The shipped `keypaste` builds the fixture, then keypaste and KeePassXC each change a vault the other must read back |
+| `bash scripts/verify.sh plan` | To see which CI jobs a branch's change runs | Prints the areas the change affects against the merge-base with `origin/main` ([the plan](#the-plan)) |
 | `bash scripts/verify.sh <profile>` | The runners' command; each CI job calls one profile by name | Runs that profile |
 
 On Windows, `./scripts/verify.ps1` takes the same arguments and selects Git Bash. The one gate a change touches may run locally too.
 
-With no argument, `verify.sh` runs every profile but `compat`, `tools` and `compile`. The workflows call `format`, `backend`, `integration`, `desktop`, `desktop-gates`, `scripts`, `workflows` and `tools`. `desktop` includes the consistency tests, `desktop-gates` drives the app, the CLI and an agent as processes, and `format` runs `dotnet format` once over every project. `bash scripts/verify.sh --help` owns the profile list and its prerequisites. Other operating systems, NativeAOT, packaging and public installation have their own gates.
+With no argument, `verify.sh` runs every profile but `compat`, `tools`, `compile` and `plan`. The workflows call `plan`, `format`, `backend`, `integration`, `desktop`, `desktop-gates`, `scripts`, `workflows` and `tools`. `desktop` includes the consistency tests, `desktop-gates` drives the app, the CLI and an agent as processes, and `format` runs `dotnet format` once over every project. `bash scripts/verify.sh --help` owns the profile list and its prerequisites. Other operating systems, NativeAOT, packaging and public installation have their own gates.
 
 ### Lock files
 
@@ -80,8 +81,8 @@ Iterate a runner-only probe on a branch with `gh workflow run <workflow> --ref <
 
 The workflow files own the exact triggers.
 
-- **A branch push** runs ci's fast tier alone: scripts, workflows, format, and backend tests and integration on Linux. Windows, macOS, compatibility, desktop and packaging evidence for a branch takes `dev.sh --full`.
-- **`main`'s push** runs every job on Linux and Windows, and every other run adds macOS, with these exceptions. ci's `changes` filter applies to it as to a branch's push, and `app.yml` runs only when the push touches one of its paths. ci's `tools` jobs run only on the weekly schedule and on a dispatch with `-f tools=true` or `-f only_tools=true`; the last runs nothing else and never counts toward a release.
+- **A branch push** runs ci's fast tier alone: scripts and workflows, then, as [the plan](#the-plan) decides, format and backend tests and integration on Linux. Windows, macOS, compatibility, desktop and packaging evidence for a branch takes `dev.sh --full`.
+- **`main`'s push** runs every job on Linux and Windows, and every other run adds macOS, with these exceptions. [The plan](#the-plan) runs none of ci's or app's build and test jobs for a push of documents alone, and `app.yml` runs only when the push touches one of its paths. ci's `tools` jobs run only on the weekly schedule and on a dispatch with `-f tools=true` or `-f only_tools=true`; the last runs nothing else and never counts toward a release.
 - **Caches.** `.github/actions/setup` installs the SDK and keeps the caches, named by what they hold and never by job, so ci's and app's jobs on one runner OS share them. A cache entry is written once and never updated, so only a job that fills an entry completely saves it, and the others only restore it.
   - **NuGet:** one entry per OS over every lock file's hash, with no fallback key. It is saved by the jobs whose restores take nearly every package: ci's format, Windows test and macOS jobs and app's desktop and macOS jobs. The others restore it and download anything it lacks.
   - **Native libraries:** `artifacts/native/<rid>`, keyed by the OS, the runner image, the RID and the hash of `scripts/build-libsodium.sh`, `scripts/build-argon2.sh` (which hold the pinned versions) and `scripts/lib/native-stamp.sh`. It is saved only by jobs that build every library their runner carries and run no third-party code that could change them first: ci's test, macOS and aot jobs and app's desktop and macOS jobs. app's extension job, which runs npm packages and downloaded browsers, only restores it. A build is skipped only while its stamp names the pinned source, the build script and each built file's SHA-256. Otherwise the scripts build from verified source, as they do locally.
@@ -95,9 +96,15 @@ The workflow files own the exact triggers.
 - **Fork pull requests** wait for approval before their workflows run.
 - **Desktop exercises** drive the app's controls by automation ID, a control's `x:Name` or a generated row's AutomationId, through `scripts/lib/desktop-drive.sh`.
 
-### The changes filter
+### The plan
 
-On a push that changes only the documents ci's `changes` job lists, or the extension, every job but `checks` is skipped. `scripts/verify-demo.sh` checks the transcripts in `docs/demo.md` and `docs/keepass-and-agents.md` against the built binaries, so those pages stay out of the list. Never add `docs/**` to it. A new documentation path runs the backend jobs unless it is listed there.
+`bash scripts/verify.sh plan` decides which areas a change can affect, and each job in ci and app runs only for its own; ci's `checks` runs on every push. [plan-areas.txt](scripts/plan-areas.txt) maps paths to areas: the first line that matches a path decides it, and a path no line names plans everything. What a run compares with:
+
+- **A branch push:** the merge-base with `origin/main`, so a push whose run a later push cancelled is still covered by the run that replaced it.
+- **`main`'s push:** the commit `main` held before it, since runs on `main` are never cancelled. Documents alone plan nothing; any other change plans everything, so `main` still runs every job after a merge. app's push paths already choose its runs on `main`, so its plan there is everything (`--push-paths-filtered`) and every run packages what `install-desktop-main.yml` installs.
+- **A tag, a pull request, the schedule and a dispatch:** everything, because a release counts only a run that skipped none.
+
+An area covers what its jobs build and read: the backend plans every file its solution and gates build and every repository file its tests read, all of `src/` among them; the desktop and the extension plan what their solutions and gate scripts build. `WorkflowRulesTests` checks how the workflows run the scripts, such as each one's executable bit; the backend jobs run it with Core's tests, and ci's `rules` job runs it alone for any change beyond documents that plans no backend. A `docs` line is for a file nothing reads but `checks`. `scripts/verify-demo.sh` checks the transcripts in `docs/demo.md` and `docs/keepass-and-agents.md` against the built binaries, so those pages plan the backend, which the plan's selftest holds. Never add `docs/*` to the table: a new documentation page plans everything until it is listed. `WorkflowRulesTests` holds each area's built and read files to lines that name it.
 
 ### Spending
 

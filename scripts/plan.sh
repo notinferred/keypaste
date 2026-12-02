@@ -1,0 +1,312 @@
+#!/usr/bin/env bash
+# Decides which areas a change can affect, so CI runs only the jobs whose verdict it can change.
+#
+# Usage:
+#   plan.sh [--base <rev>] [--before <commit>] [--paths <file>] [--push-paths-filtered]
+#   plan.sh --selftest
+#
+# Prints one key=true|false line per area to stdout and appends them to $GITHUB_OUTPUT when it is set; the reasons go to
+# stderr. scripts/plan-areas.txt maps paths to areas, and a path it does not map plans everything. docs_only is true when
+# the change touches no area but documents.
+#
+# What a run compares with follows GITHUB_EVENT_NAME and GITHUB_REF, and a run outside Actions counts as a branch push:
+#   - a branch push: the merge-base with origin/main, so a push whose run a later push cancelled is still covered;
+#   - main's push: --before, the commit main held before it. main's runs are never cancelled, so each one covers its own
+#     push. A change of documents alone plans nothing there, and any other change plans everything, so main still runs
+#     every job after a merge. --push-paths-filtered says the workflow's own push paths already chose to run this push,
+#     so main's push plans everything: app.yml's run on main must package, since install-desktop-main.yml installs it;
+#   - a tag, a pull request, the schedule and a dispatch: everything, since a release counts only a run that skipped none.
+# --base names the commit to compare with instead; --paths reads the changed paths from a file instead of git.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SELF="$HERE/$(basename "${BASH_SOURCE[0]}")"
+TABLE="$HERE/plan-areas.txt"
+readonly HERE SELF TABLE
+readonly OUTPUTS='docs_only backend desktop extension packaging workflows scripts tools full'
+readonly TABLE_AREAS='docs backend desktop extension packaging workflows scripts tools full'
+
+die() { echo "plan: $*" >&2; exit 1; }
+bad_usage() { echo "plan: $1" >&2; sed -n '4,5p' "$SELF" | sed 's/^# //' >&2; exit 2; }
+
+patterns=()
+pattern_areas=()
+load_table() {
+  local pattern areas extra area
+  [ -f "$TABLE" ] || die "no table at $TABLE"
+  while read -r pattern areas extra || [ -n "$pattern" ]; do
+    case "$pattern" in ''|'#'*) continue ;; esac
+    if [ -z "$areas" ] || [ -n "$extra" ]; then die "$TABLE: '$pattern' needs one list of areas"; fi
+    case "$pattern" in *[!A-Za-z0-9._/*-]*) die "$TABLE: '$pattern' holds a character other than letters, digits, . _ - / and *" ;; esac
+    for area in ${areas//,/ }; do
+      case " $TABLE_AREAS " in *" $area "*) ;; *) die "$TABLE: '$pattern' names an unknown area '$area'" ;; esac
+    done
+    patterns+=("$pattern")
+    pattern_areas+=("${areas//,/ }")
+  done < "$TABLE"
+  [ "${#patterns[@]}" -gt 0 ] || die "$TABLE holds no rules"
+}
+
+# Sets matched to the areas of the first rule that matches $1, or to nothing.
+matched=''
+match_path() {
+  local i=0
+  matched=''
+  while [ "$i" -lt "${#patterns[@]}" ]; do
+    # shellcheck disable=SC2254
+    case "$1" in ${patterns[$i]}) matched="${pattern_areas[$i]}"; return ;; esac
+    i=$((i + 1))
+  done
+}
+
+hit=' '
+add_areas() {
+  local area
+  for area in "$@"; do
+    case "$hit" in *" $area "*) ;; *) hit="$hit$area " ;; esac
+  done
+}
+has_area() { case "$hit" in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
+only_docs() {
+  local area
+  for area in $TABLE_AREAS; do
+    if [ "$area" != docs ] && has_area "$area"; then return 1; fi
+  done
+}
+
+emit() {
+  local key value lines=''
+  for key in $OUTPUTS; do
+    if [ "$key" = docs_only ]; then
+      if only_docs; then value=true; else value=false; fi
+    elif has_area full || has_area "$key"; then
+      value=true
+    else
+      value=false
+    fi
+    lines="$lines$key=$value"$'\n'
+  done
+  printf '%s' "$lines"
+  if [ -n "${GITHUB_OUTPUT:-}" ]; then printf '%s' "$lines" >> "$GITHUB_OUTPUT"; fi
+}
+
+plan_everything() {
+  echo "plan: everything: $1" >&2
+  add_areas full
+  emit
+  exit 0
+}
+
+is_commit() { [ -n "${1//0/}" ] && git cat-file -e "$1^{commit}" 2>/dev/null; }
+
+run_plan() {
+  local base='' before='' paths_file='' filtered=false mode compare='' why path
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --base|--before|--paths)
+        [ "$#" -ge 2 ] || bad_usage "$1 needs a value"
+        case "$1" in --base) base="$2" ;; --before) before="$2" ;; --paths) paths_file="$2" ;; esac
+        shift
+        ;;
+      --push-paths-filtered) filtered=true ;;
+      *) bad_usage "unknown argument: $1" ;;
+    esac
+    shift
+  done
+  load_table
+
+  if [ -n "$base" ]; then
+    mode=branch why="the commit --base names"
+  else
+    case "${GITHUB_EVENT_NAME:-push}:${GITHUB_REF:-}" in
+      push:refs/tags/*) plan_everything "a tag's run counts toward a release" ;;
+      push:refs/heads/main)
+        if [ "$filtered" = true ]; then plan_everything "this workflow's push paths chose this push to main"; fi
+        mode=main why="the commit main held before this push"
+        ;;
+      push:*) mode=branch why="the merge-base with origin/main" ;;
+      *) plan_everything "a ${GITHUB_EVENT_NAME} run counts toward a release" ;;
+    esac
+  fi
+
+  if [ -n "$paths_file" ]; then
+    [ -f "$paths_file" ] || bad_usage "no paths file at $paths_file"
+    echo "plan: reading the changed paths from $paths_file" >&2
+  else
+    if [ -n "$base" ]; then
+      compare="$(git rev-parse --verify --quiet "$base^{commit}")" || bad_usage "--base $base names no commit here"
+    elif [ "$mode" = main ]; then
+      is_commit "$before" || plan_everything "main's push names no commit before it that this clone holds"
+      compare="$before"
+    else
+      compare="$(git merge-base origin/main HEAD 2>/dev/null)" || plan_everything "this clone has no merge-base with origin/main"
+    fi
+    echo "plan: comparing with $compare, $why" >&2
+    paths_file="$(mktemp)"
+    # Renames are listed as their two paths, so a file moved out of an area still plans that area.
+    git diff --name-only --no-renames "$compare" HEAD > "$paths_file" || { rm -f "$paths_file"; die "git diff against $compare failed"; }
+  fi
+
+  while IFS= read -r path || [ -n "$path" ]; do
+    [ -n "$path" ] || continue
+    match_path "$path"
+    if [ -z "$matched" ]; then
+      echo "plan:   $path: no rule names it, so everything" >&2
+      add_areas full
+    else
+      echo "plan:   $path: ${matched// /, }" >&2
+      # shellcheck disable=SC2086
+      add_areas $matched
+    fi
+  done < "$paths_file"
+  if [ -n "$compare" ]; then rm -f "$paths_file"; fi
+
+  if [ "$mode" = main ] && ! only_docs; then
+    echo "plan: main's push changed more than documents, so everything" >&2
+    add_areas full
+  fi
+  emit
+}
+
+# ---------------------------------------------------------------------------------------------------------------------
+
+selftest() {
+  local work repo code_commit cases=0 failures=0 page pages
+  work="$(mktemp -d)"
+  # shellcheck disable=SC2064
+  trap "rm -rf '$work'" EXIT
+  unset GITHUB_OUTPUT
+
+  # The output when exactly the areas named are true; full makes every area but docs_only true.
+  expected() {
+    local key value
+    for key in $OUTPUTS; do
+      value=false
+      case " $1 " in
+        *" full "*) if [ "$key" != docs_only ]; then value=true; fi ;;
+        *" $key "*) value=true ;;
+      esac
+      echo "$key=$value"
+    done
+  }
+  check() {
+    local name="$1" want got code=0
+    want="$(expected "$2")"
+    shift 2
+    cases=$((cases + 1))
+    got="$("$@" 2>"$work/stderr")" || code=$?
+    if [ "$code" = 0 ] && [ "$got" = "$want" ]; then
+      echo "ok: $name"
+    else
+      failures=$((failures + 1))
+      echo "FAIL: $name (exit $code)"
+      echo "  want: $(echo "$want" | grep '=true' | tr '\n' ' ')"
+      echo "  got:  $(echo "$got" | grep '=true' | tr '\n' ' ')"
+      sed 's/^/  /' "$work/stderr"
+    fi
+  }
+  # plan_paths <event> <ref> <path>...: plans the paths named as that event's run would.
+  plan_paths() {
+    local event="$1" ref="$2"
+    shift 2
+    : > "$work/paths"
+    if [ "$#" -gt 0 ]; then printf '%s\n' "$@" > "$work/paths"; fi
+    GITHUB_EVENT_NAME="$event" GITHUB_REF="$ref" bash "$SELF" --paths "$work/paths"
+  }
+  branch() { plan_paths push refs/heads/task/example "$@"; }
+  echo tests/Keypaste.Consistency.Tests/README.md > "$work/readme-paths"
+
+  check 'documents alone plan nothing' docs_only \
+    branch README.md docs/FEATURES.md docs/RELEASE.md docs/install.md PRIVACY.md docs/help/start.md docs/screenshots/agents.png
+  check 'an empty change plans nothing' docs_only branch
+  # verify-demo.sh checks these pages against the built binaries, so none of them may plan as a document.
+  pages="$(sed -nE "s/^readonly (DOC|TRANSCRIPT_PAGES)='(.*)'\$/\2/p" "$HERE/verify-demo.sh" | tr ' ' '\n' | sort -u | tr '\n' ' ')"
+  [ -n "${pages// /}" ] || { echo "FAIL: verify-demo.sh names no pages"; failures=$((failures + 1)); }
+  for page in $pages; do
+    check "verify-demo.sh's $page plans the backend" backend branch "$page"
+  done
+  check "an App test plans the desktop alone" desktop \
+    branch tests/Keypaste.App.Tests/Views/UnlockFormTests.cs README.md
+  # The backend's source rules read all of src/, and the extension's scripts build AppDriver, which references the App.
+  check 'an App change plans the backend, the desktop and the extension' 'backend desktop extension' \
+    branch src/Keypaste.App/Views/MainWindow.axaml
+  check 'a Core change plans the backend, the desktop and the extension' 'backend desktop extension' \
+    branch src/Keypaste.Core/Vault.cs
+  check 'a CLI change plans the extension too' 'backend desktop extension' branch src/Keypaste.Cli/Program.cs
+  check 'a Core.Tests file only the desktop also compiles plans both' 'backend desktop' \
+    branch tests/Keypaste.Core.Tests/ManualClock.cs
+  check 'AppDriver, which the compat gate and the extension build, plans all three' 'backend desktop extension' \
+    branch tests/Keypaste.AppDriver/Program.cs tests/Keypaste.Core.Tests/ClaimedVault.cs
+  check 'the fake browser, which the desktop gates start, plans the desktop too' 'backend desktop' \
+    branch tests/Keypaste.FakeBrowser/Program.cs
+  # WorkflowRulesTests reads these, and ci's rules job runs it for a change beyond documents that plans no backend.
+  check 'a desktop project file plans the desktop, not documents' desktop \
+    branch tests/Keypaste.App.Tests/Keypaste.App.Tests.csproj keypaste.app.slnx
+  check 'a shared build input plans the extension too' 'backend desktop extension' branch Directory.Packages.props
+  check 'a workflow change plans everything' full branch .github/workflows/ci.yml
+  check 'a change to the plan plans everything' full branch scripts/plan-areas.txt
+  check "an extension pin plans the extension alone" extension branch extension
+  check 'a package definition plans packaging' packaging branch packaging/linux/AppRun
+  check 'a release script plans the scripts' scripts branch scripts/publish-release.sh docs/RELEASE.md
+  check 'a path no rule names plans everything' full branch README.md notes/new-file.txt
+
+  check "a tag's run plans everything" full plan_paths push refs/tags/v1.0.0 README.md
+  check 'a pull request plans everything' full plan_paths pull_request refs/pull/1/merge README.md
+  check 'the schedule plans everything' full plan_paths schedule refs/heads/main README.md
+  check 'a dispatch plans everything' full plan_paths workflow_dispatch refs/heads/task/example README.md
+  check "documents alone plan nothing on main" docs_only plan_paths push refs/heads/main README.md
+  check 'an App change plans everything on main' full plan_paths push refs/heads/main src/Keypaste.App/App.axaml.cs
+  # app.yml's push paths take the consistency project's README; its run must still package for install-desktop-main.
+  check "a main push the workflow's paths chose plans everything, documents alone included" full \
+    env GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/main bash "$SELF" --push-paths-filtered --paths "$work/readme-paths"
+  check 'a branch push ignores the push paths filter' docs_only \
+    env GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/task/example bash "$SELF" --push-paths-filtered --paths "$work/readme-paths"
+
+  : > "$work/output"
+  echo tests/Keypaste.App.Tests/Views/UnlockFormTests.cs > "$work/app-paths"
+  check 'the outputs reach GITHUB_OUTPUT too' desktop env GITHUB_OUTPUT="$work/output" GITHUB_EVENT_NAME=push \
+    GITHUB_REF=refs/heads/task/example bash "$SELF" --paths "$work/app-paths"
+  if [ "$(cat "$work/output")" != "$(expected desktop)" ]; then
+    failures=$((failures + 1))
+    echo "FAIL: GITHUB_OUTPUT holds:"
+    sed 's/^/  /' "$work/output"
+  fi
+
+  # A code push whose run a later documents push cancelled: the branch's newest run must still plan the code.
+  repo="$work/repo"
+  git init -q "$repo"
+  g() { git -C "$repo" -c user.name=plan -c user.email=plan@example.invalid -c commit.gpgsign=false "$@"; }
+  mkdir -p "$repo/src/Keypaste.Core" "$repo/docs"
+  echo main > "$repo/README.md"
+  g add -A && g commit -qm main
+  g update-ref refs/remotes/origin/main HEAD
+  echo code > "$repo/src/Keypaste.Core/Vault.cs"
+  g add -A && g commit -qm code
+  code_commit="$(g rev-parse HEAD)"
+  echo more >> "$repo/README.md"
+  g commit -qam documents
+  in_repo() { (cd "$repo" && GITHUB_EVENT_NAME=push GITHUB_REF="$1" bash "$SELF" "${@:2}"); }
+  check 'a code push cancelled by a later documents push is still planned' 'backend desktop extension' \
+    in_repo refs/heads/task/example --before "$code_commit"
+  check 'comparing with the previous push alone, as before, sees only documents' docs_only \
+    in_repo refs/heads/task/example --base "$code_commit"
+  check "main's push compares with the commit main held" docs_only in_repo refs/heads/main --before "$code_commit"
+  g mv src/Keypaste.Core/Vault.cs docs/FEATURES.md
+  g commit -qm move
+  check 'a file moved out of Core still plans Core' 'backend desktop extension' in_repo refs/heads/task/example --base HEAD~1
+  check "main's push that names no commit before it plans everything" full \
+    in_repo refs/heads/main --before 0000000000000000000000000000000000000000
+  g update-ref -d refs/remotes/origin/main
+  check 'a branch with no origin/main plans everything' full in_repo refs/heads/task/example
+
+  echo "plan selftest: $((cases - failures)) of $cases cases passed"
+  [ "$failures" = 0 ]
+}
+
+if [ "${1:-}" = --selftest ]; then
+  [ "$#" = 1 ] || bad_usage '--selftest takes no other argument'
+  load_table
+  selftest
+else
+  run_plan "$@"
+fi

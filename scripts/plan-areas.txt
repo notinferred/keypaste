@@ -1,0 +1,234 @@
+# What each changed path can affect, read by scripts/plan.sh (bash scripts/verify.sh plan).
+#
+# Each line is a pattern and its comma-separated areas. The first pattern that matches a path decides it, and a path no
+# pattern matches plans everything. A pattern is a bash glob whose * also matches /, and holds only letters, digits,
+# . _ - / and *. A submodule's pinned commit changes as its bare path, so a submodule takes two lines.
+#
+#   docs       nothing reads it but ci's checks job, which runs on every push
+#   backend    keypaste.slnx, what its gates build (the compat gate's AppDriver) and every repository file its tests read
+#              at run time, all of src/ among them: ci's test, macOS, aot and format jobs. WorkflowRulesTests, which also
+#              reads the workflows, the solutions, the project files and the scripts the workflows run, runs alone in
+#              ci's rules job for any change beyond documents that plans no backend.
+#   desktop    keypaste.app.slnx, the consistency project and what the desktop gates build (Processes.Tests' programs
+#              and the browser host's fake browser): app's desktop, macOS and clipboard jobs, and ci's format job
+#   extension  the extension's pin, everything the projects its scripts build (the CLI and AppDriver) compile, and the
+#              scripts that load and fill it
+#   packaging  what app's package job reads beyond the desktop solution
+#   scripts    scripts and files only ci's checks job or a dispatched workflow (release, install, upgrade) runs; ci's
+#              rules job checks how the workflows run them
+#   tools      the real AI tools' pins and their check: ci's tools jobs
+#   workflows  the workflows and the actions they use
+#   full       everything
+#
+# WorkflowRulesTests holds every file each area's projects compile, and every file a backend test reads, to a line
+# naming that area. The plan selftest holds verify-demo.sh's pages to backend lines.
+
+# The plan, the workflows and what every job reads.
+scripts/plan.sh                                   full
+scripts/plan-areas.txt                            full
+.github/*                                         workflows,full
+.gitattributes                                    full
+.gitmodules                                       full
+global.json                                       full
+scripts/verify.sh                                 full
+scripts/lib/common.sh                             full
+scripts/lib/native-stamp.sh                       full
+scripts/fetch-pinned-asset.sh                     full
+scripts/apt-install.sh                            full
+scripts/build-argon2.sh                           full
+scripts/build-libsodium.sh                        full
+
+# The pages verify-demo.sh checks against the built binaries.
+docs/demo.md                                      backend
+docs/keepass-and-agents.md                        backend
+
+# Documents. A new page plans everything until it is listed here or above.
+README.md                                         docs
+CHANGELOG.md                                      docs
+CONTRIBUTING.md                                   docs
+SECURITY.md                                       docs
+THREATS.md                                        docs
+PRIVACY.md                                        docs
+docs/README.md                                    docs
+docs/ARCHITECTURE.md                              docs
+docs/FEATURES.md                                  docs
+docs/RELEASE.md                                   docs
+docs/install.md                                   docs
+docs/start.md                                     docs
+docs/mcp-setup.md                                 docs
+docs/mcp.md                                       docs
+docs/replace-dotenv.md                            docs
+docs/run-in-ci.md                                 docs
+docs/share-links.md                               docs
+docs/browser-fill.md                              docs
+docs/import.md                                    docs
+docs/references.md                                docs
+docs/files.md                                     docs
+docs/policy.md                                    docs
+docs/approvals.md                                 docs
+docs/audit-log.md                                 docs
+docs/desktop.md                                   docs
+docs/desktop-checklist.md                         docs
+docs/safe-agents.md                               docs
+docs/cli/*.md                                     docs
+docs/help/*.md                                    docs
+docs/help/images/*                                docs
+docs/developers/*.md                              docs
+docs/screenshots/*                                docs
+docs/demo/*                                       docs
+tests/Keypaste.Consistency.Tests/README.md        docs
+tests/Keypaste.Core.Tests/ReleaseVaults/README.md docs
+assets/*                                          docs
+.claude/*                                         docs
+.gitignore                                        docs
+# Generators a person runs to rewrite committed files; no job runs them.
+scripts/demo/capture-demo.py                      docs
+scripts/demo/render-gif.py                        docs
+scripts/demo/fonts/*                              docs
+scripts/export-screenshots.py                     docs
+scripts/generate-strings.py                       docs
+scripts/lucide-to-axaml.py                        docs
+scripts/outline-brand-marks.py                    docs
+scripts/render-app-icon.py                        docs
+scripts/render-menu-bar-icon.py                   docs
+scripts/simple-icons-to-axaml.py                  docs
+
+# Every package carries these, and the package job checks the notices against what it ships.
+LICENSE                                           packaging
+THIRD_PARTY_NOTICES.md                            packaging
+
+# Shared build inputs.
+Directory.Build.props                             backend,desktop,extension
+Directory.Build.targets                           backend,desktop,extension
+Directory.Packages.props                          backend,desktop,extension
+NuGet.config                                      backend,desktop,extension
+.editorconfig                                     backend,desktop,extension
+locks/*                                           backend,desktop,extension
+third_party/*                                     backend,desktop,extension
+tests/Directory.Build.props                       backend,desktop,extension
+keypaste.slnx                                     backend
+keypaste.app.slnx                                 desktop
+
+# Projects. The backend's source rules read all of src/, the App's tests and AppDriver reference the CLI, and the
+# extension's scripts build AppDriver, which references the App, so every project under src/ plans all three.
+src/*                                             backend,desktop,extension
+# Core.Tests' files the desktop projects compile too; AppDriver compiles ClaimedVault.cs.
+tests/Keypaste.Core.Tests/ClaimedVault.cs         backend,desktop,extension
+tests/Keypaste.Core.Tests/PublisherMetadata.cs    backend,desktop
+tests/Keypaste.Core.Tests/CheapKeyDerivation.cs   backend,desktop
+tests/Keypaste.Core.Tests/ProjectVariables.cs     backend,desktop
+tests/Keypaste.Core.Tests/HardwareKeys/SoftwareYubiKey.cs backend,desktop
+tests/Keypaste.Core.Tests/ManualClock.cs          backend,desktop
+tests/Keypaste.Core.Tests/FakeShareServer.cs      backend,desktop
+tests/Keypaste.Core.Tests/TestAccount.cs          backend,desktop
+tests/Keypaste.Core.Tests/FakeCrashServer.cs      backend,desktop
+tests/Keypaste.Core.Tests/ScriptedBridgeChannels.cs backend,desktop
+tests/Keypaste.Core.Tests/ForeignEdit.cs          backend,desktop
+tests/Keypaste.Core.Tests/ForeignXml.cs           backend,desktop
+tests/Keypaste.Core.Tests/Kdbx31.cs               backend,desktop
+tests/Keypaste.Core.Tests/UnflushableFolder.cs    backend,desktop
+tests/Keypaste.Core.Tests/*                       backend
+tests/Keypaste.Cli.Tests/CliHarness.cs            backend,desktop
+tests/Keypaste.Cli.Tests/*                        backend
+tests/Keypaste.Mcp.Tests/*                        backend
+tests/Keypaste.Browser.Tests/*                    backend
+tests/Keypaste.TxfContender/*                     backend
+tests/Keypaste.PoolStarver/*                      backend
+tests/Keypaste.VaultSaver/*                       backend
+tests/vectors/*                                   backend
+# The browser host gate and Processes.Tests start the fake browser.
+tests/Keypaste.FakeBrowser/*                      backend,desktop
+tests/Keypaste.EnvReporter/*                      backend,desktop
+# The compat gate and the extension's scripts build AppDriver.
+tests/Keypaste.AppDriver/*                        backend,desktop,extension
+tests/Keypaste.App.Tests/*                        desktop
+tests/Keypaste.App.Windows.Tests/*                desktop
+tests/Keypaste.Processes.Tests/*                  desktop
+tests/Keypaste.FakeMcpClient/*                    desktop
+tests/Keypaste.MinimizeObserver/*                 desktop
+tests/Keypaste.Consistency.Tests/*                desktop
+
+# Files Core.Tests reads at run time beside what else reads them.
+release-targets.json                              backend,packaging
+packaging/claude-desktop/*                        backend,scripts
+packaging/macos/keypaste-launch.command           backend,packaging
+packaging/*                                       packaging
+
+# The backend's gates: integration, compat and the AOT binary's checks.
+scripts/aot-trim-baseline.txt                     backend
+scripts/verify-aot-trim.sh                        backend
+scripts/verify-run-injection.sh                   backend
+scripts/verify-run-signals.sh                     backend
+scripts/verify-shell-hook.sh                      backend
+scripts/verify-shell-hook.ps1                     backend
+scripts/verify.ps1                                backend
+scripts/verify-mcp-stdio.sh                       backend
+scripts/verify-approval-e2e.sh                    backend
+scripts/verify-policy-e2e.sh                      backend
+scripts/verify-log-chain.sh                       backend
+scripts/verify-demo.sh                            backend
+scripts/demo/deploy.sh                            backend
+scripts/make-compat-fixture.sh                    backend
+scripts/verify-keepassxc-*.sh                     backend
+scripts/lib/kpxc.sh                               backend,scripts
+scripts/install-keepassxc.sh                      backend,scripts
+
+# The desktop's gates.
+scripts/verify-clipboard-markers.sh               desktop,scripts
+scripts/verify-no-icu.sh                          desktop,packaging
+scripts/exercise-desktop-install.sh               desktop,scripts
+scripts/exercise-desktop-upgrade.sh               desktop,scripts
+scripts/lib/desktop-checks.sh                     desktop,scripts
+scripts/lib/desktop-drive.sh                      desktop,scripts
+scripts/lib/macos-install.sh                      desktop,scripts
+scripts/lib/terminal.sh                           desktop,packaging,scripts
+
+# The extension's checks.
+extension                                         extension
+extension/*                                       extension
+scripts/verify-extension-load.sh                  extension
+scripts/verify-browser-fill.sh                    extension
+
+# The real AI tools.
+scripts/install-real-tools.sh                     tools
+scripts/verify-real-tools.sh                      tools
+scripts/real-tools/*                              tools
+scripts/mcpb-cli/*                                tools,scripts
+
+# Packaging and signing.
+scripts/build-linux-appimage.sh                   packaging
+scripts/verify-linux-appimage.sh                  packaging,scripts
+scripts/build-macos-app.sh                        packaging
+scripts/build-macos-dmg.sh                        packaging
+scripts/sign-macos.sh                             packaging
+scripts/macos-signing.sh                          packaging
+scripts/verify-macos-signature.sh                 packaging
+scripts/verify-macos-cli-link.sh                  packaging
+scripts/build-windows-installer.sh                packaging
+scripts/verify-windows-installer.sh               packaging
+scripts/sign-windows.sh                           packaging,scripts
+scripts/verify-windows-signature.sh               packaging,scripts
+scripts/rehearse-windows-signing.sh               packaging
+scripts/publish-desktop-bridge.sh                 packaging
+scripts/verify-publisher-metadata.sh              packaging
+scripts/third-party-notices.sh                    packaging,scripts
+
+# Release, install and upgrade scripts and their fixtures, which ci's checks job runs.
+scripts/break-msi-cabinet.sh                      scripts
+scripts/build-claude-desktop-extension.sh         scripts
+scripts/build-upgrade-candidates.sh               scripts
+scripts/container/*                               scripts
+scripts/dev.sh                                    scripts
+scripts/drive-desktop-*                           scripts
+scripts/exercise-desktop-acts.sh                  scripts
+scripts/publish-release.sh                        scripts
+scripts/publish-update-feed.sh                    scripts
+scripts/release-completion.sh                     scripts
+scripts/require-*.sh                              scripts
+scripts/slowest-tests.sh                          scripts
+scripts/update-public-suffix.sh                   scripts
+scripts/verify-desktop-candidate.sh               scripts
+scripts/verify-green-gates.sh                     scripts
+scripts/verify-install.sh                         scripts
+scripts/verify-provenance.sh                      scripts
+scripts/verify-release-*.sh                       scripts

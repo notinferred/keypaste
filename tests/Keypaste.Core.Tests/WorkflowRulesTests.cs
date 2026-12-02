@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Keypaste.Core.Tests;
 
-/// <summary>Build invariants of <c>.github/workflows</c> and the composite actions in <c>.github/actions</c>, which no compiler reads.</summary>
+/// <summary>Build invariants of <c>.github/workflows</c>, the composite actions in <c>.github/actions</c> and the plan table <c>scripts/plan-areas.txt</c>, which no compiler reads.</summary>
 public sealed class WorkflowRulesTests
 {
     [Fact]
@@ -54,7 +54,7 @@ public sealed class WorkflowRulesTests
 
         Assert.NotEmpty(invocations);
 
-        var modes = IndexModes();
+        var modes = IndexModes("scripts");
 
         List<string> wrong = [];
         foreach (var (script, where) in invocations.OrderBy(i => i.Key, StringComparer.Ordinal))
@@ -122,13 +122,8 @@ public sealed class WorkflowRulesTests
 
         Assert.NotEmpty(triggers);
 
-        // What verify.sh's desktop profile builds: the app solution and the consistency project.
-        var solution = XDocument.Load(Path.Combine(root, "keypaste.app.slnx"));
-        List<string> built = [.. solution.Descendants().Where(element => element.Name.LocalName == "Project").Select(project => project.Attribute("Path")?.Value ?? string.Empty)];
-        built.Add("tests/Keypaste.Consistency.Tests/Keypaste.Consistency.Tests.csproj");
-
         var uncovered = Uncovered(
-            CompiledSources(built, project => XDocument.Load(Path.Combine(root, project))),
+            CompiledSources(DesktopProjects(), project => XDocument.Load(Path.Combine(root, project))),
             triggers);
 
         Assert.True(
@@ -174,6 +169,222 @@ public sealed class WorkflowRulesTests
                 CompiledSources(["src/App/App.csproj"], project => XDocument.Parse(projects[project])),
                 PushPaths(workflow.Split('\n'))));
     }
+
+    // The compat gate, in the backend jobs, builds AppDriver beside the solution.
+    [Fact]
+    public void EveryFileTheBackendBuildsPlansTheBackend() =>
+        AssertPlanned("backend", [.. SolutionProjects("keypaste.slnx"), "tests/Keypaste.AppDriver/Keypaste.AppDriver.csproj"], []);
+
+    // Processes.Tests starts the programs verify.sh builds for it, and the browser host gate builds the CLI and the fake
+    // browser.
+    [Fact]
+    public void EveryFileTheDesktopBuildsPlansTheDesktop() =>
+        AssertPlanned(
+            "desktop",
+            [.. DesktopProjects(), .. ProcessesPrograms(), "src/Keypaste.Cli/Keypaste.Cli.csproj", "tests/Keypaste.FakeBrowser/Keypaste.FakeBrowser.csproj"],
+            []);
+
+    [Fact]
+    public void EveryFileTheExtensionsScriptsBuildPlansTheExtension() =>
+        AssertPlanned("extension", [.. ScriptBuiltProjects("verify-extension-load.sh"), .. ScriptBuiltProjects("verify-browser-fill.sh")], []);
+
+    [Fact]
+    public void EveryRepositoryFileABackendTestReadsPlansTheBackend() =>
+        AssertPlanned(
+            "backend",
+            [],
+            [
+                // BanExemptionsTests, CrashSourceRulesTests, SodiumSourceRulesTests and the Core and CLI source rules scan it.
+                "src/",
+                // BanExemptionsTests reads the analyzer settings and the build properties.
+                ".editorconfig", "Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props",
+                // VendoredWordList, GenerateCommandTests, CommonPasswordsTests and PublicSuffixListTests read the vendored data.
+                "third_party/eff-large-wordlist/", "third_party/seclists-common-passwords/", "third_party/publicsuffix/",
+                // ShareCryptoTests and CrashReportShapeTests read the shared vectors.
+                "tests/vectors/",
+                // PlatformUpdateTests reads the release definition.
+                "release-targets.json",
+                // ClaudeDesktopExtensionTests and MacTerminalLauncherTests run these.
+                "packaging/claude-desktop/server/index.js", "packaging/macos/keypaste-launch.command",
+            ]);
+
+    // This class reads these too. ci's rules job runs it alone for any change beyond documents that plans no backend,
+    // so each needs only a line beyond docs.
+    [Fact]
+    public void EveryFileTheseRulesReadPlansMoreThanDocuments()
+    {
+        var root = RepoRoot();
+        List<string> projects = [.. SolutionProjects("keypaste.slnx"), .. DesktopProjects(), .. ProcessesPrograms(), .. ScriptBuiltProjects("verify-extension-load.sh"), .. ScriptBuiltProjects("verify-browser-fill.sh")];
+        List<string> read =
+        [
+            "keypaste.slnx", "keypaste.app.slnx", ".github/", "scripts/plan-areas.txt", "scripts/verify.sh",
+            "scripts/verify-extension-load.sh", "scripts/verify-browser-fill.sh",
+            .. ProjectClosure(projects, project => XDocument.Load(Path.Combine(root, project))),
+            .. DirectScriptInvocations().Keys,
+        ];
+        var rules = PlanRules(File.ReadAllLines(Path.Combine(root, "scripts", "plan-areas.txt")));
+        var tracked = IndexModes().Keys;
+
+        List<string> unread = [];
+        foreach (var entry in read.Distinct())
+        {
+            foreach (var path in TrackedUnder(tracked, entry))
+            {
+                if (Plan(rules, path) is null or ["docs"])
+                {
+                    unread.Add(path);
+                }
+            }
+        }
+
+        Assert.True(
+            unread.Count == 0,
+            "WorkflowRulesTests reads these, and scripts/plan-areas.txt plans no job that runs it for a change to them:\n  "
+            + string.Join("\n  ", unread.Order(StringComparer.Ordinal)));
+    }
+
+    [Fact]
+    public void PlanRulesMatchAsTheShellGlobsAndTheFirstRuleWins()
+    {
+        var rules = PlanRules("""
+            # a comment
+            src/App/Shared.cs   backend,desktop
+            src/App/*           desktop
+            docs/*.md           docs
+            """.Split('\n'));
+
+        Assert.Equal(["backend", "desktop"], Plan(rules, "src/App/Shared.cs") ?? []);
+        Assert.Equal(["desktop"], Plan(rules, "src/App/Views/Deep.cs") ?? []);
+        Assert.Equal(["docs"], Plan(rules, "docs/help/page.md") ?? []);
+        Assert.Null(Plan(rules, "docs/pagexmd"));
+        Assert.Null(Plan(rules, "src/AppTwo/A.cs"));
+    }
+
+    // The programs verify.sh builds for Processes.Tests, as its processes_programs names them.
+    private static List<string> ProcessesPrograms()
+    {
+        var line = File.ReadAllLines(Path.Combine(RepoRoot(), "scripts", "verify.sh"))
+            .Single(line => line.StartsWith("processes_programs=(", StringComparison.Ordinal));
+        List<string> programs = [.. line[(line.IndexOf('(') + 1)..line.LastIndexOf(')')]
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(folder => $"{folder}/{folder[(folder.LastIndexOf('/') + 1)..]}.csproj")];
+        Assert.NotEmpty(programs);
+        return programs;
+    }
+
+    // The projects a gate script restores and builds in its "for project in ...; do" loop.
+    private static List<string> ScriptBuiltProjects(string script)
+    {
+        var loop = File.ReadAllLines(Path.Combine(RepoRoot(), "scripts", script))
+            .Select(line => Regex.Match(line, @"^for project in (?<projects>[^;]+); do"))
+            .Single(match => match.Success);
+        List<string> projects = [.. loop.Groups["projects"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries)];
+        Assert.All(projects, project => Assert.EndsWith(".csproj", project, StringComparison.Ordinal));
+        return projects;
+    }
+
+    // What verify.sh's desktop profile builds: the app solution and the consistency project.
+    private static List<string> DesktopProjects() =>
+        [.. SolutionProjects("keypaste.app.slnx"), "tests/Keypaste.Consistency.Tests/Keypaste.Consistency.Tests.csproj"];
+
+    private static List<string> SolutionProjects(string solution) =>
+        [.. XDocument.Load(Path.Combine(RepoRoot(), solution)).Descendants()
+            .Where(element => element.Name.LocalName == "Project")
+            .Select(project => project.Attribute("Path")?.Value ?? string.Empty)];
+
+    // Each tracked file of the projects named and of every project they reference, each file they compile from
+    // elsewhere, and each repository path named, must plan the area; a submodule is planned by its pinned commit's bare path.
+    private static void AssertPlanned(string area, List<string> projects, List<string> paths)
+    {
+        var root = RepoRoot();
+        var rules = PlanRules(File.ReadAllLines(Path.Combine(root, "scripts", "plan-areas.txt")));
+        var tracked = IndexModes().Keys;
+
+        List<string> unplanned = [];
+        foreach (var entry in CompiledSources(projects, project => XDocument.Load(Path.Combine(root, project))).Concat(paths).Distinct())
+        {
+            foreach (var path in TrackedUnder(tracked, entry))
+            {
+                var areas = Plan(rules, path);
+
+                // A project folder's Markdown is for people; the build only lists it.
+                if (path.EndsWith(".md", StringComparison.Ordinal) && areas is ["docs"])
+                {
+                    continue;
+                }
+
+                if (areas is null || !(areas.Contains(area) || areas.Contains("full")))
+                {
+                    unplanned.Add($"{path} plans {(areas is null ? "no rule" : string.Join(",", areas))}");
+                }
+            }
+        }
+
+        Assert.True(
+            unplanned.Count == 0,
+            $"the {area} jobs build or read these, and scripts/plan-areas.txt plans no {area} jobs for a change to them:\n  "
+            + string.Join("\n  ", unplanned.Distinct().Order(StringComparer.Ordinal)));
+    }
+
+    // A folder, ending in a slash, stands for each tracked path under it and for itself as a submodule; a file for itself.
+    private static List<string> TrackedUnder(IEnumerable<string> tracked, string entry)
+    {
+        List<string> paths = entry.EndsWith('/')
+            ? [.. tracked.Where(path => path.StartsWith(entry, StringComparison.Ordinal) || path == entry.TrimEnd('/'))]
+            : [entry];
+        Assert.True(paths.Count > 0, $"{entry} holds no tracked file");
+        return paths;
+    }
+
+    // The project files named and every project they reference.
+    private static List<string> ProjectClosure(List<string> projects, Func<string, XDocument> load)
+    {
+        HashSet<string> seen = new(StringComparer.Ordinal);
+        Queue<string> pending = new(projects);
+        while (pending.TryDequeue(out var project))
+        {
+            if (!seen.Add(project))
+            {
+                continue;
+            }
+
+            var folder = project[..(project.LastIndexOf('/') + 1)];
+            foreach (var reference in load(project).Descendants().Where(item => item.Name.LocalName == "ProjectReference"))
+            {
+                if (reference.Attribute("Include")?.Value is { } include)
+                {
+                    pending.Enqueue(Resolve(folder, include));
+                }
+            }
+        }
+
+        return [.. seen];
+    }
+
+    private static List<(Regex Pattern, string[] Areas)> PlanRules(string[] lines)
+    {
+        List<(Regex, string[])> rules = [];
+        foreach (var raw in lines)
+        {
+            var line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith('#'))
+            {
+                continue;
+            }
+
+            var fields = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            Assert.True(fields.Length == 2, $"a plan rule is a pattern and its areas: {line}");
+
+            // As in a bash case pattern, * matches any run of characters, / included.
+            rules.Add((new Regex("^" + Regex.Escape(fields[0]).Replace(@"\*", ".*", StringComparison.Ordinal) + "$"), fields[1].Split(',')));
+        }
+
+        Assert.NotEmpty(rules);
+        return rules;
+    }
+
+    private static string[]? Plan(List<(Regex Pattern, string[] Areas)> rules, string path) =>
+        rules.FirstOrDefault(rule => rule.Pattern.IsMatch(path)).Areas;
 
     private static Dictionary<string, string> DirectScriptInvocations()
     {
@@ -368,10 +579,11 @@ public sealed class WorkflowRulesTests
             ? source.StartsWith(trigger[..^2], StringComparison.Ordinal)
             : trigger == source;
 
-    private static Dictionary<string, string> IndexModes()
+    // Each tracked path under the pathspec, or in the whole index, with its mode.
+    private static Dictionary<string, string> IndexModes(string pathspec = ".")
     {
         // Windows with core.filemode=false cannot report the executable bits a runner will receive.
-        ProcessStartInfo start = new("git", "ls-files -s -- scripts")
+        ProcessStartInfo start = new("git", $"ls-files -s -- {pathspec}")
         {
             WorkingDirectory = RepoRoot(),
             RedirectStandardOutput = true,
