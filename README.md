@@ -8,8 +8,6 @@
 
 <p align="center">AI agents get your secrets only when you say yes.</p>
 
-<p align="center"><a href="https://www.producthunt.com/products/keypaste-2?utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-keypaste-2"><img src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1323246&amp;theme=light" alt="keypaste on Product Hunt" width="250" height="54"></a></p>
-
 keypaste keeps your passwords, API keys and project values in a KeePass file on your computer, with no account. When an AI agent such as Claude Code needs a secret, it asks for that one value, and you allow or deny it. Every request is logged, and KeePassXC opens the same file.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/approval-dark.png"><img src="assets/screenshots/approval-light.png" width="360" alt="An agent's request: claude-code asks for STRIPE_SECRET_KEY, with its reason quoted and the choices Deny, Always allow and Allow once."></picture><br><sub>The desktop app</sub></p>
