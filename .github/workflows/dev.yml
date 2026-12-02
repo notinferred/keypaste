@@ -69,22 +69,9 @@ jobs:
           persist-credentials: false
           submodules: true
 
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+      - uses: ./.github/actions/setup
         with:
-          global-json-file: global.json
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ github.workflow }}-${{ github.job }}-${{ inputs.profile }}-${{ hashFiles('**/packages.lock.json') }}
-
-      # The pinned sources and tools a build downloads, named by their SHA-256 and checked against it on every use, so
-      # most runs fetch none (fetch-pinned-asset.sh).
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/keypaste-pinned
-          key: pinned-${{ runner.os }}-${{ github.job }}-${{ hashFiles('scripts/build-libsodium.sh', 'scripts/build-argon2.sh', 'scripts/install-keepassxc.sh', 'scripts/install-real-tools.sh', 'scripts/verify-browser-fill.sh', 'scripts/verify-extension-load.sh') }}
-          restore-keys: pinned-${{ runner.os }}-
+          pinned-assets: native-sources
 
       - name: Install GNU timeout (macOS)
         if: runner.os == 'macOS'
@@ -123,22 +110,9 @@ jobs:
         with:
           node-version: 24.21.0
 
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+      - uses: ./.github/actions/setup
         with:
-          global-json-file: global.json
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ github.workflow }}-${{ github.job }}-${{ hashFiles('**/packages.lock.json') }}
-
-      # The pinned sources and tools a build downloads, named by their SHA-256 and checked against it on every use, so
-      # most runs fetch none (fetch-pinned-asset.sh).
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/keypaste-pinned
-          key: pinned-${{ runner.os }}-${{ github.job }}-${{ hashFiles('scripts/build-libsodium.sh', 'scripts/build-argon2.sh', 'scripts/install-keepassxc.sh', 'scripts/install-real-tools.sh', 'scripts/verify-browser-fill.sh', 'scripts/verify-extension-load.sh') }}
-          restore-keys: pinned-${{ runner.os }}-
+          pinned-assets: branded-browsers
 
       - name: Install the extension's locked dependencies and build it
         shell: bash

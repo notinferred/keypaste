@@ -39,8 +39,8 @@ env:
 jobs:
   # Every run but a push runs every job on every runner but tools, which runs on the schedule and on a dispatch that asks
   # for it; a dispatch or the schedule counts toward a release, and only with its tools jobs.
-  # NuGet restores are cached by every lock file's hash with no fallback key, and the pinned downloads by the hash of the
-  # scripts that pin them, falling back to an earlier copy that fetch-pinned-asset.sh checks again; release.yml caches none.
+  # .github/actions/setup keeps the caches every job on a runner OS shares with app.yml's: the NuGet packages, the pinned
+  # downloads and the built native libraries; release.yml caches none.
   # checks runs first, and the jobs that build and test start only once it passes; format runs beside them.
   # A push that changes only documents no job reads, or only the extension, which app.yml tests, runs checks alone. Every
   # other event runs every job, because a release counts only a ci run that skipped none.
@@ -119,14 +119,9 @@ jobs:
           persist-credentials: false
           submodules: true
 
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+      - uses: ./.github/actions/setup
         with:
-          global-json-file: global.json
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ github.workflow }}-${{ github.job }}-${{ hashFiles('**/packages.lock.json') }}
+          nuget-cache: save
 
       - name: Check every project's format
         shell: bash
@@ -150,22 +145,11 @@ jobs:
           persist-credentials: false
           submodules: true
 
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+      - uses: ./.github/actions/setup
         with:
-          global-json-file: global.json
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ github.workflow }}-${{ github.job }}-${{ hashFiles('**/packages.lock.json') }}
-
-      # The pinned sources and tools a build downloads, named by their SHA-256 and checked against it on every use, so
-      # most runs fetch none (fetch-pinned-asset.sh).
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/keypaste-pinned
-          key: pinned-${{ runner.os }}-${{ github.job }}-${{ hashFiles('scripts/build-libsodium.sh', 'scripts/build-argon2.sh', 'scripts/install-keepassxc.sh', 'scripts/install-real-tools.sh', 'scripts/verify-browser-fill.sh', 'scripts/verify-extension-load.sh') }}
-          restore-keys: pinned-${{ runner.os }}-
+          nuget-cache: ${{ runner.os == 'Windows' && 'save' || 'restore' }}
+          pinned-assets: ${{ runner.os != 'Linux' && 'keepassxc' || '' }}
+          native-libraries: save
 
       # Every push checks what KeePassXC reads of what keypaste writes (SECURITY.md law 14). A stalled apt mirror
       # otherwise holds the job for its whole limit.
@@ -223,22 +207,11 @@ jobs:
           persist-credentials: false
           submodules: true
 
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+      - uses: ./.github/actions/setup
         with:
-          global-json-file: global.json
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ github.workflow }}-${{ github.job }}-${{ hashFiles('**/packages.lock.json') }}
-
-      # The pinned sources and tools a build downloads, named by their SHA-256 and checked against it on every use, so
-      # most runs fetch none (fetch-pinned-asset.sh).
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/keypaste-pinned
-          key: pinned-${{ runner.os }}-${{ github.job }}-${{ hashFiles('scripts/build-libsodium.sh', 'scripts/build-argon2.sh', 'scripts/install-keepassxc.sh', 'scripts/install-real-tools.sh', 'scripts/verify-browser-fill.sh', 'scripts/verify-extension-load.sh') }}
-          restore-keys: pinned-${{ runner.os }}-
+          nuget-cache: save
+          pinned-assets: keepassxc
+          native-libraries: save
 
       - name: Install GNU timeout and keepassxc-cli
         shell: bash
@@ -289,22 +262,9 @@ jobs:
           persist-credentials: false
           submodules: true
 
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+      - uses: ./.github/actions/setup
         with:
-          global-json-file: global.json
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ github.workflow }}-${{ github.job }}-${{ hashFiles('**/packages.lock.json') }}
-
-      # The pinned sources and tools a build downloads, named by their SHA-256 and checked against it on every use, so
-      # most runs fetch none (fetch-pinned-asset.sh).
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/keypaste-pinned
-          key: pinned-${{ runner.os }}-${{ github.job }}-${{ hashFiles('scripts/build-libsodium.sh', 'scripts/build-argon2.sh', 'scripts/install-keepassxc.sh', 'scripts/install-real-tools.sh', 'scripts/verify-browser-fill.sh', 'scripts/verify-extension-load.sh') }}
-          restore-keys: pinned-${{ runner.os }}-
+          native-libraries: save
 
       - name: Install the native toolchain
         run: bash scripts/apt-install.sh --no-install-recommends clang zlib1g-dev zsh
@@ -417,22 +377,9 @@ jobs:
           persist-credentials: false
           submodules: true
 
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+      - uses: ./.github/actions/setup
         with:
-          global-json-file: global.json
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ github.workflow }}-${{ github.job }}-${{ hashFiles('**/packages.lock.json') }}
-
-      # The pinned sources and tools a build downloads, named by their SHA-256 and checked against it on every use, so
-      # most runs fetch none (fetch-pinned-asset.sh).
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/keypaste-pinned
-          key: pinned-${{ runner.os }}-${{ github.job }}-${{ hashFiles('scripts/build-libsodium.sh', 'scripts/build-argon2.sh', 'scripts/install-keepassxc.sh', 'scripts/install-real-tools.sh', 'scripts/verify-browser-fill.sh', 'scripts/verify-extension-load.sh') }}
-          restore-keys: pinned-${{ runner.os }}-
+          pinned-assets: ai-tools
 
       - name: Install GNU timeout (macOS)
         if: runner.os == 'macOS'

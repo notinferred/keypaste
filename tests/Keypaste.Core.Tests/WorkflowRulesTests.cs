@@ -5,19 +5,14 @@ using Xunit;
 
 namespace Keypaste.Core.Tests;
 
-/// <summary>Build invariants of <c>.github/workflows</c>, which no compiler reads.</summary>
+/// <summary>Build invariants of <c>.github/workflows</c> and the composite actions in <c>.github/actions</c>, which no compiler reads.</summary>
 public sealed class WorkflowRulesTests
 {
     [Fact]
     public void EveryActionIsPinnedToACommitAndNotToATag()
     {
-        var workflows = Directory.GetFiles(
-            Path.Combine(RepoRoot(), ".github", "workflows"), "*.yml");
-
-        Assert.NotEmpty(workflows);
-
         List<string> unpinned = [];
-        foreach (var file in workflows)
+        foreach (var file in WorkflowAndActionFiles())
         {
             var lines = File.ReadAllLines(file);
             for (var i = 0; i < lines.Length; i++)
@@ -41,7 +36,7 @@ public sealed class WorkflowRulesTests
 
                 if (!Regex.IsMatch(pin, "^[0-9a-f]{40}$"))
                 {
-                    unpinned.Add($"{Path.GetFileName(file)}:{i + 1} {reference}");
+                    unpinned.Add($"{RepoRelative(file)}:{i + 1} {reference}");
                 }
             }
         }
@@ -182,22 +177,33 @@ public sealed class WorkflowRulesTests
 
     private static Dictionary<string, string> DirectScriptInvocations()
     {
-        var workflows = Directory.GetFiles(
-            Path.Combine(RepoRoot(), ".github", "workflows"), "*.yml");
-
-        Assert.NotEmpty(workflows);
-
         Dictionary<string, string> found = new(StringComparer.Ordinal);
-        foreach (var file in workflows)
+        foreach (var file in WorkflowAndActionFiles())
         {
             foreach (var (script, line) in DirectScriptInvocations(File.ReadAllLines(file)))
             {
-                found.TryAdd(script, $"{Path.GetFileName(file)}:{line}");
+                found.TryAdd(script, $"{RepoRelative(file)}:{line}");
             }
         }
 
         return found;
     }
+
+    // A composite action's steps run in the job that uses it, so they keep the workflows' rules.
+    private static List<string> WorkflowAndActionFiles()
+    {
+        var github = Path.Combine(RepoRoot(), ".github");
+        var workflows = Directory.GetFiles(Path.Combine(github, "workflows"), "*.yml");
+        var actions = Directory.GetFiles(Path.Combine(github, "actions"), "action.yml", SearchOption.AllDirectories);
+
+        Assert.NotEmpty(workflows);
+        Assert.NotEmpty(actions);
+
+        return [.. workflows, .. actions];
+    }
+
+    private static string RepoRelative(string file) =>
+        Path.GetRelativePath(RepoRoot(), file).Replace('\\', '/');
 
     private static IEnumerable<(string Script, int Line)> DirectScriptInvocations(string[] lines)
     {

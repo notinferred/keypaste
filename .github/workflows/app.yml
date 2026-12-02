@@ -79,6 +79,7 @@ on:
       - 'scripts/verify-windows-signature.sh'
       - 'scripts/rehearse-windows-signing.sh'
       - '.github/workflows/app.yml'
+      - '.github/actions/**'
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
       - 'v[0-9]+.[0-9]+.[0-9]+-*'
@@ -109,8 +110,8 @@ env:
 jobs:
   # main's push runs every job on Linux and Windows and every other run adds macOS; a dispatch or a tag's own run counts
   # toward a release.
-  # NuGet restores are cached by every lock file's hash with no fallback key, except in package, which restores fresh;
-  # every job that builds caches the pinned downloads by the hash of the scripts that pin them, as ci.yml does.
+  # .github/actions/setup keeps the caches every job on a runner OS shares with ci.yml's. package keeps only its pinned
+  # downloads, which fetch-pinned-asset.sh checks on every use, so it restores NuGet fresh and builds its native libraries.
   targets:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -160,22 +161,10 @@ jobs:
           persist-credentials: false
           submodules: true
 
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+      - uses: ./.github/actions/setup
         with:
-          global-json-file: global.json
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ github.workflow }}-${{ github.job }}-${{ hashFiles('**/packages.lock.json') }}
-
-      # The pinned sources and tools a build downloads, named by their SHA-256 and checked against it on every use, so
-      # most runs fetch none (fetch-pinned-asset.sh).
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/keypaste-pinned
-          key: pinned-${{ runner.os }}-${{ github.job }}-${{ hashFiles('scripts/build-libsodium.sh', 'scripts/build-argon2.sh', 'scripts/install-keepassxc.sh', 'scripts/install-real-tools.sh', 'scripts/verify-browser-fill.sh', 'scripts/verify-extension-load.sh') }}
-          restore-keys: pinned-${{ runner.os }}-
+          nuget-cache: save
+          native-libraries: save
 
       - name: Restore, build and test desktop and consistency
         shell: bash
@@ -217,22 +206,7 @@ jobs:
           persist-credentials: false
           submodules: true
 
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
-        with:
-          global-json-file: global.json
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ github.workflow }}-${{ github.job }}-${{ hashFiles('**/packages.lock.json') }}
-
-      # The pinned sources and tools a build downloads, named by their SHA-256 and checked against it on every use, so
-      # most runs fetch none (fetch-pinned-asset.sh).
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/keypaste-pinned
-          key: pinned-${{ runner.os }}-${{ github.job }}-${{ hashFiles('scripts/build-libsodium.sh', 'scripts/build-argon2.sh', 'scripts/install-keepassxc.sh', 'scripts/install-real-tools.sh', 'scripts/verify-browser-fill.sh', 'scripts/verify-extension-load.sh') }}
-          restore-keys: pinned-${{ runner.os }}-
+      - uses: ./.github/actions/setup
 
       - name: Restore (locked) and build the observer
         shell: bash
@@ -270,22 +244,10 @@ jobs:
         with:
           node-version: 24.21.0
 
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+      - uses: ./.github/actions/setup
         with:
-          global-json-file: global.json
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ github.workflow }}-${{ github.job }}-${{ hashFiles('**/packages.lock.json') }}
-
-      # The pinned sources and tools a build downloads, named by their SHA-256 and checked against it on every use, so
-      # most runs fetch none (fetch-pinned-asset.sh).
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/keypaste-pinned
-          key: pinned-${{ runner.os }}-${{ github.job }}-${{ hashFiles('scripts/build-libsodium.sh', 'scripts/build-argon2.sh', 'scripts/install-keepassxc.sh', 'scripts/install-real-tools.sh', 'scripts/verify-browser-fill.sh', 'scripts/verify-extension-load.sh') }}
-          restore-keys: pinned-${{ runner.os }}-
+          pinned-assets: browsers
+          native-libraries: restore
 
       - name: Install the extension's locked dependencies and build it
         shell: bash
@@ -300,6 +262,21 @@ jobs:
         shell: bash
         working-directory: extension
         run: npm run lint
+
+      # The browsers' system packages are kept too, as the extension's own ci.yml keeps them: the runner's apt mirror has
+      # taken eighteen minutes to serve them. apt checks each kept .deb against its index before installing it.
+      - name: Keep apt's downloads where the cache reads them
+        shell: bash
+        run: |
+          mkdir -p ~/apt-archives/partial
+          echo "Dir::Cache::Archives \"$HOME/apt-archives/\";" | sudo tee /etc/apt/apt.conf.d/90-cached-archives
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/apt-archives/*.deb
+          key: playwright-apt-${{ runner.os }}-${{ hashFiles('extension/package-lock.json') }}
 
       # Upstream's config retries in CI; a retry would hide an intermittent failure, so none runs.
       - name: Run the extension's own tests
@@ -331,22 +308,10 @@ jobs:
           persist-credentials: false
           submodules: true
 
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+      - uses: ./.github/actions/setup
         with:
-          global-json-file: global.json
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ github.workflow }}-${{ github.job }}-${{ hashFiles('**/packages.lock.json') }}
-
-      # The pinned sources and tools a build downloads, named by their SHA-256 and checked against it on every use, so
-      # most runs fetch none (fetch-pinned-asset.sh).
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/keypaste-pinned
-          key: pinned-${{ runner.os }}-${{ github.job }}-${{ hashFiles('scripts/build-libsodium.sh', 'scripts/build-argon2.sh', 'scripts/install-keepassxc.sh', 'scripts/install-real-tools.sh', 'scripts/verify-browser-fill.sh', 'scripts/verify-extension-load.sh') }}
-          restore-keys: pinned-${{ runner.os }}-
+          nuget-cache: save
+          native-libraries: save
 
       - name: Install GNU timeout
         env:
@@ -412,13 +377,13 @@ jobs:
         with:
           global-json-file: global.json
 
-      # The pinned sources and tools a build downloads, named by their SHA-256 and checked against it on every use, so
-      # most runs fetch none (fetch-pinned-asset.sh).
+      # The pinned sources and packaging tools this job downloads, as .github/actions/setup keeps a set, without its
+      # NuGet and native caches.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/keypaste-pinned
-          key: pinned-${{ runner.os }}-${{ github.job }}-${{ hashFiles('scripts/build-libsodium.sh', 'scripts/build-argon2.sh', 'scripts/install-keepassxc.sh', 'scripts/install-real-tools.sh', 'scripts/verify-browser-fill.sh', 'scripts/verify-extension-load.sh') }}
-          restore-keys: pinned-${{ runner.os }}-
+          key: pinned-${{ runner.os }}-packaging-${{ hashFiles('scripts/build-libsodium.sh', 'scripts/build-argon2.sh', 'scripts/install-keepassxc.sh', 'scripts/install-real-tools.sh', 'scripts/verify-browser-fill.sh', 'scripts/verify-extension-load.sh') }}
+          restore-keys: pinned-${{ runner.os }}-packaging-
 
       - name: Restore (locked)
         run: dotnet restore keypaste.app.slnx --locked-mode

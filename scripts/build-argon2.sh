@@ -16,6 +16,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly ROOT
+# shellcheck source=scripts/lib/native-stamp.sh
+. "$ROOT/scripts/lib/native-stamp.sh"
 readonly VERSION='20190702'
 # GitHub's archive of the release tag; the pin is what keeps the tag and the archive from changing under it.
 readonly SHA256='daf972a89577f8772602bf2eb38b6a3dd3d922bf5724d45e7f9589b5e830442c'
@@ -122,10 +124,12 @@ fi
 
 dest="$ROOT/artifacts/native/$rid"
 stamp="$VERSION $SHA256 $(sha256_of "$ROOT/scripts/build-argon2.sh")"
-if [ -f "$dest/$name" ] && [ "$(cat "$dest/$name.stamp" 2>/dev/null)" = "$stamp" ]; then
+if native_stamp_holds "$dest/$name.stamp" "$stamp" "$dest" "$name"; then
+  echo "$rid: libargon2 $VERSION in $dest matches its stamp" >&2
   echo "$dest/$name"
   exit 0
 fi
+if [ -f "$dest/$name.stamp" ]; then echo "$rid: $name in $dest does not match its stamp, so it is built again" >&2; fi
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -143,6 +147,6 @@ check_known_answers "$src"
 mkdir -p "$dest"
 rm -f "$dest/$name.stamp"
 cp "$src/$name" "$dest/$name"
-echo "$stamp" > "$dest/$name.stamp"
+native_stamp_write "$dest/$name.stamp" "$stamp" "$dest" "$name"
 echo "$rid: libargon2 $VERSION built and checked against upstream's and RFC 9106's known answers" >&2
 echo "$dest/$name"

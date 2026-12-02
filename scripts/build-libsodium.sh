@@ -14,6 +14,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly ROOT
+# shellcheck source=scripts/lib/native-stamp.sh
+. "$ROOT/scripts/lib/native-stamp.sh"
 readonly VERSION='1.0.22'
 readonly SHA256='adbdd8f16149e81ac6078a03aca6fc03b592b89ef7b5ed83841c086191be3349'
 readonly URL="https://github.com/jedisct1/libsodium/releases/download/$VERSION-RELEASE/libsodium-$VERSION.tar.gz"
@@ -154,10 +156,12 @@ esac
 
 dest="$ROOT/artifacts/native/$rid"
 stamp="$VERSION $SHA256 $(sha256_of "$ROOT/scripts/build-libsodium.sh")"
-if [ -f "$dest/$archive" ] && [ -f "$dest/$shared" ] && [ "$(cat "$dest/libsodium.stamp" 2>/dev/null)" = "$stamp" ]; then
+if native_stamp_holds "$dest/libsodium.stamp" "$stamp" "$dest" "$archive" "$shared"; then
+  echo "$rid: libsodium $VERSION in $dest matches its stamp" >&2
   echo "$dest/$archive"
   exit 0
 fi
+if [ -f "$dest/libsodium.stamp" ]; then echo "$rid: libsodium in $dest does not match its stamp, so it is built again" >&2; fi
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -178,6 +182,6 @@ esac
 mkdir -p "$dest"
 rm -f "$dest/libsodium.stamp"
 cp "$work/out/$archive" "$work/out/$shared" "$dest/"
-echo "$stamp" > "$dest/libsodium.stamp"
+native_stamp_write "$dest/libsodium.stamp" "$stamp" "$dest" "$archive" "$shared"
 echo "$rid: libsodium $VERSION built from its signed release" >&2
 echo "$dest/$archive"

@@ -1,0 +1,91 @@
+name: setup
+description: >-
+  The SDK global.json pins, and the caches a job shares with every job that holds the same content on the same runner.
+  A workflow checks out before it, since this file comes from the checkout.
+
+# A cache entry is written once, by the first successful job to save its key, and never updated, so only a job that
+# fills an entry completely saves it, and jobs that fill a set differently use different keys.
+inputs:
+  nuget-cache:
+    description: >-
+      save for a job whose restores take every package the runner's other jobs restore (format's both solutions, the
+      desktop's, or the backend's with the compat gate's AppDriver); restore, the default, for a job that restores fewer
+    default: restore
+  pinned-assets:
+    description: >-
+      The set of pinned downloads the job installs through fetch-pinned-asset.sh, which names its cache: keepassxc,
+      browsers, branded-browsers, ai-tools or native-sources; empty keeps no cache
+    default: ''
+  native-libraries:
+    description: >-
+      save to keep artifacts/native/<rid>, for a job that builds every library its runner carries there (libsodium, and
+      libargon2 on Windows and macOS) and runs no third-party code that could change them before the save; restore for
+      any other job that builds them; empty keeps no cache
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+      with:
+        global-json-file: global.json
+
+    # One entry per runner OS over every lock file: the jobs that save it restore the same packages, Avalonia's and the
+    # NativeAOT compiler's among them, but for a few small ones. No fallback key: a locked restore takes exactly what the
+    # lock files name.
+    - if: inputs.nuget-cache == 'save'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
+
+    - if: inputs.nuget-cache != 'save'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
+
+    # Each file is named by its SHA-256 and checked against it on every use, so an earlier set is a safe fallback.
+    - if: inputs.pinned-assets != ''
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/keypaste-pinned
+        key: pinned-${{ runner.os }}-${{ inputs.pinned-assets }}-${{ hashFiles('scripts/build-libsodium.sh', 'scripts/build-argon2.sh', 'scripts/install-keepassxc.sh', 'scripts/install-real-tools.sh', 'scripts/verify-browser-fill.sh', 'scripts/verify-extension-load.sh') }}
+        restore-keys: pinned-${{ runner.os }}-${{ inputs.pinned-assets }}-
+
+    # The build scripts hold the pinned versions, and skip a build only while its stamp names them and each file's
+    # SHA-256 (scripts/lib/native-stamp.sh); the runner image names the compiler and system libraries the build used, the
+    # glibc floor among them.
+    - id: native
+      if: inputs.native-libraries == 'save' || inputs.native-libraries == 'restore'
+      shell: bash
+      env:
+        SCRIPTS_HASH: ${{ hashFiles('scripts/build-libsodium.sh', 'scripts/build-argon2.sh', 'scripts/lib/native-stamp.sh') }}
+      run: |
+        set -euo pipefail
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          Linux-X64) rid=linux-x64 ;;
+          Linux-ARM64) rid=linux-arm64 ;;
+          Windows-X64) rid=win-x64 ;;
+          macOS-X64) rid=osx-x64 ;;
+          macOS-ARM64) rid=osx-arm64 ;;
+          *) echo "no RID for $RUNNER_OS-$RUNNER_ARCH, so the native libraries are built without a cache"; exit 0 ;;
+        esac
+        if [ -z "${ImageOS:-}" ] || [ -z "${ImageVersion:-}" ]; then
+          echo "this runner names no image, so the native libraries are built without a cache"
+          exit 0
+        fi
+        echo "path=artifacts/native/$rid" >> "$GITHUB_OUTPUT"
+        echo "key=native-$RUNNER_OS-$ImageOS-$ImageVersion-$rid-$SCRIPTS_HASH" >> "$GITHUB_OUTPUT"
+
+    - if: steps.native.outputs.key != '' && inputs.native-libraries == 'save'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.native.outputs.path }}
+        key: ${{ steps.native.outputs.key }}
+
+    - if: steps.native.outputs.key != '' && inputs.native-libraries == 'restore'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.native.outputs.path }}
+        key: ${{ steps.native.outputs.key }}
