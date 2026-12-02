@@ -113,7 +113,7 @@ elif [ "$full" = false ]; then
     found="$(gh run list --workflow ci.yml --branch "$branch" --commit "$sha" --event push --limit 1 \
       --json databaseId --jq '.[].databaseId' || true)"
   done
-  [ -n "$found" ] || die "no ci run started for $sha within 60s; a push changing only ignored documents starts none"
+  [ -n "$found" ] || die "no ci run started for $sha within 60s"
   runs=("$found")
 else
   # By workflow file, since a run whose file does not parse is named after its path.

@@ -109,7 +109,8 @@ env:
 jobs:
   # main's push runs every job on Linux and Windows and every other run adds macOS; a dispatch or a tag's own run counts
   # toward a release.
-  # Only NuGet restores are cached, by every lock file's hash with no fallback key; package restores fresh.
+  # NuGet restores are cached by every lock file's hash with no fallback key, except in package, which restores fresh;
+  # every job that builds caches the pinned downloads by the hash of the scripts that pin them, as ci.yml does.
   targets:
     runs-on: ubuntu-24.04
     timeout-minutes: 2

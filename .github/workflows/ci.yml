@@ -38,8 +38,9 @@ env:
 
 jobs:
   # Every run but a push runs every job on every runner but tools, which runs on the schedule and on a dispatch that asks
-  # for it; a dispatch, the schedule or a tag's own run counts toward a release, ci's only with its tools jobs.
-  # Only NuGet restores are cached, by every lock file's hash with no fallback key; release builds restore fresh.
+  # for it; a dispatch or the schedule counts toward a release, and only with its tools jobs.
+  # NuGet restores are cached by every lock file's hash with no fallback key, and the pinned downloads by the hash of the
+  # scripts that pin them, falling back to an earlier copy that fetch-pinned-asset.sh checks again; release.yml caches none.
   # checks runs first, and the jobs that build and test start only once it passes; format runs beside them.
   # A push that changes only documents no job reads, or only the extension, which app.yml tests, runs checks alone. Every
   # other event runs every job, because a release counts only a ci run that skipped none.

@@ -21,20 +21,35 @@ permissions:
 jobs:
   signed-off:
     runs-on: ubuntu-24.04
+    timeout-minutes: 2
     steps:
+      # Only sets up the repository; the step fetches what the range needs. The checkout's own commit is the
+      # merge GitHub builds, which is not the pull request's head.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # The whole PR range plus its base, and nothing older. 0 would fetch the entire history
-          # this gate deliberately does not judge.
-          fetch-depth: ${{ github.event.pull_request.commits }}
+          persist-credentials: false
+          fetch-depth: 1
 
       - name: Every commit in this pull request is signed off
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
+          COMMITS: ${{ github.event.pull_request.commits }}
         run: |
           set -euo pipefail
+          # The head with its PR commits and the base alone, and nothing older: the history before
+          # them is what this gate deliberately does not judge.
+          git fetch --no-tags --depth="$COMMITS" origin "$HEAD"
           git fetch --no-tags --depth=1 origin "$BASE"
+
+          # Assigned before the loop, so a range git cannot compute fails the step instead of
+          # leaving the loop no commits to judge.
+          shas="$(git rev-list "$BASE..$HEAD")"
+          counted="$(printf '%s' "$shas" | grep -c . || true)"
+          if [ "$counted" -ne "$COMMITS" ]; then
+            echo "::error::found $counted commits between the base and the head, but the pull request has $COMMITS; a merge commit in the branch can bring in history this check does not fetch, and rebasing it onto $BASE removes it"
+            exit 1
+          fi
 
           missing=0
           while read -r sha; do
@@ -51,7 +66,7 @@ jobs:
 
             missing=1
             echo "::error::$(git show -s --format='%h %s' "$sha") is not signed off by its author, $author"
-          done < <(git rev-list "$BASE..$HEAD")
+          done <<< "$shas"
 
           if [ "$missing" -ne 0 ]; then
             echo "::error::Sign off with 'git commit -s' (or 'git rebase --signoff $BASE' for a branch). CONTRIBUTING.md says why, and it is one line per commit."
