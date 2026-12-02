@@ -319,7 +319,7 @@ keepassxc() {
 
 # Everything the transitions must preserve, made by the CLI/MCP.
 fixture() {
-  local value
+  local value create
   KP="$(find "$CLI_DIR" -maxdepth 3 -type f \( -name keypaste -o -name keypaste.exe \) | head -n 1)"
   [ -n "$KP" ] || { echo "no keypaste under $CLI_DIR"; return 1; }
   chmod +x "$KP" 2>/dev/null || true
@@ -331,9 +331,11 @@ fixture() {
 
   mkdir -p "$(dirname "$VAULT")" "$HOME_DIR"
   printf '%s\n%s\n' "$MASTER" "$MASTER" | "$KP" init "$VAULT_NATIVE" >/dev/null || { echo 'keypaste init failed'; return 1; }
-  printf '%s\n' "$MASTER" | "$KP" add "$ENTRY" --username seeded --url https://example.test \
+  # A release before 1.0.1 creates an item with add; from 1.0.1 add only names set, its replacement.
+  if "$KP" add --help >/dev/null 2>&1; then create="add"; else create="set"; fi
+  printf '%s\n' "$MASTER" | "$KP" "$create" "$ENTRY" --username seeded --url https://example.test \
     --notes 'made by the CLI before the upgrade' --generate --vault "$VAULT_NATIVE" >/dev/null \
-    || { echo 'keypaste add failed'; return 1; }
+    || { echo "keypaste $create failed"; return 1; }
   # Three values, so the project's home entry carries two history revisions the upgrade must not lose.
   for value in "${VALUES[@]}"; do
     printf '%s\n%s\n' "$MASTER" "$value" | "$KP" env set "$PROJECT" "$VARIABLE" --vault "$VAULT_NATIVE" >/dev/null \

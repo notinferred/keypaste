@@ -105,16 +105,16 @@ public sealed class VerbTests
     }
 
     [Fact]
-    public void Add_StoresEveryFieldVerbatim_IncludingMultiLineNotesAndNonAscii()
+    public void Set_StoresEveryFieldVerbatim_IncludingMultiLineNotesAndNonAscii()
     {
         using var harness = new CliHarness();
-        harness.SeedVault(Master);
+        harness.SeedVault(Master, ("compat/ascii", "s3cret"));
 
         const string notes = "first notes line\nsecond line: , ; = \" ' punctuation";
-        harness.Prompt.Enqueue(Master, "s3cret");
+        harness.Prompt.Enqueue(Master);
 
         var exit = harness.Run(
-            "add", "compat/ascii",
+            "set", "compat/ascii",
             "--vault", harness.VaultPath,
             "--username", "ünïcode-user",
             "--url", "https://example.invalid/keypaste",
@@ -134,14 +134,15 @@ public sealed class VerbTests
     }
 
     [Fact]
-    public void Add_GroupInPathAndFlag_IsAUsageError()
+    public void Set_TakesNoGroupFlag_TheGroupIsPartOfThePath()
     {
         using var harness = new CliHarness();
         harness.SeedVault(Master);
 
-        var exit = harness.Run("add", "a/b", "--group", "c", "--vault", harness.VaultPath);
+        var exit = harness.Run("set", "a/b", "--group", "c", "--vault", harness.VaultPath);
 
         Assert.Equal(CliApp.ExitUsageError, exit);
+        Assert.Contains("unknown option '--group'", harness.Err, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -151,14 +152,14 @@ public sealed class VerbTests
     /// because the path is ambiguous from that moment on.
     /// </summary>
     [Fact]
-    public void Add_ADistinctIdentityWhosePathIsTaken_IsAllowed_AndSaysWhatItCosts()
+    public void Set_ADistinctIdentityWhosePathIsTaken_IsAllowed_AndSaysWhatItCosts()
     {
         using var harness = new CliHarness();
         harness.SeedVault(Master);
         Author(harness, "a", "b/c", "slashed");
 
         harness.Prompt.Enqueue(Master, "fresh");
-        var exit = harness.Run("add", "c", "--group", "a/b", "--vault", harness.VaultPath);
+        var exit = harness.Run("set", "a/b/c", "--vault", harness.VaultPath);
 
         harness.AssertExit(CliApp.ExitSuccess, exit);
         Assert.Contains("names two items", harness.Err, StringComparison.Ordinal);

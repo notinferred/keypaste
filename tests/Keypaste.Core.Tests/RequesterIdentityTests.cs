@@ -7,8 +7,8 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// A prompt says Verified only when the program on the owner's pipe is keypaste's own and the program that started it is
-/// the client its label names, as the system says; anything else, the label included, is Not verified (THREATS.md T-3).
+/// A prompt names the requester as it named itself, with the app keypaste read that in when the program on the owner's pipe
+/// is keypaste's own, as the system says; it checks nothing of the name (THREATS.md T-3).
 /// </summary>
 public sealed class RequesterIdentityTests : IDisposable
 {
@@ -25,93 +25,40 @@ public sealed class RequesterIdentityTests : IDisposable
     private static PeerLineage Lineage(bool keypaste, params string[] ancestors) => new(_bridge, keypaste, ancestors);
 
     [Fact]
-    public void Keypaste_started_by_the_client_its_label_names_is_verified_and_names_its_app()
+    public void Keypaste_on_the_pipe_names_the_app_its_requester_runs_in()
     {
-        var identity = RequesterIdentity.Of(Lineage(true, _claude, "/bin/zsh", "/usr/bin/login", _terminal), "claude-code", "claude-code");
+        var identity = RequesterIdentity.Of(Lineage(true, _claude, "/bin/zsh", "/usr/bin/login", _terminal), "claude-code");
 
-        Assert.Equal(("claude-code", "Terminal", true, "Verified"), (identity.Agent, identity.App, identity.Verified, identity.Verification));
-        Assert.Equal("Checked by keypaste: the program asking is claude-code, run from Terminal.", identity.Explanation);
+        Assert.Equal(("claude-code", "Terminal"), (identity.Agent, identity.App));
         Assert.Equal($"{_bridge}, started by {_claude}", identity.Process);
     }
 
     [Theory]
     [InlineData("another program on the pipe")]
-    [InlineData("keypaste started by another program")]
-    [InlineData("keypaste started by another client than the label names")]
-    [InlineData("a label no client has")]
-    [InlineData("no label")]
     [InlineData("no parent the system could read")]
     [InlineData("outside a connection")]
-    public void Anything_else_is_not_verified_and_names_no_app(string why)
+    public void Anything_else_names_no_app(string why)
     {
-        var (lineage, label) = why switch
+        var lineage = why switch
         {
-            "another program on the pipe" => (Lineage(false, _claude, _terminal), "claude-code"),
-            "keypaste started by another program" => (Lineage(true, "/opt/homebrew/bin/node", _terminal), "claude-code"),
-            "keypaste started by another client than the label names" => (Lineage(true, _claude, _terminal), "cursor"),
-            "a label no client has" => (Lineage(true, _claude, _terminal), "work laptop"),
-            "no label" => (Lineage(true, _claude, _terminal), (string?)null),
-            "no parent the system could read" => (Lineage(true), "claude-code"),
-            _ => ((PeerLineage?)null, "claude-code"),
+            "another program on the pipe" => Lineage(false, _claude, _terminal),
+            "no parent the system could read" => Lineage(true),
+            _ => null,
         };
 
-        var identity = RequesterIdentity.Of(lineage, label ?? "claude-code", label);
+        var identity = RequesterIdentity.Of(lineage, "claude-code");
 
-        Assert.False(identity.Verified, why);
-        Assert.Null(identity.App);
-        Assert.Equal("Not verified", identity.Verification);
-        Assert.StartsWith("keypaste could not check that ", identity.Explanation, StringComparison.Ordinal);
+        Assert.Equal(("claude-code", null), (identity.Agent, identity.App));
     }
 
     [Fact]
-    public void An_app_bundle_a_client_ships_verifies_it_and_a_Windows_terminal_is_named_in_words()
+    public void An_app_bundle_is_named_by_its_bundle_and_a_Windows_terminal_in_words()
     {
-        var cursor = RequesterIdentity.Of(Lineage(true, "/Applications/Cursor.app/Contents/Frameworks/Cursor Helper (Plugin).app/Contents/MacOS/Cursor Helper (Plugin)", "/Applications/Cursor.app/Contents/MacOS/Cursor"), "cursor", "cursor");
-        var windows = RequesterIdentity.Of(Lineage(true, @"C:\Users\maya\.local\bin\claude.exe", @"C:\Program Files\PowerShell\7\pwsh.exe", @"C:\Program Files\WindowsApps\Microsoft.WindowsTerminal\WindowsTerminal.exe", @"C:\Windows\explorer.exe"), "claude-code", "claude-code");
+        var cursor = RequesterIdentity.Of(Lineage(true, "/Applications/Cursor.app/Contents/Frameworks/Cursor Helper (Plugin).app/Contents/MacOS/Cursor Helper (Plugin)", "/Applications/Cursor.app/Contents/MacOS/Cursor"), "cursor");
+        var windows = RequesterIdentity.Of(Lineage(true, @"C:\Users\maya\.local\bin\claude.exe", @"C:\Program Files\PowerShell\7\pwsh.exe", @"C:\Program Files\WindowsApps\Microsoft.WindowsTerminal\WindowsTerminal.exe", @"C:\Windows\explorer.exe"), "claude-code");
 
-        Assert.Equal(("Cursor", true), (cursor.App, cursor.Verified));
-        Assert.Equal(("Windows Terminal", true), (windows.App, windows.Verified));
-    }
-
-    /// <summary>
-    /// npm's Claude Code and pnpm's Gemini CLI run under Node, linked from a bin folder: the script Node was given, its links
-    /// followed, is inside the tool's own package, so the tool is verified; the same script name pointing elsewhere is not.
-    /// </summary>
-    [Theory]
-    [InlineData("claude-code", "lib/node_modules/@anthropic-ai/claude-code/cli.js", "node", true)]
-    [InlineData("gemini-cli", "pnpm/global/5/.pnpm/@google+gemini-cli@0.9.0/node_modules/@google/gemini-cli/dist/index.js", "node", true)]
-    [InlineData("claude-code", ".bun/install/global/node_modules/@anthropic-ai/claude-code/cli.js", "bun", true)]
-    [InlineData("claude-code", "lib/node_modules/@google/gemini-cli/dist/index.js", "node", false)]
-    [InlineData("claude-code", "elsewhere/claude-code/cli.js", "node", false)]
-    [InlineData("claude-code", "lib/node_modules/@anthropic-ai/claude-code/cli.js", "python3", false)]
-    public void Node_running_the_tools_installed_package_is_verified_through_its_links(string label, string installed, string host, bool verified)
-    {
-        var script = Write(installed, [1]);
-        var link = Path.Combine(_folder, "bin", "agent");
-        Directory.CreateDirectory(Path.GetDirectoryName(link)!);
-        File.CreateSymbolicLink(link, script);
-        var tree = new FakeTree(
-            new ProcessFacts(40, _bridge, 30, Started: 100),
-            new ProcessFacts(30, "/opt/homebrew/bin/" + host, 20, Started: 90, Arguments: [host, "--no-warnings", link, "mcp"]),
-            new ProcessFacts(20, _terminal, 1, Started: 80));
-
-        var identity = RequesterIdentity.Of(PeerLineage.Read(40, _bridge, tree, path => path == _bridge), label, label);
-
-        Assert.Equal(verified, identity.Verified);
-        Assert.Equal(verified ? "Terminal" : null, identity.App);
-    }
-
-    [Fact]
-    public void Node_given_a_relative_script_is_not_verified()
-    {
-        var tree = new FakeTree(
-            new ProcessFacts(40, _bridge, 30, Started: 100),
-            new ProcessFacts(30, "/usr/bin/node", 20, Started: 90, Arguments: ["node", "node_modules/@anthropic-ai/claude-code/cli.js"]));
-
-        var lineage = PeerLineage.Read(40, _bridge, tree, _ => true);
-
-        Assert.Null(lineage.ParentScript);
-        Assert.False(RequesterIdentity.Of(lineage, "claude-code", "claude-code").Verified);
+        Assert.Equal("Cursor", cursor.App);
+        Assert.Equal("Windows Terminal", windows.App);
     }
 
     [Fact]
@@ -154,14 +101,13 @@ public sealed class RequesterIdentityTests : IDisposable
         Assert.NotNull(self);
         Assert.Equal(PathIdentity.Canonical(Environment.ProcessPath!), PathIdentity.Canonical(self.Path!), StringComparer.FromComparison(PathIdentity.Comparison));
         Assert.True(self.Parent > 0);
-        Assert.NotEmpty(self.Arguments!);
         Assert.True(SystemProcessTree.Instance.Of(self.Parent!.Value) is { Started: { } parentStarted } && parentStarted <= self.Started);
         Assert.Null(SystemProcessTree.Instance.Of(-1));
     }
 
-    /// <summary>On a real pipe the caller here is the test host, not keypaste, so its prompts say Not verified.</summary>
+    /// <summary>On a real pipe the caller here is the test host, not keypaste, so its prompts name no app.</summary>
     [Fact]
-    public async Task A_caller_on_the_pipe_that_is_not_keypaste_is_read_and_not_verified()
+    public async Task A_caller_on_the_pipe_that_is_not_keypaste_is_read_and_names_no_app()
     {
         var name = "keypaste-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
         await using var server = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
@@ -173,7 +119,7 @@ public sealed class RequesterIdentityTests : IDisposable
         Assert.Equal(Environment.ProcessId, caller.Pid);
         Assert.False(lineage.IsKeypaste);
         Assert.NotEmpty(lineage.Ancestors);
-        Assert.False(RequesterIdentity.Of(lineage, "claude-code", "claude-code").Verified);
+        Assert.Null(RequesterIdentity.Of(lineage, "claude-code").App);
     }
 
     private string Write(string relative, byte[] bytes)

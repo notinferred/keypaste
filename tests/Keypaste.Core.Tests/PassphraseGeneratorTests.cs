@@ -221,7 +221,7 @@ public sealed class PassphraseGeneratorTests
     /// A recipe says which kind it is, which is how a surface can report what it stored.
     /// </summary>
     /// <remarks>
-    /// The characters half is pinned as well as the words half: <c>keypaste add --generate</c>
+    /// The characters half is pinned as well as the words half: <c>keypaste set --generate</c>
     /// already prints "20-character password", and that line now comes from
     /// <see cref="SecretRecipe.Describe"/>.
     /// </remarks>

@@ -135,9 +135,15 @@ internal sealed class CliHarness : IDisposable
         foreach (var (path, password) in entries)
         {
             Prompt.Enqueue(masterPassword, password);
-            Check(Run("add", path, "--vault", VaultPath) == CliApp.ExitSuccess, $"SeedVault: add {path} failed");
+            Check(Run("set", path, "--vault", VaultPath) == CliApp.ExitSuccess, $"SeedVault: set {path} failed");
         }
 
+        ResetOutput();
+    }
+
+    /// <summary>Forgets what was written to stdout and stderr, for a test that runs several lines on one harness.</summary>
+    internal void ResetOutput()
+    {
         Stdout.GetStringBuilder().Clear();
         Stderr.GetStringBuilder().Clear();
     }

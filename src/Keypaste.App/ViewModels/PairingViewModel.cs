@@ -7,7 +7,7 @@ namespace Keypaste.App.ViewModels;
 /// <remarks>
 /// Pair can be pressed only while the name is one a new pairing can take, and a key presses it only once the prompt is armed,
 /// as with every allow. The build is what the browser named when it started keypaste, which any program can name, so the window asks the
-/// person to pair only when the code matches the one their browser shows, and its requester line says Not verified. Return pairs nothing.
+/// person to pair only when the code matches the one their browser shows, and pointing at its requester line says keypaste can't check it. Return pairs nothing.
 /// </remarks>
 internal sealed class PairingViewModel : PromptViewModel
 {
@@ -55,12 +55,12 @@ internal sealed class PairingViewModel : PromptViewModel
     }
 
     /// <inheritdoc/>
-    internal override string VerificationExplained =>
+    internal override string RequesterExplained =>
         $"keypaste can't check that {_prompt.Identity.Browser} is asking: any program on this computer can name keypaste's extension.";
 
     /// <summary>Who the requester line says is asking: the browser and keypaste's extension, which keypaste cannot check.</summary>
     private static RequesterIdentity? Extension(BrowserIdentity? identity) =>
-        identity is null ? null : new(identity.Browser, "keypaste extension", false);
+        identity is null ? null : new(identity.Browser, "keypaste extension");
 
     /// <inheritdoc/>
     internal override bool AnswersReturn => false;

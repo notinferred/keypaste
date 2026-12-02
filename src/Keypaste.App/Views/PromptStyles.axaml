@@ -139,9 +139,9 @@
   </Style>
 
 
-  <!-- The claim card every prompt is: keypaste's header and who is asking, as keypaste checked it, then the
-       question, the item, the agent's own words, one plain consequence and Details; a hairline; at most three buttons,
-       the narrowest answer the primary; and along the bottom edge the time left, draining. -->
+  <!-- The claim card every prompt is: keypaste's header and who is asking, as it names itself, then the question, the
+       item, the agent's own words, one plain consequence and Details; a hairline; at most three buttons, Always allow
+       alone on the left and the narrowest answer the primary on the right; and along the bottom edge the time left, draining. -->
 
   <Style Selector="Border.claim">
     <Setter Property="Background" Value="{DynamicResource KpBgCard}" />
@@ -178,6 +178,17 @@
     <Setter Property="Spacing" Value="8" />
     <Setter Property="HorizontalAlignment" Value="Right" />
     <Setter Property="Margin" Value="20,12" />
+  </Style>
+  <Style Selector="DockPanel.claim-foot">
+    <Setter Property="Margin" Value="20,12" />
+  </Style>
+  <Style Selector="DockPanel.claim-foot > Button">
+    <Setter Property="Margin" Value="0,0,8,0" />
+  </Style>
+  <Style Selector="StackPanel.claim-answers">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="8" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
   </Style>
 
   <!-- The time left to answer: a bar along the card's bottom edge that drains, quiet, since the card's one accent is its answer.
@@ -217,16 +228,6 @@
   <Style Selector="TextBlock.claim-agent">
     <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
     <Setter Property="FontWeight" Value="SemiBold" />
-  </Style>
-  <Style Selector="StackPanel.claim-verified">
-    <Setter Property="TextElement.Foreground" Value="{DynamicResource KpOk}" />
-  </Style>
-  <Style Selector="StackPanel.claim-verified TextBlock">
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{DynamicResource KpOk}" />
-  </Style>
-  <Style Selector="StackPanel.claim-verified ctl|KpIcon">
-    <Setter Property="Foreground" Value="{DynamicResource KpOk}" />
   </Style>
   <!-- A warning the card gives in its own words, on a line of its own after the ⚠. -->
   <Style Selector="ctl|KpIcon.claim-warn">

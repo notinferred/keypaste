@@ -55,10 +55,10 @@ trap cleanup EXIT
 printf '%s\n%s\n' "$MASTER" "$MASTER" | "$CLI" init "$VAULT" >/dev/null \
   || die "could not create the vault"
 
-printf '%s\n%s\n' "$MASTER" "$SECRET" | "$CLI" add "$ENTRY" --vault "$VAULT" >/dev/null \
+printf '%s\n%s\n' "$MASTER" "$SECRET" | "$CLI" set "$ENTRY" --vault "$VAULT" >/dev/null \
   || die "could not store the test credential"
 
-printf '%s\n%s\n' "$MASTER" "$API_PASSWORD" | "$CLI" add "$API_ENTRY" --vault "$VAULT" >/dev/null \
+printf '%s\n%s\n' "$MASTER" "$API_PASSWORD" | "$CLI" set "$API_ENTRY" --vault "$VAULT" >/dev/null \
   || die "could not store the entry with custom fields"
 printf '%s\n%s\n%s\n' "$MASTER" "$API_KEY" "$RECOVERY" \
   | "$CLI" set "$API_ENTRY" --field OPENAI_API_KEY --field 'Recovery codes' --vault "$VAULT" >/dev/null \

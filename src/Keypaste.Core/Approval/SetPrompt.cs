@@ -29,10 +29,10 @@ public sealed record SetPrompt
     /// <summary>The bridge's <c>--client-label</c>, sanitized, or null when it was started without one.</summary>
     public string? Label { get; init; }
 
-    /// <summary>Who is asking, as the requester line says it: verified only from what the system said of the connection, never from the label.</summary>
+    /// <summary>Who is asking, as the requester line says it: the name it gave and the app keypaste read it in.</summary>
     public RequesterIdentity Identity
     {
-        get => _identity ?? new RequesterIdentity(Client, null, false);
+        get => _identity ?? new RequesterIdentity(Client, null);
         init => _identity = value;
     }
 
@@ -73,7 +73,7 @@ public sealed record SetPrompt
         {
             Client = shownClient,
             Label = shownLabel,
-            Identity = RequesterIdentity.Current(shownClient, shownLabel),
+            Identity = RequesterIdentity.Current(shownClient),
             Fields =
             [
                 .. fields.Select(field => Shown(field.Entry, field.Field)),

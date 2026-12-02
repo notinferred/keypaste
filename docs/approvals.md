@@ -64,9 +64,9 @@ An allow counts only after the choices have been on screen for a second, so a ke
 
 ### In the desktop app
 
-A card opens over whatever you are doing, such as "Give claude-code STRIPE_SECRET_KEY?", with the item, its vault and the agent's own words. It offers Deny, Allow once and, for a labelled agent, Always allow, which keeps that answer at once. Protected stages, commands and linked sets offer no Always allow. To block a kind of value, use the agent's page in Agents.
+A card opens over whatever you are doing, such as "Give claude-code STRIPE_SECRET_KEY?", with the item, its vault and the agent's own words. Deny and Allow once sit at its bottom right. For a labelled agent, Always allow sits apart at the bottom left and keeps that answer at once. Protected stages, commands and linked sets offer no Always allow. To block a kind of value, use the agent's page in Agents.
 
-- **Verified** means keypaste checked with the system that the asker is keypaste's own `keypaste`, started by the tool the label names. Otherwise it says **Not verified**. Verified changes no rule ([THREATS](../THREATS.md) T-3).
+- The card names the agent as it names itself, and the app keypaste read that name in. keypaste can't check an agent's name, and the card says so when you point at it; any program you run can claim one ([THREATS](../THREATS.md) T-3).
 - Focus starts on Deny. A click on an allow works once the card has had focus for 0.3 seconds; Return and Space wait a second.
 - Deny, Escape, closing the card, the timer, a lock or quitting each refuse.
 - Agents lists waiting requests under Waiting for you; you answer only in the card.

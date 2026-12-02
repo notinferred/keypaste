@@ -134,6 +134,16 @@ public sealed class LogRowTests
         Assert.False(row.Denied);
     }
 
+    /// <summary>A terminal's lookup released nothing but whether the item exists, so it is drawn as neither an allow nor a refusal.</summary>
+    [Fact]
+    public void A_terminal_s_lookup_is_a_muted_answer()
+    {
+        var row = Row(Entry("item_exists", "granted", "looked-up") with { Entry = "Work/new", Client = "keypaste", Name = "keypaste", Reason = "a terminal asked whether the item exists: it does not" });
+
+        Assert.Equal(("Asked from a terminal whether it exists", "Answered", LogTone.Muted), (row.Action, row.Result, row.Tone));
+        Assert.False(row.Denied);
+    }
+
     /// <summary>Nobody refused a prompt nobody answered, so it is not drawn as a person's refusal, though it was one.</summary>
     [Fact]
     public void A_prompt_nobody_answered_is_a_muted_refusal()

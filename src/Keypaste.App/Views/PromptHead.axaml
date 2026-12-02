@@ -5,25 +5,17 @@
              x:Class="Keypaste.App.Views.PromptHead"
              x:DataType="vm:PromptViewModel">
 
-  <!-- keypaste says who is asking, as it checked it with the system, before the agent says anything. One line each:
-       an agent's name or app trims rather than pushing the question down. -->
+  <!-- Who is asking, as it names itself, and the app keypaste read that name in, before the agent says anything. One
+       line: an agent's name or app trims rather than pushing the question down. -->
   <StackPanel Spacing="8">
     <!-- The wordmark alone, never beside the icon, at the 64-wide floor a prompt's header allows. -->
     <ctl:BrandWordmark Height="13" HorizontalAlignment="Left" />
-    <StackPanel Orientation="Horizontal" Spacing="6" Height="20">
+    <StackPanel Name="Requester" Orientation="Horizontal" Spacing="6" Height="20" Background="Transparent"
+                ToolTip.Tip="{Binding RequesterExplained}" AutomationProperties.HelpText="{Binding RequesterExplained}">
       <ctl:KpIcon Classes="claim-muted" Icon="bot" Size="14" VerticalAlignment="Center" />
       <TextBlock Name="RequesterText" Classes="claim-line size-13" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxWidth="300">
-        <Run Text="{Binding RequesterAgent}" FontWeight="SemiBold" Foreground="{DynamicResource KpTextPrimary}" /><Run Text="{Binding RequesterApp}" /><Run Text=" &#x00B7;" />
+        <Run Text="{Binding RequesterAgent}" FontWeight="SemiBold" Foreground="{DynamicResource KpTextPrimary}" /><Run Text="{Binding RequesterApp}" />
       </TextBlock>
-      <StackPanel Name="Verified" Classes="claim-verified" Orientation="Horizontal" Spacing="4" Background="Transparent"
-                  IsVisible="{Binding IsVerified}" ToolTip.Tip="{Binding VerificationExplained}"
-                  AutomationProperties.Name="{Binding VerificationExplained}">
-        <ctl:KpIcon Icon="check" Size="14" VerticalAlignment="Center" />
-        <TextBlock Classes="size-13" Text="Verified" FontWeight="SemiBold" VerticalAlignment="Center" />
-      </StackPanel>
-      <TextBlock Name="NotVerified" Classes="claim-muted size-13" Text="Not verified" VerticalAlignment="Center" Background="Transparent"
-                 IsVisible="{Binding IsNotVerified}" ToolTip.Tip="{Binding VerificationExplained}"
-                 AutomationProperties.Name="{Binding VerificationExplained}" />
     </StackPanel>
   </StackPanel>
 

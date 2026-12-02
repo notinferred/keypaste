@@ -9,7 +9,8 @@ namespace Keypaste.Core.Editing;
 /// <remarks>
 /// Nothing here saves: the caller saves, or the holder saves under its claim. A refusal carries
 /// keypaste's words without the verb, and a preview names items, fields, variables and the KeePass
-/// placeholders a value plants, never a value.
+/// placeholders a value plants, never a secret value. A username or website a <c>set</c> writes is shown,
+/// old and new, since neither is a secret and the website decides where browser fill offers the login.
 /// </remarks>
 public static class TerminalEdits
 {
@@ -27,6 +28,7 @@ public static class TerminalEdits
         {
             AddItem { Password: { } secret } add => add with { Password = secret.Generate() },
             SetPassword { Password: { } secret } set => set with { Password = secret.Generate() },
+            SetDetails { Password: { } secret } details => details with { Password = secret.Generate() },
             EnvSetKey { Value: { } secret } env => env with { Value = secret.Generate() },
             _ => edit,
         };
@@ -49,6 +51,7 @@ public static class TerminalEdits
             AddItem add => CheckAdd(vault, add),
             SetPassword set => CheckSet(vault, set),
             SetFields fields => CheckFields(vault, fields),
+            SetDetails details => CheckDetails(vault, details),
             RemoveItem remove => CheckRemove(vault, remove),
             RotatePassword rotate => CheckRotate(vault, rotate),
             RemoveField field => CheckRemoveField(vault, field),
@@ -103,6 +106,7 @@ public static class TerminalEdits
             AddItem add => ApplyAdd(vault, add, preview),
             SetPassword set => ApplySet(vault, set, preview),
             SetFields fields => ApplyFields(vault, fields),
+            SetDetails details => ApplyDetails(vault, details, preview),
             RemoveItem remove => ApplyRemove(vault, remove),
             RotatePassword rotate => ApplyRotate(vault, rotate),
             RemoveField field => ApplyRemoveField(vault, field),
@@ -172,11 +176,10 @@ public static class TerminalEdits
     private static EditCheck CheckSet(Vault vault, SetPassword set)
     {
         var path = TerminalEdit.PathOf(set.Name);
-        var existing = vault.Find(set.Name);
 
-        if (existing is null && !Vault.IsCreatable(set.Name, out var refusal))
+        if (!TryPlace(vault, set.Name, out var existing, out var sharesPath, out var refused))
         {
-            return Refused(EditRefusalKind.Invalid, refusal);
+            return refused;
         }
 
         var password = set.Password?.Describe("password") ?? "a password";
@@ -189,11 +192,128 @@ public static class TerminalEdits
                     ? $"Creates {Shown(path)} with {password}."
                     : $"Replaces the password of {Shown(path)} with {password}; the old one stays in its history.",
                 .. Planting([new("Its new password", set.Password?.Text, "Password")], () => Held(vault, set.Name, [])),
+                .. SharedPath(path, sharesPath),
             ])
         {
             Creates = existing is null,
+            SharesPath = sharesPath,
         });
     }
+
+    private static EditCheck CheckDetails(Vault vault, SetDetails set)
+    {
+        var path = TerminalEdit.PathOf(set.Name);
+
+        if (!TryPlace(vault, set.Name, out var existing, out var sharesPath, out var refused))
+        {
+            return refused;
+        }
+
+        // Never a new login without a password; keypaste set asks whether the item exists first, so it reads the password before sending.
+        if (existing is null && set.Password is null)
+        {
+            return Refused(EditRefusalKind.NotFound, $"no item '{Shown(path)}' yet; creating it needs its password, which --password asks for and --generate makes");
+        }
+
+        var password = set.Password?.Describe("password");
+        List<string> changes = [];
+
+        if (existing is null)
+        {
+            List<string> given = [];
+            if (set.Username is { } username)
+            {
+                given.Add($"the username {Detail(username)}");
+            }
+
+            if (set.Url is { } url)
+            {
+                given.Add($"the website {Detail(url)}");
+            }
+
+            if (set.Notes is not null)
+            {
+                given.Add("the notes the terminal sent");
+            }
+
+            if (password is not null)
+            {
+                given.Add(password);
+            }
+
+            changes.Add($"Creates {Shown(path)} with {Joined(given)}.");
+        }
+        else
+        {
+            if (set.Username is { } username)
+            {
+                changes.Add($"Changes the username of {Shown(path)} from {Detail(existing.Username)} to {Detail(username)}.");
+            }
+
+            // The website decides which pages browser fill offers this login on, so a change to it moves the login.
+            if (set.Url is { } url)
+            {
+                var moves = string.Equals(url, existing.Url, StringComparison.Ordinal)
+                    ? string.Empty
+                    : url.Length == 0
+                        ? "; browser fill then offers its login on no website"
+                        : "; browser fill then offers its login on the new website's pages";
+                changes.Add($"Changes the website of {Shown(path)} from {Detail(existing.Url)} to {Detail(url)}{moves}.");
+            }
+
+            if (set.Notes is not null)
+            {
+                changes.Add($"Replaces the notes of {Shown(path)} with the notes the terminal sent.");
+            }
+
+            if (password is not null)
+            {
+                changes.Add($"Replaces its password with {password}.");
+            }
+
+            changes.Add("The item's earlier state stays in its history.");
+        }
+
+        changes.AddRange(Planting(
+            [
+                new("Its new password", set.Password?.Text, "Password"),
+                new("Its new username", set.Username, "UserName"),
+                new("Its new URL", set.Url, "URL"),
+                new("Its new notes", set.Notes, "Notes") { Plural = true },
+            ],
+            () => Held(vault, set.Name, [])));
+        changes.AddRange(SharedPath(path, sharesPath));
+
+        return Ready(new EditPreview(EditAction.SetDetails, Shown(path), changes)
+        {
+            Creates = existing is null,
+            SharesPath = sharesPath,
+        });
+    }
+
+    /// <summary>
+    /// Finds the item a write names, or says it may be created; refuses a path two items answer to, and says when a new
+    /// item's path is one another already answers to.
+    /// </summary>
+    /// <exception cref="VaultException">More than one item answers to the path, which a write would only deepen.</exception>
+    private static bool TryPlace(Vault vault, EntryName name, out VaultEntry? existing, out bool sharesPath, out EditCheck refused)
+    {
+        existing = vault.Find(name);
+        sharesPath = vault.Find(TerminalEdit.PathOf(name)) is not null && existing is null;
+        refused = new EditCheck();
+
+        if (existing is null && !Vault.IsCreatable(name, out var refusal))
+        {
+            refused = Refused(EditRefusalKind.Invalid, refusal);
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>The sentence for a new item whose path another already answers to, or none.</summary>
+    private static string[] SharedPath(string path, bool sharesPath) =>
+        sharesPath ? [$"{Shown(path)} then names two items, and keypaste get refuses that path until one is renamed."] : [];
 
     private static EditCheck CheckFields(Vault vault, SetFields set)
     {
@@ -517,7 +637,45 @@ public static class TerminalEdits
             vault.UpdateEntry(vault.Find(set.Name)! with { Password = value });
         }
 
-        return Done(new EditDone(EditAction.Set, preview.Creates ? EditOutcome.Created : EditOutcome.Updated, TerminalEdit.PathOf(set.Name)));
+        return Done(new EditDone(EditAction.Set, preview.Creates ? EditOutcome.Created : EditOutcome.Updated, TerminalEdit.PathOf(set.Name))
+        {
+            SharesPath = preview.SharesPath,
+        });
+    }
+
+    private static EditResult ApplyDetails(Vault vault, SetDetails set, EditPreview preview)
+    {
+        var password = set.Password?.Text;
+
+        if (preview.Creates)
+        {
+            vault.CreateEntryAtPath(new VaultEntry
+            {
+                GroupPath = set.Name.GroupPath,
+                Title = set.Name.Title,
+                Username = set.Username ?? string.Empty,
+                Url = set.Url ?? string.Empty,
+                Notes = set.Notes ?? string.Empty,
+                Password = password ?? string.Empty,
+            });
+        }
+        else
+        {
+            var existing = vault.Find(set.Name)!;
+            vault.UpdateEntry(existing with
+            {
+                Username = set.Username ?? existing.Username,
+                Url = set.Url ?? existing.Url,
+                Notes = set.Notes ?? existing.Notes,
+                Password = password ?? existing.Password,
+            });
+        }
+
+        return Done(new EditDone(EditAction.SetDetails, preview.Creates ? EditOutcome.Created : EditOutcome.Updated, TerminalEdit.PathOf(set.Name))
+        {
+            Names = set.Written,
+            SharesPath = preview.SharesPath,
+        });
     }
 
     private static EditResult ApplyFields(Vault vault, SetFields set)
@@ -700,6 +858,11 @@ public static class TerminalEdits
     private static string Name(string name) => EntryNameSanitizer.Sanitize(name).Text;
 
     private static string Prose(string text) => EntryNameSanitizer.SanitizeProse(text, _proseLength).Text;
+
+    /// <summary>A username or website as a prompt shows it, quoted, or <c>none</c> when empty.</summary>
+    /// <remarks>Each change is drawn on one line, so a line break or tab in a hostile value must not start another.</remarks>
+    private static string Detail(string value) =>
+        value.Length == 0 ? "none" : $"'{DisplayTextSanitizer.Sanitize(value).Text.Replace('\n', ' ').Replace('\t', ' ')}'";
 
     private static string Joined(List<string> names) => names.Count switch
     {

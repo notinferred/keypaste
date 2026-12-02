@@ -142,7 +142,7 @@ public readonly record struct PasswordRecipe
 /// the primitive and <see cref="Append(PasswordRecipe, SecretBuffer)"/> is the convenience; a
 /// caller that genuinely needs a
 /// string writes <c>new string(buffer.Value)</c> on one visible line, which is what
-/// <c>keypaste add</c> already does with the prompt's buffer.
+/// <c>keypaste set</c> already does with the prompt's buffer.
 /// </para>
 /// <para>
 /// <b>Uniformity comes from <see cref="RandomNumberGenerator"/> and not from arithmetic here.</b>

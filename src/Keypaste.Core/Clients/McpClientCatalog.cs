@@ -91,19 +91,6 @@ public sealed record McpClient(
     /// <summary>For a client configured by file, its app bundle, which the macOS app looks for in <c>/Applications</c> and <c>~/Applications</c>.</summary>
     public string? MacApp { get; init; }
 
-    /// <summary>
-    /// The file names, without <c>.exe</c> and ignoring case, of the client's programs that start the bridge themselves; a
-    /// trailing <c>*</c> matches any ending. Beside <see cref="MacApp"/> and <see cref="ProgramFolders"/>, what a prompt's
-    /// Verified checks the bridge's parent against (<see cref="Approval.RequesterIdentity"/>).
-    /// </summary>
-    public IReadOnlyList<string> Programs { get; init; } = [];
-
-    /// <summary>The npm packages the client is installed as, whose script Node or Bun runs as the client (npm, pnpm and Bun all keep it under <c>node_modules/&lt;package&gt;/</c>).</summary>
-    public IReadOnlyList<string> Packages { get; init; } = [];
-
-    /// <summary>Folders, written with <c>/</c>, that only the client's own program runs from, such as one named by its version.</summary>
-    public IReadOnlyList<string> ProgramFolders { get; init; } = [];
-
     /// <summary>What the client expands in a server's command and arguments on every platform, so a registration holding it would start something else.</summary>
     public IReadOnlyList<string> Expands { get; init; } = [];
 
@@ -388,10 +375,6 @@ public static class McpClientCatalog
             // The native installer, then the Homebrew cask (code.claude.com/docs/en/setup).
             InstallFolders = ["~/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"],
             Configuration = McpConfigLocation.ClaudeCode,
-            // The native installer names each version's program by its number.
-            Programs = ["claude"],
-            ProgramFolders = ["/.local/share/claude/versions/"],
-            Packages = ["@anthropic-ai/claude-code"],
             Scope = ["--scope", "user"],
             AddOptions = ["--transport", "stdio"],
             Expands = ["${"],
@@ -401,16 +384,12 @@ public static class McpClientCatalog
             // The standalone installer, then the Homebrew cask and npm under Homebrew's or nodejs.org's Node (github.com/openai/codex).
             InstallFolders = ["~/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"],
             Configuration = McpConfigLocation.Codex,
-            // npm's package starts a program named for its target, such as codex-aarch64-apple-darwin.
-            Programs = ["codex", "codex-*"],
         },
         new("gemini-cli", "Gemini CLI", McpWiring.OwnCli, "gemini")
         {
             // npm under Homebrew's or nodejs.org's Node and Homebrew, then MacPorts (github.com/google-gemini/gemini-cli).
             InstallFolders = ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"],
             Configuration = McpConfigLocation.GeminiCli,
-            Programs = ["gemini"],
-            Packages = ["@google/gemini-cli"],
             Scope = ["--scope", "user"],
             ProgramBeforeSeparator = true,
             Expands = ["$"],
@@ -422,7 +401,6 @@ public static class McpClientCatalog
             // Its install script, then the Homebrew cask devin-cli (docs.devin.ai).
             InstallFolders = ["~/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"],
             Configuration = McpConfigLocation.Devin,
-            Programs = ["devin"],
             Scope = ["-s", "user"],
             Expands = ["${"],
         },
@@ -432,7 +410,6 @@ public static class McpClientCatalog
             TypedEntry = true,
             Launcher = "code",
             MacApp = "Visual Studio Code.app",
-            Programs = ["code"],
             Expands = ["${"],
             InstallLink = McpInstallLinkFormat.VsCode,
         },
@@ -441,7 +418,6 @@ public static class McpClientCatalog
             Configuration = McpConfigLocation.Cursor,
             Launcher = "cursor",
             MacApp = "Cursor.app",
-            Programs = ["cursor"],
             Expands = ["${"],
             ReadsAtLaunch = true,
             InstallLink = McpInstallLinkFormat.Cursor,
@@ -451,7 +427,6 @@ public static class McpClientCatalog
             Platforms = McpClientPlatforms.Windows | McpClientPlatforms.MacOS,
             Configuration = McpConfigLocation.ClaudeDesktop,
             MacApp = "Claude.app",
-            Programs = ["claude"],
             ReadsAtLaunch = true,
         },
     ];

@@ -12,7 +12,7 @@ internal static class EnvCommand
 {
     internal static Verb Command { get; } = new(
         "env",
-        "import, export and diff .env stages\n\n"
+        "list, set, import, export and compare a project's variables\n\n"
             + "a variable is a field of an item tagged env:<project> (the dev stage) or env:<project>:<stage>, "
             + "editable in KeePassXC. set and pull write a new one on --entry, or on the stage's home item "
             + "env/<project>/.env, created tagged. to read a value: `keypaste get <item> --field <KEY> --reveal`")

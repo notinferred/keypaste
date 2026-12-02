@@ -5,8 +5,8 @@ using Xunit;
 namespace Keypaste.Cli.Tests;
 
 /// <summary>
-/// Custom fields from the terminal: <c>get --field</c>, <c>set --field</c>, <c>field ls</c> and
-/// <c>field rm</c>. Values are typed or piped, never arguments, and never listed.
+/// An item's fields from the terminal: <c>get --field</c>, <c>set --field</c>, <c>show</c> and
+/// <c>rm --field</c>. Values are typed or piped, never arguments, and never listed.
 /// </summary>
 public sealed class FieldVerbTests : IDisposable
 {
@@ -137,7 +137,7 @@ public sealed class FieldVerbTests : IDisposable
         var before = Bytes();
 
         _harness.AssertExit(CliApp.ExitUsageError, Run("set", "api/Stripe", "--field", name));
-        _harness.AssertExit(CliApp.ExitUsageError, Run("field", "rm", "api/Stripe", name));
+        _harness.AssertExit(CliApp.ExitUsageError, Run("rm", "api/Stripe", "--field", name));
 
         Assert.Equal(before, Bytes());
         Assert.Empty(_harness.Prompt.PromptsSeen);
@@ -186,15 +186,47 @@ public sealed class FieldVerbTests : IDisposable
     }
 
     [Theory]
-    [InlineData("Password")]
-    [InlineData("password")]
     [InlineData("")]
-    public void Get_field_refuses_a_standard_name_before_the_vault_opens(string name)
+    [InlineData("title")]
+    public void Get_field_refuses_an_empty_name_and_the_title_before_the_vault_opens(string name)
     {
         _harness.AssertExit(CliApp.ExitUsageError, Run("get", "api/Stripe", "--field", name));
 
         Assert.Empty(_harness.Prompt.PromptsSeen);
         Assert.Null(_harness.Clipboard.Content);
+    }
+
+    /// <summary><c>--field</c> takes any field, a standard one in any case, as <c>get</c> reads the password without it.</summary>
+    [Theory]
+    [InlineData("password", "login-password")]
+    [InlineData("Password", "login-password")]
+    [InlineData("username", "stripe-user")]
+    [InlineData("url", "https://stripe.example")]
+    [InlineData("URL", "https://stripe.example")]
+    [InlineData("notes", "a note")]
+    public void Get_field_reads_a_standard_field(string name, string expected)
+    {
+        using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
+        {
+            vault.UpdateEntry(vault.Find(_stripe)! with { Username = "stripe-user", Url = "https://stripe.example", Notes = "a note" });
+            vault.Save();
+        }
+
+        _harness.Prompt.Enqueue(_master);
+        _harness.AssertExit(CliApp.ExitSuccess, Run("get", "api/Stripe", "--field", name, "--reveal"));
+
+        Assert.Equal(expected + Environment.NewLine, _harness.Out);
+    }
+
+    [Fact]
+    public void Get_field_of_an_empty_standard_field_is_not_found()
+    {
+        _harness.Prompt.Enqueue(_master);
+
+        _harness.AssertExit(CliApp.ExitNotFound, Run("get", "api/Stripe", "--field", "username", "--reveal"));
+
+        Assert.Contains("keypaste get: 'api/Stripe' has no field 'username'", _harness.Err, StringComparison.Ordinal);
+        Assert.Empty(_harness.Out);
     }
 
     [Fact]
@@ -209,93 +241,68 @@ public sealed class FieldVerbTests : IDisposable
     }
 
     [Fact]
-    public void Field_ls_names_fields_and_protection_and_never_a_value()
+    public void Show_names_fields_and_protection_and_never_a_value()
     {
         Seed(new FieldWrite("STRIPE_SECRET_KEY", _secret), new FieldWrite("Region", _plain, Protect: false));
 
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, Run("field", "ls", "api/Stripe"));
-        Assert.Equal(
-            "Region             plain" + Environment.NewLine + "STRIPE_SECRET_KEY  protected" + Environment.NewLine,
-            _harness.Out);
+        _harness.AssertExit(CliApp.ExitSuccess, Run("show", "api/Stripe"));
+        Assert.Contains("  Region             ********  plain" + Environment.NewLine, _harness.Out, StringComparison.Ordinal);
+        Assert.Contains("  STRIPE_SECRET_KEY  ********  protected" + Environment.NewLine, _harness.Out, StringComparison.Ordinal);
 
         _harness.Stdout.GetStringBuilder().Clear();
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, Run("field", "ls", "api/Stripe", "--json"));
-        Assert.Equal(
-            """[{"name":"Region","protected":false,"readonly":false},{"name":"STRIPE_SECRET_KEY","protected":true,"readonly":false}]""" + Environment.NewLine,
-            _harness.Out);
+        _harness.AssertExit(CliApp.ExitSuccess, Run("show", "api/Stripe", "--json"));
+        Assert.Contains(
+            """{"name":"Region","standard":false,"protected":false,"readonly":false},{"name":"STRIPE_SECRET_KEY","standard":false,"protected":true,"readonly":false}""",
+            _harness.Out,
+            StringComparison.Ordinal);
 
         Assert.DoesNotContain(_secret, _harness.Out + _harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain(_plain, _harness.Out + _harness.Err, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Field_ls_marks_KeePassXC_attributes_read_only()
+    public void Show_marks_KeePassXC_attributes_read_only()
     {
         var path = Path.Combine(_harness.Directory, "foreign.kdbx");
         Keypaste.Core.Internal.KeePassInterop.WriteForeignUnchecked(path, System.Text.Encoding.UTF8.GetBytes(_master), null, "AES-KDF", "AES-256");
 
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("field", "ls", "Banking/Checking", "--vault", path));
+        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("show", "Banking/Checking", "--vault", path));
 
-        Assert.Equal("PIN  protected" + Environment.NewLine + "otp  protected, read-only" + Environment.NewLine, _harness.Out);
+        Assert.Contains("protected, read-only" + Environment.NewLine, _harness.Out, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Field_rm_removes_one_field_in_one_revision()
+    public void Rm_field_removes_one_field_in_one_revision_asking_nothing()
     {
         Seed(new FieldWrite("KEY", _secret), new FieldWrite("OTHER", "o"));
         var revisions = Revisions();
 
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, Run("field", "rm", "api/Stripe", "KEY"));
+        _harness.AssertExit(CliApp.ExitSuccess, Run("rm", "api/Stripe", "--field", "KEY"));
 
         Assert.Equal([new EntryField("OTHER", true, false)], Fields());
         Assert.Equal(revisions + 1, Revisions());
-        Assert.Contains("removed KEY from api/Stripe", _harness.Err, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Field_mv_renames_one_field_in_one_revision_keeping_its_value_and_protection()
-    {
-        Seed(new FieldWrite("KEY", _secret), new FieldWrite("Region", _plain, Protect: false));
-        var revisions = Revisions();
-
-        _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, Run("field", "mv", "api/Stripe", "KEY", "STRIPE_KEY"));
-
-        Assert.Equal([new EntryField("Region", false, false), new EntryField("STRIPE_KEY", true, false)], Fields());
-        Assert.Equal(_secret, Value("STRIPE_KEY"));
-        Assert.Equal(revisions + 1, Revisions());
-        Assert.Contains("renamed KEY to STRIPE_KEY on api/Stripe", _harness.Err, StringComparison.Ordinal);
-        Assert.DoesNotContain(_secret, _harness.Err + _harness.Out, StringComparison.Ordinal);
+        Assert.StartsWith("  ✓ removed KEY from api/Stripe · its value stays in history" + Environment.NewLine, _harness.Err, StringComparison.Ordinal);
     }
 
     [Theory]
-    [InlineData("KEY", "otp")]
-    [InlineData("KEY", "Password")]
-    [InlineData("otp", "KEY")]
-    [InlineData("KEY", " edge")]
-    [InlineData("", "KEY")]
-    public void Field_mv_naming_a_refused_name_is_a_usage_error_before_the_vault_opens(string field, string newName)
+    [InlineData("rm", "api/Stripe", "--field")]
+    [InlineData("rm", "api/Stripe", "--field", "KEY", "--attachment", "a.txt")]
+    public void Malformed_field_lines_are_usage_errors_before_the_vault_opens(params string[] args)
     {
-        var before = Bytes();
+        _harness.AssertExit(CliApp.ExitUsageError, Run(args));
 
-        _harness.AssertExit(CliApp.ExitUsageError, Run("field", "mv", "api/Stripe", field, newName));
-
-        Assert.Equal(before, Bytes());
         Assert.Empty(_harness.Prompt.PromptsSeen);
     }
 
-    [Theory]
-    [InlineData("field")]
-    [InlineData("field", "nope")]
-    [InlineData("field", "ls")]
-    [InlineData("field", "rm", "api/Stripe")]
-    [InlineData("field", "mv", "api/Stripe", "KEY")]
-    public void Malformed_field_lines_are_usage_errors(params string[] args)
+    [Fact]
+    public void Rm_field_on_an_item_that_is_not_there_is_not_found()
     {
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run(args));
+        _harness.Prompt.Enqueue(_master);
+        _harness.AssertExit(CliApp.ExitNotFound, Run("rm", "api/Nobody", "--field", "KEY"));
+        Assert.Contains("keypaste rm: no item 'api/Nobody'", _harness.Err, StringComparison.Ordinal);
     }
 }

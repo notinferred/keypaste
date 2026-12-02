@@ -99,6 +99,149 @@ public sealed class TerminalEditsTests : IDisposable
         Assert.Equal("v", _vault.Find(name)!.Password);
     }
 
+    /// <summary>A path two items answer to is refused, so a write never lands on whichever the vault lists first.</summary>
+    [Fact]
+    public void Set_refuses_a_path_two_items_answer_to()
+    {
+        _vault.AddEntry(new VaultEntry { GroupPath = "a", Title = "b/c", Password = "slashed" });
+        _vault.AddEntry(new VaultEntry { GroupPath = "a/b", Title = "c", Password = "nested" });
+
+        Assert.Throws<VaultException>(() => Check(new SetPassword(new EntryName("a/b", "c"), null)));
+        Assert.Throws<VaultException>(() => Check(new SetDetails(new EntryName("a/b", "c"), "u", null, null, null)));
+    }
+
+    /// <summary>Creating an item whose path another already answers to is allowed, as KeePassXC allows it, and says what it costs.</summary>
+    [Fact]
+    public void Set_beside_an_item_sharing_its_path_says_the_path_then_names_two()
+    {
+        _vault.AddEntry(new VaultEntry { GroupPath = "a", Title = "b/c", Password = "slashed" });
+        var edit = new SetPassword(new EntryName("a/b", "c"), NewSecret.Of("v"));
+
+        var preview = Check(edit).Preview!;
+        Assert.True(preview.SharesPath);
+        Assert.Contains("a/b/c then names two items, and keypaste get refuses that path until one is renamed.", preview.Changes);
+
+        var done = Apply(edit).Done!;
+        Assert.Equal(EditOutcome.Created, done.Outcome);
+        Assert.True(done.SharesPath);
+    }
+
+    [Fact]
+    public void Set_details_creates_an_item_with_what_it_names_and_its_password()
+    {
+        var name = new EntryName("work", "github");
+        var edit = new SetDetails(name, "octo", "https://github.example", _sentinel, NewSecret.Of(_sentinel));
+
+        var preview = Check(edit).Preview!;
+        AssertNoValue(preview);
+        Assert.True(preview.Creates);
+        Assert.Equal(["Creates work/github with the username 'octo', the website 'https://github.example', the notes the terminal sent and the password the terminal sent."], preview.Changes);
+
+        var done = Apply(edit).Done!;
+        Assert.Equal((EditAction.SetDetails, EditOutcome.Created), (done.Action, done.Outcome));
+        Assert.Equal(["username", "url", "notes", "password"], done.Names);
+
+        var entry = _vault.Find(name)!;
+        Assert.Equal(("octo", "https://github.example", _sentinel, _sentinel), (entry.Username, entry.Url, entry.Notes, entry.Password));
+    }
+
+    /// <summary>
+    /// A new item is never made without a password. The refusal is the item's absence, given before anyone is asked, which
+    /// is how a terminal learns to ask for the password while the app holds the vault.
+    /// </summary>
+    [Fact]
+    public void Set_details_without_a_password_refuses_a_new_item_as_not_there_yet()
+    {
+        var before = File.ReadAllBytes(_path);
+        var edit = new SetDetails(new EntryName("work", "github"), "octo", null, null, null);
+
+        var refusal = Check(edit).Refusal!;
+        Assert.Equal(EditRefusalKind.NotFound, refusal.Kind);
+        Assert.Equal("no item 'work/github' yet; creating it needs its password, which --password asks for and --generate makes", refusal.Reason);
+        Assert.Equal(EditRefusalKind.NotFound, Apply(edit).Refusal!.Kind);
+        Assert.Null(_vault.Find(new EntryName("work", "github")));
+        Assert.Equal(before, File.ReadAllBytes(_path));
+        Assert.Null(Check(new SetDetails(_stripe, "octo", null, null, null)).Refusal);
+    }
+
+    [Fact]
+    public void Set_details_sets_only_what_it_names_and_keeps_the_rest_in_history()
+    {
+        _vault.UpdateEntry(_vault.Find(_stripe)! with { Username = "old-user", Url = "https://stripe.example", Notes = "kept" });
+        var edit = TerminalEdits.Generate(new SetDetails(_stripe, "new-user", string.Empty, null, NewSecret.Generated(SecretRecipe.Default)));
+
+        var preview = Check(edit).Preview!;
+        Assert.False(preview.Creates);
+        Assert.Equal(
+            [
+                "Changes the username of api/Stripe from 'old-user' to 'new-user'.",
+                "Changes the website of api/Stripe from 'https://stripe.example' to none; browser fill then offers its login on no website.",
+                "Replaces its password with a generated 20-character password.",
+                "The item's earlier state stays in its history.",
+            ],
+            preview.Changes);
+
+        var done = Apply(edit).Done!;
+        Assert.Equal(EditOutcome.Updated, done.Outcome);
+        Assert.Equal(["username", "url", "password"], done.Names);
+
+        var entry = _vault.Find(_stripe)!;
+        Assert.Equal(("new-user", string.Empty, "kept"), (entry.Username, entry.Url, entry.Notes));
+        Assert.Equal(20, entry.Password.Length);
+        Assert.Contains(_vault.ReadHistory(_stripe)!, revision => revision.Fields.Username == "old-user" && revision.Fields.Password == "login-password");
+    }
+
+    /// <summary>
+    /// A website change moves where browser fill offers the login, so the prompt shows it old and new; notes stay
+    /// hidden, as every other value does.
+    /// </summary>
+    [Fact]
+    public void Set_details_shows_a_website_and_username_change_old_and_new_and_never_the_notes()
+    {
+        _vault.UpdateEntry(_vault.Find(_stripe)! with { Username = "octo", Url = "https://github.example" });
+
+        var preview = Check(new SetDetails(_stripe, "mallory", "https://evil.example", _sentinel, null)).Preview!;
+
+        AssertNoValue(preview);
+        Assert.Equal(
+            [
+                "Changes the username of api/Stripe from 'octo' to 'mallory'.",
+                "Changes the website of api/Stripe from 'https://github.example' to 'https://evil.example'; browser fill then offers its login on the new website's pages.",
+                "Replaces the notes of api/Stripe with the notes the terminal sent.",
+                "The item's earlier state stays in its history.",
+            ],
+            preview.Changes);
+    }
+
+    /// <summary>A website that could make its line read as something else is shown without the trickery, on one line, and still shown.</summary>
+    [Fact]
+    public void Set_details_does_not_render_a_website_that_can_misrepresent_itself()
+    {
+        var hostile = "https://prod\u202Eelpmaxe.live\u200B\nThe item's earlier state stays in its history.";
+
+        var changes = Check(new SetDetails(_stripe, null, hostile, null, null)).Preview!.Changes;
+
+        Assert.All(changes, change => Assert.DoesNotContain(change, character => character is '\u202E' or '\u200B' or '\n' or '\r'));
+        Assert.Contains(changes, change => change.StartsWith("Changes the website of api/Stripe from none to 'https://prod", StringComparison.Ordinal)
+            && change.Contains("elpmaxe.live", StringComparison.Ordinal));
+        Assert.Equal(2, changes.Count);
+    }
+
+    [Fact]
+    public void Set_details_without_a_detail_is_refused()
+    {
+        Assert.False(new SetDetails(_stripe, null, null, null, NewSecret.Generated(SecretRecipe.Default)).TryValidate(out var error));
+        Assert.Equal("give the username, URL or notes to set", error);
+    }
+
+    [Fact]
+    public void Set_details_names_the_placeholder_its_notes_plant()
+    {
+        var preview = Check(new SetDetails(_stripe, null, null, "see {PASSWORD}", null)).Preview!;
+
+        Assert.Contains("Its new notes fill in {PASSWORD} from this item when they leave.", preview.Changes);
+    }
+
     [Fact]
     public void Set_fields_refuses_a_missing_item_and_plain_on_an_existing_field()
     {
@@ -423,6 +566,7 @@ public sealed class TerminalEditsTests : IDisposable
             new AddItem(_stripe, _sentinel, _sentinel, _sentinel, NewSecret.Of(_sentinel)),
             new SetPassword(_stripe, NewSecret.Of(_sentinel)),
             new SetFields(_stripe, [new FieldWrite("KEY", _sentinel)]),
+            new SetDetails(_stripe, _sentinel, _sentinel, _sentinel, NewSecret.Of(_sentinel)),
             new EnvSetKey("billing", "dev", "KEY", null, NewSecret.Of(_sentinel)),
             new EnvPullFile("billing", "dev", null, $"KEY={_sentinel}"),
         ];

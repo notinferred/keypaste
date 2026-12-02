@@ -20,7 +20,7 @@
     <StyleInclude Source="avares://keypaste-app/Views/PromptStyles.axaml" />
   </Window.Styles>
 
-  <!-- A claim card whose requester line says Not verified: the build is what the browser named, never proof of it (THREATS.md
+  <!-- A claim card whose requester line keypaste can't check: the build is what the browser named, never proof of it (THREATS.md
        T-48), so it waits under Details, the code is the person's check, drawn large, and no key is drawn. Fixed heights, as in the other cards. No button is
        the default: Enter pairs nothing, and Escape denies. -->
 

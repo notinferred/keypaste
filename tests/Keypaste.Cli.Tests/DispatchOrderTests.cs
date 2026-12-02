@@ -27,6 +27,19 @@ public sealed class DispatchOrderTests
         Assert.NotEqual(_dispatches, LeadingDispatches(main.Replace(_dispatches[1], "AuditLog.TryOpen(path, clock, out var log, out _);\n" + _dispatches[1], StringComparison.Ordinal)));
     }
 
+    /// <summary>The bridge's start reads the arguments and the removed spellings only, never the CLI's command tree, which builds every command.</summary>
+    [Fact]
+    public void The_bridge_decision_names_nothing_of_the_command_tree()
+    {
+        var program = ProgramSource();
+        var decision = program[program.IndexOf("internal static bool StartsBridge", StringComparison.Ordinal)..];
+        decision = decision[..(decision.IndexOf(';') + 1)];
+
+        Assert.Contains("ReservedNames.", decision, StringComparison.Ordinal);
+        Assert.DoesNotContain("CliApp.", decision, StringComparison.Ordinal);
+        Assert.DoesNotContain("CliApp", File.ReadAllText(Path.Combine(RepoRoot(), "src", "Keypaste.Cli", "ReservedNames.cs")), StringComparison.Ordinal);
+    }
+
     /// <summary>The dispatches <paramref name="body"/> starts with, in order, each block skipped to reach the next.</summary>
     private static List<string> LeadingDispatches(string body)
     {
@@ -49,12 +62,14 @@ public sealed class DispatchOrderTests
 
     private static string MainBody()
     {
-        var program = File.ReadAllText(Path.Combine(RepoRoot(), "src", "Keypaste.Cli", "Program.cs"));
+        var program = ProgramSource();
         var main = program.IndexOf("Main(string[] args)", StringComparison.Ordinal);
 
         Assert.True(main > 0, "Program.cs no longer declares Main(string[] args)");
         return program[(program.IndexOf('{', main) + 1)..];
     }
+
+    private static string ProgramSource() => File.ReadAllText(Path.Combine(RepoRoot(), "src", "Keypaste.Cli", "Program.cs"));
 
     private static string RepoRoot()
     {

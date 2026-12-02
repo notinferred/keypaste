@@ -44,8 +44,8 @@ internal static class Program
 
     /// <summary>
     /// Whether <paramref name="args"/> start the MCP bridge, decided from the arguments alone so no vault code runs first.
-    /// The removed <c>mcp serve</c>, <c>setup</c> and <c>policy</c> never do, so the CLI refuses them.
+    /// A removed spelling such as <c>mcp serve</c> never does, so the CLI refuses it.
     /// </summary>
     internal static bool StartsBridge(string[] args) =>
-        args is [McpServerLocator.BridgeArgument, ..] && args is not [_, "serve" or "setup" or "policy", ..];
+        args is [McpServerLocator.BridgeArgument, ..] && ReservedNames.Of(args) is null;
 }

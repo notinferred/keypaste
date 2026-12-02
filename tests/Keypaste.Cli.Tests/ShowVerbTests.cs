@@ -113,12 +113,14 @@ public sealed class ShowVerbTests : IDisposable
     }
 
     [Fact]
-    public void Json_without_reveal_names_every_field_and_carries_no_value()
+    public void Json_without_reveal_is_one_object_naming_every_field_and_carrying_no_value()
     {
         _harness.AssertExit(CliApp.ExitSuccess, Run("show", "api/Stripe", "--json"));
 
         using var document = JsonDocument.Parse(_harness.Out);
-        var item = Assert.Single(document.RootElement.EnumerateArray());
+        var item = document.RootElement;
+        Assert.Equal(JsonValueKind.Object, item.ValueKind);
+        Assert.Empty(item.GetProperty("attachments").EnumerateArray());
         Assert.Equal("api/Stripe", item.GetProperty("path").GetString());
         Assert.Equal("api", item.GetProperty("group").GetString());
         Assert.Equal("Stripe", item.GetProperty("title").GetString());
@@ -147,7 +149,7 @@ public sealed class ShowVerbTests : IDisposable
         _harness.AssertExit(CliApp.ExitSuccess, Run("show", "api/Stripe", "--json", "--reveal"));
 
         using var document = JsonDocument.Parse(_harness.Out);
-        var values = Assert.Single(document.RootElement.EnumerateArray())
+        var values = document.RootElement
             .GetProperty("fields")
             .EnumerateArray()
             .ToDictionary(field => field.GetProperty("name").GetString()!, field => field.GetProperty("value").GetString());
@@ -175,7 +177,7 @@ public sealed class ShowVerbTests : IDisposable
         _harness.AssertExit(CliApp.ExitSuccess, Run("show", "api/Stripe", "--json", "--reveal"));
         using (var document = JsonDocument.Parse(_harness.Out))
         {
-            var url = Assert.Single(document.RootElement[0].GetProperty("fields").EnumerateArray(), each => each.GetProperty("name").GetString() == "DATABASE_URL");
+            var url = Assert.Single(document.RootElement.GetProperty("fields").EnumerateArray(), each => each.GetProperty("name").GetString() == "DATABASE_URL");
             Assert.Equal(stored, url.GetProperty("value").GetString());
         }
 
@@ -205,7 +207,7 @@ public sealed class ShowVerbTests : IDisposable
         _harness.Stdout.GetStringBuilder().Clear();
         _harness.AssertExit(CliApp.ExitSuccess, Run("show", "api/Bare", "--reveal", "--json"));
         using var document = JsonDocument.Parse(_harness.Out);
-        var token = Assert.Single(document.RootElement[0].GetProperty("fields").EnumerateArray(), field => field.GetProperty("name").GetString() == "TOKEN");
+        var token = Assert.Single(document.RootElement.GetProperty("fields").EnumerateArray(), field => field.GetProperty("name").GetString() == "TOKEN");
         Assert.Equal(hostile, token.GetProperty("value").GetString());
     }
 

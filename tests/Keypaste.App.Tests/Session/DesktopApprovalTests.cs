@@ -914,6 +914,27 @@ public sealed class DesktopApprovalTests
             imitating.Close();
         });
 
+    /// <summary>The requester line names the agent as it named itself and the app keypaste read that in, and pointing at it says keypaste can't check the name.</summary>
+    [Fact]
+    public Task The_requester_line_names_the_agent_and_its_app_and_says_the_name_is_unchecked() =>
+        HeadlessSession.On(() =>
+        {
+            var prompt = ApprovalPrompt.For("claude-code", new EntryName("work", "github"), "password", "deploy the app") with { Identity = new RequesterIdentity("claude-code", "Terminal") };
+            var window = new ApprovalWindow(new ApprovalViewModel(prompt));
+            window.Show();
+            WindowInput.Drain();
+
+            // The header is a control of its own, whose names the window can't find.
+            var requester = window.GetVisualDescendants().OfType<StackPanel>().Single(panel => panel.Name == "Requester");
+            var line = requester.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "RequesterText");
+            Assert.Equal("claude-code \u00b7 Terminal", string.Concat(line.TextLayout.TextLines.SelectMany(drawn => drawn.TextRuns).Select(run => run.Text.ToString())));
+            Assert.Equal("The name the agent gave itself; keypaste can't check it.", ToolTip.GetTip(requester));
+            Assert.Equal("The name the agent gave itself; keypaste can't check it.", AutomationProperties.GetHelpText(requester));
+            Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), text => text.Text is "Verified" or "Not verified");
+
+            window.Close();
+        });
+
     [Fact]
     public Task A_custom_field_is_named_on_the_prompt_and_allowing_it_answers_no_other_field() =>
         HeadlessSession.On(async () =>

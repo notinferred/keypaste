@@ -6,7 +6,7 @@ namespace Keypaste.App.ViewModels;
 internal sealed class TerminalEditViewModel : PromptViewModel
 {
     /// <summary>Who the card says is asking: a terminal, which keypaste cannot check.</summary>
-    internal static readonly RequesterIdentity Terminal = new("A terminal", null, false);
+    internal static readonly RequesterIdentity Terminal = new("A terminal", null);
 
     internal TerminalEditViewModel(TerminalEditPrompt prompt)
         : base(Terminal)

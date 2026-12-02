@@ -7,22 +7,23 @@ using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
 
-/// <summary>Shows one item's fields and tags: <c>keypaste show &lt;item&gt; [--reveal]</c>.</summary>
+/// <summary>Shows one item's fields, attachments and tags: <c>keypaste show &lt;item&gt; [--reveal]</c>.</summary>
 /// <remarks>
 /// Without <c>--reveal</c> every value is masked, the username and URL included, and no custom field
 /// is read. Revealed text is drawn through <see cref="DisplayTextSanitizer"/>, so a value
 /// that could misrepresent itself on a terminal is cleaned there and told on stderr; only
 /// <c>--json</c> carries the values as the vault holds them. An item with a TOTP lists <c>totp</c> with
 /// no value even then, since its code is computed only when <c>keypaste get &lt;item&gt; totp</c> asks.
+/// Attachments are listed by name and size; their content is saved only by <c>get --attachment</c>.
 /// </remarks>
 internal static class ShowCommand
 {
     private const string _mask = "********";
 
     private static readonly Argument<string> _item = Syntax.Operand("item", "the item's name");
-    private static readonly Option<bool> _reveal = Syntax.Flag("--reveal", "show the values too");
+    private static readonly Option<bool> _reveal = Syntax.Flag("--reveal", "show hidden values too");
 
-    internal static CliVerb Command { get; } = new("show", "show an item's fields and tags; values only with --reveal", Execute)
+    internal static CliVerb Command { get; } = new("show", "show an item's fields, attachments and tags; secrets with --reveal", Execute)
     {
         _item, _reveal, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
     };
@@ -46,21 +47,22 @@ internal static class ShowCommand
         {
             if (vault.Find(entryPath) is not { } entry)
             {
-                context.Stderr.WriteLine($"keypaste show: no item '{entryPath}'");
+                context.Stderr.WriteLine($"keypaste show: no item '{EditLines.Shown(entryPath)}'");
                 return CliApp.ExitNotFound;
             }
 
             var name = EntryName.Of(entry);
             var tags = vault.Tags(name) ?? [];
             var fields = Fields(vault, entry, reveal);
+            var attachments = vault.Attachments(name) ?? [];
 
             if (json)
             {
-                WriteJson(context, entry, tags, fields);
+                WriteJson(context, entry, tags, fields, attachments);
             }
             else
             {
-                WriteText(context, entry, tags, fields, reveal);
+                WriteText(context, entry, tags, fields, attachments, reveal);
             }
 
             return CliApp.ExitSuccess;
@@ -99,13 +101,13 @@ internal static class ShowCommand
         ];
     }
 
-    private static void WriteJson(CliContext context, VaultEntry entry, IReadOnlyList<string> tags, List<ShownField> fields)
+    private static void WriteJson(CliContext context, VaultEntry entry, IReadOnlyList<string> tags, List<ShownField> fields, IReadOnlyList<EntryAttachment> attachments)
     {
-        CliJson.WriteArray<VaultEntry>(context.Stdout, [entry], (writer, item) =>
+        CliJson.WriteObject(context.Stdout, writer =>
         {
-            writer.WriteString("path", item.Path);
-            writer.WriteString("group", item.GroupPath);
-            writer.WriteString("title", item.Title);
+            writer.WriteString("path", entry.Path);
+            writer.WriteString("group", entry.GroupPath);
+            writer.WriteString("title", entry.Title);
 
             writer.WriteStartArray("tags");
             foreach (var tag in tags)
@@ -137,10 +139,21 @@ internal static class ShowCommand
             }
 
             writer.WriteEndArray();
+
+            writer.WriteStartArray("attachments");
+            foreach (var attachment in attachments)
+            {
+                writer.WriteStartObject();
+                writer.WriteString("name", attachment.Name);
+                writer.WriteNumber("size", attachment.Size);
+                writer.WriteEndObject();
+            }
+
+            writer.WriteEndArray();
         });
     }
 
-    private static void WriteText(CliContext context, VaultEntry entry, IReadOnlyList<string> tags, List<ShownField> fields, bool reveal)
+    private static void WriteText(CliContext context, VaultEntry entry, IReadOnlyList<string> tags, List<ShownField> fields, IReadOnlyList<EntryAttachment> attachments, bool reveal)
     {
         var writer = context.Stdout;
         var style = context.ConsoleStyle;
@@ -182,6 +195,20 @@ internal static class ShowCommand
             for (var j = 1; j < lines.Length; j++)
             {
                 writer.WriteLine($"{indent}{lines[j]}{(j == lines.Length - 1 ? flags : string.Empty)}");
+            }
+        }
+
+        if (attachments.Count > 0)
+        {
+            var shownAttachments = attachments.Select(attachment => EntryNameSanitizer.Sanitize(attachment.Name)).ToList();
+            namesAltered |= shownAttachments.Any(attachment => attachment.WasAltered);
+            var attachmentWidth = shownAttachments.Max(attachment => attachment.Text.Length);
+
+            writer.WriteLine(style.Paint(writer, Tone.Muted, "attachments:"));
+
+            for (var i = 0; i < attachments.Count; i++)
+            {
+                writer.WriteLine($"  {shownAttachments[i].Text.PadRight(attachmentWidth)}  {attachments[i].SizeText}");
             }
         }
 

@@ -125,7 +125,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
         Assert.NotEmpty(fixture.Cli.Out);
 
         using var json = System.Text.Json.JsonDocument.Parse(fixture.Cli.Out);
-        var shown = json.RootElement.EnumerateArray().Single();
+        var shown = json.RootElement;
         Assert.Equal(["Credit Card"], shown.GetProperty("tags").EnumerateArray().Select(tag => tag.GetString()));
         var number = shown.GetProperty("fields").EnumerateArray().Single(field => field.GetProperty("name").GetString() == "Number");
         Assert.True(number.GetProperty("protected").GetBoolean());
@@ -317,7 +317,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
 
         Assert.Equal(
             CliApp.ExitSuccess,
-            fixture.RunAnswering(["from-the-terminal"], "add", "from-the-terminal"));
+            fixture.RunAnswering(["from-the-terminal"], "set", "from-the-terminal"));
 
         detail.EditCommand.Execute(null);
         detail.DraftUsername = "someone-else";

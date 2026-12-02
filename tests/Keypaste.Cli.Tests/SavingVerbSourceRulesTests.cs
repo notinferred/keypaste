@@ -33,8 +33,8 @@ public sealed class SavingVerbSourceRulesTests
     {
         var routes = Sources().SelectMany(source => Traced(source.Text, _routes).Select(traced => (source.Name, Traced: traced))).ToList();
 
-        // One per verb that edits items, `env tag` and `untag` sharing theirs.
-        Assert.True(routes.Count >= 9, $"only {routes.Count} routes to the vault's holder were found");
+        // One per edit a verb sends: set's, rm's and rm --field's, then env's, `env tag` and `untag` sharing theirs.
+        Assert.True(routes.Count >= 7, $"only {routes.Count} routes to the vault's holder were found");
         Assert.All(routes, route => Assert.False(
             _unlocking.Any(route.Traced.Contains),
             $"the route in {route.Name} reaches {string.Join(", ", _unlocking.Where(route.Traced.Contains))}"));
@@ -47,12 +47,12 @@ public sealed class SavingVerbSourceRulesTests
     [Fact]
     public void A_master_password_read_in_a_route_is_found()
     {
-        var add = Read("Commands/AddCommand.cs");
-        var reading = add.IndexOf("asked.Prompt.ReadSecret(", StringComparison.Ordinal);
+        var set = Read("Commands/SetCommand.cs");
+        var reading = set.IndexOf("using var secret = ReadValue(asked);", StringComparison.Ordinal);
 
-        Assert.True(reading > 0, "AddCommand no longer reads its password where this control expects");
+        Assert.True(reading > 0, "SetCommand no longer reads its value where this control expects");
         Assert.Contains(
-            Traced(add.Insert(reading, "VaultSession.ReadNewMasterPassword(asked); "), _routes),
+            Traced(set.Insert(reading, "VaultSession.ReadNewMasterPassword(asked); "), _routes),
             route => route.Contains("VaultSession.", StringComparison.Ordinal));
     }
 

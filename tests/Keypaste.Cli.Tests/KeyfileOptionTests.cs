@@ -43,15 +43,15 @@ public sealed class KeyfileOptionTests
             // the child, so a keyfile written there would never reach keypaste at all.
             TheoryData<string[]> verbs = [];
             verbs.Add(["ls", _vault, _keyfile]);
-            verbs.Add(["search", "demo", _vault, _keyfile]);
+            verbs.Add(["ls", "demo", _vault, _keyfile]);
             verbs.Add(["show", "env/demo/TOKEN", _vault, _keyfile]);
             verbs.Add(["get", "env/demo/TOKEN", _vault, _keyfile]);
             verbs.Add(["get", "env/demo/TOKEN", "--field", "KEY", _vault, _keyfile]);
             verbs.Add(["set", "env/demo/TOKEN", "--field", "KEY", _vault, _keyfile]);
-            verbs.Add(["field", "ls", "env/demo/TOKEN", _vault, _keyfile]);
-            verbs.Add(["field", "rm", "env/demo/TOKEN", "KEY", _vault, _keyfile]);
-            verbs.Add(["field", "mv", "env/demo/TOKEN", "KEY", "OTHER", _vault, _keyfile]);
-            verbs.Add(["add", "env/demo/NEW", _vault, _keyfile]);
+            verbs.Add(["set", "env/demo/TOKEN", "--username", "someone", _vault, _keyfile]);
+            verbs.Add(["set", "env/demo/TOKEN", "--generate", _vault, _keyfile]);
+            verbs.Add(["rm", "env/demo/TOKEN", "--field", "KEY", _vault, _keyfile]);
+            verbs.Add(["set", "env/demo/NEW", _vault, _keyfile]);
             verbs.Add(["rm", "env/demo/TOKEN", "--yes", _vault, _keyfile]);
             verbs.Add(["env", "ls", _vault, _keyfile]);
             verbs.Add(["env", "tag", "demo", "env/demo/TOKEN", "--yes", _vault, _keyfile]);

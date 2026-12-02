@@ -49,13 +49,13 @@ public sealed class EnvReleasePromptTests
         Assert.NotNull(EnvReleasePrompt.Problem("dev", ["echo", atLimit + "a"], "/d"));
     }
 
-    /// <summary>The requester line names the run, or the token that asks for it, and outside a connection verifies neither.</summary>
+    /// <summary>The requester line names the run, or the token that asks for it, and outside a connection no app.</summary>
     [Fact]
-    public void The_requester_is_the_run_or_its_token_and_is_not_verified_outside_a_connection()
+    public void The_requester_is_the_run_or_its_token_and_names_no_app_outside_a_connection()
     {
         var prompt = EnvReleasePrompt.For(_preview, ["make"], "/d");
 
-        Assert.Equal(new RequesterIdentity(EnvReleasePrompt.RunnerName, null, false), prompt.Identity);
+        Assert.Equal(new RequesterIdentity(EnvReleasePrompt.RunnerName, null), prompt.Identity);
         Assert.Equal("token 'ci' (kp_ab)", (prompt with { Requester = "token 'ci' (kp_ab)" }).Identity.Agent);
     }
 }

@@ -37,9 +37,9 @@ internal static class ClientsCommand
 
     internal static CliVerb Command { get; } = new(
         "clients",
-        "list agents, their rules and kept answers, and change them\n\n"
+        "list agents, their rules and what is always allowed, and change them\n\n"
             + "lists the rules every agent's request to the vault is decided by on this computer, kept for each vault, each agent it "
-            + "knows by the name its bridge was given with --client-label, its own rules and the answers kept for it. with an "
+            + "knows by the name its bridge was given with --client-label, its own rules and what is always allowed or blocked for it. with an "
             + "agent's name, turns its run on or off, sets its rule for a kind of value to ask, block or what Settings sets, "
             + "forgets an Always allow or pick, or removes it. each run is still asked; an Allow, and removing an Always block, "
             + "are made in the app.",

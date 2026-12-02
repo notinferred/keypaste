@@ -5,6 +5,7 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Editing;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Launch;
 using Keypaste.Core.Tokens;
@@ -658,7 +659,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         var client = AuditClient.Of($"keypaste {request.Edit.Verb}", CoreInfo.Version, null);
 
         AuditRecord LineOf(EditReply reply) =>
-            RequestRecords.Edit(client, request.Edit, reply.Decision, reply.Method, request.Session, VaultNamed(request.Vault));
+            RequestRecords.Edit(client, request.Edit, reply.Decision, reply.Method, request.Session, VaultNamed(request.Vault), reply.Done?.Outcome == EditOutcome.Created);
 
         EditReply Answer(EditReply reply) => reply.Recorded ? reply : _recorder.Recorded(reply, LineOf(reply));
 
@@ -669,7 +670,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         if (_editor is null)
         {
-            return Answer(new EditReply(AuditDecision.Denied, AuditMethod.NoSession, "this keypaste process does not take changes from a terminal"));
+            return Answer(new EditReply(AuditDecision.Denied, AuditMethod.NoSession, IApproverHandler.TakesNoTerminalEdits));
         }
 
         var waiting = lifetime.Waiting;
@@ -682,6 +683,28 @@ public sealed partial class SessionAuthority : IApproverHandler
             (method, reason) => new EditReply(AuditDecision.Denied, method, reason),
             waiting,
             withdrawn.Token).ConfigureAwait(false));
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// Admitted as a terminal's edit is and answered without asking anybody, since it tells only whether a path the terminal
+    /// typed names an item, which an edit's own refusal would tell it too. Recorded as every request is, before the reply; an
+    /// answer whose line cannot be written is not given.
+    /// </remarks>
+    public ValueTask<ItemExistsReply> ItemExistsAsync(ItemExistsRequest request, string connectionId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(connectionId);
+
+        var reply = !TryAdmit(request.Vault, request.Session, connectionId, out var lifetime, out var refusal)
+            ? new ItemExistsReply(null, refusal.Method, refusal.Reason)
+            : _editor is null
+                ? new ItemExistsReply(null, AuditMethod.NoSession, IApproverHandler.TakesNoTerminalEdits)
+                : _editor.Exists(request.Name, lifetime);
+
+        var line = RequestRecords.ItemLookup(AuditClient.Of("keypaste", CoreInfo.Version, null), request.Name, reply, request.Session, VaultNamed(request.Vault));
+
+        return ValueTask.FromResult(_recorder.Recorded(reply, line));
     }
 
     /// <inheritdoc/>

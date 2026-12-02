@@ -41,7 +41,7 @@ internal abstract partial class PromptViewModel : ObservableObject
     }
 
     /// <summary>A prompt whose card names <paramref name="requester"/> on its requester line.</summary>
-    /// <param name="requester">Who is asking, as Core checked it, or null for a prompt with no requester line.</param>
+    /// <param name="requester">Who is asking, as Core read it, or null for a prompt with no requester line.</param>
     protected PromptViewModel(RequesterIdentity? requester)
     {
         Requester = requester;
@@ -50,7 +50,7 @@ internal abstract partial class PromptViewModel : ObservableObject
         AlwaysAllowCommand = new RelayCommand(() => Decide(ApprovalAnswer.AlwaysAllowed), () => IsInFront && CanAllow && OffersAlways && !IsAnswered);
     }
 
-    /// <summary>Who is asking, as Core checked it with the system, or null for a prompt with no requester line.</summary>
+    /// <summary>Who is asking, as Core read it, or null for a prompt with no requester line.</summary>
     internal RequesterIdentity? Requester { get; }
 
     /// <summary>The agent the requester line names.</summary>
@@ -65,17 +65,11 @@ internal abstract partial class PromptViewModel : ObservableObject
     /// <summary>The longest agent name a question or sentence on the card holds.</summary>
     internal const int AgentLength = 16;
 
-    /// <summary>The app the agent runs in, with its separator, when keypaste verified it; otherwise empty.</summary>
+    /// <summary>The app keypaste read the agent's name in, with its separator, or empty when it read none.</summary>
     internal string RequesterApp => Requester?.App is { } app ? $" \u00b7 {app}" : string.Empty;
 
-    /// <summary>Whether keypaste checked who is asking.</summary>
-    internal bool IsVerified => Requester?.Verified == true;
-
-    /// <summary>Whether the requester line says it could not check who is asking.</summary>
-    internal bool IsNotVerified => Requester is { Verified: false };
-
-    /// <summary>What pointing at Verified or Not verified says.</summary>
-    internal virtual string VerificationExplained => Requester?.Explanation ?? string.Empty;
+    /// <summary>What pointing at the requester line says: the name is the requester's own.</summary>
+    internal virtual string RequesterExplained => "The name the agent gave itself; keypaste can't check it.";
 
     /// <summary>The program on the connection and its parent, for Details, or that it was not read.</summary>
     internal string Process => Requester?.Process ?? "not read";

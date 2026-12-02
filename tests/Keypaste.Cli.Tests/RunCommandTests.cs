@@ -93,7 +93,7 @@ public sealed class RunCommandTests
         var exit = harness.Run("run", "--help");
 
         Assert.Equal(CliApp.ExitSuccess, exit);
-        Assert.StartsWith("run a command with secrets in its environment", harness.Out, StringComparison.Ordinal);
+        Assert.StartsWith("run a command with a project's values in its environment", harness.Out, StringComparison.Ordinal);
         Assert.Contains("keypaste run [<project>] [flags] -- <command> [args...]", harness.Out, StringComparison.Ordinal);
         Assert.Contains("--project <name>", harness.Out, StringComparison.Ordinal);
         Assert.Empty(harness.Err);

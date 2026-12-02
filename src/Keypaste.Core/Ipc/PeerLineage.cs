@@ -6,12 +6,6 @@ namespace Keypaste.Core.Ipc;
 /// <param name="Ancestors">The executables of the processes above it, its parent first, as far as each started before the one below it.</param>
 internal sealed record PeerLineage(string? Executable, bool IsKeypaste, IReadOnlyList<string> Ancestors)
 {
-    /// <summary>The programs that run a script they are given, whose script, not their own file, says which tool they are.</summary>
-    internal static readonly IReadOnlySet<string> ScriptHosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "node", "nodejs", "bun" };
-
-    /// <summary>The script the parent runs, its links followed to the file itself, when the parent is a <see cref="ScriptHosts">script host</see> given an absolute path; otherwise null.</summary>
-    internal string? ParentScript { get; init; }
-
     /// <summary>The caller and then each process <see cref="Ancestors"/> names, as the system described them, nearest first; empty when nothing could be read.</summary>
     internal IReadOnlyList<ProcessFacts> Chain { get; init; } = [];
 
@@ -53,7 +47,6 @@ internal sealed record PeerLineage(string? Executable, bool IsKeypaste, IReadOnl
         }
 
         List<string> ancestors = [];
-        string? parentScript = null;
         var current = tree.Of(id);
         List<ProcessFacts> chain = current is null ? [] : [current];
 
@@ -64,61 +57,12 @@ internal sealed record PeerLineage(string? Executable, bool IsKeypaste, IReadOnl
                 break;
             }
 
-            if (ancestors.Count == 0)
-            {
-                parentScript = ScriptOf(parent);
-            }
-
             ancestors.Add(parentPath);
             chain.Add(parent);
             current = parent;
         }
 
-        return new PeerLineage(path, keypaste, ancestors) { ParentScript = parentScript, Chain = chain };
-    }
-
-    /// <summary>The first argument after a script host's own options, and after <c>run</c> for Bun, as the file it names; null for anything else.</summary>
-    private static string? ScriptOf(ProcessFacts host)
-    {
-        if (host.Path is not { } program || !ScriptHosts.Contains(ProgramName(program)) || host.Arguments is not { Count: > 1 } arguments)
-        {
-            return null;
-        }
-
-        var script = arguments.Skip(1).SkipWhile(argument => argument.StartsWith('-') || argument == "run").FirstOrDefault();
-
-        if (script is null || !Path.IsPathFullyQualified(script))
-        {
-            return null;
-        }
-
-        try
-        {
-            return RealPath(script);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            return null;
-        }
-    }
-
-    /// <summary>A path with every link along it followed, as the system would open it.</summary>
-    internal static string RealPath(string path)
-    {
-        var resolved = Path.GetPathRoot(path) ?? string.Empty;
-
-        foreach (var part in Path.GetRelativePath(resolved, path).Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
-        {
-            resolved = Path.Combine(resolved, part);
-
-            // A chain of links is followed to its end, and a cycle the system refuses ends in an IOException.
-            if (new FileInfo(resolved).ResolveLinkTarget(returnFinalTarget: true) is { } target)
-            {
-                resolved = target.FullName;
-            }
-        }
-
-        return resolved;
+        return new PeerLineage(path, keypaste, ancestors) { Chain = chain };
     }
 
     /// <summary>A program's file name without <c>.exe</c>.</summary>

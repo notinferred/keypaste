@@ -116,6 +116,15 @@ internal sealed class RequestRecorder(Func<AuditLog?> audit)
     internal EditReply Recorded(EditReply reply, AuditRecord record) =>
         reply with { Recorded = TryAppend(record) };
 
+    /// <summary>A terminal's item lookup once its line is written; an answer whose line cannot be written is not given.</summary>
+    /// <param name="reply">The reply as it will leave.</param>
+    /// <param name="record">Its line.</param>
+    /// <returns>The reply to send, saying whether it was recorded.</returns>
+    internal ItemExistsReply Recorded(ItemExistsReply reply, AuditRecord record) =>
+        TryAppend(record) ? reply with { Recorded = true }
+        : reply.Exists is null ? reply with { Recorded = false }
+        : new ItemExistsReply(null, AuditMethod.Failed, _unrecorded);
+
     /// <summary>A save request's reply, saying whether its line was appended.</summary>
     internal SaveReply Recorded(SaveReply reply, AuditRecord record) =>
         reply with { Recorded = TryAppend(record) };

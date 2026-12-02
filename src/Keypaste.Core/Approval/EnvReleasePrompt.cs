@@ -57,10 +57,10 @@ public sealed record EnvReleasePrompt
     /// <summary>What the requester line calls a person's own run.</summary>
     public const string RunnerName = "keypaste run";
 
-    /// <summary>Who is asking: <see cref="Requester"/> or <see cref="RunnerName"/>, verified when the runner is keypaste's own program.</summary>
+    /// <summary>Who is asking: <see cref="Requester"/> or <see cref="RunnerName"/>, and the app keypaste read it in.</summary>
     public RequesterIdentity Identity
     {
-        get => (_identity ?? new RequesterIdentity(RunnerName, null, false)) with { Agent = Requester ?? RunnerName };
+        get => (_identity ?? new RequesterIdentity(RunnerName, null)) with { Agent = Requester ?? RunnerName };
         init => _identity = value;
     }
 
@@ -119,7 +119,7 @@ public sealed record EnvReleasePrompt
         {
             Project = EntryNameSanitizer.Sanitize(preview.Project).Text,
             Profile = EntryNameSanitizer.Sanitize(preview.Profile).Text,
-            Identity = RequesterIdentity.CurrentRunner(RunnerName),
+            Identity = RequesterIdentity.Current(RunnerName),
             Keys = preview.Keys,
             Entries = [.. preview.Keys.Select((key, i) => ApprovalPrompt.Shown(
                 i < preview.Sources.Count ? preview.Sources[i].Entry : new EntryName(EnvProfileNames.SetName(preview.Project, preview.Profile), key)))],

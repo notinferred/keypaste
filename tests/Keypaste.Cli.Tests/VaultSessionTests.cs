@@ -51,7 +51,7 @@ public sealed class VaultSessionTests : IDisposable
         _harness.SeedVault(_master, ("env/dev/TOKEN", "first"));
         var older = File.ReadAllBytes(_harness.VaultPath);
         _harness.Prompt.Enqueue(_master, "later");
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("add", "env/dev/LATER", "--vault", _harness.VaultPath));
+        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("set", "env/dev/LATER", "--vault", _harness.VaultPath));
         Assert.DoesNotContain(Vault.OlderCopyText, _harness.Err, StringComparison.Ordinal);
         File.WriteAllBytes(_harness.VaultPath, older);
 
@@ -70,7 +70,7 @@ public sealed class VaultSessionTests : IDisposable
     {
         _harness.SeedVault(_master, ("env/dev/TOKEN", "first"));
         _harness.Prompt.Enqueue(_master, "later");
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("add", "env/dev/LATER", "--vault", _harness.VaultPath));
+        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("set", "env/dev/LATER", "--vault", _harness.VaultPath));
         ForeignXml.AddTo(_harness.VaultPath, _master);
         const string warning = "keypaste: warning: This vault held data from another program";
 
@@ -78,7 +78,7 @@ public sealed class VaultSessionTests : IDisposable
         Assert.DoesNotContain(warning, _harness.Err, StringComparison.Ordinal);
 
         _harness.Prompt.Enqueue(_master, "again");
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("add", "env/dev/AGAIN", "--vault", _harness.VaultPath));
+        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("set", "env/dev/AGAIN", "--vault", _harness.VaultPath));
         var kept = VaultBackups.List(_harness.VaultPath)[0];
         Assert.Single(_harness.Err.Split('\n'), line => line.StartsWith(warning, StringComparison.Ordinal));
         Assert.Contains(kept.Path, _harness.Err, StringComparison.Ordinal);
@@ -86,7 +86,7 @@ public sealed class VaultSessionTests : IDisposable
 
         _harness.Stderr.GetStringBuilder().Clear();
         _harness.Prompt.Enqueue(_master, "third");
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("add", "env/dev/THIRD", "--vault", _harness.VaultPath));
+        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("set", "env/dev/THIRD", "--vault", _harness.VaultPath));
         Assert.DoesNotContain(warning, _harness.Err, StringComparison.Ordinal);
     }
 
@@ -99,7 +99,7 @@ public sealed class VaultSessionTests : IDisposable
         const string warning = "keypaste: warning: keypaste saved this vault in the current KeePass format, which KeePass before 2.35 can't open.";
 
         _harness.Prompt.Enqueue(_master, "later");
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("add", "env/dev/LATER", "--vault", _harness.VaultPath));
+        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("set", "env/dev/LATER", "--vault", _harness.VaultPath));
         var kept = VaultBackups.List(_harness.VaultPath)[0];
         Assert.Single(_harness.Err.Split('\n'), line => line.StartsWith(warning, StringComparison.Ordinal));
         Assert.Contains(kept.Path, _harness.Err, StringComparison.Ordinal);
@@ -107,7 +107,7 @@ public sealed class VaultSessionTests : IDisposable
 
         _harness.Stderr.GetStringBuilder().Clear();
         _harness.Prompt.Enqueue(_master, "again");
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("add", "env/dev/AGAIN", "--vault", _harness.VaultPath));
+        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("set", "env/dev/AGAIN", "--vault", _harness.VaultPath));
         Assert.DoesNotContain(warning, _harness.Err, StringComparison.Ordinal);
     }
 
@@ -120,14 +120,14 @@ public sealed class VaultSessionTests : IDisposable
 
         using (UnflushableFolder.Stage(Path.GetDirectoryName(_harness.VaultPath)!))
         {
-            _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("add", "env/dev/LATER", "--vault", _harness.VaultPath));
+            _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("set", "env/dev/LATER", "--vault", _harness.VaultPath));
         }
 
         Assert.Single(_harness.Err.Split('\n'), line => line.StartsWith($"keypaste: warning: {Vault.UnflushedText}", StringComparison.Ordinal));
 
         _harness.Stderr.GetStringBuilder().Clear();
         _harness.Prompt.Enqueue(_master, "again");
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("add", "env/dev/AGAIN", "--vault", _harness.VaultPath));
+        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("set", "env/dev/AGAIN", "--vault", _harness.VaultPath));
         Assert.DoesNotContain(Vault.UnflushedText, _harness.Err, StringComparison.Ordinal);
     }
 

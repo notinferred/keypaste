@@ -18,7 +18,7 @@ public sealed class HeldSavesTests
     private const string _released = "SENTINEL-HELD-SAVES-ONE-3f91";
     private const string _sourcePassword = "ci-held-saves-source-pw";
 
-    private static readonly string[] _edits = ["add", "set", "set-field", "rotate", "field-rm", "env-set", "env-tag", "env-rm", "env-pull", "rm"];
+    private static readonly string[] _edits = ["set-details", "set", "set-field", "set-generate", "rm-field", "env-set", "env-tag", "env-rm", "env-pull", "rm"];
 
     [Fact]
     public void Under_the_app_access_and_import_are_refused_and_each_edit_is_sent_to_it_asked_and_saved()
@@ -111,7 +111,7 @@ public sealed class HeldSavesTests
             Source = Path.Combine(Path.GetDirectoryName(Workspace.Vault)!, "source.kdbx");
             Dotenv = Path.Combine(Path.GetDirectoryName(Workspace.Vault)!, "pull.env");
             Workspace.Keypaste("init", _sourcePassword, _sourcePassword, Source);
-            Workspace.Keypaste("add", _sourcePassword, "old-held", "Imported/old", "--vault", Source);
+            Workspace.Keypaste("set", _sourcePassword, "old-held", "Imported/old", "--vault", Source);
         }
 
         internal Workspace Workspace { get; }
@@ -122,7 +122,6 @@ public sealed class HeldSavesTests
 
         internal static string[] Values(string verb, string phase) => verb switch
         {
-            "add" => [$"held-add-{phase}"],
             "set" => [$"gh-{phase}"],
             "set-field" => [$"field-{phase}"],
             _ => [],
@@ -237,11 +236,11 @@ public sealed class HeldSavesTests
 
             return verb switch
             {
-                "add" => ["add", $"ci/NEW_{phase}"],
+                "set-details" => ["set", $"ci/NEW_{phase}", "--username", $"held-{phase}", "--generate"],
                 "set" => ["set", "Work/github"],
                 "set-field" => ["set", "Work/github", "--field", "KEY"],
-                "rotate" => ["rotate", "Work/github"],
-                "field-rm" => ["field", "rm", "Work/github", "KEY"],
+                "set-generate" => ["set", "Work/github", "--generate"],
+                "rm-field" => ["rm", "Work/github", "--field", "KEY"],
                 "env-set" => ["env", "set", "ci", $"OTHER_KEY=held-{phase}"],
                 "env-tag" => ["env", "tag", "ci", "Work/github", "--yes"],
                 "env-rm" => ["env", "rm", "ci", "OTHER_KEY", "--yes"],

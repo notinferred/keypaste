@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Editing;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Tokens;
 using Xunit;
@@ -383,6 +384,24 @@ public sealed class RequestRecordsTests : IDisposable
         Assert.DoesNotContain('\u202e', verified.Reason);
         Assert.Equal(["env/acme-api/DATABASE_URL", "services/Stripe"], verified.Entries!);
         Assert.Equal((AuditDecision.Denied, AuditMethod.Token, "the token is not valid for this vault"), (unknown.Decision, unknown.Method, unknown.Reason));
+    }
+
+    /// <summary>A set's line says whether it created the item, for a password alone as for details, which the edit's values cannot say.</summary>
+    [Fact]
+    public void ASetThatCreatesTheItem_SaysSo_AndOneOfAnItemThereSetsIt()
+    {
+        var client = new AuditClient("keypaste set", CoreInfo.Version, null);
+        var name = new EntryName("work", "github");
+        var password = new SetPassword(name, NewSecret.Of(_value));
+        var details = new SetDetails(name, "dan", null, null, NewSecret.Of(_value));
+
+        string Reason(TerminalEdit edit, bool created) =>
+            RequestRecords.Edit(client, edit, AuditDecision.Granted, AuditMethod.Prompt, _session, _vault, created).Reason;
+
+        Assert.Equal("keypaste set creates the item with its password", Reason(password, created: true));
+        Assert.Equal("keypaste set sets the item's password", Reason(password, created: false));
+        Assert.Equal("keypaste set creates the item with its username and password", Reason(details, created: true));
+        Assert.Equal("keypaste set sets the item's username, password", Reason(details, created: false));
     }
 
     /// <summary>The builders that are handed a released set write its names and its count, never what it holds.</summary>

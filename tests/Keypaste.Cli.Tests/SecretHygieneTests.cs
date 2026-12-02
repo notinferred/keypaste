@@ -45,24 +45,24 @@ public sealed class SecretHygieneTests
     [InlineData(CliApp.ExitSuccess, "ls", "--json")]
     [InlineData(CliApp.ExitSuccess, "env", "tag", "hygiene", "secrets/target", "-p", "prod", "--yes")]
     [InlineData(CliApp.ExitSuccess, "env", "untag", "hygiene", "secrets/target", "--yes")]
-    [InlineData(CliApp.ExitSuccess, "search", "target")]
-    [InlineData(CliApp.ExitSuccess, "search", "target", "--json")]
-    [InlineData(CliApp.ExitSuccess, "search", "example.invalid")]
+    [InlineData(CliApp.ExitSuccess, "ls", "target")]
+    [InlineData(CliApp.ExitSuccess, "ls", "target", "--json")]
+    [InlineData(CliApp.ExitSuccess, "ls", "target", "--flat")]
+    [InlineData(CliApp.ExitSuccess, "ls", "example.invalid")]
     [InlineData(CliApp.ExitSuccess, "show", "secrets/target")]
     [InlineData(CliApp.ExitSuccess, "show", "secrets/target", "--json")]
-    [InlineData(CliApp.ExitSuccess, "field", "ls", "secrets/target")]
-    [InlineData(CliApp.ExitSuccess, "field", "ls", "secrets/target", "--json")]
-    [InlineData(CliApp.ExitSuccess, "field", "rm", "secrets/target", "Region")]
-    [InlineData(CliApp.ExitSuccess, "attachment", "ls", "secrets/target")]
-    [InlineData(CliApp.ExitSuccess, "attachment", "ls", "secrets/target", "--json")]
+    [InlineData(CliApp.ExitSuccess, "rm", "secrets/target", "--field", "Region")]
+    [InlineData(CliApp.ExitSuccess, "get", "secrets/target", "--field", "username")]
+    [InlineData(CliApp.ExitSuccess, "get", "secrets/target", "--field", "notes")]
+    [InlineData(CliApp.ExitSuccess, "set", "secrets/target", "--url", "https://changed.invalid")]
+    [InlineData(CliApp.ExitSuccess, "set", "secrets/target", "--notes", "changed", "--generate")]
     [InlineData(CliApp.ExitSuccess, "get", "secrets/target", "--field", "API Secret")]
     [InlineData(CliApp.ExitSuccess, "set", "secrets/target", "--generate")]
     [InlineData(CliApp.ExitSuccess, "set", "secrets/new", "--generate", "--words", "6")]
     [InlineData(CliApp.ExitSuccess, "share", "ls", "--offline")]
     [InlineData(CliApp.ExitSuccess, "share", "ls", "--offline", "--json")]
-    [InlineData(CliApp.ExitSuccess, "rotate", "secrets/target")]
-    [InlineData(CliApp.ExitSuccess, "rotate", "secrets/target", "--words", "6")]
-    [InlineData(CliApp.ExitNotFound, "rotate", "secrets/absent")]
+    [InlineData(CliApp.ExitSuccess, "set", "secrets/target", "--generate", "--words", "6")]
+    [InlineData(CliApp.ExitNotFound, "get", "secrets/absent")]
     [InlineData(CliApp.ExitSuccess, "clients")]
     [InlineData(CliApp.ExitSuccess, "clients", "--json")]
     [InlineData(CliApp.ExitNeedsFixing, "doctor")]
@@ -75,6 +75,29 @@ public sealed class SecretHygieneTests
         harness.Prompt.Enqueue(Master);
         var args = verb.Concat(["--vault", harness.VaultPath]).ToArray();
         harness.AssertExit(exit, harness.Run(args));
+
+        foreach (var sentinel in _everySentinel)
+        {
+            Assert.DoesNotContain(sentinel, harness.Out, StringComparison.Ordinal);
+            Assert.DoesNotContain(sentinel, harness.Err, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// <c>set</c> with details names what it wrote and never the password it was handed: with <c>--password</c>, for a new
+    /// item or one there, and without it for a new item, which asks for one.
+    /// </summary>
+    [Theory]
+    [InlineData("secrets/target", "--password")]
+    [InlineData("secrets/new", "--password")]
+    [InlineData("secrets/new", null)]
+    public void Set_WithDetailsAndPassword_NeverEchoesThePassword(string item, string? password)
+    {
+        using var harness = new CliHarness();
+        Seed(harness);
+
+        harness.Prompt.Enqueue(Master, SentinelPassword);
+        harness.AssertExit(CliApp.ExitSuccess, harness.Run(["set", item, "--username", "someone-else", .. new[] { password }.OfType<string>(), "--vault", harness.VaultPath]));
 
         foreach (var sentinel in _everySentinel)
         {
@@ -246,7 +269,7 @@ public sealed class SecretHygieneTests
 
         harness.Prompt.Enqueue(Master);
         var exit = entry
-            ? harness.Run([.. new[] { "add", target }, .. shape, .. new[] { "--vault", harness.VaultPath }])
+            ? harness.Run([.. new[] { "set", target }, .. shape, .. new[] { "--vault", harness.VaultPath }])
             : harness.Run([.. new[] { "env", "set", "hygiene", "GENERATED" }, .. shape, .. new[] { "--vault", harness.VaultPath }]);
 
         Assert.Equal(CliApp.ExitSuccess, exit);
@@ -426,8 +449,10 @@ public sealed class SecretHygieneTests
         harness.AssertExit(CliApp.ExitSuccess, harness.Run("init", harness.VaultPath));
 
         harness.Prompt.Enqueue(Master, SentinelPassword);
+        harness.AssertExit(CliApp.ExitSuccess, harness.Run("set", "secrets/target", "--vault", harness.VaultPath));
+        harness.Prompt.Enqueue(Master);
         harness.AssertExit(CliApp.ExitSuccess, harness.Run(
-            "add", "secrets/target",
+            "set", "secrets/target",
             "--vault", harness.VaultPath,
             "--username", SentinelUsername,
             "--url", SentinelUrl,
@@ -438,7 +463,7 @@ public sealed class SecretHygieneTests
         harness.Prompt.Enqueue(Master, SentinelPassword);
         harness.AssertExit(CliApp.ExitSuccess, harness.Run("env", "set", "hygiene", "API_KEY", "--vault", harness.VaultPath));
 
-        // Custom fields, one protected and one plain, so the sweep covers what `field ls` names.
+        // Custom fields, one protected and one plain, so the sweep covers what `show` names.
         harness.Prompt.Enqueue(Master, SentinelField);
         Assert.Equal(CliApp.ExitSuccess, harness.Run("set", "secrets/target", "--field", "API Secret", "--vault", harness.VaultPath));
         harness.Prompt.Enqueue(Master, SentinelPlainField);

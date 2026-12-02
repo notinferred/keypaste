@@ -40,6 +40,8 @@ namespace Keypaste.Core.Ipc;
 [JsonSerializable(typeof(WithdrawFrame))]
 [JsonSerializable(typeof(EditRequestFrame))]
 [JsonSerializable(typeof(EditReplyFrame))]
+[JsonSerializable(typeof(ItemExistsRequestFrame))]
+[JsonSerializable(typeof(ItemExistsReplyFrame))]
 [JsonSerializable(typeof(BrowserPairRequestFrame))]
 [JsonSerializable(typeof(BrowserCheckRequestFrame))]
 [JsonSerializable(typeof(BrowserListRequestFrame))]
@@ -434,9 +436,9 @@ internal sealed class EditRequestFrame(EditRequest request)
     };
 
     public string? Field => (_edit as RemoveField)?.Field;
-    public string? Username => (_edit as AddItem)?.Username;
-    public string? Url => (_edit as AddItem)?.Url;
-    public string? Notes => (_edit as AddItem)?.Notes;
+    public string? Username => _edit switch { AddItem add => add.Username, SetDetails details => details.Username, _ => null };
+    public string? Url => _edit switch { AddItem add => add.Url, SetDetails details => details.Url, _ => null };
+    public string? Notes => _edit switch { AddItem add => add.Notes, SetDetails details => details.Notes, _ => null };
 
     // A secret generated from a recipe goes as the recipe, so the holder generates it and no value crosses.
     public string? Value => SecretOf(_edit) is { Recipe: null, Text: { } text } ? text : null;
@@ -488,6 +490,7 @@ internal sealed class EditRequestFrame(EditRequest request)
         AddItem add => add.Name,
         SetPassword set => set.Name,
         SetFields fields => fields.Name,
+        SetDetails details => details.Name,
         RotatePassword rotate => rotate.Name,
         _ => null,
     };
@@ -496,6 +499,7 @@ internal sealed class EditRequestFrame(EditRequest request)
     {
         AddItem add => add.Password,
         SetPassword set => set.Password,
+        SetDetails details => details.Password,
         EnvSetKey env => env.Value,
         _ => null,
     };
@@ -527,6 +531,27 @@ internal sealed class EditReplyFrame(EditReply reply, bool withKeys)
     public bool Recorded => reply.Recorded;
     public string? Refusal => reply.Refusal is { } kind ? ApproverProtocol.RefusalWord(kind) : null;
     public EditDoneFrame? Done => reply.Done is { } done ? new EditDoneFrame(done, withKeys) : null;
+}
+
+internal sealed class ItemExistsRequestFrame(ItemExistsRequest request)
+{
+    public int V { get; } = ApproverProtocol.Version;
+    public string Kind { get; } = ApproverProtocol.ItemExistsKind;
+    public string Vault => request.Vault;
+    public string Session => request.Session;
+    public string Group => request.Name.GroupPath;
+    public string Title => request.Name.Title;
+}
+
+internal sealed class ItemExistsReplyFrame(ItemExistsReply reply)
+{
+    public int V { get; } = ApproverProtocol.Version;
+    public string Kind { get; } = ApproverProtocol.ItemExistsKind;
+    public bool? Exists => reply.Exists;
+    public int Method => (int)reply.Method;
+    public string Reason => reply.Reason;
+    public bool Recorded => reply.Recorded;
+    public string? Refusal => reply.Refusal is { } kind ? ApproverProtocol.RefusalWord(kind) : null;
 }
 
 internal sealed class EditDoneFrame(EditDone done, bool withKeys)

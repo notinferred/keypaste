@@ -12,7 +12,16 @@ namespace Keypaste.Cli;
 /// <param name="Verb">The verb, as a person types it after <c>keypaste</c>.</param>
 /// <param name="Read">Reads the values the edit writes, as the verb asks for them, and returns the edit; null when it said why it could not.</param>
 /// <param name="Done">Prints what the edit did, as the verb does when it saves the vault itself.</param>
-internal sealed record OwnerRoute(string Verb, Func<CliContext, TerminalEdit?> Read, Func<EditDone, CliContext, int> Done);
+internal sealed record OwnerRoute(string Verb, Func<CliContext, TerminalEdit?> Read, Func<EditDone, CliContext, int> Done)
+{
+    /// <summary>The item whose existence decides what is read, and how to read it when it is new; null when <see cref="Read"/> always reads the edit.</summary>
+    internal NewItemRead? WhenNew { get; init; }
+}
+
+/// <summary>How a verb reads an edit for an item that may be new, which needs values an edit of one already there does not.</summary>
+/// <param name="Item">The item the holder is asked about.</param>
+/// <param name="Read">Reads the new item's edit once the holder said it is not there.</param>
+internal sealed record NewItemRead(EntryName Item, Func<CliContext, TerminalEdit?> Read);
 
 /// <summary>
 /// Sends a verb's edit to the app or <c>keypaste approve</c> holding the vault, which asks the person and
@@ -74,35 +83,38 @@ internal static class OwnerEdit
 
         context.Stderr.WriteLine($"keypaste {verb}: {who} holds this vault; it will ask you to allow this change, and no master password is needed.");
 
-        if (route.Read(context) is not { } edit)
+        TerminalEdit? edit;
+
+        if (route.WhenNew is { } whenNew)
+        {
+            var (exists, stopped) = await LookUpAsync(pipe, vaultPath, whenNew.Item, context, holder, verb, refusal);
+
+            if (exists is not { } there)
+            {
+                return stopped;
+            }
+
+            edit = there ? route.Read(context) : whenNew.Read(context);
+        }
+        else
+        {
+            edit = route.Read(context);
+        }
+
+        if (edit is null)
         {
             return CliApp.ExitUsageError;
         }
 
         if (await CarriesMoreInputAsync(context))
         {
-            context.Stderr.WriteLine(
-                $"keypaste {verb}: stdin held more lines than this command reads, such as a master password first; nothing was sent. Pipe only the value.");
-            return CliApp.ExitUsageError;
+            return MoreInput(context, verb);
         }
 
-        var request = new EditRequest(edit) { Vault = vaultPath, Session = session };
-
-        if (!ApproverProtocol.Fits(request))
-        {
-            context.Stderr.WriteLine(
-                $"keypaste {verb}: the change is too large to hand to {who} in one request (64 KiB); nothing was sent. Make it there, or run `keypaste lock` and try again.");
-            return CliApp.ExitInternalError;
-        }
-
-        context.Stderr.WriteLine($"asking {who} now; answer in its {(holder.Kind == OwnerKind.DesktopApp ? "prompt window" : "terminal")}");
-
-        using var answering = new CancellationTokenSource(AnswerBound);
-        var reply = await client.EditAsync(request, answering.Token);
+        var reply = await SendAsync(client, new EditRequest(edit) { Vault = vaultPath, Session = session }, context, holder, verb);
 
         if (reply is null)
         {
-            context.Stderr.WriteLine($"keypaste {verb}: {who} did not answer, or no answer came in time; it may be older than this keypaste");
             return CliApp.ExitInternalError;
         }
 
@@ -128,6 +140,92 @@ internal static class OwnerEdit
 
         context.Stderr.WriteLine($"keypaste {verb}: not saved: {said}");
         return reply.Method == AuditMethod.Prompt ? CliApp.ExitUsageError : CliApp.ExitInternalError;
+    }
+
+    /// <summary>
+    /// Asks the holder whether an item exists, on a connection of its own, so a holder that predates the question and closes
+    /// it leaves the edit's connection open; says why when there is no answer, before anything is read.
+    /// </summary>
+    /// <returns>Whether the item exists, or null and the verb's exit code when it is not known.</returns>
+    /// <remarks>A holder that predates the question can't take the edit either, so the verb stops rather than read a value it can't send.</remarks>
+    private static async Task<(bool? Exists, int Exit)> LookUpAsync(
+        string pipe, string vaultPath, EntryName item, CliContext context, VaultOwner holder, string verb, string refusal)
+    {
+        using var asking = new CancellationTokenSource(_attachBound);
+        await using var attachment = await SessionPipe.AttachAsync(pipe, vaultPath, asking.Token);
+
+        if (attachment is not { Client: { } client, Session: { } session })
+        {
+            context.Stderr.WriteLine($"keypaste: {attachment.Refusal ?? refusal}");
+            return (null, CliApp.ExitInternalError);
+        }
+
+        var lookup = await client.ItemExistsAsync(new ItemExistsRequest(item) { Vault = vaultPath, Session = session }, asking.Token);
+
+        if (lookup is null && asking.IsCancellationRequested)
+        {
+            context.Stderr.WriteLine($"keypaste {verb}: {holder.Describe()} did not answer in time; nothing was sent");
+            return (null, CliApp.ExitInternalError);
+        }
+
+        if (lookup is null)
+        {
+            var instead = holder.Kind == OwnerKind.DesktopApp ? "make the change in the app" : "stop it and run this again";
+            context.Stderr.WriteLine(
+                $"keypaste {verb}: {holder.Describe()} closed the connection without saying whether the item exists, as a version older than this keypaste does, and such a version can't make this change. Update it, or {instead}; nothing was sent.");
+            return (null, CliApp.ExitUsageError);
+        }
+
+        if (lookup.Exists is null)
+        {
+            context.Stderr.WriteLine($"keypaste {verb}: {EntryNameSanitizer.SanitizeProse(lookup.Reason, 1024).Text}");
+            return (null, lookup.Refusal is { } kind ? EditLines.ExitOf(kind) : CliApp.ExitInternalError);
+        }
+
+        return (lookup.Exists, CliApp.ExitSuccess);
+    }
+
+    /// <summary>Sends one edit and waits for the person's answer, saying why when none came.</summary>
+    /// <returns>The reply, or null when there is none.</returns>
+    private static async Task<EditReply?> SendAsync(ApproverClient client, EditRequest request, CliContext context, VaultOwner holder, string verb)
+    {
+        var who = holder.Describe();
+
+        if (!ApproverProtocol.Fits(request))
+        {
+            context.Stderr.WriteLine(
+                $"keypaste {verb}: the change is too large to hand to {who} in one request (64 KiB); nothing was sent. Make it there, or run `keypaste lock` and try again.");
+            return null;
+        }
+
+        context.Stderr.WriteLine($"asking {who} now; answer in its {(holder.Kind == OwnerKind.DesktopApp ? "prompt window" : "terminal")}");
+
+        using var answering = new CancellationTokenSource(AnswerBound);
+        var reply = await client.EditAsync(request, answering.Token);
+
+        // An older holder closes the request without a word when it cannot read the change, such as set --username before
+        // 1.0.1, but so does one that fails after saving, so this says what is known and not that nothing was saved.
+        if (reply is null && !answering.IsCancellationRequested)
+        {
+            context.Stderr.WriteLine(
+                $"keypaste {verb}: {who} closed the connection without answering. A version older than this keypaste does that with a change it doesn't know, so update it. Check the item to see whether the change was saved.");
+            return null;
+        }
+
+        if (reply is null)
+        {
+            context.Stderr.WriteLine($"keypaste {verb}: {who} did not answer in time; nothing was saved");
+            return null;
+        }
+
+        return reply;
+    }
+
+    private static int MoreInput(CliContext context, string verb)
+    {
+        context.Stderr.WriteLine(
+            $"keypaste {verb}: stdin held more lines than this command reads, such as a master password first; nothing was sent. Pipe only the value.");
+        return CliApp.ExitUsageError;
     }
 
     /// <summary>

@@ -282,7 +282,7 @@ public sealed class CrashReportTests
         {
             Vault = Path.Combine(Root, $"{_vaultName}.kdbx");
             _workspace.Keypaste("init", Workspace.Master, Workspace.Master, Vault);
-            _workspace.Keypaste("add", Workspace.Master, _secret, _entry, "--vault", Vault);
+            _workspace.Keypaste("set", Workspace.Master, _secret, _entry, "--vault", Vault);
         }
 
         internal string Vault { get; }

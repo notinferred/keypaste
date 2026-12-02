@@ -68,6 +68,7 @@ The next record starts a new file. Check the archive with `keypaste log verify -
 | `protected` / `unbound` | A shell load refused unasked: a protected stage, or not from the interactive shell it named |
 | `allowed` / `blocked` | Released or refused without asking by a setting or kept answer |
 | `exposure` | A listing |
+| `looked-up` | A terminal asked whether an item it named exists, on an `item_exists` line; any program running as you can ask, and the line's `caller` names the process that did. Nothing else was released and nobody was asked |
 | `out-of-scope` | Out of reach or absent, one answer for both |
 | `run-off` | A run from an agent with run off |
 | `rules-changed` / `narrowing` | A settings change on an `access_change` line |

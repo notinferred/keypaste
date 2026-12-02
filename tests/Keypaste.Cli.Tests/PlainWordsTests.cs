@@ -18,8 +18,6 @@ public sealed partial class PlainWordsTests
     [
         ["env", "ls"], ["env", "set"], ["env", "rm"], ["env", "pull"], ["env", "export"], ["env", "diff"], ["env", "tag"], ["env", "untag"],
         ["token", "create"], ["token", "ls"], ["token", "revoke"], ["token", "bundle"],
-        ["field", "ls"], ["field", "mv"], ["field", "rm"],
-        ["attachment", "ls"], ["attachment", "add"], ["attachment", "replace"], ["attachment", "rm"], ["attachment", "save"],
         ["log", "verify"],
         ["share", "ls"], ["share", "revoke"],
         ["browser", "on"], ["browser", "off"],
@@ -70,7 +68,7 @@ public sealed partial class PlainWordsTests
 
     private static IEnumerable<string> Verbs() => Help("--help")
         .Split(Environment.NewLine)
-        .SkipWhile(line => line != "SECRETS")
+        .SkipWhile(line => line != "ITEMS")
         .TakeWhile(line => line != "FLAGS")
         .Where(line => line.StartsWith("  ", StringComparison.Ordinal))
         .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0]);

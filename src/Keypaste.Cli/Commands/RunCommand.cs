@@ -60,7 +60,7 @@ internal static class RunCommand
 
     internal static CliVerb Command { get; } = new(
         "run",
-        "run a command with secrets in its environment\n\n"
+        "run a command with a project's values in its environment\n\n"
             + "nothing is written to disk, and the vault is closed before the command starts. with no environment, the one "
             + $"projects.json maps this directory to is used, and its {EnvReferenceFile.FileName} only when that file names "
             + "nothing but that environment's variables.\n\n"

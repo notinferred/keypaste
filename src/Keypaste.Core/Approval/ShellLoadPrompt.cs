@@ -58,8 +58,8 @@ public sealed record ShellLoadPrompt
     /// <summary>The reference file's variable names and literals, each sanitized; empty outside reference-file mode.</summary>
     public IReadOnlyList<string> FileLines { get; init; } = [];
 
-    /// <summary>Who is asking: the hook, verified when the caller is keypaste's own program.</summary>
-    public RequesterIdentity Identity { get; init; } = new(HookName, null, false);
+    /// <summary>Who is asking: the hook, and the app its shell runs in.</summary>
+    public RequesterIdentity Identity { get; init; } = new(HookName, null);
 
     /// <summary>Builds the prompt for one shell's request.</summary>
     /// <param name="preview">The set's names.</param>
@@ -87,7 +87,7 @@ public sealed record ShellLoadPrompt
             DirectoryWasAltered = !string.Equals(shownDirectory, directory, StringComparison.Ordinal),
             Shell = DisplayTextSanitizer.Sanitize(shell, DisplayTextSanitizer.MaximumLength).Text,
             App = app,
-            Identity = RequesterIdentity.CurrentRunner(HookName) with { App = app },
+            Identity = RequesterIdentity.Current(HookName) with { App = app },
         };
     }
 }

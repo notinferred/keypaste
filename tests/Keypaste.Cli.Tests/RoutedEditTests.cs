@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
@@ -44,7 +45,7 @@ public sealed class RoutedEditTests : IDisposable
     {
         var data = new TheoryData<string, OwnerKind>();
 
-        foreach (var verb in new[] { "add", "set", "set --field", "rm", "rotate", "field rm", "env set", "env rm", "env pull", "env tag" })
+        foreach (var verb in new[] { "set", "set --field", "set --username", "set --username --password", "set --generate", "rm", "rm --field", "env set", "env rm", "env pull", "env tag" })
         {
             data.Add(verb, OwnerKind.DesktopApp);
             data.Add(verb, OwnerKind.TerminalAgent);
@@ -68,12 +69,13 @@ public sealed class RoutedEditTests : IDisposable
 
         return verb switch
         {
-            "add" => (["add", "Work/new", .. vault], ["new-password"]),
             "set" => (["set", "Work/github", .. vault], ["gh-after"]),
             "set --field" => (["set", "Work/github", "--field", "OTHER", .. vault], ["other-after"]),
+            "set --username" => (["set", "Work/new", "--username", "dan", "--url", "https://new.example", .. vault], ["new-after"]),
+            "set --username --password" => (["set", "Work/github", "--username", "dan", "--password", .. vault], ["gh-after"]),
+            "set --generate" => (["set", "Work/github", "--generate", .. vault], []),
             "rm" => (["rm", "Work/github", "--yes", .. vault], []),
-            "rotate" => (["rotate", "Work/github", .. vault], []),
-            "field rm" => (["field", "rm", "Work/github", "KEY", .. vault], []),
+            "rm --field" => (["rm", "Work/github", "--field", "KEY", .. vault], []),
             "env set" => (["env", "set", "ci", "DEPLOY_KEY", .. vault], ["deploy-after"]),
             "env rm" => (["env", "rm", "ci", "DEPLOY_KEY", "--yes", .. vault], []),
             "env pull" => (["env", "pull", "ci", DotEnv("PULLED_KEY=pulled\n"), "--yes", "--keep", .. vault], []),
@@ -129,6 +131,250 @@ public sealed class RoutedEditTests : IDisposable
         Assert.Contains("updated Work/github", _harness.Err, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The holder writes the username, notes and generated password in one edit; the person is shown the new username,
+    /// which is not a secret, and never the notes.
+    /// </summary>
+    [Fact]
+    public async Task An_allowed_set_of_details_writes_them_and_generates_the_password_where_the_vault_is()
+    {
+        await using (var owner = Owner(ApprovalAnswer.ApprovedOnce))
+        {
+            using (Hold(OwnerKind.DesktopApp))
+            {
+                _harness.AssertExit(CliApp.ExitSuccess, _harness.Run(
+                    "set", "Work/github", "--username", "dan-routed", "--notes", "routed-notes", "--generate", "--length", "32", "--vault", _harness.VaultPath));
+            }
+
+            Assert.Equal("keypaste set", owner.Channel.LastEdit!.Command);
+            Assert.Contains("Changes the username of Work/github from none to 'dan-routed'.", owner.Channel.LastEdit.Changes);
+            Assert.DoesNotContain(owner.Channel.LastEdit.Changes, change => change.Contains("routed-notes", StringComparison.Ordinal));
+            Assert.Contains(
+                owner.AuditLines().Select(line => JsonDocument.Parse(line).RootElement).Select(line => (
+                    line.TryGetProperty("args", out var args) && args.TryGetProperty("field", out var field) ? field.GetString() : null,
+                    line.GetProperty("reason").GetString())),
+                row => row == ("username, notes, password", "keypaste set sets the item's username, notes, password"));
+        }
+
+        using var vault = ClaimedVault.Open(_harness.VaultPath, _master);
+        var entry = vault.Find(new EntryName("Work", "github"))!;
+        Assert.Equal("dan-routed", entry.Username);
+        Assert.Equal("routed-notes", entry.Notes);
+        Assert.Equal(32, entry.Password.Length);
+        Assert.DoesNotContain(entry.Password, _harness.Out + _harness.Err, StringComparison.Ordinal);
+        Assert.Contains(
+            "  ✓ set username, notes and password on Work/github · 32-character password generated · the item's earlier state stays in history",
+            _harness.Err,
+            StringComparison.Ordinal);
+    }
+
+    /// <summary>Details and a typed password reach the holder as one edit, and the password is never shown to the person asked.</summary>
+    [Fact]
+    public async Task An_allowed_set_of_details_and_a_password_is_one_edit()
+    {
+        await using (var owner = Owner(ApprovalAnswer.ApprovedOnce))
+        {
+            using (Hold(OwnerKind.DesktopApp))
+            {
+                _harness.Prompt.Enqueue("gh-routed-password");
+                _harness.AssertExit(CliApp.ExitSuccess, _harness.Run(
+                    "set", "Work/github", "--url", "https://routed.example", "--password", "--vault", _harness.VaultPath));
+            }
+
+            Assert.Equal(1, owner.Channel.EditsAsked);
+            Assert.DoesNotContain(owner.Channel.LastEdit!.Changes, change => change.Contains("gh-routed-password", StringComparison.Ordinal));
+        }
+
+        using var vault = ClaimedVault.Open(_harness.VaultPath, _master);
+        var entry = vault.Find(new EntryName("Work", "github"))!;
+        Assert.Equal(("gh-routed-password", "https://routed.example"), (entry.Password, entry.Url));
+        Assert.DoesNotContain("gh-routed-password", _harness.Out + _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("  ✓ set URL and password on Work/github · the item's earlier state stays in history", _harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Details for an item the holder does not have ask for its password, once piped and twice typed, and the person is
+    /// asked once: the holder answers that the item is not there before anyone is asked, and the password goes with the
+    /// details as one edit.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Details_for_a_new_item_ask_for_its_password_and_the_person_once(bool typed)
+    {
+        string[] asked = typed ? ["Value: ", "Confirm value: "] : ["Value: "];
+
+        await using (var owner = Owner(ApprovalAnswer.ApprovedOnce))
+        {
+            using (Hold(OwnerKind.DesktopApp))
+            {
+                _harness.Prompt.Interactive = typed;
+                _harness.Prompt.Enqueue([.. Enumerable.Repeat("new-routed-password", asked.Length)]);
+                _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("set", "Work/new", "--username", "dan", "--vault", _harness.VaultPath));
+            }
+
+            // A piped run also reads stdin once more, unprompted, to find a master password an older script pipes first.
+            Assert.Equal(asked, _harness.Prompt.PromptsSeen.Where(prompt => prompt.Length > 0));
+            Assert.Equal(1, owner.Channel.EditsAsked);
+            Assert.Contains("Creates Work/new with the username 'dan' and the password the terminal sent.", owner.Channel.LastEdit!.Changes);
+            Assert.DoesNotContain(owner.Channel.LastEdit.Changes, change => change.Contains("new-routed-password", StringComparison.Ordinal));
+        }
+
+        using var vault = ClaimedVault.Open(_harness.VaultPath, _master);
+        var entry = vault.Find(new EntryName("Work", "new"))!;
+        Assert.Equal(("dan", "new-routed-password"), (entry.Username, entry.Password));
+        Assert.Contains("keypaste set: 'Work/new' is a new item, so it needs a password too; --generate makes one", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("  ✓ created Work/new", _harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("new-routed-password", _harness.Out + _harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Details for a new item ask the holder whether it exists, which it answers unasked, and then put the one change to the person:
+    /// the CLI says it asks once, and the log holds the lookup and the item made.
+    /// </summary>
+    [Fact]
+    public async Task Details_for_a_new_item_look_it_up_then_ask_once_and_log_both()
+    {
+        await using (var owner = Owner(ApprovalAnswer.ApprovedOnce))
+        {
+            using (Hold(OwnerKind.DesktopApp))
+            {
+                _harness.Prompt.Enqueue("new-routed-password");
+                _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("set", "Work/new", "--username", "dan", "--vault", _harness.VaultPath));
+            }
+
+            Assert.Single(_harness.Err.Split('\n'), line => line.StartsWith("asking ", StringComparison.Ordinal));
+            Assert.Equal(1, owner.Channel.EditsAsked);
+            Assert.Equal(
+                [
+                    ("item_exists", "granted", "looked-up", "a terminal asked whether the item exists: it does not"),
+                    ("terminal_edit", "granted", "prompt", "keypaste set creates the item with its username and password"),
+                ],
+                AuditRows(owner));
+            Assert.DoesNotContain(owner.AuditLines(), line => line.Contains("new-routed-password", StringComparison.Ordinal));
+        }
+    }
+
+    /// <summary>Details for an item the holder has look it up, then send only the details and say it asks once.</summary>
+    [Fact]
+    public async Task Details_for_an_item_the_holder_has_look_it_up_then_ask_once()
+    {
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+
+        using (Hold(OwnerKind.DesktopApp))
+        {
+            _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("set", "Work/github", "--username", "dan", "--vault", _harness.VaultPath));
+        }
+
+        Assert.Single(_harness.Err.Split('\n'), line => line.StartsWith("asking ", StringComparison.Ordinal));
+        Assert.Equal(
+            [
+                ("item_exists", "granted", "looked-up", "a terminal asked whether the item exists: it does"),
+                ("terminal_edit", "granted", "prompt", "keypaste set sets the item's username"),
+            ],
+            AuditRows(owner));
+    }
+
+    private static List<(string?, string?, string?, string?)> AuditRows(UnlockedOwner owner) =>
+    [
+        .. owner.AuditLines()
+            .Select(line => JsonDocument.Parse(line).RootElement)
+            .Where(line => line.GetProperty("tool").GetString() is "item_exists" or "terminal_edit")
+            .Select(line => (line.GetProperty("tool").GetString(), line.GetProperty("decision").GetString(), line.GetProperty("method").GetString(), line.GetProperty("reason").GetString())),
+    ];
+
+    /// <summary>Details for an item the holder has change only those, asking for no value.</summary>
+    [Fact]
+    public async Task Details_for_an_item_the_holder_has_ask_for_no_value()
+    {
+        await using (var owner = Owner(ApprovalAnswer.ApprovedOnce))
+        {
+            using (Hold(OwnerKind.DesktopApp))
+            {
+                _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("set", "Work/github", "--username", "dan", "--vault", _harness.VaultPath));
+            }
+
+            // Piped stdin is still read once, unprompted, for a master password an older script pipes first.
+            Assert.DoesNotContain(_harness.Prompt.PromptsSeen, prompt => prompt.Length > 0);
+            Assert.Equal(1, owner.Channel.EditsAsked);
+        }
+
+        using var vault = ClaimedVault.Open(_harness.VaultPath, _master);
+        var entry = vault.Find(new EntryName("Work", "github"))!;
+        Assert.Equal(("dan", "gh-before"), (entry.Username, entry.Password));
+        Assert.DoesNotContain("is a new item", _harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A holder older than the lookup closes it unanswered, and such a holder can't make the change either, so details stop
+    /// there: no value is asked for, nothing is sent, and the verb says to update it or make the change in the app.
+    /// </summary>
+    [Fact]
+    public async Task A_holder_older_than_the_lookup_stops_details_before_any_value()
+    {
+        var before = File.ReadAllBytes(_harness.VaultPath);
+        await using var older = new OlderOwner(_pipe);
+
+        using (Hold(OwnerKind.DesktopApp))
+        {
+            _harness.Prompt.Enqueue("older-routed-password");
+            _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("set", "Work/github", "--url", "https://new.example", "--vault", _harness.VaultPath));
+        }
+
+        Assert.Equal(0, older.EditsReceived);
+        Assert.DoesNotContain(_harness.Prompt.PromptsSeen, prompt => prompt.Length > 0);
+        var named = new VaultOwner(OwnerKind.DesktopApp, Environment.ProcessId, _harness.VaultPath).Describe();
+        Assert.Contains(
+            $"keypaste set: {named} closed the connection without saying whether the item exists, as a version older than this keypaste does, and such a version can't make this change. Update it, or make the change in the app; nothing was sent.",
+            _harness.Err,
+            StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllBytes(_harness.VaultPath));
+    }
+
+    /// <summary>A lookup of a path two items answer to is refused and recorded, and the verb says so without asking for a value.</summary>
+    [Fact]
+    public async Task Details_for_a_path_two_items_answer_to_are_refused_before_any_value()
+    {
+        using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
+        {
+            vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "github", Password = "gh-other" });
+            vault.Save();
+        }
+
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+
+        using (Hold(OwnerKind.DesktopApp))
+        {
+            _harness.Prompt.Enqueue("duplicate-routed-password");
+            _harness.AssertExit(CliApp.ExitInternalError, _harness.Run("set", "Work/github", "--username", "dan", "--vault", _harness.VaultPath));
+        }
+
+        Assert.Contains("keypaste set: 'github' in 'Work' names 2 items.", _harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("closed the connection", _harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain(_harness.Prompt.PromptsSeen, prompt => prompt.Length > 0);
+        Assert.Equal(0, owner.Channel.EditsAsked);
+        var row = Assert.Single(AuditRows(owner));
+        Assert.Equal(("item_exists", "denied", "invalid-request"), (row.Item1, row.Item2, row.Item3));
+        Assert.Contains("names 2 items", row.Item4, StringComparison.Ordinal);
+    }
+
+    /// <summary>A new item's title the vault would refuse is refused once the holder says the item is not there, before its password is asked for.</summary>
+    [Fact]
+    public async Task Details_for_a_new_item_with_a_refused_title_ask_for_no_value()
+    {
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+
+        using (Hold(OwnerKind.DesktopApp))
+        {
+            _harness.Prompt.Enqueue("refused-routed-password");
+            _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("set", "Work/new ", "--username", "dan", "--vault", _harness.VaultPath));
+        }
+
+        Assert.Contains("keypaste set: The item title cannot begin or end with whitespace.", _harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain(_harness.Prompt.PromptsSeen, prompt => prompt.Length > 0);
+        Assert.Equal(0, owner.Channel.EditsAsked);
+    }
+
     [Fact]
     public async Task A_master_password_piped_before_the_value_sends_nothing()
     {
@@ -154,10 +400,10 @@ public sealed class RoutedEditTests : IDisposable
 
         using (Hold(OwnerKind.TerminalAgent))
         {
-            _harness.AssertExit(CliApp.ExitNotFound, _harness.Run("field", "rm", "Work/absent", "KEY", "--vault", _harness.VaultPath));
+            _harness.AssertExit(CliApp.ExitNotFound, _harness.Run("rm", "Work/absent", "--field", "KEY", "--vault", _harness.VaultPath));
         }
 
-        Assert.Contains("keypaste field rm: no item 'Work/absent'", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("keypaste rm: no item 'Work/absent'", _harness.Err, StringComparison.Ordinal);
         Assert.Equal(0, owner.Channel.EditsAsked);
     }
 
@@ -217,5 +463,58 @@ public sealed class RoutedEditTests : IDisposable
 
         Assert.Contains("this vault is in use by", _harness.Err, StringComparison.Ordinal);
         Assert.Equal(0, owner.Channel.EditsAsked);
+    }
+
+    /// <summary>An owner that attaches and then ends the connection on any edit, as one that cannot decode its action does.</summary>
+    private sealed class OlderOwner : IApproverHandler, IAsyncDisposable
+    {
+        private readonly CancellationTokenSource _stop = new();
+        private readonly ApproverListener _listener;
+        private readonly Task _running;
+
+        internal OlderOwner(string pipe)
+        {
+            // As 1.0.0's listener does, a kind it does not know ends the connection unanswered.
+            _listener = new ApproverListener(pipe, this, new HashSet<ApproverMessageKind> { ApproverMessageKind.Attach, ApproverMessageKind.Edit }, "older-");
+            _running = _listener.RunAsync(_stop.Token);
+        }
+
+        internal int EditsReceived { get; private set; }
+
+        public ValueTask<AttachReply> AttachAsync(AttachRequest request, string connectionId, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(new AttachReply("older-owner-session", null, string.Empty));
+
+        public ValueTask<EditReply> EditAsync(EditRequest request, string connectionId, CancellationToken cancellationToken)
+        {
+            EditsReceived++;
+            throw new InvalidDataException("an edit this owner cannot read");
+        }
+
+        public ValueTask<NamesReply> ListAsync(NamesRequest request, string connectionId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<CredentialReply> RequestAsync(CredentialRequest request, string connectionId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<EnvReply> ReleaseEnvAsync(EnvRequest request, string connectionId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public void Disconnected(string connectionId)
+        {
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await _stop.CancelAsync();
+
+            try
+            {
+                await _running;
+            }
+            catch (OperationCanceledException)
+            {
+                // Cancelling is how the listener stops.
+            }
+
+            _listener.Dispose();
+            _stop.Dispose();
+        }
     }
 }

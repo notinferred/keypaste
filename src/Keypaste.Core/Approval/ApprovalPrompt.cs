@@ -48,10 +48,10 @@ public sealed record ApprovalPrompt
     /// </remarks>
     public string? Label { get; init; }
 
-    /// <summary>Who is asking, as the requester line says it: verified only from what the system said of the connection, never from the label.</summary>
+    /// <summary>Who is asking, as the requester line says it: the name it gave and the app keypaste read it in.</summary>
     public RequesterIdentity Identity
     {
-        get => _identity ?? new RequesterIdentity(Client, null, false);
+        get => _identity ?? new RequesterIdentity(Client, null);
         init => _identity = value;
     }
 
@@ -149,7 +149,7 @@ public sealed record ApprovalPrompt
         {
             Client = shownClient,
             Label = shownLabel,
-            Identity = RequesterIdentity.Current(shownClient, shownLabel),
+            Identity = RequesterIdentity.Current(shownClient),
             Entry = shownEntry.Text,
             ItemTitle = EntryNameSanitizer.Sanitize(entry.Title).Text,
             EntryWasAltered = shownEntry.WasAltered,

@@ -7,7 +7,8 @@ namespace Keypaste.Core.Approval;
 /// what changes, by name only, already sanitized.
 /// </summary>
 /// <remarks>
-/// It has no member for a value, a default button or a layout (THREATS.md T-2). A terminal command can
+/// It has no member for a value, a default button or a layout (THREATS.md T-2). Its changes name a
+/// username or website a <c>set</c> writes, which are not secrets, and no other value (T-43). A terminal command can
 /// be typed by any program the person runs, an agent with a shell included, so the prompt says where
 /// the request came from as a claim and never that the person asked.
 /// </remarks>
@@ -19,7 +20,7 @@ public sealed record TerminalEditPrompt
     /// <summary>The item, or the environment, sanitized.</summary>
     public required string Item { get; init; }
 
-    /// <summary>What changes, in keypaste's own words, holding no value.</summary>
+    /// <summary>What changes, in keypaste's own words, holding no secret value.</summary>
     public required IReadOnlyList<string> Changes { get; init; }
 
     /// <summary>Where the request came from, as the prompt says it: a terminal, which never proves the person asked.</summary>

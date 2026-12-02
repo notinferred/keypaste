@@ -30,6 +30,8 @@ public sealed class ApproverEditProtocolTests
         "env-rm" => new EnvRemoveKey("billing", "dev", "API_KEY", null),
         "env-pull" => new EnvPullFile("billing", "dev", null, $"API_KEY={_sentinel}\n"),
         "env-tag" => new TagItem("billing", "dev", "work/github", Tagging: true),
+        "set-details" => new SetDetails(_name, "octo", null, _sentinel, null),
+        "set-details-generated" => new SetDetails(_name, null, "https://github.example", null, NewSecret.Generated(SecretRecipe.Default)),
         _ => new TagItem("billing", "dev", "work/github", Tagging: false),
     };
 
@@ -48,6 +50,8 @@ public sealed class ApproverEditProtocolTests
     [InlineData("env-pull")]
     [InlineData("env-tag")]
     [InlineData("env-untag")]
+    [InlineData("set-details")]
+    [InlineData("set-details-generated")]
     public void Every_action_round_trips(string action)
     {
         var edit = Edit(action);
@@ -71,10 +75,55 @@ public sealed class ApproverEditProtocolTests
         Assert.DoesNotContain("\"value\":", frame, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// An action's number and word are what a 1.0.0 terminal and app read, so none ever changes: a new edit takes a new
+    /// number and a new word, which an older app refuses.
+    /// </summary>
+    [Fact]
+    public void Every_action_keeps_its_number_and_word()
+    {
+        Assert.Equal(
+            [
+                (0, "add"), (1, "set"), (2, "set-fields"), (3, "rm"), (4, "rotate"), (5, "field-rm"),
+                (6, "env-set"), (7, "env-rm"), (8, "env-pull"), (9, "env-tag"), (10, "env-untag"), (11, "set-details"),
+            ],
+            Enum.GetValues<EditAction>().Select(action => ((int)action, ApproverProtocol.ActionWord(action))));
+    }
+
+    /// <summary>What a 1.0.0 <c>keypaste add</c> and <c>rotate</c> send still decodes to the edit it asked for.</summary>
+    [Fact]
+    public void A_1_0_0_add_or_rotate_frame_still_decodes()
+    {
+        Assert.True(ApproverProtocol.TryDecode(
+            ApproverFrame.Versioned("""{"kind":"edit","vault":"/v","session":"s","action":"add","group":"work","title":"github","username":"octo","url":"https://github.example","notes":"n","value":"x"}"""),
+            out EditRequest? add));
+        Assert.Equal(new AddItem(_name, "octo", "https://github.example", "n", NewSecret.Of("x")), add.Edit);
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverFrame.Versioned(_rotate), out EditRequest? rotate));
+        Assert.Equal(new RotatePassword(_name, SecretRecipe.Default), rotate.Edit);
+    }
+
+    /// <summary>A detail left out goes as nothing, so the holder leaves it, and an empty one goes as empty, so the holder clears it.</summary>
+    [Fact]
+    public void Set_details_sends_only_what_it_names()
+    {
+        var frame = Encoding.UTF8.GetString(ApproverProtocol.Encode(Request(new SetDetails(_name, string.Empty, "https://github.example", null, null))));
+
+        Assert.Contains("\"action\":\"set-details\"", frame, StringComparison.Ordinal);
+        Assert.Contains("\"username\":\"\"", frame, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"notes\":", frame, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"value\":", frame, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"generate\":", frame, StringComparison.Ordinal);
+
+        Assert.True(ApproverProtocol.TryDecode(Encoding.UTF8.GetBytes(frame), out EditRequest? decoded));
+        Assert.Equal(new SetDetails(_name, string.Empty, "https://github.example", null, null), decoded.Edit);
+    }
+
     private const string _set = """{"kind":"edit","vault":"/v","session":"s","action":"set","group":"work","title":"github","value":"x"}""";
     private const string _rotate = """{"kind":"edit","vault":"/v","session":"s","action":"rotate","group":"work","title":"github","generate":{"kind":"characters","length":20,"alphabet":15}}""";
     private const string _setFields = """{"kind":"edit","vault":"/v","session":"s","action":"set-fields","group":"work","title":"github","fields":[{"name":"KEY","value":"v"}]}""";
     private const string _remove = """{"kind":"edit","vault":"/v","session":"s","action":"rm","item":"x"}""";
+    private const string _setDetails = """{"kind":"edit","vault":"/v","session":"s","action":"set-details","group":"work","title":"github","url":"u"}""";
 
     /// <summary>Each malformed frame is the well-formed one beside it, which decodes, with one defect.</summary>
     [Theory]
@@ -85,6 +134,9 @@ public sealed class ApproverEditProtocolTests
     [InlineData(_setFields, """{"kind":"edit","vault":"/v","session":"s","action":"set-fields","group":"work","title":"github","fields":[]}""")]
     [InlineData(_remove, """{"kind":"edit","vault":"/v","session":"s","action":"chmod","item":"x"}""")]
     [InlineData(_remove, """{"kind":"edit","vault":"/v","session":"s","action":"rm","item":"x","item":"y"}""")]
+    [InlineData(_setDetails, """{"kind":"edit","vault":"/v","session":"s","action":"set-details","group":"work","url":"u"}""")]
+    [InlineData(_setDetails, """{"kind":"edit","vault":"/v","session":"s","action":"set-details","group":"work","title":"github","url":"u","value":"x","generate":{"kind":"characters","length":20,"alphabet":15}}""")]
+    [InlineData(_setDetails, """{"kind":"edit","vault":"/v","session":"s","action":"set-details","group":"work","title":"github","url":"u","value":null}""")]
     public void A_malformed_edit_is_refused(string wellFormed, string malformed)
     {
         Assert.True(ApproverProtocol.TryDecode(ApproverFrame.Versioned(wellFormed), out EditRequest? _));
@@ -123,6 +175,32 @@ public sealed class ApproverEditProtocolTests
         var unknown = ApproverFrame.Versioned("""{"kind":"edit","decision":"granted","method":999,"reason":"?"}""");
         Assert.True(ApproverProtocol.TryDecode(unknown, out EditReply? future));
         Assert.Equal((AuditDecision.Denied, AuditMethod.Failed), (future.Decision, future.Method));
+    }
+
+    /// <summary>A lookup has its own word, names the item and its attachment only, and an answer comes only with looked-up.</summary>
+    [Fact]
+    public void An_item_lookup_round_trips_under_its_own_word()
+    {
+        var frame = ApproverProtocol.Encode(new ItemExistsRequest(_name) { Vault = "/vault.kdbx", Session = "session-one" });
+
+        Assert.Equal(ApproverMessageKind.ItemExists, ApproverProtocol.KindOf(frame));
+        Assert.Equal(
+            """{"v":2,"kind":"item-exists","vault":"/vault.kdbx","session":"session-one","group":"work","title":"github"}""",
+            Encoding.UTF8.GetString(frame));
+        Assert.True(ApproverProtocol.TryDecode(frame, out ItemExistsRequest? decoded));
+        Assert.Equal((_name, "/vault.kdbx", "session-one"), (decoded.Name, decoded.Vault, decoded.Session));
+        Assert.False(ApproverProtocol.TryDecode(frame, out EditRequest? _));
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new ItemExistsReply(false, AuditMethod.LookedUp, string.Empty) { Recorded = true }), out ItemExistsReply? answered));
+        Assert.Equal((false, AuditMethod.LookedUp, true), (answered.Exists, answered.Method, answered.Recorded));
+
+        var refused = ApproverFrame.Versioned("""{"kind":"item-exists","exists":true,"method":0,"reason":"the vault is locked"}""");
+        Assert.True(ApproverProtocol.TryDecode(refused, out ItemExistsReply? locked));
+        Assert.Equal((null, AuditMethod.VaultLocked), (locked.Exists, locked.Method));
+
+        var several = ApproverProtocol.Encode(new ItemExistsReply(null, AuditMethod.InvalidRequest, "names 2 items") { Refusal = EditRefusalKind.Conflict });
+        Assert.True(ApproverProtocol.TryDecode(several, out ItemExistsReply? conflict));
+        Assert.Equal((null, AuditMethod.InvalidRequest, EditRefusalKind.Conflict), (conflict.Exists, conflict.Method, conflict.Refusal));
     }
 
     [Fact]

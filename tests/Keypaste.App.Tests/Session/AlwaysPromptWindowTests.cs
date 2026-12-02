@@ -1,4 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Keypaste.App.Session;
 using Keypaste.App.Tests.Rendering;
 using Keypaste.App.ViewModels;
@@ -13,7 +15,8 @@ namespace Keypaste.App.Tests.Session;
 
 /// <summary>
 /// Always allow on the app's claim card answers in one step, as Allow once does: a click answers at once, and a key presses
-/// it only once the prompt is armed. A prompt that offers no always shows no button and says why in Details.
+/// it only once the prompt is armed. It stands alone at the card's bottom left, away from Deny and Allow once at the
+/// right, and focus starts on Deny. A prompt that offers no always shows no button and says why in Details.
 /// </summary>
 public sealed class AlwaysPromptWindowTests
 {
@@ -61,6 +64,34 @@ public sealed class AlwaysPromptWindowTests
         });
 
     [Fact]
+    public Task Always_allow_stands_alone_at_the_left_and_Deny_and_Allow_once_at_the_right_with_focus_on_Deny() =>
+        HeadlessSession.On(async () =>
+        {
+            var screen = new Screen();
+            var asking = screen.Ask(Offering());
+            var window = await screen.ShownAsync();
+            var always = window.FindControl<Button>("AlwaysAllow")!;
+            var deny = window.FindControl<Button>("Deny")!;
+            var once = window.FindControl<Button>("AllowOnce")!;
+
+            Assert.Equal(["Always allow", "Deny", "Allow once"], Buttons(window).Select(button => button.Content as string));
+            Assert.True(deny.IsFocused);
+            always.Focus();
+            Tap(window, PhysicalKey.Tab);
+            Assert.True(deny.IsFocused, "Tab from Always allow did not reach Deny");
+            Tap(window, PhysicalKey.Tab);
+            Assert.True(once.IsFocused, "Tab from Deny did not reach Allow once");
+
+            var (alwaysAt, denyAt, onceAt) = (Within(always, window), Within(deny, window), Within(once, window));
+            Assert.Equal(alwaysAt.Y, denyAt.Y);
+            Assert.Equal(denyAt.Y, onceAt.Y);
+            Assert.True(denyAt.Left - alwaysAt.Right > 2 * (onceAt.Left - denyAt.Right), $"Always allow at {alwaysAt}, Deny at {denyAt}, Allow once at {onceAt}");
+
+            Key(window, PhysicalKey.Escape);
+            Assert.Equal(ApprovalAnswer.Denied, await asking.WaitAsync(_wait, Token));
+        });
+
+    [Fact]
     public Task Escape_denies_and_a_prompt_offering_no_always_says_why_in_Details() =>
         HeadlessSession.On(async () =>
         {
@@ -81,6 +112,8 @@ public sealed class AlwaysPromptWindowTests
                 Text(plain, "NoAlwaysText"));
             plain.Close();
         });
+
+    private static Rect Within(Control control, Window window) => new(control.TranslatePoint(default, window)!.Value, control.Bounds.Size);
 
     /// <summary>The app's prompt channel on a clock the test moves, keeping the windows it puts up.</summary>
     private sealed class Screen

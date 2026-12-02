@@ -70,7 +70,7 @@ public sealed class RestoredEntryIsVisibleToTheCliTests
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.RunAnswering(["v1-first"], "add", "env/billing/ROTATED"));
+        Assert.Equal(CliApp.ExitSuccess, fixture.RunAnswering(["v1-first"], "set", "env/billing/ROTATED"));
         Assert.Equal(CliApp.ExitSuccess, fixture.RunAnswering(["v2-current"], "set", "env/billing/ROTATED"));
 
         using var screen = Entries(fixture);

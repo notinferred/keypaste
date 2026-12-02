@@ -182,8 +182,8 @@ public sealed partial class ConnectClientTests
             Directory.CreateDirectory(Path.Combine(User, ".cursor"));
             Vault = Path.Combine(_directory, "vault.kdbx");
             Keypaste("init", Workspace.Master, Workspace.Master, Vault);
-            Keypaste("add", Workspace.Master, _secret, "env/ci/DEPLOY_KEY", "--vault", Vault);
-            Keypaste("add", Workspace.Master, _otherSecret, "env/other/TOKEN", "--vault", Vault);
+            Keypaste("set", Workspace.Master, _secret, "env/ci/DEPLOY_KEY", "--vault", Vault);
+            Keypaste("set", Workspace.Master, _otherSecret, "env/other/TOKEN", "--vault", Vault);
             foreach (var project in new[] { "alpha", "beta" })
             {
                 using var set = RunningProcess.Start(Built.Keypaste, Environment(), "env", "set", project, $"{project.ToUpperInvariant()}_KEY={_otherSecret}", "--vault", Vault);

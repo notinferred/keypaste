@@ -88,7 +88,7 @@ public readonly record struct PassphraseRecipe
 /// This type is how a recipe records which kind produced a value.
 /// Nothing in keypaste persists a recipe — a <see cref="VaultEntry"/> has no field for one — so
 /// the kind travels with the recipe to the surface that stores the value, which is what lets
-/// <c>keypaste add</c> say it generated a six-word passphrase rather than a password.
+/// <c>keypaste set</c> say it generated a six-word passphrase rather than a password.
 /// </para>
 /// <para>
 /// The two payloads are private on purpose, and only the approver protocol reads them back, to carry
@@ -147,11 +147,14 @@ public readonly record struct SecretRecipe
         _ => _password.TryValidate(out error),
     };
 
+    /// <summary>How much entropy a secret from this recipe carries.</summary>
+    public double Bits => Kind == SecretRecipeKind.Words ? _passphrase.Bits : _password.Bits;
+
     /// <summary>What this recipe makes, for a line a person reads.</summary>
     /// <param name="characterNoun">What a character secret is called here: a password, a value.</param>
     /// <returns>A phrase such as <c>20-character password</c> or <c>6-word passphrase</c>.</returns>
     /// <remarks>
-    /// The noun is a parameter because the two verbs store different things: <c>keypaste add</c>
+    /// The noun is a parameter because the two verbs store different things: <c>keypaste set</c>
     /// stores a password and <c>keypaste env set</c> stores a variable's value, and calling an
     /// environment variable a password would be wrong. A passphrase is a passphrase either way.
     /// </remarks>

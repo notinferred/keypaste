@@ -37,8 +37,8 @@ namespace Keypaste.Core.Ipc;
 /// </para>
 /// <para>
 /// Each connection's program is named once, as it is accepted, and every line written while answering it names
-/// that program (<see cref="PipeCaller"/>); its prompts say whether it is keypaste's own program started by the app its
-/// label names (<see cref="RequesterIdentity"/>). Nothing is refused for either.
+/// that program (<see cref="PipeCaller"/>); its prompts name the app it runs in when it is keypaste's own program
+/// (<see cref="RequesterIdentity"/>). Nothing is refused for either.
 /// </para>
 /// <para>
 /// A listener may answer only some kinds of request, as the app's launch endpoint does, and then ends a
@@ -391,6 +391,10 @@ public sealed class ApproverListener : IDisposable
             case ApproverMessageKind.Edit when ApproverProtocol.TryDecode(frame, out EditRequest? editRequest):
                 return ApproverProtocol.Encode(
                     await _handler.EditAsync(editRequest, connectionId, cancellationToken).ConfigureAwait(false));
+
+            case ApproverMessageKind.ItemExists when ApproverProtocol.TryDecode(frame, out ItemExistsRequest? lookup):
+                return ApproverProtocol.Encode(
+                    await _handler.ItemExistsAsync(lookup, connectionId, cancellationToken).ConfigureAwait(false));
 
             case ApproverMessageKind.BrowserPair when ApproverProtocol.TryDecode(frame, out BrowserPairRequest? pair):
                 return ApproverProtocol.Encode(

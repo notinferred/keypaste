@@ -86,15 +86,14 @@ public sealed class ApprovalPromptTests
     /// block, then write a reassuring line that looks like it came from keypaste. Newlines are what
     /// make it work, and the sanitizer turning them into spaces is what stops it.
     /// </summary>
-    /// <summary>A prompt names the item by its own title, its group kept for Details, and outside a connection no requester is verified.</summary>
+    /// <summary>A prompt names the item by its own title, its group kept for Details, and outside a connection the requester by its name alone.</summary>
     [Fact]
-    public void ItNamesTheItemByItsTitle_AndVerifiesNobodyOutsideAConnection()
+    public void ItNamesTheItemByItsTitle_AndTheRequesterByItsNameAloneOutsideAConnection()
     {
         var prompt = ApprovalPrompt.For("Claude Code", new EntryName("Acme/Stripe", "Stripe test key"), "STRIPE_SECRET_KEY", "tests", "claude-code");
 
         Assert.Equal(("Stripe test key", "Acme/Stripe/Stripe test key"), (prompt.ItemTitle, prompt.Entry));
-        Assert.Equal(new RequesterIdentity("Claude Code", null, false), prompt.Identity);
-        Assert.Equal("Not verified", prompt.Identity.Verification);
+        Assert.Equal(new RequesterIdentity("Claude Code", null), prompt.Identity);
     }
 
     [Fact]

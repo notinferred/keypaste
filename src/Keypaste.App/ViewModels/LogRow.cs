@@ -209,6 +209,7 @@ internal sealed record LogRow
             "run" => entry.Granted ? "Ran with" : "Requested",
             "access_change" => entry.Granted ? "Changed settings" : "Asked to change settings",
             "terminal_edit" => entry.Granted ? "Changed from a terminal" : "Asked to change from a terminal",
+            AuditTools.ItemExists => "Asked from a terminal whether it exists",
             "browser" => entry.Field switch
             {
                 "check" => "Checked its pairing",
@@ -312,6 +313,7 @@ internal sealed record LogRow
             "share-created" => (Strings.Shared, LogTone.Muted),
             "share-revoked" => ("Revoked", LogTone.Muted),
             "removed" => ("Removed", LogTone.Muted),
+            "looked-up" => ("Answered", LogTone.Muted),
             _ => (Strings.Allowed, LogTone.Ok),
         };
     }

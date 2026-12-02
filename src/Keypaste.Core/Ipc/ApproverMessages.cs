@@ -69,6 +69,9 @@ public enum ApproverMessageKind
 
     /// <summary>A shell hook's question whether its shell's grant still stands, which releases nothing and is not recorded.</summary>
     ShellAlive = 27,
+
+    /// <summary>A terminal's question whether an item it names exists, answered without asking anybody and recorded.</summary>
+    ItemExists = 28,
 }
 
 /// <summary>Who a bridge says its client is, for display and counting only (THREATS.md T-3).</summary>
@@ -497,6 +500,30 @@ public sealed record EditReply(AuditDecision Decision, AuditMethod Method, strin
 
     /// <summary>What was changed, or what the vault already held; null when nothing was decided.</summary>
     public EditDone? Done { get; init; }
+}
+
+/// <summary>Asks the owner whether the vault holds an item at the path a terminal names, so <c>keypaste set</c> knows to ask for a new item's password.</summary>
+/// <param name="Name">The item's group and title, as the terminal typed them.</param>
+public sealed record ItemExistsRequest(EntryName Name)
+{
+    /// <summary>The vault this connection attached to.</summary>
+    public string Vault { get; init; } = string.Empty;
+
+    /// <summary>The session this connection attached to.</summary>
+    public string Session { get; init; } = string.Empty;
+}
+
+/// <summary>Whether the item a terminal named exists, or why the owner would not say.</summary>
+/// <param name="Exists">Whether it exists; null when the owner refused to answer.</param>
+/// <param name="Method"><see cref="AuditMethod.LookedUp"/> for an answer, or a refusal's method.</param>
+/// <param name="Reason">keypaste's own words.</param>
+public sealed record ItemExistsReply(bool? Exists, AuditMethod Method, string Reason)
+{
+    /// <summary>Whether the owner recorded the lookup in its audit log before replying.</summary>
+    public bool Recorded { get; init; }
+
+    /// <summary>Why the vault could not answer for the name, as an edit naming it would be refused; null otherwise.</summary>
+    public EditRefusalKind? Refusal { get; init; }
 }
 
 /// <summary>

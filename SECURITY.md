@@ -136,11 +136,10 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - Each vault has one approver; CLI edits go to it and wait for you (unreleased) [T-29] [T-43].
 - Agent settings hold only while sealed, each vault's apart under its own key; otherwise every value is asked (unreleased) [T-15].
 - A tool Connect sets up reaches the vaults chosen for it: All vaults, the local account's as the bridge reads them at each start, by default, or only those ticked, through one bridge that asks each vault's own approver (unreleased) [T-4] [T-63].
-- The app's prompt says Verified only when the system shows keypaste's own program on the pipe, started by the AI tool its label names, and Not verified otherwise. It decides nothing (unreleased) [T-3].
 
 **Limits**
 
-- Client labels are unauthenticated, so whoever starts a bridge gets what an Allow gives, even under another agent's label. Verified doesn't stop a process of the same user [T-3] [T-14] [T-36].
+- Client labels are unauthenticated, so whoever starts a bridge gets what an Allow gives, even under another agent's label. The prompt names the agent as it names itself, which keypaste can't check [T-3] [T-14] [T-36].
 - A rule covers the vault's current contents, so a new field or tag changes what an Allow releases [T-13].
 - Nobody reads the reason behind an unasked release, and timing reveals which categories are Allow [T-12] [T-17].
 - A run's command is the runner's claim, and a run can leak values its scrubber misses [T-30] [T-35].
@@ -224,7 +223,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - `env set project KEY=value` puts the value in shell history; the command warns (v0.3.0).
 - A variable's earlier values, up to ten, stay in the vault's encrypted history.
 - `env export --dotenv` writes plaintext, owner-only except on Windows, where the file inherits directory permissions (v0.3.0).
-- `attachment save` writes an attachment unencrypted to a file keypaste can't take back (unreleased).
+- `get --attachment` writes an attachment unencrypted to a file keypaste can't take back (unreleased).
 - Deleting a file doesn't erase storage; rotate credentials that were committed or shared.
 - A share link opens for anyone holding it, and only a generated passphrase protects an intercepted link (unreleased) [T-33].
 - A share link opens only in keypaste, which decrypts it on this computer; keypaste.com's page never shows a value, and a link from another host is fetched only once you agree to that host (unreleased) [T-33].

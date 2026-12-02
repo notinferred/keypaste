@@ -5,9 +5,8 @@ using Xunit;
 namespace Keypaste.Cli.Tests;
 
 /// <summary>
-/// <c>keypaste set</c> creates an entry or replaces only its password, keeps the old value in
-/// history, never prints the value and never writes keypaste's own groups. A held vault is
-/// <c>HeldVaultRefusalTests</c>'s.
+/// <c>keypaste set</c> creates an item or changes one part of it, keeps the old value in history, never prints a value
+/// and never writes keypaste's own groups. A held vault is <c>HeldVaultRefusalTests</c>'s and <c>RoutedEditTests</c>'.
 /// </summary>
 public sealed class SetVerbTests : IDisposable
 {
@@ -48,8 +47,9 @@ public sealed class SetVerbTests : IDisposable
     public void Set_UpdatesOnlyThePassword_KeepingHistory()
     {
         _harness.Prompt.Enqueue(_master, "old-value");
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run(
-            "add", "Banking/Chase", "--vault", _harness.VaultPath, "--username", "dan", "--url", "https://chase.example", "--notes", "n"));
+        _harness.AssertExit(CliApp.ExitSuccess, Set("Banking/Chase"));
+        _harness.Prompt.Enqueue(_master);
+        _harness.AssertExit(CliApp.ExitSuccess, Set("Banking/Chase", "--username", "dan", "--url", "https://chase.example", "--notes", "n"));
         _harness.Stderr.GetStringBuilder().Clear();
 
         _harness.Prompt.Enqueue(_master, _value);
@@ -67,8 +67,9 @@ public sealed class SetVerbTests : IDisposable
         Assert.Contains(vault.ReadHistory(new EntryName("Banking", "Chase"))!, revision => revision.Fields.Password == "old-value");
     }
 
+    /// <summary>A missing item is created, where <c>rotate</c> refused one, and the line says how much was generated.</summary>
     [Fact]
-    public void Set_Generate()
+    public void Set_Generate_OnAMissingItem_CreatesIt_AndSaysItsSize()
     {
         _harness.Prompt.Enqueue(_master);
 
@@ -79,6 +80,278 @@ public sealed class SetVerbTests : IDisposable
         Assert.Equal(40, password.Length);
         Assert.DoesNotContain(password, _harness.Out + _harness.Err, StringComparison.Ordinal);
         Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
+        Assert.Contains("  ✓ created api/token · 40-character password generated" + Environment.NewLine, _harness.Err, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Set_Generate_ReplacesThePassword_KeepingTheRestAndHistory()
+    {
+        _harness.Prompt.Enqueue(_master, "old-value");
+        _harness.AssertExit(CliApp.ExitSuccess, Set("Banking/Chase"));
+        _harness.Prompt.Enqueue(_master);
+        _harness.AssertExit(CliApp.ExitSuccess, Set("Banking/Chase", "--username", "dan"));
+        _harness.ResetOutput();
+
+        _harness.Prompt.Enqueue(_master);
+        _harness.AssertExit(CliApp.ExitSuccess, Set("Banking/Chase", "--generate"));
+
+        var entry = Read("Banking", "Chase")!;
+        Assert.Equal(PasswordGenerator.DefaultLength, entry.Password.Length);
+        Assert.Equal("dan", entry.Username);
+        Assert.StartsWith(
+            $"  ✓ updated Banking/Chase · {PasswordGenerator.DefaultLength}-character password generated · the old value stays in history" + Environment.NewLine, _harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain(entry.Password, _harness.Out + _harness.Err, StringComparison.Ordinal);
+
+        using var vault = ClaimedVault.Open(_harness.VaultPath, _master);
+        Assert.Contains(vault.ReadHistory(new EntryName("Banking", "Chase"))!, revision => revision.Fields.Password == "old-value");
+    }
+
+    [Fact]
+    public void Set_Generate_Words_SaysThePassphrasesSize()
+    {
+        _harness.Prompt.Enqueue(_master);
+
+        _harness.AssertExit(CliApp.ExitSuccess, Set("api/phrase", "--generate", "--words", "6", "--separator", "."));
+
+        Assert.Equal(6, Read("api", "phrase")!.Password.Split('.').Length);
+        Assert.Contains("  ✓ created api/phrase · 6-word passphrase generated", _harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>The help says what <c>rotate</c>'s did: generating changes the vault only.</summary>
+    [Fact]
+    public void Set_Help_SaysGeneratingChangesTheVaultOnly()
+    {
+        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("set", "--help"));
+
+        Assert.Contains("changes the vault only; change the password at the site or provider too", _harness.Out.ReplaceLineEndings(" "), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// <c>--username</c>, <c>--url</c> and <c>--notes</c> on an item that is not there create it with them and its password,
+    /// asked for as <c>add</c> asked: once from a pipe, twice when typed. A new item is never made without one.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Set_Details_OnANewItem_AskForItsPassword(bool typed)
+    {
+        string[] asked = typed ? [CliHarness.MasterPasswordPrompt, "Value: ", "Confirm value: "] : [CliHarness.MasterPasswordPrompt, "Value: "];
+        _harness.Prompt.Interactive = typed;
+        _harness.Prompt.Enqueue([_master, .. Enumerable.Repeat(_value, asked.Length - 1)]);
+
+        _harness.AssertExit(CliApp.ExitSuccess, Set("Work/github", "--username", "dan", "--url", "https://github.example"));
+
+        var entry = Read("Work", "github")!;
+        Assert.Equal(("dan", "https://github.example", _value), (entry.Username, entry.Url, entry.Password));
+        Assert.Equal(asked, _harness.Prompt.PromptsSeen);
+        Assert.Contains("keypaste set: 'Work/github' is a new item, so it needs a password too; --generate makes one" + Environment.NewLine, _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("  ✓ created Work/github" + Environment.NewLine, _harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain(_value, _harness.Out + _harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>With no password given, a new item is not made: nothing is written.</summary>
+    [Fact]
+    public void Set_Details_OnANewItem_WithNoPasswordGiven_WriteNothing()
+    {
+        var before = File.ReadAllBytes(_harness.VaultPath);
+        _harness.Prompt.Interactive = false;
+        _harness.Prompt.Enqueue(_master);
+
+        _harness.AssertExit(CliApp.ExitUsageError, Set("Work/github", "--username", "dan"));
+
+        Assert.Contains("keypaste set: no value given", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllBytes(_harness.VaultPath));
+    }
+
+    [Fact]
+    public void Set_Details_UpdateOnlyWhatIsNamed_KeepingThePasswordAndHistory()
+    {
+        _harness.Prompt.Enqueue(_master, _value);
+        _harness.AssertExit(CliApp.ExitSuccess, Set("Work/github"));
+        _harness.Prompt.Enqueue(_master);
+        _harness.AssertExit(CliApp.ExitSuccess, Set("Work/github", "--username", "old", "--notes", "kept"));
+        _harness.ResetOutput();
+
+        _harness.Prompt.PromptsSeen.Clear();
+        _harness.Prompt.Enqueue(_master);
+        _harness.AssertExit(CliApp.ExitSuccess, Set("Work/github", "--username", "dan", "--url", "https://github.example"));
+
+        Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
+        var entry = Read("Work", "github")!;
+        Assert.Equal(_value, entry.Password);
+        Assert.Equal("dan", entry.Username);
+        Assert.Equal("https://github.example", entry.Url);
+        Assert.Equal("kept", entry.Notes);
+        Assert.StartsWith("  ✓ set username and URL on Work/github · the item's earlier state stays in history" + Environment.NewLine, _harness.Err, StringComparison.Ordinal);
+
+        using var vault = ClaimedVault.Open(_harness.VaultPath, _master);
+        Assert.Contains(vault.ReadHistory(new EntryName("Work", "github"))!, revision => revision.Fields.Username == "old");
+    }
+
+    [Fact]
+    public void Set_Details_WithGenerate_ReplaceThePasswordInTheSameEdit()
+    {
+        _harness.Prompt.Enqueue(_master, _value);
+        _harness.AssertExit(CliApp.ExitSuccess, Set("Work/github"));
+        _harness.ResetOutput();
+
+        _harness.Prompt.Enqueue(_master);
+        _harness.AssertExit(CliApp.ExitSuccess, Set("Work/github", "--notes", "rotated", "--generate", "--length", "32"));
+
+        var entry = Read("Work", "github")!;
+        Assert.Equal(32, entry.Password.Length);
+        Assert.Equal("rotated", entry.Notes);
+        Assert.StartsWith("  ✓ set notes and password on Work/github · 32-character password generated · the item's earlier state stays in history" + Environment.NewLine, _harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary><c>--password</c> asks for the password, once from a pipe, and sends it with the details as one edit.</summary>
+    [Fact]
+    public void Set_Details_WithPassword_CreateTheItemWithAPipedPassword()
+    {
+        _harness.Prompt.Interactive = false;
+        _harness.Prompt.Enqueue(_master, _value);
+
+        _harness.AssertExit(CliApp.ExitSuccess, Set("Work/github", "--username", "dan", "--url", "https://github.example", "--password"));
+
+        var entry = Read("Work", "github")!;
+        Assert.Equal((_value, "dan", "https://github.example"), (entry.Password, entry.Username, entry.Url));
+        Assert.Equal([CliHarness.MasterPasswordPrompt, "Value: "], _harness.Prompt.PromptsSeen);
+        Assert.StartsWith("  ✓ created Work/github" + Environment.NewLine, _harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain(_value, _harness.Out + _harness.Err, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Set_Details_WithPassword_UpdateBothInOneRevision_AskingTwiceWhenTyped()
+    {
+        _harness.Prompt.Enqueue(_master, "old-value");
+        _harness.AssertExit(CliApp.ExitSuccess, Set("Work/github"));
+        int revisions;
+        using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
+        {
+            revisions = vault.ReadHistory(new EntryName("Work", "github"))!.Count;
+        }
+
+        _harness.ResetOutput();
+        _harness.Prompt.PromptsSeen.Clear();
+        _harness.Prompt.Interactive = true;
+        _harness.Prompt.Enqueue(_master, _value, _value);
+
+        _harness.AssertExit(CliApp.ExitSuccess, Set("Work/github", "--username", "dan", "--url", "https://github.example", "--password"));
+
+        var entry = Read("Work", "github")!;
+        Assert.Equal((_value, "dan", "https://github.example"), (entry.Password, entry.Username, entry.Url));
+        Assert.Equal([CliHarness.MasterPasswordPrompt, "Value: ", "Confirm value: "], _harness.Prompt.PromptsSeen);
+        Assert.StartsWith("  ✓ set username, URL and password on Work/github · the item's earlier state stays in history" + Environment.NewLine, _harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain(_value, _harness.Out + _harness.Err, StringComparison.Ordinal);
+
+        using var after = ClaimedVault.Open(_harness.VaultPath, _master);
+        Assert.Equal(revisions + 1, after.ReadHistory(new EntryName("Work", "github"))!.Count);
+        Assert.Contains(after.ReadHistory(new EntryName("Work", "github"))!, revision => revision.Fields.Password == "old-value");
+    }
+
+    /// <summary><c>--password</c> alone is plain <c>set</c>, so a script may always write it.</summary>
+    [Fact]
+    public void Set_PasswordAlone_IsPlainSet()
+    {
+        _harness.Prompt.Interactive = false;
+        _harness.Prompt.Enqueue(_master, _value);
+
+        _harness.AssertExit(CliApp.ExitSuccess, Set("solo", "--password"));
+
+        Assert.Equal(_value, Read(string.Empty, "solo")?.Password);
+        Assert.Equal([CliHarness.MasterPasswordPrompt, "Value: "], _harness.Prompt.PromptsSeen);
+        Assert.StartsWith("  ✓ created solo" + Environment.NewLine, _harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>A path two items answer to is refused rather than written to whichever the vault lists first.</summary>
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("--generate", null)]
+    [InlineData("--username", "dan")]
+    public void Set_APathTwoItemsAnswerTo_IsRefused_AndWritesNothing(string? flag, string? value)
+    {
+        string[] part = [.. new[] { flag, value }.OfType<string>()];
+
+        using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
+        {
+            vault.AddEntry(new VaultEntry { GroupPath = "a", Title = "b/c", Password = "slashed" });
+            vault.AddEntry(new VaultEntry { GroupPath = "a/b", Title = "c", Password = "nested" });
+            vault.Save();
+        }
+
+        var before = File.ReadAllBytes(_harness.VaultPath);
+        _harness.Prompt.Enqueue(_master, _value);
+
+        _harness.AssertExit(CliApp.ExitInternalError, Set(["a/b/c", .. part]));
+
+        Assert.Contains("'a/b/c' names more than one item", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
+        Assert.Equal(before, File.ReadAllBytes(_harness.VaultPath));
+    }
+
+    [Theory]
+    [InlineData("--plain applies to --field", "--plain")]
+    [InlineData("--field values are typed or piped, not generated", "--field", "KEY", "--generate")]
+    [InlineData("--field is given on its own; set --username, --url and --notes in another run", "--field", "KEY", "--url", "u")]
+    [InlineData("--attach is given on its own; set the item's other parts in another run", "--attach", "f.txt", "--username", "u")]
+    [InlineData("--attach is given on its own; set the item's other parts in another run", "--attach", "f.txt", "--generate")]
+    [InlineData("--name applies to --attach", "--name", "n")]
+    [InlineData("--password and --generate both give the password; use one", "--password", "--generate")]
+    [InlineData("--password and --generate both give the password; use one", "--username", "u", "--password", "--generate")]
+    [InlineData("--field is given on its own; set the password in another run", "--field", "KEY", "--password")]
+    [InlineData("--attach is given on its own; set the item's other parts in another run", "--attach", "f.txt", "--password")]
+    public void Set_PartsThatDoNotGoTogether_AreRefused_BeforeAnything(string refusal, params string[] parts)
+    {
+        _harness.AssertExit(CliApp.ExitUsageError, Set(["solo", .. parts]));
+
+        Assert.StartsWith($"keypaste set: {refusal}" + Environment.NewLine, _harness.Err, StringComparison.Ordinal);
+        Assert.Empty(_harness.Prompt.PromptsSeen);
+    }
+
+    [Fact]
+    public void Set_Attach_AddsAFile_ThenReplacesTheOneOfThatName()
+    {
+        _harness.Prompt.Enqueue(_master, _value);
+        _harness.AssertExit(CliApp.ExitSuccess, Set("Work/github"));
+        var file = Path.Combine(_harness.Directory, "notes.txt");
+        File.WriteAllText(file, "first");
+        _harness.ResetOutput();
+
+        _harness.Prompt.Enqueue(_master);
+        _harness.AssertExit(CliApp.ExitSuccess, Set("Work/github", "--attach", file));
+        Assert.StartsWith("  ✓ attached notes.txt to Work/github · ", _harness.Err, StringComparison.Ordinal);
+
+        File.WriteAllText(file, "second, longer");
+        _harness.ResetOutput();
+        _harness.Prompt.Enqueue(_master);
+        _harness.AssertExit(CliApp.ExitSuccess, Set("Work/github", "--attach", file, "--name", "renamed.txt"));
+        Assert.StartsWith("  ✓ attached renamed.txt to Work/github · ", _harness.Err, StringComparison.Ordinal);
+
+        _harness.ResetOutput();
+        _harness.Prompt.Enqueue(_master);
+        _harness.AssertExit(CliApp.ExitSuccess, Set("Work/github", "--attach", file));
+        Assert.StartsWith("  ✓ replaced notes.txt on Work/github · ", _harness.Err, StringComparison.Ordinal);
+        Assert.EndsWith(" · what it held stays in history" + Environment.NewLine, _harness.Err, StringComparison.Ordinal);
+
+        using var vault = ClaimedVault.Open(_harness.VaultPath, _master);
+        var attachments = vault.Attachments(new EntryName("Work", "github"))!;
+        Assert.Equal(["notes.txt", "renamed.txt"], attachments.Select(attachment => attachment.Name).Order(StringComparer.Ordinal));
+        Assert.Equal("second, longer".Length, attachments.Single(attachment => attachment.Name == "notes.txt").Size);
+    }
+
+    [Fact]
+    public void Set_Attach_ToAMissingItem_Exits3_AndAMissingFileBeforeThePassword()
+    {
+        var file = Path.Combine(_harness.Directory, "notes.txt");
+
+        _harness.AssertExit(CliApp.ExitNotFound, Set("Work/github", "--attach", file));
+        Assert.Contains($"keypaste set: no file at '{file}'", _harness.Err, StringComparison.Ordinal);
+        Assert.Empty(_harness.Prompt.PromptsSeen);
+
+        File.WriteAllText(file, "content");
+        _harness.Prompt.Enqueue(_master);
+        _harness.AssertExit(CliApp.ExitNotFound, Set("Work/github", "--attach", file));
+        Assert.Contains("keypaste set: no item 'Work/github'; --attach writes to an item that already exists", _harness.Err, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -144,62 +417,21 @@ public sealed class SetVerbTests : IDisposable
         Assert.Single(vault.ReadEntries(), entry => entry.Title == "Chase");
     }
 
+    public static TheoryData<string> NewItemParts => ["", "--username dan", "--username dan --password"];
+
+    /// <summary>A new item's title is refused before its password is asked for, whichever parts the run sets.</summary>
     [Theory]
-    [InlineData(".Keypaste/shares/s1", null, ".Keypaste/shares/s1")]
-    [InlineData("s1", ".keypaste", ".keypaste/s1")]
-    [InlineData("/.keypaste/tokens/s1", null, ".keypaste/tokens/s1")]
-    [InlineData("s1", "/.keypaste", ".keypaste/s1")]
-    [InlineData("s1", ".keypaste//tokens", ".keypaste/tokens/s1")]
-    public void Add_Reserved_IsRefused(string target, string? group, string shown)
-    {
-        string[] groupArgs = group is null ? [] : ["--group", group];
-
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run(["add", target, .. groupArgs, "--vault", _harness.VaultPath]));
-
-        Assert.Contains($"keypaste add: {shown} is keypaste's own group; it cannot be written here", _harness.Err, StringComparison.Ordinal);
-        Assert.Empty(_harness.Prompt.PromptsSeen);
-    }
-
-    /// <summary>The titles the app's new item refuses are refused here too, by the same Core check.</summary>
-    [Theory]
-    [InlineData("Banking/Chase ")]
-    [InlineData("Banking/ Chase")]
-    [InlineData("Banking/back\\slash")]
-    public void Add_ATitleCoreRefuses_IsRefused_AndWritesNothing(string target)
-    {
-        var before = File.ReadAllBytes(_harness.VaultPath);
-        _harness.Prompt.Enqueue(_master, _value);
-
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("add", target, "--vault", _harness.VaultPath));
-
-        Assert.Contains("keypaste add: The item title cannot", _harness.Err, StringComparison.Ordinal);
-        Assert.Empty(_harness.Prompt.PromptsSeen);
-        Assert.Equal(before, File.ReadAllBytes(_harness.VaultPath));
-    }
-
-    [Fact]
-    public void Set_ANewEntryWithATitleCoreRefuses_IsRefused_BeforeTheValue()
+    [MemberData(nameof(NewItemParts))]
+    public void Set_ANewEntryWithATitleCoreRefuses_IsRefused_BeforeTheValue(string parts)
     {
         var before = File.ReadAllBytes(_harness.VaultPath);
         _harness.Prompt.Enqueue(_master, _value, _value);
 
-        _harness.AssertExit(CliApp.ExitUsageError, Set("Banking/Chase "));
+        _harness.AssertExit(CliApp.ExitUsageError, Set(["Banking/Chase ", .. parts.Split(' ', StringSplitOptions.RemoveEmptyEntries)]));
 
         Assert.Contains("keypaste set: The item title cannot begin or end with whitespace.", _harness.Err, StringComparison.Ordinal);
         Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
         Assert.Equal(before, File.ReadAllBytes(_harness.VaultPath));
-    }
-
-    [Fact]
-    public void Add_WithALeadingSlash_FindsTheExistingEntry()
-    {
-        _harness.Prompt.Enqueue(_master, _value);
-        _harness.AssertExit(CliApp.ExitSuccess, Set("Banking/Chase"));
-
-        _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("add", "/Banking/Chase", "--vault", _harness.VaultPath));
-
-        Assert.Contains("keypaste add: 'Banking/Chase' already exists", _harness.Err, StringComparison.Ordinal);
     }
 
     [Theory]

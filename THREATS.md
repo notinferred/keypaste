@@ -41,7 +41,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 
 | Adversary | What it can do | Threats |
 |---|---|---|
-| The model, and the agent it drives | Compose requests from attacker-written context, write a request's reason, use every tool its bridge offers, and with a shell run `keypaste` itself | T-2, T-4, T-8, T-11, T-35, T-41, T-54 to T-57, T-65 |
+| The model, and the agent it drives | Compose requests from attacker-written context, write a request's reason, use every tool its bridge offers, and with a shell run `keypaste` itself | T-2, T-4, T-8, T-11, T-35, T-41, T-43, T-54 to T-57, T-65 |
 | Anyone who can write the vault | Plant titles, fields, tags and values through a shared, synced or KeePassXC-edited copy | T-1, T-13, T-43 |
 | An impersonating MCP client | Start the bridge under any name or label | T-3, T-14, T-36 |
 | A same-user process | Everything in assumption 1 | T-14, T-15, T-30, T-34, T-42, T-48, T-50, T-62, T-63 |
@@ -93,9 +93,9 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** A local process starts the bridge claiming to be another client, such as `claude-code`, to be credited as that agent and get its settings.
 
-**Mitigation.** The client's own name authorizes nothing; the operator's `--client-label` selects the agent's settings, and a bridge with no label gets only the every-agent settings, no Always allow and no run. No tool lets an agent change its settings. The desktop prompt says Verified only when the system shows the caller is keypaste's bridge started by the AI tool the label names, and Not verified otherwise.
+**Mitigation.** The client's own name authorizes nothing; the operator's `--client-label` selects the agent's settings, and a bridge with no label gets only the every-agent settings, no Always allow and no run. No tool lets an agent change its settings. The prompt names the agent as it names itself, and the app keypaste read that name in.
 
-**Limit.** Whoever starts the bridge chooses the label, exposure and vault, so a label is no authentication (T-14, T-36). Verified decides nothing and does not hold against a same-user process, which can start the real tool with its own configuration or run its installed script. `keypaste approve` does not show Verified, and no Verified prompt from a real AI tool has been observed yet.
+**Limit.** Whoever starts the bridge chooses the label, exposure and vault, so a label is no authentication (T-14, T-36). keypaste can't check an agent's name: a same-user process can start the real tool with its own configuration or run its installed script. 1.0.0's desktop prompt marked a caller Verified when the system showed keypaste's bridge started by the AI tool the label names; no real AI tool's request was seen to earn it, so 1.0.1 removed the mark.
 
 **Status.** `v0.3.0` (the label selects `policy.toml` rules); per-agent settings, Always allow and run unreleased.
 
@@ -105,7 +105,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Mitigation.** An agent sees only what its bridge's `--expose` reaches (`**` as `keypaste setup` and Connect register it, otherwise `tag:env:*`): titles, groups, tags, Website and, unless Settings hides it, the username. Every other value is decided by its category, no listing or search argument widens the view, and the approver re-checks every request. With several vaults open, a bridge reaches only the vaults its `--vault` names, or with `--all-vaults` those of the local account (T-63).
 
-**Limit.** A wide view with a category set to Allow releases every such value unasked; `--expose "**"` reaches every item whole. A variable naming another field by placeholder carries that field out (T-8).
+**Limit.** A wide view with a category set to Allow releases every such value unasked; `--expose "**"` reaches every item whole. A variable naming another field by placeholder carries that field out (T-8). An agent with a shell can test whether a guessed path names an item, beyond its `--expose`, by asking the holder from a terminal (T-43).
 
 **Status.** `v0.3.0` for place patterns; tag selectors, setup's `**` and the visibility switches unreleased.
 
@@ -359,9 +359,9 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** A same-user program, an agent's shell included, asks the approver to change the vault without the master password, such as planting `{PASSWORD}` in a variable (T-8) or tagging an item into a project (T-13).
 
-**Mitigation.** While a vault is held, the CLI's edits go to the holder, which changes nothing until the person allows it, with Deny focused. The prompt names the command, item and change, never a value, says any program could have typed it, and names any placeholder. Every edit is recorded before it is saved, or taken back (T-6).
+**Mitigation.** While a vault is held, the CLI's edits go to the holder, which changes nothing until the person allows it, with Deny focused. The prompt names the command, item and change, never a password, notes or field value, says any program could have typed it, and names any placeholder. A website or username change is shown old → new, because the website moves where browser fill offers the login (T-58). Every edit is recorded before it is saved, or taken back (T-6).
 
-**Limit.** A person who allows without reading gets the change. A crash between the line and the save records an edit the vault does not hold.
+**Limit.** A person who allows without reading gets the change. A crash between the line and the save records an edit the vault does not hold. The holder says, without asking anyone, whether a path a terminal typed names an item, as an edit's refusal already does, so a same-user program, an agent's shell included, can test guessed paths beyond any bridge's `--expose` (T-4); each test is recorded in the audit log.
 
 **Status.** Unreleased.
 

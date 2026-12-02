@@ -339,6 +339,20 @@ public sealed class ApproverClient : IAsyncDisposable
         return ApproverProtocol.Decoded<EditReply>(frame, ApproverProtocol.TryDecode);
     }
 
+    /// <summary>Asks the owner whether an item exists, which it answers without asking anybody.</summary>
+    /// <param name="request">The item, and the attachment it is asked under.</param>
+    /// <param name="cancellationToken">Cancels the exchange.</param>
+    /// <returns>The reply, or null when the owner could not be reached or understood, as one that predates the question closes it.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
+    public async ValueTask<ItemExistsReply?> ItemExistsAsync(ItemExistsRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var frame = await ExchangeAsync(ApproverProtocol.Encode(request), cancellationToken).ConfigureAwait(false);
+
+        return ApproverProtocol.Decoded<ItemExistsReply>(frame, ApproverProtocol.TryDecode);
+    }
+
     /// <summary>Asks for a set under a scoped token.</summary>
     /// <param name="request">The token, the set, the command and directory.</param>
     /// <param name="cancellationToken">Cancels the exchange, which withdraws any question.</param>

@@ -116,7 +116,7 @@ unlock_and_save() {
 read_back() {
   local held
   held="$(printf '%s\n' "$MASTER" | "$CLI" show "$1" --reveal --json --vault "$VAULT" 2>"$READ_ERR" \
-    | jq -er --arg field "$2" '.[0].fields[] | select(.name == $field) | .value')" \
+    | jq -er --arg field "$2" '.fields[] | select(.name == $field) | .value')" \
     || die "keypaste could not read $2 of '$1' from what was saved with no ICU"
   [ "$held" = "$3" ] || die "$2 of '$1' came back changed"
 }

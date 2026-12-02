@@ -321,18 +321,18 @@ for opt in --vault --client-label --expose; do
   grep -q -- "$opt" "$WORK/mcp-help.txt" || die "keypaste mcp no longer offers $opt, which $DOC tells you to configure"
 done
 
-# The generator options docs/FEATURES.md names, and the verb FEATURES says prints a passphrase and
-# stores nothing: the same principle as TRANSCRIPT_PAGES, applied to the options the pages spell out.
-"$CLI" add --help      >"$WORK/add-help.txt"      2>&1 || true
+# The generator options docs/FEATURES.md names, and the verb FEATURES says stores nothing: the same
+# principle as TRANSCRIPT_PAGES, applied to the options the pages spell out. set --help lists only
+# --generate and points to generate --help, which lists the flags that shape it.
+"$CLI" set --help      >"$WORK/set-help.txt"      2>&1 || true
 "$CLI" generate --help >"$WORK/generate-help.txt" 2>&1 || true
 
-for opt in --generate --length --no-symbols --no-lookalikes --words --separator; do
-  grep -q -- "$opt" "$WORK/add-help.txt" || die "keypaste add no longer offers $opt, which docs/FEATURES.md names"
-done
-for opt in --words --separator; do
+grep -q -- --generate "$WORK/set-help.txt" || die "keypaste set no longer offers --generate, which docs/FEATURES.md names"
+grep -q -- 'keypaste generate --help' "$WORK/set-help.txt" || die "keypaste set --help no longer points to keypaste generate --help, which docs/FEATURES.md says it does"
+for opt in --length --no-symbols --no-lookalikes --words --separator; do
   grep -q -- "$opt" "$WORK/generate-help.txt" || die "keypaste generate no longer offers $opt, which docs/FEATURES.md names"
 done
-grep -q 'not stored' "$WORK/generate-help.txt"   || die "keypaste generate no longer says its passphrase is not stored, which docs/FEATURES.md promises"
+grep -q 'not stored' "$WORK/generate-help.txt"   || die "keypaste generate no longer says what it prints is not stored, which docs/FEATURES.md promises"
 
 kill "$AGENT_PID" 2>/dev/null || true
 wait "$AGENT_PID" 2>/dev/null || true

@@ -157,7 +157,7 @@ public sealed class SessionEditor
             _write,
             lifetime,
             open => (result = TerminalEdits.Apply(open, made, scene, preview)).Done is { Outcome: not EditOutcome.Unchanged },
-            () => record(new EditReply(AuditDecision.Granted, AuditMethod.Prompt, allowed)));
+            () => record(new EditReply(AuditDecision.Granted, AuditMethod.Prompt, allowed) { Done = result?.Done }));
 
         if (result?.Refusal is { } late)
         {
@@ -186,6 +186,33 @@ public sealed class SessionEditor
         _edited?.Invoke(done);
 
         return new EditReply(AuditDecision.Granted, AuditMethod.Prompt, allowed) { Done = done, Recorded = true };
+    }
+
+    /// <summary>Says whether the open vault holds an item at a path a terminal named, asking nobody.</summary>
+    /// <param name="name">The item, as the terminal typed it.</param>
+    /// <param name="lifetime">The unlock it was asked under.</param>
+    /// <returns>Whether it exists, or why that is not said: a name no edit could write, one that names several items, or a locked vault.</returns>
+    internal ItemExistsReply Exists(EntryName name, SessionLifetime lifetime)
+    {
+        if (!TerminalEdit.TryName(name, out var invalid))
+        {
+            return new ItemExistsReply(null, AuditMethod.InvalidRequest, invalid) { Refusal = EditRefusalKind.Invalid };
+        }
+
+        if (_unlockedFor(lifetime) is not { } vault)
+        {
+            return new ItemExistsReply(null, AuditMethod.VaultLocked, "the vault is locked");
+        }
+
+        try
+        {
+            return new ItemExistsReply(vault.Find(name) is not null, AuditMethod.LookedUp, string.Empty);
+        }
+        catch (VaultException several)
+        {
+            // Refused as an edit naming it is, so the lookup is recorded and answered rather than ending the connection.
+            return new ItemExistsReply(null, AuditMethod.InvalidRequest, several.Message) { Refusal = EditRefusalKind.Conflict };
+        }
     }
 
     /// <summary>The refusal of an edit a lock, a reload or a merge withdrew before it was saved.</summary>

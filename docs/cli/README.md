@@ -6,29 +6,34 @@
 keypaste <command> [flags]
 ```
 
-## Secrets
+## Items
 
 | Command | Does | More |
 |---|---|---|
-| `get` | Copies a secret to the clipboard, or prints it with `--reveal`. | |
-| `show` | Shows an item's fields and tags; values only with `--reveal`. | |
-| `set` | Creates or updates a secret, or its custom fields. | |
-| `field` | Lists, renames or removes an item's custom fields. | |
-| `attachment` | Lists, adds, replaces, removes or saves an item's attachments. | |
-| `rotate` | Replaces a secret with a new generated one. It changes the vault, not the credential at its provider. | |
-| `run` | Runs a command with an environment's variables. | [keypaste run](run.md) |
-| `env` | Imports, exports and compares an environment's stages: `ls`, `set`, `rm`, `pull`, `export`, `diff`, `tag` and `untag`. | [keypaste env](env.md) |
-| `hook` | Prints the line that loads a folder's environment into your terminal as you enter it. | [keypaste hook](hook.md) |
+| `get` | Copies an item's password, or another field, to the clipboard, or prints it with `--reveal`. `--field` reads another field, such as `username`, `url`, `notes` or a custom field, and `--attachment <name> -o <file>` saves an attachment to a new file. | |
+| `show` | Shows an item's fields, attachments and tags; secrets with `--reveal`. | |
+| `set` | Creates an item, or changes its password or any other part. The password is asked for, read from standard input or generated with `--generate`, and never printed. `--username`, `--url` and `--notes` set those in one change; a new item asks for its password too, and an item already there only with `--password`. `--field` sets custom fields, and `--attach <file>` adds or replaces an attachment. `--generate` changes the vault only, so change the password at the site or provider too; it takes `generate`'s flags, which `keypaste generate --help` lists. | |
+| `rm` | Moves an item to the Trash, or deletes it when the vault has no Trash. `--field` removes one custom field and `--attachment` one attachment; history keeps both. | |
+| `ls` | Lists groups and items, or finds items whose title, group, username, website or tag holds the text: `ls <text>`. | |
+| `generate` | Prints a password, 20 characters by default as `set --generate` makes one, or a passphrase with `--words N`; it is not stored. `--length`, `--no-symbols` and `--no-lookalikes` shape the password, and `--separator` the passphrase, as they do on `set --generate`. | |
+| `share` | Shares an item or one of its fields by an encrypted link that opens a set number of times; `ls`, `revoke` and `open` manage them. | [keypaste share](share.md) |
+
+## Projects
+
+| Command | Does | More |
+|---|---|---|
+| `run` | Runs a command with a project's values in its environment. | [keypaste run](run.md) |
+| `env` | Lists, sets, imports, exports and compares a project's variables by stage: `ls`, `set`, `rm`, `pull`, `export`, `diff`, `tag` and `untag`. | [keypaste env](env.md) |
+| `hook` | Prints the line that loads a folder's project values into your terminal as you enter it. | [keypaste hook](hook.md) |
 | `stage` | Switches the stage the hook loads in this terminal. | [keypaste hook](hook.md#switch-the-stage) |
 
 ## Agents
 
 | Command | Does | More |
 |---|---|---|
-| `setup` | Connects this computer's AI tools to your vault, or takes keypaste out with `--remove`. | [keypaste setup](setup.md) |
-| `mcp` | The bridge your AI tools start; you do not run it yourself. | [The bridge and its tools](../mcp.md) |
+| `setup` | Connects AI tools by registering the bridge, `keypaste mcp`, for them to start, or takes keypaste out with `--remove`. You never run `keypaste mcp` yourself, so the help leaves it out; `keypaste mcp --help` explains it. | [keypaste setup](setup.md), [The bridge and its tools](../mcp.md) |
 | `approve` | Holds the vault unlocked in this terminal and asks you about each agent's request. | [keypaste approve](approve.md) |
-| `clients` | Lists agents, their rules and kept answers, and changes them. | [Agent settings](../policy.md) |
+| `clients` | Lists agents, their rules and what is always allowed, and changes them. | [Agent settings](../policy.md) |
 | `doctor` | Checks the vault, the AI tools and the app, and says what to fix. | |
 | `token` | Creates, lists and revokes scoped tokens that only feed `keypaste run`, and seals bundles. | [keypaste token](token.md) |
 | `log` | Shows the audit log; `log verify` checks its hash chain. | [The audit log](../audit-log.md) |
@@ -37,19 +42,33 @@ keypaste <command> [flags]
 
 | Command | Does | More |
 |---|---|---|
-| `init` | Creates a new vault. | [Give an AI agent its first key](../start.md) |
-| `use` | Chooses the vault used when no `--vault` is given, or prints it. | |
 | `import` | Copies in another KeePass file or another password manager's export, or keeps a KeePass file where it is. | [Import](../import.md) |
-| `share` | Makes an encrypted link that opens a set number of times; `ls`, `revoke` and `open` manage them. | [keypaste share](share.md) |
 | `account` | Signs in to the free keypaste account share links need. | [keypaste share](share.md) |
 | `browser` | Turns keypaste on or off as each browser's extension host. | [Browser fill](../browser-fill.md) |
 | `lock` | Locks the vault now and pauses every agent. | [The bridge and its tools](../mcp.md) |
-| `add` | Adds an item. | |
-| `ls` | Lists groups and items. | |
-| `search` | Finds items by title, group, username or website. | |
-| `rm` | Removes an item. | |
-| `generate` | Prints a passphrase (`--words N`); it is not stored. | |
+| `init` | Creates a new vault. | [Give an AI agent its first key](../start.md) |
+| `use` | Chooses the vault used when no `--vault` is given, or prints it. | |
 | `access` | Changes the master password or key file. | |
+
+## Removed commands
+
+A removed command runs nothing. It exits 1 and names the command that replaced it.
+
+| Removed | Use instead |
+|---|---|
+| `add` | `set` |
+| `search <text>` | `ls <text>` |
+| `rotate` | `set --generate` |
+| `field ls`, `attachment ls` | `show` |
+| `field mv` | Rename the field in the keypaste app |
+| `field rm` | `rm <item> --field <name>` |
+| `attachment add`, `attachment replace` | `set <item> --attach <file>` |
+| `attachment rm` | `rm <item> --attachment <name>` |
+| `attachment save` | `get <item> --attachment <name> -o <file>` |
+| `agent`, `mcp serve` | `approve` |
+| `mcp setup` | `setup` |
+| `mcp policy` | `clients` |
+| `get --show` | `get --reveal` |
 
 While the desktop app holds the vault, commands that edit it send their change to the app, which saves it once you allow it. `access`, `import`, `token` and `share` are refused instead: make the change in the app, or run `keypaste lock` first.
 
@@ -59,7 +78,7 @@ While the desktop app holds the vault, commands that edit it send their change t
 |---|---|
 | `--vault <path>` | Which vault to use. Or set `KEYPASTE_VAULT`; with neither, the vault chosen with `keypaste use` or in the app. |
 | `--keyfile <path>` | The key file the vault needs too. Or set `KEYPASTE_KEYFILE`. |
-| `--json` | Machine-readable output, from `ls`, `search`, `show`, `field ls`, `attachment ls`, `env ls`, `log`, `doctor`, `token ls`, `share ls`, `clients` and `browser`. |
+| `--json` | Machine-readable output, from `ls`, `show`, `env ls`, `log`, `doctor`, `token ls`, `share ls`, `clients` and `browser`. |
 | `-h`, `--help` | Help for any command. |
 
 [Files and environment variables](../files.md) lists every variable keypaste reads.
@@ -74,5 +93,10 @@ While the desktop app holds the vault, commands that edit it send their change t
 | 3 | Vault or item not found |
 | 4 | Wrong master password |
 | 5 | The audit log is not the file keypaste wrote |
+| 6 | `setup` found AI tools and every one refused, or could not be started or reached |
+| 7 | `doctor` found something that needs fixing |
+| 126 | The command `keypaste run` was given is not executable |
+| 127 | The command `keypaste run` was given does not exist |
+| 130 | Ctrl+C stopped the command |
 
 Once a command `keypaste run` starts, its exit code is keypaste's own ([keypaste run](run.md#exit-codes)). Data goes to standard output and diagnostics to standard error. Passwords are never echoed, and Escape at a prompt cancels.

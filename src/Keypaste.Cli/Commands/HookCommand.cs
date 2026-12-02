@@ -47,7 +47,7 @@ internal static class HookCommand
 
     internal static CliVerb Command { get; } = new(
         "hook",
-        "load a folder's secrets into your terminal\n\n"
+        "load a folder's project values into your terminal\n\n"
             + "prints the line to add to your shell's startup file; keypaste never edits it. once added, entering a folder "
             + "projects.json maps to an environment loads its stage into that terminal while the keypaste app or `keypaste approve` "
             + "holds the vault unlocked: the first time, it asks you there, and then that terminal keeps its answer until the vault locks. "

@@ -1725,8 +1725,8 @@ public sealed class ScreenRenderer
         }
     }
 
-    /// <summary>claude-code, which keypaste checked is asking from Terminal, as the prompts' frames name it.</summary>
-    private static readonly RequesterIdentity _verified = new("claude-code", "Terminal", true);
+    /// <summary>claude-code, as the prompts' frames name it.</summary>
+    private static readonly RequesterIdentity _requester = new("claude-code", null);
 
     /// <summary>The vault the prompts' frames name beside their item.</summary>
     private const string _promptVault = "Acme";
@@ -1735,7 +1735,7 @@ public sealed class ScreenRenderer
     {
         var directory = OperatingSystem.IsWindows() ? @"C:\Users\maya\acme\api" : "~/acme/api";
         var preview = new EnvPreview("acme-api", ["DATABASE_URL", "STRIPE_SECRET_KEY", "STRIPE_RESTRICTED_KEY_FOR_WEBHOOK_SIGNING_IN_PRODUCTION"]);
-        var env = EnvReleasePrompt.For(preview, ["npm", "run", "migrate"], directory) with { Identity = new RequesterIdentity(EnvReleasePrompt.RunnerName, "Terminal", true) };
+        var env = EnvReleasePrompt.For(preview, ["npm", "run", "migrate"], directory) with { Identity = new RequesterIdentity(EnvReleasePrompt.RunnerName, "Terminal") };
         DrawWindow(new EnvApprovalWindow(new EnvApprovalViewModel(env)), output, "91b-env-approval");
         var shell = ShellLoadPrompt.For(preview with { Profile = "dev" }, directory, "zsh (pid 4242)", "Cursor");
         DrawWindow(new ShellApprovalWindow(new ShellApprovalViewModel(shell)), output, "91b2-shell-approval");
@@ -1744,7 +1744,7 @@ public sealed class ScreenRenderer
         {
             Client = "claude-code",
             Label = "claude-code",
-            Identity = _verified,
+            Identity = _requester,
             Reason = "Apply the new billing tables to the dev database.",
             ReasonWasTruncated = false,
             ReasonWasAltered = false,
@@ -1760,7 +1760,7 @@ public sealed class ScreenRenderer
         var stripe = new EntryName("Acme/Stripe", "Stripe live key");
         var protectedPrompt = ApprovalPrompt.For("claude-code", stripe, "STRIPE_SECRET_KEY", "Check the live webhook signing secret.", "claude-code") with
         {
-            Identity = _verified,
+            Identity = _requester,
             Protected = true,
         };
         DrawWindow(new ApprovalWindow(new ApprovalViewModel(protectedPrompt) { Vault = _promptVault }), output, "91d-approval-protected");
@@ -1775,16 +1775,16 @@ public sealed class ScreenRenderer
             "work laptop");
         DrawWindow(new ApprovalWindow(new ApprovalViewModel(asked)), output, "91e-approval");
 
-        var save = SavePrompt.For("claude-code", "claude-code", "Acme/OpenAI", "OPENAI_API_KEY", "I rotated the eval key. Please store the new one for the eval runs.") with { Identity = _verified };
+        var save = SavePrompt.For("claude-code", "claude-code", "Acme/OpenAI", "OPENAI_API_KEY", "I rotated the eval key. Please store the new one for the eval runs.") with { Identity = _requester };
         using (var saving = new SaveValueViewModel(save, Keypaste.App.Clipboard.NoClipboard.Instance, new ManualClock(AppClock.Start)) { Vault = _promptVault })
         {
             DrawWindow(new SaveValueWindow(saving), output, "91f-save-value");
         }
 
-        var change = ItemChangePrompt.For("claude-code", "claude-code", new EntryName("Acme", "Old staging key"), new ItemChange(ItemChangeKind.MoveToTrash, null), "The staging key was rotated last week.") with { Identity = _verified };
+        var change = ItemChangePrompt.For("claude-code", "claude-code", new EntryName("Acme", "Old staging key"), new ItemChange(ItemChangeKind.MoveToTrash, null), "The staging key was rotated last week.") with { Identity = _requester };
         DrawWindow(new ItemChangeWindow(new ItemChangeViewModel(change) { Vault = _promptVault }), output, "91g-item-change");
 
-        var set = SetPrompt.For("claude-code", "claude-code", [(new EntryName("Acme", "staging db"), "host"), (new EntryName("Acme", "staging db"), "password"), (new EntryName("Acme/ssh", "deploy"), "password")], "Run the migration against the staging database.") with { Identity = _verified };
+        var set = SetPrompt.For("claude-code", "claude-code", [(new EntryName("Acme", "staging db"), "host"), (new EntryName("Acme", "staging db"), "password"), (new EntryName("Acme/ssh", "deploy"), "password")], "Run the migration against the staging database.") with { Identity = _requester };
         DrawWindow(new SetApprovalWindow(new SetApprovalViewModel(set)), output, "91l-linked-set");
 
         DrawWindow(
@@ -1812,11 +1812,11 @@ public sealed class ScreenRenderer
         locked.Close();
     }
 
-    /// <summary>The target's value request: claude-code, verified, asking for the Stripe test key's secret.</summary>
+    /// <summary>The target's value request: claude-code asking for the Stripe test key's secret.</summary>
     private static ApprovalPrompt StripeTestKey() =>
         ApprovalPrompt.For("claude-code", new EntryName("Acme/Stripe", "Stripe test key"), "STRIPE_SECRET_KEY", "Run the webhook tests against the dev Stripe account.", "claude-code") with
         {
-            Identity = _verified,
+            Identity = _requester,
             OffersAlways = true,
         };
 
@@ -1835,7 +1835,7 @@ public sealed class ScreenRenderer
 
         var pair = ApprovalPrompt.For("claude-code", new EntryName("work", "GitHub"), "password", "Push the release branch to the company repository.", "claude-code") with
         {
-            Identity = _verified,
+            Identity = _requester,
             OffersAlways = true,
             Candidates =
             [

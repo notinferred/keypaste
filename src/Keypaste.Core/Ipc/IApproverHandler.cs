@@ -24,6 +24,9 @@ namespace Keypaste.Core.Ipc;
 /// </remarks>
 public interface IApproverHandler
 {
+    /// <summary>What a handler that takes no edits from a terminal answers an edit or a lookup with.</summary>
+    internal const string TakesNoTerminalEdits = "this keypaste process does not take changes from a terminal";
+
     /// <summary>Attaches a connection to the session holding the vault it names.</summary>
     /// <param name="request">The vault the bridge was configured with.</param>
     /// <param name="connectionId">The connection to attach.</param>
@@ -141,7 +144,15 @@ public interface IApproverHandler
     /// <param name="cancellationToken">Cancelled when the connection goes away.</param>
     /// <returns>What became of it. A handler that takes no edits refuses.</returns>
     ValueTask<EditReply> EditAsync(EditRequest request, string connectionId, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(new EditReply(Audit.AuditDecision.Denied, Audit.AuditMethod.NoSession, "this keypaste process does not take changes from a terminal"));
+        ValueTask.FromResult(new EditReply(Audit.AuditDecision.Denied, Audit.AuditMethod.NoSession, TakesNoTerminalEdits));
+
+    /// <summary>Says whether an item a terminal named exists, asking nobody.</summary>
+    /// <param name="request">The item, and the attachment it is asked under.</param>
+    /// <param name="connectionId">Who is asking.</param>
+    /// <param name="cancellationToken">Cancelled when the connection goes away.</param>
+    /// <returns>Whether it exists. A handler that takes no edits refuses.</returns>
+    ValueTask<ItemExistsReply> ItemExistsAsync(ItemExistsRequest request, string connectionId, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(new ItemExistsReply(null, Audit.AuditMethod.NoSession, TakesNoTerminalEdits));
 
     /// <summary>Asks the person to save a value an agent named the place of, which the agent never receives.</summary>
     /// <param name="request">Where the value goes and why.</param>

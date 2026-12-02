@@ -35,10 +35,10 @@ internal static class LogCommand
 
     internal static CliVerb Command { get; } = new(
         "log",
-        "show the hash-chained activity log\n\n"
+        "show the audit log\n\n"
             + "shows every call an AI agent made through the bridge: when, which agent, which item, whether it was "
-            + "allowed, and how that was decided. every record is linked to the one before it by a hash, so an edit to "
-            + "the file is detectable; both commands check that, and verify reports it in full.\n\n"
+            + "allowed, and how that was decided. each line carries a fingerprint of the one before it, so a line "
+            + "edited or taken out shows; log checks that as it reads, and log verify reports it in full.\n\n"
             + $"a broken chain exits {CliApp.ExitTamperDetected}.",
         List)
     {

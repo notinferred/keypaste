@@ -7,13 +7,16 @@ using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
 
-/// <summary>Retrieves a password, one custom field or the current TOTP code: <c>keypaste get &lt;entry&gt; [totp | --field &lt;name&gt;]</c>.</summary>
+/// <summary>
+/// Retrieves a password, any other field or the current TOTP code, or saves an attachment:
+/// <c>keypaste get &lt;item&gt; [totp | --field &lt;name&gt; | --attachment &lt;name&gt; -o &lt;file&gt;]</c>.
+/// </summary>
 /// <remarks>
 /// Without <c>--reveal</c> the secret goes to the clipboard and never to stdout. That is the whole
 /// point of the verb: a password on stdout ends up in shell history, scrollback, and CI logs.
 /// Either way the value leaves with its own item's placeholders filled in, or not at all.
 /// A TOTP code is computed from the opened vault at the call and its seed zeroed before it leaves;
-/// the seed itself never does.
+/// the seed itself never does. An attachment is written only to a new file, never to stdout.
 /// </remarks>
 internal static class GetCommand
 {
@@ -29,14 +32,16 @@ internal static class GetCommand
         (int)Core.Clipboard.ClipboardClear.DefaultWindow.TotalSeconds;
 
     private static readonly Argument<string> _item = Syntax.Operand("item", "the item's name");
-    private static readonly Argument<string?> _totp = Syntax.Keyword(CredentialFields.Totp, "its current TOTP code instead");
-    private static readonly Option<string> _field = Syntax.Value("--field", "name", "a custom field instead");
+    private static readonly Argument<string?> _totp = Syntax.Keyword(CredentialFields.Totp, "its current one-time code instead");
+    private static readonly Option<string> _field = Syntax.Value("--field", "name", $"another field instead: username, url, notes, {CredentialFields.Totp} or a custom field");
+    private static readonly Option<string> _attachment = Syntax.Value("--attachment", "name", "save this attachment to the file -o names instead");
+    private static readonly Option<string> _output = Syntax.Value("--output", "file", "the new file --attachment is saved to", "-o");
     private static readonly Option<bool> _reveal = Syntax.Flag("--reveal", "print it rather than copy it");
     private static readonly Option<string> _timeout = Syntax.Value("--timeout", "seconds", $"clear the clipboard after this long, {DefaultTimeoutSeconds} by default; 0 never");
 
-    internal static CliVerb Command { get; } = new("get", "copy a secret to the clipboard, or print it with --reveal", Execute)
+    internal static CliVerb Command { get; } = new("get", "copy an item's password or another field, or print it with --reveal", Execute)
     {
-        _item, _totp, _field, _reveal, _timeout, CliOptions.Vault, CliOptions.Keyfile,
+        _item, _totp, _field, _attachment, _output, _reveal, _timeout, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     private static int Execute(ParseResult line, CliContext context)
@@ -62,10 +67,27 @@ internal static class GetCommand
             return CliApp.ExitUsageError;
         }
 
-        if (field is not null && FieldNameRules.IsStandard(field))
+        if (string.Equals(field, CredentialFields.Totp, StringComparison.Ordinal))
         {
-            context.Stderr.WriteLine($"keypaste get: '{field}' is one of the item's standard fields; without --field, get reads the password");
-            return CliApp.ExitUsageError;
+            (totp, field) = (true, null);
+        }
+        else if (field is not null && FieldNameRules.IsStandard(field))
+        {
+            field = field.ToLowerInvariant();
+
+            if (field == "title")
+            {
+                context.Stderr.WriteLine("keypaste get: the title is the item's name, not a field to read");
+                return CliApp.ExitUsageError;
+            }
+        }
+
+        var attachment = line.GetValue(_attachment);
+        var output = line.GetValue(_output);
+
+        if (attachment is not null || output is not null)
+        {
+            return SaveAttachment(line, context, totp || field is not null || line.GetValue(_reveal) || line.GetValue(_timeout) is not null, attachment, output);
         }
 
         var timeout = DefaultTimeoutSeconds;
@@ -111,7 +133,7 @@ internal static class GetCommand
         var entry = vault.Find(entryPath);
         if (entry is null)
         {
-            context.Stderr.WriteLine($"keypaste get: no item '{entryPath}'");
+            context.Stderr.WriteLine($"keypaste get: no item '{EditLines.Shown(entryPath)}'");
             return (CliApp.ExitNotFound, null);
         }
 
@@ -122,10 +144,18 @@ internal static class GetCommand
             return ReadTotp(context, vault, name, entryPath);
         }
 
-        var stored = field is null ? entry.Password : vault.ReadField(name, field);
+        var stored = field switch
+        {
+            null or "password" => entry.Password,
+            "username" => NullIfEmpty(entry.Username),
+            "url" => NullIfEmpty(entry.Url),
+            "notes" => NullIfEmpty(entry.Notes),
+            _ => vault.ReadField(name, field),
+        };
+
         if (stored is null)
         {
-            context.Stderr.WriteLine($"keypaste get: '{entryPath}' has no field '{field}'");
+            context.Stderr.WriteLine($"keypaste get: '{EditLines.Shown(entryPath)}' has no field '{EditLines.Named(field ?? "password")}'");
             return (CliApp.ExitNotFound, null);
         }
 
@@ -146,14 +176,84 @@ internal static class GetCommand
         return (CliApp.ExitSuccess, secret);
     }
 
+    private static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
+
+    /// <summary>Writes an attachment to a new file, refusing any flag that reads a value instead.</summary>
+    private static int SaveAttachment(ParseResult line, CliContext context, bool readsValue, string? attachment, string? output)
+    {
+        if (readsValue)
+        {
+            context.Stderr.WriteLine($"keypaste get: --attachment saves a file; {CredentialFields.Totp}, --field, --reveal and --timeout read a value instead");
+            return CliApp.ExitUsageError;
+        }
+
+        if (attachment is null || output is null)
+        {
+            context.Stderr.WriteLine("keypaste get: --attachment <name> and -o <file> go together");
+            return CliApp.ExitUsageError;
+        }
+
+        var file = Path.GetFullPath(output, context.WorkingDirectory);
+
+        if (File.Exists(file) || Directory.Exists(file))
+        {
+            context.Stderr.WriteLine($"keypaste get: something is already at '{file}'; keypaste writes only a new file. Choose another path.");
+            return CliApp.ExitUsageError;
+        }
+
+        if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
+        {
+            context.Stderr.WriteLine($"keypaste get: {locateError}");
+            return CliApp.ExitUsageError;
+        }
+
+        var entryPath = line.GetValue(_item)!;
+
+        return VaultSession.Open(path, line, context, vault =>
+        {
+            if (vault.Find(entryPath) is not { } entry)
+            {
+                context.Stderr.WriteLine($"keypaste get: no item '{EditLines.Shown(entryPath)}'");
+                return CliApp.ExitNotFound;
+            }
+
+            var shown = EditLines.Named(attachment);
+
+            switch (vault.SaveAttachment(EntryName.Of(entry), attachment, file, out var failure))
+            {
+                case AttachmentSaveOutcome.Saved:
+                    break;
+
+                case AttachmentSaveOutcome.NotFound:
+                    context.Stderr.WriteLine($"keypaste get: '{EditLines.Shown(entry.Path)}' has no attachment '{shown}'");
+                    return CliApp.ExitNotFound;
+
+                case AttachmentSaveOutcome.PathAlreadyExists:
+                    context.Stderr.WriteLine($"keypaste get: something is already at '{file}'; keypaste writes only a new file. Choose another path.");
+                    return CliApp.ExitUsageError;
+
+                default:
+                    context.Stderr.WriteLine($"keypaste get: could not write '{file}': {failure}");
+                    return CliApp.ExitInternalError;
+            }
+
+            EditLines.Done(context, $"saved {shown} from {EditLines.Shown(entry.Path)} to {file}");
+            context.Stderr.WriteLine(OperatingSystem.IsWindows()
+                ? "note: the file is not encrypted, and it inherits its directory's permissions; keypaste does not restrict them on Windows."
+                : "note: the file is not encrypted, and only you can read it (mode 600).");
+            context.Stderr.WriteLine("      Delete it when you are done; keypaste cannot take it back.");
+            return CliApp.ExitSuccess;
+        });
+    }
+
     private static (int Exit, string? Code) ReadTotp(CliContext context, Vault vault, EntryName name, string entryPath)
     {
         using var spec = vault.ReadTotp(name, out var refusal);
         if (spec is null)
         {
             context.Stderr.WriteLine(refusal is null
-                ? $"keypaste get: '{entryPath}' has no TOTP"
-                : $"keypaste get: the TOTP of '{entryPath}' cannot be computed: {refusal}");
+                ? $"keypaste get: '{entryPath}' has no one-time code"
+                : $"keypaste get: the one-time code of '{entryPath}' cannot be computed: {refusal}");
             return (refusal is null ? CliApp.ExitNotFound : CliApp.ExitInternalError, null);
         }
 

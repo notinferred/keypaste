@@ -229,7 +229,7 @@ public sealed class ApproveCommandTests : IDisposable
     {
         var older = File.ReadAllBytes(_harness.VaultPath);
         _harness.Prompt.Enqueue(_master, "approve-command-later");
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("add", "env/dev/LATER", "--vault", _harness.VaultPath));
+        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("set", "env/dev/LATER", "--vault", _harness.VaultPath));
         File.WriteAllBytes(_harness.VaultPath, older);
 
         await using var approver = await RunningApprover.StartAsync(_harness, _master);

@@ -1,44 +1,63 @@
 using System.CommandLine;
-using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Editing;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
 
-/// <summary>Creates a secret or replaces its value: <c>keypaste set &lt;entry&gt;</c>, or sets custom fields with <c>--field</c>.</summary>
+/// <summary>Creates an item or changes any part of it: <c>keypaste set &lt;item&gt;</c>.</summary>
 /// <remarks>
 /// <para>
-/// An existing entry keeps everything but its password, and the old password stays in its KeePass
-/// history. The value is never an argument, for the reason <c>add</c> gives: it is prompted
-/// for, read as one line from stdin, or generated, and it is never printed.
+/// With no part named it creates the item, or replaces the password of the one there, whose old password stays in its
+/// KeePass history. A value is never an argument, because it would land in the shell's history and in the process list:
+/// it is prompted for, read as one line from stdin, or generated, and it is never printed.
 /// </para>
 /// <para>
-/// With <c>--field</c>, once or several times, it sets custom fields of an entry that already exists
-/// instead, all in one edit with one revision. A new field is protected unless <c>--plain</c>; an
-/// existing one keeps its protection, so <c>--plain</c> naming one is refused rather than ignored.
+/// <c>--username</c>, <c>--url</c> and <c>--notes</c> create the item or set those of the one there, in one edit with
+/// one revision; with <c>--password</c>, which asks for it, or <c>--generate</c> the same edit sets the password too.
+/// A new item is never made without a password, so on one that is not there yet they ask for it as plain <c>set</c>
+/// does. They are not secrets, so they are flags. <c>--password</c> alone is plain <c>set</c>, so a script may always
+/// write it.
 /// </para>
 /// <para>
-/// It holds the vault's claim while it runs, so it is refused while the app or an agent holds the
-/// vault instead of saving under it.
+/// <c>--field</c>, once or several times, sets custom fields of an item that already exists instead. A new field is
+/// protected unless <c>--plain</c>; an existing one keeps its protection, so <c>--plain</c> naming one is refused rather
+/// than ignored.
+/// </para>
+/// <para>
+/// <c>--attach</c> adds a file to an item that already exists, or replaces the attachment of that name. It is not one of
+/// the edits sent to the app or <c>keypaste approve</c>, whose request holds 64 KiB, so it is refused while either holds
+/// the vault; every other write is sent to it to allow.
 /// </para>
 /// </remarks>
 internal static class SetCommand
 {
-    private static readonly Argument<string> _item = Syntax.Operand("item", "the item's name");
+    /// <summary>What an attachment write says when the vault's history limits dropped the revision it made.</summary>
+    private const string _notKept = "too large for this vault's history to keep the item as it was";
+
+    private static readonly Argument<string> _item = Syntax.Operand("item", "the item's name, after its group as in work/github if you like");
+    private static readonly Option<string> _username = Syntax.Value("--username", "name", "set its username");
+    private static readonly Option<string> _url = Syntax.Value("--url", "url", "set its website");
+    private static readonly Option<string> _notes = Syntax.Value("--notes", "text", "set its notes");
     private static readonly Option<string[]> _fields = Syntax.Values("--field", "name", "set this custom field of an existing item instead, as often as you like");
     private static readonly Option<bool> _plain = Syntax.Flag("--plain", "leave a new field unprotected");
+    private static readonly Option<bool> _password = Syntax.Flag("--password", "ask for the password too, with --username, --url or --notes on an item already there");
+    private static readonly Option<string> _attach = Syntax.Value("--attach", "file", $"attach a file of up to {EntryAttachment.MaximumSize / (1024 * 1024)} MiB to an existing item, or replace the one of that name");
+    private static readonly Option<string> _named = Syntax.Value("--name", "name", "name the attachment this rather than after its file");
 
     internal static CliVerb Command { get; } = new(
         "set",
-        "create or update a secret, or its custom fields\n\n"
+        "create an item, or change its password or any other part\n\n"
             + "creates the item, or replaces the password of the one already there; the old password stays in its "
-            + "history. the value is asked for, read from stdin, or generated, and never printed. with --field it sets "
-            + "custom fields of an existing item instead, asking for each value in turn. a new field is protected unless "
-            + "--plain; an existing one keeps its protection.",
+            + "history. the password is asked for, read from stdin, or generated, and never printed. --username, --url "
+            + "and --notes set those; a new item asks for its password too, and one already there only with --password. "
+            + "--generate makes the password instead, and changes the vault only; change the password at the site or "
+            + "provider too. --field sets custom fields of an existing item, asking for each value in turn; a new field "
+            + "is protected unless --plain. --attach adds a file to an existing item, and is refused while the app holds "
+            + "the vault.",
         Execute)
     {
-        _item, _fields, _plain, GenerateOption.Options, CliOptions.Vault, CliOptions.Keyfile,
+        _item, _username, _url, _notes, _password, _fields, _plain, GenerateOption.Options, _attach, _named, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     private static int Execute(ParseResult line, CliContext context)
@@ -54,16 +73,22 @@ internal static class SetCommand
 
         var fields = line.GetValue(_fields) ?? [];
         var plain = line.GetValue(_plain);
+        var (username, url, notes) = (line.GetValue(_username), line.GetValue(_url), line.GetValue(_notes));
+        var details = username is not null || url is not null || notes is not null;
+        var askPassword = line.GetValue(_password);
+        var attach = line.GetValue(_attach);
+        var attachmentName = line.GetValue(_named);
 
-        if (!TryCheckFields(fields, plain, recipe is not null, out var fieldError))
+        if (!TryCheckParts(fields, plain, recipe is not null, details, askPassword, attach, attachmentName, out var partError)
+            || !TryCheckFields(fields, out partError))
         {
-            context.Stderr.WriteLine($"keypaste set: {fieldError}");
+            context.Stderr.WriteLine($"keypaste set: {partError}");
             return CliApp.ExitUsageError;
         }
 
         var typed = EntryName.Parse(line.GetValue(_item)!);
         var name = new EntryName(WrittenGroup.Normalize(typed.GroupPath), typed.Title);
-        var entryPath = name.GroupPath.Length == 0 ? name.Title : name.GroupPath + "/" + name.Title;
+        var entryPath = PathOf(name);
 
         if (name.Title.Length == 0)
         {
@@ -73,7 +98,7 @@ internal static class SetCommand
 
         if (ReservedGroups.IsReserved(name.GroupPath))
         {
-            context.Stderr.WriteLine($"keypaste set: {Shown(entryPath)} is keypaste's own group; it cannot be written here");
+            context.Stderr.WriteLine($"keypaste set: {EditLines.Shown(entryPath)} is keypaste's own group; it cannot be written here");
             return CliApp.ExitUsageError;
         }
 
@@ -83,6 +108,20 @@ internal static class SetCommand
             return CliApp.ExitUsageError;
         }
 
+        if (attach is not null)
+        {
+            return Attach(path, line, context, name, Path.GetFullPath(attach, context.WorkingDirectory), attachmentName);
+        }
+
+        var password = recipe is { } wanted ? NewSecret.Generated(wanted) : null;
+
+        // Checked before any prompt, so a refusal costs nobody a value.
+        TerminalEdit named = fields.Length > 0
+            ? new SetFields(name, [.. fields.Select(field => new FieldWrite(field, null, plain ? false : null))])
+            : details
+                ? new SetDetails(name, username, url, notes, password)
+                : new SetPassword(name, password);
+
         TerminalEdit? Read(CliContext asked)
         {
             if (fields.Length > 0)
@@ -90,30 +129,65 @@ internal static class SetCommand
                 return ReadFields(asked, name, fields, plain);
             }
 
-            if (recipe is { } wanted)
+            if (details && askPassword)
             {
-                return new SetPassword(name, NewSecret.Generated(wanted));
+                return ReadDetailsAndPassword(asked);
+            }
+
+            if (details || password is not null)
+            {
+                return named;
             }
 
             using var secret = ReadValue(asked);
             return secret is null ? null : new SetPassword(name, NewSecret.Of(new string(secret.Value)));
         }
 
-        var route = new OwnerRoute("set", Read, Done);
+        TerminalEdit? ReadDetailsAndPassword(CliContext asked)
+        {
+            using var typed = ReadValue(asked);
+            return typed is null ? null : new SetDetails(name, username, url, notes, NewSecret.Of(new string(typed.Value)));
+        }
+
+        // A new item's name is checked before its password is read, so a refusal costs nobody a value.
+        bool Creatable(CliContext asked)
+        {
+            if (Vault.IsCreatable(name, out var refused))
+            {
+                return true;
+            }
+
+            asked.Stderr.WriteLine($"keypaste set: {refused}");
+            return false;
+        }
+
+        // A new item is never made without a password, so details alone on one that is not there ask for it, as add did.
+        TerminalEdit? ReadNewItem(CliContext asked)
+        {
+            asked.Stderr.WriteLine($"keypaste set: '{EditLines.Shown(entryPath)}' is a new item, so it needs a password too; --generate makes one");
+            return ReadDetailsAndPassword(asked);
+        }
+
+        var asksWhenNew = details && !askPassword && password is null;
+        var whenNew = new NewItemRead(name, asked => Creatable(asked) ? ReadNewItem(asked) : null);
+        var route = new OwnerRoute("set", Read, (done, asked) => Done(done, recipe, asked)) { WhenNew = asksWhenNew ? whenNew : null };
 
         return VaultSession.OpenHeld(path, line, context, route, vault =>
         {
-            TerminalEdit named = fields.Length > 0
-                ? new SetFields(name, [.. fields.Select(field => new FieldWrite(field, null, plain ? false : null))])
-                : new SetPassword(name, null);
+            // Details without a password on an item not there yet are whole only once its password is read, so they are checked as they are applied.
+            var isNew = details && password is null && vault.Find(name) is null;
 
-            var check = TerminalEdits.Check(vault, named, EditLines.Scene(context));
-            if (check.Refusal is { } refused)
+            if (isNew && !Creatable(context))
+            {
+                return CliApp.ExitUsageError;
+            }
+
+            if (!isNew && TerminalEdits.Check(vault, named, EditLines.Scene(context)).Refusal is { } refused)
             {
                 return EditLines.Refuse(context, "set", refused);
             }
 
-            if (Read(context) is not { } full)
+            if ((isNew && !askPassword ? ReadNewItem(context) : Read(context)) is not { } full)
             {
                 return CliApp.ExitUsageError;
             }
@@ -125,43 +199,64 @@ internal static class SetCommand
             }
 
             vault.Save();
-            return Done(result.Done!, context);
+            return Done(result.Done!, recipe, context);
         });
     }
 
-    /// <summary>Says what was set, naming fields and never a value.</summary>
-    internal static int Done(EditDone done, CliContext context)
+    /// <summary>Says what was set, naming parts and never a value, and how much was generated when something was.</summary>
+    internal static int Done(EditDone done, SecretRecipe? recipe, CliContext context)
     {
-        var style = context.ConsoleStyle;
-        var mark = style.Paint(context.Stderr, Tone.Ok, style.Glyph(context.Stderr, Mark.Done));
-        var dot = style.Glyph(context.Stderr, Mark.Dot);
+        var item = EditLines.Shown(done.Item);
+        var generated = recipe is { } made ? $"{made.Describe("password")} generated" : null;
 
-        context.Stderr.WriteLine(done.Outcome switch
+        var exit = done.Outcome switch
         {
-            EditOutcome.Created => $"  {mark} created {Shown(done.Item)}",
-            EditOutcome.FieldsSet => $"  {mark} set {string.Join(", ", done.Names.Select(Shown))} on {Shown(done.Item)} {dot} the item's earlier state stays in history",
-            _ => $"  {mark} updated {Shown(done.Item)} {dot} the old value stays in history",
-        });
+            EditOutcome.Created => EditLines.Done(context, $"created {item}", generated),
+            EditOutcome.FieldsSet => EditLines.Done(context, $"set {string.Join(", ", done.Names.Select(EditLines.Named))} on {item}", "the item's earlier state stays in history"),
+            _ when done.Action == EditAction.SetDetails => EditLines.Done(context, $"set {Parts(done.Names)} on {item}", generated, "the item's earlier state stays in history"),
+            _ => EditLines.Done(context, $"updated {item}", generated, "the old value stays in history"),
+        };
 
-        return CliApp.ExitSuccess;
+        // KeePassXC would make this item, so keypaste does, and says what it costs: from here on nothing can address
+        // either one by the path they share.
+        if (done.SharesPath)
+        {
+            context.Stderr.WriteLine(
+                $"note: '{item}' now names two items. Address them by group and title; " +
+                "keypaste get will refuse that path until one is renamed.");
+        }
+
+        return exit;
     }
 
-    private static bool TryCheckFields(string[] fields, bool plain, bool generating, out string error)
+    /// <summary>The standard fields a write named, in the app's words for them.</summary>
+    private static string Parts(IReadOnlyList<string> names)
+    {
+        var words = names.Select(name => name == "url" ? "URL" : EditLines.Named(name)).ToList();
+        return words.Count < 2 ? string.Join(string.Empty, words) : $"{string.Join(", ", words.Take(words.Count - 1))} and {words[^1]}";
+    }
+
+    /// <summary>Refuses parts that do not go together in one run.</summary>
+    private static bool TryCheckParts(string[] fields, bool plain, bool generating, bool details, bool askPassword, string? attach, string? attachmentName, out string error)
+    {
+        error = (fields.Length > 0, attach is not null) switch
+        {
+            (_, false) when attachmentName is not null => "--name applies to --attach",
+            (_, false) when askPassword && generating => "--password and --generate both give the password; use one",
+            (_, true) when fields.Length > 0 || details || generating || plain || askPassword => "--attach is given on its own; set the item's other parts in another run",
+            (true, _) when details => "--field is given on its own; set --username, --url and --notes in another run",
+            (true, _) when askPassword => "--field is given on its own; set the password in another run",
+            (true, _) when generating => "--field values are typed or piped, not generated",
+            (false, _) when plain => "--plain applies to --field",
+            _ => string.Empty,
+        };
+
+        return error.Length == 0;
+    }
+
+    private static bool TryCheckFields(string[] fields, out string error)
     {
         error = string.Empty;
-
-        if (fields.Length == 0)
-        {
-            error = plain ? "--plain applies to --field" : string.Empty;
-            return !plain;
-        }
-
-        if (generating)
-        {
-            error = "--field values are typed or piped, not generated";
-            return false;
-        }
-
         HashSet<string> named = new(StringComparer.Ordinal);
 
         foreach (var field in fields)
@@ -188,7 +283,7 @@ internal static class SetCommand
 
         foreach (var field in fields)
         {
-            var shown = Shown(field);
+            var shown = EditLines.Named(field);
             using var secret = ReadValue(context, $"Value for {shown}: ", $"Confirm value for {shown}: ");
 
             if (secret is null)
@@ -230,5 +325,79 @@ internal static class SetCommand
         return null;
     }
 
-    private static string Shown(string path) => EntryNameSanitizer.SanitizePath(path).Text;
+    /// <summary>Adds a file to an item, or replaces the attachment of that name, under the vault's claim.</summary>
+    private static int Attach(string path, ParseResult line, CliContext context, EntryName name, string file, string? attachmentName)
+    {
+        var attachment = attachmentName ?? Path.GetFileName(file);
+
+        if (!VaultNameRules.IsValidAttachmentName(attachment, out var nameError))
+        {
+            context.Stderr.WriteLine($"keypaste set: {nameError}");
+            return CliApp.ExitUsageError;
+        }
+
+        if (!File.Exists(file))
+        {
+            context.Stderr.WriteLine($"keypaste set: no file at '{file}'");
+            return CliApp.ExitNotFound;
+        }
+
+        // Refused before the master password is asked for; the vault checks again as it reads.
+        if (new FileInfo(file).Length > EntryAttachment.MaximumSize)
+        {
+            context.Stderr.WriteLine($"keypaste set: '{file}' is larger than {EntryAttachment.MaximumSize / (1024 * 1024)} MiB, the most keypaste attaches");
+            return CliApp.ExitUsageError;
+        }
+
+        var entryPath = PathOf(name);
+
+        return VaultSession.OpenHeld(path, line, context, vault =>
+        {
+            if (vault.Find(name) is not { } entry)
+            {
+                context.Stderr.WriteLine($"keypaste set: no item '{EditLines.Shown(entryPath)}'; --attach writes to an item that already exists");
+                return CliApp.ExitNotFound;
+            }
+
+            var on = EntryName.Of(entry);
+            var replacing = (vault.Attachments(on) ?? []).Any(held => string.Equals(held.Name, attachment, StringComparison.Ordinal));
+            bool written;
+            bool kept;
+
+            try
+            {
+                using var content = File.OpenRead(file);
+                written = replacing
+                    ? vault.ReplaceAttachment(on, attachment, content, out kept)
+                    : vault.AddAttachment(on, attachment, content, out kept);
+            }
+            catch (VaultException ex)
+            {
+                context.Stderr.WriteLine($"keypaste set: {ex.Message}");
+                return CliApp.ExitUsageError;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                context.Stderr.WriteLine($"keypaste set: could not read '{file}': {ex.Message}");
+                return CliApp.ExitNotFound;
+            }
+
+            if (!written)
+            {
+                context.Stderr.WriteLine($"keypaste set: no item '{EditLines.Shown(entryPath)}'");
+                return CliApp.ExitNotFound;
+            }
+
+            vault.Save();
+
+            var size = vault.Attachments(on)?.FirstOrDefault(held => string.Equals(held.Name, attachment, StringComparison.Ordinal))?.SizeText;
+            var shown = EditLines.Named(attachment);
+
+            return replacing
+                ? EditLines.Done(context, $"replaced {shown} on {EditLines.Shown(entry.Path)}", size, kept ? "what it held stays in history" : _notKept)
+                : EditLines.Done(context, $"attached {shown} to {EditLines.Shown(entry.Path)}", size, kept ? null : _notKept);
+        });
+    }
+
+    private static string PathOf(EntryName name) => name.GroupPath.Length == 0 ? name.Title : name.GroupPath + "/" + name.Title;
 }

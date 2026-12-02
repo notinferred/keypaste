@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Keypaste.Cli.Output;
 
-/// <summary>The one shape every <c>--json</c> takes: a single-line array of objects on stdout.</summary>
+/// <summary>The shapes a <c>--json</c> takes on stdout, on one line: an array of objects for a list, an object for one thing.</summary>
 /// <remarks>The default encoder escapes control and non-ASCII characters, so a hostile name reaches a terminal as text.</remarks>
 internal static class CliJson
 {
@@ -37,6 +37,23 @@ internal static class CliJson
             }
 
             json.WriteEndArray();
+        }
+
+        Drain(buffer, writer);
+        writer.WriteLine();
+    }
+
+    internal static void WriteObject(TextWriter writer, Action<Utf8JsonWriter> write)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(write);
+
+        using var buffer = new MemoryStream();
+        using (var json = new Utf8JsonWriter(buffer))
+        {
+            json.WriteStartObject();
+            write(json);
+            json.WriteEndObject();
         }
 
         Drain(buffer, writer);

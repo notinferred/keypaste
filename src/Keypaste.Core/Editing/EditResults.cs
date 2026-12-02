@@ -31,7 +31,7 @@ public enum EditOutcome
     /// <summary>An item was created.</summary>
     Created = 1,
 
-    /// <summary>An item's password was replaced.</summary>
+    /// <summary>An item's password, username, URL or notes were replaced.</summary>
     Updated = 2,
 
     /// <summary>Custom fields were set.</summary>
@@ -90,7 +90,7 @@ public sealed record EditDone(EditAction Action, EditOutcome Outcome, string Ite
 /// <summary>An edit as it would be made, by name only: what the person who allows it is shown.</summary>
 /// <param name="Action">The edit.</param>
 /// <param name="Item">The item, or the environment, sanitized.</param>
-/// <param name="Changes">What changes, in sentences that hold no value.</param>
+/// <param name="Changes">What changes, in sentences that hold no secret value; a username or website set is shown.</param>
 public sealed record EditPreview(EditAction Action, string Item, IReadOnlyList<string> Changes)
 {
     /// <summary>Whether a removed item goes to the recycle bin.</summary>

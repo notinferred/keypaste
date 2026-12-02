@@ -55,6 +55,7 @@ public static partial class ApproverProtocol
     internal const string RunKind = "run";
     internal const string WithdrawKind = "withdraw";
     internal const string EditKind = "edit";
+    internal const string ItemExistsKind = "item-exists";
 
     /// <summary>Stands in for a reply whose own envelope will not fit a frame.</summary>
     /// <remarks>
@@ -460,6 +461,7 @@ public static partial class ApproverProtocol
                 RunKind => ApproverMessageKind.Run,
                 WithdrawKind => ApproverMessageKind.Withdraw,
                 EditKind => ApproverMessageKind.Edit,
+                ItemExistsKind => ApproverMessageKind.ItemExists,
                 BrowserPairKind => ApproverMessageKind.BrowserPair,
                 BrowserCheckKind => ApproverMessageKind.BrowserCheck,
                 BrowserListKind => ApproverMessageKind.BrowserList,
@@ -1228,6 +1230,100 @@ public static partial class ApproverProtocol
         }
     }
 
+    /// <summary>Encodes a terminal's question whether an item exists.</summary>
+    /// <param name="request">The item, and the attachment it is asked under.</param>
+    /// <returns>The frame's bytes, without a delimiter.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
+    public static byte[] Encode(ItemExistsRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return JsonSerializer.SerializeToUtf8Bytes(new ItemExistsRequestFrame(request), Wire.ItemExistsRequestFrame);
+    }
+
+    /// <summary>Encodes whether an item exists, or why the owner would not say.</summary>
+    /// <param name="reply">The answer.</param>
+    /// <returns>The frame's bytes, without a delimiter.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="reply"/> is null.</exception>
+    public static byte[] Encode(ItemExistsReply reply)
+    {
+        ArgumentNullException.ThrowIfNull(reply);
+
+        return JsonSerializer.SerializeToUtf8Bytes(new ItemExistsReplyFrame(reply), Wire.ItemExistsReplyFrame);
+    }
+
+    /// <summary>Decodes a terminal's question whether an item exists.</summary>
+    /// <param name="frame">The frame's bytes.</param>
+    /// <param name="request">The decoded request, its name still to be checked by the owner.</param>
+    /// <returns><see langword="true"/> when the frame was a well-formed item lookup.</returns>
+    public static bool TryDecode(ReadOnlySpan<byte> frame, [NotNullWhen(true)] out ItemExistsRequest? request)
+    {
+        request = TryAttached(frame, ItemExistsKind, out var vault, out var session, out var root) && TryName(root, out var name)
+            ? new ItemExistsRequest(name) { Vault = vault, Session = session }
+            : null;
+
+        return request is not null;
+    }
+
+    /// <summary>Decodes whether an item exists.</summary>
+    /// <param name="frame">The frame's bytes.</param>
+    /// <param name="reply">The decoded reply.</param>
+    /// <returns><see langword="true"/> when the frame was a well-formed lookup reply.</returns>
+    /// <remarks>An answer comes only with <see cref="AuditMethod.LookedUp"/>; any other method, or an unknown one, reads as a refusal.</remarks>
+    public static bool TryDecode(ReadOnlySpan<byte> frame, [NotNullWhen(true)] out ItemExistsReply? reply)
+    {
+        reply = null;
+
+        if (!TryParse(frame, out var document))
+        {
+            return false;
+        }
+
+        using (document)
+        {
+            var root = document.RootElement;
+
+            if (!IsKind(root, ItemExistsKind)
+                || !TryInteger(root, "method", out var method)
+                || !TryString(root, "reason", out var reason))
+            {
+                return false;
+            }
+
+            bool? exists = null;
+
+            if (root.TryGetProperty("exists", out _))
+            {
+                if (!TryBoolean(root, "exists", out var said))
+                {
+                    return false;
+                }
+
+                exists = said;
+            }
+
+            EditRefusalKind? refusal = null;
+
+            if (root.TryGetProperty("refusal", out _))
+            {
+                if (!TryString(root, "refusal", out var refusalWord) || !TryRefusal(refusalWord, out var kind))
+                {
+                    return false;
+                }
+
+                refusal = kind;
+            }
+
+            var known = Enum.IsDefined((AuditMethod)method) ? (AuditMethod)method : AuditMethod.Failed;
+            reply = new ItemExistsReply(known == AuditMethod.LookedUp ? exists : null, known, reason)
+            {
+                Recorded = TrueOnly(root, "recorded"),
+                Refusal = known == AuditMethod.LookedUp ? null : refusal,
+            };
+            return true;
+        }
+    }
+
     /// <summary>The word an edit's action goes on the wire as.</summary>
     internal static string ActionWord(EditAction action) => action switch
     {
@@ -1241,7 +1337,9 @@ public static partial class ApproverProtocol
         EditAction.EnvRemove => "env-rm",
         EditAction.EnvPull => "env-pull",
         EditAction.EnvTag => "env-tag",
-        _ => "env-untag",
+        EditAction.EnvUntag => "env-untag",
+        EditAction.SetDetails => "set-details",
+        _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
 
     /// <summary>The word a refused edit's kind goes on the wire as.</summary>
@@ -1298,6 +1396,10 @@ public static partial class ApproverProtocol
 
             case EditAction.SetFields when TryName(root, out var name) && TryFields(root, out var fields):
                 edit = new SetFields(name, fields);
+                return true;
+
+            case EditAction.SetDetails when TryName(root, out var name) && TryOptionalSecret(root, out var secret):
+                edit = new SetDetails(name, Optional(root, "username"), Optional(root, "url"), Optional(root, "notes"), secret);
                 return true;
 
             case EditAction.Remove when TryString(root, "item", out var item):
@@ -1372,6 +1474,13 @@ public static partial class ApproverProtocol
         }
 
         return secret is not null;
+    }
+
+    /// <summary>Reads a new secret that may be left out: none, a value or a recipe, never both.</summary>
+    private static bool TryOptionalSecret(JsonElement root, out NewSecret? secret)
+    {
+        secret = null;
+        return (!root.TryGetProperty("value", out _) && !root.TryGetProperty("generate", out _)) || TrySecret(root, out secret);
     }
 
     private static bool TryRecipe(JsonElement element, out SecretRecipe recipe)

@@ -52,6 +52,16 @@ public sealed class GetTotpVerbTests : IDisposable
         Assert.DoesNotContain(_seed, _harness.Out + _harness.Err, StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary><c>--field totp</c> is the same as <c>totp</c> after the item, since <c>--field</c> takes any field.</summary>
+    [Fact]
+    public void Field_totp_gives_the_same_code()
+    {
+        _harness.AssertExit(CliApp.ExitSuccess, Run("get", "web/Bank", "--field", "totp", "--reveal"));
+
+        Assert.Equal(_code + Environment.NewLine, _harness.Out);
+        Assert.DoesNotContain(_seed, _harness.Out + _harness.Err, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public void Without_reveal_the_code_goes_to_the_clipboard_and_is_cleared()
     {
@@ -72,7 +82,7 @@ public sealed class GetTotpVerbTests : IDisposable
     public void An_item_with_no_TOTP_is_not_found_and_one_keypaste_refuses_says_why_without_its_seed()
     {
         _harness.AssertExit(CliApp.ExitNotFound, Run("get", "web/Plain", "totp", "--reveal"));
-        Assert.Contains("'web/Plain' has no TOTP", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("'web/Plain' has no one-time code", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_harness.Out);
 
         _harness.AssertExit(CliApp.ExitInternalError, Run("get", "web/Counter", "totp", "--reveal"));
@@ -122,7 +132,7 @@ public sealed class GetTotpVerbTests : IDisposable
         _harness.AssertExit(CliApp.ExitSuccess, Run("show", "web/Bank", "--json", "--reveal"));
 
         using var document = JsonDocument.Parse(_harness.Out);
-        var fields = document.RootElement[0].GetProperty("fields").EnumerateArray().ToList();
+        var fields = document.RootElement.GetProperty("fields").EnumerateArray().ToList();
         var totp = Assert.Single(fields, field => field.GetProperty("name").GetString() == "totp");
 
         Assert.False(totp.TryGetProperty("value", out _));

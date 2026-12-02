@@ -30,7 +30,7 @@ public sealed class HeldVaultRefusalTests : IDisposable
     {
         var data = new TheoryData<string, OwnerKind>();
 
-        foreach (var verb in new[] { "add", "set", "rm", "rotate", "field rm", "field mv", "attachment add", "attachment replace", "attachment rm", "access", "env set", "env rm", "env pull", "env tag", "import" })
+        foreach (var verb in new[] { "set", "set --username", "set --generate", "rm", "rm --field", "set --attach", "set --attach --name", "rm --attachment", "access", "env set", "env rm", "env pull", "env tag", "import" })
         {
             data.Add(verb, OwnerKind.DesktopApp);
             data.Add(verb, OwnerKind.TerminalAgent);
@@ -113,15 +113,14 @@ public sealed class HeldVaultRefusalTests : IDisposable
 
         return verb switch
         {
-            "add" => ["add", "Work/new", .. vault],
             "set" => ["set", "Work/github", .. vault],
+            "set --username" => ["set", "Work/new", "--username", "dan", .. vault],
+            "set --generate" => ["set", "Work/github", "--generate", .. vault],
             "rm" => ["rm", "Work/github", "--yes", .. vault],
-            "rotate" => ["rotate", "Work/github", .. vault],
-            "field rm" => ["field", "rm", "Work/github", "KEY", .. vault],
-            "field mv" => ["field", "mv", "Work/github", "KEY", "OTHER", .. vault],
-            "attachment add" => ["attachment", "add", "Work/github", Attached(), .. vault],
-            "attachment replace" => ["attachment", "replace", "Work/github", "notes.txt", Attached(), .. vault],
-            "attachment rm" => ["attachment", "rm", "Work/github", "notes.txt", .. vault],
+            "rm --field" => ["rm", "Work/github", "--field", "KEY", .. vault],
+            "set --attach" => ["set", "Work/github", "--attach", Attached(), .. vault],
+            "set --attach --name" => ["set", "Work/github", "--attach", Attached(), "--name", "notes.txt", .. vault],
+            "rm --attachment" => ["rm", "Work/github", "--attachment", "notes.txt", .. vault],
             "env tag" => ["env", "tag", "ci", "Work/github", "--yes", .. vault],
             "access" => ["access", "--password", .. vault],
             "env set" => ["env", "set", "ci", "DEPLOY_KEY=held", .. vault],

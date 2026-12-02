@@ -4,21 +4,14 @@ using Xunit;
 namespace Keypaste.Cli.Tests;
 
 /// <summary>
-/// <c>keypaste generate --words N</c>, the one verb that prints a secret and stores nothing.
+/// <c>keypaste generate</c>, the one verb that prints a secret and stores nothing: a password by
+/// <c>set --generate</c>'s recipe, or a passphrase with <c>--words N</c>.
 /// </summary>
 /// <remarks>
-/// <para>
-/// It must print <em>only</em> the passphrase on stdout, which is stricter than
-/// printing the passphrase: a provenance line, a prompt or a trailing note on the same stream
-/// would all satisfy the loose reading and break
-/// <c>keypaste generate --words 6 &gt; passphrase.txt</c>. So the assertion is on the whole of
-/// stdout, not on a substring of it.
-/// </para>
-/// <para>
-/// The other half is that this verb cannot be made to emit a secret by accident: no argument
-/// list shorter than the intended one produces a passphrase, which is why <c>--words</c> is
-/// required rather than defaulted.
-/// </para>
+/// It must print <em>only</em> the value on stdout, which is stricter than printing the value: a
+/// provenance line, a prompt or a trailing note on the same stream would all satisfy the loose reading
+/// and break <c>keypaste generate &gt; password.txt</c>. So the assertion is on the whole of stdout,
+/// not on a substring of it.
 /// </remarks>
 public sealed class GenerateCommandTests
 {
@@ -89,14 +82,49 @@ public sealed class GenerateCommandTests
         Assert.False(File.Exists(harness.VaultPath));
     }
 
+    /// <summary>Bare, it prints a password by <c>set --generate</c>'s default recipe, and only that, on stdout.</summary>
     [Fact]
-    public void BareGenerate_IsAUsageErrorAndPrintsNoSecret()
+    public void BareGenerate_PrintsOnlyAPasswordByTheDefaultRecipe()
     {
         using var harness = new CliHarness();
 
-        Assert.Equal(CliApp.ExitUsageError, harness.Run("generate"));
+        Assert.Equal(CliApp.ExitSuccess, harness.Run("generate"));
+
+        var lines = harness.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        var password = Assert.Single(lines).TrimEnd('\r');
+        Assert.Equal(PasswordGenerator.DefaultLength, password.Length);
+        Assert.Equal(
+            $"{PasswordGenerator.DefaultLength}-character password, about {SecretRecipe.Default.Bits:F0} bits. Nothing was stored." + Environment.NewLine,
+            harness.Err);
+        Assert.False(File.Exists(harness.VaultPath));
+    }
+
+    /// <summary>It takes <c>set</c>'s shaping flags, so a recipe can be tried here before it is stored.</summary>
+    [Fact]
+    public void TheShapingFlags_ShapeThePassword()
+    {
+        using var harness = new CliHarness();
+
+        Assert.Equal(CliApp.ExitSuccess, harness.Run("generate", "--length", "40", "--no-symbols", "--no-lookalikes"));
+
+        var password = harness.Out.Trim();
+        Assert.Equal(40, password.Length);
+        Assert.All(password, c => Assert.True(char.IsAsciiLetterOrDigit(c), $"'{c}' is not a letter or digit"));
+        Assert.DoesNotContain(password, PasswordGenerator.Lookalikes.Contains);
+        Assert.StartsWith("40-character password, about ", harness.Err, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("--separator only means something with --words", "--separator", "_")]
+    [InlineData("--words and --length, --no-symbols and --no-lookalikes describe different kinds of secret; pick one", "--words", "6", "--length", "30")]
+    [InlineData("a generated password must be between 8 and 256 characters", "--length", "7")]
+    public void FlagsThatDoNotGoTogether_AreUsageErrors_WithAnEmptyStdout(string refusal, params string[] args)
+    {
+        using var harness = new CliHarness();
+
+        Assert.Equal(CliApp.ExitUsageError, harness.Run(["generate", .. args]));
         Assert.Empty(harness.Out);
-        Assert.Contains("--words", harness.Err, StringComparison.Ordinal);
+        Assert.Equal($"keypaste generate: {refusal}" + Environment.NewLine, harness.Err);
     }
 
     [Theory]
@@ -150,14 +178,20 @@ public sealed class GenerateCommandTests
     }
 
     [Fact]
-    public void Help_SaysNothingIsStoredAndNamesTheBounds()
+    public void Help_SaysNothingIsStored_NamesTheBounds_AndListsEveryShapingFlag()
     {
         using var harness = new CliHarness();
 
         Assert.Equal(CliApp.ExitSuccess, harness.Run("generate", "--help"));
-        Assert.Contains("not stored", harness.Out, StringComparison.Ordinal);
-        Assert.Contains("--words", harness.Out, StringComparison.Ordinal);
+        Assert.StartsWith("print a password, or a passphrase with --words; it is not stored", harness.Out, StringComparison.Ordinal);
         Assert.Contains("32", harness.Out, StringComparison.Ordinal);
+
+        foreach (var flag in new[] { "--length", "--no-symbols", "--no-lookalikes", "--words", "--separator" })
+        {
+            Assert.Contains(flag, harness.Out, StringComparison.Ordinal);
+        }
+
+        Assert.All(harness.Out.Split(Environment.NewLine), line => Assert.True(line.Length <= 80, $"{line.Length} columns: {line}"));
     }
 
     /// <summary>The words, read from the vendored file rather than from the shipped list.</summary>

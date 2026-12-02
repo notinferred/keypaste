@@ -453,7 +453,7 @@ public sealed class VaultHistoryTests : IDisposable
         {
             Assert.True(vault.SetFields(_production, [new FieldWrite("API_KEY", "key-value"), new FieldWrite("Region", "eu", Protect: false)]));
             Assert.True(vault.AddTag(_production, "env:billing:prod"));
-            Assert.True(vault.RenameField(_production, "API_KEY", "STRIPE_KEY"));
+            Assert.Equal(ItemEditOutcome.Edited, vault.EditItem(_production, new ItemEdit { Fields = [new FieldEdit("API_KEY", "STRIPE_KEY")] }).Outcome);
             vault.Save();
         }
 

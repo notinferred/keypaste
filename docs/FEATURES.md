@@ -4,6 +4,7 @@ What keypaste can do, on which surface, and in which version, reviewed against s
 
 - **`v0.3.0`**: Published, and installation-verified on runner images for all four targets ([RELEASE](RELEASE.md#published-releases)).
 - **1.0.0**: Implemented, in no download yet. Desktop capabilities are also in the desktop packages CI builds: a signed MSI, a signed DMG that `notarize.yml` notarizes, and an unsigned AppImage that a release publishes with its build attestation.
+- **1.0.1**: Implemented, unreleased.
 
 [SECURITY](../SECURITY.md#guarantees-and-limits) and [THREATS](../THREATS.md) own the guarantees and limits. [CHANGELOG](../CHANGELOG.md) lists each change.
 
@@ -20,6 +21,22 @@ The guides use the 1.0.0 names.
 | A variable is an item `env/<project>/<NAME>` | A variable is a field of an item tagged `env:<project>`, by default `env/<project>/.env` |
 | `rm` deletes for good | `rm` moves to Trash |
 
+## Command names changed in 1.0.1
+
+A removed name runs nothing: it exits 1 and names its replacement.
+
+| 1.0.0 | 1.0.1 |
+|---|---|
+| `keypaste add <item>` | `keypaste set <item>` |
+| `keypaste search <text>` | `keypaste ls <text>` |
+| `keypaste rotate <item>` | `keypaste set <item> --generate` |
+| `keypaste field ls` and `attachment ls` | `keypaste show <item>` |
+| `keypaste field mv <item> <name> <new-name>` | Rename the field in the keypaste app |
+| `keypaste field rm` | `keypaste rm <item> --field <name>` |
+| `keypaste attachment add` and `attachment replace` | `keypaste set <item> --attach <file>` |
+| `keypaste attachment rm` | `keypaste rm <item> --attachment <name>` |
+| `keypaste attachment save` | `keypaste get <item> --attachment <name> -o <file>` |
+
 ## CLI
 
 | Capability | Version | Note |
@@ -27,9 +44,10 @@ The guides use the 1.0.0 names.
 | Vaults: `init`, `--vault` or `KEYPASTE_VAULT` | `v0.3.0` | 1.0.0 adds a default vault, chosen in the app or with `keypaste use` |
 | Key files: `--keyfile` or `KEYPASTE_KEYFILE`, all four KeePass forms | 1.0.0 | `init` takes none; a YubiKey vault is refused, pointing to the desktop |
 | `keypaste access`: change the master password, add, replace or remove a key file | 1.0.0 | Keeps the replaced file as a backup; never removes the password ([T-28]) |
-| Items: `add`, `ls`, `get` to a clipboard cleared after 15 seconds, `rm` | `v0.3.0` | |
-| Items: `search`, `show`, `rotate`, custom fields, `attachment` up to 5 MiB, `get <entry> totp` | 1.0.0 | Trash and backups are the desktop's |
-| Passwords: `--generate`, `--length`, `--no-symbols`, `--no-lookalikes` | `v0.3.0` | |
+| Items: `add`, `ls`, `get` to a clipboard cleared after 15 seconds, `rm` | `v0.3.0` | 1.0.1 folds `add` into `set` |
+| Items: `set`, `show`, finding items, a generated replacement password, custom fields, attachments up to 5 MiB, `get <item> totp` | 1.0.0 | Trash and backups are the desktop's; 1.0.1 renames the commands ([1.0.1 names](#command-names-changed-in-101)) |
+| Items: `set --username`, `--url` and `--notes`, asking a new item's password as `add` did, `get --field` for any field, `show` listing attachments | 1.0.1 | A 1.0.0 app refuses `set --username`, `--url` and `--notes` sent to it, asking to be updated |
+| Passwords: `--generate`, `--length`, `--no-symbols`, `--no-lookalikes` | `v0.3.0` | 1.0.1: `keypaste generate` prints one and lists these flags in its help, where `set --help` points |
 | Passphrases: `--words`, `--separator`, and `keypaste generate`, which stores nothing | 1.0.0 | EFF word list |
 | Projects: `env pull`, `set`, `ls`, `rm`, `export --dotenv`, and `run <project> -- <command>` | `v0.3.0` | `--dotenv` writes plaintext ([plaintext limits](../SECURITY.md#plaintext-and-file-limits)) |
 | Projects by tag: `env:<project>` or `env:<project>:<stage>`, `env tag`, `env untag`, `-p`, `env diff`, protected `prod` and `production` | 1.0.0 | A `v0.3.0`-layout item is no longer a variable |
@@ -43,7 +61,7 @@ The guides use the 1.0.0 names.
 | Opening a share link in keypaste: the app's sheet, which names the sender, says how often the link opens and what opening tells the sender before a view is spent, and asks before closing one that won't open again, or `keypaste share open <link> --reveal` / `--add`; an item added from a link is tagged `shared`, says who shared it in its notes and is listed under Shared with me; share.keypaste.com never shows a value | 1.0.0 | Needs the service's hand-off page; a host other than keypaste.com is fetched from only once agreed to; who sent and who opened a link is keypaste.com's word, not signed by the apps ([T-33]) |
 | keypaste account: `account login`, `status`, `logout [--everywhere]`, `delete`; a sign-in link confirms only a sign-in this computer asked for, or the page's code is typed in | 1.0.0 | The service's account routes are not deployed yet ([T-62]) |
 | `keypaste` alone (status), `lock`, `doctor` | 1.0.0 | `doctor` says which keypaste account is signed in, from this computer alone |
-| Audit log: `log`, `log verify` | `v0.3.0` | 1.0.0 adds `--json`, `--expect <hash>` and `--checkpoints` ([T-5]) |
+| Audit log: `log`, `log verify`, `log verify --expect <hash>` | `v0.3.0` | 1.0.0 adds `--json` and `--checkpoints` ([T-5]) |
 
 ## MCP bridge and approvals
 
@@ -86,7 +104,7 @@ Every row is 1.0.0. [The desktop guide](desktop.md) describes the app. Screens a
 | Security: secrets in notes, dropped project tags, weak, reused or expiring passwords, weak key derivation, sync conflicts | YAML-style or multi-line values in notes are not found |
 | Environments: a list of environments with search, rename and delete with a preview, stages with rename in place, variables as an item's rows, Name and Value to add one, paste `NAME=value` lines or a whole `.env` with a preview, lower-case names on a project's own items, Copy as .env, references or the run command, the project's folder and stage, import a `.env` from anywhere into a chosen stage, hidden files shown on a Mac, keeping it or converting it to references, export | Copy as .env puts the whole stage on the clipboard ([T-66]); deleting `.env` leaves git history and backups ([T-64]) |
 | Agents: Connect an AI tool…, settings, kept answers, the waiting request, Activity | |
-| Prompt window, saying Verified when keypaste checked who asks | Verified never shown for a real AI tool ([T-3]) |
+| Prompt window, naming the agent as it names itself and the app keypaste read that in | keypaste can't check an agent's name; 1.0.1 removed the Verified mark ([T-3]) |
 | Share links and scoped tokens | Links on keypaste.com need a keypaste account, signed in from Share… or Settings › Account |
 | Settings › Account: signed in as, sign out, sign out of every computer, delete account | The service's account routes are not deployed yet |
 | Import from KeePass and other managers, with an editable plan | Not observed in an installed app |
@@ -116,7 +134,7 @@ These tests run against source; `v0.3.0` passed its own release's gate. This is 
 | Workflow | CLI | Desktop |
 |---|---|---|
 | Open | `ls` | Unlock with a password, a key file or both |
-| Edit and fields | `env set`, `set --field`, `field rm` | Change the password, notes and URL; add, replace, protect and remove fields |
+| Edit and fields | `env set`, `set --field`, `rm --field` | Change the password, notes and URL; add, replace, protect and remove fields |
 | Tags | `env tag`, `env untag` | Add and remove a tag |
 | Notes review and dropped tags | | Security |
 | History, organize, delete and recover | `rm` | Restore a revision; rename in Edit; Trash |
@@ -124,7 +142,7 @@ These tests run against source; `v0.3.0` passed its own release's gate. This is 
 
 **Kept after each write:** custom data, custom fields, tags, auto-type, attachments byte for byte, cipher and key derivation, and KeePassXC-Browser's data. A KDBX 3.1 vault is saved as KDBX 4.0, its original kept as the backup.
 
-**Refused, with the vault left byte-identical:** a wrong password or key file; a key file keyed by its hash; a `Password` or `otp` field written from the CLI; a malformed project tag; removing a key-file-only vault's only factor; `add` over an existing item; a move or restore onto a taken name; restoring a backup with a wrong password; creating over an existing vault.
+**Refused, with the vault left byte-identical:** a wrong password or key file; a key file keyed by its hash; a `Password` or `otp` field written from the CLI; a malformed project tag; removing a key-file-only vault's only factor; `set` on a path two items answer to; a move or restore onto a taken name; restoring a backup with a wrong password; creating over an existing vault.
 
 **Not exercised:** a real YubiKey, ChaCha20, an Argon2 vault made by KeePassXC, custom icons.
 

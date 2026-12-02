@@ -3,7 +3,7 @@
 # KeePassXC (SECURITY.md law 14).
 #
 # This drives the SHIPPED keypaste binary, so the gate also covers argument parsing, group-path
-# splitting, the non-echoing prompt's redirected-stdin path, init's confirm-twice loop, and add's
+# splitting, the non-echoing prompt's redirected-stdin path, init's confirm-twice loop, and set's
 # open-modify-save cycle.
 #
 # The binary is invoked DIRECTLY rather than through `dotnet run`, which would put the SDK's
@@ -32,24 +32,24 @@ mkdir -p "$(dirname "$db")"
 rm -f "$db"
 
 # One line of stdin per prompt, in a fixed order. init confirms the master password even when
-# piped, so that the gate exercises the same code path a human takes; add takes the master
-# password then the entry password.
+# piped, so that the gate exercises the same code path a human takes; set takes the master
+# password then the entry password, which --password asks for beside the other fields.
 "$kp" --version >/dev/null || die "keypaste is not runnable"
 
 printf '%s\n%s\n' "$pw" "$pw" | "$kp" init "$db"
 
-printf '%s\n%s\n' "$pw" 'ascii-only-P@ssw0rd' | "$kp" add compat/ascii --vault "$db" \
+printf '%s\n%s\n' "$pw" 'ascii-only-P@ssw0rd' | "$kp" set compat/ascii --password --vault "$db" \
   --username 'compat-user' \
   --url 'https://example.invalid/keypaste' \
   --notes 'first notes line
 second line: , ; = " '"'"' punctuation'
 
-printf '%s\n%s\n' "$pw" 'pässwörd-ünïcode' | "$kp" add compat/unicode --vault "$db" \
+printf '%s\n%s\n' "$pw" 'pässwörd-ünïcode' | "$kp" set compat/unicode --password --vault "$db" \
   --username 'ünïcode-user' \
   --url 'https://example.invalid/ünïcode' \
   --notes 'café — 日本語 — 🔑'
 
-printf '%s\n%s\n' "$pw" 'deep-pass' | "$kp" add compat/nested/deep --vault "$db" \
+printf '%s\n%s\n' "$pw" 'deep-pass' | "$kp" set compat/nested/deep --password --vault "$db" \
   --username 'deep-user' \
   --url 'https://example.invalid/deep' \
   --notes 'entry in a nested group'

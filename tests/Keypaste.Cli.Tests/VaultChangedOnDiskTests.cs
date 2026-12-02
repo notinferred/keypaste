@@ -31,7 +31,7 @@ public sealed class VaultChangedOnDiskTests
 
         harness.Prompt.OnPrompt = prompt =>
         {
-            if (!prompt.StartsWith("Password", StringComparison.Ordinal))
+            if (!prompt.StartsWith("Value", StringComparison.Ordinal))
             {
                 return;
             }
@@ -44,7 +44,7 @@ public sealed class VaultChangedOnDiskTests
         };
 
         harness.Prompt.Enqueue(Master, "first");
-        var exit = harness.Run("add", "from-the-window", "--vault", harness.VaultPath);
+        var exit = harness.Run("set", "from-the-window", "--vault", harness.VaultPath);
 
         Assert.Equal(CliApp.ExitInternalError, exit);
         Assert.Contains("changed while keypaste was writing it", harness.Err, StringComparison.Ordinal);
@@ -70,7 +70,7 @@ public sealed class VaultChangedOnDiskTests
 
         harness.Prompt.Enqueue(Master, "first");
 
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("add", "from-the-window", "--vault", harness.VaultPath));
+        Assert.Equal(CliApp.ExitSuccess, harness.Run("set", "from-the-window", "--vault", harness.VaultPath));
 
         using var reopened = ClaimedVault.Open(harness.VaultPath, Master);
         Assert.NotNull(reopened.Find("from-the-window"));

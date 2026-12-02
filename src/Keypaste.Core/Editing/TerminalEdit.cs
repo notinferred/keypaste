@@ -3,7 +3,7 @@ namespace Keypaste.Core.Editing;
 /// <summary>Which change a terminal asks for, one per CLI verb that edits items.</summary>
 public enum EditAction
 {
-    /// <summary><c>keypaste add</c>.</summary>
+    /// <summary><c>keypaste add</c> from a 1.0.0 command line, and an agent's save of a new item.</summary>
     Add = 0,
 
     /// <summary><c>keypaste set</c>.</summary>
@@ -15,10 +15,10 @@ public enum EditAction
     /// <summary><c>keypaste rm</c>.</summary>
     Remove = 3,
 
-    /// <summary><c>keypaste rotate</c>.</summary>
+    /// <summary><c>keypaste rotate</c> from a 1.0.0 command line.</summary>
     Rotate = 4,
 
-    /// <summary><c>keypaste field rm</c>.</summary>
+    /// <summary><c>keypaste rm --field</c>.</summary>
     RemoveField = 5,
 
     /// <summary><c>keypaste env set</c>.</summary>
@@ -35,6 +35,9 @@ public enum EditAction
 
     /// <summary><c>keypaste env untag</c>.</summary>
     EnvUntag = 10,
+
+    /// <summary><c>keypaste set --username</c>, <c>--url</c> or <c>--notes</c>.</summary>
+    SetDetails = 11,
 }
 
 /// <summary>A new secret: the text a person typed or piped, or a recipe the vault's holder generates from.</summary>
@@ -107,11 +110,10 @@ public abstract record TerminalEdit
     /// <returns>Such as <c>set</c> or <c>env pull</c>.</returns>
     public static string VerbOf(EditAction action) => action switch
     {
-        EditAction.Add => "add",
-        EditAction.Set or EditAction.SetFields => "set",
+        EditAction.Add or EditAction.Set or EditAction.SetFields or EditAction.SetDetails => "set",
         EditAction.Remove => "rm",
         EditAction.Rotate => "rotate",
-        EditAction.RemoveField => "field rm",
+        EditAction.RemoveField => "rm --field",
         EditAction.EnvSet => "env set",
         EditAction.EnvRemove => "env rm",
         EditAction.EnvPull => "env pull",
@@ -131,7 +133,8 @@ public abstract record TerminalEdit
     /// <inheritdoc/>
     public sealed override string ToString() => $"keypaste {Verb}";
 
-    private protected static bool TryName(EntryName name, out string error)
+    /// <summary>Whether a terminal may name this item: a title, a group spelled as the vault stores it, and not keypaste's own group.</summary>
+    internal static bool TryName(EntryName name, out string error)
     {
         if (name.Title.Length == 0)
         {
@@ -173,7 +176,7 @@ public abstract record TerminalEdit
     internal static string PathOf(EntryName name) => name.GroupPath.Length == 0 ? name.Title : name.GroupPath + "/" + name.Title;
 }
 
-/// <summary><c>keypaste add</c>: a new item, its password typed, piped or generated.</summary>
+/// <summary>A new item, its password given or generated: an agent's save, and <c>keypaste add</c> from a 1.0.0 command line.</summary>
 /// <param name="Name">Where it goes.</param>
 /// <param name="Username">Its username, or empty.</param>
 /// <param name="Url">Its URL, or empty.</param>
@@ -276,6 +279,42 @@ public sealed record SetFields(EntryName Name, IReadOnlyList<FieldWrite> Fields)
     }
 }
 
+/// <summary><c>keypaste set --username</c>, <c>--url</c> or <c>--notes</c>: creates an item, or sets those of the one there.</summary>
+/// <param name="Name">The item.</param>
+/// <param name="Username">Its new username, or null to leave it.</param>
+/// <param name="Url">Its new URL, or null to leave it.</param>
+/// <param name="Notes">Its new notes, or null to leave them.</param>
+/// <param name="Password">Its new password, or null to leave it; a new item is refused without one.</param>
+public sealed record SetDetails(EntryName Name, string? Username, string? Url, string? Notes, NewSecret? Password) : TerminalEdit
+{
+    /// <inheritdoc/>
+    public override EditAction Action => EditAction.SetDetails;
+
+    /// <inheritdoc/>
+    public override bool IsComplete => true;
+
+    /// <summary>The standard fields it writes, in the order the CLI names them: <c>username</c>, <c>url</c>, <c>notes</c>, then <c>password</c>.</summary>
+    public IReadOnlyList<string> Written =>
+        [.. new[] { ("username", Username), ("url", Url), ("notes", Notes) }.Where(part => part.Item2 is not null).Select(part => part.Item1), .. Password is null ? Array.Empty<string>() : ["password"]];
+
+    /// <inheritdoc/>
+    public override bool TryValidate(out string reason)
+    {
+        if (!TryName(Name, out reason))
+        {
+            return false;
+        }
+
+        if (Username is null && Url is null && Notes is null)
+        {
+            reason = "give the username, URL or notes to set";
+            return false;
+        }
+
+        return TrySecret(Password, out reason);
+    }
+}
+
 /// <summary><c>keypaste rm</c>: an item, to the recycle bin when the vault keeps one.</summary>
 /// <param name="Item">The item's path, as typed.</param>
 public sealed record RemoveItem(string Item) : TerminalEdit
@@ -294,7 +333,7 @@ public sealed record RemoveItem(string Item) : TerminalEdit
     }
 }
 
-/// <summary><c>keypaste rotate</c>: a new generated password, generated where the edit is applied.</summary>
+/// <summary><c>keypaste rotate</c> from a 1.0.0 command line: a new generated password, generated where the edit is applied.</summary>
 /// <param name="Name">The item.</param>
 /// <param name="Recipe">What to generate.</param>
 public sealed record RotatePassword(EntryName Name, SecretRecipe Recipe) : TerminalEdit
@@ -309,7 +348,7 @@ public sealed record RotatePassword(EntryName Name, SecretRecipe Recipe) : Termi
     public override bool TryValidate(out string reason) => TryName(Name, out reason) && Recipe.TryValidate(out reason);
 }
 
-/// <summary><c>keypaste field rm</c>: one custom field, whose value stays in history.</summary>
+/// <summary><c>keypaste rm --field</c>: one custom field, whose value stays in history.</summary>
 /// <param name="Item">The item's path, as typed.</param>
 /// <param name="Field">The field's name.</param>
 public sealed record RemoveField(string Item, string Field) : TerminalEdit

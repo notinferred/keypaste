@@ -21,25 +21,25 @@ public sealed class GenerateFlagTests
     internal const string Master = "correct horse battery staple";
 
     [Fact]
-    public void Add_Generate_StoresATwentyCharacterPassword_WithoutPrompting()
+    public void Set_Generate_StoresATwentyCharacterPassword_WithoutPrompting()
     {
         using var harness = Seeded();
 
         // Only the master password is enqueued. A --generate that still prompted would drain an
         // empty queue and fail, which is the point of not enqueueing a second answer.
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("add", "svc/api", "--generate", "--vault", harness.VaultPath));
+        Assert.Equal(CliApp.ExitSuccess, harness.Run("set", "svc/api", "--generate", "--vault", harness.VaultPath));
 
         Assert.Equal(20, Read(harness, "svc/api").Length);
     }
 
     [Fact]
-    public void Add_Generate_SaysHowLongTheValueIs_AndNotWhatItIs()
+    public void Set_Generate_SaysHowLongTheValueIs_AndNotWhatItIs()
     {
         using var harness = Seeded();
 
         harness.Prompt.Enqueue(Master);
-        harness.Run("add", "svc/api", "--generate", "--length", "32", "--vault", harness.VaultPath);
+        harness.Run("set", "svc/api", "--generate", "--length", "32", "--vault", harness.VaultPath);
 
         Assert.Contains("32-character password generated", harness.Err, StringComparison.Ordinal);
     }
@@ -50,7 +50,7 @@ public sealed class GenerateFlagTests
         using var harness = Seeded();
 
         harness.Prompt.Enqueue(Master);
-        harness.Run("add", "svc/api", "--generate", "--length", "128", "--no-symbols", "--vault", harness.VaultPath);
+        harness.Run("set", "svc/api", "--generate", "--length", "128", "--no-symbols", "--vault", harness.VaultPath);
 
         var value = Read(harness, "svc/api");
 
@@ -69,7 +69,7 @@ public sealed class GenerateFlagTests
         using var harness = Seeded();
 
         harness.Prompt.Enqueue(Master);
-        harness.Run("add", "svc/api", "--generate", "--length", "200", "--no-lookalikes", "--vault", harness.VaultPath);
+        harness.Run("set", "svc/api", "--generate", "--length", "200", "--no-lookalikes", "--vault", harness.VaultPath);
 
         foreach (var lookalike in PasswordGenerator.Lookalikes)
         {
@@ -92,7 +92,7 @@ public sealed class GenerateFlagTests
     {
         using var harness = Seeded();
 
-        var args = new[] { "add", "svc/api" }.Concat(flags).Concat(["--vault", harness.VaultPath]).ToArray();
+        var args = new[] { "set", "svc/api" }.Concat(flags).Concat(["--vault", harness.VaultPath]).ToArray();
 
         Assert.Equal(CliApp.ExitUsageError, harness.Run(args));
         Assert.Contains("--generate", harness.Err, StringComparison.Ordinal);
@@ -119,7 +119,7 @@ public sealed class GenerateFlagTests
 
         Assert.Equal(
             CliApp.ExitUsageError,
-            harness.Run("add", "svc/api", "--generate", "--length", length, "--vault", harness.VaultPath));
+            harness.Run("set", "svc/api", "--generate", "--length", length, "--vault", harness.VaultPath));
     }
 
     /// <remarks>
@@ -132,18 +132,18 @@ public sealed class GenerateFlagTests
     /// same whatever was generated.
     /// </remarks>
     [Fact]
-    public void Add_Words_SaysHowManyWordsItIs_AndNotWhatTheyAre()
+    public void Set_Words_SaysHowManyWordsItIs_AndNotWhatTheyAre()
     {
         using var harness = Seeded();
 
         harness.Prompt.Enqueue(Master);
-        harness.Run("add", "svc/api", "--generate", "--words", "8", "--vault", harness.VaultPath);
+        harness.Run("set", "svc/api", "--generate", "--words", "8", "--vault", harness.VaultPath);
 
         var reported = harness.Err
             .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Where(line => !line.StartsWith("keypaste: keeping the last", StringComparison.Ordinal));
 
-        Assert.Equal(["Added svc/api (8-word passphrase generated)"], reported);
+        Assert.Equal(["✓ created svc/api · 8-word passphrase generated"], reported);
         Assert.Equal(8, Read(harness, "svc/api").Split(PasswordGenerator.DefaultSeparator).Length);
     }
 
@@ -153,7 +153,7 @@ public sealed class GenerateFlagTests
         using var harness = Seeded();
 
         harness.Prompt.Enqueue(Master);
-        harness.Run("add", "svc/api", "--generate", "--words", "6", "--separator", "_", "--vault", harness.VaultPath);
+        harness.Run("set", "svc/api", "--generate", "--words", "6", "--separator", "_", "--vault", harness.VaultPath);
 
         var value = Read(harness, "svc/api");
 
@@ -192,7 +192,7 @@ public sealed class GenerateFlagTests
     {
         using var harness = Seeded();
 
-        var args = new[] { "add", "svc/api", "--generate", "--words", "6" }
+        var args = new[] { "set", "svc/api", "--generate", "--words", "6" }
             .Concat(flags)
             .Concat(["--vault", harness.VaultPath])
             .ToArray();
@@ -208,7 +208,7 @@ public sealed class GenerateFlagTests
 
         Assert.Equal(
             CliApp.ExitUsageError,
-            harness.Run("add", "svc/api", "--generate", "--separator", ".", "--vault", harness.VaultPath));
+            harness.Run("set", "svc/api", "--generate", "--separator", ".", "--vault", harness.VaultPath));
         Assert.Contains("--separator", harness.Err, StringComparison.Ordinal);
     }
 
@@ -219,7 +219,7 @@ public sealed class GenerateFlagTests
     {
         using var harness = Seeded();
 
-        var args = new[] { "add", "svc/api" }.Concat(flags).Concat(["--vault", harness.VaultPath]).ToArray();
+        var args = new[] { "set", "svc/api" }.Concat(flags).Concat(["--vault", harness.VaultPath]).ToArray();
 
         Assert.Equal(CliApp.ExitUsageError, harness.Run(args));
         Assert.Contains("--generate", harness.Err, StringComparison.Ordinal);
@@ -236,7 +236,7 @@ public sealed class GenerateFlagTests
 
         Assert.Equal(
             CliApp.ExitUsageError,
-            harness.Run("add", "svc/api", "--generate", "--words", words, "--vault", harness.VaultPath));
+            harness.Run("set", "svc/api", "--generate", "--words", words, "--vault", harness.VaultPath));
     }
 
     /// <summary>
@@ -256,18 +256,28 @@ public sealed class GenerateFlagTests
 
         Assert.Equal(
             CliApp.ExitUsageError,
-            harness.Run("add", "svc/api", "--generate", "--words", "6", "--separator", separator, "--vault", harness.VaultPath));
+            harness.Run("set", "svc/api", "--generate", "--words", "6", "--separator", separator, "--vault", harness.VaultPath));
     }
 
-    [Fact]
-    public void Help_MentionsTheFlags()
+    /// <summary>
+    /// <c>set --help</c> lists <c>--generate</c> and points to <c>keypaste generate --help</c> for shaping it, keeping the
+    /// shaping flags, which still work, off its short list.
+    /// </summary>
+    [Theory]
+    [InlineData("set")]
+    [InlineData("env", "set")]
+    public void Help_ListsGenerate_AndPointsToGenerateForTheShapingFlags(params string[] verb)
     {
         using var harness = new CliHarness();
 
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("add", "--help"));
+        Assert.Equal(CliApp.ExitSuccess, harness.Run([.. verb, "--help"]));
         Assert.Contains("--generate", harness.Out, StringComparison.Ordinal);
-        Assert.Contains("--words", harness.Out, StringComparison.Ordinal);
-        Assert.Contains("--separator", harness.Out, StringComparison.Ordinal);
+        Assert.Contains("`keypaste generate --help` shows how to shape it", string.Join(' ', harness.Out.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)), StringComparison.Ordinal);
+
+        foreach (var flag in new[] { "--length", "--no-symbols", "--no-lookalikes", "--words", "--separator" })
+        {
+            Assert.DoesNotContain(flag, harness.Out, StringComparison.Ordinal);
+        }
     }
 
     private static CliHarness Seeded()

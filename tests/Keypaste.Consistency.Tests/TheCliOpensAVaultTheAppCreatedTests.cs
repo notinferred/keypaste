@@ -72,7 +72,7 @@ public sealed class TheCliOpensAVaultTheAppCreatedTests : IDisposable
 
         _cli.Prompt.Interactive = false;
         _cli.Prompt.Enqueue(_master, "s3cret");
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("add", "work/github", "--vault", _cli.VaultPath));
+        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("set", "work/github", "--vault", _cli.VaultPath));
 
         _cli.Stdout.GetStringBuilder().Clear();
         _cli.Prompt.Enqueue(_master);

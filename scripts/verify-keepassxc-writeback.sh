@@ -197,10 +197,10 @@ set -e
 [ -z "$collide_out" ] || die "keypaste get released a secret for an ambiguous path: '${collide_out}'"
 
 set +e
-printf '%s\n' "$pw" | "$kp" add "env/${project}/nested/NESTED_KEY" --generate --vault "$db" >/dev/null 2>&1
-collide_add_rc=$?
+printf '%s\n' "$pw" | "$kp" set "env/${project}/nested/NESTED_KEY" --generate --vault "$db" >/dev/null 2>&1
+collide_set_rc=$?
 set -e
-[ "$collide_add_rc" -ne 0 ] || die "keypaste add exited 0 on a path TWO entries already answer to"
+[ "$collide_set_rc" -ne 0 ] || die "keypaste set exited 0 on a path TWO entries already answer to"
 
 set +e
 printf '%s\n' "$pw" | "$kp" rm "env/${project}/nested/NESTED_KEY" --yes --vault "$db" >/dev/null 2>&1
@@ -208,8 +208,8 @@ collide_rm_rc=$?
 set -e
 [ "$collide_rm_rc" -ne 0 ] || die "keypaste rm exited 0 on a path TWO entries answer to"
 
-[ "$(bytes "$db")" = "$before_ambiguous" ] || die "a refused read, add or removal rewrote the vault"
-printf 'ambiguous path refused (get exit %s, add exit %s, rm exit %s, vault byte-identical)\n' "$collide_rc" "$collide_add_rc" "$collide_rm_rc"
+[ "$(bytes "$db")" = "$before_ambiguous" ] || die "a refused read, set or removal rewrote the vault"
+printf 'ambiguous path refused (get exit %s, set exit %s, rm exit %s, vault byte-identical)\n' "$collide_rc" "$collide_set_rc" "$collide_rm_rc"
 
 # ---------------------------------------------------------------------------------------
 # NEGATIVE CONTROL.

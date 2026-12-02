@@ -96,20 +96,8 @@ internal static class CliApp
                 return ExitSuccess;
 
             // The removed spellings are refused before anything parses, their help included.
-            case ["agent", ..]:
-                return Renamed(context, "keypaste agent", "keypaste approve");
-
-            case ["mcp", "serve", ..]:
-                return Renamed(context, "keypaste mcp serve", "keypaste approve");
-
-            case ["mcp", "setup", ..]:
-                return Renamed(context, "keypaste mcp setup", "keypaste setup");
-
-            case ["mcp", "policy", ..]:
-                return Renamed(context, "keypaste mcp policy", "keypaste clients");
-
-            case ["get", ..] when args.TakeWhile(arg => arg != "--").Contains("--show"):
-                context.Stderr.WriteLine("keypaste get: --show is now --reveal");
+            case [..] when ReservedNames.Of(args) is { } reserved:
+                context.Stderr.WriteLine(reserved.Said);
                 return ExitUsageError;
         }
 
@@ -148,45 +136,32 @@ internal static class CliApp
     /// <summary>Parses a whole command line, its verb first, without running anything.</summary>
     internal static ParseResult Parse(string[] args) => _root.Parse(args, Syntax.Parsing);
 
-    /// <summary>Refuses a removed spelling, naming the one that replaced it, and runs nothing.</summary>
-    internal static int Renamed(CliContext context, string removed, string replacement)
-    {
-        context.Stderr.WriteLine($"keypaste: {removed} is now {replacement}");
-        return ExitUsageError;
-    }
-
     /// <summary>A verb's help: its name amber and its headings grey on a terminal, plain anywhere else.</summary>
     internal static void WriteHelp(TextWriter writer, ParseResult line, IConsoleStyle style) =>
         Syntax.WriteHelp(writer, line, text => style.Paint(writer, Tone.Accent, text), text => style.Paint(writer, Tone.Muted, text));
 
-    /// <summary>
-    /// Every other <c>keypaste mcp</c> is the bridge, which <see cref="Program.StartsBridge"/> sends there before this class
-    /// is reached; this one is only its line in the help.
-    /// </summary>
-    private static readonly CliVerb _mcp = new("mcp", "the MCP server your AI tools start", (_, context) =>
-    {
-        context.Stderr.WriteLine("keypaste mcp: your AI tools start it; keypaste setup connects them");
-        return ExitUsageError;
-    });
-
     /// <summary>The verbs, grouped as a person looks for them, in the order they are printed.</summary>
+    /// <remarks>
+    /// <c>keypaste mcp</c>, the bridge, is none of them: an AI tool starts it, <see cref="Program.StartsBridge"/> sends it
+    /// there before this class is reached, <c>keypaste mcp --help</c> explains it, and <c>setup</c>'s help names it.
+    /// </remarks>
     private static readonly (string Heading, Command[] Verbs)[] _groups =
     [
-        ("SECRETS",
+        ("ITEMS",
         [
-            GetCommand.Command, ShowCommand.Command, SetCommand.Command, FieldCommand.Command, AttachmentCommand.Command,
-            RotateCommand.Command, RunCommand.Command, EnvCommand.Command, HookCommand.Command, HookCommand.Stage,
+            GetCommand.Command, ShowCommand.Command, SetCommand.Command, RemoveCommand.Command, ListCommand.Command,
+            GenerateCommand.Command, ShareCommand.Command,
         ]),
+        ("PROJECTS", [RunCommand.Command, EnvCommand.Command, HookCommand.Command, HookCommand.Stage]),
         ("AGENTS",
         [
-            SetupCommand.Command, _mcp, ApproveCommand.Command, ClientsCommand.Command, DoctorCommand.Command,
-            TokenCommand.Command, LogCommand.Command,
+            SetupCommand.Command, ApproveCommand.Command, ClientsCommand.Command, DoctorCommand.Command, TokenCommand.Command,
+            LogCommand.Command,
         ]),
         ("VAULT",
         [
-            ImportCommand.Command, ShareCommand.Command, AccountCommand.Command, BrowserCommand.Command, LockCommand.Command, InitCommand.Command,
-            UseCommand.Command, AddCommand.Command, ListCommand.Command, SearchCommand.Command, RemoveCommand.Command,
-            GenerateCommand.Command, AccessCommand.Command,
+            ImportCommand.Command, AccountCommand.Command, BrowserCommand.Command, LockCommand.Command, InitCommand.Command,
+            UseCommand.Command, AccessCommand.Command,
         ]),
     ];
 
@@ -234,9 +209,8 @@ internal static class CliApp
         writer.WriteLine(Muted("FLAGS"));
         writer.WriteLine($"  --vault <path>    which vault to use, or set {VaultLocator.EnvironmentVariable}");
         writer.WriteLine($"  --keyfile <path>  the key file it needs too, or set {VaultLocator.KeyfileEnvironmentVariable}");
-        writer.WriteLine("  --json            machine-readable output from ls, search, show, field ls,");
-        writer.WriteLine("                    attachment ls, env ls, log, doctor, token ls,");
-        writer.WriteLine("                    share ls, clients, browser");
+        writer.WriteLine("  --json            machine-readable output from ls, show, env ls, log, doctor,");
+        writer.WriteLine("                    token ls, share ls, clients, browser");
         writer.WriteLine("  -h, --help        help for any command");
         writer.WriteLine();
         writer.WriteLine("  version prints the version.");

@@ -1320,50 +1320,6 @@ public sealed class Vault : IDisposable
         return Change(() => _interop.RemoveField(name, field) > 0, removed => removed ? VaultEdit.Of(name) : null);
     }
 
-    /// <summary>Gives one custom field another name as an edit with one history revision. Call <see cref="Save"/> to persist it.</summary>
-    /// <param name="name">The entry.</param>
-    /// <param name="field">The field's name, matched exactly.</param>
-    /// <param name="newName">What to call it.</param>
-    /// <returns><see langword="true"/> if the field was there and was renamed.</returns>
-    /// <remarks>
-    /// The value and its protection go with it, and the old name stays in the revision. Both names are
-    /// refused as <see cref="FieldNameRules.IsWritable"/> refuses them, and so is a name a TOTP is read
-    /// from, since either rename would make or unmake the item's TOTP.
-    /// </remarks>
-    /// <exception cref="VaultException">
-    /// A name is refused, the two are the same, another field of the entry has the new name in any case,
-    /// or more than one entry answers to that name. Nothing is changed.
-    /// </exception>
-    public bool RenameField(EntryName name, string field, string newName)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        ArgumentNullException.ThrowIfNull(name);
-        ArgumentNullException.ThrowIfNull(field);
-        ArgumentNullException.ThrowIfNull(newName);
-
-        string[] names = [field, newName];
-
-        foreach (string named in names)
-        {
-            if (!FieldNameRules.IsWritable(named, out string error))
-            {
-                throw Refused(error);
-            }
-
-            if (TotpSpec.IsSourceField(named))
-            {
-                throw new VaultException($"{EntryNameSanitizer.Sanitize(named).Text} is a field an item's TOTP is read from, and keypaste does not rename one.");
-            }
-        }
-
-        if (string.Equals(field, newName, StringComparison.Ordinal))
-        {
-            throw new VaultException("The field is already called that.");
-        }
-
-        return Change(() => _interop.RenameField(name, field, newName) > 0, renamed => renamed ? VaultEdit.Of(name) : null);
-    }
-
     /// <summary>Writes one edit of an item, its title, standard fields, custom fields and tags, as one revision. Call <see cref="Save"/> to persist it.</summary>
     /// <param name="name">The item.</param>
     /// <param name="edit">What changes.</param>
@@ -1374,8 +1330,8 @@ public sealed class Vault : IDisposable
     /// revision undoes all of it. Every check happens before the one change, so a refusal leaves the open vault as it was.
     /// </para>
     /// <para>
-    /// A field's names are refused as <see cref="SetFields"/> and <see cref="RenameField"/> refuse them, and a new or
-    /// renamed field may not take another's name in any case. The title is refused as <see cref="Relocate"/> refuses
+    /// A field's names are refused as <see cref="SetFields"/> refuses them, a name a TOTP is read from is not renamed, and a
+    /// new or renamed field may not take another's name in any case. The title is refused as <see cref="Relocate"/> refuses
     /// it, and each standard field keeps the protection flag it has.
     /// </para>
     /// </remarks>

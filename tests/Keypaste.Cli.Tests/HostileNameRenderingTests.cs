@@ -88,12 +88,12 @@ public sealed class HostileNameRenderingTests : IDisposable
     }
 
     [Fact]
-    public void Search_DoesNotRenderAnEntryTitleThatCanMisrepresentItself()
+    public void LsText_DoesNotRenderAnEntryTitleThatCanMisrepresentItself()
     {
         _cli.SeedVault(_master, ($"personal/{Spoofed("token")}", "value"));
         _cli.Prompt.Enqueue(_master);
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("search", "token", "--vault", _cli.VaultPath));
+        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("ls", "token", "--vault", _cli.VaultPath));
 
         AssertRenderedSafely(_cli.Out);
         Assert.Contains("token", _cli.Out, StringComparison.Ordinal);

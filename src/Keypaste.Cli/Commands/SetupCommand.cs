@@ -44,8 +44,9 @@ internal static class SetupCommand
 
     internal static CliVerb Command { get; } = new(
         "setup",
-        "connect this computer's AI tools to your vault\n\n"
-            + "finds the AI tools on this machine and points them at your vault. one that ships its own command is "
+        "connect AI tools by registering the bridge, `keypaste mcp`, for them\n\n"
+            + "finds the AI tools on this computer and connects each by registering `keypaste mcp`, the bridge it starts to "
+            + "reach your vault; you never run that yourself. one that ships its own command is "
             + "configured with it; for one that does not, keypaste changes only its own part of the tool's configuration "
             + "file and keeps the first original beside it.",
         Execute)

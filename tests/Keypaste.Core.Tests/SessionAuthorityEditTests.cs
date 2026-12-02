@@ -252,6 +252,94 @@ public sealed class SessionAuthorityEditTests : IDisposable
         Assert.DoesNotContain(_sentinel, _log.Text(), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A terminal's lookup says whether the path it typed names an item, asks nobody, and is recorded as an answered lookup
+    /// naming that path and nothing read from the item.
+    /// </summary>
+    [Fact]
+    public async Task ALookup_SaysWhetherTheItemExists_AsksNobody_AndIsRecordedAsALookup()
+    {
+        await using var owner = Owner.Start(this);
+        await using var client = await owner.AttachAsync();
+
+        var there = await client.ItemExistsAsync(new ItemExistsRequest(_github) { Vault = VaultPath, Session = "session-one" }, Token);
+        var missing = await client.ItemExistsAsync(new ItemExistsRequest(new EntryName("work", "new")) { Vault = VaultPath, Session = "session-one" }, Token);
+
+        Assert.Equal((true, AuditMethod.LookedUp, true), (there!.Exists, there.Method, there.Recorded));
+        Assert.Equal((false, AuditMethod.LookedUp, true), (missing!.Exists, missing.Method, missing.Recorded));
+        Assert.Null(_fixture.Channel.LastEditPrompt);
+        Assert.Equal(
+            [
+                ("item_exists", "work/github", "granted", "looked-up", "a terminal asked whether the item exists: it does"),
+                ("item_exists", "work/new", "granted", "looked-up", "a terminal asked whether the item exists: it does not"),
+            ],
+            _log.Lines().Select(line => (
+                line.GetProperty("tool").GetString(),
+                line.GetProperty("args").GetProperty("entry").GetString(),
+                line.GetProperty("decision").GetString(),
+                line.GetProperty("method").GetString(),
+                line.GetProperty("reason").GetString())));
+        Assert.DoesNotContain("old-password", _log.Text(), StringComparison.Ordinal);
+    }
+
+    /// <summary>A lookup of a path two items answer to is refused as an edit naming it is, and recorded like any other.</summary>
+    [Fact]
+    public async Task ALookup_OfAPathTwoItemsAnswerTo_IsARecordedRefusal()
+    {
+        _vault.AddEntry(new VaultEntry { GroupPath = _github.GroupPath, Title = _github.Title, Password = "other-password" });
+        _vault.Save();
+        await using var owner = Owner.Start(this);
+        await using var client = await owner.AttachAsync();
+
+        var reply = await client.ItemExistsAsync(new ItemExistsRequest(_github) { Vault = VaultPath, Session = "session-one" }, Token);
+
+        Assert.Equal((null, AuditMethod.InvalidRequest, EditRefusalKind.Conflict, true), (reply!.Exists, reply.Method, reply.Refusal, reply.Recorded));
+        Assert.Contains("names 2 items", reply.Reason, StringComparison.Ordinal);
+        var line = Assert.Single(_log.Lines());
+        Assert.Equal(
+            ("item_exists", "denied", "invalid-request"),
+            (line.GetProperty("tool").GetString(), line.GetProperty("decision").GetString(), line.GetProperty("method").GetString()));
+        Assert.Contains("names 2 items", line.GetProperty("reason").GetString(), StringComparison.Ordinal);
+        Assert.Null(_fixture.Channel.LastEditPrompt);
+    }
+
+    /// <summary>A lookup while the vault is locked, or whose line cannot be written, says nothing about the item.</summary>
+    [Fact]
+    public async Task ALookup_IsRefused_WhileLocked_OrUnrecorded()
+    {
+        await using var owner = Owner.Start(this);
+        await using var client = await owner.AttachAsync();
+        var asked = new ItemExistsRequest(_github) { Vault = VaultPath, Session = "session-one" };
+
+        LogOpens = false;
+        var unrecorded = await client.ItemExistsAsync(asked, Token);
+        Assert.Equal((null, AuditMethod.Failed), (unrecorded!.Exists, unrecorded.Method));
+
+        LogOpens = true;
+        _lifetime.End();
+        var locked = await client.ItemExistsAsync(asked, Token);
+
+        Assert.Equal((null, AuditMethod.VaultLocked), (locked!.Exists, locked.Method));
+        var line = Assert.Single(_log.Lines());
+        Assert.Equal(("denied", "vault-locked"), (line.GetProperty("decision").GetString(), line.GetProperty("method").GetString()));
+    }
+
+    /// <summary>Details and a password that make a new item are recorded as creating it.</summary>
+    [Fact]
+    public async Task ANewItemsDetails_AreRecordedAsCreatingIt()
+    {
+        _fixture.Channel.EditAnswer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = Owner.Start(this);
+        await using var client = await owner.AttachAsync();
+
+        var reply = await client.EditAsync(Edit(new SetDetails(new EntryName("work", "new"), "dan", null, null, NewSecret.Of(_sentinel))), Token);
+
+        Assert.Equal(EditOutcome.Created, reply!.Done!.Outcome);
+        var line = Assert.Single(_log.Lines());
+        Assert.Equal("keypaste set creates the item with its username and password", line.GetProperty("reason").GetString());
+        Assert.DoesNotContain(_sentinel, _log.Text(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task ALockWhileThePersonIsAsked_WritesNothing()
     {

@@ -263,8 +263,8 @@ fixture() {
 
   # act runs this where errexit does not apply, so each step reports its own failure.
   printf '%s\n%s\n' "$MASTER" "$MASTER" | "$KP" init "$VAULT_NATIVE" >/dev/null || { echo 'keypaste init failed'; return 1; }
-  printf '%s\n' "$MASTER" | "$KP" add "$ENTRY_GROUP/$ENTRY_TITLE" --username seeded --url https://example.test --notes 'made by the CLI' \
-    --generate --vault "$VAULT_NATIVE" >/dev/null || { echo 'keypaste add failed'; return 1; }
+  printf '%s\n' "$MASTER" | "$KP" set "$ENTRY_GROUP/$ENTRY_TITLE" --username seeded --url https://example.test --notes 'made by the CLI' \
+    --generate --vault "$VAULT_NATIVE" >/dev/null || { echo 'keypaste set failed'; return 1; }
   printf '%s\n%s\n' "$MASTER" seeded-value | "$KP" env set "$PROJECT" SEEDED --vault "$VAULT_NATIVE" >/dev/null \
     || { echo 'keypaste env set failed'; return 1; }
 

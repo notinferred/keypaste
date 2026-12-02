@@ -386,34 +386,6 @@ internal sealed partial class KeePassInterop
         return 1;
     }
 
-    /// <summary>Gives one custom field another name, keeping its value and its protection, as an edit with one history revision.</summary>
-    /// <returns>0 when there is no such entry or field, otherwise 1.</returns>
-    /// <remarks>The caller has checked both names.</remarks>
-    /// <exception cref="VaultException">Another field of the entry has the new name in any case, or more than one entry answers to that name. Nothing is changed.</exception>
-    internal int RenameField(EntryName name, string field, string newName)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        if (Locate(name) is not { } found || found.Entry.Strings.Get(field) is not { } value)
-        {
-            return 0;
-        }
-
-        // Case counts as taken, because a project refuses two variables that differ only in case.
-        if (found.Entry.Strings.Any(other =>
-            !string.Equals(other.Key, field, StringComparison.Ordinal)
-            && string.Equals(other.Key, newName, StringComparison.OrdinalIgnoreCase)))
-        {
-            throw new VaultException($"'{name.Title}' already has a field called {EntryNameSanitizer.Sanitize(newName).Text}. Choose another name.");
-        }
-
-        found.Entry.CreateBackup(_database);
-        found.Entry.Strings.Remove(field);
-        found.Entry.Strings.Set(newName, value);
-        MarkEdited(found.Entry);
-        return 1;
-    }
-
     /// <summary>Applies one edit of an item, its title, standard fields, custom fields and tags, as one revision.</summary>
     /// <returns>What happened; every refusal comes before the change, so nothing is changed then.</returns>
     /// <remarks>The caller has checked each field's names and each added tag.</remarks>

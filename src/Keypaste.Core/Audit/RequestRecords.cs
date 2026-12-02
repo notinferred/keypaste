@@ -24,6 +24,9 @@ public static class AuditTools
     /// <summary>A terminal's edit to the vault's items, which the vault's holder asked about and saved.</summary>
     public const string Edit = "terminal_edit";
 
+    /// <summary>A terminal's question whether an item it named exists, which the vault's holder answered without asking anybody.</summary>
+    public const string ItemExists = "item_exists";
+
     /// <summary>Another program's save merged with the vault's holder's copy and saved by that holder.</summary>
     public const string Merge = "vault_merge";
 
@@ -477,6 +480,7 @@ public static class RequestRecords
     /// <param name="method">How that was decided.</param>
     /// <param name="session">The unlocked session that answered, or null.</param>
     /// <param name="vault">The vault's identity key, or null when none was named.</param>
+    /// <param name="created">Whether the edit made the item, which a set's own values cannot say.</param>
     /// <returns>The record to append.</returns>
     public static AuditRecord Edit(
         AuditClient client,
@@ -484,7 +488,8 @@ public static class RequestRecords
         AuditDecision decision,
         AuditMethod method,
         string? session,
-        string? vault)
+        string? vault,
+        bool created = false)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(edit);
@@ -492,8 +497,11 @@ public static class RequestRecords
         var (target, field, summary) = edit switch
         {
             AddItem add => (TerminalEdit.PathOf(add.Name), null, "creates the item"),
+            SetPassword set when created => (TerminalEdit.PathOf(set.Name), "password", "creates the item with its password"),
             SetPassword set => (TerminalEdit.PathOf(set.Name), "password", "sets the item's password"),
             SetFields fields => (TerminalEdit.PathOf(fields.Name), null, $"sets {Count(fields.Fields.Count, "field")}: {string.Join(", ", fields.Fields.Select(write => write.Name))}"),
+            SetDetails details when created => (TerminalEdit.PathOf(details.Name), string.Join(", ", details.Written), $"creates the item with its {Joined(details.Written)}"),
+            SetDetails details => (TerminalEdit.PathOf(details.Name), string.Join(", ", details.Written), $"sets the item's {string.Join(", ", details.Written)}"),
             RemoveItem remove => (remove.Item, null, "removes the item"),
             RotatePassword rotate => (TerminalEdit.PathOf(rotate.Name), "password", "replaces the item's password with a generated one"),
             RemoveField remove => (remove.Item, remove.Field, "removes a field"),
@@ -517,6 +525,43 @@ public static class RequestRecords
             Decision = decision,
             Method = method,
             Reason = EntryNameSanitizer.SanitizeProse($"keypaste {edit.Verb} {summary}", AuditArgs.ReasonExcerptLength).Text,
+            Session = session,
+            Vault = vault,
+        };
+    }
+
+    /// <summary>The line for a terminal's question whether an item exists.</summary>
+    /// <param name="client">Who asked: <c>keypaste</c> in a terminal.</param>
+    /// <param name="name">The item the terminal named, kept as it typed it.</param>
+    /// <param name="reply">The answer, or why there was none.</param>
+    /// <param name="session">The unlocked session that answered, or null.</param>
+    /// <param name="vault">The vault's identity key, or null when none was named.</param>
+    /// <returns>The record to append: granted and <see cref="AuditMethod.LookedUp"/> for an answer, which releases nothing else.</returns>
+    public static AuditRecord ItemLookup(AuditClient client, EntryName name, ItemExistsReply reply, string? session, string? vault)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(reply);
+
+        var said = reply.Exists switch
+        {
+            true => "it does",
+            false => "it does not",
+            null => $"not answered: {reply.Reason}",
+        };
+
+        return new AuditRecord
+        {
+            Tool = AuditTools.ItemExists,
+            Client = client,
+            Args = new AuditArgs
+            {
+                Entry = EntryNameSanitizer.SanitizePath(TerminalEdit.PathOf(name), maximumLength: AuditArgs.EntryLength).Text,
+                EntryKind = EntryAddressKind.Path,
+            },
+            Decision = reply.Exists is null ? AuditDecision.Denied : AuditDecision.Granted,
+            Method = reply.Method,
+            Reason = EntryNameSanitizer.SanitizeProse($"a terminal asked whether the item exists: {said}", AuditArgs.ReasonExcerptLength).Text,
             Session = session,
             Vault = vault,
         };
@@ -670,6 +715,9 @@ public static class RequestRecords
 
     /// <summary>The longest reason a merge line keeps, the agents it names cut short past it.</summary>
     private const int _mergeReasonLength = 4096;
+
+    private static string Joined(IReadOnlyList<string> parts) =>
+        parts.Count < 2 ? string.Concat(parts) : $"{string.Join(", ", parts.Take(parts.Count - 1))} and {parts[^1]}";
 
     private static string Count(int n, string noun) => n == 1 ? $"1 {noun}" : Invariant($"{n} {noun}s");
 
