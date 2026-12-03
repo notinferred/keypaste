@@ -106,6 +106,7 @@
     <!-- Their vaults take TestKeyDerivation's token cost like every other test project's. -->
     <InternalsVisibleTo Include="Keypaste.Mcp.Tests" />
     <InternalsVisibleTo Include="Keypaste.App.Windows.Tests" />
+    <InternalsVisibleTo Include="Keypaste.Processes.Tests" />
   </ItemGroup>
 
 </Project>

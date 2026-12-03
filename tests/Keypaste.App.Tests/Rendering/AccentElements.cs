@@ -49,28 +49,41 @@ internal static class AccentElements
     /// <summary>The bounds of each filled accent button in the frame the window draws now.</summary>
     internal static IReadOnlyList<PixelRect> In(TopLevel window)
     {
-        var accent = Accent(window);
-
-        // Subpixel text puts coloured fringes on white glyphs; grayscale text draws the accent only where it is.
-        // What was drawn before the switch is redrawn, since a visual's drawing is kept until invalidated.
-        if (TextOptions.GetTextRenderingMode(window) != TextRenderingMode.Antialias)
-        {
-            TextOptions.SetTextRenderingMode(window, TextRenderingMode.Antialias);
-
-            foreach (var visual in window.GetVisualDescendants())
-            {
-                visual.InvalidateVisual();
-            }
-        }
-
+        DrawTextInGrayscale(window);
         WindowInput.Drain();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick(30);
         WindowInput.Drain();
 
         using var bitmap = window.CaptureRenderedFrame();
         Assert.True(bitmap is not null, "the session drew no frame; it must render with Skia");
+        return In(window, bitmap);
+    }
 
-        var (pixels, width, height) = Read(bitmap);
+    /// <summary>Subpixel text puts coloured fringes on white glyphs; grayscale text draws the accent only where it is.</summary>
+    /// <remarks>What was drawn before the switch is redrawn, since a visual's drawing is kept until invalidated.</remarks>
+    internal static void DrawTextInGrayscale(TopLevel window)
+    {
+        if (DrawsTextInGrayscale(window))
+        {
+            return;
+        }
+
+        TextOptions.SetTextRenderingMode(window, TextRenderingMode.Antialias);
+
+        foreach (var visual in window.GetVisualDescendants())
+        {
+            visual.InvalidateVisual();
+        }
+    }
+
+    internal static bool DrawsTextInGrayscale(TopLevel window) => TextOptions.GetTextRenderingMode(window) == TextRenderingMode.Antialias;
+
+    /// <summary>The bounds of each filled accent button in <paramref name="frame"/>, which the window has just drawn with grayscale text.</summary>
+    internal static IReadOnlyList<PixelRect> In(TopLevel window, Bitmap frame)
+    {
+        Assert.True(DrawsTextInGrayscale(window), "the frame was drawn with subpixel text, whose fringes read as accent");
+        var accent = Accent(window);
+        var (pixels, width, height) = Read(frame);
         var scaling = window.RenderScaling;
         var zoom = Keypaste.App.Views.InterfaceZoom.Factor;
         var mask = new bool[width * height];
@@ -139,11 +152,14 @@ internal static class AccentElements
     }
 
     /// <summary>Asserts the frame holds at most one accent element, for a frame whose one is not named.</summary>
-    internal static void AssertAtMostOne(TopLevel window, string at)
-    {
-        var found = In(window);
+    internal static void AssertAtMostOne(TopLevel window, string at) => AssertAtMostOne(window, In(window), at);
+
+    /// <summary>Asserts <paramref name="frame"/>, which the window has just drawn, holds at most one accent element; a frame with subpixel text is drawn again in grayscale.</summary>
+    internal static void AssertAtMostOne(TopLevel window, Bitmap frame, string at) =>
+        AssertAtMostOne(window, DrawsTextInGrayscale(window) ? In(window, frame) : In(window), at);
+
+    private static void AssertAtMostOne(TopLevel window, IReadOnlyList<PixelRect> found, string at) =>
         Assert.True(found.Count <= 1, $"{at}: expected at most one accent element, found {Describe(window, found)}");
-    }
 
     /// <summary>What counts as the accent in the window's palette now.</summary>
     internal static AccentMatch Accent(TopLevel window)

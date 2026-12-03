@@ -362,6 +362,8 @@ public sealed class WorkflowsTests
 
     private static string Uuid(string name) => Convert.ToBase64String(Encoding.ASCII.GetBytes(name.PadRight(16)[..16]));
 
+    // The database entry and its revision carry their own stamps: without them KeePassXC stamps each with the clock as it parses
+    // it, the revision after the entry, so an import that crosses a second makes pw-1 the newer revision.
     private static string Seed() => $"""
         <?xml version="1.0" encoding="utf-8" standalone="yes"?>
         <KeePassFile>
@@ -378,6 +380,7 @@ public sealed class WorkflowsTests
               <DefaultAutoTypeSequence>{"{USERNAME}{TAB}{PASSWORD}{C:kp4a1-group}{ENTER}"}</DefaultAutoTypeSequence>
               <CustomData><Item><Key>kp94.group</Key><Value>kp94-group-value</Value></Item></CustomData>
               <Entry><UUID>{Uuid("database")}</UUID><Tags>kp94-tag</Tags>
+                <Times><LastModificationTime>2025-02-02T00:00:00Z</LastModificationTime></Times>
                 <String><Key>Title</Key><Value>database</Value></String>
                 <String><Key>UserName</Key><Value>admin</Value></String>
                 <String><Key>Password</Key><Value ProtectInMemory="True">pw-2</Value></String>
@@ -396,6 +399,7 @@ public sealed class WorkflowsTests
                   <Item><Key>KeePassXC-Browser Settings</Key><Value>{"{"}"Allow":["kp81d.example"],"Deny":["kp83a2.example"],"Realm":""{"}"}</Value></Item>
                 </CustomData>
                 <History><Entry><UUID>{Uuid("database")}</UUID>
+                  <Times><LastModificationTime>2025-01-01T00:00:00Z</LastModificationTime></Times>
                   <String><Key>Title</Key><Value>database</Value></String>
                   <String><Key>Password</Key><Value ProtectInMemory="True">pw-1</Value></String>
                 </Entry></History>

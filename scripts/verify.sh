@@ -35,8 +35,15 @@ compat         Prepare the backend and the app driver, and verify what the built
                KeePassXC: the fixture vault, write-back, keyfiles and XML attachments, and Core.Tests' KeePassXC
                namespace. Never run without being named.
 compile        Locked restore and Release build of both solutions and the consistency project, and dotnet format;
-               no tests, and the build servers stop when it ends. A development machine runs it before each push.
-               Never run without being named.
+               no tests, and the build servers stop when it ends. prepush replaces it before a push. Never run without
+               being named.
+prepush        What a development machine runs before each push: only what the change since the merge-base with origin/main
+               touches, the working tree included. bash -n, and shellcheck where installed or Docker runs, on changed
+               scripts; actionlint on changed workflows the same way; the selftests of changed scripts; dotnet format of
+               the changed C# files; a build of each solution plan says the change affects; and the test classes the
+               changed files declare or name (FooTests for Foo.cs), with WorkflowRulesTests when a workflow, script,
+               solution or project changed. It prints each check it skipped and why, never runs a whole suite, stops the
+               build servers, and on a clean tree records the commit it passed at for dev.sh. Never run without being named.
 test           Build the projects of the fully qualified test classes named, a class's project being its namespace up
                to .Tests, or of each tests/<project> named, run those classes or the whole project, and stop the build
                servers. A development machine runs it for the classes a change touches.
@@ -56,11 +63,16 @@ extension      Build the browser extension, lint it and run its own tests, then 
 plan           Print which areas the change can affect, one key=true|false line each, as scripts/plan.sh decides from
                scripts/plan-areas.txt: by default against the merge-base with origin/main. CI's jobs run by it. Never
                run without being named.
+cultures-full  Build Core.Tests and run all of it, but KeePassXC's namespace, under Turkish, German and Arabic with ICU,
+               the culture-free classes backend's cultures leave out among them. Linux only; ci's weekly run. Never run
+               without being named.
+scaled         Run the test classes that call TestScale.Of at the KEYPASTE_TEST_SCALE the environment sets: ci's weekly run
+               sets 4, where per-push runs set 0.25. Never run without being named.
 
 --list prints the selection and commands without executing them. Backend, desktop, desktop-gates
 and integration accept --prepare-only and --test-only for CI or a build already prepared by this
 command; compat --test-only takes a backend this job built and tested with KEYPASTE_KEEPASSXC=required, so it runs
-only the scripts and the app driver. test and compile take the SDK global.json pins from ~/.dotnet when the dotnet on PATH lacks it.
+only the scripts and the app driver. test, compile and prepush take the SDK global.json pins from ~/.dotnet when the dotnet on PATH lacks it.
 Use Git Bash on Windows. A full run needs dotnet, git, jq, GNU timeout and running Docker.
 On Windows and macOS each profile that builds, but compile, first builds the libargon2 the app and the
 CLI carry with scripts/build-argon2.sh, which needs curl and Visual Studio's C compiler or Xcode's clang.
@@ -106,7 +118,7 @@ while [ "$#" -gt 0 ]; do
       shift
       exec bash scripts/plan.sh "$@"
       ;;
-    format|backend|desktop|desktop-gates|scripts|workflows|integration|compat|tools|compile|test|aot|extension)
+    format|backend|desktop|desktop-gates|scripts|workflows|integration|compat|tools|compile|prepush|cultures-full|scaled|test|aot|extension)
       [ -z "$profile" ] || bad_usage 'choose one profile'
       profile="$1"
       ;;
@@ -296,19 +308,40 @@ test_cultures() {
       run_tests "test Core.Tests $culture" dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release -- --filter-not-namespace Keypaste.Core.Tests.KeePassXC --filter-not-class "${culture_free[@]}" "${trx[@]}"
   done
 }
+# SaveTimingTests holds this process's one save gate for a second at a time, so it runs alone in a process of its own
+# beside the rest rather than after them in the same one.
+save_timing_tests=Keypaste.Core.Tests.SaveTimingTests
 test_backend() {
+  local code=0 timing_code=0 timing_pid='' held=''
+  trx_options save-timing
+  if [ "$list" = true ]; then
+    run_tests 'test Core.Tests SaveTimingTests' dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release -- --filter-class "$save_timing_tests" "${trx[@]}"
+  else
+    held="$(mktemp)"
+    run_tests 'test Core.Tests SaveTimingTests' dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release -- --filter-class "$save_timing_tests" "${trx[@]}" > "$held" 2>&1 &
+    timing_pid=$!
+  fi
   trx_options solution
-  run_tests 'test keypaste.slnx' dotnet test keypaste.slnx --no-build -c Release -- "${trx[@]}"
+  run_tests 'test keypaste.slnx' dotnet test keypaste.slnx --no-build -c Release -- --filter-not-class "$save_timing_tests" "${trx[@]}" || code=$?
+  if [ -n "$timing_pid" ]; then
+    wait "$timing_pid" || timing_code=$?
+    cat "$held"
+    rm -f "$held"
+  fi
+  [ "$code" = 0 ] || return "$code"
+  [ "$timing_code" = 0 ] || return "$timing_code"
   test_cultures
 }
-# One process drives one headless UI thread, so App.Tests runs as three processes split by measured time: the screen
-# renderer, the rest of rendering and everything else.
+# One process drives one headless UI thread, so App.Tests runs as four processes split by the times its test reports
+# measure (scripts/slowest-tests.sh): the screen renderer, the rest of rendering, views and controls, and everything else.
+# Four is the most the 3-core macOS runner takes before the shards slow each other more than they gain.
 app_test_shards=(
   "--filter-class Keypaste.App.Tests.Rendering.ScreenRenderer"
   "--filter-namespace Keypaste.App.Tests.Rendering --filter-not-class Keypaste.App.Tests.Rendering.ScreenRenderer"
-  "--filter-not-namespace Keypaste.App.Tests.Rendering"
+  "--filter-namespace Keypaste.App.Tests.Views Keypaste.App.Tests.Controls Keypaste.App.Tests.Clipboard"
+  "--filter-not-namespace Keypaste.App.Tests.Rendering Keypaste.App.Tests.Views Keypaste.App.Tests.Controls Keypaste.App.Tests.Clipboard"
 )
-app_test_shard_names=(ScreenRenderer 'other rendering' 'everything else')
+app_test_shard_names=(ScreenRenderer 'other rendering' 'views and controls' 'everything else')
 test_desktop() {
   local shard i code=0 pids=() report
   trx_options app-windows
@@ -336,16 +369,40 @@ test_desktop() {
   trx_options consistency
   run_tests 'test Consistency.Tests' dotnet test tests/Keypaste.Consistency.Tests/Keypaste.Consistency.Tests.csproj --no-build -c Release -- "${trx[@]}"
 }
+# The macOS install and upgrade legs run under the stock bash 3.2. Their selftests read only fixtures, so they run beside
+# Processes.Tests rather than after it.
+bash32_selftests=(scripts/exercise-desktop-install.sh scripts/exercise-desktop-upgrade.sh)
 check_desktop_gates() {
+  local work='' i code=0 selftest_code pids=()
+  if [ "$(uname -s)" = Darwin ]; then
+    if [ "$list" = true ]; then
+      for i in "${bash32_selftests[@]}"; do run /bin/bash "$i" --selftest; done
+    else
+      work="$(mktemp -d)"
+      for i in "${!bash32_selftests[@]}"; do
+        (
+          start=$SECONDS selftest_code=0
+          /bin/bash "${bash32_selftests[$i]}" --selftest > "$work/$i.log" 2>&1 || selftest_code=$?
+          record_timing "$start" "$selftest_code" "selftest $(basename "${bash32_selftests[$i]}" .sh) (bash 3.2)"
+          exit "$selftest_code"
+        ) &
+        pids+=("$!")
+      done
+    fi
+  fi
   trx_options processes
-  run_tests 'test Processes.Tests' dotnet test tests/Keypaste.Processes.Tests/Keypaste.Processes.Tests.csproj --no-build -c Release -- "${trx[@]}"
+  run_tests 'test Processes.Tests' dotnet test tests/Keypaste.Processes.Tests/Keypaste.Processes.Tests.csproj --no-build -c Release -- "${trx[@]}" || code=$?
+  for i in "${!pids[@]}"; do
+    selftest_code=0
+    wait "${pids[$i]}" || selftest_code=$?
+    printf '+ /bin/bash %s --selftest\n' "${bash32_selftests[$i]}"
+    cat "$work/$i.log"
+    if [ "$code" = 0 ]; then code="$selftest_code"; fi
+  done
+  if [ -n "$work" ]; then rm -rf "$work"; fi
+  [ "$code" = 0 ] || return "$code"
   # A machine with no ICU is a Linux machine; .NET on Windows and macOS uses the system's own.
   if [ "$(uname -s)" = Linux ]; then integration_script scripts/verify-no-icu.sh --unlock-and-save; fi
-  # The macOS install and upgrade legs run under the stock bash 3.2.
-  if [ "$(uname -s)" = Darwin ]; then
-    timed 'selftest exercise-desktop-install (bash 3.2)' run /bin/bash scripts/exercise-desktop-install.sh --selftest
-    timed 'selftest exercise-desktop-upgrade (bash 3.2)' run /bin/bash scripts/exercise-desktop-upgrade.sh --selftest
-  fi
   check_clipboard_markers
 }
 
@@ -484,18 +541,21 @@ profile_scripts() {
   if [ "$list" = true ]; then check_scripts; fi
 }
 
+# The scripts held to shellcheck, and the pinned image that carries it and actionlint.
+lint_image=rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+shellchecked=(
+  scripts/verify.sh scripts/verify-clipboard-markers.sh scripts/verify-extension-load.sh scripts/verify-browser-fill.sh
+  scripts/verify-desktop-candidate.sh scripts/require-notarized-macos.sh scripts/exercise-desktop-install.sh scripts/exercise-desktop-upgrade.sh scripts/exercise-desktop-acts.sh
+  scripts/build-windows-installer.sh scripts/build-macos-app.sh scripts/sign-macos.sh scripts/macos-signing.sh scripts/verify-macos-signature.sh scripts/build-macos-dmg.sh scripts/verify-macos-cli-link.sh scripts/install-keepassxc.sh scripts/fetch-pinned-asset.sh scripts/apt-install.sh scripts/build-argon2.sh scripts/build-libsodium.sh
+  scripts/build-upgrade-candidates.sh scripts/break-msi-cabinet.sh scripts/install-real-tools.sh scripts/verify-real-tools.sh scripts/build-claude-desktop-extension.sh
+  scripts/slowest-tests.sh scripts/plan.sh scripts/ci-verdict.sh scripts/ci-advisory.sh scripts/package-desktop.sh scripts/lib/*.sh packaging/macos/keypaste-launch.command
+)
 profile_workflows() {
   local root
   root="$(host_root)"
-  timed actionlint run env MSYS_NO_PATHCONV=1 docker run --rm -v "$root:/repo:ro" -w /repo \
-    rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
+  timed actionlint run env MSYS_NO_PATHCONV=1 docker run --rm -v "$root:/repo:ro" -w /repo "$lint_image" -color
   timed shellcheck run env MSYS_NO_PATHCONV=1 docker run --rm -v "$root:/repo:ro" -w /repo --entrypoint shellcheck \
-    rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 \
-    scripts/verify.sh scripts/verify-clipboard-markers.sh scripts/verify-extension-load.sh scripts/verify-browser-fill.sh \
-    scripts/verify-desktop-candidate.sh scripts/require-notarized-macos.sh scripts/exercise-desktop-install.sh scripts/exercise-desktop-upgrade.sh scripts/exercise-desktop-acts.sh \
-    scripts/build-windows-installer.sh scripts/build-macos-app.sh scripts/sign-macos.sh scripts/macos-signing.sh scripts/verify-macos-signature.sh scripts/build-macos-dmg.sh scripts/verify-macos-cli-link.sh scripts/install-keepassxc.sh scripts/fetch-pinned-asset.sh scripts/apt-install.sh scripts/build-argon2.sh scripts/build-libsodium.sh \
-    scripts/build-upgrade-candidates.sh scripts/break-msi-cabinet.sh scripts/install-real-tools.sh scripts/verify-real-tools.sh scripts/build-claude-desktop-extension.sh \
-    scripts/slowest-tests.sh scripts/plan.sh scripts/ci-verdict.sh scripts/ci-advisory.sh scripts/package-desktop.sh scripts/lib/*.sh packaging/macos/keypaste-launch.command
+    "$lint_image" "${shellchecked[@]}"
 }
 
 # GNU timeout's work for a macOS runner without coreutils, with the perl macOS ships: TERM to the command's process
@@ -569,6 +629,187 @@ profile_compile() {
   prepare_backend
   prepare_desktop
   profile_format
+}
+
+# The fully qualified test classes file $1 declares, when it holds a test: its file-scoped namespace and each top-level
+# class.
+test_classes_of() {
+  local namespace
+  grep -qE '^[[:space:]]*\[(Fact|Theory)' "$1" || return 0
+  namespace="$(sed -nE 's/^namespace ([A-Za-z0-9_.]+);.*/\1/p' "$1" | head -n 1)"
+  [ -n "$namespace" ] || return 0
+  sed -nE 's/^(public |internal )?((sealed|static|abstract|partial) )*class ([A-Za-z0-9_]+).*/\4/p' "$1" | sed "s/^/$namespace./"
+}
+
+# The solution that holds C# file $1's project, else that project, else nothing.
+format_target_of() {
+  local project
+  project="$(cut -d / -f 1-2 <<<"$1")"
+  project="$project/${project##*/}.csproj"
+  if grep -qF "\"$project\"" keypaste.slnx; then echo keypaste.slnx
+  elif grep -qF "\"$project\"" keypaste.app.slnx; then echo keypaste.app.slnx
+  elif [ -f "$project" ]; then echo "$project"
+  fi
+}
+
+prepush_skip() { printf 'verify: skip %s\n' "$*"; }
+
+prepush_shellcheck() {
+  local held=() script
+  for script in "$@"; do
+    case " ${shellchecked[*]} " in
+      *" $script "*) held+=("$script") ;;
+      *) prepush_skip "shellcheck $script: ci holds only verify.sh's shellchecked list to it" ;;
+    esac
+  done
+  [ "${#held[@]}" -gt 0 ] || return 0
+  if command -v shellcheck >/dev/null 2>&1; then
+    timed shellcheck run shellcheck "${held[@]}"
+  elif docker info >/dev/null 2>&1; then
+    timed shellcheck run env MSYS_NO_PATHCONV=1 docker run --rm -v "$(host_root):/repo:ro" -w /repo --entrypoint shellcheck "$lint_image" "${held[@]}"
+  else
+    prepush_skip "shellcheck ${held[*]}: no shellcheck installed and Docker is not running; ci's checks job runs it"
+  fi
+}
+prepush_actionlint() {
+  [ "$#" -gt 0 ] || return 0
+  if command -v actionlint >/dev/null 2>&1; then
+    timed actionlint run actionlint "$@"
+  elif docker info >/dev/null 2>&1; then
+    timed actionlint run env MSYS_NO_PATHCONV=1 docker run --rm -v "$(host_root):/repo:ro" -w /repo "$lint_image" -color "$@"
+  else
+    prepush_skip "actionlint $*: no actionlint installed and Docker is not running; ci's checks job runs it"
+  fi
+}
+
+# Where prepush records the commit it last passed at, which dev.sh compares with the commit it pushes.
+prepush_record=artifacts/prepush/passed-at
+prepush_areas=''
+planned_area() { grep -qx "$1=true" <<<"$prepush_areas"; }
+
+# Only what the change since the merge-base with origin/main touches, the working tree included; ci runs the rest.
+profile_prepush() {
+  local base paths path class target name script selftest words
+  local changed=() shells=() workflows=() classes=() own_selftests=() format_files=() format_targets=() included=()
+  stop_build_servers_on_exit
+  base="$(git merge-base origin/main HEAD 2>/dev/null)" || { echo 'prepush: no merge-base with origin/main; run git fetch origin' >&2; return 1; }
+  paths="$(mktemp)"
+  { git diff --name-only --no-renames "$base"; git ls-files --others --exclude-standard; } | sort -u > "$paths"
+  while IFS= read -r path; do changed+=("$path"); done < "$paths"
+  echo "prepush: ${#changed[@]} paths changed since $(git rev-parse --short "$base"), the merge-base with origin/main"
+  prepush_areas="$(bash scripts/plan.sh --paths "$paths")" || { rm -f "$paths"; return 1; }
+  rm -f "$paths"
+
+  for path in ${changed[@]+"${changed[@]}"}; do
+    [ -f "$path" ] || continue
+    case "$path" in
+      *.sh|*.command) shells+=("$path") ;;
+      .github/workflows/*.yml) workflows+=("$path") ;;
+      third_party/*) ;;
+      *.cs) format_files+=("$path") ;;
+    esac
+    case "$path" in
+      tests/*.cs) for class in $(test_classes_of "$path"); do classes+=("$class"); done ;;
+      # The test classes named after a changed source file.
+      src/*.cs)
+        name="$(basename "$path" .cs)"
+        for target in $(git ls-files "tests/*/${name}Tests.cs"); do
+          for class in $(test_classes_of "$target"); do classes+=("$class"); done
+        done
+        ;;
+    esac
+    # What ci's rules job checks: how the workflows, the solutions and the projects run and build what they name.
+    case "$path" in .github/*|scripts/*|*.slnx|*.csproj) classes+=(Keypaste.Core.Tests.WorkflowRulesTests) ;; esac
+    script="$path"
+    if [ "$path" = scripts/plan-areas.txt ]; then script=scripts/plan.sh; fi
+    for selftest in "${selftests[@]}"; do
+      if [ "${selftest%% *}" = "$script" ]; then own_selftests+=("$selftest"); fi
+    done
+  done
+
+  for script in ${shells[@]+"${shells[@]}"}; do timed "bash -n $script" run bash -n "$script"; done
+  prepush_shellcheck ${shells[@]+"${shells[@]}"}
+  prepush_actionlint ${workflows[@]+"${workflows[@]}"}
+  for selftest in ${own_selftests[@]+"${own_selftests[@]}"}; do
+    read -r -a words <<<"$selftest"
+    timed "selftest $(basename "${words[0]}" .sh)" run bash "${words[@]}"
+  done
+  if [ "${#own_selftests[@]}" -eq 0 ]; then prepush_skip 'selftests: no changed script has one'; fi
+
+  for path in ${format_files[@]+"${format_files[@]}"}; do
+    target="$(format_target_of "$path")"
+    if [ -z "$target" ]; then prepush_skip "format $path: no project holds it"; continue; fi
+    case " ${format_targets[*]:-} " in *" $target "*) ;; *) format_targets+=("$target") ;; esac
+  done
+  for target in ${format_targets[@]+"${format_targets[@]}"}; do
+    included=()
+    for path in "${format_files[@]}"; do
+      if [ "$(format_target_of "$path")" = "$target" ]; then included+=("$path"); fi
+    done
+    name="$(basename "${target%.*}")"
+    timed "restore $name" run dotnet restore "$target" --locked-mode
+    timed "format $name" run dotnet format "$target" --no-restore --verify-no-changes --include "${included[@]}"
+  done
+  if [ "${#format_files[@]}" -eq 0 ]; then prepush_skip 'format: no C# file changed'; fi
+
+  for class in $(printf '%s\n' ${classes[@]+"${classes[@]}"} | sort -u); do
+    case "$class:$(uname -s)" in
+      Keypaste.App.Windows.Tests.*:MINGW*|Keypaste.App.Windows.Tests.*:MSYS*) ;;
+      Keypaste.App.Windows.Tests.*) prepush_skip "$class: it runs on Windows"; continue ;;
+    esac
+    add_target "$class"
+  done
+  # The App and the CLI derive with the libargon2 they carry only when it is built before them, and only a test runs them.
+  if [ "${#projects[@]}" -gt 0 ]; then build_argon2; fi
+  argon2=false
+  if planned_area backend; then prepare keypaste.slnx; else prepush_skip 'backend build: the change plans no backend'; fi
+  if planned_area desktop; then
+    prepare keypaste.app.slnx
+    prepare tests/Keypaste.Consistency.Tests/Keypaste.Consistency.Tests.csproj
+  else
+    prepush_skip 'desktop build: the change plans no desktop'
+  fi
+  if planned_area extension; then prepush_skip 'extension: ci builds and tests it with Node and real browsers'; fi
+  if planned_area packaging; then prepush_skip 'packaging: ci packages every target'; fi
+  if [ "${#projects[@]}" -gt 0 ]; then
+    prepare_projects
+    test_projects
+  else
+    prepush_skip 'tests: no changed file declares a test class or has one named after it'
+  fi
+  prepush_skip 'whole suites, the cultures, integration, the gates and the other operating systems: ci runs them'
+
+  if [ "$list" = true ]; then return; fi
+  if [ -n "$(git status --porcelain)" ]; then
+    echo 'prepush: passed with uncommitted changes, so it records no commit; commit, then run it again'
+  else
+    mkdir -p "${prepush_record%/*}"
+    git rev-parse HEAD > "$prepush_record"
+  fi
+}
+
+# Every Core test under each culture, the culture-free classes the per-push cultures leave out among them.
+profile_cultures_full() {
+  local culture
+  [ "$(uname -s)" = Linux ] || { echo 'cultures-full runs on Linux, whose ICU answers for every platform' >&2; return 1; }
+  add_target tests/Keypaste.Core.Tests
+  prepare_projects
+  for culture in tr-TR de-DE ar-SA; do
+    trx_options "core-$culture"
+    DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=0 KEYPASTE_TEST_CULTURE="$culture" \
+      run_tests "test Core.Tests $culture" dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release -- --filter-not-namespace Keypaste.Core.Tests.KeePassXC "${trx[@]}"
+  done
+}
+
+# The test classes whose repetition counts KEYPASTE_TEST_SCALE scales, run at the scale the environment sets.
+profile_scaled() {
+  local file class
+  for file in $(git grep -l 'TestScale\.Of(' -- 'tests/*.cs'); do
+    for class in $(test_classes_of "$file"); do add_target "$class"; done
+  done
+  [ "${#projects[@]}" -gt 0 ] || { echo 'scaled: no test class calls TestScale.Of' >&2; return 1; }
+  echo "scaled: KEYPASTE_TEST_SCALE=${KEYPASTE_TEST_SCALE:-} (unset is 1)"
+  profile_test
 }
 
 # The shipped binaries' own checks (run injection and signals, MCP over stdio, approval, policy, the log chain) run against
@@ -968,7 +1209,7 @@ if [ -z "$profile" ]; then
   run_selection
   exit 0
 fi
-case "$profile" in test|compile) use_pinned_sdk ;; esac
+case "$profile" in test|compile|prepush) use_pinned_sdk ;; esac
 if [ "$list" = false ]; then require_for "$profile"; fi
 begin_profile "$profile"
 "profile_${profile//-/_}"

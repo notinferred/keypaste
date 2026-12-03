@@ -205,6 +205,10 @@ jobs:
         shell: bash
         env:
           KEYPASTE_KEEPASSXC: required
+          # A quarter of each fixed repetition count, but on a tag, whose run is the release's evidence; the weekly
+          # scaled-tests runs four times them. KdfFirstUseTests' 100 bursts each miss a race that fails one burst in
+          # five with odds of 0.8^100, about 1 in 5 billion.
+          KEYPASTE_TEST_SCALE: ${{ github.ref_type != 'tag' && '0.25' || '' }}
         run: bash scripts/verify.sh backend
 
       - name: Run the integration gate
@@ -269,6 +273,10 @@ jobs:
         shell: bash
         env:
           KEYPASTE_KEEPASSXC: required
+          # A quarter of each fixed repetition count, but on a tag, whose run is the release's evidence; the weekly
+          # scaled-tests runs four times them. KdfFirstUseTests' 100 bursts each miss a race that fails one burst in
+          # five with odds of 0.8^100, about 1 in 5 billion.
+          KEYPASTE_TEST_SCALE: ${{ github.ref_type != 'tag' && '0.25' || '' }}
         run: bash scripts/verify.sh backend
 
       - name: Run the integration gate
@@ -771,6 +779,49 @@ jobs:
         shell: bash
         run: bash scripts/verify-browser-fill.sh --branded
 
+  # Weekly depth the per-push jobs trade for time: Core's whole suite under each culture, and the repeated tests at four
+  # times their counts. Both are advisory, so their failure opens an issue and blocks nothing.
+  cultures-full:
+    if: github.event_name == 'schedule'
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - uses: ./.github/actions/setup
+
+      - name: Run Core's tests under Turkish, German and Arabic
+        shell: bash
+        run: bash scripts/verify.sh cultures-full
+
+  scaled-tests:
+    name: scaled-tests (${{ matrix.os }})
+    if: github.event_name == 'schedule'
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - uses: ./.github/actions/setup
+
+      - name: Run the repeated tests at four times their counts
+        shell: bash
+        env:
+          KEYPASTE_TEST_SCALE: '4'
+        run: bash scripts/verify.sh scaled
+
   # The AI tools keypaste connects, at the versions install-real-tools.sh pins, connected by keypaste setup, read back
   # with each tool's own command where it has one (VS Code's, Claude Desktop's and Windows Cursor's at the file level)
   # and removed again; on Linux and macOS, Codex's sandbox refuses an agent's write to keypaste's home.
@@ -816,7 +867,7 @@ jobs:
   ok:
     name: ci ok
     if: always()
-    needs: [plan, checks, rules, format, test, macos, aot, targets, desktop, extension, desktop-macos, package, package-signed, install-acts, branded-browsers, tools]
+    needs: [plan, checks, rules, format, test, macos, aot, targets, desktop, extension, desktop-macos, package, package-signed, install-acts, branded-browsers, cultures-full, scaled-tests, tools]
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     # Reading the run's jobs and their annotations, to label each failure.
@@ -825,7 +876,7 @@ jobs:
       actions: read
       checks: read
     env:
-      KEYPASTE_ADVISORY_JOBS: ${{ needs.plan.outputs.install_acts_blocks == 'true' && 'branded-browsers' || 'branded-browsers install-acts' }}
+      KEYPASTE_ADVISORY_JOBS: ${{ needs.plan.outputs.install_acts_blocks == 'true' && 'branded-browsers cultures-full scaled-tests' || 'branded-browsers cultures-full scaled-tests install-acts' }}
     steps:
       - name: Fail unless every job succeeded or was skipped, and none was cancelled
         id: verdict
@@ -855,9 +906,11 @@ jobs:
         env:
           INSTALL_ACTS: ${{ needs.install-acts.result }}
           BRANDED_BROWSERS: ${{ needs.branded-browsers.result }}
+          CULTURES_FULL: ${{ needs.cultures-full.result }}
+          SCALED_TESTS: ${{ needs.scaled-tests.result }}
         run: |
           ran=false
-          for result in "$INSTALL_ACTS" "$BRANDED_BROWSERS"; do
+          for result in "$INSTALL_ACTS" "$BRANDED_BROWSERS" "$CULTURES_FULL" "$SCALED_TESTS"; do
             case "$result" in ''|skipped) ;; *) ran=true ;; esac
           done
           echo "ran=$ran" >> "$GITHUB_OUTPUT"
@@ -886,7 +939,7 @@ jobs:
   # On main only, so a branch's failure opens no issue: one open issue per advisory job, labelled ci-advisory, commented
   # with each failed run and closed when the job passes again. The only job that may write issues.
   advisory-report:
-    needs: [ok, install-acts, branded-browsers]
+    needs: [ok, install-acts, branded-browsers, cultures-full, scaled-tests]
     if: ${{ always() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 3
@@ -905,4 +958,4 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash scripts/ci-advisory.sh "$GITHUB_RUN_ID" install-acts branded-browsers
+        run: bash scripts/ci-advisory.sh "$GITHUB_RUN_ID" install-acts branded-browsers cultures-full scaled-tests

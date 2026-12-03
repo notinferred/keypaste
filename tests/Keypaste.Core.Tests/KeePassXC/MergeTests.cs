@@ -12,16 +12,16 @@ namespace Keypaste.Core.Tests.KeePassXC;
 /// <summary>keypaste merges a save real KeePassXC made to the file it holds, and KeePassXC then reads every change both kept.</summary>
 /// <remarks>
 /// The merge's rules are <c>VaultMergeTests</c>' and <c>VaultMergeSaveTests</c>', whose other program is KeePassLib; here it is KeePassXC
-/// itself. A merge keeps the newer of two versions by its stamp, which has whole seconds, so a test that orders two edits waits past one.
+/// itself. A merge keeps the newer of two versions by its stamp, which has whole seconds. keypaste stamps an edit at least a second after the version
+/// it replaces, so a test seeds stamps an hour away to order an edit before KeePassXC's, and waits for the next second only to order KeePassXC's
+/// after keypaste's, as KeePassXC stamps with its own clock.
 /// </remarks>
 public sealed class MergeTests
 {
     private static readonly EntryName _stripe = new("work", "stripe");
     private static readonly EntryName _github = new("work", "github");
-    private static readonly TimeSpan _pastAStamp = TimeSpan.FromMilliseconds(1100);
-
-    // keypaste stamps an edit up to a second past its clock, after every version it keeps, so two stamps are ordered past two seconds.
-    private static readonly TimeSpan _pastAnEditsStamp = TimeSpan.FromMilliseconds(2200);
+    private static readonly DateTime _anHourAgo = WholeSecond(DateTime.UtcNow.AddHours(-1));
+    private static readonly DateTime _inAnHour = WholeSecond(DateTime.UtcNow.AddHours(1));
 
     [Fact]
     public void KeePassXCs_save_to_one_item_and_the_apps_edit_of_another_are_both_kept()
@@ -78,26 +78,21 @@ public sealed class MergeTests
     [InlineData(false)]
     public void One_item_both_changed_keeps_the_version_stamped_later_current_and_the_other_in_its_history(bool keePassXcFirst)
     {
-        using var file = Seeded();
+        using var file = Seeded(keePassXcFirst ? _inAnHour : _anHourAgo);
         using var open = file.Open();
-        DateTime edited;
         if (keePassXcFirst)
         {
             EditPassword(file, "work/stripe", "kpxc-value");
-            Thread.Sleep(_pastAnEditsStamp);
-            edited = WholeSecond(DateTime.UtcNow);
             Update(open, _stripe, "app-value");
         }
         else
         {
-            edited = WholeSecond(DateTime.UtcNow);
             Update(open, _stripe, "app-value");
-            Thread.Sleep(_pastAnEditsStamp);
+            WaitPastTheSecondOf(open, _stripe);
             EditPassword(file, "work/stripe", "kpxc-value");
         }
 
-        var keePassXc = Stamp(file, "stripe");
-        var appIsNewer = keePassXc <= edited.AddSeconds(1);
+        var appIsNewer = Stamp(file, "stripe") <= WholeSecond(open.ReadTimes(_stripe)!.Modified.UtcDateTime);
 
         var merged = Merge(open);
 
@@ -109,10 +104,10 @@ public sealed class MergeTests
     [Fact]
     public void The_app_and_KeePassXC_changing_different_fields_of_one_item_keep_both_changes()
     {
-        using var file = Seeded();
+        using var file = Seeded(_anHourAgo);
         using var open = file.Open();
         Update(open, _stripe, "app-password");
-        Thread.Sleep(_pastAStamp);
+        WaitPastTheSecondOf(open, _stripe);
         Edit(file, "work/stripe", "--url", "https://kpxc.example");
 
         Merge(open);
@@ -136,16 +131,14 @@ public sealed class MergeTests
 
         using var open = file.Open();
         Update(open, new EntryName("work", "edited"), "edited-by-app");
-        Thread.Sleep(_pastAStamp);
         foreach (var title in new[] { "untouched", "edited" })
         {
             KeePassXcCli.Run("rm", file.Path_, $"work/{title}");
             KeePassXcCli.Run("rm", file.Path_, $"Recycle Bin/{title}");
         }
 
-        // KeePassXC recycles first, so the app's edit after it is the newer version.
+        // KeePassXC recycles first, so the app's edit after it is stamped no earlier, and a tie keeps the open copy's.
         KeePassXcCli.Run("rm", file.Path_, "work/recycled");
-        Thread.Sleep(_pastAStamp);
         Update(open, new EntryName("work", "recycled"), "recycled-by-app");
 
         var merged = Merge(open);
@@ -204,8 +197,12 @@ public sealed class MergeTests
             Assert.True(TokenScope.TryParseList("read:a/dev/*", out var scopes, out var error), error);
             Assert.True(new TokenStore(vault).TryCreate("ci", scopes, TimeSpan.FromDays(30), false, now, out _, out token, out error), error);
             vault.Save();
-            File.Copy(file.Path_, older);
-            Thread.Sleep(_pastAStamp);
+        }
+
+        Restamp(file, _anHourAgo);
+        File.Copy(file.Path_, older);
+        using (var vault = file.Open())
+        {
             Assert.True(new TokenStore(vault).Revoke("ci", now));
             vault.Save();
         }
@@ -232,7 +229,6 @@ public sealed class MergeTests
         Assert.True(approver.Narrow(FieldCategory.CustomField, CategoryRule.Ask, out var said), said);
         File.Copy(file.Path_, older);
         Edit(older, "work/github", "-u", "kpxc-user");
-        Thread.Sleep(_pastAnEditsStamp);
         Assert.True(approver.Narrow(FieldCategory.Password, CategoryRule.Block, out said), said);
 
         File.Move(older, file.Path_, overwrite: true);
@@ -278,14 +274,42 @@ public sealed class MergeTests
         Assert.Equal(2, approver.Asked);
     }
 
-    private static KeePassXcVault Seeded()
+    private static KeePassXcVault Seeded(DateTime? stamped = null)
     {
         var file = new KeePassXcVault();
-        using var vault = file.Create();
-        vault.AddEntry(new VaultEntry { GroupPath = "work", Title = "stripe", Username = "user", Password = "stripe-0" });
-        vault.AddEntry(new VaultEntry { GroupPath = "work", Title = "github", Username = "user", Password = "github-0" });
-        vault.Save();
+        using (var vault = file.Create())
+        {
+            vault.AddEntry(new VaultEntry { GroupPath = "work", Title = "stripe", Username = "user", Password = "stripe-0" });
+            vault.AddEntry(new VaultEntry { GroupPath = "work", Title = "github", Username = "user", Password = "github-0" });
+            vault.Save();
+        }
+
+        if (stamped is { } at)
+        {
+            Restamp(file, at);
+        }
+
         return file;
+    }
+
+    /// <summary>Stamps every item as last changed at this time, as a copy whose clock read it would have.</summary>
+    private static void Restamp(KeePassXcVault file, DateTime at) =>
+        ForeignEdit.InFile(file.Path_, KeePassXcCli.Password, database =>
+        {
+            foreach (var entry in database.RootGroup.GetEntries(true))
+            {
+                entry.LastModificationTime = at;
+            }
+        });
+
+    /// <summary>Waits for the second after the open copy's stamp of this item, the first a later edit can be stamped in.</summary>
+    private static void WaitPastTheSecondOf(Vault open, EntryName name)
+    {
+        var next = WholeSecond(open.ReadTimes(name)!.Modified.UtcDateTime).AddSeconds(1);
+        for (var left = next - DateTime.UtcNow; left > TimeSpan.Zero; left = next - DateTime.UtcNow)
+        {
+            Thread.Sleep(left + TimeSpan.FromMilliseconds(1));
+        }
     }
 
     private static void Update(Vault vault, EntryName name, string password) =>

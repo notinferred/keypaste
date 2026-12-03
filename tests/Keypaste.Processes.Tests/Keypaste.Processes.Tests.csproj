@@ -12,4 +12,14 @@
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
 
+  <!-- Core only creates the token-cost vault each workspace copies; every program the tests start is built, never referenced. -->
+  <ItemGroup>
+    <ProjectReference Include="../../src/Keypaste.Core/Keypaste.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../Keypaste.Core.Tests/CheapKeyDerivation.cs" Link="CheapKeyDerivation.cs" />
+    <Compile Include="../Keypaste.Core.Tests/ClaimedVault.cs" Link="ClaimedVault.cs" />
+  </ItemGroup>
+
 </Project>

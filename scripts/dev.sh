@@ -12,7 +12,8 @@ opened. Each job is printed as it finishes. The first failure ends the wait with
 ci-verdict.sh's label for it: infra with the command that reruns it, or regression with the command that
 reproduces it. The run carries on until the next push cancels it. A failed advisory job is printed and
 never ends the wait. It follows only a run created after this push, waits at most 30 minutes for it to
-appear and 90 for it to finish, and exits 2 with the run's address when a wait runs out.
+appear and 90 for it to finish, and exits 2 with the run's address when a wait runs out. It names
+bash scripts/verify.sh prepush when that has not passed at the commit it pushes, and never runs it.
 
 --wait    wait for every job and print each failed one, rather than stopping at the first
 USAGE
@@ -60,6 +61,10 @@ gh_failure() {
 }
 
 sha="$(git rev-parse HEAD)"
+# A suggestion only: a push whose local checks were skipped still gets ci's full verdict.
+if [ "$(cat artifacts/prepush/passed-at 2>/dev/null || true)" != "$sha" ]; then
+  echo "dev: bash scripts/verify.sh prepush has not passed at $(git rev-parse --short HEAD); it checks locally what this push touches"
+fi
 remote="$(git ls-remote origin "refs/heads/$branch" | cut -f1)"
 [ "$remote" != "$sha" ] || die "origin's $branch already holds $sha, so this push starts no run; follow its run with gh run watch, or commit and push again"
 

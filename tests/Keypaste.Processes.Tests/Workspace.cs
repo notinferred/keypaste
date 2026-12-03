@@ -1,12 +1,20 @@
 using System.Text.Json;
+using Keypaste.Core;
+using Keypaste.Core.Tests;
 using Xunit;
 
 namespace Keypaste.Processes.Tests;
 
-/// <summary>A vault the built keypaste made, the home its owner logs to and a log of the bridge's own, in a directory deleted with the test.</summary>
+/// <summary>A vault as <c>keypaste init</c> makes one, the home its owner logs to and a log of the bridge's own, in a directory deleted with the test.</summary>
+/// <remarks>
+/// The vault is a copy of one this process creates once through <c>init</c>'s own <see cref="VaultCreation"/> at the token key-derivation cost,
+/// so neither the workspace nor any keypaste call on it derives at the production cost; <c>InitTests</c> proves <c>init</c> writes that cost.
+/// </remarks>
 internal sealed class Workspace : IDisposable
 {
     internal const string Master = "ci-process-master-pw";
+
+    private static readonly Lazy<string> _template = new(CreateTemplate);
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-processes-").FullName;
 
@@ -16,7 +24,7 @@ internal sealed class Workspace : IDisposable
         Directory.CreateDirectory(Home);
         Vault = Path.Combine(_directory, "vault.kdbx");
         BridgeLog = Path.Combine(_directory, "audit.jsonl");
-        Keypaste("init", Master, Master, Vault);
+        File.Copy(_template.Value, Vault);
     }
 
     internal string Home { get; }
@@ -71,6 +79,28 @@ internal sealed class Workspace : IDisposable
         run.Send(second);
         run.CloseInput();
         Assert.True(run.WaitForExit() == 0, $"keypaste {verb} failed: {string.Join('\n', run.Error)}");
+    }
+
+    private static string CreateTemplate()
+    {
+        var directory = Directory.CreateTempSubdirectory("keypaste-processes-template-").FullName;
+        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+        {
+            try
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // A file still open on Windows keeps the template until the runner is cleaned.
+            }
+        };
+
+        var template = Path.Combine(directory, "vault.kdbx");
+        var outcome = ClaimedVault.TryCreate(template, Master, Master, out var created, out var failure);
+        created?.Dispose();
+        Assert.True(outcome == VaultCreationOutcome.Created, $"the template vault was not created: {outcome} {failure}");
+        return template;
     }
 
     public void Dispose()

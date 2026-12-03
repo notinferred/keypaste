@@ -120,19 +120,17 @@ public sealed class ScreenRenderer
     public Task Every_screen_keeps_every_control_within_reach_in_a_pseudo_locale(string locale, int percent) => HeadlessSession.On(() =>
     {
         using var pseudo = PseudoLocale.Named(locale);
-        var output = Directory.CreateTempSubdirectory("keypaste-reach-").FullName;
         _cutOff = [];
 
         try
         {
             InterfaceZoom.Set(percent);
-            DrawEveryScreen(output);
+            DrawEveryScreen($"reach in {locale} at {percent}%");
             Assert.True(_cutOff.Count == 0, string.Join('\n', _cutOff.Distinct()));
         }
         finally
         {
             _cutOff = null;
-            Directory.Delete(output, recursive: true);
         }
     });
 
@@ -183,20 +181,19 @@ public sealed class ScreenRenderer
     [InlineData(200)]
     public Task Every_screen_keeps_every_control_within_reach(int percent) => HeadlessSession.On(async () =>
     {
-        var output = Directory.CreateTempSubdirectory("keypaste-reach-").FullName;
+        var walk = $"reach at {percent}%";
         _cutOff = [];
 
         try
         {
             InterfaceZoom.Set(percent);
-            DrawEveryScreen(output);
-            await DrawAgents(output);
+            DrawEveryScreen(walk);
+            await DrawAgents(walk);
             Assert.True(_cutOff.Count == 0, string.Join('\n', _cutOff.Distinct()));
         }
         finally
         {
             _cutOff = null;
-            Directory.Delete(output, recursive: true);
         }
     });
 
@@ -2864,26 +2861,37 @@ public sealed class ScreenRenderer
         WindowInput.Drain();
     }
 
+    /// <summary>Draws the window and checks the frame; writes it to a file unless a walk for reach is under way, which keeps no frame.</summary>
     /// <param name="window">The window to draw.</param>
-    /// <param name="output">The folder.</param>
+    /// <param name="output">The folder, which a walk for reach only names in its messages.</param>
     /// <param name="name">The file's name.</param>
     /// <param name="sheet">Whether the frame is a sheet of components side by side rather than one view, which the accent rule does not apply to.</param>
     private static void Save(TopLevel window, string output, string name, bool sheet = false)
     {
+        var walkingForReach = _cutOff is not null;
+
+        // A file keeps the text as the window draws it, so only a walk switches to the grayscale text the accent check reads before it draws.
+        if (walkingForReach && !sheet)
+        {
+            AccentElements.DrawTextInGrayscale(window);
+        }
+
         WindowInput.Drain();
 
         // Enough render ticks for every 120-200ms transition to finish, so no frame is mid-fade.
         AvaloniaHeadlessPlatform.ForceRenderTimerTick(30);
         WindowInput.Drain();
-        using (var frame = window.CaptureRenderedFrame())
+        using var frame = window.CaptureRenderedFrame();
+        Assert.NotNull(frame);
+
+        if (!walkingForReach)
         {
-            Assert.NotNull(frame);
             frame.Save(Path.Combine(output, name + ".png"), PngBitmapEncoderOptions.Default);
         }
 
         if (!sheet)
         {
-            AccentElements.AssertAtMostOne(window, $"{Path.GetFileName(output)}/{name}");
+            AccentElements.AssertAtMostOne(window, frame, $"{Path.GetFileName(output)}/{name}");
             _cutOff?.AddRange(ReachableControls.Problems(window).Concat(LabelledFields.Problems(window)).Select(problem => $"{name}: {problem}"));
         }
     }
