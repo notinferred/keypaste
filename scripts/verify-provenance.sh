@@ -23,7 +23,7 @@
 # A release publishes one manifest and one bundle per component into one prefix, so this is run once
 # per component and each call checks only the assets its own manifest names. The workflow it
 # holds an attestation to is provenance.workflow: release.yml attests what it PUBLISHES, including
-# the desktop packages app.yml built, whose own build attestation verify-desktop-candidate.sh checks
+# the desktop packages ci.yml built, whose own build attestation verify-desktop-candidate.sh checks
 # before they are staged.
 #
 # Environment:
@@ -256,7 +256,7 @@ FAKE
   # ---- the desktop component: its own manifest and bundle, in the same prefix.
   #
   # The release attests what it PUBLISHES, so the app's published bundle must name release.yml. A
-  # bundle naming app.yml is the build attestation, which verify-desktop-candidate.sh checks before
+  # bundle naming ci.yml is the build attestation, which verify-desktop-candidate.sh checks before
   # the packages are staged - correct in its place and refused here.
   local appdef="$work/publishable-app.json"
   jq '.components.app.signing.policy = "authenticode"
@@ -295,8 +295,8 @@ FAKE
   expect refuse app-asset-left-out-of-the-bundle "is not attested" \
     -- env KEYPASTE_RELEASE_DEFINITION="$appdef" bash "$subject" --component app --dir "$v" "$work/appdist"
 
-  stage_app notinferred/keypaste/.github/workflows/app.yml
-  expect refuse app-attested-by-the-app-workflow "is not attested" \
+  stage_app notinferred/keypaste/.github/workflows/ci.yml
+  expect refuse app-attested-by-the-build-workflow "is not attested" \
     -- env KEYPASTE_RELEASE_DEFINITION="$appdef" bash "$subject" --component app --dir "$v" "$work/appdist"
 
   stage_app notinferred/keypaste/.github/workflows/release.yml refs/tags/v9.9.8
@@ -318,7 +318,7 @@ FAKE
   echo "ok: $cases cases. A path with a backslash verifies. A changed byte, a rewritten manifest, another repository,"
   echo "    workflow or tag, an unattested or unpublished asset, a short manifest and a verifier that proves nothing"
   echo "    all refuse; the weakened copy does not. The desktop component verifies against its own manifest and"
-  echo "    bundle in the same prefix, and refuses a package left out of it, one attested by the app workflow,"
+  echo "    bundle in the same prefix, and refuses a package left out of it, one attested by the build workflow,"
   echo "    at another tag, absent, or standing in for the other component's manifest."
 }
 

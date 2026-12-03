@@ -31,7 +31,7 @@
 
   <!--
     The only project that references both front ends. See README.md in this directory for why it is
-    in neither solution, and app.yml for the step that runs it.
+    in neither solution, and verify.sh's desktop profile, which ci.yml's desktop jobs run, for what builds it.
   -->
   <ItemGroup>
     <ProjectReference Include="../../src/Keypaste.App/Keypaste.App.csproj" />

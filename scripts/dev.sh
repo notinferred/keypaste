@@ -6,7 +6,7 @@ usage() {
   cat <<'USAGE'
 Usage: bash scripts/dev.sh [--full [--tools]] [--wait]
        bash scripts/dev.sh --profile P [--os O] [--wait]
-       bash scripts/dev.sh --acts APP_RUN_ID [--os O] [--wait]
+       bash scripts/dev.sh --acts CI_RUN_ID [--os O] [--wait]
        bash scripts/dev.sh --browsers [--os O] [--wait]
 
 Pushes the current branch and follows GitHub's verdict on it. Needs only git and gh; nothing builds
@@ -16,13 +16,13 @@ With no option it follows the ci.yml run the push starts: the fast tier, on Linu
 opened. Each job is printed as it finishes.
 The first failure ends the wait with that job's log; the runs carry on until the next push cancels them.
 
---full    dispatch ci.yml and app.yml on the branch instead: every job on all three runners, for a change
-          that behaves differently on Windows or macOS
+--full    dispatch ci.yml on the branch instead: every job on all three runners, the desktop and packages
+          among them, for a change that behaves differently on Windows or macOS
 --tools   with --full, also run ci.yml's tools jobs, which install the real AI tools on every runner and
           connect keypaste to them
 --profile one verify.sh profile, backend, integration, desktop or desktop-gates, run through dev.yml, to retry a
           failure only one runner showed
---acts    install a successful app.yml run's packages, built at any commit, through install-desktop.yml, and do
+--acts    install a successful ci.yml run's packages, built at any commit, through install-desktop.yml, and do
           the install exercise and R.1a's acts with this branch's scripts; never evidence
 --browsers fill logins in the runner's own Chrome, Edge and Firefox, and a pinned Brave, through dev.yml
           (verify-browser-fill.sh --branded), for a record's evidence
@@ -60,7 +60,7 @@ done
   || bad_usage '--browsers is a run of its own; it cannot accompany --profile, --acts, --full or --tools'
 [ -z "$acts" ] || { [ -z "$profile" ] && [ "$tools" = false ]; } \
   || bad_usage '--acts is a run of its own; it cannot accompany --profile or --tools'
-case "$acts" in *[!0-9]*) bad_usage "--acts takes an app.yml run ID, not $acts" ;; esac
+case "$acts" in *[!0-9]*) bad_usage "--acts takes a ci.yml run ID, not $acts" ;; esac
 [ -z "$profile" ] || [ "$tools" = false ] || bad_usage '--profile is a run of its own; it cannot accompany --tools'
 [ "$tools" = false ] || [ "$full" = true ] || bad_usage '--tools needs --full'
 [ "$full" = false ] || { [ -z "$profile" ] && [ -z "$acts" ]; } || bad_usage '--full is a run of its own; it cannot accompany --profile or --acts'
@@ -88,9 +88,9 @@ sha="$(git rev-parse HEAD)"
 runs=()
 if [ -n "$mode" ]; then
   nonce="$(date +%s)-$$"
-  # Only acts mode names app_run, so a branch whose dev.yml predates it still takes the other modes.
+  # Only acts mode names ci_run, so a branch whose dev.yml predates it still takes the other modes.
   acts_input=()
-  [ -z "$acts" ] || acts_input=(-f app_run="$acts")
+  [ -z "$acts" ] || acts_input=(-f ci_run="$acts")
   gh workflow run dev.yml --ref "$branch" -f mode="$mode" -f profile="$profile" -f os="$runner" -f nonce="$nonce" \
     ${acts_input[@]+"${acts_input[@]}"}
   found='' tries=0
@@ -117,26 +117,20 @@ elif [ "$full" = false ]; then
   runs=("$found")
 else
   # By workflow file, since a run whose file does not parse is named after its path.
-  for workflow in ci.yml app.yml; do
-    before="$(gh run list --workflow "$workflow" --branch "$branch" --event workflow_dispatch --limit 1 --json databaseId --jq '.[].databaseId' || true)"
-    if [ "$workflow" = ci.yml ] && [ "$tools" = true ]; then
-      gh workflow run "$workflow" --ref "$branch" -f tools=true > /dev/null
-    else
-      gh workflow run "$workflow" --ref "$branch" > /dev/null
-    fi
-    found='' tries=0
-    while [ -z "$found" ] && [ "$tries" -lt 40 ]; do
-      sleep 3
-      tries=$((tries + 1))
-      found="$(gh run list --workflow "$workflow" --branch "$branch" --commit "$sha" --event workflow_dispatch --limit 1 \
-        --json databaseId --jq ".[] | select(.databaseId != ${before:-0}) | .databaseId" || true)"
-    done
-    [ -n "$found" ] || die "no $workflow run started for $sha within 2 minutes"
-    runs+=("$found")
+  before="$(gh run list --workflow ci.yml --branch "$branch" --event workflow_dispatch --limit 1 --json databaseId --jq '.[].databaseId' || true)"
+  gh workflow run ci.yml --ref "$branch" -f tools="$tools" > /dev/null
+  found='' tries=0
+  while [ -z "$found" ] && [ "$tries" -lt 40 ]; do
+    sleep 3
+    tries=$((tries + 1))
+    found="$(gh run list --workflow ci.yml --branch "$branch" --commit "$sha" --event workflow_dispatch --limit 1 \
+      --json databaseId --jq ".[] | select(.databaseId != ${before:-0}) | .databaseId" || true)"
   done
+  [ -n "$found" ] || die "no ci.yml run started for $sha within 2 minutes"
+  runs=("$found")
 fi
 for id in "${runs[@]}"; do gh run view "$id" --json url --jq .url; done
-[ -z "$acts" ] || echo "acts mode installs app run $acts's packages, whatever commit built them; each job's summary and its acts-dev-<rid> artifact hold the verdicts, which are never evidence"
+[ -z "$acts" ] || echo "acts mode installs ci run $acts's packages, whatever commit built them; each job's summary and its acts-dev-<rid> artifact hold the verdicts, which are never evidence"
 
 # The end of a finished job's log, read while the run goes on, which gh run view refuses. Its colours and
 # other control characters are dropped, and with them the timestamps and the runner's cleanup.

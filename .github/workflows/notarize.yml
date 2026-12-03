@@ -1,8 +1,8 @@
 name: notarize
 # release.yml finds the finish that notarized its packages by this name, since a run's inputs can't be listed.
-run-name: notarize ${{ inputs.mode }} app run ${{ inputs.app_run }} release run ${{ inputs.release_run }}
+run-name: notarize ${{ inputs.mode }} ci run ${{ inputs.ci_run }} release run ${{ inputs.release_run }}
 
-# Notarizes the macOS code an app run signed, and a release run's CLI if named, in two dispatches so no job waits on
+# Notarizes the macOS code a ci run signed, and a release run's CLI if named, in two dispatches so no job waits on
 # Apple: submit records Apple's submission IDs, and finish, dispatched again until Apple has answered every one,
 # staples the tickets, checks the result as Gatekeeper meets it and uploads the notarized packages.
 
@@ -14,8 +14,8 @@ on:
         type: choice
         options: [submit, finish]
         required: true
-      app_run:
-        description: The app.yml run whose signed macOS bundle, DMG and payload are notarized
+      ci_run:
+        description: The ci.yml run whose signed macOS bundle, DMG and payload are notarized
         type: string
         required: true
       release_run:
@@ -31,7 +31,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: notarize-${{ inputs.app_run }}
+  group: notarize-${{ inputs.ci_run }}
   cancel-in-progress: false
 
 jobs:
@@ -63,14 +63,14 @@ jobs:
         with:
           name: app-${{ steps.target.outputs.rid }}
           path: ${{ env.IN }}/app
-          run-id: ${{ inputs.app_run }}
+          run-id: ${{ inputs.ci_run }}
           github-token: ${{ github.token }}
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: macos-bundle-${{ steps.target.outputs.rid }}
           path: ${{ env.IN }}/bundle
-          run-id: ${{ inputs.app_run }}
+          run-id: ${{ inputs.ci_run }}
           github-token: ${{ github.token }}
 
       - if: inputs.release_run != ''

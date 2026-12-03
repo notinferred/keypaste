@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Wraps a staged osx-arm64 desktop payload in the keypaste.app bundle and zips it as keypaste.app.zip,
 # the build intermediate build-macos-dmg.sh wraps in the DMG release-targets.json declares. The zip is no release
-# package: app.yml uploads it only for notarize.yml to notarize, and nothing attests it.
+# package: ci.yml uploads it only for notarize.yml to notarize, and nothing attests it.
 #
 # The payload goes to Contents/MacOS, which must hold Mach-O code alone: the single-file app, the keypaste it gives
 # clients and the libraries they load. The icon, licences and Terminal's launcher go to Contents/Resources.

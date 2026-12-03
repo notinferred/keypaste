@@ -2,19 +2,19 @@
 # Decides which areas a change can affect, so CI runs only the jobs whose verdict it can change.
 #
 # Usage:
-#   plan.sh [--base <rev>] [--before <commit>] [--paths <file>] [--push-paths-filtered]
+#   plan.sh [--base <rev>] [--before <commit>] [--paths <file>]
 #   plan.sh --selftest
 #
 # Prints one key=true|false line per area to stdout and appends them to $GITHUB_OUTPUT when it is set; the reasons go to
 # stderr. scripts/plan-areas.txt maps paths to areas, and a path it does not map plans everything. docs_only is true when
-# the change touches no area but documents.
+# the change touches no area but documents. setup is true only when a changed path names it: no job runs for it, full
+# never implies it, and a run that plans everything without comparing never sets it.
 #
 # What a run compares with follows GITHUB_EVENT_NAME and GITHUB_REF, and a run outside Actions counts as a branch push:
 #   - a branch push: the merge-base with origin/main, so a push whose run a later push cancelled is still covered;
 #   - main's push: --before, the commit main held before it. main's runs are never cancelled, so each one covers its own
 #     push. A change of documents alone plans nothing there, and any other change plans everything, so main still runs
-#     every job after a merge. --push-paths-filtered says the workflow's own push paths already chose to run this push,
-#     so main's push plans everything: app.yml's run on main must package, since install-desktop-main.yml installs it;
+#     every job after a merge;
 #   - a tag, a pull request, the schedule and a dispatch: everything, since a release counts only a run that skipped none.
 # --base names the commit to compare with instead; --paths reads the changed paths from a file instead of git.
 set -euo pipefail
@@ -23,8 +23,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SELF="$HERE/$(basename "${BASH_SOURCE[0]}")"
 TABLE="$HERE/plan-areas.txt"
 readonly HERE SELF TABLE
-readonly OUTPUTS='docs_only backend desktop extension packaging workflows scripts tools full'
-readonly TABLE_AREAS='docs backend desktop extension packaging workflows scripts tools full'
+readonly OUTPUTS='docs_only backend desktop extension packaging workflows scripts tools full setup'
+readonly TABLE_AREAS='docs backend desktop extension packaging workflows scripts tools full setup'
 
 die() { echo "plan: $*" >&2; exit 1; }
 bad_usage() { echo "plan: $1" >&2; sed -n '4,5p' "$SELF" | sed 's/^# //' >&2; exit 2; }
@@ -79,6 +79,8 @@ emit() {
   for key in $OUTPUTS; do
     if [ "$key" = docs_only ]; then
       if only_docs; then value=true; else value=false; fi
+    elif [ "$key" = setup ]; then
+      if has_area setup; then value=true; else value=false; fi
     elif has_area full || has_area "$key"; then
       value=true
     else
@@ -100,7 +102,7 @@ plan_everything() {
 is_commit() { [ -n "${1//0/}" ] && git cat-file -e "$1^{commit}" 2>/dev/null; }
 
 run_plan() {
-  local base='' before='' paths_file='' filtered=false mode compare='' why path
+  local base='' before='' paths_file='' mode compare='' why path
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --base|--before|--paths)
@@ -108,7 +110,6 @@ run_plan() {
         case "$1" in --base) base="$2" ;; --before) before="$2" ;; --paths) paths_file="$2" ;; esac
         shift
         ;;
-      --push-paths-filtered) filtered=true ;;
       *) bad_usage "unknown argument: $1" ;;
     esac
     shift
@@ -120,10 +121,7 @@ run_plan() {
   else
     case "${GITHUB_EVENT_NAME:-push}:${GITHUB_REF:-}" in
       push:refs/tags/*) plan_everything "a tag's run counts toward a release" ;;
-      push:refs/heads/main)
-        if [ "$filtered" = true ]; then plan_everything "this workflow's push paths chose this push to main"; fi
-        mode=main why="the commit main held before this push"
-        ;;
+      push:refs/heads/main) mode=main why="the commit main held before this push" ;;
       push:*) mode=branch why="the merge-base with origin/main" ;;
       *) plan_everything "a ${GITHUB_EVENT_NAME} run counts toward a release" ;;
     esac
@@ -177,13 +175,13 @@ selftest() {
   trap "rm -rf '$work'" EXIT
   unset GITHUB_OUTPUT
 
-  # The output when exactly the areas named are true; full makes every area but docs_only true.
+  # The output when exactly the areas named are true; full makes every area but docs_only and setup true.
   expected() {
     local key value
     for key in $OUTPUTS; do
       value=false
       case " $1 " in
-        *" full "*) if [ "$key" != docs_only ]; then value=true; fi ;;
+        *" full "*) if [ "$key" != docs_only ] && [ "$key" != setup ]; then value=true; fi; case " $1 " in *" $key "*) value=true ;; esac ;;
         *" $key "*) value=true ;;
       esac
       echo "$key=$value"
@@ -214,7 +212,6 @@ selftest() {
     GITHUB_EVENT_NAME="$event" GITHUB_REF="$ref" bash "$SELF" --paths "$work/paths"
   }
   branch() { plan_paths push refs/heads/task/example "$@"; }
-  echo tests/Keypaste.Consistency.Tests/README.md > "$work/readme-paths"
 
   check 'documents alone plan nothing' docs_only \
     branch README.md docs/FEATURES.md docs/RELEASE.md docs/install.md PRIVACY.md docs/help/start.md docs/screenshots/agents.png
@@ -243,7 +240,10 @@ selftest() {
   check 'a desktop project file plans the desktop, not documents' desktop \
     branch tests/Keypaste.App.Tests/Keypaste.App.Tests.csproj keypaste.app.slnx
   check 'a shared build input plans the extension too' 'backend desktop extension' branch Directory.Packages.props
-  check 'a workflow change plans everything' full branch .github/workflows/ci.yml
+  check 'a workflow change plans everything, and setup' 'full setup' branch .github/workflows/ci.yml
+  check 'an install script plans setup beside its areas' 'backend scripts setup' branch scripts/install-keepassxc.sh
+  check "a tag's run compares with nothing, so never plans setup" full plan_paths push refs/tags/v1.0.0 .github/actions/setup/action.yml
+  check "main's push plans setup when it touches what a setup step reads" 'full setup' plan_paths push refs/heads/main scripts/fetch-pinned-asset.sh
   check 'a change to the plan plans everything' full branch scripts/plan-areas.txt
   check "an extension pin plans the extension alone" extension branch extension
   check 'a package definition plans packaging' packaging branch packaging/linux/AppRun
@@ -256,11 +256,6 @@ selftest() {
   check 'a dispatch plans everything' full plan_paths workflow_dispatch refs/heads/task/example README.md
   check "documents alone plan nothing on main" docs_only plan_paths push refs/heads/main README.md
   check 'an App change plans everything on main' full plan_paths push refs/heads/main src/Keypaste.App/App.axaml.cs
-  # app.yml's push paths take the consistency project's README; its run must still package for install-desktop-main.
-  check "a main push the workflow's paths chose plans everything, documents alone included" full \
-    env GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/main bash "$SELF" --push-paths-filtered --paths "$work/readme-paths"
-  check 'a branch push ignores the push paths filter' docs_only \
-    env GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/task/example bash "$SELF" --push-paths-filtered --paths "$work/readme-paths"
 
   : > "$work/output"
   echo tests/Keypaste.App.Tests/Views/UnlockFormTests.cs > "$work/app-paths"

@@ -9,10 +9,11 @@
 #
 # What it holds:
 #   - a commit with every required gate green is accepted, and it is the ONLY shape that is;
-#   - a missing app run, a red app run and a commit with neither run each refuse;
-#   - a green run triggered by a pull request or a push to main does not count;
+#   - a commit with no green ci run, or whose only one a pull request or a push to main triggered, refuses;
 #   - a ci run counts only when its real-tools jobs ran and all passed, whether a dispatch or the schedule
-#     ran them; one whose tools jobs were skipped does not;
+#     ran them, a desktop job and a package job passed, and it skipped no other job but the two a full run
+#     skips by design; one whose tools jobs were skipped, that ran only them, that skipped its desktop jobs, that
+#     packaged nothing, or whose list holds no package job or no desktop job at all does not;
 #   - the required set is read from release-targets.json, so a component with its own gate is
 #     required without an edit here, and the release workflow never requires itself;
 #   - --wait waits for the tag's own run: one still going that then succeeds is accepted, and one still going
@@ -22,17 +23,17 @@
 #
 # A RED RUN AND AN ABSENT ONE ARE ONE ANSWER. The query asks only for successful runs, so a failed
 # run is not in the reply at all. Both cases are still driven, because they arrive by different
-# routes - one is a gate that ran and failed, the other a paths filter that skipped it - and a
+# routes - one is a gate that ran and failed, the other a gate that never ran - and a
 # future edit that tried to tell them apart would have to break one of these two.
 #
 # Usage:
 #   verify-green-gates.sh
 #
-# NEGATIVE CONTROL: the last phase runs a copy of the script with `app` removed from the required
-# set - the guard's older shape - and requires it to ACCEPT the commit whose app run is
-# missing. If the weakened one refuses too, this gate proves nothing about the fix. A second
-# copy without the tools requirement - the shape before ci's tools jobs were required - must accept the ci run whose tools
-# jobs were skipped.
+# NEGATIVE CONTROL: the last phase runs a copy of the script that no longer reads the required set
+# from the definition - the guard's older shape - and requires it to ACCEPT the commit whose own
+# component workflow's run is missing. If the weakened one refuses too, this gate proves nothing about
+# the fix. A second copy without the tools requirement - the shape before ci's tools jobs were required -
+# must accept the ci run whose tools jobs were skipped.
 set -euo pipefail
 
 # The expected number is counted here rather than written down: a floor somebody raises by hand
@@ -123,6 +124,7 @@ run_case() {
     export KEYPASTE_FIXTURE_CALLS="$WORK/calls-$cases_run"
     export KEYPASTE_GATES_WAIT_POLLS=3
     export KEYPASTE_GATES_WAIT_SECONDS=0
+    if [ -n "${KEYPASTE_RELEASE_DEFINITION:-}" ]; then export KEYPASTE_RELEASE_DEFINITION; else unset KEYPASTE_RELEASE_DEFINITION; fi
     bash "$subject" "${args[@]}"
   ) >"$OUT" 2>&1 || rc=$?
   [ "$rc" -eq 0 ] && accepted=$((accepted + 1))
@@ -133,68 +135,96 @@ run_case() {
   printf '  %-14s %-16s exit %s\n' "$( [ "$rc" -eq 0 ] && echo accepted || echo refused )" "$name" "$rc"
 }
 
-# ci is dispatched at the commit and app runs on the tag: the two full runs a release starts from.
+# ci is dispatched at the commit with its tools jobs, and runs again on the tag, packaging what the release takes.
 readonly CI_FULL='{"name":"ci","conclusion":"success","id":11,"head_branch":"main","event":"workflow_dispatch"}'
-readonly BOTH_GREEN="[$CI_FULL"',{"name":"app","conclusion":"success","id":22,"head_branch":"v9.9.9","event":"push"}]'
-readonly APP_ABSENT="[$CI_FULL]"
-readonly APP_RED="[$CI_FULL"',{"name":"app","conclusion":"failure","id":22,"head_branch":"v9.9.9","event":"push"}]'
-readonly BOTH_ABSENT='[]'
-readonly CI_ONLY_ON_A_PR='[{"name":"ci","conclusion":"success","id":11,"head_branch":"k6a","event":"pull_request"},{"name":"app","conclusion":"success","id":22,"head_branch":"v9.9.9","event":"push"}]'
-readonly CI_ONLY_ON_A_MAIN_PUSH='[{"name":"ci","conclusion":"success","id":11,"head_branch":"main","event":"push"},{"name":"app","conclusion":"success","id":22,"head_branch":"v9.9.9","event":"push"}]'
-# Two green app runs at one commit, and one green app run that belongs to the branch rather than the tag.
-readonly APP_TWICE="[$CI_FULL"',{"name":"app","conclusion":"success","id":22,"head_branch":"v9.9.9","event":"push"},{"name":"app","conclusion":"success","id":23,"head_branch":"v9.9.9","event":"push"}]'
-readonly APP_ON_MAIN="[$CI_FULL"',{"name":"app","conclusion":"success","id":22,"head_branch":"main","event":"push"}]'
-readonly APP_ON_A_PR_NAMED_LIKE_THE_TAG="[$CI_FULL"',{"name":"app","conclusion":"success","id":22,"head_branch":"v9.9.9","event":"pull_request"}]'
-# The tag's app run still going, as release.yml finds it when both start with the tag push.
-readonly APP_GOING="[$CI_FULL"',{"name":"app","status":"in_progress","conclusion":null,"id":22,"head_branch":"v9.9.9","event":"push"}]'
-# The weekly run, and the jobs of each ci run: its tools jobs green on every runner, or skipped as a plain
-# dispatch skips them, listed once with the matrix unexpanded.
-readonly SCHEDULED_GREEN='[{"name":"ci","conclusion":"success","id":12,"head_branch":"main","event":"schedule"},{"name":"app","conclusion":"success","id":22,"head_branch":"v9.9.9","event":"push"}]'
-readonly TOOLS_RAN='[{"name":"test (ubuntu-24.04)","conclusion":"success"},{"name":"tools (ubuntu-24.04)","conclusion":"success"},{"name":"tools (windows-2025)","conclusion":"success"},{"name":"tools (macos-15)","conclusion":"success"}]'
+readonly CI_TAG='{"name":"ci","conclusion":"success","id":22,"head_branch":"v9.9.9","event":"push"}'
+readonly GREEN="[$CI_FULL,$CI_TAG]"
+readonly CI_ABSENT='[]'
+readonly CI_RED='[{"name":"ci","conclusion":"failure","id":11,"head_branch":"main","event":"workflow_dispatch"},'"$CI_TAG]"
+readonly CI_ONLY_ON_A_PR="[{\"name\":\"ci\",\"conclusion\":\"success\",\"id\":11,\"head_branch\":\"k6a\",\"event\":\"pull_request\"},$CI_TAG]"
+readonly CI_ONLY_ON_A_MAIN_PUSH="[{\"name\":\"ci\",\"conclusion\":\"success\",\"id\":11,\"head_branch\":\"main\",\"event\":\"push\"},$CI_TAG]"
+# Two green ci runs on the tag, a green one only on main, and one from a pull request whose branch carries the tag's name.
+readonly TAG_TWICE="[$CI_FULL,$CI_TAG"',{"name":"ci","conclusion":"success","id":23,"head_branch":"v9.9.9","event":"push"}]'
+readonly TAG_ON_MAIN="[$CI_FULL]"
+readonly TAG_ON_A_PR_NAMED_LIKE_THE_TAG="[$CI_FULL"',{"name":"ci","conclusion":"success","id":22,"head_branch":"v9.9.9","event":"pull_request"}]'
+# The tag's ci run still going, as release.yml finds it when both start with the tag push, and one that failed.
+readonly TAG_GOING="[$CI_FULL"',{"name":"ci","status":"in_progress","conclusion":null,"id":22,"head_branch":"v9.9.9","event":"push"}]'
+readonly TAG_RED="[$CI_FULL"',{"name":"ci","conclusion":"failure","id":22,"head_branch":"v9.9.9","event":"push"}]'
+readonly SCHEDULED_GREEN="[{\"name\":\"ci\",\"conclusion\":\"success\",\"id\":12,\"head_branch\":\"main\",\"event\":\"schedule\"},$CI_TAG]"
+# A component with its own workflow beside ci: the extra fixture definition below declares it.
+readonly EXTRA_GREEN="[$CI_FULL,$CI_TAG"',{"name":"extra","conclusion":"success","id":33,"head_branch":"main","event":"workflow_dispatch"}]'
+readonly EXTRA_RED="[$CI_FULL,$CI_TAG"',{"name":"extra","conclusion":"failure","id":33,"head_branch":"main","event":"workflow_dispatch"}]'
+# The jobs of each ci run. A full one: its tools jobs green on every runner, the desktop jobs and one package job green,
+# and the two jobs a full run skips by design listed once, unexpanded, as skipped. Then the shapes that must not count.
+readonly FULL_JOBS='{"name":"test (ubuntu-24.04)","conclusion":"success"},{"name":"desktop tests and gates (ubuntu-24.04)","conclusion":"success"},{"name":"workflow rules","conclusion":"skipped"},{"name":"package (${{ matrix.rid }})","conclusion":"skipped"},{"name":"package-signed (linux-x64)","conclusion":"success"},{"name":"package-signed (win-x64)","conclusion":"success"}'
+readonly TOOLS_GREEN_ON_EVERY_RUNNER='{"name":"tools (ubuntu-24.04)","conclusion":"success"},{"name":"tools (windows-2025)","conclusion":"success"},{"name":"tools (macos-15)","conclusion":"success"}'
+readonly TOOLS_RAN="[$FULL_JOBS,$TOOLS_GREEN_ON_EVERY_RUNNER]"
 readonly TOOLS_GREEN="{\"11\":$TOOLS_RAN,\"12\":$TOOLS_RAN}"
-readonly TOOLS_SKIPPED='{"11":[{"name":"test (ubuntu-24.04)","conclusion":"success"},{"name":"tools (${{ matrix.os }})","conclusion":"skipped"}]}'
-readonly TOOLS_ONLY='{"11":[{"name":"test (ubuntu-24.04)","conclusion":"skipped"},{"name":"tools (ubuntu-24.04)","conclusion":"success"},{"name":"tools (windows-2025)","conclusion":"success"},{"name":"tools (macos-15)","conclusion":"success"}]}'
+readonly TOOLS_SKIPPED="{\"11\":[$FULL_JOBS"',{"name":"tools (${{ matrix.os }})","conclusion":"skipped"}]}'
+readonly TOOLS_ONLY='{"11":[{"name":"test (${{ matrix.os }})","conclusion":"skipped"},{"name":"desktop tests and gates (${{ matrix.os }})","conclusion":"skipped"},{"name":"package (${{ matrix.rid }})","conclusion":"skipped"},{"name":"package-signed (${{ matrix.rid }})","conclusion":"skipped"},'"$TOOLS_GREEN_ON_EVERY_RUNNER]}"
+readonly DESKTOP_SKIPPED='{"11":[{"name":"test (ubuntu-24.04)","conclusion":"success"},{"name":"desktop tests and gates (${{ matrix.os }})","conclusion":"skipped"},{"name":"package-signed (linux-x64)","conclusion":"success"},'"$TOOLS_GREEN_ON_EVERY_RUNNER]}"
+readonly NOTHING_PACKAGED='{"11":[{"name":"test (ubuntu-24.04)","conclusion":"success"},{"name":"desktop tests and gates (ubuntu-24.04)","conclusion":"success"},{"name":"package (${{ matrix.rid }})","conclusion":"skipped"},{"name":"package-signed (${{ matrix.rid }})","conclusion":"skipped"},'"$TOOLS_GREEN_ON_EVERY_RUNNER]}"
+readonly NO_PACKAGE_JOB='{"11":[{"name":"test (ubuntu-24.04)","conclusion":"success"},{"name":"desktop tests and gates (ubuntu-24.04)","conclusion":"success"},{"name":"workflow rules","conclusion":"skipped"},'"$TOOLS_GREEN_ON_EVERY_RUNNER]}"
+readonly NO_DESKTOP_JOB='{"11":[{"name":"test (ubuntu-24.04)","conclusion":"success"},{"name":"package-signed (linux-x64)","conclusion":"success"},{"name":"workflow rules","conclusion":"skipped"},'"$TOOLS_GREEN_ON_EVERY_RUNNER]}"
 JOBS="$TOOLS_GREEN"
 PENDING=0
 
+# The real definition with one more component, whose own workflow is extra.yml.
+EXTRA_DEFINITION="$WORK/extra-definition.json"
+jq '.components.extra = (.components.app | .workflow = ".github/workflows/extra.yml")' release-targets.json > "$EXTRA_DEFINITION"
+
 echo "== the shapes a tag can arrive in"
-run_case "both-green"  ok "$BOTH_GREEN"  "$SUBJECT" 0 "every required gate is green"
-run_case "app-absent"  ok "$APP_ABSENT"  "$SUBJECT" 1 "no full successful app run"
-run_case "app-red"     ok "$APP_RED"     "$SUBJECT" 1 "no full successful app run"
-run_case "both-absent" ok "$BOTH_ABSENT" "$SUBJECT" 1 "no full successful ci run"
+run_case "ci-green"    ok "$GREEN"     "$SUBJECT" 0 "every required gate is green"
+run_case "ci-absent"   ok "$CI_ABSENT" "$SUBJECT" 1 "no full successful ci run"
+run_case "ci-red"      ok "$CI_RED"    "$SUBJECT" 1 "no full successful ci run"
 run_case "ci-green-only-on-a-pr" ok "$CI_ONLY_ON_A_PR" "$SUBJECT" 1 "no full successful ci run"
 run_case "ci-green-only-on-a-main-push" ok "$CI_ONLY_ON_A_MAIN_PUSH" "$SUBJECT" 1 "no full successful ci run"
 
-echo "== a reply that cannot be counted refuses rather than counting as zero"
-run_case "api-fails"   api-fails   "$BOTH_GREEN" "$SUBJECT" 1 "could not ask"
-run_case "api-empty"   api-empty   "$BOTH_GREEN" "$SUBJECT" 1 "refusing without a verified answer"
-run_case "api-garbage" api-garbage "$BOTH_GREEN" "$SUBJECT" 1 "refusing without a verified answer"
+echo "== a component with its own workflow is required from the definition"
+KEYPASTE_RELEASE_DEFINITION="$EXTRA_DEFINITION"
+run_case "extra-green"  ok "$EXTRA_GREEN" "$SUBJECT" 0 "every required gate is green"
+run_case "extra-absent" ok "$GREEN"       "$SUBJECT" 1 "no full successful extra run"
+run_case "extra-red"    ok "$EXTRA_RED"   "$SUBJECT" 1 "no full successful extra run"
+KEYPASTE_RELEASE_DEFINITION=''
 
-echo "== ci counts only with its real-tools jobs green"
+echo "== a reply that cannot be counted refuses rather than counting as zero"
+run_case "api-fails"   api-fails   "$GREEN" "$SUBJECT" 1 "could not ask"
+run_case "api-empty"   api-empty   "$GREEN" "$SUBJECT" 1 "refusing without a verified answer"
+run_case "api-garbage" api-garbage "$GREEN" "$SUBJECT" 1 "refusing without a verified answer"
+
+echo "== ci counts only with its real-tools jobs green and no other job skipped"
 run_case "ci-scheduled-with-tools" ok "$SCHEDULED_GREEN" "$SUBJECT" 0 "every required gate is green"
 JOBS="$TOOLS_SKIPPED"
-run_case "ci-tools-skipped" ok "$BOTH_GREEN" "$SUBJECT" 1 "dispatch ci.yml at this commit with -f tools=true"
+run_case "ci-tools-skipped" ok "$GREEN" "$SUBJECT" 1 "dispatch ci.yml at this commit with -f tools=true"
 JOBS="$TOOLS_ONLY"
-run_case "ci-tools-only" ok "$BOTH_GREEN" "$SUBJECT" 1 "dispatch ci.yml at this commit with -f tools=true"
+run_case "ci-tools-only" ok "$GREEN" "$SUBJECT" 1 "dispatch ci.yml at this commit with -f tools=true"
+JOBS="$DESKTOP_SKIPPED"
+run_case "ci-desktop-skipped" ok "$GREEN" "$SUBJECT" 1 "dispatch ci.yml at this commit with -f tools=true"
+JOBS="$NOTHING_PACKAGED"
+run_case "ci-nothing-packaged" ok "$GREEN" "$SUBJECT" 1 "dispatch ci.yml at this commit with -f tools=true"
+JOBS="$NO_PACKAGE_JOB"
+run_case "ci-lists-no-package-job" ok "$GREEN" "$SUBJECT" 1 "dispatch ci.yml at this commit with -f tools=true"
+JOBS="$NO_DESKTOP_JOB"
+run_case "ci-lists-no-desktop-job" ok "$GREEN" "$SUBJECT" 1 "dispatch ci.yml at this commit with -f tools=true"
 JOBS="$TOOLS_GREEN"
-run_case "jobs-empty"   jobs-empty   "$BOTH_GREEN" "$SUBJECT" 1 "refusing without a verified answer"
-run_case "jobs-garbage" jobs-garbage "$BOTH_GREEN" "$SUBJECT" 1 "refusing without a verified answer"
+run_case "jobs-empty"   jobs-empty   "$GREEN" "$SUBJECT" 1 "refusing without a verified answer"
+run_case "jobs-garbage" jobs-garbage "$GREEN" "$SUBJECT" 1 "refusing without a verified answer"
 
-echo "== which run of a component's own workflow built this commit"
-run_case "run-id-resolved"    ok "$BOTH_GREEN"  "$SUBJECT" 0 "run_id=22" --run-id app "$SHA" refs/tags/v9.9.9
-run_case "run-id-absent"      ok "$APP_ABSENT"  "$SUBJECT" 1 "a release cannot take packages from a run that did not happen" --run-id app "$SHA" refs/tags/v9.9.9
-run_case "run-id-not-at-the-ref" ok "$APP_ON_MAIN" "$SUBJECT" 1 "a release cannot take packages from a run that did not happen" --run-id app "$SHA" refs/tags/v9.9.9
-run_case "run-id-ambiguous"   ok "$APP_TWICE"  "$SUBJECT" 1 "must not choose between them" --run-id app "$SHA" refs/tags/v9.9.9
-run_case "run-id-from-a-pr"   ok "$APP_ON_A_PR_NAMED_LIKE_THE_TAG" "$SUBJECT" 1 "a release cannot take packages from a run that did not happen" --run-id app "$SHA" refs/tags/v9.9.9
+echo "== which ci run built this commit's packages on the tag"
+run_case "run-id-resolved"    ok "$GREEN"      "$SUBJECT" 0 "run_id=22" --run-id ci "$SHA" refs/tags/v9.9.9
+run_case "run-id-absent"      ok "$CI_ABSENT"  "$SUBJECT" 1 "a release cannot take packages from a run that did not happen" --run-id ci "$SHA" refs/tags/v9.9.9
+run_case "run-id-not-at-the-ref" ok "$TAG_ON_MAIN" "$SUBJECT" 1 "a release cannot take packages from a run that did not happen" --run-id ci "$SHA" refs/tags/v9.9.9
+run_case "run-id-ambiguous"   ok "$TAG_TWICE"  "$SUBJECT" 1 "must not choose between them" --run-id ci "$SHA" refs/tags/v9.9.9
+run_case "run-id-from-a-pr"   ok "$TAG_ON_A_PR_NAMED_LIKE_THE_TAG" "$SUBJECT" 1 "a release cannot take packages from a run that did not happen" --run-id ci "$SHA" refs/tags/v9.9.9
 
 echo "== the tag's own run is waited for, three polls apart here"
 PENDING=2
-run_case "wait-then-green"    ok "$BOTH_GREEN" "$SUBJECT" 0 "finished green after 3 poll(s)" --wait app "$SHA" refs/tags/v9.9.9
+run_case "wait-then-green"    ok "$GREEN"       "$SUBJECT" 0 "finished green after 3 poll(s)" --wait ci "$SHA" refs/tags/v9.9.9
 PENDING=0
-run_case "wait-still-going"   ok "$APP_GOING"  "$SUBJECT" 1 "still going after 3 polls" --wait app "$SHA" refs/tags/v9.9.9
-run_case "wait-red"           ok "$APP_RED"    "$SUBJECT" 1 "finished failure" --wait app "$SHA" refs/tags/v9.9.9
-run_case "wait-never-started" ok "$APP_ON_MAIN" "$SUBJECT" 1 "appeared in 3 polls" --wait app "$SHA" refs/tags/v9.9.9
-run_case "wait-api-garbage"   api-garbage "$BOTH_GREEN" "$SUBJECT" 1 "refusing without a verified answer" --wait app "$SHA" refs/tags/v9.9.9
+run_case "wait-still-going"   ok "$TAG_GOING"   "$SUBJECT" 1 "still going after 3 polls" --wait ci "$SHA" refs/tags/v9.9.9
+run_case "wait-red"           ok "$TAG_RED"     "$SUBJECT" 1 "finished failure" --wait ci "$SHA" refs/tags/v9.9.9
+run_case "wait-never-started" ok "$TAG_ON_MAIN" "$SUBJECT" 1 "appeared in 3 polls" --wait ci "$SHA" refs/tags/v9.9.9
+run_case "wait-api-garbage"   api-garbage "$GREEN" "$SUBJECT" 1 "refusing without a verified answer" --wait ci "$SHA" refs/tags/v9.9.9
 
 echo "== negative control"
 WEAK="$WORK/weakened.sh"
@@ -204,36 +234,39 @@ WEAK="$WORK/weakened.sh"
 sed '/jq -r --arg self/d' "$SUBJECT" > "$WEAK"
 grep -q 'jq -r --arg self' "$WEAK" \
   && die "the weakened copy still derives the required set; the control would be vacuous"
-run_case "weakened-accepts-app-absent" ok "$APP_ABSENT" "$WEAK" 0 "every required gate is green"
-echo "  the weakened copy accepts a commit with no app run, so requiring app is what refuses it"
+KEYPASTE_RELEASE_DEFINITION="$EXTRA_DEFINITION"
+run_case "weakened-accepts-extra-absent" ok "$GREEN" "$WEAK" 0 "every required gate is green"
+KEYPASTE_RELEASE_DEFINITION=''
+echo "  the weakened copy accepts a commit with no run of a component's own workflow, so reading the definition is what refuses it"
 WITHOUT_TOOLS="$WORK/without-tools.sh"
 # Deleting the one line that reads ci's jobs gives back the guard before ci's tools jobs were required; asserted as above.
 sed '/green_tools_runs "/d' "$SUBJECT" > "$WITHOUT_TOOLS"
 grep -qF 'green_tools_runs "' "$WITHOUT_TOOLS" \
   && die "the copy without the tools requirement still reads ci's jobs; the control would be vacuous"
 JOBS="$TOOLS_SKIPPED"
-run_case "without-tools-accepts-skipped" ok "$BOTH_GREEN" "$WITHOUT_TOOLS" 0 "every required gate is green"
+run_case "without-tools-accepts-skipped" ok "$GREEN" "$WITHOUT_TOOLS" 0 "every required gate is green"
 echo "  the copy without the tools requirement accepts a ci run that skipped them, so reading the jobs is what refuses it"
 
 DECLARED="$(declared_cases)"
 [ -n "$DECLARED" ] || die "no case lines found in $SELF; the count this gate checks itself against is derived from them"
 [ "$cases_run" -eq "$DECLARED" ] || die "$cases_run cases ran, but $DECLARED are written in $SELF; a case is defined and not driven"
-[ "$accepted" -eq 6 ] \
-  || die "$accepted cases were accepted, expected exactly 6 (both-green, the scheduled run with its tools, the resolved run id, the wait that ended green, and the two weakened controls)"
+[ "$accepted" -eq 7 ] \
+  || die "$accepted cases were accepted, expected exactly 7 (ci green, ci and extra green, the scheduled run with its tools, the resolved run id, the wait that ended green, and the two weakened controls)"
 
 cat <<EOF
 ok: $cases_run cases. One shape was accepted by the real script - every required gate green in a
-    full run, ci's dispatched or scheduled with its tools jobs green - and a missing app run, a red one, a
-    commit with neither, a ci run only a pull request or a push to main triggered, a ci run whose tools
-    jobs were skipped or that ran only them, a failed call, and an empty or unparseable reply about the runs or a run's jobs
-    all refused. Off the same reply it resolves
-    which app run built the commit, and refuses when there is none, when the only green run belongs
+    full run, ci's dispatched or scheduled with its tools jobs green and no job skipped but the two a full
+    run skips by design - and a commit with no green ci run, a ci run only a pull request or a push to main
+    triggered, a ci run whose tools jobs were skipped, that ran only them, that skipped its desktop jobs,
+    that packaged nothing or that lists no package or no desktop job, a component whose own workflow's run is absent or red, a failed call, and an
+    empty or unparseable reply about the runs or a run's jobs all refused. Off the same reply it resolves
+    which ci run built the tag's packages, and refuses when there is none, when the only green run belongs
     to the branch rather than the tag or to a pull request whose branch carries the tag's name, and
     when two green runs would have to be chosen between. It waits for the tag's own run until it finishes
     green, and refuses one still going at the last poll, one that failed, one that never appeared and an
-    unparseable reply. The pre-R.0a shape, same fixture and same
-    fake, accepts the commit whose desktop gate never ran, and the shape before ci's tools jobs were required accepts the ci
-    run whose tools jobs were skipped.
+    unparseable reply. The pre-R.0a shape, same fixture and same fake, accepts the commit whose component
+    workflow never ran, and the shape before ci's tools jobs were required accepts the ci run whose tools
+    jobs were skipped.
 not proved here: that the guard step is reached on a tag, which only a tag shows; and that GitHub
     returns runs in the shape this fake does, which R.0c's first real tag observes.
 EOF

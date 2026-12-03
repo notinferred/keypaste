@@ -20,7 +20,7 @@
 # earlier check failed, and is a contradiction when the action completed and the evidence disagrees. Anything but
 # pass fails, except a gatekeeper check on a runner whose assessments stay disabled, which records unassessed.
 #
-# A rehearsal installs a branch build instead: app.yml names its packages <version>-dryrun and attests
+# A rehearsal installs a branch build instead: ci.yml names its packages <version>-dryrun and attests
 # none, so the candidate is checked only against the .sha256 beside it and its check is rehearsal, never pass.
 # That check alone may then be rehearsal; the run is never release evidence.
 #
@@ -28,7 +28,7 @@
 #   exercise-desktop-install.sh <rid> <candidate-file> <version> <cli-dir> <output-dir>
 #   exercise-desktop-install.sh --classify <output-dir>
 #   exercise-desktop-install.sh --selftest
-# Environment: REHEARSAL  the app.yml run whose -dryrun package <candidate-file> is, for a rehearsal
+# Environment: REHEARSAL  the ci.yml run whose -dryrun package <candidate-file> is, for a rehearsal
 set -euo pipefail
 
 # A run this exercise kills must not reach keypaste.com's route: no loopback here, so nothing sends.
@@ -106,7 +106,7 @@ classify() {
 
   if [ "$(fact_of "$dir" rehearsal)" = true ]; then
     if judge verify-candidate; then result=rehearsal; why="a branch build intact against its .sha256; not attested, so this run is not release evidence: $detail"
-    elif [ -n "$record" ]; then result=contradiction; why="the candidate is not the branch build app.yml hashed: $detail"
+    elif [ -n "$record" ]; then result=contradiction; why="the candidate is not the branch build ci.yml hashed: $detail"
     fi
   elif judge verify-candidate; then result=pass; why="$detail"
   elif [ -n "$record" ]; then result=contradiction; why="the candidate is not the attested build: $detail"
@@ -229,7 +229,7 @@ refusals() {
 
 checks() { if [ "$1" = macos ]; then echo "${CHECKS[*]:0:2} gatekeeper ${CHECKS[*]:2}"; else echo "${CHECKS[*]}"; fi; }
 
-# A rehearsal's candidate: app.yml's package for this RID under the branch build's -dryrun version, intact
+# A rehearsal's candidate: ci.yml's package for this RID under the branch build's -dryrun version, intact
 # against the .sha256 that job wrote beside it. Nothing attests a branch build.
 verify_branch_build() {
   local name recorded
@@ -238,7 +238,7 @@ verify_branch_build() {
   [ -f "$CANDIDATE.sha256" ] || { echo "no $name.sha256 beside the candidate"; return 1; }
   recorded="$(awk 'NR == 1 {print $1}' "$CANDIDATE.sha256" | tr -d "$CR")"
   [ "$(sha256_of "$CANDIDATE")" = "$recorded" ] || { echo "$name does not match its .sha256"; return 1; }
-  echo "ok: $name from app run $REHEARSAL matches its .sha256; a branch build, not attested"
+  echo "ok: $name from ci run $REHEARSAL matches its .sha256; a branch build, not attested"
 }
 
 # --- the vault, the CLI and the agent ------------------------------------------------------------
@@ -461,12 +461,12 @@ run_all() {
   local verify=(bash "$ROOT/scripts/verify-desktop-candidate.sh" "$CANDIDATE" "$VERSION" "$RID")
   BINARY_VERSION="$VERSION"
   if [ -n "${REHEARSAL:-}" ]; then
-    case "$REHEARSAL" in *[!0-9]*) die "REHEARSAL names an app.yml run, and '$REHEARSAL' is not a run ID" ;; esac
+    case "$REHEARSAL" in *[!0-9]*) die "REHEARSAL names a ci.yml run, and '$REHEARSAL' is not a run ID" ;; esac
     case "$VERSION" in *-dryrun) ;; *) die "a rehearsal installs a branch build, whose version ends -dryrun, not $VERSION" ;; esac
     BINARY_VERSION="${VERSION%-dryrun}"
     verify=(verify_branch_build)
     fact rehearsal true
-    fact app_run "$REHEARSAL"
+    fact ci_run "$REHEARSAL"
   fi
   fact platform "$(platform)"
   fact binary_version "$BINARY_VERSION"
@@ -517,7 +517,7 @@ selftest() {
     local dir="$work/$1"
     mkdir -p "$dir"
     printf '%s\n' \
-      '{"action":"verify-candidate","status":"ok","detail":"ok: built by app.yml"}' \
+      '{"action":"verify-candidate","status":"ok","detail":"ok: built by ci.yml"}' \
       '{"action":"fixture","status":"ok","detail":"vault made"}' \
       '{"action":"install","status":"ok","detail":"msiexec /i exited 0"}' \
       '{"action":"window","status":"ok","detail":"window keypaste"}' \
@@ -686,7 +686,7 @@ selftest() {
   set_fact macos-spctl-odd gatekeeper_assessments 'spctl: unable to read the policy'
   passing rehearsal
   set_fact rehearsal rehearsal true
-  set_fact rehearsal app_run 4242
+  set_fact rehearsal ci_run 4242
   passing rehearsal-not-intact
   set_fact rehearsal-not-intact rehearsal true
   refuse_action rehearsal-not-intact verify-candidate 'does not match its .sha256'

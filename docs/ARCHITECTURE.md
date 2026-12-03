@@ -247,5 +247,5 @@ Unshipped helpers the tests and gates drive:
 
 - `release-targets.json` defines the release targets; the `build-*.sh`, `publish-*.sh`, `sign-windows.sh`, `release-completion.sh` and `require-*.sh` scripts implement [RELEASE](RELEASE.md).
 - `packaging/claude-desktop/` is the Claude Desktop extension, a launcher for the installed `keypaste mcp`. Nothing publishes it yet.
-- `.github/workflows/` holds `ci.yml` (backend), `app.yml` (desktop), `release.yml`, `update-feed.yml`, `install*.yml`, `upgrade-desktop.yml`, `dco.yml`, `dependency-notices.yml` and `dev.yml`. [CONTRIBUTING](../CONTRIBUTING.md#ci) says what each covers.
+- `.github/workflows/` holds `ci.yml` (backend, desktop, extension and packaging), `release.yml`, `update-feed.yml`, `install*.yml`, `upgrade-desktop.yml`, `dco.yml`, `dependency-notices.yml` and `dev.yml`. [CONTRIBUTING](../CONTRIBUTING.md#ci) says what each covers.
 - keypaste.com and the services at `api.keypaste.com` and `share.keypaste.com` live in private repositories. The product builds and releases without them; the shared vectors are the product's, in `tests/vectors/`.

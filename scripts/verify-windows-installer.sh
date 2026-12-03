@@ -20,7 +20,7 @@
 # running anything from the package; the extracted binaries are then run. Installing it is install-desktop.yml's job.
 #
 # <version> names the package; <binary-version> is what the payload reports. They differ only on a
-# dispatch, where app.yml names the package <binary-version>-dryrun.
+# dispatch, where ci.yml names the package <binary-version>-dryrun.
 #
 # Usage: verify-windows-installer.sh <msi> <version> <binary-version> <staged-payload-dir>
 # Environment: KEYPASTE_RELEASE_DEFINITION  the definition to read (default: release-targets.json)

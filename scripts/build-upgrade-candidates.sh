@@ -20,7 +20,7 @@ die() { echo "::error::$*" >&2; exit 1; }
 rid="$1" out="$2"
 shift 2
 case "$rid" in win-x64 | linux-x64 | osx-arm64) ;; *) die "$rid has no desktop package to upgrade" ;; esac
-# The Windows package is the app's Windows target, as app.yml publishes it.
+# The Windows package is the app's Windows target, as ci.yml publishes it.
 framework=net10.0
 if [ "$rid" = win-x64 ]; then framework=net10.0-windows10.0.19041.0; fi
 

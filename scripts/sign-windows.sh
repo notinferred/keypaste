@@ -5,6 +5,7 @@
 # keypaste's identity signs only in a GitHub Actions run on main or a release tag, since Azure's federated
 # credentials admit keypaste-signing from nowhere else. Under authenticode, a run on any other ref, such as a
 # branch or a pull request, leaves the files unsigned and says so, as macOS signs ad hoc without its identity.
+# KEYPASTE_SIGNS=false says the job holds no permission to sign in, so the identity does not sign there on any ref.
 #
 # Usage:
 #   sign-windows.sh --component <cli|app> [--rehearsal <thumbprint>] <file-or-directory>...
@@ -97,6 +98,7 @@ native_path() { if on_windows; then cygpath -w "$1"; else echo "$1"; fi; }
 
 # Off GitHub Actions the person signing supplies the identity themselves.
 identity_signs_here() {
+  [ "${KEYPASTE_SIGNS:-true}" = true ] || return 1
   [ "${GITHUB_ACTIONS:-}" = true ] || return 0
   case "${GITHUB_REF:-}" in refs/heads/main | refs/tags/v*) return 0 ;; *) return 1 ;; esac
 }
@@ -253,6 +255,12 @@ selftest() {
     cases=$((cases + 1))
     [ "$(GITHUB_REF="${ref%%:*}" identity)" = "$want" ] || { echo "::error::${ref%%:*} did not print $want"; failures=$((failures + 1)); }
   done
+  for ref in refs/heads/main refs/tags/v1.0.0; do
+    cases=$((cases + 1))
+    [ "$(KEYPASTE_SIGNS=false GITHUB_REF="$ref" identity)" = "identity=none" ] || { echo "::error::$ref with KEYPASTE_SIGNS=false did not print identity=none"; failures=$((failures + 1)); }
+  done
+  GITHUB_REF=refs/heads/main KEYPASTE_SIGNS=false expect unsigned-job-on-main-signs-nothing pass "files left unsigned" -- --component app "$work/payload"
+  [ ! -f "$work/calls" ] || { echo "::error::a job without signing permissions signed on main"; failures=$((failures + 1)); }
   export GITHUB_REF=refs/heads/main
   export KEYPASTE_SIGNING_ENDPOINT=https://eus.codesigning.azure.net KEYPASTE_SIGNING_ACCOUNT=acct     KEYPASTE_SIGNING_PROFILE=prof KEYPASTE_SIGNING_CLIENT_ID=client KEYPASTE_SIGNING_TENANT_ID=tenant
   local var value

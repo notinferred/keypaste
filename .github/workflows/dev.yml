@@ -1,9 +1,9 @@
 name: dev
 
 # Runs one verify.sh profile on one runner on a pushed branch, to retry a failure only that runner showed; scripts/dev.sh
-# dispatches it. It is never a release gate or integration evidence, so no dev run stands in for a full ci or app run.
+# dispatches it. It is never a release gate or integration evidence, so no dev run stands in for a full ci run.
 #
-# Acts mode installs an existing app.yml run's packages, at any commit, through install-desktop.yml and performs
+# Acts mode installs an existing ci.yml run's packages, at any commit, through install-desktop.yml and performs
 # the install exercise and the desktop acts (exercise-desktop-acts.sh) with this branch's scripts, to iterate on them without a new package build.
 #
 # Browsers mode fills logins in the runner's own branded browsers (verify-browser-fill.sh --branded), whose versions
@@ -20,8 +20,8 @@ on:
         type: choice
         options: [ubuntu-24.04, windows-2025, macos-15, all]
         default: ubuntu-24.04
-      app_run:
-        description: The successful app.yml run whose packages acts mode installs
+      ci_run:
+        description: The successful ci.yml run whose packages acts mode installs
         type: string
         default: ''
       nonce:
@@ -29,12 +29,12 @@ on:
         type: string
         default: ''
       mode:
-        description: profile runs profile, acts installs app_run's packages and performs R.1a's acts, browsers fills in branded browsers
+        description: profile runs profile, acts installs ci_run's packages and performs R.1a's acts, browsers fills in branded browsers
         type: choice
         options: [profile, acts, browsers]
         default: profile
 
-run-name: dev ${{ github.ref_name }} ${{ inputs.mode }} ${{ inputs.profile }}${{ inputs.app_run }} ${{ inputs.os }} ${{ inputs.nonce }}
+run-name: dev ${{ github.ref_name }} ${{ inputs.mode }} ${{ inputs.profile }}${{ inputs.ci_run }} ${{ inputs.os }} ${{ inputs.nonce }}
 
 permissions:
   contents: read
@@ -126,13 +126,13 @@ jobs:
         shell: bash
         run: bash scripts/verify-browser-fill.sh --branded
 
-  # install-desktop.yml's install exercise and the desktop acts on app_run's packages, with this branch's scripts.
+  # install-desktop.yml's install exercise and the desktop acts on ci_run's packages, with this branch's scripts.
   acts:
     name: acts
     if: inputs.mode == 'acts'
     uses: ./.github/workflows/install-desktop.yml
     with:
-      app_run_id: ${{ inputs.app_run }}
+      ci_run_id: ${{ inputs.ci_run }}
       rehearsal: true
       dev: true
       runner: ${{ inputs.os }}

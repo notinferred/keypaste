@@ -1,12 +1,12 @@
 name: install-desktop-main
 
-# After each successful app.yml run on main, installs that run's Linux package and performs the install exercise and
-# the desktop acts through install-desktop.yml, so a change that breaks them fails on main within the day. A rehearsal
-# with main's scripts, never release evidence; Windows and macOS stay dispatched by hand.
+# After each successful ci.yml run on main that packaged the desktop, installs that run's Linux package and performs the
+# install exercise and the desktop acts through install-desktop.yml, so a change that breaks them fails on main within
+# the day. A rehearsal with main's scripts, never release evidence; Windows and macOS stay dispatched by hand.
 
 on:
   workflow_run:
-    workflows: [app]
+    workflows: [ci]
     types: [completed]
     branches: [main]
 
@@ -14,12 +14,37 @@ permissions:
   contents: read
 
 jobs:
+  # A run whose plan skipped packaging, such as one for documents alone, has no package to install. A pull request's
+  # run is never installed: a fork's branch may be named main.
+  packaged:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      actions: read
+    outputs:
+      linux: ${{ steps.artifact.outputs.linux }}
+    steps:
+      - name: Look for the run's Linux package
+        id: artifact
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          n="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?name=app-linux-x64" --jq '.total_count' | tr -d '\r')"
+          case "$n" in ''|*[!0-9]*) echo "::error::the API did not count run $RUN_ID's artifacts"; exit 1 ;; esac
+          if [ "$n" -gt 0 ]; then echo "linux=true" >> "$GITHUB_OUTPUT"; else echo "linux=false" >> "$GITHUB_OUTPUT"; fi
+          echo "ci run $RUN_ID holds $n app-linux-x64 artifact(s)"
+
   linux:
     name: install-desktop on main
-    if: github.event.workflow_run.conclusion == 'success'
+    needs: packaged
+    if: needs.packaged.outputs.linux == 'true'
     uses: ./.github/workflows/install-desktop.yml
     with:
-      app_run_id: ${{ github.event.workflow_run.id }}
+      ci_run_id: ${{ github.event.workflow_run.id }}
       rehearsal: true
       dev: true
       runner: ubuntu-24.04

@@ -419,6 +419,7 @@ selftests=(
   'scripts/third-party-notices.sh --selftest'
   'scripts/publish-update-feed.sh --selftest'
   'scripts/plan.sh --selftest'
+  'scripts/ci-verdict.sh --selftest'
 )
 
 check_scripts() {
@@ -493,7 +494,7 @@ profile_workflows() {
     scripts/verify-desktop-candidate.sh scripts/require-notarized-macos.sh scripts/exercise-desktop-install.sh scripts/exercise-desktop-upgrade.sh scripts/exercise-desktop-acts.sh \
     scripts/build-windows-installer.sh scripts/build-macos-app.sh scripts/sign-macos.sh scripts/macos-signing.sh scripts/verify-macos-signature.sh scripts/build-macos-dmg.sh scripts/verify-macos-cli-link.sh scripts/install-keepassxc.sh scripts/fetch-pinned-asset.sh scripts/apt-install.sh scripts/build-argon2.sh scripts/build-libsodium.sh \
     scripts/build-upgrade-candidates.sh scripts/break-msi-cabinet.sh scripts/install-real-tools.sh scripts/verify-real-tools.sh scripts/build-claude-desktop-extension.sh \
-    scripts/slowest-tests.sh scripts/plan.sh scripts/package-desktop.sh scripts/lib/*.sh packaging/macos/keypaste-launch.command
+    scripts/slowest-tests.sh scripts/plan.sh scripts/ci-verdict.sh scripts/package-desktop.sh scripts/lib/*.sh packaging/macos/keypaste-launch.command
 }
 
 # GNU timeout's work for a macOS runner without coreutils, with the perl macOS ships: TERM to the command's process

@@ -10,15 +10,18 @@
 #              reads the workflows, the solutions, the project files and the scripts the workflows run, runs alone in
 #              ci's rules job for any change beyond documents that plans no backend.
 #   desktop    keypaste.app.slnx, the consistency project and what the desktop gates build (Processes.Tests' programs
-#              and the browser host's fake browser): app's desktop and macOS jobs, and ci's format job
+#              and the browser host's fake browser): ci's desktop, desktop-macos and format jobs
 #   extension  the extension's pin, everything the projects its scripts build (the CLI and AppDriver) compile, and the
-#              scripts that load and fill it
-#   packaging  what app's package job reads beyond the desktop solution
-#   scripts    scripts and files only ci's checks job or a dispatched workflow (release, install, upgrade) runs; ci's
-#              rules job checks how the workflows run them
+#              scripts that load and fill it: ci's extension job
+#   packaging  what ci's package jobs read beyond the desktop solution
+#   scripts    scripts and files only ci's checks and ok jobs or a dispatched workflow (release, install, upgrade) run;
+#              ci's rules job checks how the workflows run them
 #   tools      the real AI tools' pins and their check: ci's tools jobs
 #   workflows  the workflows and the actions they use
 #   full       everything
+#   setup      what a setup step reads: the workflows and actions, the pinned downloads' lists and the install scripts.
+#              No job runs for it; it tells ci ok that a failed setup step may be the change's fault. full never
+#              implies it, and a run that compares with nothing, such as a tag's, never plans it.
 #
 # WorkflowRulesTests holds every file each area's projects compile, and every file a backend test reads, to a line
 # naming that area. The plan selftest holds verify-demo.sh's pages to backend lines.
@@ -26,18 +29,18 @@
 # The plan, the workflows and what every job reads.
 scripts/plan.sh                                   full
 scripts/plan-areas.txt                            full
-.github/*                                         workflows,full
+.github/*                                         workflows,full,setup
 .gitattributes                                    full
 .gitmodules                                       full
 global.json                                       full
 scripts/verify.sh                                 full
 scripts/lib/common.sh                             full
-scripts/lib/native-stamp.sh                       full
+scripts/lib/native-stamp.sh                       full,setup
 scripts/lib/rid.sh                                full
-scripts/fetch-pinned-asset.sh                     full
-scripts/apt-install.sh                            full
-scripts/build-argon2.sh                           full
-scripts/build-libsodium.sh                        full
+scripts/fetch-pinned-asset.sh                     full,setup
+scripts/apt-install.sh                            full,setup
+scripts/build-argon2.sh                           full,setup
+scripts/build-libsodium.sh                        full,setup
 
 # The pages verify-demo.sh checks against the built binaries.
 docs/demo.md                                      backend
@@ -150,9 +153,10 @@ tests/Keypaste.MinimizeObserver/*                 desktop
 tests/Keypaste.Consistency.Tests/*                desktop
 
 # Files Core.Tests reads at run time beside what else reads them.
-release-targets.json                              backend,packaging
+release-targets.json                              backend,packaging,setup
 packaging/claude-desktop/*                        backend,scripts
 packaging/macos/keypaste-launch.command           backend,packaging
+packaging/windows/signing/*                       packaging,setup
 packaging/*                                       packaging
 
 # The backend's gates: integration, compat and the AOT binary's checks.
@@ -172,7 +176,7 @@ scripts/demo/deploy.sh                            backend
 scripts/make-compat-fixture.sh                    backend
 scripts/verify-keepassxc-*.sh                     backend
 scripts/lib/kpxc.sh                               backend,scripts
-scripts/install-keepassxc.sh                      backend,scripts
+scripts/install-keepassxc.sh                      backend,scripts,setup
 
 # The desktop's gates.
 scripts/verify-clipboard-markers.sh               desktop,scripts
@@ -187,13 +191,13 @@ scripts/lib/terminal.sh                           desktop,packaging,scripts
 # The extension's checks.
 extension                                         extension
 extension/*                                       extension
-scripts/verify-extension-load.sh                  extension
-scripts/verify-browser-fill.sh                    extension
+scripts/verify-extension-load.sh                  extension,setup
+scripts/verify-browser-fill.sh                    extension,setup
 
 # The real AI tools.
-scripts/install-real-tools.sh                     tools
+scripts/install-real-tools.sh                     tools,setup
 scripts/verify-real-tools.sh                      tools
-scripts/real-tools/*                              tools
+scripts/real-tools/*                              tools,setup
 scripts/mcpb-cli/*                                tools,scripts
 
 # Packaging and signing.
@@ -208,7 +212,7 @@ scripts/verify-macos-signature.sh                 packaging
 scripts/verify-macos-cli-link.sh                  packaging
 scripts/build-windows-installer.sh                packaging
 scripts/verify-windows-installer.sh               packaging
-scripts/sign-windows.sh                           packaging,scripts
+scripts/sign-windows.sh                           packaging,scripts,setup
 scripts/verify-windows-signature.sh               packaging,scripts
 scripts/rehearse-windows-signing.sh               packaging
 scripts/publish-desktop-bridge.sh                 packaging
@@ -219,6 +223,7 @@ scripts/third-party-notices.sh                    packaging,scripts
 scripts/break-msi-cabinet.sh                      scripts
 scripts/build-claude-desktop-extension.sh         scripts
 scripts/build-upgrade-candidates.sh               scripts
+scripts/ci-verdict.sh                             scripts
 scripts/container/*                               scripts
 scripts/dev.sh                                    scripts
 scripts/drive-desktop-*                           scripts

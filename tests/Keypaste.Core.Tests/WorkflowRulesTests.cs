@@ -115,39 +115,8 @@ public sealed class WorkflowRulesTests
     }
 
     [Fact]
-    public void AppYmlRunsOnEveryPushToMainThatChangesAFileItsProjectsCompile()
+    public void CompiledSourcesFollowReferencesAndLinks()
     {
-        var root = RepoRoot();
-        var triggers = PushPaths(File.ReadAllLines(Path.Combine(root, ".github", "workflows", "app.yml")));
-
-        Assert.NotEmpty(triggers);
-
-        var uncovered = Uncovered(
-            CompiledSources(DesktopProjects(), project => XDocument.Load(Path.Combine(root, project))),
-            triggers);
-
-        Assert.True(
-            uncovered.Count == 0,
-            "app.yml compiles these, and a push to main that changes only one of them runs no app.yml:\n  "
-            + string.Join("\n  ", uncovered));
-    }
-
-    [Fact]
-    public void CoverageFollowsReferencesAndLinksAndReadsOnlyPushPaths()
-    {
-        var workflow = """
-            on:
-              push:
-                branches: [main]
-                paths:
-                  - 'src/App/**'
-                  - 'tests/Shared/Covered.cs'
-                tags:
-                  - 'tests/Shared/Tagged.cs'
-              pull_request:
-                paths:
-                  - 'src/Lib/**'
-            """;
         Dictionary<string, string> projects = new(StringComparer.Ordinal)
         {
             ["src/App/App.csproj"] = """
@@ -155,8 +124,8 @@ public sealed class WorkflowRulesTests
                   <ItemGroup>
                     <ProjectReference Include="../Lib/Lib.csproj" />
                     <Compile Include="Inside/Own.cs" />
-                    <Compile Include="../../tests/Shared/Covered.cs" />
-                    <Compile Include="..\..\tests\Shared\Tagged.cs" />
+                    <Compile Include="../../tests/Shared/Linked.cs" />
+                    <Compile Include="..\..\tests\Shared\Backslashed.cs" />
                   </ItemGroup>
                 </Project>
                 """,
@@ -164,10 +133,8 @@ public sealed class WorkflowRulesTests
         };
 
         Assert.Equal(
-            ["src/Lib/", "tests/Shared/Tagged.cs"],
-            Uncovered(
-                CompiledSources(["src/App/App.csproj"], project => XDocument.Parse(projects[project])),
-                PushPaths(workflow.Split('\n'))));
+            ["src/App/", "tests/Shared/Linked.cs", "tests/Shared/Backslashed.cs", "src/Lib/"],
+            CompiledSources(["src/App/App.csproj"], project => XDocument.Parse(projects[project])));
     }
 
     // The compat gate, in the backend jobs, builds AppDriver beside the solution.
@@ -472,47 +439,6 @@ public sealed class WorkflowRulesTests
         }
     }
 
-    private static List<string> PushPaths(string[] lines)
-    {
-        List<string> paths = [];
-        var root = string.Empty;
-        var trigger = string.Empty;
-        var key = string.Empty;
-        foreach (var raw in lines)
-        {
-            var line = raw.TrimEnd('\r');
-            var trimmed = line.TrimStart();
-            if (trimmed.Length == 0 || trimmed.StartsWith('#'))
-            {
-                continue;
-            }
-
-            var indent = line.Length - trimmed.Length;
-            var name = Regex.Match(trimmed, @"^([A-Za-z0-9_-]+):").Groups[1].Value;
-            if (indent == 0)
-            {
-                root = name;
-                trigger = string.Empty;
-                key = string.Empty;
-            }
-            else if (indent == 2)
-            {
-                trigger = name;
-                key = string.Empty;
-            }
-            else if (indent == 4)
-            {
-                key = name;
-            }
-            else if (root == "on" && trigger == "push" && key == "paths" && trimmed.StartsWith("- ", StringComparison.Ordinal))
-            {
-                paths.Add(trimmed[2..].Trim().Trim('\'', '"'));
-            }
-        }
-
-        return paths;
-    }
-
     // Each project's folder, ending in a slash, and each file it compiles from outside that folder, for the
     // projects named and every project they reference.
     private static List<string> CompiledSources(List<string> projects, Func<string, XDocument> load)
@@ -569,15 +495,6 @@ public sealed class WorkflowRulesTests
 
         return string.Join("/", parts);
     }
-
-    private static List<string> Uncovered(List<string> sources, List<string> triggers) =>
-        [.. sources.Where(source => !triggers.Any(trigger => Covers(trigger, source))).Distinct().Order(StringComparer.Ordinal)];
-
-    // An entry ending in /** covers everything under its folder; any other entry covers only the path it names.
-    private static bool Covers(string trigger, string source) =>
-        trigger.EndsWith("/**", StringComparison.Ordinal)
-            ? source.StartsWith(trigger[..^2], StringComparison.Ordinal)
-            : trigger == source;
 
     // Each tracked path under the pathspec, or in the whole index, with its mode.
     private static Dictionary<string, string> IndexModes(string pathspec = ".")

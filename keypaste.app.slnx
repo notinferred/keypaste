@@ -3,7 +3,8 @@
 
   ci.yml restores and builds keypaste.slnx in each of its backend jobs. Putting Keypaste.App in
   that solution would make every one of them restore roughly twenty Avalonia packages for a GUI
-  those jobs do not test. app.yml builds this solution instead, gated on paths.
+  those jobs do not test. ci.yml's desktop jobs build this solution instead, for a change the plan
+  says can affect the desktop.
 
   Keypaste.Core appears in both solutions. That is fine: a solution is a view, not ownership.
   The cost is that the two files have to stay in step, and a project missing from either is a red

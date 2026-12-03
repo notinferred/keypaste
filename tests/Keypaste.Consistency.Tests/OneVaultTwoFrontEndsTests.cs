@@ -15,7 +15,7 @@ namespace Keypaste.Consistency.Tests;
 /// </para>
 /// <para>
 /// It is also the wiring check. This assembly is the only one that references both front ends, is
-/// in neither solution, and is built by a step in <c>app.yml</c> rather than by
+/// in neither solution, and is built by verify.sh's desktop profile rather than by
 /// <c>dotnet build &lt;solution&gt;</c>. If any of that comes undone, these fail first and loudest.
 /// </para>
 /// </remarks>

@@ -91,4 +91,3 @@ jobs:
           git push origin "HEAD:$BRANCH"
           # A push with this job's token starts no workflow, so the checks the merge needs are started here.
           gh workflow run ci.yml --ref "$BRANCH"
-          gh workflow run app.yml --ref "$BRANCH"

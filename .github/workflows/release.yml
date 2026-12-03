@@ -26,7 +26,7 @@ jobs:
   guard:
     name: guard
     runs-on: ubuntu-22.04
-    # Above require-green-gates.sh's 40-minute wait for the tag's app run, so the script refuses before the runner stops it.
+    # Above require-green-gates.sh's 40-minute wait for the tag's ci run, so the script refuses before the runner stops it.
     timeout-minutes: 50
     permissions:
       contents: read
@@ -36,7 +36,7 @@ jobs:
       suffix: ${{ steps.v.outputs.suffix }}
       publish: ${{ steps.v.outputs.publish }}
       targets: ${{ steps.targets.outputs.targets }}
-      app_run_id: ${{ steps.gates.outputs.run_id }}
+      ci_run_id: ${{ steps.gates.outputs.run_id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -73,7 +73,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "building $tag (suffix='$suffix', publish=$publish)"
 
-      - name: Check the commit is on main and both gates are green on it
+      - name: Check the commit is on main and its gates are green on it
         id: gates
         if: github.ref_type == 'tag'
         shell: bash
@@ -83,14 +83,14 @@ jobs:
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
             || { echo "::error::$GITHUB_SHA is not an ancestor of main"; exit 1; }
 
-          # The tag's app run started with this one, so its verdict is waited for rather than read while it runs.
-          scripts/require-green-gates.sh --wait app "$GITHUB_SHA" "$GITHUB_REF"
+          # The tag's ci run started with this one, so its verdict is waited for rather than read while it runs.
+          scripts/require-green-gates.sh --wait ci "$GITHUB_SHA" "$GITHUB_REF"
 
           scripts/require-green-gates.sh "$GITHUB_SHA"
 
-          # The same reply says WHICH app run built this commit. Its packages are what the
+          # The same reply says WHICH ci run built this commit's packages. They are what the
           # publish job takes, so a release never republishes bytes a second build made.
-          scripts/require-green-gates.sh --run-id app "$GITHUB_SHA" "$GITHUB_REF" >> "$GITHUB_OUTPUT"
+          scripts/require-green-gates.sh --run-id ci "$GITHUB_SHA" "$GITHUB_REF" >> "$GITHUB_OUTPUT"
 
       - name: Verify one release definition answers for every target
         shell: bash
@@ -351,7 +351,7 @@ jobs:
           retention-days: 7
 
   # Apple answers hours after a submission, so this job waits for nobody: it fails, naming the dispatches, until a
-  # notarize.yml finish for the tag's app run and this run has succeeded, and this run's failed jobs are then re-run.
+  # notarize.yml finish for the tag's ci run and this run has succeeded, and this run's failed jobs are then re-run.
   notarized:
     name: notarized macOS packages
     needs: [guard, build]
@@ -364,7 +364,7 @@ jobs:
       attestations: read
     env:
       VERSION: ${{ needs.guard.outputs.version }}
-      APP_RUN: ${{ needs.guard.outputs.app_run_id }}
+      CI_RUN: ${{ needs.guard.outputs.ci_run_id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -378,13 +378,13 @@ jobs:
         run: |
           set -euo pipefail
           echo "rid=$(jq -r '.components.app.targets[] | select(.rid | startswith("osx-")) | .rid' release-targets.json)" >> "$GITHUB_OUTPUT"
-          scripts/require-notarized-macos.sh find "$APP_RUN" "$GITHUB_RUN_ID" "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          scripts/require-notarized-macos.sh find "$CI_RUN" "$GITHUB_RUN_ID" "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: app-${{ steps.notarize.outputs.rid }}
           path: ${{ runner.temp }}/app
-          run-id: ${{ needs.guard.outputs.app_run_id }}
+          run-id: ${{ needs.guard.outputs.ci_run_id }}
           github-token: ${{ github.token }}
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -473,7 +473,7 @@ jobs:
           echo "list=${list# }" >> "$GITHUB_OUTPUT"
           echo "publishing:$list"
 
-      # The desktop packages were built by app.yml on this tag, not here. They arrive from that run
+      # The desktop packages were built by ci.yml on this tag, not here. They arrive from that run
       # rather than being rebuilt, so the bytes install-desktop.yml installs and upgrade-desktop.yml
       # upgrades are the bytes that reach the origin.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -482,7 +482,7 @@ jobs:
           pattern: app-*
           path: ${{ runner.temp }}/app
           merge-multiple: true
-          run-id: ${{ needs.guard.outputs.app_run_id }}
+          run-id: ${{ needs.guard.outputs.ci_run_id }}
           github-token: ${{ github.token }}
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -491,11 +491,11 @@ jobs:
           name: notarized-macos
           path: ${{ runner.temp }}/notarized
 
-      # Every candidate is held to app.yml's own attestation for THIS tag before it is staged, so a
+      # Every candidate is held to ci.yml's own attestation for THIS tag before it is staged, so a
       # package from another run, another tag or a dispatch cannot enter the directory that uploads.
       # The names come from the definition: a literal .msi here would make verify-release-matrix.sh
       # demand that this workflow sign an installer it does not build.
-      - name: Take only the desktop packages the app run attested for this tag
+      - name: Take only the desktop packages the ci run attested for this tag
         if: contains(steps.components.outputs.list, 'app')
         shell: bash
         env:
@@ -589,7 +589,7 @@ jobs:
           (cd dist && jq -r '.assets[].name' "$manifest" | xargs sha256sum && sha256sum "$manifest") > "$RUNNER_TEMP/subjects-app.sha256"
           cat "$RUNNER_TEMP/subjects-app.sha256"
 
-      # This release attests what it PUBLISHES. app.yml's attestation, which says who compiled these
+      # This release attests what it PUBLISHES. ci.yml's attestation, which says who compiled these
       # bytes, was checked by verify-desktop-candidate.sh before they were staged.
       - name: Attest every desktop package and its manifest
         id: attest-app
@@ -664,7 +664,7 @@ jobs:
       - name: Say where it went
         env:
           COMPONENTS: ${{ steps.components.outputs.list }}
-          APP_RUN: ${{ needs.guard.outputs.app_run_id }}
+          CI_RUN: ${{ needs.guard.outputs.ci_run_id }}
         run: |
           {
             echo "### keypaste ${VERSION} published"
@@ -682,6 +682,6 @@ jobs:
             done
             echo 'Every asset is attested; see SECURITY.md.'
             case "$COMPONENTS" in
-              *app*) echo "Desktop packages came from app.yml run ${APP_RUN}, whose attestation was checked before staging." ;;
+              *app*) echo "Desktop packages came from ci.yml run ${CI_RUN}, whose attestation was checked before staging." ;;
             esac
           } >> "$GITHUB_STEP_SUMMARY"

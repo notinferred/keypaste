@@ -813,10 +813,11 @@ validate_source_version() {
 }
 
 # A release candidate must keep its full prerelease version everywhere, which needs the suffix to
-# reach the build. release.yml passes it; app.yml did not, so every prerelease tag failed its own
-# version check and no desktop candidate could be built. The build may live in a script the
-# workflow runs, so the workflow is read with its scripts; where it runs package-desktop.sh, only
-# that script and the scripts it runs, since the workflow's others build no package.
+# reach the build. release.yml passes it; app.yml, which packaged the desktop before ci.yml, did not,
+# so every prerelease tag failed its own version check and no desktop candidate could be built. The
+# build may live in a script the workflow runs, so the workflow is read with its scripts; where it
+# runs package-desktop.sh, only that script and the scripts it runs, since the workflow's others
+# build no package.
 validate_prerelease_path() {
   local def="$1" root="$2" c workflow code
   for c in $(jqr '.components | keys[]' "$def"); do
@@ -863,7 +864,7 @@ validate_prerelease_path() {
 # definition, and builds it with the tool the definition pins. An undeclared installer is a package
 # nothing else in this file can see. A build may live in a script the workflow runs,
 # so those scripts are read with it, except this gate, whose fixtures name every package kind.
-# package-desktop.sh is the body of app.yml's package job, so the scripts it runs are read as well.
+# package-desktop.sh is the body of ci.yml's package jobs, so the scripts it runs are read as well.
 # sign-windows.sh names installers it signs and builds none, verify-desktop-candidate.sh names
 # the ones it refuses and builds none either - which is what lets release.yml call it -
 # macos-signing.sh and verify-macos-signature.sh notarize and check a DMG and build none, and
@@ -949,17 +950,20 @@ PROJECTS
   done
   # A component whose published bytes are attested by a workflow other than the one that built them
   # must TAKE that build's run rather than rebuild: what install-desktop.yml installed and
-  # upgrade-desktop.yml upgraded is then what reaches the origin. The mechanism is resolving that run by id.
-  local build_wf attest_wf attest_code
+  # upgrade-desktop.yml upgraded is then what reaches the origin. The mechanism is resolving that run by id,
+  # named as require-green-gates.sh names a workflow: its file name without .yml.
+  local build_wf build_name attest_wf attest_code
   for c in $(jqr '.components | keys[]' "$def"); do
     [ -n "$(jqr ".components.\"$c\".origin // empty" "$def")" ] || continue
     build_wf="$(jqr ".components.\"$c\".workflow // empty" "$def")"
     attest_wf="$(jqr ".components.\"$c\".provenance.workflow // empty" "$def")"
     [ -n "$attest_wf" ] && [ "$attest_wf" != "$build_wf" ] || continue
     [ -f "$root/$attest_wf" ] || continue
+    build_name="$(basename "$build_wf")"
+    build_name="${build_name%.yml}"
     attest_code="$(code_of "$root/$attest_wf")"
     case "$attest_code" in
-      *"--run-id $c"*) ;;
+      *"--run-id $build_name "*) ;;
       *) note "$attest_wf publishes $c, which $build_wf builds, and never resolves that run; it would publish bytes nothing installed" ;;
     esac
   done
@@ -978,7 +982,7 @@ workflow_steps() {
 
 # A Windows build signs only through sign-windows.sh, which reads the policy from the definition, as a macOS build does
 # through macos-signing.sh;
-# a rehearsal signature lives only in app.yml's dispatch and never reaches an upload or attestation.
+# a rehearsal signature lives only in ci.yml's dispatch and never reaches an upload or attestation.
 validate_signing() {
   local def="$1" root="$2" c workflow code step project version pin pins
   pins="$(jqr '.signing.dlib.sha512 // empty, .signing.dlib.path_sha256 // empty' "$def")"
@@ -1051,8 +1055,8 @@ validate_signing() {
 
     case "$code" in
       *"--rehearsal"* | *"rehearse-windows-signing.sh"* | *"signing_rehearsal"*)
-        if [ "$workflow" != ".github/workflows/app.yml" ]; then
-          note "$workflow rehearses signing, which only app.yml's dispatch may do"
+        if [ "$workflow" != ".github/workflows/ci.yml" ]; then
+          note "$workflow rehearses signing, which only ci.yml's dispatch may do"
         else
           # A rehearsal signature exists only in the job that makes it, so only that job's uploads can carry one.
           local rehearsing_jobs=" "
@@ -1410,7 +1414,7 @@ cp "$DEFINITION" "$FAKE/release-targets.json"
 cp CHANGELOG.md SECURITY.md "$PROPS" Directory.Packages.props "$FAKE/"
 mkdir -p "$FAKE/docs"
 cp docs/RELEASE.md docs/desktop.md docs/install.md "$FAKE/docs/"
-cp .github/workflows/release.yml .github/workflows/app.yml "$FAKE/.github/workflows/"
+cp .github/workflows/release.yml .github/workflows/ci.yml "$FAKE/.github/workflows/"
 mkdir -p "$FAKE/scripts"
 cp scripts/verify.sh scripts/require-changelog-section.sh scripts/package-desktop.sh scripts/build-linux-appimage.sh scripts/build-windows-installer.sh scripts/sign-windows.sh \
   scripts/build-macos-app.sh scripts/build-macos-dmg.sh scripts/verify-windows-signature.sh scripts/rehearse-windows-signing.sh "$FAKE/scripts/"
@@ -1519,26 +1523,26 @@ expect_repo_refusal "installer-pin-restated" "restates the pin" \
   "$FAKE/release-targets.json" "$FAKE"
 cp scripts/build-windows-installer.sh "$FAKE/scripts/build-windows-installer.sh"
 
-# verify.sh, which app.yml also runs, passes a suffix to the CLI's publish; only package-desktop.sh's
+# verify.sh, which ci.yml also runs, passes a suffix to the CLI's publish; only package-desktop.sh's
 # own reaches the desktop package.
 sed_inplace 's/-p:VersionSuffix=/-p:NoSuffix=/g' "$FAKE/scripts/package-desktop.sh"
-expect_repo_refusal "desktop-package-without-the-suffix" "app.yml never passes -p:VersionSuffix=" \
+expect_repo_refusal "desktop-package-without-the-suffix" "ci.yml never passes -p:VersionSuffix=" \
   "$FAKE/release-targets.json" "$FAKE"
 cp scripts/package-desktop.sh "$FAKE/scripts/package-desktop.sh"
 
 # The rehearsal's guard is the only thing between a runner-trusted signature and an uploaded artifact.
-sed_inplace "s/^      - if: steps.rehearsal.outputs.trusted == ''$/      - if: always()/" "$FAKE/.github/workflows/app.yml"
+sed_inplace "s/^      - if: steps.rehearsal.outputs.trusted == ''$/      - if: always()/" "$FAKE/.github/workflows/ci.yml"
 expect_repo_refusal "rehearsal-reaches-upload" "can upload or attest a rehearsal-signed file" \
   "$FAKE/release-targets.json" "$FAKE"
-cp .github/workflows/app.yml "$FAKE/.github/workflows/app.yml"
+cp .github/workflows/ci.yml "$FAKE/.github/workflows/ci.yml"
 
-sed_inplace "s/ \&\& steps.rehearsal.outputs.trusted == ''//" "$FAKE/.github/workflows/app.yml"
+sed_inplace "s/ \&\& steps.rehearsal.outputs.trusted == ''//" "$FAKE/.github/workflows/ci.yml"
 expect_repo_refusal "rehearsal-reaches-attestation" "can upload or attest a rehearsal-signed file" \
   "$FAKE/release-targets.json" "$FAKE"
-cp .github/workflows/app.yml "$FAKE/.github/workflows/app.yml"
+cp .github/workflows/ci.yml "$FAKE/.github/workflows/ci.yml"
 
 sed_inplace 's|run: scripts/sign-windows.sh --component cli |run: scripts/sign-windows.sh --component cli --rehearsal "$THUMB" |' "$FAKE/.github/workflows/release.yml"
-expect_repo_refusal "rehearsal-in-release-workflow" "which only app.yml's dispatch may do" \
+expect_repo_refusal "rehearsal-in-release-workflow" "which only ci.yml's dispatch may do" \
   "$FAKE/release-targets.json" "$FAKE"
 cp .github/workflows/release.yml "$FAKE/.github/workflows/release.yml"
 
@@ -1571,19 +1575,19 @@ insert_step_before "      - name: Build and check the internal installer the def
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: early
-" "$FAKE/.github/workflows/app.yml"
-# A release that publishes the desktop without taking the app run's packages would publish bytes
+" "$FAKE/.github/workflows/ci.yml"
+# A release that publishes the desktop without taking the ci run's packages would publish bytes
 # nothing ever installed, and the .sha256 beside them would agree with it perfectly.
-sed '/--run-id app/d' .github/workflows/release.yml > "$FAKE/.github/workflows/release.yml"
-grep -q -- '--run-id app' "$FAKE/.github/workflows/release.yml" \
-  && die "the fixture release workflow still resolves the app run"
-expect_repo_refusal "desktop-published-without-resolving-the-app-run" "never resolves that run" \
+sed '/--run-id ci /d' .github/workflows/release.yml > "$FAKE/.github/workflows/release.yml"
+grep -q -- '--run-id ci ' "$FAKE/.github/workflows/release.yml" \
+  && die "the fixture release workflow still resolves the ci run"
+expect_repo_refusal "desktop-published-without-resolving-the-ci-run" "never resolves that run" \
   "$FAKE/release-targets.json" "$FAKE"
 cp .github/workflows/release.yml "$FAKE/.github/workflows/release.yml"
 
 expect_repo_refusal "msi-sign-after-upload" "signs the app installer after an upload or attestation step" \
   "$FAKE/release-targets.json" "$FAKE"
-cp .github/workflows/app.yml "$FAKE/.github/workflows/app.yml"
+cp .github/workflows/ci.yml "$FAKE/.github/workflows/ci.yml"
 
 sed_inplace 's|uses: azure/login@|uses: azure/logout@|' "$FAKE/.github/workflows/release.yml"
 expect_repo_refusal "authenticode-without-login" "has an authenticode path with no Azure login" \
@@ -1600,15 +1604,15 @@ expect_repo_refusal "login-on-every-ref" "signs in to Azure on refs where keypas
   "$FAKE/release-targets.json" "$FAKE"
 cp .github/workflows/release.yml "$FAKE/.github/workflows/release.yml"
 
-sed_inplace '/scripts\/sign-windows.sh --identity/d' "$FAKE/.github/workflows/app.yml"
+sed_inplace '/scripts\/sign-windows.sh --identity/d' "$FAKE/.github/workflows/ci.yml"
 expect_repo_refusal "identity-never-asked" "never asks sign-windows.sh whether keypaste's identity signs" \
   "$FAKE/release-targets.json" "$FAKE"
-cp .github/workflows/app.yml "$FAKE/.github/workflows/app.yml"
+cp .github/workflows/ci.yml "$FAKE/.github/workflows/ci.yml"
 
-sed_inplace '/tenant-id: /d' "$FAKE/.github/workflows/app.yml"
+sed_inplace '/tenant-id: /d' "$FAKE/.github/workflows/ci.yml"
 expect_repo_refusal "login-without-tenant" "signs in to Azure without the authenticode guard" \
   "$FAKE/release-targets.json" "$FAKE"
-cp .github/workflows/app.yml "$FAKE/.github/workflows/app.yml"
+cp .github/workflows/ci.yml "$FAKE/.github/workflows/ci.yml"
 
 printf '        run: signtool sign /fd SHA256 artifacts/release/win-x64/keypaste.exe\n' >> "$FAKE/.github/workflows/release.yml"
 expect_repo_refusal "workflow-signs-directly" "signs a payload while the cli signing policy is none" \

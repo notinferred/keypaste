@@ -28,7 +28,7 @@
       Declared in the plural, and never passed as `-r` to restore, because a
       RID on the restore command line narrows the project's set to one, which can never match a lock
       file recording four, and locked mode then fails NU1004. Restore the solution whole, publish
-      per RID with no restore. app.yml publishes three of these; the fourth is here so the set
+      per RID with no restore. ci.yml publishes three of these; the fourth is here so the set
       matches the CLI's and a lock file does not have to be regenerated to add it later.
     -->
     <RuntimeIdentifiers>linux-x64;linux-arm64;osx-arm64;win-x64</RuntimeIdentifiers>
@@ -56,7 +56,7 @@
     <AvaloniaResource Include="Assets/**" />
   </ItemGroup>
 
-  <!-- Only app.yml's packages name where crash reports go; a source build sends none. -->
+  <!-- Only ci.yml's packages name where crash reports go; a source build sends none. -->
   <ItemGroup Condition="'$(KeypasteCrashEndpoint)' != ''">
     <AssemblyMetadata Include="KeypasteCrashEndpoint" Value="$(KeypasteCrashEndpoint)" />
   </ItemGroup>

@@ -8,9 +8,9 @@
 # decision into a script and drive it with a fake `aws`. This is the same move with a fake `gh`.
 #
 # WHAT IT DECIDES. release-targets.json advertises seven targets across two components, and three
-# of them are checked by app.yml alone. A guard that reads `ci` and not `app` lets a tag publish
-# while the desktop gate is red or never ran, which makes "every advertised target has a matching
-# check" false rather than incomplete.
+# of them are checked by ci.yml's desktop and package jobs alone. A guard that counts a ci run
+# whose desktop jobs were skipped lets a tag publish while the desktop gate never ran, which makes
+# "every advertised target has a matching check" false rather than incomplete.
 #
 # WHICH WORKFLOWS ARE REQUIRED is read from the definition, not written out here: every component's
 # workflow except the release workflow itself, plus `ci`. Self-exclusion is the point - requiring a
@@ -19,21 +19,23 @@
 #
 # A RED RUN AND AN ABSENT RUN ARE THE SAME ANSWER, deliberately. The query asks for successful runs,
 # so a failed one simply is not in the reply, and no count can tell "it failed" from "it never ran".
-# Both mean the same thing to a release and both refuse. app.yml's paths filter makes the absent
-# case ordinary rather than exotic: a push touching only src/Keypaste.Mcp or scripts/ matches none
-# of its paths, so the commit has no app run at all. That fails the tag on purpose - dispatch
-# app.yml at the commit, let it go green, then tag.
+# Both mean the same thing to a release and both refuse.
 #
 # ONLY A DISPATCH, THE WEEKLY SCHEDULE OR A TAG'S OWN PUSH COUNTS. Those are the runs this
 # accepts, and cutting a release starts with dispatching ci.yml at the commit.
 #
-# A CI RUN COUNTS ONLY WITH ITS REAL-TOOLS JOBS GREEN. ci.yml's tools jobs run on the schedule and
-# on a dispatch whose tools input is true, so a plain dispatch is green without them. Each counted ci run's
-# jobs are read, and one counts only when it lists a `tools (...)` job and every such job succeeded. A matrix
-# job its condition skipped is listed once, with its name unexpanded and its conclusion skipped, so it never
-# counts. The release's dispatch is `gh workflow run ci.yml -f tools=true` at the commit.
+# A CI RUN COUNTS ONLY WITH ITS REAL-TOOLS, DESKTOP AND PACKAGE JOBS GREEN AND NO OTHER JOB SKIPPED. ci.yml's
+# tools jobs run on the schedule and on a dispatch whose tools input is true, so a plain dispatch is green
+# without them. Each counted ci run's jobs are read, and one counts only when it lists a `tools (...)` job and
+# every such job succeeded, and at least one `desktop tests ...` job and one `package (...)` or
+# `package-signed (...)` job succeeded, so a run whose list holds no such job at all never counts. A matrix job
+# its condition skipped is listed once, with its name unexpanded and its conclusion skipped. A tools-only
+# dispatch skips every other job, so a skipped job refuses the run, but for the two a full run skips by design:
+# `workflow rules`, which runs only when no backend job does, and whichever of `package` and `package-signed`
+# did not run beside the one that packaged. The release's dispatch is `gh workflow run ci.yml -f tools=true` at
+# the commit.
 #
-# A TAG'S OWN RUN IS WAITED FOR, NOT READ EARLY. release.yml starts with the tag push, as app.yml's run at the
+# A TAG'S OWN RUN IS WAITED FOR, NOT READ EARLY. release.yml starts with the tag push, as ci.yml's run at the
 # tag does, and asked at once the guard found that run still going and refused, so every tag needed a release
 # re-run. --wait polls the workflow's push runs at the ref until each has finished, and refuses when none
 # of them succeeded, when none appeared, or when one is still going after the last poll; the guard calls it
@@ -95,8 +97,10 @@ command -v gh >/dev/null 2>&1 || die "no gh; this gate asks the API and cannot r
 # verify-green-gates.sh can delete exactly that line and get the pre-R.0a shape back rather
 # than a syntax error. A control that cannot reproduce the old behaviour proves nothing.
 required_workflows() {
-  echo ci
-  jq -r --arg self "$SELF" '.components[] | select(.workflow != $self) | .workflow' "$DEFINITION" | sed -E 's#.*/##; s#\.ya?ml$##' | sort -u
+  {
+    echo ci
+    jq -r --arg self "$SELF" '.components[] | select(.workflow != $self) | .workflow' "$DEFINITION" | sed -E 's#.*/##; s#\.ya?ml$##'
+  } | sort -u
 }
 
 required="$(required_workflows | tr '\n' ' ')"
@@ -148,7 +152,7 @@ runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SHA&status=succe
 
 if [ "$MODE" = run-id ]; then
   # Bound to the ref as well as the commit: a tag and the branch it points at are the same SHA, and
-  # only the tag run carries the full version in the names it built (app.yml's dryrun suffix). A pull
+  # only the tag run carries the full version in the names it built (ci.yml's dryrun suffix). A pull
   # request run's head_branch is its source branch, which may carry the tag's name.
   ids="$(printf '%s' "$runs" | jq -r --arg wf "$WANT_WORKFLOW" --arg ref "$WANT_REF"     '[.workflow_runs[]? | select(.name == $wf and .event != "pull_request" and (.head_branch == $ref or .head_branch == ($ref | sub("^refs/tags/"; "")))) | .id] | .[]' 2>/dev/null | tr -d "$CR" || true)"
   n=0
@@ -168,15 +172,23 @@ counted() {
   printf '%s' "$runs" | jq --arg wf "$1" "[.workflow_runs[]? | select(.name == \$wf and (.event == \"workflow_dispatch\" or .event == \"schedule\" or (.event == \"push\" and .head_branch != \"main\")))] | $2" 2>/dev/null | tr -d "$CR" || true
 }
 
-# How many of the ci runs whose IDs are $1 ran tools jobs, passed every one of them and skipped no other
-# job, which a tools-only dispatch does.
+# How many of the ci runs whose IDs are $1 ran tools jobs and passed every one of them, passed a desktop job and a
+# package job, and skipped no other job, which a tools-only dispatch does, but for the two a full run skips by design.
 green_tools_runs() {
   local id jobs count green=0
   for id in $1; do
     case "$id" in *[!0-9]*) die "the API named a ci run that is not a run ID; refusing without a verified answer" ;; esac
     jobs="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" 2>/dev/null)" \
       || die "could not ask $GITHUB_REPOSITORY which jobs ci run $id ran"
-    count="$(printf '%s' "$jobs" | jq '[.jobs[] | select(.name | startswith("tools (")) | .conclusion] as $tools | if ($tools | length) > 0 and ($tools | all(. == "success")) and ([.jobs[] | .conclusion] | all(. != "skipped")) then ($tools | length) else 0 end' 2>/dev/null | tr -d "$CR" || true)"
+    count="$(printf '%s' "$jobs" | jq '
+      def package_job: .name | test("^package(-signed)? \\(");
+      def green(f): [.jobs[] | select(f and .conclusion == "success")] | length > 0;
+      [.jobs[] | select(.name | startswith("tools (")) | .conclusion] as $tools
+      | green(package_job) as $packaged
+      | green(.name | startswith("desktop tests")) as $desktop
+      | [.jobs[] | select(.conclusion == "skipped" and ((.name == "workflow rules" or (package_job and $packaged)) | not))] as $skipped
+      | if ($tools | length) > 0 and ($tools | all(. == "success")) and $packaged and $desktop and ($skipped | length) == 0
+        then ($tools | length) else 0 end' 2>/dev/null | tr -d "$CR" || true)"
     case "$count" in
       '' | *[!0-9]*) die "could not count the tools jobs of ci run $id; refusing without a verified answer" ;;
     esac
