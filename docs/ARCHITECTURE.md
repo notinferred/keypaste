@@ -226,7 +226,7 @@ Paths are in `src/Keypaste.Core/`.
 | Local verification | `scripts/verify.sh` or `verify.ps1` ([CONTRIBUTING](../CONTRIBUTING.md#verification)) |
 | KeePassXC compatibility | `Keypaste.Core.Tests.KeePassXC`, `scripts/verify-keepassxc-*.sh` |
 | Across process boundaries | `Keypaste.Processes.Tests` |
-| Shipped processes end to end | `verify-mcp-stdio.sh`, `verify-approval-e2e.sh`, `verify-policy-e2e.sh`, `verify-log-chain.sh`, `verify-run-injection.sh`, `verify-run-signals.sh`, `verify-shell-hook.sh` and `.ps1` |
+| Shipped processes end to end | `verify-mcp-stdio.sh`, `verify-approval-e2e.sh`, `verify-policy-e2e.sh`, `verify-log-chain.sh`, `verify-run-injection.sh`, `verify-run-signals.sh`, `verify-shell-hook.sh` and `.ps1`, which `verify.sh aot` runs on the NativeAOT binary |
 | Real AI tools | `verify-real-tools.sh`, ci's `tools` jobs only |
 | Published transcripts | `verify-demo.sh` |
 | Extension and browser fill | `verify-extension-load.sh`, `verify-browser-fill.sh` |

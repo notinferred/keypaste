@@ -261,6 +261,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # verify.sh aot: the CLI published with NativeAOT and its own gates, as release.yml's build job runs them.
   aot:
     name: aot publish (linux-x64)
     needs: [plan, checks]
@@ -268,8 +269,6 @@ jobs:
     # NativeAOT inherits the build machine's glibc floor, which must match release.yml.
     runs-on: ubuntu-22.04
     timeout-minutes: 19
-    env:
-      KEYPASTE_BIN: artifacts/release/linux-x64/keypaste
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -283,95 +282,15 @@ jobs:
       - name: Install the native toolchain
         run: bash scripts/apt-install.sh --no-install-recommends clang zlib1g-dev zsh
 
-      # As release.yml builds it; Linux carries none and finds the system's.
-      - name: Build the libargon2 the CLI carries
-        shell: bash
-        run: bash scripts/build-argon2.sh linux-x64
-
-      # Linked into keypaste, which a publish without it refuses.
-      - name: Build the libsodium keypaste links
-        shell: bash
-        run: bash scripts/build-libsodium.sh linux-x64
-
-      # Adding -r here narrows the RID set and invalidates the multi-RID lock file.
-      - name: Restore (locked)
-        run: dotnet restore keypaste.slnx --locked-mode
-
-      - name: Publish the CLI with NativeAOT
-        shell: bash
-        run: |
-          dotnet publish src/Keypaste.Cli/Keypaste.Cli.csproj -c Release -r linux-x64 \
-            --no-restore -o artifacts/release/linux-x64 2>&1 | tee /tmp/publish-cli.log
-
-      - name: Verify the AOT trim diagnostics still match the baseline
-        shell: bash
-        run: scripts/verify-aot-trim.sh /tmp/publish-cli.log
-
-      - name: Point the gates at the AOT binaries and prove they are AOT
-        shell: bash
-        run: |
-          # Verification scripts otherwise fall back to the JIT build when an override is missing.
-          rm -rf artifacts/bin
-          test -x "$KEYPASTE_BIN" || { echo "::error::no AOT cli binary"; exit 1; }
-          for stray in artifacts/release/linux-x64/*.dll artifacts/release/linux-x64/*.runtimeconfig.json; do
-            [ -e "$stray" ] && { echo "::error::$stray exists, so this is a JIT apphost, not AOT"; exit 1; }
-          done
-          for stray in artifacts/release/linux-x64/libsodium*; do
-            [ -e "$stray" ] && { echo "::error::$stray exists beside keypaste, which links libsodium"; exit 1; }
-          done
-          "$KEYPASTE_BIN" --version
-          file "$KEYPASTE_BIN"
-          # The NaCl box gives its known answers with the libsodium linked into it.
-          "$KEYPASTE_BIN" --selftest
-
-      - name: Verify run injects a variable and writes nothing to disk
-        shell: bash
-        run: scripts/verify-run-injection.sh
-
-      - name: Verify the shell hook loads into real interactive shells and writes nothing to disk
-        shell: bash
-        run: scripts/verify-shell-hook.sh
-
-      - name: Verify run forwards signals and exit codes
-        shell: bash
-        run: scripts/verify-run-signals.sh
-
-      - name: Verify keypaste mcp speaks MCP over stdio and audits every call
-        shell: bash
-        run: scripts/verify-mcp-stdio.sh
-
-      - name: Verify a person can approve and refuse across two real processes
-        shell: bash
-        run: scripts/verify-approval-e2e.sh
-
-      - name: Verify agent rules hold across processes only as the owner sealed them
-        shell: bash
-        run: scripts/verify-policy-e2e.sh
-
-      - name: Verify the audit chain catches tampering and forgives a crash
-        shell: bash
-        run: scripts/verify-log-chain.sh
-
-      - name: Verify the demo page still matches what the AOT binaries print
-        shell: bash
-        timeout-minutes: 8
-        run: scripts/verify-demo.sh
-
       - name: Install KeePassXC
         timeout-minutes: 10
         run: cli="$(bash scripts/install-keepassxc.sh)"; echo "KPXC_CLI=$cli" >> "$GITHUB_ENV"
 
-      - name: Verify a vault written by the AOT binary opens in real KeePassXC
+      - name: Publish the CLI with NativeAOT and verify the binary
         shell: bash
         env:
-          KP_COMPAT_PASSWORD: ci-master-pw
-        run: |
-          scripts/make-compat-fixture.sh artifacts/compat/aot.kdbx
-          scripts/verify-keepassxc-compat.sh artifacts/compat/aot.kdbx
-          scripts/verify-keepassxc-writeback.sh artifacts/compat/aot-writeback.kdbx
-          # Keyfiles reach XmlSerializer, which trimming can remove; only the AOT binary shows it.
-          scripts/verify-keepassxc-xml-attach.sh artifacts/compat/aot-xml-attach
-          scripts/verify-keepassxc-keyfile.sh artifacts/compat/aot-keyfile.kdbx --cli-only
+          KEYPASTE_RID: linux-x64
+        run: bash scripts/verify.sh aot
 
   # The AI tools keypaste connects, at the versions install-real-tools.sh pins, connected by keypaste setup, read back
   # with each tool's own command where it has one (VS Code's, Claude Desktop's and Windows Cursor's at the file level)

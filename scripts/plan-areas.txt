@@ -10,7 +10,7 @@
 #              reads the workflows, the solutions, the project files and the scripts the workflows run, runs alone in
 #              ci's rules job for any change beyond documents that plans no backend.
 #   desktop    keypaste.app.slnx, the consistency project and what the desktop gates build (Processes.Tests' programs
-#              and the browser host's fake browser): app's desktop, macOS and clipboard jobs, and ci's format job
+#              and the browser host's fake browser): app's desktop and macOS jobs, and ci's format job
 #   extension  the extension's pin, everything the projects its scripts build (the CLI and AppDriver) compile, and the
 #              scripts that load and fill it
 #   packaging  what app's package job reads beyond the desktop solution
@@ -33,6 +33,7 @@ global.json                                       full
 scripts/verify.sh                                 full
 scripts/lib/common.sh                             full
 scripts/lib/native-stamp.sh                       full
+scripts/lib/rid.sh                                full
 scripts/fetch-pinned-asset.sh                     full
 scripts/apt-install.sh                            full
 scripts/build-argon2.sh                           full
@@ -196,6 +197,7 @@ scripts/real-tools/*                              tools
 scripts/mcpb-cli/*                                tools,scripts
 
 # Packaging and signing.
+scripts/package-desktop.sh                        packaging
 scripts/build-linux-appimage.sh                   packaging
 scripts/verify-linux-appimage.sh                  packaging,scripts
 scripts/build-macos-app.sh                        packaging

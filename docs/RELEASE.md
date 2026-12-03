@@ -106,7 +106,7 @@ A signing claim needs a verified identity and delivered files. Package managers 
 
 ### CLI and MCP build
 
-[release.yml](../.github/workflows/release.yml) builds the CLI/MCP natively on four targets and tests the NativeAOT binaries, KeePassXC compatibility included, before packaging. A dispatch builds and verifies without publishing. Each archive's `THIRD_PARTY_NOTICES.md` must list exactly the NuGet packages it ships: after a dependency change, restore both solutions and run [third-party-notices.sh](../scripts/third-party-notices.sh) `generate`.
+[release.yml](../.github/workflows/release.yml) builds the CLI/MCP natively on four targets and tests the NativeAOT binaries, KeePassXC compatibility included, before packaging. Each target runs `bash scripts/verify.sh aot` with `KEYPASTE_RELEASE_VERSION` set, from a fresh restore, as ci's `aot` job runs it for linux-x64. A dispatch builds and verifies without publishing. Each archive's `THIRD_PARTY_NOTICES.md` must list exactly the NuGet packages it ships: after a dependency change, restore both solutions and run [third-party-notices.sh](../scripts/third-party-notices.sh) `generate`.
 
 ### Publication
 
@@ -126,7 +126,7 @@ A signing claim needs a verified identity and delivered files. Package managers 
 
 ### Desktop packages
 
-[app.yml](../.github/workflows/app.yml) packages three desktop targets, runs a vault selftest, attests archives built from a tag and keeps them seven days. Every payload carries the NativeAOT `keypaste` beside the app, so a client connected from the app can start `keypaste mcp`; from an AppImage, it reaches it through `~/.local/bin/keypaste`.
+[app.yml](../.github/workflows/app.yml) packages three desktop targets, runs a vault selftest, attests archives built from a tag and keeps them seven days. [package-desktop.sh](../scripts/package-desktop.sh) `<rid>` does the publishing and packaging; the workflow keeps the signing steps between its `payload` and `package` phases, and builds and signs the MSI. Every payload carries the NativeAOT `keypaste` beside the app, so a client connected from the app can start `keypaste mcp`; from an AppImage, it reaches it through `~/.local/bin/keypaste`.
 
 | Target | Package | Checked by |
 |---|---|---|

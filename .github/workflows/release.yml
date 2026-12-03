@@ -193,7 +193,6 @@ jobs:
       id-token: write
     env:
       VERSION: ${{ needs.guard.outputs.version }}
-      KEYPASTE_BIN: artifacts/release/${{ matrix.rid }}/keypaste
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -212,138 +211,20 @@ jobs:
         if: runner.os == 'macOS'
         run: xcode-select -p
 
-      # The Windows and macOS archives carry it beside keypaste; Linux finds the system's.
-      - name: Build the libargon2 the CLI carries
-        shell: bash
-        run: bash scripts/build-argon2.sh '${{ matrix.rid }}'
-
-      # Linked into keypaste, which a publish without it refuses.
-      - name: Build the libsodium keypaste links
-        shell: bash
-        run: bash scripts/build-libsodium.sh '${{ matrix.rid }}'
-
-      # Adding -r here narrows the RID set and invalidates the multi-RID lock file.
-      - name: Restore (locked)
-        run: dotnet restore keypaste.slnx --locked-mode
-
-      - name: Publish the CLI with NativeAOT
-        shell: bash
-        run: |
-          args=(-c Release -r "${{ matrix.rid }}" --no-restore -o "artifacts/release/${{ matrix.rid }}")
-          if [ -n "${{ needs.guard.outputs.suffix }}" ]; then
-            args+=("-p:VersionSuffix=${{ needs.guard.outputs.suffix }}")
-          fi
-          dotnet publish src/Keypaste.Cli/Keypaste.Cli.csproj "${args[@]}" 2>&1 | tee /tmp/publish-cli.log
-
-      - name: Verify the AOT trim diagnostics still match the baseline
-        shell: bash
-        run: scripts/verify-aot-trim.sh /tmp/publish-cli.log
-
-      - name: Delete the JIT build and prove what is left is native
-        shell: bash
-        run: |
-          # Verification scripts otherwise fall back to the JIT build when an override is missing.
-          rm -rf artifacts/bin
-          p="artifacts/release/${{ matrix.rid }}/keypaste"
-          [ -x "$p" ] || [ -x "$p.exe" ] || { echo "::error::no native keypaste"; exit 1; }
-          for stray in artifacts/release/${{ matrix.rid }}/*.dll artifacts/release/${{ matrix.rid }}/*.runtimeconfig.json; do
-            [ "$(basename "$stray")" = argon2.dll ] && continue
-            [ -e "$stray" ] && { echo "::error::$stray exists, so this is a JIT apphost, not an AOT binary"; exit 1; }
-          done
-          for stray in artifacts/release/${{ matrix.rid }}/libsodium*; do
-            [ -e "$stray" ] && { echo "::error::$stray exists beside keypaste, which links libsodium"; exit 1; }
-          done
-          printed="$("$KEYPASTE_BIN" --version 2>/dev/null || "$KEYPASTE_BIN.exe" --version)"
-          [ "$printed" = "$VERSION" ] \
-            || { echo "::error::binary reports '$printed', tag says '$VERSION'"; exit 1; }
-
-      # With the libargon2 beside it on Windows and macOS, the system's on Linux, which its doctor names.
-      - name: Require doctor to name the libargon2 keypaste derives with
-        shell: bash
-        run: |
-          set -euo pipefail
-          bin="$KEYPASTE_BIN"
-          [ -f "$bin.exe" ] && bin="$bin.exe"
-          code=0
-          "$bin" doctor --json > "$RUNNER_TEMP/doctor.json" || code=$?
-          [ "$code" -eq 0 ] || [ "$code" -eq 7 ] || { echo "::error::keypaste doctor exited $code"; exit 1; }
-          argon2="$(jq -c '.[] | select(.area == "argon2")' "$RUNNER_TEMP/doctor.json" | tr -d '\r')"
-          echo "$argon2"
-          [ "$(jq -r .status <<<"$argon2")" = ok ] \
-            || { echo "::error::keypaste derived Argon2 in managed code: $(jq -r .says <<<"$argon2")"; exit 1; }
-          carried="$(scripts/build-argon2.sh --name '${{ matrix.rid }}')"
-          where="$(jq -r '.where // ""' <<<"$argon2")"
-          if [ -n "$carried" ]; then
-            case "$where" in
-              *"$carried") ;;
-              *) echo "::error::keypaste derived Argon2 with ${where:-a system library}, not the $carried beside it"; exit 1 ;;
-            esac
-          fi
-
-      # The NaCl box gives its known answers with the libsodium linked into it.
-      - name: Require keypaste's NaCl box to give its known answers
-        shell: bash
-        run: |
-          set -euo pipefail
-          bin="$KEYPASTE_BIN"
-          [ -f "$bin.exe" ] && bin="$bin.exe"
-          "$bin" --selftest
-
-      - name: Verify run injects a variable and writes nothing to disk
-        shell: bash
-        run: scripts/verify-run-injection.sh
-
-      - name: Verify the shell hook loads into real interactive shells and writes nothing to disk
-        if: runner.os != 'Windows'
-        shell: bash
-        run: scripts/verify-shell-hook.sh
-
-      - name: Verify the PowerShell hook installs and loads nothing without a console
-        if: runner.os == 'Windows'
-        shell: powershell
-        run: ./scripts/verify-shell-hook.ps1
-
-      - name: Verify run forwards signals and exit codes
-        if: runner.os != 'Windows'
-        shell: bash
-        run: scripts/verify-run-signals.sh
-
-      - name: Verify keypaste mcp speaks MCP over stdio and audits every call
-        shell: bash
-        run: scripts/verify-mcp-stdio.sh
-
-      - name: Verify a person can approve and refuse across two real processes
-        shell: bash
-        run: scripts/verify-approval-e2e.sh
-
-      - name: Verify a policy rule grants without a prompt
-        shell: bash
-        timeout-minutes: 10
-        run: scripts/verify-policy-e2e.sh
-
-      - name: Verify the audit chain catches tampering and forgives a crash
-        shell: bash
-        run: scripts/verify-log-chain.sh
-
-      - name: Verify the demo page still matches what the AOT binaries print
-        shell: bash
-        timeout-minutes: 8
-        run: scripts/verify-demo.sh
-
       # Every packaged RID must pass the real KeePassXC compatibility gate (SECURITY.md law 14).
       - name: Install KeePassXC
         shell: bash
         timeout-minutes: 10
         run: cli="$(bash scripts/install-keepassxc.sh)"; echo "KPXC_CLI=$cli" >> "$GITHUB_ENV"
 
-      - name: Verify a vault written by the AOT binary opens in real KeePassXC
+      # As ci's aot job, from a fresh restore: the libraries keypaste carries and links, the NativeAOT publish of this
+      # version, the trim baseline, the proof it is native and reports the version, its doctor and its gates.
+      - name: Publish the CLI with NativeAOT and verify the binary
         shell: bash
         env:
-          KP_COMPAT_PASSWORD: ci-master-pw
-        run: |
-          scripts/make-compat-fixture.sh artifacts/compat/aot.kdbx
-          scripts/verify-keepassxc-compat.sh artifacts/compat/aot.kdbx
-          scripts/verify-keepassxc-writeback.sh artifacts/compat/aot-writeback.kdbx
+          KEYPASTE_RELEASE_VERSION: ${{ needs.guard.outputs.version }}
+          KEYPASTE_RID: ${{ matrix.rid }}
+        run: bash scripts/verify.sh aot
 
       # A release is a tag or a dispatch, so under developer-id it refuses without the identity; notarize.yml notarizes it.
       - name: Take the macOS signing identity as the definition's policy says

@@ -77,6 +77,7 @@ on:
       - 'scripts/verify-publisher-metadata.sh'
       - 'scripts/third-party-notices.sh'
       - 'scripts/publish-desktop-bridge.sh'
+      - 'scripts/package-desktop.sh'
       - 'scripts/sign-windows.sh'
       - 'scripts/verify-windows-signature.sh'
       - 'scripts/rehearse-windows-signing.sh'
@@ -173,7 +174,7 @@ jobs:
 
   # ci.yml's format job checks this solution's format too, since ci.yml runs on every source change.
   # One build per runner: the desktop tests, then the app, the CLI and an agent as real processes: approvals, locks, saves
-  # and the session's lifecycle.
+  # and the session's lifecycle, and on Linux the clipboard's markers.
   desktop:
     name: desktop tests and gates (${{ matrix.os }})
     needs: plan
@@ -222,43 +223,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # What the platform clipboard offers after the app copies a secret, after its clear and after a
-  # plain copy: the nspasteboard.org types on macOS, Klipper's hint on X11. The readings go to
-  # the log, since nothing in this workflow uploads before the installer is signed.
-  clipboard-markers:
-    name: clipboard markers (ubuntu-24.04)
-    needs: plan
-    if: ${{ needs.plan.outputs.desktop == 'true' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-          submodules: true
-
-      - uses: ./.github/actions/setup
-
-      - name: Restore (locked) and build the observer
-        shell: bash
-        run: |
-          set -euo pipefail
-          dotnet restore keypaste.app.slnx --locked-mode
-          dotnet build tests/Keypaste.MinimizeObserver -c Release --no-restore -warnaserror
-
-      - name: Start Xvfb
-        shell: bash
-        run: |
-          set -euo pipefail
-          bash scripts/apt-install.sh xvfb xclip libx11-6 libice6 libsm6 libfontconfig1
-          Xvfb :99 -screen 0 1280x800x24 > "$RUNNER_TEMP/xvfb.log" 2>&1 &
-          echo "DISPLAY=:99" >> "$GITHUB_ENV"
-          sleep 2
-
-      - name: Read the clipboard's markers
-        shell: bash
-        run: bash scripts/verify-clipboard-markers.sh "$PWD/artifacts/bin/Keypaste.MinimizeObserver/release/Keypaste.MinimizeObserver" clipboard-markers
-
   # keypaste's browser extension: its two builds, its own tests, and each build loaded in a real browser and paired with
   # a held vault. The zips' bytes depend on Node's zlib, so Node is pinned exactly.
   extension:
@@ -282,20 +246,6 @@ jobs:
           pinned-assets: browsers
           native-libraries: restore
 
-      - name: Install the extension's locked dependencies and build it
-        shell: bash
-        working-directory: extension
-        run: |
-          set -euo pipefail
-          npm ci --no-audit --no-fund
-          node build.js
-          sha256sum ../artifacts/extension/*.zip
-
-      - name: Lint the extension
-        shell: bash
-        working-directory: extension
-        run: npm run lint
-
       # The browsers' system packages are kept too, as the extension's own ci.yml keeps them: the runner's apt mirror has
       # taken eighteen minutes to serve them. apt checks each kept .deb against its index before installing it.
       - name: Keep apt's downloads where the cache reads them
@@ -311,25 +261,12 @@ jobs:
             ~/apt-archives/*.deb
           key: playwright-apt-${{ runner.os }}-${{ hashFiles('extension/package-lock.json') }}
 
-      # Upstream's config retries in CI; a retry would hide an intermittent failure, so none runs.
-      - name: Run the extension's own tests
+      - name: Build, lint and test the extension, then load, pair and fill with both builds in real browsers
         shell: bash
-        working-directory: extension
-        run: |
-          set -euo pipefail
-          npx playwright install --with-deps chromium firefox
-          npx playwright test --retries=0
-
-      - name: Load both builds in Chromium and Firefox and pair them with a held vault
-        shell: bash
-        run: bash scripts/verify-extension-load.sh
-
-      - name: Fill logins in Chromium, Edge, Brave, Firefox and LibreWolf
-        shell: bash
-        run: bash scripts/verify-browser-fill.sh
+        run: bash scripts/verify.sh extension
 
   # Hosted macOS runners are scarce and a job left queued is cancelled, so the desktop's macOS checks share one job.
-  # The gates' scripts run under macOS's stock bash 3.2.
+  # The gates' scripts run under macOS's stock bash 3.2, and the gates read the clipboard's markers.
   macos:
     name: desktop tests, gates and clipboard markers (macos-15)
     needs: plan
@@ -380,14 +317,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Build the observer
-        shell: bash
-        run: dotnet build tests/Keypaste.MinimizeObserver -c Release --no-restore -warnaserror
-
-      - name: Read the clipboard's markers
-        shell: bash
-        run: bash scripts/verify-clipboard-markers.sh "$PWD/artifacts/bin/Keypaste.MinimizeObserver/release/Keypaste.MinimizeObserver" clipboard-markers
-
   package:
     name: publish + selftest (${{ matrix.os }})
     needs: [plan, targets]
@@ -420,136 +349,15 @@ jobs:
           key: pinned-${{ runner.os }}-packaging-${{ hashFiles('scripts/build-libsodium.sh', 'scripts/build-argon2.sh', 'scripts/install-keepassxc.sh', 'scripts/install-real-tools.sh', 'scripts/verify-browser-fill.sh', 'scripts/verify-extension-load.sh') }}
           restore-keys: pinned-${{ runner.os }}-packaging-
 
-      - name: Restore (locked)
-        run: dotnet restore keypaste.app.slnx --locked-mode
-
-      - name: Resolve the prerelease suffix this build must carry
-        id: suffix
-        shell: bash
-        run: |
-          set -euo pipefail
-          suffix=""
-          if [ "${{ github.ref_type }}" = "tag" ]; then
-            tag="${GITHUB_REF_NAME#v}"
-            case "$tag" in *-*) suffix="${tag#*-}" ;; esac
-          fi
-          echo "suffix=$suffix" >> "$GITHUB_OUTPUT"
-          echo "prerelease suffix: ${suffix:-<none>}"
-
-      # Keypaste.Core's project puts it in the payload beside the app and its keypaste.
-      - name: Build the libargon2 the payload carries
-        shell: bash
-        run: bash scripts/build-argon2.sh '${{ matrix.rid }}'
-
-      - name: Publish
-        shell: bash
-        run: |
-          set -euo pipefail
-          # The Windows package is the app's Windows target, which reaches Windows Hello.
-          framework=net10.0
-          if [ '${{ matrix.rid }}' = win-x64 ]; then framework=net10.0-windows10.0.19041.0; fi
-          # Only these packages name where crash reports go; a source build sends none.
-          args=(-c Release -r '${{ matrix.rid }}' -f "$framework" --self-contained
-            --no-restore -o 'artifacts/app/${{ matrix.rid }}' -p:KeypasteCrashEndpoint=https://api.keypaste.com)
-          if [ -n "${{ steps.suffix.outputs.suffix }}" ]; then
-            args+=('-p:VersionSuffix=${{ steps.suffix.outputs.suffix }}')
-          fi
-          dotnet publish src/Keypaste.App/Keypaste.App.csproj "${args[@]}"
-
       - name: Install the native toolchain for the bridge (Linux)
         if: runner.os == 'Linux'
         run: bash scripts/apt-install.sh --no-install-recommends clang zlib1g-dev
 
-      # A client connected from the app starts this copy, so the package carries it.
-      - name: Add the NativeAOT bridge to the payload
-        shell: bash
-        run: |
-          set -euo pipefail
-          suffix='${{ steps.suffix.outputs.suffix }}'
-          # No empty array: macOS bash 3.2 refuses one under set -u.
-          scripts/publish-desktop-bridge.sh '${{ matrix.rid }}' 'artifacts/app/${{ matrix.rid }}' ${suffix:+"-p:VersionSuffix=$suffix"}
-
-      - name: Verify the native assets for this RID are there
-        shell: bash
-        run: |
-          set -euo pipefail
-          out="artifacts/app/${{ matrix.rid }}"
-          found=$(find "$out" -iname '*SkiaSharp*' -o -iname '*HarfBuzzSharp*' | wc -l)
-          echo "native asset files: $found"
-          [ "$found" -ge 2 ] || { echo "::error::Skia/HarfBuzz natives missing from $out"; exit 1; }
-
-      - name: Start the published app on a machine with no ICU
-        if: matrix.rid == 'linux-x64'
-        shell: bash
-        run: bash scripts/verify-no-icu.sh 'artifacts/app/${{ matrix.rid }}'
-
-      # The headless selftest cannot exercise native libraries that load on first render. It does derive a vault's key,
-      # and names the libargon2 it derived with: the payload's on Windows and macOS, the system's on Linux.
-      - name: Start the published binary and run its selftest
-        shell: bash
-        run: |
-          set -euo pipefail
-          out="artifacts/app/${{ matrix.rid }}"
-          bin="$out/keypaste-app"
-          [ "${{ matrix.rid }}" = "win-x64" ] && bin="$out/keypaste-app.exe"
-          [ -x "$bin" ] || { echo "::error::no binary at $bin"; exit 1; }
-          "$bin" --selftest | tr -d '\r' > "$RUNNER_TEMP/selftest.out"
-          cat "$RUNNER_TEMP/selftest.out"
-          library="$(sed -n 's/^keypaste-app: Argon2 derived natively by //p' "$RUNNER_TEMP/selftest.out")"
-          carried="$(bash scripts/build-argon2.sh --name '${{ matrix.rid }}')"
-          if [ -n "$carried" ]; then
-            case "$library" in
-              *"$carried") ;;
-              *) echo "::error::the payload derived Argon2 with ${library:-managed code}, not the $carried it carries"; exit 1 ;;
-            esac
-          else
-            [ -n "$library" ] || { echo "::error::the payload derived Argon2 in managed code: no system libargon2 loaded"; exit 1; }
-          fi
-
-      # The NativeAOT keypaste beside it must derive as the app does, which its doctor names.
-      - name: Require the bridge's doctor to name the libargon2 it derives with
-        shell: bash
-        run: |
-          set -euo pipefail
-          out="artifacts/app/${{ matrix.rid }}"
-          bin="$out/keypaste"
-          [ "${{ matrix.rid }}" = "win-x64" ] && bin="$out/keypaste.exe"
-          code=0
-          "$bin" doctor --json > "$RUNNER_TEMP/doctor.json" || code=$?
-          [ "$code" -eq 0 ] || [ "$code" -eq 7 ] || { echo "::error::keypaste doctor exited $code"; exit 1; }
-          argon2="$(jq -c '.[] | select(.area == "argon2")' "$RUNNER_TEMP/doctor.json" | tr -d '\r')"
-          echo "$argon2"
-          [ "$(jq -r .status <<<"$argon2")" = ok ] \
-            || { echo "::error::the payload's keypaste derived Argon2 in managed code: $(jq -r .says <<<"$argon2")"; exit 1; }
-          carried="$(bash scripts/build-argon2.sh --name '${{ matrix.rid }}')"
-          where="$(jq -r '.where // ""' <<<"$argon2")"
-          if [ -n "$carried" ]; then
-            case "$where" in
-              *"$carried") ;;
-              *) echo "::error::the payload's keypaste derived Argon2 with ${where:-a system library}, not the $carried it carries"; exit 1 ;;
-            esac
-          fi
-
-      - name: Check the version the binary reports
+      # The payload's checks before anything signs it; scripts/package-desktop.sh names them.
+      - name: Publish the payload and check it
         id: v
         shell: bash
-        run: |
-          set -euo pipefail
-          out="artifacts/app/${{ matrix.rid }}"
-          bin="$out/keypaste-app"
-          [ "${{ matrix.rid }}" = "win-x64" ] && bin="$out/keypaste-app.exe"
-          reported="$("$bin" --version | tr -d '[:space:]')"
-          echo "binary reports $reported"
-          echo "reported=$reported" >> "$GITHUB_OUTPUT"
-          if [ "${{ github.ref_type }}" = "tag" ]; then
-            want="${GITHUB_REF_NAME#v}"
-            [ "$reported" = "$want" ] \
-              || { echo "::error::tag $GITHUB_REF_NAME says $want but the binary reports $reported"; exit 1; }
-            version="$want"
-          else
-            version="$reported-dryrun"
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+        run: bash scripts/package-desktop.sh '${{ matrix.rid }}' payload
 
       - name: Restore the pinned signing dlib
         if: matrix.rid == 'win-x64'
@@ -617,48 +425,15 @@ jobs:
           IDENTITY: ${{ steps.macos-signing.outputs.identity }}
         run: scripts/sign-macos.sh "artifacts/app/${{ matrix.rid }}" "$IDENTITY"
 
+      # The archive, its checks, and the AppImage or the app bundle and DMG the target declares.
       - name: Package and hash
+        id: package
         shell: bash
         env:
           VERSION: ${{ steps.v.outputs.version }}
-        run: |
-          set -euo pipefail
-          out="artifacts/dist"; mkdir -p "$out"
-          stage="artifacts/stage"; rm -rf "$stage"; mkdir -p "$stage"
-          src="artifacts/app/${{ matrix.rid }}"
-          cp -R "$src"/. "$stage"/
-          rm -rf "$stage"/*.pdb "$stage"/*.dSYM
-          cp LICENSE THIRD_PARTY_NOTICES.md "$stage"/
-          name="keypaste-app-${VERSION}-${{ matrix.rid }}"
-          if [ "${{ matrix.archive }}" = "zip" ]; then
-            (cd "$stage" && /c/Windows/System32/tar.exe -a -c -f "../dist/$name.zip" ./*)
-          else
-            # Exclude macOS AppleDouble metadata from release archives.
-            COPYFILE_DISABLE=1 tar -czf "$out/$name.tar.gz" -C "$stage" .
-          fi
-          arch="$name.${{ matrix.archive }}"
-          if command -v sha256sum >/dev/null 2>&1; then
-            hash="$(cd "$out" && sha256sum "$arch" | cut -d' ' -f1)"
-          else
-            hash="$(cd "$out" && shasum -a 256 "$arch" | cut -d' ' -f1)"
-          fi
-          [ "${#hash}" -eq 64 ] || { echo "::error::bad checksum '$hash' for $arch"; exit 1; }
-          # Both checksum tools accept two spaces, while their default output formats differ.
-          printf '%s  %s\n' "$hash" "$arch" > "$out/$arch.sha256"
-          if command -v sha256sum >/dev/null 2>&1; then
-            (cd "$out" && sha256sum -c "$arch.sha256")
-          else
-            (cd "$out" && shasum -a 256 -c "$arch.sha256")
-          fi
-          ls -l "$out"
-
-      - name: Verify the packaged binaries publish as the project
-        shell: bash
-        run: scripts/verify-publisher-metadata.sh artifacts/stage
-
-      - name: Verify the notices list every package this archive carries
-        shell: bash
-        run: scripts/third-party-notices.sh check desktop artifacts/stage/THIRD_PARTY_NOTICES.md
+          REPORTED: ${{ steps.v.outputs.reported }}
+          KEYPASTE_MACOS_IDENTITY: ${{ steps.macos-signing.outputs.identity }}
+        run: bash scripts/package-desktop.sh '${{ matrix.rid }}' package
 
       - name: Build and check the internal installer the definition declares
         if: matrix.msi
@@ -688,66 +463,6 @@ jobs:
           [ "${#hash}" -eq 64 ] || { echo "::error::bad checksum '$hash' for $name"; exit 1; }
           printf '%s  %s\n' "$hash" "$name" > "artifacts/dist/$name.sha256"
           (cd artifacts/dist && sha256sum -c "$name.sha256")
-
-      - name: Build and check the AppImage the definition declares
-        if: matrix.appimage
-        shell: bash
-        env:
-          VERSION: ${{ steps.v.outputs.version }}
-          REPORTED: ${{ steps.v.outputs.reported }}
-        run: |
-          set -euo pipefail
-          bash scripts/apt-install.sh --no-install-recommends squashfs-tools desktop-file-utils file
-          image="$(scripts/build-linux-appimage.sh artifacts/stage "$VERSION" artifacts/dist)"
-          scripts/verify-linux-appimage.sh "$image" "$VERSION" "$REPORTED" artifacts/stage
-          scripts/verify-no-icu.sh "$image"
-
-          name="$(basename "$image")"
-          hash="$(sha256sum < "$image" | cut -d' ' -f1)"
-          [ "${#hash}" -eq 64 ] || { echo "::error::bad checksum '$hash' for $name"; exit 1; }
-          printf '%s  %s\n' "$hash" "$name" > "artifacts/dist/$name.sha256"
-          (cd artifacts/dist && sha256sum -c "$name.sha256")
-
-      # The zipped bundle is the DMG's input and no release package, so it stays out of artifacts/dist.
-      - name: Build and check the app bundle the DMG wraps
-        id: bundle
-        if: matrix.dmg
-        shell: bash
-        env:
-          VERSION: ${{ steps.v.outputs.version }}
-          REPORTED: ${{ steps.v.outputs.reported }}
-          KEYPASTE_MACOS_IDENTITY: ${{ steps.macos-signing.outputs.identity }}
-        run: |
-          set -euo pipefail
-          bundle="$(scripts/build-macos-app.sh artifacts/stage "$VERSION" "$REPORTED" artifacts/bundle)"
-          echo "zip=$bundle" >> "$GITHUB_OUTPUT"
-
-      # Every build's bundle, as install-desktop checks only a dispatched candidate's installed copy.
-      - name: Check a new terminal runs the bundle's keypaste through its link
-        if: matrix.dmg
-        shell: bash
-        env:
-          BUNDLE: ${{ steps.bundle.outputs.zip }}
-          REPORTED: ${{ steps.v.outputs.reported }}
-        run: scripts/verify-macos-cli-link.sh "$BUNDLE" "$REPORTED"
-
-      - name: Build and check the internal DMG the definition declares
-        if: matrix.dmg
-        shell: bash
-        env:
-          VERSION: ${{ steps.v.outputs.version }}
-          REPORTED: ${{ steps.v.outputs.reported }}
-          BUNDLE: ${{ steps.bundle.outputs.zip }}
-          KEYPASTE_MACOS_IDENTITY: ${{ steps.macos-signing.outputs.identity }}
-        run: |
-          set -euo pipefail
-          image="$(scripts/build-macos-dmg.sh "$BUNDLE" "$VERSION" "$REPORTED" artifacts/dist)"
-
-          name="$(basename "$image")"
-          hash="$(shasum -a 256 < "$image" | cut -d' ' -f1)"
-          [ "${#hash}" -eq 64 ] || { echo "::error::bad checksum '$hash' for $name"; exit 1; }
-          printf '%s  %s\n' "$hash" "$name" > "artifacts/dist/$name.sha256"
-          (cd artifacts/dist && shasum -a 256 -c "$name.sha256")
 
       # Attested so a published desktop download can be checked like the CLI's.
       - name: Attest the desktop archive
@@ -797,7 +512,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos-bundle-${{ matrix.rid }}
-          path: ${{ steps.bundle.outputs.zip }}
+          path: ${{ steps.package.outputs.zip }}
           if-no-files-found: error
           retention-days: 7
 
@@ -805,7 +520,7 @@ jobs:
   ok:
     name: app ok
     if: always()
-    needs: [plan, targets, desktop, clipboard-markers, extension, macos, package]
+    needs: [plan, targets, desktop, extension, macos, package]
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:

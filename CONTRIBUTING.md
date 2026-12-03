@@ -44,7 +44,7 @@ Work in short bursts that leave nothing running. Long suites run in CI.
 
 On Windows, `./scripts/verify.ps1` takes the same arguments and selects Git Bash. The one gate a change touches may run locally too.
 
-With no argument, `verify.sh` runs every profile but `compat`, `tools`, `compile` and `plan`. The workflows call `plan`, `format`, `backend`, `integration`, `desktop`, `desktop-gates`, `scripts`, `workflows` and `tools`. `desktop` includes the consistency tests, `desktop-gates` drives the app, the CLI and an agent as processes, and `format` runs `dotnet format` once over every project. `bash scripts/verify.sh --help` owns the profile list and its prerequisites. Other operating systems, NativeAOT, packaging and public installation have their own gates.
+With no argument, `verify.sh` runs every profile but `compat`, `tools`, `aot`, `extension`, `compile` and `plan`. The workflows call `plan`, `format`, `backend`, `integration`, `desktop`, `desktop-gates`, `aot`, `extension`, `scripts`, `workflows` and `tools`. `desktop` includes the consistency tests, `desktop-gates` drives the app, the CLI and an agent as processes and, on Linux and macOS runners or with `KEYPASTE_CLIPBOARD_MARKERS=1`, reads the clipboard's markers (on macOS, your own pasteboard), and `format` runs `dotnet format` once over every project. `aot` publishes the CLI with NativeAOT and runs the shipped binary's gates, in ci's `aot` job and in `release.yml`'s build job. `extension` builds, lints and tests the browser extension and loads and fills with it in real browsers, on Linux. `bash scripts/verify.sh --help` owns the profile list and its prerequisites. `scripts/package-desktop.sh <rid>` publishes and packages the desktop app for this machine's RID as `app.yml`'s package job does, unsigned when run without a phase. Other operating systems and public installation have their own gates.
 
 ### Lock files
 
@@ -148,7 +148,7 @@ dotnet restore keypaste.slnx --locked-mode
 dotnet publish src/Keypaste.Cli -c Release -r linux-x64 --no-restore -o out
 ```
 
-Use `osx-arm64` or `win-x64` for those platforms. Always publish with `--no-restore` after a full restore, as `release.yml` does: an implicit restore rewrites the locks for one target and breaks the next locked restore.
+Use `osx-arm64` or `win-x64` for those platforms. Always publish with `--no-restore` after a full restore, as `release.yml` does: an implicit restore rewrites the locks for one target and breaks the next locked restore. `bash scripts/verify.sh aot` does all of this for the machine it runs on, then proves the binary native and runs its gates, as CI does; it needs `keepassxc-cli` or `KPXC_CLI`.
 
 `scripts/verify-aot-trim.sh <publish log>` compares the publish diagnostics with `scripts/aot-trim-baseline.txt`, the accepted vendored-code warnings, and rejects any new warning or any warning from `src/`. Capture the log after changes under `third_party/`.
 

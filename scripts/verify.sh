@@ -10,7 +10,7 @@ Usage: bash scripts/verify.sh [--from <profile>] [--list]
        bash scripts/verify.sh test <class or project>... [--list]
        bash scripts/verify.sh plan [--base <rev>] [--before <commit>] [--paths <file>]
 
-With no profile, runs every profile but compat and tools: workflows and scripts beside the dotnet
+With no profile, runs every profile but compat, tools, aot and extension: workflows and scripts beside the dotnet
 profiles, which run in sequence. A failed run names every failed profile, prints their held
 output and the command that resumes; --from <profile> resumes at that profile, in the order
 workflows, scripts, format, backend, integration, desktop, desktop-gates. Each profile's
@@ -27,7 +27,10 @@ format         dotnet format over both solutions and the consistency project; no
 backend        Locked restore, Release build and backend tests, and Core's again under Turkish, German and Arabic with ICU.
 integration    Prepare the backend and exercise real CLI/MCP processes and the demo pages.
 desktop        Prepare the desktop solution and the consistency project, and run their tests.
-desktop-gates  Prepare as desktop does, and drive the app, the CLI and an agent as real processes.
+desktop-gates  Prepare as desktop does, and drive the app, the CLI and an agent as real processes; on Linux and macOS,
+               on a GitHub runner or with KEYPASTE_CLIPBOARD_MARKERS=1, also read the markers the platform clipboard
+               offers after the app copies a secret: on Linux in an Xvfb of its own with xclip, which a runner installs
+               here, and on macOS on the person's own pasteboard.
 compat         Prepare the backend and the app driver, and verify what the built CLI and app write against installed
                KeePassXC: the fixture vault, write-back, keyfiles and XML attachments, and Core.Tests' KeePassXC
                namespace. Never run without being named.
@@ -41,6 +44,15 @@ tools          Prepare the backend, and connect keypaste to the real AI tools in
                registration back with the tool's own command where it has one, else at the file level, and remove
                it again. It writes those tools' own configuration, so it runs only on a GitHub runner, after
                scripts/install-real-tools.sh. Never run without being named.
+aot            Publish the CLI with NativeAOT for this machine, after the libargon2 and libsodium it carries and links,
+               hold the publish to the trim baseline, prove the binary is native, and run the shipped binary's own
+               gates: run injection and signals, the shell hook, MCP over stdio, approval, policy, the log chain, the demo
+               pages and what KeePassXC reads of what it writes. KEYPASTE_RELEASE_VERSION, which release.yml sets,
+               publishes that version and requires the binary to report it; KEYPASTE_RID, when set, must name this
+               machine. Needs a C toolchain and keepassxc-cli (or KPXC_CLI). Never run without being named.
+extension      Build the browser extension, lint it and run its own tests, then load both builds in real browsers and fill
+               logins with them. Linux only, with Node; Playwright installs its browsers' system packages. Never run
+               without being named.
 plan           Print which areas the change can affect, one key=true|false line each, as scripts/plan.sh decides from
                scripts/plan-areas.txt: by default against the merge-base with origin/main. CI's jobs run by it. Never
                run without being named.
@@ -55,11 +67,13 @@ CLI carry with scripts/build-argon2.sh, which needs curl and Visual Studio's C c
 backend, and test for a Browser.Tests or Processes.Tests.BrowserHostTests class, first build the libsodium those tests load with
 scripts/build-libsodium.sh, which needs curl, OpenSSL 3, and make with a C compiler or Visual Studio's.
 macOS can supply GNU timeout as gtimeout from coreutils. compat also needs keepassxc-cli (or KPXC_CLI).
-Native AOT, packaging, other operating systems and live install checks stay in CI.
+Packaging is scripts/package-desktop.sh; other operating systems and live install checks stay in CI.
 USAGE
 }
 
 bad_usage() { echo "$1" >&2; usage >&2; exit 2; }
+# shellcheck source=scripts/lib/rid.sh
+. scripts/lib/rid.sh
 
 sequence=(workflows scripts format backend integration desktop desktop-gates)
 docker_lane=(workflows scripts)
@@ -92,7 +106,7 @@ while [ "$#" -gt 0 ]; do
       shift
       exec bash scripts/plan.sh "$@"
       ;;
-    format|backend|desktop|desktop-gates|scripts|workflows|integration|compat|tools|compile|test)
+    format|backend|desktop|desktop-gates|scripts|workflows|integration|compat|tools|compile|test|aot|extension)
       [ -z "$profile" ] || bad_usage 'choose one profile'
       profile="$1"
       ;;
@@ -329,6 +343,56 @@ check_desktop_gates() {
     timed 'selftest exercise-desktop-install (bash 3.2)' run /bin/bash scripts/exercise-desktop-install.sh --selftest
     timed 'selftest exercise-desktop-upgrade (bash 3.2)' run /bin/bash scripts/exercise-desktop-upgrade.sh --selftest
   fi
+  check_clipboard_markers
+}
+
+# What the platform clipboard offers after the app copies a secret, after its clear and after a plain copy: the
+# nspasteboard.org types on macOS, Klipper's hint on X11. Windows has no reader. The readings go to the log.
+# On macOS the readings use the person's own pasteboard, so a development machine reads them only when asked.
+clipboard_observer=artifacts/bin/Keypaste.MinimizeObserver/release/Keypaste.MinimizeObserver
+clipboard_packages=(xvfb xclip libx11-6 libice6 libsm6 libfontconfig1)
+clipboard_markers_wanted() {
+  [ "${GITHUB_ACTIONS:-}" = true ] || [ "${KEYPASTE_CLIPBOARD_MARKERS:-}" = 1 ]
+}
+check_clipboard_markers() {
+  if ! clipboard_markers_wanted; then
+    echo 'verify: skip clipboard markers; a runner reads them, or set KEYPASTE_CLIPBOARD_MARKERS=1'
+    return 0
+  fi
+  case "$(uname -s)" in
+    Darwin)
+      timed 'clipboard markers' run bash scripts/verify-clipboard-markers.sh "$PWD/$clipboard_observer" artifacts/clipboard-markers
+      ;;
+    Linux)
+      if [ "${GITHUB_ACTIONS:-}" = true ]; then timed 'clipboard readers' run bash scripts/apt-install.sh "${clipboard_packages[@]}"; fi
+      timed 'clipboard markers' run on_own_display bash scripts/verify-clipboard-markers.sh "$PWD/$clipboard_observer" artifacts/clipboard-markers
+      ;;
+  esac
+}
+# An X server of its own, so the readings never touch a desktop's clipboard, stopped once the command ends.
+on_own_display() {
+  local server code=0 _
+  if [ -e /tmp/.X99-lock ] || [ -e /tmp/.X11-unix/X99 ]; then
+    echo "::error::display :99 is already taken, so the readings would not be this gate's own"
+    return 1
+  fi
+  mkdir -p artifacts/gates
+  Xvfb :99 -screen 0 1280x800x24 >artifacts/gates/xvfb.log 2>&1 &
+  server=$!
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    if [ -e /tmp/.X11-unix/X99 ] || ! kill -0 "$server" 2>/dev/null; then break; fi
+    sleep 0.5
+  done
+  if ! kill -0 "$server" 2>/dev/null || [ ! -e /tmp/.X11-unix/X99 ]; then
+    echo "::error::Xvfb did not start on :99:"
+    cat artifacts/gates/xvfb.log
+    kill "$server" 2>/dev/null || true
+    return 1
+  fi
+  DISPLAY=:99 "$@" || code=$?
+  kill "$server" 2>/dev/null || true
+  wait "$server" 2>/dev/null || true
+  return "$code"
 }
 
 selftests=(
@@ -426,19 +490,57 @@ profile_workflows() {
     scripts/verify-desktop-candidate.sh scripts/require-notarized-macos.sh scripts/exercise-desktop-install.sh scripts/exercise-desktop-upgrade.sh scripts/exercise-desktop-acts.sh \
     scripts/build-windows-installer.sh scripts/build-macos-app.sh scripts/sign-macos.sh scripts/macos-signing.sh scripts/verify-macos-signature.sh scripts/build-macos-dmg.sh scripts/verify-macos-cli-link.sh scripts/install-keepassxc.sh scripts/fetch-pinned-asset.sh scripts/apt-install.sh scripts/build-argon2.sh scripts/build-libsodium.sh \
     scripts/build-upgrade-candidates.sh scripts/break-msi-cabinet.sh scripts/install-real-tools.sh scripts/verify-real-tools.sh scripts/build-claude-desktop-extension.sh \
-    scripts/slowest-tests.sh scripts/plan.sh scripts/lib/*.sh packaging/macos/keypaste-launch.command
+    scripts/slowest-tests.sh scripts/plan.sh scripts/package-desktop.sh scripts/lib/*.sh packaging/macos/keypaste-launch.command
 }
 
-# A gate writes to a file, so a process it leaves running on Windows cannot hold the step open past its timeout.
-integration_script() {
-  local log code=0 name start=$SECONDS
+# GNU timeout's work for a macOS runner without coreutils, with the perl macOS ships: TERM to the command's process
+# group past $1 seconds, KILL 10 seconds later, and exit 124.
+# shellcheck disable=SC2016 # Perl expands its own variables, not bash.
+perl_limit='
+  use POSIX ":sys_wait_h";
+  my ($seconds, @command) = @ARGV;
+  my $pid = fork() // die "fork: $!\n";
+  if ($pid == 0) { setpgrp(0, 0); exec { $command[0] } @command or exit 127; }
+  $SIG{ALRM} = sub {
+    print STDERR "limit: sending signal TERM to command after ${seconds}s\n";
+    kill "TERM", -$pid;
+    for (1 .. 10) { last if waitpid($pid, WNOHANG) > 0; sleep 1; }
+    kill "KILL", -$pid;
+    waitpid($pid, 0);
+    exit 124;
+  };
+  alarm $seconds;
+  waitpid($pid, 0);
+  exit($? & 127 ? 128 + ($? & 127) : $? >> 8);
+'
+gnu_timeout() {
+  "$timeout_command" --version 2>/dev/null | grep -F 'GNU coreutils' >/dev/null
+}
+# Runs $2... and ends it past $1 seconds.
+within() {
+  local seconds="$1"
+  shift
+  if gnu_timeout; then
+    "$timeout_command" --verbose --kill-after=10s "${seconds}s" "$@"
+  else
+    perl -e "$perl_limit" "$seconds" "$@"
+  fi
+}
+
+# A gate writes to a file, so a process it leaves running on Windows cannot hold the step open past its time limit.
+limited_script() {
+  local seconds="$1" log code=0 name start=$SECONDS
+  shift
   name="$(basename "$1" .sh)"
   log="artifacts/gates/$name.log"
   mkdir -p artifacts/gates
-  run "$timeout_command" --verbose --kill-after=10s 8m bash "$@" >"$log" 2>&1 || code=$?
+  run within "$seconds" bash "$@" >"$log" 2>&1 || code=$?
   cat "$log"
   record_timing "$start" "$code" "$name"
   return "$code"
+}
+integration_script() {
+  limited_script 480 "$@"
 }
 
 # dotnet format runs no build and reads only the projects it is given; Core is in both solutions.
@@ -538,6 +640,141 @@ profile_tools() {
   integration_script scripts/verify-real-tools.sh
 }
 
+# The AOT binary, which Windows names keypaste.exe.
+aot_binary() {
+  if [ -f "$KEYPASTE_BIN.exe" ]; then echo "$KEYPASTE_BIN.exe"; else echo "$KEYPASTE_BIN"; fi
+}
+
+publish_aot() {
+  local log="$1"
+  shift
+  mkdir -p "$(dirname "$log")"
+  dotnet publish src/Keypaste.Cli/Keypaste.Cli.csproj "$@" 2>&1 | tee "$log"
+}
+
+# Each check returns at its first failure, since errexit does not reach inside a timed command.
+prove_aot() {
+  local out="$1" version="$2" bin stray printed
+  # Verification scripts otherwise fall back to the JIT build when an override is missing.
+  rm -rf artifacts/bin
+  [ -x "$KEYPASTE_BIN" ] || [ -x "$KEYPASTE_BIN.exe" ] || { echo "::error::no AOT keypaste at $KEYPASTE_BIN"; return 1; }
+  bin="$(aot_binary)"
+  for stray in "$out"/*.dll "$out"/*.runtimeconfig.json; do
+    # The libargon2 Windows carries beside keypaste is native.
+    if [ "$(basename "$stray")" = argon2.dll ]; then continue; fi
+    if [ -e "$stray" ]; then echo "::error::$stray exists, so this is a JIT apphost, not AOT"; return 1; fi
+  done
+  for stray in "$out"/libsodium*; do
+    if [ -e "$stray" ]; then echo "::error::$stray exists beside keypaste, which links libsodium"; return 1; fi
+  done
+  printed="$("$bin" --version)" || return 1
+  echo "$printed"
+  if [ -n "$version" ] && [ "$printed" != "$version" ]; then
+    echo "::error::the binary reports '$printed', and the release is '$version'"
+    return 1
+  fi
+  if command -v file >/dev/null 2>&1; then file "$bin" || return 1; fi
+}
+
+# keypaste derives with the libargon2 beside it on Windows and macOS and the system's on Linux, which its doctor names.
+require_doctor_argon2() {
+  local rid="$1" bin code=0 report argon2 carried where
+  bin="$(aot_binary)"
+  report="artifacts/gates/aot-doctor.json"
+  mkdir -p artifacts/gates
+  "$bin" doctor --json >"$report" || code=$?
+  if [ "$code" -ne 0 ] && [ "$code" -ne 7 ]; then echo "::error::keypaste doctor exited $code"; return 1; fi
+  argon2="$(jq -c '.[] | select(.area == "argon2")' "$report" | tr -d '\r')" || return 1
+  echo "$argon2"
+  if [ "$(jq -r .status <<<"$argon2")" != ok ]; then
+    echo "::error::keypaste derived Argon2 in managed code: $(jq -r .says <<<"$argon2")"
+    return 1
+  fi
+  carried="$(bash scripts/build-argon2.sh --name "$rid")" || return 1
+  where="$(jq -r '.where // ""' <<<"$argon2")" || return 1
+  if [ -n "$carried" ]; then
+    case "$where" in
+      *"$carried") ;;
+      *) echo "::error::keypaste derived Argon2 with ${where:-a system library}, not the $carried beside it"; return 1 ;;
+    esac
+  fi
+}
+
+# Without KEYPASTE_RELEASE_VERSION, ci's aot job's checks; with it, release.yml's on each target it builds.
+# KEYPASTE_RID, the RID a workflow's matrix names, must be this machine's.
+profile_aot() {
+  local rid out log version="${KEYPASTE_RELEASE_VERSION:-}" publish_options=()
+  if [ "${KEYPASTE_RELEASE_VERSION+set}" = set ] && [ -z "$version" ]; then
+    echo '::error::KEYPASTE_RELEASE_VERSION is set and empty, so this would build no release version' >&2
+    return 1
+  fi
+  rid="${KEYPASTE_RID:-$(host_rid)}"
+  require_host_rid "$rid"
+  out="artifacts/release/$rid"
+  log="artifacts/aot/publish-cli-$rid.log"
+  export KEYPASTE_BIN="$out/keypaste"
+  # Windows and macOS carry it beside keypaste; Linux finds the system's.
+  timed libargon2 run bash scripts/build-argon2.sh "$rid"
+  # Linked into keypaste, which a publish without it refuses.
+  timed libsodium run bash scripts/build-libsodium.sh "$rid"
+  # Adding -r here narrows the RID set and invalidates the multi-RID lock file.
+  timed 'restore keypaste' run dotnet restore keypaste.slnx --locked-mode
+  case "$version" in *-*) publish_options+=("-p:VersionSuffix=${version#*-}") ;; esac
+  timed 'publish keypaste (NativeAOT)' run publish_aot "$log" -c Release -r "$rid" --no-restore -o "$out" ${publish_options[@]+"${publish_options[@]}"}
+  timed verify-aot-trim run bash scripts/verify-aot-trim.sh "$log"
+  timed 'prove AOT' run prove_aot "$out" "$version"
+  if [ -n "$version" ]; then timed 'doctor names libargon2' run require_doctor_argon2 "$rid"; fi
+  # The NaCl box gives its known answers with the libsodium linked into it.
+  timed 'keypaste --selftest' run "$(aot_binary)" --selftest
+
+  timed verify-run-injection run bash scripts/verify-run-injection.sh
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*)
+      # Windows loads PowerShell's hook, and has no POSIX signals to forward.
+      timed verify-shell-hook.ps1 run powershell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Unrestricted -File scripts/verify-shell-hook.ps1
+      ;;
+    *)
+      timed verify-shell-hook run bash scripts/verify-shell-hook.sh
+      timed verify-run-signals run bash scripts/verify-run-signals.sh
+      ;;
+  esac
+  timed verify-mcp-stdio run bash scripts/verify-mcp-stdio.sh
+  timed verify-approval-e2e run bash scripts/verify-approval-e2e.sh
+  limited_script 600 scripts/verify-policy-e2e.sh
+  timed verify-log-chain run bash scripts/verify-log-chain.sh
+  limited_script 480 scripts/verify-demo.sh
+
+  # Every built target must pass the real KeePassXC compatibility gate (SECURITY.md law 14).
+  export KP_COMPAT_PASSWORD=ci-master-pw
+  timed make-compat-fixture run bash scripts/make-compat-fixture.sh artifacts/compat/aot.kdbx
+  timed verify-keepassxc-compat run bash scripts/verify-keepassxc-compat.sh artifacts/compat/aot.kdbx
+  timed verify-keepassxc-writeback run bash scripts/verify-keepassxc-writeback.sh artifacts/compat/aot-writeback.kdbx
+  # Keyfiles reach XmlSerializer, which trimming can remove; only the AOT binary shows it. ci's aot job runs these
+  # gates for linux-x64, and a release build runs the ones above for every target it packages.
+  if [ -z "$version" ]; then
+    timed verify-keepassxc-xml-attach run bash scripts/verify-keepassxc-xml-attach.sh artifacts/compat/aot-xml-attach
+    timed verify-keepassxc-keyfile run bash scripts/verify-keepassxc-keyfile.sh artifacts/compat/aot-keyfile.kdbx --cli-only
+  fi
+}
+
+# The extension's own commands run in its folder.
+in_extension() {
+  (cd extension && "$@")
+}
+# The zips' bytes depend on Node's zlib, so the workflow pins Node exactly; their hashes go to the log.
+build_extension() {
+  in_extension npm ci --no-audit --no-fund && in_extension node build.js && sha256sum artifacts/extension/*.zip
+}
+profile_extension() {
+  timed 'extension build' run build_extension
+  timed 'extension lint' run in_extension npm run lint
+  timed 'playwright browsers' run in_extension npx playwright install --with-deps chromium firefox
+  # Upstream's config retries in CI; a retry would hide an intermittent failure, so none runs.
+  timed 'extension tests' run in_extension npx playwright test --retries=0
+  timed verify-extension-load run bash scripts/verify-extension-load.sh
+  timed verify-browser-fill run bash scripts/verify-browser-fill.sh
+}
+
 planned=()
 is_planned() {
   case " ${planned[*]:-} " in *" $1 "*) return 0 ;; *) return 1 ;; esac
@@ -576,7 +813,7 @@ require_tools() {
 }
 require_gnu_timeout() {
   require_tools "$timeout_command"
-  if ! "$timeout_command" --version 2>/dev/null | grep -F 'GNU coreutils' >/dev/null; then
+  if ! gnu_timeout; then
     echo 'GNU timeout is required: use Git Bash on Windows or coreutils on macOS.' >&2
     exit 1
   fi
@@ -585,7 +822,19 @@ require_for() {
   case "$1" in
     workflows) require_tools docker ;;
     scripts) if scripts_in_container; then require_tools docker; else require_tools git jq; fi ;;
-    integration|desktop-gates) require_tools dotnet git jq; require_gnu_timeout ;;
+    integration) require_tools dotnet git jq; require_gnu_timeout ;;
+    desktop-gates)
+      require_tools dotnet git jq
+      require_gnu_timeout
+      if [ "$(uname -s)" = Linux ] && [ "${GITHUB_ACTIONS:-}" != true ] && clipboard_markers_wanted; then require_tools Xvfb xclip; fi
+      ;;
+    aot)
+      require_tools dotnet git jq
+      # release.yml's macOS build installs nothing to time its gates.
+      gnu_timeout || require_tools perl
+      command -v "${KPXC_CLI:-keepassxc-cli}" >/dev/null || { echo 'set KPXC_CLI to an installed keepassxc-cli' >&2; exit 1; }
+      ;;
+    extension) require_tools dotnet git jq node npm npx sha256sum ;;
     tools)
       require_tools dotnet git jq
       require_gnu_timeout

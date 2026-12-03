@@ -814,14 +814,23 @@ validate_source_version() {
 
 # A release candidate must keep its full prerelease version everywhere, which needs the suffix to
 # reach the build. release.yml passes it; app.yml did not, so every prerelease tag failed its own
-# version check and no desktop candidate could be built.
+# version check and no desktop candidate could be built. The build may live in a script the
+# workflow runs, so the workflow is read with its scripts; where it runs package-desktop.sh, only
+# that script and the scripts it runs, since the workflow's others build no package.
 validate_prerelease_path() {
-  local def="$1" root="$2" c workflow
+  local def="$1" root="$2" c workflow code
   for c in $(jqr '.components | keys[]' "$def"); do
     workflow="$(jqr ".components.\"$c\".workflow" "$def")"
     [ -f "$root/$workflow" ] || continue
-    code_has "$root/$workflow" "-p:VersionSuffix=" ||
-      note "$workflow never passes -p:VersionSuffix=, so a prerelease tag cannot build its own version"
+    if runs_package_desktop "$root" "$workflow"; then
+      code="$(package_desktop_code "$root")"
+    else
+      code="$(package_code "$root" "$workflow")"
+    fi
+    case "$code" in
+      *"-p:VersionSuffix="*) ;;
+      *) note "$workflow never passes -p:VersionSuffix=, so a prerelease tag cannot build its own version" ;;
+    esac
   done
 
   # The changelog lookup the release runs, held to a whole-line match for the reason above.
@@ -854,14 +863,40 @@ validate_prerelease_path() {
 # definition, and builds it with the tool the definition pins. An undeclared installer is a package
 # nothing else in this file can see. A build may live in a script the workflow runs,
 # so those scripts are read with it, except this gate, whose fixtures name every package kind.
+# package-desktop.sh is the body of app.yml's package job, so the scripts it runs are read as well.
 # sign-windows.sh names installers it signs and builds none, verify-desktop-candidate.sh names
 # the ones it refuses and builds none either - which is what lets release.yml call it -
 # macos-signing.sh and verify-macos-signature.sh notarize and check a DMG and build none, and
 # install-keepassxc.sh installs KeePassXC's own disk image, or Ubuntu's package, for the gates.
+scripts_run_by() { code_of "$1" | grep -oE 'scripts/[A-Za-z0-9._-]+\.sh' | sort -u || true; }
+
+runs_package_desktop() {
+  local scripts
+  scripts="$(scripts_run_by "$1/$2")"
+  # shellcheck disable=SC2086 # script paths hold no spaces or glob characters
+  case " $(printf '%s ' $scripts)" in *" scripts/package-desktop.sh "*) return 0 ;; esac
+  return 1
+}
+
+# package-desktop.sh and the scripts it runs.
+package_desktop_code() {
+  local root="$1" script
+  [ -f "$root/scripts/package-desktop.sh" ] || return 0
+  code_of "$root/scripts/package-desktop.sh"
+  for script in $(scripts_run_by "$root/scripts/package-desktop.sh"); do
+    if [ -f "$root/$script" ]; then code_of "$root/$script"; fi
+  done
+}
+
 package_code() {
-  local root="$1" workflow="$2" exempt="${3-sign-windows.sh verify-desktop-candidate.sh install-keepassxc.sh macos-signing.sh verify-macos-signature.sh}" script
+  local root="$1" workflow="$2" exempt="${3-sign-windows.sh verify-desktop-candidate.sh install-keepassxc.sh macos-signing.sh verify-macos-signature.sh}" script scripts
   code_of "$root/$workflow"
-  for script in $(code_of "$root/$workflow" | grep -oE 'scripts/[A-Za-z0-9._-]+\.sh' | sort -u); do
+  scripts="$(scripts_run_by "$root/$workflow")"
+  if runs_package_desktop "$root" "$workflow" && [ -f "$root/scripts/package-desktop.sh" ]; then
+    scripts="$scripts $(scripts_run_by "$root/scripts/package-desktop.sh")"
+  fi
+  # shellcheck disable=SC2086 # script paths hold no spaces or glob characters
+  for script in $(printf '%s\n' $scripts | sort -u); do
     case " $(basename "$SELF") $exempt " in *" $(basename "$script") "*) continue ;; esac
     if [ -f "$root/$script" ]; then code_of "$root/$script"; fi
   done
@@ -1245,6 +1280,7 @@ expect_repo_refusal() {
   validate_projects "$file" "$root" || true
   validate_install_jobs "$file" "$root" || true
   validate_documents "$file" "$root" || true
+  validate_prerelease_path "$file" "$root" || true
   validate_packages "$file" "$root" || true
   validate_signing "$file" "$root" || true
   report "$name" "$want"
@@ -1376,7 +1412,7 @@ mkdir -p "$FAKE/docs"
 cp docs/RELEASE.md docs/desktop.md docs/install.md "$FAKE/docs/"
 cp .github/workflows/release.yml .github/workflows/app.yml "$FAKE/.github/workflows/"
 mkdir -p "$FAKE/scripts"
-cp scripts/require-changelog-section.sh scripts/build-linux-appimage.sh scripts/build-windows-installer.sh scripts/sign-windows.sh \
+cp scripts/verify.sh scripts/require-changelog-section.sh scripts/package-desktop.sh scripts/build-linux-appimage.sh scripts/build-windows-installer.sh scripts/sign-windows.sh \
   scripts/build-macos-app.sh scripts/build-macos-dmg.sh scripts/verify-windows-signature.sh scripts/rehearse-windows-signing.sh "$FAKE/scripts/"
 DLIB_PROJECT="$(jqr '.signing.dlib.project' "$DEFINITION")"
 mkdir -p "$FAKE/$(dirname "$DLIB_PROJECT")"
@@ -1482,6 +1518,13 @@ printf 'readonly WIX_SDK_SHA512=%s\n' "$(jqr '.components.app.targets[] | select
 expect_repo_refusal "installer-pin-restated" "restates the pin" \
   "$FAKE/release-targets.json" "$FAKE"
 cp scripts/build-windows-installer.sh "$FAKE/scripts/build-windows-installer.sh"
+
+# verify.sh, which app.yml also runs, passes a suffix to the CLI's publish; only package-desktop.sh's
+# own reaches the desktop package.
+sed_inplace 's/-p:VersionSuffix=/-p:NoSuffix=/g' "$FAKE/scripts/package-desktop.sh"
+expect_repo_refusal "desktop-package-without-the-suffix" "app.yml never passes -p:VersionSuffix=" \
+  "$FAKE/release-targets.json" "$FAKE"
+cp scripts/package-desktop.sh "$FAKE/scripts/package-desktop.sh"
 
 # The rehearsal's guard is the only thing between a runner-trusted signature and an uploaded artifact.
 sed_inplace "s/^      - if: steps.rehearsal.outputs.trusted == ''$/      - if: always()/" "$FAKE/.github/workflows/app.yml"
