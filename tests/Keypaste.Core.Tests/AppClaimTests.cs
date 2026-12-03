@@ -96,7 +96,8 @@ public sealed class AppClaimTests : IDisposable
             using var listening = claim.Listen(() => never.Task, _ => { });
 
             Assert.False(Ask(TimeSpan.FromSeconds(1)));
-            Assert.Equal(1, claim.Requests);
+            // The holder counts a request on its own thread, which a loaded runner can reach after the asker gave up.
+            Assert.True(SpinWait.SpinUntil(() => claim.Requests == 1, _wait), $"the holder counted {claim.Requests} requests");
         }
     }
 
