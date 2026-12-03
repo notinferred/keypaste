@@ -19,7 +19,7 @@ namespace Keypaste.Core.Tests;
 /// </remarks>
 public sealed class KdfFirstUseTests(ITestOutputHelper output)
 {
-    private const int _iterationCount = 400;
+    private static readonly int _iterationCount = TestScale.Of(400);
     private const int _threadCount = 16;
 
     private static readonly string[] _completeRegistry = ["AES-KDF", "Argon2d", "Argon2id"];

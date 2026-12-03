@@ -286,11 +286,14 @@ prepare_desktop() {
 # .NET reads culture data from ICU on every platform, so Linux's answers stand for Windows' and macOS'.
 test_cultures() {
   local culture
+  # Key derivation, its first use and save timing read no culture, so only the invariant pass spends their minutes.
+  local culture_free=(Keypaste.Core.Tests.KdfFirstUseTests Keypaste.Core.Tests.SaveTimingTests Keypaste.Core.Tests.KeyDerivationStrengthTests
+    Keypaste.Core.Tests.NativeArgon2Tests Keypaste.Core.Tests.KeyDerivationCostTests)
   [ "$(uname -s)" = Linux ] || return 0
   for culture in tr-TR de-DE ar-SA; do
     trx_options "core-$culture"
     DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=0 KEYPASTE_TEST_CULTURE="$culture" \
-      run_tests "test Core.Tests $culture" dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release -- --filter-not-namespace Keypaste.Core.Tests.KeePassXC "${trx[@]}"
+      run_tests "test Core.Tests $culture" dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release -- --filter-not-namespace Keypaste.Core.Tests.KeePassXC --filter-not-class "${culture_free[@]}" "${trx[@]}"
   done
 }
 test_backend() {
