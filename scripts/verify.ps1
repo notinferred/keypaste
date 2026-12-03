@@ -1,3 +1,4 @@
+# Runs scripts/verify.sh from PowerShell, through Git Bash on Windows.
 param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Checks)
 $ErrorActionPreference = 'Stop'
 if ($env:OS -eq 'Windows_NT') {

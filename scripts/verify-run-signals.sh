@@ -16,6 +16,7 @@
 
 set -euo pipefail
 
+# shellcheck source=scripts/lib/common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 DIE_PREFIX='verify-run-signals: FAILED - '
 
@@ -77,6 +78,7 @@ echo "--- SIGTERM sent to keypaste as its child starts must reach the child too"
 runs=50
 for i in $(seq 1 "$runs"); do
   set +e
+  # shellcheck disable=SC2016 # the child shell expands its own variables
   printf '%s\n' "$pw" | "$kp" run gate --vault "$db" -- \
     "$child" -c 'trap "exit 42" TERM; kill -TERM $PPID; n=0; while [ $n -lt 25 ]; do sleep 0.2; n=$((n + 1)); done; exit 3' \
     >"$log" 2>&1

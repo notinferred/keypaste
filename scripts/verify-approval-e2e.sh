@@ -24,6 +24,7 @@ readonly API_KEY='SENTINEL-E2E-OPENAI-API-KEY-9e0c57'
 readonly RECOVERY='SENTINEL-E2E-RECOVERY-CODES-4f6a13'
 readonly DENIAL='keypaste: DENIED. The "field" argument must be password, username, url, notes, totp or the name of one of the item'\''s custom fields. This call was recorded in the audit log.'
 
+# shellcheck source=scripts/lib/common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 DIE_FILES='AGENT_ERR OUT ERR'
 require jq
@@ -38,7 +39,8 @@ readonly VAULT="$WORK/vault.kdbx"
 # The log in the owner's home, where the bridges here write too.
 readonly AUDIT="$WORK/home/audit.jsonl"
 readonly AGENT_ERR="$WORK/agent-stderr.txt"
-readonly PIPE="keypaste-e2e-$$-$(date +%s)"
+PIPE="keypaste-e2e-$$-$(date +%s)"
+readonly PIPE
 
 AGENT_PID=""
 cleanup() {
@@ -72,11 +74,13 @@ agent_settings "$CLI" "$VAULT" "$MASTER" 'ci-probe --see ** --run on' || die "co
 # `keypaste run --env-file` puts exactly that field in the child; a field that never leaves starts nothing.
 CHILD=${BASH:-/bin/bash}
 printf 'OPENAI_API_KEY=kp:///api/OpenAI#OPENAI_API_KEY\n' >"$WORK/field.env.keypaste"
+# shellcheck disable=SC2016 # the child shell expands its own variable
 got="$(printf '%s\n' "$MASTER" | "$CLI" run --env-file "$WORK/field.env.keypaste" --vault "$VAULT" \
   -- "$CHILD" -c 'printf %s "$OPENAI_API_KEY"' | tr -d '\r')" || die "run --env-file with a custom-field reference failed"
 [ "$got" = "$API_KEY" ] || die "the child did not receive exactly the referenced custom field"
 
 printf 'CODES=kp:///api/OpenAI#Recovery%%20codes\n' >"$WORK/codes.env.keypaste"
+# shellcheck disable=SC2016 # the child shell expands its own variable
 if printf '%s\n' "$MASTER" | "$CLI" run --env-file "$WORK/codes.env.keypaste" --vault "$VAULT" \
   -- "$CHILD" -c 'printf CHILD-RAN; printf %s "$CODES"' >"$WORK/codes-run.txt" 2>&1; then
   die "a reference naming 'Recovery codes' started its command"
@@ -90,6 +94,7 @@ grep -q "$RECOVERY" "$WORK/codes-run.txt" && die "a refused reference printed th
 OUT="$WORK/no-agent-stdout.txt"
 ERR="$WORK/no-agent-stderr.txt"
 
+# shellcheck disable=SC2094 # the feeder reads the server's replies to pace its requests, by design
 {
   printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci-probe","version":"1.0.0"}}}'
   printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
@@ -123,6 +128,7 @@ SESSION="$(grep 'listening on' "$AGENT_ERR" | head -1 | sed -E 's/.* for unlock 
 
 ask() {
   local id="$1" out="$2" err="$3"
+  # shellcheck disable=SC2094 # the feeder reads the server's replies to pace its requests, by design
   {
     printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci-probe","version":"1.0.0"}}}'
     printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
@@ -162,6 +168,7 @@ grep -q "$SECRET" "$OUT" && die "a refused request returned the credential"
 # before anyone is asked, in the words the plan fixes.
 ask_field() {
   local id="$1" field="$2" out="$3" err="$4" wait="$5"
+  # shellcheck disable=SC2094 # the feeder reads the server's replies to pace its requests, by design
   {
     printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci-probe","version":"1.0.0"}}}'
     printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
@@ -209,6 +216,7 @@ mkdir -p "$WORK/project"
 RUN_DIR="$(native "$(cd "$WORK/project" && pwd -P)")"
 OUT="$WORK/run-stdout.txt"
 ERR="$WORK/run-stderr.txt"
+# shellcheck disable=SC2094 # the feeder reads the server's replies to pace its requests, by design
 {
   printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci-probe","version":"1.0.0"}}}'
   printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'

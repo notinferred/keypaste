@@ -19,11 +19,13 @@
 # IcuFallback ends at its first culture; and a changed or lost byte of any value fails the read-back.
 set -euo pipefail
 
+# shellcheck source=scripts/lib/common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 
 image='ubuntu@sha256:261d8cb462e9e7dba34577fd5e443220b1d9cc650157958bbab4523a5c5124e2' # 24.04
 
 # Run in the container as root for its packages, then as this machine's user, so what it writes stays removable here.
+# shellcheck disable=SC2016 # the container's shell expands this script's variables
 unlock_and_save_with_no_icu='
   export DEBIAN_FRONTEND=noninteractive
   apt_options="-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30"

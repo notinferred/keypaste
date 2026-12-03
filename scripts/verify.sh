@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Runs the checks hosted CI runs, by profile, or before a push only those a change touches.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 invocation="verify.sh${*:+ $*}"
@@ -41,11 +42,11 @@ prepush        What a development machine runs before each push: only what the c
                touches, the working tree included. bash -n, and shellcheck where installed or Docker runs, on changed
                scripts; actionlint on changed workflows the same way; the selftests of changed scripts; dotnet format of
                the changed C# files; a build of each solution plan says the change affects; and the test classes the
-               changed files declare or name (FooTests for Foo.cs), with WorkflowRulesTests when a workflow, script,
-               solution or project changed and TestLabelRulesTests when a test file did; and, unless the change is
-               documents alone, the Level=Unit and Level=Rules tests of each test project compiled against a changed
-               project. It prints each check it skipped and why, never runs a whole suite, stops the build servers, and on
-               a clean tree records the commit it passed at for dev.sh. Never run without being named.
+               changed files declare or name (FooTests for Foo.cs), with WorkflowRulesTests and ScriptRulesTests when a
+               workflow, script, solution or project changed, ScriptRulesTests when a document did, and TestLabelRulesTests
+               when a test file did; and, unless the change is documents alone, the Level=Unit and Level=Rules tests of each test project compiled against a
+               changed project. It prints each check it skipped and why, never runs a whole suite, stops the build servers,
+               and on a clean tree records the commit it passed at for dev.sh. Never run without being named.
 test           Build the projects of the fully qualified test classes named, a class's project being its namespace up
                to .Tests, or of each tests/<project> named, run those classes or the whole project, and stop the build
                servers. A development machine runs it for the classes a change touches.
@@ -469,34 +470,22 @@ on_own_display() {
   return "$code"
 }
 
+# Every shell script in the repository, found rather than listed so a new one cannot miss shellcheck or its selftest.
+shell_scripts=(scripts/*.sh scripts/*/*.sh packaging/linux/AppRun packaging/macos/keypaste-launch.command)
+# Each test of a release script that is a whole script, run with no arguments, so it has no flag to find it by.
 selftests=(
-  'scripts/verify-release-destination.sh'
-  'scripts/verify-release-preflight.sh'
-  'scripts/require-public-suffix-fresh.sh --selftest'
-  'scripts/verify-green-gates.sh'
-  'scripts/verify-release-matrix.sh'
-  'scripts/verify-release-completion.sh'
-  'scripts/verify-provenance.sh --selftest'
-  'scripts/verify-desktop-candidate.sh --selftest'
-  'scripts/require-notarized-macos.sh --selftest'
-  'scripts/sign-windows.sh --selftest'
-  'scripts/verify-windows-signature.sh --selftest'
-  'scripts/fetch-pinned-asset.sh --selftest'
-  'scripts/verify-linux-appimage.sh --selftest'
-  'scripts/verify-clipboard-markers.sh --selftest'
-  'scripts/exercise-desktop-install.sh --selftest'
-  'scripts/exercise-desktop-upgrade.sh --selftest'
-  'scripts/exercise-desktop-acts.sh --selftest'
-  'scripts/third-party-notices.sh --selftest'
-  'scripts/publish-update-feed.sh --selftest'
-  'scripts/plan.sh --selftest'
-  'scripts/ci-verdict.sh --selftest'
-  'scripts/ci-advisory.sh --selftest'
+  scripts/verify-release-destination.sh scripts/verify-release-preflight.sh scripts/verify-green-gates.sh
+  scripts/verify-release-matrix.sh scripts/verify-release-completion.sh
 )
+# Then each script that answers --selftest itself, in a case arm or a test of its first argument.
+for script in "${shell_scripts[@]}"; do
+  if grep -qE '^[[:space:]]*--selftest\)|"\$\{1:-\}" = "?--selftest"?' "$script"; then selftests+=("$script --selftest"); fi
+done
+unset script
 
 check_scripts() {
   local script work i code first_code=0 failed=()
-  for script in scripts/*.sh scripts/lib/*.sh scripts/demo/*.sh; do run bash -n "$script"; done
+  for script in "${shell_scripts[@]}"; do run bash -n "$script"; done
   if [ "$list" = true ]; then
     # shellcheck disable=SC2086
     for script in "${selftests[@]}"; do run bash $script; done
@@ -555,21 +544,14 @@ profile_scripts() {
   if [ "$list" = true ]; then check_scripts; fi
 }
 
-# The scripts held to shellcheck, and the pinned image that carries it and actionlint.
+# The pinned image that carries shellcheck and actionlint.
 lint_image=rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
-shellchecked=(
-  scripts/verify.sh scripts/verify-clipboard-markers.sh scripts/verify-extension-load.sh scripts/verify-browser-fill.sh
-  scripts/verify-desktop-candidate.sh scripts/require-notarized-macos.sh scripts/exercise-desktop-install.sh scripts/exercise-desktop-upgrade.sh scripts/exercise-desktop-acts.sh
-  scripts/build-windows-installer.sh scripts/build-macos-app.sh scripts/sign-macos.sh scripts/macos-signing.sh scripts/verify-macos-signature.sh scripts/build-macos-dmg.sh scripts/verify-macos-cli-link.sh scripts/install-keepassxc.sh scripts/fetch-pinned-asset.sh scripts/apt-install.sh scripts/build-argon2.sh scripts/build-libsodium.sh
-  scripts/build-upgrade-candidates.sh scripts/break-msi-cabinet.sh scripts/install-real-tools.sh scripts/verify-real-tools.sh scripts/build-claude-desktop-extension.sh
-  scripts/slowest-tests.sh scripts/plan.sh scripts/ci-verdict.sh scripts/ci-advisory.sh scripts/package-desktop.sh scripts/lib/*.sh packaging/macos/keypaste-launch.command
-)
 profile_workflows() {
   local root
   root="$(host_root)"
   timed actionlint run env MSYS_NO_PATHCONV=1 docker run --rm -v "$root:/repo:ro" -w /repo "$lint_image" -color
   timed shellcheck run env MSYS_NO_PATHCONV=1 docker run --rm -v "$root:/repo:ro" -w /repo --entrypoint shellcheck \
-    "$lint_image" "${shellchecked[@]}"
+    "$lint_image" "${shell_scripts[@]}"
 }
 
 # GNU timeout's work for a macOS runner without coreutils, with the perl macOS ships: TERM to the command's process
@@ -669,20 +651,13 @@ format_target_of() {
 prepush_skip() { printf 'verify: skip %s\n' "$*"; }
 
 prepush_shellcheck() {
-  local held=() script
-  for script in "$@"; do
-    case " ${shellchecked[*]} " in
-      *" $script "*) held+=("$script") ;;
-      *) prepush_skip "shellcheck $script: ci holds only verify.sh's shellchecked list to it" ;;
-    esac
-  done
-  [ "${#held[@]}" -gt 0 ] || return 0
+  [ "$#" -gt 0 ] || return 0
   if command -v shellcheck >/dev/null 2>&1; then
-    timed shellcheck run shellcheck "${held[@]}"
+    timed shellcheck run shellcheck "$@"
   elif docker info >/dev/null 2>&1; then
-    timed shellcheck run env MSYS_NO_PATHCONV=1 docker run --rm -v "$(host_root):/repo:ro" -w /repo --entrypoint shellcheck "$lint_image" "${held[@]}"
+    timed shellcheck run env MSYS_NO_PATHCONV=1 docker run --rm -v "$(host_root):/repo:ro" -w /repo --entrypoint shellcheck "$lint_image" "$@"
   else
-    prepush_skip "shellcheck ${held[*]}: no shellcheck installed and Docker is not running; ci's checks job runs it"
+    prepush_skip "shellcheck $*: no shellcheck installed and Docker is not running; ci's checks job runs it"
   fi
 }
 prepush_actionlint() {
@@ -747,7 +722,7 @@ profile_prepush() {
   for path in ${changed[@]+"${changed[@]}"}; do
     [ -f "$path" ] || continue
     case "$path" in
-      *.sh|*.command) shells+=("$path") ;;
+      *.sh|*.command|packaging/linux/AppRun) shells+=("$path") ;;
       .github/workflows/*.yml) workflows+=("$path") ;;
       third_party/*) ;;
       *.cs) format_files+=("$path") ;;
@@ -763,7 +738,9 @@ profile_prepush() {
         ;;
     esac
     # What ci's rules job checks: how the workflows, the solutions and the projects run and build what they name.
-    case "$path" in .github/*|scripts/*|*.slnx|*.csproj) classes+=(Keypaste.Core.Tests.WorkflowRulesTests) ;; esac
+    case "$path" in .github/*|scripts/*|*.slnx|*.csproj) classes+=(Keypaste.Core.Tests.WorkflowRulesTests Keypaste.Core.Tests.ScriptRulesTests) ;; esac
+    # A document may hold a script's last mention.
+    case "$path" in *.md) classes+=(Keypaste.Core.Tests.ScriptRulesTests) ;; esac
     case "$path" in tests/*.cs) classes+=(Keypaste.Core.Tests.TestLabelRulesTests) ;; esac
     script="$path"
     if [ "$path" = scripts/plan-areas.txt ]; then script=scripts/plan.sh; fi

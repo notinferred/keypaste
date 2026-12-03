@@ -14,6 +14,7 @@
 # These checks must never be skipped or soft-passed.
 set -euo pipefail
 
+# shellcheck source=scripts/lib/common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 DIE_FILES='AUDIT'
 require jq
@@ -55,6 +56,7 @@ restore() {
 # Drives the real server over real pipes, asking for each entry named in "$@".
 run_server() {
   : >"$WORK/mcp-out.txt"
+  # shellcheck disable=SC2094 # the feeder reads the server's replies to pace its requests, by design
   {
     printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci-probe","version":"1.0.0"}}}'
     printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'

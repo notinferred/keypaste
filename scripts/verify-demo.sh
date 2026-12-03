@@ -49,6 +49,7 @@ readonly FIXTURE='scripts/demo/deploy.sh'
 # the block: a second, shortened one would be extracted too and the diff would fail.
 readonly TRANSCRIPT_PAGES='docs/demo.md docs/keepass-and-agents.md'
 
+# shellcheck source=scripts/lib/common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 DIE_FILES='AGENT_ERR OUT ERR DIFF'
 require jq
@@ -63,7 +64,8 @@ readonly VAULT="$WORK/vault.kdbx"
 # The log in the owner's home, where the bridges here write too.
 readonly AUDIT="$WORK/home/audit.jsonl"
 readonly AGENT_ERR="$WORK/agent-stderr.txt"
-readonly PIPE="keypaste-demo-$$-$(date +%s)"
+PIPE="keypaste-demo-$$-$(date +%s)"
+readonly PIPE
 
 AGENT_PID=""
 cleanup() {
@@ -149,6 +151,7 @@ grep -q 'listening on' "$AGENT_ERR" || die "keypaste approve never started liste
 ask() {
   local id="$1" out="$2" err="$3"
   : >"$out"
+  # shellcheck disable=SC2094 # the feeder reads the server's replies to pace its requests, by design
   {
     printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"claude-code","version":"2.0.0"}}}'
 

@@ -75,6 +75,7 @@ done
 command -v jq >/dev/null 2>&1 || die "no jq; this gate reads the definition and cannot run without it"
 
 for c in "${COMPONENTS[@]}"; do
+  # shellcheck disable=SC2016 # the jq program names its own $variables
   [ "$(jqr --arg c "$c" '.components | has($c)' "$DEFINITION")" = "true" ] \
     || die "$DEFINITION declares no component $c"
 done
@@ -85,17 +86,22 @@ done
 if [ "$PUBLISHABLE" = true ]; then
   [ ${#COMPONENTS[@]} -eq 1 ] || die "--publishable answers about one component at a time"
   c="${COMPONENTS[0]}"
+  # shellcheck disable=SC2016 # the jq program names its own $variables
   packages='.components[$c].targets[] | (.packages // [])[]'
   total="$(jqr --arg c "$c" "[$packages] | length" "$DEFINITION")"
   offered="$(jqr --arg c "$c" "[$packages | select(.internal == false)] | length" "$DEFINITION")"
   held="$(jqr --arg c "$c" "[$packages | select(.internal == true and .signed == false)] | length" "$DEFINITION")"
   # The attested AppImage is the one unsigned package that counts as publishable; attested_appimage below is the same rule.
+  # shellcheck disable=SC2016 # the jq program names its own $variables
   unsigned="$(jqr --arg c "$c" '.components[$c] as $comp | [$comp.targets[] | .rid as $rid | (.packages // [])[]
     | select(.internal == false and .signed != true)
     | select((.kind == "appimage" and $rid == "linux-x64" and .signed == false and .unsigned_basis == "attestation"
               and ($comp.provenance.workflow // "") != "") | not)] | length' "$DEFINITION")"
+  # shellcheck disable=SC2016 # the jq program names its own $variables
   policy="$(jqr --arg c "$c" '.components[$c].signing.policy // ""' "$DEFINITION")"
+  # shellcheck disable=SC2016 # the jq program names its own $variables
   origin="$(jqr --arg c "$c" '.components[$c].origin // ""' "$DEFINITION")"
+  # shellcheck disable=SC2016 # the jq program names its own $variables
   lifts="$(jqr --arg c "$c" '[.components[$c].signing.until // []] | flatten | length' "$DEFINITION")"
 
   [ -n "$origin" ] || { echo "::error::$c has no origin, so nothing of it can be published" >&2; exit 1; }
@@ -105,6 +111,7 @@ if [ "$PUBLISHABLE" = true ]; then
     exit 0
   fi
   if [ "$policy" = none ] && [ "$held" -eq "$total" ] && [ "$lifts" -ge 1 ]; then
+    # shellcheck disable=SC2016 # the jq program names its own $variables
     echo "  $c is declared and not yet publishable: the signing policy is none and all $total package(s) stay internal and unsigned until $(jqr --arg c "$c" '.components[$c].signing.until | join(", ")' "$DEFINITION")"
     exit 2
   fi
@@ -125,6 +132,7 @@ DIR="${2:-}"
 # rid and name, so the floor below can be about RIDs rather than about however many files a RID
 # happens to carry. A component publishing two packages for one RID must not read as two RIDs.
 pairs_of() {
+  # shellcheck disable=SC2016 # the jq program names its own $variables
   jqr --arg v "$VERSION" --arg c "$1" '
     .components[$c] as $comp
     | if ($comp.publishes // "") == "packages"
@@ -143,6 +151,7 @@ pairs_of() {
 }
 
 want_of() {
+  # shellcheck disable=SC2016 # the jq program names its own $variables
   jqr --arg c "$1" '
     .components[$c] as $comp
     | if ($comp.publishes // "") == "packages"
@@ -154,10 +163,12 @@ want_of() {
 # jq's max of an empty list is null, and a component that has published nothing yet has exactly that.
 # `// 0` makes an unpublished component the number zero rather than an unreadable answer.
 floor_of() {
+  # shellcheck disable=SC2016 # the jq program names its own $variables
   jqr --arg c "$1" '[.published[] | select(.component == $c) | .rids | length] | max // 0' "$DEFINITION"
 }
 
 provenance_name() {
+  # shellcheck disable=SC2016 # the jq program names its own $variables
   jqr --arg v "$VERSION" --arg f "$1" --arg c "$2" \
     '.components[$c].provenance[$f] // empty | split("{version}") | join($v)' "$DEFINITION"
 }
@@ -168,6 +179,7 @@ provenance_name() {
 offered_packages() {
   local c
   for c in "${COMPONENTS[@]}"; do
+    # shellcheck disable=SC2016 # the jq program names its own $variables
     jqr --arg c "$c" '
       .components[$c] as $comp
       | $comp.targets[] | . as $t
@@ -218,6 +230,7 @@ for c in "${COMPONENTS[@]}"; do
 
   # The corresponding source and the aggregate SHA256SUMS belong to the release rather than to a
   # component, and ride with whichever one publishes the archives.
+  # shellcheck disable=SC2016 # the jq program names its own $variables
   if [ "$(jqr --arg c "$c" '.components[$c].publishes // ""' "$DEFINITION")" = archives ]; then
     expected="$(printf '%s\n%s\nSHA256SUMS' "$expected" "$source_archive")"
   fi

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Prints the slowest tests and test classes in the TRX reports verify.sh writes.
 set -euo pipefail
 
 usage() {

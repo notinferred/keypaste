@@ -11,9 +11,11 @@
 #        third-party-notices.sh --selftest
 set -euo pipefail
 
+# shellcheck source=scripts/lib/common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 
-readonly ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+readonly ROOT
 cd "$ROOT"
 
 # Each overridable so --selftest can run against fixtures.
@@ -223,7 +225,7 @@ INTRO
 
 generate() {
   [ -f "$notices_file" ] || die "no $notices_file"
-  LC_ALL=C grep -qxF "$BEGIN_MARK" "$notices_file" && LC_ALL=C grep -qxF "$END_MARK" "$notices_file" \
+  { LC_ALL=C grep -qxF "$BEGIN_MARK" "$notices_file" && LC_ALL=C grep -qxF "$END_MARK" "$notices_file"; } \
     || die "$notices_file has no generated section to rewrite"
   work="$(mktemp -d)"
   trap 'rm -rf "$work"' EXIT
@@ -249,7 +251,7 @@ listed_rows() {
 }
 
 check() {
-  local product="$1" file="$2" label expected listed missing extra
+  local product="$1" file="$2" label missing extra
   case "$product" in
     cli) label=CLI ;;
     desktop) label=Desktop ;;

@@ -74,9 +74,11 @@ bytes_of() { wc -c < "$1" | tr -d '[:space:]'; }
 # ride with whichever one publishes the archives.
 expected_pairs() {
   local version="$1" publishes rows
+  # shellcheck disable=SC2016 # the jq program names its own $variables
   publishes="$(jqr --arg c "$COMPONENT" '.components[$c].publishes // empty' "$DEFINITION")"
   case "$publishes" in
     archives)
+      # shellcheck disable=SC2016 # the jq program names its own $variables
       rows="$(jqr --arg v "$version" --arg c "$COMPONENT" '
         .components[$c] as $comp
         | $comp.targets[]
@@ -98,6 +100,7 @@ expected_pairs() {
     packages)
       # Only a package the definition offers for publication: internal: false is the flag that turns on
       # when signing does, and until it does this component contributes nothing and the release is the CLI's alone.
+      # shellcheck disable=SC2016 # the jq program names its own $variables
       rows="$(jqr --arg v "$version" --arg c "$COMPONENT" '
         .components[$c].targets[]
         | . as $t
@@ -123,6 +126,7 @@ expected_assets() { expected_pairs "$1" | cut -f3; }
 
 provenance_name() {
   local field="$1" version="$2" name
+  # shellcheck disable=SC2016 # the jq program names its own $variables
   name="$(jqr --arg v "$version" --arg f "$field" --arg c "$COMPONENT" '.components[$c].provenance[$f] // empty | split("{version}") | join($v)' "$DEFINITION")"
   [ -n "$name" ] || die "$DEFINITION has no components.$COMPONENT.provenance.$field"
   printf '%s
@@ -135,6 +139,7 @@ origin_for() {
     printf '%s' "$KEYPASTE_ORIGIN_OVERRIDE"
     return
   fi
+  # shellcheck disable=SC2016 # the jq program names its own $variables
   jqr --arg v "$version" --arg c "$COMPONENT" '.components[$c].origin | split("{version}") | join($v)' "$DEFINITION"
 }
 

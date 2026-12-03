@@ -18,11 +18,13 @@
 
 set -euo pipefail
 
+# shellcheck source=scripts/lib/common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 DIE_PREFIX='XML ATTACH GATE FAILED: '
 
 dir=${1:-}
 [ -n "$dir" ] || die "usage: verify-keepassxc-xml-attach.sh <work-dir>"
+# shellcheck source=scripts/lib/kpxc.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/kpxc.sh"
 kp=$(keypaste_bin)
 

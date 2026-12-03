@@ -145,6 +145,7 @@ is_sha256() {
 floor_vocab_from_doc() {
   local doc="${1:-$RELEASE_DOC}"
   [ -f "$doc" ] || return 0
+  # shellcheck disable=SC2016 # the sed pattern matches literal backticks
   awk '/^## Floor evidence/ { inside = 1; next } inside && /^## / { inside = 0 } inside' "$doc" \
     | noc | sed -n 's/^| `\([a-z][a-z-]*\)` |.*/\1/p'
 }
@@ -378,6 +379,7 @@ DLIB
   # one written would silently replace the first, and a published prefix cannot be corrected.
   local pat dupes
   for pat in manifest_pattern bundle_pattern; do
+    # shellcheck disable=SC2016 # the jq program names its own $variables
     dupes="$(jqr --arg f "$pat" '[.components[] | select(.origin != null) | .provenance[$f] // empty] | group_by(.) | map(select(length > 1)) | flatten | unique | join(", ")' "$def" 2>/dev/null || true)"
     [ -z "$dupes" ] || note "two components publish the same $pat: $dupes"
   done
@@ -438,8 +440,10 @@ archive_name() {
 # published desktop release as missing.
 published_name() {
   local def="$1" c="$2" rid="$3" version="$4" publishes
+  # shellcheck disable=SC2016 # the jq program names its own $variables
   publishes="$(jqr --arg c "$c" '.components[$c].publishes // empty' "$def")"
   if [ "$publishes" = packages ]; then
+    # shellcheck disable=SC2016 # the jq program names its own $variables
     jqr --arg c "$c" --arg rid "$rid" \
       '[.components[$c].targets[] | select(.rid == $rid) | (.packages // [])[] | select(.internal == false) | .pattern] | first // empty' "$def" \
       | sed -e "s/{version}/$version/g" -e "s/{rid}/$rid/g"
@@ -694,6 +698,7 @@ EOF
 
   # A package published unsigned says so on every page its record names, in the words a reader verifies it by.
   local unsigned_kind
+  # shellcheck disable=SC2016 # the jq program names its own $variables
   while IFS=$'\037' read -r c unsigned_kind page; do
     [ -n "$page" ] || continue
     [ -f "$root/$page" ] || { note "no page at $page to disclose that the $c $unsigned_kind package is unsigned"; continue; }
@@ -775,6 +780,7 @@ EOF
         grep -qF -- "$superseded" "$root/$page" \
           || { note "$page no longer names $superseded, which people are still running and which is still broken"; continue; }
         found=0
+        # shellcheck disable=SC2016 # the jq program names its own $variables
         while IFS= read -r phrase; do
           [ -n "$phrase" ] || continue
           grep -qF -- "$phrase" "$root/$page" && { found=1; break; }
@@ -1147,7 +1153,9 @@ validate_history() {
         note "${rev:0:8} published $v ($pc) and it is no longer in $file; published releases are immutable"
         continue
       fi
+      # shellcheck disable=SC2016 # the jq program names its own $variables
       prior_rids="$(jqr --arg v "$v" --arg c "$pc" '.published[] | select(.version == $v and (.component // "cli") == $c) | .rids[]' "$prior" | flatten)"
+      # shellcheck disable=SC2016 # the jq program names its own $variables
       rids="$(jqr --arg v "$v" --arg c "$pc" '.published[] | select(.version == $v and (.component // "cli") == $c) | .rids[]' "$current" | flatten)"
       local prid
       for prid in $prior_rids; do
@@ -1481,6 +1489,7 @@ cp docs/install.md "$FAKE/docs/install.md"
 
 # The vocabulary lives in docs/RELEASE.md and the values live in the definition. Deleting a row
 # from the table is how one of them silently stops meaning anything.
+# shellcheck disable=SC2016 # the sed pattern matches literal backticks
 sed_inplace '/^| `cited` |/d' "$FAKE/docs/RELEASE.md"
 expect_repo_refusal "release-doc-drops-a-floor-value" "which docs/RELEASE.md does not define" \
   "$FAKE/release-targets.json" "$FAKE"
@@ -1541,6 +1550,7 @@ expect_repo_refusal "rehearsal-reaches-attestation" "can upload or attest a rehe
   "$FAKE/release-targets.json" "$FAKE"
 cp .github/workflows/ci.yml "$FAKE/.github/workflows/ci.yml"
 
+# shellcheck disable=SC2016 # the sed replacement writes a literal $THUMB
 sed_inplace 's|run: scripts/sign-windows.sh --component cli |run: scripts/sign-windows.sh --component cli --rehearsal "$THUMB" |' "$FAKE/.github/workflows/release.yml"
 expect_repo_refusal "rehearsal-in-release-workflow" "which only ci.yml's dispatch may do" \
   "$FAKE/release-targets.json" "$FAKE"
@@ -1634,6 +1644,7 @@ expect_repo_refusal "borrowed-block-with-no-reason" "records no reason it has no
   "$(mutate borrowed-block-with-no-reason '(.components.cli.targets[] | select(.rid == "linux-arm64") | .install_block_reason) |= ""')" \
   "$FAKE"
 
+# shellcheck disable=SC2016 # the sed pattern matches literal backticks
 sed_inplace 's/For arm64, substitute `linux-arm64`/For arm64, substitute the other one/' "$FAKE/docs/install.md"
 expect_repo_refusal "borrowed-block-and-the-rid-is-not-named" "cannot find the substitution it needs" \
   "$FAKE/release-targets.json" "$FAKE"

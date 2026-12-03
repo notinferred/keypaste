@@ -34,7 +34,8 @@
 set -euo pipefail
 
 readonly SELF="${BASH_SOURCE[0]}"
-readonly ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"
+ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"
+readonly ROOT
 readonly COMPLETION="$ROOT/scripts/release-completion.sh"
 readonly CR=$'\r'
 
@@ -58,8 +59,10 @@ completion() { KEYPASTE_RELEASE_DEFINITION="$(definition)" bash "$COMPLETION" --
 # Prints nothing and returns 1 unless gh verified this exact file for this repository, workflow and tag.
 attested() {
   local file="$1" bundle="$2" version="$3" repo workflow out digest
+  # shellcheck disable=SC2016 # the jq program names its own $variables
   repo="$(jqr --arg c "$COMPONENT" '.components[$c].provenance.repository // empty' "$(definition)")"
   # The workflow that ATTESTS what is published, which is not always the one that built it.
+  # shellcheck disable=SC2016 # the jq program names its own $variables
   workflow="$(jqr --arg c "$COMPONENT" '.components[$c].provenance.workflow // .components[$c].workflow // empty' "$(definition)")"
   [ -n "$repo" ] && [ -n "$workflow" ] || die "$(definition) names no provenance repository or release workflow"
   local args=(attestation verify "$file" --bundle "$bundle"
@@ -107,12 +110,14 @@ verify_dir() {
   done < <(jqr '.assets[] | [.name, .sha256, (.bytes|tostring)] | @tsv' "$dir/$manifest")
 
   [ "$checked" -gt 0 ] || die "the manifest named no assets, so nothing was checked"
+  # shellcheck disable=SC2016 # the jq program names its own $variables
   echo "ok: $manifest and all $checked assets of $version were built by $(jqr --arg c "$COMPONENT" '.components[$c].provenance.repository' "$(definition)")'s release workflow for v$version"
 }
 
 download() {
   local version="$1" dir="$2" origin name
   command -v curl >/dev/null 2>&1 || die "no curl"
+  # shellcheck disable=SC2016 # the jq program names its own $variables
   origin="${KEYPASTE_ORIGIN_OVERRIDE:-$(jqr --arg v "$version" --arg c "$COMPONENT" '.components[$c].origin | split("{version}") | join($v)' "$(definition)")}"
   mkdir -p "$dir"
   while IFS= read -r name; do

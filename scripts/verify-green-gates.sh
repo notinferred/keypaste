@@ -160,21 +160,28 @@ readonly BLOCKING='{"name":"plan","conclusion":"success"},{"name":"scripts + wor
 readonly DESKTOP='{"name":"desktop tests and gates (ubuntu-24.04)","conclusion":"success"},{"name":"desktop tests, gates and clipboard markers (macos-15)","conclusion":"success"}'
 readonly SIGNED='{"name":"package-signed (linux-x64)","conclusion":"success"},{"name":"package-signed (win-x64)","conclusion":"success"}'
 readonly TOOLS='{"name":"tools (ubuntu-24.04)","conclusion":"success"},{"name":"tools (windows-2025)","conclusion":"success"},{"name":"tools (macos-15)","conclusion":"success"}'
+# shellcheck disable=SC2016 # the fixtures hold workflow ${{ }} text literally
 readonly SKIPPED_BY_DESIGN='{"name":"workflow rules","conclusion":"skipped"},{"name":"package (${{ matrix.rid }})","conclusion":"skipped"},{"name":"install-acts","conclusion":"skipped"},{"name":"branded-browsers (${{ matrix.os }})","conclusion":"skipped"},{"name":"advisory-report","conclusion":"skipped"}'
 readonly WHOLE="$BLOCKING,$DESKTOP,$SIGNED,$TOOLS,$SKIPPED_BY_DESIGN"
 # The jobs of run 22, the tag's, with run 11's whole, so a refusal can only come from which run is the evidence.
 jobs_of_the_tag_run() { printf '{"11":[%s],"22":[%s]}' "$WHOLE" "$1"; }
-readonly WHOLE_RUN="$(jobs_of_the_tag_run "$WHOLE")"
-readonly TOOLS_SKIPPED="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$SIGNED,$SKIPPED_BY_DESIGN"',{"name":"tools (${{ matrix.os }})","conclusion":"skipped"}')"
-readonly TOOLS_ONE_FAILED="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$SIGNED,$SKIPPED_BY_DESIGN"',{"name":"tools (ubuntu-24.04)","conclusion":"success"},{"name":"tools (macos-15)","conclusion":"failure"}')"
-readonly DESKTOP_SKIPPED="$(jobs_of_the_tag_run "$BLOCKING,$SIGNED,$TOOLS,$SKIPPED_BY_DESIGN"',{"name":"desktop tests and gates (${{ matrix.os }})","conclusion":"skipped"}')"
-readonly NO_DESKTOP_JOB="$(jobs_of_the_tag_run "$BLOCKING,$SIGNED,$TOOLS,$SKIPPED_BY_DESIGN")"
-readonly PACKAGED_UNSIGNED="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$TOOLS"',{"name":"package (linux-x64)","conclusion":"success"},{"name":"package-signed (${{ matrix.rid }})","conclusion":"skipped"},{"name":"workflow rules","conclusion":"skipped"}')"
-readonly NO_SIGNED_JOB="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$TOOLS,$SKIPPED_BY_DESIGN")"
-readonly CHECKS_SKIPPED="$(jobs_of_the_tag_run "$(printf '%s' "$WHOLE" | sed 's/"scripts + workflows","conclusion":"success"/"scripts + workflows","conclusion":"skipped"/')")"
-readonly A_BLOCKING_JOB_FAILED="$(jobs_of_the_tag_run "$WHOLE"',{"name":"backend, integration and compat (macos-15)","conclusion":"failure"}')"
-readonly A_BLOCKING_JOB_SKIPPED="$(jobs_of_the_tag_run "$(printf '%s' "$WHOLE" | sed 's/"aot publish (linux-x64)","conclusion":"success"/"aot publish (linux-x64)","conclusion":"skipped"/')")"
-readonly ADVISORY_FAILED="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$SIGNED,$TOOLS"',{"name":"workflow rules","conclusion":"skipped"},{"name":"package (${{ matrix.rid }})","conclusion":"skipped"},{"name":"install-acts / install and acts (linux-x64)","conclusion":"failure"},{"name":"branded-browsers (macos-15)","conclusion":"failure"},{"name":"advisory-report","conclusion":"skipped"}')"
+WHOLE_RUN="$(jobs_of_the_tag_run "$WHOLE")"
+# shellcheck disable=SC2016 # the fixture holds workflow ${{ }} text literally
+TOOLS_SKIPPED="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$SIGNED,$SKIPPED_BY_DESIGN"',{"name":"tools (${{ matrix.os }})","conclusion":"skipped"}')"
+TOOLS_ONE_FAILED="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$SIGNED,$SKIPPED_BY_DESIGN"',{"name":"tools (ubuntu-24.04)","conclusion":"success"},{"name":"tools (macos-15)","conclusion":"failure"}')"
+# shellcheck disable=SC2016 # the fixture holds workflow ${{ }} text literally
+DESKTOP_SKIPPED="$(jobs_of_the_tag_run "$BLOCKING,$SIGNED,$TOOLS,$SKIPPED_BY_DESIGN"',{"name":"desktop tests and gates (${{ matrix.os }})","conclusion":"skipped"}')"
+NO_DESKTOP_JOB="$(jobs_of_the_tag_run "$BLOCKING,$SIGNED,$TOOLS,$SKIPPED_BY_DESIGN")"
+# shellcheck disable=SC2016 # the fixture holds workflow ${{ }} text literally
+PACKAGED_UNSIGNED="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$TOOLS"',{"name":"package (linux-x64)","conclusion":"success"},{"name":"package-signed (${{ matrix.rid }})","conclusion":"skipped"},{"name":"workflow rules","conclusion":"skipped"}')"
+NO_SIGNED_JOB="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$TOOLS,$SKIPPED_BY_DESIGN")"
+CHECKS_SKIPPED="$(jobs_of_the_tag_run "$(printf '%s' "$WHOLE" | sed 's/"scripts + workflows","conclusion":"success"/"scripts + workflows","conclusion":"skipped"/')")"
+A_BLOCKING_JOB_FAILED="$(jobs_of_the_tag_run "$WHOLE"',{"name":"backend, integration and compat (macos-15)","conclusion":"failure"}')"
+A_BLOCKING_JOB_SKIPPED="$(jobs_of_the_tag_run "$(printf '%s' "$WHOLE" | sed 's/"aot publish (linux-x64)","conclusion":"success"/"aot publish (linux-x64)","conclusion":"skipped"/')")"
+# shellcheck disable=SC2016 # the fixture holds workflow ${{ }} text literally
+ADVISORY_FAILED="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$SIGNED,$TOOLS"',{"name":"workflow rules","conclusion":"skipped"},{"name":"package (${{ matrix.rid }})","conclusion":"skipped"},{"name":"install-acts / install and acts (linux-x64)","conclusion":"failure"},{"name":"branded-browsers (macos-15)","conclusion":"failure"},{"name":"advisory-report","conclusion":"skipped"}')"
+readonly WHOLE_RUN TOOLS_SKIPPED TOOLS_ONE_FAILED DESKTOP_SKIPPED NO_DESKTOP_JOB PACKAGED_UNSIGNED \
+  NO_SIGNED_JOB CHECKS_SKIPPED A_BLOCKING_JOB_FAILED A_BLOCKING_JOB_SKIPPED ADVISORY_FAILED
 JOBS="$WHOLE_RUN"
 PENDING=0
 
@@ -276,6 +283,7 @@ echo "  the copy without the jobs check accepts a tag run that skipped its tools
 ANY_RUN="$WORK/any-run.sh"
 # Widening the one line that says which runs are evidence to the older shape, any run at the commit but a pull request's.
 sed 's/^readonly AT_THE_TAG=.*/readonly AT_THE_TAG='"'"'def at_the_tag: .event != "pull_request";'"'"'/' "$SUBJECT" > "$ANY_RUN"
+# shellcheck disable=SC2016 # the text searched for is a jq expression
 grep -qF '.event == "push" and .head_branch == $tag' "$ANY_RUN" \
   && die "the widened copy still takes only the tag's push run; the control would be vacuous"
 run_case "any-run-accepts-a-dispatch" ok "$DISPATCH_ONLY" "$ANY_RUN" 0 "every required gate is green" "$SHA" "$REF"

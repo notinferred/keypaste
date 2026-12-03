@@ -12,7 +12,8 @@ after the last letter's ink. Outlines are the source of truth, so no font is ven
                                              keypaste-app-icon.svg, keypaste-favicon.svg
     src/Keypaste.App/Theme/BrandOutlines.axaml  the geometry BrandMark and BrandWordmark draw
 
-and scripts/render-app-icon.py rasterizes the two tiles. It reads the variable font from
+and scripts/render-app-icon.py rasterizes the two tiles, and scripts/render-menu-bar-icon.py the mono glyph for
+the macOS menu bar. It reads the variable font from
 google/fonts, ofl/heptaslab/HeptaSlab[wght].ttf (SIL Open Font License 1.1), and refuses any other
 bytes, so the same file always gives the same outlines. Needs fontTools, uharfbuzz and skia-pathops.
 

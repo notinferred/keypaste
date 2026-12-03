@@ -97,6 +97,7 @@ command -v gh >/dev/null 2>&1 || die "no gh; this gate asks the API and cannot r
 # Which runs are the tag's evidence, on ONE line, so the negative control in verify-green-gates.sh can widen exactly
 # this to the guard's older shape, which also counted a dispatch, the schedule or a branch push at the commit.
 # A pull request's head_branch is its source branch, which may carry the tag's name, so its event rules it out.
+# shellcheck disable=SC2016 # a jq definition, which names its own $tag
 readonly AT_THE_TAG='def at_the_tag: .event == "push" and .head_branch == $tag;'
 
 # ci is the shared gate every component depends on and is named here because no component owns it.

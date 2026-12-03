@@ -19,6 +19,7 @@
 
 set -euo pipefail
 
+# shellcheck source=scripts/lib/common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 DIE_PREFIX='make-compat-fixture: '
 

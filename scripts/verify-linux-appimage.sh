@@ -52,12 +52,14 @@ selftest() {
   work="$(mktemp -d)"
   trap 'rm -rf "$work"' EXIT
   header() {
-    printf '\177ELF\002\001\001\000' > "$1"
-    printf '\000%.0s' $(seq 1 32) >> "$1"
-    printf '\350\003\000\000\000\000\000\000' >> "$1"
-    printf '\000%.0s' $(seq 1 10) >> "$1"
-    printf '\100\000\003\000' >> "$1"
-    printf '\000%.0s' $(seq 1 2) >> "$1"
+    {
+      printf '\177ELF\002\001\001\000'
+      printf '\000%.0s' $(seq 1 32)
+      printf '\350\003\000\000\000\000\000\000'
+      printf '\000%.0s' $(seq 1 10)
+      printf '\100\000\003\000'
+      printf '\000%.0s' $(seq 1 2)
+    } > "$1"
   }
 
   header "$work/elf64"

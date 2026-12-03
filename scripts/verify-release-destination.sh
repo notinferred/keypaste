@@ -33,6 +33,7 @@
 #
 # The real-awscli phase must never be skipped or soft-passed: it dies where it cannot run, and the
 # closing lines say how many of its cases were reached rather than implying a number.
+# shellcheck disable=SC2030,SC2031 # each case exports its fake environment in a subshell, so it ends with the case
 set -euo pipefail
 
 readonly SELF="${BASH_SOURCE[0]}"
@@ -88,7 +89,8 @@ jq -r --arg v "$VERSION" '.components.app.targets[] | . as $t | (.packages // []
   | sub("-internal-unsigned"; "")' "$DEFINITION" | tr -d "$CR"   | while IFS= read -r name; do [ -z "$name" ] || echo "package $name" > "$DIST/$name"; done
 for f in "$DIST"/keypaste-*; do echo "hash  $(basename "$f")" > "$f.sha256"; done
 : > "$DIST/SHA256SUMS"
-readonly DIST_FILES="$(find "$DIST" -type f | wc -l | tr -d '[:space:]')"
+DIST_FILES="$(find "$DIST" -type f | wc -l | tr -d '[:space:]')"
+readonly DIST_FILES
 [ "$DIST_FILES" -ge 5 ] || die "the fixture built no release to upload"
 
 seed_state() {
@@ -445,6 +447,7 @@ DECLARED=$(( $(grep -cE '^run_case ' "$SELF")
              + 1 ))   # the no-mode case, which is written inline rather than through run_case
 [ "$cases_run" -eq "$DECLARED" ]   || die "$cases_run cases ran, but $DECLARED are written in $SELF; a case is defined and not driven"
 
+# shellcheck disable=SC2016 # sed matches the literal text $SCENARIO
 for scenario in $(sed -n '/case "$SCENARIO" in/,/no such scenario/p' "$SELF"                    | grep -oE '^ +[a-z0-9-]+\)' | tr -d ' )'); do
   case " ${SCENARIOS_SEEN[*]} " in
     *" $scenario "*) ;;

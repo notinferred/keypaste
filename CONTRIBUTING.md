@@ -10,7 +10,7 @@
 - Use KDBX4 through the vendored library, and implement no cryptography. Only files under `src/Keypaste.Core/Internal/` may reference KeePassLib types outside `third_party/KeePassLib`.
 - Every KDBX file keypaste writes must open in real KeePassXC. CI checks both directions.
 - A new dependency needs a pinned version, regenerated lock files and its one-line reason beside it in `Directory.Packages.props`.
-- A change's check is a test in the test project that owns its surface. A new script is only for build, packaging and release work outside the app, and gets a `--selftest` only when it guards the release path.
+- A change's check is a test in the test project that owns its surface. A script is only for what a test cannot do ([Scripts](#scripts)).
 - Consult [RELEASE](docs/RELEASE.md) before changing a published installation claim.
 
 ## Setup
@@ -62,6 +62,17 @@ A class gets a `[Trait("Needs", …)]` only where a script must treat it differe
 
 A change that touches a test file brings that file up to these rules in the same change. Nothing is rewritten in bulk.
 
+### Scripts
+
+A check is a C# test first. A script is for what only a script can do: check the shipped binary, package, sign, release or run CI's plumbing.
+
+- It lives in `scripts/`, and its first comment says in one sentence what it does.
+- Something calls it: a workflow, `verify.sh`, another script, a project or a document. A one-off stays out of the repository.
+- A script that guards the release path has a `--selftest` that drives its refusals with fixtures.
+- `verify.sh` shellchecks every script and runs every `--selftest` it finds, so neither needs listing.
+
+`ScriptRulesTests` fails a script that nothing but the plan table and itself names, and one with no purpose line.
+
 ## Verification
 
 Work in short bursts that leave nothing running. Long suites run in CI.
@@ -80,7 +91,7 @@ The checks run in four tiers, each catching what the one before it leaves out:
 
 | Tier | Where | Runs |
 |---|---|---|
-| Pre-push | This machine, `verify.sh prepush`, about 30 seconds when warm for a one-line change to Core, and a second for documents alone | What the change touches: its scripts and their selftests, workflows, format, the affected solutions' build and its own test classes, plus the `Unit` and `Rules` tests of the test projects compiled against what it changed, none for documents alone. No whole suite |
+| Pre-push | This machine, `verify.sh prepush`, about 30 seconds when warm for a one-line change to Core, and about 20 for documents alone, which build only `ScriptRulesTests` | What the change touches: its scripts and their selftests, workflows, format, the affected solutions' build and its own test classes, plus the `Unit` and `Rules` tests of the test projects compiled against what it changed, none for documents alone. No whole suite |
 | Per push | ci, every push | Every job [the plan](#the-plan) says the change can affect, on every runner, with each `Stress` class's repetitions at a quarter (`KEYPASTE_TEST_SCALE=0.25`) |
 | Weekly | ci, the schedule | Everything, plus `cultures-full` (Core's whole suite under each culture, the `CultureFree` classes included), `scaled-tests` (the `Stress` classes at four times their counts, on all three systems), `branded-browsers` and `tools`. The first three are advisory |
 | Tag | ci, a version tag | Every job but the weekly-only ones, the `tools` jobs included, with `Stress` classes at their full counts: the release's evidence |
@@ -116,7 +127,7 @@ Two dispatches run what a push does not:
 
 The workflow files own the exact triggers.
 
-- **Every run** runs each job whose area [the plan](#the-plan) says the change can affect, on every runner the job has: the backend's tests, integration and compatibility on Linux, Windows and macOS; the AOT publish; the desktop's tests and gates on all three; the extension; and the packages for every target. So a branch's run is the verdict its merge needs. A branch push plans against its merge-base with `main`, so a push of documents alone runs only `checks`; `main`'s push plans everything unless it changed documents alone; a tag, a pull request, the schedule and a dispatch plan everything. ci's `tools` jobs run on a version tag, the weekly schedule and a dispatch with `-f tools=true` or `-f only_tools=true`, the last running nothing else. A release counts only its tag's own run ([RELEASE](docs/RELEASE.md#cutting-a-release)).
+- **Every run** runs each job whose area [the plan](#the-plan) says the change can affect, on every runner the job has: the backend's tests, integration and compatibility on Linux, Windows and macOS; the AOT publish; the desktop's tests and gates on all three; the extension; and the packages for every target. So a branch's run is the verdict its merge needs. A branch push plans against its merge-base with `main`, so a push of documents alone runs only `checks` and the rules job; `main`'s push plans everything unless it changed documents alone; a tag, a pull request, the schedule and a dispatch plan everything. ci's `tools` jobs run on a version tag, the weekly schedule and a dispatch with `-f tools=true` or `-f only_tools=true`, the last running nothing else. A release counts only its tag's own run ([RELEASE](docs/RELEASE.md#cutting-a-release)).
 - **Pull requests.** A fork's pull request is tested by its `pull_request` run. A Dependabot branch's push starts no ci run, so its pull request's run is its only one; when `dependency-notices.yml` commits regenerated lock files to a `dependabot/nuget/**` branch, which starts no workflow, it dispatches ci on the branch. A pull request from a branch of this repository would also run on `pull_request`; they are not used here, since `main` is merged locally.
 - **install-acts** installs the run's own Linux package on a fresh runner and performs the install exercise and the desktop acts, through `install-desktop.yml`, when the desktop or packaging is planned; a tag's run skips it, since a tag's packages are installed by `install-desktop.yml`'s own dispatch. It is advisory until it has gone green in 10 runs in a row on `main`: a failure in its install and acts is a warning that fails neither `ci ok` nor the run, and `ci ok`'s summary says how many green runs in a row it has on `main` ("install-acts: 6 of 10 green in a row on main"). A cancel, or a failure of the call itself, such as wrong inputs or permissions, still fails `ci ok`. The one switch is the plan job's `install_acts_blocks` output in `ci.yml`; set it to `'true'` to make install-acts block like every other job.
 - **Advisory jobs.** `install-acts` while it is advisory; `branded-browsers`, which the schedule runs, or a dispatch with `-f branded_browsers=true`, to fill logins in each runner's own Chrome, Edge and Firefox and a pinned Brave and LibreWolf (`verify-browser-fill.sh --branded`), since those browsers change with the runner's image, not with a commit; and the schedule's `cultures-full` and `scaled-tests`, the depth each push trades for time. On `main`'s push and schedule runs, the `advisory-report` job, the only one that may write issues, keeps one open issue per advisory job, titled `ci advisory: <job>` and labelled `ci-advisory`: it opens it or comments with the run's link when the job fails, and closes it when the job passes again ([ci-advisory.sh](scripts/ci-advisory.sh)). A branch's advisory failure shows only in its run.

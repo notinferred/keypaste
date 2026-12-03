@@ -20,7 +20,8 @@
 set -euo pipefail
 
 readonly SELF="${BASH_SOURCE[0]}"
-readonly ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"
+ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"
+readonly ROOT
 readonly SUBJECT="${KEYPASTE_COMPLETION:-$ROOT/scripts/release-completion.sh}"
 readonly DEFINITION="$ROOT/release-targets.json"
 readonly VERSION="0.2.0"
@@ -72,6 +73,7 @@ export KEYPASTE_VERIFY_SLEEP=0
 # A whole staged release, with content that differs per asset so a hash is a real answer.
 asset_names() {
   local archives
+  # shellcheck disable=SC2016 # the jq program names its own $variables
   archives="$(jqr --arg v "$VERSION" '
     .components.cli as $c
     | $c.targets[] | . as $t

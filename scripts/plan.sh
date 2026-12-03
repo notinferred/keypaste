@@ -3,7 +3,11 @@
 #
 # Usage:
 #   plan.sh [--base <rev>] [--before <commit>] [--paths <file>]
+#   plan.sh --areas <file>
 #   plan.sh --selftest
+#
+# --areas prints each path the file lists, a tab, and the areas of the first rule that matches it, empty when none does,
+# so a test reads the table through this one reader.
 #
 # Prints one key=true|false line per area to stdout and appends them to $GITHUB_OUTPUT when it is set; the reasons go to
 # stderr. scripts/plan-areas.txt maps paths to areas, and a path it does not map plans everything. docs_only is true when
@@ -27,7 +31,7 @@ readonly OUTPUTS='docs_only backend desktop extension packaging workflows script
 readonly TABLE_AREAS='docs backend desktop extension packaging workflows scripts tools full setup'
 
 die() { echo "plan: $*" >&2; exit 1; }
-bad_usage() { echo "plan: $1" >&2; sed -n '4,5p' "$SELF" | sed 's/^# //' >&2; exit 2; }
+bad_usage() { echo "plan: $1" >&2; sed -n '4,6p' "$SELF" | sed 's/^# //' >&2; exit 2; }
 
 patterns=()
 pattern_areas=()
@@ -57,6 +61,16 @@ match_path() {
     case "$1" in ${patterns[$i]}) matched="${pattern_areas[$i]}"; return ;; esac
     i=$((i + 1))
   done
+}
+
+print_areas() {
+  local path
+  [ -f "$1" ] || bad_usage "no paths file at $1"
+  while IFS= read -r path || [ -n "$path" ]; do
+    [ -n "$path" ] || continue
+    match_path "$path"
+    printf '%s\t%s\n' "$path" "${matched// /,}"
+  done < "$1"
 }
 
 hit=' '
@@ -267,6 +281,23 @@ selftest() {
     sed 's/^/  /' "$work/output"
   fi
 
+  # The first matching rule wins, a * matches across folders, and a path no rule names has no areas. A copy of this script
+  # beside a fixture table reads that table, so the case holds whatever the real table says.
+  mkdir "$work/fixture"
+  cp "$SELF" "$work/fixture/plan.sh"
+  printf '%s\n' '# a comment' 'src/App/Shared.cs   backend,desktop' 'src/App/*           desktop' 'docs/*.md           docs' \
+    > "$work/fixture/plan-areas.txt"
+  printf '%s\n' src/App/Shared.cs src/App/Views/Deep.cs docs/help/page.md docs/pagexmd src/AppTwo/A.cs > "$work/area-paths"
+  cases=$((cases + 1))
+  if [ "$(bash "$work/fixture/plan.sh" --areas "$work/area-paths")" = "$(printf '%s\t%s\n' src/App/Shared.cs backend,desktop \
+    src/App/Views/Deep.cs desktop docs/help/page.md docs docs/pagexmd '' src/AppTwo/A.cs '')" ]; then
+    echo 'ok: --areas prints the first matching rule'"'"'s areas for each path'
+  else
+    failures=$((failures + 1))
+    echo 'FAIL: --areas printed:'
+    bash "$work/fixture/plan.sh" --areas "$work/area-paths" | sed 's/^/  /'
+  fi
+
   # A code push whose run a later documents push cancelled: the branch's newest run must still plan the code.
   repo="$work/repo"
   git init -q "$repo"
@@ -302,6 +333,10 @@ if [ "${1:-}" = --selftest ]; then
   [ "$#" = 1 ] || bad_usage '--selftest takes no other argument'
   load_table
   selftest
+elif [ "${1:-}" = --areas ]; then
+  [ "$#" = 2 ] || bad_usage '--areas takes one paths file'
+  load_table
+  print_areas "$2"
 else
   run_plan "$@"
 fi

@@ -146,6 +146,7 @@ run_block() {
   mkdir -p "$SCRATCH/home"
   (
     cd "$work"
+    # shellcheck disable=SC2030 # the scratch machine's HOME ends with its subshell, by design
     export HOME="$SCRATCH/home"
     [ -n "$shim" ] && export PATH="$shim:$PATH"
     if [ "$OS" = "windows" ]; then
@@ -213,6 +214,7 @@ exercise() {
   local bin="$1" home="$2" work pw='correct horse battery staple' out
   work="$(mktemp -d "$SCRATCH/use.XXXXXX")"
 
+  # shellcheck disable=SC2031 # this HOME is meant for the rest of the script, unlike run_block's
   export HOME="$home"
   export KEYPASTE_HOME="$work/kp"
   export KEYPASTE_VAULT="$work/vault.kdbx"
@@ -233,8 +235,10 @@ exercise() {
   # pwsh rather than cmd: MSYS rewrites a leading /flag into a Windows path, so `cmd /c` arrives at
   # the child as `cmd C:/...`, which starts an interactive shell that prints a banner and no value.
   if [ "$OS" = "windows" ]; then
+    # shellcheck disable=SC2016 # the child shell expands its own variable
     out="$(printf '%s\n' "$pw" | "$bin" run proj -- pwsh -NoProfile -NonInteractive -Command '[Console]::Out.Write($env:TOKEN)' 2>/dev/null | tr -d '\r')"
   else
+    # shellcheck disable=SC2016 # the child shell expands its own variable
     out="$(printf '%s\n' "$pw" | "$bin" run proj -- sh -c 'printf %s "$TOKEN"' 2>/dev/null)"
   fi
   case "$out" in

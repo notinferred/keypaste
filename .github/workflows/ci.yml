@@ -129,13 +129,14 @@ jobs:
           version="$(sed -n 's:.*<VersionPrefix>\(.*\)</VersionPrefix>.*:\1:p' Directory.Build.props)"
           bash scripts/build-claude-desktop-extension.sh "$version" "$RUNNER_TEMP/claude-desktop"
 
-  # WorkflowRulesTests checks how the workflows run the scripts, such as each one's executable bit, which no compiler
-  # reads. The backend jobs run it with the rest of Core's tests; a change of more than documents that plans no backend
-  # runs it here alone, so a script's edit never goes unchecked and never builds the whole backend.
+  # WorkflowRulesTests checks how the workflows run the scripts, such as each one's executable bit, and ScriptRulesTests
+  # that each script has a caller and a purpose line, which no compiler reads. The backend jobs run them with the rest of
+  # Core's tests; a change that plans no backend runs them here alone, so a script's edit never goes unchecked and never
+  # builds the whole backend. Documents alone run them too, since removing a script's last mention breaks a rule.
   rules:
     name: workflow rules
     needs: plan
-    if: ${{ !inputs.only_tools && needs.plan.outputs.docs_only == 'false' && needs.plan.outputs.backend == 'false' }}
+    if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -148,7 +149,7 @@ jobs:
 
       - name: Check the workflows' and scripts' rules
         shell: bash
-        run: bash scripts/verify.sh test Keypaste.Core.Tests.WorkflowRulesTests
+        run: bash scripts/verify.sh test Keypaste.Core.Tests.WorkflowRulesTests Keypaste.Core.Tests.ScriptRulesTests
 
   # dotnet format reports what the build cannot, import order and this. qualification, once for every project.
   format:

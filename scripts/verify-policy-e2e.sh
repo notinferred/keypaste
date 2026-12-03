@@ -21,6 +21,7 @@ readonly OTHER='SENTINEL-POLICY-OTHER-KEY-b02e4f'
 readonly LABEL='ci-probe'
 readonly ENTRY='env/ci/.env'
 
+# shellcheck source=scripts/lib/common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 DIE_FILES='AGENT_ERR OUT ERR'
 require jq
@@ -37,7 +38,8 @@ readonly AUDIT="$WORK/home/audit.jsonl"
 # The vault's rules, agents/<vault>.toml in the home, which the owner writes first in B.
 vault_rules() { local found=("$WORK/home/agents/"*.toml); [ -f "${found[0]}" ] && printf '%s' "${found[0]}"; }
 readonly RETIRED="$WORK/home/policy.toml"
-readonly PIPE="keypaste-policy-$$-$(date +%s)"
+PIPE="keypaste-policy-$$-$(date +%s)"
+readonly PIPE
 readonly AGENT_ERR="$WORK/agent-stderr.txt"
 AGENT_PID=""
 cleanup() {
@@ -96,6 +98,7 @@ ask() {
   case " $* " in *" --unlabelled "*) label=(); shift ;; esac
   case " $* " in *" --expose "*) expose=() ;; esac
 
+  # shellcheck disable=SC2094 # the feeder reads the server's replies to pace its requests, by design
   {
     printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci-probe","version":"1.0.0"}}}'
     printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'

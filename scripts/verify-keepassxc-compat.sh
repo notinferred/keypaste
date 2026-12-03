@@ -18,11 +18,13 @@
 
 set -euo pipefail
 
+# shellcheck source=scripts/lib/common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 DIE_PREFIX='COMPAT GATE FAILED: '
 
 db=${1:-}
 [ -n "$db" ] || die "usage: verify-keepassxc-compat.sh <vault.kdbx>"
+# shellcheck source=scripts/lib/kpxc.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/kpxc.sh"
 [ -f "$db" ] || die "vault not found: $db"
 

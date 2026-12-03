@@ -16,6 +16,7 @@
 
 set -euo pipefail
 
+# shellcheck source=scripts/lib/common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 DIE_PREFIX='verify-shell-hook: FAILED - '
 
@@ -39,7 +40,7 @@ cleanup() {
 trap cleanup EXIT
 
 export TMPDIR="$work/tmp" KEYPASTE_HOME="$work/home" KEYPASTE_VAULT="$work/vault.kdbx" HOME="$work/user"
-export PATH="$(dirname "$kp"):$PATH"
+PATH="$(dirname "$kp"):$PATH"
 unset CLAUDECODE CODEX_SANDBOX CODEX_SANDBOX_NETWORK_DISABLED
 mkdir -p "$TMPDIR" "$KEYPASTE_HOME" "$HOME" "$work/acme/sub"
 
@@ -99,19 +100,23 @@ check_shell() {
   case "$shell" in
     zsh)
       export ZDOTDIR="$HOME"
+      # shellcheck disable=SC2016 # the startup file is for the shell under test to expand
       printf '%s\n' "PROMPT='%% '" 'HISTFILE=$ZDOTDIR/.zsh_history' 'SAVEHIST=100' 'HISTSIZE=100' 'eval "$(keypaste hook init zsh)"' >"$HOME/.zshrc"
       # -d skips the system's startup files, whose compinit on Ubuntu stops to ask about the scratch home.
       rc_args=(-d -i)
       ;;
     bash)
       export HISTFILE="$HOME/.bash_history"
+      # shellcheck disable=SC2016 # the startup file is for the shell under test to expand
       printf '%s\n' "PS1='\$ '" 'eval "$(keypaste hook init bash)"' >"$HOME/.bashrc"
       rc_args=(--noprofile --rcfile "$HOME/.bashrc" -i)
       ;;
   esac
 
   start_approver
-  local before; before=$(ls -A "$TMPDIR" | sort)
+  local before
+  # shellcheck disable=SC2012 # the names are only compared and shown, never used as paths
+  before=$(ls -A "$TMPDIR" | sort)
 
   # A -c shell reads the same startup file and never reaches a prompt, so nothing loads and nobody is asked.
   on_terminal "$program" "${rc_args[@]}" -c "cd '$work/acme'; printf 'C<%s>\n' \"\${KP_SECRET-}\"" >"$work/$shell-c.out" </dev/null || true
@@ -144,7 +149,9 @@ check_shell() {
   fi
   if grep -rlF -e 'sk_dev_' -e "$STAGING" "$HOME" "$TMPDIR" 2>/dev/null; then die "$shell: a value was written to a file"; fi
   # Nothing new: the approver's own sockets and pipes there come and go with it.
-  local added; added=$(comm -13 <(printf '%s\n' "$before") <(ls -A "$TMPDIR" | sort))
+  local added
+  # shellcheck disable=SC2012 # the names are only compared and shown, never used as paths
+  added=$(comm -13 <(printf '%s\n' "$before") <(ls -A "$TMPDIR" | sort))
   [ -z "$added" ] || die "$shell: the temporary directory gained $added"
 
   stop_approver

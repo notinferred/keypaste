@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Pushes the current branch and follows the ci run the push starts.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 

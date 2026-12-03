@@ -163,7 +163,7 @@ native() { if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else pri
 #   agent_settings <keypaste> <vault> <master> '<agent> [--run on|off] [--see <selector>]...'...
 agent_settings() {
   local cli=$1 vault=$2 master=$3 home pipe err pid change status=0 word agent run
-  local -a words runs=()
+  local -a words run_changes=()
   shift 3
   for change in "$@"; do
     read -r -a words <<<"$change"
@@ -177,9 +177,9 @@ agent_settings() {
       esac
       shift
     done
-    [ -z "$run" ] || runs+=("$agent --run $run")
+    [ -z "$run" ] || run_changes+=("$agent --run $run")
   done
-  [ "${#runs[@]}" -gt 0 ] || return 0
+  [ "${#run_changes[@]}" -gt 0 ] || return 0
   [ -n "${KEYPASTE_HOME:-}" ] || { printf 'agent_settings: set KEYPASTE_HOME to the home the rules are for\n' >&2; return 1; }
   home=$(mktemp -d)
   pipe="keypaste-settings-$$-${RANDOM}"
@@ -193,7 +193,7 @@ agent_settings() {
     sleep 0.2
   done
   if grep -q 'listening on' "$err" 2>/dev/null; then
-    for change in "${runs[@]}"; do
+    for change in "${run_changes[@]}"; do
       read -r -a words <<<"$change"
       KEYPASTE_HOME="$(native "$home")" "$cli" clients "${words[@]}" --vault "$vault" --approver "$pipe" >/dev/null 2>>"$err" \
         || { status=1; break; }
@@ -220,21 +220,6 @@ bytes() { od -An -v -tx1 "$1" | tr -d ' \n'; }
 # it exists, and lines_after prints the lines it gained after it held $2.
 lines_in() { if [ -f "$1" ]; then wc -l <"$1" | tr -d ' '; else echo 0; fi; }
 lines_after() { tail -n +"$(($2 + 1))" "$1"; }
-
-# Git Bash's kill cannot end a native Windows process.
-kill_process() {
-  if command -v taskkill >/dev/null 2>&1; then
-    taskkill //F //PID "$1" >/dev/null 2>&1 || true
-    # Windows frees a killed process's files only once it has exited, so a cleanup's removal waits for that.
-    local _
-    for _ in $(seq 1 50); do
-      tasklist //FI "PID eq $1" //NH 2>/dev/null | grep -qw "$1" || return 0
-      sleep 0.1
-    done
-  else
-    kill -9 "$1" 2>/dev/null || true
-  fi
-}
 
 # The processes under $1, deepest first.
 descendants() {
@@ -287,7 +272,3 @@ await_replies() {
   done
   return 1
 }
-
-# The held app's current session and process, from the latest line tests/Keypaste.AppDriver printed to HOLD_OUT.
-session_of() { grep 'holding session' "$HOLD_OUT" | tail -1 | sed -E 's/^holding session ([0-9a-f]+).*/\1/'; }
-process_of() { grep 'holding session' "$HOLD_OUT" | tail -1 | sed -E 's/.* as process ([0-9]+).*/\1/'; }

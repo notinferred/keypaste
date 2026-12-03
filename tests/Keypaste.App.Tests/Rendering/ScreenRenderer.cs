@@ -43,6 +43,7 @@ namespace Keypaste.App.Tests.Rendering;
 /// folders, with the system set to each and no theme chosen, as the app starts, and fails a frame holding more than one accent element. Dark and light
 /// are also drawn at 150% and 200%, into <c>zoom-150</c> and <c>zoom-200</c>, where the 200% folders add <c>s-</c> frames on small screens. Add a
 /// screen by adding a <see cref="Save"/> call: <see cref="Every_screen_keeps_every_control_within_reach"/>, which needs no folder, walks each frame at each zoom.
+/// scripts/export-screenshots.py runs it to cut the published screenshots from its frames.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class ScreenRenderer

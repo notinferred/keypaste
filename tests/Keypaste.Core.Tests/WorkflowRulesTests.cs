@@ -352,47 +352,20 @@ public sealed class WorkflowRulesTests
         List<string> projects = [.. SolutionProjects("keypaste.slnx"), .. DesktopProjects(), .. ProcessesPrograms(), .. ScriptBuiltProjects("verify-extension-load.sh"), .. ScriptBuiltProjects("verify-browser-fill.sh")];
         List<string> read =
         [
-            "keypaste.slnx", "keypaste.app.slnx", ".github/", "scripts/plan-areas.txt", "scripts/verify.sh",
+            "keypaste.slnx", "keypaste.app.slnx", ".github/", "scripts/plan-areas.txt", "scripts/plan.sh", "scripts/verify.sh",
             "scripts/verify-extension-load.sh", "scripts/verify-browser-fill.sh",
             .. ProjectClosure(projects, project => XDocument.Load(Path.Combine(root, project))),
             .. DirectScriptInvocations().Keys,
         ];
-        var rules = PlanRules(File.ReadAllLines(Path.Combine(root, "scripts", "plan-areas.txt")));
         var tracked = IndexModes().Keys;
-
-        List<string> unread = [];
-        foreach (var entry in read.Distinct())
-        {
-            foreach (var path in TrackedUnder(tracked, entry))
-            {
-                if (Plan(rules, path) is null or ["docs"])
-                {
-                    unread.Add(path);
-                }
-            }
-        }
+        List<string> paths = [.. read.Distinct().SelectMany(entry => TrackedUnder(tracked, entry)).Distinct()];
+        var planned = PlannedAreas(paths);
+        List<string> unread = [.. paths.Where(path => planned[path] is null or ["docs"])];
 
         Assert.True(
             unread.Count == 0,
             "WorkflowRulesTests reads these, and scripts/plan-areas.txt plans no job that runs it for a change to them:\n  "
             + string.Join("\n  ", unread.Order(StringComparer.Ordinal)));
-    }
-
-    [Fact]
-    public void PlanRulesMatchAsTheShellGlobsAndTheFirstRuleWins()
-    {
-        var rules = PlanRules("""
-            # a comment
-            src/App/Shared.cs   backend,desktop
-            src/App/*           desktop
-            docs/*.md           docs
-            """.Split('\n'));
-
-        Assert.Equal(["backend", "desktop"], Plan(rules, "src/App/Shared.cs") ?? []);
-        Assert.Equal(["desktop"], Plan(rules, "src/App/Views/Deep.cs") ?? []);
-        Assert.Equal(["docs"], Plan(rules, "docs/help/page.md") ?? []);
-        Assert.Null(Plan(rules, "docs/pagexmd"));
-        Assert.Null(Plan(rules, "src/AppTwo/A.cs"));
     }
 
     // The programs verify.sh builds for Processes.Tests, as its processes_programs names them.
@@ -432,26 +405,25 @@ public sealed class WorkflowRulesTests
     private static void AssertPlanned(string area, List<string> projects, List<string> paths)
     {
         var root = RepoRoot();
-        var rules = PlanRules(File.ReadAllLines(Path.Combine(root, "scripts", "plan-areas.txt")));
         var tracked = IndexModes().Keys;
+        List<string> read = [.. CompiledSources(projects, project => XDocument.Load(Path.Combine(root, project))).Concat(paths).Distinct()
+            .SelectMany(entry => TrackedUnder(tracked, entry)).Distinct()];
+        var planned = PlannedAreas(read);
 
         List<string> unplanned = [];
-        foreach (var entry in CompiledSources(projects, project => XDocument.Load(Path.Combine(root, project))).Concat(paths).Distinct())
+        foreach (var path in read)
         {
-            foreach (var path in TrackedUnder(tracked, entry))
+            var areas = planned[path];
+
+            // A project folder's Markdown is for people; the build only lists it.
+            if (path.EndsWith(".md", StringComparison.Ordinal) && areas is ["docs"])
             {
-                var areas = Plan(rules, path);
+                continue;
+            }
 
-                // A project folder's Markdown is for people; the build only lists it.
-                if (path.EndsWith(".md", StringComparison.Ordinal) && areas is ["docs"])
-                {
-                    continue;
-                }
-
-                if (areas is null || !(areas.Contains(area) || areas.Contains("full")))
-                {
-                    unplanned.Add($"{path} plans {(areas is null ? "no rule" : string.Join(",", areas))}");
-                }
+            if (areas is null || !(areas.Contains(area) || areas.Contains("full")))
+            {
+                unplanned.Add($"{path} plans {(areas is null ? "no rule" : string.Join(",", areas))}");
             }
         }
 
@@ -496,30 +468,70 @@ public sealed class WorkflowRulesTests
         return [.. seen];
     }
 
-    private static List<(Regex Pattern, string[] Areas)> PlanRules(string[] lines)
+    // The areas scripts/plan-areas.txt gives each path, or null where no rule names it, as plan.sh reads the table, so
+    // the table has one reader.
+    private static Dictionary<string, string[]?> PlannedAreas(List<string> paths)
     {
-        List<(Regex, string[])> rules = [];
-        foreach (var raw in lines)
+        // Forward slashes, which Git Bash also reads in a Windows path.
+        var list = Path.GetTempFileName().Replace('\\', '/');
+        try
         {
-            var line = raw.Trim();
-            if (line.Length == 0 || line.StartsWith('#'))
+            File.WriteAllText(list, string.Concat(paths.Select(path => path + "\n")));
+            ProcessStartInfo start = new(Bash())
             {
-                continue;
+                ArgumentList = { "scripts/plan.sh", "--areas", list },
+                WorkingDirectory = RepoRoot(),
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+            };
+            using var plan = Process.Start(start) ?? throw new InvalidOperationException("bash did not start");
+            var error = plan.StandardError.ReadToEndAsync();
+            var output = plan.StandardOutput.ReadToEnd();
+            plan.WaitForExit();
+            Assert.True(plan.ExitCode == 0, $"plan.sh --areas exited {plan.ExitCode}: {error.Result}");
+
+            Dictionary<string, string[]?> planned = new(StringComparer.Ordinal);
+            foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var fields = line.TrimEnd('\r').Split('\t');
+                Assert.True(fields.Length == 2, $"plan.sh --areas printed a line that is not a path and its areas: {line}");
+                planned[fields[0]] = fields[1].Length == 0 ? null : fields[1].Split(',');
             }
 
-            var fields = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            Assert.True(fields.Length == 2, $"a plan rule is a pattern and its areas: {line}");
-
-            // As in a bash case pattern, * matches any run of characters, / included.
-            rules.Add((new Regex("^" + Regex.Escape(fields[0]).Replace(@"\*", ".*", StringComparison.Ordinal) + "$"), fields[1].Split(',')));
+            Assert.Equal(paths.Count, planned.Count);
+            return planned;
         }
-
-        Assert.NotEmpty(rules);
-        return rules;
+        finally
+        {
+            File.Delete(list);
+        }
     }
 
-    private static string[]? Plan(List<(Regex Pattern, string[] Areas)> rules, string path) =>
-        rules.FirstOrDefault(rule => rule.Pattern.IsMatch(path)).Areas;
+    // Git Bash on Windows, found above git.exe, since Windows' own bash.exe starts WSL.
+    private static string Bash()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return "bash";
+        }
+
+        var git = (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .Select(directory => Path.Combine(directory, "git.exe"))
+            .FirstOrDefault(File.Exists)
+            ?? throw new InvalidOperationException("git.exe is not on PATH, so Git Bash cannot be found");
+        for (var directory = Path.GetDirectoryName(git); directory is not null; directory = Path.GetDirectoryName(directory))
+        {
+            var bash = Path.Combine(directory, "bin", "bash.exe");
+            if (File.Exists(bash))
+            {
+                return bash;
+            }
+        }
+
+        throw new InvalidOperationException($"Git Bash was not found above {git}");
+    }
 
     private static Dictionary<string, string> DirectScriptInvocations()
     {

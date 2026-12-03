@@ -14,8 +14,10 @@
 # Usage:  scripts/verify-run-injection.sh
 # Env:    KEYPASTE_BIN  path to the keypaste binary  (default: the Release build)
 
+# shellcheck disable=SC2016 # each child shell expands its own variables
 set -euo pipefail
 
+# shellcheck source=scripts/lib/common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 DIE_PREFIX='verify-run-injection: FAILED - '
 

@@ -79,6 +79,7 @@
 
 set -euo pipefail
 
+# shellcheck source=scripts/lib/common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 DIE_PREFIX='KEYFILE GATE FAILED: '
 
@@ -89,6 +90,7 @@ case "${2:-}" in
   --cli-only) cli_only=true ;;
   *) die "usage: verify-keepassxc-keyfile.sh <keyfile.kdbx> [--cli-only]" ;;
 esac
+# shellcheck source=scripts/lib/kpxc.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/kpxc.sh"
 
 kp=$(keypaste_bin)
@@ -272,6 +274,7 @@ grep -qF 'locks the vault for good' <<<"$err" \
 # A backup of a keyfile vault is a keyfile vault.
 # ---------------------------------------------------------------------------------------
 step "the copy a save kept opens under the same two factors"
+# shellcheck disable=SC2012 # backup names are the vault's stem and a timestamp, with no spaces or newlines
 backup=$(ls -1 "$vault.backups"/* 2>/dev/null | tail -n 1 || true)
 [ -n "$backup" ] || die "a save over the $stem-xml vault kept no copy"
 
@@ -313,6 +316,7 @@ container_after=$(kpxc_as "$new_pw" db-info "$(native "$acc")" | grep -E '^(Ciph
 
 step "the copy the change kept opens in KeePassXC under the OLD password only"
 [ "$(copies "$acc")" -gt "$old_copy_count" ] || die "the password change kept no copy of the vault it replaced"
+# shellcheck disable=SC2012 # backup names are the vault's stem and a timestamp, with no spaces or newlines
 kept=$(ls -1 "$acc.backups"/* | sort | tail -n 1)
 opens_in_kpxc "$pw" "$(native "$kept")" || die "the kept copy does not open with the old password"
 opens_in_kpxc "$new_pw" "$(native "$kept")" && die "the kept copy opens with the new password"
@@ -387,7 +391,7 @@ if [ "$cli_only" = false ]; then
   said=$(KEYPASTE_HOME="$app_home" KEYPASTE_DRIVER_PASSWORD="$pw" KEYPASTE_DRIVER_NEW_PASSWORD="$pw" \
     "$drv" create "$(native "$app_vault")" --new-keyfile "$(native "$app_kf")" | tr -d '\r') \
     || die "the app could not create a vault with a keyfile it made. It said: ${said}"
-  grep -q '<KeyFile>' "$app_kf" && grep -q '<Version>2.0</Version>' "$app_kf" \
+  { grep -q '<KeyFile>' "$app_kf" && grep -q '<Version>2.0</Version>' "$app_kf"; } \
     || die "what the app wrote at '$app_kf' is not a KeePass 2.0 XML keyfile"
   opens_in_kpxc "$pw" --key-file "$(native "$app_kf")" "$(native "$app_vault")" \
     || die "KeePassXC cannot open the vault with the keyfile the app made"

@@ -12,6 +12,7 @@
 # soft-passed.
 set -euo pipefail
 
+# shellcheck source=scripts/lib/common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 DIE_FILES='OUT ERR'
 require jq
@@ -27,6 +28,7 @@ readonly ERR="$WORK/stderr.txt"
 
 # Newline-delimited JSON-RPC, which is what the stdio transport speaks.
 : >"$OUT"
+# shellcheck disable=SC2094 # the feeder reads the server's replies to pace its requests, by design
 {
   printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci-probe","version":"1.0.0"}}}'
 
@@ -123,6 +125,7 @@ grep -q '"password"' "$AUDIT" || die "the requested field name was not recorded"
 #    during a release build, not a hypothetical.
 NOINIT_AUDIT="$WORK/noinit.jsonl"
 NOINIT_OUT="$WORK/noinit-stdout.txt"
+# shellcheck disable=SC2094 # the feeder reads the server's replies to pace its requests, by design
 {
   printf '%s\n' '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"list_entry_names","arguments":{}}}'
   await_replies 3 "$NOINIT_OUT" 7 || true
@@ -140,6 +143,7 @@ jq -se 'any(.[]; .id == 7 and .result.isError == true)' <"$NOINIT_OUT" >/dev/nul
 #    names, so it is destructive and open-world, while the others stay neither.
 RUN_OUT="$WORK/run-stdout.txt"
 : >"$RUN_OUT"
+# shellcheck disable=SC2094 # the feeder reads the server's replies to pace its requests, by design
 {
   printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci-probe","version":"1.0.0"}}}'
   for _ in $(seq 1 100); do
