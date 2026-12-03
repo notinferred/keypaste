@@ -76,6 +76,45 @@ public sealed class WorkflowRulesTests
             + "\n\nFix with: git update-index --chmod=+x <path>");
     }
 
+    // ci ok is the only required check, so a job it does not wait for is a verdict no merge waits for. A job that waits
+    // for ci ok, such as the advisory report, reads its verdict and cannot be part of it.
+    [Fact]
+    public void CiOkNeedsEveryOtherCiJob()
+    {
+        var lines = File.ReadAllLines(Path.Combine(RepoRoot(), ".github", "workflows", "ci.yml"));
+        var jobsAt = Array.IndexOf(lines, "jobs:");
+        Assert.True(jobsAt >= 0, "ci.yml has no top-level jobs: line");
+
+        Dictionary<string, string[]> needsOf = [];
+        string? current = null;
+        foreach (var line in lines[(jobsAt + 1)..])
+        {
+            var job = Regex.Match(line, @"^  (?<id>[A-Za-z0-9_-]+):\s*$");
+            if (job.Success)
+            {
+                current = job.Groups["id"].Value;
+                needsOf[current] = [];
+                continue;
+            }
+
+            var needs = Regex.Match(line, @"^    needs:\s*(\[(?<list>[^\]]*)\]|(?<one>[A-Za-z0-9_-]+))\s*$");
+            if (current is not null && needs.Success)
+            {
+                var list = needs.Groups["one"].Success ? needs.Groups["one"].Value : needs.Groups["list"].Value;
+                needsOf[current] = list.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            }
+        }
+
+        Assert.True(needsOf.ContainsKey("ok"), "ci.yml has no ok job");
+        Assert.NotEmpty(needsOf["ok"]);
+        var missing = needsOf
+            .Where(job => job.Key != "ok" && !job.Value.Contains("ok") && !needsOf["ok"].Contains(job.Key))
+            .Select(job => job.Key)
+            .ToList();
+
+        Assert.True(missing.Count == 0, "ci ok does not wait for these ci.yml jobs: " + string.Join(", ", missing));
+    }
+
     [Fact]
     public void DiscoveryReadsRunCommandsAndIgnoresMetadataAndInterpretedScripts()
     {

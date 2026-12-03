@@ -14,7 +14,7 @@ inputs:
   pinned-assets:
     description: >-
       The set of pinned downloads the job installs through fetch-pinned-asset.sh, which names its cache: keepassxc,
-      browsers, branded-browsers, ai-tools or native-sources; empty keeps no cache
+      browsers, branded-browsers or ai-tools; empty keeps no cache
     default: ''
   native-libraries:
     description: >-

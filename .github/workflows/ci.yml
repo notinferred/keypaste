@@ -1,11 +1,12 @@
 name: ci
 
 on:
-  # A branch push runs the fast tier, Linux only; main's push adds Windows; every other run adds macOS. The workflow runs on
-  # every push so that ci ok reports on every commit, as main's ruleset requires; the plan job filters within it. A version
-  # tag's run packages the release's desktop candidates, which release.yml takes.
+  # Every run tests what the plan says the change can affect, on every runner, so a branch's run is the verdict its merge
+  # needs. The workflow runs on every push so that ci ok reports on every commit, as main's ruleset requires; the plan job
+  # filters within it. A version tag's run packages the release's desktop candidates, which release.yml takes.
+  # A Dependabot branch is tested by its pull request's run alone, so its push starts no second run.
   push:
-    branches: ['**']
+    branches: ['**', '!dependabot/**']
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
       - 'v[0-9]+.[0-9]+.[0-9]+-*'
@@ -21,7 +22,11 @@ on:
         type: boolean
         default: false
       signing_rehearsal:
-        description: Sign the Windows payload and installer with a runner-trusted certificate and upload nothing (3.6b)
+        description: Sign the Windows payload and installer with a runner-trusted certificate and upload nothing (3.6b), and give the macOS package the Developer ID
+        type: boolean
+        default: false
+      branded_browsers:
+        description: Also fill logins in each runner's own browsers, as the weekly run does; advisory
         type: boolean
         default: false
   # Weekly, so a runner image or upstream change shows without a commit.
@@ -47,10 +52,9 @@ env:
   MSBUILDDISABLENODEREUSE: '1'
 
 jobs:
-  # Every run but a push runs every job on every runner but tools, which runs on the schedule and on a dispatch that asks
-  # for it; a dispatch or the schedule counts toward a release, and only with its tools jobs.
-  # The desktop, extension and package jobs run on every event but a push to a branch other than main, where their own
-  # workflow ran before this one took them in.
+  # Every job but tools and the weekly branded browsers runs on every event its plan area is affected, on every runner;
+  # tools runs on the schedule and on a dispatch that asks for it, and a dispatch or the schedule counts toward a release
+  # only with its tools jobs.
   # .github/actions/setup keeps the caches every job on a runner OS shares: the NuGet packages, the pinned downloads and
   # the built native libraries. The package jobs keep only their pinned downloads, which fetch-pinned-asset.sh checks on
   # every use, so they restore NuGet fresh and build their native libraries; release.yml caches none.
@@ -67,7 +71,10 @@ jobs:
       desktop: ${{ steps.plan.outputs.desktop }}
       extension: ${{ steps.plan.outputs.extension }}
       packaging: ${{ steps.plan.outputs.packaging }}
-      app_jobs: ${{ !inputs.only_tools && (github.event_name != 'push' || github.ref == 'refs/heads/main' || github.ref_type == 'tag') }}
+      # The one switch for install-acts: 'false' keeps it advisory, a failure in its install and acts a warning that
+      # fails neither ci ok nor the run; 'true' makes it block like every other job, once ci-verdict.sh counts 10 green
+      # runs in a row on main.
+      install_acts_blocks: 'false'
       # The one condition for signing and attesting packages: a push to main or a v* tag. A dispatch or the schedule
       # packages unsigned, even on main or a tag; adding an event here signs its packages too.
       signed_packages: ${{ (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))) || (github.event_name == 'schedule' && github.ref == 'refs/heads/main') }}
@@ -171,7 +178,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON((github.event_name != 'push' || github.ref == 'refs/heads/main') && '["ubuntu-24.04", "windows-2025"]' || '["ubuntu-24.04"]') }}
+        os: [ubuntu-24.04, windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
@@ -205,7 +212,6 @@ jobs:
 
       # SECURITY.md law 14 requires this blocking gate on all three operating systems.
       - name: Verify what keypaste writes against real KeePassXC
-        if: ${{ !(github.event_name == 'push' && github.ref != 'refs/heads/main') }}
         shell: bash
         run: bash scripts/verify.sh compat --test-only
 
@@ -233,7 +239,7 @@ jobs:
   macos:
     name: backend, integration and compat (macos-15)
     needs: plan
-    if: ${{ !inputs.only_tools && github.event_name != 'push' && needs.plan.outputs.backend == 'true' }}
+    if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'true' }}
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -286,7 +292,7 @@ jobs:
   aot:
     name: aot publish (linux-x64)
     needs: plan
-    if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'true' && !(github.event_name == 'push' && github.ref != 'refs/heads/main') }}
+    if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'true' }}
     # NativeAOT inherits the build machine's glibc floor, which must match release.yml.
     runs-on: ubuntu-22.04
     timeout-minutes: 19
@@ -315,7 +321,7 @@ jobs:
 
   targets:
     needs: plan
-    if: ${{ needs.plan.outputs.app_jobs == 'true' && (needs.plan.outputs.desktop == 'true' || needs.plan.outputs.packaging == 'true') }}
+    if: ${{ !inputs.only_tools && (needs.plan.outputs.desktop == 'true' || needs.plan.outputs.packaging == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     outputs:
@@ -339,11 +345,6 @@ jobs:
           targets="$(jq -c '[.components.app.targets[] | {os: .runner, rid, archive, msi: ([.packages[]? | select(.kind == "msi")] | length > 0), appimage: ([.packages[]? | select(.kind == "appimage")] | length > 0), dmg: ([.packages[]? | select(.kind == "dmg")] | length > 0)}]' release-targets.json)"
           kept="$(jq length <<< "$targets")"
           [ "$kept" = "$n" ] || { echo "::error::only $kept of $n app targets reached the package matrix"; exit 1; }
-          # main's push packages on Linux and Windows; every other run packages every target.
-          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
-            targets="$(jq -c '[.[] | select(.os != "macos-15")]' <<< "$targets")"
-            kept="$(jq length <<< "$targets")"
-          fi
           echo "targets=$targets" >> "$GITHUB_OUTPUT"
           echo "$kept of $n targets: $targets"
 
@@ -353,7 +354,7 @@ jobs:
   desktop:
     name: desktop tests and gates (${{ matrix.os }})
     needs: plan
-    if: ${{ needs.plan.outputs.app_jobs == 'true' && needs.plan.outputs.desktop == 'true' }}
+    if: ${{ !inputs.only_tools && needs.plan.outputs.desktop == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -403,7 +404,7 @@ jobs:
   extension:
     name: extension (ubuntu-24.04)
     needs: plan
-    if: ${{ needs.plan.outputs.app_jobs == 'true' && needs.plan.outputs.extension == 'true' }}
+    if: ${{ !inputs.only_tools && needs.plan.outputs.extension == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -445,7 +446,7 @@ jobs:
   desktop-macos:
     name: desktop tests, gates and clipboard markers (macos-15)
     needs: plan
-    if: ${{ needs.plan.outputs.app_jobs == 'true' && needs.plan.outputs.desktop == 'true' && !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+    if: ${{ !inputs.only_tools && needs.plan.outputs.desktop == 'true' }}
     runs-on: macos-15
     timeout-minutes: 50
     steps:
@@ -498,7 +499,7 @@ jobs:
   package:
     name: package (${{ matrix.rid }})
     needs: [plan, targets]
-    if: ${{ needs.plan.outputs.app_jobs == 'true' && (needs.plan.outputs.desktop == 'true' || needs.plan.outputs.packaging == 'true') && needs.plan.outputs.signed_packages != 'true' }}
+    if: ${{ !inputs.only_tools && (needs.plan.outputs.desktop == 'true' || needs.plan.outputs.packaging == 'true') && needs.plan.outputs.signed_packages != 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -586,14 +587,16 @@ jobs:
             scripts/sign-windows.sh --component app "$out"
           fi
 
-      # Under developer-id a tag or dispatch refuses without the identity; notarize.yml notarizes what this signs.
+      # Under developer-id a tag refuses without the identity; notarize.yml notarizes what this signs. Only
+      # package-signed, or a dispatch a person asked to rehearse signing, is given the certificate; any other run signs
+      # its macOS code ad hoc.
       - name: Take the macOS signing identity as the definition's policy says
         id: macos-signing
         if: matrix.dmg
         shell: bash
         env:
-          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
-          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_CERTIFICATE_P12: ${{ (needs.plan.outputs.signed_packages == 'true' || inputs.signing_rehearsal) && secrets.MACOS_CERTIFICATE_P12 || '' }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ (needs.plan.outputs.signed_packages == 'true' || inputs.signing_rehearsal) && secrets.MACOS_CERTIFICATE_PASSWORD || '' }}
         run: scripts/macos-signing.sh identity "$(jq -r '.components.app.signing.macos' release-targets.json)" >> "$GITHUB_OUTPUT"
 
       - name: Sign the macOS payload
@@ -697,7 +700,7 @@ jobs:
   package-signed:
     name: package-signed (${{ matrix.rid }})
     needs: [plan, targets]
-    if: ${{ needs.plan.outputs.app_jobs == 'true' && (needs.plan.outputs.desktop == 'true' || needs.plan.outputs.packaging == 'true') && needs.plan.outputs.signed_packages == 'true' }}
+    if: ${{ !inputs.only_tools && (needs.plan.outputs.desktop == 'true' || needs.plan.outputs.packaging == 'true') && needs.plan.outputs.signed_packages == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -709,6 +712,63 @@ jobs:
       id-token: write
       attestations: write
     steps: *package-steps
+
+  # This run's Linux package installed on a fresh runner, then the install exercise and the desktop acts through
+  # install-desktop.yml. A tag's packages carry no -dryrun suffix and are installed by install-desktop.yml's own dispatch.
+  # plan's install_acts_blocks decides whether a failure here fails ci ok and the run.
+  install-acts:
+    needs: [plan, package, package-signed]
+    if: ${{ !cancelled() && github.ref_type != 'tag' && (needs.package.result == 'success' || needs.package-signed.result == 'success') }}
+    uses: ./.github/workflows/install-desktop.yml
+    with:
+      ci_run_id: ${{ github.run_id }}
+      rehearsal: true
+      dev: true
+      runner: ubuntu-24.04
+      advisory: ${{ needs.plan.outputs.install_acts_blocks != 'true' }}
+    permissions:
+      contents: read
+      actions: read
+      attestations: read
+
+  # Logins filled in each runner's own Chrome, Edge and Firefox, and a pinned Brave and LibreWolf. The preinstalled
+  # browsers change with the runner's image and not with a commit, so this runs weekly, or on a dispatch that asks, and
+  # its failure is a warning.
+  branded-browsers:
+    name: branded-browsers (${{ matrix.os }})
+    if: github.event_name == 'schedule' || inputs.branded_browsers
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.21.0
+
+      - uses: ./.github/actions/setup
+        with:
+          pinned-assets: branded-browsers
+
+      - name: Install the extension's locked dependencies and build it
+        shell: bash
+        working-directory: extension
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          node build.js
+
+      - name: Fill logins in the runner's Chrome, Edge and Firefox, and Brave and LibreWolf
+        shell: bash
+        run: bash scripts/verify-browser-fill.sh --branded
 
   # The AI tools keypaste connects, at the versions install-real-tools.sh pins, connected by keypaste setup, read back
   # with each tool's own command where it has one (VS Code's, Claude Desktop's and Windows Cursor's at the file level)
@@ -749,11 +809,13 @@ jobs:
         run: bash scripts/verify.sh tools
 
   # The one check a pull request needs green: a skipped job passes, and any other result does not. It runs on a cancelled
-  # run too and fails it, since a skipped required check would pass a commit nothing finished checking.
+  # run too and fails it, since a skipped required check would pass a commit nothing finished checking. An advisory job
+  # (continue-on-error) reads as success here when it fails, and ci-verdict.sh labels its failure as a warning; a
+  # cancelled job fails ci ok whichever it is, since nothing finished checking it.
   ok:
     name: ci ok
     if: always()
-    needs: [plan, checks, rules, format, test, macos, aot, targets, desktop, extension, desktop-macos, package, package-signed, tools]
+    needs: [plan, checks, rules, format, test, macos, aot, targets, desktop, extension, desktop-macos, package, package-signed, install-acts, branded-browsers, tools]
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     # Reading the run's jobs and their annotations, to label each failure.
@@ -761,22 +823,45 @@ jobs:
       contents: read
       actions: read
       checks: read
+    env:
+      KEYPASTE_ADVISORY_JOBS: ${{ needs.plan.outputs.install_acts_blocks == 'true' && 'branded-browsers' || 'branded-browsers install-acts' }}
     steps:
-      - name: Fail unless every job succeeded or was skipped
+      - name: Fail unless every job succeeded or was skipped, and none was cancelled
         id: verdict
         if: always()
         shell: bash
         env:
-          RESULTS: ${{ toJSON(needs.*.result) }}
+          NEEDS: ${{ toJSON(needs) }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          echo "$RESULTS"
-          if ! jq -e 'all(.[]; . == "success" or . == "skipped")' <<< "$RESULTS" > /dev/null; then
+          jq -c 'map_values(.result)' <<< "$NEEDS"
+          if ! jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS" > /dev/null; then
             echo "::error::a required job neither succeeded nor was skipped"
             exit 1
           fi
+          cancelled="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=latest&per_page=100" \
+            --jq '.jobs[] | select(.name != "ci ok" and .conclusion == "cancelled") | .name')"
+          if [ -n "$cancelled" ]; then
+            echo "::error::cancelled, so nothing finished checking them: $(tr '\n' ',' <<< "$cancelled" | sed 's/,$//')"
+            exit 1
+          fi
 
-      - if: always() && steps.verdict.outcome == 'failure'
+      - name: Note whether an advisory job ran
+        id: advisory
+        if: always()
+        shell: bash
+        env:
+          INSTALL_ACTS: ${{ needs.install-acts.result }}
+          BRANDED_BROWSERS: ${{ needs.branded-browsers.result }}
+        run: |
+          ran=false
+          for result in "$INSTALL_ACTS" "$BRANDED_BROWSERS"; do
+            case "$result" in ''|skipped) ;; *) ran=true ;; esac
+          done
+          echo "ran=$ran" >> "$GITHUB_OUTPUT"
+
+      - if: always() && (steps.verdict.outcome == 'failure' || steps.advisory.outputs.ran == 'true')
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
@@ -785,12 +870,38 @@ jobs:
             .github/workflows/ci.yml
           sparse-checkout-cone-mode: false
 
-      # Labels only; the verdict above is already decided.
+      # Labels only; the verdict above is already decided. For install-acts while advisory, it also counts its green runs
+      # in a row on main.
       - name: Label each failed job, with its rerun or reproduce command
-        if: always() && steps.verdict.outcome == 'failure'
+        if: always() && (steps.verdict.outcome == 'failure' || steps.advisory.outputs.ran == 'true')
         continue-on-error: true
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           KEYPASTE_SETUP_CHANGED: ${{ needs.plan.outputs.setup }}
+          KEYPASTE_VERDICT: ${{ steps.verdict.outcome }}
         run: bash scripts/ci-verdict.sh "$GITHUB_RUN_ID" .github/workflows/ci.yml
+
+  # On main only, so a branch's failure opens no issue: one open issue per advisory job, labelled ci-advisory, commented
+  # with each failed run and closed when the job passes again. The only job that may write issues.
+  advisory-report:
+    needs: [ok, install-acts, branded-browsers]
+    if: ${{ always() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci-advisory.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Open, update or close each advisory job's issue
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci-advisory.sh "$GITHUB_RUN_ID" install-acts branded-browsers

@@ -11,7 +11,7 @@
 #   - a commit with every required gate green is accepted, and it is the ONLY shape that is;
 #   - a commit with no green ci run, or whose only one a pull request or a push to main triggered, refuses;
 #   - a ci run counts only when its real-tools jobs ran and all passed, whether a dispatch or the schedule
-#     ran them, a desktop job and a package job passed, and it skipped no other job but the two a full run
+#     ran them, a desktop job and a package job passed, and it skipped no other job but those a full run
 #     skips by design; one whose tools jobs were skipped, that ran only them, that skipped its desktop jobs, that
 #     packaged nothing, or whose list holds no package job or no desktop job at all does not;
 #   - the required set is read from release-targets.json, so a component with its own gate is
@@ -155,8 +155,8 @@ readonly SCHEDULED_GREEN="[{\"name\":\"ci\",\"conclusion\":\"success\",\"id\":12
 readonly EXTRA_GREEN="[$CI_FULL,$CI_TAG"',{"name":"extra","conclusion":"success","id":33,"head_branch":"main","event":"workflow_dispatch"}]'
 readonly EXTRA_RED="[$CI_FULL,$CI_TAG"',{"name":"extra","conclusion":"failure","id":33,"head_branch":"main","event":"workflow_dispatch"}]'
 # The jobs of each ci run. A full one: its tools jobs green on every runner, the desktop jobs and one package job green,
-# and the two jobs a full run skips by design listed once, unexpanded, as skipped. Then the shapes that must not count.
-readonly FULL_JOBS='{"name":"test (ubuntu-24.04)","conclusion":"success"},{"name":"desktop tests and gates (ubuntu-24.04)","conclusion":"success"},{"name":"workflow rules","conclusion":"skipped"},{"name":"package (${{ matrix.rid }})","conclusion":"skipped"},{"name":"package-signed (linux-x64)","conclusion":"success"},{"name":"package-signed (win-x64)","conclusion":"success"}'
+# and the jobs a full run skips by design listed once, unexpanded, as skipped. Then the shapes that must not count.
+readonly FULL_JOBS='{"name":"test (ubuntu-24.04)","conclusion":"success"},{"name":"desktop tests and gates (ubuntu-24.04)","conclusion":"success"},{"name":"workflow rules","conclusion":"skipped"},{"name":"package (${{ matrix.rid }})","conclusion":"skipped"},{"name":"package-signed (linux-x64)","conclusion":"success"},{"name":"package-signed (win-x64)","conclusion":"success"},{"name":"install-acts","conclusion":"skipped"},{"name":"branded-browsers (${{ matrix.os }})","conclusion":"skipped"}'
 readonly TOOLS_GREEN_ON_EVERY_RUNNER='{"name":"tools (ubuntu-24.04)","conclusion":"success"},{"name":"tools (windows-2025)","conclusion":"success"},{"name":"tools (macos-15)","conclusion":"success"}'
 readonly TOOLS_RAN="[$FULL_JOBS,$TOOLS_GREEN_ON_EVERY_RUNNER]"
 readonly TOOLS_GREEN="{\"11\":$TOOLS_RAN,\"12\":$TOOLS_RAN}"
@@ -255,7 +255,7 @@ DECLARED="$(declared_cases)"
 
 cat <<EOF
 ok: $cases_run cases. One shape was accepted by the real script - every required gate green in a
-    full run, ci's dispatched or scheduled with its tools jobs green and no job skipped but the two a full
+    full run, ci's dispatched or scheduled with its tools jobs green and no job skipped but those a full
     run skips by design - and a commit with no green ci run, a ci run only a pull request or a push to main
     triggered, a ci run whose tools jobs were skipped, that ran only them, that skipped its desktop jobs,
     that packaged nothing or that lists no package or no desktop job, a component whose own workflow's run is absent or red, a failed call, and an

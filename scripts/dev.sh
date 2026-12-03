@@ -4,133 +4,98 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 usage() {
   cat <<'USAGE'
-Usage: bash scripts/dev.sh [--full [--tools]] [--wait]
-       bash scripts/dev.sh --profile P [--os O] [--wait]
-       bash scripts/dev.sh --acts CI_RUN_ID [--os O] [--wait]
-       bash scripts/dev.sh --browsers [--os O] [--wait]
+Usage: bash scripts/dev.sh [--wait]
 
-Pushes the current branch and follows GitHub's verdict on it. Needs only git and gh; nothing builds
-on this machine.
+Pushes the current branch and follows the ci run the push starts, which runs every job the change can
+affect on every runner. Needs only git and gh; nothing builds on this machine, and no pull request is
+opened. Each job is printed as it finishes. The first failure ends the wait with that job's log and
+ci-verdict.sh's label for it: infra with the command that reruns it, or regression with the command that
+reproduces it. The run carries on until the next push cancels it. A failed advisory job is printed and
+never ends the wait. It follows only a run created after this push, waits at most 30 minutes for it to
+appear and 90 for it to finish, and exits 2 with the run's address when a wait runs out.
 
-With no option it follows the ci.yml run the push starts: the fast tier, on Linux. No pull request is
-opened. Each job is printed as it finishes.
-The first failure ends the wait with that job's log; the runs carry on until the next push cancels them.
-
---full    dispatch ci.yml on the branch instead: every job on all three runners, the desktop and packages
-          among them, for a change that behaves differently on Windows or macOS
---tools   with --full, also run ci.yml's tools jobs, which install the real AI tools on every runner and
-          connect keypaste to them
---profile one verify.sh profile, backend, integration, desktop or desktop-gates, run through dev.yml, to retry a
-          failure only one runner showed
---acts    install a successful ci.yml run's packages, built at any commit, through install-desktop.yml, and do
-          the install exercise and R.1a's acts with this branch's scripts; never evidence
---browsers fill logins in the runner's own Chrome, Edge and Firefox, and a pinned Brave, through dev.yml
-          (verify-browser-fill.sh --branded), for a record's evidence
---os      the runner for --profile, --acts or --browsers: linux (default), windows, macos or all
---wait    wait for every job and print each failed one's log, rather than stopping at the first
+--wait    wait for every job and print each failed one, rather than stopping at the first
 USAGE
 }
 
 bad_usage() { echo "$1" >&2; usage >&2; exit 2; }
 die() { echo "dev: $1" >&2; exit 1; }
 
-profile='' os='' acts='' wait_all=false tools=false full=false browsers=false
+wait_all=false
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --help|-h) usage; exit 0 ;;
-    --full) full=true ;;
-    --tools) tools=true ;;
     --wait) wait_all=true ;;
-    --browsers) browsers=true ;;
-    --profile|--os|--acts)
-      [ "$#" -ge 2 ] || bad_usage "$1 needs a value"
-      case "$1" in
-        --profile) profile="$2" ;;
-        --os) os="$2" ;;
-        --acts) acts="$2" ;;
-      esac
-      shift
-      ;;
     *) bad_usage "unknown argument: $1" ;;
   esac
   shift
 done
-[ -z "$os" ] || [ -n "$profile" ] || [ -n "$acts" ] || [ "$browsers" = true ] || bad_usage '--os chooses the runner for --profile, --acts or --browsers'
-[ "$browsers" = false ] || { [ -z "$profile" ] && [ -z "$acts" ] && [ "$tools" = false ] && [ "$full" = false ]; } \
-  || bad_usage '--browsers is a run of its own; it cannot accompany --profile, --acts, --full or --tools'
-[ -z "$acts" ] || { [ -z "$profile" ] && [ "$tools" = false ]; } \
-  || bad_usage '--acts is a run of its own; it cannot accompany --profile or --tools'
-case "$acts" in *[!0-9]*) bad_usage "--acts takes a ci.yml run ID, not $acts" ;; esac
-[ -z "$profile" ] || [ "$tools" = false ] || bad_usage '--profile is a run of its own; it cannot accompany --tools'
-[ "$tools" = false ] || [ "$full" = true ] || bad_usage '--tools needs --full'
-[ "$full" = false ] || { [ -z "$profile" ] && [ -z "$acts" ]; } || bad_usage '--full is a run of its own; it cannot accompany --profile or --acts'
-case "$profile" in ''|backend|integration|desktop|desktop-gates) ;; *) bad_usage "unknown --profile $profile" ;; esac
-case "${os:-linux}" in
-  linux) runner=ubuntu-24.04 ;;
-  windows) runner=windows-2025 ;;
-  macos) runner=macos-15 ;;
-  all) runner=all ;;
-  *) bad_usage "unknown --os ${os}" ;;
-esac
-mode=''
-[ -z "$profile" ] || mode=profile
-[ -z "$acts" ] || mode=acts
-[ "$browsers" = false ] || mode=browsers
 
 branch="$(git symbolic-ref --short -q HEAD)" || die 'HEAD is detached; check out a branch'
 [ "$branch" != main ] || die 'refusing to run on main; work on a branch'
+case "$branch" in
+  dependabot/*) die "ci starts no run for a push to $branch; its pull request's run tests it" ;;
+esac
 [ -z "$(git status --porcelain)" ] || die 'the tree has uncommitted or untracked files; commit first; the runner tests the pushed commit'
 
-start=$SECONDS
-git push -u origin HEAD
-sha="$(git rev-parse HEAD)"
+# The jobs ci ok holds advisory, as ci.yml's plan job sets them; ci-verdict.sh labels their failures as warnings.
+advisory='branded-browsers'
+grep -q "^ *install_acts_blocks: 'true'" .github/workflows/ci.yml || advisory="$advisory install-acts"
+is_advisory() {
+  local id
+  for id in $advisory; do
+    case "$1" in "$id" | "$id "*) return 0 ;; esac
+  done
+  return 1
+}
 
-runs=()
-if [ -n "$mode" ]; then
-  nonce="$(date +%s)-$$"
-  # Only acts mode names ci_run, so a branch whose dev.yml predates it still takes the other modes.
-  acts_input=()
-  [ -z "$acts" ] || acts_input=(-f ci_run="$acts")
-  gh workflow run dev.yml --ref "$branch" -f mode="$mode" -f profile="$profile" -f os="$runner" -f nonce="$nonce" \
-    ${acts_input[@]+"${acts_input[@]}"}
-  found='' tries=0
-  while [ -z "$found" ] && [ "$tries" -lt 30 ]; do
-    sleep 3
-    tries=$((tries + 1))
-    found="$(gh run list --workflow dev.yml --branch "$branch" --event workflow_dispatch --limit 20 \
-      --json databaseId,displayTitle,headSha \
-      --jq ".[] | select(.displayTitle | endswith(\"$nonce\")) | \"\(.databaseId) \(.headSha)\"" || true)"
-  done
-  [ -n "$found" ] || die "no dev run carrying $nonce appeared within 90s"
-  read -r id head <<< "$found"
-  [ "$head" = "$sha" ] || die "run $id tests $head, not HEAD $sha"
-  runs=("$id")
-elif [ "$full" = false ]; then
-  found='' tries=0
-  while [ -z "$found" ] && [ "$tries" -lt 20 ]; do
-    sleep 3
-    tries=$((tries + 1))
-    found="$(gh run list --workflow ci.yml --branch "$branch" --commit "$sha" --event push --limit 1 \
-      --json databaseId --jq '.[].databaseId' || true)"
-  done
-  [ -n "$found" ] || die "no ci run started for $sha within 60s"
-  runs=("$found")
-else
-  # By workflow file, since a run whose file does not parse is named after its path.
-  before="$(gh run list --workflow ci.yml --branch "$branch" --event workflow_dispatch --limit 1 --json databaseId --jq '.[].databaseId' || true)"
-  gh workflow run ci.yml --ref "$branch" -f tools="$tools" > /dev/null
-  found='' tries=0
-  while [ -z "$found" ] && [ "$tries" -lt 40 ]; do
-    sleep 3
-    tries=$((tries + 1))
-    found="$(gh run list --workflow ci.yml --branch "$branch" --commit "$sha" --event workflow_dispatch --limit 1 \
-      --json databaseId --jq ".[] | select(.databaseId != ${before:-0}) | .databaseId" || true)"
-  done
-  [ -n "$found" ] || die "no ci.yml run started for $sha within 2 minutes"
-  runs=("$found")
-fi
-for id in "${runs[@]}"; do gh run view "$id" --json url --jq .url; done
-[ -z "$acts" ] || echo "acts mode installs ci run $acts's packages, whatever commit built them; each job's summary and its acts-dev-<rid> artifact hold the verdicts, which are never evidence"
+# A gh call that has failed this many times in a row ends the wait with its error, rather than waiting on in silence.
+readonly GH_FAILURES=5
+gh_failed=0 gh_error="$(mktemp)"
+trap 'rm -f "$gh_error"' EXIT
+gh_failure() {
+  gh_failed=$((gh_failed + 1))
+  echo "dev: gh failed ($gh_failed in a row): $(tail -n 1 "$gh_error")" >&2
+  [ "$gh_failed" -lt "$GH_FAILURES" ] || die "gh failed $GH_FAILURES times in a row; the last error is above"
+}
+
+sha="$(git rev-parse HEAD)"
+remote="$(git ls-remote origin "refs/heads/$branch" | cut -f1)"
+[ "$remote" != "$sha" ] || die "origin's $branch already holds $sha, so this push starts no run; follow its run with gh run watch, or commit and push again"
+
+start=$SECONDS
+# GitHub's clock and this one may disagree; a run of this commit created two minutes before the push is still this push's.
+since="$(jq -nr 'now - 120 | todate')"
+git push -u origin HEAD
+
+# This push's ci run: this commit on this branch, created since the push. GitHub can deliver a push event minutes late,
+# so the wait is long and says so.
+readonly WAIT_MINUTES=30 FOLLOW_MINUTES=90
+run='' said=0
+while [ -z "$run" ]; do
+  if found="$(gh api "repos/{owner}/{repo}/actions/runs?head_sha=$sha&event=push&per_page=50" 2> "$gh_error")"; then
+    gh_failed=0
+    run="$(jq -r --arg branch "$branch" --arg since "$since" '[.workflow_runs[]
+      | select((.path | startswith(".github/workflows/ci.yml")) and .head_branch == $branch and .created_at >= $since)]
+      | max_by(.id) | .id // empty' <<< "$found" | tr -d '\r')"
+  else
+    gh_failure
+  fi
+  [ -z "$run" ] || break
+  waited=$((SECONDS - start))
+  if [ "$waited" -ge $((WAIT_MINUTES * 60)) ]; then
+    echo "dev: no ci run for $sha on $branch after $WAIT_MINUTES minutes; look at the Actions page, then push again" >&2
+    exit 2
+  fi
+  if [ "$waited" -ge $((said + 60)) ]; then
+    said=$waited
+    echo "dev: no ci run for $sha yet after ${waited}s; GitHub can deliver a push event minutes late, so waiting up to $WAIT_MINUTES minutes"
+  fi
+  sleep 10
+done
+url="$(gh run view "$run" --json url --jq .url)"
+echo "$url"
+followed=$SECONDS
 
 # The end of a finished job's log, read while the run goes on, which gh run view refuses. Its colours and
 # other control characters are dropped, and with them the timestamps and the runner's cleanup.
@@ -148,40 +113,53 @@ job_log() {
 }
 
 # Each poll prints the jobs that finished since the last; a job a condition skipped prints nothing.
-seen=' ' failed=() finished=false
-while [ "$finished" = false ]; do
+seen=' ' failed=() status='' conclusion=''
+while :; do
   sleep 10
-  finished=true
-  for id in "${runs[@]}"; do
-    report="$(gh run view "$id" --json status,conclusion,workflowName,jobs --jq '"\(.status) \(.conclusion)", (.workflowName as $w | .jobs[]
-      | select(.status == "completed" and .conclusion != "skipped")
-      | "\(.databaseId) \(.conclusion) \(try ((.completedAt | fromdateiso8601) - (.startedAt | fromdateiso8601)) catch 0) \($w) \(.name)")')" \
-      || { finished=false; continue; }
-    read -r status conclusion <<< "$(sed -n 1p <<< "$report")"
-    [ "$status" = completed ] || finished=false
-    # A run GitHub failed with no failed job: a broken workflow file, or a job it never created.
-    if [ "$status" = completed ] && [ "$conclusion" != success ] && [ -z "$(sed 1d <<< "$report" | awk '$2 != "success"')" ]; then
-      case "$seen" in *" run$id "*) ;; *) seen="${seen}run$id "; failed+=("run:$id run $id ended $conclusion with no failed job") ;; esac
-    fi
-    while read -r job conclusion seconds workflow name; do
-      [ -n "$job" ] || continue
-      case "$seen" in *" $job "*) continue ;; esac
-      seen="$seen$job "
-      printf '%-4s %-9s %5ss  %s\n' "$workflow" "$conclusion" "$seconds" "$name"
-      if [ "$conclusion" != success ]; then failed+=("$job $workflow $name"); fi
-    done < <(sed 1d <<< "$report")
-  done
+  if [ $((SECONDS - followed)) -ge $((FOLLOW_MINUTES * 60)) ]; then
+    echo "dev: run $run has not finished after $FOLLOW_MINUTES minutes; follow it at $url" >&2
+    exit 2
+  fi
+  if ! report="$(gh run view "$run" --json status,conclusion,jobs --jq '"\(.status) \(.conclusion)", (.jobs[]
+    | select(.status == "completed" and .conclusion != "skipped")
+    | "\(.databaseId)\u001f\(.conclusion)\u001f\(try ((.completedAt | fromdateiso8601) - (.startedAt | fromdateiso8601)) catch 0)\u001f\(.name)")' 2> "$gh_error")"; then
+    gh_failure
+    continue
+  fi
+  gh_failed=0
+  read -r status conclusion <<< "$(sed -n 1p <<< "$report")"
+  while IFS=$'\037' read -r job result seconds name; do
+    [ -n "$job" ] || continue
+    case "$seen" in *" $job "*) continue ;; esac
+    seen="$seen$job "
+    note=''
+    # A cancelled job fails ci ok, advisory or not.
+    if [ "$result" != success ] && [ "$result" != cancelled ] && is_advisory "$name"; then note='  (advisory)'; fi
+    printf '%-9s %5ss  %s%s\n' "$result" "$seconds" "$name" "$note"
+    if [ "$result" != success ] && [ -z "$note" ]; then failed+=("$job $name"); fi
+  done < <(sed 1d <<< "$report")
+  [ "$status" != completed ] || break
   if [ "${#failed[@]}" -gt 0 ] && [ "$wait_all" = false ]; then break; fi
 done
+
+# A run GitHub failed with no failed job: a broken workflow file, or a job it never created.
+if [ "$status" = completed ] && [ "$conclusion" != success ] && [ "${#failed[@]}" -eq 0 ]; then
+  gh run view "$run" || true
+  die "run $run ended $conclusion with no failed job"
+fi
 
 if [ "${#failed[@]}" -gt 0 ]; then
   for entry in "${failed[@]}"; do
     printf '\n==== %s ====\n' "${entry#* }"
-    case "$entry" in
-      run:*) id="${entry%% *}"; gh run view "${id#run:}" || true ;;
-      *) job_log "${entry%% *}" ;;
-    esac
+    job_log "${entry%% *}"
   done
+  # The labels ci ok writes, for the jobs failed so far: whether the change touched what a setup step reads decides
+  # whether a failed setup step is infra or a regression.
+  printf '\n==== labels ====\n'
+  setup="$(bash scripts/plan.sh 2>/dev/null | sed -n 's/^setup=//p' || true)"
+  GITHUB_REPOSITORY="$(gh repo view --json nameWithOwner --jq .nameWithOwner)" KEYPASTE_SETUP_CHANGED="${setup:-false}" \
+    KEYPASTE_ADVISORY_JOBS="$advisory" bash scripts/ci-verdict.sh "$run" .github/workflows/ci.yml 2>&1 \
+    | sed -E 's/^::(error|warning) title=([^:]*)::/\2: /' || true
   echo "dev: ${failed[0]#* } failed after $((SECONDS - start))s." >&2
   exit 1
 fi

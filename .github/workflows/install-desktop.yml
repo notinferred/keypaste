@@ -14,9 +14,10 @@ run-name: ${{ inputs.rehearsal && format('install-desktop rehearsal of ci run {0
 #
 # In the same installed app, exercise-desktop-acts.sh then performs the desktop acts, with KeePassXC, Claude Code
 # at install-real-tools.sh's pin and, on Linux, xterm for the app's Run, none of which the app needs, and the job
-# summary carries each act's verdict. dev.yml's acts mode calls this with dev: any successful ci run's packages,
-# installed as a rehearsal installs them and acted on with the calling ref's scripts, on one runner or all; it is
-# never evidence of anything.
+# summary carries each act's verdict. ci.yml's install-acts job calls this with dev, on the Linux package its own run
+# built, installed as a rehearsal installs them and acted on with the same commit's scripts. A dispatch with rehearsal
+# and dev does the same with any successful ci run's packages and the dispatched ref's scripts, on one runner or all,
+# with no new package build. Neither is evidence of anything.
 
 on:
   workflow_dispatch:
@@ -34,10 +35,21 @@ on:
         required: false
         type: boolean
         default: false
+      dev:
+        description: With rehearsal, any successful ci run's packages, at any commit, acted on with this ref's scripts; never evidence
+        required: false
+        type: boolean
+        default: false
+      runner:
+        description: windows-2025, ubuntu-24.04 or macos-15, or all three
+        required: false
+        type: choice
+        options: [all, ubuntu-24.04, windows-2025, macos-15]
+        default: all
   workflow_call:
     inputs:
       ci_run_id:
-        description: The successful ci.yml run whose packages are installed and acted on
+        description: The ci.yml run whose packages are installed and acted on; the calling run itself, or a successful one
         required: true
         type: string
       rehearsal:
@@ -55,6 +67,11 @@ on:
         required: false
         type: string
         default: all
+      advisory:
+        description: A failure here fails neither the caller's job nor its run, while the caller's verdict holds it advisory
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -66,7 +83,7 @@ jobs:
     name: install-desktop (${{ matrix.rid }})
     strategy:
       fail-fast: false
-      # Every runner, or for dev.yml the one it names.
+      # Every runner, or the one a caller names.
       matrix:
         include: >-
           ${{ fromJSON(
@@ -78,14 +95,16 @@ jobs:
     runs-on: ${{ matrix.os }}
     # About twice the slowest green job with the acts, Windows' at 10 to 12 minutes.
     timeout-minutes: 25
+    continue-on-error: ${{ inputs.advisory == true }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
           submodules: true
 
+      # The calling run is still going; its install-acts job starts only once its package job succeeded.
       - name: Check the dev run's ci run succeeded (never evidence)
-        if: inputs.dev
+        if: inputs.dev && inputs.ci_run_id != github.run_id
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -118,7 +137,7 @@ jobs:
 
       # The harness and the packages then come from one commit.
       - name: Check the rehearsal's ci run built this commit
-        if: inputs.rehearsal && !inputs.dev
+        if: inputs.rehearsal && !inputs.dev && inputs.ci_run_id != github.run_id
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

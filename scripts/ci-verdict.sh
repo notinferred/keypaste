@@ -15,10 +15,15 @@
 #   regression  any other failure, a failed setup step included when the change touched what setup steps read: the
 #               command that reproduces it, the failed step's own from the workflow, as `bash scripts/verify.sh ...`
 #               where the step runs verify.sh.
-# Each label is an ::error:: annotation and a line of the job summary.
+# Each label is an ::error:: annotation and a line of the job summary. A failed advisory job, one that never fails ci ok,
+# gets its label as a ::warning:: titled advisory instead, with the reason it is advisory, unless it was cancelled, which
+# fails ci ok whatever the job. While install-acts is advisory and ran, a ::notice:: counts its green runs in a row on main,
+# up to the 10 that make it blocking.
 #
 # Environment: GITHUB_REPOSITORY (owner/name) and GH_TOKEN with actions: read and checks: read, for gh api;
-# KEYPASTE_SETUP_CHANGED=true when the change touched what a setup step reads (plan's setup output).
+# KEYPASTE_SETUP_CHANGED=true when the change touched what a setup step reads (plan's setup output);
+# KEYPASTE_ADVISORY_JOBS, the space-separated job IDs whose jobs are advisory, each job named after its ID;
+# KEYPASTE_VERDICT=success when ci ok passed, so a run with no failed job is not reported as a puzzle.
 set -euo pipefail
 
 die() { echo "ci-verdict: $*" >&2; exit 1; }
@@ -32,6 +37,54 @@ setup_step() {
     'Install '* | 'Keep '* | 'Restore the pinned '* | 'Sign in to '*) return 0 ;;
   esac
   return 1
+}
+
+# Whether the job named $1 belongs to an advisory job: its name is the job ID, or starts with it and a space.
+advisory_job() {
+  local id
+  for id in ${KEYPASTE_ADVISORY_JOBS:-}; do
+    case "$1" in "$id" | "$id "*) return 0 ;; esac
+  done
+  return 1
+}
+
+# Why the job named $1 is advisory.
+advisory_note() {
+  case "$1" in
+    install-acts*) echo "install-acts: advisory until it has 10 green runs in a row; plan's install_acts_blocks in ci.yml makes it block" ;;
+    branded-browsers*) echo "branded-browsers: advisory, since the runner image's browsers change without a commit" ;;
+    *) echo "advisory: it never fails ci ok" ;;
+  esac
+}
+
+# passed, failed or none: the result in the jobs JSON on stdin of job $1's jobs, named after it or starting with it and a
+# space. Cancelled or timed out is failed; a job that did not run is none.
+job_result() {
+  jq -r --arg id "$1" '
+    [.jobs[] | select((.name == $id or (.name | startswith($id + " "))) and .conclusion != "skipped" and .conclusion != null)]
+    | if length == 0 then "none" elif all(.conclusion == "success") then "passed" else "failed" end'
+}
+
+# How many of main's latest ci runs (push or schedule) that ran install-acts passed it in a row, up to 10: this run's
+# own result first when it runs on main, then each finished run before it, newest first.
+readonly STREAK_GOAL=10
+install_acts_streak() {
+  local run="$1" jobs="$2" n=0 result id ids
+  if [ "${GITHUB_REF:-}" = refs/heads/main ]; then
+    result="$(job_result install-acts < "$jobs")"
+    case "$result" in failed) echo 0; return ;; passed) n=1 ;; esac
+  fi
+  ids="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=50" \
+    --jq '.workflow_runs[] | select(.event == "push" or .event == "schedule") | .id' | tr -d '\r')" \
+    || die "could not list main's ci runs"
+  for id in $ids; do
+    [ "$n" -lt "$STREAK_GOAL" ] || break
+    [ "$id" != "$run" ] || continue
+    result="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?filter=latest&per_page=100" | job_result install-acts)" \
+      || die "could not read the jobs of run $id"
+    case "$result" in failed) break ;; passed) n=$((n + 1)) ;; esac
+  done
+  echo "$n"
 }
 
 # The command of the step named $1 in workflow $2: the first line of its run that calls verify.sh, else its first line.
@@ -83,7 +136,7 @@ reproduce() {
 # Prints one label per failed job in the jobs JSON at $1, for run $2 of workflow $3. A job's timed_out field, which the
 # caller adds from its check run's annotations, marks a job its time limit ended.
 label() {
-  local jobs="$1" run="$2" workflow="$3" job conclusion timed_out steps failed stopped verdict why next count=0
+  local jobs="$1" run="$2" workflow="$3" job conclusion timed_out steps failed stopped verdict why next level count=0
   local rerun="Rerun: gh run rerun $run --failed"
   # Split on a unit separator: a tab is whitespace to read, which would merge an empty field into the next.
   while IFS=$'\037' read -r job conclusion timed_out steps failed stopped; do
@@ -108,7 +161,11 @@ label() {
     else
       verdict=regression why="failed at '$failed'" next="$(reproduce "$failed" "$workflow")"
     fi
-    echo "::error title=$verdict::$job $why. $next"
+    level=error
+    if advisory_job "$job" && [ "$conclusion" != cancelled ]; then
+      level=warning why="$why. $(advisory_note "$job")" verdict="advisory, $verdict"
+    fi
+    echo "::$level title=$verdict::$job $why. $next"
     if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
       # shellcheck disable=SC2016 # the backticks are Markdown code marks, not a command.
       printf -- '- **%s** %s: %s. `%s`\n' "$verdict" "$job" "$why" "$next" >> "$GITHUB_STEP_SUMMARY"
@@ -119,7 +176,7 @@ label() {
        ([.steps[] | select(.conclusion == "failure") | .name] | first // ""),
        ([.steps[] | select(.conclusion == "cancelled" or .status != "completed") | .name] | first // "")]
     | map(tostring) | join("\u001f")' "$jobs" | tr -d '\r')
-  [ "$count" -gt 0 ] || echo "::error::no job of run $run failed by the API's account; read the run's page"
+  [ "$count" -gt 0 ] || [ "${KEYPASTE_VERDICT:-}" = success ] || echo "::error::no job of run $run failed by the API's account; read the run's page"
 }
 
 selftest() {
@@ -127,7 +184,7 @@ selftest() {
   work="$(mktemp -d)"
   # shellcheck disable=SC2064
   trap "rm -rf '$work'" EXIT
-  unset GITHUB_STEP_SUMMARY KEYPASTE_SETUP_CHANGED
+  unset GITHUB_STEP_SUMMARY KEYPASTE_SETUP_CHANGED KEYPASTE_ADVISORY_JOBS KEYPASTE_VERDICT
   cat > "$work/ci.yml" <<'YAML'
 jobs:
   test:
@@ -175,6 +232,8 @@ YAML
   {"name": "checks", "status": "completed", "conclusion": "failure", "steps": [
     {"name": "Run actions/checkout@0000000000000000000000000000000000000000", "status": "completed", "conclusion": "failure"}]},
   {"name": "tools (ubuntu-24.04)", "status": "completed", "conclusion": "skipped", "steps": []},
+  {"name": "install-acts / install-desktop (linux-x64)", "status": "completed", "conclusion": "failure", "steps": [
+    {"name": "Build and test the backend solution", "status": "completed", "conclusion": "failure"}]},
   {"name": "ci ok", "status": "in_progress", "conclusion": null, "steps": []}
 ]}
 JSON
@@ -204,10 +263,32 @@ JSON
   expect "::error title=infra::checks failed at 'Run actions/checkout@0000000000000000000000000000000000000000', which sets up, installs, downloads or uploads. Rerun: gh run rerun 42 --failed" \
     'a failed checkout is infra'
   cases=$((cases + 1))
-  if [ "$(grep -c '^::error' "$work/out")" = 10 ]; then
+  expect "::error title=regression::install-acts / install-desktop (linux-x64) failed at 'Build and test the backend solution'. Reproduce: bash scripts/verify.sh backend" \
+    'install-acts is labelled like any job when no job is advisory'
+  cases=$((cases + 1))
+  if [ "$(grep -c '^::error' "$work/out")" = 11 ]; then
     echo "ok: passed, skipped and running jobs get no label"
   else
-    failures=$((failures + 1)); echo "FAIL: expected 10 labels, got:"; sed 's/^/  /' "$work/out"
+    failures=$((failures + 1)); echo "FAIL: expected 11 labels, got:"; sed 's/^/  /' "$work/out"
+  fi
+  KEYPASTE_ADVISORY_JOBS='branded-browsers install-acts' label "$work/jobs.json" 42 "$work/ci.yml" > "$work/out"
+  expect "::warning title=advisory, regression::install-acts / install-desktop (linux-x64) failed at 'Build and test the backend solution'. install-acts: advisory until it has 10 green runs in a row; plan's install_acts_blocks in ci.yml makes it block. Reproduce: bash scripts/verify.sh backend" \
+    'an advisory job is a warning that says why it is advisory'
+  expect "::error title=regression::test (ubuntu-24.04) failed at 'Build and test the backend solution'. Reproduce: bash scripts/verify.sh backend" \
+    'a job that is not advisory stays an error beside one that is'
+  printf '{"jobs": [{"name": "install-acts / install-desktop (linux-x64)", "status": "completed", "conclusion": "cancelled", "steps": [
+    {"name": "Set up job", "status": "completed", "conclusion": "success"},
+    {"name": "Perform the acts", "status": "completed", "conclusion": "cancelled"}]}]}\n' > "$work/cancelled.json"
+  KEYPASTE_ADVISORY_JOBS='install-acts' label "$work/cancelled.json" 42 "$work/ci.yml" > "$work/out"
+  expect "::error title=cancelled::install-acts / install-desktop (linux-x64) was cancelled: a newer push or a person stopped it, not the change's fault, and nothing finished checking it. Rerun: gh run rerun 42 --failed, or push again" \
+    'a cancelled advisory job is an error, since a cancel fails ci ok'
+  printf '{"jobs": [{"name": "ci ok", "status": "in_progress", "conclusion": null, "steps": []}]}\n' > "$work/green.json"
+  KEYPASTE_VERDICT=success label "$work/green.json" 42 "$work/ci.yml" > "$work/out"
+  cases=$((cases + 1))
+  if [ ! -s "$work/out" ]; then
+    echo "ok: a passing verdict with no failed job prints nothing"
+  else
+    failures=$((failures + 1)); echo "FAIL: a passing verdict with no failed job printed:"; sed 's/^/  /' "$work/out"
   fi
   KEYPASTE_SETUP_CHANGED=true label "$work/jobs.json" 42 "$work/ci.yml" > "$work/out"
   expect "::error title=regression::test (windows-2025) failed at 'Install keepassxc-cli', a setup step, and this change touched what setup steps read. Reproduce: bash scripts/install-keepassxc.sh" \
@@ -216,6 +297,27 @@ JSON
     'so is a failed checkout'
   expect "::error title=cancelled::desktop (ubuntu-24.04) was cancelled: a newer push or a person stopped it, not the change's fault, and nothing finished checking it. Rerun: gh run rerun 42 --failed, or push again" \
     'a cancelled job stays cancelled whatever the change touched'
+  # main's runs, newest first, as a fake gh answers them: 9 passed install-acts, 8 ran without it, 7 passed, 6 failed.
+  mkdir "$work/bin"
+  cat > "$work/bin/gh" <<'GH'
+#!/usr/bin/env bash
+case "$2" in
+  *workflows/ci.yml/runs*) printf '9\n8\n7\n6\n5\n' ;;
+  */runs/9/jobs* | */runs/7/jobs* | */runs/5/jobs*) echo '{"jobs": [{"name": "install-acts / install-desktop (linux-x64)", "conclusion": "success"}]}' ;;
+  */runs/8/jobs*) echo '{"jobs": [{"name": "install-acts", "conclusion": "skipped"}]}' ;;
+  */runs/6/jobs*) echo '{"jobs": [{"name": "install-acts / install-desktop (linux-x64)", "conclusion": "failure"}]}' ;;
+esac
+GH
+  chmod +x "$work/bin/gh"
+  echo '{"jobs": [{"name": "install-acts / install-desktop (linux-x64)", "conclusion": "success"}]}' > "$work/this.json"
+  streak_case() {
+    cases=$((cases + 1))
+    local got
+    got="$(PATH="$work/bin:$PATH" GITHUB_REPOSITORY=o/r GITHUB_REF="$1" install_acts_streak 10 "$work/this.json")"
+    if [ "$got" = "$2" ]; then echo "ok: $3"; else failures=$((failures + 1)); echo "FAIL: $3: got $got, not $2"; fi
+  }
+  streak_case refs/heads/main 3 "main's streak counts this run, skips runs without install-acts and stops at a failure"
+  streak_case refs/heads/task 2 "a branch's run reads main's streak without counting itself"
   echo "ci-verdict selftest: $((cases - failures)) of $cases cases passed"
   [ "$failures" = 0 ]
 }
@@ -247,3 +349,10 @@ done < <(jq -r '.jobs[] | select(.name != "ci ok" and .status == "completed" and
 jq --arg ids "$timed_out" '.jobs |= map(.timed_out = (.id as $id | $ids | contains(" \($id) ")))' "$jobs" > "$jobs.labelled"
 mv "$jobs.labelled" "$jobs"
 label "$jobs" "$run" "$workflow"
+if advisory_job install-acts && [ "$(job_result install-acts < "$jobs")" != none ]; then
+  streak="$(install_acts_streak "$run" "$jobs")"
+  echo "::notice title=install-acts streak::install-acts: $streak of $STREAK_GOAL green in a row on main"
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    echo "- install-acts: $streak of $STREAK_GOAL green in a row on main" >> "$GITHUB_STEP_SUMMARY"
+  fi
+fi

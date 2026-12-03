@@ -30,10 +30,10 @@
 # every such job succeeded, and at least one `desktop tests ...` job and one `package (...)` or
 # `package-signed (...)` job succeeded, so a run whose list holds no such job at all never counts. A matrix job
 # its condition skipped is listed once, with its name unexpanded and its conclusion skipped. A tools-only
-# dispatch skips every other job, so a skipped job refuses the run, but for the two a full run skips by design:
-# `workflow rules`, which runs only when no backend job does, and whichever of `package` and `package-signed`
-# did not run beside the one that packaged. The release's dispatch is `gh workflow run ci.yml -f tools=true` at
-# the commit.
+# dispatch skips every other job, so a skipped job refuses the run, but for those a full run skips by design:
+# `workflow rules`, which runs only when no backend job does; whichever of `package` and `package-signed` did not
+# run beside the one that packaged; and the advisory `install-acts`, which a tag's run skips, and `branded-browsers`,
+# which only the schedule runs. The release's dispatch is `gh workflow run ci.yml -f tools=true` at the commit.
 #
 # A TAG'S OWN RUN IS WAITED FOR, NOT READ EARLY. release.yml starts with the tag push, as ci.yml's run at the
 # tag does, and asked at once the guard found that run still going and refused, so every tag needed a release
@@ -173,7 +173,7 @@ counted() {
 }
 
 # How many of the ci runs whose IDs are $1 ran tools jobs and passed every one of them, passed a desktop job and a
-# package job, and skipped no other job, which a tools-only dispatch does, but for the two a full run skips by design.
+# package job, and skipped no other job, which a tools-only dispatch does, but for those a full run skips by design.
 green_tools_runs() {
   local id jobs count green=0
   for id in $1; do
@@ -186,7 +186,8 @@ green_tools_runs() {
       [.jobs[] | select(.name | startswith("tools (")) | .conclusion] as $tools
       | green(package_job) as $packaged
       | green(.name | startswith("desktop tests")) as $desktop
-      | [.jobs[] | select(.conclusion == "skipped" and ((.name == "workflow rules" or (package_job and $packaged)) | not))] as $skipped
+      | [.jobs[] | select(.conclusion == "skipped" and ((.name == "workflow rules" or (package_job and $packaged)
+          or (.name | test("^(install-acts|branded-browsers)( |$)"))) | not))] as $skipped
       | if ($tools | length) > 0 and ($tools | all(. == "success")) and $packaged and $desktop and ($skipped | length) == 0
         then ($tools | length) else 0 end' 2>/dev/null | tr -d "$CR" || true)"
     case "$count" in

@@ -13,7 +13,7 @@
 #              and the browser host's fake browser): ci's desktop, desktop-macos and format jobs
 #   extension  the extension's pin, everything the projects its scripts build (the CLI and AppDriver) compile, and the
 #              scripts that load and fill it: ci's extension job
-#   packaging  what ci's package jobs read beyond the desktop solution
+#   packaging  what ci's package jobs read beyond the desktop solution, and what install-acts runs on the package
 #   scripts    scripts and files only ci's checks and ok jobs or a dispatched workflow (release, install, upgrade) run;
 #              ci's rules job checks how the workflows run them
 #   tools      the real AI tools' pins and their check: ci's tools jobs
@@ -223,11 +223,12 @@ scripts/third-party-notices.sh                    packaging,scripts
 scripts/break-msi-cabinet.sh                      scripts
 scripts/build-claude-desktop-extension.sh         scripts
 scripts/build-upgrade-candidates.sh               scripts
+scripts/ci-advisory.sh                            scripts
 scripts/ci-verdict.sh                             scripts
 scripts/container/*                               scripts
 scripts/dev.sh                                    scripts
-scripts/drive-desktop-*                           scripts
-scripts/exercise-desktop-acts.sh                  scripts
+scripts/drive-desktop-*                           packaging,scripts
+scripts/exercise-desktop-acts.sh                  packaging,scripts
 scripts/publish-release.sh                        scripts
 scripts/publish-update-feed.sh                    scripts
 scripts/release-completion.sh                     scripts
