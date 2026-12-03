@@ -95,8 +95,8 @@ An attestation shows which repository, workflow, tag and commit produced the byt
 These laws stand above every other rule of keypaste's and change only by the founder's dated re-ratification.
 
 1. The vault master key never leaves the local process, including through telemetry or an encrypted server backup. There are no exceptions.
-2. Agents never get the vault. Each release contains one credential with one scope, or a linked set the person approves whole in one prompt, following explicit human approval or a pre-approved policy the human wrote, of which a category's Allow the human confirmed on this computer is one. A set is never released by a rule alone. Default is deny. A browser gets one login at a time, and only at the person's pick in keypaste's own in-page list, drawn apart from the page, which lists names and no password, and that pick is their answer.
-3. Every agent request for a value, a command, a save or a change to an item, and every login released to a browser with the page's origin, is recorded as its own line in a local, human-readable log before keypaste answers, recording who or what asked for which item, when, and whether it was granted or denied; nothing rewrites a line. An agent's or a browser's lookups of names, a listing or a search, keep their own lines for 30 days and are then folded into one sealed summary line per agent or browser pairing per day. The person sets how long the log is kept, one year by default; older lines are removed only as whole days, behind a sealed line recording what was removed.
+2. Agents never get the vault. Each release contains one credential with one scope, or a linked set the person approves whole in one prompt, following explicit human approval or a pre-approved policy the human wrote, of which a category's Allow the human confirmed on this computer is one. A set is never released by a rule alone. Default is deny. A browser gets one login at a time, and only at the person's pick in keypaste's own in-page list, drawn apart from the page, which lists names and no password, and that pick is their answer; a login's one-time code fills the same way. A browser may also ask keypaste to generate a password at the person's click, and to save a new login or update a login's password, which keypaste makes only on the person's answer in the extension's bar in the page or in keypaste's own window; a generated password the person fills is kept as a draft login until they save it or cancel.
+3. Every agent request for a value, a command, a save or a change to an item, and every login or one-time code released to a browser and every login saved or updated from one, with the page's origin, is recorded as its own line in a local, human-readable log before keypaste answers, recording who or what asked for which item, when, and whether it was granted or denied; nothing rewrites a line. An agent's or a browser's lookups of names, a listing or a search, keep their own lines for 30 days and are then folded into one sealed summary line per agent or browser pairing per day. The person sets how long the log is kept, one year by default; older lines are removed only as whole days, behind a sealed line recording what was removed.
 4. Keypaste never writes secrets to disk unencrypted, except a key file the person asks keypaste to create, an attachment the person asks it to save and a file the person explicitly asks to export, such as `env export --dotenv`, each written once where they choose. Injection uses process environment memory only.
 5. For the app, the CLI, the MCP bridge and the browser extension: analytics and telemetry never include secret content or entry names. Only opt-in anonymous usage counts are permitted, and the desktop app's crash reports once the person turns them on in Settings, a yes of its own apart from accepting the terms of use, until they turn them off; a report holds no exception message, secret content, entry or vault name, file path or value. keypaste.com's visit counting is described in [PRIVACY](PRIVACY.md#the-website) (founder, 2026-11-28).
 6. Use the KDBX4 specification (Argon2; AES-256, ChaCha20 or Twofish, the ciphers KeePassXC writes) through mature audited libraries. Never write custom cryptography or modify the format.
@@ -111,7 +111,7 @@ These laws stand above every other rule of keypaste's and change only by the fou
 
 ## Guarantees and limits
 
-What keypaste holds to under the [laws](#security-laws), and what it can't prevent. [THREATS](THREATS.md) has each one's detail and tests. **v0.3.0** marks what the published CLI and bridge do, which the source build keeps. **Unreleased** marks the source build headed for 1.0.0, which includes the whole desktop app. A line with neither mark holds for both.
+What keypaste holds to under the [laws](#security-laws), and what it can't prevent. [THREATS](THREATS.md) has each one's detail and tests. **v0.3.0** marks what the published CLI and bridge do, which the source build keeps. **Unreleased** marks the source build headed for 1.0.0, which includes the whole desktop app. A line with neither mark holds for both. **Planned (D.10)** marks what is decided and not yet built.
 
 ### Agent access
 
@@ -152,12 +152,16 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - keypaste answers only its own extension's three builds, under its own host name, and never writes KeePassXC's [T-48] [T-49] [T-60].
 - A browser pairs only once you confirm, in keypaste, the code its extension shows. One pairing request is asked at a time, and a refusal holds the next back for a minute up to an hour [T-48].
 - One pairing per browser serves every vault unlocked on this computer. keypaste keeps only a hash of the extension's key, and the pairing counts only while an unlocked vault's seal holds it [T-50].
-- Nothing is asked of keypaste as a page loads. Clicking keypaste's key icon in a login field lists the page's logins from every open vault by title, with no password [T-59].
-- A login fills only when you pick it in that list, at once, and every fill is logged with the page's origin before it leaves keypaste [T-59].
+- Nothing is asked of keypaste as a page loads. Clicking keypaste's key icon in a login field lists the page's logins from every open vault by title, with no password. Planned (D.10): a trusted click in the login field itself opens the same list, and autofocus or a page script's event never does [T-59].
+- A login fills only when you pick it in that list, at once, and every fill is logged with the page's origin before it leaves keypaste. Planned (D.10): a login's one-time code fills the same way [T-59].
 - A pick counts only from a trusted click or key on a list the page hasn't faded, filtered or covered. The extension takes the site from the browser's tab, never from the page [T-59].
-- An item matches a page only on its own host or a subdomain, with the same scheme and port, within one registrable domain. On an `http` page, a single-label host or a form posting to another site, the list says so before you pick [T-58].
+- An item matches a page only on its own host or a subdomain, with the same scheme and port, within one registrable domain. Planned (D.10): an item's own switch, off by default, widens it to any page on its registrable domain, and a reviewed library lists sites that share one sign-in [T-58] [T-70]. On an `http` page, a single-label host or a form posting to another site, the list says so before you pick [T-58].
 - The extension refuses a login form in a frame from another origin before keypaste is asked [T-58].
-- A release carries one item's username, password, title and UUID, and nothing else [T-60].
+- A release carries one item's username, password, title and UUID, and nothing else. Planned (D.10): a code fill carries only the picked item's current one-time code [T-60].
+- Planned (D.10): a browser may ask keypaste for a generated password, preset by the page's `passwordrules`, `maxlength` and `pattern` and by the library's rules for the site; it stays in the generator's history, and once filled on a sign-up page it is kept as a draft login until you save it or cancel [T-70] [T-71].
+- Planned (D.10): a save or update is made only on your answer in the extension's bar in the page (Save, Not now, Never for this site; Update, Not now). When several logins match, the bar opens keypaste's own window, which lists them by title, username, last change and folder to update one or save a new login. The old password stays in the item's history, Undo follows, proposals are limited in rate, and each write is logged with the page's origin before the vault is saved [T-68].
+- Planned (D.10): a paired browser's request to a locked vault opens one keypaste unlock centered on the desktop, by master password, Touch ID or Windows Hello, which then finishes that request alone, under the rules above, and hands back to the browser. The master password is never typed into the browser [T-69].
+- Planned (D.10): the library of sites that share one sign-in and of sites' password rules is Apple's password-manager-resources (MIT), pinned, reviewed before each update ships and bundled with keypaste, never fetched while it runs [T-70].
 - Checked in real Chrome, Edge, Brave, Firefox and LibreWolf on Windows, macOS and Linux with keypaste's test build (8.3a3).
 
 **Limits**
@@ -165,6 +169,9 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - Whoever holds a pairing's key can list the login titles of any site it names, and get any login listed there by claiming a pick on that site. Anything that can start keypaste as the browser can put a pairing confirmation in front of you at any time, with a code that differs from your browser's [T-48] [T-50] [T-59].
 - A filled password belongs to the page and the extension, whose scripts or updates can send it anywhere [T-60].
 - A page that fools you into picking from a list it didn't tamper with, or a compromised page of the site itself, gets the login picked on it. Whoever controls a subdomain of an item's site has its login listed there [T-58] [T-59].
+- Planned (D.10): a widened match lists the login on every page of the registrable domain, and the library on every site it groups with the item's; a site there that is compromised or changes hands gets the login you pick on it [T-58] [T-70].
+- Planned (D.10): a page can draw a lookalike of keypaste's bar but can't save anything without keypaste. A compromised extension, or whoever holds a pairing's key, can claim your answer and save or update a login on a site it names, which history and Undo reverse once noticed. A saved password is whatever the form held when the extension read it [T-68].
+- Planned (D.10): whoever holds a pairing's key can put keypaste's unlock in front of you, and a page can draw a fake unlock asking for the master password, which keypaste never asks in a page [T-69].
 
 ### What unlocks a vault
 
@@ -183,7 +190,8 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 
 ### The desktop app (unreleased)
 
-- Secret fields show automation only their length [T-22]. A value shows while the pointer rests on it in a window in front, or until you hide it, leave its item or window, or the vault locks [T-25].
+- Secret fields show automation only their length [T-22]. A value shows while the pointer rests on it in a window in front, or until you hide it, leave its item or window, or the vault locks. Planned (D.10): an eye toggle shows one value at a time until you hide it, leave its item, the window loses focus or the vault locks [T-25].
+- Planned (D.10): every generated password is kept in the vault's generator history as a protected value that the item list, search, agents and browsers never show, until you delete it [T-71].
 - Copies clear after 15 seconds if unchanged, as `keypaste get` does [T-19].
 - Several vaults can be open at once, each with its own claim and pipe. The idle lock, `Ctrl/Cmd+L`, Lock in the menu bar or tray and quitting lock them all. Closing the window into the menu bar or tray locks none: they stay unlocked and keep answering agents until one of those, or `keypaste lock` [T-23] [T-29].
 - The idle lock comes after 30 minutes by default, and at most 8 hours [T-23].
@@ -241,7 +249,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 **Limits**
 
 - Lines after the last checkpoint are unsigned, and the tail can be deleted without trace unless you kept an anchor; keypaste keeps none [T-5].
-- A browser fill's line names the site, as its origin, where each item was filled or refused (unreleased).
+- A browser fill's line names the site, as its origin, where each item was filled or refused (unreleased), and so does each save or update's (planned, D.10).
 - Kept forever, the log grows until archived ([archiving it](docs/audit-log.md#archiving-it)), and it can hold sensitive text agents wrote.
 
 [T-1]: THREATS.md#t-1--prompt-injection-through-entry-names
@@ -295,3 +303,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 [T-60]: THREATS.md#t-60--the-extension-someone-elses-code-receives-passwords
 [T-63]: THREATS.md#t-63--all-vaults-reaches-vaults-added-later
 [T-67]: THREATS.md#t-67--an-update-replaces-the-app
+[T-68]: THREATS.md#t-68--a-page-or-the-extension-proposes-a-save-or-an-update
+[T-69]: THREATS.md#t-69--an-unlock-a-browser-asked-for-finishes-its-request
+[T-70]: THREATS.md#t-70--a-library-update-changes-which-sites-share-a-login
+[T-71]: THREATS.md#t-71--generated-passwords-and-drafts-kept-in-the-vault

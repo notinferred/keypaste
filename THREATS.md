@@ -20,20 +20,20 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 - **Unasked release**: a value released under an Allow, with no prompt.
 - **Same-user process**: any program running as the person's own account.
 - **Threat IDs** are permanent and grouped below by surface. T-45, T-46, T-47 and T-61 are retired.
-- **Status**: `v0.3.0` means the published CLI and bridge have the mitigation. *Unreleased* means only the source build headed for 1.0.0 has it, which includes all of the desktop app. [RELEASE](docs/RELEASE.md) defines the states.
+- **Status**: `v0.3.0` means the published CLI and bridge have the mitigation. *Unreleased* means only the source build headed for 1.0.0 has it, which includes all of the desktop app. *Planned (D.10)* means decided and not yet built. [RELEASE](docs/RELEASE.md) defines the states.
 
 ## Assets
 
 | Asset | Threats |
 |---|---|
-| Secret values: passwords, custom fields, project variables, one-time codes, attachments | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-35, T-38, T-56, T-64, T-65, T-66 |
+| Secret values: passwords, custom fields, project variables, one-time codes, attachments, generated passwords | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-35, T-38, T-56, T-64, T-65, T-66, T-71 |
 | The master password and the vault's other factors: key file, YubiKey, the copy quick unlock keeps | T-7, T-20, T-22, T-27, T-28, T-37, T-44 |
 | Item titles, sites and how items connect | T-1, T-4, T-24, T-55 |
 | The person's decision at a prompt | T-2, T-11, T-41, T-56 |
 | The audit log as evidence | T-5, T-6, T-16, T-53 |
 | Agent settings | T-3, T-15, T-36, T-41 |
 | The vault's contents and its newest state | T-26, T-29, T-43, T-54, T-57 |
-| Logins released to a browser, and browser pairings | T-48 to T-50, T-58 to T-60 |
+| Logins released to or saved from a browser, and browser pairings | T-48 to T-50, T-58 to T-60, T-68 to T-70 |
 | Scoped tokens, share links, launch passes and the keypaste account | T-32 to T-34, T-42, T-62 |
 | That a download is its tagged source, and an update the developer's | T-9, T-21, T-67 |
 
@@ -44,12 +44,12 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 | The model, and the agent it drives | Compose requests from attacker-written context, write a request's reason, use every tool its bridge offers, and with a shell run `keypaste` itself | T-2, T-4, T-8, T-11, T-35, T-41, T-43, T-54 to T-57, T-65 |
 | Anyone who can write the vault | Plant titles, fields, tags and values through a shared, synced or KeePassXC-edited copy | T-1, T-13, T-43 |
 | An impersonating MCP client | Start the bridge under any name or label | T-3, T-14, T-36 |
-| A same-user process | Everything in assumption 1 | T-14, T-15, T-30, T-34, T-42, T-48, T-50, T-62, T-63 |
+| A same-user process | Everything in assumption 1 | T-14, T-15, T-30, T-34, T-42, T-48, T-50, T-62, T-63, T-68, T-69 |
 | Another local user | Bind or pre-create the approver's pipe | T-10, T-29 |
 | Someone holding a copy of the vault | Guess its password offline | T-20, T-27, T-37 |
 | Someone at or watching the screen | Walk up, look, record, read notifications | T-23, T-25, T-51 |
-| A web page | Pose as an item's site, trick a click | T-58, T-59 |
-| The supply chain | A compromised dependency, Actions runner, extension, store account, share host or download origin | T-9, T-21, T-33, T-60, T-67 |
+| A web page | Pose as an item's site, trick a click, propose a save, draw a lookalike bar or unlock | T-58, T-59, T-68, T-69 |
+| The supply chain | A compromised dependency, Actions runner, extension, store account, share host, download origin or bundled site library | T-9, T-21, T-33, T-60, T-67, T-68, T-70 |
 | No attacker | Edits, syncs, merges, cultures and duplicate titles | T-28, T-52, T-53, T-64 |
 
 ## Trust boundaries
@@ -311,7 +311,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Mitigation.** The password is typed only into the desktop app or the terminal running `keypaste approve`. No request can make a password prompt appear: a request to a locked vault is refused, and the app's notice opens the unlock screen only at the person's press.
 
-**Limit.** `keypaste approve` has no idle lock. A same-user process can bring the app's unlock screen forward (T-29). On a Mac, it can also make Touch ID ask where Touch ID can reopen the vault, because a Dock click and a reopen request from another program arrive alike. A process that can type keys, as any same-user program can on Windows and X11 and one with the Accessibility permission on a Mac, can press the search shortcut, which asks Windows Hello or Touch ID the same way, before quick search or on the unlock screen.
+**Limit.** `keypaste approve` has no idle lock. A same-user process can bring the app's unlock screen forward (T-29). On a Mac, it can also make Touch ID ask where Touch ID can reopen the vault, because a Dock click and a reopen request from another program arrive alike. A process that can type keys, as any same-user program can on Windows and X11 and one with the Accessibility permission on a Mac, can press the search shortcut, which asks Windows Hello or Touch ID the same way, before quick search or on the unlock screen. Planned (D.10): a paired browser's request to a locked vault opens the app's unlock, so whoever holds a pairing's key can too (T-69).
 
 **Status.** `v0.3.0` for the terminal approver; the locked-app notice unreleased.
 
@@ -424,11 +424,21 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** People nearby, screen captures or remote sessions see a value the person revealed.
 
-**Mitigation.** A reveal shows one value at a time and hides it when the person hides it or moves the pointer off it, the row changes, a menu opens, or the window loses focus, minimizes or locks, the idle lock included. A pointer resting on a value shows it only in a window in front. The value is drawn, so the accessibility layer never carries it.
+**Mitigation.** A reveal shows one value at a time and hides it when the person hides it or moves the pointer off it, the row changes, a menu opens, or the window loses focus, minimizes or locks, the idle lock included. A pointer resting on a value shows it only in a window in front. Planned (D.10): an eye toggle replaces the pointer, and a shown value stays until Hide, the row changes, or the window loses focus, minimizes or locks. The value is drawn, so the accessibility layer never carries it.
 
 **Limit.** A value left revealed in a window that keeps focus stays readable until the idle lock, up to its limit of eight hours, and hiding it cannot erase a capture.
 
 **Status.** Unreleased.
+
+### T-71 — Generated passwords and drafts kept in the vault
+
+**Threat.** Passwords the generator made, and draft logins kept from sign-up pages, are secrets the person may forget exist: shown in lists or search, released to agents or browsers, or left in copies of the vault.
+
+**Mitigation.** Every generated value is kept in the vault as a protected string, in a place of the generator history's own that the item list, search, agents and browsers never show; it appears only in the generator history and an item's Details. A draft login is kept only when a generated password is filled on a sign-up page, and Cancel removes it. The person deletes a value or clears the whole history, and each change is a save with its backup (security law 12).
+
+**Limit.** Backups and synced copies keep a deleted value until they roll over. Another KeePass app may show the history's place as an ordinary entry, so keypaste's hiding holds only in keypaste. A draft neither saved nor cancelled stays in the vault as an ordinary item, seen by agents as any item is (T-4).
+
+**Status.** Planned (D.10), with its tests.
 
 ### T-51 — A notification is read by more than the person
 
@@ -674,9 +684,9 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Threat.** A same-user process starts the relay as a browser would, or speaks its pipe, to get logins released to a browser or a pairing.
 
-**Mitigation.** The relay holds no vault and cannot reach vault access or the audit log, and a browser's connection may only pair, list a page's logins by name and release the one picked. Pairing needs the person to confirm a six-digit code the extension also shows. A refusal holds pairing requests back for a minute, doubling up to an hour.
+**Mitigation.** The relay holds no vault and cannot reach vault access or the audit log, and a browser's connection may only pair, list a page's logins by name and release the one picked. Planned (D.10): it may also fill a picked login's one-time code, ask for a generated password, propose saving a new login or updating a login's password, which only the person's answer makes (T-68), and ask for an unlock that finishes its request (T-69). Pairing needs the person to confirm a six-digit code the extension also shows. A refusal holds pairing requests back for a minute, doubling up to an hour.
 
-**Limit.** A same-user process can read decoded logins in the relay's memory and obtain what pairing and fills allow (T-59). A person who pairs without comparing the codes can pair that program.
+**Limit.** A same-user process can read decoded logins in the relay's memory and obtain what pairing and fills allow (T-59), and, once planned, propose saves and updates and open the unlock (T-68, T-69). A person who pairs without comparing the codes can pair that program.
 
 **Status.** Unreleased.
 
@@ -704,9 +714,9 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Threat.** A page made to look like the item's site gets its login filled: a lookalike domain, another tenant of a shared host, a hostile subdomain, plain `http`, or a form posting elsewhere.
 
-**Mitigation.** The extension takes the address from the browser's tab and refuses login forms in cross-origin frames. An item matches only its own host or subdomains within one registrable domain, on the same scheme and port. On `http` pages, single-label hosts and forms posting to another site, keypaste's list warns before the pick.
+**Mitigation.** The extension takes the address from the browser's tab and refuses login forms in cross-origin frames. An item matches only its own host or subdomains within one registrable domain, on the same scheme and port. On `http` pages, single-label hosts and forms posting to another site, keypaste's list warns before the pick. Planned (D.10): an item's own switch, off by default, widens it to any page on its registrable domain, and a library of sites that share one sign-in, reviewed before it ships, lists the login on the sites it groups (T-70); the list names the site either way.
 
-**Limit.** A person can fill a lookalike they misread. Whoever controls a subdomain of the item's site gets its login when the person picks it there, and anyone on the network can answer for an `http` page.
+**Limit.** A person can fill a lookalike they misread. Whoever controls a subdomain of the item's site gets its login when the person picks it there, and anyone on the network can answer for an `http` page. A widened match or a library group extends that to every page of the domain and every grouped site.
 
 **Status.** Unreleased.
 
@@ -714,9 +724,9 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Threat.** A page tricks the person into a click on keypaste's list, by clickjacking as Marek Tóth showed at DEF CON 33 in 2025, or a process holding a pairing's key names any page and claims the person picked.
 
-**Mitigation.** Only a trusted click on keypaste's key icon lists logins, in a list the page can neither read nor restyle. A pick counts only on a list that has been visible, topmost and unobscured for half a second. The pick is the person's answer, and the fill is logged with the page's origin as `picked`.
+**Mitigation.** Only a trusted click on keypaste's key icon lists logins, in a list the page can neither read nor restyle. Planned (D.10): a trusted click in the login field itself also opens it, never autofocus or a page script's event, and the same list fills a login's one-time code. A pick counts only on a list that has been visible, topmost and unobscured for half a second. The pick is the person's answer, and the fill is logged with the page's origin as `picked`.
 
-**Limit.** keypaste sees only the extension's word, not the page or the click. A process holding a pairing's key lists any site's login names and receives any of them by claiming a pick. keypaste attributes a browser pairing's lines to the person, so when an AI agent drives the person's browser, its fills are logged as the person's.
+**Limit.** keypaste sees only the extension's word, not the page or the click. A process holding a pairing's key lists any site's login names and receives any of them by claiming a pick, and, once planned, any one-time code the same way, and claims the person's answer to a save or update (T-68). keypaste attributes a browser pairing's lines to the person, so when an AI agent drives the person's browser, its fills are logged as the person's.
 
 **Status.** Unreleased.
 
@@ -724,11 +734,41 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Threat.** A malicious or compromised extension build, a compromised store account or the browser itself receives every login released to a browser.
 
-**Mitigation.** keypaste answers only its own extension's builds and binds each pairing to its build. A release carries only the picked item's username, password, title and UUID. The extension is keypaste's published fork and keeps no password after filling.
+**Mitigation.** keypaste answers only its own extension's builds and binds each pairing to its build. A release carries only the picked item's username, password, title and UUID; planned (D.10), a code fill carries only the current one-time code. The extension is keypaste's published fork and keeps no password after filling.
 
-**Limit.** Once released, the extension and the page hold the password, and an update could send it anywhere. keypaste cannot verify the code the browser runs.
+**Limit.** Once released, the extension and the page hold the password, and an update could send it anywhere. keypaste cannot verify the code the browser runs. Once planned, a generated password and the login a save sends pass through the extension the same way, and a compromised extension can propose saves and updates (T-68).
 
 **Status.** Unreleased; the extension is not yet in a store.
+
+### T-68 — A page or the extension proposes a save or an update
+
+**Threat.** A page, a compromised extension or a process holding a pairing's key proposes saving a login or updating a login's password: to replace a working password with one it chose, attach a login to the wrong account or site, or flood the vault with saves. A page can also draw a lookalike of keypaste's bar.
+
+**Mitigation.** A save or update is a proposal until the person answers it in the extension's bar, which the page can neither read nor restyle, or in keypaste's own window. The site comes from the browser's tab, never the page (T-59). The bar updates a login only when exactly one matches; when several do, it opens keypaste's window centered on the desktop, which lists each by title, username, last change and folder with Update, Cancel and Save as new login, so the bar never picks among accounts. An update keeps the old password in the item's history, and Undo follows every save or update. Never for this site stops the bar on that site. Proposals are limited in rate per pairing and shown one at a time, and each write is logged with the page's origin before the vault is saved; a write whose line can't be written isn't made (security law 3).
+
+**Limit.** A lookalike bar writes nothing, but a compromised extension or a process holding a pairing's key can claim the person's answer and save or update a login on any site it names; history and Undo reverse it only once noticed. The saved password is whatever the form held when the extension read it, so a page script can change it first. A person who answers Update on the wrong account replaces its password, which history keeps.
+
+**Status.** Planned (D.10), with its tests.
+
+### T-69 — An unlock a browser asked for finishes its request
+
+**Threat.** Whoever holds a pairing's key, or a page, makes an unlock appear to collect the master password, or to have a request finished that the person didn't start; or an old or swapped request rides the person's unlock.
+
+**Mitigation.** Only a paired browser's request opens the unlock, keypaste's own dialog centered on the desktop (master password, Touch ID or Windows Hello); nothing asks for the master password in the browser, whose popup only says "Unlocking in keypaste…". The dialog names the browser, the site from the tab and the action. keypaste holds the one request that opened it, bound to its pairing, site and action, and finishes only that one after the unlock, under the rules of an unlocked vault: a fill still needs the pick in keypaste's list, and a save or update the person's answer. One such request is held at a time, another is refused while it waits, and it expires when the dialog is refused, closed or left unanswered. A refusal holds the next request back, and the request is logged as any other.
+
+**Limit.** Whoever holds a pairing's key can put keypaste's unlock in front of the person at any time. A page can draw a fake unlock in the page; keypaste never asks there, which only the person can tell. Unlocking for a browser opens the vault for every agent and browser, not only that request.
+
+**Status.** Planned (D.10), with its tests.
+
+### T-70 — A library update changes which sites share a login
+
+**Threat.** A poisoned or careless update to the library of sites that share one sign-in widens which pages a login is listed on, to a site an attacker controls, or a password-rules entry weakens the passwords generated for a site.
+
+**Mitigation.** keypaste uses Apple's password-manager-resources (MIT), its shared-credentials and password-rules lists, pinned to a reviewed commit and bundled with each release, never fetched while keypaste runs. Each update's difference is reviewed before it ships, an added group as a change to which sites get a login. A group only lists the login on the grouped site, which the list names; the fill still needs the person's pick. A site's rules only preset the generator, which shows them and lets the person change them.
+
+**Limit.** A reviewer can miss a bad entry, and a grouped site that is later compromised or changes hands gets the login the person picks there. A generated password is only as strong as the site's rules allow. A group stays until the next release removes it.
+
+**Status.** Planned (D.10), with its tests.
 
 ## Known limits
 
