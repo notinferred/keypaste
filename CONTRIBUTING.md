@@ -53,14 +53,17 @@ A class gets a `[Trait("Needs", …)]` only where a script must treat it differe
 `TestLabelRulesTests` fails a test class with no `Level`, with a value outside these tables, or that calls `TestScale.Of` without `Needs=Stress`.
 
 - Assert on behaviour, and name the test after it.
-- No fixed sleeps: poll until the condition holds, within a timeout. A check that nothing happened first waits for a positive marker.
+- No fixed sleeps: poll with `Eventually.Holds` until the condition holds, within a timeout. A check that nothing happened first waits for a positive marker.
 - Inject time with `FakeTimeProvider` or `ManualClock`.
 - Skip with `Assert.SkipWhen`, never `return`, which reports a pass. A test on a mandatory path whose tool may be missing gets a `…=required` switch that CI sets, as `KEYPASTE_KEEPASSXC` does.
 - No test-only branches in `src/`.
 - Prefer real objects or fakes to mocks.
 - A test for a fixed bug cites the bug's ID in a comment.
+- A failure says what was expected, what happened, and enough context to find the cause without a rerun.
 
 A change that touches a test file brings that file up to these rules in the same change. Nothing is rewritten in bulk.
+
+Main stays green. A change merges only after CI passed on the commit that lands. A flaky test is a defect: when one fails a run, it is fixed or quarantined that day, and never rerun until green and left. Quarantine skips it with `[Fact(Skip = "Quarantined: #<issue>")]` and a GitHub issue labelled `flaky` that names an owner and a date for the fix; the fix removes the skip. A test on the secret, injection, sync or bridge path is fixed rather than quarantined.
 
 ### Scripts
 
@@ -164,7 +167,7 @@ CI spends nothing that cannot change a verdict.
 - A push carries only code that passed `verify.sh prepush`.
 - No dispatch repeats what a run at the same commit already did. A change whose push ran ci gets its tools evidence from `-f only_tools=true`.
 - A failure only one runner shows is fixed on the branch and pushed again; the push reruns only what the change affects.
-- A suspected flake reruns only its failed jobs with `gh run rerun <id> --failed`, and is then diagnosed, since a passing retry does not close an intermittent defect.
+- A suspected flake reruns only its failed jobs with `gh run rerun <id> --failed`, to confirm it, and is then fixed or quarantined as [Testing](#testing) says, since a passing retry does not close an intermittent defect.
 - Each job's `timeout-minutes` is about twice its slowest green time.
 - A paid Blacksmith runner carries a job only where measurement shows it shortens the run, at the smallest size within about 10% of the fastest. Jobs that sign, attest, package for release or read secrets stay on GitHub's runners.
 - Follow a run with `gh run watch <id> --exit-status`. No polling loop outlives its run.
