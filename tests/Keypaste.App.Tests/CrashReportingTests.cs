@@ -68,10 +68,20 @@ public sealed partial class CrashReportingTests : IDisposable
     }
 
     [Fact]
-    public async Task Agreeing_to_the_terms_alone_keeps_and_sends_nothing_and_says_no_to_reports()
+    public void Agreeing_to_the_terms_alone_keeps_and_sends_nothing_and_says_no_to_reports()
     {
         using var server = new FakeCrashServer();
-        using var crashes = new CrashReporting(_home.Path, new DesktopPreferences(_home.Path), CrashSender.KeypasteApi, _clock, () => new Forwarding(server));
+        var sendersStarted = 0;
+        using var crashes = new CrashReporting(
+            _home.Path,
+            new DesktopPreferences(_home.Path),
+            CrashSender.KeypasteApi,
+            _clock,
+            () =>
+            {
+                sendersStarted++;
+                return new Forwarding(server);
+            });
         crashes.Start();
 
         crashes.Agree(send: false);
@@ -80,8 +90,7 @@ public sealed partial class CrashReportingTests : IDisposable
         Assert.Equal((false, TermsOfUse.Carried.Version), (saved.SendCrashReports, saved.TermsAgreed));
         Assert.False(crashes.IsOn);
         Assert.False(crashes.Crash(Thrown("SENTINEL-TERMS-ALONE")));
-        _clock.Advance(TimeSpan.FromHours(2));
-        await Task.Delay(100, TestContext.Current.CancellationToken);
+        Assert.Equal(0, sendersStarted);
         Assert.Empty(server.Requests);
         Assert.False(Directory.Exists(Folder));
     }

@@ -144,7 +144,7 @@ public sealed class AppUpdatesTests : IDisposable
     public async Task The_app_menu_shows_update_to_only_while_a_release_is_offered_and_it_installs()
     {
         using var vault = new TempVault();
-        using var session = new AppVaultSession(_clock, home: vault.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: vault.Home);
         using var updates = Updates(new DesktopPreferences(_home.Path));
         var commands = new AppCommands(new AppCommandHost { Session = session, Shell = () => null, Unlock = () => null, Updates = updates }, mac: true);
         var update = commands.AppMenu.OfType<AppCommand>().Single(command => command.Shows is not null);

@@ -28,7 +28,7 @@ public sealed class BrowserHandBackTests
 
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             ClosingTheMainWindowTests.Attach(lifetime);
-            using var app = new App { Preferences = ClosingTheMainWindowTests.Tray(fixture, stays: true), QuickUnlockKeys = () => null, HideApp = () => hidden++ };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = ClosingTheMainWindowTests.Tray(fixture, stays: true), QuickUnlockKeys = () => null, HideApp = () => hidden++ };
             app.Launch(lifetime);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
             var main = lifetime.MainWindow!;
@@ -66,7 +66,7 @@ public sealed class BrowserHandBackTests
 
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             ClosingTheMainWindowTests.Attach(lifetime);
-            using var app = new App { Preferences = ClosingTheMainWindowTests.Tray(fixture, stays: true), QuickUnlockKeys = () => keys };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = ClosingTheMainWindowTests.Tray(fixture, stays: true), QuickUnlockKeys = () => keys };
             app.Launch(lifetime);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
             var main = lifetime.MainWindow!;
@@ -99,7 +99,7 @@ public sealed class BrowserHandBackTests
             var hidden = 0;
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             ClosingTheMainWindowTests.Attach(lifetime);
-            using var app = new App { Preferences = new DesktopPreferences(fixture.Home), QuickUnlockKeys = () => null, HideApp = () => hidden++ };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(fixture.Home), QuickUnlockKeys = () => null, HideApp = () => hidden++ };
             app.Launch(lifetime);
             var main = lifetime.MainWindow!;
             main.Show();

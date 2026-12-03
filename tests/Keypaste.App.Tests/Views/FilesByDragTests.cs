@@ -54,7 +54,7 @@ public sealed class FilesByDragTests
             fixture.RememberSelf();
         }
 
-        var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
         var window = new MainWindow { Width = 900, Height = 700 };
         window.FindControl<ContentControl>("Root")!.Content = new UnlockView { DataContext = model };
@@ -489,7 +489,7 @@ public sealed class FilesByDragTests
     {
         using var fixture = new TempVault();
         var bent = AnotherVault(fixture.Home, "safe‮xcod.kdbx");
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         using (var master = TempVault.Secret("another password"))
         {
             Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(bent, master.Value));

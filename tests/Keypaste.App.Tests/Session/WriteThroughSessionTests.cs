@@ -15,7 +15,7 @@ public sealed class WriteThroughSessionTests
     public void An_edit_that_changes_the_vault_is_saved()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         Unlock(session, fixture);
 
         var write = session.Write(vault => Add(vault, "MINE"), added => added);
@@ -31,7 +31,7 @@ public sealed class WriteThroughSessionTests
     public void An_edit_that_changes_nothing_writes_nothing()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         Unlock(session, fixture);
         var before = File.ReadAllBytes(fixture.Path_);
 
@@ -46,7 +46,7 @@ public sealed class WriteThroughSessionTests
     [Fact]
     public void A_locked_session_runs_no_edit()
     {
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         var ran = false;
 
         var write = session.Write(
@@ -67,7 +67,7 @@ public sealed class WriteThroughSessionTests
     public void Another_programs_save_is_one_outcome_and_overwrites_nothing()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         Unlock(session, fixture);
         SaveElsewhere(fixture, "ELSEWHERE");
 
@@ -94,7 +94,7 @@ public sealed class WriteThroughSessionTests
     public void After_a_reload_the_same_edit_is_saved_beside_the_other_programs()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         Unlock(session, fixture);
         SaveElsewhere(fixture, "ELSEWHERE");
         Assert.Equal(WriteOutcome.ChangedOnDisk, session.Write(vault => Add(vault, "MINE"), added => added).Outcome);
@@ -113,7 +113,7 @@ public sealed class WriteThroughSessionTests
     public void A_change_on_disk_the_edit_finds_leaves_nothing_unwritten()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         Unlock(session, fixture);
         SaveElsewhere(fixture, "ELSEWHERE");
         var destination = Path.Combine(fixture.Home, "copy.kdbx");
@@ -135,7 +135,7 @@ public sealed class WriteThroughSessionTests
     public void An_edit_the_core_refuses_fails_with_its_reason_and_nothing_unwritten()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         Unlock(session, fixture);
         var before = File.ReadAllBytes(fixture.Path_);
 
@@ -159,7 +159,7 @@ public sealed class WriteThroughSessionTests
     public void A_save_the_core_refuses_fails_with_its_reason_and_the_edit_unwritten()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         Unlock(session, fixture);
 
         // The first save after an unlock keeps a copy first; a file where the backup directory must go fails it.
@@ -181,7 +181,7 @@ public sealed class WriteThroughSessionTests
     public void A_vault_that_locks_during_the_edit_is_reported_locked()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         Unlock(session, fixture);
 
         var write = session.Write(
@@ -205,7 +205,7 @@ public sealed class WriteThroughSessionTests
     public void An_edit_for_an_unlock_that_ended_is_refused_as_locked_and_the_next_unlock_keeps_its_vault()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         Unlock(session, fixture);
         var asked = session.Lifetime!;
         session.Lock(VaultLockReason.Manual);
@@ -232,7 +232,7 @@ public sealed class WriteThroughSessionTests
     public void Something_else_disposed_while_the_vault_stays_open_is_not_taken_for_a_lock()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         Unlock(session, fixture);
 
         Assert.Throws<ObjectDisposedException>(

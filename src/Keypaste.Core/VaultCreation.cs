@@ -57,7 +57,7 @@ public enum VaultCreationOutcome
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Why this is not in <see cref="Vault.Create"/>.</b> That method is the KDBX operation: given a
+/// <b>Why this is not in <see cref="Vault.Create(VaultClaim, string, ReadOnlySpan{char})"/>.</b> That method is the KDBX operation: given a
 /// path and a password, build a vault object. These are the product's rules about when a person is
 /// allowed to ask for one, and they were the CLI's alone until the desktop grew a Create button.
 /// Two copies of "refuse an occupied path" is exactly the shape of bug where one front end quietly
@@ -169,10 +169,38 @@ public static class VaultCreation
         string? keyfilePath,
         HardwareKey? hardwareKey,
         out Vault? created,
+        out string failure) =>
+        TryCreate(claim, path, password, confirmation, keyfilePath, hardwareKey, KeyDerivationPolicy.Production, out created, out failure);
+
+    /// <summary>
+    /// <see cref="TryCreate(VaultClaim, string, ReadOnlySpan{char}, ReadOnlySpan{char}, string?, HardwareKey?, out Vault?, out string)"/>,
+    /// deriving the vault's key at <paramref name="policy"/>'s standard.
+    /// </summary>
+    /// <param name="claim">This process's claim on <paramref name="path"/>.</param>
+    /// <param name="path">Where the vault goes.</param>
+    /// <param name="password">The new master password, which is still required.</param>
+    /// <param name="confirmation">The same password, typed again.</param>
+    /// <param name="keyfilePath">An existing keyfile, refused on the grounds an access change refuses one; null for none.</param>
+    /// <param name="hardwareKey">The slot the vault will need, refused unless a connected key has it programmed; null for none.</param>
+    /// <param name="policy">What the vault's key is derived at.</param>
+    /// <param name="created">The open vault, or <see langword="null"/> on every refusal.</param>
+    /// <param name="failure">What the filesystem or the format said, when the outcome is <see cref="VaultCreationOutcome.Failed"/>.</param>
+    /// <returns>What happened.</returns>
+    /// <exception cref="HardwareKeyException">The hardware key did not answer the first save, so no vault was written.</exception>
+    public static VaultCreationOutcome TryCreate(
+        VaultClaim claim,
+        string path,
+        ReadOnlySpan<char> password,
+        ReadOnlySpan<char> confirmation,
+        string? keyfilePath,
+        HardwareKey? hardwareKey,
+        KeyDerivationPolicy policy,
+        out Vault? created,
         out string failure)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         ArgumentNullException.ThrowIfNull(claim);
+        ArgumentNullException.ThrowIfNull(policy);
         claim.CheckHolds(path, nameof(claim));
 
         created = null;
@@ -222,7 +250,7 @@ public static class VaultCreation
             }
 
 #pragma warning disable CA2000
-            var vault = Vault.CreateWith(claim, path, password, keyfilePath, hardwareKey);
+            var vault = Vault.CreateWith(claim, path, password, policy, keyfilePath, hardwareKey);
 #pragma warning restore CA2000
 
             try

@@ -10,6 +10,7 @@ using Keypaste.Core.Clients;
 using Keypaste.Core.Import;
 using Keypaste.Core.Launch;
 using Keypaste.Core.Processes;
+using Keypaste.Core.Tests;
 using Microsoft.Win32;
 
 namespace Keypaste.Cli.Tests;
@@ -94,6 +95,7 @@ internal sealed class CliHarness : IDisposable
     {
         Stdout = Stdout,
         Stderr = stderr ?? Stderr,
+        KeyDerivation = CheapKeyDerivation.Policy,
         Prompt = Prompt,
         Clipboard = Clipboard,
         ClipboardClear = ClearStrategy,

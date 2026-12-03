@@ -44,7 +44,7 @@ public sealed class SharingViewModelTests : IDisposable
             vault.Save();
         }
 
-        _session = new AppVaultSession(_clock, home: _vault.Home);
+        _session = new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: _vault.Home);
         using (var master = TempVault.Secret(TempVault.Password))
         {
             Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(_vault.Path_, master.Value));

@@ -8,6 +8,7 @@ using Keypaste.App.ViewModels;
 using Keypaste.App.Views;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Settings;
+using Keypaste.Core.Tests;
 using Xunit;
 using static Keypaste.App.Tests.Session.ClosingTheMainWindowTests;
 using static Keypaste.App.Tests.Session.DesktopApprovalTests;
@@ -37,7 +38,7 @@ public sealed class SearchFromAnyAppTests
             var system = new FakeGlobalShortcut();
             var preferences = Tray(fixture, stays: true);
             preferences.Update(preferences.Current with { SearchOpens = SearchOpens.Window });
-            using var app = new App { Preferences = preferences, GlobalShortcutFor = () => system };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = preferences, GlobalShortcutFor = () => system };
             app.Launch(lifetime);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
             Assert.Equal(GlobalChord.Default(OperatingSystem.IsMacOS()), system.Registered);
@@ -84,7 +85,7 @@ public sealed class SearchFromAnyAppTests
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
             var system = new FakeGlobalShortcut();
-            using var app = new App { Preferences = Tray(fixture, stays: true), GlobalShortcutFor = () => system };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(fixture, stays: true), GlobalShortcutFor = () => system };
             app.Launch(lifetime);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 

@@ -21,7 +21,7 @@ public sealed class AppVaultSessionTests
     public void The_right_password_opens_the_vault()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
 
         var outcome = Unlock(session, fixture.Path_, TempVault.Password);
 
@@ -35,7 +35,7 @@ public sealed class AppVaultSessionTests
     public void The_wrong_password_leaves_it_locked()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
 
         var outcome = Unlock(session, fixture.Path_, "not-the-password");
 
@@ -49,7 +49,7 @@ public sealed class AppVaultSessionTests
     public void A_missing_file_is_reported_as_missing()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
 
         Assert.Equal(UnlockOutcome.NotFound, Unlock(session, fixture.MissingPath, TempVault.Password));
     }
@@ -62,7 +62,7 @@ public sealed class AppVaultSessionTests
     public void A_file_that_was_never_a_vault_is_reported_as_that()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
 
         Assert.Equal(UnlockOutcome.NotAKdbx, Unlock(session, fixture.ImposterPath, TempVault.Password));
     }
@@ -86,7 +86,7 @@ public sealed class AppVaultSessionTests
     public void The_master_password_zeroes_on_dispose_whatever_the_outcome(string scenario)
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
 
         var (path, password, expected) = scenario switch
         {
@@ -119,7 +119,7 @@ public sealed class AppVaultSessionTests
     {
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
-        using var session = new AppVaultSession(clock, TimeSpan.FromMinutes(5));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, TimeSpan.FromMinutes(5));
         Unlock(session, fixture.Path_, TempVault.Password);
 
         clock.Advance(TimeSpan.FromMinutes(5) - TimeSpan.FromSeconds(1));
@@ -132,7 +132,7 @@ public sealed class AppVaultSessionTests
     {
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
-        using var session = new AppVaultSession(clock, TimeSpan.FromMinutes(5));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, TimeSpan.FromMinutes(5));
 
         VaultLockReason? reason = null;
         session.Locked += (_, r) => reason = r;
@@ -150,7 +150,7 @@ public sealed class AppVaultSessionTests
     {
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
-        using var session = new AppVaultSession(clock, TimeSpan.FromMinutes(5));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, TimeSpan.FromMinutes(5));
         Unlock(session, fixture.Path_, TempVault.Password);
 
         clock.Advance(TimeSpan.FromMinutes(4));
@@ -174,7 +174,7 @@ public sealed class AppVaultSessionTests
     {
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
-        using var session = new AppVaultSession(clock, TimeSpan.FromMinutes(5));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, TimeSpan.FromMinutes(5));
         Unlock(session, fixture.Path_, TempVault.Password);
 
         clock.AdvanceWallOnly(TimeSpan.FromHours(8));
@@ -196,7 +196,7 @@ public sealed class AppVaultSessionTests
     {
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
-        using var session = new AppVaultSession(clock, TimeSpan.FromMinutes(5));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, TimeSpan.FromMinutes(5));
 
         VaultLockReason? reason = null;
         session.Locked += (_, r) => reason = r;
@@ -215,7 +215,7 @@ public sealed class AppVaultSessionTests
     {
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
-        using var session = new AppVaultSession(clock, TimeSpan.FromMinutes(5));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, TimeSpan.FromMinutes(5));
         Unlock(session, fixture.Path_, TempVault.Password);
 
         clock.AdvanceWallOnly(TimeSpan.FromMinutes(1));
@@ -233,7 +233,7 @@ public sealed class AppVaultSessionTests
     {
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
-        using var session = new AppVaultSession(clock, TimeSpan.FromMinutes(5));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, TimeSpan.FromMinutes(5));
         Unlock(session, fixture.Path_, TempVault.Password);
 
         clock.AdvanceMonotonicOnly(TimeSpan.FromMinutes(6));
@@ -246,7 +246,7 @@ public sealed class AppVaultSessionTests
     {
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
-        using var session = new AppVaultSession(clock, TimeSpan.FromMinutes(5));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, TimeSpan.FromMinutes(5));
 
         var warnings = 0;
         session.LockingSoon += (_, _) => warnings++;
@@ -266,7 +266,7 @@ public sealed class AppVaultSessionTests
     {
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
-        using var session = new AppVaultSession(clock, TimeSpan.FromMinutes(5));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, TimeSpan.FromMinutes(5));
 
         TimeSpan? left = null;
         session.LockingSoon += (_, remaining) => left = remaining;
@@ -283,7 +283,7 @@ public sealed class AppVaultSessionTests
     {
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
-        using var session = new AppVaultSession(clock, TimeSpan.FromMinutes(5));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, TimeSpan.FromMinutes(5));
 
         var warnings = 0;
         session.LockingSoon += (_, _) => warnings++;
@@ -303,7 +303,7 @@ public sealed class AppVaultSessionTests
     public void Locking_twice_raises_the_event_once()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
 
         var locks = 0;
         session.Locked += (_, _) => locks++;
@@ -319,7 +319,7 @@ public sealed class AppVaultSessionTests
     [Fact]
     public void Locking_a_locked_session_raises_nothing()
     {
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
 
         var locks = 0;
         session.Locked += (_, _) => locks++;
@@ -334,7 +334,7 @@ public sealed class AppVaultSessionTests
     {
         using var first = new TempVault();
         using var second = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
 
         var reasons = new List<VaultLockReason>();
         session.Locked += (_, r) => reasons.Add(r);
@@ -353,7 +353,7 @@ public sealed class AppVaultSessionTests
 
         // Disposed inside the test on purpose; the using declaration is what keeps CA2000 provable,
         // and Dispose is idempotent so the second call at the end of scope costs nothing.
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
 
         VaultLockReason? reason = null;
         session.Locked += (_, r) => reason = r;
@@ -368,7 +368,7 @@ public sealed class AppVaultSessionTests
     [Fact]
     public void Touching_a_locked_session_does_nothing()
     {
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
 
         session.Touch();
 
@@ -405,7 +405,7 @@ public sealed class AppVaultSessionTests
     {
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
-        using var session = new AppVaultSession(clock, TimeSpan.FromHours(4));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, TimeSpan.FromHours(4));
         Unlock(session, fixture.Path_, TempVault.Password);
 
         clock.Advance(TimeSpan.FromMinutes(3));
@@ -423,7 +423,7 @@ public sealed class AppVaultSessionTests
     public void Unsaved_names_each_item_once_in_first_changed_order_until_a_save()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         Unlock(session, fixture.Path_, TempVault.Password);
         var vault = session.Unlocked!;
         Assert.False(session.HasUnsaved);

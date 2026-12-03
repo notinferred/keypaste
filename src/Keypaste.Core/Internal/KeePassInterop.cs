@@ -61,16 +61,16 @@ internal sealed partial class KeePassInterop : IDisposable
     /// <summary>Whether the file this instance was read from was older than KDBX 4, which its saves replace with KDBX 4.</summary>
     internal bool ReadOldFormat { get; }
 
-    /// <summary>Creates a new KDBX4 vault protected by the given UTF-8 master password.</summary>
+    /// <summary>Creates a new KDBX4 vault protected by the given UTF-8 master password, deriving its key at <paramref name="policy"/>'s standard.</summary>
     /// <remarks>The caller owns <paramref name="utf8Password"/> and is responsible for zeroing it.</remarks>
     internal static KeePassInterop Create(
-        string path, byte[] utf8Password, string? keyfilePath = null, HardwareKey? hardwareKey = null)
+        string path, byte[] utf8Password, KeyDerivationPolicy policy, string? keyfilePath = null, HardwareKey? hardwareKey = null)
     {
         PwDatabase database = new();
         try
         {
             database.New(IOConnectionInfo.FromPath(path), BuildKey(utf8Password, keyfilePath, hardwareKey));
-            ApplyKeypasteFormatSettings(database);
+            database.KdfParameters = Argon2Parameters(policy.Standard);
             ApplyWriteSafety(database);
         }
         catch
@@ -253,9 +253,6 @@ internal sealed partial class KeePassInterop : IDisposable
         return NativeArgon2.Bound;
     }
 
-    private static void ApplyKeypasteFormatSettings(PwDatabase database) =>
-        database.KdfParameters = Argon2Parameters(VaultKeyDerivation.Keypastes);
-
     /// <summary>Argon2 at the parameters keypaste states rather than inherits, with a fresh salt.</summary>
     /// <remarks>See <see cref="KdbxFormat"/> for why these are pinned here instead of taken from <c>GetDefaultParameters</c>.</remarks>
     private static KdfParameters Argon2Parameters(VaultKeyDerivation derivation)
@@ -277,7 +274,7 @@ internal sealed partial class KeePassInterop : IDisposable
     /// </summary>
     /// <remarks>
     /// This must be applied on the <see cref="Open(string, byte[], string?, HardwareKey?)"/> paths as well as <see cref="Create"/>, and
-    /// separately from <see cref="ApplyKeypasteFormatSettings"/>. KeePassLib defaults the flag to
+    /// separately from the key derivation <see cref="Create"/> sets. KeePassLib defaults the flag to
     /// <see langword="false"/> and <c>PwDatabase.Close()</c> — which <c>Open()</c> calls first —
     /// resets it, so an open-modify-save cycle would otherwise write in place. The format settings
     /// cannot simply be re-applied on open instead: they would replace the vault's own key derivation

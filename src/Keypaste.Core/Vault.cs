@@ -616,16 +616,21 @@ public sealed class Vault : IDisposable
     /// <param name="path">Where the vault goes.</param>
     /// <param name="masterPassword">The master password.</param>
     /// <exception cref="ArgumentException"><paramref name="claim"/> names another vault or was released.</exception>
-    public static Vault Create(VaultClaim claim, string path, ReadOnlySpan<char> masterPassword)
+    public static Vault Create(VaultClaim claim, string path, ReadOnlySpan<char> masterPassword) =>
+        Create(claim, path, masterPassword, KeyDerivationPolicy.Production);
+
+    /// <summary><see cref="Create(VaultClaim, string, ReadOnlySpan{char})"/>, deriving its key at <paramref name="policy"/>'s standard.</summary>
+    internal static Vault Create(VaultClaim claim, string path, ReadOnlySpan<char> masterPassword, KeyDerivationPolicy policy)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
+        ArgumentNullException.ThrowIfNull(policy);
         CheckClaim(claim, path);
 
         // No stamp: there is no file yet, and a Create aimed at an occupied path is a caller
         // saying "make a new vault here" rather than a stale copy of one. `VaultCreation` is what
         // refuses to overwrite, for both front ends, and it does so before reaching this.
         return new Vault(
-            WithUtf8Password(masterPassword, utf8 => KeePassInterop.Create(path, utf8)),
+            WithUtf8Password(masterPassword, utf8 => KeePassInterop.Create(path, utf8, policy)),
             path,
             stamp: null,
             claim);
@@ -646,13 +651,14 @@ public sealed class Vault : IDisposable
     /// </para>
     /// </remarks>
     internal static Vault CreateWith(
-        VaultClaim claim, string path, ReadOnlySpan<char> masterPassword, string? keyfilePath, HardwareKey? hardwareKey = null)
+        VaultClaim claim, string path, ReadOnlySpan<char> masterPassword, KeyDerivationPolicy policy, string? keyfilePath, HardwareKey? hardwareKey = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
+        ArgumentNullException.ThrowIfNull(policy);
         CheckClaim(claim, path);
 
         return new Vault(
-            WithUtf8Password(masterPassword, utf8 => KeePassInterop.Create(path, utf8, keyfilePath, hardwareKey)),
+            WithUtf8Password(masterPassword, utf8 => KeePassInterop.Create(path, utf8, policy, keyfilePath, hardwareKey)),
             path,
             stamp: null,
             claim);
@@ -2506,20 +2512,26 @@ public sealed class Vault : IDisposable
     /// before 2.35 cannot open what it writes.
     /// </summary>
     /// <returns><see langword="true"/> if the key derivation was weaker and changed.</returns>
-    public bool StrengthenKeyDerivation()
+    public bool StrengthenKeyDerivation() => StrengthenKeyDerivation(KeyDerivationPolicy.Production);
+
+    /// <summary><see cref="StrengthenKeyDerivation()"/>, weaker and strengthened as <paramref name="policy"/> says.</summary>
+    /// <param name="policy">What the vault is weaker than and strengthened to.</param>
+    /// <returns><see langword="true"/> if the key derivation was weaker and changed.</returns>
+    public bool StrengthenKeyDerivation(KeyDerivationPolicy policy)
     {
+        ArgumentNullException.ThrowIfNull(policy);
         ObjectDisposedException.ThrowIf(_disposed, this);
         ThrowIfRekeyed();
 
         return Change(
             () =>
             {
-                if (!_interop.KeyDerivation.IsWeakerThanKeypastes)
+                if (!policy.IsWeak(_interop.KeyDerivation))
                 {
                     return false;
                 }
 
-                _interop.StrengthenKeyDerivation();
+                _interop.StrengthenKeyDerivation(policy);
                 _keyDerivationChanged = true;
                 return true;
             },
@@ -3158,7 +3170,7 @@ public sealed class Vault : IDisposable
     /// <remarks>
     /// A detector, not a lock: a write landing between this call and the one that follows it is still
     /// lost, and closing that window needs a file lock KDBX does not define.
-    /// <see langword="false"/> for a vault from <see cref="Create"/> that has never been saved and for
+    /// <see langword="false"/> for a vault from <see cref="Create(VaultClaim, string, ReadOnlySpan{char})"/> that has never been saved and for
     /// a file that could not be read at all — see <see cref="SourceSnapshot.Digest"/>, and KeePassInterop.Save for
     /// the transient-failure absorption that depends on it.
     /// On Windows a file another process holds open for writing cannot be read, so a save racing a

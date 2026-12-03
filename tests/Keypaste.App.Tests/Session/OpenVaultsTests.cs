@@ -46,8 +46,8 @@ public sealed class OpenVaultsTests : IDisposable
         // The open vaults own every session and authority made here.
 #pragma warning disable CA2000
         _vaults = new OpenVaults(
-            new AppVaultSession(_clock, home: _fixture.Home),
-            () => new AppVaultSession(_clock, home: _fixture.Home),
+            new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: _fixture.Home),
+            () => new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: _fixture.Home),
             (vaults, session) =>
             {
                 var prompt = new HeldPrompt();

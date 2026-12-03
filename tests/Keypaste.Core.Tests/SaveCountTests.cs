@@ -171,7 +171,7 @@ public sealed class SaveCountTests : IDisposable
     private void Create()
     {
         using var claim = Claim();
-        using var vault = Vault.Create(claim, VaultPath, _master);
+        using var vault = Vault.Create(claim, VaultPath, _master, CheapKeyDerivation.Policy);
         vault.AddEntry(new VaultEntry { Title = "token", Password = "first", GroupPath = "work" });
         vault.Save();
         Assert.Equal(1, vault.SaveCount);

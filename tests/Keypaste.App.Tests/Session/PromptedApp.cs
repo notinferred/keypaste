@@ -30,7 +30,7 @@ internal sealed class PromptedApp : IAsyncDisposable
         // The authority owns the session, as it does at launch.
 #pragma warning disable CA2000
         Authority = new AppAuthority(
-            new AppVaultSession(Clock, home: fixture.Home),
+            new AppVaultSession(CheapKeyDerivation.Policy, Clock, home: fixture.Home),
             null,
             () =>
             {

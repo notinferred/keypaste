@@ -42,6 +42,8 @@
   <ItemGroup>
     <!-- Every vault these open or create for writing takes a claim of its own. -->
     <Compile Include="../Keypaste.Core.Tests/ClaimedVault.cs" Link="ClaimedVault.cs" />
+    <!-- The core's wait for a condition nothing announces. -->
+    <Compile Include="../Keypaste.Core.Tests/Eventually.cs" Link="Eventually.cs" />
   </ItemGroup>
 
 </Project>

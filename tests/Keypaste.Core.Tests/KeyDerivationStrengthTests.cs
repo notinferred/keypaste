@@ -1,4 +1,3 @@
-using Keypaste.Core.Internal;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -30,8 +29,6 @@ public sealed class KeyDerivationStrengthTests : IDisposable
     [InlineData(KeyDerivationFunction.Argon2id, 10UL, 32 * _mebibyte, 8U)]
     public void AES_KDF_and_Argon2_below_keypastes_cost_in_any_parameter_are_weaker(KeyDerivationFunction function, ulong iterations, ulong memory, uint parallelism)
     {
-        using var production = TestKeyDerivation.Production();
-
         Assert.True(new VaultKeyDerivation(function, iterations, memory, parallelism).IsWeakerThanKeypastes);
     }
 
@@ -42,16 +39,12 @@ public sealed class KeyDerivationStrengthTests : IDisposable
     [InlineData(KeyDerivationFunction.Unknown, 0UL, 0UL, 0U)]
     public void Keypastes_own_Argon2_and_any_stronger_are_not_weaker(KeyDerivationFunction function, ulong iterations, ulong memory, uint parallelism)
     {
-        using var production = TestKeyDerivation.Production();
-
         Assert.False(new VaultKeyDerivation(function, iterations, memory, parallelism).IsWeakerThanKeypastes);
     }
 
     [Fact]
     public void Strengthening_Argon2id_keeps_it_and_every_cost_above_keypastes()
     {
-        using var production = TestKeyDerivation.Production();
-
         Assert.Equal(
             new VaultKeyDerivation(KeyDerivationFunction.Argon2id, 2, 256 * _mebibyte, 4),
             new VaultKeyDerivation(KeyDerivationFunction.Argon2id, 1, 256 * _mebibyte, 4).Strengthened);
@@ -78,27 +71,25 @@ public sealed class KeyDerivationStrengthTests : IDisposable
 
         using (var vault = ClaimedVault.Open(VaultPath, _password))
         {
-            Assert.True(vault.KeyDerivation.IsWeakerThanKeypastes);
-            Assert.True(vault.StrengthenKeyDerivation());
-            Assert.False(vault.KeyDerivation.IsWeakerThanKeypastes);
+            Assert.True(CheapKeyDerivation.Policy.IsWeak(vault.KeyDerivation));
+            Assert.True(vault.StrengthenKeyDerivation(CheapKeyDerivation.Policy));
+            Assert.False(CheapKeyDerivation.Policy.IsWeak(vault.KeyDerivation));
             vault.Save();
         }
 
-        Assert.Equal(VaultKeyDerivation.Keypastes, VaultKeyDerivation.Read(VaultPath));
+        Assert.Equal(CheapKeyDerivation.Policy.Standard, VaultKeyDerivation.Read(VaultPath));
         Assert.Equal(2, VaultBackups.List(VaultPath).Count);
         Assert.Equal(KeyDerivationFunction.AesKdf, VaultKeyDerivation.Read(VaultBackups.List(VaultPath)[0].Path)?.Function);
 
         using var reopened = ClaimedVault.Open(VaultPath, _password);
         Assert.Equal(before.Count + 1, reopened.ReadEntries().Count);
-        Assert.False(reopened.KeyDerivation.IsWeakerThanKeypastes);
+        Assert.False(CheapKeyDerivation.Policy.IsWeak(reopened.KeyDerivation));
     }
 
     [Fact]
     public void A_weak_Argon2id_vault_strengthened_stays_Argon2id_at_keypastes_cost()
     {
         KdbxImportTests.WriteForeign(VaultPath, _password, "Argon2id", "ChaCha20");
-        using var production = TestKeyDerivation.Production();
-
         using (var vault = ClaimedVault.Open(VaultPath, _password))
         {
             Assert.True(vault.StrengthenKeyDerivation());
@@ -119,8 +110,8 @@ public sealed class KeyDerivationStrengthTests : IDisposable
         vault.Save();
         var saved = File.ReadAllBytes(VaultPath);
 
-        Assert.False(vault.StrengthenKeyDerivation());
-        Assert.Equal(VaultKeyDerivation.Keypastes, vault.KeyDerivation);
+        Assert.False(vault.StrengthenKeyDerivation(CheapKeyDerivation.Policy));
+        Assert.Equal(CheapKeyDerivation.Policy.Standard, vault.KeyDerivation);
         Assert.Equal(saved, File.ReadAllBytes(VaultPath));
     }
 }

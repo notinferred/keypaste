@@ -142,7 +142,7 @@ public sealed class VaultAccessHardwareKeyTests : IDisposable
 
     private AppVaultSession Unlocked(int? slot)
     {
-        var session = new AppVaultSession(new ManualClock(AppClock.Start), home: _home, hardwareKeys: _device);
+        var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _home, hardwareKeys: _device);
 
         using var master = TempVault.Secret(_master);
         Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(_vaultPath, master.Value, null, slot));

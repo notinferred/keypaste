@@ -17,7 +17,7 @@ public sealed class ConflictedCopyRecommendationTests : IDisposable
     public ConflictedCopyRecommendationTests()
     {
         _fixture.Sees();
-        _session = new AppVaultSession(_clock, home: _fixture.Home);
+        _session = new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: _fixture.Home);
         using var master = TempVault.Secret(TempVault.Password);
         Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(_fixture.Path_, master.Value));
     }

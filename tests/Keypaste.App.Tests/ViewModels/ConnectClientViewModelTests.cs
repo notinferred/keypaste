@@ -117,7 +117,7 @@ public sealed class ConnectClientViewModelTests : IDisposable
 
     private AppVaultSession Unlocked(string home)
     {
-        var session = new AppVaultSession(new ManualClock(AppClock.Start), home: home);
+        var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: home);
         _sessions.Add(session);
 
         using var master = TempVault.Secret(TempVault.Password);

@@ -40,8 +40,9 @@ namespace Keypaste.AppDriver;
 /// <c>copy &lt;title&gt;</c> copies that item's password from Items; <c>lock</c> locks; <c>crash &lt;text&gt;</c>
 /// throws on the UI thread an exception whose message and inner exception's message hold the text; and
 /// <c>unobserved &lt;text&gt;</c> drops a task that failed with that text and collects it, printing <c>collected</c>.
-/// Nothing in the shipped app can do the last two. The clipboard prints <c>clipboard set</c> and <c>clipboard cleared</c>
-/// as the app writes and clears a secret on it.
+/// Nothing in the shipped app can do the last two. <c>ping</c> prints <c>pong</c> from the UI thread at background
+/// priority, so every line the work already queued there at normal priority prints comes first. The clipboard prints
+/// <c>clipboard set</c> and <c>clipboard cleared</c> as the app writes and clears a secret on it.
 /// </para>
 /// </remarks>
 internal static class AppLaunch
@@ -128,6 +129,9 @@ internal static class AppLaunch
             {
                 switch (line.Split(' ', 2))
                 {
+                    case ["ping"]:
+                        Dispatcher.UIThread.Invoke(() => Console.Out.WriteLine("pong"), DispatcherPriority.Background);
+                        break;
                     case ["notice", "open"]:
                         Act(() => PressOpenAsync(app));
                         break;

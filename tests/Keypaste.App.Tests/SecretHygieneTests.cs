@@ -730,7 +730,7 @@ public sealed class SecretHygieneTests
     public async Task The_recent_list_holds_the_path_and_no_field_value()
     {
         using var fixture = new SentinelVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var unlock = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
 
         Assert.True(unlock.Offer(fixture.VaultFile));
@@ -776,7 +776,7 @@ public sealed class SecretHygieneTests
             vault.Save();
         }
 
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var unlock = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
 
         Assert.True(unlock.Offer(fixture.VaultFile));
@@ -823,7 +823,7 @@ public sealed class SecretHygieneTests
 
     private static AppVaultSession Unlocked(SentinelVault fixture)
     {
-        var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
 
         using (var master = TempVault.Secret(Master))
         {

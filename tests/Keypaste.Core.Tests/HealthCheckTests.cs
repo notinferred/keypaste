@@ -537,7 +537,10 @@ public sealed class HealthCheckTests : IDisposable
 
         string? Variable(string name) => variables.GetValueOrDefault(name);
 
-        return new HealthScope(McpClientMachine.From(Variable, platform), Variable, NamedVault: null, This, AppImage: null);
+        return new HealthScope(McpClientMachine.From(Variable, platform), Variable, NamedVault: null, This, AppImage: null)
+        {
+            KeyDerivation = CheapKeyDerivation.Policy,
+        };
     }
 
     /// <summary>Answers each <c>--version</c> with <c>0.5.1</c> and anything else with success, unless told otherwise, recording every call.</summary>

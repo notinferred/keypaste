@@ -54,6 +54,9 @@ internal static class InitCommand
                 path,
                 master.Password.Value,
                 master.Confirmation.Value,
+                keyfilePath: null,
+                hardwareKey: null,
+                context.KeyDerivation,
                 out var created,
                 out var failure);
 

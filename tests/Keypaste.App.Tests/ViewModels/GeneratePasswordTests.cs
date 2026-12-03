@@ -378,7 +378,7 @@ public sealed class GeneratePasswordTests : IDisposable
 
     private static AppVaultSession Unlocked(TempVault vault)
     {
-        var session = new AppVaultSession(new ManualClock(AppClock.Start), home: vault.Home);
+        var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: vault.Home);
         using var master = TempVault.Secret(TempVault.Password);
         Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(vault.Path_, master.Value));
         return session;

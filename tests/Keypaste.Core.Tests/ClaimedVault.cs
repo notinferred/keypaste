@@ -36,10 +36,13 @@ internal static class ClaimedVault
     // Each claim lasts as long as the vault it was taken for, which the caller disposes.
 #pragma warning disable CA2000
     internal static Vault Create(string path, ReadOnlySpan<char> masterPassword) =>
-        Vault.Create(Claim(path), path, masterPassword);
+        Create(path, masterPassword, CheapKeyDerivation.Policy);
+
+    internal static Vault Create(string path, ReadOnlySpan<char> masterPassword, KeyDerivationPolicy keyDerivation) =>
+        Vault.Create(Claim(path), path, masterPassword, keyDerivation);
 
     internal static Vault CreateWith(string path, ReadOnlySpan<char> masterPassword, string? keyfilePath, HardwareKey? hardwareKey = null) =>
-        Vault.CreateWith(Claim(path), path, masterPassword, keyfilePath, hardwareKey);
+        Vault.CreateWith(Claim(path), path, masterPassword, CheapKeyDerivation.Policy, keyfilePath, hardwareKey);
 
     internal static Vault Open(string path, ReadOnlySpan<char> masterPassword) =>
         Vault.Open(Claim(path), path, masterPassword);
@@ -55,11 +58,11 @@ internal static class ClaimedVault
 
     internal static VaultCreationOutcome TryCreate(
         string path, ReadOnlySpan<char> password, ReadOnlySpan<char> confirmation, out Vault? created, out string failure) =>
-        VaultCreation.TryCreate(Claim(path), path, password, confirmation, out created, out failure);
+        VaultCreation.TryCreate(Claim(path), path, password, confirmation, keyfilePath: null, hardwareKey: null, CheapKeyDerivation.Policy, out created, out failure);
 
     internal static VaultCreationOutcome TryCreate(
         string path, ReadOnlySpan<char> password, ReadOnlySpan<char> confirmation, string? keyfilePath, out Vault? created, out string failure) =>
-        VaultCreation.TryCreate(Claim(path), path, password, confirmation, keyfilePath, out created, out failure);
+        VaultCreation.TryCreate(Claim(path), path, password, confirmation, keyfilePath, hardwareKey: null, CheapKeyDerivation.Policy, out created, out failure);
 
     internal static VaultCreationOutcome TryCreate(
         string path,
@@ -69,7 +72,7 @@ internal static class ClaimedVault
         HardwareKey? hardwareKey,
         out Vault? created,
         out string failure) =>
-        VaultCreation.TryCreate(Claim(path), path, password, confirmation, keyfilePath, hardwareKey, out created, out failure);
+        VaultCreation.TryCreate(Claim(path), path, password, confirmation, keyfilePath, hardwareKey, CheapKeyDerivation.Policy, out created, out failure);
 #pragma warning restore CA2000
 
     internal static VaultRestoreReport Restore(VaultBackupSummary validated) =>

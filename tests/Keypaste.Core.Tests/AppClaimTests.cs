@@ -112,6 +112,7 @@ public sealed class AppClaimTests : IDisposable
             var started = Stopwatch.GetTimestamp();
             var asking = Task.Run(() => AppClaim.AskToShow(_home, _wait, out taken), Token);
 
+            // Time for the start to begin waiting; nothing marks that it has.
             await Task.Delay(_nobody, Token);
             claim.Dispose();
 

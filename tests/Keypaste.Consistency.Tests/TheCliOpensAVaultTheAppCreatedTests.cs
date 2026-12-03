@@ -2,6 +2,7 @@ using Keypaste.App.Session;
 using Keypaste.App.ViewModels;
 using Keypaste.Cli;
 using Keypaste.Cli.Tests;
+using Keypaste.Core.Tests;
 using Xunit;
 
 namespace Keypaste.Consistency.Tests;
@@ -34,7 +35,7 @@ public sealed class TheCliOpensAVaultTheAppCreatedTests : IDisposable
     private const string _master = "correct horse battery staple";
 
     private readonly CliHarness _cli = new();
-    private readonly AppVaultSession _session = new(TimeProvider.System);
+    private readonly AppVaultSession _session = new(CheapKeyDerivation.Policy, TimeProvider.System);
     private readonly StubPicker _picker = new();
 
     /// <summary>The app chooses the first vault it creates, and the CLI then opens it with no flag.</summary>

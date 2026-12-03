@@ -42,7 +42,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
     public ShareLinkJourneyTests()
     {
         _server = new FakeShareServer { Now = _clock.GetUtcNow() };
-        _session = new AppVaultSession(_clock, home: _fixture.Home);
+        _session = new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: _fixture.Home);
         using var master = TempVault.Secret(TempVault.Password);
         Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(_fixture.Path_, master.Value));
         TestAccount.SignIn(_fixture.Home);
@@ -673,7 +673,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
         var link = Plant(_sam);
         using var lifetime = new ClassicDesktopStyleApplicationLifetime();
         ClosingTheMainWindowTests.Attach(lifetime);
-        using var app = new App { Preferences = new DesktopPreferences(_fixture.Home), QuickUnlockKeys = () => null, ShareTransport = _server, HandedLink = Handed(link) };
+        using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(_fixture.Home), QuickUnlockKeys = () => null, ShareTransport = _server, HandedLink = Handed(link) };
         app.Launch(lifetime);
         var main = lifetime.MainWindow!;
         main.Show();
@@ -715,7 +715,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
             quits++;
             e.Cancel = true;
         };
-        using var app = new App { Preferences = new DesktopPreferences(_fixture.Home), QuickUnlockKeys = () => null, ShareTransport = _server, HandedLink = Handed(link) };
+        using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(_fixture.Home), QuickUnlockKeys = () => null, ShareTransport = _server, HandedLink = Handed(link) };
         app.Launch(lifetime);
         var main = lifetime.MainWindow!;
         main.Show();

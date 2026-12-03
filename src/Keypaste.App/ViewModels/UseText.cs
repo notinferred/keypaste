@@ -47,8 +47,8 @@ internal static class UseText
     internal static string FragileKeyFile(string name) => string.Format(CultureInfo.CurrentCulture, Strings.FragileKeyFileWarningValue, name);
 
     /// <summary>How a vault derives its key now and how Strengthen would, as Security's details line names them.</summary>
-    internal static string KeyDerivationNowAndAfter(VaultKeyDerivation now) =>
-        string.Format(CultureInfo.CurrentCulture, Strings.KeyDerivationNowAndAfterValue, Described(now), Described(now.Strengthened));
+    internal static string KeyDerivationNowAndAfter(VaultKeyDerivation now, VaultKeyDerivation after) =>
+        string.Format(CultureInfo.CurrentCulture, Strings.KeyDerivationNowAndAfterValue, Described(now), Described(after));
 
     private static string Described(VaultKeyDerivation derivation) => derivation.Function == KeyDerivationFunction.AesKdf
         ? derivation.Name

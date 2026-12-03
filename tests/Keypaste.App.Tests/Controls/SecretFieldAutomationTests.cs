@@ -329,7 +329,7 @@ public sealed class SecretFieldAutomationTests
                 vault.Save();
             }
 
-            Session = new AppVaultSession(new ManualClock(AppClock.Start));
+            Session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
 
             using (var master = TempVault.Secret(_master))
             {
@@ -505,7 +505,7 @@ public sealed class SecretFieldAutomationTests
         internal UnlockScreen()
         {
             _fixture.RememberSelf();
-            _session = new AppVaultSession(new ManualClock(AppClock.Start));
+            _session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
             Model = new UnlockViewModel(_session, _fixture.Home, new FakeVaultFilePicker(), () => { }, paste: Clipboard.TryPasteIntoAsync);
 
             Window = new Window { Content = new UnlockView { DataContext = Model } };

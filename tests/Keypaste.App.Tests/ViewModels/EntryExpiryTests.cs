@@ -24,7 +24,7 @@ public sealed class EntryExpiryTests : IDisposable
     private static readonly DateTimeOffset _earlier = AppClock.Start.AddDays(-2);
 
     private readonly TempVault _fixture = new();
-    private readonly AppVaultSession _session = new(new ManualClock(AppClock.Start));
+    private readonly AppVaultSession _session = new(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
     private readonly ClipboardCountdown _countdown = new(new FakeClipboard(), new ManualClock(AppClock.Start));
     private readonly EntriesViewModel _entries;
 

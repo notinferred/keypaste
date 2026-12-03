@@ -39,7 +39,10 @@ internal static class StatusCommand
             context.Environment.Get,
             NamedVault: null,
             context.ProcessPath,
-            context.AppImage());
+            context.AppImage())
+        {
+            KeyDerivation = context.KeyDerivation,
+        };
         var vault = VaultReading.Read(scope);
         var asking = OwnerReading.AskAsync(scope, vault.Path, CancellationToken.None);
         var tools = ToolReading.ReadAll(scope, runner: null);

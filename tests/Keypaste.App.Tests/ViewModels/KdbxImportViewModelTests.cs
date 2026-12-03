@@ -30,7 +30,7 @@ public sealed class KdbxImportViewModelTests : IDisposable
         _source = Path.Combine(_vault.Home, "foreign.kdbx");
         KeePassInterop.WriteForeignUnchecked(_source, Encoding.UTF8.GetBytes(_sourcePassword), _keyfile, "Argon2id", "ChaCha20");
 
-        _session = new AppVaultSession(new ManualClock(AppClock.Start), home: _vault.Home);
+        _session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _vault.Home);
         using var master = TempVault.Secret(TempVault.Password);
         Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(_vault.Path_, master.Value));
     }

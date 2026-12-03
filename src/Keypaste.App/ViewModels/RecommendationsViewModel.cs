@@ -320,7 +320,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
     internal bool OffersStrengthen => !KeyDerivationDismissed && !ConfirmsStrengthen && !Strengthening;
 
-    internal string KeyDerivationDetails => WeakKeyDerivation is { } derivation ? UseText.KeyDerivationNowAndAfter(derivation) : string.Empty;
+    internal string KeyDerivationDetails => WeakKeyDerivation is { } derivation ? UseText.KeyDerivationNowAndAfter(derivation, _session.KeyDerivation.Strengthened(derivation)) : string.Empty;
 
     /// <summary>What strengthening does to the file and who can still open it, and the touch it asks of a hardware key.</summary>
     internal string StrengthenConfirmation => _session.Unlocked?.HardwareKey is null
@@ -514,7 +514,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         var keyfile = _session.Unlocked?.KeyfilePath;
         FragileKeyFile = keyfile is not null && VaultKeyfile.Inspect(keyfile).IsFragile ? Path.GetFileName(keyfile) : null;
         FragileKeyFileDismissed = FragileKeyFile is not null && _dismissals.IsDismissed(FragileKeyFileDismissal(vaultKey), key);
-        WeakKeyDerivation = _session.Unlocked?.KeyDerivation is { IsWeakerThanKeypastes: true } derivation ? derivation : null;
+        WeakKeyDerivation = _session.Unlocked?.KeyDerivation is { } derivation && _session.KeyDerivation.IsWeak(derivation) ? derivation : null;
         KeyDerivationDismissed = WeakKeyDerivation is not null && _dismissals.IsDismissed(KeyDerivationDismissal(vaultKey), key);
 
         if (WeakKeyDerivation is null || KeyDerivationDismissed)
@@ -806,7 +806,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         try
         {
-            var write = await Task.Run(() => _session.Write(vault => vault.StrengthenKeyDerivation(), strengthened => strengthened)).ConfigureAwait(true);
+            var write = await Task.Run(() => _session.Write(vault => vault.StrengthenKeyDerivation(_session.KeyDerivation), strengthened => strengthened)).ConfigureAwait(true);
 
             if (write.Problem("strengthen again") is { } problem)
             {
@@ -815,7 +815,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             else if (write.Outcome == WriteOutcome.Saved)
             {
                 // A save another program made meanwhile is merged into a copy of the file, which keeps the file's key derivation.
-                Message = _session.Unlocked?.KeyDerivation.IsWeakerThanKeypastes == true
+                Message = _session.Unlocked?.KeyDerivation is { } now && _session.KeyDerivation.IsWeak(now)
                     ? Resources.Strings.AnotherProgramSavedThisVaultSoItWasntStrengthened
                     : Resources.Strings.StrengthenedThisVaultsPasswordProtection;
             }

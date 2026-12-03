@@ -118,7 +118,7 @@ public sealed class ActivityWatchTests
 
         internal Armed(TempVault fixture)
         {
-            Session = new AppVaultSession(Clock, _timeout);
+            Session = new AppVaultSession(CheapKeyDerivation.Policy, Clock, _timeout);
             Session.Locked += (_, reason) => Reason = reason;
 
             using (var master = TempVault.Secret(TempVault.Password))

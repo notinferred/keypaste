@@ -112,7 +112,7 @@ internal static class ScreenDrawing
     private static void DrawUpdates(DemoVault demo, string output)
     {
         using var updater = new RenderedUpdater();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: demo.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: demo.Home);
         var preferences = new DesktopPreferences(demo.Home);
         using var updates = new AppUpdates(updater, preferences, new ManualClock(AppClock.Start), action => action());
         using var settings = new SettingsViewModel(session, demo.Home, preferences, _ => { }, new FakeVaultFilePicker()) { Updates = updates };
@@ -147,8 +147,8 @@ internal static class ScreenDrawing
         // The open vaults own every session and authority made here.
 #pragma warning disable CA2000
         using var vaults = new OpenVaults(
-            new AppVaultSession(clock, home: demo.Home),
-            () => new AppVaultSession(clock, home: demo.Home),
+            new AppVaultSession(CheapKeyDerivation.Policy, clock, home: demo.Home),
+            () => new AppVaultSession(CheapKeyDerivation.Policy, clock, home: demo.Home),
             (open, session) => new AppAuthority(session, approverOverride: null, () => new NobodyToAsk(), turns: open.Turns, otherKeys: () => open.KeysBesides(session), pairings: open.Pairings));
 #pragma warning restore CA2000
         var acme = vaults.Add(demo.Path);
@@ -238,7 +238,7 @@ internal static class ScreenDrawing
             made.Save();
         }
 
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
 
         using (var master = TempVault.Secret(_master))
         {
@@ -366,7 +366,7 @@ internal static class ScreenDrawing
     /// <summary>Settings' theme where it is offered, Learn more, toasts under the titlebar, the tight widths, the Items icon and the prompt without focus.</summary>
     private static void DrawPolish(DemoVault demo, string output)
     {
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
 
         using (var master = TempVault.Secret(_master))
         {
@@ -501,7 +501,7 @@ internal static class ScreenDrawing
 
         Core.Recent.RecentVaults.Save(Core.Audit.KeypasteHome.RecentPath(demo.Home), [new Core.Recent.RecentVault(demo.Path, DateTimeOffset.UtcNow)]);
 
-        using (var session = new AppVaultSession(new ManualClock(AppClock.Start)))
+        using (var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)))
         using (var unlock = new UnlockViewModel(session, demo.Home, new FakeVaultFilePicker(), () => { }))
         {
             var view = new UnlockView { DataContext = unlock };
@@ -521,7 +521,7 @@ internal static class ScreenDrawing
             window.Close();
         }
 
-        using var opened = new AppVaultSession(new ManualClock(AppClock.Start), TimeSpan.FromHours(8), demo.Home);
+        using var opened = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), TimeSpan.FromHours(8), demo.Home);
 
         using (var master = TempVault.Secret(_master))
         {
@@ -577,7 +577,7 @@ internal static class ScreenDrawing
 
         foreach (var (name, area) in new[] { ("1366x768", new ScreenArea(new PixelRect(0, 0, 1366, 728), 1)), ("1366x768-at-150", new ScreenArea(new PixelRect(0, 0, 1366, 720), 1.5)) })
         {
-            using var session = new AppVaultSession(new ManualClock(AppClock.Start), TimeSpan.FromHours(8), demo.Home);
+            using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), TimeSpan.FromHours(8), demo.Home);
 
             using (var master = TempVault.Secret(_master))
             {
@@ -632,7 +632,7 @@ internal static class ScreenDrawing
             Core.Recent.RecentVaults.Save(
                 Core.Audit.KeypasteHome.RecentPath(home), [new Core.Recent.RecentVault(path, DateTimeOffset.UtcNow, null, 2)]);
 
-            using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: home, hardwareKeys: device);
+            using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: home, hardwareKeys: device);
             using (var unlock = new UnlockViewModel(session, home, new FakeVaultFilePicker(), () => { }, action => Avalonia.Threading.Dispatcher.UIThread.Post(action)))
             {
                 var window = Show(new UnlockView { DataContext = unlock });
@@ -728,7 +728,7 @@ internal static class ScreenDrawing
     {
         using var demo = new DemoVault();
         var clock = new ManualClock(AppClock.Start);
-        using var session = new AppVaultSession(clock, TimeSpan.FromHours(8), demo.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, TimeSpan.FromHours(8), demo.Home);
         using var authority = new AppAuthority(session, null, () => new Allowing());
 
         using (var master = TempVault.Secret(_master))
@@ -995,7 +995,7 @@ internal static class ScreenDrawing
         // are read the way the app reads them.
         var clock = new ManualClock(AppClock.Start);
 #pragma warning disable CA2000 // The authority owns and disposes its session.
-        using var authority = new AppAuthority(new AppVaultSession(clock, home: demo.Home), null, () => new Session.NobodyToAsk());
+        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: demo.Home), null, () => new Session.NobodyToAsk());
 #pragma warning restore CA2000
 
         using (var master = TempVault.Secret(_master))
@@ -1235,7 +1235,7 @@ internal static class ScreenDrawing
 
         var picker = new FakeVaultFilePicker();
 
-        using (var session = new AppVaultSession(new ManualClock(AppClock.Start)))
+        using (var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)))
         using (var unlock = new UnlockViewModel(session, demo.Home, picker, () => { }, lockedBy: VaultLockReason.Idle))
         {
             var window = Show(new UnlockView { DataContext = unlock });
@@ -1279,7 +1279,7 @@ internal static class ScreenDrawing
 
         try
         {
-            using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+            using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
             using var welcome = new UnlockViewModel(session, empty, picker, () => { });
             var window = Show(new UnlockView { DataContext = welcome });
             Save(window, output, "81-lock-welcome");
@@ -1315,7 +1315,7 @@ internal static class ScreenDrawing
             foreign.Save();
         }
 
-        using (var session = new AppVaultSession(new ManualClock(AppClock.Start)))
+        using (var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)))
         {
             using (var master = TempVault.Secret(_master))
             {
@@ -1408,7 +1408,7 @@ internal static class ScreenDrawing
             window.Close();
         }
 
-        using (var session = new AppVaultSession(new ManualClock(AppClock.Start)))
+        using (var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)))
         using (var handOff = new UnlockViewModel(session, demo.Home, picker, () => { }))
         {
             Assert.True(handOff.Offer(source, null));
@@ -1425,7 +1425,7 @@ internal static class ScreenDrawing
                 new Core.Recent.RecentVault(Path.Combine(demo.Home, "moved.kdbx"), DateTimeOffset.UtcNow.AddDays(-2)),
             ]);
 
-        using (var session = new AppVaultSession(new ManualClock(AppClock.Start)))
+        using (var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)))
         using (var unlock = new UnlockViewModel(session, demo.Home, picker, () => { }, lockedBy: VaultLockReason.Requested))
         {
             var window = Show(new UnlockView { DataContext = unlock });
@@ -1781,7 +1781,7 @@ internal static class ScreenDrawing
     /// <summary>The trash with two deleted entries in it; drawn last, because it changes the demo vault.</summary>
     private static void DrawTrashWithRows(DemoVault demo, string output)
     {
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
 
         using (var master = TempVault.Secret(_master))
         {
@@ -1839,7 +1839,7 @@ internal static class ScreenDrawing
             Core.Audit.KeypasteHome.RecentPath(demo.Home),
             [new Core.Recent.RecentVault(demo.Path, DateTimeOffset.UtcNow)]);
 
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var unlock = new UnlockViewModel(session, demo.Home, new FakeVaultFilePicker(), () => { });
         var window = new MainWindow { Width = _width, Height = _height };
         window.FindControl<ContentControl>("Root")!.Content = new UnlockView { DataContext = unlock };
@@ -1875,7 +1875,7 @@ internal static class ScreenDrawing
             [new Core.Recent.RecentVault(withRecents.Path_, DateTimeOffset.UtcNow), .. others.Select(other => new Core.Recent.RecentVault(other, DateTimeOffset.UtcNow.AddDays(-1)))]);
         using var recents = new UnlockViewModel(session, withRecents.Home, new FakeVaultFilePicker(), () => { });
 
-        using var helloSession = new AppVaultSession(new ManualClock(AppClock.Start), home: withRecents.Home, hardwareKeys: new SoftwareYubiKey(new byte[20]), quickUnlock: new FakeQuickUnlockKeys());
+        using var helloSession = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: withRecents.Home, hardwareKeys: new SoftwareYubiKey(new byte[20]), quickUnlock: new FakeQuickUnlockKeys());
 
         using (var master = TempVault.Secret(TempVault.Password))
         {
@@ -1926,7 +1926,7 @@ internal static class ScreenDrawing
 
     private static void DrawShell(DemoVault demo, string output)
     {
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
 
         using (var master = TempVault.Secret(_master))
         {
@@ -2080,7 +2080,7 @@ internal static class ScreenDrawing
     /// <summary>A project in its own shell, with a file picker so Import and Export draw enabled, in each state the screen reaches.</summary>
     private static void DrawEnv(DemoVault demo, string output)
     {
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
 
         using (var master = TempVault.Secret(_master))
         {
@@ -2247,7 +2247,7 @@ internal static class ScreenDrawing
                 created.Save();
             }
 
-            using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+            using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
 
             using (var master = TempVault.Secret(_master))
             {

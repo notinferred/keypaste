@@ -94,20 +94,24 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     private bool _warned;
     private bool _disposed;
 
+    /// <param name="keyDerivation">What vaults are created with and called weak against.</param>
     /// <param name="clock">The clock idleness is measured on.</param>
     /// <param name="idleTimeout">How long the app may sit untouched, or null for the default.</param>
     /// <param name="home">keypaste's home, where the vault's claim is kept; null resolves it as the app does.</param>
     /// <param name="hardwareKeys">What reaches hardware keys, or null where none can be reached.</param>
     /// <param name="quickUnlock">What a quick unlock asks, Windows Hello or Touch ID, or null where the app offers none.</param>
     internal AppVaultSession(
+        KeyDerivationPolicy keyDerivation,
         TimeProvider clock,
         TimeSpan? idleTimeout = null,
         string? home = null,
         IChallengeResponseDevice? hardwareKeys = null,
         IQuickUnlockKeys? quickUnlock = null)
     {
+        ArgumentNullException.ThrowIfNull(keyDerivation);
         ArgumentNullException.ThrowIfNull(clock);
 
+        KeyDerivation = keyDerivation;
         _clock = clock;
         _idleTimeout = Clamp(idleTimeout ?? DefaultIdleTimeout);
         _home = home ?? KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable));
@@ -115,6 +119,9 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         QuickUnlock = quickUnlock is null ? null : new QuickUnlockCopies(quickUnlock);
         Environments = new SessionEnvResolver(() => Lifetime, UnlockedFor, clock);
     }
+
+    /// <summary>What vaults are created with and called weak against.</summary>
+    internal KeyDerivationPolicy KeyDerivation { get; }
 
     /// <summary>What reaches hardware keys, or null where none can be reached.</summary>
     internal IChallengeResponseDevice? HardwareKeys { get; }
@@ -1135,7 +1142,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         try
         {
-            outcome = VaultCreation.TryCreate(claim, path, password, confirmation, keyfilePath, hardwareKey, out created, out _);
+            outcome = VaultCreation.TryCreate(claim, path, password, confirmation, keyfilePath, hardwareKey, KeyDerivation, out created, out _);
         }
         catch (HardwareKeyException failed)
         {

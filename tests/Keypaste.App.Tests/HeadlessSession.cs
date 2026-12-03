@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Headless;
 using Keypaste.App.Controls;
+using Keypaste.Core.Tests;
 using Xunit;
 
 namespace Keypaste.App.Tests;
@@ -35,7 +36,7 @@ internal static class HeadlessSession
 
     /// <summary>The app drawn by Skia, so a test can read what a frame actually shows.</summary>
     public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure<App>()
+        AppBuilder.Configure(() => new App { KeyDerivation = CheapKeyDerivation.Policy })
             .UseSkia()
             .WithInterFont()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });

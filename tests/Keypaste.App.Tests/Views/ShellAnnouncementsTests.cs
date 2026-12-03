@@ -23,7 +23,7 @@ public sealed class ShellAnnouncementsTests
     {
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
-        using var session = new AppVaultSession(clock, TimeSpan.FromMinutes(5), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, TimeSpan.FromMinutes(5), home: fixture.Home);
         using (var master = TempVault.Secret(TempVault.Password))
         {
             Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(fixture.Path_, master.Value));

@@ -196,10 +196,7 @@ public sealed class AccountSignInTests : IDisposable
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public async Task ASignOutWhoseFileCannotBeRemoved_SaysSo()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return;
-        }
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix file modes do not exist on Windows.");
 
         var home = Path.Combine(_directory, "home");
         TestAccount.SignIn(home);

@@ -97,7 +97,7 @@ public sealed class SayWhatIsHappeningTests
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
-        using var session = new AppVaultSession(_clock);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
         var window = new Window { Content = new UnlockView { DataContext = model } };
         window.Show();
@@ -114,7 +114,7 @@ public sealed class SayWhatIsHappeningTests
     public Task Creating_a_vault_moves_and_says_so() => HeadlessSession.On(async () =>
     {
         using var home = new TempHome();
-        using var session = new AppVaultSession(_clock);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
         var picker = new FakeVaultFilePicker { NewPath = home.FreeVaultPath };
         using var model = new UnlockViewModel(session, home.Path, picker, () => { });
         var window = new Window { Content = new UnlockView { DataContext = model } };
@@ -138,7 +138,7 @@ public sealed class SayWhatIsHappeningTests
     public Task Looking_for_tools_and_running_a_plan_move_and_say_so() => HeadlessSession.On(async () =>
     {
         using var fixture = new TempVault();
-        using var authority = new AppAuthority(new AppVaultSession(_clock, home: fixture.Home), null, () => new NobodyToAsk());
+        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: fixture.Home), null, () => new NobodyToAsk());
         using (var master = TempVault.Secret(TempVault.Password))
         {
             Assert.Equal(UnlockOutcome.Opened, authority.Session.TryUnlock(fixture.Path_, master.Value));
@@ -181,7 +181,7 @@ public sealed class SayWhatIsHappeningTests
             vault.Save();
         }
 
-        using var session = new AppVaultSession(_clock, home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: fixture.Home);
         using (var master = TempVault.Secret(TempVault.Password))
         {
             Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(fixture.Path_, master.Value));
@@ -218,7 +218,7 @@ public sealed class SayWhatIsHappeningTests
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
-        using var session = new AppVaultSession(_clock, home: fixture.Home, hardwareKeys: new SoftwareYubiKey(new byte[20]));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: fixture.Home, hardwareKeys: new SoftwareYubiKey(new byte[20]));
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
 
         Type(model, "not the password");
@@ -232,7 +232,7 @@ public sealed class SayWhatIsHappeningTests
     public async Task A_locked_vault_says_to_unlock_it()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(_clock, home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: fixture.Home);
         using var clipboard = new ClipboardCountdown(new Tests.Clipboard.FakeClipboard(), _clock);
         using var server = new FakeShareServer();
         using var model = new SharingViewModel(session, clipboard, new ShareService(new ShareClient(server, ShareEndpoint.Default), _clock, fixture.Home, () => null));
@@ -279,7 +279,7 @@ public sealed class SayWhatIsHappeningTests
     public Task No_tokens_offers_New_token() => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(_clock, home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: fixture.Home);
         using (var master = TempVault.Secret(TempVault.Password))
         {
             Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(fixture.Path_, master.Value));

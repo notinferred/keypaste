@@ -34,6 +34,7 @@ public sealed class BridgeClosureTests
         });
     }
 
+    /// <summary>The check finds <see cref="ModuleInitializerControl"/>'s, so a pass above is not a check that finds nothing.</summary>
     [Fact]
     public void A_module_initializer_is_found()
     {

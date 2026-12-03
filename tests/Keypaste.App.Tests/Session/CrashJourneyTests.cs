@@ -9,6 +9,7 @@ using Keypaste.App.Views;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Terms;
+using Keypaste.Core.Tests;
 using Xunit;
 
 namespace Keypaste.App.Tests.Session;
@@ -40,7 +41,7 @@ public sealed class CrashJourneyTests
             using var crashes = new CrashReporting(fixture.Home, preferences, endpoint: null);
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
-            using var app = new App { Preferences = preferences, Crashes = crashes };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = preferences, Crashes = crashes };
             app.Launch(lifetime);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 
@@ -215,6 +216,7 @@ public sealed class CrashJourneyTests
             Attach(_lifetime);
             _app = new App
             {
+                KeyDerivation = CheapKeyDerivation.Policy,
                 Preferences = preferences,
                 Crashes = _crashes,
                 Clipboards = _ => Clipboard,

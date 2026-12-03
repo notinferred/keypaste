@@ -151,7 +151,7 @@ public sealed class UnlockOpenShortcutTests
 
         internal LockedScreen(TempVault fixture, FakeVaultFilePicker picker)
         {
-            Session = new AppVaultSession(new ManualClock(AppClock.Start));
+            Session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
             Model = new UnlockViewModel(Session, fixture.Home, picker, () => Landed++);
             Window = new Window { Content = new UnlockView { DataContext = Model } };
             _shortcuts = App.Bind(Window, Session, () => Model, () => null);

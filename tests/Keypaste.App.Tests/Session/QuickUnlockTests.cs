@@ -26,7 +26,7 @@ public sealed class QuickUnlockTests : IDisposable
     private readonly AppVaultSession _session;
 
     public QuickUnlockTests() =>
-        _session = new AppVaultSession(new ManualClock(AppClock.Start), home: _fixture.Home, quickUnlock: _hello);
+        _session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _fixture.Home, quickUnlock: _hello);
 
     public void Dispose()
     {
@@ -124,7 +124,7 @@ public sealed class QuickUnlockTests : IDisposable
     [Fact]
     public void A_session_without_a_quick_unlock_keeps_nothing()
     {
-        using var plain = new AppVaultSession(new ManualClock(AppClock.Start), home: _fixture.Home);
+        using var plain = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _fixture.Home);
         using (var master = TempVault.Secret(TempVault.Password))
         {
             Assert.Equal(UnlockOutcome.Opened, plain.TryUnlock(_fixture.Path_, master.Value));
@@ -175,7 +175,7 @@ public sealed class QuickUnlockTests : IDisposable
         UnlockAndKeep();
         _session.Lock(VaultLockReason.Manual);
 
-        using (var holder = new AppVaultSession(new ManualClock(AppClock.Start), home: _fixture.Home))
+        using (var holder = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _fixture.Home))
         {
             using (var master = TempVault.Secret(TempVault.Password))
             {
@@ -386,7 +386,7 @@ public sealed class QuickUnlockTests : IDisposable
             created.Save();
         }
 
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: _fixture.Home, hardwareKeys: device, quickUnlock: _hello);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _fixture.Home, hardwareKeys: device, quickUnlock: _hello);
         using (var master = TempVault.Secret(TempVault.Password))
         {
             Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(path, master.Value, null, 2));

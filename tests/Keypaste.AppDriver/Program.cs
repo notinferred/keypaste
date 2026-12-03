@@ -255,7 +255,7 @@ internal sealed class Driver(string home)
 
     internal async Task<int> OpenAsync(string vault)
     {
-        using var session = new AppVaultSession(TimeProvider.System, home: home);
+        using var session = new AppVaultSession(KeyDerivationPolicy.Production, TimeProvider.System, home: home);
         using var unlock = Screen(session);
         return await UnlockAsync(unlock, session, vault).ConfigureAwait(true) ?? Did("opened");
     }
@@ -263,7 +263,7 @@ internal sealed class Driver(string home)
     /// <summary>Prints the databases the first run offers from KeePassXC, one path a line, as the welcome lists them.</summary>
     internal int Welcome(Func<IReadOnlyList<string>> keePassXcConfigs)
     {
-        using var session = new AppVaultSession(TimeProvider.System, home: home);
+        using var session = new AppVaultSession(KeyDerivationPolicy.Production, TimeProvider.System, home: home);
         using var unlock = new UnlockViewModel(session, home, _picker, () => { }, keePassXcConfigs: keePassXcConfigs);
 
         if (unlock.HasSelection)
@@ -282,7 +282,7 @@ internal sealed class Driver(string home)
     /// <summary>Creates a vault through the unlock screen's create form, with a keyfile the form makes at <paramref name="newKeyfile"/> when one is named.</summary>
     internal async Task<int> CreateAsync(string vault, string? newKeyfile = null)
     {
-        using var session = new AppVaultSession(TimeProvider.System, home: home);
+        using var session = new AppVaultSession(KeyDerivationPolicy.Production, TimeProvider.System, home: home);
         using var unlock = Screen(session);
 
         _picker.NewPath = vault;
@@ -640,7 +640,7 @@ internal sealed class Driver(string home)
     /// <summary>Unlocks the vault and shows the Projects screen.</summary>
     private async Task<int> WithProjectsAsync(string vault, Func<EnvSetsViewModel, int> act)
     {
-        using var session = new AppVaultSession(TimeProvider.System, home: home);
+        using var session = new AppVaultSession(KeyDerivationPolicy.Production, TimeProvider.System, home: home);
         using var unlock = Screen(session);
 
         if (await UnlockAsync(unlock, session, vault).ConfigureAwait(true) is { } refused)
@@ -714,7 +714,7 @@ internal sealed class Driver(string home)
 
     private async Task<int> WithTrashAsync(string vault, string title, Func<TrashViewModel, int> act)
     {
-        using var session = new AppVaultSession(TimeProvider.System, home: home);
+        using var session = new AppVaultSession(KeyDerivationPolicy.Production, TimeProvider.System, home: home);
         using var unlock = Screen(session);
 
         if (await UnlockAsync(unlock, session, vault).ConfigureAwait(true) is { } refused)
@@ -731,7 +731,7 @@ internal sealed class Driver(string home)
 
     internal async Task<int> ExportAsync(string vault, string destination)
     {
-        using var session = new AppVaultSession(TimeProvider.System, home: home);
+        using var session = new AppVaultSession(KeyDerivationPolicy.Production, TimeProvider.System, home: home);
         using var unlock = Screen(session);
 
         if (await UnlockAsync(unlock, session, vault).ConfigureAwait(true) is { } refused)
@@ -804,7 +804,7 @@ internal sealed class Driver(string home)
 
     private async Task<int> WithRecommendationsAsync(string vault, Func<RecommendationsViewModel, int> act)
     {
-        using var session = new AppVaultSession(TimeProvider.System, home: home);
+        using var session = new AppVaultSession(KeyDerivationPolicy.Production, TimeProvider.System, home: home);
         using var unlock = Screen(session);
 
         if (await UnlockAsync(unlock, session, vault).ConfigureAwait(true) is { } refused)
@@ -819,7 +819,7 @@ internal sealed class Driver(string home)
 
     internal async Task<int> ChangeAccessAsync(string vault, string[] change)
     {
-        using var session = new AppVaultSession(TimeProvider.System, home: home);
+        using var session = new AppVaultSession(KeyDerivationPolicy.Production, TimeProvider.System, home: home);
         using var unlock = Screen(session);
 
         if (await UnlockAsync(unlock, session, vault).ConfigureAwait(true) is { } refused)
@@ -892,7 +892,7 @@ internal sealed class Driver(string home)
 
     private async Task<int> WithEntriesAsync(string vault, Func<EntriesViewModel, int> act)
     {
-        using var session = new AppVaultSession(TimeProvider.System, home: home);
+        using var session = new AppVaultSession(KeyDerivationPolicy.Production, TimeProvider.System, home: home);
         using var unlock = Screen(session);
 
         if (await UnlockAsync(unlock, session, vault).ConfigureAwait(true) is { } refused)
@@ -933,7 +933,7 @@ internal sealed class Driver(string home)
     {
         // The authority owns the session from here, and disposing it is quitting.
 #pragma warning disable CA2000
-        var session = new AppVaultSession(TimeProvider.System, AppVaultSession.MaximumIdleTimeout, home);
+        var session = new AppVaultSession(KeyDerivationPolicy.Production, TimeProvider.System, AppVaultSession.MaximumIdleTimeout, home);
         var context = SynchronizationContext.Current;
         using var authority = new AppAuthority(
             session,

@@ -440,7 +440,7 @@ public sealed class SameNameItemsTests : IDisposable
     public async Task A_recommendation_opens_the_item_it_found(string username)
     {
         var home = Directory.CreateDirectory(Path.Combine(_directory, "home")).FullName;
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using (var master = TempVault.Secret(_master))
         {
             Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(_vaultPath, master.Value));
@@ -473,7 +473,7 @@ public sealed class SameNameItemsTests : IDisposable
 
         var home = Directory.CreateDirectory(Path.Combine(_directory, "home")).FullName;
 
-        using (var session = new AppVaultSession(new ManualClock(AppClock.Start)))
+        using (var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)))
         {
             using (var master = TempVault.Secret(_master))
             {
@@ -497,7 +497,7 @@ public sealed class SameNameItemsTests : IDisposable
     public void The_share_dialog_says_which_of_two_items_it_shares()
     {
         var home = Directory.CreateDirectory(Path.Combine(_directory, "home")).FullName;
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using (var master = TempVault.Secret(_master))
         {
             Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(_vaultPath, master.Value));
@@ -640,7 +640,7 @@ public sealed class SameNameItemsTests : IDisposable
     {
         var path = PairWith(string.Empty, string.Empty, string.Empty, string.Empty);
         var home = Directory.CreateDirectory(Path.Combine(_directory, "home")).FullName;
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using (var master = TempVault.Secret(_master))
         {
             Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(path, master.Value));
@@ -673,7 +673,7 @@ public sealed class SameNameItemsTests : IDisposable
         }
 
         var home = Directory.CreateDirectory(Path.Combine(_directory, "home")).FullName;
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using (var master = TempVault.Secret(_master))
         {
             Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(_vaultPath, master.Value));

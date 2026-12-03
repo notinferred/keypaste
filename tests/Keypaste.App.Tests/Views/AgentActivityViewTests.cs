@@ -26,7 +26,7 @@ public sealed class AgentActivityViewTests
     public Task A_tools_sheet_says_what_it_will_run_and_its_detail_hosts_the_settings_panel() => HeadlessSession.On(async () =>
     {
         using var fixture = new TempVault();
-        using var authority = new AppAuthority(new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home), null, () => new NobodyToAsk());
+        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home), null, () => new NobodyToAsk());
         using (var master = TempVault.Secret(TempVault.Password))
         {
             Assert.Equal(UnlockOutcome.Opened, authority.Session.TryUnlock(fixture.Path_, master.Value));
@@ -74,7 +74,7 @@ public sealed class AgentActivityViewTests
         fixture.Sees();
         var log = KeypasteHome.AuditPath(fixture.Home);
         var clock = new ManualClock(AppClock.Start);
-        using var authority = new AppAuthority(new AppVaultSession(clock, home: fixture.Home), null, () => new NobodyToAsk());
+        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home), null, () => new NobodyToAsk());
         using (var master = TempVault.Secret(TempVault.Password))
         {
             Assert.Equal(UnlockOutcome.Opened, authority.Session.TryUnlock(fixture.Path_, master.Value));

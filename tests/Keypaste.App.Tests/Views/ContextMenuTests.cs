@@ -448,7 +448,7 @@ public sealed class ContextMenuTests
             fixture.Sees();
             var clock = new ManualClock(AppClock.Start);
 #pragma warning disable CA2000 // The authority owns and disposes its session; the shell and window are disposed with the fixture.
-            var authority = new AppAuthority(new AppVaultSession(clock, home: fixture.Home), null, () => new AgentsFirstLevelTests.Person());
+            var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home), null, () => new AgentsFirstLevelTests.Person());
 
             using (var master = TempVault.Secret(TempVault.Password))
             {

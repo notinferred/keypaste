@@ -36,7 +36,7 @@ public sealed class LockScreenTreeTests
         var ini = Path.Combine(files.Path, "keepassxc.ini");
         File.WriteAllText(ini, $"[General]\nLastDatabases={vault.Replace(@"\", @"\\", StringComparison.Ordinal)}\n");
 
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: home.Path);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: home.Path);
         using var model = new UnlockViewModel(session, home.Path, new FakeVaultFilePicker(), () => { }, keePassXcConfigs: () => [ini]);
         var window = Show(model);
 
@@ -53,7 +53,7 @@ public sealed class LockScreenTreeTests
         using var fixture = new TempVault();
         fixture.RememberSelf();
 
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home, hardwareKeys: new SoftwareYubiKey(new byte[20]));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home, hardwareKeys: new SoftwareYubiKey(new byte[20]));
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
         var window = Show(model);
 
@@ -78,7 +78,7 @@ public sealed class LockScreenTreeTests
         using var fixture = new TempVault();
         RecentVaults.Save(KeypasteHome.RecentPath(fixture.Home), [new RecentVault(fixture.Path_, DateTimeOffset.UtcNow, HardwareKeySlot: 2)]);
 
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home, hardwareKeys: new SoftwareYubiKey(new byte[20]));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home, hardwareKeys: new SoftwareYubiKey(new byte[20]));
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
         var window = Show(model);
 
@@ -96,7 +96,7 @@ public sealed class LockScreenTreeTests
         using var fixture = new TempVault();
         fixture.RememberSelf();
 
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home, quickUnlock: new FakeQuickUnlockKeys(keys));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home, quickUnlock: new FakeQuickUnlockKeys(keys));
         using (var master = TempVault.Secret(TempVault.Password))
         {
             Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(fixture.Path_, master.Value));

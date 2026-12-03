@@ -316,12 +316,12 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    /// <summary>Gives this vault <see cref="VaultKeyDerivation.Strengthened"/>; its next save writes it.</summary>
-    internal void StrengthenKeyDerivation()
+    /// <summary>Gives this vault what <paramref name="policy"/> strengthens it to; its next save writes it.</summary>
+    internal void StrengthenKeyDerivation(KeyDerivationPolicy policy)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        _database.KdfParameters = Argon2Parameters(KeyDerivation.Strengthened);
+        _database.KdfParameters = Argon2Parameters(policy.Strengthened(KeyDerivation));
     }
 
     /// <summary>The key factors this vault was opened with.</summary>

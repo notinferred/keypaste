@@ -32,7 +32,7 @@ public sealed class ShellStatusTests
     {
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
-        using var session = new AppVaultSession(clock, home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home);
 
         using (var master = TempVault.Secret(TempVault.Password))
         {
@@ -72,7 +72,7 @@ public sealed class ShellStatusTests
     {
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
-        using var session = new AppVaultSession(clock, home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home);
         Unlock(session, fixture);
         using var shell = new ShellViewModel(session, fixture.Home, authority: null, clock: clock);
         var name = Path.GetFileName(fixture.Path_);
@@ -110,7 +110,7 @@ public sealed class ShellStatusTests
     {
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
-        using var session = new AppVaultSession(clock, home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home);
         Unlock(session, fixture);
         using var shell = new ShellViewModel(session, fixture.Home, authority: null, clock: clock);
 
@@ -140,7 +140,7 @@ public sealed class ShellStatusTests
     {
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
-        using var session = new AppVaultSession(clock, home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home);
         Unlock(session, fixture);
         using var shell = new ShellViewModel(session, fixture.Home, authority: null, clock: clock);
         Assert.False(shell.HasVaultChanged);
@@ -167,7 +167,7 @@ public sealed class ShellStatusTests
     {
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
-        using var session = new AppVaultSession(clock, home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home);
         Unlock(session, fixture);
         using var shell = new ShellViewModel(session, fixture.Home, authority: null, clock: clock);
         var locked = new List<VaultLockReason>();
@@ -342,7 +342,7 @@ public sealed class ShellStatusTests
     {
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
-        using var session = new AppVaultSession(clock, TimeSpan.FromMinutes(5), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, TimeSpan.FromMinutes(5), home: fixture.Home);
         Unlock(session, fixture);
         using var shell = new ShellViewModel(session, fixture.Home, authority: null, clock: clock);
         var announced = 0;
@@ -370,7 +370,7 @@ public sealed class ShellStatusTests
     {
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
-        using var session = new AppVaultSession(clock, TimeSpan.FromMinutes(5), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, TimeSpan.FromMinutes(5), home: fixture.Home);
         Unlock(session, fixture);
         using var shell = new ShellViewModel(session, fixture.Home, authority: null, clock: clock);
 
@@ -396,7 +396,7 @@ public sealed class ShellStatusTests
     {
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
-        using var session = new AppVaultSession(clock, TimeSpan.FromMinutes(5), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, TimeSpan.FromMinutes(5), home: fixture.Home);
         Unlock(session, fixture);
         using var shell = new ShellViewModel(session, fixture.Home, authority: null, clock: clock);
 
@@ -457,7 +457,7 @@ public sealed class ShellStatusTests
         using var fixture = new TempVault();
         ForeignXml.AddTo(fixture.Path_, TempVault.Password);
         var clock = new ManualClock(AppClock.Start);
-        using var session = new AppVaultSession(clock, home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home);
         Unlock(session, fixture);
         using var shell = new ShellViewModel(session, fixture.Home, authority: null, clock: clock);
 
@@ -483,7 +483,7 @@ public sealed class ShellStatusTests
         using var fixture = new TempVault();
         Kdbx31.SaveAs(fixture.Path_, TempVault.Password);
         var clock = new ManualClock(AppClock.Start);
-        using var session = new AppVaultSession(clock, home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home);
         Unlock(session, fixture);
         using var shell = new ShellViewModel(session, fixture.Home, authority: null, clock: clock);
 
@@ -503,7 +503,7 @@ public sealed class ShellStatusTests
     {
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
-        using var session = new AppVaultSession(clock, home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home);
         Unlock(session, fixture);
         using var shell = new ShellViewModel(session, fixture.Home, authority: null, clock: clock);
 
@@ -1046,7 +1046,7 @@ public sealed class ShellStatusTests
     private static AppAuthority Opened(TempVault fixture, ManualClock clock, IApprovalChannel? channel = null)
     {
 #pragma warning disable CA2000
-        var authority = new AppAuthority(new AppVaultSession(clock, home: fixture.Home), null, () => channel ?? new NobodyAnswers());
+        var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home), null, () => channel ?? new NobodyAnswers());
 #pragma warning restore CA2000
         Unlock(authority.Session, fixture);
         return authority;

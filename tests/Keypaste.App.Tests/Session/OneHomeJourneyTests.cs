@@ -56,7 +56,7 @@ public sealed class OneHomeJourneyTests
 
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
-            using var app = new App();
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy };
             app.Launch(lifetime);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 

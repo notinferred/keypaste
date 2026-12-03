@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Styling;
 using Keypaste.App.Session;
 using Keypaste.App.ViewModels;
+using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
@@ -128,6 +129,16 @@ public sealed class StartupSettingsTests
 
         Assert.Equal(TimeSpan.FromMinutes(30), session.IdleTimeout);
         Assert.False(File.Exists(path));
+    });
+
+    /// <summary>The app as shipped composes sessions that create vaults at, and call a vault weak against, the production key derivation.</summary>
+    [Fact]
+    public Task The_shipped_app_composes_sessions_with_the_production_key_derivation() => Started(fixture =>
+    {
+        using var shipped = new App { QuickUnlockKeys = () => null };
+        using var session = shipped.NewSession(new DesktopPreferences(fixture.Home), new ManualClock(AppClock.Start));
+
+        Assert.Same(KeyDerivationPolicy.Production, session.KeyDerivation);
     });
 
     private static App Current => (App)Application.Current!;

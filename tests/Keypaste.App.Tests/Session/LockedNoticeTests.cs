@@ -47,7 +47,7 @@ public sealed class LockedNoticeTests
             using var claim = Claim(home);
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
-            using var app = new App { Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications() };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications() };
             app.Launch(lifetime, background: true);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
             var notices = Notices(app);
@@ -98,7 +98,7 @@ public sealed class LockedNoticeTests
             using var claim = Claim(home);
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
-            using var app = new App { Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications() };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications() };
             app.Launch(lifetime, background: true);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
             var notices = Notices(app);
@@ -132,7 +132,7 @@ public sealed class LockedNoticeTests
             using var claim = Claim(home);
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
-            using var app = new App { Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications() };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications() };
             app.Launch(lifetime, background: true);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
             var notices = Notices(app);
@@ -176,7 +176,7 @@ public sealed class LockedNoticeTests
             using var claim = Claim(home);
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
-            using var app = new App { Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications() };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications() };
             app.Launch(lifetime, background: true);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
             var notices = Notices(app);
@@ -215,7 +215,7 @@ public sealed class LockedNoticeTests
             using var claim = Claim(home);
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
-            using var app = new App { Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications() };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications() };
             app.Launch(lifetime, background: true);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
             var notices = Notices(app);
@@ -338,7 +338,7 @@ public sealed class LockedNoticeTests
             using var claim = Claim(home);
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
-            using var app = new App { Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications() };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications() };
             app.Launch(lifetime, background: true);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
             var notices = Notices(app);
@@ -368,7 +368,7 @@ public sealed class LockedNoticeTests
             using var claim = Claim(home);
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
-            using var app = new App { Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications() };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications() };
             app.Launch(lifetime, background: true);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
             var notices = Notices(app);
@@ -395,7 +395,7 @@ public sealed class LockedNoticeTests
             using var claim = Claim(home);
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
-            using var app = new App { Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications() };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications() };
             app.Launch(lifetime, background: true);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
             var notices = Notices(app);
@@ -465,7 +465,7 @@ public sealed class LockedNoticeTests
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
             var keys = new FakeQuickUnlockKeys(MachineQuickUnlock.TouchIdName);
-            using var app = new App { Preferences = Tray(home), Claim = claim, Notifications = system, QuickUnlockKeys = () => keys };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim, Notifications = system, QuickUnlockKeys = () => keys };
             app.Launch(lifetime, background: true);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
             Assert.True(Screen(app).Offer(vault.Path_));
@@ -501,7 +501,7 @@ public sealed class LockedNoticeTests
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
             var keys = new FakeQuickUnlockKeys(MachineQuickUnlock.TouchIdName);
-            using var app = new App { Preferences = Tray(home), Claim = claim, Notifications = system, QuickUnlockKeys = () => keys };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim, Notifications = system, QuickUnlockKeys = () => keys };
             app.Launch(lifetime, background: true);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
             Assert.True(Screen(app).Offer(vault.Path_));
@@ -546,7 +546,7 @@ public sealed class LockedNoticeTests
             var system = new FakeGlobalShortcut();
             var preferences = Tray(home);
             preferences.Update(preferences.Current with { SearchOpens = SearchOpens.Window });
-            using var app = new App { Preferences = preferences, Claim = claim, Notifications = new NoSystemNotifications(), QuickUnlockKeys = () => keys, GlobalShortcutFor = () => system };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = preferences, Claim = claim, Notifications = new NoSystemNotifications(), QuickUnlockKeys = () => keys, GlobalShortcutFor = () => system };
             app.Launch(lifetime, background: true);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
             Assert.True(Screen(app).Offer(vault.Path_));
@@ -634,7 +634,7 @@ public sealed class LockedNoticeTests
             using var claim = Claim(home);
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
-            using var app = new App { Preferences = Tray(home), Claim = claim, Notifications = system };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim, Notifications = system };
             app.Launch(lifetime, background: true);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
             var notices = Notices(app);
@@ -660,7 +660,7 @@ public sealed class LockedNoticeTests
             using var claim = Claim(home);
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
-            using var app = new App { Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications() };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications() };
             app.Launch(lifetime, background: true);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
             var notices = Notices(app);
@@ -762,8 +762,8 @@ public sealed class LockedNoticeTests
         // The open vaults own every session and authority made here.
 #pragma warning disable CA2000
         return new OpenVaults(
-            new AppVaultSession(clock, home: home.Path),
-            () => new AppVaultSession(clock, home: home.Path),
+            new AppVaultSession(CheapKeyDerivation.Policy, clock, home: home.Path),
+            () => new AppVaultSession(CheapKeyDerivation.Policy, clock, home: home.Path),
             (vaults, session) => new AppAuthority(session, approverOverride: null, () => new NobodyToAsk(), turns: vaults.Turns, otherKeys: () => vaults.KeysBesides(session), pairings: vaults.Pairings));
 #pragma warning restore CA2000
     }

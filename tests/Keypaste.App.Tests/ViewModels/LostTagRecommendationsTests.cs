@@ -50,7 +50,7 @@ public sealed class LostTagRecommendationsTests : IDisposable
             entry.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, _newValue));
         });
 
-        _session = new AppVaultSession(_clock);
+        _session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
         Unlock();
     }
 

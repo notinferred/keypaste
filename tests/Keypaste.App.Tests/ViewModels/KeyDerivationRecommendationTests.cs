@@ -25,7 +25,7 @@ public sealed class KeyDerivationRecommendationTests : IDisposable
     {
         _old = Path.Combine(_fixture.Home, "old.kdbx");
         KeePassInterop.WriteForeignUnchecked(_old, Encoding.UTF8.GetBytes(TempVault.Password), null, "AES-KDF", "AES-256");
-        _session = new AppVaultSession(_clock, home: _fixture.Home);
+        _session = new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: _fixture.Home);
     }
 
     public void Dispose()
@@ -71,7 +71,7 @@ public sealed class KeyDerivationRecommendationTests : IDisposable
         Assert.Equal(Strings.StrengthenedThisVaultsPasswordProtection, recommendations.Message);
         Assert.False(recommendations.HasWeakKeyDerivation);
         Assert.Equal(review - 1, recommendations.NeedsReview);
-        Assert.Equal(VaultKeyDerivation.Keypastes, VaultKeyDerivation.Read(_old));
+        Assert.Equal(CheapKeyDerivation.Policy.Standard, VaultKeyDerivation.Read(_old));
         Assert.Equal(KeyDerivationFunction.AesKdf, VaultKeyDerivation.Read(Assert.Single(VaultBackups.List(_old)).Path)?.Function);
     }
 

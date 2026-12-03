@@ -280,7 +280,7 @@ public sealed class AgentsFirstLevelTests
             var clock = new ManualClock(AppClock.Start);
             var person = new Person();
 #pragma warning disable CA2000 // The authority owns and disposes its session; the screen and window are disposed with the fixture.
-            var authority = new AppAuthority(new AppVaultSession(clock, home: fixture.Home), null, () => person);
+            var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home), null, () => person);
 
             using (var master = TempVault.Secret(TempVault.Password))
             {

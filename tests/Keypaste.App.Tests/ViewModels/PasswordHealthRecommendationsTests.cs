@@ -52,7 +52,7 @@ public sealed class PasswordHealthRecommendationsTests : IDisposable
             vault.Save();
         }
 
-        _session = new AppVaultSession(_clock);
+        _session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
         Unlock();
     }
 

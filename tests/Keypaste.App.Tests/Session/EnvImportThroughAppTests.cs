@@ -34,7 +34,7 @@ public sealed class EnvImportThroughAppTests : IDisposable
             vault.Save();
         }
 
-        _session = new AppVaultSession(new ManualClock(AppClock.Start), home: _fixture.Home);
+        _session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _fixture.Home);
         using var master = TempVault.Secret(TempVault.Password);
         Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(_fixture.Path_, master.Value));
     }

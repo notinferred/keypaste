@@ -114,7 +114,7 @@ public sealed record VaultReading(VaultState State, VaultSource Source, string? 
 
         List<HealthFinding> findings = [new(HealthArea.Vault, _subject, HealthStatus.Ok, $"{vault} is a KeePass database") { Where = path }];
 
-        if (VaultKeyDerivation.Read(path) is { IsWeakerThanKeypastes: true } derivation)
+        if (VaultKeyDerivation.Read(path) is { } derivation && scope.KeyDerivation.IsWeak(derivation))
         {
             findings.Add(new HealthFinding(HealthArea.Vault, _subject, HealthStatus.Note, $"{vault} protects its password with older, weaker settings ({Described(derivation)})")
             {

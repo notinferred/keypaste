@@ -40,7 +40,7 @@ public sealed class SeveralVaultsWindowTests
 
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
-            using var app = new App { Preferences = new DesktopPreferences(fixture.Home) };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(fixture.Home) };
             app.Launch(lifetime);
             var main = lifetime.MainWindow!;
             main.Show();

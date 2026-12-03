@@ -17,7 +17,7 @@ namespace Keypaste.App.Tests.Rendering;
 internal sealed class RenderedUnlock : IDisposable
 {
     private readonly TempVault _fixture = new();
-    private readonly AppVaultSession _session = new(new ManualClock(AppClock.Start));
+    private readonly AppVaultSession _session = new(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
     private readonly FakeVaultFilePicker _picker = new();
 
     internal RenderedUnlock()

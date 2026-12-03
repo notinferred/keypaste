@@ -208,7 +208,7 @@ public sealed class ImportDialogKeyboardTests
 
     private static AppVaultSession Open(TempVault fixture)
     {
-        var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         using var master = TempVault.Secret(TempVault.Password);
         Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(fixture.Path_, master.Value));
         return session;

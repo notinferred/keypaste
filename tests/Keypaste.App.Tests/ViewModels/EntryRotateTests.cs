@@ -15,7 +15,7 @@ public sealed class EntryRotateTests : IDisposable
     private const string _old = "ROTATE-PANE-OLD-8b1f";
 
     private readonly TempVault _fixture = new();
-    private readonly AppVaultSession _session = new(new ManualClock(AppClock.Start));
+    private readonly AppVaultSession _session = new(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
     private readonly ClipboardCountdown _countdown = new(new FakeClipboard(), new ManualClock(AppClock.Start));
     private readonly EntriesViewModel _entries;
 

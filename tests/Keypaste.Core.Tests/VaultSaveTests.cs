@@ -69,7 +69,7 @@ public sealed class VaultSaveTests : IDisposable
     {
         var path = Path.Combine(_directory, "released.kdbx");
         var claim = ClaimedVault.Claim(path);
-        using var vault = Vault.Create(claim, path, MasterPassword);
+        using var vault = Vault.Create(claim, path, MasterPassword, CheapKeyDerivation.Policy);
         vault.Save();
         var saved = File.ReadAllBytes(path);
 

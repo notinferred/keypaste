@@ -24,7 +24,7 @@ public sealed class UnlockQuickUnlockTests : IDisposable
     public UnlockQuickUnlockTests()
     {
         _fixture.RememberSelf();
-        _session = new AppVaultSession(new ManualClock(AppClock.Start), home: _fixture.Home, quickUnlock: _hello);
+        _session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _fixture.Home, quickUnlock: _hello);
     }
 
     public void Dispose()
@@ -61,7 +61,7 @@ public sealed class UnlockQuickUnlockTests : IDisposable
     public async Task On_a_Mac_the_screen_names_Touch_ID_while_it_keeps_and_where_it_resumes()
     {
         var touchId = new FakeQuickUnlockKeys(MachineQuickUnlock.TouchIdName);
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: _fixture.Home, quickUnlock: touchId);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _fixture.Home, quickUnlock: touchId);
         using (var model = new UnlockViewModel(session, _fixture.Home, _picker, () => _landed++))
         {
             Type(model, TempVault.Password);
@@ -223,7 +223,7 @@ public sealed class UnlockQuickUnlockTests : IDisposable
     [Fact]
     public async Task Without_Windows_Hello_the_screen_never_offers_it_and_a_password_unlock_asks_nothing()
     {
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: _fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _fixture.Home);
         using var model = new UnlockViewModel(session, _fixture.Home, _picker, () => _landed++);
 
         Type(model, TempVault.Password);

@@ -20,7 +20,7 @@ public sealed class CliLinkSettingsTests
     public void Without_a_link_the_row_is_not_offered()
     {
         using var home = new TempHome();
-        using var session = new AppVaultSession(new ManualClock());
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         using var screen = new SettingsViewModel(session, home.Path, new DesktopPreferences(home.Path), _ => { });
 
         Assert.False(screen.CliLinkSupported);
@@ -36,7 +36,7 @@ public sealed class CliLinkSettingsTests
     {
         var link = FakeCliLink.At(CliLinkState.Absent);
         using var home = new TempHome();
-        using var session = new AppVaultSession(new ManualClock());
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         using var screen = Screen(home, session, link);
 
         Assert.True(screen.CliLinkSupported);
@@ -60,7 +60,7 @@ public sealed class CliLinkSettingsTests
     {
         var link = FakeCliLink.At(CliLinkState.Absent);
         using var home = new TempHome();
-        using var session = new AppVaultSession(new ManualClock());
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         using var screen = Screen(home, session, link);
 
         Assert.True(screen.ShellHookNeedsLink);
@@ -79,7 +79,7 @@ public sealed class CliLinkSettingsTests
     public void The_shell_hook_row_shows_its_line_where_a_terminal_already_finds_keypaste()
     {
         using var home = new TempHome();
-        using var session = new AppVaultSession(new ManualClock());
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         using var linked = Screen(home, session, FakeCliLink.At(CliLinkState.ThisCopy));
         using var earlier = Screen(home, session, FakeCliLink.At(CliLinkState.Absent, earlierCopy: "/opt/homebrew/bin/keypaste"));
         using var installed = new SettingsViewModel(session, home.Path, new DesktopPreferences(home.Path), _ => { });
@@ -96,7 +96,7 @@ public sealed class CliLinkSettingsTests
     {
         var link = FakeCliLink.At(CliLinkState.OtherCopy, linkedTo: "/home/person/Applications/keypaste-old.AppImage");
         using var home = new TempHome();
-        using var session = new AppVaultSession(new ManualClock());
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         using var screen = Screen(home, session, link);
 
         Assert.Equal($"{FakeCliLink.Location} runs keypaste from /home/person/Applications/keypaste-old.AppImage.", screen.CliLinkText);
@@ -113,7 +113,7 @@ public sealed class CliLinkSettingsTests
     public void The_PATH_note_shows_only_while_the_links_directory_is_off_PATH()
     {
         using var home = new TempHome();
-        using var session = new AppVaultSession(new ManualClock());
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         using var onPath = Screen(home, session, FakeCliLink.At(CliLinkState.ThisCopy));
         using var offPath = Screen(home, session, FakeCliLink.At(CliLinkState.ThisCopy, onPath: false));
 
@@ -131,7 +131,7 @@ public sealed class CliLinkSettingsTests
             "Move or delete it so a terminal runs this app's keypaste.";
         var link = FakeCliLink.At(CliLinkState.Absent, location: MacLink, earlierCopy: Earlier);
         using var home = new TempHome();
-        using var session = new AppVaultSession(new ManualClock());
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         using var screen = Screen(home, session, link);
 
         Assert.StartsWith($"Link this app's keypaste at {MacLink} so a terminal can run it.", screen.CliLinkText, StringComparison.Ordinal);
@@ -151,7 +151,7 @@ public sealed class CliLinkSettingsTests
     public void A_foreign_file_is_named_and_offered_Replace_never_Link()
     {
         using var home = new TempHome();
-        using var session = new AppVaultSession(new ManualClock());
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         using var file = Screen(home, session, FakeCliLink.At(CliLinkState.Foreign));
         using var symlink = Screen(home, session, FakeCliLink.At(CliLinkState.Foreign, linkedTo: "/opt/other/bin/keypaste"));
 
@@ -172,7 +172,7 @@ public sealed class CliLinkSettingsTests
     public Task Replace_puts_Cancel_first() => HeadlessSession.On(() =>
     {
         using var home = new TempHome();
-        using var session = new AppVaultSession(new ManualClock());
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         using var screen = Screen(home, session, FakeCliLink.At(CliLinkState.Foreign));
         var window = new Window { Content = new SettingsView { DataContext = screen } };
         window.Show();
@@ -189,7 +189,7 @@ public sealed class CliLinkSettingsTests
     {
         var link = FakeCliLink.At(CliLinkState.Foreign);
         using var home = new TempHome();
-        using var session = new AppVaultSession(new ManualClock());
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         using var screen = Screen(home, session, link);
 
         screen.BeginReplaceCliCommand.Press();
@@ -218,7 +218,7 @@ public sealed class CliLinkSettingsTests
     {
         var link = FakeCliLink.At(CliLinkState.Foreign);
         using var home = new TempHome();
-        using var session = new AppVaultSession(new ManualClock());
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         using var screen = Screen(home, session, link);
 
         Assert.False(screen.ConfirmReplaceCliCommand.CanExecute(null));
@@ -237,7 +237,7 @@ public sealed class CliLinkSettingsTests
     public void A_taken_backup_offers_no_Replace_and_says_why()
     {
         using var home = new TempHome();
-        using var session = new AppVaultSession(new ManualClock());
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         using var screen = Screen(home, session, FakeCliLink.At(CliLinkState.Foreign, backupExists: true));
 
         Assert.False(screen.OffersCliReplace);
@@ -254,7 +254,7 @@ public sealed class CliLinkSettingsTests
     public void A_translocated_copy_offers_neither_and_says_why(CliLinkState state)
     {
         using var home = new TempHome();
-        using var session = new AppVaultSession(new ManualClock());
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         using var screen = Screen(home, session, FakeCliLink.At(state, translocated: true));
 
         Assert.False(screen.OffersCliLink);
@@ -273,7 +273,7 @@ public sealed class CliLinkSettingsTests
     {
         var link = FakeCliLink.At(CliLinkState.Absent, answer: new CliLinkResult(outcome, refusal, reason));
         using var home = new TempHome();
-        using var session = new AppVaultSession(new ManualClock());
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         using var screen = Screen(home, session, link);
 
         await screen.LinkCliCommand.PressAsync();
@@ -292,7 +292,7 @@ public sealed class CliLinkSettingsTests
     {
         var link = FakeCliLink.At(CliLinkState.Foreign, answer: new CliLinkResult(outcome, refusal));
         using var home = new TempHome();
-        using var session = new AppVaultSession(new ManualClock());
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         using var screen = Screen(home, session, link);
 
         screen.BeginReplaceCliCommand.Press();
@@ -310,7 +310,7 @@ public sealed class CliLinkSettingsTests
         using var gate = new SemaphoreSlim(0);
         var link = FakeCliLink.At(CliLinkState.Foreign, gate: gate);
         using var home = new TempHome();
-        using var session = new AppVaultSession(new ManualClock());
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         using var screen = Screen(home, session, link);
 
         screen.BeginReplaceCliCommand.Press();

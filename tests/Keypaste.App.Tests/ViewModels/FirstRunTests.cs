@@ -20,7 +20,7 @@ public sealed class FirstRunTests : IDisposable
     private readonly AppVaultSession _session;
     private int _unlocked;
 
-    public FirstRunTests() => _session = new AppVaultSession(new ManualClock(AppClock.Start), home: _home.Path);
+    public FirstRunTests() => _session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _home.Path);
 
     private string Ini => Path.Combine(_files.Path, "keepassxc.ini");
 
@@ -127,7 +127,7 @@ public sealed class FirstRunTests : IDisposable
     [Fact]
     public void Where_a_build_reaches_YubiKeys_the_form_offers_one_and_a_vault_remembered_with_a_slot_has_it_chosen()
     {
-        using var keyed = new AppVaultSession(new ManualClock(AppClock.Start), home: _home.Path, hardwareKeys: new SoftwareYubiKey(new byte[20]));
+        using var keyed = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _home.Path, hardwareKeys: new SoftwareYubiKey(new byte[20]));
         var plain = MakeVault("plain.kdbx");
         var slotted = MakeVault("slotted.kdbx");
         RecentVaults.Save(

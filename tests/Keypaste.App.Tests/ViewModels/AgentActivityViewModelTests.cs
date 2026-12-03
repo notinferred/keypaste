@@ -516,7 +516,7 @@ public sealed class AgentActivityViewModelTests
             var clock = new ManualClock(AppClock.Start);
             var person = new ScriptedPerson();
 #pragma warning disable CA2000
-            var authority = new AppAuthority(new AppVaultSession(clock, home: fixture.Home), null, () => person);
+            var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home), null, () => person);
 #pragma warning restore CA2000
 
             using (var master = TempVault.Secret(TempVault.Password))

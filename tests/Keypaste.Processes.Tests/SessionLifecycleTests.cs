@@ -116,7 +116,8 @@ public sealed partial class SessionLifecycleTests
         {
             first.WaitForOutput("^window hidden");
             Assert.Equal(0, StartAgain(workspace, "--background"));
-            Thread.Sleep(TimeSpan.FromSeconds(2));
+            first.Send("ping");
+            first.WaitForOutput("^pong");
             Assert.DoesNotContain(first.Output, line => line == "window shown");
 
             AssertReopens(workspace, first);

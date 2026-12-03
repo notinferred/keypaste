@@ -142,7 +142,7 @@ public sealed class VaultExportTests
 
     private static AppVaultSession Unlocked(TempVault fixture, ManualClock? clock = null)
     {
-        var session = new AppVaultSession(clock ?? new ManualClock(AppClock.Start));
+        var session = new AppVaultSession(CheapKeyDerivation.Policy, clock ?? new ManualClock(AppClock.Start));
 
         using var master = TempVault.Secret(TempVault.Password);
         Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(fixture.Path_, master.Value));

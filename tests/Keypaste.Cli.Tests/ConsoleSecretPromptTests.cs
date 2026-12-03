@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Keypaste.Cli.Prompting;
+using Keypaste.Core.Tests;
 using Xunit;
 
 namespace Keypaste.Cli.Tests;
@@ -118,10 +119,21 @@ public sealed class ConsoleSecretPromptTests
     {
         using var prompts = new StringWriter(CultureInfo.InvariantCulture);
         using var withdraw = new CancellationTokenSource();
-        var prompt = new ConsoleSecretPrompt(prompts, ThrowingKeySource, () => false, () => false, null, TimeProvider.System);
+        var polls = 0;
+        var prompt = new ConsoleSecretPrompt(
+            prompts,
+            ThrowingKeySource,
+            () =>
+            {
+                Interlocked.Increment(ref polls);
+                return false;
+            },
+            () => false,
+            null,
+            TimeProvider.System);
 
         var reading = Task.Run(() => prompt.ReadSecretUntilWithdrawn("Password: ", withdraw.Token), TestContext.Current.CancellationToken);
-        await Task.Delay(ConsoleSecretPrompt.PollInterval * 3, TestContext.Current.CancellationToken);
+        await Eventually.HoldsAsync(() => Volatile.Read(ref polls) > 0, TimeSpan.FromSeconds(5), "the read never polled for a key");
         await withdraw.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reading.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
@@ -332,13 +344,31 @@ public sealed class ConsoleSecretPromptTests
             TimeProvider.System);
 
         var reading = Task.Run(() => prompt.ReadChoice(() => "choose ", "oh", withdraw.Token), TestContext.Current.CancellationToken);
-        await Task.Delay(ConsoleSecretPrompt.PollInterval * 3, TestContext.Current.CancellationToken);
+        await Eventually.HoldsAsync(() => Volatile.Read(ref polls) > 0, TimeSpan.FromSeconds(5), "the choice never polled for a key");
         await withdraw.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reading.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
-
         var stopped = Volatile.Read(ref polls);
-        await Task.Delay(ConsoleSecretPrompt.PollInterval * 3, TestContext.Current.CancellationToken);
+
+        // A second read's polls mark that poll intervals have passed, in which anything the first left behind would have polled too.
+        using var measuring = new CancellationTokenSource();
+        var intervals = 0;
+        var metronome = new ConsoleSecretPrompt(
+            prompts,
+            ThrowingKeySource,
+            () =>
+            {
+                Interlocked.Increment(ref intervals);
+                return false;
+            },
+            () => false,
+            null,
+            TimeProvider.System);
+        var measured = Task.Run(() => metronome.ReadChoice(() => "choose ", "oh", measuring.Token), TestContext.Current.CancellationToken);
+        await Eventually.HoldsAsync(() => Volatile.Read(ref intervals) > 3, TimeSpan.FromSeconds(5), "the measuring read never polled");
+        await measuring.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => measured.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+
         Assert.Equal(stopped, Volatile.Read(ref polls));
     }
 

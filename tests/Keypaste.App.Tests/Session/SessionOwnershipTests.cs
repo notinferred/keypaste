@@ -27,8 +27,8 @@ public sealed class SessionOwnershipTests
     public void A_vault_another_session_holds_is_refused_before_the_password_is_tried()
     {
         using var fixture = new TempVault();
-        using var first = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
-        using var second = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var first = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+        using var second = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
 
         Assert.Equal(UnlockOutcome.Opened, Unlock(first, fixture.Path_, TempVault.Password));
 
@@ -45,8 +45,8 @@ public sealed class SessionOwnershipTests
     public void Locking_gives_the_vault_up_and_the_next_unlock_is_a_new_session()
     {
         using var fixture = new TempVault();
-        using var first = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
-        using var second = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var first = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+        using var second = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
 
         Unlock(first, fixture.Path_, TempVault.Password);
         var before = first.SessionId;
@@ -62,8 +62,8 @@ public sealed class SessionOwnershipTests
     public void A_wrong_password_does_not_keep_the_vault_held()
     {
         using var fixture = new TempVault();
-        using var first = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
-        using var second = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var first = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+        using var second = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
 
         Assert.Equal(UnlockOutcome.WrongPassword, Unlock(first, fixture.Path_, "not-the-password"));
         Assert.Equal(UnlockOutcome.Opened, Unlock(second, fixture.Path_, TempVault.Password));
@@ -73,8 +73,8 @@ public sealed class SessionOwnershipTests
     public async Task The_unlock_screen_names_the_process_holding_the_vault()
     {
         using var fixture = new TempVault();
-        using var first = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
-        using var second = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var first = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+        using var second = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         Unlock(first, fixture.Path_, TempVault.Password);
 
         var unlocked = 0;
@@ -97,7 +97,7 @@ public sealed class SessionOwnershipTests
     {
         using var fixture = new TempVault();
         fixture.Sees();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         using var host = new SessionHost(session, approverOverride: null, () => new NobodyToAsk());
 
         Assert.Null(host.Endpoint);
@@ -137,7 +137,7 @@ public sealed class SessionOwnershipTests
         fixture.Sees();
         var log = KeypasteHome.AuditPath(fixture.Home);
         Directory.CreateDirectory(log);
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         using var host = new SessionHost(session, approverOverride: null, () => new NobodyToAsk());
         Unlock(session, fixture.Path_, TempVault.Password);
 
@@ -172,7 +172,7 @@ public sealed class SessionOwnershipTests
         var log = KeypasteHome.AuditPath(fixture.Home);
         var clock = new ManualClock(AppClock.Start);
 #pragma warning disable CA2000
-        using var authority = new AppAuthority(new AppVaultSession(clock, home: fixture.Home), approverOverride: null, () => new NobodyToAsk());
+        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home), approverOverride: null, () => new NobodyToAsk());
 #pragma warning restore CA2000
         Unlock(authority.Session, fixture.Path_, TempVault.Password);
         using var agents = new AgentActivityViewModel(authority, fixture.Home, clock);
@@ -229,7 +229,7 @@ public sealed class SessionOwnershipTests
         var log = KeypasteHome.AuditPath(fixture.Home);
         var clock = new ManualClock(AppClock.Start);
 #pragma warning disable CA2000
-        using var authority = new AppAuthority(new AppVaultSession(clock, home: fixture.Home), approverOverride: null, () => new NobodyToAsk());
+        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home), approverOverride: null, () => new NobodyToAsk());
 #pragma warning restore CA2000
         Directory.CreateDirectory(log);
         Unlock(authority.Session, fixture.Path_, TempVault.Password);
@@ -280,7 +280,7 @@ public sealed class SessionOwnershipTests
         var log = KeypasteHome.AuditPath(fixture.Home);
         var clock = new ManualClock(AppClock.Start);
 #pragma warning disable CA2000
-        using var authority = new AppAuthority(new AppVaultSession(clock, home: fixture.Home), approverOverride: null, () => new NobodyToAsk());
+        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home), approverOverride: null, () => new NobodyToAsk());
 #pragma warning restore CA2000
         Directory.CreateDirectory(log);
         Unlock(authority.Session, fixture.Path_, TempVault.Password);
@@ -324,7 +324,7 @@ public sealed class SessionOwnershipTests
         var writeLock = KeypasteHome.AuditPath(fixture.Home) + ".lock";
         var clock = new ManualClock(AppClock.Start);
 #pragma warning disable CA2000
-        using var authority = new AppAuthority(new AppVaultSession(clock, home: fixture.Home), approverOverride: null, () => new NobodyToAsk());
+        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home), approverOverride: null, () => new NobodyToAsk());
 #pragma warning restore CA2000
         Unlock(authority.Session, fixture.Path_, TempVault.Password);
         using var agents = new AgentActivityViewModel(authority, fixture.Home, clock);
@@ -380,7 +380,7 @@ public sealed class SessionOwnershipTests
         var writeLock = KeypasteHome.AuditPath(fixture.Home) + ".lock";
         var clock = new ManualClock(AppClock.Start);
 #pragma warning disable CA2000
-        using var authority = new AppAuthority(new AppVaultSession(clock, home: fixture.Home), approverOverride: null, () => new NobodyToAsk());
+        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home), approverOverride: null, () => new NobodyToAsk());
 #pragma warning restore CA2000
         Unlock(authority.Session, fixture.Path_, TempVault.Password);
         using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock);
@@ -416,7 +416,7 @@ public sealed class SessionOwnershipTests
         var writeLock = KeypasteHome.AuditPath(fixture.Home) + ".lock";
         var clock = new ManualClock(AppClock.Start);
 #pragma warning disable CA2000
-        using var authority = new AppAuthority(new AppVaultSession(clock, home: fixture.Home), approverOverride: null, () => new NobodyToAsk());
+        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home), approverOverride: null, () => new NobodyToAsk());
 #pragma warning restore CA2000
         Unlock(authority.Session, fixture.Path_, TempVault.Password);
         await ListedRequestAsync(authority, fixture.Path_);
@@ -456,7 +456,7 @@ public sealed class SessionOwnershipTests
         File.WriteAllBytes(keyfile, keyBytes);
         const string master = "a master password nobody should see on a pipe";
 
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: home.Path);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: home.Path);
         using (var password = TempVault.Secret(master))
         {
             Assert.Equal(

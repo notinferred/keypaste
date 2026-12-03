@@ -166,8 +166,7 @@ public sealed class SaveTimingTests : IDisposable
     public void ASaveDoingRealWorkAlone_IsReportedAsProducing_OutsideTheGate()
     {
         // The work this weighs against the gate is mostly the save's key derivation, so the vault keeps the production cost.
-        using var production = TestKeyDerivation.Production();
-        using var vault = SavedVault("work").Vault;
+        using var vault = SavedVault("work", KeyDerivationPolicy.Production).Vault;
         vault.AddEntry(new VaultEntry { Title = "T", Password = "p" });
 
         var timing = SaveTimings.Of(vault.Save);
@@ -190,9 +189,8 @@ public sealed class SaveTimingTests : IDisposable
     [Fact]
     public void A_save_derives_its_key_while_another_save_holds_the_gate()
     {
-        using var production = TestKeyDerivation.Production();
-        using var holder = SavedVault("holder").Vault;
-        using var waiter = SavedVault("waiter").Vault;
+        using var holder = SavedVault("holder", KeyDerivationPolicy.Production).Vault;
+        using var waiter = SavedVault("waiter", KeyDerivationPolicy.Production).Vault;
         waiter.AddEntry(new VaultEntry { Title = "T", Password = "p" });
 
         using var inside = new ManualResetEventSlim();
@@ -350,12 +348,12 @@ public sealed class SaveTimingTests : IDisposable
         Assert.True(parts <= timing.Total, $"the components exceed the whole: {SaveTimings.Describe(timing)}");
     }
 
-    /// <summary>A vault saved once, so its file exists and a save of it gates.</summary>
-    private (Vault Vault, string Path) SavedVault(string name)
+    /// <summary>A vault saved once, so its file exists and a save of it gates; at the token key-derivation cost unless one is given.</summary>
+    private (Vault Vault, string Path) SavedVault(string name, KeyDerivationPolicy? keyDerivation = null)
     {
         var home = Directory.CreateDirectory(Path.Combine(_directory, name)).FullName;
         var path = Path.Combine(home, "vault.kdbx");
-        var vault = ClaimedVault.Create(path, VaultSaveTests.MasterPassword);
+        var vault = ClaimedVault.Create(path, VaultSaveTests.MasterPassword, keyDerivation ?? CheapKeyDerivation.Policy);
         vault.AddEntry(new VaultEntry { Title = "seeded", Password = "seed" });
         vault.Save();
         return (vault, path);

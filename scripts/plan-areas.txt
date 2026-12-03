@@ -116,10 +116,10 @@ keypaste.app.slnx                                 desktop
 # Projects. The backend's source rules read all of src/, the App's tests and AppDriver reference the CLI, and the
 # extension's scripts build AppDriver, which references the App, so every project under src/ plans all three.
 src/*                                             backend,desktop,extension
-# Core.Tests' files the desktop projects compile too; AppDriver compiles ClaimedVault.cs.
+# Core.Tests' files the desktop projects compile too; AppDriver compiles ClaimedVault.cs and CheapKeyDerivation.cs.
 tests/Keypaste.Core.Tests/ClaimedVault.cs         backend,desktop,extension
 tests/Keypaste.Core.Tests/PublisherMetadata.cs    backend,desktop
-tests/Keypaste.Core.Tests/CheapKeyDerivation.cs   backend,desktop
+tests/Keypaste.Core.Tests/CheapKeyDerivation.cs   backend,desktop,extension
 tests/Keypaste.Core.Tests/ProjectVariables.cs     backend,desktop
 tests/Keypaste.Core.Tests/HardwareKeys/SoftwareYubiKey.cs backend,desktop
 tests/Keypaste.Core.Tests/ManualClock.cs          backend,desktop
@@ -131,6 +131,7 @@ tests/Keypaste.Core.Tests/ForeignEdit.cs          backend,desktop
 tests/Keypaste.Core.Tests/ForeignXml.cs           backend,desktop
 tests/Keypaste.Core.Tests/Kdbx31.cs               backend,desktop
 tests/Keypaste.Core.Tests/UnflushableFolder.cs    backend,desktop
+tests/Keypaste.Core.Tests/Eventually.cs          backend,desktop
 tests/Keypaste.Core.Tests/*                       backend
 tests/Keypaste.Cli.Tests/CliHarness.cs            backend,desktop
 tests/Keypaste.Cli.Tests/*                        backend

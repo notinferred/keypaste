@@ -20,7 +20,7 @@ public sealed class NewItemTests : IDisposable
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-new-item-tests-").FullName;
     private readonly string _vaultPath;
-    private readonly AppVaultSession _session = new(new ManualClock(AppClock.Start));
+    private readonly AppVaultSession _session = new(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
     private readonly FakeClipboard _clipboard = new();
     private readonly ClipboardCountdown _countdown;
     private readonly EntriesViewModel _entries;
@@ -542,7 +542,7 @@ public sealed class NewItemTests : IDisposable
             vault.Save();
         }
 
-        using var other = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var other = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using (var master = TempVault.Secret(_master))
         {
             Assert.Equal(UnlockOutcome.Opened, other.TryUnlock(otherPath, master.Value));

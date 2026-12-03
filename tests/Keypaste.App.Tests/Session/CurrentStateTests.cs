@@ -46,7 +46,7 @@ public sealed class CurrentStateTests : IDisposable
             vault.Save();
         }
 
-        _session = new AppVaultSession(new ManualClock(AppClock.Start), home: _fixture.Home);
+        _session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _fixture.Home);
         _host = new SessionHost(_session, approverOverride: null, () => _prompt);
         Unlock();
     }

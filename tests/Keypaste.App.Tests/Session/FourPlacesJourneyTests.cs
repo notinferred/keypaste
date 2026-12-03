@@ -74,7 +74,7 @@ public sealed class FourPlacesJourneyTests
 
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
-            using var app = new App { Pickers = _ => picker, ShareTransport = server };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Pickers = _ => picker, ShareTransport = server };
             app.Launch(lifetime);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 

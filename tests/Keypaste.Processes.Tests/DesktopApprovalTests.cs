@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
+using Keypaste.Core.Tests;
 using Xunit;
 
 namespace Keypaste.Processes.Tests;
@@ -132,12 +133,9 @@ public sealed class DesktopApprovalTests
     // The owner records an abandoned request once the bridge's hang-up reaches it, which may be just after the prompt comes down.
     private static IReadOnlyList<System.Text.Json.JsonElement> WaitForLines(Workspace workspace, int before)
     {
-        var deadline = System.Diagnostics.Stopwatch.StartNew();
-        while (Workspace.Count(workspace.OwnerLog) <= before && deadline.Elapsed < RunningProcess.Wait)
-        {
-            Thread.Sleep(50);
-        }
+        Eventually.Holds(() => Workspace.Count(workspace.OwnerLog) > before, RunningProcess.Wait, "the owner recorded nothing");
 
+        // No later line marks the end of the request, so a second line gets this long to land before the count.
         Thread.Sleep(500);
         return Workspace.Lines(workspace.OwnerLog, before);
     }

@@ -257,6 +257,7 @@ public sealed class ApproverListenerTests
 
         await framer.WriteAsync(ApproverProtocol.Encode(new NamesRequest(["env/**"])), Token);
         await handler.Listed.Task.WaitAsync(_connectTimeout, Token);
+        // The slow read itself: longer than the one-second bound a stopping listener puts on a delivery.
         await Task.Delay(TimeSpan.FromSeconds(1.5), Token);
 
         var listing = await framer.ReadAsync(Token);

@@ -308,6 +308,7 @@ public sealed class QuickSearchTests
             Attach(Lifetime);
             App = new App
             {
+                KeyDerivation = CheapKeyDerivation.Policy,
                 Preferences = preferences,
                 GlobalShortcutFor = () => System,
                 Clipboards = _ => Clipboard,

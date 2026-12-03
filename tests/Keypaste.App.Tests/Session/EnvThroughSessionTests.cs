@@ -31,7 +31,7 @@ public sealed class EnvThroughSessionTests : IDisposable
             vault.Save();
         }
 
-        _session = new AppVaultSession(_clock, home: _fixture.Home);
+        _session = new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: _fixture.Home);
         Unlock();
     }
 

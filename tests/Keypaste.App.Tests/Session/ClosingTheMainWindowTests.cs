@@ -61,7 +61,7 @@ public sealed class ClosingTheMainWindowTests
 
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
-            using var app = new App { Preferences = Tray(fixture, stays: false) };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(fixture, stays: false) };
             app.Launch(lifetime);
 
             var requested = false;
@@ -98,7 +98,7 @@ public sealed class ClosingTheMainWindowTests
 
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
-            using var app = new App { Preferences = Tray(fixture, stays: true) };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(fixture, stays: true) };
             app.Launch(lifetime);
 
             var requested = false;
@@ -159,7 +159,7 @@ public sealed class ClosingTheMainWindowTests
 
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
-            using var app = new App { Preferences = Tray(fixture, stays: true) };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(fixture, stays: true) };
             app.Launch(lifetime);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 
@@ -195,7 +195,7 @@ public sealed class ClosingTheMainWindowTests
 
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
-            using var app = new App { Preferences = Tray(fixture, stays: true) };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(fixture, stays: true) };
             app.Launch(lifetime);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 
@@ -237,7 +237,7 @@ public sealed class ClosingTheMainWindowTests
 
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
-            using var app = new App { Preferences = Tray(fixture, stays: true), HardwareKeys = () => key };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(fixture, stays: true), HardwareKeys = () => key };
             app.Launch(lifetime);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 
@@ -268,7 +268,7 @@ public sealed class ClosingTheMainWindowTests
 
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
-            using var app = new App { Preferences = Tray(fixture, stays: true), HardwareKeys = () => key };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(fixture, stays: true), HardwareKeys = () => key };
             app.Launch(lifetime);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 
@@ -296,7 +296,7 @@ public sealed class ClosingTheMainWindowTests
 
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
-            using var app = new App { Preferences = Tray(fixture, stays: true) };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(fixture, stays: true) };
             app.Launch(lifetime, background: true);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 
@@ -327,7 +327,7 @@ public sealed class ClosingTheMainWindowTests
 
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
-            using var app = new App { Preferences = Tray(fixture, stays: true), DockIcon = dock.Add };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(fixture, stays: true), DockIcon = dock.Add };
             app.Launch(lifetime, background: true);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 
@@ -366,7 +366,7 @@ public sealed class ClosingTheMainWindowTests
 
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
-            using var app = new App { Preferences = Tray(fixture, stays: false) };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(fixture, stays: false) };
             app.Launch(lifetime, background: true);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 

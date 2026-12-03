@@ -35,7 +35,7 @@ public sealed class RevealMergeTests
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
 #pragma warning disable CA2000
-        using var authority = new AppAuthority(new AppVaultSession(clock, home: fixture.Home), null, () => new NobodyAnswers());
+        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home), null, () => new NobodyAnswers());
 #pragma warning restore CA2000
         var session = authority.Session;
         using (var master = TempVault.Secret(TempVault.Password))
@@ -90,7 +90,7 @@ public sealed class RevealMergeTests
         }
 
 #pragma warning disable CA2000
-        using var authority = new AppAuthority(new AppVaultSession(clock, home: fixture.Home), null, () => new NobodyAnswers());
+        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home), null, () => new NobodyAnswers());
 #pragma warning restore CA2000
         using var shell = Shell(authority, fixture, clock);
         var (window, entries) = Showing(shell);
@@ -144,7 +144,7 @@ public sealed class RevealMergeTests
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
 #pragma warning disable CA2000
-        using var authority = new AppAuthority(new AppVaultSession(clock, home: fixture.Home), null, () => new NobodyAnswers());
+        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home), null, () => new NobodyAnswers());
 #pragma warning restore CA2000
         using var shell = Shell(authority, fixture, clock);
         var (window, entries) = Showing(shell);
@@ -176,7 +176,7 @@ public sealed class RevealMergeTests
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
 #pragma warning disable CA2000
-        using var authority = new AppAuthority(new AppVaultSession(clock, home: fixture.Home), null, () => new AllowsEdits());
+        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home), null, () => new AllowsEdits());
 #pragma warning restore CA2000
         using var shell = Shell(authority, fixture, clock);
         var (window, _) = Showing(shell);

@@ -38,7 +38,7 @@ public sealed class LockScreenTests : IDisposable
     public void A_lock_the_screen_follows_is_described_and_a_launch_is_not()
     {
         _vault.RememberSelf();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
 
         using (var launched = new UnlockViewModel(session, _vault.Home, new FakeVaultFilePicker(), () => { }))
         {
@@ -53,7 +53,7 @@ public sealed class LockScreenTests : IDisposable
     [Fact]
     public void The_heading_names_the_vault_or_invites_one()
     {
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var model = new UnlockViewModel(session, _vault.Home, new FakeVaultFilePicker(), () => { });
 
         Assert.Empty(model.Heading);
@@ -66,7 +66,7 @@ public sealed class LockScreenTests : IDisposable
     public void The_vaults_this_computer_opened_are_listed_by_name_with_the_selected_one_chosen()
     {
         _vault.RememberSelf();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var model = new UnlockViewModel(session, _vault.Home, new FakeVaultFilePicker(), () => { });
 
         Assert.True(model.HasRecent);
@@ -81,7 +81,7 @@ public sealed class LockScreenTests : IDisposable
     {
         var gone = Path.Combine(_vault.Home, "gone.kdbx");
         RememberWithGone(gone);
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var model = new UnlockViewModel(session, _vault.Home, new FakeVaultFilePicker(), () => { });
 
         model.SelectedRecent = model.Recent.Single(row => row.Path == gone);
@@ -109,7 +109,7 @@ public sealed class LockScreenTests : IDisposable
         RememberWithGone(gone);
         var moved = Path.Combine(_vault.Home, "moved.kdbx");
         KeePassInterop.WriteForeignUnchecked(moved, Encoding.UTF8.GetBytes("moved"), null, "Argon2id", "ChaCha20");
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var model = new UnlockViewModel(session, _vault.Home, new FakeVaultFilePicker { ExistingPath = moved }, () => { });
         model.SelectedRecent = model.Recent.Single(row => row.Path == gone);
 
@@ -142,7 +142,7 @@ public sealed class LockScreenTests : IDisposable
         var foreign = Path.Combine(_vault.Home, "foreign.kdbx");
         KeePassInterop.WriteForeignUnchecked(foreign, Encoding.UTF8.GetBytes("in-place"), keyfile, "Argon2id", "ChaCha20");
 
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var model = new UnlockViewModel(session, _vault.Home, new FakeVaultFilePicker(), () => { });
 
         Assert.True(model.Offer(foreign, keyfile));
@@ -157,7 +157,7 @@ public sealed class LockScreenTests : IDisposable
         var foreign = Path.Combine(_vault.Home, "handed.kdbx");
         KeePassInterop.WriteForeignUnchecked(foreign, Encoding.UTF8.GetBytes("in-place"), null, "Argon2id", "ChaCha20");
 
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var model = new UnlockViewModel(session, _vault.Home, new FakeVaultFilePicker(), () => { });
 
         Assert.True(model.Offer(foreign, null));
@@ -168,7 +168,7 @@ public sealed class LockScreenTests : IDisposable
     [Fact]
     public async Task A_wrong_password_is_an_error_and_a_note_is_not()
     {
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var model = new UnlockViewModel(session, _vault.Home, new FakeVaultFilePicker(), () => { });
         Assert.True(model.Offer(_vault.Path_));
 
@@ -188,7 +188,7 @@ public sealed class LockScreenTests : IDisposable
     [Fact]
     public async Task Choosing_a_vault_and_creating_one_announce_the_lines_and_buttons_that_read_them()
     {
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         var picker = new FakeVaultFilePicker { NewPath = Path.Combine(_vault.Home, "new.kdbx") };
         using var model = new UnlockViewModel(session, _vault.Home, picker, () => { });
         var raised = new List<string>();
@@ -225,7 +225,7 @@ public sealed class LockScreenTests : IDisposable
     [Fact]
     public void A_file_that_is_not_a_vault_is_not_offered_with_a_keyfile()
     {
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var model = new UnlockViewModel(session, _vault.Home, new FakeVaultFilePicker(), () => { });
 
         Assert.False(model.Offer(_vault.ImposterPath, _vault.ImposterPath));

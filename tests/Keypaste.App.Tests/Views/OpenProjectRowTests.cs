@@ -26,7 +26,7 @@ public sealed class OpenProjectRowTests
             vault.Save();
         }
 
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
 
         using (var master = TempVault.Secret(TempVault.Password))
         {

@@ -395,8 +395,15 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Install zsh for the shell hook's tests
+        if: runner.os == 'Linux'
+        run: bash scripts/apt-install.sh --no-install-recommends zsh
+
       - name: Drive the desktop gates
         shell: bash
+        env:
+          # Linux has zsh now and bash always, so the shell hook's tests fail rather than skip without them; Windows skips the class.
+          KEYPASTE_SHELLS: required
         run: bash scripts/verify.sh desktop-gates
 
       - name: Keep the test reports and their timings
@@ -491,6 +498,9 @@ jobs:
 
       - name: Drive the desktop gates
         shell: bash
+        env:
+          # macOS ships zsh and bash, so the shell hook's tests fail rather than skip without them.
+          KEYPASTE_SHELLS: required
         run: bash scripts/verify.sh desktop-gates
 
       - name: Keep the test reports and their timings

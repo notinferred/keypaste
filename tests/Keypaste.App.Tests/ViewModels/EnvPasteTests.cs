@@ -36,7 +36,7 @@ public sealed class EnvPasteTests : IDisposable
         }
 
         _countdown = new ClipboardCountdown(_clipboard, new ManualClock(AppClock.Start));
-        _session = new AppVaultSession(new ManualClock(AppClock.Start), home: _fixture.Home);
+        _session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _fixture.Home);
         using var master = TempVault.Secret(TempVault.Password);
         Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(_fixture.Path_, master.Value));
     }

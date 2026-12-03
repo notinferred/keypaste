@@ -18,6 +18,7 @@ using Keypaste.App.Session;
 using Keypaste.App.Terms;
 using Keypaste.App.ViewModels;
 using Keypaste.App.Views;
+using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.HardwareKeys;
@@ -905,6 +906,7 @@ internal sealed partial class App : Application, IDisposable
         var home = KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable));
 
         return new AppVaultSession(
+            KeyDerivation,
             clock,
             preferences.IdleTimeout,
             home,
@@ -929,6 +931,9 @@ internal sealed partial class App : Application, IDisposable
 
     /// <summary>What a quick unlock asks; Windows Hello in the Windows build on Windows, Touch ID on macOS and none elsewhere, unless a test gives another.</summary>
     internal Func<IQuickUnlockKeys?>? QuickUnlockKeys { get; init; }
+
+    /// <summary>What its sessions create vaults with and call a vault weak against.</summary>
+    internal KeyDerivationPolicy KeyDerivation { get; init; } = KeyDerivationPolicy.Production;
 
     /// <summary>Keeps a report of an exception a catch-everything block caught, when crash reports are composed and on.</summary>
     /// <param name="exception">The exception.</param>

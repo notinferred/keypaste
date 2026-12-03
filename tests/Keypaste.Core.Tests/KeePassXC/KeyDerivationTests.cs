@@ -14,7 +14,6 @@ public sealed class KeyDerivationTests
         using var file = new KeePassXcVault();
         KdbxImportTests.WriteForeign(file.Path_, KeePassXcCli.Password, before, "AES-256");
 
-        using (Internal.TestKeyDerivation.Production())
         using (var vault = file.Open())
         {
             Assert.True(vault.StrengthenKeyDerivation());

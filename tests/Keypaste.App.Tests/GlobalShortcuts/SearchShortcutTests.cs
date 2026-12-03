@@ -150,7 +150,7 @@ public sealed class SearchShortcutTests
     public void Settings_offers_Off_and_the_platform_s_chords_and_writes_the_choice_at_once()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         var preferences = new DesktopPreferences(fixture.Home);
         var system = new FakeGlobalShortcut();
         using var shortcut = new SearchShortcut(system, preferences, () => { }, mac: true);
@@ -178,7 +178,7 @@ public sealed class SearchShortcutTests
     public void Settings_says_a_chord_another_app_holds_and_clears_it_once_another_is_chosen()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         var preferences = new DesktopPreferences(fixture.Home);
         var system = new FakeGlobalShortcut();
         system.Taken.Add(_otherDefault);
@@ -200,7 +200,7 @@ public sealed class SearchShortcutTests
     public void Settings_says_why_a_Wayland_desktop_has_no_shortcut_and_offers_no_change()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         var preferences = new DesktopPreferences(fixture.Home);
         using var shortcut = new SearchShortcut(new FakeGlobalShortcut(PlatformShortcut.WaylandReason), preferences, () => { }, mac: false);
         using var model = new SettingsViewModel(session, fixture.Home, preferences, _ => { }) { SearchShortcut = shortcut };
@@ -213,7 +213,7 @@ public sealed class SearchShortcutTests
     public void Settings_shows_no_row_where_the_app_composes_no_shortcut()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         using var model = new SettingsViewModel(session, fixture.Home, new DesktopPreferences(fixture.Home), _ => { });
 
         Assert.False(model.OffersSearchShortcut);

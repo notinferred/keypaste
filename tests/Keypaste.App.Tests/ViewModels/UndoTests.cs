@@ -16,7 +16,7 @@ public sealed class UndoTests : IDisposable
 
     private readonly string _directory;
     private readonly string _vaultPath;
-    private readonly AppVaultSession _session = new(new ManualClock(AppClock.Start));
+    private readonly AppVaultSession _session = new(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
     private readonly ClipboardCountdown _countdown;
     private readonly EntriesViewModel _entries;
 

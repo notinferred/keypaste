@@ -45,7 +45,10 @@ internal static class DoctorCommand
             context.Environment.Get,
             line.GetValue(CliOptions.Vault),
             context.ProcessPath,
-            context.AppImage());
+            context.AppImage())
+        {
+            KeyDerivation = context.KeyDerivation,
+        };
         var findings = HealthCheck.RunAsync(scope, context.ProcessRunner, CancellationToken.None).GetAwaiter().GetResult();
 
         if (line.GetValue(CliOptions.Json))

@@ -7,6 +7,7 @@ using Keypaste.App.ViewModels;
 using Keypaste.App.Views;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Tests;
 using Xunit;
 using static Keypaste.App.Tests.Session.JourneyDriver;
 
@@ -59,7 +60,7 @@ public sealed class TerminalLinkJourneyTests
 
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
-            using var app = new App { CliLinkFor = () => link };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, CliLinkFor = () => link };
             app.Launch(lifetime);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 

@@ -103,7 +103,7 @@
          which only a NativeAOT build does and no test runs as. VaultKeyfile.SimulateXmlFallback is
          that one seam. -->
     <InternalsVisibleTo Include="Keypaste.Cli.Tests" />
-    <!-- Their vaults take TestKeyDerivation's token cost like every other test project's. -->
+    <!-- Their vaults take a token KeyDerivationPolicy like every other test project's. -->
     <InternalsVisibleTo Include="Keypaste.Mcp.Tests" />
     <InternalsVisibleTo Include="Keypaste.App.Windows.Tests" />
     <InternalsVisibleTo Include="Keypaste.Processes.Tests" />

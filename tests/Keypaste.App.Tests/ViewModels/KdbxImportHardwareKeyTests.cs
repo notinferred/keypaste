@@ -184,7 +184,7 @@ public sealed class KdbxImportHardwareKeyTests : IDisposable
     public void A_session_that_reaches_no_hardware_keys_offers_none()
     {
         using var other = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: other.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: other.Home);
         using (var master = TempVault.Secret(TempVault.Password))
         {
             Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(other.Path_, master.Value));
@@ -198,7 +198,7 @@ public sealed class KdbxImportHardwareKeyTests : IDisposable
 
     private static AppVaultSession Unlocked(TempVault vault, IChallengeResponseDevice keys)
     {
-        var session = new AppVaultSession(new ManualClock(AppClock.Start), home: vault.Home, hardwareKeys: keys);
+        var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: vault.Home, hardwareKeys: keys);
         using var master = TempVault.Secret(TempVault.Password);
         Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(vault.Path_, master.Value));
         return session;

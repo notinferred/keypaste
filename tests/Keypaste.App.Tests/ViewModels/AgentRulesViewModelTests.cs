@@ -17,7 +17,7 @@ public sealed class AgentRulesViewModelTests : IDisposable
     public AgentRulesViewModelTests()
     {
 #pragma warning disable CA2000 // The authority owns the session and disposes it.
-        _authority = new AppAuthority(new AppVaultSession(new ManualClock(AppClock.Start), home: _fixture.Home), null, () => new NobodyToAsk());
+        _authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _fixture.Home), null, () => new NobodyToAsk());
 #pragma warning restore CA2000
 
         using var master = TempVault.Secret(TempVault.Password);

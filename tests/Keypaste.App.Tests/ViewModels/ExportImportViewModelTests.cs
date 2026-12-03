@@ -57,7 +57,7 @@ public sealed class ExportImportViewModelTests : IDisposable
         _path = Path.Combine(_vault.Home, "bitwarden_export.json");
         File.WriteAllText(_path, _export);
 
-        _session = new AppVaultSession(new ManualClock(AppClock.Start), home: _vault.Home);
+        _session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _vault.Home);
         using var master = TempVault.Secret(TempVault.Password);
         Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(_vault.Path_, master.Value));
     }

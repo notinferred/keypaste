@@ -28,7 +28,7 @@ internal sealed class UnlockedScreens : IDisposable
         bool envSets = false)
     {
         Clock = clock ?? new ManualClock(AppClock.Start);
-        Session = new AppVaultSession(Clock, home: home);
+        Session = new AppVaultSession(CheapKeyDerivation.Policy, Clock, home: home);
 
         using (var secret = TempVault.Secret(master))
         {

@@ -23,7 +23,7 @@ public sealed class UnlockFormTests
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
         var window = Show(model);
 
@@ -45,7 +45,7 @@ public sealed class UnlockFormTests
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
         var window = Show(model);
 
@@ -66,7 +66,7 @@ public sealed class UnlockFormTests
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
         var window = Show(model);
         var unlock = Named<Button>(window, "Unlock");
@@ -99,7 +99,7 @@ public sealed class UnlockFormTests
         using var fixture = new TempVault();
         fixture.RememberSelf();
         var picker = new FakeVaultFilePicker { NewPath = Path.Combine(fixture.Home, "created.kdbx") };
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var model = new UnlockViewModel(session, fixture.Home, picker, () => { });
         var window = Show(model);
         var live = window.GetVisualDescendants().OfType<TextBlock>().First(text => text.Classes.Contains("live"));

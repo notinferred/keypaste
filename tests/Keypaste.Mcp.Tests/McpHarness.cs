@@ -52,6 +52,10 @@ internal sealed class McpHarness : IAsyncDisposable
     private McpClient? _client;
     private StreamServerTransport? _transport;
     private Task? _serving;
+    private int _callsEnded;
+
+    /// <summary>How many tool calls the server has finished handling, whether or not their client still waited for the answer.</summary>
+    internal int CallsEnded => Volatile.Read(ref _callsEnded);
 
     /// <summary>The <c>--client-label</c> the server is started with, or null to start it with none.</summary>
     internal string? Label { get; init; } = ClientLabel;
@@ -212,6 +216,17 @@ internal sealed class McpHarness : IAsyncDisposable
 
         // The bridge's own tools and instructions, without its adopting orphans: after each run that kills every child the process still has, and this one has children that are not runs.
         var serverOptions = BridgeEntry.McpOptionsFor(options, _vaults, _audit, listing);
+        serverOptions.Filters.Request.CallToolFilters.Add(next => async (context, cancellationToken) =>
+        {
+            try
+            {
+                return await next(context, cancellationToken);
+            }
+            finally
+            {
+                Interlocked.Increment(ref _callsEnded);
+            }
+        });
 
         _tools = serverOptions.ToolCollection;
         _transcript = new TeeStream(channels.ServerWrites);

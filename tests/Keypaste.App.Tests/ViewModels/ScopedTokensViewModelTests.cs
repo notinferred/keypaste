@@ -33,7 +33,7 @@ public sealed class ScopedTokensViewModelTests : IDisposable
             vault.Save();
         }
 
-        _session = new AppVaultSession(_clock, home: _directory);
+        _session = new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: _directory);
 
         using var master = TempVault.Secret(_master);
         Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(path, master.Value));

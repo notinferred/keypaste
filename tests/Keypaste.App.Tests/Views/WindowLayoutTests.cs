@@ -317,7 +317,7 @@ public sealed class WindowLayoutTests
 
         using var lifetime = new ClassicDesktopStyleApplicationLifetime();
         Attach(lifetime);
-        using var app = new App { Preferences = preferences };
+        using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = preferences };
         app.Launch(lifetime);
         lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 
@@ -370,7 +370,7 @@ public sealed class WindowLayoutTests
             using (var lifetime = new ClassicDesktopStyleApplicationLifetime())
             {
                 Attach(lifetime);
-                using var app = new App { Preferences = new DesktopPreferences(home) };
+                using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(home) };
                 app.Launch(lifetime);
                 lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
                 var main = lifetime.MainWindow!;
@@ -389,7 +389,7 @@ public sealed class WindowLayoutTests
             using (var lifetime = new ClassicDesktopStyleApplicationLifetime())
             {
                 Attach(lifetime);
-                using var app = new App { Preferences = new DesktopPreferences(home) };
+                using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(home) };
                 app.Launch(lifetime);
                 lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
                 var main = lifetime.MainWindow!;
@@ -427,7 +427,7 @@ public sealed class WindowLayoutTests
 
         using var lifetime = new ClassicDesktopStyleApplicationLifetime();
         Attach(lifetime);
-        using var app = new App { Preferences = new DesktopPreferences(settingsHome) };
+        using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(settingsHome) };
         app.Launch(lifetime);
         lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 
@@ -470,7 +470,7 @@ public sealed class WindowLayoutTests
 
         using var lifetime = new ClassicDesktopStyleApplicationLifetime();
         Attach(lifetime);
-        using var app = new App { Preferences = new DesktopPreferences(settingsHome) };
+        using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(settingsHome) };
         app.Launch(lifetime);
         lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 
@@ -494,7 +494,7 @@ public sealed class WindowLayoutTests
 
         using var lifetime = new ClassicDesktopStyleApplicationLifetime();
         Attach(lifetime);
-        using var app = new App { Preferences = new DesktopPreferences(settingsHome) };
+        using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(settingsHome) };
         app.Launch(lifetime);
         lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 
@@ -529,7 +529,7 @@ public sealed class WindowLayoutTests
 
         using var lifetime = new ClassicDesktopStyleApplicationLifetime();
         Attach(lifetime);
-        using var app = new App { Preferences = new DesktopPreferences(settingsHome) };
+        using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(settingsHome) };
         app.Launch(lifetime);
         lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 

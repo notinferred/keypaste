@@ -26,7 +26,7 @@ public sealed class ShortcutsTests : IDisposable
     private readonly TempVault _vault = new();
     private readonly AppVaultSession _session;
 
-    public ShortcutsTests() => _session = new AppVaultSession(new ManualClock(AppClock.Start), home: _vault.Home);
+    public ShortcutsTests() => _session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _vault.Home);
 
     public void Dispose()
     {

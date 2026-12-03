@@ -206,7 +206,7 @@ public sealed partial class PlainWordsTests
             var ini = Path.Combine(empty.Path, "keepassxc.ini");
             File.WriteAllText(ini, $"[General]\nLastDatabases={database.Replace(@"\", @"\\", StringComparison.Ordinal)}\n");
 
-            using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: empty.Path);
+            using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: empty.Path);
             using (var welcome = new UnlockViewModel(session, empty.Path, picker, () => { }))
             {
                 said.AddRange(Seen(new UnlockView { DataContext = welcome }, "the welcome"));
@@ -219,6 +219,7 @@ public sealed partial class PlainWordsTests
         using var fixture = new TempVault();
         fixture.RememberSelf();
         using var vaultSession = new AppVaultSession(
+            CheapKeyDerivation.Policy,
             new ManualClock(AppClock.Start), home: fixture.Home, hardwareKeys: new SoftwareYubiKey(new byte[20]), quickUnlock: new FakeQuickUnlockKeys());
 
         using (var locked = new UnlockViewModel(vaultSession, fixture.Home, picker, () => { }, lockedBy: VaultLockReason.Idle))
@@ -251,7 +252,7 @@ public sealed partial class PlainWordsTests
             said.AddRange(Seen(new UnlockView { DataContext = resumable }, "the lock screen offering Windows Hello"));
         }
 
-        using (var touchIdSession = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home, quickUnlock: new FakeQuickUnlockKeys(MachineQuickUnlock.TouchIdName)))
+        using (var touchIdSession = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home, quickUnlock: new FakeQuickUnlockKeys(MachineQuickUnlock.TouchIdName)))
         {
             using (var master = TempVault.Secret(TempVault.Password))
             {

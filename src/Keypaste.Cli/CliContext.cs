@@ -3,6 +3,7 @@ using Keypaste.Cli.Clipboard;
 using Keypaste.Cli.Execution;
 using Keypaste.Cli.Prompting;
 using Keypaste.Cli.Styling;
+using Keypaste.Core;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Import;
@@ -60,6 +61,9 @@ internal sealed class CliContext
 
     /// <summary>Whether stderr reaches a terminal, which the shell hook needs to show what it waits for.</summary>
     internal bool StderrIsTerminal { get; init; }
+
+    /// <summary>What vaults are created with and called weak against: <see cref="KeyDerivationPolicy.Production"/> outside tests.</summary>
+    internal required KeyDerivationPolicy KeyDerivation { get; init; }
 
     /// <summary>What time it is, for the commands that take a relative span.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
@@ -129,6 +133,7 @@ internal sealed class CliContext
             StdoutIsTerminal = !Console.IsOutputRedirected,
             StderrIsTerminal = !Console.IsErrorRedirected,
             AppImage = McpAppImage.ForThisProcess,
+            KeyDerivation = KeyDerivationPolicy.Production,
         };
     }
 }

@@ -23,7 +23,7 @@ public sealed class UnlockKeyfileTests : IDisposable
     private const string _master = "correct-horse-battery-staple";
 
     private readonly TempHome _home = new();
-    private readonly AppVaultSession _session = new(new ManualClock(AppClock.Start));
+    private readonly AppVaultSession _session = new(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
     private readonly FakeVaultFilePicker _picker = new();
     private readonly string _keyfile;
     private int _unlockedCalls;

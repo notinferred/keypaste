@@ -203,7 +203,7 @@ public sealed partial class BrowserHostSettingsTests : IDisposable
     {
         _browsers.Profile(HostBrowser.Chrome, withExtension: true);
         using var fixture = new TempVault();
-        using var authority = new AppAuthority(new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home), null, () => new NobodyToAsk());
+        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home), null, () => new NobodyToAsk());
 
         using (var master = TempVault.Secret(TempVault.Password))
         {

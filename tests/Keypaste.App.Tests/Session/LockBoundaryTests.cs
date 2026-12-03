@@ -32,7 +32,7 @@ public sealed class LockBoundaryTests
         fixture.Sees();
         var clock = new ManualClock(AppClock.Start);
         var prompt = new ScriptedPrompt { Hold = true };
-        using var session = new AppVaultSession(clock, home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home);
         using var host = new SessionHost(session, approverOverride: null, () => prompt);
         Unlock(session, fixture.Path_);
 
@@ -71,7 +71,7 @@ public sealed class LockBoundaryTests
         using var fixture = new TempVault();
         fixture.Sees();
         var prompt = new ScriptedPrompt { Hold = true, ComesDownAfter = TimeSpan.FromSeconds(3) };
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         using var host = new SessionHost(session, approverOverride: null, () => prompt);
         Unlock(session, fixture.Path_);
         var endpoint = host.Endpoint!;
@@ -97,7 +97,7 @@ public sealed class LockBoundaryTests
         using var fixture = new TempVault();
         fixture.Sees();
         var prompt = new ScriptedPrompt { Hold = true };
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
 #pragma warning disable CA2000 // Disposed only once the lock has returned, because disposing waits for a lock still running.
         var host = new SessionHost(session, approverOverride: null, () => prompt);
 #pragma warning restore CA2000
@@ -130,7 +130,7 @@ public sealed class LockBoundaryTests
         fixture.Sees();
         var clock = new ManualClock(AppClock.Start);
         var prompt = new ScriptedPrompt { Answer = ApprovalAnswer.ApprovedOnce };
-        using var session = new AppVaultSession(clock, home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home);
         using var host = new SessionHost(session, approverOverride: null, () => prompt);
         Unlock(session, fixture.Path_);
 
@@ -153,7 +153,7 @@ public sealed class LockBoundaryTests
         using var fixture = new TempVault();
         fixture.Sees();
         var clock = new ManualClock(AppClock.Start);
-        using var session = new AppVaultSession(clock, home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home);
         using var host = new SessionHost(session, approverOverride: null, () => new NobodyToAsk());
         Unlock(session, fixture.Path_);
 
@@ -182,7 +182,7 @@ public sealed class LockBoundaryTests
     {
         using var fixture = new TempVault();
         fixture.Sees();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         Unlock(session, fixture.Path_);
         var before = session.Lifetime!;
 

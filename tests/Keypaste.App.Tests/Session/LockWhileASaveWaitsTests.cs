@@ -31,7 +31,7 @@ public sealed class LockWhileASaveWaitsTests
     {
         using var fixture = new TempVault();
 #pragma warning disable CA2000 // The authority owns the session, as it does at launch.
-        using var authority = new AppAuthority(new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home), null, () => new AllowsEdits());
+        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home), null, () => new AllowsEdits());
 #pragma warning restore CA2000
 
         using (var master = TempVault.Secret(TempVault.Password))

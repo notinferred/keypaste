@@ -528,7 +528,7 @@ public sealed class MaskedInputAutomationTests
         internal UnlockScreen()
         {
             _fixture.RememberSelf();
-            _session = new AppVaultSession(new ManualClock(AppClock.Start));
+            _session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
             Picker = new FakeVaultFilePicker();
             Model = new UnlockViewModel(_session, _fixture.Home, Picker, () => { }, paste: Clipboard.TryPasteIntoAsync);
 

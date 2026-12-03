@@ -38,7 +38,7 @@ public sealed class UnlockFocusTests
         using var fixture = new TempVault();
         fixture.RememberSelf();
 
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
 
         var window = Show(model);
@@ -59,7 +59,7 @@ public sealed class UnlockFocusTests
         using var fixture = new TempVault();
         fixture.RememberSelf();
 
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
 
         var window = Show(model);
@@ -79,7 +79,7 @@ public sealed class UnlockFocusTests
     public Task With_no_vault_selected_the_welcome_shows_and_no_password_field_can_take_keys() => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
 
         var window = Show(model);
@@ -95,7 +95,7 @@ public sealed class UnlockFocusTests
         using var fixture = new TempVault();
         fixture.RememberSelf();
 
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
 
         var window = Show(model);
@@ -119,7 +119,7 @@ public sealed class UnlockFocusTests
         using var fixture = new TempVault();
         fixture.RememberSelf();
 
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
 
         var window = Show(model);
@@ -141,7 +141,7 @@ public sealed class UnlockFocusTests
         fixture.RememberSelf();
 
         var picker = new FakeVaultFilePicker { NewPath = Path.Combine(fixture.Home, "created.kdbx") };
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var model = new UnlockViewModel(session, fixture.Home, picker, () => { });
 
         var window = Show(model);
@@ -164,7 +164,7 @@ public sealed class UnlockFocusTests
         using var fixture = new TempVault();
         fixture.RememberSelf();
         var keys = new FakeQuickUnlockKeys(MachineQuickUnlock.TouchIdName);
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home, quickUnlock: keys);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home, quickUnlock: keys);
 
         using (var first = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { }))
         {
@@ -201,7 +201,7 @@ public sealed class UnlockFocusTests
         using var fixture = new TempVault();
         fixture.RememberSelf();
         var keys = new FakeQuickUnlockKeys();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home, quickUnlock: keys);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home, quickUnlock: keys);
 
         using (var first = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { }))
         {

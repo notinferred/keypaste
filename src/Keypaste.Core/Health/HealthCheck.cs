@@ -78,6 +78,9 @@ public sealed record HealthScope(
     /// <summary>Gets <c>KEYPASTE_HOME</c>, or null when it is unset.</summary>
     public string? Home => Environment(KeypasteHome.EnvironmentVariable) is { Length: > 0 } home ? home : null;
 
+    /// <summary>What a vault's key derivation is weaker than.</summary>
+    public KeyDerivationPolicy KeyDerivation { get; init; } = KeyDerivationPolicy.Production;
+
     /// <summary>Whether <paramref name="path"/> starts this keypaste: it is this file, or a Linux link naming this file or this AppImage.</summary>
     internal bool IsThisCopy(string path)
     {

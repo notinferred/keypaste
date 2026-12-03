@@ -76,7 +76,7 @@ public sealed class TermsWhenFirstNeededTests
         internal Online(bool signedIn)
         {
             Server = new FakeShareServer { Now = AppClock.Start, ConfirmAtOnce = true };
-            _session = new AppVaultSession(new ManualClock(AppClock.Start), home: _fixture.Home);
+            _session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _fixture.Home);
             using (var master = TempVault.Secret(TempVault.Password))
             {
                 Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(_fixture.Path_, master.Value));
@@ -155,7 +155,7 @@ public sealed class TermsWhenFirstNeededTests
         using var crashes = new CrashReporting(fixture.Home, preferences, endpoint: null);
         crashes.Start();
         using var lifetime = Lifetime();
-        using var app = new App { Preferences = preferences, Crashes = crashes };
+        using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = preferences, Crashes = crashes };
         app.Launch(lifetime, background: true);
         lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
         RenderedShell.Drain();
@@ -308,7 +308,7 @@ public sealed class TermsWhenFirstNeededTests
     public Task Diagnostics_switch_under_terms_not_agreed_to_asks_in_a_window_that_stays_off_on_Escape_and_starts_on_Agree() => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         File.WriteAllText(Toml(fixture.Home), "[[settings]]\nstay_in_tray = 1\nsend_crash_reports = 0\nterms = \"2020-01-01\"\n");
         var preferences = new DesktopPreferences(fixture.Home);
         using var crashes = new CrashReporting(fixture.Home, preferences, endpoint: null);
@@ -355,7 +355,7 @@ public sealed class TermsWhenFirstNeededTests
     public Task A_lock_while_the_switch_asks_closes_the_question() => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         File.WriteAllText(Toml(fixture.Home), "[[settings]]\nstay_in_tray = 1\nsend_crash_reports = 0\n");
         var preferences = new DesktopPreferences(fixture.Home);
         using var crashes = new CrashReporting(fixture.Home, preferences, endpoint: null);
@@ -463,7 +463,7 @@ public sealed class TermsWhenFirstNeededTests
     public void Diagnostics_shows_its_plain_switch_whatever_the_file_says_and_turning_it_off_stops_reports()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         var preferences = new DesktopPreferences(fixture.Home);
         using var crashes = new CrashReporting(fixture.Home, preferences, endpoint: null);
         var settings = new DiagnosticsViewModel(session, fixture.Home, crashes);

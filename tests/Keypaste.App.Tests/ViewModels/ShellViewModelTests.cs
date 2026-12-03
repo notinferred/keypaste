@@ -37,7 +37,7 @@ public sealed class ShellViewModelTests : IDisposable
             vault.Save();
         }
 
-        _session = new AppVaultSession(_clock);
+        _session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
 
         using var master = TempVault.Secret(TempVault.Password);
         Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(_fixture.Path_, master.Value));
@@ -278,7 +278,7 @@ public sealed class ShellViewModelTests : IDisposable
             vault.Save();
         }
 
-        using var session = new AppVaultSession(_clock);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
 
         using (var master = TempVault.Secret(TempVault.Password))
         {

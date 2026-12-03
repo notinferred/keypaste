@@ -1,6 +1,7 @@
 using Keypaste.App.Session;
 using Keypaste.Cli.Tests;
 using Keypaste.Core;
+using Keypaste.Core.Tests;
 
 namespace Keypaste.Consistency.Tests;
 
@@ -8,7 +9,7 @@ namespace Keypaste.Consistency.Tests;
 /// A real vault, a CLI that can run verbs against it, and an app session that can open it.
 /// </summary>
 /// <remarks>
-/// The vault is seeded <b>through the CLI</b> rather than through <see cref="Vault.Create"/>, for
+/// The vault is seeded <b>through the CLI</b> rather than through <see cref="Vault.Create(Core.Ownership.VaultClaim, string, ReadOnlySpan{char})"/>, for
 /// the reason <c>make-compat-fixture.sh</c> gives about the KeePassXC gate: a fixture built by the
 /// shipped verb is a fixture whose shape the shipped verb actually produces.
 /// </remarks>
@@ -25,7 +26,7 @@ internal sealed class VaultFixture : IDisposable
 
         // TimeProvider.System, not a fake clock: nothing here is about idle locking, and a fake
         // clock would only be a second thing to get wrong.
-        _session = new AppVaultSession(TimeProvider.System);
+        _session = new AppVaultSession(CheapKeyDerivation.Policy, TimeProvider.System);
     }
 
     /// <summary>The CLI, driven in-process the way <c>Keypaste.Cli.Tests</c> drives it.</summary>

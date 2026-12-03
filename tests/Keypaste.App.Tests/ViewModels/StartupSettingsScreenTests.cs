@@ -23,7 +23,7 @@ public sealed class StartupSettingsScreenTests
     public void Choosing_the_tray_survives_a_restart_and_reaches_what_follows_it_at_once()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock());
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         var preferences = new DesktopPreferences(fixture.Home);
         var changes = 0;
         preferences.Changed += (_, _) => changes++;
@@ -43,7 +43,7 @@ public sealed class StartupSettingsScreenTests
     public void Open_at_login_writes_and_removes_the_platform_entry()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock());
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         var login = new FakeLoginItem();
         using var screen = new SettingsViewModel(session, fixture.Home, new DesktopPreferences(fixture.Home), _ => { }) { Login = login };
 
@@ -64,7 +64,7 @@ public sealed class StartupSettingsScreenTests
     public void An_entry_that_cannot_be_written_stays_off_and_says_so()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock());
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         using var screen = new SettingsViewModel(session, fixture.Home, new DesktopPreferences(fixture.Home), _ => { })
         {
             Login = new FakeLoginItem { Refuses = true },
@@ -80,7 +80,7 @@ public sealed class StartupSettingsScreenTests
     public void A_copy_in_a_temporary_location_stays_off_and_says_to_move_it_to_Applications()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock());
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         using var screen = new SettingsViewModel(session, fixture.Home, new DesktopPreferences(fixture.Home), _ => { })
         {
             Login = new FakeLoginItem { RunsFromTemporaryLocation = true },
@@ -96,7 +96,7 @@ public sealed class StartupSettingsScreenTests
     public void With_no_login_mechanism_the_row_is_not_offered()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock());
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         using var screen = new SettingsViewModel(session, fixture.Home, new DesktopPreferences(fixture.Home), _ => { });
 
         Assert.False(screen.OpenAtLoginSupported);

@@ -30,12 +30,10 @@ public sealed class AccountStoreTests : IDisposable
     public void NoFile_IsSignedOut() => Assert.Null(Store.Read());
 
     [Fact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public void TheFile_IsOwnerOnly_AndSoIsAHomeItMakes()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return;
-        }
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix file modes do not exist on Windows.");
 
         TestAccount.SignIn(Home);
 
@@ -118,7 +116,7 @@ public sealed class AccountStoreTests : IDisposable
     /// <summary>Holds the lock beside the file as another keypaste process would.</summary>
     private FileStream HoldLock() => new(Store.Path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
 
-    /// <summary>Whether the task is still running after a moment, which a lock it waits on would explain.</summary>
+    /// <summary>Whether the task is still running after a moment, which a lock it waits on would explain; nothing marks the wait itself.</summary>
     private static async Task<bool> StillRunning(Task task) =>
         await Task.WhenAny(task, Task.Delay(TimeSpan.FromMilliseconds(300), TestContext.Current.CancellationToken)) != task;
 
@@ -134,6 +132,7 @@ public sealed class AccountStoreTests : IDisposable
             Deciding = () =>
             {
                 saving = Task.Run(() => Store.Save(_newer), TestContext.Current.CancellationToken);
+                // Time for a save that skipped the lock to finish; nothing marks a save waiting on it.
                 Thread.Sleep(300);
                 savedWhileDeciding = saving.IsCompleted;
             },

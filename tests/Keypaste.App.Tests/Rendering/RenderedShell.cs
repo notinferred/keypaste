@@ -74,7 +74,7 @@ internal sealed class RenderedShell : IDisposable
         // The unlock screen this vault was opened from remembers it, so the lock screen offers it again.
         Core.Recent.RecentVaults.Save(Core.Audit.KeypasteHome.RecentPath(_directory), [new Core.Recent.RecentVault(path, DateTimeOffset.UtcNow)]);
 
-        Session = secondVault is null ? new AppVaultSession(new ManualClock(AppClock.Start)) : new AppVaultSession(new ManualClock(AppClock.Start), home: _directory);
+        Session = secondVault is null ? new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)) : new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _directory);
         var second = secondVault is null ? null : OpenSecond(secondVault);
 
         using (var master = TempVault.Secret(Master))
@@ -123,7 +123,7 @@ internal sealed class RenderedShell : IDisposable
 #pragma warning disable CA2000 // The open vaults own every session and authority made here.
         _vaults = new OpenVaults(
             Session,
-            () => new AppVaultSession(clock, home: _directory),
+            () => new AppVaultSession(CheapKeyDerivation.Policy, clock, home: _directory),
             (open, session) => new AppAuthority(session, approverOverride: null, () => new Tests.Session.NobodyToAsk(), turns: open.Turns, otherKeys: () => open.KeysBesides(session), pairings: open.Pairings));
 #pragma warning restore CA2000
         return (_vaults.Add(path).Session, path);

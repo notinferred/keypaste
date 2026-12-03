@@ -131,7 +131,7 @@ public sealed class VaultAccessTests : IDisposable
 
         var beside = Directory.CreateDirectory(link + ".backups").FullName;
         File.Copy(_vaultPath, Path.Combine(beside, "linked.20200101T000000Z.kdbx"));
-        using var session = new AppVaultSession(_clock);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
         using (var master = TempVault.Secret(_master))
         {
             Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(link, master.Value, null));
@@ -530,7 +530,7 @@ public sealed class VaultAccessTests : IDisposable
     public async Task A_reopen_that_fails_after_a_committed_password_change_locks_says_why_and_the_new_password_opens_it()
     {
         VaultLockReason? reason = null;
-        using var session = new AppVaultSession(_clock, home: _home)
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: _home)
         {
             ReopenAfterAccessChange = (_, _, _, _, _) => throw new VaultException("The vault did not open again."),
         };
@@ -568,7 +568,7 @@ public sealed class VaultAccessTests : IDisposable
 
     private AppVaultSession Unlocked(string password, string? keyfile = null)
     {
-        var session = new AppVaultSession(_clock);
+        var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
 
         using var master = TempVault.Secret(password);
         Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(_vaultPath, master.Value, keyfile));

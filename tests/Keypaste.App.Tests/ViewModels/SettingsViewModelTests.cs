@@ -18,7 +18,7 @@ public sealed class SettingsViewModelTests
     public void Choosing_a_timeout_re_arms_the_session_immediately()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), TimeSpan.FromHours(4));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), TimeSpan.FromHours(4));
         using var model = Screen(session, fixture);
 
         model.Idle = model.IdleChoices.Single(c => c.Seconds == 60);
@@ -30,7 +30,7 @@ public sealed class SettingsViewModelTests
     public void Choosing_the_vault_for_agents_and_the_CLI_writes_it_and_a_later_preference_keeps_it()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(), home: fixture.Home);
         using (var master = TempVault.Secret(TempVault.Password))
         {
             Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(fixture.Path_, master.Value));
@@ -68,7 +68,7 @@ public sealed class SettingsViewModelTests
     public void A_preference_that_cannot_be_saved_says_what_to_do_next()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), home: fixture.Home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         using var model = Screen(session, fixture);
         Directory.CreateDirectory(KeypasteHome.SettingsPath(fixture.Home));
 
@@ -94,7 +94,7 @@ public sealed class SettingsViewModelTests
     public void Changing_the_theme_reaches_the_application()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
 
         AppTheme? applied = null;
         using var model = new SettingsViewModel(
@@ -137,7 +137,7 @@ public sealed class SettingsViewModelTests
         Written(fixture, seconds: 137);
 
         var preferences = new DesktopPreferences(fixture.Home);
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), preferences.IdleTimeout);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), preferences.IdleTimeout);
         using var model = new SettingsViewModel(session, fixture.Home, preferences, _ => { });
 
         Assert.Equal(TimeSpan.FromSeconds(137), session.IdleTimeout);
@@ -151,7 +151,7 @@ public sealed class SettingsViewModelTests
     {
         using var fixture = new TempVault();
         var preferences = new DesktopPreferences(fixture.Home);
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), preferences.IdleTimeout);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), preferences.IdleTimeout);
         using var model = new SettingsViewModel(session, fixture.Home, preferences, _ => { });
 
         Assert.Equal(["90 days", "1 year", "2 years", "Forever"], model.KeepLogChoices.Select(choice => choice.Label));
@@ -169,7 +169,7 @@ public sealed class SettingsViewModelTests
         Written(fixture, seconds: 1800);
 
         var preferences = new DesktopPreferences(fixture.Home);
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start), preferences.IdleTimeout);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), preferences.IdleTimeout);
         using var model = new SettingsViewModel(session, fixture.Home, preferences, _ => { });
 
         Assert.Equal("30 minutes", model.Idle.Label);
@@ -184,7 +184,7 @@ public sealed class SettingsViewModelTests
 
         Assert.NotEmpty(RecentVaults.Load(KeypasteHome.RecentPath(fixture.Home)));
 
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var model = Screen(session, fixture);
         Assert.Equal("1 vault", model.RecentVaultsCount);
 
@@ -211,7 +211,7 @@ public sealed class SettingsViewModelTests
     public void Reduce_transparency_is_kept_in_app_toml_and_the_window_follows_at_once()
     {
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         var preferences = new DesktopPreferences(fixture.Home);
         using var model = new SettingsViewModel(session, fixture.Home, preferences, _ => { });
         var told = 0;

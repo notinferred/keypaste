@@ -30,7 +30,7 @@ public sealed class AppCommandsTests : IDisposable
 
     public AppCommandsTests()
     {
-        _session = new AppVaultSession(new ManualClock(AppClock.Start), home: _vault.Home);
+        _session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _vault.Home);
         using var master = TempVault.Secret(TempVault.Password);
         Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(_vault.Path_, master.Value));
     }
@@ -341,7 +341,7 @@ public sealed class AppCommandsTests : IDisposable
     [Fact]
     public async Task Create_a_vault_is_off_once_a_form_is_open()
     {
-        using var locked = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var locked = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         var picker = new FakeVaultFilePicker { NewPath = Path.Combine(_vault.Home, "new.kdbx") };
         using var unlock = new UnlockViewModel(locked, _vault.Home, picker, () => { });
         var commands = new AppCommands(new AppCommandHost { Session = locked, Shell = () => null, Unlock = () => unlock, Home = _vault.Home });
@@ -360,7 +360,7 @@ public sealed class AppCommandsTests : IDisposable
     {
         const string fixture = "pasted-master-7c41";
 
-        using var locked = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var locked = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         var clipboard = new FakeClipboard();
         using var unlock = new UnlockViewModel(locked, _vault.Home, new FakeVaultFilePicker(), () => { }, paste: clipboard.TryPasteIntoAsync);
         var window = new Window { Content = new UnlockView { DataContext = unlock } };
@@ -389,7 +389,7 @@ public sealed class AppCommandsTests : IDisposable
     public Task Open_recent_lists_the_vaults_by_name_offers_one_and_clears() => HeadlessSession.On(() =>
     {
         _vault.RememberSelf();
-        using var locked = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var locked = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var unlock = new UnlockViewModel(locked, _vault.Home, new FakeVaultFilePicker(), () => { });
         unlock.SelectedPath = null;
         var commands = new AppCommands(new AppCommandHost { Session = locked, Shell = () => null, Unlock = () => unlock, Home = _vault.Home });

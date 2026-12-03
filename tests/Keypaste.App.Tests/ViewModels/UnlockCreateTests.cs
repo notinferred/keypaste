@@ -31,7 +31,7 @@ namespace Keypaste.App.Tests.ViewModels;
 public sealed class UnlockCreateTests : IDisposable
 {
     private readonly TempHome _home = new();
-    private readonly AppVaultSession _session = new(new ManualClock(AppClock.Start));
+    private readonly AppVaultSession _session = new(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
     private readonly FakeVaultFilePicker _picker = new();
 
     private int _unlockedCalls;

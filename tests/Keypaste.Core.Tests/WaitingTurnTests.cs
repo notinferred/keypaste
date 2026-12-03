@@ -15,15 +15,18 @@ public sealed class WaitingTurnTests : IDisposable
 
     private readonly ManualClock _clock = new();
     private readonly TurnChannel _channel = new();
+    private readonly PromptTurns _turns = new();
     private readonly ApprovalGate _gate;
 
-    public WaitingTurnTests() => _gate = new ApprovalGate(_channel, _clock, ApprovalLimits.Default);
+    public WaitingTurnTests() => _gate = new ApprovalGate(_channel, _clock, ApprovalLimits.Default, _turns);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     public void Dispose() => _gate.Dispose();
 
     private static ApprovalPrompt Prompt(string entry) => ApprovalPrompt.For("Claude Code", new EntryName("env/dev", entry), "password", "deploy");
+
+    private Task Queued(int count) => Eventually.HoldsAsync(() => _turns.Waiting == count, _wait, $"the queue never held {count} waiting requests");
 
     private Task<ApprovalAnswer> Ask(string entry, string? asker = "agent\0claude-code", CancellationToken? token = null) =>
         _gate.AskAsync($"{entry}|password", Prompt(entry), token ?? Token, asker).AsTask();
@@ -34,7 +37,7 @@ public sealed class WaitingTurnTests : IDisposable
         var first = Ask("FIRST");
         await _channel.ShownAsync(1);
         var second = Ask("SECOND");
-        await Task.Delay(100, Token);
+        await Queued(1);
 
         Assert.Equal(["env/dev/FIRST"], _channel.Shown);
 
@@ -53,7 +56,7 @@ public sealed class WaitingTurnTests : IDisposable
         await _channel.ShownAsync(1);
         using var withdraw = new CancellationTokenSource();
         var second = Ask("SECOND", token: withdraw.Token);
-        await Task.Delay(100, Token);
+        await Queued(1);
 
         await withdraw.CancelAsync();
 
@@ -76,7 +79,7 @@ public sealed class WaitingTurnTests : IDisposable
         var first = Ask("FIRST");
         await _channel.ShownAsync(1);
         var second = Ask("SECOND");
-        await Task.Delay(100, Token);
+        await Queued(1);
 
         _clock.Advance(ApprovalLimits.Default.Window);
 
@@ -94,7 +97,7 @@ public sealed class WaitingTurnTests : IDisposable
         var first = Ask("FIRST", token: lockNow.Token);
         await _channel.ShownAsync(1);
         var waiting = new[] { Ask("SECOND", token: lockNow.Token), Ask("THIRD", "agent\0cursor", lockNow.Token) };
-        await Task.Delay(100, Token);
+        await Queued(2);
 
         await lockNow.CancelAsync();
 
@@ -111,7 +114,7 @@ public sealed class WaitingTurnTests : IDisposable
         using var end = new CancellationTokenSource();
         List<Task<ApprovalAnswer>> waiting = [.. Enumerable.Range(0, ApprovalLimits.MaximumWaiting).Select(index => Ask($"WAITING{index}", token: end.Token))];
         var other = Ask("OTHER", "agent\0cursor", end.Token);
-        await Task.Delay(100, Token);
+        await Queued(ApprovalLimits.MaximumWaiting + 1);
 
         Assert.Equal(ApprovalAnswer.Busy, await Ask("ONE-TOO-MANY").WaitAsync(_wait, Token));
         Assert.Equal(ApprovalAnswer.Busy, await Ask("NAMELESS", asker: null).WaitAsync(_wait, Token));
@@ -130,7 +133,7 @@ public sealed class WaitingTurnTests : IDisposable
         var first = Ask("SAME");
         await _channel.ShownAsync(1);
         var again = Ask("SAME");
-        await Task.Delay(100, Token);
+        await Queued(1);
 
         _channel.Answer(0, ApprovalAnswer.Denied);
 

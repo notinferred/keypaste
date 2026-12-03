@@ -129,7 +129,7 @@ public sealed class OneLinePerRequestTests : IAsyncLifetime
         await using var harness = new McpHarness(Pipe, VaultPath);
         await GiveUpWhileAskedAsync(harness, ToolText.CredentialToolName, Ask());
 
-        var line = await OneOwnerLineAsync();
+        var line = Assert.Single(_log!.Lines());
         Assert.Equal("request_credential", line.GetProperty("tool").GetString());
         Assert.Equal("cancelled", line.GetProperty("method").GetString());
         Assert.Equal(_lifetime.Id, line.GetProperty("session").GetString());
@@ -151,7 +151,7 @@ public sealed class OneLinePerRequestTests : IAsyncLifetime
         await using var harness = new McpHarness(Pipe, VaultPath);
         await GiveUpWhileAskedAsync(harness, tool, ChangeAsked(tool));
 
-        var line = await OneOwnerLineAsync();
+        var line = Assert.Single(_log!.Lines());
         Assert.Equal(tool, line.GetProperty("tool").GetString());
         Assert.Equal("cancelled", line.GetProperty("method").GetString());
         Assert.Equal(_lifetime.Id, line.GetProperty("session").GetString());
@@ -171,7 +171,7 @@ public sealed class OneLinePerRequestTests : IAsyncLifetime
         await using var harness = new McpHarness(Pipe, VaultPath);
         await GiveUpWhileAskedAsync(harness, ToolText.CredentialToolName, Ask(), whileAsked: () => _unwritable = true);
 
-        var line = await OneBridgeLineAsync(harness);
+        var line = Assert.Single(harness.AuditLines());
         Assert.Equal("request_credential", Field(line, "tool"));
         Assert.Equal("denied", Field(line, "decision"));
         Assert.True(_person.Withdrawn);
@@ -206,7 +206,7 @@ public sealed class OneLinePerRequestTests : IAsyncLifetime
         ? new() { ["item"] = "env/dev/STRIPE_KEY", ["field"] = "password", ["reason"] = "store the rotated billing key" }
         : new() { ["entry"] = "env/dev/STRIPE_KEY", ["change"] = "mark_expired", ["reason"] = "the billing key was rotated" };
 
-    /// <summary>Calls <paramref name="tool"/> through the shipped bridge and withdraws the call once the person is being asked.</summary>
+    /// <summary>Calls <paramref name="tool"/> through the shipped bridge, withdraws the call once the person is being asked, and waits for the bridge to finish it.</summary>
     /// <remarks>
     /// The SDK's client never tells a server it gave up, so the notification a real client sends is
     /// written by hand here, as <c>RunToolTests.ClientCancel_KillsTheChild</c> writes it.
@@ -231,42 +231,7 @@ public sealed class OneLinePerRequestTests : IAsyncLifetime
         await _person.Asked.Task.WaitAsync(_wait, Token);
         whileAsked?.Invoke();
         await Send(new { jsonrpc = "2.0", method = "notifications/cancelled", @params = new { requestId = 9, reason = "the client gave up" } });
-    }
-
-    private static async Task<string> OneBridgeLineAsync(McpHarness harness)
-    {
-        var deadline = DateTime.UtcNow + _wait;
-
-        while (DateTime.UtcNow < deadline)
-        {
-            if (harness.AuditLines() is [var only])
-            {
-                return only;
-            }
-
-            await Task.Delay(TimeSpan.FromMilliseconds(50), Token);
-        }
-
-        Assert.Fail($"the bridge's log holds {harness.AuditLines().Length} line(s), not one");
-        return string.Empty;
-    }
-
-    private async Task<JsonElement> OneOwnerLineAsync()
-    {
-        var deadline = DateTime.UtcNow + _wait;
-
-        while (DateTime.UtcNow < deadline)
-        {
-            if (_log!.Lines() is [var only])
-            {
-                return only;
-            }
-
-            await Task.Delay(TimeSpan.FromMilliseconds(50), Token);
-        }
-
-        Assert.Fail($"the owner's log holds {_log!.Lines().Count} line(s), not one");
-        return default;
+        await Eventually.HoldsAsync(() => harness.CallsEnded == 1, _wait, "the bridge never finished the withdrawn call");
     }
 
     private static string TextOf(CallToolResult result) =>

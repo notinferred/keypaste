@@ -350,6 +350,16 @@ public sealed class SecretHygieneTests
         Assert.Empty(stdout.ToString());
     }
 
+    /// <summary>The real program creates vaults at, and calls a vault weak against, the production key derivation, whatever cost the tests use.</summary>
+    [Fact]
+    public void CreateDefault_UsesTheProductionKeyDerivation()
+    {
+        using var stdout = new StringWriter();
+        using var stderr = new StringWriter();
+
+        Assert.Same(KeyDerivationPolicy.Production, CliContext.CreateDefault(stdout, stderr).KeyDerivation);
+    }
+
     /// <summary>
     /// The token verbs, swept as the theory above sweeps the rest. A theory of its own because each
     /// of them needs a token to act on and a keypaste home of the harness's own: <c>create</c> and

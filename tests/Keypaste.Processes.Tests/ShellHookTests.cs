@@ -8,6 +8,7 @@ namespace Keypaste.Processes.Tests;
 /// it, loading through the app's own approver as tests/Keypaste.AppDriver holds it: a mapped folder's stage loads on
 /// entering and unloads on leaving and on lock, earlier values come back, <c>keypaste stage</c> switches it, a
 /// <c>-c</c> shell never loads, and neither tracing, history nor the temporary directory shows a value (T-65).
+/// KEYPASTE_SHELLS=required makes a missing zsh or bash a failure rather than a skip, for a runner that has both.
 /// </summary>
 [Trait("Level", "Process")]
 public sealed class ShellHookTests : IDisposable
@@ -153,6 +154,11 @@ public sealed class ShellHookTests : IDisposable
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
             .Select(directory => Path.Combine(directory, shell))
             .FirstOrDefault(File.Exists);
+
+        if (found is null && shell is "zsh" or "bash" && System.Environment.GetEnvironmentVariable("KEYPASTE_SHELLS") == "required")
+        {
+            throw new InvalidOperationException($"{shell} was not found, and KEYPASTE_SHELLS requires zsh and bash.");
+        }
 
         Assert.SkipWhen(found is null, $"{shell} is not installed here");
         return found!;

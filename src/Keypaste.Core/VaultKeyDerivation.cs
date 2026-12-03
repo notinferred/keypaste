@@ -25,42 +25,19 @@ public enum KeyDerivationFunction
 /// <param name="Parallelism">Argon2's lanes; 0 for AES-KDF.</param>
 public sealed record VaultKeyDerivation(KeyDerivationFunction Function, ulong Iterations, ulong Memory, uint Parallelism)
 {
-    /// <summary>What keypaste writes in a vault it creates: <see cref="KdbxFormat"/>'s Argon2d, or the token cost in a test that asks for it.</summary>
-    public static VaultKeyDerivation Keypastes => new(
-        KeyDerivationFunction.Argon2d,
-        TestKeyDerivation.Applies ? TestKeyDerivation.Iterations : KdbxFormat.Argon2Iterations,
-        TestKeyDerivation.Applies ? TestKeyDerivation.Memory : KdbxFormat.Argon2Memory,
-        KdbxFormat.Argon2Parallelism);
+    /// <summary>What keypaste writes in a vault it creates: <see cref="KdbxFormat"/>'s Argon2d.</summary>
+    public static VaultKeyDerivation Keypastes => KeyDerivationPolicy.Production.Standard;
 
     /// <summary>
     /// Whether it is weaker than <see cref="Keypastes"/>: AES-KDF at any rounds, or Argon2 with fewer passes, less memory or
     /// fewer lanes. Argon2id is not weaker than Argon2d at the same cost.
     /// </summary>
-    public bool IsWeakerThanKeypastes
-    {
-        get
-        {
-            var keypastes = Keypastes;
-
-            return Function == KeyDerivationFunction.AesKdf
-                || (IsArgon2 && (Iterations < keypastes.Iterations || Memory < keypastes.Memory || Parallelism < keypastes.Parallelism));
-        }
-    }
+    public bool IsWeakerThanKeypastes => KeyDerivationPolicy.Production.IsWeak(this);
 
     /// <summary>What strengthening makes of it: <see cref="Keypastes"/>, as Argon2id where it is Argon2id, keeping any Argon2 cost it already exceeds.</summary>
-    public VaultKeyDerivation Strengthened
-    {
-        get
-        {
-            var keypastes = Keypastes;
+    public VaultKeyDerivation Strengthened => KeyDerivationPolicy.Production.Strengthened(this);
 
-            return IsArgon2
-                ? new(Function, Math.Max(Iterations, keypastes.Iterations), Math.Max(Memory, keypastes.Memory), Math.Max(Parallelism, keypastes.Parallelism))
-                : keypastes;
-        }
-    }
-
-    private bool IsArgon2 => Function is KeyDerivationFunction.Argon2d or KeyDerivationFunction.Argon2id;
+    internal bool IsArgon2 => Function is KeyDerivationFunction.Argon2d or KeyDerivationFunction.Argon2id;
 
     /// <summary><c>AES-KDF</c>, <c>Argon2d</c>, <c>Argon2id</c> or <c>unknown</c>.</summary>
     public string Name => Function switch

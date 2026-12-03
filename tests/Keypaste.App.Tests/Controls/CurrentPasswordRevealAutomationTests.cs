@@ -241,7 +241,7 @@ public sealed class CurrentPasswordRevealAutomationTests
                 vault.Save();
             }
 
-            Session = new AppVaultSession(new ManualClock(AppClock.Start));
+            Session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
 
             using (var master = TempVault.Secret(_master))
             {

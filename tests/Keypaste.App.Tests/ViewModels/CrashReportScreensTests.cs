@@ -25,7 +25,7 @@ public sealed class CrashReportScreensTests : IDisposable
 
     public CrashReportScreensTests()
     {
-        _session = new AppVaultSession(_clock, home: _fixture.Home);
+        _session = new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: _fixture.Home);
         _preferences = new DesktopPreferences(_fixture.Home);
         _crashes = new CrashReporting(_fixture.Home, _preferences, endpoint: null, _clock);
     }

@@ -78,6 +78,7 @@ public sealed class ProjectsJourneyTests
                 preferences.Update(AppSettings.Default with { StayInTray = true });
                 using var app = new App
                 {
+                    KeyDerivation = CheapKeyDerivation.Policy,
                     Preferences = preferences,
                     Pickers = _ => picker,
                 };

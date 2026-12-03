@@ -79,7 +79,7 @@ public sealed class RestoreBackupTests : IDisposable
         ChangeThroughTheApp("v1");
         var replaced = File.ReadAllBytes(_vaultPath);
 
-        using var session = new AppVaultSession(_clock);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
         var landed = 0;
         using var unlock = new UnlockViewModel(session, _home, new FakeVaultFilePicker(), () => landed++);
 
@@ -132,7 +132,7 @@ public sealed class RestoreBackupTests : IDisposable
         ChangeThroughTheApp("v1");
         File.WriteAllBytes(_vaultPath, older);
 
-        using var session = new AppVaultSession(_clock);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
         using var unlock = new UnlockViewModel(session, _home, new FakeVaultFilePicker(), () => { });
 
         Type(unlock, _master);
@@ -158,7 +158,7 @@ public sealed class RestoreBackupTests : IDisposable
     {
         ChangeThroughTheApp("v1");
 
-        using var session = new AppVaultSession(_clock);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
         using var unlock = new UnlockViewModel(session, _home, new FakeVaultFilePicker(), () => { });
 
         await RestoreNewest(unlock);
@@ -179,7 +179,7 @@ public sealed class RestoreBackupTests : IDisposable
     {
         ChangeThroughTheApp("v1");
 
-        using var session = new AppVaultSession(_clock);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
         using var unlock = new UnlockViewModel(session, _home, new FakeVaultFilePicker(), () => { });
         await RestoreNewest(unlock);
 
@@ -197,7 +197,7 @@ public sealed class RestoreBackupTests : IDisposable
         ChangeThroughTheApp("v1");
         DamageBody(_vaultPath);
 
-        using var session = new AppVaultSession(_clock);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
         using var unlock = new UnlockViewModel(session, _home, new FakeVaultFilePicker(), () => { });
 
         Type(unlock, _master);
@@ -218,7 +218,7 @@ public sealed class RestoreBackupTests : IDisposable
         ChangeThroughTheApp("v1");
         File.WriteAllText(_vaultPath, "a sync tool's conflict note, where a vault was");
 
-        using var session = new AppVaultSession(_clock);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
         using var unlock = new UnlockViewModel(session, _home, new FakeVaultFilePicker(), () => { });
 
         // Still not a vault, so the offer is still refused; what changes is that it is selected.
@@ -242,7 +242,7 @@ public sealed class RestoreBackupTests : IDisposable
         ChangeThroughTheApp("v1");
         File.Delete(_vaultPath);
 
-        using var session = new AppVaultSession(_clock);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
         using var unlock = new UnlockViewModel(session, _home, new FakeVaultFilePicker(), () => { });
 
         var missing = Assert.Single(unlock.Recent);
@@ -271,7 +271,7 @@ public sealed class RestoreBackupTests : IDisposable
     {
         File.Delete(_vaultPath);
 
-        using var session = new AppVaultSession(_clock);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
         using var unlock = new UnlockViewModel(session, _home, new FakeVaultFilePicker(), () => { });
 
         unlock.SelectedRecent = Assert.Single(unlock.Recent);
@@ -289,7 +289,7 @@ public sealed class RestoreBackupTests : IDisposable
         ChangeThroughTheApp("v1");
         var digest = Digest(_vaultPath);
 
-        using var session = new AppVaultSession(_clock);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
         using var unlock = new UnlockViewModel(session, _home, new FakeVaultFilePicker(), () => { });
 
         unlock.StartRestoreCommand.Press();
@@ -318,7 +318,7 @@ public sealed class RestoreBackupTests : IDisposable
         ChangeThroughTheApp("v1");
         var digest = Digest(_vaultPath);
 
-        using var session = new AppVaultSession(_clock);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
         using var unlock = new UnlockViewModel(session, _home, new FakeVaultFilePicker(), () => { });
 
         unlock.StartRestoreCommand.Press();
@@ -353,7 +353,7 @@ public sealed class RestoreBackupTests : IDisposable
         Array.Clear(bytes, 0, 8);
         File.WriteAllBytes(backup, bytes);
 
-        using var session = new AppVaultSession(_clock);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
         using var unlock = new UnlockViewModel(session, _home, new FakeVaultFilePicker(), () => { });
 
         unlock.StartRestoreCommand.Press();
@@ -376,7 +376,7 @@ public sealed class RestoreBackupTests : IDisposable
         ChangeThroughTheApp("v1");
         var digest = Digest(_vaultPath);
 
-        using var session = new AppVaultSession(_clock);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
         var landed = 0;
         using var unlock = new UnlockViewModel(session, _home, new FakeVaultFilePicker(), () => landed++);
 
@@ -405,7 +405,7 @@ public sealed class RestoreBackupTests : IDisposable
         ChangeThroughTheApp("v1");
         var digest = Digest(_vaultPath);
 
-        using var session = new AppVaultSession(_clock, home: _home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: _home);
         var landed = 0;
         using var unlock = new UnlockViewModel(session, _home, new FakeVaultFilePicker(), () => landed++);
 
@@ -434,7 +434,7 @@ public sealed class RestoreBackupTests : IDisposable
     public void A_restore_keeps_the_vault_claimed_until_the_unlock_after_it_takes_the_claim_up()
     {
         ChangeThroughTheApp("v1");
-        using var session = new AppVaultSession(_clock, home: _home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: _home);
         var validated = VaultBackups.Inspect(_vaultPath, VaultBackups.List(_vaultPath)[0], _master);
 
         session.RestoreBackup(validated);
@@ -459,7 +459,7 @@ public sealed class RestoreBackupTests : IDisposable
     public void A_restore_whose_unlock_is_refused_gives_the_claim_back()
     {
         ChangeThroughTheApp("v1");
-        using var session = new AppVaultSession(_clock, home: _home);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: _home);
 
         session.RestoreBackup(VaultBackups.Inspect(_vaultPath, VaultBackups.List(_vaultPath)[0], _master));
 
@@ -479,7 +479,7 @@ public sealed class RestoreBackupTests : IDisposable
     {
         ChangeThroughTheApp("v1");
 
-        using var session = new AppVaultSession(_clock);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
         using var unlock = new UnlockViewModel(session, _home, new FakeVaultFilePicker(), () => { });
 
         unlock.StartRestoreCommand.Press();
@@ -504,7 +504,7 @@ public sealed class RestoreBackupTests : IDisposable
     {
         ChangeThroughTheApp("v1");
 
-        using var session = new AppVaultSession(_clock);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
         using var unlock = new UnlockViewModel(session, _home, new FakeVaultFilePicker(), () => { });
 
         unlock.StartRestoreCommand.Press();
@@ -520,7 +520,7 @@ public sealed class RestoreBackupTests : IDisposable
     {
         ChangeThroughTheApp("v1");
 
-        using var session = new AppVaultSession(_clock);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
         using var unlock = new UnlockViewModel(session, _home, new FakeVaultFilePicker(), () => { });
 
         unlock.StartRestoreCommand.Press();
@@ -541,7 +541,7 @@ public sealed class RestoreBackupTests : IDisposable
         AgeBackups();
         ChangeThroughTheApp("v2");
 
-        using var session = new AppVaultSession(_clock);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
         using var unlock = new UnlockViewModel(session, _home, new FakeVaultFilePicker(), () => { });
 
         unlock.StartRestoreCommand.Press();
@@ -563,7 +563,7 @@ public sealed class RestoreBackupTests : IDisposable
     {
         ChangeThroughTheApp("v1");
 
-        using var session = new AppVaultSession(_clock);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
         RestoreBackupViewModel restore;
 
         using (var unlock = new UnlockViewModel(session, _home, new FakeVaultFilePicker(), () => { }))
@@ -595,7 +595,7 @@ public sealed class RestoreBackupTests : IDisposable
     {
         ChangeThroughTheApp("v1");
 
-        using var session = new AppVaultSession(_clock);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
         using var unlock = new UnlockViewModel(session, _home, new FakeVaultFilePicker(), () => { });
         var raised = new List<string>();
         unlock.PropertyChanged += (_, e) => raised.Add(e.PropertyName ?? string.Empty);
@@ -647,7 +647,7 @@ public sealed class RestoreBackupTests : IDisposable
     {
         ChangeThroughTheApp("v1");
 
-        using var session = new AppVaultSession(_clock);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
         using var unlock = new UnlockViewModel(session, _home, new FakeVaultFilePicker(), () => { });
         var window = new Window { Content = new UnlockView { DataContext = unlock } };
         window.Show();
@@ -664,7 +664,7 @@ public sealed class RestoreBackupTests : IDisposable
 
     private void ChangeThroughTheApp(string password)
     {
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
 
         using (var master = TempVault.Secret(_master))
         {

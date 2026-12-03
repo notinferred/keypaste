@@ -45,7 +45,7 @@ public sealed class BrandMarksTests
     {
         PlatformTheme.Set(palette == "light" ? PlatformThemeVariant.Light : PlatformThemeVariant.Dark);
         using var fixture = new TempVault();
-        using var session = new AppVaultSession(new ManualClock(AppClock.Start));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
         var window = new Window { Width = 960, Height = 720, Content = new UnlockView { DataContext = model } };
         window.Show();
