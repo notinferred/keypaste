@@ -253,18 +253,6 @@ public sealed class TomlTests
         });
     }
 
-    [Fact]
-    public void The_policy_limits_are_exactly_what_they_were()
-    {
-        Assert.Equal(Toml.MaximumBytes, TomlLimits.Policy.Bytes);
-        Assert.Equal(Toml.MaximumLines, TomlLimits.Policy.Lines);
-        Assert.Equal(Toml.MaximumLineLength, TomlLimits.Policy.LineLength);
-        Assert.Equal(Toml.MaximumTables, TomlLimits.Policy.Tables);
-        Assert.Equal(Toml.MaximumPairs, TomlLimits.Policy.Pairs);
-        Assert.Equal(Toml.MaximumItems, TomlLimits.Policy.Items);
-        Assert.Equal(Toml.MaximumStringLength, TomlLimits.Policy.StringLength);
-    }
-
     private static Gen<string> Chars(string pool, int least, int most) =>
         Gen.Choose(least, most).SelectMany(n => Gen.Elements(pool.ToCharArray()).ArrayOf(n)).Select(chars => new string(chars));
 

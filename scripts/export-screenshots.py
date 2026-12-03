@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exports the app's published screenshots from the screen renderer's frames, light and dark.
 
-Runs Keypaste.App.Tests.Rendering.ScreenRenderer (about six minutes) and writes:
+Runs Keypaste.App.Tests.Rendering.ScreenExport and writes:
 
   assets/screenshots/approval-*.png  the approval prompt from the 200% frames, cut from the renderer's black
                                      window margin, with its rounded corners clear and without its time-left bar
@@ -29,7 +29,7 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 SCREENSHOTS = ROOT / "assets" / "screenshots"
-RENDERER = "Keypaste.App.Tests.Rendering.ScreenRenderer"
+RENDERER = "Keypaste.App.Tests.Rendering.ScreenExport"
 PALETTES = ("light", "dark")
 PROMPT_FRAME = "91-approval"
 ITEMS_FRAME = "10-secrets-login"

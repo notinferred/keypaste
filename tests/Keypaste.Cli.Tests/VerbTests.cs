@@ -567,7 +567,7 @@ public sealed class VerbTests
     }
 
     /// <summary>
-    /// Writes an entry the CLI itself cannot create: <c>add</c> reads a separator in the argument
+    /// Writes an entry the CLI itself cannot create: <c>set</c> reads a separator in the argument
     /// as a group, so a title containing one has to come through the core, the way KeePassXC does.
     /// </summary>
     private static void Author(CliHarness harness, string groupPath, string title, string password)

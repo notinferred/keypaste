@@ -14,7 +14,7 @@ namespace Keypaste.Cli.Tests;
 /// <c>WasAltered</c> is there "so a listing can mark an entry whose displayed name is not what the
 /// vault holds", and these are those listings. Titles and group paths are
 /// attacker-reachable: anything with write access to the vault chooses them, which includes
-/// KeePassXC, a vault shared with a teammate, and <c>keypaste add</c> itself.
+/// KeePassXC, a vault shared with a teammate, and <c>keypaste set</c> itself.
 /// </para>
 /// <para>
 /// <b>The payload is a bidi override, not an ANSI escape, and that is a measured choice.</b> A KDBX

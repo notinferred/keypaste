@@ -115,45 +115,29 @@ public sealed class GenerateCommandTests
         Assert.StartsWith("40-character password, about ", harness.Err, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Every recipe mistake is a usage error naming it, with an empty stdout. The bounds and separators themselves are
+    /// the generators' rules, tested in Core; these rows are the parser's own rules and one row for each of theirs.
+    /// </summary>
     [Theory]
     [InlineData("--separator only means something with --words", "--separator", "_")]
     [InlineData("--words and --length, --no-symbols and --no-lookalikes describe different kinds of secret; pick one", "--words", "6", "--length", "30")]
+    [InlineData("--words and --length, --no-symbols and --no-lookalikes describe different kinds of secret; pick one", "--words", "6", "--no-symbols")]
+    [InlineData("--words and --length, --no-symbols and --no-lookalikes describe different kinds of secret; pick one", "--words", "6", "--no-lookalikes")]
+    [InlineData("--length needs a whole number of characters", "--length", "-4")]
     [InlineData("a generated password must be between 8 and 256 characters", "--length", "7")]
-    public void FlagsThatDoNotGoTogether_AreUsageErrors_WithAnEmptyStdout(string refusal, params string[] args)
+    [InlineData("--words needs a whole number of words", "--words", "six")]
+    [InlineData("a generated passphrase must be between 6 and 32 words", "--words", "33")]
+    [InlineData("--separator needs a single character", "--words", "6", "--separator", "ab")]
+    [InlineData("--separator needs a single character", "--words", "6", "--separator", "")]
+    [InlineData("'-' appears inside the words themselves, so it cannot separate them", "--words", "6", "--separator", "-")]
+    public void ARecipeMistake_IsAUsageError_NamingIt_WithAnEmptyStdout(string refusal, params string[] args)
     {
         using var harness = new CliHarness();
 
         Assert.Equal(CliApp.ExitUsageError, harness.Run(["generate", .. args]));
         Assert.Empty(harness.Out);
         Assert.Equal($"keypaste generate: {refusal}" + Environment.NewLine, harness.Err);
-    }
-
-    [Theory]
-    [InlineData("5")]
-    [InlineData("33")]
-    [InlineData("0")]
-    [InlineData("six")]
-    [InlineData("-4")]
-    public void AWordCountOutsideTheBounds_IsAUsageErrorWithAnEmptyStdout(string words)
-    {
-        using var harness = new CliHarness();
-
-        Assert.Equal(CliApp.ExitUsageError, harness.Run("generate", "--words", words));
-        Assert.Empty(harness.Out);
-        Assert.NotEmpty(harness.Err);
-    }
-
-    [Theory]
-    [InlineData("-")]
-    [InlineData("a")]
-    [InlineData("ab")]
-    [InlineData("")]
-    public void ASeparatorTheWordsUseOrCannotBeOne_IsAUsageError(string separator)
-    {
-        using var harness = new CliHarness();
-
-        Assert.Equal(CliApp.ExitUsageError, harness.Run("generate", "--words", "6", "--separator", separator));
-        Assert.Empty(harness.Out);
     }
 
     [Fact]

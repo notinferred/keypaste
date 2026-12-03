@@ -243,7 +243,7 @@ Unshipped helpers the tests and gates drive:
 | `FakeMcpClient` | Claude Code, so the connect gate never writes a real client's configuration |
 | `FakeBrowser` | keypaste's extension talking to a host |
 | `EnvReporter` | The child the run and capture tests start, reporting its environment |
-| `TxfContender`, `PoolStarver`, `VaultSaver`, `MinimizeObserver` | Processes particular probes drive |
+| `TxfContender`, `PoolStarver`, `VaultSaver`, `ClipboardObserver` | Processes particular probes drive |
 
 ## Packaging, workflows and services
 

@@ -197,8 +197,7 @@ public sealed class VaultSaveTests : IDisposable
         var elapsed = Environment.TickCount64 - started;
 
         // A fixed floor, not derived from SaveAttempts and SaveRetryDelayMilliseconds, which would
-        // follow them down to zero; 50 ms is under the 75 ms TheRetryHasRoomToAbsorbATransientFailure's
-        // minimums imply and far above one attempt's ~0 ms.
+        // follow them down to zero; 50 ms is under the 75 ms two retries take at a 25 ms step, and far above one attempt's ~0 ms.
         Assert.True(
             elapsed >= 50,
             $"a doomed save returned in {elapsed}ms; it cannot have retried");
@@ -310,15 +309,31 @@ public sealed class VaultSaveTests : IDisposable
     }
 
     /// <summary>
-    /// The retry is not allowed to become a no-op: dropped to one attempt, or to no delay, the
-    /// transient window on Windows would stop being absorbed and the intermittent CI failures
-    /// would come back with nothing noticing.
+    /// The retry is not allowed to become a no-op: a file a scanner holds through two attempts is
+    /// still saved, and the production wait between attempts is long enough for the scanner to let go.
     /// </summary>
     [Fact]
-    public void TheRetryHasRoomToAbsorbATransientFailure()
+    public void A_file_held_through_two_attempts_is_saved_after_a_real_pause()
     {
-        Assert.True(KeePassInterop.SaveAttempts >= 3, "one retry is not enough to ride out a scanner");
-        Assert.True(KeePassInterop.SaveRetryDelayMilliseconds >= 25, "an immediate retry hits the same lock");
+        var (vault, home) = NewVaultInItsOwnDirectory("held");
+        using var _ = vault;
+        vault.AddEntry(new VaultEntry { Title = "Held", Password = "p" });
+        var started = new List<long>();
+
+        vault.SaveWaiting(null, duringAttempt: attempt =>
+        {
+            started.Add(Stopwatch.GetTimestamp());
+            if (attempt <= 2)
+            {
+                throw new IOException("a scanner holds the vault file");
+            }
+        });
+
+        Assert.Equal(3, started.Count);
+        var pause = Stopwatch.GetElapsedTime(started[0], started[1]).TotalMilliseconds;
+        Assert.True(pause >= 25, $"the retry came {pause:F0}ms after the refusal; an immediate retry hits the same lock");
+        using var reopened = ClaimedVault.Open(Path.Combine(home, "vault.kdbx"), MasterPassword);
+        Assert.Contains(reopened.ReadEntries(), entry => entry.Title == "Held");
     }
 
     /// <summary>A save that works still works, and the file is readable afterwards.</summary>

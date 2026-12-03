@@ -68,7 +68,7 @@ public sealed class SetVerbTests : IDisposable
         Assert.Contains(vault.ReadHistory(new EntryName("Banking", "Chase"))!, revision => revision.Fields.Password == "old-value");
     }
 
-    /// <summary>A missing item is created, where <c>rotate</c> refused one, and the line says how much was generated.</summary>
+    /// <summary>A missing item is created, and the line says how much was generated.</summary>
     [Fact]
     public void Set_Generate_OnAMissingItem_CreatesIt_AndSaysItsSize()
     {
@@ -118,7 +118,7 @@ public sealed class SetVerbTests : IDisposable
         Assert.Contains("  ✓ created api/phrase · 6-word passphrase generated", _harness.Err, StringComparison.Ordinal);
     }
 
-    /// <summary>The help says what <c>rotate</c>'s did: generating changes the vault only.</summary>
+    /// <summary>The help says generating changes the vault only, not the password at the site.</summary>
     [Fact]
     public void Set_Help_SaysGeneratingChangesTheVaultOnly()
     {
@@ -129,7 +129,7 @@ public sealed class SetVerbTests : IDisposable
 
     /// <summary>
     /// <c>--username</c>, <c>--url</c> and <c>--notes</c> on an item that is not there create it with them and its password,
-    /// asked for as <c>add</c> asked: once from a pipe, twice when typed. A new item is never made without one.
+    /// asked for once from a pipe and twice when typed. A new item is never made without one.
     /// </summary>
     [Theory]
     [InlineData(false)]

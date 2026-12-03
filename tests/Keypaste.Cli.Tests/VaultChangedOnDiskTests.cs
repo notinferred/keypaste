@@ -61,7 +61,7 @@ public sealed class VaultChangedOnDiskTests
     /// The positive control: without a second writer the same command succeeds.
     /// </summary>
     /// <remarks>
-    /// Without this, an <c>add</c> broken for any reason at all would satisfy the test above by
+    /// Without this, a <c>set</c> broken for any reason at all would satisfy the test above by
     /// failing for a different one.
     /// </remarks>
     [Fact]

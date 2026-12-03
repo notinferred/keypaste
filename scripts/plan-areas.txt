@@ -149,7 +149,7 @@ tests/Keypaste.App.Tests/*                        desktop
 tests/Keypaste.App.Windows.Tests/*                desktop
 tests/Keypaste.Processes.Tests/*                  desktop
 tests/Keypaste.FakeMcpClient/*                    desktop
-tests/Keypaste.MinimizeObserver/*                 desktop
+tests/Keypaste.ClipboardObserver/*                desktop
 tests/Keypaste.Consistency.Tests/*                desktop
 
 # Files Core.Tests reads at run time beside what else reads them.

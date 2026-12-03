@@ -18,7 +18,7 @@ using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
 using DesktopApp = Keypaste.App.App;
 
-namespace Keypaste.MinimizeObserver;
+namespace Keypaste.ClipboardObserver;
 
 /// <summary>
 /// Runs the desktop app's own composition on a real windowing backend so that
@@ -27,8 +27,8 @@ namespace Keypaste.MinimizeObserver;
 /// </summary>
 internal static class Program
 {
-    private const string _password = "minimize-observer-disposable";
-    private const string _marker = "minimize-observer-marker";
+    private const string _password = "clipboard-observer-disposable";
+    private const string _marker = "clipboard-observer-marker";
     private const int _longIdleSeconds = 8 * 60 * 60;
     private const string _plainCopy = "keypaste run billing -- npm start";
 

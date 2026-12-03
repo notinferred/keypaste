@@ -34,48 +34,28 @@ public sealed class GenerateFlagTests
         Assert.Equal(20, Read(harness, "svc/api").Length);
     }
 
+    /// <summary>
+    /// The character flags reach the stored value through <c>set</c>'s own options, and stderr gives its length, not the value.
+    /// </summary>
     [Fact]
-    public void Set_Generate_SaysHowLongTheValueIs_AndNotWhatItIs()
+    public void TheCharacterFlags_ShapeTheStoredPassword()
     {
         using var harness = Seeded();
 
         harness.Prompt.Enqueue(Master);
-        harness.Run("set", "svc/api", "--generate", "--length", "32", "--vault", harness.VaultPath);
-
-        Assert.Contains("32-character password generated", harness.Err, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void NoSymbols_LeavesOnlyLettersAndDigits()
-    {
-        using var harness = Seeded();
-
-        harness.Prompt.Enqueue(Master);
-        harness.Run("set", "svc/api", "--generate", "--length", "128", "--no-symbols", "--vault", harness.VaultPath);
+        harness.Run("set", "svc/api", "--generate", "--length", "128", "--no-symbols", "--no-lookalikes", "--vault", harness.VaultPath);
 
         var value = Read(harness, "svc/api");
 
+        Assert.Contains("128-character password generated", harness.Err, StringComparison.Ordinal);
+        Assert.Equal(128, value.Length);
         Assert.All(value, c => Assert.True(char.IsAsciiLetterOrDigit(c), $"'{c}' is not a letter or a digit"));
+        Assert.DoesNotContain(value, PasswordGenerator.Lookalikes.Contains);
 
-        // The paired half: a 128-character draw over letters and digits contains all three classes,
-        // so this also catches --no-symbols being read as "digits only".
+        // The paired half: the generator draws every class it is given, so this catches --no-symbols read as "digits only".
         Assert.Contains(value, char.IsAsciiDigit);
         Assert.Contains(value, char.IsAsciiLetterLower);
         Assert.Contains(value, char.IsAsciiLetterUpper);
-    }
-
-    [Fact]
-    public void NoLookalikes_LeavesOutThoseFiveCharacters()
-    {
-        using var harness = Seeded();
-
-        harness.Prompt.Enqueue(Master);
-        harness.Run("set", "svc/api", "--generate", "--length", "200", "--no-lookalikes", "--vault", harness.VaultPath);
-
-        foreach (var lookalike in PasswordGenerator.Lookalikes)
-        {
-            Assert.DoesNotContain(lookalike, Read(harness, "svc/api"));
-        }
     }
 
     /// <summary>
@@ -89,6 +69,8 @@ public sealed class GenerateFlagTests
     [InlineData("--length", "32")]
     [InlineData("--no-symbols")]
     [InlineData("--no-lookalikes")]
+    [InlineData("--words", "6")]
+    [InlineData("--separator", ".")]
     public void AShapingFlagWithoutGenerate_IsAUsageError(params string[] flags)
     {
         using var harness = Seeded();
@@ -109,18 +91,16 @@ public sealed class GenerateFlagTests
             harness.Run("env", "set", "billing", "STRIPE_KEY=literal", "--generate", "--vault", harness.VaultPath));
     }
 
-    [Theory]
-    [InlineData("7")]
-    [InlineData("257")]
-    [InlineData("twenty")]
-    [InlineData("-4")]
-    public void ALengthOutsideTheBounds_IsAUsageError(string length)
+    /// <summary>A recipe mistake on <c>set</c> is its usage error, named; <c>GenerateCommandTests</c> covers each mistake.</summary>
+    [Fact]
+    public void ARecipeMistake_IsAUsageError_NamingIt()
     {
         using var harness = Seeded();
 
         Assert.Equal(
             CliApp.ExitUsageError,
-            harness.Run("set", "svc/api", "--generate", "--length", length, "--vault", harness.VaultPath));
+            harness.Run("set", "svc/api", "--generate", "--length", "7", "--vault", harness.VaultPath));
+        Assert.Equal("keypaste set: a generated password must be between 8 and 256 characters" + Environment.NewLine, harness.Err);
     }
 
     /// <remarks>
@@ -176,88 +156,6 @@ public sealed class GenerateFlagTests
             6,
             Read(harness, "env/billing/.env", "STRIPE_KEY").Split(PasswordGenerator.DefaultSeparator).Length);
         Assert.Contains("6-word passphrase generated", harness.Err, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// The two kinds of recipe are not mixed silently.
-    /// </summary>
-    /// <remarks>
-    /// Honouring one of them and dropping the other is a guess about which the person meant, and
-    /// the wrong guess is a secret of a shape and strength they did not ask for.
-    /// </remarks>
-    [Theory]
-    [InlineData("--length", "32")]
-    [InlineData("--no-symbols")]
-    [InlineData("--no-lookalikes")]
-    public void WordsWithACharacterFlag_IsAUsageError(params string[] flags)
-    {
-        using var harness = Seeded();
-
-        var args = new[] { "set", "svc/api", "--generate", "--words", "6" }
-            .Concat(flags)
-            .Concat(["--vault", harness.VaultPath])
-            .ToArray();
-
-        Assert.Equal(CliApp.ExitUsageError, harness.Run(args));
-        Assert.Contains("--words", harness.Err, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void SeparatorWithoutWords_IsAUsageError()
-    {
-        using var harness = Seeded();
-
-        Assert.Equal(
-            CliApp.ExitUsageError,
-            harness.Run("set", "svc/api", "--generate", "--separator", ".", "--vault", harness.VaultPath));
-        Assert.Contains("--separator", harness.Err, StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [InlineData("--words", "6")]
-    [InlineData("--separator", ".")]
-    public void AWordFlagWithoutGenerate_IsAUsageError(params string[] flags)
-    {
-        using var harness = Seeded();
-
-        var args = new[] { "set", "svc/api" }.Concat(flags).Concat(["--vault", harness.VaultPath]).ToArray();
-
-        Assert.Equal(CliApp.ExitUsageError, harness.Run(args));
-        Assert.Contains("--generate", harness.Err, StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [InlineData("5")]
-    [InlineData("33")]
-    [InlineData("six")]
-    [InlineData("-4")]
-    public void AWordCountOutsideTheBounds_IsAUsageError(string words)
-    {
-        using var harness = Seeded();
-
-        Assert.Equal(
-            CliApp.ExitUsageError,
-            harness.Run("set", "svc/api", "--generate", "--words", words, "--vault", harness.VaultPath));
-    }
-
-    /// <summary>
-    /// A hyphen cannot separate words this list spells with hyphens in them.
-    /// </summary>
-    /// <remarks>
-    /// Accepting it would produce a value whose word count cannot be read back, which is
-    /// the number the entropy claim is made in.
-    /// </remarks>
-    [Theory]
-    [InlineData("-")]
-    [InlineData("a")]
-    [InlineData("ab")]
-    public void ASeparatorTheWordsUse_IsAUsageError(string separator)
-    {
-        using var harness = Seeded();
-
-        Assert.Equal(
-            CliApp.ExitUsageError,
-            harness.Run("set", "svc/api", "--generate", "--words", "6", "--separator", separator, "--vault", harness.VaultPath));
     }
 
     /// <summary>

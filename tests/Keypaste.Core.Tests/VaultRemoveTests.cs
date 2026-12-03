@@ -75,7 +75,7 @@ public sealed class VaultRemoveTests : IDisposable
     /// <summary>
     /// Guards a real defect: KeePassLib defaults <c>UseFileTransactions</c> to false and
     /// <c>PwDatabase.Close()</c> — which <c>Open()</c> calls first — resets it, so keypaste has
-    /// to set it on the open path too. Without that, an interrupted <c>add</c> or <c>rm</c> would
+    /// to set it on the open path too. Without that, an interrupted <c>set</c> or <c>rm</c> would
     /// truncate a vault that was previously readable, which is a fail-open write (SECURITY.md law 7).
     /// <para>
     /// The flag is asserted directly. Observing the effect is not enough: an in-place save also

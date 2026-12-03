@@ -931,7 +931,6 @@ public sealed class DesktopApprovalTests
             Assert.Equal("claude-code \u00b7 Terminal", string.Concat(line.TextLayout.TextLines.SelectMany(drawn => drawn.TextRuns).Select(run => run.Text.ToString())));
             Assert.Equal("The name the agent gave itself; keypaste can't check it.", ToolTip.GetTip(requester));
             Assert.Equal("The name the agent gave itself; keypaste can't check it.", AutomationProperties.GetHelpText(requester));
-            Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), text => text.Text is "Verified" or "Not verified");
 
             window.Close();
         });

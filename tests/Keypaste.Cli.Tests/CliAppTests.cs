@@ -90,49 +90,72 @@ public sealed class CliAppTests
     }
 
     /// <summary>
-    /// A removed spelling is refused on one line naming the one that replaced it, and runs nothing, its help
-    /// included: no password is asked for, nothing is printed, copied, started or written.
+    /// What each removed spelling points to. A command's name is a permanent ID, so a spelling stays here for good:
+    /// a new reserved name adds its row, and none is ever taken out.
+    /// </summary>
+    private static readonly Dictionary<string, string> _redirectTargets = new(StringComparer.Ordinal)
+    {
+        ["agent"] = "keypaste approve",
+        ["mcp serve"] = "keypaste approve",
+        ["mcp setup"] = "keypaste setup",
+        ["mcp policy"] = "keypaste clients",
+        ["get --show"] = "--reveal",
+        ["add"] = "keypaste set",
+        ["search"] = "keypaste ls",
+        ["rotate"] = "keypaste set --generate",
+        ["field ls"] = "keypaste show",
+        ["field mv"] = "the keypaste app",
+        ["field rm"] = "keypaste rm <item> --field",
+        ["field"] = "keypaste show",
+        ["attachment ls"] = "keypaste show",
+        ["attachment add"] = "keypaste set <item> --attach",
+        ["attachment replace"] = "keypaste set <item> --attach",
+        ["attachment rm"] = "keypaste rm <item> --attachment",
+        ["attachment save"] = "keypaste get <item> --attachment",
+        ["attachment"] = "keypaste show",
+        ["mv"] = "the keypaste app",
+    };
+
+    private static string Spelling(ReservedName reserved) =>
+        string.Join(' ', reserved.Flag is null ? reserved.Words : [.. reserved.Words, reserved.Flag]);
+
+    public static TheoryData<string> ReservedSpellings() => [.. ReservedNames.All.Select(Spelling)];
+
+    /// <summary>
+    /// A removed spelling, bare, with an operand or asking for help, is refused on one line naming what replaced it,
+    /// and runs nothing: no password is asked for, nothing is printed, copied, started or written. No live command
+    /// answers to it.
     /// </summary>
     [Theory]
-    [InlineData("keypaste: keypaste agent is now keypaste approve", "agent")]
-    [InlineData("keypaste: keypaste agent is now keypaste approve", "agent", "--help")]
-    [InlineData("keypaste: keypaste mcp serve is now keypaste approve", "mcp", "serve")]
-    [InlineData("keypaste: keypaste mcp serve is now keypaste approve", "mcp", "serve", "--help")]
-    [InlineData("keypaste: keypaste mcp setup is now keypaste setup", "mcp", "setup", "--client", "claude-code")]
-    [InlineData("keypaste: keypaste mcp setup is now keypaste setup", "mcp", "setup", "--help")]
-    [InlineData("keypaste: keypaste mcp policy is now keypaste clients", "mcp", "policy", "cursor", "--mode", "ask")]
-    [InlineData("keypaste: keypaste mcp policy is now keypaste clients", "mcp", "policy", "--help")]
-    [InlineData("keypaste get: --show is now --reveal", "get", "solo", "--show")]
-    [InlineData("keypaste get: --show is now --reveal", "get", "solo", "--reveal", "--show")]
-    [InlineData("keypaste get: --show is now --reveal", "get", "--show", "--help")]
-    [InlineData("keypaste: keypaste add is now keypaste set", "add", "solo", "--username", "me")]
-    [InlineData("keypaste: keypaste add is now keypaste set", "add", "--help")]
-    [InlineData("keypaste: keypaste search is now keypaste ls <text>", "search", "solo")]
-    [InlineData("keypaste: keypaste search is now keypaste ls <text>", "search", "--help")]
-    [InlineData("keypaste: keypaste rotate is now keypaste set --generate, which changes the vault, not the site", "rotate", "solo")]
-    [InlineData("keypaste: keypaste rotate is now keypaste set --generate, which changes the vault, not the site", "rotate", "--help")]
-    [InlineData("keypaste: keypaste field ls is now keypaste show", "field", "ls", "solo")]
-    [InlineData("keypaste: keypaste field mv was removed; rename the field in the keypaste app", "field", "mv", "solo", "A", "B")]
-    [InlineData("keypaste: keypaste field rm is now keypaste rm <item> --field <name>", "field", "rm", "solo", "A")]
-    [InlineData("keypaste: keypaste field is now keypaste show and rm --field; rename a field in the keypaste app", "field", "--help")]
-    [InlineData("keypaste: keypaste attachment ls is now keypaste show", "attachment", "ls", "solo")]
-    [InlineData("keypaste: keypaste attachment add is now keypaste set <item> --attach <file>", "attachment", "add", "solo", "f.txt")]
-    [InlineData("keypaste: keypaste attachment replace is now keypaste set <item> --attach <file>", "attachment", "replace", "solo", "f.txt", "f.txt")]
-    [InlineData("keypaste: keypaste attachment rm is now keypaste rm <item> --attachment <name>", "attachment", "rm", "solo", "f.txt")]
-    [InlineData("keypaste: keypaste attachment save is now keypaste get <item> --attachment <name> -o <file>", "attachment", "save", "solo", "f.txt", "out.txt")]
-    [InlineData("keypaste: keypaste attachment is now keypaste show, set --attach, rm --attachment and get --attachment -o", "attachment")]
-    [InlineData("keypaste: keypaste mv is not a command; rename an item or a field in the keypaste app", "mv", "solo", "--field", "A", "B")]
-    [InlineData("keypaste: keypaste mv is not a command; rename an item or a field in the keypaste app", "mv", "--help")]
-    public void ARemovedSpelling_IsRefused_NamingItsReplacement_AndRunsNothing(string refusal, params string[] args)
+    [MemberData(nameof(ReservedSpellings))]
+    public void ARemovedSpelling_IsRefused_NamingItsReplacement_AndRunsNothing(string spelling)
     {
+        Assert.True(_redirectTargets.TryGetValue(spelling, out var target), $"'{spelling}' is reserved but names no target in {nameof(_redirectTargets)}");
+        var reserved = ReservedNames.All.Single(name => Spelling(name) == spelling);
+        var removed = reserved.Flag ?? $"keypaste {spelling}";
+        string[] flag = reserved.Flag is null ? [] : [reserved.Flag];
         using var harness = new CliHarness();
         harness.SeedVault("removed-spelling-master", ("solo", "solo-secret"));
         var asked = harness.Prompt.PromptsSeen.Count;
 
-        harness.AssertExit(CliApp.ExitUsageError, harness.Run([.. args, "--vault", harness.VaultPath]));
+        string[][] lines = [[.. reserved.Words, .. flag], [.. reserved.Words, "solo", .. flag], [.. reserved.Words, .. flag, "--help"]];
 
-        Assert.Equal(refusal + Environment.NewLine, harness.Err);
-        Assert.Empty(harness.Out);
+        foreach (var args in lines)
+        {
+            harness.ResetOutput();
+            harness.AssertExit(CliApp.ExitUsageError, harness.Run([.. args, "--vault", harness.VaultPath]));
+
+            var line = Assert.Single(harness.Err.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
+            Assert.Contains(removed, line, StringComparison.Ordinal);
+            Assert.Contains(target, line[(line.IndexOf(removed, StringComparison.Ordinal) + removed.Length)..], StringComparison.Ordinal);
+            Assert.Empty(harness.Out);
+        }
+
+        if (reserved.Flag is null)
+        {
+            Assert.NotEqual(removed, Syntax.Path(CliApp.Parse(reserved.Words)));
+        }
+
         Assert.Equal(asked, harness.Prompt.PromptsSeen.Count);
         Assert.Equal(0, harness.Clipboard.SetCount);
         Assert.Empty(harness.ProcessRunner.Calls);
@@ -141,39 +164,13 @@ public sealed class CliAppTests
     }
 
     /// <summary>
-    /// Every reserved name redirects, its help included, and runs nothing; no live command answers to one, since a
-    /// command's name is a permanent ID and a removed one is never given to another.
+    /// A reserved name redirects forever, so every spelling ever reserved still is, and the bridge's old spelling
+    /// starts no bridge.
     /// </summary>
     [Fact]
-    public void EveryReservedName_Redirects_AndNoLiveCommandTakesOne()
+    public void EveryRemovedSpelling_StaysReserved()
     {
-        using var harness = new CliHarness();
-        harness.SeedVault("reserved-master", ("solo", "solo-secret"));
-        var asked = harness.Prompt.PromptsSeen.Count;
-
-        foreach (var reserved in ReservedNames.All)
-        {
-            string[] line = reserved.Flag is null ? reserved.Words : [.. reserved.Words, reserved.Flag];
-
-            foreach (var args in new[] { line, [.. line, "--help"] })
-            {
-                harness.ResetOutput();
-                harness.AssertExit(CliApp.ExitUsageError, harness.Run([.. args, "--vault", harness.VaultPath]));
-
-                Assert.Equal(reserved.Said + Environment.NewLine, harness.Err);
-                Assert.Empty(harness.Out);
-            }
-
-            if (reserved.Flag is null)
-            {
-                var spelled = $"keypaste {string.Join(' ', reserved.Words)}";
-                Assert.NotEqual(spelled, Syntax.Path(CliApp.Parse(reserved.Words)));
-            }
-        }
-
-        Assert.Equal(asked, harness.Prompt.PromptsSeen.Count);
-        Assert.Equal(0, harness.Clipboard.SetCount);
-        Assert.Empty(harness.ProcessRunner.Calls);
+        Assert.Empty(_redirectTargets.Keys.Except(ReservedNames.All.Select(Spelling), StringComparer.Ordinal));
         Assert.False(Program.StartsBridge(["mcp", "serve"]));
         Assert.True(Program.StartsBridge(["mcp", "--approver", "x"]));
     }

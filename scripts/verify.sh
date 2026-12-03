@@ -349,10 +349,11 @@ test_backend() {
 }
 # One process drives one headless UI thread, so App.Tests runs as four processes split by the times its test reports
 # measure (scripts/slowest-tests.sh): the screen renderer, the rest of rendering, views and controls, and everything else.
+# No shard runs ScreenExport, which only writes files for export-screenshots.py and skips without its folder.
 # Four is the most the 3-core macOS runner takes before the shards slow each other more than they gain.
 app_test_shards=(
   "--filter-class Keypaste.App.Tests.Rendering.ScreenRenderer"
-  "--filter-namespace Keypaste.App.Tests.Rendering --filter-not-class Keypaste.App.Tests.Rendering.ScreenRenderer"
+  "--filter-namespace Keypaste.App.Tests.Rendering --filter-not-class Keypaste.App.Tests.Rendering.ScreenRenderer Keypaste.App.Tests.Rendering.ScreenExport"
   "--filter-namespace Keypaste.App.Tests.Views Keypaste.App.Tests.Controls Keypaste.App.Tests.Clipboard"
   "--filter-not-namespace Keypaste.App.Tests.Rendering Keypaste.App.Tests.Views Keypaste.App.Tests.Controls Keypaste.App.Tests.Clipboard"
 )
@@ -424,7 +425,7 @@ check_desktop_gates() {
 # What the platform clipboard offers after the app copies a secret, after its clear and after a plain copy: the
 # nspasteboard.org types on macOS, Klipper's hint on X11. Windows has no reader. The readings go to the log.
 # On macOS the readings use the person's own pasteboard, so a development machine reads them only when asked.
-clipboard_observer=artifacts/bin/Keypaste.MinimizeObserver/release/Keypaste.MinimizeObserver
+clipboard_observer=artifacts/bin/Keypaste.ClipboardObserver/release/Keypaste.ClipboardObserver
 clipboard_packages=(xvfb xclip libx11-6 libice6 libsm6 libfontconfig1)
 clipboard_markers_wanted() {
   [ "${GITHUB_ACTIONS:-}" = true ] || [ "${KEYPASTE_CLIPBOARD_MARKERS:-}" = 1 ]

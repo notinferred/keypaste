@@ -95,7 +95,7 @@
     <InternalsVisibleTo Include="Keypaste.App.Tests" />
     <InternalsVisibleTo Include="Keypaste.App.Windows.Tests" />
     <InternalsVisibleTo Include="Keypaste.Consistency.Tests" />
-    <InternalsVisibleTo Include="Keypaste.MinimizeObserver" />
+    <InternalsVisibleTo Include="Keypaste.ClipboardObserver" />
     <InternalsVisibleTo Include="Keypaste.AppDriver" />
   </ItemGroup>
 
