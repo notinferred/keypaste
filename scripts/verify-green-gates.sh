@@ -8,14 +8,14 @@
 # No token, no network, no repository is involved.
 #
 # What it holds:
-#   - a commit with every required gate green is accepted, and it is the ONLY shape that is;
-#   - a commit with no green ci run, or whose only one a pull request or a push to main triggered, refuses;
-#   - a ci run counts only when its real-tools jobs ran and all passed, whether a dispatch or the schedule
-#     ran them, a desktop job and a package job passed, and it skipped no other job but those a full run
-#     skips by design; one whose tools jobs were skipped, that ran only them, that skipped its desktop jobs, that
-#     packaged nothing, or whose list holds no package job or no desktop job at all does not;
+#   - the tag's own ci push run, green and whole, is accepted, and it is the ONLY shape that is;
+#   - no other run at the commit stands in for it: a green push to main, a dispatch on main or at the tag, the
+#     schedule or a pull request named like the tag, with no green tag run, refuses, as do two green tag runs;
+#   - the tag's ci run counts only whole: one whose tools jobs were skipped or one failed, whose desktop jobs were
+#     skipped or absent, that packaged unsigned or lists no package-signed job, that skipped scripts + workflows, or
+#     where any other blocking job failed or was skipped refuses; a failed advisory job does not;
 #   - the required set is read from release-targets.json, so a component with its own gate is
-#     required without an edit here, and the release workflow never requires itself;
+#     required at the tag without an edit here, and the release workflow never requires itself;
 #   - --wait waits for the tag's own run: one still going that then succeeds is accepted, and one still going
 #     at the last poll, one that never appears and one that failed each refuse;
 #   - an empty or malformed reply, about the runs or about a run's jobs, refuses rather than counting as
@@ -29,11 +29,10 @@
 # Usage:
 #   verify-green-gates.sh
 #
-# NEGATIVE CONTROL: the last phase runs a copy of the script that no longer reads the required set
-# from the definition - the guard's older shape - and requires it to ACCEPT the commit whose own
-# component workflow's run is missing. If the weakened one refuses too, this gate proves nothing about
-# the fix. A second copy without the tools requirement - the shape before ci's tools jobs were required -
-# must accept the ci run whose tools jobs were skipped.
+# NEGATIVE CONTROLS: the last phase runs copies of the script with one rule each taken back to an older shape, and
+# requires each to ACCEPT what the real script refuses; a copy that refuses too would mean this gate proves nothing
+# about that rule. Without the definition's required set, a commit whose own component workflow never ran; without
+# reading the run's jobs, a tag run that skipped its tools; taking any run at the commit, a green dispatch.
 set -euo pipefail
 
 # The expected number is counted here rather than written down: a floor somebody raises by hand
@@ -108,12 +107,11 @@ export PATH="$SHIM:$PATH"
 cases_run=0
 accepted=0
 
-# run_case <name> <scenario> <runs-json> <subject> <expect-rc> <expect-in-output>
+# run_case <name> <scenario> <runs-json> <subject> <expect-rc> <expect-in-output> <subject's arguments>...
 run_case() {
   local name="$1" scenario="$2" runs="$3" subject="$4" want_rc="$5" want_text="$6" rc=0
   shift 6
   local args=("$@")
-  [ ${#args[@]} -gt 0 ] || args=("$SHA")
   cases_run=$((cases_run + 1))
   (
     export GITHUB_REPOSITORY="$REPO"
@@ -135,98 +133,126 @@ run_case() {
   printf '  %-14s %-16s exit %s\n' "$( [ "$rc" -eq 0 ] && echo accepted || echo refused )" "$name" "$rc"
 }
 
-# ci is dispatched at the commit with its tools jobs, and runs again on the tag, packaging what the release takes.
-readonly CI_FULL='{"name":"ci","conclusion":"success","id":11,"head_branch":"main","event":"workflow_dispatch"}'
+# The tag's own ci push run, and beside it the runs at the same commit that are not a release's evidence.
 readonly CI_TAG='{"name":"ci","conclusion":"success","id":22,"head_branch":"v9.9.9","event":"push"}'
-readonly GREEN="[$CI_FULL,$CI_TAG]"
+readonly CI_MAIN='{"name":"ci","conclusion":"success","id":11,"head_branch":"main","event":"push"}'
+readonly CI_DISPATCH='{"name":"ci","conclusion":"success","id":11,"head_branch":"main","event":"workflow_dispatch"}'
+readonly GREEN="[$CI_MAIN,$CI_TAG]"
 readonly CI_ABSENT='[]'
-readonly CI_RED='[{"name":"ci","conclusion":"failure","id":11,"head_branch":"main","event":"workflow_dispatch"},'"$CI_TAG]"
-readonly CI_ONLY_ON_A_PR="[{\"name\":\"ci\",\"conclusion\":\"success\",\"id\":11,\"head_branch\":\"k6a\",\"event\":\"pull_request\"},$CI_TAG]"
-readonly CI_ONLY_ON_A_MAIN_PUSH="[{\"name\":\"ci\",\"conclusion\":\"success\",\"id\":11,\"head_branch\":\"main\",\"event\":\"push\"},$CI_TAG]"
-# Two green ci runs on the tag, a green one only on main, and one from a pull request whose branch carries the tag's name.
-readonly TAG_TWICE="[$CI_FULL,$CI_TAG"',{"name":"ci","conclusion":"success","id":23,"head_branch":"v9.9.9","event":"push"}]'
-readonly TAG_ON_MAIN="[$CI_FULL]"
-readonly TAG_ON_A_PR_NAMED_LIKE_THE_TAG="[$CI_FULL"',{"name":"ci","conclusion":"success","id":22,"head_branch":"v9.9.9","event":"pull_request"}]'
-# The tag's ci run still going, as release.yml finds it when both start with the tag push, and one that failed.
-readonly TAG_GOING="[$CI_FULL"',{"name":"ci","status":"in_progress","conclusion":null,"id":22,"head_branch":"v9.9.9","event":"push"}]'
-readonly TAG_RED="[$CI_FULL"',{"name":"ci","conclusion":"failure","id":22,"head_branch":"v9.9.9","event":"push"}]'
-readonly SCHEDULED_GREEN="[{\"name\":\"ci\",\"conclusion\":\"success\",\"id\":12,\"head_branch\":\"main\",\"event\":\"schedule\"},$CI_TAG]"
+readonly TAG_RED="[$CI_MAIN"',{"name":"ci","conclusion":"failure","id":22,"head_branch":"v9.9.9","event":"push"}]'
+readonly DISPATCH_ONLY="[$CI_DISPATCH]"
+readonly DISPATCH_AT_THE_TAG='[{"name":"ci","conclusion":"success","id":22,"head_branch":"v9.9.9","event":"workflow_dispatch"}]'
+readonly SCHEDULE_ONLY='[{"name":"ci","conclusion":"success","id":11,"head_branch":"main","event":"schedule"}]'
+readonly MAIN_ONLY="[$CI_MAIN]"
+# Two green ci runs at the tag, and one from a pull request whose branch carries the tag's name.
+readonly TAG_TWICE="[$CI_TAG"',{"name":"ci","conclusion":"success","id":23,"head_branch":"v9.9.9","event":"push"}]'
+readonly TAG_ON_A_PR_NAMED_LIKE_THE_TAG="[$CI_MAIN"',{"name":"ci","conclusion":"success","id":22,"head_branch":"v9.9.9","event":"pull_request"}]'
+# The tag's ci run still going, as release.yml finds it when both start with the tag push.
+readonly TAG_GOING="[$CI_MAIN"',{"name":"ci","status":"in_progress","conclusion":null,"id":22,"head_branch":"v9.9.9","event":"push"}]'
 # A component with its own workflow beside ci: the extra fixture definition below declares it.
-readonly EXTRA_GREEN="[$CI_FULL,$CI_TAG"',{"name":"extra","conclusion":"success","id":33,"head_branch":"main","event":"workflow_dispatch"}]'
-readonly EXTRA_RED="[$CI_FULL,$CI_TAG"',{"name":"extra","conclusion":"failure","id":33,"head_branch":"main","event":"workflow_dispatch"}]'
-# The jobs of each ci run. A full one: its tools jobs green on every runner, the desktop jobs and one package job green,
-# and the jobs a full run skips by design listed once, unexpanded, as skipped. Then the shapes that must not count.
-readonly FULL_JOBS='{"name":"test (ubuntu-24.04)","conclusion":"success"},{"name":"desktop tests and gates (ubuntu-24.04)","conclusion":"success"},{"name":"workflow rules","conclusion":"skipped"},{"name":"package (${{ matrix.rid }})","conclusion":"skipped"},{"name":"package-signed (linux-x64)","conclusion":"success"},{"name":"package-signed (win-x64)","conclusion":"success"},{"name":"install-acts","conclusion":"skipped"},{"name":"branded-browsers (${{ matrix.os }})","conclusion":"skipped"}'
-readonly TOOLS_GREEN_ON_EVERY_RUNNER='{"name":"tools (ubuntu-24.04)","conclusion":"success"},{"name":"tools (windows-2025)","conclusion":"success"},{"name":"tools (macos-15)","conclusion":"success"}'
-readonly TOOLS_RAN="[$FULL_JOBS,$TOOLS_GREEN_ON_EVERY_RUNNER]"
-readonly TOOLS_GREEN="{\"11\":$TOOLS_RAN,\"12\":$TOOLS_RAN}"
-readonly TOOLS_SKIPPED="{\"11\":[$FULL_JOBS"',{"name":"tools (${{ matrix.os }})","conclusion":"skipped"}]}'
-readonly TOOLS_ONLY='{"11":[{"name":"test (${{ matrix.os }})","conclusion":"skipped"},{"name":"desktop tests and gates (${{ matrix.os }})","conclusion":"skipped"},{"name":"package (${{ matrix.rid }})","conclusion":"skipped"},{"name":"package-signed (${{ matrix.rid }})","conclusion":"skipped"},'"$TOOLS_GREEN_ON_EVERY_RUNNER]}"
-readonly DESKTOP_SKIPPED='{"11":[{"name":"test (ubuntu-24.04)","conclusion":"success"},{"name":"desktop tests and gates (${{ matrix.os }})","conclusion":"skipped"},{"name":"package-signed (linux-x64)","conclusion":"success"},'"$TOOLS_GREEN_ON_EVERY_RUNNER]}"
-readonly NOTHING_PACKAGED='{"11":[{"name":"test (ubuntu-24.04)","conclusion":"success"},{"name":"desktop tests and gates (ubuntu-24.04)","conclusion":"success"},{"name":"package (${{ matrix.rid }})","conclusion":"skipped"},{"name":"package-signed (${{ matrix.rid }})","conclusion":"skipped"},'"$TOOLS_GREEN_ON_EVERY_RUNNER]}"
-readonly NO_PACKAGE_JOB='{"11":[{"name":"test (ubuntu-24.04)","conclusion":"success"},{"name":"desktop tests and gates (ubuntu-24.04)","conclusion":"success"},{"name":"workflow rules","conclusion":"skipped"},'"$TOOLS_GREEN_ON_EVERY_RUNNER]}"
-readonly NO_DESKTOP_JOB='{"11":[{"name":"test (ubuntu-24.04)","conclusion":"success"},{"name":"package-signed (linux-x64)","conclusion":"success"},{"name":"workflow rules","conclusion":"skipped"},'"$TOOLS_GREEN_ON_EVERY_RUNNER]}"
-JOBS="$TOOLS_GREEN"
+readonly EXTRA_GREEN="[$CI_MAIN,$CI_TAG"',{"name":"extra","conclusion":"success","id":33,"head_branch":"v9.9.9","event":"push"}]'
+readonly EXTRA_RED="[$CI_MAIN,$CI_TAG"',{"name":"extra","conclusion":"failure","id":33,"head_branch":"v9.9.9","event":"push"}]'
+readonly EXTRA_DISPATCHED="[$CI_MAIN,$CI_TAG"',{"name":"extra","conclusion":"success","id":33,"head_branch":"main","event":"workflow_dispatch"}]'
+
+# The jobs of a whole tag run: every blocking job green on every runner, the tools, desktop and package-signed jobs among
+# them, and the jobs a tag's run skips by design listed once, unexpanded, as skipped. Then the shapes that must not count.
+readonly BLOCKING='{"name":"plan","conclusion":"success"},{"name":"scripts + workflows","conclusion":"success"},{"name":"test (ubuntu-24.04)","conclusion":"success"},{"name":"test (windows-2025)","conclusion":"success"},{"name":"aot publish (linux-x64)","conclusion":"success"},{"name":"ci ok","conclusion":"success"}'
+readonly DESKTOP='{"name":"desktop tests and gates (ubuntu-24.04)","conclusion":"success"},{"name":"desktop tests, gates and clipboard markers (macos-15)","conclusion":"success"}'
+readonly SIGNED='{"name":"package-signed (linux-x64)","conclusion":"success"},{"name":"package-signed (win-x64)","conclusion":"success"}'
+readonly TOOLS='{"name":"tools (ubuntu-24.04)","conclusion":"success"},{"name":"tools (windows-2025)","conclusion":"success"},{"name":"tools (macos-15)","conclusion":"success"}'
+readonly SKIPPED_BY_DESIGN='{"name":"workflow rules","conclusion":"skipped"},{"name":"package (${{ matrix.rid }})","conclusion":"skipped"},{"name":"install-acts","conclusion":"skipped"},{"name":"branded-browsers (${{ matrix.os }})","conclusion":"skipped"},{"name":"advisory-report","conclusion":"skipped"}'
+readonly WHOLE="$BLOCKING,$DESKTOP,$SIGNED,$TOOLS,$SKIPPED_BY_DESIGN"
+# The jobs of run 22, the tag's, with run 11's whole, so a refusal can only come from which run is the evidence.
+jobs_of_the_tag_run() { printf '{"11":[%s],"22":[%s]}' "$WHOLE" "$1"; }
+readonly WHOLE_RUN="$(jobs_of_the_tag_run "$WHOLE")"
+readonly TOOLS_SKIPPED="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$SIGNED,$SKIPPED_BY_DESIGN"',{"name":"tools (${{ matrix.os }})","conclusion":"skipped"}')"
+readonly TOOLS_ONE_FAILED="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$SIGNED,$SKIPPED_BY_DESIGN"',{"name":"tools (ubuntu-24.04)","conclusion":"success"},{"name":"tools (macos-15)","conclusion":"failure"}')"
+readonly DESKTOP_SKIPPED="$(jobs_of_the_tag_run "$BLOCKING,$SIGNED,$TOOLS,$SKIPPED_BY_DESIGN"',{"name":"desktop tests and gates (${{ matrix.os }})","conclusion":"skipped"}')"
+readonly NO_DESKTOP_JOB="$(jobs_of_the_tag_run "$BLOCKING,$SIGNED,$TOOLS,$SKIPPED_BY_DESIGN")"
+readonly PACKAGED_UNSIGNED="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$TOOLS"',{"name":"package (linux-x64)","conclusion":"success"},{"name":"package-signed (${{ matrix.rid }})","conclusion":"skipped"},{"name":"workflow rules","conclusion":"skipped"}')"
+readonly NO_SIGNED_JOB="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$TOOLS,$SKIPPED_BY_DESIGN")"
+readonly CHECKS_SKIPPED="$(jobs_of_the_tag_run "$(printf '%s' "$WHOLE" | sed 's/"scripts + workflows","conclusion":"success"/"scripts + workflows","conclusion":"skipped"/')")"
+readonly A_BLOCKING_JOB_FAILED="$(jobs_of_the_tag_run "$WHOLE"',{"name":"backend, integration and compat (macos-15)","conclusion":"failure"}')"
+readonly A_BLOCKING_JOB_SKIPPED="$(jobs_of_the_tag_run "$(printf '%s' "$WHOLE" | sed 's/"aot publish (linux-x64)","conclusion":"success"/"aot publish (linux-x64)","conclusion":"skipped"/')")"
+readonly ADVISORY_FAILED="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$SIGNED,$TOOLS"',{"name":"workflow rules","conclusion":"skipped"},{"name":"package (${{ matrix.rid }})","conclusion":"skipped"},{"name":"install-acts / install and acts (linux-x64)","conclusion":"failure"},{"name":"branded-browsers (macos-15)","conclusion":"failure"},{"name":"advisory-report","conclusion":"skipped"}')"
+JOBS="$WHOLE_RUN"
 PENDING=0
 
 # The real definition with one more component, whose own workflow is extra.yml.
 EXTRA_DEFINITION="$WORK/extra-definition.json"
 jq '.components.extra = (.components.app | .workflow = ".github/workflows/extra.yml")' release-targets.json > "$EXTRA_DEFINITION"
 
-echo "== the shapes a tag can arrive in"
-run_case "ci-green"    ok "$GREEN"     "$SUBJECT" 0 "every required gate is green"
-run_case "ci-absent"   ok "$CI_ABSENT" "$SUBJECT" 1 "no full successful ci run"
-run_case "ci-red"      ok "$CI_RED"    "$SUBJECT" 1 "no full successful ci run"
-run_case "ci-green-only-on-a-pr" ok "$CI_ONLY_ON_A_PR" "$SUBJECT" 1 "no full successful ci run"
-run_case "ci-green-only-on-a-main-push" ok "$CI_ONLY_ON_A_MAIN_PUSH" "$SUBJECT" 1 "no full successful ci run"
+readonly REF=refs/tags/v9.9.9
 
-echo "== a component with its own workflow is required from the definition"
+echo "== only the tag's own push run is a release's evidence"
+run_case "tag-run-green"       ok "$GREEN"     "$SUBJECT" 0 "every required gate is green" "$SHA" "$REF"
+run_case "tag-run-absent"      ok "$CI_ABSENT" "$SUBJECT" 1 "no successful ci run at v9.9.9" "$SHA" "$REF"
+run_case "tag-run-red"         ok "$TAG_RED"   "$SUBJECT" 1 "no successful ci run at v9.9.9" "$SHA" "$REF"
+run_case "only-main-green"     ok "$MAIN_ONLY" "$SUBJECT" 1 "no successful ci run at v9.9.9" "$SHA" "$REF"
+run_case "only-dispatch-green" ok "$DISPATCH_ONLY" "$SUBJECT" 1 "no successful ci run at v9.9.9" "$SHA" "$REF"
+run_case "dispatch-at-the-tag" ok "$DISPATCH_AT_THE_TAG" "$SUBJECT" 1 "no successful ci run at v9.9.9" "$SHA" "$REF"
+run_case "only-schedule-green" ok "$SCHEDULE_ONLY" "$SUBJECT" 1 "no successful ci run at v9.9.9" "$SHA" "$REF"
+run_case "only-a-pr-named-like-the-tag" ok "$TAG_ON_A_PR_NAMED_LIKE_THE_TAG" "$SUBJECT" 1 "no successful ci run at v9.9.9" "$SHA" "$REF"
+run_case "tag-run-twice"       ok "$TAG_TWICE" "$SUBJECT" 1 "must not choose between them" "$SHA" "$REF"
+run_case "not-a-tag"           ok "$GREEN"     "$SUBJECT" 1 "is not a tag" "$SHA" refs/heads/main
+
+echo "== a component with its own workflow is required from the definition, at the tag"
 KEYPASTE_RELEASE_DEFINITION="$EXTRA_DEFINITION"
-run_case "extra-green"  ok "$EXTRA_GREEN" "$SUBJECT" 0 "every required gate is green"
-run_case "extra-absent" ok "$GREEN"       "$SUBJECT" 1 "no full successful extra run"
-run_case "extra-red"    ok "$EXTRA_RED"   "$SUBJECT" 1 "no full successful extra run"
+run_case "extra-green"      ok "$EXTRA_GREEN"      "$SUBJECT" 0 "every required gate is green" "$SHA" "$REF"
+run_case "extra-absent"     ok "$GREEN"            "$SUBJECT" 1 "no successful extra run" "$SHA" "$REF"
+run_case "extra-red"        ok "$EXTRA_RED"        "$SUBJECT" 1 "no successful extra run" "$SHA" "$REF"
+run_case "extra-dispatched" ok "$EXTRA_DISPATCHED" "$SUBJECT" 1 "no successful extra run" "$SHA" "$REF"
 KEYPASTE_RELEASE_DEFINITION=''
 
 echo "== a reply that cannot be counted refuses rather than counting as zero"
-run_case "api-fails"   api-fails   "$GREEN" "$SUBJECT" 1 "could not ask"
-run_case "api-empty"   api-empty   "$GREEN" "$SUBJECT" 1 "refusing without a verified answer"
-run_case "api-garbage" api-garbage "$GREEN" "$SUBJECT" 1 "refusing without a verified answer"
+run_case "api-fails"   api-fails   "$GREEN" "$SUBJECT" 1 "could not ask" "$SHA" "$REF"
+run_case "api-empty"   api-empty   "$GREEN" "$SUBJECT" 1 "refusing without a verified answer" "$SHA" "$REF"
+run_case "api-garbage" api-garbage "$GREEN" "$SUBJECT" 1 "refusing without a verified answer" "$SHA" "$REF"
 
-echo "== ci counts only with its real-tools jobs green and no other job skipped"
-run_case "ci-scheduled-with-tools" ok "$SCHEDULED_GREEN" "$SUBJECT" 0 "every required gate is green"
+echo "== the tag's ci run counts only whole"
 JOBS="$TOOLS_SKIPPED"
-run_case "ci-tools-skipped" ok "$GREEN" "$SUBJECT" 1 "dispatch ci.yml at this commit with -f tools=true"
-JOBS="$TOOLS_ONLY"
-run_case "ci-tools-only" ok "$GREEN" "$SUBJECT" 1 "dispatch ci.yml at this commit with -f tools=true"
+run_case "tools-skipped"        ok "$GREEN" "$SUBJECT" 1 "its tools jobs did not all run and pass" "$SHA" "$REF"
+JOBS="$TOOLS_ONE_FAILED"
+run_case "tools-one-failed"     ok "$GREEN" "$SUBJECT" 1 "its tools jobs did not all run and pass" "$SHA" "$REF"
 JOBS="$DESKTOP_SKIPPED"
-run_case "ci-desktop-skipped" ok "$GREEN" "$SUBJECT" 1 "dispatch ci.yml at this commit with -f tools=true"
-JOBS="$NOTHING_PACKAGED"
-run_case "ci-nothing-packaged" ok "$GREEN" "$SUBJECT" 1 "dispatch ci.yml at this commit with -f tools=true"
-JOBS="$NO_PACKAGE_JOB"
-run_case "ci-lists-no-package-job" ok "$GREEN" "$SUBJECT" 1 "dispatch ci.yml at this commit with -f tools=true"
+run_case "desktop-skipped"      ok "$GREEN" "$SUBJECT" 1 "its desktop jobs did not all run and pass" "$SHA" "$REF"
 JOBS="$NO_DESKTOP_JOB"
-run_case "ci-lists-no-desktop-job" ok "$GREEN" "$SUBJECT" 1 "dispatch ci.yml at this commit with -f tools=true"
-JOBS="$TOOLS_GREEN"
-run_case "jobs-empty"   jobs-empty   "$GREEN" "$SUBJECT" 1 "refusing without a verified answer"
-run_case "jobs-garbage" jobs-garbage "$GREEN" "$SUBJECT" 1 "refusing without a verified answer"
+run_case "lists-no-desktop-job" ok "$GREEN" "$SUBJECT" 1 "its desktop jobs did not all run and pass" "$SHA" "$REF"
+JOBS="$PACKAGED_UNSIGNED"
+run_case "packaged-unsigned"    ok "$GREEN" "$SUBJECT" 1 "its package-signed jobs did not all run and pass" "$SHA" "$REF"
+JOBS="$NO_SIGNED_JOB"
+run_case "lists-no-package-signed-job" ok "$GREEN" "$SUBJECT" 1 "its package-signed jobs did not all run and pass" "$SHA" "$REF"
+JOBS="$CHECKS_SKIPPED"
+run_case "checks-skipped"       ok "$GREEN" "$SUBJECT" 1 "its scripts + workflows job did not pass" "$SHA" "$REF"
+JOBS="$A_BLOCKING_JOB_FAILED"
+run_case "a-blocking-job-failed" ok "$GREEN" "$SUBJECT" 1 "backend, integration and compat (macos-15) ended failure" "$SHA" "$REF"
+JOBS="$A_BLOCKING_JOB_SKIPPED"
+run_case "a-blocking-job-skipped" ok "$GREEN" "$SUBJECT" 1 "aot publish (linux-x64) ended skipped" "$SHA" "$REF"
+JOBS="$ADVISORY_FAILED"
+run_case "advisory-jobs-failed" ok "$GREEN" "$SUBJECT" 0 "every required gate is green" "$SHA" "$REF"
+JOBS="$WHOLE_RUN"
+run_case "jobs-empty"   jobs-empty   "$GREEN" "$SUBJECT" 1 "refusing without a verified answer" "$SHA" "$REF"
+run_case "jobs-garbage" jobs-garbage "$GREEN" "$SUBJECT" 1 "refusing without a verified answer" "$SHA" "$REF"
 
 echo "== which ci run built this commit's packages on the tag"
-run_case "run-id-resolved"    ok "$GREEN"      "$SUBJECT" 0 "run_id=22" --run-id ci "$SHA" refs/tags/v9.9.9
-run_case "run-id-absent"      ok "$CI_ABSENT"  "$SUBJECT" 1 "a release cannot take packages from a run that did not happen" --run-id ci "$SHA" refs/tags/v9.9.9
-run_case "run-id-not-at-the-ref" ok "$TAG_ON_MAIN" "$SUBJECT" 1 "a release cannot take packages from a run that did not happen" --run-id ci "$SHA" refs/tags/v9.9.9
-run_case "run-id-ambiguous"   ok "$TAG_TWICE"  "$SUBJECT" 1 "must not choose between them" --run-id ci "$SHA" refs/tags/v9.9.9
-run_case "run-id-from-a-pr"   ok "$TAG_ON_A_PR_NAMED_LIKE_THE_TAG" "$SUBJECT" 1 "a release cannot take packages from a run that did not happen" --run-id ci "$SHA" refs/tags/v9.9.9
+run_case "run-id-resolved"       ok "$GREEN"     "$SUBJECT" 0 "run_id=22" --run-id ci "$SHA" "$REF"
+run_case "run-id-absent"         ok "$CI_ABSENT" "$SUBJECT" 1 "a release cannot take its evidence or its packages from a run that did not happen" --run-id ci "$SHA" "$REF"
+run_case "run-id-not-at-the-tag" ok "$MAIN_ONLY" "$SUBJECT" 1 "a release cannot take its evidence or its packages from a run that did not happen" --run-id ci "$SHA" "$REF"
+run_case "run-id-dispatch-at-the-tag" ok "$DISPATCH_AT_THE_TAG" "$SUBJECT" 1 "a release cannot take its evidence or its packages from a run that did not happen" --run-id ci "$SHA" "$REF"
+run_case "run-id-ambiguous"      ok "$TAG_TWICE" "$SUBJECT" 1 "must not choose between them" --run-id ci "$SHA" "$REF"
+run_case "run-id-from-a-pr"      ok "$TAG_ON_A_PR_NAMED_LIKE_THE_TAG" "$SUBJECT" 1 "a release cannot take its evidence or its packages from a run that did not happen" --run-id ci "$SHA" "$REF"
 
 echo "== the tag's own run is waited for, three polls apart here"
 PENDING=2
-run_case "wait-then-green"    ok "$GREEN"       "$SUBJECT" 0 "finished green after 3 poll(s)" --wait ci "$SHA" refs/tags/v9.9.9
+run_case "wait-then-green"    ok "$GREEN"       "$SUBJECT" 0 "finished green after 3 poll(s)" --wait ci "$SHA" "$REF"
 PENDING=0
-run_case "wait-still-going"   ok "$TAG_GOING"   "$SUBJECT" 1 "still going after 3 polls" --wait ci "$SHA" refs/tags/v9.9.9
-run_case "wait-red"           ok "$TAG_RED"     "$SUBJECT" 1 "finished failure" --wait ci "$SHA" refs/tags/v9.9.9
-run_case "wait-never-started" ok "$TAG_ON_MAIN" "$SUBJECT" 1 "appeared in 3 polls" --wait ci "$SHA" refs/tags/v9.9.9
-run_case "wait-api-garbage"   api-garbage "$GREEN" "$SUBJECT" 1 "refusing without a verified answer" --wait ci "$SHA" refs/tags/v9.9.9
+run_case "wait-still-going"   ok "$TAG_GOING"   "$SUBJECT" 1 "still going after 3 polls" --wait ci "$SHA" "$REF"
+run_case "wait-red"           ok "$TAG_RED"     "$SUBJECT" 1 "finished failure" --wait ci "$SHA" "$REF"
+run_case "wait-never-started" ok "$MAIN_ONLY"   "$SUBJECT" 1 "appeared in 3 polls" --wait ci "$SHA" "$REF"
+run_case "wait-api-fails"     api-fails   "$GREEN" "$SUBJECT" 1 "could not ask" --wait ci "$SHA" "$REF"
+run_case "wait-api-garbage"   api-garbage "$GREEN" "$SUBJECT" 1 "refusing without a verified answer" --wait ci "$SHA" "$REF"
 
-echo "== negative control"
+echo "== negative controls"
 WEAK="$WORK/weakened.sh"
 # Deleting the one line that reads the definition leaves `echo ci` behind, which is exactly the
 # guard's older required set. Asserted rather than assumed: a copy that still derived
@@ -235,38 +261,48 @@ sed '/jq -r --arg self/d' "$SUBJECT" > "$WEAK"
 grep -q 'jq -r --arg self' "$WEAK" \
   && die "the weakened copy still derives the required set; the control would be vacuous"
 KEYPASTE_RELEASE_DEFINITION="$EXTRA_DEFINITION"
-run_case "weakened-accepts-extra-absent" ok "$GREEN" "$WEAK" 0 "every required gate is green"
+run_case "weakened-accepts-extra-absent" ok "$GREEN" "$WEAK" 0 "every required gate is green" "$SHA" "$REF"
 KEYPASTE_RELEASE_DEFINITION=''
 echo "  the weakened copy accepts a commit with no run of a component's own workflow, so reading the definition is what refuses it"
-WITHOUT_TOOLS="$WORK/without-tools.sh"
-# Deleting the one line that reads ci's jobs gives back the guard before ci's tools jobs were required; asserted as above.
-sed '/green_tools_runs "/d' "$SUBJECT" > "$WITHOUT_TOOLS"
-grep -qF 'green_tools_runs "' "$WITHOUT_TOOLS" \
-  && die "the copy without the tools requirement still reads ci's jobs; the control would be vacuous"
+WITHOUT_JOBS="$WORK/without-jobs.sh"
+# Deleting the one line that reads the run's jobs gives back the guard before they were read; asserted as above.
+sed '/ci_run_is_whole "/d' "$SUBJECT" > "$WITHOUT_JOBS"
+grep -qF 'ci_run_is_whole "' "$WITHOUT_JOBS" \
+  && die "the copy without the jobs check still reads the run's jobs; the control would be vacuous"
 JOBS="$TOOLS_SKIPPED"
-run_case "without-tools-accepts-skipped" ok "$GREEN" "$WITHOUT_TOOLS" 0 "every required gate is green"
-echo "  the copy without the tools requirement accepts a ci run that skipped them, so reading the jobs is what refuses it"
+run_case "without-jobs-accepts-tools-skipped" ok "$GREEN" "$WITHOUT_JOBS" 0 "every required gate is green" "$SHA" "$REF"
+JOBS="$WHOLE_RUN"
+echo "  the copy without the jobs check accepts a tag run that skipped its tools jobs, so reading the jobs is what refuses it"
+ANY_RUN="$WORK/any-run.sh"
+# Widening the one line that says which runs are evidence to the older shape, any run at the commit but a pull request's.
+sed 's/^readonly AT_THE_TAG=.*/readonly AT_THE_TAG='"'"'def at_the_tag: .event != "pull_request";'"'"'/' "$SUBJECT" > "$ANY_RUN"
+grep -qF '.event == "push" and .head_branch == $tag' "$ANY_RUN" \
+  && die "the widened copy still takes only the tag's push run; the control would be vacuous"
+run_case "any-run-accepts-a-dispatch" ok "$DISPATCH_ONLY" "$ANY_RUN" 0 "every required gate is green" "$SHA" "$REF"
+echo "  the widened copy accepts a green dispatch with no tag run, so taking only the tag's push run is what refuses it"
 
 DECLARED="$(declared_cases)"
 [ -n "$DECLARED" ] || die "no case lines found in $SELF; the count this gate checks itself against is derived from them"
 [ "$cases_run" -eq "$DECLARED" ] || die "$cases_run cases ran, but $DECLARED are written in $SELF; a case is defined and not driven"
-[ "$accepted" -eq 7 ] \
-  || die "$accepted cases were accepted, expected exactly 7 (ci green, ci and extra green, the scheduled run with its tools, the resolved run id, the wait that ended green, and the two weakened controls)"
+[ "$accepted" -eq 8 ] \
+  || die "$accepted cases were accepted, expected exactly 8 (the tag run green, ci and extra green at the tag, the tag run whose advisory jobs failed, the resolved run id, the wait that ended green, and the three weakened controls)"
 
 cat <<EOF
-ok: $cases_run cases. One shape was accepted by the real script - every required gate green in a
-    full run, ci's dispatched or scheduled with its tools jobs green and no job skipped but those a full
-    run skips by design - and a commit with no green ci run, a ci run only a pull request or a push to main
-    triggered, a ci run whose tools jobs were skipped, that ran only them, that skipped its desktop jobs,
-    that packaged nothing or that lists no package or no desktop job, a component whose own workflow's run is absent or red, a failed call, and an
-    empty or unparseable reply about the runs or a run's jobs all refused. Off the same reply it resolves
-    which ci run built the tag's packages, and refuses when there is none, when the only green run belongs
-    to the branch rather than the tag or to a pull request whose branch carries the tag's name, and
+ok: $cases_run cases. One shape was accepted by the real script - each required workflow's own push run
+    at the tag green, ci's whole: its tools, desktop, package-signed and scripts + workflows jobs all
+    green, and every other job green, skipped by design or advisory. A missing, red or doubled tag run, a
+    green run on main, a dispatch (on main or at the tag), the schedule or a pull request named like the tag
+    with no tag run, a ref that is not a tag, a tag run whose tools jobs were skipped or one failed, whose
+    desktop jobs were skipped or absent, that packaged unsigned or lists no package-signed job, that
+    skipped scripts + workflows, or where a blocking job failed or was skipped, a component whose own run
+    at the tag is absent, red or only dispatched, a failed call, and an empty or unparseable reply about
+    the runs or a run's jobs all refused. Off the same reply it resolves which ci run built the tag's
+    packages, and refuses when there is none, when only a branch, a dispatch or a pull request ran, and
     when two green runs would have to be chosen between. It waits for the tag's own run until it finishes
-    green, and refuses one still going at the last poll, one that failed, one that never appeared and an
-    unparseable reply. The pre-R.0a shape, same fixture and same fake, accepts the commit whose component
-    workflow never ran, and the shape before ci's tools jobs were required accepts the ci run whose tools
-    jobs were skipped.
+    green, and refuses one still going at the last poll, one that failed, one that never appeared, a
+    failed call and an unparseable reply. Same fixture and same fake: the pre-R.0a shape accepts the commit
+    whose component workflow never ran, the shape before the run's jobs were read accepts a tag run that
+    skipped its tools, and the shape that took any run at the commit accepts a green dispatch.
 not proved here: that the guard step is reached on a tag, which only a tag shows; and that GitHub
-    returns runs in the shape this fake does, which R.0c's first real tag observes.
+    returns runs in the shape this fake does, which the first release-candidate tag observes.
 EOF

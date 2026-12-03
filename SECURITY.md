@@ -61,7 +61,7 @@ Each version's downloads at `https://dl.keypaste.com/v<version>/` include:
 
 Up to `v0.3.0`, the binaries are unsigned and un-notarized, so Gatekeeper and SmartScreen may warn. [Install](docs/install.md) shows the macOS quarantine workaround, and its install blocks keep quarantine in place. From 1.0.0, the Windows programs and MSI are signed with keypaste's Authenticode identity, and the macOS code is signed with its Developer ID and notarized, with the disk image's ticket stapled; Linux binaries stay unsigned. SmartScreen may still warn while the identity builds reputation.
 
-`release.yml` tests the NativeAOT binaries it uploads, including KeePassXC compatibility in both directions. `ci.yml` runs the unit suites against an ordinary build of the same commit.
+`release.yml` tests the NativeAOT binaries it uploads, including KeePassXC compatibility in both directions. It publishes a tag only once the tag's own `ci.yml` run is green, including the real AI tools and the signed desktop packages it publishes; only advisory jobs and the jobs a tag's run skips by design are excepted. That run tests an ordinary build of the same commit.
 
 ### Checksums
 

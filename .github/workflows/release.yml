@@ -73,7 +73,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "building $tag (suffix='$suffix', publish=$publish)"
 
-      - name: Check the commit is on main and its gates are green on it
+      - name: Check the commit is on main and the tag's own ci run is green and whole
         id: gates
         if: github.ref_type == 'tag'
         shell: bash
@@ -86,10 +86,11 @@ jobs:
           # The tag's ci run started with this one, so its verdict is waited for rather than read while it runs.
           scripts/require-green-gates.sh --wait ci "$GITHUB_SHA" "$GITHUB_REF"
 
-          scripts/require-green-gates.sh "$GITHUB_SHA"
+          # That run alone is the evidence: no dispatch, schedule or branch run at the commit stands in for it.
+          scripts/require-green-gates.sh "$GITHUB_SHA" "$GITHUB_REF"
 
-          # The same reply says WHICH ci run built this commit's packages. They are what the
-          # publish job takes, so a release never republishes bytes a second build made.
+          # The same run built this commit's packages. They are what the publish job takes, so a release
+          # never republishes bytes a second build made.
           scripts/require-green-gates.sh --run-id ci "$GITHUB_SHA" "$GITHUB_REF" >> "$GITHUB_OUTPUT"
 
       - name: Verify one release definition answers for every target
@@ -157,21 +158,16 @@ jobs:
           AWS_DEFAULT_REGION=auto \
             scripts/publish-release.sh --check "$VERSION"
 
-      - name: Verify the release preflight refuses a release that is not whole
-        shell: bash
-        run: scripts/verify-release-preflight.sh
-
+      # ci's scripts + workflows job runs the release scripts' selftests, and a tag's run, which the gates step requires
+      # whole, proves them at this commit. These three stay because the runners that decide here use their own jq, gh and
+      # aws, which differ from ci's ubuntu-24.04.
       - name: Verify the provenance check refuses a release this workflow did not attest
         shell: bash
         run: scripts/verify-provenance.sh --selftest
 
-      - name: Verify the green-gate check refuses a commit whose gates are not green
+      - name: Verify the green-gate check refuses a tag whose own ci run is not green and whole
         shell: bash
         run: scripts/verify-green-gates.sh
-
-      - name: Verify the notarized macOS check refuses packages this release did not build
-        shell: bash
-        run: scripts/require-notarized-macos.sh --selftest
 
       - name: Verify the release destination check fails closed
         shell: bash
@@ -251,10 +247,13 @@ jobs:
       - name: Check the glibc floor on a clean Debian 12
         if: matrix.rid == 'linux-x64'
         shell: bash
+        env:
+          DEBIAN_IMAGE: debian@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e # 12-slim
+          ALPINE_IMAGE: alpine@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf # 3
         run: |
-          docker run --rm -v "$PWD/artifacts/release/linux-x64:/kp:ro" debian:12-slim /kp/keypaste --version \
+          docker run --rm -v "$PWD/artifacts/release/linux-x64:/kp:ro" "$DEBIAN_IMAGE" /kp/keypaste --version \
             || { echo "::error::the linux-x64 binary does not run on Debian 12 - the glibc floor is higher than documented"; exit 1; }
-          if docker run --rm -v "$PWD/artifacts/release/linux-x64:/kp:ro" alpine:3 /kp/keypaste --version >/dev/null 2>&1; then
+          if docker run --rm -v "$PWD/artifacts/release/linux-x64:/kp:ro" "$ALPINE_IMAGE" /kp/keypaste --version >/dev/null 2>&1; then
             echo "::error::it ran on Alpine, which contradicts the documented musl gap - re-check the claim"
             exit 1
           fi

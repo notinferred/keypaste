@@ -43,6 +43,23 @@ updates:
     labels:
       - dependencies
 
+  # Dependabot refreshes a Dockerfile's FROM digest only; the same image pinned in a workflow or script follows by hand
+  # (CONTRIBUTING), and WorkflowRulesTests refuses one tag pinned to two digests until it does.
+  - package-ecosystem: docker
+    directory: /scripts/container
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    # The image follows the runner ci's checks job uses, so only its digest moves here, never its release.
+    ignore:
+      - dependency-name: ubuntu
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+    commit-message:
+      prefix: ''
+    labels:
+      - dependencies
+
   - package-ecosystem: gitsubmodule
     directory: /
     schedule:

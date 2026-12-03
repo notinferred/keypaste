@@ -3,7 +3,8 @@ name: ci
 on:
   # Every run tests what the plan says the change can affect, on every runner, so a branch's run is the verdict its merge
   # needs. The workflow runs on every push so that ci ok reports on every commit, as main's ruleset requires; the plan job
-  # filters within it. A version tag's run packages the release's desktop candidates, which release.yml takes.
+  # filters within it. A version tag's run is the release's evidence: it runs every job, the tools jobs included, and
+  # signs the desktop candidates release.yml takes.
   # A Dependabot branch is tested by its pull request's run alone, so its push starts no second run.
   push:
     branches: ['**', '!dependabot/**']
@@ -14,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       tools:
-        description: Also install the real AI tools and connect keypaste to them; a release's dispatch sets it
+        description: Also install the real AI tools and connect keypaste to them, as a version tag's run does
         type: boolean
         default: false
       only_tools:
@@ -53,8 +54,8 @@ env:
 
 jobs:
   # Every job but tools and the weekly branded browsers runs on every event its plan area is affected, on every runner;
-  # tools runs on the schedule and on a dispatch that asks for it, and a dispatch or the schedule counts toward a release
-  # only with its tools jobs.
+  # tools runs on a version tag, the schedule and a dispatch that asks for it. A release counts only its tag's own run,
+  # whole (scripts/require-green-gates.sh).
   # .github/actions/setup keeps the caches every job on a runner OS shares: the NuGet packages, the pinned downloads and
   # the built native libraries. The package jobs keep only their pinned downloads, which fetch-pinned-asset.sh checks on
   # every use, so they restore NuGet fresh and build their native libraries; release.yml caches none.
@@ -775,7 +776,7 @@ jobs:
   # and removed again; on Linux and macOS, Codex's sandbox refuses an agent's write to keypaste's home.
   tools:
     name: tools (${{ matrix.os }})
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.tools || inputs.only_tools))
+    if: github.ref_type == 'tag' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.tools || inputs.only_tools))
     strategy:
       fail-fast: false
       matrix:

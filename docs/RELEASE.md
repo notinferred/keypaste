@@ -74,15 +74,25 @@ Each target's OS floor in the definition carries one of these `floor_evidence` v
 
 1. Refresh the vendored Public Suffix List with [update-public-suffix.sh](../scripts/update-public-suffix.sh), as an ordinary commit. A tag refuses a list more than 60 days old.
 2. Set the source version and add a whole-line `## <version>` heading to CHANGELOG that matches it exactly, prerelease suffix included.
-3. On `main`, dispatch `ci.yml` with `-f tools=true` at the commit; a full weekly run also counts. The run tests and packages the desktop too, so a release needs no other run before its tag.
-4. Add the tag's federated credential to `keypaste-signing` (see [Signing and notarization](#signing-and-notarization)), with the subject `repo:notinferred@128833665/keypaste@1358644975:ref:refs/tags/v<version>`. Once the run is green, push the tag `v<version>`, which the ruleset "protect release tags" lets only an organization admin create, move or delete; the tag starts its own `ci.yml` run, which packages and signs the desktop candidates, and `release.yml` waits for it. `release.yml` runs the [checks only a tag reaches](#checks-only-a-tag-reaches) and builds and tests the binaries; its `notarized` job then fails, naming the two dispatches it needs, until Apple has notarized the macOS packages.
-5. Dispatch `notarize.yml` with `mode=submit`, the tag's ci run as `ci_run` and the release run as `release_run`; once Apple has answered, dispatch `mode=finish` with that `submit_run`, again until nothing is pending. Then re-run the release run's failed jobs: it takes the stapled DMG, publishes, attests, and verifies what the public origin serves.
-6. Add the version to `published[]` in the definition by hand, unadvertised. A green run never promotes itself.
-7. Dispatch `install.yml` with that `version` to exercise the published download before any page points at it.
-8. Once it passes, mark the version advertised and update [install.md](install.md) and the other download pages. Until then, the last verified release stays advertised. For a release with the desktop app, once that commit is on `main`, dispatch `update-feed.yml` with the version and an optional one-line note, so installed copies offer it.
-9. Record the result under [Published releases](#published-releases), keeping a successful run for every claimed result.
+3. Optionally, try the real-tool jobs early: `gh workflow run ci.yml --ref main -f only_tools=true` while `main` is at the release commit. That run is never release evidence; it only shows a tool failure before the tag.
+4. Add the tag's federated credential to `keypaste-signing` (see [Signing and notarization](#signing-and-notarization)), with the subject `repo:notinferred@128833665/keypaste@1358644975:ref:refs/tags/v<version>`.
+5. Push the tag `v<version>` at the commit from steps 1 and 2, once it is on `main`. The ruleset "protect release tags" lets only an organization admin create, move or delete it. The tag starts its own `ci.yml` run, which runs every job, the real AI tools included, and signs and attests the desktop candidates. That run is the release's evidence: no other run at the commit counts.
+6. `release.yml` waits for the tag's ci run and refuses unless it is green with its tools, desktop, `package-signed` and `scripts + workflows` jobs ([require-green-gates.sh](../scripts/require-green-gates.sh)). When it refuses:
+   - A runner or infrastructure failure: re-run the tag run's failed jobs with `gh run rerun <id> --failed`, then the release run's failed jobs.
+   - A flaky tools job: the same re-run, since the gate reads each job's latest attempt; then record the flake to diagnose, as [Spending](../CONTRIBUTING.md#spending) says.
+   - A check that really fails: fix it on `main` and cut a new version. A pushed release tag is not moved or reused, and the new version needs its own CHANGELOG heading and its own Azure federated credential.
+   - The guard's 40-minute wait ran out: nothing was uploaded, so re-run the release run once the tag's ci run has finished.
 
-A release that includes the desktop app also needs the [manual desktop checklist](desktop-checklist.md), run on the packages being released, before step 8.
+   `release.yml` then runs the [checks only a tag reaches](#checks-only-a-tag-reaches) and builds and tests the binaries. Its `notarized` job fails, naming the two dispatches it needs, until Apple has notarized the macOS packages.
+7. Dispatch `notarize.yml` with `mode=submit`, the tag's ci run as `ci_run` and the release run as `release_run`; once Apple has answered, dispatch `mode=finish` with that `submit_run`, again until nothing is pending. Then re-run the release run's failed jobs: it takes the stapled DMG, publishes, attests, and verifies what the public origin serves.
+8. Add the version to `published[]` in the definition by hand, unadvertised. A green run never promotes itself.
+9. Dispatch `install.yml` with that `version` to exercise the published download before any page points at it.
+10. Once it passes, mark the version advertised and update [install.md](install.md) and the other download pages. Until then, the last verified release stays advertised. For a release with the desktop app, once that commit is on `main`, dispatch `update-feed.yml` with the version and an optional one-line note, so installed copies offer it.
+11. Record the result under [Published releases](#published-releases), keeping a successful run for every claimed result.
+
+A release that includes the desktop app also needs the [manual desktop checklist](desktop-checklist.md), run on the packages being released, before step 10.
+
+The first tag after a change to how a release is gated or built is a release candidate, `v<version>-rc.<n>`, left unadvertised, so a defect in the pipeline uses up a candidate's version rather than a release's.
 
 Published paths are immutable. An upload that stops partway uses up its version, so recovery is a new version number. A recovery procedure and last-known-good promotion wait until after the first desktop release.
 
@@ -155,7 +165,7 @@ A dispatch rehearses the build without publishing. These paths need a tag, so th
 
 | Gated path | Other coverage |
 |---|---|
-| Green gates: required workflows passed on the commit, ci's with its real-tools jobs | [require-green-gates.sh](../scripts/require-green-gates.sh), exercised by [verify-green-gates.sh](../scripts/verify-green-gates.sh) |
+| Green gates: the tag's own `ci.yml` run passed, with its real-tools, desktop and `package-signed` jobs | [require-green-gates.sh](../scripts/require-green-gates.sh), exercised by [verify-green-gates.sh](../scripts/verify-green-gates.sh) |
 | A whole-line `## <version>` CHANGELOG heading | [require-changelog-section.sh](../scripts/require-changelog-section.sh) |
 | Tag matches the source version | [require-tag-matches-source.sh](../scripts/require-tag-matches-source.sh) |
 | Public Suffix List at most 60 days old | [require-public-suffix-fresh.sh](../scripts/require-public-suffix-fresh.sh) `--selftest` |
@@ -169,7 +179,7 @@ A dispatch rehearses the build without publishing. These paths need a tag, so th
 | keypaste's Authenticode identity signs, and Azure admits the tag | None; `ci.yml`'s runs for a push to `main` sign with it, and a tag needs its own credential |
 | Every published asset and manifest is attested | [verify-provenance.sh](../scripts/verify-provenance.sh) `--selftest` |
 
-[verify-release-preflight.sh](../scripts/verify-release-preflight.sh) exercises the changelog, version and asset checks with negative controls. Move testable tag-only decisions into scripts; credential access and tag inputs still need operational evidence.
+[verify-release-preflight.sh](../scripts/verify-release-preflight.sh) exercises the changelog, version and asset checks with negative controls. These selftests run in ci's `scripts + workflows` job, so the tag's own run proves them at the release's commit; `release.yml`'s guard reruns only the provenance, green-gate and release destination checks, since the runners that decide there use their own jq, gh and aws. Move testable tag-only decisions into scripts; credential access and tag inputs still need operational evidence.
 
 ## Installation verification
 

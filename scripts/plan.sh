@@ -120,10 +120,10 @@ run_plan() {
     mode=branch why="the commit --base names"
   else
     case "${GITHUB_EVENT_NAME:-push}:${GITHUB_REF:-}" in
-      push:refs/tags/*) plan_everything "a tag's run counts toward a release" ;;
+      push:refs/tags/*) plan_everything "a tag's run is its release's evidence" ;;
       push:refs/heads/main) mode=main why="the commit main held before this push" ;;
       push:*) mode=branch why="the merge-base with origin/main" ;;
-      *) plan_everything "a ${GITHUB_EVENT_NAME} run counts toward a release" ;;
+      *) plan_everything "only a push compares with an earlier commit, and this is a ${GITHUB_EVENT_NAME} run" ;;
     esac
   fi
 

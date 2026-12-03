@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
-# Refuses a commit whose gates have not gone green, and does it somewhere a fixture can reach.
+# Refuses a release whose tag's own gate runs are not green and whole, and does it somewhere a fixture can reach.
 #
 # The decision lives here rather than in release.yml's guard because a step
 # body is only reachable by the event that runs it, and this one runs on `if: ref_type == 'tag'`.
 # A check that only a real tag can execute is a check nobody has watched fail. The release destination
 # guard once fell open for two releases exactly that way, and the repair was to move the
 # decision into a script and drive it with a fake `aws`. This is the same move with a fake `gh`.
+#
+# THE EVIDENCE IS THE TAG'S OWN PUSH RUN. Pushing a `v*` tag starts ci.yml at the tag, and that run plans everything,
+# runs the real-tools jobs and signs and attests the packages release.yml publishes. It, and only it, is a release's
+# evidence: a green dispatch, schedule or branch push at the same commit is another run, whose packages the release
+# does not take, so none of them counts. One run that is both the verdict and the packages' origin leaves nothing to
+# match between two runs.
 #
 # WHAT IT DECIDES. release-targets.json advertises seven targets across two components, and three
 # of them are checked by ci.yml's desktop and package jobs alone. A guard that counts a ci run
@@ -15,41 +21,35 @@
 # WHICH WORKFLOWS ARE REQUIRED is read from the definition, not written out here: every component's
 # workflow except the release workflow itself, plus `ci`. Self-exclusion is the point - requiring a
 # green release.yml at the commit a release is running on cannot ever be satisfied. Add a component
-# with its own gate and this starts requiring it without an edit.
+# with its own gate and this starts requiring its run at the tag without an edit.
 #
 # A RED RUN AND AN ABSENT RUN ARE THE SAME ANSWER, deliberately. The query asks for successful runs,
 # so a failed one simply is not in the reply, and no count can tell "it failed" from "it never ran".
-# Both mean the same thing to a release and both refuse.
+# Both mean the same thing to a release and both refuse. Two green runs at the tag refuse too: a release must
+# not choose between them.
 #
-# ONLY A DISPATCH, THE WEEKLY SCHEDULE OR A TAG'S OWN PUSH COUNTS. Those are the runs this
-# accepts, and cutting a release starts with dispatching ci.yml at the commit.
-#
-# A CI RUN COUNTS ONLY WITH ITS REAL-TOOLS, DESKTOP AND PACKAGE JOBS GREEN AND NO OTHER JOB SKIPPED. ci.yml's
-# tools jobs run on the schedule and on a dispatch whose tools input is true, so a plain dispatch is green
-# without them. Each counted ci run's jobs are read, and one counts only when it lists a `tools (...)` job and
-# every such job succeeded, and at least one `desktop tests ...` job and one `package (...)` or
-# `package-signed (...)` job succeeded, so a run whose list holds no such job at all never counts. A matrix job
-# its condition skipped is listed once, with its name unexpanded and its conclusion skipped. A tools-only
-# dispatch skips every other job, so a skipped job refuses the run, but for those a full run skips by design:
-# `workflow rules`, which runs only when no backend job does; whichever of `package` and `package-signed` did not
-# run beside the one that packaged; and the advisory `install-acts`, which a tag's run skips, and `branded-browsers`,
-# which only the schedule runs. The release's dispatch is `gh workflow run ci.yml -f tools=true` at the commit.
+# THE TAG'S CI RUN COUNTS ONLY WHOLE. Its jobs are read, and it counts only when it lists `tools (...)`, `desktop
+# tests ...` and `package-signed (...)` jobs and every one of them succeeded, `scripts + workflows` succeeded, and
+# every other job succeeded or is one a tag's run skips or may fail by design: `workflow rules`, which runs only when
+# no backend job does; the unsigned `package`, which a tag replaces with package-signed; `advisory-report`, which
+# runs on main only; and the advisory `install-acts` and `branded-browsers`, which a tag's run skips. A matrix job its
+# condition skipped is listed once, with its name unexpanded and its conclusion skipped. release.yml's guard leaves
+# most release selftests to this run's `scripts + workflows`, so that job is named rather than left to the rest.
 #
 # A TAG'S OWN RUN IS WAITED FOR, NOT READ EARLY. release.yml starts with the tag push, as ci.yml's run at the
 # tag does, and asked at once the guard found that run still going and refused, so every tag needed a release
-# re-run. --wait polls the workflow's push runs at the ref until each has finished, and refuses when none
+# re-run. --wait polls the workflow's push runs at the tag until each has finished, and refuses when none
 # of them succeeded, when none appeared, or when one is still going after the last poll; the guard calls it
 # before either question below.
 #
 # Usage:
-#   require-green-gates.sh <sha>
-#   require-green-gates.sh --run-id <workflow> <sha> <ref>   # prints run_id=<n> for that workflow
-#   require-green-gates.sh --wait <workflow> <sha> <ref>     # returns once that workflow's run at the ref finished green
+#   require-green-gates.sh <sha> <tag-ref>                   # every required workflow's run at the tag is green and whole
+#   require-green-gates.sh --run-id <workflow> <sha> <tag-ref>   # prints run_id=<n> for that workflow's run at the tag
+#   require-green-gates.sh --wait <workflow> <sha> <tag-ref>     # returns once that workflow's run at the tag finished green
 #
-# --run-id answers a second question off the same reply: WHICH run of a component's own workflow
-# built the commit being released, so release.yml can take that run's packages rather than rebuild
-# them. It refuses unless exactly one successful run matches the workflow and the ref: two
-# green runs at one commit is an ambiguity a release must not settle by picking.
+# <tag-ref> is refs/tags/v<version>. --run-id answers a second question off the same reply: WHICH run built the
+# commit being released, so release.yml takes that run's packages rather than rebuilding them. It is the run the
+# first form judged, found by the same filter.
 #
 # Environment:
 #   GITHUB_REPOSITORY        owner/name to ask about        (required)
@@ -72,25 +72,32 @@ CR="$(printf '\r')"
 
 MODE=gates
 WANT_WORKFLOW=""
-WANT_REF=""
+usage="usage: require-green-gates.sh [--run-id|--wait <workflow>] <sha> <tag-ref>"
 case "${1:-}" in
   --run-id | --wait)
     MODE="${1#--}"
-    usage="usage: require-green-gates.sh $1 <workflow> <sha> <ref>"
     WANT_WORKFLOW="${2:-}"
     shift 2 || die "$usage"
     [ -n "$WANT_WORKFLOW" ] || die "$usage"
-    WANT_REF="${2:-}"
-    [ -n "$WANT_REF" ] || die "$usage"
     ;;
 esac
 
 SHA="${1:-}"
-[ -n "$SHA" ] || die "usage: require-green-gates.sh <sha>"
+REF="${2:-}"
+[ -n "$SHA" ] && [ -n "$REF" ] || die "$usage"
+case "$REF" in
+  refs/tags/?*) TAG="${REF#refs/tags/}" ;;
+  *) die "$REF is not a tag; a release's evidence is its tag's own run" ;;
+esac
 [ -n "${GITHUB_REPOSITORY:-}" ] || die "GITHUB_REPOSITORY is not set; nothing to ask about"
 [ -f "$DEFINITION" ] || die "no release definition at $DEFINITION"
 command -v jq >/dev/null 2>&1 || die "no jq; this gate reads a JSON reply and cannot run without it"
 command -v gh >/dev/null 2>&1 || die "no gh; this gate asks the API and cannot run without it"
+
+# Which runs are the tag's evidence, on ONE line, so the negative control in verify-green-gates.sh can widen exactly
+# this to the guard's older shape, which also counted a dispatch, the schedule or a branch push at the commit.
+# A pull request's head_branch is its source branch, which may carry the tag's name, so its event rules it out.
+readonly AT_THE_TAG='def at_the_tag: .event == "push" and .head_branch == $tag;'
 
 # ci is the shared gate every component depends on and is named here because no component owns it.
 # Everything else comes out of the definition, on ONE line, so the negative control in
@@ -103,38 +110,43 @@ required_workflows() {
   } | sort -u
 }
 
-required="$(required_workflows | tr '\n' ' ')"
-
-# "<status> <conclusion>" of each push run of $WANT_WORKFLOW at $WANT_REF, one per line; nothing while none exists.
-# Bound to the ref as --run-id is, so a pull request whose branch carries the tag's name is never waited for.
-tag_runs() {
+# The runs the API holds for $SHA, all of them or with "&status=success" as $1; dies rather than answer from nothing.
+runs_for_sha() {
   local reply
-  reply="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SHA&per_page=100" 2>/dev/null)" \
+  reply="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SHA&per_page=100$1" 2>/dev/null)" \
     || die "could not ask $GITHUB_REPOSITORY which runs exist for $SHA"
   [ -n "$reply" ] || die "the API returned nothing about $SHA; refusing without a verified answer"
-  printf '%s' "$reply" | jq -r --arg wf "$WANT_WORKFLOW" --arg ref "$WANT_REF" '
+  printf '%s' "$reply"
+}
+
+# The runs of workflow $2 in reply $1 that ran at the tag, passed through jq filter $3; dies on a reply it cannot read.
+at_the_tag() {
+  local out
+  out="$(printf '%s' "$1" | jq -r --arg wf "$2" --arg tag "$TAG" "$AT_THE_TAG"'
     .workflow_runs
     | if type == "array" then .[] else error("no workflow_runs") end
-    | select(.name == $wf and .event == "push" and (.head_branch == $ref or .head_branch == ($ref | sub("^refs/tags/"; ""))))
-    | "\(.status) \(.conclusion // "none")"' 2>/dev/null | tr -d "$CR" \
-    || die "could not read which $WANT_WORKFLOW runs exist for $SHA; refusing without a verified answer"
+    | select(.name == $wf and at_the_tag)
+    | '"$3" 2>/dev/null)" \
+    || die "could not read which $2 runs exist for $SHA; refusing without a verified answer"
+  printf '%s' "$out" | tr -d "$CR"
 }
 
 wait_for_tag_runs() {
-  local poll=1 states
+  local poll=1 reply states
   case "$WAIT_POLLS" in '' | 0 | *[!0-9]*) die "KEYPASTE_GATES_WAIT_POLLS is '$WAIT_POLLS', not a number of polls" ;; esac
   case "$WAIT_SECONDS" in '' | *[!0-9]*) die "KEYPASTE_GATES_WAIT_SECONDS is '$WAIT_SECONDS', not a number of seconds" ;; esac
   while :; do
-    states="$(tag_runs)" || exit 1
+    reply="$(runs_for_sha '')" || exit 1
+    states="$(at_the_tag "$reply" "$WANT_WORKFLOW" '"\(.status) \(.conclusion // "none")"')" || exit 1
     if [ -n "$states" ] && ! grep -qv '^completed ' <<< "$states"; then
       grep -qx 'completed success' <<< "$states" \
-        || die "$WANT_WORKFLOW's run at $WANT_REF for $SHA finished $(cut -d' ' -f2 <<< "$states" | sort -u | tr '\n' ' ')- a tag must not ship a commit its gates have not passed"
-      echo "  ok  $WANT_WORKFLOW's run at $WANT_REF finished green after $poll poll(s)"
+        || die "$WANT_WORKFLOW's run at $TAG for $SHA finished $(cut -d' ' -f2 <<< "$states" | sort -u | tr '\n' ' ')- a tag must not ship a commit its gates have not passed"
+      echo "  ok  $WANT_WORKFLOW's run at $TAG finished green after $poll poll(s)"
       return 0
     fi
     if [ "$poll" -ge "$WAIT_POLLS" ]; then
-      [ -n "$states" ] || die "no $WANT_WORKFLOW run at $WANT_REF for $SHA appeared in $WAIT_POLLS polls ${WAIT_SECONDS}s apart; refusing without the run a release takes its packages from"
-      die "$WANT_WORKFLOW's run at $WANT_REF for $SHA is still going after $WAIT_POLLS polls ${WAIT_SECONDS}s apart; re-run this release once it has finished"
+      [ -n "$states" ] || die "no $WANT_WORKFLOW run at $TAG for $SHA appeared in $WAIT_POLLS polls ${WAIT_SECONDS}s apart; refusing without the run a release takes its packages from"
+      die "$WANT_WORKFLOW's run at $TAG for $SHA is still going after $WAIT_POLLS polls ${WAIT_SECONDS}s apart; re-run this release once it has finished"
     fi
     poll=$((poll + 1))
     sleep "$WAIT_SECONDS"
@@ -146,79 +158,68 @@ if [ "$MODE" = wait ]; then
   exit 0
 fi
 
-runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SHA&status=success" 2>/dev/null)" \
-  || die "could not ask $GITHUB_REPOSITORY which runs succeeded for $SHA"
-[ -n "$runs" ] || die "the API returned nothing about $SHA; refusing without a verified answer"
+runs="$(runs_for_sha '&status=success')" || exit 1
 
-if [ "$MODE" = run-id ]; then
-  # Bound to the ref as well as the commit: a tag and the branch it points at are the same SHA, and
-  # only the tag run carries the full version in the names it built (ci.yml's dryrun suffix). A pull
-  # request run's head_branch is its source branch, which may carry the tag's name.
-  ids="$(printf '%s' "$runs" | jq -r --arg wf "$WANT_WORKFLOW" --arg ref "$WANT_REF"     '[.workflow_runs[]? | select(.name == $wf and .event != "pull_request" and (.head_branch == $ref or .head_branch == ($ref | sub("^refs/tags/"; "")))) | .id] | .[]' 2>/dev/null | tr -d "$CR" || true)"
-  n=0
+# The one successful run of workflow $1 at the tag, as "run_id=<n>"; otherwise an error, and status 1.
+tag_run_id() {
+  local ids id n=0
+  ids="$(at_the_tag "$runs" "$1" '.id')" || exit 1
   for id in $ids; do
-    case "$id" in '' | *[!0-9]*) die "the API named a $WANT_WORKFLOW run that is not a run ID; refusing without a verified answer" ;; esac
+    case "$id" in *[!0-9]*) die "the API named a $1 run that is not a run ID; refusing without a verified answer" ;; esac
     n=$((n + 1))
   done
-  [ "$n" -ge 1 ] || die "no successful $WANT_WORKFLOW run for $SHA at $WANT_REF - a release cannot take packages from a run that did not happen"
-  [ "$n" -eq 1 ] || die "$n successful $WANT_WORKFLOW runs for $SHA at $WANT_REF; a release must not choose between them"
+  if [ "$n" -eq 0 ]; then
+    echo "::error::no successful $1 run at $TAG for $SHA - a release cannot take its evidence or its packages from a run that did not happen" >&2
+    return 1
+  fi
+  if [ "$n" -gt 1 ]; then
+    echo "::error::$n successful $1 runs at $TAG for $SHA; a release must not choose between them" >&2
+    return 1
+  fi
   echo "run_id=$ids"
+}
+
+if [ "$MODE" = run-id ]; then
+  tag_run_id "$WANT_WORKFLOW" || exit 1
   exit 0
 fi
 
-# The runs of workflow $1 that count, passed through jq filter $2. Only a dispatch, the schedule, or a
-# tag's own push counts.
-counted() {
-  printf '%s' "$runs" | jq --arg wf "$1" "[.workflow_runs[]? | select(.name == \$wf and (.event == \"workflow_dispatch\" or .event == \"schedule\" or (.event == \"push\" and .head_branch != \"main\")))] | $2" 2>/dev/null | tr -d "$CR" || true
+# Whether ci run $1 is whole, as the header says; each missing part is named, and an unreadable reply refuses.
+ci_run_is_whole() {
+  local jobs gaps
+  jobs="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1/jobs?per_page=100" 2>/dev/null)" \
+    || die "could not ask $GITHUB_REPOSITORY which jobs ci run $1 ran"
+  gaps="$(printf '%s' "$jobs" | jq -r '
+    def all_green(f): [.[] | select(f)] | length > 0 and all(.conclusion == "success");
+    def kept: .name | test("^(tools \\(|desktop tests|package-signed \\(|scripts \\+ workflows$)");
+    def skipped_by_design: .conclusion == "skipped" and (.name | test("^(workflow rules|package \\(.*\\)|advisory-report)$"));
+    def advisory: .name | test("^(install-acts|branded-browsers)( |$)");
+    .jobs
+    | if type == "array" and length > 0 then . else error("no jobs") end
+    | [ (if all_green(.name | startswith("tools (")) then empty else "its tools jobs did not all run and pass" end),
+        (if all_green(.name | startswith("desktop tests")) then empty else "its desktop jobs did not all run and pass" end),
+        (if all_green(.name | startswith("package-signed (")) then empty else "its package-signed jobs did not all run and pass" end),
+        (if all_green(.name == "scripts + workflows") then empty else "its scripts + workflows job did not pass" end),
+        (.[] | select((kept or skipped_by_design or advisory or .conclusion == "success") | not) | "\(.name) ended \(.conclusion // "unfinished")") ]
+    | if length == 0 then "whole" else .[] end' 2>/dev/null | tr -d "$CR" || true)"
+  [ -n "$gaps" ] || die "could not read the jobs of ci run $1; refusing without a verified answer"
+  [ "$gaps" != whole ] || return 0
+  while IFS= read -r gap; do echo "::error::ci run $1 at $TAG: $gap" >&2; done <<< "$gaps"
+  return 1
 }
 
-# How many of the ci runs whose IDs are $1 ran tools jobs and passed every one of them, passed a desktop job and a
-# package job, and skipped no other job, which a tools-only dispatch does, but for those a full run skips by design.
-green_tools_runs() {
-  local id jobs count green=0
-  for id in $1; do
-    case "$id" in *[!0-9]*) die "the API named a ci run that is not a run ID; refusing without a verified answer" ;; esac
-    jobs="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" 2>/dev/null)" \
-      || die "could not ask $GITHUB_REPOSITORY which jobs ci run $id ran"
-    count="$(printf '%s' "$jobs" | jq '
-      def package_job: .name | test("^package(-signed)? \\(");
-      def green(f): [.jobs[] | select(f and .conclusion == "success")] | length > 0;
-      [.jobs[] | select(.name | startswith("tools (")) | .conclusion] as $tools
-      | green(package_job) as $packaged
-      | green(.name | startswith("desktop tests")) as $desktop
-      | [.jobs[] | select(.conclusion == "skipped" and ((.name == "workflow rules" or (package_job and $packaged)
-          or (.name | test("^(install-acts|branded-browsers)( |$)"))) | not))] as $skipped
-      | if ($tools | length) > 0 and ($tools | all(. == "success")) and $packaged and $desktop and ($skipped | length) == 0
-        then ($tools | length) else 0 end' 2>/dev/null | tr -d "$CR" || true)"
-    case "$count" in
-      '' | *[!0-9]*) die "could not count the tools jobs of ci run $id; refusing without a verified answer" ;;
-    esac
-    [ "$count" -eq 0 ] || green=$((green + 1))
-  done
-  echo "$green"
-}
-
+required="$(required_workflows | tr '\n' ' ')"
 missing=0
 for wf in $required; do
-  # The count is required to be digits. An empty or malformed reply must refuse rather than
-  # arrive as "" and compare its way past -ge 1, which is how jq 1.6 let an empty answer reach an
-  # upload. A refusal rests on what came back, never on how a tool chose to exit.
-  n="$(counted "$wf" length)"
-  case "$n" in
-    '' | *[!0-9]*) die "could not count $wf runs for $SHA; refusing without a verified answer" ;;
-  esac
-  # One line, so the second negative control in verify-green-gates.sh can delete it and get the shape before ci's tools jobs were required.
-  if [ "$wf" = ci ]; then n="$(green_tools_runs "$(counted ci '.[].id')")" || exit 1; fi
-  dispatch="dispatch $wf at this commit"
-  [ "$wf" != ci ] || dispatch='dispatch ci.yml at this commit with -f tools=true'
-  if [ "$n" -ge 1 ]; then
-    echo "  ok  $wf: $n full successful run(s) for $SHA"
-  else
-    echo "::error::no full successful $wf run for $SHA - a tag must not ship a commit its gates have not passed" >&2
-    echo "::error::a red run, a skipped one and a push that ran only some lanes look the same here; $dispatch and re-tag once it is green" >&2
-    missing=1
-  fi
+  if ! id="$(tag_run_id "$wf")"; then missing=1; continue; fi
+  id="${id#run_id=}"
+  # One line, so the second negative control in verify-green-gates.sh can delete it and get the shape before the run's jobs were read.
+  if [ "$wf" = ci ] && ! ci_run_is_whole "$id"; then missing=1; continue; fi
+  echo "  ok  $wf: run $id at $TAG is green for $SHA"
 done
 
-[ "$missing" -eq 0 ] || die "refusing to release $SHA"
-echo "every required gate is green on $SHA: $required"
+if [ "$missing" -ne 0 ]; then
+  echo "::error::if a runner failed the tag's run, re-run its failed jobs and then this release's; if a check failed, fix it on main and cut a new tag" >&2
+  die "refusing to release $SHA"
+fi
+echo "every required gate is green at $TAG for $SHA: $required"

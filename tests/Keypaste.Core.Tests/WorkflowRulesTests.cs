@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Keypaste.Core.Tests;
 
-/// <summary>Build invariants of <c>.github/workflows</c>, the composite actions in <c>.github/actions</c> and the plan table <c>scripts/plan-areas.txt</c>, which no compiler reads.</summary>
+/// <summary>Build invariants of <c>.github/workflows</c>, the composite actions in <c>.github/actions</c>, the plan table <c>scripts/plan-areas.txt</c> and the container images the scripts run, which no compiler reads.</summary>
 public sealed class WorkflowRulesTests
 {
     [Fact]
@@ -45,6 +45,134 @@ public sealed class WorkflowRulesTests
             unpinned.Count == 0,
             "these actions are pinned to something mutable:\n  "
             + string.Join("\n  ", unpinned));
+    }
+
+    // A tag moves when its publisher pushes again, so the workflows and the scripts name each container image by digest,
+    // as the workflows name each action by commit.
+    [Fact]
+    public void EveryContainerImageIsPinnedToADigest()
+    {
+        List<string> unpinned = [];
+        foreach (var file in WorkflowAndActionFiles())
+        {
+            unpinned.AddRange(
+                UnpinnedImages(File.ReadAllLines(file)).Select(found => $"{RepoRelative(file)}:{found.Line} {found.Text}"));
+        }
+
+        var scripts = IndexModes("scripts").Keys.ToList();
+        Assert.NotEmpty(scripts);
+        foreach (var script in scripts)
+        {
+            var lines = File.ReadAllLines(Path.Combine(RepoRoot(), script));
+            var found = script.EndsWith(".sh", StringComparison.Ordinal) ? UnpinnedScriptImages(lines)
+                : Path.GetFileName(script) == "Dockerfile" ? UnpinnedDockerfileImages(lines)
+                : [];
+            unpinned.AddRange(found.Select(image => $"{script}:{image.Line} {image.Text}"));
+        }
+
+        Assert.True(
+            unpinned.Count == 0,
+            "these container images are named by something mutable:\n  "
+            + string.Join("\n  ", unpinned)
+            + "\n\nName each as <name>@sha256:<digest> # <tag>: in a workflow, in an image key or a *_IMAGE variable a docker"
+            + " command passes on; in a script, in a variable a docker command passes on; in a Dockerfile, on its FROM line.");
+    }
+
+    [Fact]
+    public void ScriptImageDiscoveryReadsVariablesBuiltImagesAndDockerCommands()
+    {
+        var digest = new string('a', 64);
+        var script = $$"""
+            image='ubuntu@sha256:{{digest}}' # 24.04
+            tagged="ubuntu:24.04"
+            built=keypaste-local
+            docker build -q -t "$built" scripts/container
+            # docker run --rm ubuntu:24.04 is only a comment
+            docker run --rm -v "$PWD:/w" "$image" true
+            docker run --rm "${built}" true
+            docker run --rm -v "$PWD:/w" \
+              "$tagged" true
+            docker run --rm -v "$PWD:/w" debian:12 true
+            docker pull rhysd/actionlint@sha256:{{digest}}
+            """;
+        var dockerfile = $$"""
+            # FROM ubuntu:24.04 in a comment
+            FROM ubuntu:24.04@sha256:{{digest}}
+            FROM debian:12 AS build
+            """;
+
+        Assert.Equal(
+            ["docker run --rm -v \"$PWD:/w\" \"$tagged\" true", "docker run --rm -v \"$PWD:/w\" debian:12 true"],
+            UnpinnedScriptImages(script.Split('\n')).Select(image => image.Text));
+        Assert.Equal(["FROM debian:12 AS build"], UnpinnedDockerfileImages(dockerfile.Split('\n')).Select(image => image.Text));
+    }
+
+    [Fact]
+    public void ImageDiscoveryReadsImageKeysImageVariablesAndDockerCommands()
+    {
+        var digest = new string('a', 64);
+        var workflow = $$"""
+            jobs:
+              gate:
+                container: debian:12
+                services:
+                  db:
+                    image: postgres@sha256:{{digest}}
+                steps:
+                  - env:
+                      PINNED_IMAGE: alpine@sha256:{{digest}} # 3
+                      TAGGED_IMAGE: 'alpine:3'
+                    run: |
+                      docker run --rm "$PINNED_IMAGE" true
+                      docker run --rm ${PINNED_IMAGE} true
+                      docker run --rm alpine:3 true
+                      docker pull \
+                        ubuntu:24.04
+                      export SHELL_PINNED_IMAGE='debian@sha256:{{digest}}' # 12
+                      SHELL_TAGGED_IMAGE=debian:12
+                  - run: docker run --rm ubuntu@sha256:{{digest}} true
+            """;
+
+        var found = UnpinnedImages(workflow.Split('\n')).Select(image => image.Text);
+        Assert.Equal(
+            ["container: debian:12", "TAGGED_IMAGE: 'alpine:3'", "docker run --rm alpine:3 true", "docker pull ubuntu:24.04", "SHELL_TAGGED_IMAGE=debian:12"],
+            found);
+    }
+
+    // Dependabot moves a Dockerfile's digest and nothing else, so a tag pinned in two places must be moved in both.
+    [Fact]
+    public void NoImageTagIsPinnedToTwoDigests()
+    {
+        var files = WorkflowAndActionFiles().Select(RepoRelative)
+            .Concat(IndexModes("scripts").Keys)
+            .ToList();
+        var split = files
+            .SelectMany(file => PinnedImageTags(File.ReadAllLines(Path.Combine(RepoRoot(), file))).Select(pin => (pin.Image, pin.Digest, File: file)))
+            .GroupBy(pin => pin.Image, StringComparer.Ordinal)
+            .Where(image => image.Select(pin => pin.Digest).Distinct(StringComparer.Ordinal).Count() > 1)
+            .Select(image => image.Key + ": " + string.Join(", ", image.Select(pin => $"{pin.File} {pin.Digest[..12]}")))
+            .ToList();
+
+        Assert.True(
+            split.Count == 0,
+            "these image tags are pinned to more than one digest:\n  " + string.Join("\n  ", split)
+            + "\n\nWrite the current index digest (docker buildx imagetools inspect <name>:<tag>) in every place.");
+    }
+
+    [Fact]
+    public void PinnedImageTagsReadTheTagInlineOrBesideTheDigest()
+    {
+        var digest = new string('a', 64);
+        var lines = $$"""
+            FROM ubuntu:24.04@sha256:{{digest}}
+            image='ubuntu@sha256:{{digest}}' # 24.04
+              DEBIAN_IMAGE: debian@sha256:{{digest}} # 12-slim
+            docker run rhysd/actionlint@sha256:{{digest}} -color
+            """.Split('\n');
+
+        Assert.Equal(
+            ["ubuntu:24.04", "ubuntu:24.04", "debian:12-slim"],
+            PinnedImageTags(lines).Select(pin => pin.Image));
     }
 
     [Fact]
@@ -437,6 +565,136 @@ public sealed class WorkflowRulesTests
                 }
 
                 yield return (match.Value, line);
+            }
+        }
+    }
+
+    // An image key or *_IMAGE variable whose value has no digest, and a docker command that names its image neither by
+    // digest nor through a *_IMAGE variable; a command continued with a backslash is read whole.
+    private static IEnumerable<(string Text, int Line)> UnpinnedImages(string[] lines)
+    {
+        const string Digest = "@sha256:[0-9a-f]{64}";
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var image = Regex.Match(lines[i], @"^\s*(?:-\s+)?(?:image|container|[A-Z0-9_]+_IMAGE):\s*(?<value>[^\s#][^#]*?)\s*(?:#.*)?$");
+            if (image.Success && !Regex.IsMatch(image.Groups["value"].Value.Trim('\'', '"'), "^[^@\\s]+" + Digest + "$"))
+            {
+                yield return (lines[i].Trim(), i + 1);
+            }
+        }
+
+        string? continued = null;
+        var startLine = 0;
+        foreach (var (command, line) in RunCommands(lines))
+        {
+            if (continued is null)
+            {
+                startLine = line;
+            }
+
+            var whole = continued is null ? command : continued + " " + command;
+            if (whole.EndsWith('\\'))
+            {
+                continued = whole[..^1].TrimEnd();
+                continue;
+            }
+
+            continued = null;
+            var assigned = Regex.Match(whole, @"^(?:export\s+)?[A-Z0-9_]+_IMAGE=(?<value>[^\s#]+)");
+            if (assigned.Success && !Regex.IsMatch(assigned.Groups["value"].Value.Trim('\'', '"'), "^[^@\\s]+" + Digest + "$"))
+            {
+                yield return (whole, startLine);
+            }
+
+            if (Regex.IsMatch(whole, @"\bdocker\s+(?:run|pull|create)\b")
+                && !Regex.IsMatch(whole, Digest)
+                && !Regex.IsMatch(whole, @"\$\{?[A-Z0-9_]+_IMAGE\b"))
+            {
+                yield return (whole, startLine);
+            }
+        }
+    }
+
+    // Each image pinned by digest whose tag is written inline (name:tag@sha256:...) or in a comment beside it, as
+    // "name:tag"; a pin without a tag is left out, since nothing says which tag it stands for.
+    private static IEnumerable<(string Image, string Digest)> PinnedImageTags(string[] lines)
+    {
+        foreach (var line in lines)
+        {
+            foreach (Match pin in Regex.Matches(line, @"(?<name>[a-z0-9][a-z0-9._/-]*)(?::(?<tag>[\w.-]+))?@sha256:(?<digest>[0-9a-f]{64})['""]?(?:\s*#\s*(?<comment>[\w.-]+))?"))
+            {
+                var tag = pin.Groups["tag"].Success ? pin.Groups["tag"].Value
+                    : pin.Groups["comment"].Success ? pin.Groups["comment"].Value
+                    : null;
+                if (tag is not null)
+                {
+                    yield return ($"{pin.Groups["name"].Value}:{tag}", pin.Groups["digest"].Value);
+                }
+            }
+        }
+    }
+
+    // A docker command in a script that names its image neither by digest nor through a variable assigned a digest, or
+    // one the same script builds; a command continued with a backslash is read whole.
+    private static IEnumerable<(string Text, int Line)> UnpinnedScriptImages(string[] lines)
+    {
+        const string Digest = "@sha256:[0-9a-f]{64}";
+        HashSet<string> pinned = new(StringComparer.Ordinal);
+        foreach (var line in lines)
+        {
+            var assigned = Regex.Match(line, @"^\s*(?:local\s+|readonly\s+)?(?<name>[A-Za-z_][A-Za-z0-9_]*)=(?<quote>['""]?)(?<value>[^'""\s]+)\k<quote>\s*(?:#.*)?$");
+            if (assigned.Success && Regex.IsMatch(assigned.Groups["value"].Value, "^[^@\\s]+" + Digest + "$"))
+            {
+                pinned.Add(assigned.Groups["name"].Value);
+            }
+
+            var built = Regex.Match(line, @"\bdocker\s+build\b.*\s-t\s+""?\$\{?(?<name>[A-Za-z_][A-Za-z0-9_]*)");
+            if (built.Success)
+            {
+                pinned.Add(built.Groups["name"].Value);
+            }
+        }
+
+        string? continued = null;
+        var startLine = 0;
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var line = lines[i].Trim();
+            if (continued is null && (line.Length == 0 || line.StartsWith('#')))
+            {
+                continue;
+            }
+
+            if (continued is null)
+            {
+                startLine = i + 1;
+            }
+
+            var whole = continued is null ? line : continued + " " + line;
+            if (whole.EndsWith('\\'))
+            {
+                continued = whole[..^1].TrimEnd();
+                continue;
+            }
+
+            continued = null;
+            if (Regex.IsMatch(whole, @"\bdocker\s+(?:run|pull|create)\b")
+                && !Regex.IsMatch(whole, Digest)
+                && !Regex.Matches(whole, @"\$\{?(?<name>[A-Za-z_][A-Za-z0-9_]*)").Any(use => pinned.Contains(use.Groups["name"].Value)))
+            {
+                yield return (whole, startLine);
+            }
+        }
+    }
+
+    private static IEnumerable<(string Text, int Line)> UnpinnedDockerfileImages(string[] lines)
+    {
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var from = Regex.Match(lines[i], @"^\s*FROM\s+(?:--platform=\S+\s+)?(?<image>\S+)", RegexOptions.IgnoreCase);
+            if (from.Success && !Regex.IsMatch(from.Groups["image"].Value, "@sha256:[0-9a-f]{64}$"))
+            {
+                yield return (lines[i].Trim(), i + 1);
             }
         }
     }
