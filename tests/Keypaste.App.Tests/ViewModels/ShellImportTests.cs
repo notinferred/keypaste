@@ -14,6 +14,7 @@ using Xunit;
 namespace Keypaste.App.Tests.ViewModels;
 
 /// <summary>The sidebar's "Import .kdbx": the picker, the dialog over the shell, and every way it closes.</summary>
+[Trait("Level", "UI")]
 public sealed class ShellImportTests : IDisposable
 {
     private const string _sourcePassword = "import-source";

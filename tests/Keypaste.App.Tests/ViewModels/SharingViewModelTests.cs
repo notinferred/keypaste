@@ -21,6 +21,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// clipboard's countdown, the list shows limits and statuses, never a key or a value, and a server
 /// that does not take shares is shown as such rather than as a success.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class SharingViewModelTests : IDisposable
 {
     private const string _stripeValue = "sk_live_THE-VALUE-THAT-MUST-NOT-SHOW";

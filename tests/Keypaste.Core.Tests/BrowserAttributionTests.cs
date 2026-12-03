@@ -11,6 +11,7 @@ namespace Keypaste.Core.Tests;
 /// fill, never an agent's request or a pairing the person removed in keypaste, and a lookup only where the browser asked
 /// which logins match a page. The Agents screen counts none of them as an agent.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class BrowserAttributionTests : IDisposable
 {
     private const string _vault = "0123456789abcdef";

@@ -16,6 +16,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// A project's folder on this computer: chosen from the line under its title, saved with its stage and any command saved
 /// before, and a plain <c>.env</c> found in it offered once, then moved into keypaste only when asked.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class ProjectFolderTests : IDisposable
 {
     private const string _folderValue = "folder-value-sentinel-0b7e";

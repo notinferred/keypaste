@@ -9,6 +9,7 @@ namespace Keypaste.Core.Tests.Browser;
 /// The cases are read from the vendored file, whose cases upstream wrote in Unicode were converted to A-labels as the list's
 /// rules were, so each is then the same as one of upstream's own Punycode cases and is run once.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed partial class PublicSuffixListTests
 {
     private static string TestsPath =>

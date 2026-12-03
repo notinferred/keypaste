@@ -7,6 +7,7 @@ using Xunit;
 namespace Keypaste.App.Tests.ViewModels;
 
 /// <summary>A save prompt saves nothing until a value is entered and a replace is confirmed; Cancel saves nothing.</summary>
+[Trait("Level", "Unit")]
 public sealed class SaveValueViewModelTests
 {
     private readonly FakeClipboard _clipboard = new();

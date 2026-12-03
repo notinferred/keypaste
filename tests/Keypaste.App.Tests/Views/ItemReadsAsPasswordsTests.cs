@@ -17,6 +17,7 @@ namespace Keypaste.App.Tests.Views;
 /// An item reads as Passwords on a Mac does, driven as a person drives it in the real shell: quiet actions at the pane's top
 /// right, cards of rows with no button in them, Security's verdict as a card, and Edit as a sheet over the window.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class ItemReadsAsPasswordsTests
 {
     private const string _weak = "hunter2";

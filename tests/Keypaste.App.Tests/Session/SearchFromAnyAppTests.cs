@@ -20,6 +20,7 @@ namespace Keypaste.App.Tests.Session;
 /// and disarmed for a second, as Show the prompt brings it (T-11).
 /// </summary>
 /// <remarks>The app is composed by <see cref="App.Launch"/> as <see cref="ClosingTheMainWindowTests"/> composes it, with the system's chord a fake a test presses.</remarks>
+[Trait("Level", "UI")]
 public sealed class SearchFromAnyAppTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;

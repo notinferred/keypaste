@@ -14,6 +14,7 @@ namespace Keypaste.Core.Tests;
 /// A vault's owner over a real pipe: only a connection attached to the session now holding the vault
 /// it names is answered, and nothing is released across the lock that ends it.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class SessionAuthorityTests : IDisposable
 {
     private static readonly TimeSpan _connectTimeout = TimeSpan.FromSeconds(10);

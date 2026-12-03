@@ -4,6 +4,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>The vault's record of share links: metadata and a revoke token, never a key or a value.</summary>
+[Trait("Level", "Integration")]
 public sealed class ShareStoreTests : IDisposable
 {
     private readonly ShareFixture _fixture = new();

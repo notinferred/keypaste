@@ -10,6 +10,7 @@ namespace Keypaste.Processes.Tests;
 /// denial of the session it reached, whether the app locks, quits or keypaste approve is stopped.
 /// </summary>
 /// <remarks>Idle and an expired sleep take the same transition over a real pipe with a manual clock, in App.Tests' <c>LockBoundaryTests</c>.</remarks>
+[Trait("Level", "Process")]
 public sealed partial class LockBoundaryTests
 {
     private const string _entry = "env/ci/DEPLOY_KEY";

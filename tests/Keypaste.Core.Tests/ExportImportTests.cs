@@ -10,6 +10,7 @@ namespace Keypaste.Core.Tests;
 /// name is kept beside the other or skipped as decided, and a commit adds everything, or nothing when adding or
 /// saving fails or the vault changed since the preview.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class ExportImportTests : IDisposable
 {
     private const string _master = "export-import-master";

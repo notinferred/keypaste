@@ -18,6 +18,7 @@ namespace Keypaste.App.Tests.Session;
 /// it only once the prompt is armed. It stands alone at the card's bottom left, away from Deny and Allow once at the
 /// right, and focus starts on Deny. A prompt that offers no always shows no button and says why in Details.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class AlwaysPromptWindowTests
 {
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);

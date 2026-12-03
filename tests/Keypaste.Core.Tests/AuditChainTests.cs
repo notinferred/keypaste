@@ -21,6 +21,7 @@ namespace Keypaste.Core.Tests;
 /// only way to prove the property the threat model claims, which is about a file on a disk.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class AuditChainTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-chain-tests-").FullName;

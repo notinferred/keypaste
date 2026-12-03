@@ -15,6 +15,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// Items expiring within Settings' reminder and items tagged needs-update are listed in Recommendations by item, counted quietly,
 /// dismissed as other findings are, and open their provider's page only through the browser and only when pressed.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class ItemReminderRecommendationsTests : IDisposable
 {
     private const string _secret = "Vq7#tR2p!Lx9@mZ4wK8$bN3e";

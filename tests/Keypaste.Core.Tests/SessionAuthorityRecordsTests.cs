@@ -15,6 +15,7 @@ namespace Keypaste.Core.Tests;
 /// before the reply leaves, and refuses a release it cannot record (THREATS.md T-6, T-14). Over a real
 /// pipe, so the line is shown to be written before the reply is read.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class SessionAuthorityRecordsTests : IDisposable
 {
     private const string _stripe = "sk_live_RECORDS_SENTINEL_51c7";

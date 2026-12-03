@@ -8,6 +8,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>A control's target is at least 20 by 20.</summary>
+[Trait("Level", "UI")]
 public sealed class TargetSizeTests
 {
     private const double _minimum = 20;

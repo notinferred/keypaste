@@ -17,6 +17,7 @@ namespace Keypaste.App.Tests.Session;
 /// Each find takes the first visible element with that name and control type in tree order, as
 /// <c>drive-desktop-windows.ps1</c> and <c>drive-desktop-linux.py</c> do.
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class AccessibleDriveTests
 {
     [Fact]

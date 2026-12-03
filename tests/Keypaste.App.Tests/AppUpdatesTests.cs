@@ -14,6 +14,7 @@ namespace Keypaste.App.Tests;
 /// The mutation each must fail: a check with the switch off, or none after turning it on; an install without a click; the
 /// menu item shown with nothing offered; a refusal that drops the offer or quits; a failed check that forgets an offer.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class AppUpdatesTests : IDisposable
 {
     private readonly TempHome _home = new();

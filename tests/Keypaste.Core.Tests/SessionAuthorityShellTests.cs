@@ -14,6 +14,7 @@ namespace Keypaste.Core.Tests;
 /// it is released, a protected stage never loaded, and the question whether a grant stands answered with nothing released or
 /// recorded (THREATS.md T-65).
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class SessionAuthorityShellTests : IDisposable
 {
     private const string _token = "sk_live_shell_owner_sentinel";

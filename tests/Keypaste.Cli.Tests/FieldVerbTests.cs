@@ -8,6 +8,7 @@ namespace Keypaste.Cli.Tests;
 /// An item's fields from the terminal: <c>get --field</c>, <c>set --field</c>, <c>show</c> and
 /// <c>rm --field</c>. Values are typed or piped, never arguments, and never listed.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class FieldVerbTests : IDisposable
 {
     private const string _master = "field-verb-master";

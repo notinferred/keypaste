@@ -14,6 +14,7 @@ namespace Keypaste.App.Tests.Session;
 /// type precisely so that the assertions CONTRIBUTING.md makes mandatory run in milliseconds and
 /// without a display.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class AppVaultSessionTests
 {
     [Fact]

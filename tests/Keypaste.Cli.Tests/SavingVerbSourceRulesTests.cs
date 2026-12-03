@@ -11,6 +11,7 @@ namespace Keypaste.Cli.Tests;
 /// comments blanked out, and every method of the same file they name is followed, so a password read moved into a
 /// helper is still found. Which verbs save under the claim is not scanned: a vault opened without one refuses to save.
 /// </remarks>
+[Trait("Level", "Rules")]
 public sealed class SavingVerbSourceRulesTests
 {
     private static readonly Regex _declared = new(

@@ -15,6 +15,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// Not one of these unlocks a vault: the audit log is machine state, and every record below was written by a
 /// fixture through the real writer with no vault anywhere near it.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class LogViewModelTests : IDisposable
 {
     private const string _vault = "0123456789abcdef";

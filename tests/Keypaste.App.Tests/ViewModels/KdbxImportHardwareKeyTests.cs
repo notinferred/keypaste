@@ -12,6 +12,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// Importing a KeePass file that also needs a YubiKey: the dialog asks the key as the unlock screen does, once,
 /// says to touch it while it waits and why it did not answer, and hands its slot on when the file is kept in place.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class KdbxImportHardwareKeyTests : IDisposable
 {
     private const string _sourcePassword = "import-source";

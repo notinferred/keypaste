@@ -11,6 +11,7 @@ namespace Keypaste.Core.Tests;
 /// The strict RFC 4180 reader the CSV export readers share: quoted fields hold commas, quotes and line breaks, each
 /// record names the line it starts on, and anything malformed is refused naming its line and never its text.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class CsvTests
 {
     private static readonly Gen<string> _field = Gen.Choose(1, 3).SelectMany(n => Gen.Frequency(

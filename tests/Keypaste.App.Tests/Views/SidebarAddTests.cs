@@ -10,6 +10,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>The sidebar adds what belongs to the navigation: New at its top and Add vault… at its foot, each the menus' own command; Share is the open item's.</summary>
+[Trait("Level", "UI")]
 public sealed class SidebarAddTests
 {
     [Fact]

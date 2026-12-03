@@ -21,6 +21,7 @@ namespace Keypaste.App.Tests.Session;
 /// but none of the process's hooks set, and <see cref="App.EndAfterCrash"/> run as the dispatcher's hook runs it; its
 /// ending is captured, since the lifetime's shutdown would end the dispatcher this assembly shares.
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class CrashJourneyTests
 {
     private const string _copied = "SENTINEL-COPIED-PASSWORD-7a3e19";

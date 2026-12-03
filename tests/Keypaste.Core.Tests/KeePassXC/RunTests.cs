@@ -4,6 +4,7 @@ namespace Keypaste.Core.Tests.KeePassXC;
 
 /// <summary>An env set KeePassXC made is refused whole while an entry in it has expired, and released as exactly what is left once KeePassXC removes it.</summary>
 /// <remarks>Expiry can only be written by KeePassXC, through <c>keepassxc-cli import</c>. What a child receives is <c>verify-run-injection.sh</c>'s.</remarks>
+[Trait("Level", "Process")]
 public sealed class RunTests
 {
     [Fact]

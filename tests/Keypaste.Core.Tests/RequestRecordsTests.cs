@@ -14,6 +14,7 @@ namespace Keypaste.Core.Tests;
 /// builder fills, the client as a line keeps it, nothing a reply released, and a run line's vault,
 /// entries and command, which still fit after a person approved the largest run (R14).
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class RequestRecordsTests : IDisposable
 {
     private const string _vault = "0123456789abcdef";

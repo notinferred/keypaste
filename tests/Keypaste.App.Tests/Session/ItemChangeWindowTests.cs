@@ -14,6 +14,7 @@ namespace Keypaste.App.Tests.Session;
 /// An agent's change to an item in the app's own prompt window (T-57): the agent, the item and the change in keypaste's words,
 /// focus on Deny, Allow answering a click as soon as the prompt is up, and Deny changing nothing.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class ItemChangeWindowTests
 {
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);

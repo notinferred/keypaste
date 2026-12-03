@@ -13,6 +13,7 @@ namespace Keypaste.Browser.Tests;
 /// Which owners a relay the browser started reaches, as it finds them in keypaste's home: a browser keeps one relay running
 /// while the app opens and closes vaults, so the vaults are found again at each attach rather than once at the start.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class RelayVaultsTests : IAsyncDisposable
 {
     private const string _chrome = "chrome-extension://kabnajpeogcbndlfgibmhiichfkgpdla/";

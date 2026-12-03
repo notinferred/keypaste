@@ -14,6 +14,7 @@ namespace Keypaste.Core.Tests;
 /// a field before a person has said yes, that an entry outside the exposure never reaches a person
 /// at all, and that "no such entry" and "not yours" are indistinguishable to an agent.
 /// </remarks>
+[Trait("Level", "Unit")]
 public sealed class ApproverHandlerTests
 {
     internal const string Sentinel = ApproverFixture.Sentinel;

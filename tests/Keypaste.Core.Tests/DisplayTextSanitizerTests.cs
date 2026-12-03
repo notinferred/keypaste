@@ -10,6 +10,7 @@ namespace Keypaste.Core.Tests;
 /// is what buys it: it drives the difference from both sides at once, so neither can be quietly
 /// changed into the other. <see cref="EntryNameSanitizerTests"/> owns the name rule on its own terms.
 /// </remarks>
+[Trait("Level", "Unit")]
 public sealed class DisplayTextSanitizerTests
 {
     private static readonly string _bidi = ((char)0x202E).ToString();

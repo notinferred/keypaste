@@ -20,6 +20,7 @@ namespace Keypaste.Mcp.Tests;
 /// Nothing is faked but the person, who says yes to anything they are asked, so a request that
 /// reached a gate it should not have would come back with the value.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class OwnerDenialTests : IDisposable
 {
     internal const string Master = "correct horse battery staple";

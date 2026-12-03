@@ -8,6 +8,7 @@ namespace Keypaste.Core.Tests;
 /// An item's attachments: listed by name and size, added and replaced under the cap, removed, each as one revision,
 /// and saved once to a new file.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class VaultAttachmentTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

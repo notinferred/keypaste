@@ -10,6 +10,7 @@ namespace Keypaste.Core.Tests.HardwareKeys;
 /// closed when the key is wrong, missing or silent, asks the key on every attempt to write, and gains or
 /// loses the factor only through an access change.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class HardwareKeyVaultTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

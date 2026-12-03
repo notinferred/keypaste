@@ -16,6 +16,7 @@ namespace Keypaste.App.Tests.Session;
 /// Touch ID itself needs a person at a Mac with a fingerprint enrolled and the Developer ID build, so it is checked by hand.
 /// </remarks>
 [SupportedOSPlatform("macos")]
+[Trait("Level", "Integration")]
 public sealed class TouchIdTests : IDisposable
 {
     private readonly TempVault _fixture = new();

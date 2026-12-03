@@ -8,6 +8,7 @@ namespace Keypaste.Core.Tests;
 /// A project's directory and command are kept on this machine, one per vault and project, with no
 /// field a value could be written to, and a file keypaste cannot read is never replaced.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class ProjectMappingsTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-projects-").FullName;

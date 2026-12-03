@@ -11,6 +11,7 @@ namespace Keypaste.Core.Tests;
 /// Held here as well as at the two call sites, because these are the four lines that decide whether
 /// changing a computer's clock is a way to extend an agent's access or to take back somebody's no.
 /// </remarks>
+[Trait("Level", "Unit")]
 public sealed class DeadlineTests
 {
     private static readonly TimeSpan _minute = TimeSpan.FromMinutes(1);

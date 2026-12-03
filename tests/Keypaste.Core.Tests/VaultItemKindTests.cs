@@ -7,6 +7,7 @@ namespace Keypaste.Core.Tests;
 /// changed as one edit with one history revision, its fields untouched, and an entry with the default or a custom
 /// icon read as keeping no kind.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class VaultItemKindTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

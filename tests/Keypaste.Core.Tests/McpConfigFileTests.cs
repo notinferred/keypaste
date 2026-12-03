@@ -9,6 +9,7 @@ namespace Keypaste.Core.Tests;
 /// keypaste's edit of a tool's configuration file changes only its own member, keeps the first original, and leaves alone a
 /// file it cannot read safely.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class McpConfigFileTests : IDisposable
 {
     private const string _servers = "mcpServers";

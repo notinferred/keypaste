@@ -15,6 +15,7 @@ namespace Keypaste.App.Tests.Session;
 /// unlock the person came to keypaste for keeps the window in front.
 /// </summary>
 /// <remarks>The lifetime is attached as <see cref="ClosingTheMainWindowTests"/> attaches it, and the app is disposed rather than quit.</remarks>
+[Trait("Level", "UI")]
 public sealed class BrowserHandBackTests
 {
     [Fact]

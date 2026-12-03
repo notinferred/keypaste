@@ -27,6 +27,7 @@ namespace Keypaste.App.Tests.Session;
 /// comes first; Settings can send the shortcut to the keypaste window instead.
 /// </summary>
 /// <remarks>The app is composed by <see cref="App.Launch"/> as <see cref="SearchFromAnyAppTests"/> composes it, with a fake clipboard and a hide the test counts.</remarks>
+[Trait("Level", "UI")]
 public sealed class QuickSearchTests
 {
     private const string _password = "SENTINEL-QS-PASSWORD-7f3a";

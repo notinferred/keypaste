@@ -5,6 +5,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>A pipe whose socket this system cannot hold is named with the reason, and a vault's own fits.</summary>
+[Trait("Level", "Unit")]
 public sealed class ApproverEndpointTests
 {
     [Fact]

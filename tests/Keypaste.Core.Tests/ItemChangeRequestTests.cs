@@ -14,6 +14,7 @@ namespace Keypaste.Core.Tests;
 /// is refused unasked outside what the agent sees whole, a delete for good reaches only an item the same agent created through a
 /// save the person approved, and no change is saved without its line written first.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class ItemChangeRequestTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

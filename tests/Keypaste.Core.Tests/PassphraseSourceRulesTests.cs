@@ -25,6 +25,7 @@ namespace Keypaste.Core.Tests;
 /// of it in review.
 /// </para>
 /// </remarks>
+[Trait("Level", "Rules")]
 public sealed class PassphraseSourceRulesTests
 {
     private const string _symbols = "public const string Symbols";

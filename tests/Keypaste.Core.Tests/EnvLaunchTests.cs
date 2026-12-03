@@ -11,6 +11,7 @@ namespace Keypaste.Core.Tests;
 /// rather than as script text; on macOS Terminal is opened on the bundle's launcher
 /// with nothing of the run in its arguments.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class EnvLaunchTests : IDisposable
 {
     private const string _secret = "sk_live_launch_value_7c1e";

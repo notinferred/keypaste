@@ -15,6 +15,7 @@ namespace Keypaste.App.Tests.Views;
 /// The idle warning as a screen reader is told it: its first line said once, as the warning comes, while the seconds
 /// it draws tick unannounced.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class ShellAnnouncementsTests
 {
     [Fact]

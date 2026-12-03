@@ -16,6 +16,7 @@ namespace Keypaste.Browser.Tests;
 /// The relay as KeePassXC-Browser meets it, with a fake owner on a real pipe behind it: framing and its bound, the key exchange
 /// and the nonces, the errors it answers itself, what reaches the owner, and the lock signals.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class RelayTests
 {
     private const string _pairing = "keypaste on this computer";

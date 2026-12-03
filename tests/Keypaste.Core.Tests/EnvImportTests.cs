@@ -7,6 +7,7 @@ namespace Keypaste.Core.Tests;
 /// replaced where it lives, a new one goes on the home entry or the entry named, and applying the
 /// plan writes each entry once and nothing else.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class EnvImportTests : IDisposable
 {
     private static readonly EntryName _home = new("env/dev", ".env");

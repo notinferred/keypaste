@@ -3,6 +3,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>The project-tag grammar: which tags put an entry in a project, which are reported, and which protect.</summary>
+[Trait("Level", "Unit")]
 public sealed class ProjectTagTests
 {
     [Theory]

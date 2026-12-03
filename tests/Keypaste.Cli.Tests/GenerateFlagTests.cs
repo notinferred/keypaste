@@ -11,6 +11,7 @@ namespace Keypaste.Cli.Tests;
 /// has to be in the CLI first, and "in the CLI" means driven end to end through the shipped verb,
 /// not through <see cref="PasswordGenerator"/> with a command wrapped around it.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class GenerateFlagTests
 {
     /// <summary>

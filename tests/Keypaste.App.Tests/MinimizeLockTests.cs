@@ -29,6 +29,7 @@ namespace Keypaste.App.Tests;
 /// has to run.
 /// </para>
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class MinimizeLockTests
 {
     [Fact]

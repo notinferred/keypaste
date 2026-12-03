@@ -18,6 +18,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>The import dialog keeps the keyboard: after unlock Enter imports, and Esc cancels wherever focus is.</summary>
+[Trait("Level", "UI")]
 public sealed class ImportDialogKeyboardTests
 {
     private const string _sourcePassword = "import-source";

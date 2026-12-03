@@ -11,6 +11,7 @@ namespace Keypaste.Core.Tests;
 /// because it comes from the agent rather than from the vault: the reason's entire design purpose
 /// is to persuade the person reading it.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class ApprovalPromptTests
 {
     private static ApprovalPrompt For(string reason = "deploy billing to staging", string? client = "claude-code") =>

@@ -3,6 +3,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary><c>kp://</c> references: one canonical spelling each, and nothing malformed read as one.</summary>
+[Trait("Level", "Unit")]
 public sealed class KpReferenceTests
 {
     [Fact]

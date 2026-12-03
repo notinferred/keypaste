@@ -44,6 +44,7 @@ namespace Keypaste.App.Tests.Controls;
 /// weakened without turning them red.
 /// </para>
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class MaskedInputAutomationTests
 {
     internal const string Fixture = "SENTINEL-MASTER-PASSWORD-9c41ba";

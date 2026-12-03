@@ -3,6 +3,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>One edit of a whole item, its title, standard fields, custom fields and tags, written as one revision or not at all.</summary>
+[Trait("Level", "Integration")]
 public sealed class VaultItemEditTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

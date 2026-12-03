@@ -38,6 +38,7 @@ namespace Keypaste.App.Tests.Controls;
 /// <see cref="RevealedValue.Rendered"/> as the proof that they really did.
 /// </para>
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class HistoryRevealAutomationTests
 {
     private const string _master = "correct horse battery staple";

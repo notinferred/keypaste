@@ -9,6 +9,7 @@ namespace Keypaste.Cli.Tests;
 /// removes one and <c>get --attachment -o</c> saves one. Names and sizes are printed, never content, and a file that
 /// cannot be attached is refused before the master password.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class AttachmentVerbTests : IDisposable
 {
     private const string _master = "attachment-verb-master";

@@ -14,6 +14,7 @@ namespace Keypaste.Cli.Tests;
 /// covers a whole project. The holder's requests are read from <c>ApproverClient</c> itself, so a request added there is forbidden here
 /// without this list changing.
 /// </remarks>
+[Trait("Level", "Rules")]
 public sealed partial class DoctorSourceRulesTests
 {
     private static readonly string[] _forbidden =

@@ -13,6 +13,7 @@ namespace Keypaste.Cli.Tests;
 /// process holding the vault, after the person there approves, and no refusal ever falls back to
 /// opening the vault or asking for its password.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class RunSessionTests : IDisposable
 {
     private const string _master = "run-session-master-pw";

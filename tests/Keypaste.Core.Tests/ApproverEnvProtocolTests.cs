@@ -11,6 +11,7 @@ namespace Keypaste.Core.Tests;
 /// The env message on the owner's endpoint: a whole set on the one reply that releases it, and
 /// nothing on any other.
 /// </summary>
+[Trait("Level", "Process")]
 public sealed class ApproverEnvProtocolTests
 {
     private const string _value = "sk_live_env_protocol_sentinel";

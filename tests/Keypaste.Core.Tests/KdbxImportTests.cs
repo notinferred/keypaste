@@ -14,6 +14,7 @@ namespace Keypaste.Core.Tests;
 /// What the copy keeps is read back from the saved target at the KeePassLib level, because a
 /// <see cref="VaultEntry"/> has five fields and the claim is about everything else an entry holds.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class KdbxImportTests : IDisposable
 {
     internal const string SourcePassword = "source-password";

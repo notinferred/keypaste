@@ -10,6 +10,7 @@ namespace Keypaste.Cli.Tests;
 /// <c>keypaste lock</c> against a real owner on a real pipe: it reports a lock once the owner answers that
 /// the session has ended, and asks for no password.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class LockVerbTests : IDisposable
 {
     private readonly CliHarness _harness = new();

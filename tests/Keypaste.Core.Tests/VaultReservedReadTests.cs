@@ -6,6 +6,7 @@ namespace Keypaste.Core.Tests;
 /// keypaste's own groups are left out of every whole-vault read unless a caller asks for them, so no
 /// front end has to filter them.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class VaultReservedReadTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

@@ -25,6 +25,7 @@ namespace Keypaste.App.Tests.Controls;
 /// The pointer and the keys go through the window onto the row the template built, which keeps every binding the
 /// pane gives it. The frame it draws is <c>DrawnRevealTests</c>.
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class CurrentPasswordRevealAutomationTests
 {
     private const string _master = "correct horse battery staple";

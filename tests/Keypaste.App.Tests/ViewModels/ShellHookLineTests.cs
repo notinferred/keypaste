@@ -5,6 +5,7 @@ using Xunit;
 namespace Keypaste.App.Tests.ViewModels;
 
 /// <summary>Settings shows the line that adds keypaste's shell hook to the shell this person uses, and the file it goes in.</summary>
+[Trait("Level", "Unit")]
 public sealed class ShellHookLineTests
 {
     [Theory]

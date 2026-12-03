@@ -14,6 +14,7 @@ namespace Keypaste.App.Tests.Rendering;
 /// Read from the frame: each claim that a text is drawn in one face sits beside the claim that the
 /// same text in the other face is not, in the same place.
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class TitleTypographyTests
 {
     [Fact]

@@ -9,6 +9,7 @@ namespace Keypaste.Core.Tests;
 /// each field as a placeholder fills a value, never offers a recycled item or one of its own records, and keeps every setting
 /// through its own edits and saves.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class VaultAutoTypeTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

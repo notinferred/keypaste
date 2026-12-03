@@ -3,6 +3,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>Which names are profiles, which of them are protected, and how a set is named.</summary>
+[Trait("Level", "Unit")]
 public sealed class EnvProfileNamesTests
 {
     [Theory]

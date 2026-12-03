@@ -25,6 +25,7 @@ namespace Keypaste.Consistency.Tests;
 /// asserted on the reopened file by <c>EntryHistoryTests</c> and <c>VaultHistoryTests</c>.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class RestoredRevisionIsVisibleToTheCliTests
 {
     private const string _oldest = "v0-the-original/9c41ba";

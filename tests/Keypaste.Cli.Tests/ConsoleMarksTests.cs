@@ -6,6 +6,7 @@ using Xunit;
 namespace Keypaste.Cli.Tests;
 
 /// <summary>The marks beside keypaste's output fall back to ASCII where the stream cannot carry them.</summary>
+[Trait("Level", "Unit")]
 public sealed class ConsoleMarksTests
 {
     [Fact]

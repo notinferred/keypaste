@@ -9,6 +9,7 @@ namespace Keypaste.Core.Tests;
 /// which is how the app gives <c>open</c> its own less every <c>KEYPASTE_</c> variable (T-42);
 /// a tool given none inherits this process's, as every other caller relies on.
 /// </summary>
+[Trait("Level", "Process")]
 public sealed class SystemProcessRunnerTests : IDisposable
 {
     private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(30);

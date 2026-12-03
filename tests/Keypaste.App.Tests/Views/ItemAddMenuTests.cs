@@ -8,6 +8,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>The sidebar's New is the one add control: a menu naming the vault, the common templates and the way to every template; ⌘N opens the place's kind.</summary>
+[Trait("Level", "UI")]
 public sealed class ItemAddMenuTests
 {
     [Fact]

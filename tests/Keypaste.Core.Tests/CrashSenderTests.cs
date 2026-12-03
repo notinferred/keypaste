@@ -14,6 +14,7 @@ namespace Keypaste.Core.Tests;
 /// or 413; a pass that goes on after a failure or past ten; a Retry-After ignored or followed for more than a day; an
 /// exception or a wait past ten seconds from a server that does not answer; a first pass before thirty seconds.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class CrashSenderTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-crash-sender-").FullName;

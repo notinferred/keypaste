@@ -17,6 +17,7 @@ namespace Keypaste.Consistency.Tests;
 /// stage's home, a replaced value written to a second item instead of where it lives, and Copy as .env formatting a
 /// value so it reads back as another.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class DotEnvPastedInTheAppIsWhatTheCliRunsTests
 {
     private const string _pasted =

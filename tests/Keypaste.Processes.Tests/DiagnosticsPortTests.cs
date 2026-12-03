@@ -4,6 +4,7 @@ using static System.FormattableString;
 namespace Keypaste.Processes.Tests;
 
 /// <summary>The Windows app runs with no .NET diagnostics port, which would let any process of its user read the unlocked vault.</summary>
+[Trait("Level", "Process")]
 public sealed class DiagnosticsPortTests
 {
     [Fact]

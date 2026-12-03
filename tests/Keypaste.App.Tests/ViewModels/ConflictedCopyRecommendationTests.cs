@@ -7,6 +7,7 @@ using Xunit;
 namespace Keypaste.App.Tests.ViewModels;
 
 /// <summary>Recommendations lists a sync tool's conflicted copy to review and merge, and the session rescues what is open when the file is lost.</summary>
+[Trait("Level", "Integration")]
 public sealed class ConflictedCopyRecommendationTests : IDisposable
 {
     private readonly TempVault _fixture = new();

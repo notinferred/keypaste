@@ -30,6 +30,7 @@ namespace Keypaste.App.Tests.Session;
 /// with every frame held to the amber rule. The vault is written through Core in a project layout
 /// KeePassXC reads in <c>Keypaste.Core.Tests.KeePassXC.ProjectsTests</c>.
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class ProjectsJourneyTests
 {
     private const string _webKey = "web-journey-c4";

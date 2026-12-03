@@ -14,6 +14,7 @@ namespace Keypaste.App.Tests.Views;
 /// The sidebar answers the keyboard: Right unfolds the chosen vault, Left folds it, and the account's heading is a label
 /// the arrow keys and the pointer pass over.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class SidebarTreeKeyboardTests
 {
     [Fact]

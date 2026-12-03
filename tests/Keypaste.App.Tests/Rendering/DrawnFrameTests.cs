@@ -16,6 +16,7 @@ namespace Keypaste.App.Tests.Rendering;
 /// ability to find a value that is. So each negative here sits beside the positive it would have
 /// had to miss, in the same cell and the same frame size.
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class DrawnFrameTests
 {
     private const string _first = "SENTINEL-4d1e";

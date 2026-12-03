@@ -11,6 +11,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>Edit's tag box offers the vault's project tags as one is typed, and one is chosen with the keyboard alone.</summary>
+[Trait("Level", "UI")]
 public sealed class EntryTagSuggestionsKeyboardTests
 {
     [Fact]

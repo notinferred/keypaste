@@ -5,6 +5,7 @@ using Xunit;
 namespace Keypaste.App.Tests.ViewModels;
 
 /// <summary>What kind an item is, as its row, its pane and the sidebar's places read it.</summary>
+[Trait("Level", "Unit")]
 public sealed class EntryKindTests
 {
     [Fact]

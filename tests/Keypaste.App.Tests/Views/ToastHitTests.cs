@@ -13,6 +13,7 @@ namespace Keypaste.App.Tests.Views;
 /// A toast can be pointed at: it holds while the pointer is on it and closes with its ×, and the
 /// clipboard toast keeps its Clear now.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class ToastHitTests
 {
     [Fact]

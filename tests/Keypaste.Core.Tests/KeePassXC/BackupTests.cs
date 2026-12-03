@@ -4,6 +4,7 @@ namespace Keypaste.Core.Tests.KeePassXC;
 
 /// <summary>Every file keypaste keeps, restores or exports beside a vault is one KeePassXC opens, holding the value it should.</summary>
 /// <remarks>When a backup is taken, how many are kept and what is refused are <c>VaultBackupTests</c>' and <c>VaultRestoreTests</c>'.</remarks>
+[Trait("Level", "Process")]
 public sealed class BackupTests
 {
     private static readonly EntryName _name = new("env/compat-backup", "ROTATED");

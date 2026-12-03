@@ -11,6 +11,7 @@ namespace Keypaste.Cli.Tests;
 /// Asserted against the real <see cref="SystemConsoleStyle"/> with a fake terminal, rather than the
 /// harness fake, which writes plain text so every other test in this suite can match substrings.
 /// </remarks>
+[Trait("Level", "Unit")]
 public sealed class ConsoleStyleTests : IDisposable
 {
     internal const string Escape = "\u001b";

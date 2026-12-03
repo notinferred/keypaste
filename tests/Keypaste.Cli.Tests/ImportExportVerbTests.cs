@@ -15,6 +15,7 @@ namespace Keypaste.Cli.Tests;
 /// encrypted Bitwarden export is refused before any password is asked, a LastPass export lands, and nothing printed is
 /// a value.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class ImportExportVerbTests : IDisposable
 {
     private const string _master = "import-export-master";

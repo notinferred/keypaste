@@ -10,6 +10,7 @@ namespace Keypaste.Core.Tests;
 /// A <c>#pragma</c>, a <c>SuppressMessage</c>, a <c>NoWarn</c> or an <c>.editorconfig</c> severity would turn a ban off
 /// without the compiler saying so, so every mention of RS0030 is read from the source. A new exemption is a change to this list.
 /// </remarks>
+[Trait("Level", "Rules")]
 public sealed class BanExemptionsTests
 {
     private const string _disable = "#pragma warning disable RS0030";

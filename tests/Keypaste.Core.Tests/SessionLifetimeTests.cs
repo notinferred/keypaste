@@ -4,6 +4,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>One unlocked lifetime, and the transition every lock ends it with.</summary>
+[Trait("Level", "Unit")]
 public sealed class SessionLifetimeTests
 {
     [Fact]

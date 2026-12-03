@@ -29,6 +29,7 @@ namespace Keypaste.Consistency.Tests;
 /// same-named rows came first.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class RestoredEntryIsVisibleToTheCliTests
 {
     private const string _password = "v1-current/9c41ba";

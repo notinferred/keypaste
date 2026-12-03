@@ -6,6 +6,7 @@ using Xunit;
 
 namespace Keypaste.Cli.Tests;
 
+[Trait("Level", "Integration")]
 public sealed class CliAppTests
 {
     [Fact]

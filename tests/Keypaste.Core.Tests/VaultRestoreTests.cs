@@ -28,6 +28,7 @@ namespace Keypaste.Core.Tests;
 /// </para>
 /// </remarks>
 [Collection(nameof(SavesThatSpawnProcesses))]
+[Trait("Level", "Process")]
 public sealed class VaultRestoreTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

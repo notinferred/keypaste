@@ -5,6 +5,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>A scoped token's text: one spelling per token, read by position, and two derivations its secret never meets twice.</summary>
+[Trait("Level", "Unit")]
 public sealed class TokenSecretTests
 {
     private static readonly string _sample = "kpt_7d2e91c0_" + Base64Url.EncodeToString(Enumerable.Range(0, 32).Select(i => (byte)i).ToArray());

@@ -16,6 +16,7 @@ namespace Keypaste.Core.Tests;
 /// next attempt, and every refusal or failure leaving the open copy and the file as they were. The other program's saves are made
 /// through KeePassLib directly, a revision of the entry before each change as KeePass saves one.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class VaultMergeSaveTests : IDisposable
 {
     private const string _password = "correct horse battery staple";

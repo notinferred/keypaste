@@ -3,6 +3,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>Two profiles differ by a missing key, an unusable one or a reused value, never by value alone.</summary>
+[Trait("Level", "Integration")]
 public sealed class EnvDiffTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-env-diff-").FullName;

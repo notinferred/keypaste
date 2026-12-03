@@ -8,6 +8,7 @@ namespace Keypaste.App.Tests.Session;
 /// <summary>
 /// The desktop's one write path: an edit, its save, and each way that fails as an outcome a screen answers.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class WriteThroughSessionTests
 {
     [Fact]

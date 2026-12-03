@@ -10,6 +10,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>Return in a form's field presses the form's primary action, as it does in every Mac and Windows form.</summary>
+[Trait("Level", "UI")]
 public sealed class ReturnPressesThePrimaryTests
 {
     [Fact]

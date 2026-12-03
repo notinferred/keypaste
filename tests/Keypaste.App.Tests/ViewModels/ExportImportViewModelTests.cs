@@ -12,6 +12,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// copies everything or nothing, the report says what it did and to delete the file, which it leaves, and an encrypted
 /// export is refused in Bitwarden's words.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class ExportImportViewModelTests : IDisposable
 {
     // Every value in the export carries this mark, so nothing shown may hold it.

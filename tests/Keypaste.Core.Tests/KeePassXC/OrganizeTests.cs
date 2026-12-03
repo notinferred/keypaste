@@ -5,6 +5,7 @@ namespace Keypaste.Core.Tests.KeePassXC;
 
 /// <summary>What keypaste renames and moves KeePassXC reads at its new path, as the same entry, in a file still KDBX 4.0.</summary>
 /// <remarks>What keypaste refuses to rename or move is <c>VaultOrganizeTests</c>'.</remarks>
+[Trait("Level", "Process")]
 public sealed class OrganizeTests
 {
     [Fact]

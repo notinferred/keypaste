@@ -22,6 +22,7 @@ namespace Keypaste.Core.Tests;
 /// <see cref="PasswordGenerator.Symbols"/> is a shorter list than ASCII punctuation.
 /// </para>
 /// </remarks>
+[Trait("Level", "Unit")]
 public sealed class PasswordGeneratorTests
 {
     [Theory]

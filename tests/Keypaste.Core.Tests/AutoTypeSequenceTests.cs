@@ -10,6 +10,7 @@ namespace Keypaste.Core.Tests;
 /// naming the token and never a value; fields type what placeholders fill in; <c>{TOTP}</c> types the code current when
 /// typing reaches it; and a window pattern matches as KeePassXC matches it, under a timeout.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class AutoTypeSequenceTests
 {
     private const string _sequenceHolds = "keypaste can't type this item: its Auto-Type sequence holds ";

@@ -17,6 +17,7 @@ namespace Keypaste.App.Tests.Views;
 /// A compiled binding to a property that does not exist is already a build error, so this is not here to check
 /// binding paths. A missing resource key or control is a runtime failure, and this is where it surfaces first.
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class LogViewTests
 {
     private const string _vault = "0123456789abcdef";

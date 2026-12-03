@@ -9,6 +9,7 @@ namespace Keypaste.Cli.Tests;
 /// <c>keypaste ls &lt;text&gt;</c>: items found by title, group, username, URL or tag, named by path, the
 /// fields that matched and the tags that matched, never by a value.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class ListMatchTests : IDisposable
 {
     private const string _master = "ls-match-master";

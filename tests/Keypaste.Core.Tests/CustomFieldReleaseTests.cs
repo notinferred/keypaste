@@ -12,6 +12,7 @@ namespace Keypaste.Core.Tests;
 /// An env-named custom field leaves by name to an agent, a reference or the CLI's share; no other custom field does. A
 /// share the person picks in the app may name any field the item holds but a one-time code's setup, and seals only that one.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class CustomFieldReleaseTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

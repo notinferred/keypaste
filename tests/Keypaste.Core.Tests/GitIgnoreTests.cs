@@ -8,6 +8,7 @@ namespace Keypaste.Core.Tests;
 /// Adding <c>.env</c> to a folder's <c>.gitignore</c> happens once, keeps what the file held and its line endings, and asks
 /// git what is tracked and ignored, outside a work tree touching nothing.
 /// </summary>
+[Trait("Level", "Process")]
 public sealed class GitIgnoreTests : IDisposable
 {
     private readonly GitFolder _folder = new();

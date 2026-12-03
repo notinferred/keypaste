@@ -15,6 +15,7 @@ namespace Keypaste.Core.Tests;
 /// lock. A browser's attachment is told the database hash, and a list or a release is decided only for the pairing a check or a
 /// pairing on the same connection proved.
 /// </summary>
+[Trait("Level", "Process")]
 public sealed class SessionAuthorityBrowserTests : IDisposable
 {
     private static readonly TimeSpan _bound = TimeSpan.FromSeconds(10);

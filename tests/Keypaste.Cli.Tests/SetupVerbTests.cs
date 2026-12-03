@@ -21,6 +21,7 @@ namespace Keypaste.Cli.Tests;
 /// can reach a real client's configuration. The assertions are on the argv keypaste constructs and the files it edits,
 /// because those <em>are</em> the feature.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class SetupVerbTests
 {
     private const string _master = "correct horse battery staple";

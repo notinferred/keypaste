@@ -12,6 +12,7 @@ namespace Keypaste.Core.Tests;
 /// Each open and save derives a key, so these tests create and open vaults sparingly. The vaults take the
 /// token cost; <see cref="KeyDerivationCostTests"/> holds the production parameters.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class VaultRoundTripTests : IDisposable
 {
     internal const string MasterPassword = "correct horse battery staple";

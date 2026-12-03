@@ -4,6 +4,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>A directory's project comes from the mapping a person saved for this vault, the nearest one whole (T-31).</summary>
+[Trait("Level", "Integration")]
 public sealed class ProjectInferenceTests
 {
     private static readonly string _root = Path.Combine(Path.GetTempPath(), "keypaste-inference");

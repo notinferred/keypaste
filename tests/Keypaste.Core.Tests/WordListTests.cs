@@ -18,6 +18,7 @@ namespace Keypaste.Core.Tests;
 /// <see cref="WordList.Count"/> words.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class WordListTests
 {
     [Fact]

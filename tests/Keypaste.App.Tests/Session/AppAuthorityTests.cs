@@ -15,6 +15,7 @@ namespace Keypaste.App.Tests.Session;
 /// The app starts, holds and ends its session authority, and says what agents meet as the authority
 /// answering them says it, over the app's real endpoint.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class AppAuthorityTests
 {
     private static readonly TimeSpan _connect = TimeSpan.FromSeconds(10);

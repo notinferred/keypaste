@@ -41,6 +41,7 @@ namespace Keypaste.App.Tests.Session;
 /// cancelled.
 /// </para>
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class ClosingTheMainWindowTests
 {
     private const string _sentinel = "SENTINEL-CLOSE-WITH-PROMPT-8c2e47";

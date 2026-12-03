@@ -16,6 +16,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// app stays open on it, the confirmation says plainly what a lost key costs, and every result is
 /// read from the file.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class VaultAccessHardwareKeyTests : IDisposable
 {
     private const string _master = "correct-horse-battery-staple";

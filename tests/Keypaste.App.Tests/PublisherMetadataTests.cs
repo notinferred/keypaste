@@ -6,6 +6,7 @@ namespace Keypaste.App.Tests;
 /// <summary>
 /// The desktop app is published as the project rather than as a person.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class PublisherMetadataTests
 {
     [Fact]

@@ -25,6 +25,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// screen, the mask and any test written against <c>MaskedLength</c>.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class ExistingSecretTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

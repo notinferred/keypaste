@@ -8,6 +8,7 @@ namespace Keypaste.Cli.Tests;
 /// <c>keypaste access</c>: the prompts it reads and in what order, the exit code for each refusal,
 /// which keyfile each flag and variable means, and what it says afterwards.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class AccessCommandTests
 {
     private const string _master = "correct horse battery staple";

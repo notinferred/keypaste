@@ -27,6 +27,7 @@ namespace Keypaste.App.Tests.Session;
 /// reference and identifier wait under "…", and the Agent access card shows only once agents can
 /// see the item.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class ItemPaneJourneyTests
 {
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(15);

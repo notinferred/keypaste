@@ -18,6 +18,7 @@ namespace Keypaste.Cli.Tests;
 /// a table built from a file this suite composed itself would prove nothing about the file the
 /// bridge actually writes, and the chain assertions would be checking their own arithmetic.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class LogVerbTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

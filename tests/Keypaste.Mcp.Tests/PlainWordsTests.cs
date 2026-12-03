@@ -16,6 +16,7 @@ namespace Keypaste.Mcp.Tests;
 /// Tool, argument and structured-result names, flags, file names, environment variables and backticked
 /// names keep their spelling, since an agent types them, so they are taken out before looking.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed partial class PlainWordsTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;

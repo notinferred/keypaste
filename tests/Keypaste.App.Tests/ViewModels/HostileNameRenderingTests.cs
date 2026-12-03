@@ -32,6 +32,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// <see cref="Title_is_left_alone_because_it_addresses_the_entry"/> holds that line.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class HostileNameRenderingTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

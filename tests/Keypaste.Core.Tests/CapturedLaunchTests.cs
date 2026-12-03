@@ -10,6 +10,7 @@ namespace Keypaste.Core.Tests;
 /// An agent's command runs with exactly the environment it is given, reads nothing, has its output
 /// captured and bounded, and never outlives the run (THREATS.md T-35).
 /// </summary>
+[Trait("Level", "Process")]
 public sealed class CapturedLaunchTests : IDisposable
 {
     private static readonly TimeSpan _generous = TimeSpan.FromSeconds(60);

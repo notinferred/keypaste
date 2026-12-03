@@ -22,6 +22,7 @@ namespace Keypaste.App.Tests.Clipboard;
 /// still pass a suite containing only the happy path.
 /// </para>
 /// </remarks>
+[Trait("Level", "Unit")]
 public sealed class ClipboardCountdownTests
 {
     internal const string Secret = "SENTINEL-PASSWORD-a17f3c";

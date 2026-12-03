@@ -13,6 +13,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// Copy ▾ on a project: a stage's values leave as a <c>.env</c> only through the clipboard that clears itself and carries
 /// the secret markers, a protected stage's only once the person confirms, and references and the run command plainly.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class EnvCopyTests : IDisposable
 {
     private const string _devValue = "dev-db-copy-sentinel-4e9a";

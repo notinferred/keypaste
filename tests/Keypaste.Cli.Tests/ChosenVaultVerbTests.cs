@@ -8,6 +8,7 @@ namespace Keypaste.Cli.Tests;
 /// The CLI uses <c>--vault</c>, then <c>KEYPASTE_VAULT</c>, then the vault chosen in <c>app.toml</c>,
 /// and <c>keypaste use</c> shows and changes that choice.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class ChosenVaultVerbTests
 {
     private const string _master = VerbTests.Master;

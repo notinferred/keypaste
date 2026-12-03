@@ -9,6 +9,7 @@ using Xunit;
 namespace Keypaste.App.Tests.ViewModels;
 
 /// <summary>Edit › Undo: each change it reverses returns the vault, as the file holds it, to its state before.</summary>
+[Trait("Level", "Integration")]
 public sealed class UndoTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

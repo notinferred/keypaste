@@ -30,13 +30,45 @@ You need:
 - a running Docker, for the pinned actionlint image
 - GNU timeout: built into Git Bash and Linux, `gtimeout` from coreutils on macOS
 
+## Testing
+
+Each test class carries one `[Trait("Level", …)]`, chosen by the most it touches, because `verify.sh` chooses tests by label rather than by name:
+
+| Level | The class |
+|---|---|
+| `Unit` | stays in memory |
+| `Integration` | uses real disk, vault files, pipes or sockets, within the test process |
+| `Process` | starts a real process |
+| `UI` | drives the headless app |
+| `Rules` | reads source, workflow or script text, not behaviour |
+
+A class gets a `[Trait("Needs", …)]` only where a script must treat it differently:
+
+| Needs | Effect |
+|---|---|
+| `Alone` | In Core.Tests only, runs in a process of its own, as `SaveTimingTests` does for holding the process's one save gate |
+| `CultureFree` | Reads no culture, so the culture runs skip it |
+| `Stress` | Scales its repetitions with `KEYPASTE_TEST_SCALE`; the scaled runs select it |
+
+`TestLabelRulesTests` fails a test class with no `Level`, with a value outside these tables, or that calls `TestScale.Of` without `Needs=Stress`.
+
+- Assert on behaviour, and name the test after it.
+- No fixed sleeps: poll until the condition holds, within a timeout. A check that nothing happened first waits for a positive marker.
+- Inject time with `FakeTimeProvider` or `ManualClock`.
+- Skip with `Assert.SkipWhen`, never `return`, which reports a pass. A test on a mandatory path whose tool may be missing gets a `…=required` switch that CI sets, as `KEYPASTE_KEEPASSXC` does.
+- No test-only branches in `src/`.
+- Prefer real objects or fakes to mocks.
+- A test for a fixed bug cites the bug's ID in a comment.
+
+A change that touches a test file brings that file up to these rules in the same change. Nothing is rewritten in bulk.
+
 ## Verification
 
 Work in short bursts that leave nothing running. Long suites run in CI.
 
 | Command | When | Does |
 |---|---|---|
-| `bash scripts/verify.sh prepush` | Before each push | Checks only what the branch changes since its merge-base with `origin/main`, working tree included: `bash -n` on changed scripts, with shellcheck and actionlint where installed or Docker runs, and their selftests; `dotnet format` of the changed C# files; a build of each solution [the plan](#the-plan) says it affects; and the test classes the changed files declare or name (`FooTests` for `Foo.cs`). It prints what it skipped and why |
+| `bash scripts/verify.sh prepush` | Before each push | Checks only what the branch changes since its merge-base with `origin/main`, working tree included: `bash -n` on changed scripts, with shellcheck and actionlint where installed or Docker runs, and their selftests; `dotnet format` of the changed C# files; a build of each solution [the plan](#the-plan) says it affects; the test classes the changed files declare or name (`FooTests` for `Foo.cs`); and the `Unit` and `Rules` tests of each test project compiled against a changed project. It prints what it skipped and why |
 | `bash scripts/verify.sh test <class or tests/project>...` | For the classes a change touches | Builds their projects and the programs their tests start, runs them, and stops the build servers |
 | `bash scripts/verify.sh compat` | With `keepassxc-cli` on `PATH`, or `KPXC_CLI` pointing at it | The shipped `keypaste` builds the fixture, then keypaste and KeePassXC each change a vault the other must read back |
 | `bash scripts/verify.sh plan` | To see which CI jobs a branch's change runs | Prints the areas the change affects against the merge-base with `origin/main` ([the plan](#the-plan)) |
@@ -44,13 +76,14 @@ Work in short bursts that leave nothing running. Long suites run in CI.
 
 On Windows, `./scripts/verify.ps1` takes the same arguments and selects Git Bash. The one gate a change touches may run locally too. `compile` still builds both solutions and checks every file's format, with no test.
 
-The checks run in three tiers, each catching what the one before it leaves out:
+The checks run in four tiers, each catching what the one before it leaves out:
 
 | Tier | Where | Runs |
 |---|---|---|
-| Pre-push | This machine, `verify.sh prepush`, about a minute when warm | What the change touches: its scripts, workflows, format, the affected solutions' build and its own test classes. No whole suite |
-| Per push | ci, every push | Every job [the plan](#the-plan) says the change can affect, on every runner, with each fixed repetition count at a quarter (`KEYPASTE_TEST_SCALE=0.25`) but on a tag |
-| Weekly | ci, the schedule | Everything, plus `cultures-full` (Core's whole suite under each culture, the culture-free classes included), `scaled-tests` (the repeated tests at four times their counts, on all three systems), `branded-browsers` and `tools`. The first three are advisory |
+| Pre-push | This machine, `verify.sh prepush`, about 30 seconds when warm for a one-line change to Core, and a second for documents alone | What the change touches: its scripts and their selftests, workflows, format, the affected solutions' build and its own test classes, plus the `Unit` and `Rules` tests of the test projects compiled against what it changed, none for documents alone. No whole suite |
+| Per push | ci, every push | Every job [the plan](#the-plan) says the change can affect, on every runner, with each `Stress` class's repetitions at a quarter (`KEYPASTE_TEST_SCALE=0.25`) |
+| Weekly | ci, the schedule | Everything, plus `cultures-full` (Core's whole suite under each culture, the `CultureFree` classes included), `scaled-tests` (the `Stress` classes at four times their counts, on all three systems), `branded-browsers` and `tools`. The first three are advisory |
+| Tag | ci, a version tag | Every job but the weekly-only ones, the `tools` jobs included, with `Stress` classes at their full counts: the release's evidence |
 
 With no argument, `verify.sh` runs every profile but `compat`, `tools`, `aot`, `extension`, `compile`, `prepush`, `cultures-full`, `scaled` and `plan`. The workflows call `plan`, `format`, `backend`, `integration`, `desktop`, `desktop-gates`, `aot`, `extension`, `scripts`, `workflows`, `cultures-full`, `scaled` and `tools`. `desktop` includes the consistency tests, `desktop-gates` drives the app, the CLI and an agent as processes and, on Linux and macOS runners or with `KEYPASTE_CLIPBOARD_MARKERS=1`, reads the clipboard's markers (on macOS, your own pasteboard), and `format` runs `dotnet format` once over every project. `aot` publishes the CLI with NativeAOT and runs the shipped binary's gates, in ci's `aot` job and in `release.yml`'s build job. `extension` builds, lints and tests the browser extension and loads and fills with it in real browsers, on Linux. `bash scripts/verify.sh --help` owns the profile list and its prerequisites. `scripts/package-desktop.sh <rid>` publishes and packages the desktop app for this machine's RID as ci's package jobs do, unsigned when run without a phase. Other operating systems and public installation have their own gates.
 

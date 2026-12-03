@@ -6,6 +6,7 @@ namespace Keypaste.Core.Tests;
 /// A value's KeePass placeholders fill in from its own item's fields wherever it leaves keypaste, and anything
 /// keypaste cannot fill in refuses the value whole, naming the placeholder and never a value.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class KeePassPlaceholdersTests
 {
     private const string _password = "s3cret-pw";

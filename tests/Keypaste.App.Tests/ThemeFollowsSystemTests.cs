@@ -17,6 +17,7 @@ namespace Keypaste.App.Tests;
 /// changes, and a choice in Settings wins over either.
 /// </summary>
 /// <remarks>Read from the pixels of the app's own window, composed by the method launch runs.</remarks>
+[Trait("Level", "UI")]
 public sealed class ThemeFollowsSystemTests
 {
     private static readonly (byte R, byte G, byte B) _dark = (0x1E, 0x1E, 0x1F);

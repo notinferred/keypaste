@@ -8,6 +8,7 @@ namespace Keypaste.Core.Tests;
 /// Items expiring within the days Settings reminds before, and items tagged needs-update, are found by item and never by value,
 /// each with where to make a new credential, worked out from its URL alone.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class ItemReminderCheckTests : IDisposable
 {
     private const string _master = "item-reminder-master-pw";

@@ -17,6 +17,7 @@ namespace Keypaste.App.Tests.Session;
 /// from the Share sheet to make a link, signing out and in again, signing out every computer, deleting the account, and a
 /// sign-in that expires or is cancelled and is sent again.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class AccountJourneyTests : IDisposable
 {
     private static readonly EntryName _example = new(string.Empty, "example");

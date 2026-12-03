@@ -10,6 +10,7 @@ using Xunit;
 namespace Keypaste.Mcp.Tests;
 
 /// <summary><c>request_attachment</c> over a real vault, owner, pipe, bridge and MCP client, with only the person scripted.</summary>
+[Trait("Level", "Integration")]
 public sealed class AttachmentToolTests : IAsyncLifetime
 {
     private const string _master = "correct horse battery staple";

@@ -6,6 +6,7 @@ namespace Keypaste.Core.Tests;
 /// Copy as .env gives a stage's values filled in, all or nothing, in a buffer the caller clears; an expired or unfillable
 /// value refuses the whole copy, naming its item and never a value, and a protected stage is asked about first.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class EnvDotEnvCopyTests : IDisposable
 {
     private static readonly EntryName _token = new("services", "Token");

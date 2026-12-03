@@ -9,6 +9,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Controls;
 
 /// <summary>A primary that waits keeps its fill and takes no press, while one that cannot act yet is greyed.</summary>
+[Trait("Level", "UI")]
 public sealed class ButtonStatesTests
 {
     private static (IBrush? Fill, bool TakesPresses) Drawn(params string[] classes)

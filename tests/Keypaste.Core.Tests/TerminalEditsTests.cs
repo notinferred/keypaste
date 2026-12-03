@@ -7,6 +7,7 @@ namespace Keypaste.Core.Tests;
 /// The edits the CLI's saving verbs make and a vault's holder makes for them: each is checked
 /// and applied by the same code, refused in the CLI's words, previewed by name only, and never saved here.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class TerminalEditsTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

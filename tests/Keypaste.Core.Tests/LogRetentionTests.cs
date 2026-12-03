@@ -5,6 +5,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>How long the vault's owner keeps the agent log for, which only the person sets (SECURITY.md law 3).</summary>
+[Trait("Level", "Integration")]
 public sealed class LogRetentionTests : IDisposable
 {
     private readonly string _home =

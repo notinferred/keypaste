@@ -17,6 +17,9 @@ namespace Keypaste.Core.Tests;
 /// test it. KeePassLib is reached by reflection over names only: KeePassInterop remains the one
 /// file that references its types.
 /// </remarks>
+[Trait("Level", "Integration")]
+[Trait("Needs", "CultureFree")]
+[Trait("Needs", "Stress")]
 public sealed class KdfFirstUseTests(ITestOutputHelper output)
 {
     private static readonly int _iterationCount = TestScale.Of(400);

@@ -27,6 +27,7 @@ namespace Keypaste.App.Tests.Session;
 /// Driven as <see cref="FourPlacesJourneyTests"/> is, pressing controls where the window draws them.
 /// The home is the process's own, so the journey writes and reads only under its own client label.
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class OneHomeJourneyTests
 {
     private const string _client = "one-home-journey";

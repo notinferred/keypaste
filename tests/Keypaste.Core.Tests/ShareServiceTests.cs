@@ -13,6 +13,7 @@ namespace Keypaste.Core.Tests;
 /// Sharing fails closed after the upload: a link is returned only once its record is saved and its
 /// audit line written, and any failure on the way withdraws it from the server.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class ShareServiceTests : IDisposable
 {
     private const string _branch = "branch-0427-a5c1";

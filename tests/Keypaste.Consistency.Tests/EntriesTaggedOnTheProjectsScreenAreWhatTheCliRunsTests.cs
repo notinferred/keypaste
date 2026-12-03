@@ -18,6 +18,7 @@ namespace Keypaste.Consistency.Tests;
 /// stage, a removal that leaves one of the entry's tags behind, and a removal that deletes the
 /// entry instead.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class EntriesTaggedOnTheProjectsScreenAreWhatTheCliRunsTests
 {
     [Fact]

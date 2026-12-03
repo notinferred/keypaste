@@ -14,6 +14,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// Settings and counted quietly, goes back only after the person has seen what it reaches, and a
 /// dismissal is remembered; a tag removed in keypaste is not listed.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class LostTagRecommendationsTests : IDisposable
 {
     private const string _oldValue = "sk_live_APP_LOST_TAG_old";

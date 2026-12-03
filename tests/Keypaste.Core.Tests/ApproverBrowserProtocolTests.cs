@@ -6,6 +6,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>The browser's attachment and its requests on the owner's pipe: each round-trips, and a malformed one is refused.</summary>
+[Trait("Level", "Unit")]
 public sealed class ApproverBrowserProtocolTests
 {
     private const string _key = "MQu2Pw2EUqX0XIK3ujeb1Gf9xf0LHcNSVW+uaR7kk1c=";

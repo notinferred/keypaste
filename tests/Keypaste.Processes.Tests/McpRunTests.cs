@@ -10,6 +10,7 @@ namespace Keypaste.Processes.Tests;
 /// commands are off until keypaste clients turns them on through the owner, which seals the change, and every run is then asked.
 /// </summary>
 /// <remarks>The run's rules and its scrubbing are Mcp.Tests' and Core.Tests' run tool tests, in one process.</remarks>
+[Trait("Level", "Process")]
 public sealed class McpRunTests
 {
     private const string _core = "SENTINEL-RUN-GATE-7c31f9";

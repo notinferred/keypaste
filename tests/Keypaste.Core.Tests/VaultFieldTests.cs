@@ -6,6 +6,7 @@ namespace Keypaste.Core.Tests;
 /// <summary>
 /// Custom fields: listed by name, read one at a time, and written as KeePassXC reads them.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class VaultFieldTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

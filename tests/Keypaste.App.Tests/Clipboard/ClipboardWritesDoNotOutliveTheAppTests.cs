@@ -22,6 +22,7 @@ namespace Keypaste.App.Tests.Clipboard;
 /// would be easy and wrong; taking back nothing is the defect.
 /// </para>
 /// </remarks>
+[Trait("Level", "Unit")]
 public sealed class ClipboardWritesDoNotOutliveTheAppTests
 {
     internal const string Secret = "SENTINEL-PASSWORD-4b90de";

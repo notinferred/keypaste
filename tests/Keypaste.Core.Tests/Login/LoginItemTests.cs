@@ -9,6 +9,7 @@ using Xunit;
 namespace Keypaste.Core.Tests.Login;
 
 /// <summary>Each platform's open-at-login entry starts this app with no window, and turning it off removes it.</summary>
+[Trait("Level", "Integration")]
 public sealed class LoginItemTests : IDisposable
 {
     private readonly string _home = Directory.CreateTempSubdirectory("keypaste-login-").FullName;

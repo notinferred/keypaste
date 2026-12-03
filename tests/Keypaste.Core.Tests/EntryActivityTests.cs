@@ -10,6 +10,7 @@ namespace Keypaste.Core.Tests;
 /// Which entries agents use, from this vault's granted audit lines, the session's release ledger and
 /// what the owner holds now. Names and times, never a value.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class EntryActivityTests
 {
     private const string _vault = "0123456789abcdef";

@@ -27,6 +27,7 @@ namespace Keypaste.App.Tests.Session;
 /// clicked through the platform's hit-testing, and only a press of Allow once
 /// releases (V-4.4).
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class DesktopApprovalTests
 {
     internal const string Sentinel = "SENTINEL-DESKTOP-APPROVAL-3f9a1c";

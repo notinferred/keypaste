@@ -9,6 +9,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>The entry's ⋯ menu is a menu as every menu is: a press opens it, and Escape closes it and gives the keyboard back to its button.</summary>
+[Trait("Level", "UI")]
 public sealed class EntryMenuKeyboardTests
 {
     [Fact]

@@ -3,6 +3,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>What a project tag change reaches, said before it is written.</summary>
+[Trait("Level", "Integration")]
 public sealed class ProjectTagChangeTests : IDisposable
 {
     private static readonly EntryName _stripe = new("services", "Stripe");

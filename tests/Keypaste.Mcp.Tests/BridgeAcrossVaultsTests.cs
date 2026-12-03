@@ -14,6 +14,7 @@ namespace Keypaste.Mcp.Tests;
 /// searches span both and name each item's vault, a request goes to the one vault holding its item, and a locked vault
 /// answers as locked without holding up the other.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class BridgeAcrossVaultsTests
 {
     private static readonly EntryName _github = new("env/ci", "DEPLOY_TOKEN");

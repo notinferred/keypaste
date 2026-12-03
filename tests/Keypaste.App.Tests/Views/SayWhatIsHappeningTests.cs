@@ -19,6 +19,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>Each toast's tone and time, each wait's moving indicator and label, and the next step of each error and empty list.</summary>
+[Trait("Level", "UI")]
 public sealed class SayWhatIsHappeningTests
 {
     private readonly ManualClock _clock = new(AppClock.Start);

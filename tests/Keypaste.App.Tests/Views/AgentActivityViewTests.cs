@@ -19,6 +19,7 @@ namespace Keypaste.App.Tests.Views;
 /// Agents in a real visual tree: a found tool's row offers Connect by the tool's name, its sheet leads with Add it for me,
 /// says what it runs and keeps the entry to copy under Set it up by hand, and the chosen row's detail hosts the agent's settings panel.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class AgentActivityViewTests
 {
     [Fact]

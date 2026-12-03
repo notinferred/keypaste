@@ -13,6 +13,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// The shell around the screens: the sidebar's order and counts, the titlebar search and the toast.
 /// None of these needs an Avalonia application.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class ShellViewModelTests : IDisposable
 {
     private readonly TempVault _fixture = new();

@@ -12,6 +12,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>The item pane's label column: dragged wider or narrower within its bounds, and kept for the next item.</summary>
+[Trait("Level", "UI")]
 public sealed class ItemLabelColumnTests
 {
     [Fact]

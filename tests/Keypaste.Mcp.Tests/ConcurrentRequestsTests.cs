@@ -24,6 +24,7 @@ namespace Keypaste.Mcp.Tests;
 /// cancellation notification itself.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class ConcurrentRequestsTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;

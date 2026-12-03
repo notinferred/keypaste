@@ -6,6 +6,7 @@ namespace Keypaste.Core.Tests;
 /// What another process may be answered from: an open vault only while it holds exactly what its
 /// file holds, and every change reporting the entries it touched before it is saved.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class VaultSavedStateTests : IDisposable
 {
     private const string _masterPassword = "correct horse battery staple";

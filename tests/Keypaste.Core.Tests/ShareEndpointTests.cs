@@ -7,6 +7,7 @@ namespace Keypaste.Core.Tests;
 /// Which host a share is made on decides which page reads its key, so the environment may name only
 /// a local development server and anything else takes a deliberate <c>--endpoint</c>.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class ShareEndpointTests
 {
     [Fact]

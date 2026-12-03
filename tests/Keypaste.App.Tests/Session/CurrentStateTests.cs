@@ -23,6 +23,7 @@ namespace Keypaste.App.Tests.Session;
 /// Each act goes through the screen a person uses, and each request through the app's real endpoint,
 /// so a grant withdrawn only in a view model would not pass.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class CurrentStateTests : IDisposable
 {
     private const string _token = "env/dev/TOKEN";

@@ -16,6 +16,7 @@ namespace Keypaste.Core.Tests;
 /// must fail: the scrubber reading a message, data, a file name, the runtime's stack-trace text or the environment, or
 /// naming a type or frame off the allowlist or outside the identifier grammar.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class CrashReportScrubbingTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-crash-scrubbing-").FullName;

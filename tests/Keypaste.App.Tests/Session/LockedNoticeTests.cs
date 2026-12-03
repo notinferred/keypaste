@@ -27,6 +27,7 @@ namespace Keypaste.App.Tests.Session;
 /// <see cref="LockedAppEndpoint.TellAsync"/>. The home is the process's own (<see cref="IsolatedHome"/>), which other
 /// tests write to, so each test puts a vault of its own on the unlock screen and asks only for vaults of its own.
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class LockedNoticeTests
 {
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);

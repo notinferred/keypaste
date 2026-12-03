@@ -25,6 +25,7 @@ namespace Keypaste.Mcp.Tests;
 /// bounded reply that says what it left out.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class ListingSizeTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;

@@ -8,6 +8,7 @@ using Xunit;
 namespace Keypaste.Cli.Tests;
 
 /// <summary><c>keypaste account</c> against a fake account service: signing in by an emailed link, saying which account, signing out and deleting.</summary>
+[Trait("Level", "Integration")]
 public sealed class AccountVerbTests : IDisposable
 {
     private readonly CliHarness _cli = new();

@@ -10,6 +10,7 @@ using Xunit;
 namespace Keypaste.Mcp.Tests;
 
 /// <summary><c>find_access</c> over a real MCP client and a fake owner on a real pipe.</summary>
+[Trait("Level", "Integration")]
 public sealed class FindAccessToolTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;

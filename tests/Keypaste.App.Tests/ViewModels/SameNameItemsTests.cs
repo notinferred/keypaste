@@ -7,6 +7,7 @@ using Xunit;
 namespace Keypaste.App.Tests.ViewModels;
 
 /// <summary>Two items with one title in one group each open and act as themselves, checked on the file after every write.</summary>
+[Trait("Level", "Integration")]
 public sealed class SameNameItemsTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

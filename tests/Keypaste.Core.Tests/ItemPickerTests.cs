@@ -11,6 +11,7 @@ namespace Keypaste.Core.Tests;
 /// by its UUID, and the owner's line names it; a refusal, a lock or an allow with no pick releases nothing, and a request
 /// one item answers to is asked as it always was.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class ItemPickerTests : IDisposable
 {
     private const string _connection = "conn-1";

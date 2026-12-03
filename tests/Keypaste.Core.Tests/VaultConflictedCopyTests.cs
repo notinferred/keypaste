@@ -3,6 +3,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>A sync tool's conflicted copy of a vault, reviewed and merged entry by entry into the vault's file.</summary>
+[Trait("Level", "Integration")]
 public sealed class VaultConflictedCopyTests : IDisposable
 {
     private const string _password = "correct horse battery staple";

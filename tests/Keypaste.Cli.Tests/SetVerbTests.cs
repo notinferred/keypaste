@@ -8,6 +8,7 @@ namespace Keypaste.Cli.Tests;
 /// <c>keypaste set</c> creates an item or changes one part of it, keeps the old value in history, never prints a value
 /// and never writes keypaste's own groups. A held vault is <c>HeldVaultRefusalTests</c>'s and <c>RoutedEditTests</c>'.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class SetVerbTests : IDisposable
 {
     private const string _master = "set-verb-master";

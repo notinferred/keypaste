@@ -17,6 +17,9 @@ namespace Keypaste.Core.Tests;
 /// attempt, which <see cref="HeldTransactedName"/> arranges on Windows alone.
 /// </remarks>
 [Collection(nameof(SavesTimedAlone))]
+[Trait("Level", "Integration")]
+[Trait("Needs", "Alone")]
+[Trait("Needs", "CultureFree")]
 public sealed class SaveTimingTests : IDisposable
 {
     private const string _notWindows =

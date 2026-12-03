@@ -8,6 +8,7 @@ using Xunit;
 namespace Keypaste.App.Tests.ViewModels;
 
 /// <summary>Settings › Startup: staying in the menu bar or tray, and opening at login.</summary>
+[Trait("Level", "Integration")]
 public sealed class StartupSettingsScreenTests
 {
     [Fact]

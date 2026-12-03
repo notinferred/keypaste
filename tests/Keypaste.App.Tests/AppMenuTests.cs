@@ -14,6 +14,7 @@ namespace Keypaste.App.Tests;
 /// The commands drawn as menus: the macOS menu bar, its app menu and the Dock's, and the menu button's flyout on
 /// Windows and Linux, each item running its command, off while the command cannot run, and showing its chord.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class AppMenuTests : IDisposable
 {
     private readonly TempVault _vault = new();

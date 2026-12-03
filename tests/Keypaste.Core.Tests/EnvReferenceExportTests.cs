@@ -3,6 +3,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>A profile written as references by one Core operation, never over a vault.</summary>
+[Trait("Level", "Integration")]
 public sealed class EnvReferenceExportTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

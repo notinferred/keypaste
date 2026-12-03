@@ -20,6 +20,7 @@ namespace Keypaste.App.Tests.Views;
 /// handler of its own could not pass against an app that never binds it. Every assertion that
 /// nothing happened is made after asserting the picker was reached, or that it was not.
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class UnlockOpenShortcutTests
 {
     private static readonly RawInputModifiers _command =

@@ -18,6 +18,7 @@ namespace Keypaste.Core.Tests;
 /// the bundle's version not read; an unsigned running copy taken as matching anything; the staged copy left beside the
 /// app; the swap made before the app quits, or not undone when its second rename fails; the executable bit dropped.
 /// </remarks>
+[Trait("Level", "Process")]
 public sealed class PlatformUpdateTests : IDisposable
 {
     private const string _team = "ABCDE12345";

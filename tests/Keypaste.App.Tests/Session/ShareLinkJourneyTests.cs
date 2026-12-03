@@ -28,6 +28,7 @@ namespace Keypaste.App.Tests.Session;
 /// handed while every vault is locked waits for the unlock.
 /// </summary>
 [Collection(nameof(ProcessHomeAccount))]
+[Trait("Level", "UI")]
 public sealed class ShareLinkJourneyTests : IDisposable
 {
     private static readonly EntryName _example = new(string.Empty, "example");

@@ -35,6 +35,7 @@ namespace Keypaste.Core.Tests;
 /// biased draw's share sits 14.4σ from the fair mean (0.02905 / 0.00202).
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class PassphraseDistributionTests
 {
     private const int _samples = 60_000;

@@ -10,6 +10,7 @@ namespace Keypaste.Cli.Tests;
 /// The bridge's and the relay's <c>BannedSymbols</c> lists hold what their own code names. Which statement runs first is an
 /// order, not a name, so it is read from the source.
 /// </remarks>
+[Trait("Level", "Rules")]
 public sealed class DispatchOrderTests
 {
     private static readonly string[] _dispatches = ["if (StartsBridge(args))", "if (BrowserEntry.StartsRelay(args))"];

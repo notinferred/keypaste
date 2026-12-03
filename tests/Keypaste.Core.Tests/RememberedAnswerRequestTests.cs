@@ -12,6 +12,7 @@ namespace Keypaste.Core.Tests;
 /// The most specific answer decides, an item's field, then the agent's category, then Settings; an always holds only once
 /// confirmed, Remove asks again, a remembered pick answers that agent alone for that name, and a lock releases nothing.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class RememberedAnswerRequestTests : IDisposable
 {
     private const string _agent = "claude-code";

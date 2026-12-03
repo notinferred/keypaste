@@ -18,6 +18,7 @@ namespace Keypaste.Core.Tests;
 /// regardless, so the exception is checked and then the file is reopened and read.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class VaultConcurrentWriteTests : IDisposable
 {
     internal const string MasterPassword = "correct horse battery staple";

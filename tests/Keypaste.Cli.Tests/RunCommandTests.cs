@@ -16,6 +16,7 @@ namespace Keypaste.Cli.Tests;
 /// cannot be reached in-process is inherited stdio and real signals, and those are gated by
 /// <c>scripts/verify-run-injection.sh</c> and <c>scripts/verify-run-signals.sh</c>.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class RunCommandTests
 {
     internal const string Master = "run-master-pw";

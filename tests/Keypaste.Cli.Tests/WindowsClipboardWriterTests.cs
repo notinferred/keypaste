@@ -22,6 +22,7 @@ namespace Keypaste.Cli.Tests;
 /// acts on is raised at <c>CloseClipboard</c>, so the first close has already recorded it.
 /// </para>
 /// </remarks>
+[Trait("Level", "Unit")]
 public sealed class WindowsClipboardWriterTests
 {
     private const uint _cfUnicodeText = 13;

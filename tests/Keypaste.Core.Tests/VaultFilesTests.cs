@@ -4,6 +4,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>Copies and renames of vault files and their backups, which reach the disk before they return.</summary>
+[Trait("Level", "Integration")]
 public sealed class VaultFilesTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-vault-files-tests-").FullName;

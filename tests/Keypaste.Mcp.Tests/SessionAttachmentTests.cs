@@ -12,6 +12,7 @@ namespace Keypaste.Mcp.Tests;
 /// The bridge names its vault and the session it reached on every operation, and a line it records
 /// for a reply names the session that answered.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class SessionAttachmentTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;

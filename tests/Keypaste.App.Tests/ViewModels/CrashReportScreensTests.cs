@@ -14,6 +14,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// Diagnostics' Send crash reports switch shows whether reports are sent and changes it, and Diagnostics lists each report
 /// waiting as a row whose View shows the exact JSON a request would carry, with Delete.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class CrashReportScreensTests : IDisposable
 {
     private readonly TempVault _fixture = new();

@@ -16,6 +16,7 @@ namespace Keypaste.App.Tests.Views;
 /// New item's username box keeps to its row's end, as Edit's does, so the usernames this vault uses that hold what is typed show in a list under
 /// it as one types: Down and Enter take one, Escape dismisses the list and keeps what was typed, and no secret reaches it.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class UsernameSuggestionsKeyboardTests
 {
     private const string _password = "SENTINEL-MAIL-PASSWORD-91c4e2";

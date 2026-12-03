@@ -16,6 +16,7 @@ namespace Keypaste.Cli.Tests;
 /// refusal keeps the verb's exit code, an old script's leading master password sends nothing, and
 /// <c>access</c> and <c>import</c> stay refused.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class RoutedEditTests : IDisposable
 {
     private const string _master = "routed-edit-master";

@@ -21,6 +21,7 @@ namespace Keypaste.Cli.Tests;
 /// The holder takes the vault's claim as the app does and answers on its pipe through the owner Core gives the app,
 /// with the vault open under the key. Which process holds it is the claim's word; the CLI acts on nothing else.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class HardwareKeyVaultHeldByTheAppTests : IDisposable
 {
     private const string _master = "held-hardware-key-master";

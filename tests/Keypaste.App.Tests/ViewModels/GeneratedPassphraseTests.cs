@@ -19,6 +19,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// form's twenty-character test says nothing about the shape of a value the env form generates.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class GeneratedPassphraseTests : IDisposable
 {
     internal const string Master = "correct horse battery staple";

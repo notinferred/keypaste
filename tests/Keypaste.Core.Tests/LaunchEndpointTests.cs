@@ -15,6 +15,7 @@ namespace Keypaste.Core.Tests;
 /// unlock's authority answers the run carrying its pass there whether or not the vault's endpoint is
 /// bound, and answers nothing else.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class LaunchEndpointTests : IDisposable
 {
     private const string _token = "sk_live_launch_endpoint_sentinel";

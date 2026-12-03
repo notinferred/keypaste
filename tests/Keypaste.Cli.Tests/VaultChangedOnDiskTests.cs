@@ -20,6 +20,7 @@ namespace Keypaste.Cli.Tests;
 /// writer holding a real second <see cref="Vault"/>, not a corrupted file standing in for one.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class VaultChangedOnDiskTests
 {
     internal const string Master = "correct horse battery staple";

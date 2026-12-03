@@ -19,6 +19,7 @@ namespace Keypaste.App.Tests.Session;
 /// not take focus, Close is its default and is focused once it is brought forward, and Unlock… works only after
 /// it has been up a moment.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class LockedNoticeWindowTests
 {
     [Fact]

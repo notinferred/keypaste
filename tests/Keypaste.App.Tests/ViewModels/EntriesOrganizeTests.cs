@@ -21,6 +21,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// save afterwards, so a change left in the open vault by a refusal would be written out and caught.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class EntriesOrganizeTests : IDisposable
 {
     internal const string Master = "correct horse battery staple";

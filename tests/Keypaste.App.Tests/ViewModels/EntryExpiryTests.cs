@@ -17,6 +17,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// The session's clock starts at <see cref="AppClock.Start"/>, months before this machine's, so an item the machine's
 /// clock has already seen expire still reads as one to come.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class EntryExpiryTests : IDisposable
 {
     private static readonly DateTimeOffset _later = AppClock.Start.AddDays(30);

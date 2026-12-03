@@ -12,6 +12,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// The entry pane's custom fields and tags: listed without a value, and each change made through
 /// core as one revision, refused with a sentence when core or the file refuses it.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class EntryFieldsTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

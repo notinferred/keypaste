@@ -3,6 +3,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>How a search ranks what an exposure admits, and links each item found only to other admitted items sharing its site or a project.</summary>
+[Trait("Level", "Integration")]
 public sealed class AccessIndexTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

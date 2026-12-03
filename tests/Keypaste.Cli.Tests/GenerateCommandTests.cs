@@ -13,6 +13,7 @@ namespace Keypaste.Cli.Tests;
 /// and break <c>keypaste generate &gt; password.txt</c>. So the assertion is on the whole of stdout,
 /// not on a substring of it.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class GenerateCommandTests
 {
     [Fact]

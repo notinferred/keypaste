@@ -18,6 +18,7 @@ namespace Keypaste.App.Tests.Views;
 /// Edit turns the whole item into inputs behind one Save, as a person drives it in the real shell: the title, the standard
 /// fields, every custom field and the tags, written as one revision that history can undo.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class EditWholeItemTests
 {
     private static readonly EntryName _github = new(string.Empty, "github");

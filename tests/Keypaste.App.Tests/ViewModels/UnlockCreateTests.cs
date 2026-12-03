@@ -27,6 +27,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// a half-run save, neither of which a single-path check would see.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class UnlockCreateTests : IDisposable
 {
     private readonly TempHome _home = new();

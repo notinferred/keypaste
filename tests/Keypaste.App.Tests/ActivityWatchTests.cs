@@ -17,6 +17,7 @@ namespace Keypaste.App.Tests;
 /// On Windows a restore raises a pointer move at the resting cursor, and that move must not
 /// postpone the idle lock with nobody at the keyboard.
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class ActivityWatchTests
 {
     private static readonly TimeSpan _timeout = TimeSpan.FromMinutes(5);

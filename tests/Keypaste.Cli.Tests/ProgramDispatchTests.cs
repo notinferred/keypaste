@@ -4,6 +4,7 @@ using Xunit;
 namespace Keypaste.Cli.Tests;
 
 /// <summary>Which arguments <c>keypaste</c> hands to the MCP bridge or the browser relay rather than to its verbs.</summary>
+[Trait("Level", "Unit")]
 public sealed class ProgramDispatchTests
 {
     [Theory]

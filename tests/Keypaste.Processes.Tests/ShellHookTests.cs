@@ -9,6 +9,7 @@ namespace Keypaste.Processes.Tests;
 /// entering and unloads on leaving and on lock, earlier values come back, <c>keypaste stage</c> switches it, a
 /// <c>-c</c> shell never loads, and neither tracing, history nor the temporary directory shows a value (T-65).
 /// </summary>
+[Trait("Level", "Process")]
 public sealed class ShellHookTests : IDisposable
 {
     private const string _dev = "sk_dev_'quoted' \"double\" $(touch pwned) `id` 100%";

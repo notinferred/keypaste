@@ -4,6 +4,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>A file replaced through <see cref="AtomicFile"/> holds the old contents or the new, and nothing is left beside it.</summary>
+[Trait("Level", "Integration")]
 public sealed class AtomicFileTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-atomic-file-tests-").FullName;

@@ -9,6 +9,7 @@ namespace Keypaste.Core.Tests;
 /// What the first run offers from KeePassXC's own settings: the databases it last opened that still
 /// exist, the last active first, each once, and nothing from a file it cannot read.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class KeePassXcDatabasesTests : IDisposable
 {
     private readonly string _directory =

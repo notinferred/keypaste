@@ -10,6 +10,7 @@ namespace Keypaste.Core.Tests;
 /// escaped as common dumps of an environment print them, in the encodings a child may print in, and
 /// with no tail of a value left where the kept output was cut.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed partial class OutputScrubberTests
 {
     /// <summary>A value holding every character the common dumps escape differently.</summary>

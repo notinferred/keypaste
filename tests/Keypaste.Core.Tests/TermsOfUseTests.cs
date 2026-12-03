@@ -6,6 +6,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>The terms of use are read from the one copy keypaste carries, dated, in headed paragraphs, and agreed to by their date.</summary>
+[Trait("Level", "Unit")]
 public sealed class TermsOfUseTests
 {
     [Fact]

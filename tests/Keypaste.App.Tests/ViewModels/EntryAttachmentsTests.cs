@@ -13,6 +13,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// The item pane's attachments: listed by name and size, each add, replace and remove one revision written through core,
 /// and a copy saved only where nothing is, each refusal said in a sentence and writing nothing.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class EntryAttachmentsTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

@@ -20,6 +20,7 @@ namespace Keypaste.Core.Tests;
 /// behind every refused move.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class VaultOrganizeRefusalsTests : IDisposable
 {
     internal const string MasterPassword = "correct horse battery staple";

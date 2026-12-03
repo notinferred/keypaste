@@ -18,6 +18,7 @@ namespace Keypaste.Core.Tests;
 /// query found nothing at all.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class VaultSearchTests : IDisposable
 {
     internal const string MasterPassword = "correct horse battery staple";

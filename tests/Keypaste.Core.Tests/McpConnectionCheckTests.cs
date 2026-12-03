@@ -16,6 +16,7 @@ namespace Keypaste.Core.Tests;
 /// <c>ConnectionCheckTests</c> in the bridge's own tests; these cover the order, the timeouts and
 /// what happens to a released value.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class McpConnectionCheckTests
 {
     private const string _secret = "s3cr3t-value-the-check-must-never-keep";

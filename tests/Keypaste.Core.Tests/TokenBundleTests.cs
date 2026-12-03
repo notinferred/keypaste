@@ -10,6 +10,7 @@ namespace Keypaste.Core.Tests;
 /// <summary>
 /// A bundle opens only with its own token, only whole, and only before its authenticated expiry.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class TokenBundleTests
 {
     private const string _value = "postgres://bundle-sentinel@db/app";

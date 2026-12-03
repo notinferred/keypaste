@@ -8,6 +8,7 @@ namespace Keypaste.Core.Tests;
 /// At the gate, an agent's request that arrives while a prompt is open waits its turn and is prompted in
 /// order, leaves the queue once withdrawn, a lock emptying it, and no agent has more than its bound waiting.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class WaitingTurnTests : IDisposable
 {
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);

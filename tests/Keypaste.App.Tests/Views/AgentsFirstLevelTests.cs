@@ -24,6 +24,7 @@ namespace Keypaste.App.Tests.Views;
 /// A kind is a control's type and name. Only controls Agents' own markup and row templates declare are
 /// counted, so a template's parts, such as a disclosure's header toggle or a scroll bar's arrows, are not.
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class AgentsFirstLevelTests
 {
     private const int _most = 12;

@@ -4,6 +4,7 @@ using static System.FormattableString;
 namespace Keypaste.Processes.Tests;
 
 /// <summary>keypaste lowers its core dump limit to zero as it starts, so a crash writes none of its memory to disk, and on Linux keypaste approve is closed to other processes.</summary>
+[Trait("Level", "Process")]
 public sealed class CoreDumpTests
 {
     [Fact]

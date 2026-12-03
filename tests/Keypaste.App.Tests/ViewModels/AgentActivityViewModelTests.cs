@@ -16,6 +16,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// that asked, and what the audit file says was answered since the unlock, over the app's real endpoint, and
 /// says so when any of it cannot be read. Nothing on it answers a request.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class AgentActivityViewModelTests
 {
     private static readonly TimeSpan _connect = TimeSpan.FromSeconds(10);

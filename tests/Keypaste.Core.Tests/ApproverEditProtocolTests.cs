@@ -11,6 +11,7 @@ namespace Keypaste.Core.Tests;
 /// The <c>edit</c> frame: every action round-trips, a recipe goes as the recipe so no generated
 /// value crosses, a value and a recipe together or neither is refused, and nothing prints a value.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class ApproverEditProtocolTests
 {
     private const string _sentinel = "EDIT-WIRE-SENTINEL-9b30";

@@ -13,6 +13,7 @@ namespace Keypaste.Cli.Tests;
 /// into an interactive terminal that no AI agent runs, and never opens the vault; locked or unanswered, it loads nothing
 /// and unloads what it loaded (T-65).
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class HookCommandTests : IAsyncLifetime
 {
     private const string _value = "sk_live_hook_sentinel_'$(touch pwned)`id`";

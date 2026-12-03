@@ -8,6 +8,7 @@ namespace Keypaste.Core.Tests;
 /// Signing in polls until the link is confirmed and keeps the token it brings; signing out and deleting tell the service
 /// before this computer forgets, and a service that cannot be told leaves it signed in.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class AccountSignInTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-signin-tests-").FullName;

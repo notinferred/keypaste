@@ -4,6 +4,7 @@ using Xunit;
 namespace Keypaste.Core.Tests.KeePassXC;
 
 /// <summary>What keypaste recycles, restores and purges is what KeePassXC reads, with the entry's identity and history intact.</summary>
+[Trait("Level", "Process")]
 public sealed class RecycleBinTests
 {
     private const string _group = "env/compat-trash";

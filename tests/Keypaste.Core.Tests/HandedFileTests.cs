@@ -6,6 +6,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>A path from a start's arguments or a second start is untrusted, and only a well-formed one for a whole file goes anywhere.</summary>
+[Trait("Level", "Process")]
 public sealed class HandedFileTests : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("keypaste-handed-").FullName;

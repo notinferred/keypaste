@@ -20,6 +20,7 @@ namespace Keypaste.App.Tests.Views;
 /// Tab meets the values in reading order; a right-to-left window mirrors all of it, and Edit's rows put each input after
 /// the same label column with its quiet controls after it.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class ItemFieldLayoutTests
 {
     private const string _notes = "The recovery codes are in the safe.\nRotate the token every ninety days, and tell the team in the channel once it has changed, so nobody's deploy breaks.";

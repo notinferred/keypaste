@@ -12,6 +12,7 @@ namespace Keypaste.Core.Tests;
 /// inside one folder, and a ban list covers a whole project, so they are read from the source, in which a name in a comment
 /// counts too. The last test is the control: each rule finds its mutation.
 /// </remarks>
+[Trait("Level", "Rules")]
 public sealed class CrashSourceRulesTests
 {
     private const string _scrubber = "CrashScrubber.cs";

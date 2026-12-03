@@ -14,6 +14,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>Items' one search, atop the list, what the list's header names, and a pane that shows only what the list does.</summary>  (the search is ListSearch in EntriesView's ListColumn, and the first test asserts it sits above ListTitle, not in the title bar)
+[Trait("Level", "UI")]
 public sealed class SearchByTheListTests
 {
 

@@ -44,6 +44,7 @@ namespace Keypaste.App.Tests.Rendering;
 /// are also drawn at 150% and 200%, into <c>zoom-150</c> and <c>zoom-200</c>, where the 200% folders add <c>s-</c> frames on small screens. Add a
 /// screen by adding a <see cref="Save"/> call: <see cref="Every_screen_keeps_every_control_within_reach"/>, which needs no folder, walks each frame at each zoom.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class ScreenRenderer
 {
     private const string _variable = "KEYPASTE_SCREENS_OUT";

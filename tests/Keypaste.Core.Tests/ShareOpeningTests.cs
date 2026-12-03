@@ -9,6 +9,7 @@ namespace Keypaste.Core.Tests;
 /// two forms, a passphrase is checked before a view is spent, one view is spent per open, and what it held becomes a new
 /// item or one field of an item, the old value kept in history.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class ShareOpeningTests : IDisposable
 {
     private readonly ShareFixture _fixture = new();

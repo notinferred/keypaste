@@ -10,6 +10,7 @@ namespace Keypaste.Core.Tests;
 /// personal vault (THREATS.md T-4), so it is tested for what it <em>refuses</em> at least as hard
 /// as for what it allows.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class EntryExposureTests
 {
     private static EntryExposure Exposure(params string[] globs)

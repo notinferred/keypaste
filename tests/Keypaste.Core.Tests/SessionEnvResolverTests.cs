@@ -7,6 +7,7 @@ namespace Keypaste.Core.Tests;
 /// An env set resolved through an owner's session is released only while the lifetime that asked
 /// is live, from the vault as its file holds it, and only under the names a person confirmed.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class SessionEnvResolverTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-session-env-").FullName;

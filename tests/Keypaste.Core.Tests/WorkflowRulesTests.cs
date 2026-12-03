@@ -6,6 +6,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>Build invariants of <c>.github/workflows</c>, the composite actions in <c>.github/actions</c>, the plan table <c>scripts/plan-areas.txt</c> and the container images the scripts run, which no compiler reads.</summary>
+[Trait("Level", "Rules")]
 public sealed class WorkflowRulesTests
 {
     [Fact]

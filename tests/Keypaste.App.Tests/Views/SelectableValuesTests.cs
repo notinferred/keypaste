@@ -13,6 +13,7 @@ namespace Keypaste.App.Tests.Views;
 /// An item's plain values are text a person can select, as KeePassXC's are, and a click copies the whole value and selects
 /// it; a custom field's value shows while the pointer rests on its row, which holds no button.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class SelectableValuesTests
 {
     private static (RenderedShell Shell, EntriesViewModel Entries) OnGithub()

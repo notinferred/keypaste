@@ -10,6 +10,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// reference. Each is read from which fields are filled in or from the entry's path, never from a
 /// value; an entry under <c>env/</c> is an ordinary entry.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class SecretsScreenTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

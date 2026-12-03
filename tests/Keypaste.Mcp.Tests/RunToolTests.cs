@@ -21,6 +21,7 @@ namespace Keypaste.Mcp.Tests;
 /// answer decides whether anything starts, the owner's audit line is written first, the child gets the
 /// values and nothing of the protocol, and what comes back holds no value in any form the scrubber knows.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class RunToolTests : IDisposable
 {
     /// <summary>The part of the injected value any printed form of it still holds.</summary>

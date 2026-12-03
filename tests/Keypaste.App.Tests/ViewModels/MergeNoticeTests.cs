@@ -8,6 +8,7 @@ using Xunit;
 namespace Keypaste.App.Tests.ViewModels;
 
 /// <summary>What the shell says of a real merge of another program's save.</summary>
+[Trait("Level", "Integration")]
 public sealed class MergeNoticeTests
 {
     private const string _agent = "claude-code";

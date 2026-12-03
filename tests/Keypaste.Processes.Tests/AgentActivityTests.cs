@@ -8,6 +8,7 @@ namespace Keypaste.Processes.Tests;
 /// another process: tests/Keypaste.AppDriver's <c>activity</c> prints what the screens' own view models read from the authority and the log.
 /// </summary>
 /// <remarks>How the rows, the prompt and the settings behave is App.Tests' <c>AgentActivityViewModelTests</c> and <c>DesktopApprovalTests</c>.</remarks>
+[Trait("Level", "Process")]
 public sealed class AgentActivityTests
 {
     private const string _entry = "env/ci/DEPLOY_KEY";

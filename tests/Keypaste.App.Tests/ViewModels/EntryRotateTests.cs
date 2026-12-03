@@ -9,6 +9,7 @@ using Xunit;
 namespace Keypaste.App.Tests.ViewModels;
 
 /// <summary>The detail pane's Rotate: it asks first, replaces the password, keeps the old one in history and says when.</summary>
+[Trait("Level", "Integration")]
 public sealed class EntryRotateTests : IDisposable
 {
     private const string _old = "ROTATE-PANE-OLD-8b1f";

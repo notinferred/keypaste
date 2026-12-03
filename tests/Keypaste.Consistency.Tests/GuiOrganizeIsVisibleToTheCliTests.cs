@@ -24,6 +24,7 @@ namespace Keypaste.Consistency.Tests;
 /// handle sees the vault as it was; and a rename that moves the entry out of the group the file holds it in.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class GuiOrganizeIsVisibleToTheCliTests
 {
     /// <summary>

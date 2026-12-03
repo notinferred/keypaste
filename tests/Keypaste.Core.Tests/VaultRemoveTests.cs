@@ -6,6 +6,7 @@ namespace Keypaste.Core.Tests;
 /// Covers the open-modify-save cycle. Every CLI verb except <c>init</c> reopens an existing file,
 /// so the durability of that path is on the secret path (CONTRIBUTING.md requires tests on the secret path).
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class VaultRemoveTests : IDisposable
 {
     internal const string MasterPassword = "correct horse battery staple";

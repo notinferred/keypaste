@@ -28,6 +28,7 @@ namespace Keypaste.Consistency.Tests;
 /// than refusing it, which stores a secret that differs from the one on the clipboard.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class ExistingSecretIsVisibleToTheCliTests
 {
     // Every character class a provider actually issues, so a field that quietly dropped one is not

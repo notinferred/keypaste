@@ -8,6 +8,7 @@ using Xunit;
 namespace Keypaste.Cli.Tests;
 
 /// <summary>What <c>keypaste run</c>'s traps do with a signal that arrives before its child exists.</summary>
+[Trait("Level", "Process")]
 public sealed class SignalRelayTests
 {
     [Fact]

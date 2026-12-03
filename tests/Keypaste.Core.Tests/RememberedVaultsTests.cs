@@ -6,6 +6,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>A vault removed or found elsewhere changes every list that names it: the recent vaults, the account and the chosen vault.</summary>
+[Trait("Level", "Integration")]
 public sealed class RememberedVaultsTests : IDisposable
 {
     private static readonly DateTimeOffset _monday = new(2026, 11, 30, 9, 0, 0, TimeSpan.Zero);

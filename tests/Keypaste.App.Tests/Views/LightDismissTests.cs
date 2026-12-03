@@ -9,6 +9,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>A menu or popover closes at a click anywhere outside it, as every Mac and Windows app's does.</summary>
+[Trait("Level", "UI")]
 public sealed class LightDismissTests
 {
     [Fact]

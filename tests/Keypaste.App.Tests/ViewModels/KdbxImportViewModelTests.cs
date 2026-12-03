@@ -11,6 +11,7 @@ using Xunit;
 namespace Keypaste.App.Tests.ViewModels;
 
 /// <summary>The KDBX import dialog, driven through its view model against real files.</summary>
+[Trait("Level", "Integration")]
 public sealed class KdbxImportViewModelTests : IDisposable
 {
     private const string _sourcePassword = "import-source";

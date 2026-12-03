@@ -13,6 +13,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// code only at a hold or a copy, and holds neither the code nor the seed; its one-time code is added,
 /// replaced and removed through core's TOTP write.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class EntryTotpTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

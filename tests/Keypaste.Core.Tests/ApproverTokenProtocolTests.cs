@@ -6,6 +6,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>The token-env message: every field round trips, anything short of it is refused, and no description prints the token.</summary>
+[Trait("Level", "Unit")]
 public sealed class ApproverTokenProtocolTests
 {
     private static readonly string _token = TokenSecret.New(out _, out _);

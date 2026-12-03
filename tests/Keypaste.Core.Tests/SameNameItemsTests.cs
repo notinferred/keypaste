@@ -3,6 +3,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>A name two items answer to stays refused to whoever names it, and a UUID reaches one item whatever shares its name.</summary>
+[Trait("Level", "Integration")]
 public sealed class SameNameItemsTests : IDisposable
 {
     private static readonly EntryName _mail = new("services", "Mail");

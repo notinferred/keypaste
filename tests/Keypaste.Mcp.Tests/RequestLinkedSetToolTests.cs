@@ -10,6 +10,7 @@ using Xunit;
 namespace Keypaste.Mcp.Tests;
 
 /// <summary><c>request_linked_set</c> over a real MCP client and a fake owner on a real pipe: a malformed set never reaches the owner, and a released one carries every field or none.</summary>
+[Trait("Level", "Integration")]
 public sealed class RequestLinkedSetToolTests
 {
     private const string _first = "SET_SENTINEL_FIRST_7d21";

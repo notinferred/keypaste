@@ -8,6 +8,7 @@ namespace Keypaste.Core.Tests;
 /// keypaste reads whether a tool's own configuration holds its entry from the file that tool reads, changes nothing in
 /// doing so, and says Unknown rather than Absent whenever it cannot be sure.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class McpClientConfigTests : IDisposable
 {
     private static readonly Dictionary<string, McpConfigLocation> _locations = new(StringComparer.Ordinal)

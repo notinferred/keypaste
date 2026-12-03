@@ -21,6 +21,7 @@ namespace Keypaste.App.Tests.Controls;
 /// Another program's save merged by the poll, through the shell as it runs: the value on screen goes, whether the
 /// merge kept the item, changed it or removed it, and the pane's password is hidden even where the screen keeps its draft.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class RevealMergeTests
 {
     private static readonly TimeSpan _connect = TimeSpan.FromSeconds(10);

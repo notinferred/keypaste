@@ -11,6 +11,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// <summary>
 /// Settings apply at once, survive a restart, and cannot produce a vault that never locks.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class SettingsViewModelTests
 {
     [Fact]

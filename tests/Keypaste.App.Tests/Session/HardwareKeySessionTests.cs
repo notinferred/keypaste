@@ -12,6 +12,7 @@ namespace Keypaste.App.Tests.Session;
 /// An unlocked session on a vault with a YubiKey: every save asks the key, the shell says to touch
 /// it, and cancelling or locking while it waits saves nothing.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class HardwareKeySessionTests : IDisposable
 {
     private const string _master = "correct-horse-battery-staple";

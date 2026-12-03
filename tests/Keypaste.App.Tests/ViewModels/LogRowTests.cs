@@ -6,6 +6,7 @@ using Xunit;
 namespace Keypaste.App.Tests.ViewModels;
 
 /// <summary>How one audit record reads in the Activity table: who, what, which secrets, where, and what came of it.</summary>
+[Trait("Level", "Unit")]
 public sealed class LogRowTests
 {
     private static readonly DateTimeOffset _now = new(2026, 7, 28, 14, 40, 0, TimeSpan.Zero);

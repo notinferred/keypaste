@@ -4,6 +4,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>How a grant's length reads on the prompt that offers it.</summary>
+[Trait("Level", "Unit")]
 public sealed class ApprovalLimitsTests
 {
     [Theory]

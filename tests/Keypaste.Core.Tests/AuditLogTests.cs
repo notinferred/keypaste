@@ -10,6 +10,7 @@ namespace Keypaste.Core.Tests;
 /// The audit log is a precondition for disclosure, not observability (SECURITY.md laws 3 and 7,
 /// THREATS.md T-6), so what it does when it cannot write matters as much as what it writes.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class AuditLogTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-audit-tests-").FullName;

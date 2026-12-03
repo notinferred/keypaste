@@ -28,6 +28,7 @@ namespace Keypaste.Mcp.Tests;
 /// answered.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class LargeCredentialTests : IAsyncLifetime
 {
     private const string _master = "correct horse battery staple";

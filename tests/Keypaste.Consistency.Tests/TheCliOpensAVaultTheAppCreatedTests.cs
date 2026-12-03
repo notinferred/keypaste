@@ -28,6 +28,7 @@ namespace Keypaste.Consistency.Tests;
 /// below is what catches.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class TheCliOpensAVaultTheAppCreatedTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

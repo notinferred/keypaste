@@ -8,6 +8,7 @@ namespace Keypaste.Core.Tests;
 /// without <c>cmd.exe</c>.
 /// </summary>
 /// <remarks>The fixtures are cmd-shim's output, from its <c>writeShim_</c> at 7.0.0 and 9.0.2, with the CRLF it writes.</remarks>
+[Trait("Level", "Unit")]
 public sealed class NpmCmdShimTests
 {
     internal const string Pnpm = "@SETLOCAL\r\n"

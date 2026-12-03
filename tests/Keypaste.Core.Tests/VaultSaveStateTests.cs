@@ -3,6 +3,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>Whether an open vault's file holds what it holds, as the titlebar says it.</summary>
+[Trait("Level", "Integration")]
 public sealed class VaultSaveStateTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-save-state-").FullName;

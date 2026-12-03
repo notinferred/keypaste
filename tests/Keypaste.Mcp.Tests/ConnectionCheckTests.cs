@@ -12,6 +12,7 @@ namespace Keypaste.Mcp.Tests;
 /// what the bridge accepts is the bridge answering it: the handshake, the listing and a credential
 /// request each reach the real tools and come back as the check expects.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class ConnectionCheckTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;

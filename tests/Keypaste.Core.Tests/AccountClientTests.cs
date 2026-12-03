@@ -9,6 +9,7 @@ namespace Keypaste.Core.Tests;
 /// What <c>/v1/account</c> is sent and what each answer means, and that the account's token reaches keypaste's own
 /// service only: never an <c>--endpoint</c>, a development server or an origin a redirect names.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class AccountClientTests : IDisposable
 {
     private static readonly DateTimeOffset _now = new(2026, 9, 24, 14, 40, 0, TimeSpan.Zero);

@@ -20,6 +20,7 @@ namespace Keypaste.App.Tests.Session;
 /// Two vaults open in one app at once: each its own session, claim and pipe, one prompt in front of the person at a time
 /// whichever vault asks, rules kept apart, one browser pairing for both, and every person's lock locking both.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class OpenVaultsTests : IDisposable
 {
     private static readonly TimeSpan _connect = TimeSpan.FromSeconds(10);

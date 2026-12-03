@@ -7,6 +7,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 [Collection(nameof(SavesThatSpawnProcesses))]
+[Trait("Level", "Process")]
 public sealed class ConcurrentVaultSaveTests : IDisposable
 {
     private const string _notWindows =

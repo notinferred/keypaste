@@ -10,6 +10,7 @@ namespace Keypaste.Core.Tests;
 /// test running beside it.
 /// </remarks>
 [Collection(nameof(PoolStarvedAlone))]
+[Trait("Level", "Integration")]
 public sealed class LockedAppStarvedPoolTests : IDisposable
 {
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);

@@ -17,6 +17,7 @@ namespace Keypaste.Core.Tests;
 /// other program's save until the merged copy is saved, every grant ended and every request waiting on a person withdrawn as
 /// merged, the next request answered from the merged copy and asked again, and one line naming items and never a value.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class SessionAuthorityMergeTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

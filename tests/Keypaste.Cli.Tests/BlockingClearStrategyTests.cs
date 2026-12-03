@@ -7,6 +7,7 @@ namespace Keypaste.Cli.Tests;
 /// <summary>
 /// The CLI's real clipboard clear, run against the fake clipboard with a clock whose deadline passes at once.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class BlockingClearStrategyTests
 {
     private static readonly TimeSpan _delay = TimeSpan.FromSeconds(20);

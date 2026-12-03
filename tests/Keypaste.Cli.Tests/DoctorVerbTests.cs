@@ -25,6 +25,7 @@ namespace Keypaste.Cli.Tests;
 /// the twelve bytes doctor reads of one, and the AI tools' files under the harness's home. <see cref="FakeProcessRunner"/>
 /// answers every program, and the owners are real listeners on pipes of their own.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class DoctorVerbTests : IDisposable
 {
     private const string _signIn = "SENTINEL-CLAUDE-SIGN-IN-3f1e";

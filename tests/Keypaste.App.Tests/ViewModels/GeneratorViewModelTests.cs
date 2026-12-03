@@ -13,6 +13,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// they move when the count moves — a figure that only updates on reopen is a figure somebody
 /// chose against.
 /// </remarks>
+[Trait("Level", "Unit")]
 public sealed class GeneratorViewModelTests
 {
     [Fact]

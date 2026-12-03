@@ -16,6 +16,7 @@ namespace Keypaste.Core.Tests;
 /// same-version or a prerelease offer let through; another host, scheme or port accepted, or a redirect followed; a
 /// partial download kept, handed on or left on disk.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class UpdaterTests : IDisposable
 {
     private static readonly byte[] _package = RandomNumberGenerator.GetBytes(300_000);

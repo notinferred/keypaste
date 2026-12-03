@@ -8,6 +8,7 @@ namespace Keypaste.Processes.Tests;
 /// serving the vault as the app does.
 /// </summary>
 /// <remarks>A stale session and an unattached bridge are <c>SessionAuthorityTests</c>' in Core.Tests, over a real pipe in one process.</remarks>
+[Trait("Level", "Process")]
 public sealed class SessionAuthorityTests
 {
     private const string _entry = "env/ci/DEPLOY_KEY";

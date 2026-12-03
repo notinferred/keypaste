@@ -11,6 +11,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>The drawn list of environments chooses the one Environments opened, and the sidebar keeps its Environments row.</summary>
+[Trait("Level", "UI")]
 public sealed class OpenProjectRowTests
 {
     [Fact]

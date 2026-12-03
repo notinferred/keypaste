@@ -14,6 +14,7 @@ namespace Keypaste.Core.Tests;
 /// A policy or clients file is an authorization document, so anything keypaste would have to guess the meaning of is a
 /// refusal: <see cref="_refused"/> names each such construct, and the generated files it lands in stay inside every limit.
 /// </remarks>
+[Trait("Level", "Unit")]
 public sealed class TomlTests
 {
     private static readonly string[] _refused =

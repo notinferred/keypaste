@@ -3,6 +3,7 @@ using Xunit;
 namespace Keypaste.Core.Tests.KeePassXC;
 
 /// <summary>A revision keypaste restores is what KeePassXC reads as current, with every other revision kept behind it.</summary>
+[Trait("Level", "Process")]
 public sealed class HistoryTests
 {
     private const string _path = "env/compat-history/ROTATED";

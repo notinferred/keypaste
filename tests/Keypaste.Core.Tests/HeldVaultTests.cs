@@ -8,6 +8,7 @@ namespace Keypaste.Core.Tests;
 /// The vault <c>keypaste approve</c> holds, merging another program's save through its owner: a save that save refused is merged and
 /// answered as saved, and a file the merge refused is left alone until it changes again.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class HeldVaultTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

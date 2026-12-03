@@ -16,6 +16,7 @@ namespace Keypaste.App.Tests.Session;
 /// other lock drops them and forgets their key, and a resume takes the vault's claim, asks for the key and opens the
 /// file as an unlock does.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class QuickUnlockTests : IDisposable
 {
     private const string _next = "a-later-master-password";

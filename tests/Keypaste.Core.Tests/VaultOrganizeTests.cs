@@ -21,6 +21,7 @@ namespace Keypaste.Core.Tests;
 /// where the entry came from, and the file stays 4.0 until something is actually deleted.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class VaultOrganizeTests : IDisposable
 {
     internal const string MasterPassword = "correct horse battery staple";

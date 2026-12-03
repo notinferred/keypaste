@@ -8,6 +8,7 @@ namespace Keypaste.Cli.Tests;
 /// <summary>
 /// <c>keypaste show</c>: one item's fields and tags, every value masked unless <c>--reveal</c>.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class ShowVerbTests : IDisposable
 {
     private const string _master = "show-verb-master";

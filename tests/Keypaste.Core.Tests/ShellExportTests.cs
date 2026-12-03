@@ -10,6 +10,7 @@ namespace Keypaste.Core.Tests;
 /// What the shell hook prints is read back by each shell byte for byte and runs nothing in a value, and the names that
 /// change how a shell runs are never loaded (T-65).
 /// </summary>
+[Trait("Level", "Process")]
 public sealed class ShellExportTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-shell-export-").FullName;

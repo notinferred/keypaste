@@ -10,6 +10,7 @@ namespace Keypaste.Core.Tests;
 /// configuration read only when it can be, every tool looked for at once, and nothing written.
 /// </summary>
 /// <remarks>Every tool is planted under a temporary home and every command answered by a fake runner, so no test reaches a real tool.</remarks>
+[Trait("Level", "Integration")]
 public sealed class McpToolSurveyTests : IDisposable
 {
     private const UnixFileMode _executable = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute

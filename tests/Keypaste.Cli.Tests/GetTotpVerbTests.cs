@@ -10,6 +10,7 @@ namespace Keypaste.Cli.Tests;
 /// <c>keypaste get &lt;item&gt; totp</c> gives the item's current code under get's rule, on the clipboard
 /// unless <c>--reveal</c>, and never its seed; <c>keypaste show</c> lists <c>totp</c> with no value.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class GetTotpVerbTests : IDisposable
 {
     private const string _master = "get-totp-master";

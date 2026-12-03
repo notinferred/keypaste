@@ -13,6 +13,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// Security suggests strengthening a vault whose key derivation is weaker than keypaste's, says who can no longer open it
 /// before it saves, keeps a copy of the file it replaces, and remembers a dismissal on this machine.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class KeyDerivationRecommendationTests : IDisposable
 {
     private readonly TempVault _fixture = new();

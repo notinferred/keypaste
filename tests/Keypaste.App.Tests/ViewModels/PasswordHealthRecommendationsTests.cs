@@ -13,6 +13,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// Weak, reused and expired passwords are listed under Settings by item and never by
 /// value, counted quietly, checked against the session's clock, and a dismissal is remembered.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class PasswordHealthRecommendationsTests : IDisposable
 {
     private const string _weak = "hunter2";

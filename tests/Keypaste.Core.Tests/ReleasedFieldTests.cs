@@ -7,6 +7,7 @@ namespace Keypaste.Core.Tests;
 /// The credential path's <see cref="EntryName"/>: the type that makes "return ONLY the requested
 /// field" structural rather than a rule a code path could later break (THREATS.md T-8).
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class ReleasedFieldTests
 {
     [Fact]
@@ -52,6 +53,7 @@ public sealed class ReleasedFieldTests
 /// the server's re-validation, the approval prompt and <c>keypaste log</c> all have to agree about
 /// it (the one-core rule in docs/ARCHITECTURE.md).
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class CredentialFieldsTests
 {
     [Fact]

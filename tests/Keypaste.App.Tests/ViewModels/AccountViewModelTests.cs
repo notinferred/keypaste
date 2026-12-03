@@ -6,6 +6,7 @@ using Xunit;
 namespace Keypaste.App.Tests.ViewModels;
 
 /// <summary>Settings › Account against a fake account service: which account, signing out here or everywhere, deleting, and signing in.</summary>
+[Trait("Level", "Integration")]
 public sealed class AccountViewModelTests : IDisposable
 {
     private readonly string _home = Directory.CreateTempSubdirectory("keypaste-account-settings-").FullName;

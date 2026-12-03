@@ -16,6 +16,7 @@ namespace Keypaste.Cli.Tests;
 /// regression; <c>Keypaste.Processes.Tests.HeldSavesTests</c> checks the same against the app and the agent
 /// themselves.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class HeldVaultRefusalTests : IDisposable
 {
     private const string _master = "held-vault-master";

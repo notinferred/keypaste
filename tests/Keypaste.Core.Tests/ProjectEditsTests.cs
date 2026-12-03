@@ -8,6 +8,7 @@ namespace Keypaste.Core.Tests;
 /// own group so its own items stay its own, and each says first exactly what it does and writes nothing when the vault
 /// changed since.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class ProjectEditsTests : IDisposable
 {
     private static readonly EntryName _stripe = new("services", "Stripe");

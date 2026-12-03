@@ -9,6 +9,7 @@ namespace Keypaste.Cli.Tests;
 /// key derivation, so the grammar itself is covered in <c>DotEnvTests</c> and these assert only
 /// what the command adds: the plan, the confirmation, fail-closed, and the deletion.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class EnvPullTests
 {
     internal const string Master = "pull-master-pw";

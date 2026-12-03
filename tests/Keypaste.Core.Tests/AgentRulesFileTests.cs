@@ -4,6 +4,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary><c>agents.toml</c>: what every agent gets on this computer, which an absent file leaves at the defaults and a file keypaste cannot read refuses.</summary>
+[Trait("Level", "Integration")]
 public sealed class AgentRulesFileTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-agent-rules-").FullName;

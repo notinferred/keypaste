@@ -6,6 +6,7 @@ using Xunit;
 namespace Keypaste.App.Tests.ViewModels;
 
 /// <summary>An agent's change to an item is allowed only while its window is in front, by a click, or by Return once the prompt has armed; never always, and Deny changes nothing (T-57).</summary>
+[Trait("Level", "Unit")]
 public sealed class ItemChangeViewModelTests
 {
     private static ItemChangePrompt Prompt(ItemChangeKind kind) =>

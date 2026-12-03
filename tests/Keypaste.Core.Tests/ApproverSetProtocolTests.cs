@@ -11,6 +11,7 @@ namespace Keypaste.Core.Tests;
 /// The <c>set</c> frames: a linked set of two to four fields round-trips, anything outside its bounds is refused, and a reply carries
 /// every field or none, never a set cut short to fit.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class ApproverSetProtocolTests
 {
     private const string _sentinel = "SET-WIRE-SENTINEL-4e1a";

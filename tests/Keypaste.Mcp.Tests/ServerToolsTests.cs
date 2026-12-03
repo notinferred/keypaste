@@ -26,6 +26,7 @@ namespace Keypaste.Mcp.Tests;
 /// keypaste actually ships.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class ServerToolsTests
 {
     /// <summary>A string that must never appear in anything the server says.</summary>

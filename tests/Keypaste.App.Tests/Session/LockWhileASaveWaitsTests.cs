@@ -17,6 +17,7 @@ namespace Keypaste.App.Tests.Session;
 /// </summary>
 /// <remarks>Alone, because the save gate is the whole process's and this test holds it.</remarks>
 [Collection(nameof(SaveGateHeld))]
+[Trait("Level", "Integration")]
 public sealed class LockWhileASaveWaitsTests
 {
     private const string _sentinel = "SENTINEL-QUEUED-SAVE-6d1f93";

@@ -8,6 +8,7 @@ namespace Keypaste.Core.Tests;
 /// What the recent-vaults list promises: it round-trips, it forgets on request, and a file it
 /// cannot read costs a shortcut rather than the file.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class RecentVaultsTests : IDisposable
 {
     private readonly string _directory =

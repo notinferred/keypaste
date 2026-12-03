@@ -18,6 +18,7 @@ namespace Keypaste.Core.Tests;
 /// </remarks>
 [Collection(nameof(TerminalRequestFolder))]
 [SupportedOSPlatform("macos")]
+[Trait("Level", "Process")]
 public sealed class MacTerminalLauncherTests : IDisposable
 {
     private const string _macOS = "Terminal's launcher runs on macOS only.";

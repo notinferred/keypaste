@@ -12,6 +12,7 @@ namespace Keypaste.Cli.Tests;
 /// assertions are grouped by behaviour rather than split one per fact. The vaults take the token
 /// cost; <c>KeyDerivationCostTests</c> holds the production one.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class EnvVerbTests
 {
     internal const string Master = "correct horse battery staple";

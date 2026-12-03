@@ -7,6 +7,7 @@ namespace Keypaste.Core.Tests;
 /// The <c>.env</c> grammar, exhaustively. It parses text alone, so its cases live here, and
 /// <see cref="EnvStoreTests"/> covers where a vault keeps the parsed keys.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class DotEnvTests
 {
     /// <summary>Parses without asserting success, so the problem cases can inspect the result.</summary>

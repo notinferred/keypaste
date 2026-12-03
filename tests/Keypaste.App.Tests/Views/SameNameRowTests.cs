@@ -9,6 +9,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>What the list draws to tell two items of one title apart.</summary>
+[Trait("Level", "UI")]
 public sealed class SameNameRowTests
 {
     [Fact]

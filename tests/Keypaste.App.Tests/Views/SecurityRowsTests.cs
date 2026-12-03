@@ -11,6 +11,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>Security lists each flagged item as Items lists it, a tile, its title and why it is flagged, and a press opens it; a weak password can be changed from its row.</summary>
+[Trait("Level", "UI")]
 public sealed class SecurityRowsTests
 {
     private static RenderedShell WeakAndExpired(string prefix) => new(

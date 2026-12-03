@@ -8,6 +8,7 @@ namespace Keypaste.Core.Tests;
 /// On Windows a tool behind npm's launcher is started with the runner's real <c>node.exe</c> and receives every argument
 /// byte for byte, because none passes through <c>cmd.exe</c>.
 /// </summary>
+[Trait("Level", "Process")]
 public sealed class NpmShimLaunchTests : IDisposable
 {
     private const string _command = "keypaste-probe-tool";

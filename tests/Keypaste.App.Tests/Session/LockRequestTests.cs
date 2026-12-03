@@ -9,6 +9,7 @@ namespace Keypaste.App.Tests.Session;
 /// <c>keypaste lock</c> reaching the app over its real endpoint locks the session, through the same
 /// action launch composes, with its own reason.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class LockRequestTests
 {
     private static readonly TimeSpan _bound = TimeSpan.FromSeconds(10);

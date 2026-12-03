@@ -21,6 +21,7 @@ namespace Keypaste.App.Tests;
 /// act, and on macOS the Edit commands act on the focused field themselves, because there the menu takes their chord
 /// before the field sees it.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class AppCommandsTests : IDisposable
 {
     private readonly TempVault _vault = new();

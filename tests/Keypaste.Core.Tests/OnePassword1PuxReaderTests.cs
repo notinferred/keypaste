@@ -13,6 +13,7 @@ namespace Keypaste.Core.Tests;
 /// is named with why, and an archive past a cap, with a path that leaves it, or damaged is refused before it is unpacked,
 /// with no value in anything said.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class OnePassword1PuxReaderTests : IDisposable
 {
     private const string _master = "onepassword-1pux-master";

@@ -15,6 +15,7 @@ namespace Keypaste.App.Tests.Clipboard;
 /// asks for, not what a real clipboard offers afterwards; <c>scripts/verify-clipboard-markers.sh</c>
 /// reads that from the macOS pasteboard and an X11 clipboard.
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class SecretMarkerTests
 {
     private const string _secret = "marker-test-secret";

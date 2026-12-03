@@ -8,6 +8,7 @@ namespace Keypaste.Core.Tests;
 /// and names that copy once; saving goes on.
 /// </summary>
 [Collection(nameof(SavesThatSpawnProcesses))]
+[Trait("Level", "Integration")]
 public sealed class VaultLeftBehindTests : IDisposable
 {
     private const string _password = "correct horse battery staple";

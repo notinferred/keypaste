@@ -10,6 +10,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>Copying the chosen item's password, username and one-time code from the keyboard, from the search, the list or the pane, through the clipboard that clears itself.</summary>
+[Trait("Level", "UI")]
 public sealed class CopyByKeyTests
 {
     private const string _password = "SENTINEL-KEYBOARD-COPY-PASSWORD-2c7f";

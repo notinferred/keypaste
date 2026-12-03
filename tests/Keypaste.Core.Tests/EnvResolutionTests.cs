@@ -6,6 +6,7 @@ namespace Keypaste.Core.Tests;
 /// A project's env set is released whole or not at all, and a refusal names each entry and why
 /// without its value.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class EnvResolutionTests : IDisposable
 {
     private static readonly DateTimeOffset _now = new(2026, 9, 24, 12, 0, 0, TimeSpan.Zero);

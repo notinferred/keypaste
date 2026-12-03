@@ -12,6 +12,7 @@ namespace Keypaste.Cli.Tests;
 /// and backticked names keep their spelling, since a person types them, so they are taken out
 /// before looking.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed partial class PlainWordsTests
 {
     private static readonly string[][] _subcommands =

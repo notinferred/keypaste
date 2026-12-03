@@ -10,6 +10,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>Settings' sections, those drawn by a screen of their own too, are reached from one list with the keyboard alone.</summary>
+[Trait("Level", "UI")]
 public sealed class SettingsSectionsKeyboardTests
 {
     [Fact]

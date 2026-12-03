@@ -3,6 +3,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>Projects come from their entries' own tags alone; no group makes one.</summary>
+[Trait("Level", "Integration")]
 public sealed class ProjectCatalogTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

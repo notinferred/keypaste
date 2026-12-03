@@ -8,6 +8,7 @@ namespace Keypaste.Core.Tests;
 /// A write names its path at run time, so this rule is read from the source: every Core file that writes is the owner or one of
 /// the writers of places outside the home, each named here with its place, and none of those names the home. Comments are left out.
 /// </remarks>
+[Trait("Level", "Rules")]
 public sealed partial class HomeFilesSourceRulesTests
 {
     private const string _owner = "HomeFiles.cs";

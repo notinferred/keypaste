@@ -9,6 +9,7 @@ namespace Keypaste.Core.Tests;
 /// A shell hook's messages on the owner's endpoint: a load request answered with an env reply, and a question whether the
 /// shell's grant stands, whose reply has nowhere to carry a value.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class ApproverShellProtocolTests
 {
     private static ShellLoadRequest Sent => new("billing", "dev", "/home/me/billing", ShellKind.Zsh, 4242)

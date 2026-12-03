@@ -30,6 +30,7 @@ namespace Keypaste.App.Tests;
 /// and exactly what the first assertion refuses.
 /// </para>
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class HeadlessSessionTests
 {
     [Fact]

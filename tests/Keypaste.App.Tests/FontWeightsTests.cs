@@ -10,6 +10,7 @@ namespace Keypaste.App.Tests;
 /// <summary>
 /// Pinning the app's weights copies no font file, since a synthesized face's copy crashes the process when a collection runs during it.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class FontWeightsTests
 {
     [Fact]

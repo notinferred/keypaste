@@ -13,6 +13,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Controls;
 
 /// <summary>Pressing a value copies it through the existing clipboard path, by Tab and a key as by a pointer, confirms it where it was pressed for about a second, and never names the value.</summary>
+[Trait("Level", "UI")]
 public sealed class PressToCopyTests
 {
     private static PressToCopy Open(RenderedShell shell, ManualClock clock, string name)

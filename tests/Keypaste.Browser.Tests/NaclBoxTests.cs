@@ -7,6 +7,7 @@ namespace Keypaste.Browser.Tests;
 /// The box gives libsodium's known answers and opens and seals what TweetNaCl.js, KeePassXC-Browser's NaCl, sealed, here through the shared library <c>scripts/build-libsodium.sh</c> builds beside these tests; the NativeAOT
 /// <c>keypaste</c> runs the same answers with the archive linked into it.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class NaclBoxTests
 {
     [Fact]

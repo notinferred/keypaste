@@ -8,6 +8,7 @@ namespace Keypaste.Core.Tests;
 /// earlier setup in the item's history, a setup <see cref="TotpSpec"/> refuses refused with its words, and the seed in
 /// no refusal or edit.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class VaultTotpSetupTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

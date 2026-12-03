@@ -9,6 +9,7 @@ namespace Keypaste.Core.Tests;
 /// vault, and a ban list covers a whole project and cannot tell one path from another, so this rule is read from the source of
 /// the files that handle vault paths: every <c>Vault*.cs</c> at Core's top level, the <c>KeePassInterop*.cs</c> files and the import folder. Comments are left out.
 /// </remarks>
+[Trait("Level", "Rules")]
 public sealed partial class VaultFilesSourceRulesTests
 {
     private const string _owner = "VaultFiles.cs";

@@ -19,6 +19,7 @@ namespace Keypaste.App.Tests.Views;
 /// What a screen reader finds on the welcome and the lock screen: KeePassXC's databases by
 /// name, no word about agents, the YubiKey beside the key file, and Windows Hello or Touch ID alone where it can unlock.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class LockScreenTreeTests
 {
     [Fact]

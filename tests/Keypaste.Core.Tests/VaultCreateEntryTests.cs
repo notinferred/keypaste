@@ -6,6 +6,7 @@ namespace Keypaste.Core.Tests;
 /// An item made from a template: its standard fields, custom fields and tags in one change with no
 /// history item, in a group that exists, under the field-name and tag rules; a refusal writes nothing.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class VaultCreateEntryTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

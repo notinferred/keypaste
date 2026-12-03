@@ -6,6 +6,7 @@ namespace Keypaste.App.Tests;
 /// <summary>
 /// What <c>--selftest</c> and <c>--version</c> promise the three-OS packaging job.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class SelfTestTests
 {
     [Fact]

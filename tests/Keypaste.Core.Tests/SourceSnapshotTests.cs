@@ -11,6 +11,7 @@ namespace Keypaste.Core.Tests;
 /// it stands — and the ones a digest alone gets wrong — a different file of identical content put
 /// in its place. Everything <c>keypaste env pull</c> does with the answer rests on both.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class SourceSnapshotTests : IDisposable
 {
     private readonly string _directory;

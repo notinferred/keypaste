@@ -13,6 +13,7 @@ namespace Keypaste.Processes.Tests;
 /// Which tools a plan names and how a row reads are App.Tests' and Core.Tests' tests of the AI tools; here a registration is shown to
 /// start a real bridge that reaches the app, and keypaste doctor and keypaste alone to read it from outside, changing nothing.
 /// </remarks>
+[Trait("Level", "Process")]
 public sealed partial class ConnectClientTests
 {
     private const string _secret = "SENTINEL-CONNECT-PASSWORD-7a41c2";

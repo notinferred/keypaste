@@ -13,6 +13,7 @@ namespace Keypaste.Core.Tests;
 /// have an answer for each that does not involve pretending the file says something other than
 /// what it says (SECURITY.md law 14).
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class EnvStoreTests : IDisposable
 {
     internal const string MasterPassword = "correct horse battery staple";

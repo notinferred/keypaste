@@ -16,6 +16,7 @@ namespace Keypaste.Consistency.Tests;
 /// backup was made with, and that the file it replaced is an ordinary vault the CLI opens too. The
 /// backup is made by an edit through the Entries screen and never planted.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class RestoredBackupIsVisibleToTheCliTests
 {
     private const string _before = "before-the-edit-7c1d";

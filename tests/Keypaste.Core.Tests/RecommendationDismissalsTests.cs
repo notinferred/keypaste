@@ -5,6 +5,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>Dismissals are kept by vault, entry identifier and key as an HMAC under the vault's key, and a bad file dismisses nothing.</summary>
+[Trait("Level", "Integration")]
 public sealed class RecommendationDismissalsTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-dismissals-tests-").FullName;

@@ -13,6 +13,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// Keys left in notes are listed only under Security, one finding for each item's keys, counted
 /// quietly, moved together in one revision, remembered when dismissed, and never shown by value.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class RecommendationsTests : IDisposable
 {
     // Strong and used once each, so no password finding joins the keys in notes on the list.

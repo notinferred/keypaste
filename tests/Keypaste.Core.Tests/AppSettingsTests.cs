@@ -9,6 +9,7 @@ namespace Keypaste.Core.Tests;
 /// What the settings file promises: it round-trips, and every way of failing to read it leaves a
 /// timeout that still locks.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class AppSettingsTests : IDisposable
 {
     private readonly string _directory =

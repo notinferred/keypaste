@@ -13,6 +13,7 @@ namespace Keypaste.Core.Tests;
 /// Every command runs against a recording runner and every file under a temporary home, so no test reaches a real
 /// client's configuration.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class McpClientSetupTests : IDisposable
 {
     private const UnixFileMode _executable = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute

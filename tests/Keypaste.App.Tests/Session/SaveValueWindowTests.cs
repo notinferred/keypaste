@@ -14,6 +14,7 @@ namespace Keypaste.App.Tests.Session;
 /// An agent's request to save a value in the app's own prompt window: focus on Cancel, no value entered for the
 /// person, Save pressable as soon as a value is entered, and the value handed back only on Save.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class SaveValueWindowTests
 {
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);

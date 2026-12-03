@@ -17,6 +17,7 @@ namespace Keypaste.App.Tests.Rendering;
 /// The icon alone on the welcome screen, drawn in the palette's ink with its blue dot at the end; the unlocked app and the
 /// lock screen show no mark.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class BrandMarksTests
 {
     public static TheoryData<string> Palettes => ["dark", "light"];

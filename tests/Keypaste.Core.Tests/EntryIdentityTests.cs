@@ -20,6 +20,7 @@ namespace Keypaste.Core.Tests;
 /// <see cref="EnvStore.Set"/>.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class EntryIdentityTests : IDisposable
 {
     internal const string MasterPassword = "correct horse battery staple";

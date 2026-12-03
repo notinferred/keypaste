@@ -37,6 +37,7 @@ namespace Keypaste.Mcp.Tests;
 /// making against what actually left the process rather than against an object parsed out of it.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class SecretHygieneTests : IAsyncLifetime
 {
     internal const string Master = "correct horse battery staple";

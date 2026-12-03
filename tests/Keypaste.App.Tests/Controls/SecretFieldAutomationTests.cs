@@ -35,6 +35,7 @@ namespace Keypaste.App.Tests.Controls;
 /// decide whether the unlock field can be pasted into.
 /// </para>
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class SecretFieldAutomationTests
 {
     private const string _master = "correct horse battery staple";

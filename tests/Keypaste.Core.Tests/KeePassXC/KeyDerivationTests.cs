@@ -3,6 +3,7 @@ using Xunit;
 namespace Keypaste.Core.Tests.KeePassXC;
 
 /// <summary>KeePassXC opens a vault keypaste strengthened, at the Argon2 keypaste gave it, with the values it held.</summary>
+[Trait("Level", "Process")]
 public sealed class KeyDerivationTests
 {
     [Theory]

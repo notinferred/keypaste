@@ -12,6 +12,7 @@ namespace Keypaste.App.Tests.Session;
 /// An environment brings in a <c>.env</c> chosen from anywhere: read and checked whole, previewed by name, then moved into
 /// keypaste or imported with the file kept as it was, to the keys <c>keypaste run</c> reads.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class EnvImportThroughAppTests : IDisposable
 {
     private const string _apiKey = "sk_live_e1b_api_4d9a";

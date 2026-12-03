@@ -14,6 +14,7 @@ namespace Keypaste.Core.Tests;
 /// The wire between the bridge and the approver. It carries a credential on exactly one message, so
 /// what it refuses matters more than what it round-trips.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class ApproverProtocolTests
 {
     private static CredentialRequest Request(string reason = "deploy billing to staging") => new()

@@ -30,6 +30,7 @@ namespace Keypaste.Core.Tests;
 /// </para>
 /// </remarks>
 [Collection(nameof(SavesThatSpawnProcesses))]
+[Trait("Level", "Process")]
 public sealed class VaultBackupTests : IDisposable
 {
     internal const string MasterPassword = "correct horse battery staple";

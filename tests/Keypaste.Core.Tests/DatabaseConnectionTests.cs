@@ -6,6 +6,7 @@ namespace Keypaste.Core.Tests;
 /// A pasted connection string fills a Database item's host, port, user, password, database and options, from each URL form
 /// the common drivers write and from ADO.NET's key-value form, decoding what a URL escapes; what it cannot read it refuses whole.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class DatabaseConnectionTests
 {
     [Theory]

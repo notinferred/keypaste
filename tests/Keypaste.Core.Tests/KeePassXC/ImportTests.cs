@@ -5,6 +5,7 @@ namespace Keypaste.Core.Tests.KeePassXC;
 
 /// <summary>What keypaste copies in from a vault or an export KeePassXC made is what KeePassXC then reads in keypaste's vault.</summary>
 /// <remarks>How an import plans, refuses and reports is <c>KdbxImportTests</c>', <c>ExportImportTests</c>' and the CLI's <c>ImportVerbTests</c>'.</remarks>
+[Trait("Level", "Process")]
 public sealed class ImportTests
 {
     private static string Uuid(string name) => Convert.ToBase64String(System.Text.Encoding.ASCII.GetBytes(name.PadRight(16)[..16]));

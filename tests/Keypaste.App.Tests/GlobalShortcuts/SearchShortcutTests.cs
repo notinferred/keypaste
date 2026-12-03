@@ -14,6 +14,7 @@ namespace Keypaste.App.Tests.GlobalShortcuts;
 /// The search shortcut keeps the chord <c>app.toml</c> chooses registered with the system: the default until one is
 /// chosen, nothing once Off is, and a chord another app holds said in Settings › General rather than thrown.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class SearchShortcutTests
 {
     private static readonly GlobalChord _macDefault = new(ChordModifiers.Control | ChordModifiers.Command, ChordKey.K);

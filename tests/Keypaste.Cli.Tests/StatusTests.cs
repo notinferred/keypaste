@@ -24,6 +24,7 @@ namespace Keypaste.Cli.Tests;
 /// twelve bytes read of one, the AI tools' files under the harness's home, and owners that are real listeners on pipes
 /// of their own.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class StatusTests : IDisposable
 {
     private const string _indent = "            ";

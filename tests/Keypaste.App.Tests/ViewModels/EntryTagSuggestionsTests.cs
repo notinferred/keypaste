@@ -13,6 +13,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// item's own; a tag that puts no item in a project, an item in the recycle bin and a malformed project tag offer
 /// nothing, and choosing a suggestion only fills the box, so Add tag still asks first.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class EntryTagSuggestionsTests : IDisposable
 {
     private static readonly EntryName _token = new("api", "token");

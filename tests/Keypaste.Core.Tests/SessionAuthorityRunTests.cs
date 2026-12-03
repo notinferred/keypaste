@@ -13,6 +13,7 @@ namespace Keypaste.Core.Tests;
 /// can see and with no field in a Blocked category, after the person approves the exact program, command,
 /// directory and names, every time.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class SessionAuthorityRunTests : IDisposable
 {
     private const string _database = "postgres://app:SENTINEL-RUN-DB@db/app";

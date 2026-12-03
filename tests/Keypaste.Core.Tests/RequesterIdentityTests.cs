@@ -10,6 +10,7 @@ namespace Keypaste.Core.Tests;
 /// A prompt names the requester as it named itself, with the app keypaste read that in when the program on the owner's pipe
 /// is keypaste's own, as the system says; it checks nothing of the name (THREATS.md T-3).
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class RequesterIdentityTests : IDisposable
 {
     private const string _bridge = "/Applications/keypaste.app/Contents/MacOS/keypaste";

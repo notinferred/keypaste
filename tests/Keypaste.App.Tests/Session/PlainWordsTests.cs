@@ -31,6 +31,7 @@ namespace Keypaste.App.Tests.Session;
 /// keep their spelling, since a person types them, so they are taken out before looking. The vault's
 /// own names hold none of the words, so whatever is found is keypaste's.
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed partial class PlainWordsTests
 {
     [GeneratedRegex(@"\b(grants?|granted|entry|entries|exposure|exposed|expose|sessions?|kdbx|stdio|profiles?|clients?|(?-i:recycle bins?)|keyfiles?|the root|ceilings?|selectors?|unlock id|relay|projects?)", RegexOptions.IgnoreCase)]

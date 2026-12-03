@@ -16,6 +16,7 @@ namespace Keypaste.App.Tests.Session;
 /// The app owns the vault it unlocks: a second owner is refused by name before the password is
 /// tried, and the unlocked vault is served to <c>keypaste mcp</c> on its endpoint.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class SessionOwnershipTests
 {
     private static readonly TimeSpan _connect = TimeSpan.FromSeconds(10);

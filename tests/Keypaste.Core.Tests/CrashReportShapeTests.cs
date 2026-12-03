@@ -13,6 +13,7 @@ namespace Keypaste.Core.Tests;
 /// A field added to the report fails the comparison with the vector until the vector, the documents and the route change
 /// with it; a report the scrubber would not have written fails to read back, so the outbox deletes it.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class CrashReportShapeTests
 {
     private static readonly string[] _fields =

@@ -10,6 +10,7 @@ namespace Keypaste.Cli.Tests;
 /// destination rules, the warning, the confirmation, and the permissions on the file it leaves
 /// behind.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class EnvExportTests
 {
     internal const string Master = "export-master-pw";

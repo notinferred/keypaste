@@ -14,6 +14,7 @@ namespace Keypaste.Core.Tests;
 /// interleave frames, and whichever reads first takes the other's answer. On the credential path
 /// that is one request receiving another's released field.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class ApproverClientTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;

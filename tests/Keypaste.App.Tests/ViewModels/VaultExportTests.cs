@@ -15,6 +15,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// button reaches <see cref="Vault.ExportTo"/> and reports what it said. Each "nothing was written"
 /// asserts first that the picker was reached, for <see cref="FakeVaultFilePicker"/>'s reason.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class VaultExportTests
 {
     [Fact]

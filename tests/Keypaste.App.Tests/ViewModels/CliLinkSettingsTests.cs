@@ -11,6 +11,7 @@ using Xunit;
 namespace Keypaste.App.Tests.ViewModels;
 
 /// <summary>Settings › Agents and the CLI: linking the keypaste a terminal runs, and replacing another program only once the person confirms.</summary>
+[Trait("Level", "UI")]
 public sealed class CliLinkSettingsTests
 {
     private const string _backup = FakeCliLink.Location + ".keypaste-backup";

@@ -14,6 +14,7 @@ namespace Keypaste.Cli.Tests;
 /// Control characters are written as <c>(char)0x..</c> rather than escape sequences so they
 /// survive every editor, diff and code review unambiguously.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class ConsoleSecretPromptTests
 {
     internal const char Backspace = (char)0x08;

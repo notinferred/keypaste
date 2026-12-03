@@ -10,6 +10,7 @@ namespace Keypaste.Core.Tests;
 /// a tagged entry is asked about live every time, and anything the source cannot answer counts as
 /// protected.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class TagProtectionTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

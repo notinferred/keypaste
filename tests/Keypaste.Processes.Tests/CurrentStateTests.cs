@@ -9,6 +9,7 @@ namespace Keypaste.Processes.Tests;
 /// that save with its own edit the same session answers from the merged copy and asks again.
 /// </summary>
 /// <remarks>Edits, moves, deletes, regroups, access changes, merges and reloads are App.Tests' <c>CurrentStateTests</c>, over a real pipe.</remarks>
+[Trait("Level", "Process")]
 public sealed class CurrentStateTests
 {
     private const string _entry = "env/ci/DEPLOY_KEY";

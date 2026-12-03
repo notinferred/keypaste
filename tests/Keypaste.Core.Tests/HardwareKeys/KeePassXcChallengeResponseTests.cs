@@ -25,6 +25,7 @@ namespace Keypaste.Core.Tests.HardwareKeys;
 /// challenge (CompositeKey.cpp, Kdbx4Reader.cpp); for KDBX 3.1 the master seed is the challenge and
 /// the final key is SHA-256(master seed ‖ hash ‖ transformed key) (Kdbx3Reader.cpp).
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class KeePassXcChallengeResponseTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

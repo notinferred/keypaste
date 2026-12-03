@@ -17,6 +17,7 @@ namespace Keypaste.App.Tests.Session;
 /// An agent's linked set on a claim card: the agent, each field and its item, the agent's words as its claim, and only Deny and
 /// Allow once, with focus on Deny and Allow once, and Return with it, armed a second after the prompt has focus, as the single prompt's.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class SetApprovalWindowTests
 {
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);

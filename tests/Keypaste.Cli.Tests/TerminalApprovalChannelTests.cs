@@ -16,6 +16,7 @@ namespace Keypaste.Cli.Tests;
 /// <c>o</c> allows once, <c>a</c> always allows in one step where that is offered, and everything
 /// else denies.
 /// </remarks>
+[Trait("Level", "Unit")]
 public sealed class TerminalApprovalChannelTests
 {
     private static readonly TimeSpan _window = TimeSpan.FromSeconds(ApprovalLimits.DefaultWindowSeconds);

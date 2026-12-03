@@ -11,6 +11,7 @@ namespace Keypaste.Core.Tests;
 /// Changing what unlocks a vault: the new credentials open it, the old ones do not, every
 /// refusal leaves the file byte-identical, and the file the change replaced is kept.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class VaultAccessChangeTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

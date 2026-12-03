@@ -16,6 +16,7 @@ namespace Keypaste.Mcp.Tests;
 /// when nothing did, in the log its <c>--audit-log</c> names (THREATS.md T-6, T-14). The shipped bridge
 /// against an owner composed as the app and <c>keypaste approve</c> compose it, each with its own log.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class OneLinePerRequestTests : IAsyncLifetime
 {
     private const string _master = "correct horse battery staple";

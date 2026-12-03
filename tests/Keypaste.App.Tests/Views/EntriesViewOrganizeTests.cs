@@ -20,6 +20,7 @@ namespace Keypaste.App.Tests.Views;
 /// the pane's own scroll viewer and the button was inert. The pane names <c>$parent[views:EntriesView]</c> now,
 /// which has exactly one match.
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class EntriesViewOrganizeTests : IDisposable
 {
     internal const string Master = "correct horse battery staple";

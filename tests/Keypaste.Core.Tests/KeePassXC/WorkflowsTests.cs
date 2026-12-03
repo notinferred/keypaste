@@ -13,6 +13,7 @@ namespace Keypaste.Core.Tests.KeePassXC;
 /// keypaste's writes go through the core calls the CLI and the app's screens make. Refusals, and the sequences Auto-Type types, are
 /// tested where those calls are; here every write is followed by KeePassXC reading the whole vault back.
 /// </remarks>
+[Trait("Level", "Process")]
 public sealed class WorkflowsTests
 {
     private static readonly string[] _markers =

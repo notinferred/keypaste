@@ -13,6 +13,7 @@ namespace Keypaste.Core.Tests;
 /// Another program's edits go through KeePassLib directly, as a KeePass app on a phone or KeePassXC
 /// writes them: one revision, the tags and fields as that app leaves them, at a later second.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class LostProjectTagCheckTests : IDisposable
 {
     private const string _master = "lost-project-tag-master-pw";

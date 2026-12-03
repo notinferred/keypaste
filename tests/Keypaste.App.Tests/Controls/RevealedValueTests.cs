@@ -25,6 +25,7 @@ namespace Keypaste.App.Tests.Controls;
 /// value the moment there is a value to return.
 /// </para>
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class RevealedValueTests
 {
     internal const string Value = "SENTINEL-ENV-VALUE-7d5e08";

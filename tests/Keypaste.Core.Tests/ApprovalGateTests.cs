@@ -12,6 +12,7 @@ namespace Keypaste.Core.Tests;
 /// the whole reason the rules live in the core rather than inside a dialog implementation — a
 /// forty-five second window is tested in microseconds, and every hostile ordering is reachable.
 /// </remarks>
+[Trait("Level", "Unit")]
 public sealed class ApprovalGateTests
 {
     private static ApprovalPrompt Prompt() =>

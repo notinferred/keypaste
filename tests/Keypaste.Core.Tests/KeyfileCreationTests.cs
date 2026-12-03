@@ -8,6 +8,7 @@ namespace Keypaste.Core.Tests;
 /// The one keyfile keypaste writes: a KeePass XML keyfile, version 2.0, around a random key, written once where the
 /// person chose and never over anything.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class KeyfileCreationTests : IDisposable
 {
     private const string _password = "correct horse battery staple";

@@ -14,6 +14,7 @@ namespace Keypaste.Core.Tests;
 /// released only within its scope, asked about live only for a protected profile, and audited by
 /// the owner before any reply leaves.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class SessionAuthorityTokenTests : IDisposable
 {
     private const string _connection = "runner";

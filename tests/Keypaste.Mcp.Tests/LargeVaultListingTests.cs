@@ -29,6 +29,7 @@ namespace Keypaste.Mcp.Tests;
 /// part a person would actually notice.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class LargeVaultListingTests : IAsyncLifetime
 {
     private const string _master = "correct horse battery staple";

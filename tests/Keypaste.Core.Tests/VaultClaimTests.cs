@@ -5,6 +5,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>One owner per vault: a second claim is refused and names the first.</summary>
+[Trait("Level", "Integration")]
 public sealed class VaultClaimTests : IDisposable
 {
     private readonly string _home = Directory.CreateTempSubdirectory("keypaste-claim-tests-").FullName;

@@ -42,6 +42,7 @@ namespace Keypaste.App.Tests.Session;
 /// </para>
 /// </remarks>
 [Collection(nameof(ProcessHomeAccount))]
+[Trait("Level", "UI")]
 public sealed class FourPlacesJourneyTests
 {
     private const string _client = "four-places-journey";

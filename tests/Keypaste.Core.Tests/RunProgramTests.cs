@@ -8,6 +8,7 @@ namespace Keypaste.Core.Tests;
 /// <c>PATH</c> only, a relative one against the directory shown, and a link in the directory is
 /// resolved before anybody is asked.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class RunProgramTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("keypaste-program-").FullName;

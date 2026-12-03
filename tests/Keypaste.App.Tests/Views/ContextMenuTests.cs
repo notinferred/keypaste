@@ -24,6 +24,7 @@ namespace Keypaste.App.Tests.Views;
 /// Each row's context menu opens from a right-click and from Shift+F10 or the menu key, offers the row's
 /// commands from the menus, and runs them on that row.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class ContextMenuTests
 {
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);

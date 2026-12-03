@@ -15,6 +15,7 @@ namespace Keypaste.Cli.Tests;
 /// vault with the master password as before, and <c>--no-session</c> always does. With its standard input piped, as a
 /// script's is, it opens the vault with the password it reads there, so that line never reaches the child.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class RunAsksTheHolderTests : IDisposable
 {
     private const string _master = "run-holder-master-pw";

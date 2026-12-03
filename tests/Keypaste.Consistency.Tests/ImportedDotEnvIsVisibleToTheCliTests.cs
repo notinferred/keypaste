@@ -16,6 +16,7 @@ namespace Keypaste.Consistency.Tests;
 /// under one convention. The mutations this must catch: an import written under another group, a
 /// value changed on the way in, and an import that writes a variable the file did not name.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class ImportedDotEnvIsVisibleToTheCliTests : IDisposable
 {
     private const string _first = "sk_live_imported_4e1b+/=";

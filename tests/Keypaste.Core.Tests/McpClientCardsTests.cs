@@ -9,6 +9,7 @@ namespace Keypaste.Core.Tests;
 /// The Agents screen's rows: agents attached now, seen in this vault's log or known to <c>agents.toml</c>, the AI
 /// tools found on this computer, each sharing the row of the agent of its id, and every other agent last.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class McpClientCardsTests
 {
     private const string _vault = "0123456789abcdef";

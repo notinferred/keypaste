@@ -8,6 +8,7 @@ using Xunit;
 namespace Keypaste.App.Tests.ViewModels;
 
 /// <summary>Settings › Agents over the app's own authority: each change sealed by it, and Allow or a switch turned on only once the person confirmed it.</summary>
+[Trait("Level", "Integration")]
 public sealed class AgentRulesViewModelTests : IDisposable
 {
     private readonly TempVault _fixture = new();

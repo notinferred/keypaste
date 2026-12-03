@@ -17,6 +17,7 @@ namespace Keypaste.Core.Tests;
 /// library writes: the open copy's changes are keypaste's own, made through <see cref="Vault"/>, and the other program's are made
 /// through KeePassLib directly, a revision of the entry as it was before each change, as KeePass and KeePassXC save one.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class VaultMergeTests : IDisposable
 {
     private const string _password = "correct horse battery staple";

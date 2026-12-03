@@ -8,6 +8,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>An Always allow removed here stays removed when another copy of the vault, carrying the agent's old record, comes back in.</summary>
+[Trait("Level", "Integration")]
 public sealed class RemovedAlwaysAllowAcrossMergeTests : IDisposable
 {
     private const string _agent = "claude-code";

@@ -19,6 +19,7 @@ namespace Keypaste.Consistency.Tests;
 /// <c>dotnet build &lt;solution&gt;</c>. If any of that comes undone, these fail first and loudest.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class OneVaultTwoFrontEndsTests
 {
     [Fact]

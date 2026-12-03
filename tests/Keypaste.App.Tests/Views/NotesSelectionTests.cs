@@ -8,6 +8,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>An item's notes can be selected, and a copied selection is cleared after the countdown, as a copied password is.</summary>
+[Trait("Level", "UI")]
 public sealed class NotesSelectionTests
 {
     private const string _notes = "Recovery codes: 4821-7730-1195";

@@ -5,6 +5,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary><c>account.json</c>: the sign-in the app and the CLI share, owner-only, and signed out whenever it does not read whole.</summary>
+[Trait("Level", "Integration")]
 public sealed class AccountStoreTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-account-tests-").FullName;

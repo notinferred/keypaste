@@ -5,6 +5,7 @@ namespace Keypaste.Core.Tests.KeePassXC;
 
 /// <summary>The custom fields, attachments and one-time codes keypaste writes or reads are the ones KeePassXC reads or wrote.</summary>
 /// <remarks>Which names keypaste refuses, what a listing shows and how a save is stamped are the tests' of those calls.</remarks>
+[Trait("Level", "Process")]
 public sealed class FieldsTests
 {
     private static readonly EntryName _stripe = new("api", "Stripe");

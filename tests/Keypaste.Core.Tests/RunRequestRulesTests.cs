@@ -8,6 +8,7 @@ namespace Keypaste.Core.Tests;
 /// What an agent's run must satisfy before anybody is asked: the bridge and the owner both
 /// apply it, so a malformed run, a hidden line or a hijacking name never reaches a person.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class RunRequestRulesTests
 {
     private static readonly string _directory = OperatingSystem.IsWindows() ? @"C:\work\api" : "/work/api";

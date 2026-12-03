@@ -7,6 +7,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>One app process per user and home, which a second start reaches only to ask it to show its window and offer a file on its unlock screen.</summary>
+[Trait("Level", "Integration")]
 public sealed class AppClaimTests : IDisposable
 {
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);

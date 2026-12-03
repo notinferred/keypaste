@@ -20,6 +20,7 @@ namespace Keypaste.Core.Tests;
 /// <c>**</c> matches the bin's path too, so the path is not what protects anything.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class VaultRecycleBinTests : IDisposable
 {
     internal const string MasterPassword = "correct horse battery staple";

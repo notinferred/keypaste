@@ -7,6 +7,7 @@ namespace Keypaste.Core.Tests;
 /// Restoring a checkpoint takes back an edit whose save failed: items and groups it made go,
 /// items it changed, moved or deleted come back as they were, and a vault that matched its file does again.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class VaultCheckpointTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

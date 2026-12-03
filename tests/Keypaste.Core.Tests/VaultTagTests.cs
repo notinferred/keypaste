@@ -4,6 +4,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>An entry's own tags: read, added and removed as edits, and read into projects.</summary>
+[Trait("Level", "Integration")]
 public sealed class VaultTagTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

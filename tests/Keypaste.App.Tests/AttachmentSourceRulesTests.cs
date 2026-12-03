@@ -13,6 +13,7 @@ namespace Keypaste.App.Tests;
 /// delegates, which other app files use for other reasons, so a ban list per project cannot close them for two files alone,
 /// and a P/Invoke of <c>ShellExecute</c>. A name in a comment counts too.
 /// </remarks>
+[Trait("Level", "Rules")]
 public sealed partial class AttachmentSourceRulesTests
 {
     private static readonly string[] _attachmentFiles = ["EntryAttachmentRow.cs", "EntryAttachmentsViewModel.cs"];

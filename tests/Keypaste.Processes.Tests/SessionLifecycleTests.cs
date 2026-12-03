@@ -9,6 +9,7 @@ namespace Keypaste.Processes.Tests;
 /// The app starts, holds and ends the session authority without a terminal, across real processes: a built keypaste mcp asks
 /// tests/Keypaste.AppDriver composing the app's authority as its launch does, and keypaste-app itself runs once per home.
 /// </summary>
+[Trait("Level", "Process")]
 public sealed partial class SessionLifecycleTests
 {
     private const string _entry = "env/ci/DEPLOY_KEY";

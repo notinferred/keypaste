@@ -21,6 +21,7 @@ namespace Keypaste.App.Tests.Session;
 /// the browser named, Deny focused, Pair armed after a moment and only for a name a new pairing can take; a Deny holds the next
 /// request back unasked; Settings lists each pairing as it is made and Remove ends it; and a pick in a page fills with no window.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed partial class BrowserPairingTests
 {
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);

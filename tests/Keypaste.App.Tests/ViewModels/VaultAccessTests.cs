@@ -24,6 +24,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// the step it refused was reached.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class VaultAccessTests : IDisposable
 {
     private const string _master = "correct-horse-battery-staple";

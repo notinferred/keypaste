@@ -2,6 +2,7 @@ using Xunit;
 
 namespace Keypaste.Core.Tests;
 
+[Trait("Level", "Unit")]
 public sealed class CoreInfoTests
 {
     [Fact]

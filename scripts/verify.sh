@@ -42,8 +42,10 @@ prepush        What a development machine runs before each push: only what the c
                scripts; actionlint on changed workflows the same way; the selftests of changed scripts; dotnet format of
                the changed C# files; a build of each solution plan says the change affects; and the test classes the
                changed files declare or name (FooTests for Foo.cs), with WorkflowRulesTests when a workflow, script,
-               solution or project changed. It prints each check it skipped and why, never runs a whole suite, stops the
-               build servers, and on a clean tree records the commit it passed at for dev.sh. Never run without being named.
+               solution or project changed and TestLabelRulesTests when a test file did; and, unless the change is
+               documents alone, the Level=Unit and Level=Rules tests of each test project compiled against a changed
+               project. It prints each check it skipped and why, never runs a whole suite, stops the build servers, and on
+               a clean tree records the commit it passed at for dev.sh. Never run without being named.
 test           Build the projects of the fully qualified test classes named, a class's project being its namespace up
                to .Tests, or of each tests/<project> named, run those classes or the whole project, and stop the build
                servers. A development machine runs it for the classes a change touches.
@@ -66,7 +68,7 @@ plan           Print which areas the change can affect, one key=true|false line 
 cultures-full  Build Core.Tests and run all of it, but KeePassXC's namespace, under Turkish, German and Arabic with ICU,
                the culture-free classes backend's cultures leave out among them. Linux only; ci's weekly run. Never run
                without being named.
-scaled         Run the test classes that call TestScale.Of at the KEYPASTE_TEST_SCALE the environment sets: ci's weekly run
+scaled         Run the test classes labelled Needs=Stress at the KEYPASTE_TEST_SCALE the environment sets: ci's weekly run
                sets 4, where per-push runs set 0.25. Never run without being named.
 
 --list prints the selection and commands without executing them. Backend, desktop, desktop-gates
@@ -269,15 +271,30 @@ prepare_projects() {
   build_argon2
   for dir in ${programs[@]+"${programs[@]}"} "${projects[@]}"; do prepare "$(project_file "$dir")"; done
 }
+# Options every project's run takes, and the levels the projects in level_projects run beside the classes named for them.
+project_filter=()
+project_levels=()
+level_projects=()
 test_projects() {
-  local i=0 options name
+  local i=0 options name class level queries
+  # xunit refuses a run that mixes the levels' query filter with a simple filter such as project_filter's.
+  if [ "${#project_levels[@]}" -gt 0 ] && [ "${#project_filter[@]}" -gt 0 ]; then
+    echo "verify: project_levels and project_filter cannot be combined: ${project_filter[*]}" >&2
+    return 1
+  fi
   while [ "$i" -lt "${#projects[@]}" ]; do
     name="$(basename "${projects[$i]%.csproj}")"
     trx_options "$name"
-    options=("${trx[@]}")
+    options=("${trx[@]}" ${project_filter[@]+"${project_filter[@]}"})
     if [ "${projects[$i]}" = tests/Keypaste.App.Tests ]; then options+=(--long-running 120); fi
+    # A query filter is the only one whose values OR across classes and traits.
     # shellcheck disable=SC2206 # class names hold no spaces or glob characters
-    if [ -n "${project_classes[$i]}" ]; then options+=(--filter-class ${project_classes[$i]}); fi
+    if [ "${#project_levels[@]}" -gt 0 ] && case " ${level_projects[*]:-} " in *" ${projects[$i]} "*) true ;; *) false ;; esac; then
+      queries=()
+      for level in "${project_levels[@]}"; do queries+=("/[Level=$level]"); done
+      for class in ${project_classes[$i]}; do queries+=("/*/${class%.*}/${class##*.}/*"); done
+      options+=(--filter-query "${queries[@]}")
+    elif [ -n "${project_classes[$i]}" ]; then options+=(--filter-class ${project_classes[$i]}); fi
     run_tests "test $name" dotnet test "$(project_file "${projects[$i]}")" --no-build -c Release -- "${options[@]}"
     i=$((i + 1))
   done
@@ -298,31 +315,28 @@ prepare_desktop() {
 # .NET reads culture data from ICU on every platform, so Linux's answers stand for Windows' and macOS'.
 test_cultures() {
   local culture
-  # Key derivation, its first use and save timing read no culture, so only the invariant pass spends their minutes.
-  local culture_free=(Keypaste.Core.Tests.KdfFirstUseTests Keypaste.Core.Tests.SaveTimingTests Keypaste.Core.Tests.KeyDerivationStrengthTests
-    Keypaste.Core.Tests.NativeArgon2Tests Keypaste.Core.Tests.KeyDerivationCostTests)
+  # Classes labelled Needs=CultureFree read no culture, so only the invariant pass spends their minutes.
   [ "$(uname -s)" = Linux ] || return 0
   for culture in tr-TR de-DE ar-SA; do
     trx_options "core-$culture"
     DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=0 KEYPASTE_TEST_CULTURE="$culture" \
-      run_tests "test Core.Tests $culture" dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release -- --filter-not-namespace Keypaste.Core.Tests.KeePassXC --filter-not-class "${culture_free[@]}" "${trx[@]}"
+      run_tests "test Core.Tests $culture" dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release -- --filter-not-namespace Keypaste.Core.Tests.KeePassXC --filter-not-trait Needs=CultureFree "${trx[@]}"
   done
 }
-# SaveTimingTests holds this process's one save gate for a second at a time, so it runs alone in a process of its own
-# beside the rest rather than after them in the same one.
-save_timing_tests=Keypaste.Core.Tests.SaveTimingTests
+# A Core.Tests class labelled Needs=Alone, as SaveTimingTests is for holding the process's one save gate for a second at a
+# time, runs in a process of its own beside the rest rather than after them in the same one.
 test_backend() {
   local code=0 timing_code=0 timing_pid='' held=''
-  trx_options save-timing
+  trx_options alone
   if [ "$list" = true ]; then
-    run_tests 'test Core.Tests SaveTimingTests' dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release -- --filter-class "$save_timing_tests" "${trx[@]}"
+    run_tests 'test Core.Tests Needs=Alone' dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release -- --filter-trait Needs=Alone "${trx[@]}"
   else
     held="$(mktemp)"
-    run_tests 'test Core.Tests SaveTimingTests' dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release -- --filter-class "$save_timing_tests" "${trx[@]}" > "$held" 2>&1 &
+    run_tests 'test Core.Tests Needs=Alone' dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release -- --filter-trait Needs=Alone "${trx[@]}" > "$held" 2>&1 &
     timing_pid=$!
   fi
   trx_options solution
-  run_tests 'test keypaste.slnx' dotnet test keypaste.slnx --no-build -c Release -- --filter-not-class "$save_timing_tests" "${trx[@]}" || code=$?
+  run_tests 'test keypaste.slnx' dotnet test keypaste.slnx --no-build -c Release -- --filter-not-trait Needs=Alone "${trx[@]}" || code=$?
   if [ -n "$timing_pid" ]; then
     wait "$timing_pid" || timing_code=$?
     cat "$held"
@@ -682,6 +696,36 @@ prepush_actionlint() {
   fi
 }
 
+# Each project directory a project file references for its assembly, not as a program it builds to start, as
+# "<project> <referenced>" lines.
+project_references() {
+  local file directory include root
+  root="$(pwd -P)"
+  for file in $(git ls-files 'src/*.csproj' 'tests/*.csproj' 'third_party/*.csproj'); do
+    directory="${file%/*}"
+    sed -n '/ReferenceOutputAssembly="false"/!s/.*<ProjectReference Include="\([^"]*\)".*/\1/p' "$file" | while IFS= read -r include; do
+      include="$(cd "$directory/${include%/*}" && pwd -P)"
+      echo "$directory ${include#"$root"/}"
+    done
+  done
+}
+# The test projects compiled against any of the directories read, one a line: each one that is a test project, and each test
+# project that references one, directly or through other projects.
+test_projects_using() {
+  local references found project referenced grew=true
+  found=" $(tr '\n' ' ')"
+  references="$(project_references)"
+  while [ "$grew" = true ]; do
+    grew=false
+    while read -r project referenced; do
+      case "$found" in *" $project "*) continue ;; *" $referenced "*) found="$found$project "; grew=true ;; esac
+    done <<<"$references"
+  done
+  for project in $found; do
+    case "$project" in tests/*.Tests) echo "$project" ;; esac
+  done
+}
+
 # Where prepush records the commit it last passed at, which dev.sh compares with the commit it pushes.
 prepush_record=artifacts/prepush/passed-at
 prepush_areas=''
@@ -720,6 +764,7 @@ profile_prepush() {
     esac
     # What ci's rules job checks: how the workflows, the solutions and the projects run and build what they name.
     case "$path" in .github/*|scripts/*|*.slnx|*.csproj) classes+=(Keypaste.Core.Tests.WorkflowRulesTests) ;; esac
+    case "$path" in tests/*.cs) classes+=(Keypaste.Core.Tests.TestLabelRulesTests) ;; esac
     script="$path"
     if [ "$path" = scripts/plan-areas.txt ]; then script=scripts/plan.sh; fi
     for selftest in "${selftests[@]}"; do
@@ -759,6 +804,24 @@ profile_prepush() {
     esac
     add_target "$class"
   done
+  # The Unit and Rules tests of every test project compiled against a changed project run too, since they are quick and
+  # catch what a change breaks beyond the classes it names.
+  project_levels=(Unit Rules)
+  if planned_area docs_only; then
+    prepush_skip 'Unit and Rules tests: the change is documents alone'
+  else
+    for path in $(printf '%s\n' ${changed[@]+"${changed[@]}"} | cut -d / -f 1-2 | sort -u | test_projects_using); do
+      git grep -qE '\[Trait\("Level", "(Unit|Rules)"\)\]' -- "$path/*.cs" || continue
+      # Browser's tests need the libsodium build, so they sweep only for Browser's own change; ci runs them for the rest.
+      if [ "$path" = tests/Keypaste.Browser.Tests ] && ! printf '%s\n' "${changed[@]}" | grep -qE '^(src/Keypaste\.Browser|tests/Keypaste\.Browser\.Tests)/'; then prepush_skip "$path's Unit and Rules tests: the change leaves Browser alone, and ci runs them"; continue; fi
+      case "$path:$(uname -s)" in
+        tests/Keypaste.App.Windows.Tests:MINGW*|tests/Keypaste.App.Windows.Tests:MSYS*) ;;
+        tests/Keypaste.App.Windows.Tests:*) prepush_skip "$path's Unit and Rules tests: they run on Windows"; continue ;;
+      esac
+      add_target "$path"
+      level_projects+=("$path")
+    done
+  fi
   # The App and the CLI derive with the libargon2 they carry only when it is built before them, and only a test runs them.
   if [ "${#projects[@]}" -gt 0 ]; then build_argon2; fi
   argon2=false
@@ -775,7 +838,7 @@ profile_prepush() {
     prepare_projects
     test_projects
   else
-    prepush_skip 'tests: no changed file declares a test class or has one named after it'
+    prepush_skip 'tests: no changed file names a test class or compiles into a test project'
   fi
   prepush_skip 'whole suites, the cultures, integration, the gates and the other operating systems: ci runs them'
 
@@ -801,13 +864,13 @@ profile_cultures_full() {
   done
 }
 
-# The test classes whose repetition counts KEYPASTE_TEST_SCALE scales, run at the scale the environment sets.
+# The test classes labelled Needs=Stress, whose repetition counts KEYPASTE_TEST_SCALE scales, run at the scale the
+# environment sets.
 profile_scaled() {
-  local file class
-  for file in $(git grep -l 'TestScale\.Of(' -- 'tests/*.cs'); do
-    for class in $(test_classes_of "$file"); do add_target "$class"; done
-  done
-  [ "${#projects[@]}" -gt 0 ] || { echo 'scaled: no test class calls TestScale.Of' >&2; return 1; }
+  local file
+  for file in $(git grep -l '\[Trait("Needs", "Stress")\]' -- 'tests/*.cs'); do add_target "$(cut -d / -f 1-2 <<<"$file")"; done
+  [ "${#projects[@]}" -gt 0 ] || { echo 'scaled: no test class is labelled Needs=Stress' >&2; return 1; }
+  project_filter=(--filter-trait Needs=Stress)
   echo "scaled: KEYPASTE_TEST_SCALE=${KEYPASTE_TEST_SCALE:-} (unset is 1)"
   profile_test
 }

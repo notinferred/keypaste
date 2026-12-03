@@ -4,6 +4,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>An item's TOTP reads from the vault as KeePassXC and KeePass 2 keep it, survives keypaste's saves, and its seed stays a protected field.</summary>
+[Trait("Level", "Integration")]
 public sealed class VaultTotpTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

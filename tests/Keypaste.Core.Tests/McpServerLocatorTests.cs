@@ -15,6 +15,7 @@ namespace Keypaste.Core.Tests;
 /// or the link keypaste makes to an AppImage, made first when it must be; and it is pinned to the vault, log and owner a bridge
 /// started without keypaste's variables would miss.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class McpServerLocatorTests : IDisposable
 {
     private const string _image = "/home/person/Applications/keypaste.AppImage";

@@ -25,6 +25,7 @@ namespace Keypaste.Core.Tests;
 /// everywhere, through the same retry path, for the same reason.
 /// </para>
 /// </remarks>
+[Trait("Level", "Process")]
 public sealed class VaultSaveTests : IDisposable
 {
     internal const string MasterPassword = "save-tests-master-pw";

@@ -11,6 +11,7 @@ namespace Keypaste.Core.Tests;
 /// printable ASCII and never a value, so a path holding a line break is carried like any other.
 /// </summary>
 [UnsupportedOSPlatform("windows")]
+[Trait("Level", "Process")]
 public sealed class TerminalRequestsTests : IDisposable
 {
     private const string _unix = "Terminal's requests are macOS files, checked here wherever Unix modes exist.";

@@ -8,6 +8,7 @@ namespace Keypaste.Core.Tests;
 /// The vault is opened through a link from a folder of its own, so the folder watch, which watches the link's folder, never sees
 /// the file change and every comparison here is the poll's.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class VaultFileWatchTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-file-watch-").FullName;

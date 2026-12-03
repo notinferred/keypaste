@@ -14,6 +14,7 @@ using Xunit;
 
 namespace Keypaste.App.Tests.Views;
 
+[Trait("Level", "UI")]
 public sealed class InterfaceZoomTests
 {
     private static readonly ScreenArea _laptopAtWindows150 = new(new PixelRect(0, 0, 1366, 720), 1.5);

@@ -9,6 +9,7 @@ namespace Keypaste.Core.Tests;
 /// The owner's launch passes: each is the app's Run confirmation for one request, spent the first time
 /// anything presents it, gone after two minutes or a lock, and holding no value.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class LaunchPassesTests
 {
     private const string _session = "session-one";

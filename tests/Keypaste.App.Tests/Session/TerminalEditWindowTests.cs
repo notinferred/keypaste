@@ -19,6 +19,7 @@ namespace Keypaste.App.Tests.Session;
 /// changes, never a value, where it came from said as a claim; Deny focused, Allow answering a click at once and a key
 /// only after a moment, and every way but Allow a refusal (THREATS.md T-2).
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class TerminalEditWindowTests
 {
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);

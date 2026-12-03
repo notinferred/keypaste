@@ -8,6 +8,7 @@ namespace Keypaste.Core.Tests;
 /// in ACAF's namespace, so any writer reproduces them. The expected values are Python's
 /// <c>uuid.uuid5</c> of the same inputs.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class AcafIdsTests
 {
     [Fact]

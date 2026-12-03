@@ -223,9 +223,11 @@ Paths are in `src/Keypaste.Core/`.
 | What | Where |
 |---|---|
 | Tests per project | `tests/Keypaste.<Project>.Tests` |
+| Each test class's level | One `Level` trait, `Unit`, `Integration`, `Process`, `UI` or `Rules`, and `Needs` where a script runs it apart ([CONTRIBUTING](../CONTRIBUTING.md#testing)), which `TestLabelRulesTests` holds |
 | Local verification | `scripts/verify.sh` or `verify.ps1` ([CONTRIBUTING](../CONTRIBUTING.md#verification)) |
 | KeePassXC compatibility | `Keypaste.Core.Tests.KeePassXC`, `scripts/verify-keepassxc-*.sh` |
-| Across process boundaries | `Keypaste.Processes.Tests` |
+| Across process boundaries | `Keypaste.Processes.Tests`, and the `Process` classes of the other projects |
+| The headless desktop | The `UI` classes of `Keypaste.App.Tests` |
 | Shipped processes end to end | `verify-mcp-stdio.sh`, `verify-approval-e2e.sh`, `verify-policy-e2e.sh`, `verify-log-chain.sh`, `verify-run-injection.sh`, `verify-run-signals.sh`, `verify-shell-hook.sh` and `.ps1`, which `verify.sh aot` runs on the NativeAOT binary |
 | Real AI tools | `verify-real-tools.sh`, ci's `tools` jobs only |
 | Published transcripts | `verify-demo.sh` |

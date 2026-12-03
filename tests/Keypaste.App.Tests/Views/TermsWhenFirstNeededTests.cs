@@ -23,6 +23,7 @@ namespace Keypaste.App.Tests.Views;
 /// keypaste.com or turning crash reports on. Nothing asks at launch, Cancel sends nothing, and one agreement, kept in
 /// <c>app.toml</c> where the CLI keeps it too, stands for every service until the terms' date changes.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class TermsWhenFirstNeededTests
 {
     private const string _signInAgreement = "Agreeing accepts the terms for keypaste's online services and sends your sign-in link.";

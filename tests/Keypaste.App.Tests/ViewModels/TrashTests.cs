@@ -29,6 +29,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// to hold, no reveal to end and no drawn value to prove.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class TrashTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

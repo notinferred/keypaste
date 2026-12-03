@@ -3,6 +3,7 @@ using Xunit;
 namespace Keypaste.App.Tests;
 
 /// <summary>The Windows app relaunches itself with .NET's diagnostics port off only once, only as itself, and never over the person's own setting.</summary>
+[Trait("Level", "Unit")]
 public sealed class DiagnosticsRelaunchTests
 {
     private const string _installed = "C:/Users/person/AppData/Local/Programs/keypaste/keypaste-app.exe";

@@ -22,6 +22,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// can share one and a list sorted by time alone comes back backwards.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class EntryHistoryTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

@@ -8,6 +8,7 @@ namespace Keypaste.Core.Tests;
 /// A <c>#!/usr/bin/env node</c> tool in an install folder the macOS app searches off <c>PATH</c> is started with the
 /// runner's real <c>node</c> beside it and receives every argument byte for byte.
 /// </summary>
+[Trait("Level", "Process")]
 public sealed class NodeScriptLaunchTests : IDisposable
 {
     private const string _command = "keypaste-probe-tool";

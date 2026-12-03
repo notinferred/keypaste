@@ -9,6 +9,7 @@ namespace Keypaste.Core.Tests;
 /// common fields lands as an item with its web address, TOTP, tags, favorite and archived marks, and every row or part
 /// that does not land is named with why, never by value.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class OnePasswordCsvReaderTests : IDisposable
 {
     private const string _master = "onepassword-import-master";

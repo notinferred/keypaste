@@ -9,6 +9,7 @@ using Xunit;
 namespace Keypaste.App.Tests.ViewModels;
 
 /// <summary>What the lock screen says about the vault it shows, and the file an in-place import hands it.</summary>
+[Trait("Level", "Integration")]
 public sealed class LockScreenTests : IDisposable
 {
     private readonly TempVault _vault = new();

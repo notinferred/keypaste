@@ -4,6 +4,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>What a KDBX file's outer header says before anybody types its password.</summary>
+[Trait("Level", "Integration")]
 public sealed class KdbxProbeTests : IDisposable
 {
     private const string _password = "probe-password";

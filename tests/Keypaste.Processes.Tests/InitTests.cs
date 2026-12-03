@@ -4,6 +4,7 @@ using Xunit;
 namespace Keypaste.Processes.Tests;
 
 /// <summary>The built keypaste creates a vault at the production key-derivation cost, which every workspace's copy skips.</summary>
+[Trait("Level", "Process")]
 public sealed class InitTests
 {
     [Fact]

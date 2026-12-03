@@ -18,6 +18,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// The Secrets rows' dot and last-used time, and the detail's Agent access card, read from this
 /// vault's audit lines and what the authority holds now. Never a value.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class EntryActivityRowsTests
 {
     private static readonly TimeSpan _connect = TimeSpan.FromSeconds(10);

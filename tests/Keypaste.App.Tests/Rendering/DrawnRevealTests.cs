@@ -29,6 +29,7 @@ namespace Keypaste.App.Tests.Rendering;
 /// carries it.
 /// </para>
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class DrawnRevealTests
 {
     // Beside the rail, the sidebar and the list, the detail at 1100 wide leaves too little for a 32-character value beside its label and Reveal.

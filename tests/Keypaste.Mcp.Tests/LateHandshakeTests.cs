@@ -23,6 +23,7 @@ namespace Keypaste.Mcp.Tests;
 /// carry the name in the request; a listing and a change to the agent's settings carry nothing, so the
 /// owner records them under the client their connection attached as, which is read after the wait too.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class LateHandshakeTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;

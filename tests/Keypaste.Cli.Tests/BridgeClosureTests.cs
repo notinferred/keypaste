@@ -17,6 +17,7 @@ namespace Keypaste.Cli.Tests;
 /// <c>Program.cs</c> can do (the CLI's <c>BannedSymbols.txt</c>). The closure is read from the CLI's
 /// lock file, from the bridge's project down, so a package added to it is checked without editing this test.
 /// </remarks>
+[Trait("Level", "Rules")]
 public sealed class BridgeClosureTests
 {
     [Fact]

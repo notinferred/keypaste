@@ -14,6 +14,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// Unlocking with a YubiKey on the lock screen: the vault opens only with the key, the screen says
 /// to touch it while it waits and why it did not answer, and the recent list offers it next time.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class UnlockHardwareKeyTests : IDisposable
 {
     private const string _master = "correct-horse-battery-staple";

@@ -4,6 +4,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>A project's keys against its profiles, compared by value and holding none.</summary>
+[Trait("Level", "Integration")]
 public sealed class EnvMatrixTests : IDisposable
 {
     internal const string Shared = "shared-value-sentinel";

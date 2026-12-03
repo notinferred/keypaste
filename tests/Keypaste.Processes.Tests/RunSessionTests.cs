@@ -8,6 +8,7 @@ namespace Keypaste.Processes.Tests;
 /// that prints the set from its own environment.
 /// </summary>
 /// <remarks>The timeout, and what each refusal says in full, are the tests' of the session's env requests in Core.Tests and App.Tests.</remarks>
+[Trait("Level", "Process")]
 public sealed class RunSessionTests
 {
     private const string _deploy = "SENTINEL-RUN-SESSION-DEPLOY-5e2b90";

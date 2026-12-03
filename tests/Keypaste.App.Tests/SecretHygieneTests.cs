@@ -38,6 +38,7 @@ namespace Keypaste.App.Tests;
 /// including after Copy.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class SecretHygieneTests
 {
     /// <summary>The strings that must never reach a screen.</summary>

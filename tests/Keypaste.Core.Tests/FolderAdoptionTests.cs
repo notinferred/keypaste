@@ -8,6 +8,7 @@ namespace Keypaste.Core.Tests;
 /// the first failure, each step whole or not at all; <c>.env</c> goes last, only while it holds what was read, so no failure
 /// loses a value.
 /// </summary>
+[Trait("Level", "Process")]
 public sealed class FolderAdoptionTests : IDisposable
 {
     private const string _dotenv = "DATABASE_URL=postgres://db-secret\nAPI_KEY=api-secret\n";

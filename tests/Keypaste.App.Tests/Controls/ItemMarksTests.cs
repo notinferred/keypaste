@@ -11,6 +11,7 @@ namespace Keypaste.App.Tests.Controls;
 /// An item's tile draws the mark of the service its website belongs to, matched by registrable domain from what the app carries,
 /// an icon for what it is or the host it names, or its letter.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class ItemMarksTests
 {
     [Theory]

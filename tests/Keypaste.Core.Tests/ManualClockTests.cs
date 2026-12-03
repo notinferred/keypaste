@@ -3,6 +3,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>The hand-moved clock the suites share stays safe to use from more than one thread at once.</summary>
+[Trait("Level", "Unit")]
 public sealed class ManualClockTests
 {
     /// <summary>A timer changed on another thread while the clock moves stops neither, as the shell's folder watch changes its settle timer while a test moves the clock.</summary>

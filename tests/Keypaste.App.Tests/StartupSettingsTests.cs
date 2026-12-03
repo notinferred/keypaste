@@ -28,6 +28,7 @@ namespace Keypaste.App.Tests;
 /// carried over in memory from the run that saved the setting.
 /// </para>
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class StartupSettingsTests
 {
     /// <summary>

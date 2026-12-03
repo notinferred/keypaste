@@ -11,6 +11,7 @@ namespace Keypaste.Core.Tests;
 /// the vault as that unlock did, hold the password only as its SHA-256 and a hardware key only as its slot, and stop
 /// opening it once its key is changed.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class VaultKeyPartsTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

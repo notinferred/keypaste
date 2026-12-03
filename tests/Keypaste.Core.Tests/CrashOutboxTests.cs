@@ -11,6 +11,7 @@ namespace Keypaste.Core.Tests;
 /// The mutation each must fail: a file kept that is not exactly a scrubbed report, a limit or the age rule not applied, the
 /// newest report dropped before the oldest, a merge lost to a removal, or a file left behind by clearing.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class CrashOutboxTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-crash-outbox-").FullName;

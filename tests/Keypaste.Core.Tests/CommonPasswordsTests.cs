@@ -14,6 +14,7 @@ namespace Keypaste.Core.Tests;
 /// <see cref="CommonPasswords.Read"/>, so the test is not asking the code whether the code is right;
 /// the shipped resource is then held to the same bytes.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class CommonPasswordsTests
 {
     private static string ListPath =>

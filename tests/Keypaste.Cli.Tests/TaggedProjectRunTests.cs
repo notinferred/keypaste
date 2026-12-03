@@ -14,6 +14,7 @@ namespace Keypaste.Cli.Tests;
 /// fields, beside an untagged <c>env/&lt;project&gt;/OLD_KEY</c> as 0.3.0 wrote a variable, which
 /// is no variable. Against KeePassXC by <c>Keypaste.Core.Tests.KeePassXC.ProjectsTests</c>.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class TaggedProjectRunTests : IDisposable
 {
     private const string _master = "tagged-run-master";

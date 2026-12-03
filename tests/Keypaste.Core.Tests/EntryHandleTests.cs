@@ -6,6 +6,7 @@ namespace Keypaste.Core.Tests;
 /// Handles exist because a sanitized title cannot be used to address the entry it came from, and
 /// because <see cref="VaultEntry.Path"/> is ambiguous. Both properties are pinned here.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class EntryHandleTests
 {
     [Fact]

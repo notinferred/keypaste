@@ -20,6 +20,7 @@ namespace Keypaste.Mcp.Tests;
 /// product does when <em>its</em> pool is short — not an approver too starved to answer.
 /// </para>
 /// </remarks>
+[Trait("Level", "Process")]
 public sealed class PoolShortageTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;

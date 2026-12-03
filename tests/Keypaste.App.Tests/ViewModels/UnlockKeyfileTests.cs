@@ -17,6 +17,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// The keyfile vaults here are made by <see cref="VaultCreation"/> or by the library's own writer,
 /// never by a view model, and every create is checked by opening the file again outside the app.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class UnlockKeyfileTests : IDisposable
 {
     private const string _master = "correct-horse-battery-staple";

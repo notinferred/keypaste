@@ -23,6 +23,7 @@ namespace Keypaste.App.Tests.Controls;
 /// each is held to the same differential the unlock field is, with a guard that the sweep reached a
 /// drawn mask, and takes a paste as the unlock field does.
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class VaultAccessAutomationTests
 {
     private const string _fixture = MaskedInputAutomationTests.Fixture;

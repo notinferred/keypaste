@@ -16,6 +16,7 @@ namespace Keypaste.App.Tests.Session;
 /// Each start keeps the terminal's link current once, before the app runs, a start the running app takes included,
 /// and Settings links it from the button the install exercise presses.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class TerminalLinkJourneyTests
 {
     private const string _olderImage = "/home/person/Downloads/keypaste-0.4.0.AppImage";

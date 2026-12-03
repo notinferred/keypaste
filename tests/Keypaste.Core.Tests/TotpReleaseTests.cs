@@ -7,6 +7,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>An agent is given an item's current TOTP code under a field's approval, once each time, and never the seed.</summary>
+[Trait("Level", "Integration")]
 public sealed class TotpReleaseTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

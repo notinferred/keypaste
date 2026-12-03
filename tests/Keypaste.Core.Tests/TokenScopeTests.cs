@@ -4,6 +4,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>What a token may read: <c>read:&lt;project&gt;/&lt;profile&gt;/&lt;key or *&gt;</c>, and nothing wider.</summary>
+[Trait("Level", "Unit")]
 public sealed class TokenScopeTests
 {
     [Theory]

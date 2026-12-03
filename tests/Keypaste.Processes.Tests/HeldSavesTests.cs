@@ -12,6 +12,7 @@ namespace Keypaste.Processes.Tests;
 /// The CLI's <c>HeldVaultRefusalTests</c> is the fast regression, against a claim the test process itself holds; this is the evidence
 /// against the app and keypaste approve themselves.
 /// </remarks>
+[Trait("Level", "Process")]
 public sealed class HeldSavesTests
 {
     private const string _entry = "env/ci/DEPLOY_KEY";

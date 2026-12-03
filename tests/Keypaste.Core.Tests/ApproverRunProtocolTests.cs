@@ -10,6 +10,7 @@ namespace Keypaste.Core.Tests;
 /// The <c>run</c> kind on the owner's pipe: both ways of naming variables round trip, every field is
 /// bounded before anything is resolved, and a reply that says no never carries a value.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class ApproverRunProtocolTests
 {
     private const string _sentinel = "sk_live_RUN_PROTOCOL_SENTINEL";

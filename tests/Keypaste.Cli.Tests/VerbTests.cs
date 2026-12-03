@@ -14,6 +14,7 @@ namespace Keypaste.Cli.Tests;
 /// Each vault operation derives a key, so these lean on a handful of seeded vaults rather than one per
 /// assertion. The vaults take the token cost; <c>KeyDerivationCostTests</c> holds the production one.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class VerbTests
 {
     internal const string Master = "correct horse battery staple";

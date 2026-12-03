@@ -4,6 +4,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>A project folder's <c>.env</c> is set against its stage by name only, and only a plain one is offered to move in.</summary>
+[Trait("Level", "Process")]
 public sealed class FolderEnvScanTests : IDisposable
 {
     private readonly GitFolder _folder = new();

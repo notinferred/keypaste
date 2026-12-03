@@ -19,6 +19,7 @@ namespace Keypaste.Core.Tests;
 /// inverting it is a one-character edit that no other test in this repository would notice.
 /// </para>
 /// </remarks>
+[Trait("Level", "Unit")]
 public sealed class ClipboardClearTests
 {
     [Fact]

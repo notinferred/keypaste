@@ -8,6 +8,7 @@ namespace Keypaste.Browser.Tests;
 /// Which arguments are a browser starting its native messaging host, which callers keypaste answers, and that any other
 /// exits before standard input is read.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class BrowserCallerTests : IDisposable
 {
     private const string _chrome = "chrome-extension://kabnajpeogcbndlfgibmhiichfkgpdla/";

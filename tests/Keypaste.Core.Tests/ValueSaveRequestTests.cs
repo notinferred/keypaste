@@ -13,6 +13,7 @@ namespace Keypaste.Core.Tests;
 /// the person enters reaches the place the agent named and never the agent, a cancel or a lock saves nothing, and a value is
 /// replaced only where the prompt said it would be.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class ValueSaveRequestTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

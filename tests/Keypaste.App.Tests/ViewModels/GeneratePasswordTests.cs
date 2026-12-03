@@ -17,6 +17,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// form's Save with the old value kept in history, and from Generate password… copied through the clearing clipboard,
 /// made a new item's password or added to the chosen item as a field, with nothing generated in the automation tree.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class GeneratePasswordTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

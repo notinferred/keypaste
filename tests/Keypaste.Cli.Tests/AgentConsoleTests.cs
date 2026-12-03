@@ -7,6 +7,7 @@ namespace Keypaste.Cli.Tests;
 /// <c>keypaste approve</c>'s one stderr writer: a line written while a person is choosing never
 /// splices into the choice line of the dialog they are reading (THREATS.md T-2).
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class AgentConsoleTests
 {
     private const string _choice = "[d] deny  [o] once  45s › ";

@@ -11,6 +11,7 @@ namespace Keypaste.Core.Tests;
 /// exist yet, and a link somewhere above it. Everything a caller does with the answer — refusing to
 /// write a <c>.env</c> over a vault, above all — is only as good as those two.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class PathIdentityTests : IDisposable
 {
     private readonly string _directory;

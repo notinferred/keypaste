@@ -12,6 +12,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>The vault's owner folds old lookups, removes whole expired days and seals what it kept (SECURITY.md law 3).</summary>
+[Trait("Level", "Integration")]
 public sealed class AuditCompactionTests : IDisposable
 {
     private const string _vault = "0123456789abcdef";

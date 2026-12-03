@@ -7,6 +7,7 @@ namespace Keypaste.App.Tests.Session;
 /// A start on macOS waits for an awake display before Avalonia initializes, driven through <c>Program.Run</c> with a
 /// stand-in for the login session; the CoreVideo call and the process's signals in <see cref="MacSession"/> run on a real Mac only.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class DisplayWaitTests
 {
     private const string _renderTimerFailure = "Avalonia.Native was not able to start the RenderTimer. Native error code is: -6661";

@@ -10,6 +10,7 @@ namespace Keypaste.App.Tests.GlobalShortcuts;
 /// presses keys on a runner, so a press is the message Windows would send; macOS's and X11's arrive only from a keyboard.
 /// </summary>
 /// <remarks>The chord holds every modifier, which no app uses, so a run on a person's machine takes nothing from them.</remarks>
+[Trait("Level", "Unit")]
 public sealed class PlatformShortcutTests
 {
     private static readonly GlobalChord _everyModifier =

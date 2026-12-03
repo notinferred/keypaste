@@ -12,6 +12,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// The first run offers the databases KeePassXC last opened, and the lock screen offers the YubiKey
 /// beside the key file, chosen already where the vault's recent entry records a slot.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class FirstRunTests : IDisposable
 {
     private readonly TempHome _home = new();

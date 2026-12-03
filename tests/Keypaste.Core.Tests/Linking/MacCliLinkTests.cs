@@ -9,6 +9,7 @@ namespace Keypaste.Core.Tests.Linking;
 /// The macOS link is made by a fixed program run as root behind the administrator dialog, every path an argument, and it
 /// replaces only what keypaste linked unless the person confirms.
 /// </summary>
+[Trait("Level", "Process")]
 public sealed class MacCliLinkTests : IDisposable
 {
     private const string _posix = "macOS link targets are POSIX paths.";

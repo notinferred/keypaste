@@ -11,6 +11,7 @@ namespace Keypaste.Core.Tests;
 /// One vault, created once: each creation derives a key, and a fixture per test would add that time for
 /// no extra coverage.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class VaultCredentialSourceTests : IDisposable
 {
     internal const string MasterPassword = "correct horse battery staple";

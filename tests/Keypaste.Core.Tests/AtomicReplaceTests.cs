@@ -12,6 +12,7 @@ namespace Keypaste.Core.Tests;
 /// rename (KEYPASTE_ATOMIC_REPLACE). Windows commits through Transactional NTFS where it works, which
 /// these tests do not reach.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class AtomicReplaceTests : IDisposable
 {
     private const string _windowsTransacts =

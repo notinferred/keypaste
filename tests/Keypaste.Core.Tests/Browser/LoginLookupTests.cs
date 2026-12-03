@@ -4,6 +4,7 @@ using Xunit;
 namespace Keypaste.Core.Tests.Browser;
 
 /// <summary>Which item a page's request for logins matches, by registrable domain, scheme and port, and which requests get none.</summary>
+[Trait("Level", "Unit")]
 public sealed class LoginLookupTests
 {
     [Theory]

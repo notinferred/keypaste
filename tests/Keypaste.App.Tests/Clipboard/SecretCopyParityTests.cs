@@ -36,6 +36,7 @@ namespace Keypaste.App.Tests.Clipboard;
 /// disposed, which is what gives the clipboard back.
 /// </para>
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class SecretCopyParityTests
 {
     private const string _master = "correct horse battery staple";

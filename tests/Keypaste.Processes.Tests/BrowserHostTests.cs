@@ -19,6 +19,7 @@ namespace Keypaste.Processes.Tests;
 /// Settings' Turn on and Turn off are driven the same way, and the fake browser's <c>find</c> finds the host where each
 /// browser looks under a test's own folders and registry key, and starts it as that browser does.
 /// </remarks>
+[Trait("Level", "Process")]
 public sealed class BrowserHostTests
 {
     private const string _chrome = "kabnajpeogcbndlfgibmhiichfkgpdla";

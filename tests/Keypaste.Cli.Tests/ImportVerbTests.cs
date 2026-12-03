@@ -14,6 +14,7 @@ namespace Keypaste.Cli.Tests;
 /// Every test runs under its own <c>KEYPASTE_HOME</c>, because a copy takes the target's claim and
 /// keeping a file in place writes the recent-vaults list.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class ImportVerbTests : IDisposable
 {
     private const string _master = "import-master";

@@ -18,6 +18,7 @@ namespace Keypaste.App.Tests.Session;
 /// the window, with the locked one's unlock form in view, a page's list reaches the right view, and Lock locks both.
 /// </summary>
 /// <remarks>The lifetime is attached as <see cref="ClosingTheMainWindowTests"/> attaches it, and the app is disposed rather than quit.</remarks>
+[Trait("Level", "UI")]
 public sealed class SeveralVaultsWindowTests
 {
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);

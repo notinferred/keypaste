@@ -6,6 +6,7 @@ using Xunit;
 namespace Keypaste.App.Tests.ViewModels;
 
 /// <summary>A picker allows nothing until an item is picked, however long it has been up, and offers Always allow only for a picked item that has one.</summary>
+[Trait("Level", "Unit")]
 public sealed class ItemPickViewModelTests
 {
     private static ApprovalPrompt Picker() =>

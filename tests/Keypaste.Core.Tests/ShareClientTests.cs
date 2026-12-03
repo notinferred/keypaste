@@ -5,6 +5,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>What <c>/v1/share</c> is sent, and what each answer means.</summary>
+[Trait("Level", "Unit")]
 public sealed class ShareClientTests : IDisposable
 {
     private const string _id = "Qm9vYmFyQm9vYmFyQm9vYg";

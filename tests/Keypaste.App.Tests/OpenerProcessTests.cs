@@ -3,6 +3,7 @@ using Xunit;
 
 namespace Keypaste.App.Tests;
 
+[Trait("Level", "Integration")]
 public sealed class OpenerProcessTests : IDisposable
 {
     private const UnixFileMode _executable = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;

@@ -13,6 +13,7 @@ namespace Keypaste.Cli.Tests;
 /// <c>keypaste token create|ls|revoke|bundle</c>: the token printed once and alone, nothing else
 /// ever printing it or a verifier, and a bundle written whole, audited and never for a protected profile.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class TokenVerbTests : IDisposable
 {
     internal const string Master = "token-verbs-master";

@@ -18,6 +18,7 @@ namespace Keypaste.App.Tests.Views;
 /// Observed on Linux: in the default window the toolbar was wider than the list's column,
 /// so the search box shrank under Add and the entry's title met Delete. Bounds are read from the window's own layout after a frame is drawn, as <see cref="RenderedShell"/> lays out any screen.
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class EntriesViewLayoutTests
 {
     /// <summary>Room for a few words of a search, the least that still reads as a search box.</summary>

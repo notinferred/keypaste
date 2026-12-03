@@ -24,6 +24,7 @@ namespace Keypaste.Core.Tests;
 /// file is invisible to review and travels badly through tooling.
 /// </para>
 /// </remarks>
+[Trait("Level", "Unit")]
 public sealed class ProseIsNotANameTests
 {
     /// <summary>The reason real Claude Code sent, kept verbatim.</summary>

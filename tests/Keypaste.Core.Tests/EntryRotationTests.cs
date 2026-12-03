@@ -6,6 +6,7 @@ namespace Keypaste.Core.Tests;
 /// Rotate replaces a password with a generated one, keeps the old one in history and ends
 /// what was released from it; "rotated" is when the current password was set.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class EntryRotationTests : IDisposable
 {
     private const string _old = "SENTINEL-OLD-PASSWORD";

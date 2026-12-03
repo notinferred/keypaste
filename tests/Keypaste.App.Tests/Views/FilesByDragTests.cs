@@ -15,6 +15,7 @@ namespace Keypaste.App.Tests.Views;
 /// A file dropped on the window goes where a picker's would, and is drawn as accepted only when it is. The drags are the headless platform's, hit-tested through the window as a real one is;
 /// the platforms' own drag sources are not reachable from here.
 /// </summary>
+[Trait("Level", "Process")]
 public sealed class FilesByDragTests
 {
     private const string _bitwardenExport = """{"encrypted":false,"folders":[],"items":[{"type":1,"name":"from bitwarden","login":{"username":"me","password":"p"}}]}""";

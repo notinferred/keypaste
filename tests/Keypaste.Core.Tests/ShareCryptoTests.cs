@@ -10,6 +10,7 @@ namespace Keypaste.Core.Tests;
 /// The share envelope: what it opens with, what it refuses, and that it agrees byte for byte
 /// with the vector keypaste.com's tests read.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class ShareCryptoTests
 {
     private const string _secret = "sk_live_51HxTheValueThatMustNotLeak";

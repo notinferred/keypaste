@@ -21,6 +21,7 @@ namespace Keypaste.App.Tests.Rendering;
 /// one length sharing no character leave the same surface, and neither is on it.
 /// </para>
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class DrawnMaskTests
 {
     // The first character is the whole one-character value, so no path or label may hold it.

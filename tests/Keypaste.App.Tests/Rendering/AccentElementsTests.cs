@@ -12,6 +12,7 @@ namespace Keypaste.App.Tests.Rendering;
 /// The accent detector, held to frames whose count is known, so that a journey passing it means what
 /// it says. Each case is drawn by Skia with the app's own theme.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class AccentElementsTests
 {
     [Fact]

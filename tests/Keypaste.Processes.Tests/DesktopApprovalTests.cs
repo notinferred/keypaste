@@ -12,6 +12,7 @@ namespace Keypaste.Processes.Tests;
 /// Deny, closing, a lock, the timeout, arming, focus and the prompt's words are App.Tests' <c>DesktopApprovalTests</c> and
 /// <c>TerminalEditWindowTests</c>; here is what only a separate client, bridge or terminal process can do to a prompt.
 /// </remarks>
+[Trait("Level", "Process")]
 public sealed class DesktopApprovalTests
 {
     private const string _entry = "env/ci/DEPLOY_KEY";

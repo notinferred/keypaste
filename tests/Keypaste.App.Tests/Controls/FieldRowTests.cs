@@ -7,6 +7,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Controls;
 
 /// <summary>A row's label names itself in a tooltip only while it is trimmed, so pointing at a whole label shows nothing new.</summary>
+[Trait("Level", "UI")]
 public sealed class FieldRowTests
 {
     private static object? TipOf(string label)

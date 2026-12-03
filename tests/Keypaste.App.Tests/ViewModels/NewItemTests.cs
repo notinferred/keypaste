@@ -13,6 +13,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// New item starts from a template, a preset of fields any of which can be added or removed, saves in any open vault and a folder of
 /// its groups, and makes the item whole in one write with no history item; a refusal writes nothing and keeps the form open.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class NewItemTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

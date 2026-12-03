@@ -16,6 +16,7 @@ namespace Keypaste.Cli.Tests;
 /// <c>keypaste share</c> against a fake share service: where the link goes, what is said about it,
 /// and every refusal that has to happen before a vault is unlocked or anything is uploaded.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class ShareVerbTests : IDisposable
 {
     private const string _master = "share-master-5e1d";

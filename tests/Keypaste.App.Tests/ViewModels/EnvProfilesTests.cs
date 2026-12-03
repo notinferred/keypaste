@@ -15,6 +15,7 @@ using Xunit;
 namespace Keypaste.App.Tests.ViewModels;
 
 /// <summary>A project's stages on the Environments screen: the matrix, the stage edits go to, its folder, its references and its run command.</summary>
+[Trait("Level", "Process")]
 public sealed class EnvProfilesTests : IDisposable
 {
     private const string _prodValue = "prod-value-sentinel";

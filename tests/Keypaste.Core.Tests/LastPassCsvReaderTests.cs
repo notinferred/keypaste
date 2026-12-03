@@ -9,6 +9,7 @@ namespace Keypaste.Core.Tests;
 /// favorite, a typed secure note is expanded as LastPass's <c>lpass</c> expands one, and every row or part that does not
 /// land is named with why, never by value.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class LastPassCsvReaderTests : IDisposable
 {
     private const string _master = "lastpass-import-master";

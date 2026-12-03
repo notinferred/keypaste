@@ -16,6 +16,7 @@ namespace Keypaste.Core.Tests.KeePassXC;
 /// it replaces, so a test seeds stamps an hour away to order an edit before KeePassXC's, and waits for the next second only to order KeePassXC's
 /// after keypaste's, as KeePassXC stamps with its own clock.
 /// </remarks>
+[Trait("Level", "Process")]
 public sealed class MergeTests
 {
     private static readonly EntryName _stripe = new("work", "stripe");

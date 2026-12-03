@@ -10,6 +10,7 @@ namespace Keypaste.Core.Tests;
 /// sign-in the server refuses opens nothing rather than opening without it; an item added from a share is tagged and says
 /// who shared it; the sender reads each open from the receipt; and a server that says none of this breaks nothing.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class ShareIdentityTests : IDisposable
 {
     private readonly ShareFixture _fixture = new();

@@ -23,6 +23,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>The app's finish: titles, the hand, toasts, scroll bars, the theme's place, right to left, the wider tight widths and asking for permission calmly.</summary>
+[Trait("Level", "UI")]
 public sealed class FinishThePolishTests
 {
     [Fact]

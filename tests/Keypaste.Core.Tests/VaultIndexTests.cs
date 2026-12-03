@@ -3,6 +3,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>What the vault's owner reads for a search: names, kind, a URL's origin, and, when Settings shows them, a username, a host field's origin and references, and nothing from its own groups or the bin.</summary>
+[Trait("Level", "Integration")]
 public sealed class VaultIndexTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

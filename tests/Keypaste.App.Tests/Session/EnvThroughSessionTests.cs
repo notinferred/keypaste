@@ -16,6 +16,7 @@ namespace Keypaste.App.Tests.Session;
 /// Each resolution goes through <see cref="AppVaultSession.Environments"/> and each edit through the
 /// entries screen, so a check held only by a view or a test composition would not pass.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class EnvThroughSessionTests : IDisposable
 {
     private readonly TempVault _fixture = new();

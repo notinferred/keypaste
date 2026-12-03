@@ -38,6 +38,7 @@ namespace Keypaste.Consistency.Tests;
 /// Without that a <c>CliApp.Run</c> that exits non-zero on every invocation passes the whole file.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class GuiEditIsVisibleToTheCliTests
 {
     /// <summary>

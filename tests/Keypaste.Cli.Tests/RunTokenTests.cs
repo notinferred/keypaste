@@ -16,6 +16,7 @@ namespace Keypaste.Cli.Tests;
 /// asked, from the owner's session or from a bundle, the token stripped from the child, and nothing
 /// started on any refusal.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class RunTokenTests : IDisposable
 {
     private const string _master = TokenVerbTests.Master;

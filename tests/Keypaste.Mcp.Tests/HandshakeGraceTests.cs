@@ -20,6 +20,7 @@ namespace Keypaste.Mcp.Tests;
 /// refused rather than waited for forever.
 /// </para>
 /// </remarks>
+[Trait("Level", "Unit")]
 public sealed class HandshakeGraceTests
 {
     [Fact]

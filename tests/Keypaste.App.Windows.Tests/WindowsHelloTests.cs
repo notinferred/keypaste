@@ -15,6 +15,7 @@ namespace Keypaste.App.Windows.Tests;
 /// A machine with Windows Hello set up needs a person: making the key, the prompt's focus, cancelling, the PIN and a
 /// YubiKey vault resumed are checked by hand.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class WindowsHelloTests : IDisposable
 {
     private const string _master = "correct-horse-battery-staple";

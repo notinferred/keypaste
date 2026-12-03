@@ -11,6 +11,7 @@ namespace Keypaste.Core.Tests.Browser;
 /// keypaste turns itself on and off as each browser's host for its extension at the user-level place the browser reads, under
 /// a temporary home and, on Windows, a throwaway registry branch, and touches only a manifest it wrote.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class BrowserHostsTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("keypaste-hosts-").FullName;

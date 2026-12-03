@@ -4,6 +4,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>The environments an item's preview lists, and whether an agent gets the item there without a person's answer.</summary>
+[Trait("Level", "Integration")]
 public sealed class EntryEnvironmentTests : IDisposable
 {
     private static readonly EntryName _stripe = new("services", "Stripe");

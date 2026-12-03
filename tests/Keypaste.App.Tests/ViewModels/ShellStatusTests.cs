@@ -19,6 +19,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// refused, offered for Reload, and the MCP card counts the distinct clients attached to the live session;
 /// Lock gives the window back before the endpoint has stopped.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class ShellStatusTests
 {
     private static readonly TimeSpan _connect = TimeSpan.FromSeconds(10);

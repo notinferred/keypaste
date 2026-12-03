@@ -4,6 +4,7 @@ using Xunit;
 namespace Keypaste.App.Tests;
 
 /// <summary>The tray menu's Open, Search…, Lock and Quit, Lock offered only while it can act, and a template image in the macOS menu bar.</summary>
+[Trait("Level", "UI")]
 public sealed class AppTrayTests
 {
     [Fact]

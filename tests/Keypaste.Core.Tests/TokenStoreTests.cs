@@ -13,6 +13,7 @@ namespace Keypaste.Core.Tests;
 /// Tokens in a vault: stored only as a verifier, checked against the file as saved, and revoked for
 /// good, through keypaste's merge and KeePassXC's.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class TokenStoreTests : IDisposable
 {
     private static readonly DateTimeOffset _now = new(2026, 9, 1, 12, 0, 0, TimeSpan.Zero);

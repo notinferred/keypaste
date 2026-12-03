@@ -7,6 +7,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Controls;
 
 /// <summary>An empty place says it is empty in one line, and draws a helper line and a next step only when it has them.</summary>
+[Trait("Level", "UI")]
 public sealed class EmptyStateTests
 {
     private static (bool Helper, bool Action) Shown(EmptyState empty)

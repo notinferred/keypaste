@@ -22,6 +22,7 @@ namespace Keypaste.App.Tests.Session;
 /// <c>Program.Run</c> takes, and the second start is <c>Program.Run</c> itself, given a start that fails the test if
 /// it is ever asked to run a second app.
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class SecondStartTests
 {
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);

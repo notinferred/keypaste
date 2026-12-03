@@ -13,6 +13,7 @@ namespace Keypaste.App.Tests.Session;
 /// Every kind of lock the app takes is the one transition that withdraws what an agent has waiting,
 /// zeroes its grants and refuses what has not been released, over the app's real endpoint.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class LockBoundaryTests
 {
     private static readonly TimeSpan _connect = TimeSpan.FromSeconds(10);

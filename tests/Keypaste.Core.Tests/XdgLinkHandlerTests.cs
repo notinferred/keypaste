@@ -4,6 +4,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>Linux hands keypaste: links to the running keypaste, and a person's own choice of handler stays.</summary>
+[Trait("Level", "Integration")]
 public sealed class XdgLinkHandlerTests : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("keypaste-xdg-links-").FullName;

@@ -12,6 +12,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>Every form makes a value with the same generator, one small sheet over the window: Apply puts it in the field, Cancel leaves the field as it was.</summary>
+[Trait("Level", "UI")]
 public sealed class OneGeneratorTests
 {
     [Fact]

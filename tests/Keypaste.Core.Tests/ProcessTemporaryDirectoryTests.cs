@@ -10,6 +10,7 @@ namespace Keypaste.Core.Tests;
 /// thing being asserted is that redirecting is a one-time, process-wide act, so a test that undid
 /// it would be testing something keypaste never does.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class ProcessTemporaryDirectoryTests
 {
     private const string _notWindows =

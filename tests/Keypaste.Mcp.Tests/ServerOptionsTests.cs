@@ -6,6 +6,7 @@ using Xunit;
 namespace Keypaste.Mcp.Tests;
 
 /// <summary>What <c>keypaste mcp</c> accepts on its command line for help, the run tool, the client label, the ceilings it may lower and where it looks for a locked app.</summary>
+[Trait("Level", "Unit")]
 public sealed class ServerOptionsTests
 {
     private static bool Parse(out ServerOptions? options, out string error, params string[] argv) =>

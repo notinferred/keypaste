@@ -9,6 +9,7 @@ namespace Keypaste.Core.Tests;
 /// Weak, reused and expired passwords are found in a saved vault by item, never by value, among
 /// live items outside keypaste's own groups only.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class PasswordHealthCheckTests : IDisposable
 {
     private const string _master = "password-health-master-pw";

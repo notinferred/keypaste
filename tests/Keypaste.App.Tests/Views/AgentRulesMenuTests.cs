@@ -14,6 +14,7 @@ namespace Keypaste.App.Tests.Views;
 /// person's confirmation.
 /// </summary>
 /// <remarks>Rules are security behaviour, so each change is read back from the sealed file the authority keeps.</remarks>
+[Trait("Level", "UI")]
 public sealed class AgentRulesMenuTests
 {
     private const string _agent = "claude-code";

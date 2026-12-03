@@ -17,6 +17,7 @@ namespace Keypaste.Core.Tests;
 /// Retaining a replaced value is the promise. These tests make the value itself, its age and its
 /// order assertable, and stop a restore from being an edit that loses the thing it replaced.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class VaultHistoryTests : IDisposable
 {
     internal const string MasterPassword = "correct horse battery staple";

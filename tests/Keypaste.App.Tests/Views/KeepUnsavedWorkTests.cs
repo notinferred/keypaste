@@ -16,6 +16,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>What was typed is kept unless the person discards it, and each form answers Return and Escape as the keyboard expects.</summary>
+[Trait("Level", "UI")]
 public sealed class KeepUnsavedWorkTests
 {
     /// <summary>A form as a test drives it: whether it is showing, and what makes its confirm able to write.</summary>

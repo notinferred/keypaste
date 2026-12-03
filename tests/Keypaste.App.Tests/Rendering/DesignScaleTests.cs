@@ -12,6 +12,7 @@ namespace Keypaste.App.Tests.Rendering;
 /// The compiler takes any number, and a frame off by a pixel or two reads as fine, so the numbers drift unless something reads them. A binding or a resource
 /// is checked where it is defined, in the AXAML or in C#'s literals.
 /// </remarks>
+[Trait("Level", "Rules")]
 public sealed partial class DesignScaleTests
 {
     private static readonly HashSet<double> _spacing = [0, 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 32, 40, 56];

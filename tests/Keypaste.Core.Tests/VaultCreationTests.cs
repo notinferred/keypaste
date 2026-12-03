@@ -25,6 +25,7 @@ namespace Keypaste.Core.Tests;
 /// nothing on disk.
 /// </para>
 /// </remarks>
+[Trait("Level", "Process")]
 public sealed class VaultCreationTests : IDisposable
 {
     private const string _password = "correct horse battery staple";

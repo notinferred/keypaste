@@ -7,6 +7,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>The owner signs its log with the vault's checkpoint key, so a chain recomputed without the vault no longer verifies under it.</summary>
+[Trait("Level", "Integration")]
 public sealed class AuditCheckpointTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-checkpoint-tests-").FullName;

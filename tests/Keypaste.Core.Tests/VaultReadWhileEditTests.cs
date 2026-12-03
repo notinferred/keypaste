@@ -3,6 +3,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>A vault read on one thread while another edits it, as the window or an agent's approval reads while a connection's approved save or a scan runs elsewhere.</summary>
+[Trait("Level", "Integration")]
 public sealed class VaultReadWhileEditTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

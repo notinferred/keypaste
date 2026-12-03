@@ -4,6 +4,7 @@ using Xunit;
 namespace Keypaste.Core.Tests.KeePassXC;
 
 /// <summary>What an agent's approved changes write, KeePassXC reads and keeps through its own save: expiry, the tag and the mark of an agent's item (T-57).</summary>
+[Trait("Level", "Process")]
 public sealed class AgentChangesTests
 {
     private const string _group = "env/compat-agent";

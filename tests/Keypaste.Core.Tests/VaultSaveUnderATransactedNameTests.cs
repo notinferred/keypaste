@@ -41,6 +41,7 @@ namespace Keypaste.Core.Tests;
 /// runtime and reports a skip, because that is what decides whether it runs.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class VaultSaveUnderATransactedNameTests : IDisposable
 {
     internal const string MasterPassword = "transacted-name-tests-master-pw";

@@ -33,6 +33,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// asserts the live file byte for byte, and asserts first that the step it refused was reached.
 /// </para>
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class RestoreBackupTests : IDisposable
 {
     private const string _master = "correct-horse-battery-staple";

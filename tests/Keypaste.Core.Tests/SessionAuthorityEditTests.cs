@@ -14,6 +14,7 @@ namespace Keypaste.Core.Tests;
 /// live unlock, taken back when its save fails, refused while the vault differs from its file, cooled
 /// with every request for more from a terminal or an agent, and recorded on a line of its own.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class SessionAuthorityEditTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

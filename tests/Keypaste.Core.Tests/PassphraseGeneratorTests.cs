@@ -30,6 +30,7 @@ namespace Keypaste.Core.Tests;
 /// is what would fail first.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class PassphraseGeneratorTests
 {
     /// <summary>

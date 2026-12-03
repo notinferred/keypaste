@@ -4,6 +4,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>The commit-safe <c>.env.keypaste</c>: references only when written, and a found file used only for its own project (T-31).</summary>
+[Trait("Level", "Unit")]
 public sealed class EnvReferenceFileTests
 {
     [Fact]

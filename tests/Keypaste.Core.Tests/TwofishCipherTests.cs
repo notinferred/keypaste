@@ -13,6 +13,7 @@ namespace Keypaste.Core.Tests;
 /// The values are from the Twofish known-answer diskette at schneier.com: <c>ECB_IVAL.TXT</c>, <c>ECB_TBL.TXT</c>
 /// and <c>CBC_E_M.TXT</c>, whose 256-bit vectors are also the paper's appendix.
 /// </remarks>
+[Trait("Level", "Unit")]
 public sealed class TwofishCipherTests
 {
     private const string _key = "0123456789ABCDEFFEDCBA987654321000112233445566778899AABBCCDDEEFF";

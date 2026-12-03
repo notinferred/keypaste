@@ -11,6 +11,7 @@ namespace Keypaste.Core.Tests;
 /// as an item in its group below the root, with its standard fields, TOTP and times, and every row or part that does not
 /// land is named with why, never by value.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class KeePassXcCsvReaderTests : IDisposable
 {
     private const string _master = "keepassxc-import-master";

@@ -8,6 +8,7 @@ namespace Keypaste.Core.Tests;
 /// The Claude Desktop extension's launcher carries the bridge's arguments itself, so it must start the bridge exactly as
 /// setup registers Claude Desktop, never offering an agent more than setup does.
 /// </summary>
+[Trait("Level", "Rules")]
 public sealed class ClaudeDesktopExtensionTests
 {
     [Fact]

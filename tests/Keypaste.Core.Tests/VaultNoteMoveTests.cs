@@ -6,6 +6,7 @@ namespace Keypaste.Core.Tests;
 /// <summary>
 /// Moving keys out of notes is one revision per entry, and a refused move changes nothing.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class VaultNoteMoveTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

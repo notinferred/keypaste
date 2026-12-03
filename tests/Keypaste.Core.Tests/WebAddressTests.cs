@@ -3,6 +3,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>Which of an entry's URLs keypaste opens in a browser: http and https, and a bare address as https.</summary>
+[Trait("Level", "Unit")]
 public sealed class WebAddressTests
 {
     [Theory]

@@ -10,6 +10,7 @@ namespace Keypaste.Core.Tests;
 /// started without a shell: an npm launcher on Windows as the program it names, and a Node script from an install folder
 /// with a <c>node</c> found the same way.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class McpClientProgramTests : IDisposable
 {
     private const string _command = "keypaste-probe-tool";

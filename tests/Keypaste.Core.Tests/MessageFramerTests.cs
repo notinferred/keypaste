@@ -19,6 +19,7 @@ namespace Keypaste.Core.Tests;
 /// the bound in <see cref="ApproverProtocol"/> is there to keep. A call may name its own bound, which
 /// only an env set's reply does; every other call keeps one frame.
 /// </remarks>
+[Trait("Level", "Unit")]
 public sealed class MessageFramerTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;

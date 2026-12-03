@@ -8,6 +8,7 @@ namespace Keypaste.Core.Tests;
 /// Which bridges are attached to the live session, as they describe their clients: display
 /// and counting only, never a decision (THREATS.md T-3).
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class SessionAuthorityClientsTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-authority-clients-").FullName;

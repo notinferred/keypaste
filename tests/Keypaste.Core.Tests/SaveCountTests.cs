@@ -9,6 +9,7 @@ namespace Keypaste.Core.Tests;
 /// both copies, and an unlock says when the file is a copy older than one this home saw, once, but not after keypaste's own restore,
 /// another program's save, or for a vault that carries no count.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class SaveCountTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

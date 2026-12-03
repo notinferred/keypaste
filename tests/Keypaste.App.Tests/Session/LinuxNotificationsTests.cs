@@ -10,6 +10,7 @@ namespace Keypaste.App.Tests.Session;
 /// keypaste's notifications over a real message bus, a private <c>dbus-daemon</c> with a stand-in for the desktop's
 /// notification server on it, reading what actually crosses the bus.
 /// </summary>
+[Trait("Level", "Process")]
 public sealed class LinuxNotificationsTests
 {
     private const string _service = "org.freedesktop.Notifications";

@@ -15,6 +15,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>The one unlock form, as the whole-window lock and a vault locked in the sidebar both draw it.</summary>
+[Trait("Level", "UI")]
 public sealed class UnlockFormTests
 {
     [Fact]

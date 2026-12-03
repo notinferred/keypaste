@@ -15,6 +15,7 @@ namespace Keypaste.App.Tests.Views;
 /// while the pointer rests on it or by Space, copied by a click or Copy through the clipboard that clears itself, with no Reveal or Copy button,
 /// and Restore one quiet action under the chosen revision.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class HistoryReadsAsPasswordsTests
 {
     private static readonly RawInputModifiers _command = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;

@@ -7,6 +7,7 @@ namespace Keypaste.Core.Tests;
 
 /// <summary>A secret's pinned array is locked in RAM while it is held, and a page stays locked until the last array on it is released.</summary>
 [Collection(nameof(LockedMemoryAlone))]
+[Trait("Level", "Unit")]
 public sealed class SecretMemoryTests
 {
     [Fact]

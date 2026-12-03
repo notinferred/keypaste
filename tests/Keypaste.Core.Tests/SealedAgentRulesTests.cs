@@ -11,6 +11,7 @@ namespace Keypaste.Core.Tests;
 /// A vault's rules on the request path: the owner follows them only while the seal its vault's key wrote for this home
 /// holds; anything else leaves every value asked and every run off, and the file as it is.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class SealedAgentRulesTests : IDisposable
 {
     private const string _agent = "claude-code";

@@ -17,6 +17,7 @@ namespace Keypaste.App.Tests.Controls;
 /// The Reveal toggle: one activation of any kind shows its cell's value, the next hides it, it says which it
 /// will do with no value in what it says, each way out of a reveal hides the value, and time alone is not one.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class RevealButtonTests
 {
     private const string _value = "SENTINEL-REVEAL-BUTTON-41c9";

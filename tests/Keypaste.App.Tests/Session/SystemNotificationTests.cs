@@ -14,6 +14,7 @@ namespace Keypaste.App.Tests.Session;
 /// A request arriving while keypaste is in the background also posts a notification that says nothing of the request,
 /// whose only action brings the prompt forward disarmed, and which is gone, press included, once the request is.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class SystemNotificationTests
 {
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);

@@ -13,6 +13,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// group tree, adding, editing, deleting — is assertable against a real KDBX with no application and
 /// no window. The headless session is for claims that are only true of a visual tree.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class EntriesViewModelTests : IDisposable
 {
     internal const string Master = "correct horse battery staple";

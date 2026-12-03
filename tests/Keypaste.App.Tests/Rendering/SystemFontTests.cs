@@ -10,6 +10,7 @@ namespace Keypaste.App.Tests.Rendering;
 /// The app draws in the system's own faces: its interface face for words and its monospace for what a machine reads, none of them
 /// embedded, and each weight the design uses draws as its own weight.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class SystemFontTests
 {
     private const string _sample = "keypaste Secrets DATABASE_URL";

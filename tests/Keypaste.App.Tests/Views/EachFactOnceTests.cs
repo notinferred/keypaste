@@ -16,6 +16,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>Each fact a screen says once and not twice, each drawn in the real shell.</summary>
+[Trait("Level", "UI")]
 public sealed class EachFactOnceTests
 {
     private const string _github = "github";

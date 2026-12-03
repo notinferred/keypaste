@@ -13,6 +13,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// Agents › Scoped tokens over the session's vault: rows that never carry a secret, a token handed
 /// back once and saved, and keypaste's own groups kept off the Entries screen.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class ScopedTokensViewModelTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

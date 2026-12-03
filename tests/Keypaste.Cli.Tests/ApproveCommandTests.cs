@@ -16,6 +16,7 @@ namespace Keypaste.Cli.Tests;
 /// each agent's settings, and that it saves a change a person confirms in its terminal, under its claim,
 /// or says why it could not.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class ApproveCommandTests : IDisposable
 {
     private const string _master = "approve-command-master";

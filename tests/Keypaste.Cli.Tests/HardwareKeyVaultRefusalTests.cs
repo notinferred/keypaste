@@ -11,6 +11,7 @@ namespace Keypaste.Cli.Tests;
 /// The CLI cannot ask a YubiKey, so a verb or <c>keypaste approve</c> refused a vault the app last opened
 /// with one names the app and what reaches the vault through it, and a wrong password elsewhere says nothing of keys.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class HardwareKeyVaultRefusalTests : IDisposable
 {
     private const string _master = "hardware-key-refusal-master";

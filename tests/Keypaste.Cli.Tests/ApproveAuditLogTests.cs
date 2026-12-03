@@ -7,6 +7,7 @@ namespace Keypaste.Cli.Tests;
 /// <c>keypaste approve</c> records every request it answers, so a log it cannot write stops it before the
 /// master password is asked for, rather than leaving a person to unlock an owner that can only refuse.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class ApproveAuditLogTests : IDisposable
 {
     private const string _master = "approve-audit-master";

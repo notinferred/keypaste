@@ -6,6 +6,7 @@ namespace Keypaste.Core.Tests;
 /// keypaste reads whether file locking is off exactly as the runtime does, so a claim is never granted
 /// by a lock the runtime is not taking.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class FileLockingTests
 {
     [Theory]

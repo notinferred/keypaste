@@ -22,6 +22,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// or links anything. The session's home is the machine home's <c>.keypaste</c> unless a test says otherwise. The real
 /// bridge and the real prompt window are <c>Keypaste.Processes.Tests.ConnectClientTests</c>.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class ConnectClientViewModelTests : IDisposable
 {
     private const string _secret = "released-value-the-screen-must-never-hold";

@@ -8,6 +8,7 @@ namespace Keypaste.Cli.Tests;
 /// The tests that exist to catch a future well-meaning refactor rather than a present bug.
 /// CONTRIBUTING.md makes tests on the secret path mandatory; these are that path's backstop.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class SecretHygieneTests
 {
     internal const string Master = "sentinel-master-7b21";

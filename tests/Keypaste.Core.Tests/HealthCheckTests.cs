@@ -18,6 +18,7 @@ namespace Keypaste.Core.Tests;
 /// nothing but a registered <c>keypaste</c> started as <c>mcp</c> is ever started.
 /// </summary>
 /// <remarks>Every registration is Cursor's, written under a temporary home, and every command is answered by a fake runner.</remarks>
+[Trait("Level", "Integration")]
 public sealed class HealthCheckTests : IDisposable
 {
     private const string _here = "0.5.1";

@@ -7,6 +7,7 @@ namespace Keypaste.Core.Tests;
 /// through the prompt. Now that it is public core API on the secret path, CONTRIBUTING.md wants the
 /// zeroing asserted directly rather than inferred from a command's behaviour.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class SecretBufferTests
 {
     [Fact]

@@ -17,6 +17,7 @@ namespace Keypaste.App.Tests.Session;
 /// exact program and command line, where, each variable and its entry, and the agent's claim. Only a
 /// press of Allow once or the timed allow releases anything.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class DesktopRunApprovalTests
 {
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);

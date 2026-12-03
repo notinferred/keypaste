@@ -17,6 +17,7 @@ namespace Keypaste.Consistency.Tests;
 /// it, a key landing on another stage's home entry, and an edit landing in the stage that was
 /// selected before.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class ProfileSetInTheAppIsWhatTheCliRunsTests
 {
     private const string _staging = "sk_staging_consistency_7e21";

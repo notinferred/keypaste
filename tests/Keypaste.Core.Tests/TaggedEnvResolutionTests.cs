@@ -11,6 +11,7 @@ namespace Keypaste.Core.Tests;
 /// A project's environment is its tagged entries' variable fields, released whole or refused naming
 /// each cause and entry; an untagged entry under <c>env/&lt;project&gt;</c> is none of them.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class TaggedEnvResolutionTests : IDisposable
 {
     private static readonly DateTimeOffset _now = new(2026, 9, 24, 12, 0, 0, TimeSpan.Zero);

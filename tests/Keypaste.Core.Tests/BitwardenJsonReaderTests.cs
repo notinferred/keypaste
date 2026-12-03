@@ -9,6 +9,7 @@ namespace Keypaste.Core.Tests;
 /// details where the vault keeps them, every part a vault has no place for is named with why, an organization's
 /// collections nest as groups, and an encrypted export is refused, with no value in anything said.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class BitwardenJsonReaderTests : IDisposable
 {
     private const string _master = "bitwarden-reader-master";

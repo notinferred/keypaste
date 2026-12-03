@@ -22,6 +22,7 @@ namespace Keypaste.App.Tests.Rendering;
 /// Each row is a way the surface truly has. The generator is a modal dialog with one cell and has no other place or
 /// other value to reach; a minted token is alone on its screen and never changes.
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class DrawnRevealWaysOutTests
 {
     private const string _otpItem = "aws";

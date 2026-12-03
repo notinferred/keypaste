@@ -9,6 +9,7 @@ namespace Keypaste.Core.Tests.Linking;
 /// <summary>The Linux link starts this copy with every argument unchanged, and replaces only what keypaste wrote unless the person confirms.</summary>
 [UnsupportedOSPlatform("windows")]
 [Collection(nameof(ExecutesWhatItWrote))]
+[Trait("Level", "Process")]
 public sealed class LinuxCliLinkTests : IDisposable
 {
     private const string _unix = "The Linux link is a sh script; Windows puts the CLI on PATH from its installer.";

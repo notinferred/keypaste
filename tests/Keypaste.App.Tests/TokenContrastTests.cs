@@ -10,6 +10,7 @@ namespace Keypaste.App.Tests;
 /// <summary>
 /// Enabled text keeps 4.5:1, and focus rings, control edges and status marks 3:1, on the grounds they sit on, in each palette.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class TokenContrastTests
 {
     private const double _text = 4.5;

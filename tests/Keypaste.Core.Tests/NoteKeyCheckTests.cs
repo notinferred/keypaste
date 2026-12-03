@@ -7,6 +7,7 @@ namespace Keypaste.Core.Tests;
 /// <summary>
 /// Keys left in notes are found in a saved vault by entry and key, never by value.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class NoteKeyCheckTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

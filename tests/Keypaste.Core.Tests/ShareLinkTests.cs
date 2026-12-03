@@ -4,6 +4,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>A share link carries its id and key in the fragment, and nothing else is a link.</summary>
+[Trait("Level", "Unit")]
 public sealed class ShareLinkTests
 {
     private const string _id = "Qm9vYmFyQm9vYmFyQm9vYg";

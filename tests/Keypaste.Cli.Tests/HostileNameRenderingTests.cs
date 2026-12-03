@@ -37,6 +37,7 @@ namespace Keypaste.Cli.Tests;
 /// Sanitizing renders a name safely; it does not hide it.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class HostileNameRenderingTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

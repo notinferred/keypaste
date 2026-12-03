@@ -18,6 +18,7 @@ namespace Keypaste.Core.Tests;
 /// wrongly written secret is not noticed until something else fails.
 /// </para>
 /// </remarks>
+[Trait("Level", "Unit")]
 public sealed class DotEnvWriterTests
 {
     /// <summary>Every character class that has ever mattered to either side of the grammar.</summary>

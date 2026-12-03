@@ -17,6 +17,7 @@ using Xunit;
 
 namespace Keypaste.App.Tests.Views;
 
+[Trait("Level", "UI")]
 public sealed class SortAndSizeTablesTests
 {
     private static Rect InWindow(Visual control, TopLevel window) =>

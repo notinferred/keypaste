@@ -18,6 +18,7 @@ namespace Keypaste.Core.Tests;
 /// The expected values here are literal, and <c>verify.sh</c> runs this class both invariant and with ICU under Turkish, German and Arabic, so both modes answer to one list.
 /// A test that writes under one culture and reads under another needs ICU, and is skipped without it.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class CultureAgreementTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-culture-").FullName;

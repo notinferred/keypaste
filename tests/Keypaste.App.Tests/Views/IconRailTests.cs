@@ -17,6 +17,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>The rail of places, Outlook's way, at every width: Items, Agents, Security, Access kept for later and Settings; under 840 design pixels the sidebar gives way and opens over the content from the title bar.</summary>
+[Trait("Level", "UI")]
 public sealed class IconRailTests
 {
     private static RenderedShell Narrow(string name)

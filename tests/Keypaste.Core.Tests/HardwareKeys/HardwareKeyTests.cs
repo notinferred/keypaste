@@ -6,6 +6,7 @@ using Xunit;
 namespace Keypaste.Core.Tests.HardwareKeys;
 
 /// <summary>What one hardware key factor sends, what it answers, and when it asks the key at all.</summary>
+[Trait("Level", "Unit")]
 public sealed class HardwareKeyTests
 {
     /// <summary>

@@ -9,6 +9,7 @@ namespace Keypaste.Core.Tests;
 /// <c>otp</c> URI or KeeOTP's form, or KeePass 2's <c>TimeOtp-*</c> fields, computes RFC 6238's codes, and refuses
 /// what it cannot compute as KeePassXC does, naming a field and never a value.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class TotpSpecTests
 {
     private const string _seed = "JBSWY3DPEHPK3PXP";

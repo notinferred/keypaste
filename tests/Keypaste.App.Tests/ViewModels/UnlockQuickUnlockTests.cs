@@ -12,6 +12,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// shell shows, and a vault a
 /// lock left resumable is offered it as the screen's amber action while the master password stays.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class UnlockQuickUnlockTests : IDisposable
 {
     private readonly TempVault _fixture = new();

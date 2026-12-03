@@ -15,6 +15,7 @@ namespace Keypaste.App.Tests;
 /// so a chord that also holds Alt is a character being typed, "ł" on a Polish layout or "²" on a
 /// German one, and must reach the focused field instead of locking, opening or moving anything.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class ShortcutsTests : IDisposable
 {
     private static readonly RawInputModifiers _command =

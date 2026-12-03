@@ -29,6 +29,7 @@ namespace Keypaste.App.Tests.Views;
 /// right reason.
 /// </para>
 /// </remarks>
+[Trait("Level", "UI")]
 public sealed class UnlockFocusTests
 {
     [Fact]

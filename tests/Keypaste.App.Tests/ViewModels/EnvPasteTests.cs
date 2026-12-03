@@ -15,6 +15,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// paste previewed by name and written only on Save, only where core plans it; no value typed or pasted is drawn, published or
 /// kept once it is done with (T-22).
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class EnvPasteTests : IDisposable
 {
     private const string _devValue = "dev-db-sentinel-31f0";

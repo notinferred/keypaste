@@ -17,6 +17,7 @@ namespace Keypaste.Core.Tests;
 /// was shown, in the owner's prompt or in the app's Run confirmation whose launch pass the request
 /// carries, and only while that session lasts.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class SessionAuthorityEnvTests : IDisposable
 {
     private const string _token1 = "sk_live_env_owner_sentinel";

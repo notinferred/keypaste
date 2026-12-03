@@ -13,6 +13,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>New item is Edit's sheet over the whole window: the grid of templates in it when none was named, whose tile opens its form there, and the form's rows, custom fields and Save.</summary>
+[Trait("Level", "UI")]
 public sealed class NewItemSheetTests
 {
     [Fact]

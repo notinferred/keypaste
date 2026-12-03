@@ -25,6 +25,7 @@ using static System.FormattableString;
 namespace Keypaste.App.Tests.Session;
 
 /// <summary>Dates and sorting follow the culture, the words come from the resources, and right to left mirrors the app but no secret.</summary>
+[Trait("Level", "UI")]
 public sealed partial class LanguageAndRegionTests
 {
 #pragma warning disable CA2255

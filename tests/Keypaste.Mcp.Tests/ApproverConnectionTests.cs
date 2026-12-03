@@ -14,6 +14,7 @@ namespace Keypaste.Mcp.Tests;
 /// far end: the SDK does not carry a client's cancellation through to the server's token, so
 /// cancellation and disconnection have to be driven at this seam or not at all.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class ApproverConnectionTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;

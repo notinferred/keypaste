@@ -8,6 +8,7 @@ namespace Keypaste.Core.Tests.KeePassXC;
 /// fields of entries KeePassXC tagged are a project's variables, as KeePassXC shows them, and an untagged entry under env/ is none.
 /// </summary>
 /// <remarks>How an edit is previewed, confirmed and refused, and every refusal's words, are the tests' of those calls.</remarks>
+[Trait("Level", "Process")]
 public sealed class ProjectsTests
 {
     private static readonly EntryName _stripe = new("services", "Stripe");

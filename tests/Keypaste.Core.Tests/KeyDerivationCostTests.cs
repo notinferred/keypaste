@@ -12,6 +12,8 @@ namespace Keypaste.Core.Tests;
 /// The key-derivation cost a vault is created with: <see cref="KdbxFormat"/>'s for every vault keypaste ships, and a token
 /// one only for vaults a test assembly creates.
 /// </summary>
+[Trait("Level", "Integration")]
+[Trait("Needs", "CultureFree")]
 public sealed class KeyDerivationCostTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

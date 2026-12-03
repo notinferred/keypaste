@@ -21,6 +21,7 @@ namespace Keypaste.App.Tests.Session;
 /// window, drawn by Skia and clicked through hit-testing, naming the project, its variable names,
 /// the command and the directory; only a press of Allow once or the timed allow releases the set.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class DesktopEnvApprovalTests
 {
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);

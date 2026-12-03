@@ -4,6 +4,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>What a person reads before a run gets a set: the command as it will start, whole, and nothing drawn that was not sent.</summary>
+[Trait("Level", "Unit")]
 public sealed class EnvReleasePromptTests
 {
     private static readonly EnvPreview _preview = new("dev", ["A", "B"]);

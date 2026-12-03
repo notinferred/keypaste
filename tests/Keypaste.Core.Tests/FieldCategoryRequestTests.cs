@@ -12,6 +12,7 @@ namespace Keypaste.Core.Tests;
 /// Each value is decided by its field's category under this computer's rules, every agent alike, and each decision is
 /// recorded as it was made.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class FieldCategoryRequestTests : IDisposable
 {
     private const string _agent = "claude-code";

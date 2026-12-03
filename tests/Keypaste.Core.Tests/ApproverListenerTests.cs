@@ -19,6 +19,7 @@ namespace Keypaste.Core.Tests;
 /// assumption the approver rests on — that two bridges can be connected at once — is only checkable
 /// against the real thing, which is why <see cref="TwoBridgesCanBeConnectedAtOnce"/> exists.
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class ApproverListenerTests
 {
     private static readonly TimeSpan _connectTimeout = TimeSpan.FromSeconds(10);

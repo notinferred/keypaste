@@ -15,6 +15,7 @@ namespace Keypaste.Mcp.Tests;
 /// A bridge about to refuse its agent because nothing holds the vault tells the app open and locked on that
 /// vault, and the agent is told to unlock it there; the call is refused and recorded as it was before.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class LockedAppTests
 {
     private const string _nobody = "no keypaste process holds the vault unlocked";

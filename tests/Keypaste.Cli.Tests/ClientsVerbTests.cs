@@ -9,6 +9,7 @@ namespace Keypaste.Cli.Tests;
 /// <c>keypaste clients</c> lists this computer's agent rules and the agents it knows, turns an agent's run on or off and
 /// removes one, in the vault's rules, needing nothing to hold the vault; every run is still asked.
 /// </summary>
+[Trait("Level", "Integration")]
 public sealed class ClientsVerbTests : IDisposable
 {
     private readonly CliHarness _harness = new();

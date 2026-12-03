@@ -23,6 +23,7 @@ namespace Keypaste.Cli.Tests;
 /// Linux. <see cref="WindowsClipboardWriterTests"/> holds everything that can.
 /// </para>
 /// </remarks>
+[Trait("Level", "Unit")]
 public sealed class Win32ClipboardFormatNameTests
 {
     [Fact]

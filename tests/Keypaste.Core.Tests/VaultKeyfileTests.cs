@@ -22,6 +22,7 @@ namespace Keypaste.Core.Tests;
 /// is the regression; without the guard in <c>BuildKey</c> it fails.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class VaultKeyfileTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

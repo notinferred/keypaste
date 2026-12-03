@@ -12,6 +12,7 @@ namespace Keypaste.App.Tests.Rendering;
 /// Security on screen: it draws the keys left in each item's notes and each weak or reused
 /// password by item, and no frame or automation name carries a value.
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class DrawnRecommendationsTests
 {
     private const string _keyValue = "SENTINEL-NOTE-VALUE-81c4e2";

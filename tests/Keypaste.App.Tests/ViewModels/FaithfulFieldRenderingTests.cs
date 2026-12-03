@@ -25,6 +25,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// a Windows login would lose its backslash.
 /// </para>
 /// </remarks>
+[Trait("Level", "Integration")]
 public sealed class FaithfulFieldRenderingTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

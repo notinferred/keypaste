@@ -19,6 +19,7 @@ namespace Keypaste.Core.Tests;
 /// and a corpus that silently loses its payload is a corpus that proves nothing.
 /// </para>
 /// </remarks>
+[Trait("Level", "Unit")]
 public sealed class EntryNameSanitizerTests
 {
     /// <summary>The ten characters that carry structural power in what a model reads.</summary>

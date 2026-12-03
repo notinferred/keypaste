@@ -9,6 +9,7 @@ namespace Keypaste.Core.Tests;
 /// The links that have Cursor and VS Code add keypaste themselves: each decodes to exactly the entry <c>keypaste setup</c>
 /// writes to that tool's file, whatever the paths hold.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class McpInstallLinkTests
 {
     private const string _vault = "/home/person/vaults/team.kdbx";

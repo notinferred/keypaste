@@ -6,6 +6,7 @@ namespace Keypaste.Core.Tests;
 /// The rule the CLI and the MCP bridge both answer the same way (the one-core rule in docs/ARCHITECTURE.md):
 /// <c>--vault</c>, then <c>KEYPASTE_VAULT</c>, then the chosen vault, then nothing.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class VaultLocationTests
 {
     [Fact]

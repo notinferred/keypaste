@@ -16,6 +16,7 @@ namespace Keypaste.App.Tests.Session;
 /// names, folder, shell and terminal app; only a press of Allow in this terminal loads it, the same shell then loads again
 /// unasked until the lock, and in an editor's terminal Return does not allow (THREATS.md T-65).
 /// </summary>
+[Trait("Level", "UI")]
 public sealed class DesktopShellApprovalTests
 {
     private const string _keypaste = "/usr/local/bin/keypaste";

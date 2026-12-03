@@ -5,6 +5,7 @@ namespace Keypaste.Core.Tests;
 /// <summary>
 /// The core assembly is published as the project; the vendored one is published as upstream.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class PublisherMetadataTests
 {
     [Fact]

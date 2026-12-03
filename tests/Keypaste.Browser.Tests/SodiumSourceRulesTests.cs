@@ -7,6 +7,7 @@ namespace Keypaste.Browser.Tests;
 /// <c>Directory.Build.targets</c> holds who links libsodium and who references <c>Keypaste.Browser</c>. A <c>DllImport</c>'s
 /// library is a string the compiler does not check, so the import is read from the source, in which a name in a comment counts too.
 /// </remarks>
+[Trait("Level", "Rules")]
 public sealed class SodiumSourceRulesTests
 {
     private const string _import = "\"libsodium\"";
