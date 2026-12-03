@@ -200,7 +200,11 @@ public sealed class FourPlacesJourneyTests
             // The toasts the share and the prompt left, the clipboard's countdown among them, lie over the content until closed.
             foreach (var toast in shell.Toasts.Shown.ToList())
             {
-                Press(main, main.GetVisualDescendants().OfType<Button>().First(button => button.IsEffectivelyVisible && ReferenceEquals(button.Command, toast.CloseCommand)));
+                var close = main.GetVisualDescendants().OfType<Button>().First(button => button.IsEffectivelyVisible && ReferenceEquals(button.Command, toast.CloseCommand));
+
+                // The pointer on a toast stops its clock, which runs on the system's, so it cannot time out before the press.
+                WindowInput.Rest(main, close);
+                Press(main, close);
             }
 
             if (shell.Clipboard.IsCounting)

@@ -30,6 +30,12 @@ internal static class WindowInput
         Drain();
     }
 
+    /// <summary>
+    /// Moves the pointer onto <paramref name="control"/> where the window last drew it, running nothing queued first,
+    /// so what is queued, such as a timeout, cannot take the control away before the pointer is on it.
+    /// </summary>
+    internal static void Rest(TopLevel window, Visual control) => window.MouseMove(Centre(window, control));
+
     internal static void Press(TopLevel window, Visual control)
     {
         DrawnFrame.Capture(window);

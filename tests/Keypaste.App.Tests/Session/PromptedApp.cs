@@ -148,10 +148,10 @@ internal sealed class PromptedApp : IAsyncDisposable
     }
 
     /// <summary>Lets the arming delay pass, as a person reading the prompt does, and waits for its keys to arm.</summary>
-    /// <remarks>The delay's continuation runs on the thread pool, so the arming is posted some time after the clock moves.</remarks>
+    /// <remarks>Moved off the UI thread, so the arming is posted before the wait for it starts and no wait for a busy thread pool counts against that wait's deadline.</remarks>
     internal async Task ArmAsync()
     {
-        Clock.Advance(PromptViewModel.ArmingDelay);
+        await AdvanceAsync(Clock, PromptViewModel.ArmingDelay);
         await Until(() => IsArmed(Windows[^1]));
     }
 

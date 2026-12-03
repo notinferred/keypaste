@@ -163,7 +163,7 @@ public sealed class SayWhatIsHappeningTests
         WindowInput.Drain();
 
         using var running = new ManualResetEventSlim();
-        tools.Runner.Hold = running;
+        tools.Runner.HoldChanges = running;
         var run = model.Connection!.ConfirmCommand.ExecuteAsync(null);
 
         AssertWaiting(window, "Running…");

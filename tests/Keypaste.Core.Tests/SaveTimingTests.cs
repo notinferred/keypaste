@@ -128,18 +128,15 @@ public sealed class SaveTimingTests : IDisposable
         {
             using var waiter = SavedVault("waiter").Vault;
 
-            var (holding, waited) = WhileTheHolderSleeps(holder, held, () => waiter.SaveWaiting(null, attempts: 1));
+            var (holding, waited, finishedDuringTheWait) = WhileTheHolderSleeps(holder, held, () => waiter.SaveWaiting(null, attempts: 1));
 
             var gated = Assert.Single(waited.Attempts);
             Assert.True(
                 gated.Gate is not null && gated.HeldBy == 0,
                 $"a save queued behind another save's retry wait: {SaveTimings.Describe(waited)}");
-
-            var refused = holding.Attempts[0];
-            var heldOutsideTheAttempt = refused.Held - refused.Reread - refused.Work;
             Assert.True(
-                heldOutsideTheAttempt < refused.Wait,
-                $"the holder kept the gate through its retry wait: {SaveTimings.Describe(holding)}");
+                finishedDuringTheWait,
+                $"the holder kept the gate through its retry wait: {SaveTimings.Describe(holding)} and the other save {SaveTimings.Describe(waited)}");
         }
     }
 
@@ -239,20 +236,25 @@ public sealed class SaveTimingTests : IDisposable
 
     /// <summary>
     /// Runs <paramref name="waiter"/> while <paramref name="holder"/> blocks in its retry wait, after a
-    /// refused attempt that outlasts that wait, as one did on a stalled Windows runner.
+    /// refused attempt that outlasts that wait, as one did on a stalled Windows runner, and says whether
+    /// the waiter finished before that wait ended.
     /// </summary>
+    /// <remarks>The retry wait lasts until the waiter finishes, so whether it finished there is a matter of order, not of how long anything took.</remarks>
     [SupportedOSPlatform("windows")]
-    private static (SaveTiming Holding, SaveTiming Waited) WhileTheHolderSleeps(
+    private static (SaveTiming Holding, SaveTiming Waited, bool FinishedDuringTheWait) WhileTheHolderSleeps(
         Vault holder, HeldTransactedName held, Action waiter)
     {
         using var sleeping = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
+        using var finished = new ManualResetEventSlim();
+        var finishedDuringTheWait = false;
 
-        return Concurrently(
+        var (holding, waited) = Concurrently(
             () => holder.SaveWaiting(
                 _ =>
                 {
                     sleeping.Set();
+                    finishedDuringTheWait = finished.Wait(TimeSpan.FromSeconds(20));
                     release.Wait();
                     held.RollBack();
                 },
@@ -266,8 +268,20 @@ public sealed class SaveTimingTests : IDisposable
                 }),
             sleeping,
             release,
-            waiter,
+            () =>
+            {
+                try
+                {
+                    waiter();
+                }
+                finally
+                {
+                    finished.Set();
+                }
+            },
             "the holder's first attempt was never refused, so it never reached its retry wait");
+
+        return (holding, waited, finishedDuringTheWait);
     }
 
     private static (SaveTiming Holding, SaveTiming Waited) Concurrently(

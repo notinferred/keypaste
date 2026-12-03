@@ -116,9 +116,32 @@ public sealed class AccountStoreTests : IDisposable
     /// <summary>Holds the lock beside the file as another keypaste process would.</summary>
     private FileStream HoldLock() => new(Store.Path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
 
-    /// <summary>Whether the task is still running after a moment, which a lock it waits on would explain; nothing marks the wait itself.</summary>
-    private static async Task<bool> StillRunning(Task task) =>
-        await Task.WhenAny(task, Task.Delay(TimeSpan.FromMilliseconds(300), TestContext.Current.CancellationToken)) != task;
+    /// <summary>Starts <paramref name="change"/> on a thread of its own and returns once that thread blocks, as waiting for the lock does; nothing marks the wait itself.</summary>
+    /// <remarks>A thread of its own, so no timer or pool thread a busy machine delays decides whether it waited.</remarks>
+    private static Task<T> StartWaiting<T>(Func<T> change)
+    {
+        var outcome = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                outcome.SetResult(change());
+            }
+            catch (Exception ex)
+            {
+                outcome.SetException(ex);
+            }
+        })
+        { IsBackground = true };
+
+        thread.Start();
+        Eventually.Holds(
+            () => outcome.Task.IsCompleted || thread.ThreadState.HasFlag(ThreadState.WaitSleepJoin),
+            TimeSpan.FromSeconds(30),
+            "the change neither waited nor finished");
+        Assert.False(outcome.Task.IsCompleted, $"the change did not wait for the lock: {outcome.Task.Exception?.InnerException?.Message ?? "it finished"}");
+        return outcome.Task;
+    }
 
     /// <summary>A sign-in saved while a refused token is being forgotten waits for the forget, so it is never deleted unread.</summary>
     [Fact]
@@ -154,8 +177,7 @@ public sealed class AccountStoreTests : IDisposable
 
         using (HoldLock())
         {
-            forgetting = Task.Run(() => Store.Forget(_newer.Token), TestContext.Current.CancellationToken);
-            Assert.True(await StillRunning(forgetting));
+            forgetting = StartWaiting(() => Store.Forget(_newer.Token));
             Assert.True(File.Exists(Store.Path));
         }
 
@@ -171,8 +193,11 @@ public sealed class AccountStoreTests : IDisposable
 
         using (HoldLock())
         {
-            saving = Task.Run(() => Store.Save(_newer), TestContext.Current.CancellationToken);
-            Assert.True(await StillRunning(saving));
+            saving = StartWaiting(() =>
+            {
+                Store.Save(_newer);
+                return true;
+            });
             Assert.Null(Store.Read());
         }
 

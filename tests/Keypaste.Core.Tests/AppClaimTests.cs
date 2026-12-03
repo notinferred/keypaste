@@ -88,17 +88,25 @@ public sealed class AppClaimTests : IDisposable
     }
 
     [Fact]
-    public void AHolderTooBusyToShowItsWindow_IsNotTakenForAnAnswer()
+    public async Task AHolderTooBusyToShowItsWindow_IsNotTakenForAnAnswer()
     {
         Assert.True(AppClaim.TryAcquire(_home, out var claim));
         using (claim)
         {
             var never = new TaskCompletionSource();
-            using var listening = claim.Listen(() => never.Task, _ => { });
+            var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var listening = claim.Listen(
+                () =>
+                {
+                    reached.TrySetResult();
+                    return never.Task;
+                },
+                _ => { });
 
-            Assert.False(Ask(TimeSpan.FromSeconds(1)));
-            // The holder counts a request on its own thread, which a loaded runner can reach after the asker gave up.
-            Assert.True(SpinWait.SpinUntil(() => claim.Requests == 1, _wait), $"the holder counted {claim.Requests} requests");
+            // The start waits until the holder has its request, since on Windows a request whose start has gone first is never answered.
+            var asking = Task.Factory.StartNew(() => Ask(_wait), Token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            await reached.Task.WaitAsync(_wait, Token);
+            Assert.False(await asking);
         }
     }
 
