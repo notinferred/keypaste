@@ -2,17 +2,18 @@ using System.Runtime.InteropServices;
 
 namespace Keypaste.App;
 
-/// <summary>Whether the system asks apps to reduce motion, read once at start: macOS's Reduce motion, Windows's Show animations off.</summary>
+/// <summary>Whether the system asks apps to reduce motion, read each time it is asked so a change in the system's settings holds at once: macOS's Reduce motion, Windows's Show animations off.</summary>
 /// <remarks>Linux has no one setting every desktop shares, so it reads as not asked.</remarks>
 internal static class ReducedMotion
 {
     private const string _objc = "/usr/lib/libobjc.A.dylib";
     private const uint _getClientAreaAnimation = 0x1042;
 
-    private static readonly Lazy<bool> _asked = new(Read);
-
     /// <summary>Whether motion should give way to an instant change.</summary>
-    internal static bool IsAsked => _asked.Value;
+    internal static bool IsAsked => Pretended ?? Read();
+
+    /// <summary>An answer that stands in for the system's, as drawn tests set it so every frame holds still.</summary>
+    internal static bool? Pretended { get; set; }
 
     private static bool Read()
     {

@@ -992,7 +992,7 @@ public static class Strings
     public static string Use => Manager.GetString("Use", CultureInfo.CurrentUICulture)!;
     public static string UseAYubiKey => Manager.GetString("UseAYubiKey", CultureInfo.CurrentUICulture)!;
     public static string UseAsPassword => Manager.GetString("UseAsPassword", CultureInfo.CurrentUICulture)!;
-    public static string UseMasterPassword => Manager.GetString("UseMasterPassword", CultureInfo.CurrentUICulture)!;
+    public static string UseKeyFileLabel => Manager.GetString("UseKeyFileLabel", CultureInfo.CurrentUICulture)!;
     public static string UseTheDefault => Manager.GetString("UseTheDefault", CultureInfo.CurrentUICulture)!;
     public static string UseTheDefaults => Manager.GetString("UseTheDefaults", CultureInfo.CurrentUICulture)!;
     public static string UseThisVaultForAgentsAndTheXb47c9a => Manager.GetString("UseThisVaultForAgentsAndTheXb47c9a", CultureInfo.CurrentUICulture)!;
@@ -1032,6 +1032,7 @@ public static class Strings
     public static string WaitingExpiresInValue => Manager.GetString("WaitingExpiresInValue", CultureInfo.CurrentUICulture)!;
     public static string WantsValue => Manager.GetString("WantsValue", CultureInfo.CurrentUICulture)!;
     public static string WebsiteContains => Manager.GetString("WebsiteContains", CultureInfo.CurrentUICulture)!;
+    public static string WelcomeToKeypaste => Manager.GetString("WelcomeToKeypaste", CultureInfo.CurrentUICulture)!;
     public static string What => Manager.GetString("What", CultureInfo.CurrentUICulture)!;
     public static string WhatToShare => Manager.GetString("WhatToShare", CultureInfo.CurrentUICulture)!;
     public static string WhatYouTypedHasNotBeenSaved => Manager.GetString("WhatYouTypedHasNotBeenSaved", CultureInfo.CurrentUICulture)!;
@@ -1051,6 +1052,7 @@ public static class Strings
     public static string YourBrowser => Manager.GetString("YourBrowser", CultureInfo.CurrentUICulture)!;
     public static string YourHardwareKeyAsksForATouchWhenItSaves => Manager.GetString("YourHardwareKeyAsksForATouchWhenItSaves", CultureInfo.CurrentUICulture)!;
     public static string YourKeypasteAccountWasDeleted => Manager.GetString("YourKeypasteAccountWasDeleted", CultureInfo.CurrentUICulture)!;
+    public static string YourPasswordsLiveInAVaultFile => Manager.GetString("YourPasswordsLiveInAVaultFile", CultureInfo.CurrentUICulture)!;
     public static string YubiKey => Manager.GetString("YubiKey", CultureInfo.CurrentUICulture)!;
     public static string YubiKeyLabel => Manager.GetString("YubiKeyLabel", CultureInfo.CurrentUICulture)!;
     public static string Zoom => Manager.GetString("Zoom", CultureInfo.CurrentUICulture)!;

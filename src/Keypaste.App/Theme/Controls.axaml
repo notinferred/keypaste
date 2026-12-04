@@ -10,31 +10,41 @@
     <Setter Property="MinHeight" Value="32" />
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="14" />
+    <Setter Property="Padding" Value="{DynamicResource KpFieldPadding}" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Name="Frame"
-                Background="{DynamicResource TextControlBackground}"
-                BorderBrush="{DynamicResource KpBorderControl}"
-                BorderThickness="1"
-                CornerRadius="{DynamicResource KpRadiusField}"
-                Padding="{DynamicResource KpFieldPadding}">
-          <Panel>
-            <TextBlock Text="{TemplateBinding PlaceholderText}"
-                       FontFamily="{DynamicResource KpSans}"
-                       FontSize="13"
-                       VerticalAlignment="Center"
-                       Foreground="{DynamicResource KpTextMuted}"
-                       IsVisible="{TemplateBinding Display, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
-            <TextBlock Text="{TemplateBinding Display}"
-                       VerticalAlignment="Center"
-                       Foreground="{DynamicResource KpTextPrimary}"
-                       IsVisible="{TemplateBinding Shown, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
-            <ctl:DrawnText Text="{TemplateBinding Shown}"
-                           VerticalAlignment="Center"
-                           Foreground="{DynamicResource KpTextPrimary}"
-                           IsVisible="{TemplateBinding Shown, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-          </Panel>
-        </Border>
+        <Panel>
+          <!-- The focus glow: a ring 2px outside the field that keeps its corners, which a spread shadow does not. -->
+          <Border Name="FocusRing"
+                  Margin="-2"
+                  BorderThickness="2"
+                  CornerRadius="8"
+                  BorderBrush="{DynamicResource KpFieldGlowBrush}"
+                  IsVisible="False" />
+          <Border Name="Frame"
+                  Background="{DynamicResource TextControlBackground}"
+                  BorderBrush="{DynamicResource KpBorderControl}"
+                  BorderThickness="1"
+                  CornerRadius="{DynamicResource KpRadiusField}"
+                  Padding="{TemplateBinding Padding}">
+            <Panel>
+              <TextBlock Text="{TemplateBinding PlaceholderText}"
+                         FontFamily="{DynamicResource KpSans}"
+                         FontSize="13"
+                         VerticalAlignment="Center"
+                         Foreground="{DynamicResource KpTextMuted}"
+                         IsVisible="{TemplateBinding Display, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+              <TextBlock Text="{TemplateBinding Display}"
+                         VerticalAlignment="Center"
+                         Foreground="{DynamicResource KpTextPrimary}"
+                         IsVisible="{TemplateBinding Shown, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+              <ctl:DrawnText Text="{TemplateBinding Shown}"
+                             VerticalAlignment="Center"
+                             Foreground="{DynamicResource KpTextPrimary}"
+                             IsVisible="{TemplateBinding Shown, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </Panel>
+          </Border>
+        </Panel>
       </ControlTemplate>
     </Setter>
 
@@ -46,7 +56,9 @@
          removed, and that is a review rule rather than a preference. -->
     <Style Selector="^:focus /template/ Border#Frame">
       <Setter Property="BorderBrush" Value="{DynamicResource KpFocusRing}" />
-      <Setter Property="BoxShadow" Value="{DynamicResource KpFieldGlow}" />
+    </Style>
+    <Style Selector="^:focus /template/ Border#FocusRing">
+      <Setter Property="IsVisible" Value="True" />
     </Style>
 
     <Style Selector="^:disabled /template/ Border#Frame">

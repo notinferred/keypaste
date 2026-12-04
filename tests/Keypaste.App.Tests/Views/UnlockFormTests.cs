@@ -1,7 +1,6 @@
 using System.Xml.Linq;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.App.Controls;
@@ -19,7 +18,7 @@ namespace Keypaste.App.Tests.Views;
 public sealed class UnlockFormTests
 {
     [Fact]
-    public Task The_password_field_keeps_a_fields_height_with_the_keyboard_in_it_and_Unlock_is_a_large_button_under_it() => HeadlessSession.On(() =>
+    public Task The_password_field_keeps_a_fields_height_with_the_keyboard_in_it_and_Unlock_under_it_is_as_tall() => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
@@ -31,7 +30,7 @@ public sealed class UnlockFormTests
         var unlock = Named<Button>(window, "Unlock");
         Assert.True(password.IsFocused);
         Assert.Equal(32, password.Bounds.Height);
-        Assert.Equal(34, unlock.Bounds.Height);
+        Assert.Equal(32, unlock.Bounds.Height);
         Assert.True(unlock.TranslatePoint(default, window)!.Value.Y > password.TranslatePoint(default, window)!.Value.Y);
 
         Named<Button>(window, "ChooseKeyfile").Focus();
@@ -41,7 +40,7 @@ public sealed class UnlockFormTests
     });
 
     [Fact]
-    public Task The_vault_is_named_as_a_screens_heading_over_a_288_wide_field_and_Unlock_on_the_16px_grid() => HeadlessSession.On(() =>
+    public Task The_vault_is_named_as_a_screens_heading_over_a_288_wide_field_with_a_message_slot_kept_before_Unlock() => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
@@ -57,41 +56,13 @@ public sealed class UnlockFormTests
         var unlock = Named<Button>(window, "Unlock");
         Assert.Equal(288, password.Bounds.Width);
         Assert.Equal(288, unlock.Bounds.Width);
-        Assert.Equal(16, Top(unlock, window) - Bottom(password, window));
-        Assert.Equal(16, Top(Named<TextBlock>(window, "PasswordLabel"), window) - Bottom(Named<TextBlock>(window, "UnlockFile"), window));
-    });
-
-    [Fact]
-    public Task Unlock_waits_for_a_password_as_a_default_button_and_fills_with_the_accent_once_there_is_one() => HeadlessSession.On(() =>
-    {
-        using var fixture = new TempVault();
-        fixture.RememberSelf();
-        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
-        using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
-        var window = Show(model);
-        var unlock = Named<Button>(window, "Unlock");
-        var face = unlock.GetVisualDescendants().OfType<ContentPresenter>().Single(part => part.Name == "PART_ContentPresenter");
-
-        Assert.False(unlock.IsEffectivelyEnabled);
-        Assert.Equal(ColorOf("ButtonBackground"), ((ISolidColorBrush)face.Background!).Color);
-        Assert.Equal(ColorOf("ButtonBorderBrush"), ((ISolidColorBrush)face.BorderBrush!).Color);
-        Assert.Equal(new Thickness(1), face.BorderThickness);
-
-        model.Type('x');
-        WindowInput.Drain();
-        Assert.True(unlock.IsEffectivelyEnabled);
-        Assert.Equal(ColorOf("AccentButtonBackground"), ((ISolidColorBrush)face.Background!).Color);
+        Assert.Equal(38, Top(unlock, window) - Bottom(password, window));
+        Assert.Equal(24, Top(Named<TextBlock>(window, "PasswordLabel"), window) - Bottom(Named<TextBlock>(window, "UnlockFile"), window));
     });
 
     private static double Top(Visual control, Window window) => control.TranslatePoint(default, window)!.Value.Y;
 
     private static double Bottom(Visual control, Window window) => Top(control, window) + control.Bounds.Height;
-
-    private static Color ColorOf(string key)
-    {
-        var app = Application.Current!;
-        return ((ISolidColorBrush)app.FindResource(app.ActualThemeVariant, key)!).Color;
-    }
 
     [Fact]
     public Task Opening_the_create_form_drops_the_refusal_the_screen_reader_last_heard() => HeadlessSession.On(async () =>

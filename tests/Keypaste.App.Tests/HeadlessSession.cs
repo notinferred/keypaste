@@ -35,11 +35,18 @@ internal static class HeadlessSession
         HeadlessUnitTestSession.StartNew(typeof(HeadlessSession));
 
     /// <summary>The app drawn by Skia, so a test can read what a frame actually shows.</summary>
-    public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure(() => new App { KeyDerivation = CheapKeyDerivation.Policy })
+    /// <remarks>
+    /// Motion is held still and the unlock's cross-fade is off, as a drawn frame's clock does not finish them; a test of either turns it on.
+    /// </remarks>
+    public static AppBuilder BuildAvaloniaApp()
+    {
+        ReducedMotion.Pretended = true;
+        Keypaste.App.Views.MainWindow.CrossFadesUnlock = false;
+        return AppBuilder.Configure(() => new App { KeyDerivation = CheapKeyDerivation.Policy })
             .UseSkia()
             .WithInterFont()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+    }
 
     /// <summary>Runs <paramref name="body"/> on the session's UI thread.</summary>
     /// <remarks>

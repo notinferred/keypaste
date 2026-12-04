@@ -79,7 +79,7 @@ public sealed class UnlockQuickUnlockTests : IDisposable
     }
 
     [Fact]
-    public async Task After_an_idle_lock_the_screen_offers_Windows_Hello_alone_with_the_password_a_step_away_and_it_opens_the_vault()
+    public async Task After_an_idle_lock_the_screen_leads_with_Windows_Hello_beside_the_password_and_it_opens_the_vault()
     {
         await UnlockAndLockAsync(VaultLockReason.Idle);
         using var model = Screen(VaultLockReason.Idle);
@@ -87,14 +87,9 @@ public sealed class UnlockQuickUnlockTests : IDisposable
         Assert.True(model.OffersQuickUnlock);
         Assert.Equal("Windows Hello", model.QuickUnlockName);
         Assert.Equal("Unlock with Windows Hello", model.QuickUnlockLabel);
-        Assert.True(model.QuickUnlockIsPrimary);
-        Assert.True(model.ShowsQuickUnlockAlone);
-        Assert.False(model.ShowsPasswordForm);
-        Assert.True(model.CanTypePassword);
-
-        model.UsePasswordCommand.Press();
-        Assert.True(model.ShowsPasswordForm);
+        Assert.True(model.LeadsWithQuickUnlock);
         Assert.True(model.UnlockIsPrimary);
+        Assert.True(model.CanTypePassword);
         Assert.True(model.ResumeCommand.CanExecute(null));
 
         await model.ResumeAsync();
@@ -131,11 +126,11 @@ public sealed class UnlockQuickUnlockTests : IDisposable
         Assert.False(model.OffersQuickUnlock);
         Assert.False(model.ResumeCommand.CanExecute(null));
         Assert.True(model.UnlockIsPrimary);
-        Assert.True(model.ShowsPasswordForm);
+        Assert.False(model.LeadsWithQuickUnlock);
     }
 
     [Fact]
-    public async Task A_cancelled_Windows_Hello_says_nothing_and_its_button_stays_alone()
+    public async Task A_cancelled_Windows_Hello_says_nothing_and_the_screen_still_leads_with_it()
     {
         await UnlockAndLockAsync(VaultLockReason.Manual);
         using var model = Screen(VaultLockReason.Manual);
@@ -146,18 +141,19 @@ public sealed class UnlockQuickUnlockTests : IDisposable
         Assert.Equal(0, _landed);
         Assert.False(model.HasMessage);
         Assert.True(model.OffersQuickUnlock);
-        Assert.True(model.ShowsQuickUnlockAlone);
+        Assert.True(model.LeadsWithQuickUnlock);
         Assert.False(_session.IsUnlocked);
     }
 
     [Fact]
-    public async Task Asking_at_once_asks_only_where_the_screen_offers_quick_unlock_alone()
+    public async Task Asking_at_once_asks_only_before_the_person_begins_the_password()
     {
         await UnlockAndLockAsync(VaultLockReason.Manual);
 
         using (var chosePassword = Screen(VaultLockReason.Manual))
         {
-            chosePassword.UsePasswordCommand.Press();
+            chosePassword.Type('x');
+            chosePassword.ClearPassword();
             chosePassword.AskQuickUnlockAtOnce();
             Assert.Equal(1, _hello.Asked);
         }
@@ -202,7 +198,7 @@ public sealed class UnlockQuickUnlockTests : IDisposable
             "This vault's password or key file was changed after it locked, so Windows Hello can't unlock it. Unlock it with the new ones.",
             model.Message);
         Assert.False(model.OffersQuickUnlock);
-        Assert.True(model.ShowsPasswordForm);
+        Assert.False(model.LeadsWithQuickUnlock);
     }
 
     [Fact]

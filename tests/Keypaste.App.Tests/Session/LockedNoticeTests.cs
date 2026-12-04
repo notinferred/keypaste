@@ -513,7 +513,7 @@ public sealed class LockedNoticeTests
             app.Authority.Session.Lock(VaultLockReason.Manual);
             await Until(() => !ReferenceEquals(Screen(app), unlocked));
             Assert.True(Screen(app).Offer(vault.Path_));
-            Assert.True(Screen(app).ShowsQuickUnlockAlone);
+            Assert.True(Screen(app).LeadsWithQuickUnlock);
 
             Assert.True(await TellAsync(vault.Path_));
             await Until(() => system.Posts.Count == 1);
@@ -558,7 +558,7 @@ public sealed class LockedNoticeTests
             app.Authority.Session.Lock(VaultLockReason.Manual);
             await Until(() => !ReferenceEquals(Screen(app), unlocked));
             Assert.True(Screen(app).Offer(vault.Path_));
-            Assert.True(Screen(app).ShowsQuickUnlockAlone);
+            Assert.True(Screen(app).LeadsWithQuickUnlock);
             Assert.False(app.Main!.IsVisible);
             var asked = keys.Asked;
 

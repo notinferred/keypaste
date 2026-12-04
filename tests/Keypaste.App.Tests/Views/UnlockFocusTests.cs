@@ -159,7 +159,7 @@ public sealed class UnlockFocusTests
     });
 
     [Fact]
-    public Task Where_quick_unlock_stands_alone_its_button_has_the_keyboard_and_Return_presses_it() => HeadlessSession.On(async () =>
+    public Task Where_quick_unlock_is_offered_the_password_has_the_keyboard_and_Return_on_it_empty_asks_Touch_ID() => HeadlessSession.On(async () =>
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
@@ -180,48 +180,16 @@ public sealed class UnlockFocusTests
         var landed = 0;
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => landed++, lockedBy: VaultLockReason.Manual);
         var window = Show(model);
-        var quickUnlock = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "QuickUnlock");
 
-        Assert.True(model.ShowsQuickUnlockAlone);
-        Assert.True(quickUnlock.IsFocused, "the quick unlock should have the keyboard where it stands alone");
-        Assert.True(quickUnlock.IsDefault);
-        Assert.False(window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "Unlock").IsDefault);
+        Assert.True(model.LeadsWithQuickUnlock);
+        Assert.True(Password(window).IsFocused, "the password should have the keyboard, with Touch ID at its end");
 
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
 
-        Assert.True(SpinWait.SpinUntil(() => { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); return landed == 1; }, TimeSpan.FromSeconds(10)), "Return did not press the quick unlock");
+        Assert.True(SpinWait.SpinUntil(() => { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); return landed == 1; }, TimeSpan.FromSeconds(10)), "Return on the empty password did not ask Touch ID");
         Assert.Equal(2, keys.Asked);
         Assert.True(session.IsUnlocked);
-    });
-
-    [Fact]
-    public Task Use_master_password_moves_the_keyboard_to_the_password() => HeadlessSession.On(async () =>
-    {
-        using var fixture = new TempVault();
-        fixture.RememberSelf();
-        var keys = new FakeQuickUnlockKeys();
-        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home, quickUnlock: keys);
-
-        using (var first = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { }))
-        {
-            foreach (var c in TempVault.Password)
-            {
-                first.Type(c);
-            }
-
-            await first.UnlockAsync();
-        }
-
-        session.Lock(VaultLockReason.Manual);
-        using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { }, lockedBy: VaultLockReason.Manual);
-        var window = Show(model);
-
-        model.UsePasswordCommand.Press();
-        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-
-        Assert.True(Password(window).IsFocused);
-        Assert.True(window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "Unlock").IsDefault);
     });
 
     private static MaskedInput Field(Window window, string name) =>

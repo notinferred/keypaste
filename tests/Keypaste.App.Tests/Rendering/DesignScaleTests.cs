@@ -40,6 +40,8 @@ public sealed partial class DesignScaleTests
         ["KdbxImportView -4,-4,-12,-4"] = "A scroll viewer leaves a focused field its glow and takes the card's padding for its bar.",
         ["NewItemSheet -20,0"] = "New item's foot rule runs through the sheet's padding to its edges.",
         ["NewItemSheet -4"] = "A template tile's focus ring is drawn 4px outside the tile.",
+        ["Controls -2"] = "A masked field's focus glow is a ring drawn 2px outside it.",
+        ["UnlockForm -4"] = "The unlock form's pills' and Touch ID's focus rings are drawn 4px outside them.",
         ["Groups -10,0,0,0"] = "A changed field's dot sits in its row's start padding, before the label, so marking a row moves nothing.",
     };
 
@@ -47,6 +49,8 @@ public sealed partial class DesignScaleTests
     private static readonly Dictionary<string, string> _focusRingRadii = new()
     {
         ["NewItemSheet.axaml: <Border> 16"] = "A template tile's ring, 4px outside its 12 radius.",
+        ["UnlockForm.axaml: <Border> 18"] = "A pill's ring on the unlock form, 4px outside its 14 radius.",
+        ["UnlockForm.axaml: <Border> 16"] = "The ring of Touch ID at the password's end and of the 24px pills under Unlock, 4px outside their 12 radius.",
     };
 
     /// <summary>Doubles that are not on any of the design system's lists because Fluent's own control defines what they mean.</summary>

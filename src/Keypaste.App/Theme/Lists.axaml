@@ -95,6 +95,10 @@
   <Style Selector="ListBox.nav > ListBoxItem:selected ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
   </Style>
+  <!-- A state every row shares, such as the unlock screen's locks, is quiet whether the row is chosen or not. -->
+  <Style Selector="ListBox.nav > ListBoxItem ctl|KpIcon.quiet, ListBox.nav > ListBoxItem:selected ctl|KpIcon.quiet">
+    <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
+  </Style>
   <Style Selector="ListBox.nav > ListBoxItem:selected TextBlock.count">
     <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
   </Style>

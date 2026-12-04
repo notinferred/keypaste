@@ -8,7 +8,8 @@ namespace Keypaste.App.Controls;
 
 /// <summary>
 /// An item's round tile: the mark of the service its website belongs to on the brand's colour, or an icon for what it is, or the first letter of
-/// its title, on one of seven hues its UUID picks, so the same item keeps its colour everywhere. A project's tile draws its two initials.
+/// its title, on one of seven hues its UUID picks, so the same item keeps its colour everywhere. A project's tile draws its two initials,
+/// and a vault's is square-cornered.
 /// </summary>
 /// <remarks>
 /// keypaste never fetches a site's icon, since that would tell a server which sites the vault holds; the marks are bundled
@@ -40,9 +41,13 @@ internal sealed class Monogram : Control
     internal static readonly StyledProperty<double> SizeProperty =
         AvaloniaProperty.Register<Monogram, double>(nameof(Size), 30d);
 
+    /// <summary>The corners' radius of a square tile, such as a vault's; unset, the tile is round, as an item's is.</summary>
+    internal static readonly StyledProperty<double?> CornerRadiusProperty =
+        AvaloniaProperty.Register<Monogram, double?>(nameof(CornerRadius));
+
     static Monogram()
     {
-        AffectsRender<Monogram>(TitleProperty, InitialsProperty, IdProperty, MarkProperty, SizeProperty);
+        AffectsRender<Monogram>(TitleProperty, InitialsProperty, IdProperty, MarkProperty, SizeProperty, CornerRadiusProperty);
         AffectsMeasure<Monogram>(SizeProperty);
     }
 
@@ -74,6 +79,12 @@ internal sealed class Monogram : Control
     {
         get => GetValue(SizeProperty);
         set => SetValue(SizeProperty, value);
+    }
+
+    internal double? CornerRadius
+    {
+        get => GetValue(CornerRadiusProperty);
+        set => SetValue(CornerRadiusProperty, value);
     }
 
     /// <summary>The first letter or digit of a title, as one written character, in capitals; nothing for a title with neither.</summary>
@@ -115,7 +126,7 @@ internal sealed class Monogram : Control
         ArgumentNullException.ThrowIfNull(context);
 
         // Round, as Outlook draws a sender, so a tile reads apart from the square-edged row it sits in.
-        var radius = Size / 2;
+        var radius = CornerRadius ?? Size / 2;
         var tile = new Rect((Bounds.Width - Size) / 2, (Bounds.Height - Size) / 2, Size, Size);
         var hue = this.FindResource("KpMonogram" + Hue(Id).ToString(CultureInfo.InvariantCulture)) as IBrush;
 

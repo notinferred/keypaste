@@ -25,6 +25,9 @@ internal sealed class RecentVaultItem(string path, bool exists)
 
     internal string Location { get; } = DisplayTextSanitizer.Escaped(path);
 
+    /// <summary>What picks the vault's tile's hue: its name.</summary>
+    internal Guid Hue { get; } = VaultHue.Of(System.IO.Path.GetFileNameWithoutExtension(path));
+
     /// <summary>Whether the file is still where it was.</summary>
     /// <remarks>
     /// A missing vault is shown greyed rather than dropped. Silently removing it hides a moved file
@@ -46,6 +49,12 @@ internal sealed class KeePassXcDatabaseItem(string path)
     internal string Title { get; } = DisplayTextSanitizer.Sanitize(System.IO.Path.GetFileNameWithoutExtension(path)).Text;
 
     internal string Location { get; } = DisplayTextSanitizer.Escaped(path);
+
+    /// <summary>The file's name and its folder, under the title.</summary>
+    internal string Place { get; } = VaultPlace.Of(path);
+
+    /// <summary>What picks the database's tile's hue: its name, as the vault's once it is listed here.</summary>
+    internal Guid Hue { get; } = VaultHue.Of(System.IO.Path.GetFileNameWithoutExtension(path));
 
     internal string AutomationId => $"KeePassXc:{Title}";
 
@@ -82,6 +91,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
     private string? _notice;
     private string? _chosenNotice;
     private bool _disposed;
+    private bool _relisting;
 
     internal UnlockViewModel(
         AppVaultSession session,
@@ -117,7 +127,6 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
         ChooseKeyfileCommand = new AsyncRelayCommand(ChooseKeyfileAsync, () => !Busy);
         CreateKeyfileCommand = new AsyncRelayCommand(CreateKeyfileAsync, () => !Busy && IsCreating);
         ClearKeyfileCommand = new RelayCommand(() => KeyfilePath = null, () => !Busy && KeyfilePath is not null);
-        UsePasswordCommand = new RelayCommand(() => UsesPassword = true, () => ShowsQuickUnlockAlone);
         UseHardwareKeyCommand = new RelayCommand(() => HardwareKeySlot = 2, () => !Busy && OffersHardwareKey && HardwareKeySlot is null);
         SwitchSlotCommand = new RelayCommand(() => HardwareKeySlot = HardwareKeySlot == 1 ? 2 : 1, () => !Busy && HardwareKeySlot is not null);
         ClearHardwareKeyCommand = new RelayCommand(() => HardwareKeySlot = null, () => !Busy && HardwareKeySlot is not null);
@@ -155,33 +164,45 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
 
     /// <summary>Whether the selected vault has a quick unlock copy, so the screen offers to unlock it without its password.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OffersQuickUnlock), nameof(QuickUnlockIsPrimary), nameof(ShowsQuickUnlockAlone), nameof(ShowsPasswordForm))]
-    [NotifyCanExecuteChangedFor(nameof(ResumeCommand), nameof(UsePasswordCommand))]
+    [NotifyPropertyChangedFor(nameof(OffersQuickUnlock), nameof(LeadsWithQuickUnlock))]
+    [NotifyCanExecuteChangedFor(nameof(ResumeCommand))]
     internal partial bool Resumable { get; private set; }
 
     /// <summary>Whether the screen offers its quick unlock, beside the master password, which always stays.</summary>
     internal bool OffersQuickUnlock => Resumable && IsOpening && !IsRestoreOnly && _selectedPath is not null;
 
-    /// <summary>Whether the quick unlock is the screen's amber action, which it is unless a YubiKey waits for a touch.</summary>
-    internal bool QuickUnlockIsPrimary => OffersQuickUnlock && !IsWaitingForTouch;
-
-    /// <summary>Whether Unlock is the form's amber action, which it is unless a YubiKey waits for a touch.</summary>
+    /// <summary>Whether Unlock is the form's filled action, which it is unless a YubiKey waits for a touch.</summary>
     internal bool UnlockIsPrimary => !IsWaitingForTouch;
 
-    /// <summary>Whether the person asked for the master password where the quick unlock is offered alone.</summary>
+    /// <summary>Whether the person began the master password, or a quick unlock failed, so the screen no longer leads with the quick unlock.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsQuickUnlockAlone), nameof(ShowsPasswordForm))]
-    [NotifyCanExecuteChangedFor(nameof(UsePasswordCommand))]
+    [NotifyPropertyChangedFor(nameof(LeadsWithQuickUnlock))]
     internal partial bool UsesPassword { get; private set; }
 
-    /// <summary>Whether the form shows only the quick unlock and a way to the master password.</summary>
-    internal bool ShowsQuickUnlockAlone => OffersQuickUnlock && !UsesPassword;
+    /// <summary>Whether the quick unlock is the way in the screen leads with: offered, and the password not begun.</summary>
+    internal bool LeadsWithQuickUnlock => OffersQuickUnlock && !UsesPassword;
 
-    /// <summary>Whether the master password, its second factors and Unlock show.</summary>
-    internal bool ShowsPasswordForm => !ShowsQuickUnlockAlone;
+    /// <summary>Whether Return asks Windows Hello or Touch ID: offered, with nothing typed and no key file or YubiKey chosen, so there is nothing else to try.</summary>
+    internal bool ReturnAsksQuickUnlock => OffersQuickUnlock && _master.Length == 0 && KeyfilePath is null && HardwareKeySlot is null;
 
-    /// <summary>Use master password: shows the form the quick unlock stood in for.</summary>
-    internal RelayCommand UsePasswordCommand { get; }
+    /// <summary>Whether Return presses Unlock: the form is open and Return does not ask the quick unlock.</summary>
+    internal bool UnlocksOnReturn => IsOpening && !ReturnAsksQuickUnlock;
+
+    // What decides where Return goes, so both answers are raised whenever one of these changes.
+    private static readonly HashSet<string> _returnInputs =
+        [nameof(MaskedLength), nameof(KeyfilePath), nameof(HardwareKeySlot), nameof(OffersQuickUnlock), nameof(IsOpening)];
+
+    protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        base.OnPropertyChanged(e);
+
+        if (e.PropertyName is { } name && _returnInputs.Contains(name))
+        {
+            base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ReturnAsksQuickUnlock)));
+            base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(UnlocksOnReturn)));
+        }
+    }
 
     /// <summary>Opens the selected vault without its password, once the person answers Windows Hello or Touch ID.</summary>
     internal AsyncRelayCommand ResumeCommand { get; }
@@ -216,7 +237,10 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
 #pragma warning restore CA1822
 
     /// <summary>The vaults this machine has opened, most recent first.</summary>
-    internal IReadOnlyList<RecentVaultItem> Recent { get; private set; } = [];
+    internal IReadOnlyList<RecentVaultItem> Recent => _recent;
+
+    // One collection changed in place, so the sidebar keeps its rows and its highlight as rows come and go.
+    private readonly System.Collections.ObjectModel.ObservableCollection<RecentVaultItem> _recent = [];
 
     /// <summary>Whether the screen lists vaults this computer opened, as locked sidebar rows.</summary>
     internal bool HasRecent => Recent.Count > 0;
@@ -240,7 +264,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
     /// <summary>The restore panel, while it is open.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRestoring), nameof(IsOpening), nameof(OffersQuickUnlock), nameof(OffersRestore), nameof(HasLooseError), nameof(ShowsWelcome))]
-    [NotifyPropertyChangedFor(nameof(QuickUnlockIsPrimary), nameof(ShowsQuickUnlockAlone), nameof(ShowsPasswordForm), nameof(OffersRestoreLink))]
+    [NotifyPropertyChangedFor(nameof(LeadsWithQuickUnlock), nameof(OffersRestoreLink))]
     [NotifyCanExecuteChangedFor(nameof(CloseRestoreCommand), nameof(BrowseCommand), nameof(StartCreateCommand), nameof(StartRestoreCommand), nameof(ResumeCommand))]
     internal partial RestoreBackupViewModel? Restore { get; private set; }
 
@@ -263,9 +287,8 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
     /// backups. There is nothing to unlock, so the password field and the button stay off.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OffersQuickUnlock), nameof(CanTypePassword), nameof(QuickUnlockIsPrimary), nameof(ShowsQuickUnlockAlone))]
-    [NotifyPropertyChangedFor(nameof(ShowsPasswordForm), nameof(OffersRestoreLink))]
-    [NotifyCanExecuteChangedFor(nameof(ResumeCommand), nameof(UnlockCommand), nameof(UsePasswordCommand))]
+    [NotifyPropertyChangedFor(nameof(OffersQuickUnlock), nameof(CanTypePassword), nameof(LeadsWithQuickUnlock), nameof(OffersRestoreLink))]
+    [NotifyCanExecuteChangedFor(nameof(ResumeCommand), nameof(UnlockCommand))]
     internal partial bool IsRestoreOnly { get; private set; }
 
     internal bool CanTypePassword => _selectedPath is not null && !IsRestoreOnly;
@@ -359,16 +382,16 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
 
     /// <summary>Whether the YubiKey is waiting to be touched.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(QuickUnlockIsPrimary), nameof(UnlockIsPrimary), nameof(IsUnlocking))]
+    [NotifyPropertyChangedFor(nameof(UnlockIsPrimary), nameof(IsUnlocking))]
     [NotifyCanExecuteChangedFor(nameof(CancelTouchCommand))]
     internal partial bool IsWaitingForTouch { get; private set; }
 
     /// <summary>Whether the create fields are showing instead of the unlock ones.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(KeyfileNote), nameof(IsOpening), nameof(HasKeyfileNote), nameof(OffersQuickUnlock), nameof(OffersRestore), nameof(ShowsWelcome))]
-    [NotifyPropertyChangedFor(nameof(HasLooseError), nameof(QuickUnlockIsPrimary), nameof(ShowsQuickUnlockAlone), nameof(ShowsPasswordForm), nameof(OffersRestoreLink))]
+    [NotifyPropertyChangedFor(nameof(HasLooseError), nameof(LeadsWithQuickUnlock), nameof(OffersRestoreLink))]
     [NotifyCanExecuteChangedFor(nameof(CreateCommand), nameof(CreateKeyfileCommand), nameof(BrowseCommand), nameof(StartCreateCommand), nameof(StartRestoreCommand))]
-    [NotifyCanExecuteChangedFor(nameof(ResumeCommand), nameof(UsePasswordCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ResumeCommand))]
     internal partial bool IsCreating { get; private set; }
 
     /// <summary>The other half of <see cref="IsCreating"/>, for the open controls' visibility.</summary>
@@ -395,6 +418,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
         {
             if (SetProperty(ref _selectedPath, value))
             {
+                ListChosenElsewhere();
                 OnPropertyChanged(nameof(Heading));
                 OnPropertyChanged(nameof(SelectedRecent));
                 OnPropertyChanged(nameof(OffersQuickUnlock));
@@ -404,10 +428,10 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(SelectedLocation));
                 OnPropertyChanged(nameof(HasSelection));
                 OnPropertyChanged(nameof(ShowsWelcome));
-                OnPropertyChanged(nameof(QuickUnlockIsPrimary));
-                OnPropertyChanged(nameof(ShowsQuickUnlockAlone));
-                OnPropertyChanged(nameof(ShowsPasswordForm));
+                OnPropertyChanged(nameof(LeadsWithQuickUnlock));
                 OnPropertyChanged(nameof(HasLooseError));
+                OnPropertyChanged(nameof(SelectedHue));
+                OnPropertyChanged(nameof(SelectedPlace));
                 ResumeCommand.NotifyCanExecuteChanged();
                 UnlockCommand.NotifyCanExecuteChanged();
                 Message = string.Empty;
@@ -424,6 +448,12 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
     /// <summary>The selected vault's file name, under the heading.</summary>
     internal string SelectedName =>
         _selectedPath is null ? string.Empty : Shown(System.IO.Path.GetFileName(_selectedPath));
+
+    /// <summary>The selected vault's file and the folder it is in, under the heading.</summary>
+    internal string SelectedPlace => _selectedPath is null ? string.Empty : VaultPlace.Of(_selectedPath);
+
+    /// <summary>What picks the selected vault's tile's hue, as its sidebar row's.</summary>
+    internal Guid SelectedHue => _selectedPath is null ? Guid.Empty : VaultHue.Of(System.IO.Path.GetFileNameWithoutExtension(_selectedPath));
 
     /// <summary>The selected vault's full path, every character of it visible, for the heading's tooltip.</summary>
     internal string? SelectedLocation => _selectedPath is null ? null : DisplayTextSanitizer.Escaped(_selectedPath);
@@ -461,6 +491,12 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
 
         set
         {
+            // While the list itself changes, the sidebar's reports of its selection are its own, not the person's choice.
+            if (_relisting)
+            {
+                return;
+            }
+
             if (value is { Exists: true })
             {
                 SelectedPath = value.Path;
@@ -530,6 +566,18 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
     /// <summary>Whether <see cref="Message"/> says something was refused or failed, which the screen draws in red.</summary>
     internal bool IsError => Failed && HasMessage;
 
+    /// <summary>Whether what the screen says is that a typed password may be wrong, which marks and shakes the field until the next keystroke.</summary>
+    [ObservableProperty]
+    internal partial bool IsPasswordRefused { get; private set; }
+
+    /// <summary>Whether what the screen says is that the chosen key file may be wrong or can't be used, which marks its chip.</summary>
+    [ObservableProperty]
+    internal partial bool IsKeyfileRefused { get; private set; }
+
+    /// <summary>Whether what the screen says is that the YubiKey's slot may be wrong, which marks its chip.</summary>
+    [ObservableProperty]
+    internal partial bool IsHardwareKeyRefused { get; private set; }
+
     /// <summary>A note, drawn in the quiet slot below the form.</summary>
     internal bool HasNote => HasMessage && !Failed;
 
@@ -584,6 +632,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
         }
 
         _master.Append(c);
+        UsesPassword = true;
         AfterTyping();
     }
 
@@ -614,6 +663,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
     internal Task PasteAsync() => PasteIntoAsync(pasted =>
     {
         _master.Append(pasted.Value);
+        UsesPassword = true;
         AfterTyping();
     });
 
@@ -945,7 +995,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Asks Windows Hello or Touch ID at once where the screen offers it alone, for an act of the person's own that brought the window forward.
+    /// Asks Windows Hello or Touch ID at once where the screen leads with it, for an act of the person's own that brought the window forward.
     /// An agent's request or a notice arriving never calls this (THREATS T-7), and the answer is still the person's fingerprint, face or PIN (T-44).
     /// </summary>
     internal void AskQuickUnlockAtOnce()
@@ -956,8 +1006,8 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Whether <see cref="AskQuickUnlockAtOnce"/> would ask: the screen offers Windows Hello or Touch ID alone, and nothing is under way.</summary>
-    internal bool AsksQuickUnlockAtOnce => ShowsQuickUnlockAlone && ResumeCommand.CanExecute(null);
+    /// <summary>Whether <see cref="AskQuickUnlockAtOnce"/> would ask: the screen leads with Windows Hello or Touch ID, and nothing is under way.</summary>
+    internal bool AsksQuickUnlockAtOnce => LeadsWithQuickUnlock && ResumeCommand.CanExecute(null);
 
     /// <summary>Opens the selected vault from its quick unlock copy, once the person answers Windows Hello or Touch ID.</summary>
     /// <remarks><c>internal</c> for the reason <see cref="UnlockAsync"/> is.</remarks>
@@ -1104,6 +1154,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
             // for its touch, and the window must keep painting meanwhile.
             var keyfile = KeyfilePath;
             var slot = HardwareKeySlot;
+            var typed = _master.Length > 0;
             var outcome = await Task.Run(() => _session.TryUnlock(path, _master.Value, keyfile, slot))
                 .ConfigureAwait(true);
 
@@ -1134,6 +1185,10 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
             Fail(outcome == UnlockOutcome.KeyfileUnusable && keyfile is not null
                 ? ExplainKeyfile(VaultKeyfile.Inspect(keyfile).Outcome)
                 : Explain(outcome, slot is not null));
+            // A vault can't say which part of its key was wrong, so each part that was given is marked; a password never typed is not.
+            IsPasswordRefused = outcome == UnlockOutcome.WrongPassword && typed;
+            IsKeyfileRefused = (outcome == UnlockOutcome.WrongPassword && keyfile is not null) || outcome == UnlockOutcome.KeyfileUnusable;
+            IsHardwareKeyRefused = outcome == UnlockOutcome.WrongPassword && slot is not null;
             ResetPassword();
         }
         finally
@@ -1567,7 +1622,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
 
         // The most recent vault that still exists is pre-selected, so the common case is launch,
         // type, Enter — with no mouse and no arrow keys.
-        SelectedPath = Recent.FirstOrDefault(item => item.Exists)?.Path;
+        SelectedPath = _remembered.FirstOrDefault(vault => File.Exists(vault.Path))?.Path;
 
         if (_selectedPath is null)
         {
@@ -1581,17 +1636,76 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
 
     private void Project()
     {
-        Recent = [.. _remembered.Select(vault => new RecentVaultItem(vault.Path, File.Exists(vault.Path)))];
-        OnPropertyChanged(nameof(Recent));
+        var listed = _remembered.Select(vault => new RecentVaultItem(vault.Path, File.Exists(vault.Path)));
+        Relist(_selectedPath is { } chosen && Remembered(chosen) is null ? [new RecentVaultItem(chosen, File.Exists(chosen)), .. listed] : [.. listed]);
+    }
+
+    private void Relist(IReadOnlyList<RecentVaultItem> listed)
+    {
+        _relisting = true;
+
+        try
+        {
+            for (var index = 0; index < listed.Count; index++)
+            {
+                if (index < _recent.Count && ReferenceEquals(_recent[index], listed[index]))
+                {
+                    continue;
+                }
+
+                var at = _recent.IndexOf(listed[index]);
+
+                if (at > index)
+                {
+                    _recent.Move(at, index);
+                }
+                else
+                {
+                    _recent.Insert(index, listed[index]);
+                }
+            }
+
+            while (_recent.Count > listed.Count)
+            {
+                _recent.RemoveAt(_recent.Count - 1);
+            }
+        }
+        finally
+        {
+            _relisting = false;
+        }
+
         OnPropertyChanged(nameof(HasRecent));
+        OnPropertyChanged(nameof(SelectedRecent));
+    }
+
+    /// <summary>
+    /// Lists a vault chosen here that this computer has not opened, dropped, handed or picked, first while it is chosen, so the sidebar shows where
+    /// it is. The remembered rows are kept as they are, the same objects and no file checked again, so a selection keeps its highlight.
+    /// </summary>
+    private void ListChosenElsewhere()
+    {
+        var remembered = Recent.Where(row => Remembered(row.Path) is not null);
+        var chosen = _selectedPath is { } path && Remembered(path) is null
+            ? Recent.FirstOrDefault(row => string.Equals(row.Path, path, PathIdentity.Comparison)) ?? new RecentVaultItem(path, File.Exists(path))
+            : null;
+        IReadOnlyList<RecentVaultItem> listed = chosen is null ? [.. remembered] : [chosen, .. remembered];
+
+        if (!listed.SequenceEqual(Recent))
+        {
+            Relist(listed);
+        }
     }
 
     private void Fail(string text) => Say(text, failed: true);
 
     private void Say(string text, bool failed)
     {
-        // Whatever the screen says next, it no longer says the file is missing.
+        // Whatever the screen says next, it no longer says the file is missing or the password was wrong.
         MissingPath = null;
+        IsPasswordRefused = false;
+        IsKeyfileRefused = false;
+        IsHardwareKeyRefused = false;
         Failed = failed;
 
         if (SetProperty(ref _message, text, nameof(Message)))

@@ -103,7 +103,9 @@ public sealed class FilesByDragTests
         Assert.False(Cue(screen.Window).IsVisible);
         Assert.Equal(other, screen.Model.SelectedPath);
         Assert.Equal(0, screen.Model.MaskedLength);
-        Assert.Null(screen.Window.GetVisualDescendants().OfType<ListBox>().Single(list => ReferenceEquals(list.ItemsSource, screen.Model.Recent)).SelectedItem);
+        // The dropped vault is listed and highlighted while chosen, so the sidebar shows where it is.
+        Assert.Same(screen.Model.SelectedRecent, screen.Window.GetVisualDescendants().OfType<ListBox>().Single(list => ReferenceEquals(list.ItemsSource, screen.Model.Recent)).SelectedItem);
+        Assert.Equal(other, screen.Model.SelectedRecent?.Path);
         Assert.False(screen.Session.IsUnlocked);
         Finish(screen);
     });

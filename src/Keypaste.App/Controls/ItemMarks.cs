@@ -11,6 +11,9 @@ namespace Keypaste.App.Controls;
 internal sealed record ItemMark(string? Service, string? Icon)
 {
     internal static ItemMark Letter { get; } = new(null, null);
+
+    /// <summary>A vault's tile, which shows a vault rather than a letter; public, as a view's x:Static reads only public members.</summary>
+    public static ItemMark Vault { get; } = new(null, "vault");
 }
 
 /// <summary>

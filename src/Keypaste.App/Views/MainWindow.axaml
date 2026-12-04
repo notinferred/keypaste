@@ -23,6 +23,8 @@
   <Panel>
     <TextBlock Classes="live" />
     <ContentControl Name="Root" />
+    <!-- The unlock screen as it leaves, fading over the window that takes its place; it takes no pointer, keyboard or focus meanwhile. -->
+    <ContentControl Name="Leaving" IsHitTestVisible="False" IsEnabled="False" Focusable="False" />
     <Border Name="DragStrip"
             Height="{x:Static views:WindowChrome.TitleBarHeight}"
             VerticalAlignment="Top"

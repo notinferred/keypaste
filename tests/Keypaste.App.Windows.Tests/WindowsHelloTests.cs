@@ -72,7 +72,7 @@ public sealed class WindowsHelloTests : IDisposable
         using var locked = new UnlockViewModel(session, _directory, new NoPicker(), () => landed++, lockedBy: VaultLockReason.Manual);
         Assert.False(locked.OffersQuickUnlock);
         Assert.True(locked.UnlockIsPrimary);
-        Assert.True(locked.ShowsPasswordForm);
+        Assert.False(locked.LeadsWithQuickUnlock);
     }
 
     /// <summary>A picker nobody answers; these tests choose no file.</summary>

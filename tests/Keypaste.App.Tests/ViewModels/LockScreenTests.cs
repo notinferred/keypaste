@@ -232,4 +232,84 @@ public sealed class LockScreenTests : IDisposable
         Assert.Null(model.KeyfilePath);
         Assert.False(model.HasSelection);
     }
+    [Fact]
+    public async Task A_wrong_password_marks_the_field_refused_until_the_next_keystroke_and_no_other_refusal_does()
+    {
+        _vault.RememberSelf();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
+        using var model = new UnlockViewModel(session, _vault.Home, new FakeVaultFilePicker(), () => { });
+
+        model.Type('x');
+        await model.UnlockAsync();
+
+        Assert.True(model.IsPasswordRefused);
+        Assert.Equal("Wrong password or key file.", model.Message);
+        Assert.Equal(0, model.MaskedLength);
+
+        model.Type('y');
+        Assert.False(model.IsPasswordRefused);
+
+        model.ClearPassword();
+        Assert.False(model.Offer(_vault.ImposterPath));
+        Assert.True(model.IsError);
+        Assert.False(model.IsPasswordRefused);
+    }
+
+    [Fact]
+    public void A_vault_dropped_here_that_this_computer_never_opened_is_listed_in_the_sidebar_while_it_is_chosen()
+    {
+        _vault.RememberSelf();
+        var other = Path.Combine(_vault.Home, "other.kdbx");
+        File.Copy(_vault.Path_, other);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
+        using var model = new UnlockViewModel(session, _vault.Home, new FakeVaultFilePicker(), () => { });
+
+        Assert.True(model.TakeDrop(other));
+
+        Assert.Equal([Path.GetFullPath(other), _vault.Path_], model.Recent.Select(row => row.Path));
+        Assert.Equal(Path.GetFullPath(other), model.SelectedRecent?.Path);
+        Assert.Equal([_vault.Path_], Core.Recent.RecentVaults.Load(Core.Audit.KeypasteHome.RecentPath(_vault.Home)).Select(vault => vault.Path));
+
+        model.SelectedRecent = model.Recent.Single(row => row.Path == _vault.Path_);
+        Assert.Equal([_vault.Path_], model.Recent.Select(row => row.Path));
+    }
+
+    [Fact]
+    public void A_vault_takes_one_hue_from_its_name_wherever_it_is_listed()
+    {
+        _vault.RememberSelf();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
+        using var model = new UnlockViewModel(session, _vault.Home, new FakeVaultFilePicker(), () => { });
+
+        var row = Assert.Single(model.Recent);
+        Assert.Equal(row.Hue, model.SelectedHue);
+        Assert.Equal(row.Hue, new KeePassXcDatabaseItem(Path.Combine(Path.GetTempPath(), Path.GetFileName(_vault.Path_))).Hue);
+        Assert.Equal(new RecentVaultItem("/a/acme.kdbx", exists: true).Hue, new RecentVaultItem("/a/acme.kdbx", exists: true).Hue);
+        Assert.NotEqual(new RecentVaultItem("/a/acme.kdbx", exists: true).Hue, new RecentVaultItem("/a/personal.kdbx", exists: true).Hue);
+    }
+    [Fact]
+    public async Task A_wrong_key_file_alone_marks_the_key_file_not_the_empty_password_field()
+    {
+        _vault.RememberSelf();
+        var keyfile = Path.Combine(_vault.Home, "wrong.keyx");
+        File.WriteAllText(keyfile, "not this vault's key");
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
+        using var model = new UnlockViewModel(session, _vault.Home, new FakeVaultFilePicker(), () => { });
+        Assert.True(model.Offer(_vault.Path_, keyfile));
+
+        await model.UnlockAsync();
+
+        Assert.True(model.IsError);
+        Assert.False(model.IsPasswordRefused);
+        Assert.True(model.IsKeyfileRefused);
+
+        model.Type('x');
+        await model.UnlockAsync();
+        Assert.True(model.IsPasswordRefused);
+        Assert.True(model.IsKeyfileRefused);
+
+        model.Type('y');
+        Assert.False(model.IsPasswordRefused);
+        Assert.False(model.IsKeyfileRefused);
+    }
 }

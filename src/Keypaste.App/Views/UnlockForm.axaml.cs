@@ -1,7 +1,11 @@
 using System.ComponentModel;
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Keypaste.App.Controls;
 using Keypaste.App.Resources;
@@ -12,6 +16,22 @@ namespace Keypaste.App.Views;
 /// <summary>The one unlock form: each of its fields takes the keyboard as it appears, so typing never lands on a field that is gone.</summary>
 internal sealed partial class UnlockForm : UserControl
 {
+    /// <summary>What a wrong password does to the field: twice side to side in 300 ms, moving only sideways.</summary>
+    internal static readonly Animation RefusedShake = new()
+    {
+        Duration = TimeSpan.FromMilliseconds(300),
+        Easing = new LinearEasing(),
+        Children =
+        {
+            Sideways(0, 0),
+            Sideways(0.125, -6),
+            Sideways(0.375, 6),
+            Sideways(0.625, -4),
+            Sideways(0.875, 4),
+            Sideways(1, 0),
+        },
+    };
+
     private UnlockViewModel? _watched;
 
     public UnlockForm()
@@ -22,8 +42,8 @@ internal sealed partial class UnlockForm : UserControl
         password.CharacterTyped += (_, c) => Model?.Type(c);
         password.BackspacePressed += (_, _) => Model?.Backspace();
         password.ClearRequested += (_, _) => Model?.ClearPassword();
-        // Enter on an empty field asks Windows Hello or Touch ID where it can unlock the vault, so the keyboard path stays launch, Enter.
-        password.Submitted += (_, _) => (Model is { MaskedLength: 0, OffersQuickUnlock: true } model ? model.ResumeCommand : Model?.UnlockCommand)?.Press();
+        // Enter with nothing to try asks Windows Hello or Touch ID where it can unlock the vault, so the keyboard path stays launch, Enter.
+        password.Submitted += (_, _) => (Model is { ReturnAsksQuickUnlock: true } model ? model.ResumeCommand : Model?.UnlockCommand)?.Press();
         password.Pasting = () => Model?.PasteAsync() ?? Task.CompletedTask;
 
         var created = Field("NewPassword");
@@ -72,20 +92,23 @@ internal sealed partial class UnlockForm : UserControl
     private void LabelQuickUnlock()
     {
         var label = Model?.QuickUnlockLabel ?? Strings.UnlockWithWindowsHello;
-        AutomationProperties.SetName(this.FindControl<Button>("QuickUnlock")!, label);
-        this.FindControl<TextBlock>("QuickUnlockLabel")!.Text = label;
+        var button = this.FindControl<Button>("QuickUnlock")!;
+        AutomationProperties.SetName(button, label);
+        ToolTip.SetTip(button, label);
     }
 
     private UnlockViewModel? Model => DataContext as UnlockViewModel;
 
-    /// <summary>Puts the keyboard in the field the form shows now, or on the quick unlock where it stands alone.</summary>
+    /// <summary>Whether a wrong password leaves the field still; unset, the system's Reduce motion decides at each refusal. The field's edge and the message still say it.</summary>
+    internal bool? ReducesMotion { get; set; }
+
+    /// <summary>Puts the keyboard in the field the form shows now.</summary>
     internal void FocusForm()
     {
         Control target = Model switch
         {
             { IsCreating: true } => Field("NewPassword"),
             { IsRestoring: true } => Field("BackupPassword"),
-            { ShowsQuickUnlockAlone: true } => this.FindControl<Button>("QuickUnlock")!,
             _ => Field("Password"),
         };
         Dispatcher.UIThread.Post(() => target.Focus(), DispatcherPriority.Background);
@@ -96,10 +119,32 @@ internal sealed partial class UnlockForm : UserControl
     // A form that changes what it is for drops what the last one said, so a refusal from opening is not heard over creating.
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(UnlockViewModel.IsCreating) or nameof(UnlockViewModel.IsRestoring) or nameof(UnlockViewModel.ShowsPasswordForm))
+        if (e.PropertyName is nameof(UnlockViewModel.IsCreating) or nameof(UnlockViewModel.IsRestoring))
         {
             Announcer.Clear(this);
             FocusForm();
         }
+
+        if (e.PropertyName is nameof(UnlockViewModel.IsPasswordRefused) && Model is { IsPasswordRefused: true } && !(ReducesMotion ?? ReducedMotion.IsAsked))
+        {
+            Shake(Field("Password"));
+        }
     }
+
+    // The keyframes move the field's own translate transform, which the animation finds on the field.
+    private static void Shake(Control field)
+    {
+        if (field.RenderTransform is not TranslateTransform)
+        {
+            field.RenderTransform = new TranslateTransform();
+        }
+
+        _ = RefusedShake.RunAsync(field);
+    }
+
+    private static KeyFrame Sideways(double cue, double offset) => new()
+    {
+        Cue = new Cue(cue),
+        Setters = { new Setter(TranslateTransform.XProperty, offset) },
+    };
 }

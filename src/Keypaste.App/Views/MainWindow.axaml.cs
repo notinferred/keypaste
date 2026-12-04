@@ -1,4 +1,6 @@
 using Avalonia;
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -25,12 +27,30 @@ internal sealed partial class MainWindow : Window
 
         // The shell's own titlebar is the drag area while it shows; a strip over it would take its
         // clicks.
+        var leaving = this.FindControl<ContentControl>("Leaving")!;
         root.PropertyChanged += (_, change) =>
         {
             if (change.Property == ContentControl.ContentProperty)
             {
                 strip.IsVisible = change.NewValue is not ShellView;
                 ShowVibrancy();
+
+                // A screen still fading is let go once another change comes, such as a lock right after the unlock.
+                leaving.Content = null;
+
+                // Posted, as the screen is still the root's child until its content has finished changing; skipped if another change came first.
+                if (CrossFadesUnlock && change.OldValue is UnlockView unlocked && change.NewValue is { } replacement)
+                {
+                    Dispatcher.UIThread.Post(
+                        () =>
+                        {
+                            if (ReferenceEquals(root.Content, replacement))
+                            {
+                                FadeOut(leaving, unlocked);
+                            }
+                        },
+                        DispatcherPriority.Send);
+                }
             }
         };
 
@@ -72,6 +92,30 @@ internal sealed partial class MainWindow : Window
             DispatcherPriority.Background);
     }
 
+    /// <summary>
+    /// Cross-fades the unlock screen into what replaced it in 220 ms: the screen is drawn over it once more and fades out. Only opacity changes,
+    /// which Reduce motion keeps, so the fade runs there too.
+    /// </summary>
+    private static void FadeOut(ContentControl leaving, UnlockView screen)
+    {
+        leaving.Transitions = null;
+        leaving.Opacity = 1;
+        leaving.Content = screen;
+        leaving.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = _unlockFade, Easing = new SplineEasing(0, 0, 0, 1) }];
+        leaving.Opacity = 0;
+
+        // Let go of the screen once the fade has run, unless another has taken its place meanwhile.
+        DispatcherTimer.RunOnce(
+            () =>
+            {
+                if (ReferenceEquals(leaving.Content, screen))
+                {
+                    leaving.Content = null;
+                }
+            },
+            _unlockFade + TimeSpan.FromMilliseconds(30));
+    }
+
     /// <summary>Asks macOS for its vibrancy behind the rail and the sidebar, unless the person reduced transparency or high contrast is on; elsewhere the window stays solid.</summary>
     internal void AskForVibrancy(bool reduceTransparency)
     {
@@ -83,6 +127,11 @@ internal sealed partial class MainWindow : Window
     }
 
     private bool _reduceTransparency;
+
+    private static readonly TimeSpan _unlockFade = TimeSpan.FromMilliseconds(220);
+
+    /// <summary>Whether leaving the unlock screen cross-fades; drawn tests turn it off, as their frames have no clock to finish a fade by.</summary>
+    internal static bool CrossFadesUnlock { get; set; } = true;
 
     // Null while the base window is constructed, before the content is loaded.
     private readonly ContentControl? _root;

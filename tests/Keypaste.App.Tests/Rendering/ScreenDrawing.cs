@@ -1902,9 +1902,64 @@ internal static class ScreenDrawing
         window.FindControl<ContentControl>("Root")!.Content = new UnlockView { DataContext = unlock };
         window.Show();
         Save(window, output, "00-unlock");
+        DrawUnlockStates(window, output, unlock, demo);
 
         window.Close();
+        DrawUnlockWithTouchId(demo, output);
         DrawFirstRun(session, demo, output);
+    }
+
+    /// <summary>The unlock form typing, refusing a wrong password, unlocking, with a key file, and holding a browser's request.</summary>
+    private static void DrawUnlockStates(Window window, string output, UnlockViewModel unlock, DemoVault demo)
+    {
+        foreach (var c in "hunter2")
+        {
+            unlock.Type(c);
+        }
+
+        Save(window, output, "00-unlock-typing");
+
+        Wait(unlock.UnlockAsync());
+        Assert.True(unlock.IsPasswordRefused);
+        Save(window, output, "00-unlock-wrong-password");
+
+        unlock.Type('x');
+        SetDrawnState(unlock, nameof(unlock.Busy), true);
+        Save(window, output, "00-unlock-unlocking");
+        SetDrawnState(unlock, nameof(unlock.Busy), false);
+        unlock.ClearPassword();
+
+        var keyfile = Path.Combine(demo.Home, "acme.keyx");
+        File.WriteAllText(keyfile, "demo");
+        Assert.True(unlock.Offer(demo.Path, keyfile));
+        Save(window, output, "00-unlock-key-file");
+        unlock.ClearKeyfileCommand.Press();
+
+        var declined = false;
+        unlock.ShowBrowserAsk("Chrome asks keypaste to fill your login on github.com. Unlock to finish it; you're handed back to the page.", () => declined = true);
+        Save(window, output, "00-unlock-browser-request");
+        unlock.NotNowCommand.Press();
+        Assert.True(declined);
+    }
+
+    /// <summary>A vault Touch ID can open again: the password field with Touch ID at its end.</summary>
+    private static void DrawUnlockWithTouchId(DemoVault demo, string output)
+    {
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: demo.Home, quickUnlock: new FakeQuickUnlockKeys(MachineQuickUnlock.TouchIdName));
+
+        using (var master = TempVault.Secret(_master))
+        {
+            Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(demo.Path, master.Value));
+        }
+
+        Assert.Equal(QuickUnlockOutcome.Done, session.KeepForQuickUnlock());
+        session.Lock(VaultLockReason.Manual);
+        using var unlock = new UnlockViewModel(session, demo.Home, new FakeVaultFilePicker(), () => { }, lockedBy: VaultLockReason.Manual);
+        var window = new MainWindow { Width = _width, Height = _height };
+        window.FindControl<ContentControl>("Root")!.Content = new UnlockView { DataContext = unlock };
+        window.Show();
+        Save(window, output, "00-unlock-touch-id");
+        window.Close();
     }
 
     /// <summary>The first run: the welcome with nothing found and with KeePassXC's databases, and a locked vault alone, with recent vaults and with Windows Hello, after the terms screen at the default window, then the terms window its link opens.</summary>

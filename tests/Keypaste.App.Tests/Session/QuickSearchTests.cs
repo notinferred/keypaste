@@ -193,7 +193,7 @@ public sealed class QuickSearchTests
             using var running = await Running.UnlockedAsync(fixture, keys: keys);
             Assert.Equal(QuickUnlockOutcome.Done, running.App.Authority!.Session.KeepForQuickUnlock());
             await running.LockAsync();
-            Assert.True(running.UnlockScreen.ShowsQuickUnlockAlone);
+            Assert.True(running.UnlockScreen.LeadsWithQuickUnlock);
             var asked = keys.Asked;
 
             keys.Response = KeyOutcome.Cancelled;

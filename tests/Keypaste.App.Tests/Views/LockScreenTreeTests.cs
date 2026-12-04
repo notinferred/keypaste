@@ -17,7 +17,7 @@ namespace Keypaste.App.Tests.Views;
 
 /// <summary>
 /// What a screen reader finds on the welcome and the lock screen: KeePassXC's databases by
-/// name, no word about agents, the YubiKey beside the key file, and Windows Hello or Touch ID alone where it can unlock.
+/// name, no word about agents, the YubiKey beside the key file, and Windows Hello or Touch ID at the password's end where it can unlock.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class LockScreenTreeTests
@@ -87,11 +87,11 @@ public sealed class LockScreenTreeTests
         Assert.Contains("Unlock without a YubiKey", names);
     });
 
-    /// <summary>A vault Windows Hello or Touch ID can open again offers it alone, by its own name, as the one amber action, with the master password a link away.</summary>
+    /// <summary>A vault Windows Hello or Touch ID can open again offers it by its own name at the end of the master password's field, and Unlock stays the one filled action.</summary>
     [Theory]
     [InlineData("Windows Hello", "Unlock with Windows Hello")]
     [InlineData("Touch ID", "Unlock with Touch ID")]
-    public Task A_vault_its_quick_unlock_can_resume_offers_it_alone_as_the_one_amber_action(string keys, string label) => HeadlessSession.On(() =>
+    public Task A_vault_its_quick_unlock_can_resume_offers_it_in_the_password_field_with_Unlock_the_one_filled_action(string keys, string label) => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
@@ -110,15 +110,15 @@ public sealed class LockScreenTreeTests
 
         var names = Names(window);
         Assert.Contains(label, names);
-        Assert.Contains("Use master password", names);
-        Assert.DoesNotContain("Unlock", names);
-        Assert.DoesNotContain("Master password", names);
+        Assert.Contains("Master password", names);
+        Assert.Contains("Unlock", names);
+        Assert.DoesNotContain("Use master password", names);
         Assert.DoesNotContain(names, name => name.Contains("agent", StringComparison.OrdinalIgnoreCase));
 
         var quick = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "QuickUnlock");
-        quick.Focus();
         Assert.Equal(label, AutomationProperties.GetName(quick));
-        AccentElements.AssertOne(window, quick, $"the lock screen offering {keys}");
+        var unlock = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "Unlock");
+        AccentElements.AssertOne(window, unlock, $"the lock screen offering {keys}");
     });
 
     private static Window Show(UnlockViewModel model)

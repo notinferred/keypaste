@@ -375,8 +375,10 @@
   <data name="TakeThisItemOutOfTheStage" xml:space="preserve"><value>Take this item out of the stage; the item and its fields stay</value></data>
   <data name="TermsOfUse" xml:space="preserve"><value>Terms of use</value></data>
   <data name="KeyFileLabel" xml:space="preserve"><value>Key file…</value></data>
+  <data name="UseKeyFileLabel" xml:space="preserve"><value>Use key file…</value></data>
+  <data name="WelcomeToKeypaste" xml:space="preserve"><value>Welcome to keypaste</value></data>
+  <data name="YourPasswordsLiveInAVaultFile" xml:space="preserve"><value>Your passwords live in a KeePass vault file, stored wherever you choose.</value></data>
   <data name="YubiKeyLabel" xml:space="preserve"><value>YubiKey…</value></data>
-  <data name="UseMasterPassword" xml:space="preserve"><value>Use master password</value></data>
   <data name="WhatsAVault" xml:space="preserve"><value>What&apos;s a vault?</value></data>
   <data name="AVaultIsAnEncryptedFile" xml:space="preserve"><value>A vault is an encrypted file on this computer that keeps your passwords and keys. Its master password is the one password that opens it.</value></data>
   <data name="CreateLabel" xml:space="preserve"><value>Create…</value></data>

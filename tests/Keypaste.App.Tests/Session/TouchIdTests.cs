@@ -104,6 +104,6 @@ public sealed class TouchIdTests : IDisposable
         Assert.False(session.CanResume(_fixture.Path_));
         using var locked = new UnlockViewModel(session, _fixture.Home, new FakeVaultFilePicker(), () => landed++, lockedBy: VaultLockReason.Manual);
         Assert.False(locked.OffersQuickUnlock);
-        Assert.True(locked.ShowsPasswordForm);
+        Assert.False(locked.LeadsWithQuickUnlock);
     }
 }
