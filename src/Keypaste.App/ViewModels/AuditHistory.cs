@@ -43,20 +43,30 @@ internal sealed record AuditHistory(AuditReadKind Kind, string Error)
     /// <summary>The physical line numbers the hash chain does not vouch for.</summary>
     internal IReadOnlySet<int> Unverified { get; init; } = new HashSet<int>();
 
+    /// <summary>The physical line numbers of the records no key given vouches for: unsigned, or 1.0.0's after its last signed checkpoint.</summary>
+    internal IReadOnlySet<int> Unsigned { get; init; } = new HashSet<int>();
+
+    /// <summary>The physical line numbers of unsigned records written after keypaste stopped without locking the vault.</summary>
+    internal IReadOnlySet<int> AfterUncleanStop { get; init; } = new HashSet<int>();
+
     /// <summary>The physical line numbers where the chain breaks: changed, inserted or written by something else.</summary>
     internal IReadOnlySet<int> Edited { get; init; } = new HashSet<int>();
 
     /// <summary>What the chain check found, for a screen that states the verdict in its own layout.</summary>
     internal AuditChainReport? Report { get; init; }
 
+    /// <summary>What the check against the line the unlocked vault last saw found.</summary>
+    internal AuditAnchorCheck Anchor { get; init; }
+
     /// <summary>Reads the log at <paramref name="path"/>.</summary>
     /// <param name="path">The log.</param>
-    /// <param name="checkpoints">The unlocked vault's checkpoint key, to check the checkpoints naming it, or null.</param>
-    internal static AuditHistory Read(string path, AuditCheckpointKey? checkpoints = null)
+    /// <param name="key">The unlocked vault's audit key, to check the lines and checkpoints naming it, or null.</param>
+    /// <param name="kept">The line the vault last saw, as its anchor said when it was unlocked, or null.</param>
+    internal static AuditHistory Read(string path, AuditCheckpointKey? key = null, AuditAnchor? kept = null)
     {
         if (!Path.Exists(path))
         {
-            return new AuditHistory(AuditReadKind.Missing, string.Empty);
+            return new AuditHistory(AuditReadKind.Missing, string.Empty) { Anchor = kept is null ? AuditAnchorCheck.None : AuditAnchorCheck.Missing };
         }
 
         if (!AuditReader.TryRead(path, out var entries, out var unreadable, out var error))
@@ -64,7 +74,7 @@ internal sealed record AuditHistory(AuditReadKind Kind, string Error)
             return new AuditHistory(AuditReadKind.Unreadable, error);
         }
 
-        var report = AuditChainVerifier.Verify(path, checkpoints: checkpoints);
+        var report = AuditChainVerifier.Verify(path, null, key is null ? [] : [key], kept);
 
         // A table drawn from a file nothing checked must not be handed over as though something had.
         if (report.Verdict == AuditChainVerdict.Unreadable)
@@ -81,6 +91,9 @@ internal sealed record AuditHistory(AuditReadKind Kind, string Error)
             Unreadable = unreadable,
             Unverified = report.Unverified,
             Edited = report.Findings.Where(finding => finding.IsBreak).Select(finding => finding.Line).ToHashSet(),
+            Unsigned = report.UnsignedLines,
+            AfterUncleanStop = report.AfterUncleanStop,
+            Anchor = report.AnchorCheck,
             Report = report,
         };
     }

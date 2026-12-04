@@ -22,6 +22,9 @@ public static class ReservedGroups
     /// <summary>The keys keypaste keeps for this vault, such as the one that seals each computer's agent rules.</summary>
     public const string Keys = Root + "/keys";
 
+    /// <summary>The audit log's anchors: one entry per keypaste home, holding the position and hash of its log's latest line at the vault's last save (T-5).</summary>
+    public const string Audit = Root + "/audit";
+
     /// <summary>The generator history: one entry per generated value, its password protected, so a value made and not yet saved anywhere is never lost (THREATS T-71).</summary>
     /// <remarks>
     /// An entry per value rather than one entry holding them all: a merge of two copies keeps both copies' values, each by

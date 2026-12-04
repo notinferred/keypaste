@@ -1158,4 +1158,6 @@
   <data name="CannotSaveSeveralKindsSearch" xml:space="preserve"><value>A smart group names one kind, and this place holds several. Choose This vault to save the search.</value></data>
   <data name="AlwaysAllowLasts" xml:space="preserve"><value>Always allow lasts</value></data>
   <data name="HowLongANewAlwaysAllowLasts" xml:space="preserve"><value>How long a new Always allow on a prompt lasts. Until the vault locks keeps it in memory only, and a lock, quitting or any change to that agent's rules ends it. Answers already given stay as they were given.</value></data>
+  <data name="KeepThisLog" xml:space="preserve"><value>Keep this log</value></data>
+  <data name="KeepThisLogTip" xml:space="preserve"><value>Records are missing only because you archived the log or started a new one: the vault's next save keeps this log as its anchor.</value></data>
 </root>

@@ -42,6 +42,8 @@
   <ItemGroup>
     <!-- Every vault these open or create for writing takes a claim of its own. -->
     <Compile Include="../Keypaste.Core.Tests/ClaimedVault.cs" Link="ClaimedVault.cs" />
+    <!-- Audit lines as keypaste 1.0.0 wrote them, checkpoints included. -->
+    <Compile Include="../Keypaste.Core.Tests/ReleasedAuditLog.cs" Link="ReleasedAuditLog.cs" />
     <!-- The core's wait for a condition nothing announces. -->
     <Compile Include="../Keypaste.Core.Tests/Eventually.cs" Link="Eventually.cs" />
   </ItemGroup>

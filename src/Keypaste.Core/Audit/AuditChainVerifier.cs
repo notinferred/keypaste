@@ -47,11 +47,14 @@ public enum AuditChainFault
     /// <summary>A record from a newer schema. Nothing here can check it, so nothing here vouches for it.</summary>
     Unverifiable = 8,
 
-    /// <summary>A checkpoint or compaction record naming a vault whose key was given, which that key did not sign. The chain was rewritten without the vault.</summary>
+    /// <summary>A line, checkpoint or compaction record naming a vault whose key was given, which that key did not sign. The chain was rewritten without the vault.</summary>
     Forged = 9,
 
     /// <summary>A compaction record whose sealed lines are not the lines it sealed: one was changed, removed or inserted.</summary>
     Unsealed = 10,
+
+    /// <summary>A line naming a vault whose key was given that carries another vault's signature, which keypaste never writes.</summary>
+    Downgraded = 11,
 }
 
 /// <summary>What the check of a compaction record found.</summary>
@@ -143,8 +146,23 @@ public sealed record AuditChainReport
     /// <summary>How many checkpoints the keys given signed, or null when none was given.</summary>
     public int? SignedCheckpoints { get; init; }
 
-    /// <summary>How many chained records follow the last checkpoint a key given signed, or all of them when none was.</summary>
-    public int UnsignedRecords { get; init; }
+    /// <summary>How many chained records no key given vouches for: those saying they are unsigned, and 1.0.0's records no signed checkpoint follows.</summary>
+    public int UnsignedRecords => UnsignedLines.Count;
+
+    /// <summary>The physical line numbers of unsigned records written after the vault's owner stopped without locking, as its next unlock's signed marker says.</summary>
+    public IReadOnlySet<int> AfterUncleanStop { get; init; } = new HashSet<int>();
+
+    /// <summary>The physical line numbers of the records <see cref="UnsignedRecords"/> counts, for a screen that marks them.</summary>
+    public IReadOnlySet<int> UnsignedLines { get; init; } = new HashSet<int>();
+
+    /// <summary>How many records carry a signature a key given checked, or null when none was given.</summary>
+    public int? SignedRecords { get; init; }
+
+    /// <summary>How many records carry a signature naming a vault none of the keys given belongs to, not checked.</summary>
+    public int OtherVaultRecords { get; init; }
+
+    /// <summary>What the check against the line the vault last saw found.</summary>
+    public AuditAnchorCheck AnchorCheck { get; init; }
 
     /// <summary>What the check of the log's compaction record found.</summary>
     public AuditCompactionCheck Compaction { get; init; }
@@ -273,10 +291,11 @@ public static class AuditChainVerifier
     /// <summary>Verifies the log at a path under the keys of every vault whose owners write to it.</summary>
     /// <param name="path">The log.</param>
     /// <param name="anchor">A hash from an earlier run to look for, or null.</param>
-    /// <param name="keys">The vaults' checkpoint keys, each checking the checkpoints and the seal naming its vault; none checks nothing.</param>
+    /// <param name="keys">The vaults' audit keys, each checking the lines, checkpoints and seal naming its vault; none checks nothing.</param>
+    /// <param name="kept">The line the vault last saw, from its anchor, or null.</param>
     /// <returns>What was found. Never throws for an ordinary I/O failure.</returns>
-    /// <exception cref="ArgumentNullException">An argument but <paramref name="anchor"/> is null.</exception>
-    public static AuditChainReport Verify(string path, string? anchor, IReadOnlyCollection<AuditCheckpointKey> keys)
+    /// <exception cref="ArgumentNullException">An argument but <paramref name="anchor"/> and <paramref name="kept"/> is null.</exception>
+    public static AuditChainReport Verify(string path, string? anchor, IReadOnlyCollection<AuditCheckpointKey> keys, AuditAnchor? kept = null)
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(keys);
@@ -284,7 +303,7 @@ public static class AuditChainVerifier
         try
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            return Verify(stream, path, anchor, keys);
+            return Verify(stream, path, anchor, keys, kept);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
                                        or NotSupportedException or ArgumentException)
@@ -302,16 +321,17 @@ public static class AuditChainVerifier
     /// <param name="stream">The bytes of the log, positioned at its start.</param>
     /// <param name="path">The name to report, for messages.</param>
     /// <param name="anchor">A hash from an earlier run to look for, or null.</param>
-    /// <param name="keys">The vaults' checkpoint keys, each checking the checkpoints and the seal naming its vault; none checks nothing.</param>
+    /// <param name="keys">The vaults' audit keys, each checking the lines, checkpoints and seal naming its vault; none checks nothing.</param>
+    /// <param name="kept">The line the vault last saw, from its anchor, or null.</param>
     /// <returns>What was found.</returns>
-    /// <exception cref="ArgumentNullException">An argument but <paramref name="anchor"/> is null.</exception>
-    public static AuditChainReport Verify(Stream stream, string path, string? anchor, IReadOnlyCollection<AuditCheckpointKey> keys)
+    /// <exception cref="ArgumentNullException">An argument but <paramref name="anchor"/> and <paramref name="kept"/> is null.</exception>
+    public static AuditChainReport Verify(Stream stream, string path, string? anchor, IReadOnlyCollection<AuditCheckpointKey> keys, AuditAnchor? kept = null)
     {
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(keys);
 
-        var walk = new Walk(path, anchor, keys);
+        var walk = new Walk(path, anchor, keys, kept);
         var buffer = new byte[8192];
 
         using var pending = new MemoryStream(1024);
@@ -367,7 +387,7 @@ public static class AuditChainVerifier
     /// A class rather than a set of locals because <see cref="Line"/> takes a span, and a span
     /// cannot cross into an iterator or a closure.
     /// </remarks>
-    private sealed class Walk(string path, string? anchor, IReadOnlyCollection<AuditCheckpointKey> keys)
+    private sealed class Walk(string path, string? anchor, IReadOnlyCollection<AuditCheckpointKey> keys, AuditAnchor? kept)
     {
         private readonly List<AuditChainFinding> _findings = [];
         private int _number;
@@ -375,7 +395,16 @@ public static class AuditChainVerifier
         private int _newer;
         private int _checkpoints;
         private int _signed;
-        private int _unsigned;
+        private int _signedRecords;
+        private int _otherVaultRecords;
+        private readonly HashSet<int> _unsignedLines = [];
+        private readonly List<int> _awaitingCheckpoint = [];
+        private bool _keptFound;
+        private long _sealedThrough = -1;
+        private bool _sealVerified;
+        private readonly HashSet<string> _unlocked = [];
+        private readonly Dictionary<string, List<int>> _unsignedSinceSigned = [];
+        private readonly HashSet<int> _afterUncleanStop = [];
         private bool _chained;
         private bool _unfinished;
         private bool _rewritten;
@@ -466,6 +495,7 @@ public static class AuditChainVerifier
             }
 
             var broken = _findings.Exists(f => f.IsBreak);
+            _unsignedLines.UnionWith(_awaitingCheckpoint);
 
             var verdict = broken
                 ? AuditChainVerdict.Broken
@@ -486,7 +516,11 @@ public static class AuditChainVerifier
                 Anchored = anchor is null ? null : _anchored,
                 Checkpoints = _checkpoints,
                 SignedCheckpoints = keys.Count == 0 ? null : _signed,
-                UnsignedRecords = _unsigned,
+                SignedRecords = keys.Count == 0 ? null : _signedRecords,
+                OtherVaultRecords = _otherVaultRecords,
+                UnsignedLines = _unsignedLines,
+                AfterUncleanStop = _afterUncleanStop,
+                AnchorCheck = AuditAnchor.Check(kept, _keptFound, _sealedThrough, _sealVerified, _records + _newer, _sequence),
                 Findings = [.. _findings.OrderBy(f => f.Line)],
                 Compaction = _compaction,
                 SealedRecords = _sealedRecords,
@@ -533,6 +567,11 @@ public static class AuditChainVerifier
                 _anchored = true;
             }
 
+            if (intact && string.Equals(inspected.Hash, kept?.Hash, StringComparison.Ordinal))
+            {
+                _keptFound = true;
+            }
+
             if (!intact)
             {
                 Found(AuditChainFault.Altered, inspected);
@@ -559,14 +598,7 @@ public static class AuditChainVerifier
                 Found(AuditChainFault.Unlinked, inspected);
             }
 
-            if (Signs(line, inspected, intact))
-            {
-                _unsigned = 0;
-            }
-            else
-            {
-                _unsigned++;
-            }
+            Signed(line, inspected, intact);
 
             if (_chained && inspected.Sequence != _sequence + 1)
             {
@@ -615,6 +647,7 @@ public static class AuditChainVerifier
 
             _sealedRecords = open.Records;
             _sealedBy = open.Seal.Vault;
+            _sealedThrough = inspected.Sequence;
 
             if (keys.Count == 0)
             {
@@ -636,9 +669,11 @@ public static class AuditChainVerifier
                 return;
             }
 
-            // The key vouches for every sealed line, so none of them is unsigned.
+            // The key vouches for every sealed line, so none of them is unsigned, and for every line the log held up to its head.
             _compaction = AuditCompactionCheck.Verified;
-            _unsigned = 0;
+            _unsignedLines.RemoveWhere(line => line >= open.Line);
+            _awaitingCheckpoint.Clear();
+            _sealVerified = true;
         }
 
         /// <summary>A seal that does not answer for its lines: what it deferred is a break after all.</summary>
@@ -650,7 +685,91 @@ public static class AuditChainVerifier
             _findings.Add(new AuditChainFinding(open.Line, AuditChainFault.Unsealed, open.Record.Sequence, open.Record.Timestamp));
         }
 
-        private bool Signs(ReadOnlySpan<byte> line, AuditLine inspected, bool intact)
+        /// <summary>
+        /// Checks the line's own signature, or, for a line 1.0.0 wrote, waits for the checkpoint that signs it. An unsigned
+        /// line is unsigned by design, whoever wrote it; the signed markers an owner writes at unlock and lock tell which of
+        /// those were written after its session stopped without locking.
+        /// </summary>
+        private void Signed(ReadOnlySpan<byte> line, AuditLine inspected, bool intact)
+        {
+            var signing = AuditLineSignature.Read(line, out var vault, out var mac, out var width);
+
+            if (signing == AuditLineSigning.Legacy)
+            {
+                if (Checkpoint(line, inspected, intact))
+                {
+                    _awaitingCheckpoint.Clear();
+                }
+                else
+                {
+                    _awaitingCheckpoint.Add(_number);
+                }
+
+                return;
+            }
+
+            if (!intact)
+            {
+                return;
+            }
+
+            var (tool, named) = AuditLineSignature.Named(line);
+
+            if (signing == AuditLineSigning.Unsigned)
+            {
+                _unsignedLines.Add(_number);
+
+                if (named is not null && _unlocked.Contains(named))
+                {
+                    _unsignedSinceSigned[named].Add(_number);
+                }
+
+                return;
+            }
+
+            if (named is not null && !string.Equals(named, vault, StringComparison.Ordinal) && (KeyOf(named) is not null || KeyOf(vault) is not null))
+            {
+                Found(AuditChainFault.Downgraded, inspected);
+                return;
+            }
+
+            if (KeyOf(vault) is not { } key)
+            {
+                _otherVaultRecords++;
+                return;
+            }
+
+            if (!AuditLineSignature.Verifies(key, line, width, inspected.Previous, mac))
+            {
+                Found(AuditChainFault.Forged, inspected);
+                return;
+            }
+
+            _signedRecords++;
+            var since = _unsignedSinceSigned.TryGetValue(vault, out var waiting) ? waiting : [];
+
+            // An unlock while the vault's last session never wrote that it locked closes that session: the unsigned lines
+            // since its last signed one were written after it stopped.
+            if (string.Equals(tool, AuditLineSignature.UnlockedTool, StringComparison.Ordinal) && _unlocked.Contains(vault))
+            {
+                _afterUncleanStop.UnionWith(since);
+            }
+
+            since.Clear();
+
+            if (string.Equals(tool, AuditLineSignature.UnlockedTool, StringComparison.Ordinal))
+            {
+                _unlocked.Add(vault);
+                _unsignedSinceSigned[vault] = since;
+            }
+            else if (string.Equals(tool, AuditLineSignature.LockedTool, StringComparison.Ordinal))
+            {
+                _unlocked.Remove(vault);
+            }
+        }
+
+        /// <summary>Whether the line is a 1.0.0 checkpoint a key given signed, which signs every 1.0.0 line before it.</summary>
+        private bool Checkpoint(ReadOnlySpan<byte> line, AuditLine inspected, bool intact)
         {
             if (!AuditCheckpoint.TryRead(line, out var vault, out var mac))
             {
@@ -686,7 +805,7 @@ public static class AuditChainVerifier
         {
             var finding = new AuditChainFinding(_number, fault, inspected.Sequence, inspected.Timestamp);
 
-            if (_seal is { } open && fault is AuditChainFault.Unlinked or AuditChainFault.SequenceGap)
+            if (_seal is { } open && fault is AuditChainFault.Unlinked or AuditChainFault.SequenceGap or AuditChainFault.Downgraded)
             {
                 open.Deferred.Add(finding);
                 return;

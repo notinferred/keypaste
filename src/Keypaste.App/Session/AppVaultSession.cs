@@ -73,6 +73,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     private readonly HashSet<EntryName> _unsavedNames = [];
     private readonly TimeProvider _clock;
     private readonly string _home;
+    private Core.Audit.AuditAnchor? _auditAnchorAtUnlock;
 
     private Vault? _vault;
     private HardwareKey? _hardwareKey;
@@ -342,6 +343,9 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
     /// <summary>keypaste's home, where the vault's claim is kept.</summary>
     internal string Home => _home;
+
+    /// <summary>The audit log's line this vault saw at its last save, read as it was unlocked so a save since does not move it, or null.</summary>
+    internal Core.Audit.AuditAnchor? AuditAnchorAtUnlock => _auditAnchorAtUnlock;
 
     /// <summary>
     /// The project environments an entry's own tags put it in, each saying whether an agent gets its variables
@@ -1047,6 +1051,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                 }
 
                 ForgetUnsaved();
+                _auditAnchorAtUnlock = Core.Audit.AuditAnchor.Read(opened, _home);
                 opened.Edited += OnVaultEdited;
                 opened.Saved += OnVaultSaved;
                 _vault = opened;

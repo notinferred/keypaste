@@ -34,8 +34,8 @@ internal sealed record LogFilterOption(LogFilter Filter, string Words);
 /// <remarks>
 /// <para>
 /// <b>It needs no unlocked vault.</b> The audit log is machine state, plaintext by design, and <c>keypaste log</c>
-/// reads it without a master password. The unlocked vault's checkpoint key, when it is given one, also checks the
-/// checkpoints the vault's owner signed, as <c>keypaste log verify --checkpoints</c> does.
+/// reads it without a master password. The unlocked vault's audit key, when it is given one, also checks the lines and
+/// checkpoints it signed, and the line it saw at its last save, as <c>keypaste log verify --checkpoints</c> does.
 /// </para>
 /// <para>
 /// <b>The records are the core's.</b> <see cref="AuditHistory"/> reads them through <see cref="AuditReader"/> and
@@ -67,7 +67,11 @@ internal sealed partial class LogViewModel : ObservableObject
     private readonly ClipboardCountdown? _clipboard;
     private readonly Func<AuditCheckpointKey?>? _checkpointKey;
     private readonly Func<string, Task<string?>>? _cleanupWaitsOn;
+    private readonly Func<AuditAnchor?>? _anchor;
+    private readonly Action? _acknowledge;
+    private readonly Action<Action>? _post;
     private int _reads;
+    private bool _acknowledged;
 
     private AuditHistory _history = new(AuditReadKind.Missing, string.Empty);
     private IReadOnlyList<LogRow> _all = [];
@@ -86,7 +90,10 @@ internal sealed partial class LogViewModel : ObservableObject
     /// <param name="clipboard">Where the chain's hash is copied.</param>
     /// <param name="connect">Opens Agents' Connect, the next step from an empty log.</param>
     /// <param name="table">How the table is sized, or null for its own widths.</param>
-    /// <param name="checkpointKey">Reads the unlocked vault's checkpoint key for each check, or null when there is none.</param>
+    /// <param name="checkpointKey">Reads the unlocked vault's audit key for each check, or null when there is none.</param>
+    /// <param name="anchor">The line the unlocked vault saw at its last save, as it said when it was unlocked, or null.</param>
+    /// <param name="acknowledge">Lets the vault's next save keep this log as its anchor after a failed check, or null when nothing answers for the vault.</param>
+    /// <param name="post">Runs an action on the screen's thread, so the log is read and checked off it; null reads it on the caller's thread.</param>
     /// <param name="cleanupWaitsOn">
     /// Given the vault that sealed the log, answers with its name when this app's cleanup refuses for want of it unlocked, empty when its
     /// name is not known here, or null when it is unlocked here; the screen shows the answer when it comes.
@@ -98,6 +105,9 @@ internal sealed partial class LogViewModel : ObservableObject
         Action? connect = null,
         TableState? table = null,
         Func<AuditCheckpointKey?>? checkpointKey = null,
+        Func<AuditAnchor?>? anchor = null,
+        Action? acknowledge = null,
+        Action<Action>? post = null,
         Func<string, Task<string?>>? cleanupWaitsOn = null)
     {
         ConnectCommand = new RelayCommand(() => connect?.Invoke(), () => connect is not null);
@@ -107,6 +117,9 @@ internal sealed partial class LogViewModel : ObservableObject
         _clipboard = clipboard;
         _checkpointKey = checkpointKey;
         _cleanupWaitsOn = cleanupWaitsOn;
+        _anchor = anchor;
+        _acknowledge = acknowledge;
+        _post = post;
         _filter = Filters[0];
 
         VerifyCommand = new RelayCommand(() => ShowVerdict(true), () => _verdict is not null);
@@ -257,7 +270,7 @@ internal sealed partial class LogViewModel : ObservableObject
     internal bool HasMessage => _message.Length > 0;
 
     /// <summary>Whether no log has been written yet, which the screen draws as its empty state rather than a notice.</summary>
-    internal bool IsEmpty => _history.Kind == AuditReadKind.Missing;
+    internal bool IsEmpty => _history.Kind == AuditReadKind.Missing && !AuditText.Fails(_history.Anchor);
 
     /// <summary>Connect an AI tool…, from an empty log.</summary>
     internal RelayCommand ConnectCommand { get; }
@@ -268,7 +281,7 @@ internal sealed partial class LogViewModel : ObservableObject
     internal bool HasNotice => HasMessage && !IsEmpty;
 
     /// <summary>Whether the message is the chain being broken, which the screen marks as a warning.</summary>
-    internal bool IsBroken => _history.Kind == AuditReadKind.Broken;
+    internal bool IsBroken => _history.Kind == AuditReadKind.Broken || AuditText.Fails(_history.Anchor);
 
     /// <summary>Check log integrity: shows the chain's verdict.</summary>
     internal RelayCommand VerifyCommand { get; }
@@ -278,15 +291,46 @@ internal sealed partial class LogViewModel : ObservableObject
     /// <summary>Copies the latest hash, which is not a secret, so it can be kept somewhere else.</summary>
     internal RelayCommand CopyHashCommand { get; }
 
-    /// <summary>Re-reads the log from disk and re-checks it; the verdict folds away, because it described the last read.</summary>
+    /// <summary>Whether the screen offers to keep this log as the vault's anchor: its check failed, and nobody has said so yet.</summary>
+    internal bool OffersKeepLog => _acknowledge is not null && !_acknowledged && AuditText.Fails(_history.Anchor) && _history.Kind != AuditReadKind.Broken;
+
+    /// <summary>Keeps this log as the vault's anchor from its next save, as after archiving it or starting a new one.</summary>
+    [RelayCommand]
+    private void KeepThisLog()
+    {
+        _acknowledge?.Invoke();
+        _acknowledged = true;
+        _message = "The vault's next save keeps this log's latest record as its anchor.";
+        OnPropertyChanged(nameof(OffersKeepLog));
+        OnPropertyChanged(nameof(Message));
+    }
+
+    /// <summary>Re-reads the log from disk and re-checks it, off the screen's thread when it was given one; the verdict folds away, because it described the last read.</summary>
     [RelayCommand]
     internal void Refresh()
     {
         var key = _checkpointKey?.Invoke();
+        var kept = _anchor?.Invoke();
 
+        if (_post is { } post)
+        {
+            _ = Task.Run(() =>
+            {
+                var history = Read(key, kept);
+                post(() => Show(history));
+            });
+
+            return;
+        }
+
+        Show(Read(key, kept));
+    }
+
+    private AuditHistory Read(AuditCheckpointKey? key, AuditAnchor? kept)
+    {
         try
         {
-            _history = AuditHistory.Read(_path, key);
+            return AuditHistory.Read(_path, key, kept);
         }
         finally
         {
@@ -295,12 +339,20 @@ internal sealed partial class LogViewModel : ObservableObject
                 CryptographicOperations.ZeroMemory(key.Key);
             }
         }
+    }
+
+    /// <summary>Shows what one read of the log found.</summary>
+    private void Show(AuditHistory history)
+    {
+        _history = history;
 
         _verdict = _history.Report is { } report ? ChainVerdict.From(report, _clock.LocalTimeZone) : null;
         _verdictShown = false;
         _limitsShown = false;
         _message = _history.Kind switch
         {
+            _ when AuditText.Fails(_history.Anchor) && _acknowledged => "The vault's next save keeps this log's latest record as its anchor.",
+            _ when AuditText.Fails(_history.Anchor) => AuditText.Kept(_history.Anchor),
             AuditReadKind.Missing => NothingYet,
             AuditReadKind.Unreadable => $"That log couldn't be read: {_history.Error.TrimEnd('.')}. Check the file, then open this screen again.",
             AuditReadKind.Unchecked => "That log couldn't be checked, so nothing from it is shown here. Check the file, then open this screen again.",
@@ -308,7 +360,7 @@ internal sealed partial class LogViewModel : ObservableObject
         };
         var read = ++_reads;
 
-        _all = NewestFirst([.. _history.Entries.Select(entry => LogRow.From(entry, !_history.Unverified.Contains(entry.Line), _clock, _history.Edited.Contains(entry.Line)))]);
+        _all = NewestFirst([.. _history.Entries.Select(entry => LogRow.From(entry, !_history.Unverified.Contains(entry.Line), _clock, _history.Edited.Contains(entry.Line), _history.Unsigned.Contains(entry.Line), _history.AfterUncleanStop.Contains(entry.Line)))]);
 
         OnPropertyChanged(nameof(HasTable));
         OnPropertyChanged(nameof(Verdict));
@@ -318,6 +370,7 @@ internal sealed partial class LogViewModel : ObservableObject
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(OffersConnect));
         OnPropertyChanged(nameof(IsBroken));
+        OnPropertyChanged(nameof(OffersKeepLog));
         OnPropertyChanged(nameof(StatusIsEdited));
         OnPropertyChanged(nameof(UnreadableNote));
         OnPropertyChanged(nameof(FilterEmpty));
@@ -454,6 +507,7 @@ internal sealed partial class LogViewModel : ObservableObject
         var tally = Tally(_rows.Count, _history.Total, words);
         _status = _history.Kind switch
         {
+            AuditReadKind.Intact when AuditText.Fails(_history.Anchor) => $"Log missing records · {tally}",
             AuditReadKind.Intact => $"Log intact · {tally}",
             AuditReadKind.Broken when _verdict?.EditedAt is { } at => $"Log edited at {at} · {tally}",
             AuditReadKind.Broken => $"Log edited · {tally}",

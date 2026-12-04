@@ -190,7 +190,7 @@ Paths are in `src/Keypaste.Core/`.
 | The pipe protocol and caller identity | `Ipc/`, `Approval/RequesterIdentity.cs` |
 | Who holds a vault, sessions, owner endpoints | `Ownership/` |
 | Agent settings (`agents/<vault>.toml`) | `Agents/` |
-| Audit log and every write under `~/.keypaste` | `Audit/`, `Ownership/AuditCheckpoints.cs`, `HomeFiles.cs` |
+| Audit log and every write under `~/.keypaste` | `Audit/`, `Ownership/AuditSigning.cs`, `HomeFiles.cs` |
 | `recent.toml`, `app.toml`, the local account | `Recent/`, `Settings/` |
 | Opening at login, and Linux's `keypaste:` link handler | `Login/` |
 | `keypaste` on a terminal's PATH | `Linking/` |

@@ -14,23 +14,24 @@ namespace Keypaste.Cli.Commands;
 /// reassurance out of an absence.
 /// </para>
 /// <para>
-/// <b><c>--expect</c> is the only thing that can catch a truncation.</b> Deleting records from the
+/// <b>A truncation is caught only against a hash kept elsewhere.</b> Deleting records from the
 /// end leaves a chain that is internally perfect — there is no later record left to notice that
-/// anything is gone — so no amount of checking inside the file can see it. Passing back a hash
-/// recorded earlier turns that into something answerable: either it is still in the file, and
-/// everything up to it is accounted for, or it is not. keypaste keeps no copy of it, on purpose:
-/// an anchor stored beside the thing it anchors is worth nothing (THREATS.md T-5).
+/// anything is gone — so no amount of checking inside the file can see it. The vault keeps the
+/// log's latest line at each save, inside the encrypted file, which <c>--checkpoints</c> opens
+/// without the app; <c>--expect</c> checks a hash the person kept themselves (THREATS.md T-5).
 /// </para>
 /// </remarks>
 internal static class LogVerifyCommand
 {
     private static readonly Option<string> _expect = Syntax.Value("--expect", "hash", "a hash from an earlier run, which the chain must still hold");
 
-    private static readonly Option<bool> _checkpoints = Syntax.Flag("--checkpoints", "open the vault and check the checkpoints its owner signed");
+    private static readonly Option<bool> _checkpoints = Syntax.Flag("--checkpoints", "open the vault and check the lines and checkpoints it signed and the line it saw at its last save");
+
+    private static readonly Option<bool> _accept = Syntax.Flag("--accept", "with --checkpoints, keep this log as the vault's anchor after a check against it failed");
 
     internal static CliVerb Command { get; } = new("verify", "check the whole chain and report it in full", Execute)
     {
-        _expect, _checkpoints, CliOptions.AuditLog, CliOptions.Vault, CliOptions.Keyfile,
+        _expect, _checkpoints, _accept, CliOptions.AuditLog, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     private static int Execute(ParseResult line, CliContext context)
@@ -49,14 +50,14 @@ internal static class LogVerifyCommand
 
         var path = LogCommand.Resolve(line.GetValue(CliOptions.AuditLog), context);
 
-        if (!File.Exists(path))
+        var withVault = line.GetValue(_checkpoints);
+
+        if (!File.Exists(path) && !withVault)
         {
-            context.Stderr.WriteLine($"keypaste log verify: there is no log at {path}");
-            context.Stderr.WriteLine("keypaste log verify: nothing was checked, which is not the same as nothing being wrong");
-            return CliApp.ExitNotFound;
+            return NoLog(path, context);
         }
 
-        if (!line.GetValue(_checkpoints))
+        if (!withVault)
         {
             return Report(AuditChainVerifier.Verify(path, expected), path, context);
         }
@@ -68,25 +69,53 @@ internal static class LogVerifyCommand
         }
 
         var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
+        var accept = line.GetValue(_accept);
 
-        return VaultSession.Open(vaultPath, line, context, vault =>
+        // Accepting saves the vault, so it takes the vault's claim as an edit does; checking only reads it.
+        return accept ? VaultSession.OpenHeld(vaultPath, line, context, Check) : VaultSession.Open(vaultPath, line, context, Check);
+
+        int Check(Core.Vault vault)
         {
+            var kept = AuditAnchor.Read(vault, home);
+
+            if (!File.Exists(path))
+            {
+                if (kept is null)
+                {
+                    return NoLog(path, context);
+                }
+
+                context.ConsoleStyle.Alarm(context.Stderr, "The log this vault saw is gone.");
+                context.Stdout.WriteLine(AuditText.Kept(AuditAnchorCheck.Missing));
+                return CliApp.ExitTamperDetected;
+            }
+
             var key = AuditCheckpointKey.Read(vault, VaultIdentity.Of(home, vaultPath));
 
             if (key is null)
             {
-                context.Stderr.WriteLine("keypaste log verify: this vault holds no checkpoint key yet, so no checkpoint was checked and its owner compacts no log until a save gives it one");
+                context.Stderr.WriteLine("keypaste log verify: this vault holds no audit key yet, so no signature was checked and its owner compacts no log until a save gives it one");
             }
 
-            var report = AuditChainVerifier.Verify(path, expected, key);
+            var report = AuditChainVerifier.Verify(path, expected, key is null ? [] : [key], kept);
 
             if (key is not null)
             {
                 System.Security.Cryptography.CryptographicOperations.ZeroMemory(key.Key);
             }
 
-            return Report(report, path, context);
-        });
+            var exit = Report(report, path, context);
+
+            if (accept && AuditText.Fails(report.AnchorCheck) && report.Verdict != AuditChainVerdict.Broken)
+            {
+                AuditAnchor.Write(vault, home, path, acknowledged: true, out _);
+                vault.Save();
+                context.Stdout.WriteLine("The vault now keeps this log's latest record as its anchor.");
+                return CliApp.ExitSuccess;
+            }
+
+            return exit;
+        }
     }
 
     private static int Report(AuditChainReport report, string path, CliContext context)
@@ -98,6 +127,7 @@ internal static class LogVerifyCommand
         }
 
         var lost = report.Anchored == false;
+        var cut = AuditText.Fails(report.AnchorCheck);
         var broken = report.Verdict == AuditChainVerdict.Broken;
 
         if (broken)
@@ -108,12 +138,23 @@ internal static class LogVerifyCommand
         {
             context.ConsoleStyle.Alarm(context.Stderr, "The record you anchored to is gone.");
         }
+        else if (cut)
+        {
+            context.ConsoleStyle.Alarm(context.Stderr, "Records this vault saw are missing from the log.");
+        }
 
         foreach (var written in AuditText.Verdict(report))
         {
             context.Stdout.WriteLine(written);
         }
 
-        return broken || lost ? CliApp.ExitTamperDetected : CliApp.ExitSuccess;
+        return broken || lost || cut ? CliApp.ExitTamperDetected : CliApp.ExitSuccess;
+    }
+
+    private static int NoLog(string path, CliContext context)
+    {
+        context.Stderr.WriteLine($"keypaste log verify: there is no log at {path}");
+        context.Stderr.WriteLine("keypaste log verify: nothing was checked, which is not the same as nothing being wrong");
+        return CliApp.ExitNotFound;
     }
 }

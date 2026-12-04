@@ -6,12 +6,12 @@ namespace Keypaste.App.ViewModels;
 
 /// <summary>
 /// The hash chain's verdict as the Activity screen states it: a verdict line and at most one sentence, the latest hash, and
-/// behind Learn more the breaks, what the signed checkpoints say, and what the check does and does not prove.
+/// behind Learn more the breaks, what the signatures and the vault's anchor say, and what the check does and does not prove.
 /// </summary>
 /// <remarks>
 /// It reads the same <see cref="AuditChainReport"/> that <see cref="AuditText.Verdict"/> renders for
-/// <c>keypaste log verify --checkpoints</c>, checked under the unlocked vault's checkpoint key, so a forged checkpoint is
-/// one of its breaks. That rendering is hard-wrapped for a terminal and points at the command's flags, so the window states
+/// <c>keypaste log verify --checkpoints</c>, checked under the unlocked vault's audit key, so a forged line or checkpoint is
+/// one of its breaks, and against the line the vault saw at its last save, so a missing tail is its warning. That rendering is hard-wrapped for a terminal and points at the command's flags, so the window states
 /// the report in its own sentences; the one sentence per fault and the checkpoints' sentences are still the core's.
 /// </remarks>
 internal sealed class ChainVerdict
@@ -61,6 +61,7 @@ internal sealed class ChainVerdict
         return report.Verdict switch
         {
             AuditChainVerdict.Broken => Broken(report, zone),
+            _ when AuditText.Fails(report.AnchorCheck) => Cut(report),
             _ when report.Records == 0 => new ChainVerdict(report)
             {
                 Tone = LogTone.Muted,
@@ -76,11 +77,12 @@ internal sealed class ChainVerdict
                 [
                     .. Forgiven(report),
                     "This catches careless edits: a record changed, removed, inserted, or written by something else. A row it cannot check at all is marked rather than vouched for.",
-                    Checkpoints(report),
+                    Signatures(report),
                     .. Compacted(report),
-                    report.SignedCheckpoints is null
-                        ? "It cannot catch a rewrite that recomputed the chain, because no checkpoint was checked, or records deleted from the end, because nothing follows them. Copy the latest hash and keep it somewhere else; checking a later log against it with keypaste log verify --expect on the command line closes that second gap."
-                        : "A rewrite that recomputed the chain is caught only before the last checkpoint this vault's key signed; the records after it are unsigned. Records deleted from the end leave nothing behind them, so copy the latest hash and keep it somewhere else; checking a later log against it with keypaste log verify --expect on the command line closes that gap.",
+                    .. KeptSentence(report),
+                    report.SignedRecords is null
+                        ? "It cannot catch a rewrite that recomputed the chain, because no signature was checked, or records deleted from the end, because nothing follows them. Unlock the vault to check both."
+                        : "Everything up to the vault's last save is protected: an edit, removal, reordering, signature taken off or cut before it is caught. Records written since can be rewritten or cut by anyone who can write the file, and whoever holds the unlocked vault can sign anything.",
                 ],
             },
         };
@@ -104,13 +106,32 @@ internal sealed class ChainVerdict
             Paragraphs =
             [
                 "Every record before the first break is still intact and verified. This file is not the file keypaste wrote.",
-                Checkpoints(report),
+                Signatures(report),
                 .. Compacted(report),
+                .. KeptSentence(report),
                 "Treat the rows from the first break on as unproven. If you kept a hash from an earlier check, run keypaste log verify --expect with it on the command line to see whether that record is still in the file.",
                 .. Forgiven(report),
             ],
         };
     }
+
+    /// <summary>A log whose records verify but that no longer reaches the line the vault saw at its last save.</summary>
+    private static ChainVerdict Cut(AuditChainReport report) =>
+        new(report)
+        {
+            Tone = LogTone.Danger,
+            Headline = "Activity checked: records are missing",
+            Sentence = AuditText.Kept(report),
+            Hash = report.LatestHash,
+            Paragraphs =
+            [
+                "The records still in the file verify, but the log no longer reaches the record this vault saw when it was last saved. Treat what happened since then as unknown.",
+                "If you archived the log or started a new one yourself, this is expected; the vault's next save keeps this log's latest record instead.",
+                Signatures(report),
+                .. Compacted(report),
+                .. Forgiven(report),
+            ],
+        };
 
     private static string Break(AuditChainFinding finding, TimeZoneInfo zone)
     {
@@ -129,14 +150,19 @@ internal sealed class ChainVerdict
     private static DateTimeOffset? Local(string timestamp, TimeZoneInfo zone) =>
         DateTimeOffset.TryParse(timestamp, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) ? TimeZoneInfo.ConvertTime(at, zone) : null;
 
-    /// <summary>What the checkpoints say under this vault's key, or that none was checked because the vault holds no key yet.</summary>
-    private static string Checkpoints(AuditChainReport report) =>
-        report switch
+    /// <summary>What the signatures say under this vault's key, or that none was checked because the vault holds no key yet.</summary>
+    private static string Signatures(AuditChainReport report) =>
+        report.SignedRecords is null
+            ? "This vault holds no audit key yet, so no signature was checked, its records stay unsigned and the log is not compacted until a save gives it one."
+            : string.Join(' ', AuditText.CheckedSignatures(report));
+
+    private static IEnumerable<string> KeptSentence(AuditChainReport report)
+    {
+        if (AuditText.Kept(report) is { Length: > 0 } sentence)
         {
-            { SignedCheckpoints: not null } => string.Join(' ', AuditText.CheckedCheckpoints(report)),
-            { Checkpoints: 0 } => "This vault holds no checkpoint key yet, so no checkpoint was checked and the log is not compacted until a save gives it one.",
-            _ => $"{Count(report.Checkpoints, "checkpoint")} found, not checked: this vault holds no checkpoint key yet, so the log is not compacted until a save gives it one.",
-        };
+            yield return sentence;
+        }
+    }
 
     private static IEnumerable<string> Compacted(AuditChainReport report)
     {

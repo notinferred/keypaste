@@ -132,6 +132,7 @@ tests/Keypaste.Core.Tests/ForeignXml.cs           backend,desktop
 tests/Keypaste.Core.Tests/Kdbx31.cs               backend,desktop
 tests/Keypaste.Core.Tests/UnflushableFolder.cs    backend,desktop
 tests/Keypaste.Core.Tests/Eventually.cs          backend,desktop
+tests/Keypaste.Core.Tests/ReleasedAuditLog.cs    backend,desktop
 tests/Keypaste.Core.Tests/*                       backend
 tests/Keypaste.Cli.Tests/CliHarness.cs            backend,desktop
 tests/Keypaste.Cli.Tests/*                        backend

@@ -210,38 +210,53 @@ public sealed class LogViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Verify_checks_the_checkpoints_this_vaults_key_signed_and_counts_the_unsigned_tail()
+    public void Verify_checks_the_lines_this_vaults_key_signed_and_shows_an_unsigned_line_as_unsigned()
     {
-        _home.Append("env/dev/STRIPE_KEY");
-        _home.Checkpoint(Key(_vaultKey, _vault));
+        _home.AppendSigned(Key(_vaultKey, _vault), "env/dev/STRIPE_KEY");
         _home.Append("env/prod/GITHUB_TOKEN");
 
         var model = new LogViewModel(_home.Home, checkpointKey: () => Key(_vaultKey, _vault));
 
         Assert.Equal(LogTone.Ok, model.Verdict!.Tone);
-        Assert.Contains("1 checkpoint found, 1 signed by this vault's key. Unsigned tail: 1 record after the last signed checkpoint.", model.Verdict.Paragraphs);
-        Assert.Contains(model.Verdict.Paragraphs, paragraph => paragraph.StartsWith("A rewrite that recomputed the chain is caught only before the last checkpoint", StringComparison.Ordinal));
+        Assert.Contains("Signed: 1 record by this vault's key. Unsigned: 1 record no vault's key signs, written while their vault was locked, before it held a key, by the bridge when the app did not answer, or by keypaste 1.0.0.", model.Verdict.Paragraphs);
+        Assert.True(model.Rows[0].Unsigned);
+        Assert.Contains(LogRow.UnsignedWords, model.Rows[0].RowName, StringComparison.Ordinal);
+        Assert.Contains(LogRow.UnsignedWords, model.Rows[0].Detail, StringComparison.Ordinal);
+        Assert.False(model.Rows[1].Unsigned);
     }
 
+    /// <summary>A log keypaste 1.0.0 wrote, with checkpoints only, still verifies: the checkpoint signs the lines before it.</summary>
     [Fact]
-    public void A_checkpoint_naming_another_vault_is_counted_and_not_checked()
+    public void A_released_log_with_checkpoints_still_verifies_and_counts_what_follows_its_last_checkpoint_as_unsigned()
     {
-        _home.Append("env/dev/STRIPE_KEY");
-        _home.Checkpoint(Key(_vaultKey, "fedcba9876543210"));
+        _home.AppendReleased("env/dev/STRIPE_KEY");
+        _home.Checkpoint(Key(_vaultKey, _vault));
+        _home.AppendReleased("env/prod/GITHUB_TOKEN");
 
         var model = new LogViewModel(_home.Home, checkpointKey: () => Key(_vaultKey, _vault));
 
         Assert.Equal(LogTone.Ok, model.Verdict!.Tone);
-        Assert.Contains(
-            "1 checkpoint found, 0 signed by this vault's key. Not checked: 1 checkpoint naming another vault. No checkpoint is signed by this vault's key, so no record is signed.",
-            model.Verdict.Paragraphs);
+        Assert.Contains("Signed: 0 records by this vault's key. 1 checkpoint from keypaste 1.0.0 found, 1 signed by this vault's key. Unsigned: 1 record no vault's key signs, written while their vault was locked, before it held a key, by the bridge when the app did not answer, or by keypaste 1.0.0.", model.Verdict.Paragraphs);
+        Assert.True(model.Rows[0].Unsigned);
+        Assert.False(model.Rows[^1].Unsigned);
     }
 
     [Fact]
-    public void A_checkpoint_this_vaults_key_did_not_sign_breaks_the_chain()
+    public void A_line_signed_by_another_vault_is_counted_and_not_checked()
     {
-        _home.Append("env/dev/STRIPE_KEY");
-        _home.Checkpoint(Key(new byte[32], _vault));
+        _home.AppendSigned(Key(_vaultKey, "fedcba9876543210"), "env/dev/STRIPE_KEY");
+
+        var model = new LogViewModel(_home.Home, checkpointKey: () => Key(_vaultKey, _vault));
+
+        Assert.Equal(LogTone.Ok, model.Verdict!.Tone);
+        Assert.Contains("Signed: 0 records by this vault's key. Not checked: 1 record signed by another vault.", model.Verdict.Paragraphs);
+        Assert.False(model.Rows[0].Unsigned);
+    }
+
+    [Fact]
+    public void A_line_this_vaults_key_did_not_sign_breaks_the_chain()
+    {
+        _home.AppendSigned(Key(new byte[32], _vault), "env/dev/STRIPE_KEY");
 
         var model = new LogViewModel(_home.Home, checkpointKey: () => Key(_vaultKey, _vault));
 
@@ -249,7 +264,6 @@ public sealed class LogViewModelTests : IDisposable
         Assert.Equal(LogTone.Danger, model.Verdict!.Tone);
         Assert.Equal("Activity checked: one record was edited", model.Verdict.Headline);
         Assert.Contains(AuditText.Describe(AuditChainFault.Forged), Assert.Single(model.Verdict.Breaks), StringComparison.Ordinal);
-        Assert.Contains("1 checkpoint found, 0 signed by this vault's key. No checkpoint is signed by this vault's key, so no record is signed.", model.Verdict.Paragraphs);
     }
 
     /// <summary>
@@ -323,16 +337,58 @@ public sealed class LogViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Without_a_checkpoint_key_no_checkpoint_is_checked_and_Verify_says_so()
+    public void Without_an_audit_key_no_signature_is_checked_and_Verify_says_so()
     {
-        _home.Append("env/dev/STRIPE_KEY");
-        _home.Checkpoint(Key(_vaultKey, _vault));
+        _home.AppendSigned(Key(_vaultKey, _vault), "env/dev/STRIPE_KEY");
 
         var model = new LogViewModel(_home.Home, checkpointKey: () => null);
 
         Assert.Equal(LogTone.Ok, model.Verdict!.Tone);
-        Assert.Contains("1 checkpoint found, not checked: this vault holds no checkpoint key yet, so the log is not compacted until a save gives it one.", model.Verdict.Paragraphs);
-        Assert.Contains(model.Verdict.Paragraphs, paragraph => paragraph.Contains("because no checkpoint was checked", StringComparison.Ordinal));
+        Assert.Contains("This vault holds no audit key yet, so no signature was checked, its records stay unsigned and the log is not compacted until a save gives it one.", model.Verdict.Paragraphs);
+        Assert.Contains(model.Verdict.Paragraphs, paragraph => paragraph.Contains("because no signature was checked", StringComparison.Ordinal));
+    }
+
+    /// <summary>A log cut below the line the vault saw at its last save, emptied or deleted warns in Activity, naming what failed (T-5).</summary>
+    [Fact]
+    public void A_log_cut_below_the_vaults_anchor_emptied_or_deleted_warns_naming_what_failed()
+    {
+        _home.AppendSigned(Key(_vaultKey, _vault), "env/dev/STRIPE_KEY", "env/prod/GITHUB_TOKEN", "env/prod/AWS_KEY");
+        Assert.True(AuditLog.TryReadLatest(_home.LogPath, out var kept));
+        var lines = File.ReadAllText(_home.LogPath).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+
+        LogViewModel Unlocked() => new(_home.Home, checkpointKey: () => Key(_vaultKey, _vault), anchor: () => kept);
+
+        var whole = Unlocked();
+        Assert.False(whole.IsBroken);
+        Assert.Contains(AuditText.Kept(AuditAnchorCheck.Holds), whole.Verdict!.Paragraphs);
+
+        File.WriteAllText(_home.LogPath, string.Join('\n', lines[..2]) + "\n");
+        var cut = Unlocked();
+        Assert.True(cut.IsBroken);
+        Assert.Equal(AuditText.Kept(AuditAnchorCheck.Shortened), cut.Message);
+        Assert.Equal("Activity checked: records are missing", cut.Verdict!.Headline);
+        Assert.Equal(LogTone.Danger, cut.Verdict.Tone);
+        Assert.StartsWith("Log missing records · ", cut.Status, StringComparison.Ordinal);
+
+        File.WriteAllText(_home.LogPath, string.Empty);
+        var emptied = Unlocked();
+        Assert.True(emptied.IsBroken);
+        Assert.Equal(AuditText.Kept(AuditAnchorCheck.Emptied), emptied.Message);
+
+        var acknowledged = 0;
+        var keeping = new LogViewModel(_home.Home, checkpointKey: () => Key(_vaultKey, _vault), anchor: () => kept, acknowledge: () => acknowledged++);
+        Assert.True(keeping.OffersKeepLog);
+        keeping.KeepThisLogCommand.Press();
+        Assert.Equal(1, acknowledged);
+        Assert.False(keeping.OffersKeepLog);
+        Assert.Equal("The vault's next save keeps this log's latest record as its anchor.", keeping.Message);
+
+        File.Delete(_home.LogPath);
+        var deleted = Unlocked();
+        Assert.True(deleted.IsBroken);
+        Assert.False(deleted.IsEmpty);
+        Assert.True(deleted.HasNotice);
+        Assert.Equal(AuditText.Kept(AuditAnchorCheck.Missing), deleted.Message);
     }
 
     /// <summary>

@@ -73,15 +73,18 @@ internal sealed class TempAuditHome : IDisposable
         }
     }
 
-    /// <summary>Appends a checkpoint signed with <paramref name="key"/>, as the vault's owner writes one.</summary>
-    internal void Checkpoint(AuditCheckpointKey key)
-    {
-        Assert.True(AuditLog.TryOpen(LogPath, new ManualClock(AppClock.Start), out var log, out var error), error);
+    /// <summary>Appends one granted record per entry named, as keypaste 1.0.0 wrote them, with no signature.</summary>
+    internal void AppendReleased(params string[] entries) =>
+        ReleasedAuditLog.Append(LogPath, [.. entries.Select(Record)]);
 
-        using (log)
-        {
-            Assert.True(log.TryCheckpoint(key, "session-one", out var failure), failure);
-        }
+    /// <summary>Appends a 1.0.0 checkpoint signed with <paramref name="key"/>, as that release's owner wrote one.</summary>
+    internal void Checkpoint(AuditCheckpointKey key) => ReleasedAuditLog.Checkpoint(LogPath, key);
+
+    /// <summary>Appends one granted record per entry named, about the key's vault, signed with <paramref name="key"/> as its unlocked owner signs.</summary>
+    internal void AppendSigned(AuditCheckpointKey key, params string[] entries)
+    {
+        using var signing = AuditSigners.Register(LogPath, key.Vault, () => key with { Key = (byte[])key.Key.Clone() });
+        Write([.. entries.Select(entry => Record(entry) with { Vault = key.Vault })]);
     }
 
     /// <summary>

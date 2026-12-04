@@ -247,13 +247,14 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 
 - The log is hash-chained and appended to. `keypaste log verify --expect <hash>` checks it against an anchor you kept (v0.3.0) [T-5].
 - Only the vault's approver rewrites it: lookups older than 30 days fold into one summary line per agent or browser pairing per day, and days past the period you keep it for (a year by default) are removed whole. Every other line keeps its bytes, and a line signed with the vault's key seals the result (1.0.0) [T-5].
-- The approver signs the chain every 64 lines and when its session ends, and `keypaste log verify --checkpoints` checks those signatures, so rewriting before the last one needs the unlocked vault (1.0.0) [T-5].
+- Everything up to the vault's anchor is protected. Each save of the vault keeps the hash of the log's latest line in the vault, and any edit, removal, reordering, signature taken off or cut before that line is caught. A save moves the anchor only while the log still reaches the last one with its chain intact. The app checks at unlock and says so in a notice; after a failed check the anchor stays until you choose Keep this log in Activity or run `keypaste log verify --checkpoints --accept`, which also checks it without the app (unreleased) [T-5].
+- Each line written while the vault it names is unlocked, by the app, `keypaste approve` or a command that unlocked it, carries a signature from that vault's audit key, which Activity and `keypaste log verify --checkpoints` check. A line naming no vault or a locked one, the bridge's own line when the app did not answer, and a line keypaste 1.0.0 writes are unsigned by design, since none of their writers holds the key; a line that cannot be signed is refused. The owner signs a line at each unlock and lock, so lines written after keypaste stopped without locking are shown as such. A compaction signs only its own vault's lines. 1.0.0's checkpoints still verify (unreleased) [T-5].
 - Each line written for a connection names the program on it, its process id, executable path and code signature state, as advice that refuses nothing (1.0.0) [T-10].
 - Item titles are sanitized. A reason is kept as a 200-character excerpt, its length and its hash (v0.3.0) [T-2]. `v0.1.0` records the request argument, which can be an opaque handle.
 
 **Limits**
 
-- Lines after the last checkpoint are unsigned, and the tail can be deleted without trace unless you kept an anchor; keypaste keeps none [T-5].
+- Lines written since the vault's last save can be rewritten, stripped of their signatures or cut by anyone who can write the file, and whoever holds the unlocked vault can sign anything [T-5].
 - A browser fill's line names the site, as its origin, where each item was filled or refused (1.0.0), and so does each save or update's (unreleased).
 - Kept forever, the log grows until archived ([archiving it](docs/audit-log.md#archiving-it)), and it can hold sensitive text agents wrote.
 

@@ -240,18 +240,20 @@ grep -q '"method":"prompt"'    "$AUDIT" || die "the approval was not recorded as
 grep -q '"decision":"denied"'  "$AUDIT" || die "the refusal was not recorded as denied"
 grep -q '"label":"ci-probe"'   "$AUDIT" || die "the operator-supplied client label was not recorded"
 
-# The request with no agent reached no session; both later answers came from the agent's own gate,
-# under the session it unlocked.
+# The request with no agent reached no session; the agent's unlock wrote one signed marker, which lands among
+# the lines as its writer gets to it, and the later answers came from its own gate, under the session it unlocked.
 jq -e -s --arg s "$SESSION" \
-  'length == 9
+  '([.[] | select(.tool == "audit_unlocked")] | length == 1 and .[0].session == $s)
+   and ([.[] | select(.tool != "audit_unlocked")]
+   | length == 9
    and .[0].decision == "denied" and .[0].method == "no-approver" and (.[0] | has("session") | not)
    and (.[1:4] | all(.method == "prompt" and .session == $s))
    and .[1].decision == "granted" and .[2].decision == "denied"
    and .[3].args.field == "OPENAI_API_KEY" and .[3].decision == "granted" and .[3].method == "prompt" and .[3].session == $s
    and (.[4:8] | all(.args.field == "invalid" and .method == "invalid-request" and .decision == "denied"))
-   and .[8].tool == "run" and .[8].decision == "denied" and .[8].method == "prompt"' \
+   and .[8].tool == "run" and .[8].decision == "denied" and .[8].method == "prompt")' \
   <"$AUDIT" >/dev/null \
-  || die "the audit lines do not show a sessionless denial, the prompts of keypaste approve's session $SESSION, the custom field, four invalid fields and a denied run"
+  || die "the audit lines do not show a sessionless denial, the unlock marker and prompts of keypaste approve's session $SESSION, the custom field, four invalid fields and a denied run"
 
 # The one thing the log must never contain, on the one path where a credential existed to leak.
 grep -q "$SECRET" "$AUDIT" && die "the audit log contains the released credential"

@@ -148,6 +148,40 @@ public sealed class Vault : IDisposable
         set => Volatile.Write(ref _beforeEachSave, value);
     }
 
+    /// <summary>Adds an edit to <see cref="BeforeEachSave"/>, beside any others and once however often it is added.</summary>
+    internal void AddBeforeEachSave(Func<Vault, bool> edit)
+    {
+        Func<Vault, bool>? current;
+        Func<Vault, bool> combined;
+
+        do
+        {
+            current = Volatile.Read(ref _beforeEachSave);
+
+            if (current?.GetInvocationList().Contains(edit) == true)
+            {
+                return;
+            }
+
+            combined = (Func<Vault, bool>)Delegate.Combine(current, edit);
+        }
+        while (!ReferenceEquals(Interlocked.CompareExchange(ref _beforeEachSave, combined, current), current));
+    }
+
+    /// <summary>Takes an edit <see cref="AddBeforeEachSave"/> added back out, leaving the others.</summary>
+    internal void RemoveBeforeEachSave(Func<Vault, bool> edit)
+    {
+        Func<Vault, bool>? current;
+        Func<Vault, bool>? remaining;
+
+        do
+        {
+            current = Volatile.Read(ref _beforeEachSave);
+            remaining = (Func<Vault, bool>?)Delegate.Remove(current, edit);
+        }
+        while (!ReferenceEquals(Interlocked.CompareExchange(ref _beforeEachSave, remaining, current), current));
+    }
+
     /// <summary>Whether the file holds what this vault holds, and when it was last written.</summary>
     /// <returns>
     /// <see cref="VaultSaveStatus.ChangedOnDisk"/> when something else wrote it, whether or not a change

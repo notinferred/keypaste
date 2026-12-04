@@ -30,9 +30,12 @@ public static class AcafIds
     }
 
     /// <summary>RFC 9562's version 5 UUID of a name's UTF-8 bytes in <see cref="Namespace"/>.</summary>
-    private static Guid Version5(string name)
+    private static Guid Version5(string name) => NameBased(Namespace, name);
+
+    /// <summary>RFC 9562's version 5 UUID of a name's UTF-8 bytes in another namespace of keypaste's records.</summary>
+    internal static Guid NameBased(Guid space, string name)
     {
-        byte[] input = [.. Namespace.ToByteArray(bigEndian: true), .. Encoding.UTF8.GetBytes(name)];
+        byte[] input = [.. space.ToByteArray(bigEndian: true), .. Encoding.UTF8.GetBytes(name)];
 
 #pragma warning disable CA5350 // RFC 9562's version 5 is SHA-1 by definition; the UUID names an object and protects nothing.
         var hash = SHA1.HashData(input);

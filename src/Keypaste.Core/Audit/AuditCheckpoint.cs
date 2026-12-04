@@ -3,12 +3,13 @@ using Keypaste.Core.Ownership;
 
 namespace Keypaste.Core.Audit;
 
-/// <summary>The key a vault signs its owners' audit checkpoints with, and the vault it belongs to.</summary>
+/// <summary>The key a vault signs the audit lines that concern it with, and the vault it belongs to.</summary>
+/// <remarks>1.0.0 signed checkpoints with the same key, kept under its old title so those logs still verify.</remarks>
 /// <param name="Key">The 32 random bytes kept in the vault's <see cref="ReservedGroups.Keys"/>.</param>
 /// <param name="Vault">The vault, as <see cref="VaultIdentity.Key"/>.</param>
 public sealed record AuditCheckpointKey(byte[] Key, string Vault)
 {
-    /// <summary>The checkpoint key an open vault holds.</summary>
+    /// <summary>The audit key an open vault holds.</summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="identity">The vault as this home names it.</param>
     /// <returns>The key, or null when the vault holds none or cannot be read.</returns>
@@ -21,8 +22,9 @@ public sealed record AuditCheckpointKey(byte[] Key, string Vault)
 }
 
 /// <summary>
-/// A line the vault's owner writes into the log, carrying an HMAC-SHA256 over its own position and <c>prev</c>,
-/// so a chain recomputed without the vault's key no longer verifies under it.
+/// The line 1.0.0's owner wrote every 64 lines and at lock, carrying an HMAC-SHA256 over its own position and <c>prev</c>,
+/// so a chain recomputed without the vault's key no longer verifies under it; read so those logs still verify, and the
+/// vault's audit key, which each line is now signed with instead (<see cref="AuditLineSignature"/>).
 /// </summary>
 /// <remarks>
 /// The vault and the HMAC sit at a fixed width just before the chain footer, so the verifier reads them from the
@@ -30,8 +32,6 @@ public sealed record AuditCheckpointKey(byte[] Key, string Vault)
 /// </remarks>
 internal static class AuditCheckpoint
 {
-    internal const int Every = 64;
-
     internal const string Method = "checkpoint";
 
     internal const string KeyTitle = "audit-checkpoints";
@@ -45,26 +45,6 @@ internal static class AuditCheckpoint
     private static ReadOnlySpan<byte> MacPrefix => "\",\"checkpoint\":\""u8;
 
     private static int Width => VaultPrefix.Length + VaultIdentity.KeyLength + MacPrefix.Length + AuditChain.HashHexLength + 1;
-
-    internal static AuditRecord Record(AuditCheckpointKey key, string session, long sequence, string previous)
-    {
-        if (key.Vault.Length != VaultIdentity.KeyLength || !IsHex(key.Vault))
-        {
-            throw new ArgumentException("a checkpoint names its vault by its 16-character key", nameof(key));
-        }
-
-        return new AuditRecord
-        {
-            Tool = Method,
-            Client = AuditClient.Unknown,
-            Decision = AuditDecision.Denied,
-            Method = AuditMethod.Checkpoint,
-            Reason = "the vault's owner signed the log up to here",
-            Session = session,
-            Vault = key.Vault,
-            Checkpoint = Mac(key, sequence, previous),
-        };
-    }
 
     internal static bool Verifies(AuditCheckpointKey key, long sequence, string previous, string mac) =>
         CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(Mac(key, sequence, previous)), Encoding.ASCII.GetBytes(mac));

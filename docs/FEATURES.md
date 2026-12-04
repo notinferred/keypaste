@@ -65,7 +65,7 @@ A removed name runs nothing: it exits 1 and names its replacement.
 | Opening a share link in keypaste: the app's sheet, which says how often the link opens and what opening tells the sender before a view is spent, then asks for a passphrase and names the sender once it opened, and asks before closing one that won't open again, or `keypaste share open <link> --reveal` / `--add`; an item added from a link is tagged `shared`, says who shared it in its notes and is listed under Shared with me; share.keypaste.com never shows a value | 1.0.0 | Needs the service's hand-off page; a host other than keypaste.com is fetched from only once agreed to; who sent and who opened a link is keypaste.com's word, not signed by the apps ([T-33]) |
 | keypaste account: `account login`, `status`, `logout [--everywhere]`, `delete`; a sign-in link confirms only a sign-in this computer asked for, or the page's code is typed in | 1.0.0 | The service's account routes are not deployed yet ([T-62]) |
 | `keypaste` alone (status), `lock`, `doctor` | 1.0.0 | `doctor` says which keypaste account is signed in, from this computer alone |
-| Audit log: `log`, `log verify`, `log verify --expect <hash>` | `v0.3.0` | 1.0.0 adds `--json` and `--checkpoints` ([T-5]) |
+| Audit log: `log`, `log verify`, `log verify --expect <hash>` | `v0.3.0` | 1.0.0 adds `--json` and `--checkpoints`; 1.0.1 signs each line and checks the vault's anchor ([T-5]) |
 
 ## MCP bridge and approvals
 

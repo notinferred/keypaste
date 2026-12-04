@@ -31,7 +31,7 @@ public sealed record SessionServerOptions
     public PromptTurns? Turns { get; init; }
 
     /// <summary>
-    /// The checkpoint keys of the other vaults this process holds unlocked, which write to the same audit log, so a
+    /// The audit keys of the other vaults this process holds unlocked, which write to the same audit log, so a
     /// compaction can check what their owners signed and sealed: fresh copies, which it zeroes once done; none by default.
     /// </summary>
     public Func<IReadOnlyList<AuditCheckpointKey>> OtherCheckpointKeys { get; init; } = () => [];
@@ -90,7 +90,7 @@ public sealed record SessionServerOptions
 public sealed class SessionServer : IDisposable
 {
     private readonly ApprovalGate _gate;
-    private readonly AuditCheckpoints _checkpoints;
+    private readonly AuditSigning _signing;
     private readonly AuditCompactions _compactions;
     private ApproverListener? _listener;
     private bool _disposed;
@@ -98,17 +98,26 @@ public sealed class SessionServer : IDisposable
     private SessionServer(
         SessionAuthority authority,
         ApprovalGate gate,
-        AuditCheckpoints checkpoints,
+        AuditSigning signing,
         AuditCompactions compactions)
     {
         Authority = authority;
         _gate = gate;
-        _checkpoints = checkpoints;
+        _signing = signing;
         _compactions = compactions;
     }
 
     /// <summary>What answers each request.</summary>
     public SessionAuthority Authority { get; }
+
+    /// <summary>What the check of the audit log at unlock against the line the vault saw at its last save found, or null while it runs.</summary>
+    public AuditAnchorCheck? AuditAnchorCheck => _signing.AnchorCheck;
+
+    /// <summary>Lets the vault's next save keep the log in use as its anchor after a failed check, once the person has seen it.</summary>
+    public void AcknowledgeAuditAnchor() => _signing.Acknowledge();
+
+    /// <summary>Completes once the check at unlock has run.</summary>
+    internal Task AuditAnchorChecked => _signing.Checked;
 
     /// <summary>What pairs a browser for this unlock, or null for an owner that pairs none.</summary>
     public SessionBrowsers? Browsers { get; private init; }
@@ -129,7 +138,19 @@ public sealed class SessionServer : IDisposable
 
         var gate = new ApprovalGate(options.Channel, options.Clock, options.Limits, options.Turns);
 
-        var checkpoints = new AuditCheckpoints(options.Audit, () => options.UnlockedFor(lifetime), options.Vault, lifetime.Id);
+        var signing = new AuditSigning(options.Audit, () => options.UnlockedFor(lifetime), options.Vault, options.AuditPath, lifetime.Id);
+        signing.Start();
+        signing.Checked.ContinueWith(
+            _ =>
+            {
+                if (signing.AnchorCheck is { } check && AuditText.Fails(check))
+                {
+                    options.Narrate?.Invoke($"{AuditText.Kept(check)} Run 'keypaste log verify --checkpoints' to see what failed.");
+                }
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
 
         try
         {
@@ -156,14 +177,14 @@ public sealed class SessionServer : IDisposable
                 : null;
 
             var browsers = options.BrowserPairings is { } pairings && options.WriteEdit is { } pair
-                ? new SessionBrowsers(options.Vault, lifetime, gate, options.UnlockedFor, pair, checkpoints.Watched, pairings, options.Clock, options.Narrate)
+                ? new SessionBrowsers(options.Vault, lifetime, gate, options.UnlockedFor, pair, signing.Watched, pairings, options.Clock, options.Narrate)
                 : null;
 
             var authority = new SessionAuthority(
                 options.Vault,
                 options.CurrentLifetime,
                 handler,
-                checkpoints.Watched,
+                signing.Watched,
                 new SessionEnvironments(gate, options.UnlockedFor, options.Clock, options.Narrate, launches),
                 options.LockNow,
                 options.Clock,
@@ -180,14 +201,15 @@ public sealed class SessionServer : IDisposable
                 browsers.Removed += (_, pairing) => authority.Unbind(pairing);
             }
 
-            DropRetiredFills(options, checkpoints.Watched, lifetime.Id);
+            DropRetiredFills(options, signing.Watched, lifetime.Id);
 
             var compactions = new AuditCompactions(options.AuditPath, () => options.UnlockedFor(lifetime), options.Vault, lifetime.Id, options.KeepLogDays, options.Clock, options.OtherCheckpointKeys);
             compactions.Start();
-            return new SessionServer(authority, gate, checkpoints, compactions) { Browsers = browsers };
+            return new SessionServer(authority, gate, signing, compactions) { Browsers = browsers };
         }
         catch
         {
+            signing.Seal();
             gate.Dispose();
             throw;
         }
@@ -281,7 +303,7 @@ public sealed class SessionServer : IDisposable
         _disposed = true;
         _listener?.Dispose();
         _compactions.Dispose();
-        _checkpoints.Seal();
+        _signing.Seal();
         _gate.Dispose();
     }
 }

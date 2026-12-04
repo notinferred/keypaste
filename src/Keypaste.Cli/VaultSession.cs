@@ -65,9 +65,13 @@ internal static class VaultSession
 
         try
         {
+            var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
             using var vault = claim is null
-                ? Vault.OpenReadOnly(path, master.Value, keyfile, home: KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable)))
+                ? Vault.OpenReadOnly(path, master.Value, keyfile, home: home)
                 : Vault.Open(claim, path, master.Value, keyfile);
+
+            // A line this command writes about the vault it unlocked is signed, as the app's owner signs it.
+            using var signing = VaultAuditSigning.WhileOpen(KeypasteHome.AuditPath(home), vault, Core.Ownership.VaultIdentity.Of(home, path));
             WarnIfOlder(vault, context);
             var exit = body(vault);
             Announce(vault, context);

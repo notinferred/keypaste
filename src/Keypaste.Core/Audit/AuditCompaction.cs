@@ -192,12 +192,14 @@ public static class AuditCompaction
     {
         seal = default;
 
-        if (line.Length < AuditChain.ChainFooterBytes + SealWidth)
+        AuditLineSignature.Read(line, out _, out _, out var signature);
+
+        if (line.Length < AuditChain.ChainFooterBytes + signature + SealWidth)
         {
             return false;
         }
 
-        var field = line[..^AuditChain.ChainFooterBytes];
+        var field = line[..^(AuditChain.ChainFooterBytes + signature)];
 
         if (field[^1] != (byte)'"')
         {
@@ -398,7 +400,8 @@ public static class AuditCompaction
         void Compose(AuditRecord record, string timestamp, IReadOnlyList<Line> replaced)
         {
             var last = replaced[^1].Inspected;
-            var bytes = AuditLog.Compose(record, timestamp, last.Sequence, previous.Length > 0 ? previous : last.Hash, withReasonExcerpt: true, out var hash);
+            // A folded line about another vault is not this vault's to sign: it says it is unsigned, and the seal answers for it.
+            var bytes = AuditLog.Compose(record, string.Equals(record.Vault, key.Vault, StringComparison.Ordinal) ? key : null, timestamp, last.Sequence, previous.Length > 0 ? previous : last.Hash, withReasonExcerpt: true, out var hash);
             Write(bytes, hash);
         }
 
@@ -449,7 +452,7 @@ public static class AuditCompaction
                 $"{seal.PreviousLines}.{seal.Head}.{seal.Digest}.{Mac(key, seal.PreviousLines, seal.Head, seal.Digest)}"),
         };
 
-        var first = AuditLog.Compose(record, now.UtcDateTime.ToString(AuditLog.TimestampFormat, CultureInfo.InvariantCulture), 0, AuditChain.Genesis, withReasonExcerpt: true, out _);
+        var first = AuditLog.Compose(record, key, now.UtcDateTime.ToString(AuditLog.TimestampFormat, CultureInfo.InvariantCulture), 0, AuditChain.Genesis, withReasonExcerpt: true, out _);
         var contents = new byte[first.Length + bodyLength];
         first.CopyTo(contents, 0);
 

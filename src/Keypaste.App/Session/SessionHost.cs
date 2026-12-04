@@ -163,6 +163,36 @@ internal sealed class SessionHost : IDisposable
         }
     }
 
+    /// <summary>What the check of the audit log at this unlock against the vault's anchor found, or null while it runs or nothing is served.</summary>
+    internal Core.Audit.AuditAnchorCheck? AuditAnchorCheck
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _hosted?.AuditAnchorCheck;
+            }
+        }
+    }
+
+    /// <summary>Lets the vault's next save keep the log in use as its anchor after a failed check.</summary>
+    internal void AcknowledgeAuditAnchor()
+    {
+        lock (_gate)
+        {
+            _hosted?.AcknowledgeAuditAnchor();
+        }
+    }
+
+    /// <summary>Whether a failed check at this unlock is yet to be told to the person, true once per unlock.</summary>
+    internal bool ClaimAnchorNews()
+    {
+        lock (_gate)
+        {
+            return _hosted?.ClaimAnchorNews() ?? false;
+        }
+    }
+
     /// <summary>
     /// Whether this failure of the audit log is yet to be told to the person, true once until a line is written,
     /// so agents retrying and a lock and unlock with the log still broken tell it no more.
@@ -554,6 +584,16 @@ internal sealed class SessionHost : IDisposable
         internal string? LastAuditFailure => _audit.LastFailure;
 
         internal bool LastAuditFailureIsWrite => _audit.LastFailureIsWrite;
+
+        internal Core.Audit.AuditAnchorCheck? AuditAnchorCheck => _server.AuditAnchorCheck;
+
+        internal void AcknowledgeAuditAnchor() => _server.AcknowledgeAuditAnchor();
+
+        /// <summary>Whether a failed check of the log against the vault's anchor, at unlock or at a save, is yet to be told to the person, true once for each.</summary>
+        internal bool ClaimAnchorNews() =>
+            _server.AuditAnchorCheck is { } check && (int)check != Interlocked.Exchange(ref _anchorTold, (int)check);
+
+        private int _anchorTold = -1;
 
         /// <summary>The session the authority answers agents under while the vault's endpoint still accepts, or null.</summary>
         internal string? Serving => AnswersAgents ? _server.Authority.Serving : null;

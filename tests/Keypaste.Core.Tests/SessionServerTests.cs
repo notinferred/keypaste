@@ -54,9 +54,9 @@ public sealed class SessionServerTests : IDisposable
         Assert.Contains("\"method\":\"no-session\"", Assert.Single(File.ReadAllLines(path)), StringComparison.Ordinal);
     }
 
-    /// <summary>An owner signs what it recorded when its session ends, with the key the vault's next save wrote.</summary>
+    /// <summary>An owner's lines say they are unsigned until the vault's next save writes its key and anchor, and are signed after it.</summary>
     [Fact]
-    public async Task The_owner_signs_what_it_recorded_when_its_session_ends()
+    public async Task The_owner_signs_its_lines_once_the_vaults_save_wrote_its_key_and_the_save_keeps_the_anchor()
     {
         using var lifetime = new SessionLifetime();
         using var vault = ClaimedVault.Create(VaultPath, EnvStoreTests.MasterPassword);
@@ -71,21 +71,28 @@ public sealed class SessionServerTests : IDisposable
                 UnlockedFor = asked => asked.IsLive ? vault : null,
             });
 
-            await server.Authority.ReleaseEnvAsync(
-                new EnvRequest("dev", ["deploy"], _directory) { Vault = VaultPath, Session = lifetime.Id },
-                "never-attached",
-                TestContext.Current.CancellationToken);
-
+            await server.AuditAnchorChecked;
+            await Request(server, lifetime);
             vault.AddEntry(new VaultEntry { GroupPath = "env/app", Title = "MINE", Password = "secret-mine" });
             vault.Save();
+            await Request(server, lifetime);
         }
 
-        var report = AuditChainVerifier.Verify(path, checkpoints: AuditCheckpointKey.Read(vault, VaultIdentity.Of(_directory, VaultPath)));
+        var kept = Assert.IsType<AuditAnchor>(AuditAnchor.Read(vault, _directory));
+        var report = AuditChainVerifier.Verify(path, null, [Assert.IsType<AuditCheckpointKey>(AuditCheckpointKey.Read(vault, VaultIdentity.Of(_directory, VaultPath)))], kept);
 
-        Assert.Equal(2, report.Records);
-        Assert.Equal(1, report.SignedCheckpoints);
-        Assert.Equal(0, report.UnsignedRecords);
+        Assert.Equal(AuditChainVerdict.Intact, report.Verdict);
+        Assert.Equal(1, kept.Sequence);
+        Assert.Equal(new HashSet<int> { 1 }, report.UnsignedLines);
+        Assert.Equal(3, report.SignedRecords);
+        Assert.Equal(AuditAnchorCheck.Holds, report.AnchorCheck);
     }
+
+    private ValueTask<Keypaste.Core.Ipc.EnvReply> Request(SessionServer server, SessionLifetime lifetime) =>
+        server.Authority.ReleaseEnvAsync(
+            new EnvRequest("dev", ["deploy"], _directory) { Vault = VaultPath, Session = lifetime.Id },
+            "never-attached",
+            TestContext.Current.CancellationToken);
 
     private string VaultPath => Path.Combine(_directory, "vault.kdbx");
 

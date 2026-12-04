@@ -178,7 +178,7 @@ public sealed class AuditLog : IDisposable
 
             using (var tail = OpenTail(full))
             {
-                if (!opened.TryReadTail(tail, out _, out error))
+                if (!TryReadTail(full, tail, out _, out error))
                 {
                     return false;
                 }
@@ -250,7 +250,7 @@ public sealed class AuditLog : IDisposable
         ArgumentNullException.ThrowIfNull(record);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        var written = Append([(_, _) => record], out error);
+        var written = Append([record], out error);
         AppendFinished?.Invoke(written ? null : error);
         return written;
     }
@@ -267,7 +267,7 @@ public sealed class AuditLog : IDisposable
         ArgumentNullException.ThrowIfNull(records);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        var written = Append([.. records.Select(record => (Func<long, string, AuditRecord>)((_, _) => record))], out error);
+        var written = Append(records, out error);
 
         if (!written)
         {
@@ -283,20 +283,7 @@ public sealed class AuditLog : IDisposable
         return true;
     }
 
-    /// <summary>Appends a checkpoint signing the chain up to it, without raising <see cref="AppendFinished"/>.</summary>
-    /// <param name="key">The vault's checkpoint key.</param>
-    /// <param name="session">The unlocked session writing it.</param>
-    /// <param name="error">Why it was not written, otherwise empty.</param>
-    /// <returns>Whether the line was written.</returns>
-    internal bool TryCheckpoint(AuditCheckpointKey key, string session, out string error)
-    {
-        ArgumentNullException.ThrowIfNull(key);
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        return Append([(sequence, previous) => AuditCheckpoint.Record(key, session, sequence, previous)], out error);
-    }
-
-    private bool Append(IReadOnlyList<Func<long, string, AuditRecord>> recordsAt, out string error)
+    private bool Append(IReadOnlyList<AuditRecord> records, out string error)
     {
         lock (_gate)
         {
@@ -324,7 +311,7 @@ public sealed class AuditLog : IDisposable
                 using var stream = OpenWriter(Path);
                 using var tailStream = OpenTail(Path);
 
-                if (!TryReadTail(tailStream, out var tail, out error))
+                if (!TryReadTail(Path, tailStream, out var tail, out error))
                 {
                     return false;
                 }
@@ -337,11 +324,23 @@ public sealed class AuditLog : IDisposable
                 var previous = tail.Previous;
                 using var lines = new MemoryStream();
 
-                foreach (var recordAt in recordsAt)
+                foreach (var record in records)
                 {
                     sequence++;
 
-                    if (Fitted(recordAt(sequence, previous), timestamp, sequence, previous, out var hash, out error) is not { } bytes)
+                    if (!TrySigner(record, out var signer, out error))
+                    {
+                        return false;
+                    }
+
+                    var bytes = Fitted(record, signer, timestamp, sequence, previous, out var hash, out error);
+
+                    if (signer is not null)
+                    {
+                        CryptographicOperations.ZeroMemory(signer.Key);
+                    }
+
+                    if (bytes is null)
                     {
                         return false;
                     }
@@ -377,6 +376,56 @@ public sealed class AuditLog : IDisposable
 
             error = string.Empty;
             return true;
+        }
+    }
+
+    /// <summary>The log's latest chained line, for the vault's anchor.</summary>
+    /// <param name="path">The log.</param>
+    /// <param name="latest">That line's position and hash.</param>
+    /// <returns>False when there is no log, it holds no chained line, or its end cannot be read.</returns>
+    internal static bool TryReadLatest(string path, [NotNullWhen(true)] out AuditAnchor? latest)
+    {
+        latest = null;
+
+        try
+        {
+            using var stream = OpenTail(System.IO.Path.GetFullPath(path));
+
+            if (!TryReadTail(path, stream, out var tail, out _) || string.Equals(tail.Previous, AuditChain.Genesis, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            latest = new AuditAnchor(tail.Sequence, tail.Previous);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>The audit key of the vault a line concerns, when an owner in this process holds that vault unlocked.</summary>
+    /// <returns>False, refusing the line, when that owner could not give its key.</returns>
+    private bool TrySigner(AuditRecord record, out AuditCheckpointKey? signer, out string error)
+    {
+        signer = null;
+        error = string.Empty;
+
+        if (AuditSigners.For(Path, record.Vault) is not { } key)
+        {
+            return true;
+        }
+
+        try
+        {
+            signer = key();
+            return true;
+        }
+        catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException or CryptographicException)
+        {
+            error = $"the line for vault {record.Vault} could not be signed: {ex.Message}";
+            return false;
         }
     }
 
@@ -424,7 +473,7 @@ public sealed class AuditLog : IDisposable
     /// wants to happen.
     /// </para>
     /// </remarks>
-    private bool TryReadTail(FileStream stream, out Tail tail, out string error)
+    private static bool TryReadTail(string path, FileStream stream, out Tail tail, out string error)
     {
         tail = new Tail(AuditChain.Genesis, 0, NeedsNewline: false);
         error = string.Empty;
@@ -482,13 +531,14 @@ public sealed class AuditLog : IDisposable
                 // can actually act on.
                 if (inspected.Kind == AuditLineKind.Newer)
                 {
-                    error = Unchainable("it was written by a newer version of keypaste");
+                    error = Unchainable(path, "it was written by a newer version of keypaste");
                     return false;
                 }
 
                 if (start == 0 && window < length)
                 {
                     error = Unchainable(
+                        path,
                         $"no record could be found in the last {TailWindowBytes} bytes of it");
 
                     return false;
@@ -502,7 +552,7 @@ public sealed class AuditLog : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            error = $"the audit log at '{Path}' could not be read: {ex.Message}";
+            error = $"the audit log at '{path}' could not be read: {ex.Message}";
             return false;
         }
         finally
@@ -514,8 +564,8 @@ public sealed class AuditLog : IDisposable
         }
     }
 
-    private string Unchainable(string because) =>
-        $"the audit log at '{Path}' cannot be appended to because {because}. "
+    private static string Unchainable(string path, string because) =>
+        $"the audit log at '{path}' cannot be appended to because {because}. "
         + "Run 'keypaste log verify' to see what is in it, or move the file aside to start a new "
         + "log — the old one stays readable and stays verifiable.";
 
@@ -556,25 +606,25 @@ public sealed class AuditLog : IDisposable
 
     /// <summary>One record composed as it will be written, its agent's reason, command head and caller dropped in that order until it fits.</summary>
     /// <returns>The line, with the hash the next one links to, or null with the reason when even the smallest form is over the limit.</returns>
-    private static byte[]? Fitted(AuditRecord record, string timestamp, long sequence, string previous, out string hash, out string error)
+    private static byte[]? Fitted(AuditRecord record, AuditCheckpointKey? signer, string timestamp, long sequence, string previous, out string hash, out string error)
     {
         error = string.Empty;
-        var bytes = Compose(record, timestamp, sequence, previous, withReasonExcerpt: true, out hash);
+        var bytes = Compose(record, signer, timestamp, sequence, previous, withReasonExcerpt: true, out hash);
 
         if (bytes.Length > MaximumRecordBytes)
         {
-            bytes = Compose(record, timestamp, sequence, previous, withReasonExcerpt: false, out hash);
+            bytes = Compose(record, signer, timestamp, sequence, previous, withReasonExcerpt: false, out hash);
         }
 
         // A run's command head goes next: its argv is still committed to by command_sha256.
         if (bytes.Length > MaximumRecordBytes && record.Command is not null)
         {
-            bytes = Compose(record with { Command = null }, timestamp, sequence, previous, withReasonExcerpt: false, out hash);
+            bytes = Compose(record with { Command = null }, signer, timestamp, sequence, previous, withReasonExcerpt: false, out hash);
         }
 
         if (bytes.Length > MaximumRecordBytes && record.Caller is not null)
         {
-            bytes = Compose(record with { Command = null, Caller = null }, timestamp, sequence, previous, withReasonExcerpt: false, out hash);
+            bytes = Compose(record with { Command = null, Caller = null }, signer, timestamp, sequence, previous, withReasonExcerpt: false, out hash);
         }
 
         if (bytes.Length > MaximumRecordBytes)
@@ -598,6 +648,7 @@ public sealed class AuditLog : IDisposable
     /// </remarks>
     internal static byte[] Compose(
         AuditRecord record,
+        AuditCheckpointKey? signer,
         string timestamp,
         long sequence,
         string previous,
@@ -717,8 +768,13 @@ public sealed class AuditLog : IDisposable
             WriteRemoval(writer, record.Removal);
             WriteOptional(writer, "checkpoint", record.Checkpoint);
 
-            // Next to the vault and the chain footer, where AuditCompaction reads it by position.
+            // Next to the vault and the signature, where AuditCompaction reads it by position.
             WriteOptional(writer, "compaction", record.Compaction);
+
+            // The signature covers every byte written so far and the link, and sits just before the chain footer, where
+            // AuditLineSignature reads it by position.
+            writer.Flush();
+            writer.WriteString("sig", AuditLineSignature.Value(signer, buffer.GetBuffer().AsSpan(0, (int)buffer.Length), previous));
 
             // Last, so the bytes the hash covers include the link. The other order would let a
             // line's link be re-pointed without disturbing its hash.

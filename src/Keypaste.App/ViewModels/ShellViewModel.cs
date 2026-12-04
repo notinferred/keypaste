@@ -874,7 +874,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Content = destination.Kind switch
         {
             // The audit log is machine state, which is why `keypaste log` reads it without a vault.
-            DestinationKind.Log => new LogViewModel(Home, _clock, Clipboard, ConnectAnAITool, Tables.Log, CheckpointKey, CleanupWaitsOn),
+            DestinationKind.Log => new LogViewModel(Home, _clock, Clipboard, ConnectAnAITool, Tables.Log, CheckpointKey, () => _session.AuditAnchorAtUnlock, Authority is { } owner ? owner.AcknowledgeAuditAnchor : null, _post, CleanupWaitsOn),
             DestinationKind.Settings => Settings(),
             DestinationKind.AgentActivity => Activity(),
             DestinationKind.Entries => ItemsScreen(),
@@ -1535,6 +1535,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         var status = Authority?.Status ?? new AuthorityStatus.Locked();
+
+        // Said at unlock, without Activity open: records the vault saw at its last save are missing from the log.
+        if (Authority?.AuditAnchorCheck is { } anchor && Core.Audit.AuditText.Fails(anchor) && Authority.ClaimAnchorNews())
+        {
+            Say($"{Core.Audit.AuditText.Kept(anchor)} Activity, in Agents, says what failed.", stays: true);
+        }
 
         if (status is AuthorityStatus.Serving)
         {

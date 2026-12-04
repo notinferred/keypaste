@@ -77,7 +77,10 @@ public sealed class McpRunTests
 
         Assert.DoesNotContain(_core, Workspace.Text(workspace.BridgeLog), StringComparison.Ordinal);
         Assert.DoesNotContain(_core, Workspace.Text(workspace.OwnerLog), StringComparison.Ordinal);
-        var lines = Workspace.Lines(workspace.OwnerLog);
+        // The owner's signed unlock marker lands among the lines as its writer gets to it, so it is counted apart.
+        var logged = Workspace.Lines(workspace.OwnerLog);
+        Assert.Single(logged, line => line.GetProperty("tool").GetString() == "audit_unlocked" && line.GetProperty("session").GetString() == session);
+        var lines = logged.Where(line => line.GetProperty("tool").GetString() != "audit_unlocked").ToList();
         Assert.Equal(6, lines.Count);
         Assert.Equal(("run", "denied", "run-off", session), (lines[0].GetProperty("tool").GetString(), lines[0].GetProperty("decision").GetString(), lines[0].GetProperty("method").GetString(), lines[0].GetProperty("session").GetString()));
         Assert.Equal(("access_change", "granted", "rules-changed", "ci-probe"), (lines[1].GetProperty("tool").GetString(), lines[1].GetProperty("decision").GetString(), lines[1].GetProperty("method").GetString(), lines[1].GetProperty("client").GetProperty("label").GetString()));

@@ -266,7 +266,7 @@ public sealed class LogVerbTests : IDisposable
 
         // Said on green as well as on red: a check that over-claims when it passes is as useless as
         // one that cries wolf when it fails.
-        Assert.Contains("cannot detect records deleted from the end", _cli.Out, StringComparison.Ordinal);
+        Assert.Contains("Everything up to the vault's last save is protected", _cli.Out, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -312,31 +312,31 @@ public sealed class LogVerbTests : IDisposable
     }
 
     [Fact]
-    public void VerifyWithoutTheVault_SaysTheCheckpointsWereNotChecked()
+    public void VerifyWithoutTheVault_SaysTheSignaturesWereNotChecked()
     {
-        SeedSigned(signedWith: null);
+        SeedSigned(signedWith: null, anchored: false);
 
         _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "verify"));
 
-        Assert.Contains("1 checkpoint found, not checked: --checkpoints opens the vault to check them.", _cli.Out, StringComparison.Ordinal);
+        Assert.Contains("Signatures not checked: --checkpoints opens the vault to check its lines, checkpoints and anchor.", _cli.Out, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void VerifyWithTheVault_ChecksTheCheckpointsAndNamesTheUnsignedTail()
+    public void VerifyWithTheVault_ChecksTheSignedLinesAndTheAnchor()
     {
-        SeedSigned(signedWith: null);
+        SeedSigned(signedWith: null, anchored: true);
         _cli.Prompt.Enqueue(_master);
 
         _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "verify", "--checkpoints", "--vault", _cli.VaultPath));
 
-        Assert.Contains("1 checkpoint found, 1 signed by this vault's key.", _cli.Out, StringComparison.Ordinal);
-        Assert.Contains("Unsigned tail: 0 records after the last signed checkpoint.", _cli.Out, StringComparison.Ordinal);
+        Assert.Contains("Signed: 2 records by this vault's key.", _cli.Out, StringComparison.Ordinal);
+        Assert.Contains(AuditText.Kept(AuditAnchorCheck.Holds), _cli.Out, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void ACheckpointTheVaultsKeyDidNotSign_FailsVerify()
+    public void ALineTheVaultsKeyDidNotSign_FailsVerify()
     {
-        SeedSigned(signedWith: RandomNumberGenerator.GetBytes(32));
+        SeedSigned(signedWith: RandomNumberGenerator.GetBytes(32), anchored: false);
         _cli.Prompt.Enqueue(_master);
 
         _cli.AssertExit(CliApp.ExitTamperDetected, _cli.Run("log", "verify", "--checkpoints", "--vault", _cli.VaultPath));
@@ -344,26 +344,69 @@ public sealed class LogVerbTests : IDisposable
         Assert.Contains(AuditText.Describe(AuditChainFault.Forged), _cli.Out, StringComparison.Ordinal);
     }
 
-    /// <summary>Two records, then a checkpoint signed with <paramref name="signedWith"/> or else the key the vault holds.</summary>
-    private void SeedSigned(byte[]? signedWith)
+    /// <summary>The vault's anchor catches a log cut short or deleted, without the app (T-5).</summary>
+    [Fact]
+    public void VerifyWithTheVault_FailsALogCutBelowItsAnchor_AndADeletedOne()
     {
-        Seed();
+        SeedSigned(signedWith: null, anchored: true);
+        var lines = File.ReadAllText(LogPath).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        File.WriteAllText(LogPath, lines[0] + "\n");
+
+        _cli.Prompt.Enqueue(_master);
+        _cli.AssertExit(CliApp.ExitTamperDetected, _cli.Run("log", "verify", "--checkpoints", "--vault", _cli.VaultPath));
+        Assert.Contains(AuditText.Kept(AuditAnchorCheck.Shortened), _cli.Out, StringComparison.Ordinal);
+
+        File.Delete(LogPath);
+
+        _cli.Prompt.Enqueue(_master);
+        _cli.AssertExit(CliApp.ExitTamperDetected, _cli.Run("log", "verify", "--checkpoints", "--vault", _cli.VaultPath));
+        Assert.Contains(AuditText.Kept(AuditAnchorCheck.Missing), _cli.Out, StringComparison.Ordinal);
+    }
+
+    /// <summary>Accepting keeps the log in use as the vault's anchor after a failed check, so the next check passes.</summary>
+    [Fact]
+    public void VerifyWithTheVault_Accept_KeepsThisLogAsTheAnchor()
+    {
+        SeedSigned(signedWith: null, anchored: true);
+        var lines = File.ReadAllText(LogPath).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        File.WriteAllText(LogPath, lines[0] + "\n");
+
+        _cli.Prompt.Enqueue(_master);
+        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "verify", "--checkpoints", "--accept", "--vault", _cli.VaultPath));
+        Assert.Contains("now keeps this log's latest record as its anchor", _cli.Out, StringComparison.Ordinal);
+
+        _cli.Prompt.Enqueue(_master);
+        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "verify", "--checkpoints", "--vault", _cli.VaultPath));
+    }
+
+    /// <summary>Two records about the vault, signed with <paramref name="signedWith"/> or else the key the vault holds, and the vault's anchor when <paramref name="anchored"/>.</summary>
+    private void SeedSigned(byte[]? signedWith, bool anchored)
+    {
+        _cli.Environment[KeypasteHome.EnvironmentVariable] = Path.Combine(_cli.Directory, ".keypaste");
         _cli.SeedVault(_master);
         var held = RandomNumberGenerator.GetBytes(32);
+        var home = Path.Combine(_cli.Directory, ".keypaste");
+        var identity = VaultIdentity.Of(home, _cli.VaultPath);
+        var key = new AuditCheckpointKey(signedWith ?? held, identity.Key);
 
-        using (var vault = ClaimedVault.Open(_cli.VaultPath, _master))
+        using (AuditSigners.Register(LogPath, identity.Key, () => key with { Key = (byte[])key.Key.Clone() }))
         {
-            Assert.True(vault.WriteRecord(new EntryName(ReservedGroups.Keys, AuditCheckpoint.KeyTitle), AcafIds.Agent, AuditCheckpoint.KeyField, Convert.ToBase64String(held)));
-            vault.Save();
+            Write(
+                new DateTimeOffset(2026, 7, 26, 14, 0, 0, TimeSpan.Zero),
+                Record("claude-code", "env/dev/STRIPE_KEY", AuditDecision.Granted, AuditMethod.Prompt) with { Vault = identity.Key },
+                Record("claude-desktop", "env/dev/DB_URL", AuditDecision.Denied, AuditMethod.OutOfScope) with { Vault = identity.Key });
         }
 
-        var identity = VaultIdentity.Of(Path.Combine(_cli.Directory, ".keypaste"), _cli.VaultPath);
-        Assert.True(AuditLog.TryOpen(LogPath, TimeProvider.System, out var log, out var error), error);
+        using var vault = ClaimedVault.Open(_cli.VaultPath, _master);
+        Assert.True(vault.WriteRecord(new EntryName(ReservedGroups.Keys, AuditCheckpoint.KeyTitle), AcafIds.Agent, AuditCheckpoint.KeyField, Convert.ToBase64String(held)));
 
-        using (log)
+        if (anchored)
         {
-            Assert.True(log.TryCheckpoint(new AuditCheckpointKey(signedWith ?? held, identity.Key), "session-one", out var written), written);
+            Assert.Equal(AuditAnchorCheck.None, AuditAnchor.Write(vault, home, LogPath, acknowledged: false, out var moved));
+            Assert.True(moved);
         }
+
+        vault.Save();
     }
 
     /// <summary>

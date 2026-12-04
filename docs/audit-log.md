@@ -23,7 +23,13 @@ keypaste log verify --checkpoints
 keypaste log verify --expect <hash>
 ```
 
-Each line holds its predecessor's hash, so `keypaste log verify` finds an edited line and exits 5. Whoever can write the file can recompute the chain, so the approver signs a checkpoint every 64 lines and at lock with a key the vault holds; `--checkpoints` asks for the master password and checks them. Lines after the last checkpoint are unsigned, and deleting the last lines leaves a valid chain. To catch that, keep the `Latest` hash elsewhere and pass it to `--expect` ([THREATS](../THREATS.md) T-5).
+Each line holds its predecessor's hash, so `keypaste log verify` finds an edited line and exits 5. Whoever can write the file can recompute that chain, so what protects the log is the vault's anchor: each save of the vault keeps the log's latest line, and everything up to it is protected. An edited, removed, reordered or cut line before it, or one whose signature was taken off, no longer reaches it. Lines written since the vault's last save can be rewritten or cut by anyone who can write the file; to narrow that, keep the `Latest` hash elsewhere and pass it to `--expect` ([THREATS](../THREATS.md) T-5).
+
+The app checks the log against the anchor at unlock and says so in a notice, and Activity names what failed. `--checkpoints` asks for the master password and checks the anchor, each line's signature and 1.0.0's checkpoints without the app. A save moves the anchor only while the log still reaches the last one with its chain intact. If another vault's compaction folded the anchored line away, it reads as sealed elsewhere until that vault is unlocked to check the seal.
+
+Each line written while the vault it names is unlocked, by the app, `keypaste approve` or a command that unlocked it, carries a signature from a key the vault holds. Some lines are unsigned by design, because their writer doesn't hold that key: a line naming no vault, one written while its vault was locked such as a refusal, the bridge's own line when the app did not answer, and a line keypaste 1.0.0 writes. Activity marks them unsigned. The owner writes a signed `audit_unlocked` line when the vault unlocks and `audit_locked` when it locks, so unsigned lines written after keypaste stopped without locking are marked as written after an unclean stop. When several vaults write to one log, each signs the lines that name it, and each checks its own and counts the others' as signed by another vault; a compaction signs only its own vault's folded lines.
+
+After a failed check, no save moves the vault's anchor until you say so. If you didn't archive the log or start a new one, treat what happened since the vault's last save as unknown: keep the file, move it aside as below, and check it with `keypaste log verify --audit-log <file> --checkpoints`. Then choose Keep this log in Activity, or with the app and `keypaste approve` stopped run `keypaste log verify --checkpoints --accept`. Neither keeps a log whose chain is broken.
 
 ## How long lines stay
 
@@ -36,7 +42,7 @@ Cleanup runs while a vault is unlocked in the app or `keypaste approve`, once a 
 ## Archive it
 
 1. Quit the app, `keypaste approve` and every AI tool running the bridge.
-2. Run `keypaste log verify` and keep the `Latest` hash off this computer.
+2. Run `keypaste log verify --checkpoints` and keep the `Latest` hash off this computer.
 3. Move the file aside:
 
 ```sh
@@ -47,7 +53,7 @@ mv ~/.keypaste/audit.jsonl ~/.keypaste/audit-2026-10.jsonl
 Move-Item "$HOME\.keypaste\audit.jsonl" "$HOME\.keypaste\audit-2026-10.jsonl"
 ```
 
-The next record starts a new file. Check the archive with `keypaste log verify --audit-log <file> --expect <hash>`.
+The next record starts a new file. At the next unlock keypaste says records are missing, since a new log looks like a deleted one: check the archive with `keypaste log verify --audit-log <file> --checkpoints`, which checks it against the vault's anchor, or `--expect <hash>`, then choose Keep this log in Activity.
 
 ## What a line holds
 
@@ -60,6 +66,7 @@ The next record starts a new file. Check the archive with `keypaste log verify -
 | `vault`, `entries` | The vault that answered and the items used |
 | `decision` | `granted` or `denied` |
 | `method` | How it was decided, below |
+| `sig` | The vault that signed the line and its signature, or `unsigned` when no unlocked vault it names wrote it; absent on lines 1.0.0 wrote, which its checkpoints sign |
 | `prev`, `hash` | The chain |
 
 | `method` | Meaning |

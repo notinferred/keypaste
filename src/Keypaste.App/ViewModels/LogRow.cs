@@ -31,6 +31,12 @@ internal sealed record LogRow
     /// <summary>What a row the hash chain does not vouch for is told, on its tooltip and in the detail.</summary>
     internal static string UnverifiedWords => Strings.KeypasteCantVouchForThisRecord;
 
+    /// <summary>What a record no unlocked vault signed is told, in the detail and to a screen reader.</summary>
+    internal const string UnsignedWords = "Unsigned: no unlocked vault signed this record, so only the hash chain vouches for it.";
+
+    /// <summary>What an unsigned record written after keypaste stopped without locking the vault is told.</summary>
+    internal const string UncleanStopWords = "Unsigned, after an unclean stop: written after keypaste stopped without locking the vault, so only the hash chain vouches for it.";
+
     private const string _namesOnly = "names only";
 
     private const string _none = "—";
@@ -56,7 +62,7 @@ internal sealed record LogRow
     internal string? Day { get; init; }
 
     /// <summary>What a screen reader says for the row: its columns, none of which holds a value.</summary>
-    internal string RowName => $"{When}, {Actor}, {Action}, {Secrets}, {WhereInFull}, {Result}{(Edited ? $", {Strings.Edited}: {EditedWords}" : Unverified ? $", {UnverifiedWords}" : string.Empty)}{(ReasonUnread ? $", {Strings.ServedFromAnEarlierApprovalUnderAXde6ddd}" : string.Empty)}";
+    internal string RowName => $"{When}, {Actor}, {Action}, {Secrets}, {WhereInFull}, {Result}{(Edited ? $", {Strings.Edited}: {EditedWords}" : Unverified ? $", {UnverifiedWords}" : Unsigned ? $", {(AfterUncleanStop ? UncleanStopWords : UnsignedWords)}" : string.Empty)}{(ReasonUnread ? $", {Strings.ServedFromAnEarlierApprovalUnderAXde6ddd}" : string.Empty)}";
 
     internal bool StartsDay => Day is not null;
 
@@ -109,6 +115,12 @@ internal sealed record LogRow
 
     internal bool Unverified => !Verified;
 
+    /// <summary>Whether the record says it is unsigned, or 1.0.0 wrote it and no checkpoint the vault's key signed follows it.</summary>
+    internal bool Unsigned { get; private init; }
+
+    /// <summary>Whether the unsigned record was written after keypaste stopped without locking the vault.</summary>
+    internal bool AfterUncleanStop { get; private init; }
+
     /// <summary>Whether the chain breaks at this record: changed, inserted or written by something else since keypaste wrote it.</summary>
     internal bool Edited { get; private init; }
 
@@ -135,7 +147,7 @@ internal sealed record LogRow
     /// <summary>What a screen reader says for the row in the list.</summary>
     public override string ToString() => RowName;
 
-    internal static LogRow From(AuditEntry entry, bool verified, TimeProvider clock, bool edited = false)
+    internal static LogRow From(AuditEntry entry, bool verified, TimeProvider clock, bool edited = false, bool unsigned = false, bool afterUncleanStop = false)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(clock);
@@ -164,9 +176,11 @@ internal sealed record LogRow
             WhereInFull = where,
             Result = result,
             Tone = tone,
-            Detail = DetailOf(entry, verified, clock.LocalTimeZone),
+            Detail = DetailOf(entry, verified, unsigned ? afterUncleanStop ? UncleanStopWords : UnsignedWords : null, clock.LocalTimeZone),
             Verified = verified,
             Edited = edited,
+            Unsigned = unsigned,
+            AfterUncleanStop = afterUncleanStop,
             ByYou = byYou,
         };
     }
@@ -329,13 +343,17 @@ internal sealed record LogRow
         };
     }
 
-    private static string? DetailOf(AuditEntry entry, bool verified, TimeZoneInfo zone)
+    private static string? DetailOf(AuditEntry entry, bool verified, string? unsigned, TimeZoneInfo zone)
     {
         var lines = new List<string>();
 
         if (!verified)
         {
             lines.Add(UnverifiedWords);
+        }
+        else if (unsigned is not null)
+        {
+            lines.Add(unsigned);
         }
 
         if (entry.Reason.Length > 0)

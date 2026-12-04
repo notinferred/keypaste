@@ -249,7 +249,7 @@ public static class AuditText
                 lines.Add(string.Empty);
                 lines.Add("Every record before the first break is still intact and still verified.");
                 lines.Add("What this means is that the file is not the file keypaste wrote.");
-                AddCheckpoints(lines, report);
+                AddSignatures(lines, report);
                 AddCompaction(lines, report);
 
                 // Said on a broken file too. The observations below are precisely the ones that
@@ -257,6 +257,7 @@ public static class AuditText
                 // from the one person who is already looking for a problem would be backwards.
                 AddForgiven(lines, report);
                 AddAnchor(lines, report);
+                AddKept(lines, report);
                 return lines;
 
             default:
@@ -269,10 +270,11 @@ public static class AuditText
                         $"Latest: seq {report.LatestSequence}, hash {report.LatestHash}"));
                 }
 
-                AddCheckpoints(lines, report);
+                AddSignatures(lines, report);
                 AddCompaction(lines, report);
                 AddForgiven(lines, report);
                 AddAnchor(lines, report);
+                AddKept(lines, report);
                 lines.Add(string.Empty);
                 lines.AddRange(Limits);
                 return lines;
@@ -291,43 +293,86 @@ public static class AuditText
         lines.AddRange(forgiven);
     }
 
-    private static void AddCheckpoints(List<string> lines, AuditChainReport report)
+    private static void AddSignatures(List<string> lines, AuditChainReport report)
     {
-        if (report.SignedCheckpoints is null)
+        if (report.SignedRecords is null)
         {
-            lines.Add($"{Count(report.Checkpoints, "checkpoint")} found, not checked: --checkpoints opens the vault to check them.");
+            lines.Add("Signatures not checked: --checkpoints opens the vault to check its lines, checkpoints and anchor.");
             return;
         }
 
-        lines.AddRange(CheckedCheckpoints(report));
+        lines.AddRange(CheckedSignatures(report));
     }
 
-    /// <summary>What a check under the vault's checkpoint key found, one unwrapped sentence each, for the CLI and the app alike.</summary>
-    /// <param name="report">A report made with the vault's key; a forged checkpoint is among its breaks.</param>
-    /// <returns>The checkpoints found and signed, those naming another vault, and the unsigned tail; nothing without a key.</returns>
-    public static IReadOnlyList<string> CheckedCheckpoints(AuditChainReport report)
+    /// <summary>What a check under the vault's audit key found, one unwrapped sentence each, for the CLI and the app alike.</summary>
+    /// <param name="report">A report made with the vault's key; a forged line or checkpoint is among its breaks.</param>
+    /// <returns>The records signed, those naming another vault, 1.0.0's checkpoints, and the unsigned records; nothing without a key.</returns>
+    public static IReadOnlyList<string> CheckedSignatures(AuditChainReport report)
     {
         ArgumentNullException.ThrowIfNull(report);
 
-        if (report.SignedCheckpoints is not { } signed)
+        if (report.SignedRecords is not { } signed)
         {
             return [];
         }
 
-        var forged = report.Findings.Count(f => f.Fault == AuditChainFault.Forged);
-        var elsewhere = report.Checkpoints - signed - forged;
-        List<string> lines = [Invariant($"{Count(report.Checkpoints, "checkpoint")} found, {signed} signed by this vault's key.")];
+        List<string> lines = [Invariant($"Signed: {Count(signed, "record")} by this vault's key.")];
 
-        if (elsewhere > 0)
+        if (report.OtherVaultRecords > 0)
         {
-            lines.Add($"Not checked: {Count(elsewhere, "checkpoint")} naming another vault.");
+            lines.Add($"Not checked: {Count(report.OtherVaultRecords, "record")} signed by another vault.");
         }
 
-        lines.Add(signed == 0
-            ? "No checkpoint is signed by this vault's key, so no record is signed."
-            : $"Unsigned tail: {Count(report.UnsignedRecords, "record")} after the last signed checkpoint.");
+        if (report.Checkpoints > 0)
+        {
+            lines.Add(Invariant($"{Count(report.Checkpoints, "checkpoint")} from keypaste 1.0.0 found, {report.SignedCheckpoints} signed by this vault's key."));
+        }
+
+        if (report.UnsignedRecords > 0)
+        {
+            lines.Add($"Unsigned: {Count(report.UnsignedRecords, "record")} no vault's key signs, written while their vault was locked, before it held a key, by the bridge when the app did not answer, or by keypaste 1.0.0.");
+        }
+
+        if (report.AfterUncleanStop.Count > 0)
+        {
+            lines.Add($"After an unclean stop: {Count(report.AfterUncleanStop.Count, "record")} written after keypaste stopped without locking the vault.");
+        }
 
         return lines;
+    }
+
+    /// <summary>What the check against the line the vault last saw found, in one unwrapped sentence for the CLI and the app alike.</summary>
+    /// <param name="report">What the verifier found.</param>
+    /// <returns>The sentence, or empty when the vault keeps no anchor.</returns>
+    public static string Kept(AuditChainReport report)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+
+        return Kept(report.AnchorCheck);
+    }
+
+    /// <inheritdoc cref="Kept(AuditChainReport)"/>
+    public static string Kept(AuditAnchorCheck check) => check switch
+    {
+        AuditAnchorCheck.Holds => "The record this vault saw at its last save is here, and it verifies.",
+        AuditAnchorCheck.Emptied => "The log holds no records, but this vault saw records in it at its last save: they were removed.",
+        AuditAnchorCheck.Shortened => "The log ends before the record this vault saw at its last save: its last records are missing.",
+        AuditAnchorCheck.Gone => "The record this vault saw at its last save is not in the log: a record was edited or the log was replaced.",
+        AuditAnchorCheck.Missing => "There is no log, but this vault saw records in it at its last save: the file was deleted or moved.",
+        AuditAnchorCheck.SealedElsewhere => "The record this vault saw at its last save was compacted under another vault's seal, which this vault's key can't check; unlock that vault to check it.",
+        _ => string.Empty,
+    };
+
+    /// <summary>Whether the check against the line the vault last saw failed.</summary>
+    public static bool Fails(AuditAnchorCheck check) => check is AuditAnchorCheck.Emptied or AuditAnchorCheck.Shortened or AuditAnchorCheck.Gone or AuditAnchorCheck.Missing;
+
+    private static void AddKept(List<string> lines, AuditChainReport report)
+    {
+        if (Kept(report) is { Length: > 0 } sentence)
+        {
+            lines.Add(string.Empty);
+            lines.Add(sentence);
+        }
     }
 
     private static void AddCompaction(List<string> lines, AuditChainReport report)
@@ -385,10 +430,10 @@ public static class AuditText
     [
         "This detects careless edits: a record changed, removed, inserted, or written by something",
         $"else. A record it cannot check at all is marked {UnverifiedMark} rather than vouched for.",
-        "A rewrite that recomputed the chain is caught only before the last checkpoint the vault's",
-        "key signed, checked with --checkpoints; records after it are unsigned.",
-        "It cannot detect records deleted from the end, because nothing follows them. Record the",
-        "latest hash somewhere else and pass it back with --expect to close that.",
+        "Everything up to the vault's last save is protected, checked with --checkpoints: an",
+        "edit, removal, reordering, signature taken off or cut before it is caught. Records",
+        "written since can be rewritten or cut by anyone who can write the file, and whoever",
+        "holds the unlocked vault can sign anything.",
     ];
 
     private static IEnumerable<string> Breaks(AuditChainReport report)
@@ -454,7 +499,8 @@ public static class AuditText
         AuditChainFault.Altered => "its own bytes have changed since it was written.",
         AuditChainFault.Unlinked => "it does not follow the record before it. One was removed or inserted.",
         AuditChainFault.Restarted => "the chain starts again here. The records before it were cut off.",
-        AuditChainFault.Forged => "a checkpoint or compaction record this vault's key did not sign. The chain was rewritten without the vault.",
+        AuditChainFault.Forged => "a record, checkpoint or compaction record this vault's key did not sign. The log was rewritten without the vault.",
+        AuditChainFault.Downgraded => "a record that should carry its vault's signature does not. Its signature was taken off.",
         AuditChainFault.Unsealed => "a compaction record whose sealed lines are not the lines it sealed. One was changed, removed or inserted.",
         _ => "it is not a record keypaste wrote. Something else wrote into the log.",
     };

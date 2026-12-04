@@ -76,7 +76,7 @@
         <Border Classes="card filled"
                 Padding="12,8"
                 IsVisible="{Binding HasNotice}">
-          <Grid ColumnDefinitions="Auto,*">
+          <Grid ColumnDefinitions="Auto,*,Auto">
             <ctl:KpIcon Grid.Column="0"
                         Icon="info"
                         Size="14"
@@ -96,6 +96,14 @@
                        Classes="size-13"
                        VerticalAlignment="Center"
                        Foreground="{DynamicResource KpTextSecondary}" />
+            <Button Grid.Column="2"
+                    Name="KeepThisLog"
+                    Content="{x:Static res:Strings.KeepThisLog}"
+                    Margin="12,0,0,0"
+                    VerticalAlignment="Center"
+                    ToolTip.Tip="{x:Static res:Strings.KeepThisLogTip}"
+                    Command="{Binding KeepThisLogCommand}"
+                    IsVisible="{Binding OffersKeepLog}" />
           </Grid>
         </Border>
 

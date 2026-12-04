@@ -287,11 +287,11 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** Anyone able to edit the audit file edits, removes or inserts lines, so the log no longer shows every access.
 
-**Mitigation.** Every line carries the previous line's hash, so `keypaste log verify` detects an edit, removal or insertion, and `--expect <hash>` checks an anchor the person kept. Every 64 lines the approver appends a checkpoint signed with a key the vault keeps, which `log verify --checkpoints` checks. Only the approver compacts the log, under a signed record, and only a log that verifies.
+**Mitigation.** Every line carries the previous line's hash, so `keypaste log verify` detects an edit, removal or insertion the chain was not recomputed for. Everything up to the vault's anchor is protected: each save keeps the log's latest line in the vault, one record per keypaste home, and since each line's hash covers all its bytes, signature and vault included, any edit, removal, reordering, signature taken off or cut before that line no longer reaches it. A save moves the anchor only while the log still reaches the last one with its chain intact; the app checks at unlock and says so in a notice, after a failed check the anchor stays until the person chooses Keep this log or runs `log verify --checkpoints --accept`, and `log verify --checkpoints` checks it without the app. Each line written while the vault it names is unlocked, by the app, `keypaste approve` or a command that unlocked it, also carries an HMAC from that vault's audit key over its bytes and its link, which shows which lines its owner wrote; a line naming no vault or a locked one, the bridge's own line when the app did not answer, and a 1.0.0 writer's line are unsigned by design, since none of those writers holds the key, and a line that cannot be signed is refused. The owner signs a line at each unlock and lock, so lines after a stop without locking are shown as such. A compaction signs only its own vault's folded lines, and a line the anchor names that another vault's compaction folded away reads as sealed elsewhere until that vault's key checks the seal. `--expect <hash>` checks an anchor the person kept. 1.0.0's checkpoints, signed with the same key, still verify. Only the approver compacts the log, under a signed record, and only a log that verifies.
 
-**Limit.** The chain is tamper-evident, not tamper-proof: lines after the last checkpoint can be recomputed, and deleting the end leaves a valid file unless the person kept an anchor elsewhere. On Windows the log has no append-only protection. `v0.3.0` stops appending after a line longer than 4 KiB, which fails closed.
+**Limit.** The log is tamper-evident up to the vault's last save and no further: lines written since can be rewritten, stripped of their signatures or cut by anyone who can write the file, and whoever holds the unlocked vault can sign anything. Archiving the log or starting a new one warns until the person keeps the new log, since a new log looks like a deleted one. Checking the anchor at each save reads the whole log. On Windows the log has no append-only protection. `v0.3.0` stops appending after a line longer than 4 KiB, which fails closed.
 
-**Status.** `v0.3.0` for the chain, `log verify` and `--expect`; checkpoints and compaction 1.0.0.
+**Status.** `v0.3.0` for the chain, `log verify` and `--expect`; checkpoints and compaction 1.0.0; each line's signature and the vault's anchor unreleased.
 
 ### T-6 — Unlogged access
 
@@ -787,7 +787,7 @@ Each entry states its own limits. These cut across many of them.
 - **Same-user processes are outside protection** (assumption 1). An Allow, a pairing's key or a launch pass lets such a process take values without a keystroke (T-14, T-42, T-50).
 - **No in-memory secrecy.** keypaste makes no claim that memory is cleared (T-18).
 - **A released value stays released.** Locking does not revoke values already delivered, and nothing revokes a credential at its issuer or removes a client's copy (T-12, T-56).
-- **The audit log is tamper-evident, not tamper-proof**, and keypaste stores no anchor for it (T-5).
+- **The audit log is tamper-evident only up to the vault's last save**: lines written since can be rewritten or cut by anyone who can write the file, and whoever holds the unlocked vault can sign anything (T-5).
 - **Agent labels are not authenticated** (T-3, T-36).
 - **Who sent and who opened a share link is keypaste.com's word**, not signed by the apps: a compromised service could misreport either (T-33).
 - **Builds are not reproducible, and Linux binaries are unsigned**, as are all binaries up to `v0.3.0` (T-21).

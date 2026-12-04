@@ -140,6 +140,15 @@ internal sealed class AppAuthority : IDisposable
     /// <summary>Whether this failure of the audit log is yet to be told to the person; true once until a line is written.</summary>
     internal bool ClaimAuditFailureNews() => _host.ClaimAuditFailureNews();
 
+    /// <summary>What the check of the audit log at unlock against the vault's anchor found, or null while it runs.</summary>
+    internal Core.Audit.AuditAnchorCheck? AuditAnchorCheck => _host.AuditAnchorCheck;
+
+    /// <summary>Lets the vault's next save keep the log in use as its anchor after a failed check, once the person has seen it.</summary>
+    internal void AcknowledgeAuditAnchor() => _host.AcknowledgeAuditAnchor();
+
+    /// <summary>Whether a failed check at this unlock is yet to be told to the person, true once.</summary>
+    internal bool ClaimAnchorNews() => _host.ClaimAnchorNews();
+
     /// <summary>What the authority answering agents has waiting for a person and has granted, never a value.</summary>
     /// <remarks>Nothing while it answers no session: a lock ends the lifetime that held both.</remarks>
     /// <summary>Raised, on whichever thread answered it, once a terminal's edit is saved in the vault.</summary>

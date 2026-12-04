@@ -199,7 +199,7 @@ public sealed class AuditCompactionTests : IDisposable
         CompactedLog();
         var lines = Lines();
         var record = lines[0];
-        var mac = record[^(AuditChain.ChainFooterBytes + 65)..^(AuditChain.ChainFooterBytes + 1)];
+        var mac = record[..record.IndexOf(",\"sig\":", StringComparison.Ordinal)][^65..^1];
         lines[0] = Resealed(record.Replace(mac, new string('a', 64), StringComparison.Ordinal));
         File.WriteAllText(LogPath, string.Join('\n', lines) + "\n");
 
@@ -377,7 +377,7 @@ public sealed class AuditCompactionTests : IDisposable
         Assert.False(File.Exists(LogPath));
     }
 
-    /// <summary>Two vaults' owners in one process write and sign one log, and it verifies under both keys, each checkpoint under its own vault's.</summary>
+    /// <summary>Two vaults' owners in one process write and sign one log, and it verifies under both keys, each line under its own vault's.</summary>
     [Fact]
     public void Two_owners_in_one_process_sign_one_log_that_verifies_under_both_keys()
     {
@@ -385,22 +385,68 @@ public sealed class AuditCompactionTests : IDisposable
         Assert.True(AuditLog.TryOpen(LogPath, new ManualClock(_today), out var personal, out var error), error);
         Assert.True(AuditLog.TryOpen(LogPath, new ManualClock(_today), out var work, out error), error);
 
+        using (AuditSigners.Register(LogPath, _key.Vault, () => _key with { Key = (byte[])_key.Key.Clone() }))
+        using (AuditSigners.Register(LogPath, acme.Vault, () => acme with { Key = (byte[])acme.Key.Clone() }))
         using (personal)
         using (work)
         {
             Assert.True(personal.TryAppend(Release("claude-code"), out error), error);
             Assert.True(work.TryAppend(Release("claude-code") with { Vault = acme.Vault }, out error), error);
-            Assert.True(personal.TryCheckpoint(_key, "personal-session", out error), error);
             Assert.True(work.TryAppend(Release("cursor") with { Vault = acme.Vault }, out error), error);
-            Assert.True(work.TryCheckpoint(acme, "acme-session", out error), error);
         }
 
         var both = AuditChainVerifier.Verify(LogPath, null, [_key, acme]);
         var one = AuditChainVerifier.Verify(LogPath, checkpoints: _key);
 
-        Assert.Equal((AuditChainVerdict.Intact, 2, 2, 0), (both.Verdict, both.Checkpoints, both.SignedCheckpoints, both.UnsignedRecords));
-        Assert.Equal((AuditChainVerdict.Intact, 1, 2), (one.Verdict, one.SignedCheckpoints, one.UnsignedRecords));
+        Assert.Equal((AuditChainVerdict.Intact, 3, 0, 0), (both.Verdict, both.SignedRecords, both.OtherVaultRecords, both.UnsignedRecords));
+        Assert.Equal((AuditChainVerdict.Intact, 1, 2), (one.Verdict, one.SignedRecords, one.OtherVaultRecords));
         Assert.Empty(both.Findings);
+    }
+
+    /// <summary>A line the vault's anchor names that compaction folds away is vouched for by the seal its key signed, so the log still verifies with its anchor.</summary>
+    [Fact]
+    public void A_compacted_log_still_verifies_with_the_anchor_of_a_line_it_folded()
+    {
+        Write(_today.AddDays(-40), Lookup("claude-code", AuditTools.List, granted: true));
+        Assert.True(AuditLog.TryReadLatest(LogPath, out var kept));
+        Write(_today, Release("claude-code"));
+
+        Assert.Equal(AuditCompactionOutcome.Compacted, Compact().Outcome);
+
+        var report = AuditChainVerifier.Verify(LogPath, null, [_key], kept);
+        Assert.Contains("\"tool\":\"log_summary\"", File.ReadAllText(LogPath), StringComparison.Ordinal);
+        Assert.Equal((AuditChainVerdict.Intact, AuditCompactionCheck.Verified, AuditAnchorCheck.Holds), (report.Verdict, report.Compaction, report.AnchorCheck));
+    }
+
+    /// <summary>A folded line about another vault is not signed with the compacting vault's key: it says it is unsigned, and the seal answers for it.</summary>
+    [Fact]
+    public void Compaction_never_signs_another_vaults_folded_lines_with_its_own_key()
+    {
+        var acme = new AuditCheckpointKey(RandomNumberGenerator.GetBytes(32), "fedcba9876543210");
+        Write(_today.AddDays(-40), Lookup("cursor", AuditTools.List, granted: true) with { Vault = acme.Vault });
+        Write(_today, Release("claude-code"));
+
+        Assert.Equal(AuditCompactionOutcome.Compacted, Compact().Outcome);
+
+        var summary = Assert.Single(Lines(), line => line.Contains("\"tool\":\"log_summary\"", StringComparison.Ordinal));
+        Assert.Contains("\"sig\":\"unsigned\"", summary, StringComparison.Ordinal);
+        Assert.Equal(AuditChainVerdict.Intact, AuditChainVerifier.Verify(LogPath, null, [_key, acme]).Verdict);
+    }
+
+    /// <summary>A vault whose anchored line another vault's compaction folded away reads it as sealed elsewhere, not as missing records.</summary>
+    [Fact]
+    public void An_anchor_another_vaults_compaction_folded_away_reads_as_sealed_elsewhere()
+    {
+        var acme = new AuditCheckpointKey(RandomNumberGenerator.GetBytes(32), "fedcba9876543210");
+        Write(_today.AddDays(-40), Lookup("cursor", AuditTools.List, granted: true) with { Vault = acme.Vault });
+        Assert.True(AuditLog.TryReadLatest(LogPath, out var kept));
+        Write(_today, Release("claude-code"));
+
+        Assert.Equal(AuditCompactionOutcome.Compacted, Compact().Outcome);
+
+        var report = AuditChainVerifier.Verify(LogPath, null, [acme], kept);
+        Assert.Equal(AuditAnchorCheck.SealedElsewhere, report.AnchorCheck);
+        Assert.False(AuditText.Fails(report.AnchorCheck));
     }
 
     /// <summary>
