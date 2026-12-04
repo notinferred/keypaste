@@ -1178,6 +1178,7 @@
                                          Margin="12,0,0,0"
                                          Classes.muted="{Binding !RequiresApproval}"
                                          Classes.secondary="{Binding RequiresApproval}"
+                                         Classes.danger="{Binding IsUnusable}"
                                          Text="{Binding Status}"
                                          TextWrapping="Wrap"
                                          VerticalAlignment="Center" />

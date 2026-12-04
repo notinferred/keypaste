@@ -1599,26 +1599,30 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private List<string> Breaks(Vault vault, string field, string newName)
     {
         var change = FieldRenameChange.Preview(vault, Name, field);
+        var stagesGivingField = Tags
+            .Select(chip => ProjectTag.Read(chip.Tag))
+            .Where(tag => tag.Kind == ProjectTagKind.Member && EnvConvention.IsVariableField(field, GroupPath, tag.Project!))
+            .ToList();
 
-        if (change is null || (!EnvConvention.IsEnvNamedField(field) && change.Placeholders.Count == 0))
+        if (change is null || (stagesGivingField.Count == 0 && change.References.Count == 0 && change.Placeholders.Count == 0))
         {
             return [];
         }
 
         var old = EntryNameSanitizer.Sanitize(field).Text;
         var renamed = EntryNameSanitizer.Sanitize(newName).Text;
-        var environments = Tags
-            .Select(chip => ProjectTag.Read(chip.Tag))
-            .Where(tag => tag.Kind == ProjectTagKind.Member)
-            .Select(tag => EntryNameSanitizer.SanitizePath($"{tag.Project}/{tag.Environment}").Text)
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
         List<string> lines = [];
 
-        if (EnvConvention.IsEnvNamedField(field) && environments.Count > 0)
+        var byRenamedStillVariable = stagesGivingField
+            .GroupBy(tag => EnvConvention.IsVariableField(newName, GroupPath, tag.Project!))
+            .OrderByDescending(group => group.Key);
+
+        foreach (var stillVariable in byRenamedStillVariable)
         {
-            var where = string.Join(", ", environments);
-            lines.Add(EnvConvention.IsEnvNamedField(newName)
+            var where = string.Join(", ", stillVariable
+                .Select(tag => EntryNameSanitizer.SanitizePath($"{tag.Project}/{tag.Environment}").Text)
+                .Distinct(StringComparer.Ordinal));
+            lines.Add(stillVariable.Key
                 ? $"{old} is a variable of {where}. Renamed, those stages give {renamed} instead, and nothing there gives {old}."
                 : $"{old} is a variable of {where}. {renamed} is not a variable name, so those stages stop giving {old}.");
         }

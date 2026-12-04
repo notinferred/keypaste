@@ -166,22 +166,19 @@ internal sealed record EnvProfileCell(
     };
 
     /// <summary>The first thing wrong with an unusable value, short enough for a cell; the tip has the rest.</summary>
-    private string ShortProblem
-    {
-        get
-        {
-            var first = Problem?.Split("; ")[0];
+    private string ShortProblem => Shorten(Problem?.Split("; ")[0]);
 
-            return first switch
-            {
-                null or "" => "unusable",
-                _ when first.StartsWith("expired", StringComparison.Ordinal) => "expired",
-                _ when first.StartsWith("holds the KeePass placeholder", StringComparison.Ordinal) => "placeholder",
-                _ when first.StartsWith("is on more than one item", StringComparison.Ordinal) => "on two items",
-                _ => DisplayTextSanitizer.Sanitize(first).Text,
-            };
-        }
-    }
+    /// <summary>One of <see cref="EnvResolution"/>'s reasons, short enough for a cell or a line.</summary>
+    /// <param name="reason">The reason, or null when none was given.</param>
+    /// <returns>A word or two for the common reasons, the sanitized reason otherwise.</returns>
+    internal static string Shorten(string? reason) => reason switch
+    {
+        null or "" => "unusable",
+        _ when reason.StartsWith("expired", StringComparison.Ordinal) => "expired",
+        _ when reason.StartsWith("holds the KeePass placeholder", StringComparison.Ordinal) => "placeholder",
+        _ when reason.StartsWith("is on more than one item", StringComparison.Ordinal) => "on two items",
+        _ => DisplayTextSanitizer.Sanitize(reason).Text,
+    };
 
     /// <summary>What hovering the value explains; names stages and rules, never a value.</summary>
     internal string? Tip => State switch

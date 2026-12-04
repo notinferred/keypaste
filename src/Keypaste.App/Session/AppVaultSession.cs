@@ -361,7 +361,8 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                     () => vault,
                     _ => new Core.Agents.AgentSave(Core.Agents.AgentSaveOutcome.Refused, "reading only"),
                     Core.Agents.AgentRulesFile.Shared(_home))
-                : Core.Agents.IAgentRules.Defaults);
+                : Core.Agents.IAgentRules.Defaults,
+            Clock);
 
     /// <summary>
     /// The items the open vault changed since it was opened or last saved, which a reload discards: names

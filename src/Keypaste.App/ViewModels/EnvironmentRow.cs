@@ -4,9 +4,11 @@ namespace Keypaste.App.ViewModels;
 
 /// <summary>One line of the item preview's Environments card: a project and environment the item is in, and whether agents ask.</summary>
 /// <remarks>
-/// A name and a fixed word, never a value. "approval required" means no agent's settings let it have the item
-/// without a person's answer; otherwise the item is simply set there. Nothing is said about
-/// approval when this computer's ceilings cannot be read, since every agent request is refused until they can.
+/// Names and fixed words, never a value. A variable of the item's that resolving the environment refuses is named
+/// with the environment screen's word for why, since nothing of the item is set there until it is put right.
+/// Otherwise "approval required" means no agent's settings let it have the item without a person's answer, and the
+/// item is simply set there. Nothing is said about approval when this computer's ceilings cannot be read, since every
+/// agent request is refused until they can.
 /// </remarks>
 internal sealed class EnvironmentRow
 {
@@ -20,12 +22,15 @@ internal sealed class EnvironmentRow
         Label = EntryNameSanitizer.Sanitize($"{environment.Project} · {environment.Environment}").Text;
         Tag = tags.FirstOrDefault(chip => chip.IsProject && chip.Display == Label);
         RequiresApproval = environment.ApprovalRequired == true;
-        Status = environment.ApprovalRequired switch
-        {
-            true => "approval required",
-            false => "set",
-            null => string.Empty,
-        };
+        IsUnusable = environment.Problems.Count > 0;
+        Status = IsUnusable
+            ? string.Join(", ", environment.Problems.Select(problem => $"{EntryNameSanitizer.Sanitize(problem.Key).Text} {EnvProfileCell.Shorten(problem.Reason)}"))
+            : environment.ApprovalRequired switch
+            {
+                true => "approval required",
+                false => "set",
+                null => string.Empty,
+            };
     }
 
     /// <summary>The project and environment, as a project tag's chip names them.</summary>
@@ -38,6 +43,9 @@ internal sealed class EnvironmentRow
 
     /// <summary>Whether an agent gets the item here only once a person answers.</summary>
     internal bool RequiresApproval { get; }
+
+    /// <summary>Whether resolving the environment refuses one of the item's variables.</summary>
+    internal bool IsUnusable { get; }
 
     /// <summary>What the card says beside the environment.</summary>
     internal string Status { get; }

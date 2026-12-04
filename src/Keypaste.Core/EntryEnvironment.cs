@@ -16,17 +16,25 @@ namespace Keypaste.Core;
 /// <remarks>The rule is one for every project and live approval goes by the entry's tags, so every environment of one entry says the same.</remarks>
 public sealed record EntryEnvironment(string Project, string Environment, bool? ApprovalRequired)
 {
+    /// <summary>
+    /// Each of the entry's own variables that resolving this environment refuses and why, in <see cref="EnvResolution"/>'s
+    /// words, as the environment's own screen judges it; empty when every one would be released.
+    /// </summary>
+    public IReadOnlyList<EnvProblem> Problems { get; init; } = [];
+
     /// <summary>The environments an entry's own project tags put it in, in the order of its tags.</summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="entry">The entry.</param>
     /// <param name="rules">This computer's rules, from <see cref="Audit.KeypasteHome.AgentsPath"/>.</param>
+    /// <param name="clock">What expiry is judged against.</param>
     /// <returns>Each environment once, empty for an entry in no project, or null when no entry answers to the name.</returns>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
-    public static IReadOnlyList<EntryEnvironment>? Read(Vault vault, EntryName entry, IAgentRules rules)
+    public static IReadOnlyList<EntryEnvironment>? Read(Vault vault, EntryName entry, IAgentRules rules, TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(clock);
 
         if (vault.Tags(entry) is not { } tags)
         {
@@ -49,6 +57,21 @@ public sealed record EntryEnvironment(string Project, string Environment, bool? 
             ? read.RuleFor(FieldCategory.ProjectVariable) != CategoryRule.Allow || EnvProfileNames.RequiresLiveApproval(tags)
             : null;
 
-        return [.. places.Select(place => new EntryEnvironment(place.Project, place.Environment, required))];
+        var snapshot = vault.ReadEnvSnapshot();
+        var now = clock.GetUtcNow();
+
+        return [.. places.Select(place => new EntryEnvironment(place.Project, place.Environment, required)
+        {
+            Problems = OwnProblems(snapshot, entry, place.Project, place.Environment, now),
+        })];
+    }
+
+    /// <summary>The problems resolving one environment finds in the variables <paramref name="entry"/> itself holds there.</summary>
+    private static List<EnvProblem> OwnProblems(EnvSnapshot snapshot, EntryName entry, string project, string environment, DateTimeOffset now)
+    {
+        var resolved = EnvResolution.Resolve(snapshot, project, environment, keys: null, now, out var members);
+        var ownKeys = members.Where(member => member.Entry.Name == entry).Select(member => member.Key).ToHashSet(StringComparer.Ordinal);
+
+        return [.. resolved.Problems.Where(problem => ownKeys.Contains(problem.Key))];
     }
 }

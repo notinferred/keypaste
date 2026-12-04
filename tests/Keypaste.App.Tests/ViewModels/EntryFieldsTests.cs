@@ -254,6 +254,64 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.Equal("4321", Read("PIN_CODE"));
     }
 
+    /// <summary>
+    /// A lower-case field on a project's own item is one of its variables, so renaming it names the stages it leaves
+    /// before anything is written, as renaming a capitalised one does.
+    /// </summary>
+    [Fact]
+    public void Renaming_a_lower_case_variable_of_a_projects_own_item_names_its_stages_first()
+    {
+        var home = new EntryName(EnvConvention.GroupPath("billing"), "api");
+        using (var vault = ClaimedVault.Open(_vaultPath, _master))
+        {
+            vault.AddEntry(new VaultEntry { GroupPath = home.GroupPath, Title = home.Title });
+            Assert.True(vault.SetFields(home, [new FieldWrite("token", "t-1")]));
+            Assert.True(vault.AddTag(home, "env:billing:staging"));
+            vault.Save();
+        }
+
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var detail = context.Open(home);
+        var before = File.ReadAllBytes(_vaultPath);
+
+        detail.EditCommand.Press();
+        Edited(detail, "token").Name = "token2";
+        detail.SaveCommand.Press();
+
+        Assert.True(detail.IsConfirmingSave, "the rename of a project's own lower-case variable was saved without naming the stages it leaves");
+        Assert.Equal(
+            "token is a variable of billing/staging. Renamed, those stages give token2 instead, and nothing there gives token.",
+            detail.SaveLines[0]);
+        Assert.Equal(before, File.ReadAllBytes(_vaultPath));
+    }
+
+    /// <summary>
+    /// An item's Environments line judges its variables as the stage's own screen does: one the stage cannot release
+    /// is named with why in place of "set".
+    /// </summary>
+    [Fact]
+    public void An_environment_line_names_a_variable_its_stage_cannot_release()
+    {
+        var other = new EntryName("Banking", "Savings");
+        using (var vault = ClaimedVault.Open(_vaultPath, _master))
+        {
+            Assert.True(vault.AddTag(_checking, "env:billing:staging"));
+            Assert.True(vault.AddTag(_checking, "env:billing:dev"));
+            vault.AddEntry(new VaultEntry { GroupPath = other.GroupPath, Title = other.Title });
+            Assert.True(vault.SetFields(other, [new FieldWrite("PIN", "9999")]));
+            Assert.True(vault.AddTag(other, "env:billing:staging"));
+            vault.Save();
+        }
+
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var lines = context.Open(_checking).Environments.ToDictionary(line => line.Label, line => line);
+
+        Assert.True(lines["billing · staging"].IsUnusable, $"staging holds PIN on two items, yet its line says '{lines["billing · staging"].Status}'");
+        Assert.Equal("PIN on two items", lines["billing · staging"].Status);
+        Assert.False(lines["billing · dev"].IsUnusable, $"dev holds PIN once, yet its line says '{lines["billing · dev"].Status}'");
+        Assert.DoesNotContain("9999", lines["billing · staging"].ToString(), StringComparison.Ordinal);
+    }
+
     /// <summary>A name keypaste does not write is refused before anything is asked or written.</summary>
     [Theory]
     [InlineData("Password")]
