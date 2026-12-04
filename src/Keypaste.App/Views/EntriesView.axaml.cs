@@ -38,6 +38,9 @@ internal sealed partial class EntriesView : UserControl
         _rows.ContainerPrepared += OnRowPrepared;
         _rows.SelectionChanged += OnRowsSelectionChanged;
         _rows.AddHandler(KeyDownEvent, OnRowsKeyDown, RoutingStrategies.Tunnel);
+        _rows.AddHandler(PointerPressedEvent, OnRowPressed, RoutingStrategies.Tunnel);
+        _rows.AddHandler(PointerMovedEvent, OnRowDragged, RoutingStrategies.Tunnel);
+        _rows.AddHandler(PointerReleasedEvent, OnRowReleased, RoutingStrategies.Tunnel);
 
     }
 
@@ -137,13 +140,89 @@ internal sealed partial class EntriesView : UserControl
         }
     }
 
-    /// <summary>Shift with an arrow and type-ahead select through the list's own keys, which know no headings, so a heading chosen that way gives the choice back.</summary>
+    /// <summary>
+    /// Shift with an arrow and type-ahead select through the list's own keys, which know no headings, so a heading chosen that way gives the choice back;
+    /// rows added with Command- or Ctrl-click and Shift-click are the chosen rows Move to folder and a drag act on.
+    /// </summary>
     private void OnRowsSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (_rows.SelectedItem is not null and not EntryRow)
         {
             _rows.SelectedItem = _entries?.Selected;
         }
+
+        if (_entries is not null)
+        {
+            _entries.Chosen = [.. _rows.SelectedItems?.OfType<EntryRow>() ?? []];
+        }
+    }
+
+    /// <summary>What a drag of items from the list carries: only that it is one, since the shell moves the rows chosen.</summary>
+    internal static readonly DataFormat<string> ItemsFormat = DataFormat.CreateInProcessFormat<string>("keypaste-items");
+
+    private const double _dragStartsAfter = 6;
+    private PointerPressedEventArgs? _press;
+    private EntryRow? _pressedChosen;
+
+    /// <summary>A press on a row that may start a drag; one on a row among several chosen keeps them chosen until the press ends without a drag.</summary>
+    private void OnRowPressed(object? sender, PointerPressedEventArgs e)
+    {
+        _press = null;
+        _pressedChosen = null;
+
+        if (_entries is null || !e.GetCurrentPoint(_rows).Properties.IsLeftButtonPressed
+            || (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault()?.DataContext is not EntryRow row)
+        {
+            return;
+        }
+
+        _press = e;
+
+        if (e.KeyModifiers == KeyModifiers.None && _entries.Chosen.Count > 1 && _entries.Chosen.Contains(row))
+        {
+            _pressedChosen = row;
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>A press that moves far enough drags the chosen rows, which a folder in the sidebar takes (Interaction 11).</summary>
+    private void OnRowDragged(object? sender, PointerEventArgs e)
+    {
+        if (_press is not { } press || !e.GetCurrentPoint(_rows).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        var moved = e.GetPosition(_rows) - press.GetPosition(_rows);
+
+        if (Math.Abs(moved.X) + Math.Abs(moved.Y) < _dragStartsAfter)
+        {
+            return;
+        }
+
+        _press = null;
+        _pressedChosen = null;
+        _ = DragChosenAsync(press);
+    }
+
+    private static async Task DragChosenAsync(PointerPressedEventArgs press)
+    {
+        using var data = new DataTransfer();
+        data.Add(DataTransferItem.Create(ItemsFormat, "items"));
+        await DragDrop.DoDragDropAsync(press, data, DragDropEffects.Move).ConfigureAwait(true);
+    }
+
+    /// <summary>A press on one of several chosen rows that did not drag chooses that row alone, as a click does.</summary>
+    private void OnRowReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_pressedChosen is { } row && _entries is not null)
+        {
+            _rows.SelectedItem = row;
+            _entries.Selected = row;
+        }
+
+        _press = null;
+        _pressedChosen = null;
     }
 
     /// <summary>

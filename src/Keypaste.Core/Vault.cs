@@ -2432,6 +2432,65 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>The names of each live entry's fields that hold something, by its UUID as hex; no value is read.</summary>
+    internal IReadOnlyDictionary<string, IReadOnlyList<string>> ReadFieldNames()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadFieldNames();
+        }
+    }
+
+    /// <summary>The smart groups the vault keeps, in the order they were saved.</summary>
+    /// <returns>The groups; none when the vault keeps none or keeps them in a shape this keypaste does not read.</returns>
+    public IReadOnlyList<SmartGroup> ReadSmartGroups()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return SmartGroups.Read(_interop.ReadRootData(SmartGroups.CustomDataKey));
+        }
+    }
+
+    /// <summary>Replaces the smart groups the vault keeps. Call <see cref="Save"/> to persist them.</summary>
+    /// <param name="groups">Every group the vault is to keep, in order; none removes keypaste's record of them.</param>
+    /// <exception cref="VaultException">A group is refused (<see cref="SmartGroups.IsValid"/>), two share an id, or there are more than <see cref="SmartGroups.MaximumGroups"/>. Nothing is changed.</exception>
+    public void WriteSmartGroups(IReadOnlyList<SmartGroup> groups)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(groups);
+
+        if (groups.Count > SmartGroups.MaximumGroups)
+        {
+            throw Refused($"a vault keeps at most {SmartGroups.MaximumGroups} smart groups");
+        }
+
+        foreach (var group in groups)
+        {
+            if (!SmartGroups.IsValid(group, out var error))
+            {
+                throw new VaultException(error);
+            }
+        }
+
+        if (groups.Select(group => group.Id).Distinct(StringComparer.Ordinal).Count() != groups.Count)
+        {
+            throw Refused("two smart groups share one id");
+        }
+
+        // Each group changed here is dated now, so a merge with another copy that changed it too keeps the later.
+        var now = DateTimeOffset.UtcNow;
+        Change(() =>
+        {
+            var stored = SmartGroups.Read(_interop.ReadRootData(SmartGroups.CustomDataKey)).ToDictionary(group => group.Id, StringComparer.Ordinal);
+            IReadOnlyList<SmartGroup> dated = [.. groups.Select(group => group with { Changed = stored.TryGetValue(group.Id, out var kept) && kept.Equals(group) ? kept.Changed : now })];
+            _interop.WriteRootData(SmartGroups.CustomDataKey, dated.Count == 0 ? null : SmartGroups.Write(dated));
+        });
+    }
+
     /// <summary>Every group path in the vault except the root and keypaste's own groups, slash-separated.</summary>
     /// <param name="includeReserved">Whether <see cref="ReservedGroups"/> are read too.</param>
     /// <remarks>

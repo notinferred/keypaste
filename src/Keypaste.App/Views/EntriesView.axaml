@@ -325,6 +325,7 @@
                      Classes="rows two-line monograms items"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      ItemsSource="{Binding ListedRows}"
+                     SelectionMode="Multiple"
                      SelectedItem="{Binding Selected}">
               <ListBox.DataTemplates>
                 <!-- A section's heading folds its rows away: the whole heading is the button, so a press never chooses it. -->

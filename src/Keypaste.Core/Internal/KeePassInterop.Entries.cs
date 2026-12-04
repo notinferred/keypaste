@@ -367,6 +367,13 @@ internal sealed partial class KeePassInterop
             return OrganizeOutcome.DestinationUnchanged;
         }
 
+        // An item already in keypaste's own groups may be renamed there; nothing is moved in, whatever case names them.
+        if (!ReferenceEquals(found.Group, destination.Group)
+            && (ReservedGroups.IsReserved(target.GroupPath) || (Bin() is { } bin && (ReferenceEquals(destination.Group, bin) || destination.Group.IsContainedIn(bin)))))
+        {
+            return OrganizeOutcome.DestinationReserved;
+        }
+
         return VaultNameRules.IsValidTitle(target.Title, out _)
             ? RefuseCollision(Projected(found.Entry, target, null, null))
             : OrganizeOutcome.NameRefused;

@@ -25,9 +25,6 @@ internal sealed class LastPassCsvReader : IExportReader
     private const string _notes = "Notes";
     private const string _privateKey = "Private Key";
 
-    /// <summary>KeePassXC's tag for a favorite, which its Bitwarden and 1Password importers give one.</summary>
-    private const string _favoriteTag = "Favorite";
-
     private static readonly string[] _required = ["url", "username", "password", "extra", "name", "grouping"];
 
     private static readonly HashSet<string> _read = new(StringComparer.Ordinal) { "url", "username", "password", "totp", "extra", "name", "grouping", "fav" };
@@ -119,7 +116,7 @@ internal sealed class LastPassCsvReader : IExportReader
         switch (cell("fav"))
         {
             case "1":
-                tags.Add(_favoriteTag);
+                tags.Add(Favorites.Tag);
                 break;
             case "" or "0":
                 break;

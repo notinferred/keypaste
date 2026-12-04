@@ -48,6 +48,9 @@ public enum OrganizeOutcome
 
     /// <summary>A copy of the entry is beside it under a new title; the entry itself is unchanged.</summary>
     Copied = 11,
+
+    /// <summary>The destination is one of keypaste's own groups or the recycle bin, which no item is moved into.</summary>
+    DestinationReserved = 12,
 }
 
 /// <summary>

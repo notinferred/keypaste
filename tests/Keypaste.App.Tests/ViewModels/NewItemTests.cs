@@ -55,8 +55,9 @@ public sealed class NewItemTests : IDisposable
         Directory.Delete(_directory, recursive: true);
     }
 
+    /// <summary>From every item, a new item goes to the vault's top level; the form has no group field, since the folder chosen in the sidebar is where it goes.</summary>
     [Fact]
-    public void A_new_item_goes_to_the_vaults_top_level_and_offers_no_group()
+    public void A_new_item_from_every_item_goes_to_the_vaults_top_level_and_offers_no_group_field()
     {
         var form = NewItemForm.Open(_entries, "gitlab");
 
@@ -68,22 +69,22 @@ public sealed class NewItemTests : IDisposable
         Assert.Empty(Reopened(new EntryName(string.Empty, "gitlab")).Entry.GroupPath);
     }
 
-    /// <summary>The tag box offers each environment the vault's items are tagged into, less a tag already added, and a tag that puts no item in a project offers nothing.</summary>
+    /// <summary>The tag box offers every tag the vault's items carry, less a tag already added.</summary>
     [Fact]
-    public void The_tag_box_offers_the_vaults_project_tags_less_those_added()
+    public void The_tag_box_offers_every_tag_in_the_vault_less_those_added()
     {
         Assert.True(_session.Unlocked!.AddTag(new EntryName("Work", "github"), "env:billing:prod"));
         Assert.True(_session.Unlocked.AddTag(new EntryName("Work", "github"), "work"));
         Assert.True(_session.Unlocked.AddTag(new EntryName("Work/Archive", "old"), "env:billing"));
         var form = NewItemForm.Open(_entries, "gitlab");
 
-        Assert.Equal(["env:billing", "env:billing:prod"], form.TagSuggestions);
+        Assert.Equal(["env:billing", "env:billing:prod", "work"], form.TagSuggestions);
 
         form.DraftTag = form.TagSuggestions[1];
         form.AddTagCommand.Press();
 
         Assert.Equal(["env:billing:prod"], form.Tags.Select(chip => chip.Tag));
-        Assert.Equal(["env:billing"], form.TagSuggestions);
+        Assert.Equal(["env:billing", "work"], form.TagSuggestions);
     }
 
     [Fact]

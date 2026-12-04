@@ -19,7 +19,6 @@ internal sealed class BitwardenJsonReader : IExportReader
     private const int _booleanField = 2;
     private const int _linkedField = 3;
     private const int _repromptPassword = 1;
-    private const string _favoriteTag = "Favorite";
 
     /// <summary>The tag every reader gives an archived item, as KeePassXC's 1Password import tags one.</summary>
     private const string _archivedTag = "Archived";
@@ -280,7 +279,7 @@ internal sealed class BitwardenJsonReader : IExportReader
 
         if (Flag(element, "favorite", where))
         {
-            tags.Add(_favoriteTag);
+            tags.Add(Favorites.Tag);
         }
 
         if (Present(element, "archivedDate"))

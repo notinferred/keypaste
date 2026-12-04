@@ -42,6 +42,24 @@ public sealed record EntryAgentAccess(EntryUse Use, IReadOnlyList<ClientAccess> 
 /// <param name="Reach">Whether it can name an entry, given the entry's own tags: the least of its bridge's announced exposure and its settings.</param>
 public sealed record AgentReach(string Agent, Func<EntryName, IReadOnlyList<string>, ExposureReach> Reach);
 
+/// <summary>How much of an entry one attached agent sees before and after a move or rename.</summary>
+/// <param name="Agent">How a screen names the agent.</param>
+/// <param name="Before">What it reaches now: the whole entry, only its project values, or nothing.</param>
+/// <param name="After">What it would reach at the new name.</param>
+public sealed record AgentSightChange(string Agent, ExposureReach Before, ExposureReach After)
+{
+    /// <summary>Whether the agent would see more of the entry.</summary>
+    public bool Widens => After > Before;
+}
+
+/// <summary>Which attached agents a move or rename changes the sight of an entry for, and how.</summary>
+/// <param name="Agents">Each agent whose reach of the entry changes, in ordinal order.</param>
+public sealed record SightChange(IReadOnlyList<AgentSightChange> Agents)
+{
+    /// <summary>Whether no agent's sight of it changes.</summary>
+    public bool IsNone => Agents.Count == 0;
+}
+
 /// <summary>Who received each entry by name and by UUID, and when the person's browser last filled it, folded from granted audit lines alone.</summary>
 /// <remarks>Never changed once <see cref="EntryActivity.Fold"/> returns it, so one fold serves every refresh until new lines are read.</remarks>
 public sealed class AuditReleases
@@ -307,6 +325,51 @@ public sealed class EntryActivity
     /// <param name="entry">The entry.</param>
     /// <returns>Each such agent's name once, in ordinal order; empty when none can.</returns>
     public IReadOnlyList<string> SeeingByName(EntryName entry) => Seeing(entry, []);
+
+    /// <summary>
+    /// How much of an entry each attached agent would see if it had another name, as moving it to another folder or renaming its folder gives it:
+    /// an agent's globs match group paths (<see cref="EntryExposure"/>), so a move can widen or narrow what it sees, from the whole entry to only its
+    /// project values or nothing, and back.
+    /// </summary>
+    /// <param name="from">Its name now.</param>
+    /// <param name="to">The name it would have.</param>
+    /// <param name="tags">Its own tags, which a <c>tag:</c> pattern reads and a move keeps.</param>
+    /// <returns>Each agent whose reach would change, with its reach before and after, in ordinal order.</returns>
+    public SightChange SeeingAfterMove(EntryName from, EntryName to, IReadOnlyList<string> tags)
+    {
+        ArgumentNullException.ThrowIfNull(from);
+        ArgumentNullException.ThrowIfNull(to);
+        ArgumentNullException.ThrowIfNull(tags);
+
+        var before = ReachByAgent(from, tags);
+        var after = ReachByAgent(to, tags);
+
+        return new SightChange(
+        [
+            .. before.Keys.Union(after.Keys, StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal)
+                .Select(agent => new AgentSightChange(agent, before.GetValueOrDefault(agent), after.GetValueOrDefault(agent)))
+                .Where(change => change.Before != change.After),
+        ]);
+    }
+
+    /// <summary>The most of an entry each attached agent reaches, by any of its exposures, leaving out those that reach nothing.</summary>
+    private Dictionary<string, ExposureReach> ReachByAgent(EntryName entry, IReadOnlyList<string> tags)
+    {
+        Dictionary<string, ExposureReach> reach = new(StringComparer.Ordinal);
+
+        foreach (var agent in _reach)
+        {
+            var level = agent.Reach(entry, tags);
+
+            if (level > reach.GetValueOrDefault(agent.Agent))
+            {
+                reach[agent.Agent] = level;
+            }
+        }
+
+        return reach;
+    }
 
     /// <summary>What the Agent access card shows for an entry.</summary>
     /// <param name="entry">The entry.</param>

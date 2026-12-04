@@ -331,25 +331,27 @@ internal sealed partial class KeePassInterop
     }
 
     /// <summary>
-    /// Whether a name means something keypaste assigns rather than something a group may be called.
+    /// Whether a name means something keypaste assigns rather than something a group may be called, in any letter case.
     /// </summary>
     /// <remarks>
     /// The bin is asked for directly rather than looked for among the siblings, because it is
     /// excluded from every traversal: a sibling scan would happily make a second group of its name
     /// that KeePassXC then draws as two trash cans. Creating <c>env</c> through this surface is
     /// refused while a home entry's write still makes it: it is the group keypaste writes
-    /// home entries under, not a folder somebody chose to make.
+    /// home entries under, not a folder somebody chose to make. Case is ignored throughout, since a
+    /// group differing only in case reads as the reserved one to a person and to <see cref="ReservedGroups.IsReserved"/>.
     /// </remarks>
     private bool IsReserved(string parentGroupPath, string name)
     {
-        if (string.Equals(name, RecycleBinName, StringComparison.Ordinal)
-            || (Bin() is { } bin && string.Equals(name, bin.Name, StringComparison.Ordinal)))
+        if (string.Equals(name, RecycleBinName, StringComparison.OrdinalIgnoreCase)
+            || (Bin() is { } bin && string.Equals(name, bin.Name, StringComparison.OrdinalIgnoreCase))
+            || ReservedGroups.IsReserved(ChildPath(parentGroupPath, name)))
         {
             return true;
         }
 
         return parentGroupPath.Length == 0
-            && string.Equals(name, EnvConvention.RootGroup, StringComparison.Ordinal);
+            && string.Equals(name, EnvConvention.RootGroup, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool HasChildNamed(PwGroup parent, string name, PwGroup? except)

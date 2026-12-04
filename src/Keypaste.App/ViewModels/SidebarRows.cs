@@ -42,13 +42,19 @@ internal enum ItemPlace
 
     /// <summary>Items added from a share link, which carry <see cref="Core.Sharing.ShareReceipt.SharedTag"/>.</summary>
     Shared = 11,
+
+    /// <summary>The items one of the vault's folders holds itself.</summary>
+    Folder = 12,
+
+    /// <summary>The items meeting one of the vault's smart groups.</summary>
+    Smart = 13,
 }
 
 /// <summary>The words, icon and kinds of each place.</summary>
 internal static class ItemPlaces
 {
     /// <summary>The tag that makes an item a favorite, kept in the vault so it syncs and KeePassXC shows it.</summary>
-    internal const string FavoriteTag = "favorite";
+    internal const string FavoriteTag = Favorites.Tag;
 
     /// <summary>A vault's places in sidebar order.</summary>
     internal static IReadOnlyList<ItemPlace> InOrder { get; } =
@@ -161,6 +167,12 @@ internal sealed class VaultSection
 
     internal int CountOf(ItemPlace place) => _counts.GetValueOrDefault(place);
 
+    /// <summary>The vault's folders as the last count read them, none while it is locked.</summary>
+    internal IReadOnlyList<VaultFolder> Folders { get; private set; } = [];
+
+    /// <summary>The vault's smart groups with how many items each lists, as the last count read them, none while it is locked.</summary>
+    internal IReadOnlyList<(SmartGroup Group, int Count)> SmartGroups { get; private set; } = [];
+
     /// <summary>The vault's projects as the last count read them, none while it is locked, or null when it locked as it was read.</summary>
     internal IReadOnlyList<ProjectListing>? Projects { get; private set; } = [];
 
@@ -176,6 +188,8 @@ internal sealed class VaultSection
         _counts.Clear();
         _counted = null;
         Projects = [];
+        Folders = [];
+        SmartGroups = [];
 
         if (Session.Unlocked is not { } vault)
         {
@@ -199,15 +213,21 @@ internal sealed class VaultSection
             var projects = ProjectCatalog.Read(vault).Projects;
             _counts[ItemPlace.Environments] = projects.Count;
             var tagged = vault.ReadTags();
-            _counts[ItemPlace.Favorites] = tagged.Count(item => item.Tags.Contains(ItemPlaces.FavoriteTag, StringComparer.Ordinal));
+            _counts[ItemPlace.Favorites] = tagged.Count(item => Favorites.AreFavorite(item.Tags));
             _counts[ItemPlace.Shared] = tagged.Count(item => item.Tags.Contains(Core.Sharing.ShareReceipt.SharedTag, StringComparer.Ordinal));
             Projects = projects;
+            Folders = VaultFolders.Read(vault);
+            var items = EntryKinds.SmartItemsOf(vault);
+            var now = Session.Clock.GetUtcNow();
+            SmartGroups = [.. vault.ReadSmartGroups().Select(group => (group, items.Count(item => Core.SmartGroups.Matches(group, item, now))))];
             _counted = new WeakReference<Vault>(vault);
         }
         catch (ObjectDisposedException)
         {
             _counts.Clear();
             Projects = null;
+            Folders = [];
+            SmartGroups = [];
         }
     }
 }
@@ -230,6 +250,50 @@ internal sealed record PlaceRow(VaultSection? Vault, ItemPlace Place, string Cou
 
     /// <summary>The row's name for a screen reader, which reads a list item by its content's text.</summary>
     public override string ToString() => Count.Length > 0 ? $"{Title}, {Count}" : Title;
+}
+
+/// <summary>One of a vault's folders under its kinds: a group, one level deep, a nested one named by its path.</summary>
+/// <param name="Vault">The vault the folder is in.</param>
+/// <param name="GroupPath">The group's path in the file.</param>
+/// <param name="Name">What it is called, such as "Work / AWS".</param>
+/// <param name="Count">How many items it holds itself, or empty.</param>
+internal sealed record FolderRow(VaultSection Vault, string GroupPath, string Name, string Count)
+{
+    internal string Title => Name;
+
+    internal static string AutomationId => "Folder";
+
+    public override string ToString() => Count.Length > 0 ? $"{Name}, {Count}" : Name;
+}
+
+/// <summary>The heading over the smart groups, which cannot be chosen; its + starts a new one.</summary>
+/// <param name="Title">Smart groups.</param>
+internal sealed record SmartGroupsHeading(string Title)
+{
+    internal static string AutomationId => "SmartGroups";
+
+    public override string ToString() => Title;
+}
+
+/// <summary>One of a vault's smart groups: a saved rule listing what meets it.</summary>
+/// <param name="Vault">The vault keeping it, whose items it lists.</param>
+/// <param name="Group">The rule.</param>
+/// <param name="Count">How many items meet it, or empty.</param>
+/// <param name="ShowsVault">Whether the row names its vault, as it does while several are open.</param>
+internal sealed record SmartGroupRow(VaultSection Vault, SmartGroup Group, string Count, bool ShowsVault)
+{
+    internal string Title => EntryNameSanitizer.Sanitize(Group.Name).Text;
+
+    /// <summary>Its vault's title, muted after its name while several vaults are open; otherwise empty.</summary>
+    internal string VaultName => ShowsVault ? Vault.Title : string.Empty;
+
+    internal string Icon => Group.Conditions is [{ Rule: SmartRule.TagIs }] ? "tag" : "folder-search";
+
+    internal static string AutomationId => "SmartGroup";
+
+    internal bool ShowsVaultName => VaultName.Length > 0;
+
+    public override string ToString() => string.Join(", ", new[] { Title, VaultName, Count }.Where(part => part.Length > 0));
 }
 
 /// <summary>The heading over an account's vaults, which cannot be chosen.</summary>

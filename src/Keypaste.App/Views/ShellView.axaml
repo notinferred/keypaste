@@ -132,6 +132,7 @@
     </Style>
     <Style Selector="ctl|ToolbarPanel.icons-only > Button">
       <Setter Property="Padding" Value="6,0" />
+      <Setter Property="Margin" Value="0,0,2,0" />
     </Style>
     <Style Selector="ctl|ToolbarPanel.icons-only TextBlock.label">
       <Setter Property="IsVisible" Value="False" />
@@ -330,6 +331,34 @@
                 <TextBlock Classes="label" Text="{x:Static res:Strings.Delete}" VerticalAlignment="Center" />
               </StackPanel>
             </Button>
+            <Button Name="MoveToFolderButton"
+                    Classes="ghost"
+                    IsEnabled="{Binding EntriesInView.Selected, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue={x:False}}"
+                    ToolTip.Tip="{x:Static res:Strings.MoveToFolder}"
+                    AutomationProperties.Name="{x:Static res:Strings.MoveToFolder}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <ctl:KpIcon Icon="folder-input" Size="16" />
+                <TextBlock Classes="label" Text="{x:Static res:Strings.MoveToFolder}" VerticalAlignment="Center" />
+              </StackPanel>
+              <Button.Flyout>
+                <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding EntriesInView.MoveChoices, FallbackValue={x:Null}}">
+                  <ctl:ButtonMenu.ItemContainerTheme>
+                    <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:ListOrderChoice">
+                      <Setter Property="Header" Value="{Binding Name}" />
+                      <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
+                      <Setter Property="Command" Value="{Binding Command}" />
+                      <Setter Property="CommandParameter" Value="{Binding Parameter}" />
+                      <Setter Property="IsEnabled" Value="{Binding IsChoice}" />
+                      <Setter Property="Icon">
+                        <Template>
+                          <ctl:KpIcon Icon="{Binding Mark}" Size="14" />
+                        </Template>
+                      </Setter>
+                    </ControlTheme>
+                  </ctl:ButtonMenu.ItemContainerTheme>
+                </ctl:ButtonMenu>
+              </Button.Flyout>
+            </Button>
             <Button Name="FavoriteButton"
                     Classes="ghost"
                     Classes.favorite="{Binding EntriesInView.Detail.IsFavorite, FallbackValue={x:False}}"
@@ -468,6 +497,34 @@
                       <TextBlock Name="VaultSaveMark" Classes="count" Text="{Binding SaveMark}" IsVisible="{Binding HasSaveMark}" VerticalAlignment="Center" />
                       <ctl:KpIcon Icon="lock" Size="14" IsVisible="{Binding IsLocked}" />
                     </StackPanel>
+                  </Grid>
+                </DataTemplate>
+                <DataTemplate DataType="vm:FolderRow">
+                  <Grid ColumnDefinitions="Auto,*,Auto" Classes="under-vault" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Title}">
+                    <ctl:KpIcon Icon="folder" Size="16" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Classes="count" Text="{Binding Count}" VerticalAlignment="Center" />
+                  </Grid>
+                </DataTemplate>
+                <DataTemplate DataType="vm:SmartGroupsHeading">
+                  <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Bottom">
+                    <TextBlock Classes="account" Text="{Binding Title}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Title}" />
+                    <Button Name="NewSmartGroup"
+                            Grid.Column="1"
+                            Classes="icon ghost fold"
+                            Command="{Binding $parent[ListBox].((vm:ShellViewModel)DataContext).NewSmartGroupCommand}"
+                            ToolTip.Tip="{x:Static res:Strings.NewSmartGroupLabel}"
+                            AutomationProperties.Name="{x:Static res:Strings.NewSmartGroupLabel}">
+                      <ctl:KpIcon Icon="plus" Size="14" />
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+                <DataTemplate DataType="vm:SmartGroupRow">
+                  <Grid ColumnDefinitions="Auto,*,Auto,Auto" ToolTip.Tip="{Binding Title}" AutomationProperties.Name="{Binding Title}">
+                    <ctl:KpIcon Icon="{Binding Icon}" Size="16" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Classes="count" Text="{Binding VaultName}" IsVisible="{Binding ShowsVaultName}" Margin="6,0,0,0" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="3" Classes="count" Text="{Binding Count}" Margin="6,0,0,0" VerticalAlignment="Center" />
                   </Grid>
                 </DataTemplate>
                 <DataTemplate DataType="vm:ProjectRow">
@@ -653,6 +710,37 @@
           </StackPanel>
         </StackPanel>
       </Border>
+    </Border>
+
+    <!-- New folder…, Rename folder… and Delete folder…: a name, or a deletion asked first with Cancel first and the action named by its result last. -->
+    <Border Classes="backdrop" IsVisible="{Binding HasFolderPrompt}" Padding="24">
+      <Border Name="FolderDialog"
+              Classes="dialog"
+              DataContext="{Binding FolderPrompt}"
+              x:DataType="vm:FolderPrompt"
+              KeyboardNavigation.TabNavigation="Cycle"
+              MaxWidth="420"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="12">
+          <TextBlock Name="FolderPromptHeading" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Heading}" />
+          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
+          <StackPanel Spacing="4" IsVisible="{Binding AsksName}">
+            <TextBlock Classes="label" Text="{x:Static res:Strings.FolderName}" />
+            <TextBox Name="FolderName" Text="{Binding Name}" AutomationProperties.Name="{x:Static res:Strings.FolderName}" MaxLength="128" />
+          </StackPanel>
+          <TextBlock Name="FolderProblem" Classes="caption danger" TextWrapping="Wrap" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" ctl:Announcer.Says="{Binding Problem}" />
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+            <Button Name="CancelFolder" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
+            <Button Name="ConfirmFolder" Classes.danger="{Binding IsDanger}" Classes.primary="{Binding AsksName}" IsDefault="{Binding AsksName}" Content="{Binding ConfirmLabel}" Command="{Binding ConfirmCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <!-- The smart group editor: a name, conditions every listed item meets, and the count of what meets them now. -->
+    <Border Classes="backdrop" IsVisible="{Binding HasSmartGroupEditor}" Padding="24">
+      <views:SmartGroupEditorView DataContext="{Binding SmartGroupEditor}" />
     </Border>
 
     <!-- A file or an item being dragged: what it would land on, and what it would do. -->

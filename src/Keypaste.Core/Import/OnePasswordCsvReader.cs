@@ -12,9 +12,6 @@ namespace Keypaste.Core.Import;
 /// </remarks>
 internal sealed class OnePasswordCsvReader : IExportReader
 {
-    /// <summary>KeePassXC's tag for a favorite.</summary>
-    private const string _favoriteTag = "Favorite";
-
     /// <summary>KeePassXC's tag for an archived item, which its 1Password importer gives one.</summary>
     private const string _archivedTag = "Archived";
 
@@ -72,7 +69,7 @@ internal sealed class OnePasswordCsvReader : IExportReader
 
         if (Marked(cell("favorite"), "favorite mark", omitted))
         {
-            tags.Add(_favoriteTag);
+            tags.Add(Favorites.Tag);
         }
 
         if (Marked(cell("archived"), "archived mark", omitted))

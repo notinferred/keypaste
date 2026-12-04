@@ -109,6 +109,22 @@ internal sealed partial class KeePassInterop
         return times;
     }
 
+    /// <summary>The names of each live entry's fields that hold something, by its UUID as hex, as a listing names them; no value is read.</summary>
+    internal IReadOnlyDictionary<string, IReadOnlyList<string>> ReadFieldNames()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        PwGroup? bin = Bin();
+        Dictionary<string, IReadOnlyList<string>> names = new(StringComparer.Ordinal);
+
+        foreach (PwEntry entry in _database.RootGroup.GetEntries(true).Where(entry => !IsRecycled(entry, bin)))
+        {
+            names[entry.Uuid.ToHexString()] = Listed(entry, new EntryName(string.Empty, string.Empty)).Fields;
+        }
+
+        return names;
+    }
+
     /// <summary>Every live entry as a listing names it, by the traversal <see cref="Collect"/> uses; no value is read.</summary>
     internal IReadOnlyList<ListedEntry> ReadListing()
     {

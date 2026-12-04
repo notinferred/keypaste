@@ -1,0 +1,149 @@
+using Xunit;
+
+namespace Keypaste.Core.Tests;
+
+/// <summary>Smart groups: their conditions, all of which an item meets, and how the vault file keeps them.</summary>
+[Trait("Level", "Integration")]
+public sealed class SmartGroupsTests : IDisposable
+{
+    private const string _master = "correct horse battery staple";
+
+    private static readonly DateTimeOffset _now = new(2026, 12, 3, 12, 0, 0, TimeSpan.Zero);
+
+    private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-smart-groups-").FullName;
+
+    public void Dispose() => Directory.Delete(_directory, recursive: true);
+
+    private static SmartItem Item(string kind = "Login", string[]? tags = null, string url = "", string[]? fields = null, DateTimeOffset? expires = null) =>
+        new(new EntryName("Work", "github"), kind, tags ?? [], url, fields ?? [], expires);
+
+    private static SmartGroup Group(params SmartCondition[] conditions) => SmartGroups.New("test", conditions);
+
+    [Fact]
+    public void Each_rule_matches_what_it_names_in_any_case()
+    {
+        Assert.True(SmartGroups.Matches(Group(new SmartCondition(SmartRule.TagIs, "work")), Item(tags: ["Work"]), _now));
+        Assert.True(SmartGroups.Matches(Group(new SmartCondition(SmartRule.KindIs, "apikey")), Item(kind: "ApiKey"), _now));
+        Assert.True(SmartGroups.Matches(Group(new SmartCondition(SmartRule.WebsiteContains, "AWS")), Item(url: "https://console.aws.amazon.com"), _now));
+        Assert.True(SmartGroups.Matches(Group(new SmartCondition(SmartRule.HasField, "github_token")), Item(fields: ["GITHUB_TOKEN"]), _now));
+        Assert.True(SmartGroups.Matches(Group(new SmartCondition(SmartRule.ExpiresWithin, "30")), Item(expires: _now.AddDays(12)), _now));
+
+        Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.TagIs, "work")), Item(tags: ["workshop"]), _now));
+        Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.KindIs, "Login")), Item(kind: "Password"), _now));
+        Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.HasField, "TOKEN")), Item(fields: ["GITHUB_TOKEN"]), _now));
+        Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.ExpiresWithin, "30")), Item(expires: _now.AddDays(31)), _now));
+        Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.ExpiresWithin, "30")), Item(), _now));
+    }
+
+    [Fact]
+    public void An_item_already_expired_is_within_any_number_of_days()
+    {
+        Assert.True(SmartGroups.Matches(Group(new SmartCondition(SmartRule.ExpiresWithin, "0")), Item(expires: _now.AddDays(-5)), _now));
+    }
+
+    [Fact]
+    public void An_item_must_meet_every_condition_and_a_group_without_one_matches_nothing()
+    {
+        var both = Group(new SmartCondition(SmartRule.TagIs, "work"), new SmartCondition(SmartRule.ExpiresWithin, "30"));
+
+        Assert.True(SmartGroups.Matches(both, Item(tags: ["work"], expires: _now.AddDays(1)), _now));
+        Assert.False(SmartGroups.Matches(both, Item(tags: ["work"]), _now));
+        Assert.False(SmartGroups.Matches(both, Item(expires: _now.AddDays(1)), _now));
+        Assert.False(SmartGroups.Matches(new SmartGroup("empty", "empty", []), Item(), _now));
+    }
+
+    [Fact]
+    public void A_group_needs_a_name_a_condition_and_values_its_rules_take()
+    {
+        Assert.True(SmartGroups.IsValid(Group(new SmartCondition(SmartRule.KindIs, "Card")), out _));
+        Assert.False(SmartGroups.IsValid(SmartGroups.New(" ", [new(SmartRule.TagIs, "work")]), out _));
+        Assert.False(SmartGroups.IsValid(Group(), out _));
+        Assert.False(SmartGroups.IsValid(Group(new SmartCondition(SmartRule.TagIs, " ")), out _));
+        Assert.False(SmartGroups.IsValid(Group(new SmartCondition(SmartRule.KindIs, "Spaceship")), out _));
+        Assert.False(SmartGroups.IsValid(Group(new SmartCondition(SmartRule.ExpiresWithin, "soon")), out _));
+        Assert.False(SmartGroups.IsValid(Group(new SmartCondition(SmartRule.ExpiresWithin, "-3")), out var error));
+        Assert.NotEmpty(error);
+    }
+
+    [Fact]
+    public void A_tag_makes_a_group_named_by_it_listing_what_carries_it()
+    {
+        var group = SmartGroups.ForTag("billing");
+
+        Assert.Equal("billing", group.Name);
+        Assert.Equal([new SmartCondition(SmartRule.TagIs, "billing")], group.Conditions);
+        Assert.NotEqual(group.Id, SmartGroups.ForTag("billing").Id);
+    }
+
+    [Fact]
+    public void Groups_read_back_as_written_and_what_this_keypaste_cannot_read_is_skipped()
+    {
+        SmartGroup[] groups = [SmartGroups.ForTag("work"), SmartGroups.New("Expiring", [new(SmartRule.ExpiresWithin, "30"), new(SmartRule.KindIs, "Login")])];
+
+        Assert.Equal(groups, SmartGroups.Read(SmartGroups.Write(groups)));
+        Assert.Empty(SmartGroups.Read(null));
+        Assert.Empty(SmartGroups.Read("not json"));
+        Assert.Empty(SmartGroups.Read("""{"groups":[{"id":"a","name":"x","conditions":[{"rule":"is-cool","value":"1"}]}]}"""));
+        Assert.Single(SmartGroups.Read("""{"groups":[{"id":"a","name":"x","conditions":[{"rule":"tag-is","value":"w"}]},{"id":"a","name":"y","conditions":[{"rule":"tag-is","value":"w"}]}]}"""));
+    }
+
+    [Fact]
+    public void The_vault_keeps_its_groups_in_the_file_and_refuses_one_it_would_not_read()
+    {
+        var path = Path.Combine(_directory, "vault.kdbx");
+        SmartGroup[] groups = [SmartGroups.ForTag("work")];
+
+        using (var vault = ClaimedVault.Create(path, _master))
+        {
+            Assert.Empty(vault.ReadSmartGroups());
+            vault.WriteSmartGroups(groups);
+            Assert.Throws<VaultException>(() => vault.WriteSmartGroups([SmartGroups.New("", [new(SmartRule.TagIs, "x")])]));
+            Assert.Throws<VaultException>(() => vault.WriteSmartGroups([groups[0], groups[0]]));
+            vault.Save();
+        }
+
+        using (var reopened = ClaimedVault.Open(path, _master))
+        {
+            Assert.Equal(groups, reopened.ReadSmartGroups());
+            reopened.WriteSmartGroups([]);
+            reopened.Save();
+        }
+
+        using var emptied = ClaimedVault.Open(path, _master);
+        Assert.Empty(emptied.ReadSmartGroups());
+    }
+
+    [Fact]
+    public void An_items_tags_fields_and_url_are_read_by_name_and_its_kind_from_the_front_end()
+    {
+        var path = Path.Combine(_directory, "items.kdbx");
+        using var vault = ClaimedVault.Create(path, _master);
+        vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "github", Url = "https://github.com", Password = "p" });
+        vault.SetFields(new EntryName("Work", "github"), [new FieldWrite("GITHUB_TOKEN", "t", Protect: true)]);
+        vault.AddTag(new EntryName("Work", "github"), "work");
+
+        var item = Assert.Single(SmartGroups.ItemsOf(vault, (entry, tags) => tags.Contains("work") ? "Login" : "Note"));
+
+        Assert.Equal("Login", item.Kind);
+        Assert.Equal(["work"], item.Tags);
+        Assert.Contains("GITHUB_TOKEN", item.Fields);
+        Assert.Equal("https://github.com", item.Url);
+        Assert.NotNull(item.Name.Uuid);
+    }
+
+    /// <summary>Two items sharing a group and title, as KeePassXC allows, are read each with its own tags, by UUID.</summary>
+    [Fact]
+    public void Two_items_of_one_name_are_read_each_with_its_own_tags()
+    {
+        using var vault = ClaimedVault.Create(Path.Combine(_directory, "pair.kdbx"), _master);
+        vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "github", Password = "one" });
+        vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "github", Password = "two" });
+        var uuids = vault.ReadEntries().Select(entry => entry.Uuid!).ToList();
+        Assert.True(vault.AddTag(new EntryName("Work", "github") { Uuid = uuids[1] }, "second"));
+
+        var items = SmartGroups.ItemsOf(vault, (_, _) => "Login");
+
+        Assert.Empty(items.Single(item => item.Name.Uuid == uuids[0]).Tags);
+        Assert.Equal(["second"], items.Single(item => item.Name.Uuid == uuids[1]).Tags);
+    }
+}

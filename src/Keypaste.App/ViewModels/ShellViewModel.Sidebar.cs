@@ -19,6 +19,8 @@ internal sealed partial class ShellViewModel
     private bool _rebuildingSidebar;
     private string _lockStates = string.Empty;
     private (VaultSection Vault, string Path)? _creating;
+    private string? _folder;
+    private SmartGroup? _smartGroup;
 
     /// <summary>A picker that asks nothing, for a shell composed without one.</summary>
     private sealed class NoFilePicker : IVaultFilePicker
@@ -225,6 +227,16 @@ internal sealed partial class ShellViewModel
                 return SidebarRows.OfType<PlaceRow>().FirstOrDefault(row => row.IsTop && row.Place == _place);
             }
 
+            if (_place == ItemPlace.Folder)
+            {
+                return SidebarRows.OfType<FolderRow>().FirstOrDefault(row => row.Vault == _itemsVault && string.Equals(row.GroupPath, _folder, StringComparison.Ordinal));
+            }
+
+            if (_place == ItemPlace.Smart)
+            {
+                return SidebarRows.OfType<SmartGroupRow>().FirstOrDefault(row => row.Vault == _itemsVault && string.Equals(row.Group.Id, _smartGroup?.Id, StringComparison.Ordinal));
+            }
+
             if (_place != ItemPlace.All)
             {
                 return PlaceRowOf(_itemsVault, _place);
@@ -260,6 +272,12 @@ internal sealed partial class ShellViewModel
                     break;
                 case ProjectRow project:
                     OpenProject(project.Name);
+                    break;
+                case FolderRow folder:
+                    ShowPlace(folder.Vault, ItemPlace.Folder, folder, folder: folder.GroupPath);
+                    break;
+                case SmartGroupRow smart:
+                    ShowPlace(smart.Vault, ItemPlace.Smart, smart, smartGroup: smart.Group);
                     break;
                 case NavItem item:
                     SelectedRailPlace = item;
@@ -604,12 +622,14 @@ internal sealed partial class ShellViewModel
         return section;
     }
 
-    /// <summary>Lists one of a vault's places on Items.</summary>
-    private void ShowPlace(VaultSection vault, ItemPlace place, object row, bool allAccounts = false) => Leave(() =>
+    /// <summary>Lists one of a vault's places on Items: a kind's, or a folder's or smart group's when one is given.</summary>
+    private void ShowPlace(VaultSection vault, ItemPlace place, object row, bool allAccounts = false, string? folder = null, SmartGroup? smartGroup = null) => Leave(() =>
     {
         var switched = vault != _itemsVault || _allAccounts != allAccounts;
         _itemsVault = vault;
         _place = place;
+        _folder = folder;
+        _smartGroup = smartGroup;
         _entriesRow = row;
         _allAccounts = allAccounts;
 
@@ -624,7 +644,7 @@ internal sealed partial class ShellViewModel
 
         if (Content is EntriesViewModel entries)
         {
-            entries.Place = place;
+            entries.Show(place, folder, smartGroup);
             entries.ListSubtitle = ListSubtitle();
         }
 
@@ -639,6 +659,8 @@ internal sealed partial class ShellViewModel
         var switched = vault != _itemsVault || _allAccounts;
         _itemsVault = vault;
         _place = ItemPlace.All;
+        _folder = null;
+        _smartGroup = null;
         _allAccounts = false;
 
         if (switched && _current.Kind == DestinationKind.Entries)
@@ -729,6 +751,12 @@ internal sealed partial class ShellViewModel
             {
                 var count = vault.CountOf(place);
 
+                // A vault's folders sit between its kinds and its Trash, as a mail account's folders do.
+                if (place == ItemPlace.Trash)
+                {
+                    rows.AddRange(vault.Folders.Select(folder => new FolderRow(vault, folder.GroupPath, folder.Name, Shown(folder.Count))));
+                }
+
                 if (count == 0 && !ItemPlaces.ShownEmpty(place))
                 {
                     continue;
@@ -737,6 +765,18 @@ internal sealed partial class ShellViewModel
                 // Environments lists its environments in its own column, as All items lists items, so the sidebar holds only the place.
                 rows.Add(new PlaceRow(vault, place, place == ItemPlace.Trash ? string.Empty : Shown(count)));
             }
+        }
+
+        // Smart groups come after the vaults, each kept in its own vault's file and listing that vault's items.
+        if (Account.Vaults.Any(vault => !vault.IsLocked))
+        {
+            rows.Add(new SmartGroupsHeading(Strings.SmartGroups));
+
+            foreach (var vault in Account.Vaults.Where(vault => !vault.IsLocked))
+            {
+                rows.AddRange(vault.SmartGroups.Select(smart => new SmartGroupRow(vault, smart.Group, Shown(smart.Count), ShowsAccounts)));
+            }
+
         }
 
         return rows;
@@ -862,6 +902,8 @@ internal sealed partial class ShellViewModel
         if (_itemsVault.IsLocked)
         {
             _place = ItemPlace.All;
+            _folder = null;
+            _smartGroup = null;
             _entriesRow = null;
         }
 

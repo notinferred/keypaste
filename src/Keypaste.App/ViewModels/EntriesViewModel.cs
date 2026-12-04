@@ -16,10 +16,10 @@ namespace Keypaste.App.ViewModels;
 /// object's lifetime is bounded by an open vault.
 /// </para>
 /// <para>
-/// <b>The list moves nothing.</b> An item keeps the group the file holds it in, which the CLI, search and agents read; grouping
-/// by folder only shows it, and this screen never moves an item between groups. What must not be
-/// duplicated is a <em>rule</em> — where an entry lives, what a name may contain — and those stay in
-/// <see cref="EntryNameSanitizer"/> and the core's own addressing.
+/// <b>Only Move to folder moves an item.</b> An item keeps the group the file holds it in, which the CLI, search and agents read;
+/// grouping by folder only shows it, and a move, from Move to folder or a drag onto a folder, says when it changes which agents
+/// see the item. What must not be duplicated is a <em>rule</em> — where an entry lives, what a name may contain — and those stay in
+/// <see cref="EntryNameSanitizer"/>, <see cref="VaultFolders"/> and the core's own addressing.
 /// </para>
 /// </remarks>
 internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, IHoldsDraft
@@ -100,28 +100,72 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
     }
 
-    /// <summary>Which of the vault's places the list shows: every item, or one kind of them.</summary>
+    /// <summary>Which of the vault's places the list shows: every item, one kind of them, a folder's or a smart group's.</summary>
     internal ItemPlace Place
     {
         get => _place;
-        set
-        {
-            if (SetProperty(ref _place, value))
-            {
-                OnPropertyChanged(nameof(ListTitle));
-                OnPropertyChanged(nameof(ListEmptyNote));
-                OnPropertyChanged(nameof(ListEmptyOffersImport));
-                OnPropertyChanged(nameof(ShowsKindSwitch));
-                _pinned = null;
-                _kindShown = KindShown.All;
-                OnPropertyChanged(nameof(SelectedKindChoice));
-                Filter();
-                ClosePaneTheListHid();
-            }
-        }
+        set => Show(value, _folder, _smartGroup);
     }
 
     private ItemPlace _place;
+    private string? _folder;
+    private SmartGroup? _smartGroup;
+    private HashSet<string> _smartMatches = new(StringComparer.Ordinal);
+
+    /// <summary>The group path of the folder the list shows while <see cref="Place"/> is <see cref="ItemPlace.Folder"/>; set before the place when the screen is made.</summary>
+    internal string? Folder
+    {
+        get => _folder;
+        init => _folder = value;
+    }
+
+    /// <summary>The smart group the list shows while <see cref="Place"/> is <see cref="ItemPlace.Smart"/>; set before the place when the screen is made.</summary>
+    internal SmartGroup? SmartGroup
+    {
+        get => _smartGroup;
+        init => _smartGroup = value;
+    }
+
+    /// <summary>Lists one of the vault's places: a kind's, a folder's by its group path or a smart group's.</summary>
+    internal void Show(ItemPlace place, string? folder = null, SmartGroup? smartGroup = null)
+    {
+        folder = place == ItemPlace.Folder ? folder : null;
+        smartGroup = place == ItemPlace.Smart ? smartGroup : null;
+
+        if (_place == place && string.Equals(_folder, folder, StringComparison.Ordinal) && Equals(_smartGroup, smartGroup))
+        {
+            return;
+        }
+
+        _place = place;
+        _folder = folder;
+        _smartGroup = smartGroup;
+        ReadSmartMatches();
+        OnPropertyChanged(nameof(Place));
+        OnPropertyChanged(nameof(ListTitle));
+        OnPropertyChanged(nameof(ListEmptyNote));
+        OnPropertyChanged(nameof(ListEmptyOffersImport));
+        OnPropertyChanged(nameof(ShowsKindSwitch));
+        _pinned = null;
+        _kindShown = KindShown.All;
+        OnPropertyChanged(nameof(SelectedKindChoice));
+        Filter();
+        ClosePaneTheListHid();
+    }
+
+    /// <summary>Reads which of the vault's items meet the smart group shown, through Core's rule; none for any other place.</summary>
+    private void ReadSmartMatches()
+    {
+        _smartMatches = new(StringComparer.Ordinal);
+
+        if (_smartGroup is not { } group || _session.Unlocked is not { } vault)
+        {
+            return;
+        }
+
+        var now = _session.Clock.GetUtcNow();
+        _smartMatches.UnionWith(EntryKinds.SmartItemsOf(vault).Where(item => SmartGroups.Matches(group, item, now)).Select(item => item.Name.Uuid!));
+    }
 
     /// <summary>The vault's title, which the item's kind line and the list's header name.</summary>
     internal string VaultTitle { get; init; } = string.Empty;
@@ -172,7 +216,12 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     }
 
     /// <summary>What the list header names, which is what the search covers: the place showing.</summary>
-    internal string ListTitle => ItemPlaces.Title(Place);
+    internal string ListTitle => Place switch
+    {
+        ItemPlace.Folder => VaultFolders.NameOf(_folder ?? string.Empty),
+        ItemPlace.Smart => EntryNameSanitizer.Sanitize(_smartGroup?.Name ?? string.Empty).Text,
+        _ => ItemPlaces.Title(Place),
+    };
 
     /// <summary>How the list is sorted and sized.</summary>
     internal TableState Table { get; }
@@ -199,6 +248,10 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 ? Strings.NoFavoritesYet
             : Place == ItemPlace.Shared
                 ? Strings.NoSharedItemsYet
+            : Place == ItemPlace.Folder
+                ? $"No items in {ListTitle}. Drag items onto it in the sidebar, or use Move to folder."
+            : Place == ItemPlace.Smart
+                ? "No items meet this smart group's conditions."
             : Place != ItemPlace.All
                 ? $"No items in {ListTitle}. {Strings.NewItemAddsOneHere}"
                 : "No items in this vault yet.";
@@ -623,6 +676,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
         // The vault changed underneath, so an answer about the old one is not an answer about this.
         _matchedQuery = null;
+        ReadSmartMatches();
 
         Filter();
         ApplyAttention();
@@ -646,7 +700,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             entries = vault.ReadEntries();
             modified = vault.ReadModifiedTimes();
             tags = TagsByName(vault);
-            favorites = [.. tags.Where(tagged => tagged.Value.Contains(ItemPlaces.FavoriteTag, StringComparer.Ordinal)).Select(tagged => tagged.Key)];
+            favorites = [.. tags.Where(tagged => Favorites.AreFavorite(tagged.Value)).Select(tagged => tagged.Key)];
             shared = [.. tags.Where(tagged => tagged.Value.Contains(Core.Sharing.ShareReceipt.SharedTag, StringComparer.Ordinal)).Select(tagged => tagged.Key)];
         }
         catch (ObjectDisposedException) when (!ReferenceEquals(session, _session))
@@ -933,6 +987,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     {
         ItemPlace.Favorites => row.IsFavorite,
         ItemPlace.Shared => row.IsShared,
+        ItemPlace.Folder => IsHome(row) && string.Equals(row.GroupPath, _folder, StringComparison.Ordinal),
+        ItemPlace.Smart => IsHome(row) && _smartMatches.Contains(row.Uuid),
         _ => ItemPlaces.Holds(Place, row.Kind),
     };
 
@@ -1057,6 +1113,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         OnPropertyChanged(nameof(Selected));
         OnPropertyChanged(nameof(ItemVaultTitle));
         OnPropertyChanged(nameof(DeletePrompt));
+        OnPropertyChanged(nameof(Chosen));
+        OnPropertyChanged(nameof(MoveChoices));
         DeleteCommand.NotifyCanExecuteChanged();
         DuplicateCommand.NotifyCanExecuteChanged();
     }
@@ -1093,6 +1151,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         NewItem = new NewItemViewModel(SaveInChoices(), _clipboard, template)
         {
             StartProject = StartProject is { } start ? () => { CloseAdd(); start(); } : null,
+            Folder = Place == ItemPlace.Folder ? _folder ?? string.Empty : string.Empty,
         };
     }
 
@@ -1344,6 +1403,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
             case OrganizeOutcome.DestinationAmbiguous:
                 return "That would leave two items answering to one path, and keypaste could not tell them apart afterwards. Choose another name.";
+
+            case OrganizeOutcome.DestinationReserved:
+                return "keypaste keeps that folder for its own records. Choose another.";
 
             case OrganizeOutcome.NameRefused:
                 VaultNameRules.IsValidTitle(target.Title, out var why);

@@ -90,7 +90,7 @@ public sealed class LastPassCsvReaderTests : IDisposable
 
         Assert.Equal(
             [
-                @"GitHub | Work/Dev | octo | lp-pw-github | https://github.com/login | lp-notes-github |  | Favorite | otpauth://totp/GitHub:octo?secret=JBSWY3DPEHPK3PXP | ",
+                @"GitHub | Work/Dev | octo | lp-pw-github | https://github.com/login | lp-notes-github |  | favorite | otpauth://totp/GitHub:octo?secret=JBSWY3DPEHPK3PXP | ",
                 "Bank | Shared-Family/Money | ada@example.com | lp-pw,\"bank\" | https://bank.example | lp-notes-bank line one\nline two |  |  |  | ",
                 "Router |  |  |  |  | lp-wifi-note: a colon\nsecond line |  |  |  | ",
                 "Visa | Finance |  |  |  | lp-card-notes\ncontinued | Name on Card=Ada Lovelace (protected); Number=lp-card-number (protected); Security Code=lp-card-csc (protected); Start Date=, (protected); Expiration Date=June,2030 (protected) | Credit Card |  | field Language",
@@ -209,7 +209,7 @@ public sealed class LastPassCsvReaderTests : IDisposable
             Assert.Equal((6, TimeSpan.FromSeconds(30)), (totp!.Digits, totp.Period));
         }
 
-        Assert.Equal(["Favorite"], reopened.Tags(github));
+        Assert.Equal(["favorite"], reopened.Tags(github));
         Assert.Equal("lp-pw,\"bank\"", reopened.Find(new EntryName("LastPass/Shared-Family/Money", "Bank"))!.Password);
         Assert.Equal(
             ["Expiration Date", "Name on Card", "Number", "Security Code", "Start Date"],

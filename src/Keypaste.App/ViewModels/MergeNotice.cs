@@ -45,7 +45,7 @@ internal static class MergeNotice
 
     /// <summary>Whether the notice names an item or group both copies changed, or one kept against a deletion, so it stays until dismissed.</summary>
     internal static bool NamesAConflict(MergeResult merged) =>
-        merged?.Report is { } report && report.Conflicts.Count + report.Combined.Count + report.Kept.Count + report.RenamedGroups.Count > 0;
+        merged?.Report is { } report && report.Conflicts.Count + report.Combined.Count + report.Kept.Count + report.RenamedGroups.Count + report.ReplacedSmartGroups.Count > 0;
 
     /// <summary>Why keypaste did not merge another program's save, as the banner's clause.</summary>
     internal static string Refused(MergeResult refused)
@@ -110,6 +110,11 @@ internal static class MergeNotice
         foreach (var group in report.RenamedGroups)
         {
             yield return $"You and the other program both renamed the group {EntryNameSanitizer.SanitizePath(group.GroupPath).Text}; the name {Shown(group.LostName)} was not kept.";
+        }
+
+        foreach (var smartGroup in report.ReplacedSmartGroups)
+        {
+            yield return $"You and the other program both changed a smart group; the later change was kept, and the version named {Shown(smartGroup)} was not.";
         }
     }
 

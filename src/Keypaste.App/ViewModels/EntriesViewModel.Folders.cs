@@ -1,0 +1,242 @@
+using System.Globalization;
+using Keypaste.App.Resources;
+using Keypaste.App.Session;
+using Keypaste.Core;
+using Keypaste.Core.Activity;
+
+namespace Keypaste.App.ViewModels;
+
+/// <summary>Moving items between a vault's folders: the rows chosen together, Move to folder and a drag onto a folder.</summary>
+internal sealed partial class EntriesViewModel
+{
+    private IReadOnlyList<EntryRow> _chosen = [];
+
+    /// <summary>
+    /// Every row chosen in the list, the selected one among them: the list sets it as Command- or Shift-clicks add rows, and Move to folder and a
+    /// drag act on them all.
+    /// </summary>
+    internal IReadOnlyList<EntryRow> Chosen
+    {
+        get => Selected is { } selected && _chosen.Contains(selected) ? _chosen : Selected is { } only ? [only] : [];
+        set
+        {
+            _chosen = [.. value];
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ChosenVault));
+            OnPropertyChanged(nameof(MoveChoices));
+        }
+    }
+
+    /// <summary>The vault every chosen row is in, whose folders they can move to, or null when none is chosen or they span vaults.</summary>
+    internal AppVaultSession? ChosenVault =>
+        Chosen is [var first, ..] && Chosen.All(row => ReferenceEquals(SessionOf(row), SessionOf(first))) ? SessionOf(first) : null;
+
+    /// <summary>
+    /// Move to folder's menu, in the toolbar and an item's menu: the folders of the chosen items' vault, its top level, and New folder…, which moves
+    /// them into the folder it makes. Only a heading while nothing, or items of two vaults, are chosen.
+    /// </summary>
+    internal IReadOnlyList<ListOrderChoice> MoveChoices
+    {
+        get
+        {
+            if (ChosenVault?.Unlocked is not { } vault)
+            {
+                return [new(Strings.MoveToFolder, Strings.MoveToFolder, null, null, null)];
+            }
+
+            IReadOnlyList<VaultFolder> folders;
+
+            try
+            {
+                folders = VaultFolders.Read(vault);
+            }
+            catch (ObjectDisposedException)
+            {
+                return [];
+            }
+
+            return
+            [
+                .. folders.Select(folder => new ListOrderChoice(folder.Name, folder.Name, "folder", MoveToCommand, folder.GroupPath)),
+                new(Strings.NoFolder, Strings.NoFolder, "inbox", MoveToCommand, string.Empty),
+                new(Strings.NewFolderLabel, Strings.NewFolderLabel, "folder-plus", NewFolderForChosenItemsCommand, null),
+            ];
+        }
+    }
+
+    /// <summary>One of Move to folder's folders, by its group path, or the top level for empty.</summary>
+    [RelayCommand]
+    private void MoveTo(string? groupPath)
+    {
+        if (groupPath is not null)
+        {
+            MoveChosen(groupPath);
+        }
+    }
+
+    /// <summary>Move to folder's New folder…; the shell asks for the name.</summary>
+    internal Action? NewFolderForChosen { get; init; }
+
+    [RelayCommand]
+    private void NewFolderForChosenItems() => NewFolderForChosen?.Invoke();
+
+    /// <summary>What a drag of the chosen rows onto a folder says it would do, or null when they cannot go there.</summary>
+    /// <param name="vault">The folder's vault.</param>
+    /// <param name="groupPath">The folder's group path, or empty for the vault's top level.</param>
+    internal string? MoveCaption(AppVaultSession vault, string groupPath)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(groupPath);
+
+        if (!ReferenceEquals(ChosenVault, vault) || Moving(groupPath).Count == 0)
+        {
+            return null;
+        }
+
+        var moving = Moving(groupPath);
+        var what = moving.Count == 1 ? moving[0].DisplayName : $"{moving.Count.ToString(CultureInfo.CurrentCulture)} items";
+        return SightNote(moving, groupPath) is { } note
+            ? $"Move {what} to {DestinationName(groupPath)}. {note}"
+            : $"Move {what} to {DestinationName(groupPath)}";
+    }
+
+    /// <summary>The chosen rows not already in the folder.</summary>
+    private List<EntryRow> Moving(string groupPath) => [.. Chosen.Where(row => !string.Equals(row.GroupPath, groupPath, StringComparison.Ordinal))];
+
+    private static string DestinationName(string groupPath) => groupPath.Length == 0 ? "the vault's top level" : VaultFolders.NameOf(groupPath);
+
+    /// <summary>
+    /// Says which attached agents a move would let see more or less of the items, since an agent's globs match group paths; null when none.
+    /// Only the vault in view has a picture of its agents, so a move in another listed vault says nothing.
+    /// </summary>
+    private string? SightNote(List<EntryRow> moving, string groupPath)
+    {
+        if (_activity?.Current is not { } picture || _session.Unlocked is not { } vault)
+        {
+            return null;
+        }
+
+        List<AgentSightChange> changes = [];
+
+        foreach (var row in moving.Where(IsHome))
+        {
+            changes.AddRange(picture.SeeingAfterMove(row.Name, new EntryName(groupPath, row.Title), vault.Tags(row.Name) ?? []).Agents);
+        }
+
+        return SightNotes.Of(changes, several: moving.Count > 1);
+    }
+
+    /// <summary>
+    /// Move to folder: moves every chosen row into the folder in one save, follows the selected one, says when the move changes which agents see
+    /// them, and offers Undo, which moves each back.
+    /// </summary>
+    /// <param name="groupPath">The folder's group path, or empty for the vault's top level.</param>
+    /// <returns>Whether anything moved.</returns>
+    internal bool MoveChosen(string groupPath)
+    {
+        ArgumentNullException.ThrowIfNull(groupPath);
+
+        if (ChosenVault is not { } session)
+        {
+            Error = Chosen.Count == 0 ? "Choose an item to move first." : "Items from two vaults cannot move to one folder. Choose items of one vault.";
+            return false;
+        }
+
+        var moving = Moving(groupPath);
+
+        if (moving.Count == 0)
+        {
+            return false;
+        }
+
+        CloseOtherForms();
+        var note = SightNote(moving, groupPath);
+        var selected = Selected;
+        var write = session.Write(
+            vault =>
+            {
+                // Every refusal is found before anything moves, so a move is all or none; two items of one title cannot share the folder.
+                foreach (var row in moving)
+                {
+                    var refusal = moving.Count(other => string.Equals(other.Title, row.Title, StringComparison.Ordinal)) > 1
+                        ? OrganizeOutcome.DestinationOccupied
+                        : vault.RelocationRefusal(row.Name, new EntryName(groupPath, row.Title));
+
+                    if (refusal is { } refused)
+                    {
+                        return new FolderMove([], row, refused);
+                    }
+                }
+
+                List<(EntryName From, EntryName To)> moved = [];
+
+                foreach (var row in moving)
+                {
+                    if (vault.MoveEntry(row.Name, groupPath, out var to) == OrganizeOutcome.Moved && to is not null)
+                    {
+                        moved.Add((row.Name, to with { Uuid = row.Uuid }));
+                    }
+                }
+
+                return new FolderMove(moved, null, default);
+            },
+            result => result.Moved.Count > 0);
+
+        if (write.Problem("move them again") is { } problem)
+        {
+            Error = problem;
+            return false;
+        }
+
+        if (write.Value is { RefusedRow: { } refusedRow } refused)
+        {
+            Error = Refusal(refused.Refusal, new EntryName(groupPath, refusedRow.Title));
+            return false;
+        }
+
+        var moves = write.Value!.Moved;
+        Error = null;
+
+        if (selected is not null && moves.FirstOrDefault(move => move.From == selected.Name) is { To: { } followed })
+        {
+            Pin(followed, session);
+            Reselect(followed, session);
+        }
+        else
+        {
+            Reload();
+        }
+
+        var what = moves.Count == 1 ? moving[0].DisplayName : $"{moves.Count.ToString(CultureInfo.CurrentCulture)} items";
+        Offer(
+            new Undoable(vault => MoveBack(vault, moves), () => Reload(), Vault: session),
+            note is null ? $"Moved {what} to {DestinationName(groupPath)}." : $"Moved {what} to {DestinationName(groupPath)}. {note}");
+        FoldersChanged?.Invoke(session);
+        return true;
+    }
+
+    /// <summary>Undo of a move: every item back where it was, or none when any one's place is taken or it is gone, so an undo never half applies.</summary>
+    private static bool MoveBack(Vault vault, IReadOnlyList<(EntryName From, EntryName To)> moves)
+    {
+        if (moves.Any(move => vault.RelocationRefusal(move.To, new EntryName(move.From.GroupPath, move.To.Title)) is not null))
+        {
+            return false;
+        }
+
+        foreach (var (from, to) in moves)
+        {
+            vault.MoveEntry(to, from.GroupPath, out _);
+        }
+
+        return true;
+    }
+
+    /// <summary>What one Move to folder did: each item's name before and after, or the row refused and why, when nothing moved.</summary>
+    private sealed record FolderMove(IReadOnlyList<(EntryName From, EntryName To)> Moved, EntryRow? RefusedRow, OrganizeOutcome Refusal);
+
+    /// <summary>The vault of the item the pane shows, or null while none is open.</summary>
+    internal AppVaultSession? OpenItemVault => Detail is null ? null : _selectionVault ?? _session;
+
+    /// <summary>Tells the shell a vault's folders or their counts changed, so its sidebar counts them again.</summary>
+    internal Action<AppVaultSession>? FoldersChanged { get; init; }
+}

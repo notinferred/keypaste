@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -5,7 +6,7 @@ using Keypaste.App.ViewModels;
 
 namespace Keypaste.App.Views;
 
-/// <summary>What the shell takes from a drag: a file from anywhere.</summary>
+/// <summary>What the shell takes from a drag: a file from anywhere, and items from the list onto a folder.</summary>
 internal sealed partial class ShellView
 {
     private readonly FileDragData.Judged<FileDrop?> _judged = new();
@@ -13,6 +14,12 @@ internal sealed partial class ShellView
     private void OnDragOver(object? sender, DragEventArgs e)
     {
         e.Handled = true;
+
+        if (e.DataTransfer.Contains(EntriesView.ItemsFormat))
+        {
+            OverFolder(e);
+            return;
+        }
 
         var path = FileDragData.SinglePath(e.DataTransfer);
         var drop = path is null || _shell is not { } shell ? null : _judged.Of(path, shell.OfferFile);
@@ -29,6 +36,34 @@ internal sealed partial class ShellView
         e.DragEffects = DragDropEffects.Copy;
     }
 
+    /// <summary>Items dragged from the list: a folder of their vault under the pointer is framed with what dropping does, and the rail opens a narrow window's sidebar.</summary>
+    private void OverFolder(DragEventArgs e)
+    {
+        if (_shell is not { } shell)
+        {
+            return;
+        }
+
+        if ((e.Source as Visual)?.GetSelfAndVisualAncestors().Any(visual => visual is Control { Name: "Rail" }) == true)
+        {
+            shell.OpenSidebarOverlay();
+        }
+
+        if (FolderUnder(e) is { DataContext: FolderRow row } folder && shell.DropCaption(row) is { } caption)
+        {
+            Cue.Show(folder, caption);
+            e.DragEffects = DragDropEffects.Move;
+            return;
+        }
+
+        Cue.Hide();
+        e.DragEffects = DragDropEffects.None;
+    }
+
+    /// <summary>The sidebar's folder row under the pointer, or null.</summary>
+    private static ListBoxItem? FolderUnder(DragEventArgs e) =>
+        (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault(item => item.DataContext is FolderRow);
+
     private void OnDragLeave(object? sender, DragEventArgs e)
     {
         _judged.Forget();
@@ -40,6 +75,16 @@ internal sealed partial class ShellView
         e.Handled = true;
         _judged.Forget();
         Cue.Hide();
+
+        if (e.DataTransfer.Contains(EntriesView.ItemsFormat))
+        {
+            if (FolderUnder(e) is { } folder && _shell is { } over)
+            {
+                over.DropOn((FolderRow)folder.DataContext!);
+            }
+
+            return;
+        }
 
         if (FileDragData.SinglePath(e.DataTransfer) is { } path && _shell is { } shell)
         {

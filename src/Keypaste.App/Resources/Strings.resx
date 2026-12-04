@@ -1036,4 +1036,28 @@
   <data name="OpenThisUser" xml:space="preserve"><value>Open this user's item</value></data>
   <data name="DatabaseUrlBreaks" xml:space="preserve"><value>The user or password holds a character such as @, : or / that DATABASE_URL takes only percent-encoded, so the URL that leaves keypaste won't work. Change the password, or write DATABASE_URL with that value encoded.</value></data>
   <data name="UsersOnThisServer" xml:space="preserve"><value>Users on this server</value></data>
+  <data name="MoveToFolder" xml:space="preserve"><value>Move to folder</value></data>
+  <data name="NewFolderLabel" xml:space="preserve"><value>New folder…</value></data>
+  <data name="RenameFolderLabel" xml:space="preserve"><value>Rename folder…</value></data>
+  <data name="DeleteFolderLabel" xml:space="preserve"><value>Delete folder…</value></data>
+  <data name="FolderName" xml:space="preserve"><value>Folder name</value></data>
+  <data name="CreateFolder" xml:space="preserve"><value>Create folder</value></data>
+  <data name="MoveToTrash" xml:space="preserve"><value>Move to Trash</value></data>
+  <data name="SmartGroups" xml:space="preserve"><value>Smart groups</value></data>
+  <data name="NewSmartGroupLabel" xml:space="preserve"><value>New smart group…</value></data>
+  <data name="EditSmartGroupLabel" xml:space="preserve"><value>Edit smart group…</value></data>
+  <data name="DeleteSmartGroup" xml:space="preserve"><value>Delete smart group</value></data>
+  <data name="MakeASmartGroup" xml:space="preserve"><value>Make a smart group</value></data>
+  <data name="AddCondition" xml:space="preserve"><value>Add condition</value></data>
+  <data name="RemoveCondition" xml:space="preserve"><value>Remove condition</value></data>
+  <data name="SaveSmartGroup" xml:space="preserve"><value>Save smart group</value></data>
+  <data name="ConditionRule" xml:space="preserve"><value>Condition</value></data>
+  <data name="ConditionValue" xml:space="preserve"><value>Value</value></data>
+  <data name="TagIs" xml:space="preserve"><value>Tag is</value></data>
+  <data name="KindIs" xml:space="preserve"><value>Kind is</value></data>
+  <data name="WebsiteContains" xml:space="preserve"><value>Website contains</value></data>
+  <data name="HasField" xml:space="preserve"><value>Has field</value></data>
+  <data name="ExpiresWithinDays" xml:space="preserve"><value>Expires within (days)</value></data>
+  <data name="ItemsMeetEveryCondition" xml:space="preserve"><value>Lists the items that meet every condition. Kept in the vault file, so it goes wherever the vault goes; KeePassXC keeps it and ignores it.</value></data>
+  <data name="ProjectSection" xml:space="preserve"><value>{0} (environment)</value></data>
 </root>

@@ -22,7 +22,7 @@ activity alert-triangle app-window arrow-down arrow-right arrow-up bot braces bu
 chevrons-up-down
 circle-check circle-dot clipboard-check clock copy credit-card database download ellipsis ethernet-port
 external-link eye eye-off file-code file-down file-input file-key file-lock-2 file-text file-up filter
-fingerprint folder folder-git-2 folder-input folder-open folder-pen folder-plus globe history house id-card inbox
+fingerprint folder folder-git-2 folder-input folder-open folder-pen folder-plus folder-search globe history house id-card inbox
 hourglass import info key key-round key-square laptop layers link list-filter lock lock-open log-out menu moon network play
 more-horizontal panel-left pencil plug plus refresh-cw rotate-cw search server settings share-2
 shield shield-check square-pen star sticky-note sun tag terminal ticket trash trash-2 unlock upload usb user users vault wand-2 wifi x

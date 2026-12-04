@@ -36,7 +36,7 @@ public sealed class SidebarAddTests
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         shell.Frame();
 
-        string[] order = ["NewItemButton", "DeleteButton", "FavoriteButton", "ShareButton", "GenerateButton", "ToolbarLock", "ToolbarMore"];
+        string[] order = ["NewItemButton", "DeleteButton", "MoveToFolderButton", "FavoriteButton", "ShareButton", "GenerateButton", "ToolbarLock", "ToolbarMore"];
         var lefts = order.Select(name => shell.Named<Button>(name).TranslatePoint(default, shell.Window)!.Value.X).ToList();
         Assert.Equal(lefts.Order(), lefts);
         Assert.DoesNotContain(shell.Named<Border>("Sidebar").GetVisualDescendants().OfType<Button>(), button => button.Name == "NewItemButton");
@@ -44,12 +44,14 @@ public sealed class SidebarAddTests
 
         // With nothing open, what acts on an item waits for one.
         Assert.False(shell.Named<Button>("DeleteButton").IsEffectivelyEnabled);
+        Assert.False(shell.Named<Button>("MoveToFolderButton").IsEffectivelyEnabled);
         Assert.False(shell.Named<Button>("FavoriteButton").IsEffectivelyEnabled);
         Assert.False(shell.Named<Button>("ShareButton").IsEffectivelyEnabled);
 
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
         RenderedShell.Drain();
         Assert.True(shell.Named<Button>("DeleteButton").IsEffectivelyEnabled);
+        Assert.True(shell.Named<Button>("MoveToFolderButton").IsEffectivelyEnabled);
         shell.Tap(shell.Named<Button>("FavoriteButton"));
         RenderedShell.Drain();
         Assert.True(entries.Detail!.IsFavorite);
@@ -85,6 +87,7 @@ public sealed class SidebarAddTests
         Assert.All(toolbar.Children.OfType<Button>(), button => Assert.False(string.IsNullOrEmpty(Avalonia.Automation.AutomationProperties.GetName(button))));
 
         toolbar.MaxWidth = double.PositiveInfinity;
+        shell.Window.Width = WindowChrome.DefaultWidth;
         RenderedShell.Drain();
         Assert.DoesNotContain("icons-only", toolbar.Classes);
     });
@@ -129,14 +132,14 @@ public sealed class SidebarAddTests
     });
 
     [Fact]
-    public Task The_file_menu_holds_new_project_and_both_imports_and_no_new_group() => HeadlessSession.On(() =>
+    public Task The_file_menu_holds_new_project_new_folder_and_both_imports() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-sidebar-import-");
         var file = shell.Commands.Menus.Single(group => group.Header == Strings.FileMenu).Entries.OfType<AppCommand>().ToList();
 
         Assert.Contains(file, command => command.Header == Strings.ImportFromAnotherAppLabel);
         Assert.Contains(file, command => command.Header == Strings.ImportEnvLabel);
-        Assert.DoesNotContain(file, command => command.Header == "New group…");
+        Assert.Contains(file, command => command.Header == Strings.NewFolderLabel);
         Assert.Contains(shell.Commands.NewProject, file);
     });
 

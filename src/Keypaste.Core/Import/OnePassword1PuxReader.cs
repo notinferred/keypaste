@@ -28,7 +28,6 @@ internal sealed class OnePassword1PuxReader : IExportReader
     private const string _dataEntry = "export.data";
     private const string _attributesEntry = "export.attributes";
     private const string _filesFolder = "files/";
-    private const string _favoriteTag = "Favorite";
     private const string _archivedTag = "Archived";
     private const string _source = "1Password";
     private const uint _localHeader = 0x04034b50;
@@ -595,7 +594,7 @@ internal sealed class OnePassword1PuxReader : IExportReader
 
             if (Whole(element, "favIndex", where) > 0)
             {
-                landing.Tags.Add(_favoriteTag);
+                landing.Tags.Add(Favorites.Tag);
             }
 
             switch (state)

@@ -215,7 +215,7 @@ public sealed class BitwardenJsonReaderTests : IDisposable
             ("bw-field-text", "bw-field-hidden", "true", "https://github.example/bw-sso", "https://gist.example/bw-gist"),
             (reopened.ReadField(github, "Account"), reopened.ReadField(github, "Recovery code"), reopened.ReadField(github, "Admin"),
                 reopened.ReadField(github, "KP2A_URL_1"), reopened.ReadField(github, "KP2A_URL_2")));
-        Assert.Equal(["Favorite", "Passkey"], reopened.Tags(github)!.Order(StringComparer.Ordinal));
+        Assert.Equal(["Passkey", "favorite"], reopened.Tags(github)!.Order(StringComparer.Ordinal));
         Assert.Equal(["Archived"], reopened.Tags(new EntryName("imported", "Bank")));
 
         var history = reopened.ReadHistory(github)!.OrderBy(revision => revision.ModifiedUtc).ToList();

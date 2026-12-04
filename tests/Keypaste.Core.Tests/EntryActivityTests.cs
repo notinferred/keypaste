@@ -228,6 +228,35 @@ public sealed class EntryActivityTests
         Assert.Empty(Build(audit: [Line("personal/github", 30)]).Seeing(_github, []));
     }
 
+    /// <summary>
+    /// A move into or out of a folder an agent's glob names changes how much of the item it sees: all of it, only its project values, or
+    /// nothing, and each change is named, narrowing as well as widening.
+    /// </summary>
+    [Fact]
+    public void SeeingAfterMove_NamesEachAgentWhoseReachOfTheItemWidensOrNarrows()
+    {
+        Assert.True(EntryExposure.TryCreate(["Work/**"], out var work, out _));
+        Assert.True(EntryExposure.TryCreate(["Work/**", EntryExposure.DefaultGlob], out var workAndProjects, out _));
+
+        var reached = EntryActivity.Build(
+            [],
+            _vault,
+            ApproverActivity.None,
+            [],
+            _now,
+            [new AgentReach("cursor", work.Reach), new AgentReach("claude-code", workAndProjects.Reach)]);
+        var home = new EntryName("Personal", "github");
+        var office = new EntryName("Work", "github");
+
+        Assert.Equal(
+            [new AgentSightChange("claude-code", ExposureReach.ProjectFields, ExposureReach.Entry), new AgentSightChange("cursor", ExposureReach.None, ExposureReach.Entry)],
+            reached.SeeingAfterMove(home, office, ["env:acme-api"]).Agents);
+        Assert.Equal(
+            [new AgentSightChange("claude-code", ExposureReach.Entry, ExposureReach.ProjectFields), new AgentSightChange("cursor", ExposureReach.Entry, ExposureReach.None)],
+            reached.SeeingAfterMove(office, home, ["env:acme-api"]).Agents);
+        Assert.True(reached.SeeingAfterMove(home, new EntryName("Archive", "github"), ["env:acme-api"]).IsNone);
+    }
+
     [Fact]
     public void KeyOf_IsWhatPromptsAndAuditLinesWrite()
     {

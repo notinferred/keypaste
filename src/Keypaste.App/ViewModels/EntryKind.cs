@@ -85,6 +85,9 @@ internal static class EntryKinds
             : kind;
     }
 
+    /// <summary>A vault's items as smart groups read them, each kind named as <see cref="SmartGroups.Kinds"/> names it.</summary>
+    internal static IReadOnlyList<SmartItem> SmartItemsOf(Vault vault) => SmartGroups.ItemsOf(vault, (entry, tags) => Of(entry, tags).ToString());
+
     internal static string Label(EntryKind kind) => kind switch
     {
         EntryKind.Login => Strings.Login,

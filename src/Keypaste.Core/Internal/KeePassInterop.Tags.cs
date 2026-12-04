@@ -175,7 +175,7 @@ internal sealed partial class KeePassInterop
         {
             if (TagsOf(entry) is { Count: > 0 } tags)
             {
-                tagged.Add(new EntryTags(new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)), tags));
+                tagged.Add(new EntryTags(new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() }, tags));
             }
         }
 

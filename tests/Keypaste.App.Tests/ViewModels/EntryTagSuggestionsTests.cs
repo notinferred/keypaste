@@ -9,9 +9,9 @@ using Xunit;
 namespace Keypaste.App.Tests.ViewModels;
 
 /// <summary>
-/// The item pane's tag box offers every environment the vault's items are tagged into, as its project tag, less the
-/// item's own; a tag that puts no item in a project, an item in the recycle bin and a malformed project tag offer
-/// nothing, and choosing a suggestion only fills the box, so Add tag still asks first.
+/// The item pane's tag box offers every tag the vault's items carry, every environment's project tag among them, less the
+/// item's own; an item in the recycle bin and a malformed project tag offer nothing, and choosing a suggestion only fills
+/// the box, so Add tag still asks first.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class EntryTagSuggestionsTests : IDisposable
@@ -54,12 +54,12 @@ public sealed class EntryTagSuggestionsTests : IDisposable
     }
 
     [Fact]
-    public void Every_environment_in_the_vault_is_offered_but_the_items_own()
+    public void Every_tag_and_environment_in_the_vault_is_offered_but_the_items_own()
     {
         var detail = Select("api/token");
 
-        Assert.Equal(["env:billing:prod", "env:shop:staging"], detail.TagSuggestions);
-        Assert.Equal(["env:billing", "env:shop:staging"], Select("services/Database").TagSuggestions);
+        Assert.Equal(["env:billing:prod", "env:shop:staging", "finance"], detail.TagSuggestions);
+        Assert.Equal(["env:billing", "env:shop:staging", "finance"], Select("services/Database").TagSuggestions);
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public sealed class EntryTagSuggestionsTests : IDisposable
         detail.ConfirmTagChangeCommand.Press();
 
         Assert.Contains("env:billing:prod", _session.Unlocked.Tags(_token)!);
-        Assert.Equal(["env:shop:staging"], detail.TagSuggestions);
+        Assert.Equal(["env:shop:staging", "finance"], detail.TagSuggestions);
     }
 
     private static void Tagged(Vault vault, string title, params string[] tags)

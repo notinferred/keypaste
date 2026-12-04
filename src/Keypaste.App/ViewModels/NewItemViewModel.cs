@@ -302,7 +302,7 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
 
 /// <summary>
 /// New item: first the grid of templates, then the chosen template's form, its preset fields and any other, saved in any open
-/// vault at its top level and created in one change with no history item.
+/// vault, in the folder the list showed or at the vault's top level, and created in one change with no history item.
 /// </summary>
 /// <remarks>
 /// A secret it takes, a password, an API key's value or a one-time code's setup, lives in a <see cref="SecretField"/> and is
@@ -330,7 +330,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
     private const string _keyNameRule = "Name the key as an environment reads it: capitals, digits and _, such as OPENAI_API_KEY.";
 
-    private IReadOnlyList<string> _projectTags = [];
+    private IReadOnlyList<string> _vaultTags = [];
     private ItemTemplate? _template;
     private string _presetTitle = string.Empty;
     private string _presetUsername = string.Empty;
@@ -402,6 +402,12 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     /// <summary>The open vaults the Save in pop-up lists, each under its account.</summary>
     internal IReadOnlyList<SaveInChoice> Places { get; }
 
+    /// <summary>The group path of the folder the list showed as the form opened, which the item is saved in while it is saved in that folder's vault; empty for the top level.</summary>
+    internal string Folder { get; init; } = string.Empty;
+
+    /// <summary>The group the item is saved in: the folder the list showed, in its own vault, else the vault's top level.</summary>
+    private string SaveInGroup => ReferenceEquals(_saveIn, Places[0]) ? Folder : string.Empty;
+
     /// <summary>Whether Save in shows: only while there is another vault to save in.</summary>
     internal bool ShowsSaveIn => Places.Count > 1;
 
@@ -419,11 +425,11 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Reads the chosen vault's project tags and usernames, which the form offers.</summary>
+    /// <summary>Reads the chosen vault's tags and usernames, which the form offers.</summary>
     private void ReadVault()
     {
         var vault = _saveIn.Session.Unlocked;
-        _projectTags = vault is null ? [] : ProjectCatalog.MemberTags(vault);
+        _vaultTags = vault is null ? [] : TagsInUse.Of(vault);
         _usernames = new UsernameSuggestions(vault);
         OnPropertyChanged(nameof(TagSuggestions));
         OnPropertyChanged(nameof(UsedUsernames));
@@ -1136,8 +1142,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
     internal bool HasTagProblem => TagProblem is not null;
 
-    /// <summary>The vault's project tags not yet added, which the tag box offers as a tag is typed; choosing one only fills <see cref="DraftTag"/>.</summary>
-    internal IReadOnlyList<string> TagSuggestions => [.. _projectTags.Except(Tags.Select(chip => chip.Tag), StringComparer.Ordinal)];
+    /// <summary>Every tag the vault's items carry, not yet added, which the tag box offers as a tag is typed; choosing one only fills <see cref="DraftTag"/>.</summary>
+    internal IReadOnlyList<string> TagSuggestions => [.. _vaultTags.Except(Tags.Select(chip => chip.Tag), StringComparer.Ordinal)];
 
     internal RelayCommand AddTagCommand { get; }
 
@@ -1249,7 +1255,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
                     new VaultEntry
                     {
                         Title = title,
-                        GroupPath = string.Empty,
+                        GroupPath = SaveInGroup,
                         Username = ShowsUsername ? Username.Trim() : string.Empty,
                         Password = password,
                         Url = ShowsUrl ? Url.Trim() : string.Empty,
@@ -1270,7 +1276,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         }
 
         Error = null;
-        return new EntryName(string.Empty, title);
+        return new EntryName(SaveInGroup, title);
     }
 
     /// <summary>Removes a draft tag before the item exists.</summary>
@@ -1289,7 +1295,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             field.Dispose();
         }
 
-        _projectTags = [];
+        _vaultTags = [];
         OnPropertyChanged(nameof(TagSuggestions));
         _usernames = new UsernameSuggestions(null);
         OnPropertyChanged(nameof(UsedUsernames));

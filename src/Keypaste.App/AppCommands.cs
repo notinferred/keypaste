@@ -147,6 +147,8 @@ internal sealed class AppCommands
     private readonly IReadOnlyList<AppMenuEntry> _reminderMenu;
     private readonly IReadOnlyList<AppMenuEntry> _pairingMenu;
     private readonly IReadOnlyList<AppMenuEntry> _browserHostMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _folderMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _smartGroupMenu;
 
     // The row a context menu was opened on, for the rows that cannot be chosen without opening them.
     private object? _context;
@@ -213,6 +215,7 @@ internal sealed class AppCommands
             new AppCommand(Strings.NewItemFromTemplateLabel, Chord(Key.N, KeyModifiers.Shift), () => Unmodal() is not null, () => OnItems(items => items.ChooseTemplateCommand.Press())),
             Folder(Strings.NewItemByKind, [.. TemplateChoice.All.Select(kind => new AppCommand(kind.MenuLabel, [], () => Unmodal() is not null, () => OnItems(items => items.BeginAddOfKindCommand.Press(kind.Template))))]),
             newProject,
+            Routed(Strings.NewFolderLabel, Unmodal, shell => shell.NewFolderCommand),
             new AppCommand(GenerateHeader, [], () => Unmodal() is not null, () => Unmodal()?.OpenGeneratorCommand.Press()),
             _line,
             _openVault,
@@ -413,14 +416,35 @@ internal sealed class AppCommands
         var revokeLink = Routed(Strings.RevokeLink, Links, links => links.RevokeRowCommand, _ => Target<SharingRow>()) with { Says = () => Target<SharingRow>()?.RevokeLabel ?? Strings.RevokeLink };
         var deleteReport = Routed(Strings.DeleteReport, () => Unmodal()?.Content is DiagnosticsViewModel ? Target<CrashReportRow>() : null, report => report.AskDeleteCommand);
 
-        _itemMenu = [copyUsername, copyPassword, copyTotp, copyUrl, copyReference, openUrl, _line, favorite, editFields, changeKind, duplicate, share, rotate, generatePassword, addTotp, replaceTotp, removeTotp, history, _line, _delete];
+        var moveToFolder = new AppSubmenu(Strings.MoveToFolder, MoveToFolderEntries);
+        _itemMenu = [copyUsername, copyPassword, copyTotp, copyUrl, copyReference, openUrl, _line, favorite, editFields, changeKind, duplicate, moveToFolder, share, rotate, generatePassword, addTotp, replaceTotp, removeTotp, history, _line, _delete];
         // The open item's own context menu, from anywhere in its pane outside a row with its own: what its rows' clicks do, and the website's Open.
         _paneMenu = [copyUsername, copyPassword, copyTotp, copyUrl, openUrl, _line, editFields, favorite, share];
         _trashMenu = [restore, _line, purge, emptyTrash];
         _revisionMenu = [copyRevision, restoreRevision];
         _stageMenu = [new AppCommand(Strings.RenameStageLabel, [], () => Target<EnvProfileColumn>() is { CanRename: true }, () => Target<EnvProfileColumn>()?.Rename?.Execute(null))];
         _projectMenu = [addKey, pasteDotEnv, importIntoProject, addStage, addItem, _line, copyDotEnv, copyReferences, copyRunCommand, exportReferences, _line, changeFolder, _line, renameProject, deleteProject];
-        _vaultMenu = [new AppCommand(Strings.LockThisVault, [], () => Unmodal() is not null && Target<VaultRow>() is { IsLocked: false }, LockVault), _line, new AppCommand(Strings.CloseVault, [], () => Unmodal() is { Vaults: not null } && Target<VaultRow>() is not null, CloseVault)];
+        _vaultMenu =
+        [
+            new AppCommand(Strings.NewFolderLabel, [], () => Unmodal() is not null && Target<VaultRow>() is { IsLocked: false }, () => Unmodal()?.NewFolder(Target<VaultRow>()?.Vault)),
+            new AppCommand(Strings.NewSmartGroupLabel, [], () => Unmodal() is not null && Target<VaultRow>() is { IsLocked: false }, () => Unmodal()?.BeginSmartGroup(Target<VaultRow>()!.Vault, null)),
+            _line,
+            new AppCommand(Strings.LockThisVault, [], () => Unmodal() is not null && Target<VaultRow>() is { IsLocked: false }, LockVault),
+            _line,
+            new AppCommand(Strings.CloseVault, [], () => Unmodal() is { Vaults: not null } && Target<VaultRow>() is not null, CloseVault),
+        ];
+        _folderMenu =
+        [
+            new AppCommand(Strings.RenameFolderLabel, [], () => Unmodal() is not null && Target<FolderRow>() is not null, () => Unmodal()?.RenameFolder(Target<FolderRow>()!)),
+            _line,
+            new AppCommand(Strings.DeleteFolderLabel, [], () => Unmodal() is not null && Target<FolderRow>() is not null, () => Unmodal()?.DeleteFolder(Target<FolderRow>()!)),
+        ];
+        _smartGroupMenu =
+        [
+            new AppCommand(Strings.EditSmartGroupLabel, [], () => Unmodal() is not null && Target<SmartGroupRow>() is not null, () => Unmodal()?.BeginSmartGroup(Target<SmartGroupRow>()!.Vault, Target<SmartGroupRow>()!.Group)),
+            _line,
+            new AppCommand(Strings.DeleteSmartGroup, [], () => Unmodal() is not null && Target<SmartGroupRow>() is not null, () => Unmodal()?.DeleteSmartGroup(Target<SmartGroupRow>()!.Vault, Target<SmartGroupRow>()!.Group)),
+        ];
         _agentMenu = [agentSettings, connect, repair, _line, disconnect];
         _fieldMenu = [copyField, generateField, protectField, _line, removeField];
         _attachmentMenu = [saveAttachment, replaceAttachment, _line, removeAttachment];
@@ -429,7 +453,12 @@ internal sealed class AppCommands
         _tokenMenu = [newToken, _line, revokeToken];
         _linkMenu = [checkLinks, _line, revokeLink];
         _reportMenu = [deleteReport];
-        _tagMenu = [removeTag];
+        var tagSmartGroup = new AppCommand(
+            Strings.MakeASmartGroup,
+            [],
+            () => Unmodal() is not null && Items()?.OpenItemVault is not null && Target<EntryTagChip>() is not null,
+            () => Unmodal()?.MakeSmartGroupOfTag(Items()!.OpenItemVault!, Target<EntryTagChip>()!.Tag));
+        _tagMenu = [tagSmartGroup, _line, removeTag];
         _noteKeyMenu = [openFindingItem, moveNoteKey, moveNoteKeyToStage, _line, dismissFinding, reviewFindingAgain];
         _lostTagMenu = [openFindingItem, restoreLostTag, _line, dismissFinding, reviewFindingAgain];
         _weakPasswordMenu = [openFindingItem, _line, dismissFinding, reviewFindingAgain];
@@ -703,7 +732,7 @@ internal sealed class AppCommands
 
     /// <summary>Whether <paramref name="row"/> is a kind of row that has a context menu.</summary>
     internal static bool HasContextMenu(object? row) =>
-        row is EntryRow or EntryDetailViewModel or TrashRow or EntryRevisionRow or EnvListRow or EnvProfileColumn or VaultRow or AgentRow or EntryFieldRow or EntryAttachmentRow
+        row is EntryRow or EntryDetailViewModel or TrashRow or EntryRevisionRow or EnvListRow or EnvProfileColumn or VaultRow or FolderRow or SmartGroupRow or AgentRow or EntryFieldRow or EntryAttachmentRow
             or EnvKeyRow or EnvVariableRow or EnvMemberRow or ScopedTokenRow or SharingRow or CrashReportRow
             or EntryTagChip or RecommendationRow or LostTagRow or PasswordRow or ReminderRow or PairingItem or BrowserHostRow;
 
@@ -720,7 +749,12 @@ internal sealed class AppCommands
         switch (row)
         {
             case EntryRow entry when Items() is { } items:
-                items.Selected = entry;
+                // A row among several chosen keeps them chosen, so Move to folder moves them all.
+                if (!items.Chosen.Contains(entry))
+                {
+                    items.Selected = entry;
+                }
+
                 return _itemMenu;
             case EntryDetailViewModel detail when ReferenceEquals(Pane(), detail):
                 return _paneMenu;
@@ -737,6 +771,10 @@ internal sealed class AppCommands
                 return Bound(_projectMenu, row);
             case VaultRow:
                 return Bound(_vaultMenu, row);
+            case FolderRow:
+                return Bound(_folderMenu, row);
+            case SmartGroupRow:
+                return Bound(_smartGroupMenu, row);
             case AgentRow when Agents() is not null:
                 return Bound(_agentMenu, row);
             case EntryFieldRow when Items() is not null:
@@ -841,6 +879,16 @@ internal sealed class AppCommands
     private EnvVariableRow? Variable() => Project() is not null ? Target<EnvVariableRow>() ?? Target<EnvKeyRow>()?.Variable : null;
 
     private static AppSubmenu Folder(string header, params AppMenuEntry[] entries) => new(header, () => entries);
+
+    // Move to folder's choices for the chosen items, as the toolbar's menu lists them.
+    private List<AppMenuEntry> MoveToFolderEntries() =>
+    [
+        .. (ItemsInView()?.MoveChoices ?? []).Where(choice => choice.IsChoice).Select(choice => new AppCommand(
+            choice.Name,
+            [],
+            () => Unmodal() is not null && choice.Command!.CanExecute(choice.Parameter),
+            () => choice.Command!.Execute(choice.Parameter))),
+    ];
 
     private static AppCommand Routed<T>(string header, Func<T?> target, Func<T, ICommand> command, Func<T, object?>? parameter = null)
         where T : class =>

@@ -41,4 +41,15 @@ public sealed class MergeNoticeTests
         Assert.DoesNotContain("settings", said, StringComparison.Ordinal);
         Assert.DoesNotContain(_agent, said, StringComparison.Ordinal);
     }
+
+    /// <summary>A smart group both copies changed is named in the notice, which stays, since the earlier version is lost.</summary>
+    [Fact]
+    public void A_smart_group_both_copies_changed_is_named_and_the_notice_stays()
+    {
+        var report = new VaultMergeReport(true, [], [], []) { ReplacedSmartGroups = ["Work logins"] };
+        var merged = new MergeResult(VaultMergeSaveOutcome.Saved, string.Empty, report, [], true, DateTimeOffset.UnixEpoch);
+
+        Assert.Contains("Work logins", MergeNotice.Saved("billing.kdbx", merged), StringComparison.Ordinal);
+        Assert.True(MergeNotice.NamesAConflict(merged));
+    }
 }

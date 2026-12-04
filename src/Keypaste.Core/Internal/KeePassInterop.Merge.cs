@@ -30,7 +30,7 @@ internal sealed partial class KeePassInterop
             entries[entry.Uuid] = new BaseRecord(entry.ParentGroup.Uuid, entry.LocationChanged, digests.Of(entry), IsRecycled(entry, bin), digests.OfHistoryCopy(entry));
         }
 
-        return new MergeBase(key, groups, entries, Deletions(_database));
+        return new MergeBase(key, groups, entries, Deletions(_database), _database.RootGroup.CustomData.Get(SmartGroups.CustomDataKey));
     }
 
     /// <summary>Merges the open copy into this fresh parse of its file, which becomes the result.</summary>
@@ -108,11 +108,13 @@ internal sealed partial class KeePassInterop
     /// <param name="Groups">Each group by UUID.</param>
     /// <param name="Entries">Each entry by UUID.</param>
     /// <param name="Deletions">Each tombstone's UUID and latest deletion.</param>
+    /// <param name="SmartGroups">The smart groups as the root group's custom data held them, which a merge reads each one's change from; null for none.</param>
     internal sealed record MergeBase(
         byte[] Key,
         IReadOnlyDictionary<PwUuid, BaseRecord> Groups,
         IReadOnlyDictionary<PwUuid, BaseRecord> Entries,
-        IReadOnlyDictionary<PwUuid, DateTime> Deletions);
+        IReadOnlyDictionary<PwUuid, DateTime> Deletions,
+        string? SmartGroups);
 
     /// <summary>One object as the base keeps it.</summary>
     /// <param name="Parent">Its group's UUID, zero for the root group.</param>
@@ -153,6 +155,10 @@ internal sealed partial class KeePassInterop
         private readonly List<PwEntry> _taken = [];
         private readonly List<MergeKeptItem> _kept = [];
         private readonly List<(PwGroup Group, string LostName)> _renamed = [];
+        private readonly List<string> _replacedSmartGroups = [];
+
+        // The file's smart groups before its root group can take the open copy's custom data whole.
+        private readonly string? _theirSmartGroups;
 
         // A history version keeps its content through a merge but for Hold's mark, which digests leave out, so its digests are taken once.
         private readonly Dictionary<PwEntry, byte[]> _versionDigests = new(ReferenceEqualityComparer.Instance);
@@ -179,6 +185,7 @@ internal sealed partial class KeePassInterop
             _theirPairs = [.. _theirDeletions.Keys.Where(id => _theirGroups.Contains(id) || _theirEntries.ContainsKey(id))];
             _myBin = open.Bin();
             _theirBin = file.Bin();
+            _theirSmartGroups = _result.RootGroup.CustomData.Get(SmartGroups.CustomDataKey);
         }
 
         public void Dispose() => _digests.Dispose();
@@ -189,6 +196,7 @@ internal sealed partial class KeePassInterop
             byte[] before = StateOf(_result, _unmergedDigests);
 
             MergeGroups();
+            MergeSmartGroups();
             AdoptMyBin();
             MergeEntries();
             EmptyMyBin();
@@ -219,7 +227,30 @@ internal sealed partial class KeePassInterop
             {
                 Combined = [.. _combined.Select(entry => NameIn(_file, entry))],
                 Taken = [.. _taken.Select(entry => NameIn(_file, entry)).Where(name => !ReservedGroups.IsReserved(name.GroupPath))],
+                ReplacedSmartGroups = [.. _replacedSmartGroups],
             };
+        }
+
+        /// <summary>
+        /// Merges the smart groups one by one, since the root group's content merges whole: a smart group one copy added survives the other
+        /// copy's later save, one deleted stays deleted, and the later of two changes wins.
+        /// </summary>
+        private void MergeSmartGroups()
+        {
+            var merged = SmartGroups.Merge(
+                SmartGroups.Read(_base.SmartGroups),
+                SmartGroups.Read(_mine.RootGroup.CustomData.Get(SmartGroups.CustomDataKey)),
+                SmartGroups.Read(_theirSmartGroups),
+                _replacedSmartGroups);
+
+            if (merged.Count == 0)
+            {
+                _result.RootGroup.CustomData.Remove(SmartGroups.CustomDataKey);
+            }
+            else
+            {
+                _result.RootGroup.CustomData.Set(SmartGroups.CustomDataKey, SmartGroups.Write(merged));
+            }
         }
 
         /// <summary>Takes each group both copies hold by the rules for content and place, and adds each only the open copy holds, every parent first.</summary>

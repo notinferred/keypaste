@@ -587,6 +587,41 @@ public sealed class VaultOrganizeTests : IDisposable
     /// A vault with untagged entries under <c>env</c>, a plain group, a duplicate title in another
     /// group, and an entry whose password has been replaced three times so it has history to carry.
     /// </summary>
+    /// <summary>A folder can never take, in any letter case, a name keypaste keeps for its own records, the recycle bin or the projects' env group.</summary>
+    [Fact]
+    public void A_group_is_never_named_into_keypastes_own_groups_the_bin_or_env_in_any_case()
+    {
+        using var vault = Seeded(NewVaultPath());
+        vault.AddGroupUnchecked(string.Empty, ReservedGroups.Root);
+        vault.CreateGroup(string.Empty, "Work", out _);
+        vault.AddGroupUnchecked("Work", "agents");
+
+        Assert.Equal(GroupOutcome.NameReserved, vault.CreateGroup(string.Empty, ".Keypaste", out _));
+        Assert.Equal(GroupOutcome.NameReserved, vault.CreateGroup(string.Empty, ".KEYPASTE", out _));
+        Assert.Equal(GroupOutcome.NameReserved, vault.CreateGroup(string.Empty, "ENV", out _));
+        Assert.Equal(GroupOutcome.NameReserved, vault.CreateGroup(string.Empty, "recycle bin", out _));
+        Assert.Equal(GroupOutcome.NameReserved, vault.RenameGroup("Work", ".keypaste", out _));
+        Assert.Equal(GroupOutcome.NameReserved, vault.RenameGroup("Work", ".Keypaste", out _));
+        Assert.Equal(GroupOutcome.NameReserved, vault.RenameGroup("keys", "Env", out _));
+        Assert.DoesNotContain(vault.ReadGroupPaths(includeReserved: true), path => path.StartsWith(".Keypaste", StringComparison.Ordinal) || path == "ENV");
+        Assert.Equal(GroupOutcome.Created, vault.CreateGroup("Work", "env", out _));
+    }
+
+    /// <summary>No item moves into keypaste's own groups, whatever case names them; an item already there keeps its rename.</summary>
+    [Fact]
+    public void An_item_never_moves_into_keypastes_own_groups()
+    {
+        using var vault = Seeded(NewVaultPath());
+        vault.AddGroupUnchecked(string.Empty, ReservedGroups.Root);
+        vault.AddGroupUnchecked(ReservedGroups.Root, "agents");
+        var spare = new EntryName("keys", "SPARE");
+
+        Assert.Equal(OrganizeOutcome.DestinationReserved, vault.RelocationRefusal(spare, new EntryName(ReservedGroups.Agents, "SPARE")));
+        Assert.Equal(OrganizeOutcome.DestinationReserved, vault.MoveEntry(spare, ReservedGroups.Agents, out var moved));
+        Assert.Null(moved);
+        Assert.NotNull(vault.Find(spare));
+    }
+
     private static Vault Seeded(string path)
     {
         var vault = ClaimedVault.Create(path, MasterPassword);

@@ -95,7 +95,7 @@ public sealed class FourPlacesJourneyTests
             var shell = Assert.IsType<ShellViewModel>(Assert.IsType<ShellView>(root.Content).DataContext);
             DrawnFrame.Capture(main);
 
-            // The rail lists the four places and nothing more; the sidebar the one vault's places under its heading, with no account around them, and there is one search, in the title bar.
+            // The rail lists the four places and nothing more; the sidebar the one vault's places under its heading, with no account around them, then Smart groups, and there is one search, in the title bar.
             var rail = Names(Named<ListBox>(main, "RailNav"));
             Assert.Equal("Items", rail[0]);
             Assert.StartsWith("Agents", rail[1], StringComparison.Ordinal);
@@ -105,7 +105,7 @@ public sealed class FourPlacesJourneyTests
             Assert.Equal(["Favorites", shell.VaultInView.Title, "All items"], sidebar[..3]);
             Assert.DoesNotContain(AccountSection.LocalTitle, sidebar);
             Assert.Contains("Environments", sidebar);
-            Assert.Equal("Trash", sidebar[^1]);
+            Assert.Equal(["Trash", "Smart groups"], sidebar[^2..]);
             Assert.DoesNotContain("Groups", sidebar);
             Assert.DoesNotContain(main.GetVisualDescendants().OfType<Control>(), control => control.Name is "Search" or "McpCard");
             Assert.Equal(["TitleSearch"], main.GetVisualDescendants().OfType<TextBox>().Where(box => box.Classes.Contains("search")).Select(box => box.Name));

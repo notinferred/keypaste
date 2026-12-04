@@ -116,6 +116,9 @@ public sealed record VaultMergeReport(
 
     /// <summary>Each item the merged copy took from the open copy, added or changed.</summary>
     public IReadOnlyList<EntryName> Taken { get; init; } = [];
+
+    /// <summary>The name of each smart group's version both copies changed and the later replaced, which nothing keeps.</summary>
+    public IReadOnlyList<string> ReplacedSmartGroups { get; init; } = [];
 }
 
 /// <summary>An item both copies changed.</summary>

@@ -87,7 +87,7 @@ internal sealed partial class EntriesViewModel
     private void GroupBy(ListGrouping grouping) => Grouping = grouping;
 
     /// <summary>Whether the header shows the switch of kinds: only in a place of every kind, since one kind's place would switch nothing.</summary>
-    internal bool ShowsKindSwitch => Place is ItemPlace.All or ItemPlace.Favorites or ItemPlace.Shared;
+    internal bool ShowsKindSwitch => Place is ItemPlace.All or ItemPlace.Favorites or ItemPlace.Shared or ItemPlace.Folder or ItemPlace.Smart;
 
     /// <summary>The switch's segments, in the language in force.</summary>
     public static IReadOnlyList<KindChoice> KindChoices =>
@@ -266,22 +266,32 @@ internal sealed partial class EntriesViewModel
                 .Select(kind => ($"kind:{kind.Key}", EntryKinds.Label(kind.Key), (IReadOnlyList<EntryRow>)[.. kind]));
         }
 
-        Func<EntryRow, string> titleOf = grouping == ListGrouping.Folder ? FolderOf : row => row.Site;
-        var blank = grouping == ListGrouping.Folder ? Strings.NoFolder : Strings.NoWebsite;
-        var prefix = grouping == ListGrouping.Folder ? "folder:" : "site:";
+        if (grouping == ListGrouping.Folder)
+        {
+            // Keyed by the group's path, so a folder named like a project is never drawn in the project's section; a blank title sorts last.
+            return Rows.GroupBy(row => FolderTitleOf(row.GroupPath).Length > 0 ? row.GroupPath : string.Empty, StringComparer.Ordinal)
+                .Select(section => (Key: "folder:" + section.Key, Title: FolderTitleOf(section.Key), Rows: (IReadOnlyList<EntryRow>)[.. section]))
+                .OrderBy(section => section.Title.Length == 0)
+                .ThenBy(section => section.Title, Comparer<string>.Create(TableSorting.CompareText))
+                .ThenBy(section => section.Key, StringComparer.Ordinal)
+                .Select(section => (section.Key, section.Title.Length > 0 ? section.Title : Strings.NoFolder, section.Rows));
+        }
 
         // A blank title sorts last, as text does in every list here.
-        return Rows.GroupBy(titleOf, StringComparer.Ordinal)
+        return Rows.GroupBy(row => row.Site, StringComparer.Ordinal)
             .OrderBy(section => section.Key.Length == 0)
             .ThenBy(section => section.Key, Comparer<string>.Create(TableSorting.CompareText))
-            .Select(section => (prefix + section.Key, section.Key.Length > 0 ? section.Key : blank, (IReadOnlyList<EntryRow>)[.. section]));
+            .Select(section => ("site:" + section.Key, section.Key.Length > 0 ? section.Key : Strings.NoWebsite, (IReadOnlyList<EntryRow>)[.. section]));
     }
 
-    /// <summary>A row's folder as one level: a project's own group by the project's name, as the sidebar names projects, else a nested group's path joined with " / ", scrubbed as a name is.</summary>
-    private static string FolderOf(EntryRow row) =>
-        row.GroupPath.Length == 0 ? string.Empty
-        : EnvConvention.ProjectOf(row.GroupPath) is { } project ? EntryNameSanitizer.Sanitize(project).Text
-        : string.Join(" / ", row.GroupPath.Split('/').Select(part => EntryNameSanitizer.Sanitize(part).Text));
+    /// <summary>
+    /// A group's section title: a folder by the name the sidebar gives it, a project's own group by the project's name marked as a project,
+    /// and empty for the vault's top level or a group the sidebar does not list as a folder.
+    /// </summary>
+    private static string FolderTitleOf(string groupPath) =>
+        EnvConvention.ProjectOf(groupPath) is { } project ? UseText.ProjectSection(EntryNameSanitizer.Sanitize(project).Text)
+        : VaultFolders.IsFolder(groupPath) ? VaultFolders.NameOf(groupPath)
+        : string.Empty;
 
     /// <summary>A section's rows in order, two or more accounts on one website folded together where the first of them stands.</summary>
     private List<object> Fold(string section, IReadOnlyList<EntryRow> rows)

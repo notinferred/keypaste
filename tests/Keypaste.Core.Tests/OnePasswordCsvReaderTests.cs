@@ -36,7 +36,7 @@ public sealed class OnePasswordCsvReaderTests : IDisposable
 
         Assert.Equal(
             [
-                "GitHub | octo | op-pw-github | https://github.com/login | op-notes-github | Work, Dev, Favorite | otpauth://totp/GitHub:octo?secret=JBSWY3DPEHPK3PXP&issuer=GitHub | ",
+                "GitHub | octo | op-pw-github | https://github.com/login | op-notes-github | Work, Dev, favorite | otpauth://totp/GitHub:octo?secret=JBSWY3DPEHPK3PXP&issuer=GitHub | ",
                 "Bank | ada@example.com | op-pw,\"bank\" | https://bank.example | op-notes-bank line one\nline two | Finance, Archived | otpauth://totp/Bank:ada%40example.com?secret=JBSWY3DPEHPK3PXP | ",
                 "Router |  | op-pw-router |  |  | Home, Network |  | favorite mark; archived mark",
                 " |  | op-pw-untitled | https://untitled.example |  |  | otpauth://totp/:?secret=op-totp-bad | ",
@@ -142,7 +142,7 @@ public sealed class OnePasswordCsvReaderTests : IDisposable
             Assert.Equal((6, TimeSpan.FromSeconds(30)), (totp!.Digits, totp.Period));
         }
 
-        Assert.Equal(["Dev", "Favorite", "Work"], reopened.Tags(github)!.Order(StringComparer.Ordinal));
+        Assert.Equal(["Dev", "Work", "favorite"], reopened.Tags(github)!.Order(StringComparer.Ordinal));
         Assert.Equal(("op-pw,\"bank\"", "op-notes-bank line one\nline two"), (reopened.Find(bank)!.Password, reopened.Find(bank)!.Notes));
         Assert.Equal("otpauth://totp/Bank:ada%40example.com?secret=JBSWY3DPEHPK3PXP", reopened.ReadField(bank, "otp"));
         Assert.Equal(["Archived", "Finance"], reopened.Tags(bank)!.Order(StringComparer.Ordinal));

@@ -274,13 +274,17 @@ public sealed class ListArrangementTests : IDisposable
         Assert.Equal("Today, 4 items, folded", entries.ListedRows.OfType<ListSection>().Single().ToString());
     }
 
-    /// <summary>Under Group by Folder, a project's own group reads as the project's name, as the sidebar names projects, and keypaste's reserved groups never show.</summary>
+    /// <summary>
+    /// Under Group by Folder, a project's own group reads as the project's name marked as a project, a folder named like it keeps a section of its
+    /// own, and keypaste's reserved groups never show.
+    /// </summary>
     [Fact]
-    public void A_projects_group_reads_as_its_name_and_reserved_groups_never_show()
+    public void A_projects_group_reads_as_the_project_beside_a_folder_of_its_name_and_reserved_groups_never_show()
     {
         using (var vault = ClaimedVault.Open(_vaultPath, _master))
         {
             vault.AddEntry(new VaultEntry { Title = "STRIPE_KEY", Password = "sk", GroupPath = EnvConvention.GroupPath("acme-api") });
+            vault.AddEntry(new VaultEntry { Title = "runbook", Notes = "steps", GroupPath = "acme-api" });
             vault.Save();
         }
 
@@ -288,8 +292,11 @@ public sealed class ListArrangementTests : IDisposable
         var entries = screens.Entries;
         entries.GroupByCommand.Execute(ListGrouping.Folder);
 
+        var drawn = Drawn(entries);
+        var project = $"[{UseText.ProjectSection("acme-api")}]";
+        Assert.Equal("runbook", drawn[drawn.IndexOf("[acme-api]") + 1]);
+        Assert.Equal("STRIPE_KEY", drawn[drawn.IndexOf(project) + 1]);
         var titles = entries.ListedRows.OfType<ListSection>().Select(section => section.Title).ToList();
-        Assert.Contains("acme-api", titles);
         Assert.DoesNotContain(titles, title => title.StartsWith("env", StringComparison.Ordinal) || title.StartsWith(ReservedGroups.Root, StringComparison.OrdinalIgnoreCase));
         Assert.Equal("env/acme-api", entries.Rows.Single(row => row.Title == "STRIPE_KEY").GroupPath);
     }

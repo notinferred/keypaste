@@ -35,6 +35,9 @@ internal static class UseText
     /// <summary>The title of the sheet that changes which vaults a tool reaches, naming the tool.</summary>
     internal static string VaultsCanReach(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.VaultsValueCanReach, tool);
 
+    /// <summary>A project's own group as Group by Folder titles its section, apart from a folder of the same name.</summary>
+    internal static string ProjectSection(string project) => string.Format(CultureInfo.CurrentCulture, Strings.ProjectSection, project);
+
     /// <summary>A sentence of the app's updates naming a version, such as Update to 1.0.1.</summary>
     internal static string Version(string label, string version) => string.Format(CultureInfo.CurrentCulture, label, version);
 

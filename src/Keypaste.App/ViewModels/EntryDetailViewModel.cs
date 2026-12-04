@@ -243,15 +243,26 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     internal RelayCommand CancelRemoveTotpCommand { get; }
 
-    /// <summary>Whether the item carries the favorite tag, which lists it in Favorites.</summary>
-    internal bool IsFavorite => Tags.Any(chip => string.Equals(chip.Tag, ItemPlaces.FavoriteTag, StringComparison.Ordinal));
+    /// <summary>Whether the item carries the favorite tag, in any case, which lists it in Favorites.</summary>
+    internal bool IsFavorite => Favorites.AreFavorite(Tags.Select(chip => chip.Tag));
 
     /// <summary>What the star does: add the item to Favorites or take it out.</summary>
     internal string FavoriteLabel => IsFavorite ? Resources.Strings.RemoveFromFavorites : Resources.Strings.AddToFavorites;
 
     /// <summary>The star on the item's header and in its menu: the favorite tag added or removed, as a tag is.</summary>
+    /// <remarks>Taking it out removes the tag in whatever case it was written, since another app may have written <c>Favorite</c>.</remarks>
     [RelayCommand]
-    private void ToggleFavorite() => WriteTag(ItemPlaces.FavoriteTag, adding: !IsFavorite);
+    private void ToggleFavorite()
+    {
+        if (IsFavorite)
+        {
+            Write(vault => vault.RemoveTags(Name, [.. Tags.Select(chip => chip.Tag).Where(Favorites.IsFavoriteTag)]), "That tag is no longer on this item.");
+        }
+        else
+        {
+            WriteTag(Favorites.Tag, adding: true);
+        }
+    }
 
     /// <summary>The entry's own tags, never its group's.</summary>
     [ObservableProperty]
@@ -371,7 +382,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
     }
 
-    /// <summary>The vault's project tags this item does not carry, which the tag box offers as a tag is typed; choosing one only fills <see cref="DraftTag"/>.</summary>
+    /// <summary>Every tag the vault's items carry that this item does not, which the tag box offers as a tag is typed; choosing one only fills <see cref="DraftTag"/>.</summary>
     [ObservableProperty]
     internal partial IReadOnlyList<string> TagSuggestions { get; private set; } = [];
 
@@ -1391,7 +1402,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             Tags = [.. (vault.Tags(Name) ?? []).Select(tag => new EntryTagChip(tag, RemoveTag))];
             Kind = EntryKinds.Tagged(_iconKind, Tags.Select(chip => chip.Tag));
             Fields = [.. (vault.Fields(Name) ?? []).Select(field => new EntryFieldRow(this, field, Layout.Preset(field.Name)))];
-            TagSuggestions = [.. ProjectCatalog.MemberTags(vault).Except(Tags.Select(chip => chip.Tag), StringComparer.Ordinal)];
+            TagSuggestions = [.. TagsInUse.Of(vault).Except(Tags.Select(chip => chip.Tag), StringComparer.Ordinal)];
             Environments = [.. (_session.ReadEnvironments(vault, Name) ?? []).Select(environment => new EnvironmentRow(environment, Tags))];
             ReadTotp(vault);
             ReadServer(vault);

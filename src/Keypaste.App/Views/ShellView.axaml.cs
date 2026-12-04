@@ -29,6 +29,7 @@ internal sealed partial class ShellView : UserControl
 
     // Kept past the moment a control leaves the screen and takes the focus with it.
     private Visual? _lastFocused;
+    private Control? _focusBeforeFolderDialog;
     private TopLevel? _root;
 
     public ShellView()
@@ -195,10 +196,10 @@ internal sealed partial class ShellView : UserControl
     /// <summary>The commands a row's context menu offers; the running app's, or a test's.</summary>
     internal AppCommands? Commands { get; init; }
 
-    /// <summary>The account's heading names the vaults under it and cannot be chosen; a project's row is a denser row.</summary>
+    /// <summary>The account's heading names the vaults under it, and Smart groups' the groups under it, and neither can be chosen; a project's row is a denser row.</summary>
     private static void OnSidebarRowPrepared(object? sender, ContainerPreparedEventArgs e)
     {
-        var heading = e.Container.DataContext is AccountRow;
+        var heading = e.Container.DataContext is AccountRow or SmartGroupsHeading;
         e.Container.Focusable = !heading;
         e.Container.Classes.Set("heading", heading);
         e.Container.Classes.Set("vault", e.Container.DataContext is VaultRow);
@@ -241,10 +242,12 @@ internal sealed partial class ShellView : UserControl
         }
     }
 
-    /// <summary>The account's heading cannot be chosen, so a press on it selects nothing.</summary>
+    /// <summary>A heading cannot be chosen, so a press on it selects nothing.</summary>
     private static void OnHeadingPressed(object? sender, PointerPressedEventArgs e)
     {
-        if ((e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault() is { DataContext: AccountRow })
+        // The + beside Smart groups is pressed as any button is.
+        if ((e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault() is { DataContext: AccountRow or SmartGroupsHeading }
+            && (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<Button>().Any() != true)
         {
             e.Handled = true;
         }
@@ -396,6 +399,38 @@ internal sealed partial class ShellView : UserControl
             DispatcherPriority.Loaded);
     }
 
+    /// <summary>A folder's dialog or the smart group editor takes the keyboard to its first field, or to Cancel when it asks before deleting, and gives it back as it closes.</summary>
+    private void OnFolderDialogChanged(bool open)
+    {
+        if (open)
+        {
+            _focusBeforeFolderDialog ??= TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
+        }
+
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (open)
+                {
+                    var first = _shell?.FolderPrompt is { AsksName: false } ? this.FindControl<Control>("CancelFolder")
+                        : _shell?.HasFolderPrompt == true ? this.FindControl<Control>("FolderName")
+                        : this.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => control.Name == "SmartGroupName" && control.IsEffectivelyVisible);
+                    first?.Focus(NavigationMethod.Tab);
+                    return;
+                }
+
+                this.FindControl<ListBox>("Nav")!.SelectedItem = _shell?.SelectedSidebarRow;
+
+                if (_focusBeforeFolderDialog is { IsEffectivelyVisible: true } before && TopLevel.GetTopLevel(before) is not null)
+                {
+                    before.Focus();
+                }
+
+                _focusBeforeFolderDialog = null;
+            },
+            DispatcherPriority.Loaded);
+    }
+
     private void OnHandedPromptChanged(bool asking)
     {
         if (asking)
@@ -440,6 +475,11 @@ internal sealed partial class ShellView : UserControl
         if (e.PropertyName == nameof(ShellViewModel.HasHandedPrompt) && _shell is not null)
         {
             OnHandedPromptChanged(_shell.HasHandedPrompt);
+        }
+
+        if (e.PropertyName is nameof(ShellViewModel.HasFolderPrompt) or nameof(ShellViewModel.HasSmartGroupEditor) && _shell is not null)
+        {
+            OnFolderDialogChanged(_shell.HasFolderPrompt || _shell.HasSmartGroupEditor);
         }
 
         if (e.PropertyName != nameof(ShellViewModel.HasImport) || _shell is null)

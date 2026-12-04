@@ -323,7 +323,7 @@ public sealed class OnePassword1PuxReaderTests : IDisposable
                 reopened.ReadField(github, "Security_PIN (2)"), reopened.ReadField(github, "Security_renewal"), reopened.ReadField(github, "Security_since"),
                 reopened.ReadField(github, "pin"), reopened.ReadField(github, "remember")));
         Assert.Equal($"otpauth://totp/GitHub:op-user-github?secret={_seed}", reopened.ReadField(github, "otp"));
-        Assert.Equal(["Favorite", "Login", "dev"], reopened.Tags(github)!.Order(StringComparer.Ordinal));
+        Assert.Equal(["Login", "dev", "favorite"], reopened.Tags(github)!.Order(StringComparer.Ordinal));
 
         using (var totp = reopened.ReadTotp(github, out var refusal))
         {

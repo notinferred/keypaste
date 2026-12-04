@@ -58,7 +58,7 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.Equal([1, 2, 3, 4], Destinations.Places.Select(d => d.Shortcut));
         Assert.All(Destinations.All.Where(d => !d.IsPlace), d => Assert.Equal(0, d.Shortcut));
         Assert.False(shell.ShowsAccounts);
-        Assert.Equal(["Favorites", shell.VaultInView.Title, "All items 4", "Logins 2", "Environments 1", "Trash"], Titles(shell));
+        Assert.Equal(["Favorites", shell.VaultInView.Title, "All items 4", "Logins 2", "Environments 1", "Work 1", "Trash", "Smart groups"], Titles(shell));
     }
 
     /// <summary>The one vault heads its places as a mail account heads its folders, and folds them away, with no account around it.</summary>
@@ -70,7 +70,7 @@ public sealed class ShellViewModelTests : IDisposable
 
         shell.Fold(heading, open: false);
 
-        Assert.Equal(["Favorites", shell.VaultInView.Title], Titles(shell));
+        Assert.Equal(["Favorites", shell.VaultInView.Title, "Smart groups"], Titles(shell));
         Assert.DoesNotContain(shell.SidebarRows, row => row is AccountRow);
 
         shell.Fold(shell.SidebarRows.OfType<VaultRow>().Single(), open: true);
@@ -165,7 +165,7 @@ public sealed class ShellViewModelTests : IDisposable
         vault.AddEntry(new VaultEntry { Title = "wiki", Notes = "read me", GroupPath = "Work" });
         using var shell = Shell();
 
-        Assert.Equal(["Favorites", shell.VaultInView.Title, "All items 8", "Logins 2", "Environments 1", "Notes 1", "Other 3", "Trash"], Titles(shell));
+        Assert.Equal(["Favorites", shell.VaultInView.Title, "All items 8", "Logins 2", "Environments 1", "Notes 1", "Other 3", "Work 5", "Trash", "Smart groups"], Titles(shell));
 
         shell.SelectedSidebarRow = shell.Place(ItemPlace.Other);
         var entries = Assert.IsType<EntriesViewModel>(shell.Content);
@@ -182,6 +182,8 @@ public sealed class ShellViewModelTests : IDisposable
             AccountRow account => account.Title,
             VaultRow vault => vault.Title,
             ProjectRow project => project.Name,
+            FolderRow folder => folder.Count.Length > 0 ? $"{folder.Name} {folder.Count}" : folder.Name,
+            SmartGroupsHeading heading => heading.Title,
             _ => "?",
         });
 

@@ -1157,6 +1157,78 @@ public sealed class VaultMergeTests : IDisposable
     }
 
     /// <summary>Writes the vault every test starts from, an item per title in <c>work</c> and everything stamped <see cref="_seeded"/>, and the other program's copy of it.</summary>
+    /// <summary>Two devices each add a smart group: the merge keeps both, since smart groups merge one by one.</summary>
+    [Fact]
+    public void SmartGroupsEachCopyAdded_AreBothKept()
+    {
+        Seed("stripe");
+        var mine = SmartGroups.ForTag("mine");
+        var theirs = SmartGroups.ForTag("theirs");
+        using var open = ClaimedVault.Open(VaultPath, _password);
+        open.WriteSmartGroups([mine]);
+        WriteSmartGroupsInFile(theirs);
+
+        using var merged = MergeKeeping(open, out var report);
+
+        Assert.Equal(["theirs", "mine"], merged.ReadSmartGroups().Select(group => group.Name));
+        Assert.Empty(report.ReplacedSmartGroups);
+    }
+
+    /// <summary>A smart group one copy deleted is gone unless the other changed it, which keeps the change.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASmartGroupOneCopyDeleted_IsGone_UnlessTheOtherEditedIt(bool fileEdits)
+    {
+        var shared = SmartGroups.ForTag("work");
+        SeedWithSmartGroups(shared);
+        using var open = ClaimedVault.Open(VaultPath, _password);
+        open.WriteSmartGroups([]);
+        WriteSmartGroupsInFile(fileEdits ? [shared with { Name = "Work, renamed" }] : [shared, SmartGroups.ForTag("other")]);
+
+        using var merged = MergeKeeping(open, out _);
+
+        Assert.Equal(fileEdits ? ["Work, renamed"] : ["other"], merged.ReadSmartGroups().Select(group => group.Name));
+    }
+
+    /// <summary>Both copies changed one smart group: the later change wins, and the report names the version that lost.</summary>
+    [Fact]
+    public void ASmartGroupBothCopiesChanged_IsTheLatersAndTheReportNamesTheOther()
+    {
+        var shared = SmartGroups.ForTag("work");
+        SeedWithSmartGroups(shared);
+        using var open = ClaimedVault.Open(VaultPath, _password);
+        open.WriteSmartGroups([shared with { Name = "Mine" }]);
+        Thread.Sleep(20);
+        WriteSmartGroupsInFile(shared with { Name = "Theirs" });
+
+        using var merged = MergeKeeping(open, out var report);
+
+        Assert.Equal(["Theirs"], merged.ReadSmartGroups().Select(group => group.Name));
+        Assert.Equal(["Mine"], report.ReplacedSmartGroups);
+    }
+
+    private void SeedWithSmartGroups(params SmartGroup[] groups)
+    {
+        Seed("stripe");
+
+        using (var vault = ClaimedVault.Open(VaultPath, _password))
+        {
+            vault.WriteSmartGroups(groups);
+            vault.Save();
+        }
+
+        File.Copy(VaultPath, FilePath, overwrite: true);
+    }
+
+    /// <summary>Another device's keypaste saves these smart groups into the file.</summary>
+    private void WriteSmartGroupsInFile(params SmartGroup[] groups)
+    {
+        using var file = ClaimedVault.Open(FilePath, _password);
+        file.WriteSmartGroups(groups);
+        file.Save();
+    }
+
     private void Seed(params string[] titles) => Seed(_ => { }, titles);
 
     private void Seed(Action<PwDatabase> shape, params string[] titles)
