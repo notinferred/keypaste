@@ -169,8 +169,12 @@ internal static class SetCommand
         }
 
         var asksWhenNew = details && !askPassword && password is null;
+        var readsPassword = fields.Length == 0 && password is null && (!details || askPassword);
+
+        // A title only an item already there may have is looked up first, so a new one is refused before its password is read.
+        var mustExist = readsPassword && !Vault.IsCreatable(name, out _);
         var whenNew = new NewItemRead(name, asked => Creatable(asked) ? ReadNewItem(asked) : null);
-        var route = new OwnerRoute("set", Read, (done, asked) => Done(done, recipe, asked)) { WhenNew = asksWhenNew ? whenNew : null };
+        var route = new OwnerRoute("set", Read, (done, asked) => Done(done, recipe, asked)) { WhenNew = asksWhenNew || mustExist ? whenNew : null };
 
         return VaultSession.OpenHeld(path, line, context, route, vault =>
         {

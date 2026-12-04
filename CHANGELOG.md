@@ -48,6 +48,8 @@ The title bar's search is now the one search, with a scope selector, suggestions
 
 Renaming a lower-case field on one of a project's own items now names the stages it leaves before Save writes it, as renaming a capitalised variable does; it used to save at once, and those stages silently lost the variable. An item's Environments card judges its variables as the project's own screen does: a variable a stage can't release is named there with why, such as `API_KEY expired` or `PIN on two items`, where the card said set or approval required.
 
+`keypaste approve`'s list of items that answer an agent's request draws each item's username and website on its own line, so one saved with a line break can no longer start a line of the prompt that reads as keypaste's.
+
 ## 1.0.0
 
 A value you click to copy, in an item or an environment, now says Copied with a check where it was for about a second, as Apple's Passwords does, and nothing on the screen moves; with Reduce motion on, the change is instant, and the clipboard's toast with its countdown shows as before. A copied secret now clears after 15 seconds instead of 20, in the app and `keypaste get`.

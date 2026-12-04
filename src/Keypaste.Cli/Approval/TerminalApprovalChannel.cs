@@ -802,10 +802,17 @@ internal sealed class TerminalApprovalChannel : IApprovalChannel
     }
 
     /// <summary>One candidate on a line: its title, then its group, username and URL where it has them.</summary>
+    /// <remarks>The username and URL keep the app's line breaks, which here would start a line of the prompt's own.</remarks>
     private static string Described(ItemCandidate candidate) =>
         string.Join(
             "  ",
-            new[] { candidate.Title, candidate.Group.Length > 0 ? candidate.Group : "top level", candidate.Username, candidate.Url }.Where(part => part.Length > 0));
+            new[]
+            {
+                candidate.Title,
+                candidate.Group.Length > 0 ? candidate.Group : "top level",
+                DisplayTextSanitizer.SanitizeLine(candidate.Username),
+                DisplayTextSanitizer.SanitizeLine(candidate.Url),
+            }.Where(part => part.Length > 0));
 
     /// <summary>The group an item is in, on a line of its own under its title, or nothing for an item at the top level.</summary>
     private static string[] Group(string entry, string title) =>

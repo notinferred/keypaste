@@ -32,6 +32,14 @@ public sealed class DisplayTextSanitizerTests
         Assert.Equal("café 東京", DisplayTextSanitizer.Escaped("café 東京"));
     }
 
+    /// <summary>A value drawn one line per value keeps the display rule and loses its line breaks and tabs, so it starts no line of its own.</summary>
+    [Fact]
+    public void SanitizeLine_draws_a_value_on_one_line()
+    {
+        Assert.Equal("https://a.test   keypaste: approve it", DisplayTextSanitizer.SanitizeLine("https://a.test\r\n\t keypaste: approve it"));
+        Assert.Equal("a b", DisplayTextSanitizer.SanitizeLine("a" + _bidi + "b"));
+    }
+
     [Fact]
     public void A_url_survives_whole()
     {

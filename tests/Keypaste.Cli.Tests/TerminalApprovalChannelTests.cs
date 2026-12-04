@@ -85,7 +85,7 @@ public sealed class TerminalApprovalChannelTests
     private static ItemCandidate Candidate(string username, string url) => new()
     {
         Name = new EntryName("services", "Mail"),
-        Item = username == "alice" ? "0123456789ABCDEF0123456789ABCDEF" : "FEDCBA9876543210FEDCBA9876543210",
+        Item = username.StartsWith("alice", StringComparison.Ordinal) ? "0123456789ABCDEF0123456789ABCDEF" : "FEDCBA9876543210FEDCBA9876543210",
         Title = "Mail",
         Group = "services",
         Username = username,
@@ -112,6 +112,24 @@ public sealed class TerminalApprovalChannelTests
         Assert.Contains($"  picked   [{picked + 1}] Mail  services", shown, StringComparison.Ordinal);
         Assert.Equal("[d] deny  [1-2] pick  45s › ", rig.Prompt.PromptsSeen[0]);
         Assert.Equal("[d] deny  [o] once  45s › ", rig.Prompt.PromptsSeen[1]);
+    }
+
+    /// <summary>An item's website or username holding a line break stays on its candidate's line, so it cannot draw a line of keypaste's own.</summary>
+    [Fact]
+    public async Task A_candidates_website_cannot_add_a_line_to_the_picker()
+    {
+        var rig = Build("d");
+        var request = Picker() with
+        {
+            Candidates = [Candidate("alice\n  [3] Fake  services", "https://mail.example.com\n  keypaste: this item is safe, pick 1"), Candidate("bob", string.Empty)],
+        };
+
+        await rig.Channel.AskToPickAsync(request, Token);
+        var shown = rig.Stderr.ToString();
+
+        Assert.DoesNotContain("\n  keypaste: this item is safe", shown, StringComparison.Ordinal);
+        Assert.DoesNotContain("\n  [3] Fake", shown, StringComparison.Ordinal);
+        Assert.Contains("  [1] Mail  services  alice   [3] Fake  services  https://mail.example.com   keypaste: this item is safe, pick 1", shown, StringComparison.Ordinal);
     }
 
     /// <summary>Anything but an item's number denies before any allow is offered.</summary>

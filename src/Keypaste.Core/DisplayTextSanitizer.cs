@@ -58,6 +58,13 @@ public static class DisplayTextSanitizer
         return new SanitizedName(text, !string.Equals(text, raw, StringComparison.Ordinal));
     }
 
+    /// <summary>Sanitizes one field for a place drawn one line per value, such as a terminal prompt.</summary>
+    /// <param name="raw">The untrusted text.</param>
+    /// <returns>What <see cref="Sanitize"/> returns, each line break and tab a space, so the value cannot start a line of its own.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="raw"/> is null.</exception>
+    public static string SanitizeLine(string raw) =>
+        Sanitize(raw).Text.Replace('\n', ' ').Replace('\t', ' ');
+
     /// <summary>
     /// Writes each character that could make one line misrepresent itself, every control character, line
     /// break and invisible character included, as a <c>\u</c> escape a person can see, and keeps the rest.

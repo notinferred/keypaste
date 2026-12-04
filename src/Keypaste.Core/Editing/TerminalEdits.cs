@@ -898,7 +898,7 @@ public static class TerminalEdits
     /// <summary>A username or website as a prompt shows it, quoted, or <c>none</c> when empty.</summary>
     /// <remarks>Each change is drawn on one line, so a line break or tab in a hostile value must not start another.</remarks>
     private static string Detail(string value) =>
-        value.Length == 0 ? "none" : $"'{DisplayTextSanitizer.Sanitize(value).Text.Replace('\n', ' ').Replace('\t', ' ')}'";
+        value.Length == 0 ? "none" : $"'{DisplayTextSanitizer.SanitizeLine(value)}'";
 
     private static string Joined(List<string> names) => names.Count switch
     {

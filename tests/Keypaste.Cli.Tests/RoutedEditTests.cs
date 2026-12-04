@@ -376,6 +376,32 @@ public sealed class RoutedEditTests : IDisposable
         Assert.Equal(0, owner.Channel.EditsAsked);
     }
 
+    /// <summary>
+    /// A password for a new item whose title the vault would refuse is not asked for: the holder is asked whether the item
+    /// is there first, as for details alone (D.1).
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_password_for_a_new_item_with_a_refused_title_is_not_asked_for(bool withDetails)
+    {
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+        string[] arguments = withDetails
+            ? ["set", "Work/new ", "--username", "dan", "--password", "--vault", _harness.VaultPath]
+            : ["set", "Work/new ", "--vault", _harness.VaultPath];
+
+        using (Hold(OwnerKind.DesktopApp))
+        {
+            _harness.Prompt.Enqueue("refused-routed-password");
+            _harness.Prompt.Enqueue("refused-routed-password");
+            _harness.AssertExit(CliApp.ExitUsageError, _harness.Run(arguments));
+        }
+
+        Assert.Contains("keypaste set: The item title cannot begin or end with whitespace.", _harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain(_harness.Prompt.PromptsSeen, prompt => prompt.Length > 0);
+        Assert.Equal(0, owner.Channel.EditsAsked);
+    }
+
     [Fact]
     public async Task A_master_password_piped_before_the_value_sends_nothing()
     {

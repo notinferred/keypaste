@@ -729,6 +729,32 @@ public sealed class ServerToolsTests
         Assert.Equal(CredentialRequestRules.Check("work/github", field, attachment: null, "deploy") is null, SchemaAdmits(fieldSchema, field));
     }
 
+    /// <summary>
+    /// Each field of a <c>request_linked_set</c> is admitted by its schema exactly when the core lets the set name it, as
+    /// <c>request_credential</c>'s is, so the schema no longer admits any string.
+    /// </summary>
+    [Theory]
+    [InlineData("password")]
+    [InlineData("totp")]
+    [InlineData("OPENAI_API_KEY")]
+    [InlineData("Recovery codes")]
+    [InlineData("PASSWORD")]
+    [InlineData("UserName")]
+    [InlineData("otp")]
+    [InlineData("TOTP Seed")]
+    [InlineData("TimeOtp-Secret-Base32")]
+    [InlineData("attachment")]
+    public void TheLinkedSetSchemaAndTheCoreAgreeAboutFields(string field)
+    {
+        using var schema = JsonDocument.Parse(ToolSchemas.SetInputJson);
+        var fieldSchema = schema.RootElement.GetProperty("properties").GetProperty("items").GetProperty("items").GetProperty("properties").GetProperty("field");
+        SetItem[] items = [new("work/anchor", "password"), new("work/github", field)];
+        var coreAdmits = SetRequestRules.Check(items, "deploy") is null;
+
+        Assert.Equal((1, CredentialFields.MaximumFieldLength), (fieldSchema.GetProperty("minLength").GetInt32(), fieldSchema.GetProperty("maxLength").GetInt32()));
+        Assert.Equal(coreAdmits, SchemaAdmits(fieldSchema, field));
+    }
+
     /// <summary>Evaluates the keywords a string argument's schema uses, ECMAScript patterns as MCP clients read them, failing on any other.</summary>
     private static bool SchemaAdmits(JsonElement schema, string value) =>
         schema.EnumerateObject().All(keyword => keyword.Name switch

@@ -204,6 +204,7 @@ internal static class ToolSchemas
         """;
 
     /// <summary>The arguments of <c>request_linked_set</c>: two to four fields, the first item the anchor, and why; the bounds are <c>SetRequestRules</c>'s.</summary>
+    /// <remarks>Each <c>field</c> refuses what <see cref="CredentialInputJson"/>'s does, since <c>SetRequestRules.Check</c> holds each to <c>CredentialRequestRules.Check</c>.</remarks>
     internal const string SetInputJson = """
         {
           "type": "object",
@@ -225,6 +226,18 @@ internal static class ToolSchemas
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 128,
+                    "anyOf": [
+                      { "enum": ["password", "username", "url", "notes", "totp"] },
+                      {
+                        "not": {
+                          "anyOf": [
+                            { "pattern": "^([Tt][Ii][Tt][Ll][Ee]|[Uu][Ss][Ee][Rr][Nn][Aa][Mm][Ee]|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Uu][Rr][Ll]|[Nn][Oo][Tt][Ee][Ss])$" },
+                            { "enum": ["otp", "TOTP Seed", "TOTP Settings", "attachment"] },
+                            { "pattern": "^TimeOtp-" }
+                          ]
+                        }
+                      }
+                    ],
                     "description": "One field of that item, as request_credential takes it; never an attachment."
                   }
                 },
