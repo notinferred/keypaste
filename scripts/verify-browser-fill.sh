@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Keypaste fills a login in real browsers, with keypaste's extension as built. tests/Keypaste.AppDriver holds a vault of
 # logins and answers its pairing prompt; every browser pairs, then visits pages a local HTTPS server serves under test names, and the
-# page's fields and the owner's log must show what keypaste's matching rules allow (extension/tests/fill-in-browsers.js).
+# page's fields and the owner's log must show what keypaste's matching rules allow, and record the generated passwords, saves,
+# updates, undos and one-time codes the extension asks for (extension/tests/fill-in-browsers.js).
 #
 # Usage: verify-browser-fill.sh, on Linux, after `node extension/build.js` and `npx playwright install chromium` in extension/:
 #          Playwright's Chromium, pinned by extension/package-lock.json, and Edge, Firefox ESR, LibreWolf and geckodriver pinned below.
@@ -181,7 +182,7 @@ else
 fi
 
 step "Make the pages' certificate"
-names=(shop.test www.shop.test login.shop.test shop.test.evil.test pay.other.test mail.test alice.github.io bob.github.io router.test)
+names=(shop.test www.shop.test login.shop.test shop.test.evil.test pay.other.test mail.test alice.github.io bob.github.io router.test signup.test codes.test)
 san="$(printf 'DNS:%s,' "${names[@]}")"
 # Git Bash would rewrite the subject as a Windows path, so it rewrites nothing and the files are named natively.
 MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=keypaste browser fill test' \

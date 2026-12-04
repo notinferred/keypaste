@@ -734,7 +734,7 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Threat.** A malicious or compromised extension build, a compromised store account or the browser itself receives every login released to a browser.
 
-**Mitigation.** keypaste answers only its own extension's builds and binds each pairing to its build. A release carries only the picked item's username, password, title and UUID; planned (D.10), a code fill carries only the current one-time code. The extension is keypaste's published fork and keeps no password after filling.
+**Mitigation.** keypaste answers only its own extension's builds and binds each pairing to its build. A release carries only the picked item's username, password, title and UUID; planned (D.10), a code fill carries only the current one-time code. The extension is keypaste's published fork and keeps no password after filling, except a generated one until it is used or closed and a submitted one, in background memory only, until its bar is answered, the tab closes or leaves its site, keypaste locks, or two minutes pass.
 
 **Limit.** Once released, the extension and the page hold the password, and an update could send it anywhere. keypaste cannot verify the code the browser runs. Once planned, a generated password and the login a save sends pass through the extension the same way, and a compromised extension can propose saves and updates (T-68).
 
