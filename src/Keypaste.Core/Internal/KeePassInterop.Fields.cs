@@ -305,7 +305,7 @@ internal sealed partial class KeePassInterop
             throw new VaultException($"'{name.Title}' has no field '{missing.Name}'.");
         }
 
-        entry.CreateBackup(_database);
+        KeepRevision(entry);
         List<EntryField> before = FieldsOf(entry);
 
         foreach (FieldWrite write in writes)
@@ -350,7 +350,7 @@ internal sealed partial class KeePassInterop
             return 0;
         }
 
-        entry.CreateBackup(_database);
+        KeepRevision(entry);
 
         foreach (string field in held)
         {
@@ -378,7 +378,7 @@ internal sealed partial class KeePassInterop
             return 0;
         }
 
-        found.Entry.CreateBackup(_database);
+        KeepRevision(found.Entry);
         found.Entry.Strings.Remove(field);
         MarkEdited(found.Entry);
         return 1;
@@ -422,7 +422,7 @@ internal sealed partial class KeePassInterop
             return new ItemEditResult(ItemEditOutcome.Unchanged, name);
         }
 
-        entry.CreateBackup(_database);
+        KeepRevision(entry);
 
         if (renames)
         {
@@ -568,7 +568,7 @@ internal sealed partial class KeePassInterop
         }
 
         PwEntry entry = found.Entry;
-        entry.CreateBackup(_database);
+        KeepRevision(entry);
 
         foreach (FieldWrite write in writes)
         {

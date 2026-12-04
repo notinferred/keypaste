@@ -92,6 +92,47 @@ public sealed class VaultHistoryTests : IDisposable
     }
 
     /// <summary>
+    /// Position in the file is the order, as KeePass and KeePassXC list it, not the timestamp: an edit
+    /// from a device whose clock was behind stamps its revision earlier than the one before it, and is
+    /// still the newest. A restore by index puts back the revision the read showed there.
+    /// </summary>
+    [Fact]
+    public void ReadHistory_AfterAnEditFromADeviceWhoseClockWasBehind_OrdersByPositionNotTime()
+    {
+        var path = NewVaultPath();
+        var now = WholeSecond(DateTime.UtcNow);
+        WriteRevisions(path, [now.AddHours(-2), now, now.AddHours(-1), now.AddMinutes(-59)]);
+
+        using var vault = ClaimedVault.Open(path, MasterPassword);
+        var revisions = vault.ReadHistory(_production);
+
+        Assert.NotNull(revisions);
+        Assert.Equal(["v2", "v1", "v0"], revisions.Select(revision => revision.Fields.Password));
+        Assert.Equal([now.AddHours(-1), now, now.AddHours(-2)], revisions.Select(revision => revision.ModifiedUtc));
+
+        Assert.True(vault.RestoreRevision(_production, 0));
+        Assert.Equal("v2", vault.Find(_production)?.Password, StringComparer.Ordinal);
+    }
+
+    /// <summary>An edit past the vault's history limit drops the earliest written revision, not the earliest stamped.</summary>
+    [Fact]
+    public void AnEditPastTheHistoryLimit_DropsTheEarliestWrittenRevision_NotTheEarliestStamped()
+    {
+        var path = NewVaultPath();
+        var now = WholeSecond(DateTime.UtcNow);
+        WriteRevisions(path, [now.AddHours(-1), now.AddHours(-3), now.AddHours(-2), now], historyMaxItems: 3);
+
+        using (var vault = ClaimedVault.Open(path, MasterPassword))
+        {
+            Assert.True(vault.UpdateEntry(new VaultEntry { Title = "production", Password = "v4", GroupPath = "servers" }));
+            vault.Save();
+        }
+
+        using var reopened = ClaimedVault.Open(path, MasterPassword);
+        Assert.Equal(["v3", "v2", "v1"], reopened.ReadHistory(_production)!.Select(revision => revision.Fields.Password));
+    }
+
+    /// <summary>
     /// KeePassXC's merge keeps one version of an entry per second, so a version that shares its
     /// second with another is lost at the next merge. Edits a microsecond apart are what an
     /// unsaved session or two quick saves produce, and each still reaches the file in its own second.
@@ -618,6 +659,50 @@ public sealed class VaultHistoryTests : IDisposable
 
                 entry.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, $"v{revision}"));
                 entry.LastModificationTime = WholeSecond(at);
+            }
+
+            database.Save(null);
+        }
+        finally
+        {
+            database.Close();
+        }
+    }
+
+    /// <summary>
+    /// A vault another KeePass application wrote, whose entry holds one version per time given, in
+    /// that order: the passwords v0 onwards, the last current and the others its history.
+    /// </summary>
+    private static void WriteRevisions(string path, IReadOnlyList<DateTime> times, int historyMaxItems = -1)
+    {
+        CompositeKey key = new();
+        key.AddUserKey(new KcpPassword(Encoding.UTF8.GetBytes(MasterPassword), false));
+
+        PwDatabase database = new();
+        try
+        {
+            database.New(IOConnectionInfo.FromPath(path), key);
+            var kdf = new AesKdf();
+            var parameters = kdf.GetDefaultParameters();
+            parameters.SetUInt64(AesKdf.ParamRounds, 1000);
+            database.KdfParameters = parameters;
+            database.HistoryMaxItems = historyMaxItems;
+
+            PwGroup servers = new(true, true, "servers", PwIcon.Folder);
+            database.RootGroup.AddGroup(servers, true);
+            PwEntry entry = new(true, true);
+            servers.AddEntry(entry, true);
+            entry.Strings.Set(PwDefs.TitleField, new ProtectedString(false, "production"));
+
+            for (var revision = 0; revision < times.Count; revision++)
+            {
+                if (revision > 0)
+                {
+                    entry.CreateBackup(database);
+                }
+
+                entry.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, $"v{revision}"));
+                entry.LastModificationTime = times[revision];
             }
 
             database.Save(null);

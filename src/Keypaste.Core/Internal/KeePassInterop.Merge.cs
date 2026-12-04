@@ -458,9 +458,21 @@ internal sealed partial class KeePassInterop
             PwEntry? newer = byTime ? VersionOf(mineCurrent ? mine : theirs) : null;
             FieldsToKeep? combination = byTime && !IsReservedEntry(mine, theirs) ? FieldsOnlyTheOlderChanged(mine, theirs, displaced!, newer!) : null;
 
+            // Each of this copy's versions the file lacks goes after the last version both hold that came before it, so one the file trimmed stays earliest.
+            int at = 0;
             foreach (PwEntry version in mine.History)
             {
-                Hold(history, version, copy: true, kept: false);
+                byte[] digest = DigestOfVersion(version);
+                int shared = history.FindIndex(held => Same(held.Digest, digest));
+
+                if (shared >= 0)
+                {
+                    at = shared + 1;
+                }
+                else if (Hold(history, version, copy: true, kept: false, at))
+                {
+                    at++;
+                }
             }
 
             bool displacedHeld = displaced is not null && Hold(history, displaced, copy: false, kept: true);
@@ -763,7 +775,7 @@ internal sealed partial class KeePassInterop
         /// A version this merge keeps carries KeePassLib's mark, so the merged copy's save and every later open keep it past the history
         /// limits until the entry's next edit.
         /// </remarks>
-        private bool Hold(List<HistoryVersion> history, PwEntry version, bool copy, bool kept)
+        private bool Hold(List<HistoryVersion> history, PwEntry version, bool copy, bool kept, int? at = null)
         {
             byte[] digest = DigestOfVersion(version);
 
@@ -780,7 +792,7 @@ internal sealed partial class KeePassInterop
                 held.CustomData.Set(PwEntry.KeptVersionKey, "1");
             }
 
-            history.Add(new HistoryVersion(held, digest, IsKept(held)));
+            history.Insert(at ?? history.Count, new HistoryVersion(held, digest, IsKept(held)));
             return true;
         }
 
@@ -812,10 +824,15 @@ internal sealed partial class KeePassInterop
 
         private static bool HeldIn(List<HistoryVersion> history, byte[] digest) => history.Exists(held => Same(held.Digest, digest));
 
-        /// <summary>Gives an entry the versions its merge kept, ordered by time and trimmed to the vault's limits oldest first, never a version the merge moved there.</summary>
+        /// <summary>Gives an entry the versions its merge kept, in the order the merge held them, trimmed to the vault's limits earliest first, never a version the merge moved there.</summary>
+        /// <remarks>
+        /// Position is history's order, as the list reads it: the file's versions as the file holds them, this copy's versions the file
+        /// lacks each after the last version both hold before it, then the version the merge displaced, so a version stamped by a clock
+        /// that was behind keeps its place.
+        /// </remarks>
         private void SetHistory(PwEntry entry, List<HistoryVersion> history)
         {
-            List<HistoryVersion> ordered = [.. history.OrderBy(version => Second(version.Entry.LastModificationTime))];
+            List<HistoryVersion> ordered = [.. history];
             int items = _result.HistoryMaxItems;
             long size = _result.HistoryMaxSize;
 

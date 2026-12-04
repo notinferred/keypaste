@@ -233,6 +233,70 @@ public sealed class VaultMergeTests : IDisposable
         Assert.Equal(file.TombstoneCount, merged.TombstoneCount);
     }
 
+    /// <summary>
+    /// A sync of a file another device edited after its clock fell behind lists the item's history by
+    /// position in the file, as KeePass and KeePassXC do, so its edit's revision stays the newest though
+    /// it is stamped before the one it follows.
+    /// </summary>
+    [Fact]
+    public void AFileEditedFromADeviceWhoseClockWasBehind_ListsItsHistoryByPosition()
+    {
+        Seed("stripe");
+        using var open = ClaimedVault.Open(VaultPath, _password);
+        InFile(FilePath, database =>
+        {
+            Edit(database, "stripe", _later, entry => SetPassword(entry, "ahead"));
+            Edit(database, "stripe", _seeded.AddMinutes(30), entry => SetPassword(entry, "behind"));
+            Edit(database, "stripe", _seeded.AddMinutes(31), entry => SetPassword(entry, "behind-again"));
+        });
+
+        using var merged = MergeKeeping(open, out var report);
+
+        Assert.False(report.TookFromOpenCopy);
+        Assert.Equal("behind-again", merged.Find(_stripe)!.Password);
+        Assert.Equal(["behind", "ahead", Value("stripe", 0)], merged.ReadHistory(_stripe)!.Select(revision => revision.Fields.Password));
+    }
+
+    /// <summary>
+    /// A merge of an item both copies changed keeps the file's versions in the file's order and puts the version it displaced after
+    /// them, so the file's edit from a device whose clock was behind stays after the version it followed.
+    /// </summary>
+    [Fact]
+    public void AnItemBothChanged_KeepsHistoryInPositionOrder_ThoughAClockWasBehind()
+    {
+        Seed("stripe");
+        using var open = ClaimedVault.Open(VaultPath, _password);
+        Update(open, "stripe", "mine");
+        InFile(FilePath, database =>
+        {
+            Edit(database, "stripe", _later, entry => SetPassword(entry, "ahead"));
+            Edit(database, "stripe", _seeded.AddMinutes(30), entry => SetPassword(entry, "behind"));
+        });
+
+        using var merged = MergeKeeping(open, out _);
+
+        Assert.Equal("mine", merged.Find(_stripe)!.Password);
+        Assert.Equal(["behind", "ahead", Value("stripe", 0)], merged.ReadHistory(_stripe)!.Select(revision => revision.Fields.Password));
+    }
+
+    /// <summary>A merge trims history to the vault's limit by dropping the earliest written version, not the earliest stamped.</summary>
+    [Fact]
+    public void AMergeTrimmingHistory_DropsTheEarliestWrittenVersion_NotTheEarliestStamped()
+    {
+        Seed(database => database.HistoryMaxItems = 2, "stripe");
+        using var open = ClaimedVault.Open(VaultPath, _password);
+        Update(open, "stripe", "mine");
+        InFile(FilePath, database =>
+        {
+            Edit(database, "stripe", _seeded.AddHours(-1), entry => SetPassword(entry, "behind"));
+            Edit(database, "stripe", _seeded.AddMinutes(-50), entry => SetPassword(entry, "behind-again"));
+        });
+
+        Merge(open);
+
+        Read(FilePath, database => Assert.Equal(["behind", "behind-again"], HistoryPasswords(Entry(database, "stripe"))));
+    }
+
     [Fact]
     public void HistoryVersionsSharingASecond_AreAllKept()
     {

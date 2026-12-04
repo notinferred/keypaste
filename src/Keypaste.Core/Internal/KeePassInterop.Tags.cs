@@ -39,7 +39,7 @@ internal sealed partial class KeePassInterop
             return 0;
         }
 
-        found.Entry.CreateBackup(_database);
+        KeepRevision(found.Entry);
         AddTagTo(found.Entry, tag);
         MarkEdited(found.Entry);
         return 1;
@@ -57,7 +57,7 @@ internal sealed partial class KeePassInterop
             return 0;
         }
 
-        found.Entry.CreateBackup(_database);
+        KeepRevision(found.Entry);
 
         foreach (string tag in tags)
         {

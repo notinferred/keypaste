@@ -109,7 +109,7 @@ internal sealed partial class KeePassInterop
         PwEntry pwEntry = found.Entry;
 
         // Mutated in place: re-adding mints a new UUID and drops what keypaste does not model (law 14).
-        pwEntry.CreateBackup(_database);
+        KeepRevision(pwEntry);
 
         SetField(pwEntry, PwDefs.TitleField, entry.Title);
         SetField(pwEntry, PwDefs.UserNameField, entry.Username);
@@ -202,7 +202,7 @@ internal sealed partial class KeePassInterop
             return false;
         }
 
-        found.Entry.CreateBackup(_database);
+        KeepRevision(found.Entry);
         found.Entry.Expires = true;
         found.Entry.ExpiryTime = expires.UtcDateTime;
         MarkEdited(found.Entry);
@@ -679,7 +679,7 @@ internal sealed partial class KeePassInterop
             return 0;
         }
 
-        entry.CreateBackup(_database);
+        KeepRevision(entry);
         entry.IconId = icon;
         MarkEdited(entry);
         return 1;

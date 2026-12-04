@@ -55,7 +55,7 @@ internal sealed partial class KeePassInterop
     /// <returns>The number of entries restored: 0 if nothing matched, otherwise 1.</returns>
     /// <remarks>
     /// The value being replaced becomes a history item rather than being lost,
-    /// which is what <c>RestoreFromBackup</c> does when it is given the database's history settings.
+    /// which is what <c>RestoreFromBackup</c> does, trimmed to the vault's history limits as <see cref="KeepRevision"/> trims.
     /// The entry is mutated in place, so it keeps its UUID, but <c>RestoreFromBackup</c> assigns the
     /// revision's strings, attachments, custom data, tags and auto-type: the entry becomes the revision
     /// whole, as it does in KeePass and KeePassXC, and what it drops is in the revision just made. Since
@@ -85,7 +85,8 @@ internal sealed partial class KeePassInterop
         // A revision is values, never identity, so the restore keeps the current title.
         string title = ReadField(pwEntry, PwDefs.TitleField);
 
-        pwEntry.RestoreFromBackup(order[index], _database);
+        pwEntry.RestoreFromBackup(order[index], null);
+        TrimHistory(pwEntry);
 
         SetField(pwEntry, PwDefs.TitleField, title);
 
@@ -101,25 +102,24 @@ internal sealed partial class KeePassInterop
     /// index — the shape of the duplicate-name defect in entry identity.
     /// </para>
     /// <para>
-    /// <b>The tiebreak is the rule, not a detail.</b> KDBX4 stores a timestamp to the second, so
-    /// several revisions written inside one second come back from a reopened file with identical
-    /// modification times; sorting is stable, so without the position they would be returned oldest
-    /// first — the exact inversion. A backup is appended at the end of the list and read back in
-    /// document order, so the later position is the later write.
+    /// <b>Position is the rule, not the timestamp.</b> A backup is appended at the end of the list and
+    /// read back in document order, so the later position is the later write, which is how KeePass and
+    /// KeePassXC list history. A timestamp is only the clock of the device that wrote it: after an edit
+    /// from a device whose clock was behind, it would put an older revision first, and KDBX4's whole
+    /// seconds make revisions written inside one second tie.
     /// </para>
     /// </remarks>
     private static uint[] HistoryNewestFirst(PwEntry entry)
     {
         return Enumerable.Range(0, (int)entry.History.UCount)
-            .OrderByDescending(position => entry.History.GetAt((uint)position).LastModificationTime)
-            .ThenByDescending(position => position)
+            .Reverse()
             .Select(position => (uint)position)
             .ToArray();
     }
 
-    /// <summary>Keeps the entry as it is as its newest revision, as <c>CreateBackup(_database)</c> does, and says whether the vault's history limits kept it.</summary>
+    /// <summary>Keeps the entry as it is as its newest revision, and says whether the vault's history limits kept it.</summary>
     /// <remarks>
-    /// KeePassLib drops the oldest revisions while the history holds more than the vault's item limit or bytes than its size limit,
+    /// The earliest written revisions are dropped while the history holds more than the vault's item limit or bytes than its size limit,
     /// 6 MiB unless the vault says otherwise, attachments counted in every revision that holds them, so a revision larger than
     /// the size limit is dropped at once, as KeePassXC drops it.
     /// </remarks>
@@ -127,7 +127,50 @@ internal sealed partial class KeePassInterop
     {
         entry.CreateBackup(null);
         PwEntry revision = entry.History.GetAt(entry.History.UCount - 1);
-        entry.MaintainBackups(_database);
+        TrimHistory(entry);
         return entry.History.IndexOf(revision) >= 0;
+    }
+
+    /// <summary>Keeps the entry as it is as its newest revision, then trims the history to the vault's limits (<see cref="TrimHistory"/>).</summary>
+    private void KeepRevision(PwEntry entry)
+    {
+        entry.CreateBackup(null);
+        TrimHistory(entry);
+    }
+
+    /// <summary>
+    /// Drops the earliest written revisions, by position, while the history holds more than the vault's item limit or bytes than its
+    /// size limit, never one a merge kept.
+    /// </summary>
+    /// <remarks>
+    /// Position, as <see cref="HistoryNewestFirst"/> orders history; KeePassLib's own trimming drops the earliest timestamp, which after
+    /// an edit from a device whose clock was behind is not the earliest revision.
+    /// </remarks>
+    private void TrimHistory(PwEntry entry)
+    {
+        int items = _database.HistoryMaxItems;
+        long size = _database.HistoryMaxSize;
+
+        while (items >= 0 && entry.History.UCount > (uint)items && DropEarliest(entry))
+        {
+        }
+
+        while (size >= 0 && entry.History.Aggregate(0UL, (total, revision) => total + revision.GetSize()) > (ulong)size && DropEarliest(entry))
+        {
+        }
+    }
+
+    private static bool DropEarliest(PwEntry entry)
+    {
+        for (uint position = 0; position < entry.History.UCount; position++)
+        {
+            if (!entry.History.GetAt(position).CustomData.Exists(PwEntry.KeptVersionKey))
+            {
+                entry.History.RemoveAt(position);
+                return true;
+            }
+        }
+
+        return false;
     }
 }

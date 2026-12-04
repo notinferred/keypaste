@@ -47,7 +47,7 @@ internal sealed partial class KeePassInterop
 
         if (keepRevision)
         {
-            found.Entry.CreateBackup(_database);
+            KeepRevision(found.Entry);
         }
 
         found.Entry.CustomData.Set(_generatorSettings, json);

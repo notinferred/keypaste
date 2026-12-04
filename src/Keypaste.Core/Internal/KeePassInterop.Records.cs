@@ -96,7 +96,7 @@ internal sealed partial class KeePassInterop
 
             if (!titled || !HoldsValue(kept))
             {
-                kept.CreateBackup(_database);
+                KeepRevision(kept);
                 SetField(kept, PwDefs.TitleField, name.Title);
                 kept.Strings.Set(field, new ProtectedString(false, value));
                 MarkEdited(kept);
@@ -107,7 +107,7 @@ internal sealed partial class KeePassInterop
 
         foreach (PwEntry other in others.Where(entry => !HoldsValue(entry)))
         {
-            other.CreateBackup(_database);
+            KeepRevision(other);
             other.Strings.Set(field, new ProtectedString(false, value));
             MarkEdited(other);
         }

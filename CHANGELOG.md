@@ -52,6 +52,8 @@ Renaming a lower-case field on one of a project's own items now names the stages
 
 `keypaste approve`'s list of items that answer an agent's request draws each item's username and website on its own line, so one saved with a line break can no longer start a line of the prompt that reads as keypaste's.
 
+An item's history lists its revisions in the order the file holds them, newest written first, as KeePass and KeePassXC list them. It used to sort them by their times, so after an edit from a device whose clock was behind, an older revision showed as the newest, and Restore took the revision that order put at that place. A sync keeps that order, and a history at its limit drops the earliest written revision rather than the earliest stamped.
+
 ## 1.0.0
 
 A value you click to copy, in an item or an environment, now says Copied with a check where it was for about a second, as Apple's Passwords does, and nothing on the screen moves; with Reduce motion on, the change is instant, and the clipboard's toast with its countdown shows as before. A copied secret now clears after 15 seconds instead of 20, in the app and `keypaste get`.

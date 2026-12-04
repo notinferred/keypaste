@@ -173,7 +173,7 @@ internal sealed partial class KeePassInterop
 
         if (keepRevision)
         {
-            found.Entry.CreateBackup(_database);
+            KeepRevision(found.Entry);
         }
 
         if (on)
