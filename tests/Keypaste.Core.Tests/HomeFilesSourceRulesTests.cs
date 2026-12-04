@@ -21,6 +21,7 @@ public sealed partial class HomeFilesSourceRulesTests
         ["DotEnvFile.cs"] = "an exported .env",
         ["EnvReferenceFile.cs"] = "a project's reference file",
         ["GitIgnore.cs"] = "a project folder's .gitignore",
+        ["ImportUndo.cs"] = "a project folder's .env, .env.keypaste and .gitignore, put back as a conversion found them",
         ["SourceSnapshot.cs"] = "an imported export, removed once imported",
         ["ProcessTemporaryDirectory.cs"] = "the system's temporary folder",
         ["TerminalRequests.cs"] = "the system's temporary folder",

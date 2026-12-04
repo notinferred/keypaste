@@ -53,7 +53,13 @@ public sealed class Vault : IDisposable
         _base = interop.TakeBase(_baseKey);
         _holdsForeignData = interop.ReadForeignData;
         _isOldFormat = interop.ReadOldFormat;
+
+        // Gone from memory at unlock without a save of its own; the next save writes the vault without them.
+        Projects.ImportRecords.ForgetExpired(interop.ReadImports(), TimeProvider.System.GetUtcNow(), interop.ForgetImport);
     }
+
+    /// <summary>What each save judges import records' expiry by (<see cref="Projects.ImportRecords"/>).</summary>
+    internal TimeProvider Clock { get; set; } = TimeProvider.System;
 
     /// <summary>The path of the file backing this vault.</summary>
     public string Path { get; }
@@ -3404,6 +3410,53 @@ public sealed class Vault : IDisposable
     public int ClearGeneratorHistory() =>
         Change(() => _interop.ClearGenerated(), count => count > 0 ? VaultEdit.Of() : null);
 
+    /// <summary>Keeps one conversion's import record in <see cref="ReservedGroups.Imports"/>. Call <see cref="Save"/> to persist it.</summary>
+    /// <param name="original">The original file's bytes, kept protected; the caller zeroes them.</param>
+    /// <param name="title">The record's title, as another KeePass app lists it.</param>
+    /// <param name="json">What the conversion did, by name and never a value.</param>
+    /// <returns>The record's id.</returns>
+    internal string KeepImport(byte[] original, string title, string json)
+    {
+        ArgumentNullException.ThrowIfNull(original);
+        ArgumentNullException.ThrowIfNull(title);
+        ArgumentNullException.ThrowIfNull(json);
+
+        return Change(() => _interop.KeepImport(original, title, json), _ => VaultEdit.Of());
+    }
+
+    /// <summary>Every import record's id and what it says, as this vault holds it now; no original file is read.</summary>
+    internal IReadOnlyList<(string Id, string? Json)> ReadImports()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadImports();
+        }
+    }
+
+    /// <summary>The original file's bytes an import record keeps, which the caller zeroes, or null when the vault no longer holds it.</summary>
+    internal byte[]? ReadImportOriginal(string id)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadImportOriginal(id);
+        }
+    }
+
+    /// <summary>Deletes one import record for good. Call <see cref="Save"/> to persist it.</summary>
+    /// <returns>Whether the vault held it.</returns>
+    internal bool ForgetImport(string id)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+
+        return Change(() => _interop.ForgetImport(id), forgotten => forgotten ? VaultEdit.Of() : null);
+    }
+
     /// <summary>Whether an item's switch lists it on any page of its registrable domain in a browser.</summary>
     /// <param name="name">The item.</param>
     /// <returns>Whether it is on, or null when no item answers to the name.</returns>
@@ -4041,6 +4094,7 @@ public sealed class Vault : IDisposable
 
             lock (_state)
             {
+                Projects.ImportRecords.ForgetExpired(_interop.ReadImports(), Clock.GetUtcNow(), _interop.ForgetImport);
                 _writing = true;
             }
 

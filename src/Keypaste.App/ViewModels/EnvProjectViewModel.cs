@@ -308,7 +308,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     private bool IsAnotherFormOpen =>
         Paste.IsPreviewing || IsAddingProfile || IsReplacing || IsRemoving || IsAddingEntry || IsConfirmingTagChange
-        || Folder.IsSettingUp || Folder.IsReviewingMove || Copy.IsConfirmingCopy || IsRenaming || IsConfirmingDelete || IsRenamingStage;
+        || Folder.IsSettingUp || Folder.IsReviewingMove || Folder.IsReviewingUndo || Copy.IsConfirmingCopy || IsRenaming || IsConfirmingDelete || IsRenamingStage;
 
     /// <summary>The variable whose value is being replaced, or null.</summary>
     /// <remarks>
@@ -830,7 +830,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             Copy.Changed();
         }
 
-        if (e.PropertyName is nameof(ProjectFolderViewModel.IsSettingUp) or nameof(ProjectFolderViewModel.IsReviewingMove))
+        if (e.PropertyName is nameof(ProjectFolderViewModel.IsSettingUp) or nameof(ProjectFolderViewModel.IsReviewingMove) or nameof(ProjectFolderViewModel.IsReviewingUndo))
         {
             OnPropertyChanged(nameof(IsFormOpen));
         }
@@ -838,6 +838,13 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     /// <summary>Told the environment's new name once a rename is saved, for the screen to open it under that name.</summary>
     internal Action<string>? Renamed { get; init; }
+
+    /// <summary>Shows an outcome as a toast with a button, such as a conversion's Undo import; null to announce it alone.</summary>
+    internal Action<string, ToastAction>? Offer
+    {
+        get => Folder.Offer;
+        init => Folder.Offer = value;
+    }
 
     /// <summary>Told once the environment is deleted, for the screen to leave it.</summary>
     internal Action? Deleted { get; init; }

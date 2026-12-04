@@ -32,6 +32,12 @@ public static class ReservedGroups
     /// </remarks>
     public const string Generated = Root + "/generated";
 
+    /// <summary>
+    /// What each "Import and convert to references" did, so it can be undone: one entry per conversion, the original
+    /// <c>.env</c>'s bytes in its protected password, since they hold values and are written nowhere outside the vault's encryption.
+    /// </summary>
+    public const string Imports = Root + "/imports";
+
     /// <summary>Whether a group path is reserved or inside a reserved group.</summary>
     /// <param name="groupPath">A group path as <see cref="VaultEntry.GroupPath"/> spells it.</param>
     /// <returns><see langword="true"/> for <see cref="Root"/> and everything under it, in any case.</returns>

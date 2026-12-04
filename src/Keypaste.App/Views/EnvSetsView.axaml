@@ -356,6 +356,30 @@
                   </StackPanel>
                 </Border>
 
+                <!-- Undo import: what undoing the latest conversion does to each file, what changed since and stays, and the variables
+                     still as it wrote them, removed only when chosen; nothing is written until Undo import. -->
+                <Border Name="UndoReview" Classes="card filled" IsVisible="{Binding Folder.IsReviewingUndo}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding Folder.ConfirmUndoCommand}" ctl:FormKeys.Cancel="{Binding Folder.CancelUndoCommand}">
+                  <StackPanel Spacing="8">
+                    <TextBlock Classes="dialog-title" Text="{Binding Folder.UndoTitle}" TextWrapping="Wrap" ctl:MachineRuns.InText="True" />
+                    <TextBlock Classes="caption danger" Text="{Binding Folder.UndoRefusal}" IsVisible="{Binding Folder.HasUndoRefusal}" TextWrapping="Wrap"
+                               ctl:Announcer.Says="{Binding Folder.UndoRefusal}" />
+                    <ItemsControl ItemsSource="{Binding Folder.UndoNotes}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                          <TextBlock Classes="caption" Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,4" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words=".env|.env.keypaste|.gitignore" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <CheckBox Name="UndoRemovesVariables" IsChecked="{Binding Folder.RemovesVariables}" IsVisible="{Binding Folder.OffersVariableRemoval}">
+                      <TextBlock Text="{Binding Folder.UndoRemovable}" TextWrapping="Wrap" />
+                    </CheckBox>
+                    <WrapPanel ItemSpacing="8" LineSpacing="8">
+                      <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding Folder.CancelUndoCommand}" />
+                      <Button Name="ConfirmUndo" Classes="primary" Content="{x:Static res:Strings.UndoImport}" Command="{Binding Folder.ConfirmUndoCommand}" />
+                    </WrapPanel>
+                  </StackPanel>
+                </Border>
+
                 <!-- The stages as one segmented control, a stage missing values counting them; then Copy ▾ and the project's ⋯ menu. -->
                 <ctl:HeaderRow Spacing="12">
                   <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
@@ -430,6 +454,7 @@
                           <MenuItem Name="HiddenFilesHint" Header="{Binding Folder.HiddenFilesHint}" IsEnabled="False" IsVisible="{Binding Folder.HasHiddenFilesHint}" />
                           <MenuItem Name="ProjectPasteEnv" Header="{x:Static res:Strings.PasteDotEnvLabel}" Command="{Binding Paste.PasteCommand}" />
                           <MenuItem Name="ProjectExportEnv" Header="{x:Static res:Strings.ExportEnvKeypasteLabel}" Command="{Binding Copy.ExportReferencesCommand}" />
+                          <MenuItem Name="ProjectUndoImport" Header="{x:Static res:Strings.UndoImportLabel}" Command="{Binding Folder.BeginUndoCommand}" IsVisible="{Binding Folder.OffersUndo}" />
                           <Separator />
                           <MenuItem Name="ProjectItems" Header="{x:Static res:Strings.ItemsInEachStageLabel}" Command="{Binding ShowItemsCommand}" />
                           <MenuItem Name="ProjectAddStage" Header="{x:Static res:Strings.AddStageLabel}" Command="{Binding BeginAddProfileCommand}" />

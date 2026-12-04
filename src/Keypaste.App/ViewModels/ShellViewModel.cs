@@ -617,7 +617,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             && other.Session.Unlocked is { } open
             && ProjectCatalog.Read(open).Projects.Any(listing => string.Equals(listing.Name, project, StringComparison.Ordinal)));
 
-    internal void ShowToast(string message, ToastTone tone)
+    internal void ShowToast(string message, ToastTone tone) => ShowToast(message, tone, null);
+
+    internal void ShowToast(string message, ToastTone tone, ToastAction? offer)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
 
@@ -626,7 +628,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             return;
         }
 
-        Toasts.Show(message, tone);
+        Toasts.Show(message, tone, offer);
     }
 
     /// <summary>Where the sidebar is.</summary>
@@ -882,6 +884,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             {
                 ProjectElsewhere = project => HasProjectElsewhere(itemsVault, project),
                 RunCommandCopied = OfferCliLink,
+                Offer = (message, offer) => ShowToast(message, ToastTone.Success, offer),
                 StageRenamed = (project, stage) => AuthorityOf(itemsVault)?.Answering?.EndShellGrants(project, stage),
             },
             DestinationKind.Trash => new TrashViewModel(_itemsVault.Session, Tables.Trash),

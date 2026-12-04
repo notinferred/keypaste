@@ -114,6 +114,7 @@ Every row is 1.0.0 unless its note names 1.0.1. [The desktop guide](desktop.md) 
 | Lock: manual, idle (30 minutes by default), optionally on minimize; closing the window keeps vaults unlocked | Delivered values stay delivered ([T-23]) |
 | Security: secrets in notes, dropped project tags, weak, reused or expiring passwords, weak key derivation, sync conflicts | YAML-style or multi-line values in notes are not found |
 | Environments: a list of environments with search, rename and delete with a preview, stages with rename in place, variables as an item's rows, Name and Value to add one, paste `NAME=value` lines or a whole `.env` with a preview, lower-case names on a project's own items, Copy as .env, references or the run command, the project's folder and stage, import a `.env` from anywhere into a chosen stage, hidden files shown on a Mac, keeping it or converting it to references, export | Copy as .env puts the whole stage on the clipboard ([T-66]); deleting `.env` leaves git history and backups ([T-64]) |
+| Environments: Undo import for 7 days after Import and convert to references, with a preview: `.env` back byte for byte, `.env.keypaste` and the `.gitignore` line removed, and the variables it added if chosen, each only while unchanged since | The original `.env` is kept protected in the vault under `.keypaste/imports` until undone or replaced; backups and synced copies keep it until they roll over ([T-74]) |
 | Agents: Connect an AI tool…, settings, kept answers, the waiting request, Activity | |
 | Prompt window, naming the agent as it names itself and the app keypaste read that in | keypaste can't check an agent's name; 1.0.1 removed the Verified mark ([T-3]) |
 | Share links and scoped tokens | Links on keypaste.com need a keypaste account, signed in from Share… or Settings › Account |
@@ -198,3 +199,4 @@ These tests run against source; `v0.3.0` passed its own release's gate. This is 
 [T-67]: ../THREATS.md#t-67--an-update-replaces-the-app
 [T-71]: ../THREATS.md#t-71--generated-passwords-and-drafts-kept-in-the-vault
 [T-73]: ../THREATS.md#t-73--another-bridge-under-the-same-label-gets-an-always-allow-within-the-unlock
+[T-74]: ../THREATS.md#t-74--the-original-env-kept-so-a-conversion-can-be-undone

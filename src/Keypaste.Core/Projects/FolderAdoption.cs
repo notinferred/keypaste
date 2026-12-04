@@ -64,19 +64,24 @@ public sealed record FolderAdoptionResult(IReadOnlyList<FolderAdoptionStep> Done
 /// (<see cref="SourceSnapshot"/>), so a failure at any point loses no value.
 /// </para>
 /// <para>
-/// Between the two calls this holds the file's text, as every <c>.env</c> read does (<see cref="DotEnv"/>'s remarks).
+/// Between the two calls this holds the file's text, as every <c>.env</c> read does (<see cref="DotEnv"/>'s remarks), and its
+/// bytes, which a conversion keeps in its import record (<see cref="ImportRecords"/>); they are zeroed once kept, or by
+/// <see cref="Forget"/>, after which nothing more is written.
 /// </para>
 /// </remarks>
 public sealed class FolderAdoption
 {
     private readonly string _text;
+    private readonly byte[] _original;
+    private bool _forgotten;
     private readonly SourceSnapshot? _read;
     private readonly IProcessRunner _git;
     private readonly string _references;
     private readonly string _fileName;
 
-    private FolderAdoption(string dotEnvPath, string project, string stage, IProcessRunner git, string text, SourceSnapshot? read, string references)
+    private FolderAdoption(string dotEnvPath, string project, string stage, IProcessRunner git, string text, byte[] original, SourceSnapshot? read, string references)
     {
+        _original = original;
         Folder = Path.GetDirectoryName(dotEnvPath) ?? dotEnvPath;
         _fileName = Path.GetFileName(dotEnvPath);
         Project = project;
@@ -175,11 +180,9 @@ public sealed class FolderAdoption
         }
 
         var read = SourceSnapshot.Take(dotenv, bytes);
-        var decoded = DotEnv.TryDecode(bytes, out var text, out var decodeError);
-        CryptographicOperations.ZeroMemory(bytes);
-
-        if (!decoded)
+        if (!DotEnv.TryDecode(bytes, out var text, out var decodeError))
         {
+            CryptographicOperations.ZeroMemory(bytes);
             return Refused(dotenv, project, stage, git, $"{dotenv}: {decodeError}");
         }
 
@@ -187,11 +190,13 @@ public sealed class FolderAdoption
 
         if (plan.Refusal is { } refusal)
         {
+            CryptographicOperations.ZeroMemory(bytes);
             return Refused(dotenv, project, stage, git, $"{dotenv}: {refusal}");
         }
 
         if (plan.RefusesAny)
         {
+            CryptographicOperations.ZeroMemory(bytes);
             var refused = plan.Rows.Where(row => row.Change == EnvPasteChange.Refused).Select(row => row.Reason).Distinct(StringComparer.Ordinal);
             return Refused(dotenv, project, stage, git, $"{dotenv}: {string.Join("; ", refused)}");
         }
@@ -227,7 +232,7 @@ public sealed class FolderAdoption
             warnings |= dotenvState.Tracked is null || referenceState.Ignored is null ? FolderAdoptionWarnings.GitUnchecked : FolderAdoptionWarnings.None;
         }
 
-        return new FolderAdoption(dotenv, project, stage, git, text, read, references)
+        return new FolderAdoption(dotenv, project, stage, git, text, bytes, read, references)
         {
             Refusal = conflict,
             Rows = plan.Rows,
@@ -249,7 +254,7 @@ public sealed class FolderAdoption
             return new FolderAdoptionResult([], FolderAdoptionStep.Vault, ImportRefusal ?? string.Empty, null);
         }
 
-        return WriteVault(writeVault) is { } problem
+        return WriteVault(writeVault, record: null) is { } problem
             ? new FolderAdoptionResult([], FolderAdoptionStep.Vault, problem, null)
             : new FolderAdoptionResult([FolderAdoptionStep.Vault], null, string.Empty, null);
     }
@@ -257,12 +262,21 @@ public sealed class FolderAdoption
     /// <summary>Runs every step, in order, stopping at the first that fails.</summary>
     /// <param name="writeVault">Runs the vault step's edit on the open vault and saves it.</param>
     /// <param name="deleteDotEnv">Whether <c>.env</c> is deleted at the end, while it still holds what was read.</param>
+    /// <param name="home">This keypaste home's identity, which the import record is bound to; null keeps no record, so the conversion cannot be undone.</param>
+    /// <param name="clock">When the conversion is said to run, for its import record; null for the system's clock.</param>
     /// <returns>How far it got, and why it stopped.</returns>
     /// <remarks>
+    /// <para>
     /// The vault step fails, writing nothing, when <c>.env</c> changed since <see cref="Prepare"/> read it or the stage no
     /// longer plans what <see cref="Rows"/> shows; the person then prepares again.
+    /// </para>
+    /// <para>
+    /// The vault step also keeps an import record (<see cref="ImportRecords"/>) in the same save as the values, so
+    /// <see cref="ImportUndo"/> can undo the conversion: the original bytes inside the vault's encryption, and by name only what
+    /// the later steps will change, with <c>.gitignore</c> as it is before them.
+    /// </para>
     /// </remarks>
-    public FolderAdoptionResult Apply(VaultWriter writeVault, bool deleteDotEnv)
+    public FolderAdoptionResult Apply(VaultWriter writeVault, bool deleteDotEnv, string? home = null, TimeProvider? clock = null)
     {
         ArgumentNullException.ThrowIfNull(writeVault);
 
@@ -273,7 +287,14 @@ public sealed class FolderAdoption
             return new FolderAdoptionResult(done, FolderAdoptionStep.Vault, Refusal ?? string.Empty, null);
         }
 
-        if (WriteVault(writeVault) is { } vaultProblem)
+        var record = home is null ? null : new ImportRecord(string.Empty, (clock ?? TimeProvider.System).GetUtcNow(), DotEnvPath, Project, Stage, home)
+        {
+            References = WritesReferenceFile ? _references : null,
+            GitIgnore = Repository is null ? null : GitIgnoreNow(),
+            Mode = ModeOf(DotEnvPath),
+        };
+
+        if (WriteVault(writeVault, record) is { } vaultProblem)
         {
             return new FolderAdoptionResult(done, FolderAdoptionStep.Vault, vaultProblem, null);
         }
@@ -313,9 +334,14 @@ public sealed class FolderAdoption
         };
     }
 
-    /// <summary>The vault step: the stage planned again as it is now, written only when that plan is the one shown; why not, or null.</summary>
-    private string? WriteVault(VaultWriter writeVault)
+    /// <summary>The vault step: the stage planned again as it is now, written only when that plan is the one shown, with the import record when converting; why not, or null.</summary>
+    private string? WriteVault(VaultWriter writeVault, ImportRecord? record)
     {
+        if (_forgotten)
+        {
+            return $"what keypaste read from {DotEnvPath} was cleared, so nothing was moved; look at it again";
+        }
+
         if (_read is null || !_read.Matches(DotEnvPath))
         {
             return $"{DotEnvPath} changed after keypaste read it, so nothing was moved; look at it again";
@@ -333,23 +359,75 @@ public sealed class FolderAdoption
                 return false;
             }
 
-            if (!plan.WritesAnything)
-            {
-                return false;
-            }
-
-            if (!store.TryApply(plan.Write, out var rejection))
+            if (plan.WritesAnything && !store.TryApply(plan.Write, out var rejection))
             {
                 stopped = rejection;
                 return false;
             }
 
-            return true;
+            if (record is not null)
+            {
+                var added = plan.Rows.Where(row => row.Change == EnvPasteChange.New && row.Entry is not null).Select(row => new ImportedVariable(row.Key, row.Entry!));
+                ImportRecords.Keep(vault, record with { Added = [.. added] }, _original);
+                Forget();
+            }
+
+            return plan.WritesAnything || record is not null;
         });
 
         return failure ?? stopped;
     }
 
+    /// <summary>Zeroes the file's bytes this holds, as cancelling a review does; nothing more is written after.</summary>
+    public void Forget()
+    {
+        _forgotten = true;
+        CryptographicOperations.ZeroMemory(_original);
+    }
+
+    /// <summary>The folder's <c>.gitignore</c> as it is now, before the conversion may add to it; null when it cannot be read, so undoing never touches it.</summary>
+    private GitIgnoreBefore? GitIgnoreNow()
+    {
+        var path = Path.Combine(Folder, GitIgnore.FileName);
+
+        try
+        {
+            if (!File.Exists(path))
+            {
+                return new GitIgnoreBefore(false, 0, Convert.ToHexStringLower(SHA256.HashData([])));
+            }
+
+            if (new FileInfo(path).Length > GitIgnore.MaximumBytes)
+            {
+                return null;
+            }
+
+            var bytes = File.ReadAllBytes(path);
+            return new GitIgnoreBefore(true, bytes.LongLength, Convert.ToHexStringLower(SHA256.HashData(bytes)));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static UnixFileMode? ModeOf(string path)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
+        try
+        {
+            return File.GetUnixFileMode(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     private static FolderAdoption Refused(string dotenv, string project, string stage, IProcessRunner git, string refusal) =>
-        new(dotenv, project, stage, git, string.Empty, null, string.Empty) { Refusal = refusal, ImportRefusal = refusal };
+        new(dotenv, project, stage, git, string.Empty, [], null, string.Empty) { Refusal = refusal, ImportRefusal = refusal };
 }

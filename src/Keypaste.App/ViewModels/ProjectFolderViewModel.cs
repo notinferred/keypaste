@@ -18,7 +18,8 @@ namespace Keypaste.App.ViewModels;
 /// </para>
 /// <para>
 /// Every file write is core's: <see cref="FolderAdoption"/> imports the values, writes <c>.env.keypaste</c>, adds
-/// <c>.env</c> to <c>.gitignore</c> and deletes <c>.env</c> only while it holds what was read.
+/// <c>.env</c> to <c>.gitignore</c> and deletes <c>.env</c> only while it holds what was read, and <see cref="ImportUndo"/>
+/// puts back what it changed.
 /// </para>
 /// </remarks>
 internal sealed partial class ProjectFolderViewModel : ObservableObject
@@ -32,6 +33,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     private readonly Action _moved;
 
     private FolderAdoption? _adoption;
+    private ImportUndo? _undo;
     private bool _dismissed;
 
     /// <param name="session">The vault the project is in.</param>
@@ -71,6 +73,9 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         ChooseFileCommand = new AsyncRelayCommand(ChooseFileAsync, () => _picker is not null);
         ChooseFolderOfFileCommand = new AsyncRelayCommand(ChooseFolderOfFileAsync, () => _picker is not null);
         CancelMoveCommand = new RelayCommand(CancelMove, () => IsReviewingMove);
+        BeginUndoCommand = new RelayCommand(BeginUndo, () => UndoRecord is not null && !IsReviewingUndo);
+        ConfirmUndoCommand = new RelayCommand(ConfirmUndo, () => IsReviewingUndo && _undo is { Refusal: null });
+        CancelUndoCommand = new RelayCommand(CancelUndo, () => IsReviewingUndo);
 
         if (ProjectMappings.TryLoad(MappingsPath, out var mappings)
             && _session.VaultPath is { } vault
@@ -84,6 +89,12 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
     /// <summary>What git is asked through, for a test to answer in its place; null for git itself.</summary>
     internal IProcessRunner? Git { get; init; }
+
+    /// <summary>What a conversion's time and an undo's offer are judged by.</summary>
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
+
+    /// <summary>Shows an outcome as a toast with a button, such as a conversion's Undo import; null where there is none, and the outcome is announced alone.</summary>
+    internal Action<string, ToastAction>? Offer { get; set; }
 
     /// <summary>The project's folder, as typed or chosen in the form.</summary>
     [ObservableProperty]
@@ -213,6 +224,56 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
     private string MappingsPath => KeypasteHome.ProjectsPath(_session.Home);
 
+    /// <summary>This keypaste home's identity, which a conversion's record is bound to; null until one is made.</summary>
+    private string? HomeId => Core.Agents.AgentRulesFile.Shared(_session.Home).HomeId();
+
+    /// <summary>The project's latest conversion that can still be undone, or null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OffersUndo))]
+    [NotifyCanExecuteChangedFor(nameof(BeginUndoCommand))]
+    internal partial ImportRecord? UndoRecord { get; private set; }
+
+    /// <summary>Whether the project's menu offers Undo import….</summary>
+    internal bool OffersUndo => UndoRecord is not null;
+
+    /// <summary>Whether an undo's preview waits for an answer.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(BeginUndoCommand), nameof(ConfirmUndoCommand), nameof(CancelUndoCommand))]
+    internal partial bool IsReviewingUndo { get; private set; }
+
+    /// <summary>The preview's heading, such as "Undo importing .env".</summary>
+    [ObservableProperty]
+    internal partial string UndoTitle { get; private set; } = string.Empty;
+
+    /// <summary>What undoing does to each file, and each file it leaves because it changed since, in sentences.</summary>
+    [ObservableProperty]
+    internal partial IReadOnlyList<string> UndoNotes { get; private set; } = [];
+
+    /// <summary>Why the import cannot be undone, or empty.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUndoRefusal))]
+    internal partial string UndoRefusal { get; private set; } = string.Empty;
+
+    internal bool HasUndoRefusal => UndoRefusal.Length > 0;
+
+    /// <summary>The choice to remove the variables still as the import wrote them, naming them; empty when there are none.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OffersVariableRemoval))]
+    internal partial string UndoRemovable { get; private set; } = string.Empty;
+
+    internal bool OffersVariableRemoval => UndoRemovable.Length > 0;
+
+    /// <summary>Whether undoing also removes those variables; off until chosen.</summary>
+    [ObservableProperty]
+    internal partial bool RemovesVariables { get; set; }
+
+    /// <summary>Undo import…: shows what undoing the latest conversion does, writing nothing.</summary>
+    internal RelayCommand BeginUndoCommand { get; }
+
+    internal RelayCommand ConfirmUndoCommand { get; }
+
+    internal RelayCommand CancelUndoCommand { get; }
+
     /// <summary>Takes the environment's folder out of <c>projects.json</c>, as deleting the environment does; false when the file could not be written.</summary>
     internal bool RemoveMapping()
     {
@@ -268,13 +329,16 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         Scan = Mapping is { } mapping && System.IO.Directory.Exists(mapping.Directory) && _session.IsUnlocked
             ? FolderEnvScan.Scan(mapping.Directory, _keysOf(mapping.Stage))
             : null;
+        UndoRecord = _session.Unlocked is { } vault ? ImportRecords.Latest(vault, _project, Clock.GetUtcNow(), HomeId) : null;
     }
 
     /// <summary>Forgets what the folder's file held and what a review read, as a lock does.</summary>
     internal void Forget()
     {
         CancelMove();
+        CancelUndo();
         Scan = null;
+        UndoRecord = null;
     }
 
     /// <summary>Change…: opens the form for the folder and stage.</summary>
@@ -554,6 +618,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
     private void Review(FolderAdoption adoption)
     {
+        _adoption?.Forget();
         _adoption = adoption;
         var file = Path.GetFileName(adoption.DotEnvPath);
         ReviewTitle = UseText.ImportFile(Shown(file));
@@ -645,7 +710,9 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
                 var write = _session.Write(edit, changed => changed);
                 return write.Outcome is WriteOutcome.Saved or WriteOutcome.NothingToSave ? null : write.Problem("move it again");
             },
-            deleteDotEnv: true);
+            deleteDotEnv: true,
+            Core.Agents.AgentRulesFile.Shared(_session.Home).TryEnsureHomeId(out var home, out _) ? home : null,
+            Clock);
 
         CancelMove();
 
@@ -663,11 +730,132 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         }
 
         _report(null);
-        _announce(UseText.Converted(Shown(Path.GetFileName(adoption.DotEnvPath))), ToastTone.Success);
+        var converted = UseText.Converted(Shown(Path.GetFileName(adoption.DotEnvPath)));
+
+        if (Offer is not null && UndoRecord is not null)
+        {
+            Offer(converted, new ToastAction(Strings.UndoImport, BeginUndo));
+        }
+        else
+        {
+            _announce(converted, ToastTone.Success);
+        }
     }
+
+    private void BeginUndo()
+    {
+        if (_session.Unlocked is not { } vault || UndoRecord is not { } record)
+        {
+            return;
+        }
+
+        CancelMove();
+        _undo?.Dispose();
+        _undo = ImportUndo.Prepare(vault, record, HomeId);
+        var file = Shown(Path.GetFileName(record.DotEnvPath));
+        UndoTitle = UseText.UndoImportTitle(file);
+        UndoRefusal = _undo.Refusal is { } refusal ? EntryNameSanitizer.SanitizeProse(refusal, 1024).Text.TrimEnd('.') + "." : string.Empty;
+        UndoNotes = _undo.Refusal is null ? UndoNotesFor(_undo, file) : [];
+        UndoRemovable = _undo.Refusal is null && _undo.Removable.Count > 0
+            ? UseText.UndoRemoveVariables(EntryNameSanitizer.Sanitize(record.Stage).Text, Shown(string.Join(", ", _undo.Removable.Select(variable => variable.Key))))
+            : string.Empty;
+        RemovesVariables = false;
+        IsReviewingUndo = true;
+        ConfirmUndoCommand.NotifyCanExecuteChanged();
+        _report(null);
+    }
+
+    private static List<string> UndoNotesFor(ImportUndo undo, string file)
+    {
+        List<string> notes = [];
+
+        notes.AddRange(undo.DotEnv switch
+        {
+            ImportUndoAction.Undoes => [UseText.UndoRestoresDotEnv(file)],
+            ImportUndoAction.ChangedSince => [UseText.UndoDotEnvChanged(file)],
+            _ => [],
+        });
+        notes.AddRange(undo.ReferenceFile switch
+        {
+            ImportUndoAction.Undoes => [Strings.UndoRemovesReferences],
+            ImportUndoAction.ChangedSince => [Strings.UndoReferencesChanged],
+            _ => [],
+        });
+        notes.AddRange(undo.GitIgnore switch
+        {
+            ImportUndoAction.Undoes => [Strings.UndoRemovesGitIgnoreLine],
+            ImportUndoAction.ChangedSince => [Strings.UndoGitIgnoreChanged],
+            _ => [],
+        });
+
+        if (undo.ChangedVariables.Count > 0)
+        {
+            notes.Add(UseText.UndoVariablesChanged(Shown(string.Join(", ", undo.ChangedVariables.Select(variable => variable.Key)))));
+        }
+
+        if (!undo.DoesAnything)
+        {
+            notes.Add(Strings.UndoNothingToDo);
+        }
+
+        return notes;
+    }
+
+    private void ConfirmUndo()
+    {
+        if (_undo is not { Refusal: null } undo)
+        {
+            return;
+        }
+
+        var result = undo.Apply(
+            edit =>
+            {
+                var write = _session.Write(edit, changed => changed);
+                return write.Outcome is WriteOutcome.Saved or WriteOutcome.NothingToSave ? null : write.Problem("undo it again");
+            },
+            RemovesVariables);
+
+        var file = Shown(Path.GetFileName(undo.DotEnvPath));
+        CancelUndo();
+
+        if (result.Done.Contains(ImportUndoStep.Vault))
+        {
+            _moved();
+        }
+
+        Refresh(Stages);
+
+        if (!result.Succeeded)
+        {
+            _report(Shown($"{UndoStopped(result.Done)} {result.Problem.TrimEnd('.')}."));
+            return;
+        }
+
+        _report(null);
+        _announce(UseText.UndidImport(file), ToastTone.Success);
+    }
+
+    private void CancelUndo()
+    {
+        _undo?.Dispose();
+        _undo = null;
+        UndoNotes = [];
+        UndoRefusal = string.Empty;
+        UndoRemovable = string.Empty;
+        RemovesVariables = false;
+        IsReviewingUndo = false;
+        ConfirmUndoCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>Where an undo stopped, before why; the import stays offered so undoing can be tried again.</summary>
+    private static string UndoStopped(IReadOnlyList<ImportUndoStep> done) => done.Count == 0
+        ? "Nothing was undone:"
+        : done.Contains(ImportUndoStep.DotEnv) ? ".env is back, but the rest was not undone:" : "Part of the import was undone, but not all of it:";
 
     private void CancelMove()
     {
+        _adoption?.Forget();
         _adoption = null;
         MoveRows = [];
         MoveNotes = [];

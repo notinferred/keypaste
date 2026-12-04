@@ -26,7 +26,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 
 | Asset | Threats |
 |---|---|
-| Secret values: passwords, custom fields, project variables, one-time codes, attachments, generated passwords | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-35, T-38, T-56, T-64, T-65, T-66, T-71, T-73 |
+| Secret values: passwords, custom fields, project variables, one-time codes, attachments, generated passwords | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-35, T-38, T-56, T-64, T-65, T-66, T-71, T-73, T-74 |
 | The master password and the vault's other factors: key file, YubiKey, the copy quick unlock keeps | T-7, T-20, T-22, T-27, T-28, T-37, T-44 |
 | Item titles, sites and how items connect | T-1, T-4, T-24, T-55 |
 | The person's decision at a prompt | T-2, T-11, T-41, T-56 |
@@ -447,6 +447,16 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 **Mitigation.** Every generated value is kept in the vault as a protected string, in a place of the generator history's own that the item list, search, agents and browsers never show; it appears only in the generator history and an item's Details. A draft login is kept only when a generated password is filled on a sign-up page, and Cancel removes it. The person deletes a value or clears the whole history, and each change is a save with its backup (security law 12).
 
 **Limit.** Backups and synced copies keep a deleted value until they roll over. Another KeePass app may show the history's place as an ordinary entry, so keypaste's hiding holds only in keypaste. A draft neither saved nor cancelled stays in the vault as an ordinary item, seen by agents as any item is (T-4).
+
+**Status.** Unreleased, with its tests.
+
+### T-74 — The original .env kept so a conversion can be undone
+
+**Threat.** Undoing Import and convert to references needs the `.env` it removed, values included. Kept anywhere outside the vault's encryption, that copy would be a plaintext secret; kept indefinitely, it would outlive the values the person rotates since; and a record another program or computer edits could steer the undo to write or remove files elsewhere, or bring the copy back.
+
+**Mitigation.** The original bytes are kept only in the vault, as a protected string in a place of keypaste's own that lists, search, agents and browsers never show; the record beside them holds names, never a value, and nothing is written to keypaste's folder or the project's. A record is bound to the keypaste home that converted, and only that computer offers or runs the undo. It is offered for 7 days and deleted when undone, at the folder's next conversion, and once expired from memory at unlock and from the file at the next save; a record dated after now counts as expired, so a clock set back cannot keep or revive it. The undo writes only `.env`, `.env.keypaste` and `.gitignore` in the record's own folder, each resolved through links and refused outside it, and changes each only while it is as the conversion left it.
+
+**Limit.** Backups and synced copies keep a record until they roll over, and a copy of the vault opened elsewhere holds it until its own unlock or save there. Another KeePass app shows the record's place as an ordinary entry. On Windows the restored `.env` gets its folder's permissions, not its original ACL.
 
 **Status.** Unreleased, with its tests.
 

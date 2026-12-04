@@ -340,6 +340,7 @@ public static class Strings
     public static string Field => Manager.GetString("Field", CultureInfo.CurrentUICulture)!;
     public static string FieldName => Manager.GetString("FieldName", CultureInfo.CurrentUICulture)!;
     public static string FieldNoLongerProtected => Manager.GetString("FieldNoLongerProtected", CultureInfo.CurrentUICulture)!;
+    public static string FieldOnValueStageValue => Manager.GetString("FieldOnValueStageValue", CultureInfo.CurrentUICulture)!;
     public static string FieldToAdd => Manager.GetString("FieldToAdd", CultureInfo.CurrentUICulture)!;
     public static string FieldTypeCheckbox => Manager.GetString("FieldTypeCheckbox", CultureInfo.CurrentUICulture)!;
     public static string FieldTypeDate => Manager.GetString("FieldTypeDate", CultureInfo.CurrentUICulture)!;
@@ -377,9 +378,6 @@ public static class Strings
     public static string FoundOnThisComputer => Manager.GetString("FoundOnThisComputer", CultureInfo.CurrentUICulture)!;
     public static string FragileKeyFileWarningValue => Manager.GetString("FragileKeyFileWarningValue", CultureInfo.CurrentUICulture)!;
     public static string FreeSoftwareUnderTheGNUAfferoGeneralXba93e5 => Manager.GetString("FreeSoftwareUnderTheGNUAfferoGeneralXba93e5", CultureInfo.CurrentUICulture)!;
-    public static string FieldOnValueStageValue => Manager.GetString("FieldOnValueStageValue", CultureInfo.CurrentUICulture)!;
-    public static string ValueFieldOnValueStageValue => Manager.GetString("ValueFieldOnValueStageValue", CultureInfo.CurrentUICulture)!;
-    public static string Reference => Manager.GetString("Reference", CultureInfo.CurrentUICulture)!;
     public static string FromValue => Manager.GetString("FromValue", CultureInfo.CurrentUICulture)!;
     public static string General => Manager.GetString("General", CultureInfo.CurrentUICulture)!;
     public static string Generate => Manager.GetString("Generate", CultureInfo.CurrentUICulture)!;
@@ -708,6 +706,7 @@ public static class Strings
     public static string Redo => Manager.GetString("Redo", CultureInfo.CurrentUICulture)!;
     public static string ReduceTransparency => Manager.GetString("ReduceTransparency", CultureInfo.CurrentUICulture)!;
     public static string ReduceTransparencyHelp => Manager.GetString("ReduceTransparencyHelp", CultureInfo.CurrentUICulture)!;
+    public static string Reference => Manager.GetString("Reference", CultureInfo.CurrentUICulture)!;
     public static string ReferenceFileIsIgnoredByGit => Manager.GetString("ReferenceFileIsIgnoredByGit", CultureInfo.CurrentUICulture)!;
     public static string Refresh => Manager.GetString("Refresh", CultureInfo.CurrentUICulture)!;
     public static string Reload => Manager.GetString("Reload", CultureInfo.CurrentUICulture)!;
@@ -1001,7 +1000,20 @@ public static class Strings
     public static string TypeASearchOrChooseAFilterToSave => Manager.GetString("TypeASearchOrChooseAFilterToSave", CultureInfo.CurrentUICulture)!;
     public static string URL => Manager.GetString("URL", CultureInfo.CurrentUICulture)!;
     public static string Unchanged => Manager.GetString("Unchanged", CultureInfo.CurrentUICulture)!;
+    public static string UndidImportValue => Manager.GetString("UndidImportValue", CultureInfo.CurrentUICulture)!;
     public static string Undo => Manager.GetString("Undo", CultureInfo.CurrentUICulture)!;
+    public static string UndoDotEnvChangedValue => Manager.GetString("UndoDotEnvChangedValue", CultureInfo.CurrentUICulture)!;
+    public static string UndoGitIgnoreChanged => Manager.GetString("UndoGitIgnoreChanged", CultureInfo.CurrentUICulture)!;
+    public static string UndoImport => Manager.GetString("UndoImport", CultureInfo.CurrentUICulture)!;
+    public static string UndoImportLabel => Manager.GetString("UndoImportLabel", CultureInfo.CurrentUICulture)!;
+    public static string UndoImportTitleValue => Manager.GetString("UndoImportTitleValue", CultureInfo.CurrentUICulture)!;
+    public static string UndoNothingToDo => Manager.GetString("UndoNothingToDo", CultureInfo.CurrentUICulture)!;
+    public static string UndoReferencesChanged => Manager.GetString("UndoReferencesChanged", CultureInfo.CurrentUICulture)!;
+    public static string UndoRemoveVariablesValue => Manager.GetString("UndoRemoveVariablesValue", CultureInfo.CurrentUICulture)!;
+    public static string UndoRemovesGitIgnoreLine => Manager.GetString("UndoRemovesGitIgnoreLine", CultureInfo.CurrentUICulture)!;
+    public static string UndoRemovesReferences => Manager.GetString("UndoRemovesReferences", CultureInfo.CurrentUICulture)!;
+    public static string UndoRestoresDotEnvValue => Manager.GetString("UndoRestoresDotEnvValue", CultureInfo.CurrentUICulture)!;
+    public static string UndoVariablesChangedValue => Manager.GetString("UndoVariablesChangedValue", CultureInfo.CurrentUICulture)!;
     public static string UnknownWhileAgentsCantReachTheVault => Manager.GetString("UnknownWhileAgentsCantReachTheVault", CultureInfo.CurrentUICulture)!;
     public static string Unlock => Manager.GetString("Unlock", CultureInfo.CurrentUICulture)!;
     public static string UnlockToFinishSigningIn => Manager.GetString("UnlockToFinishSigningIn", CultureInfo.CurrentUICulture)!;
@@ -1054,6 +1066,7 @@ public static class Strings
     public static string ValueCopied => Manager.GetString("ValueCopied", CultureInfo.CurrentUICulture)!;
     public static string ValueDays => Manager.GetString("ValueDays", CultureInfo.CurrentUICulture)!;
     public static string ValueDefault => Manager.GetString("ValueDefault", CultureInfo.CurrentUICulture)!;
+    public static string ValueFieldOnValueStageValue => Manager.GetString("ValueFieldOnValueStageValue", CultureInfo.CurrentUICulture)!;
     public static string ValueHasNoVariablesToAddToValue => Manager.GetString("ValueHasNoVariablesToAddToValue", CultureInfo.CurrentUICulture)!;
     public static string ValueHours => Manager.GetString("ValueHours", CultureInfo.CurrentUICulture)!;
     public static string ValueJoinsValueWithValue => Manager.GetString("ValueJoinsValueWithValue", CultureInfo.CurrentUICulture)!;

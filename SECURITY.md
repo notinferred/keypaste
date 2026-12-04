@@ -242,6 +242,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - A share link opens only in keypaste, which decrypts it on this computer; keypaste.com's page never shows a value, and a link from another host is fetched only once you agree to that host (1.0.0) [T-33].
 - A sign-in link confirms only a sign-in this computer asked for (1.0.0) [T-62].
 - A reference file chooses what a run injects [T-31].
+- Undoing Import and convert to references uses the original `.env`, values included, kept for up to 7 days inside the vault's encryption and never in a file; backups and synced copies keep it until they roll over [T-74].
 
 ### Audit
 
@@ -314,3 +315,4 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 [T-70]: THREATS.md#t-70--a-library-update-changes-which-sites-share-a-login
 [T-71]: THREATS.md#t-71--generated-passwords-and-drafts-kept-in-the-vault
 [T-73]: THREATS.md#t-73--another-bridge-under-the-same-label-gets-an-always-allow-within-the-unlock
+[T-74]: THREATS.md#t-74--the-original-env-kept-so-a-conversion-can-be-undone

@@ -365,6 +365,24 @@ internal static class UseText
     /// <summary>"Imported .env and converted it to references in .env.keypaste."</summary>
     internal static string Converted(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ConvertedValue, file);
 
+    /// <summary>An undo's heading: "Undo importing .env".</summary>
+    internal static string UndoImportTitle(string file) => string.Format(CultureInfo.CurrentCulture, Strings.UndoImportTitleValue, file);
+
+    /// <summary>"Puts .env back exactly as it was."</summary>
+    internal static string UndoRestoresDotEnv(string file) => string.Format(CultureInfo.CurrentCulture, Strings.UndoRestoresDotEnvValue, file);
+
+    /// <summary>".env is there with other contents now, so it stays as it is."</summary>
+    internal static string UndoDotEnvChanged(string file) => string.Format(CultureInfo.CurrentCulture, Strings.UndoDotEnvChangedValue, file);
+
+    /// <summary>"Also remove the variables it added to dev: API_KEY, PORT"</summary>
+    internal static string UndoRemoveVariables(string stage, string keys) => string.Format(CultureInfo.CurrentCulture, Strings.UndoRemoveVariablesValue, stage, keys);
+
+    /// <summary>"Changed since the import, so they stay: DATABASE_URL"</summary>
+    internal static string UndoVariablesChanged(string keys) => string.Format(CultureInfo.CurrentCulture, Strings.UndoVariablesChangedValue, keys);
+
+    /// <summary>"Undid importing .env."</summary>
+    internal static string UndidImport(string file) => string.Format(CultureInfo.CurrentCulture, Strings.UndidImportValue, file);
+
     /// <summary>"Delete acme-api?"</summary>
     internal static string DeleteEnvironment(string name) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteEnvironmentValue, name);
 

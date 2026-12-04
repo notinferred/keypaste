@@ -1163,4 +1163,17 @@
   <data name="HowLongANewAlwaysAllowLasts" xml:space="preserve"><value>How long a new Always allow on a prompt lasts. Until the vault locks keeps it in memory only, and a lock, quitting or any change to that agent's rules ends it. Answers already given stay as they were given.</value></data>
   <data name="KeepThisLog" xml:space="preserve"><value>Keep this log</value></data>
   <data name="KeepThisLogTip" xml:space="preserve"><value>Records are missing only because you archived the log or started a new one: the vault's next save keeps this log as its anchor.</value></data>
+  <data name="UndoImportLabel" xml:space="preserve"><value>Undo import…</value></data>
+  <data name="UndoImport" xml:space="preserve"><value>Undo import</value></data>
+  <data name="UndoImportTitleValue" xml:space="preserve"><value>Undo importing {0}</value></data>
+  <data name="UndoRestoresDotEnvValue" xml:space="preserve"><value>Puts {0} back exactly as it was.</value></data>
+  <data name="UndoDotEnvChangedValue" xml:space="preserve"><value>{0} is there with other contents now, so it stays as it is.</value></data>
+  <data name="UndoRemovesReferences" xml:space="preserve"><value>Removes the .env.keypaste the import wrote.</value></data>
+  <data name="UndoReferencesChanged" xml:space="preserve"><value>.env.keypaste changed since the import, so it stays as it is.</value></data>
+  <data name="UndoRemovesGitIgnoreLine" xml:space="preserve"><value>Takes the line the import added out of .gitignore.</value></data>
+  <data name="UndoGitIgnoreChanged" xml:space="preserve"><value>.gitignore changed since the import, so it stays as it is.</value></data>
+  <data name="UndoRemoveVariablesValue" xml:space="preserve"><value>Also remove the variables it added to {0}: {1}</value></data>
+  <data name="UndoVariablesChangedValue" xml:space="preserve"><value>Changed since the import, so they stay: {0}</value></data>
+  <data name="UndoNothingToDo" xml:space="preserve"><value>Everything the import changed is already as it was, or changed since. Undoing only forgets the import.</value></data>
+  <data name="UndidImportValue" xml:space="preserve"><value>Undid importing {0}.</value></data>
 </root>

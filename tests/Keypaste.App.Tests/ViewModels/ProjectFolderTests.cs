@@ -168,6 +168,81 @@ public sealed class ProjectFolderTests : IDisposable
     }
 
     [Fact]
+    public void The_conversions_toast_offers_undo_which_previews_then_puts_the_folder_back()
+    {
+        var dotenv = Path.Combine(_folder, ".env");
+        var original = Encoding.UTF8.GetBytes($"# kept as typed\r\nFOLDER_KEY={_folderValue}\r\nDATABASE_URL=dev-db\r\n");
+        File.WriteAllBytes(dotenv, original);
+        Directory.CreateDirectory(Path.Combine(_folder, ".git"));
+        Assert.True(ProjectMappings.Save(MappingsPath, [new ProjectMapping(Path.GetFullPath(_fixture.Path_), "acme-api", _folder)]));
+        List<(string Message, ToastAction Offer)> offered = [];
+        using var screen = new EnvSetsViewModel(_session, _countdown, _picker) { FolderGit = new AnsweringGit(tracked: false, ignored: false), Offer = (message, offer) => offered.Add((message, offer)) };
+        var project = Open(screen);
+
+        project.Folder.BeginMoveCommand.Execute(null);
+        project.Folder.ConfirmMoveCommand.Execute(null);
+
+        var (message, undo) = Assert.Single(offered);
+        Assert.Equal("Imported .env and converted it to references in .env.keypaste.", message);
+        Assert.Equal(Resources.Strings.UndoImport, undo.Label);
+        Assert.True(project.Folder.OffersUndo);
+        Assert.False(File.Exists(dotenv));
+        var vaultBefore = File.ReadAllBytes(_fixture.Path_);
+
+        undo.Run();
+
+        Assert.True(project.Folder.IsReviewingUndo);
+        Assert.True(project.IsFormOpen);
+        Assert.Equal("Undo importing .env", project.Folder.UndoTitle);
+        Assert.Equal(
+            ["Puts .env back exactly as it was.", Resources.Strings.UndoRemovesReferences, Resources.Strings.UndoRemovesGitIgnoreLine],
+            project.Folder.UndoNotes);
+        Assert.Equal("Also remove the variables it added to dev: FOLDER_KEY", project.Folder.UndoRemovable);
+        Assert.False(project.Folder.RemovesVariables);
+        Assert.Equal(vaultBefore, File.ReadAllBytes(_fixture.Path_));
+        Assert.False(File.Exists(dotenv));
+
+        project.Folder.RemovesVariables = true;
+        project.Folder.ConfirmUndoCommand.Execute(null);
+
+        Assert.Null(screen.Error);
+        Assert.Equal("Undid importing .env.", screen.Notice);
+        Assert.Equal(original, File.ReadAllBytes(dotenv));
+        Assert.False(File.Exists(Path.Combine(_folder, EnvReferenceFile.FileName)));
+        Assert.False(File.Exists(Path.Combine(_folder, ".gitignore")));
+        Assert.Null(_session.Unlocked!.ReadField(EnvStore.HomeEntry("acme-api", "dev"), "FOLDER_KEY"));
+        Assert.Equal("dev-db", _session.Unlocked!.ReadField(EnvStore.HomeEntry("acme-api", "dev"), "DATABASE_URL"));
+        Assert.DoesNotContain("FOLDER_KEY", project.Variables.Select(row => row.Key));
+        Assert.False(project.Folder.OffersUndo);
+        Assert.False(project.Folder.IsReviewingUndo);
+    }
+
+    /// <summary>A reference file edited since the import stays, and the preview names it before anything is undone.</summary>
+    [Fact]
+    public void Undo_import_names_a_file_changed_since_and_leaves_it()
+    {
+        var dotenv = Path.Combine(_folder, ".env");
+        File.WriteAllText(dotenv, $"FOLDER_KEY={_folderValue}\n");
+        var project = Mapped(out var screen);
+        project.Folder.BeginMoveCommand.Execute(null);
+        project.Folder.ConfirmMoveCommand.Execute(null);
+        var references = Path.Combine(_folder, EnvReferenceFile.FileName);
+        File.AppendAllText(references, "# edited\n");
+        var edited = File.ReadAllBytes(references);
+
+        project.Folder.BeginUndoCommand.Execute(null);
+
+        Assert.Contains(Resources.Strings.UndoReferencesChanged, project.Folder.UndoNotes);
+        project.Folder.ConfirmUndoCommand.Execute(null);
+
+        Assert.Null(screen.Error);
+        Assert.True(File.Exists(dotenv));
+        Assert.Equal(edited, File.ReadAllBytes(references));
+        Assert.Equal(_folderValue, _session.Unlocked!.ReadField(EnvStore.HomeEntry("acme-api", "dev"), "FOLDER_KEY"));
+        screen.Dispose();
+    }
+
+    [Fact]
     public void Import_and_keep_the_file_leaves_the_dotenv_byte_for_byte_and_writes_no_references()
     {
         var dotenv = Path.Combine(_folder, ".env");
