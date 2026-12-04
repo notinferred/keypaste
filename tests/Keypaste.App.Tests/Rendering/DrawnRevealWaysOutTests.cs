@@ -60,6 +60,9 @@ public sealed class DrawnRevealWaysOutTests
         var style = TextStyle.Of(opened.Cell);
 
         shell.Toggle(shell.ToggleOf(opened.Cell));
+
+        // The eye's tip opens on a real-time timer while the pointer rests on it, and an open tip takes the next click.
+        WindowInput.Leave(shell.Window);
         var shown = shell.Frame();
         Assert.True(shown.Shows(opened.Drawn, style, shown.Of(opened.Cell, shell.Window)), "the value is not drawn before leaving");
         Assert.Equal(opened.Value, opened.Cell.Rendered);
