@@ -25,6 +25,16 @@ public sealed record ItemEdit
     /// <summary>The custom fields added, removed or changed; a field named in none is left alone.</summary>
     public IReadOnlyList<FieldEdit> Fields { get; init; } = [];
 
+    /// <summary>
+    /// The item's custom field names in the order they take after the edit, or null to keep the stored order. A name the item
+    /// does not hold after the edit is skipped, and a field it leaves out follows those it names.
+    /// </summary>
+    /// <remarks>
+    /// In a stored order a renamed field keeps its place and a new one goes last. An item with no stored order stays in ordinal
+    /// order of name until an edit gives it one.
+    /// </remarks>
+    public IReadOnlyList<string>? Order { get; init; }
+
     /// <summary>The tags to add; one the item carries already is skipped.</summary>
     public IReadOnlyList<string> AddedTags { get; init; } = [];
 
@@ -47,8 +57,9 @@ public sealed record ItemExpiry(DateTimeOffset? At);
 /// <param name="From">The field's name as the item holds it, or null for a new field.</param>
 /// <param name="To">The name it ends with, or null to remove it.</param>
 /// <param name="Value">The new value, or null to keep the one it has; a new field without one is empty.</param>
-/// <param name="Protect">Whether to protect it, or null to keep its flag; a new field is protected unless this says otherwise.</param>
-public sealed record FieldEdit(string? From, string? To, string? Value = null, bool? Protect = null)
+/// <param name="Protect">Whether to protect it, or null to keep its flag; a new field given null is protected, whatever its <paramref name="Type"/>.</param>
+/// <param name="Type">The type to store for it, or null to keep the one it has; a renamed field takes its type to its new name, and a removed one's goes with it.</param>
+public sealed record FieldEdit(string? From, string? To, string? Value = null, bool? Protect = null, FieldType? Type = null)
 {
     /// <summary>The names only, so a log line or a debugger never shows the value.</summary>
     /// <returns>Such as <c>A → B</c>.</returns>

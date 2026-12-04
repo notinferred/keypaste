@@ -15,7 +15,7 @@ namespace Keypaste.App.Tests.Views;
 
 /// <summary>
 /// An item reads as Passwords on a Mac does, driven as a person drives it in the real shell: quiet actions at the pane's top
-/// right, cards of rows with no button in them, Security's verdict as a card, and Edit as a sheet over the window.
+/// right, cards of rows whose only buttons are each value's copy and reveal icons, Security's verdict as a card, and Edit in place in the pane.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class ItemReadsAsPasswordsTests
@@ -46,9 +46,9 @@ public sealed class ItemReadsAsPasswordsTests
     private static bool Copied(RenderedShell shell, int before) =>
         SpinWait.SpinUntil(() => { RenderedShell.Drain(); return shell.Clipboard.SetCount > before; }, TimeSpan.FromSeconds(10));
 
-    /// <summary>The pane's actions are quiet buttons at its top right, and no row of its first card holds a button, an icon or a filled accent.</summary>
+    /// <summary>The pane's actions are quiet buttons at its top right, and the rows of its first card hold only values and each value's own icons, never a filled accent.</summary>
     [Fact]
-    public Task The_pane_keeps_its_actions_in_a_quiet_toolbar_and_its_rows_hold_only_values() => HeadlessSession.On(() =>
+    public Task The_pane_keeps_its_actions_in_a_quiet_toolbar_and_its_rows_hold_only_values_and_their_icons() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-passwords-toolbar-");
         Open(shell, "github");
@@ -61,12 +61,14 @@ public sealed class ItemReadsAsPasswordsTests
         var fields = shell.Named<Border>("ItemFields");
         Assert.All(
             fields.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible),
-            button => Assert.IsType<PressToCopy>(button));
-        Assert.DoesNotContain(fields.GetVisualDescendants().OfType<KpIcon>(), icon => icon.IsEffectivelyVisible);
-        Assert.DoesNotContain(Shown<RevealButton>(shell), _ => true);
+            button => Assert.NotNull(button.FindAncestorOfType<CopyableValue>()));
+        Assert.All(
+            fields.GetVisualDescendants().OfType<KpIcon>().Where(icon => icon.IsEffectivelyVisible),
+            icon => Assert.NotNull(icon.FindAncestorOfType<CopyableValue>()));
+        Assert.All(Shown<RevealButton>(shell), eye => Assert.NotNull(eye.FindAncestorOfType<CopyableValue>()));
     });
 
-    /// <summary>The star and Share act from the toolbar, and Edit opens the sheet with the caret in the title, as Edit fields… in the Item menu does.</summary>
+    /// <summary>The star and Share act from the toolbar, and Edit turns the pane into its editor with the caret in the title, as Edit fields… in the Item menu does.</summary>
     [Fact]
     public Task The_toolbar_and_the_Item_menu_reach_favorite_share_and_edit() => HeadlessSession.On(() =>
     {
@@ -80,7 +82,7 @@ public sealed class ItemReadsAsPasswordsTests
 
         shell.Tap(shell.Named<Button>("EditItem"));
         RenderedShell.Drain();
-        Assert.True(shell.Named<Border>("EditSheet").IsEffectivelyVisible, "Edit did not open its sheet");
+        Assert.True(shell.Named<Border>("ItemEdit").IsEffectivelyVisible, "Edit did not turn the pane into its editor");
         Assert.True(shell.Named<TextBox>("DraftTitle").IsFocused, "the caret did not start in the title");
         shell.Tap(shell.Named<Button>("CancelEdit"));
         RenderedShell.Drain();
@@ -90,8 +92,8 @@ public sealed class ItemReadsAsPasswordsTests
         Assert.True(edit.CanRun());
         edit.Run();
         RenderedShell.Drain();
-        Assert.True(shell.Named<Border>("EditSheet").IsEffectivelyVisible, "Edit fields… did not open the sheet");
-        Assert.False(edit.CanRun(), "the Item menu acts behind the sheet");
+        Assert.True(shell.Named<Border>("ItemEdit").IsEffectivelyVisible, "Edit fields… did not open the editor");
+        Assert.False(edit.CanRun(), "Edit fields… is offered while the item is already edited");
         entries.Detail!.CancelCommand.Press();
         RenderedShell.Drain();
 
@@ -101,26 +103,27 @@ public sealed class ItemReadsAsPasswordsTests
     });
 
     /// <summary>
-    /// Return and Copy copy the password from its row through the clipboard that clears itself, Shift Copy the username, and a value
-    /// is never put on the clipboard by Space, which shows it instead.
+    /// Return on the password's copy icon and Copy copy it through the clipboard that clears itself, Shift Copy the username, and a
+    /// value is never put on the clipboard by Space on its eye, which shows it instead.
     /// </summary>
     [Fact]
-    public Task The_keyboard_copies_from_the_pane_and_Space_only_shows() => HeadlessSession.On(() =>
+    public Task The_keyboard_copies_from_the_pane_and_the_eye_only_shows() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-passwords-keys-");
         Open(shell, "github");
-        var password = shell.Named<PressToCopy>("CopyPasswordValue");
+        var password = shell.Named<CopyableValue>("CopyPasswordValue");
         var cell = shell.Named<RevealedValue>("CurrentPassword");
 
-        password.Focus(NavigationMethod.Tab);
+        password.RevealToggle!.Focus(NavigationMethod.Tab);
         Key(shell, PhysicalKey.Space);
         Assert.True(cell.IsRevealed);
         Assert.Equal(0, shell.Clipboard.SetCount);
         Key(shell, PhysicalKey.Space);
         Assert.False(cell.IsRevealed);
 
+        password.CopyButton!.Focus(NavigationMethod.Tab);
         Key(shell, PhysicalKey.Enter);
-        Assert.True(Copied(shell, 0), "Return on the password's row copied nothing");
+        Assert.True(Copied(shell, 0), "Return on the password's copy icon copied nothing");
         Assert.Equal(RenderedShell.Current, shell.Clipboard.Content);
         Assert.True(shell.Clipboard.ContentWasSetAsASecret);
         Assert.True(shell.Shell.Clipboard.IsCounting);
@@ -151,9 +154,9 @@ public sealed class ItemReadsAsPasswordsTests
         Assert.All(menu.OfType<AppCommand>().Where(command => command.Header is "Copy website" or "Open website"), command => Assert.True(command.CanRun(), $"{command.Header} is off"));
     });
 
-    /// <summary>Edit's sheet saves the whole item as one revision and closes, Cancel closes it untouched, and Escape asks before dropping what was typed.</summary>
+    /// <summary>Editing in place saves the whole item as one revision and ends, Cancel ends it untouched, and Escape asks before dropping what was typed.</summary>
     [Fact]
-    public Task The_edit_sheet_saves_cancels_and_asks_before_dropping_a_draft() => HeadlessSession.On(() =>
+    public Task Editing_in_place_saves_cancels_and_asks_before_dropping_a_draft() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-passwords-sheet-");
         var entries = Open(shell, "github");
@@ -163,7 +166,7 @@ public sealed class ItemReadsAsPasswordsTests
         shell.Tap(shell.Named<Button>("CancelEdit"));
         RenderedShell.Drain();
         Assert.False(shell.Shell.HasDiscardPrompt, "Cancel asked about an edit that changed nothing");
-        Assert.False(shell.Named<Border>("EditSheet").IsEffectivelyVisible);
+        Assert.False(shell.Named<Border>("ItemEdit").IsEffectivelyVisible);
 
         entries.Detail!.EditCommand.Press();
         RenderedShell.Drain();
@@ -176,14 +179,14 @@ public sealed class ItemReadsAsPasswordsTests
 
         shell.Tap(shell.Named<Button>("SaveEdit"));
         RenderedShell.Drain();
-        Assert.False(entries.Detail!.IsEditing, $"the sheet stayed open after Save: {entries.Error}");
+        Assert.False(entries.Detail!.IsEditing, $"the pane stayed in its editor after Save: {entries.Error}");
         Assert.Equal("two-factor on", shell.Session.Unlocked!.Find(new EntryName(string.Empty, "github"))!.Notes);
 
-        // The password, untouched in the sheet, was carried across, never read and written back.
+        // The password, untouched in the editor, was carried across, never read and written back.
         Assert.Equal(RenderedShell.Current, shell.Session.Unlocked!.Find(new EntryName(string.Empty, "github"))!.Password);
     });
 
-    /// <summary>Edit's username keeps to its row's end, so the usernames the vault uses show in a list under it as one types, never as grey text after the caret.</summary>
+    /// <summary>The usernames the vault uses show in a list under Edit's username as one types, never as grey text after the caret.</summary>
     [Fact]
     public Task Edits_username_lists_its_matches_under_the_row_as_one_types() => HeadlessSession.On(() =>
     {
@@ -202,12 +205,11 @@ public sealed class ItemReadsAsPasswordsTests
 
         Assert.True(username.IsDropDownOpen, "no list of matches opened under the username");
         Assert.Null(username.CompletionShown);
-        Assert.Equal(Avalonia.Media.TextAlignment.Right, box.TextAlignment);
     });
 
-    /// <summary>A save another program's change stopped says why inside the sheet, above Save, and keeps what was typed.</summary>
+    /// <summary>A save another program's change stopped says why in the Items banner, and keeps the editor and what was typed.</summary>
     [Fact]
-    public Task A_refused_save_says_why_in_the_sheet() => HeadlessSession.On(() =>
+    public Task A_refused_save_says_why_and_keeps_the_edit() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-passwords-conflict-");
         var entries = Open(shell, "github");
@@ -224,10 +226,10 @@ public sealed class ItemReadsAsPasswordsTests
         shell.Tap(shell.Named<Button>("SaveEdit"));
         RenderedShell.Drain();
 
-        var error = shell.Named<Border>("EditError");
-        Assert.True(error.IsEffectivelyVisible, "the refusal was not said in the sheet");
+        var error = shell.Named<Border>("EntriesError");
+        Assert.True(error.IsEffectivelyVisible, "the refusal was not said");
         Assert.Contains(error.GetVisualDescendants().OfType<TextBlock>(), text => text.Text?.Contains("changed this vault", StringComparison.Ordinal) == true);
-        Assert.True(shell.Named<Border>("EditSheet").IsEffectivelyVisible);
+        Assert.True(shell.Named<Border>("ItemEdit").IsEffectivelyVisible);
         Assert.Equal("mine", shell.Named<TextBox>("DraftNotes").Text);
     });
 

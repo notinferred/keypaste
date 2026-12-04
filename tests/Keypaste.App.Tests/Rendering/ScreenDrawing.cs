@@ -1029,7 +1029,7 @@ internal static class ScreenDrawing
 
         entries.Selected = entries.Rows.First(row => row.Name == _apiHome);
         Save(window, output, "11-secrets-home-entry");
-        var field = window.GetVisualDescendants().OfType<PressToCopy>().First(value => value.Name == "CopyFieldValue" && value.IsEffectivelyVisible);
+        var field = window.GetVisualDescendants().OfType<CopyableValue>().First(value => value.Name == "CopyFieldValue" && value.IsEffectivelyVisible);
         var fieldValue = field.GetVisualDescendants().OfType<RevealedValue>().Single();
         fieldValue.BeginReveal();
         Save(window, output, "11b-secrets-field-revealed");
@@ -2745,13 +2745,12 @@ internal static class ScreenDrawing
         WindowInput.Drain();
     }
 
-    /// <summary>Presses a value as a click does, by its name or automation id, and waits out the fade to Copied.</summary>
+    /// <summary>Presses a value's copy icon as a click does, by the value's name or automation id, and waits out the toast's fade.</summary>
     private static void PressValue(Window window, string name)
     {
-        var value = window.GetVisualDescendants().OfType<PressToCopy>()
+        var value = window.GetVisualDescendants().OfType<CopyableValue>()
             .First(control => control.IsEffectivelyVisible && (control.Name == name || Avalonia.Automation.AutomationProperties.GetAutomationId(control) == name));
-        var peer = Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(value);
-        ((Avalonia.Automation.Provider.IInvokeProvider)peer).Invoke();
+        value.Copy();
         WindowInput.Drain();
         LetTheToastFadeIn();
     }

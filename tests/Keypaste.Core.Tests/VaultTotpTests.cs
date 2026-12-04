@@ -137,5 +137,24 @@ public sealed class VaultTotpTests : IDisposable
         return vault;
     }
 
+    [Fact]
+    public void A_custom_field_holding_a_key_gives_its_code_and_a_missing_one_is_refused_by_name()
+    {
+        using var vault = ClaimedVault.Create(NewVaultPath(), _master);
+        vault.AddEntry(new VaultEntry { GroupPath = _github.GroupPath, Title = _github.Title });
+        vault.SetFields(_github, [new FieldWrite("Backup code", "JBSWY3DPEHPK3PXP", Type: FieldType.OneTimeCode)]);
+
+        using (var spec = vault.ReadFieldTotp(_github, "Backup code", out var refusal))
+        {
+            Assert.Null(refusal);
+            Assert.Equal((TotpAlgorithm.Sha1, 6, TimeSpan.FromSeconds(30)), (spec!.Algorithm, spec.Digits, spec.Period));
+        }
+
+        Assert.Null(vault.ReadFieldTotp(_github, "Absent", out var missing));
+        Assert.Equal("This item has no field Absent.", missing);
+        Assert.Null(vault.ReadFieldTotp(new EntryName("Work", "Nobody"), "Backup code", out var none));
+        Assert.Null(none);
+    }
+
     private string NewVaultPath() => Path.Combine(_directory, Guid.NewGuid().ToString("N") + ".kdbx");
 }

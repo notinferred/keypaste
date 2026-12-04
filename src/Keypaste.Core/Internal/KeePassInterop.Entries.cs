@@ -32,7 +32,7 @@ internal sealed partial class KeePassInterop
     /// has checked every name.
     /// </summary>
     /// <param name="entry">The entry's standard fields and its group.</param>
-    /// <param name="fields">Its custom fields.</param>
+    /// <param name="fields">Its custom fields, whose order and types are stored when any carries a type.</param>
     /// <param name="tags">Its tags.</param>
     /// <param name="createGroup">Whether a missing group is created, as <see cref="AddEntry"/> creates one.</param>
     /// <exception cref="VaultException">The group is missing and not to be created, or names more than one, or the entry's name is taken. Nothing is changed.</exception>
@@ -75,6 +75,11 @@ internal sealed partial class KeePassInterop
         foreach (FieldWrite write in fields)
         {
             pwEntry.Strings.Set(write.Name, new ProtectedString(write.Protect ?? true, write.Value!));
+        }
+
+        if (fields.Any(write => write.Type is not null))
+        {
+            StoreLayout(pwEntry, fields.Select(write => (write.Name, write.Type)));
         }
 
         foreach (string tag in tags)
@@ -610,6 +615,7 @@ internal sealed partial class KeePassInterop
     {
         DateTime previous = entry.LastModificationTime;
 
+        PruneLayout(entry);
         entry.Touch(true);
         StampAfter(entry, entry.History.Select(revision => revision.LastModificationTime).Append(previous));
     }

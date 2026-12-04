@@ -190,7 +190,8 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 
 ### The desktop app (unreleased)
 
-- Secret fields show automation only their length [T-22]. A value shows while the pointer rests on it in a window in front, or until you hide it, leave its item or window, or the vault locks. Planned (D.10): an eye toggle shows one value at a time until you hide it, leave its item, the window loses focus or the vault locks [T-25].
+- Secret fields show automation only their length [T-22]. A value shows only by its eye, one at a time, until you hide it, leave its item, the window loses focus or the vault locks [T-25].
+- A field you add starts Hidden, protected in the file, until it has a name; then it starts Hidden when its name contains, in any case, key, token, secret, pass, pwd, pin, cvv, seed, mnemonic, passphrase, auth, credential, private, cert or otp, unless it is one of the template fields keypaste knows hold no secret, and Text otherwise. A Text field is stored unprotected and shown in the clear; set Hidden on any field that holds a secret. A field keypaste did not type, such as one KeePassXC added or re-added, shows masked unless keypaste's templates write it for a value that is not secret [T-25].
 - Planned (D.10): every generated password is kept in the vault's generator history as a protected value that the item list, search, agents and browsers never show, until you delete it [T-71].
 - Copies clear after 15 seconds if unchanged, as `keypaste get` does [T-19].
 - Several vaults can be open at once, each with its own claim and pipe. The idle lock, `Ctrl/Cmd+L`, Lock in the menu bar or tray and quitting lock them all. Closing the window into the menu bar or tray locks none: they stay unlocked and keep answering agents until one of those, or `keypaste lock` [T-23] [T-29].

@@ -106,7 +106,7 @@ public sealed class EntryFieldsTests : IDisposable
     }
 
     [Fact]
-    public void Adding_a_field_is_one_revision_and_protected_unless_switched_off()
+    public void Adding_a_field_is_one_revision_protected_as_its_type_says_and_placed_last()
     {
         using var context = new UnlockedScreens(_vaultPath, _master);
         var detail = context.Open(_checking);
@@ -117,11 +117,12 @@ public sealed class EntryFieldsTests : IDisposable
 
         Assert.Null(context.Entries.Error);
         Assert.Equal(revisions + 2, Revisions());
+        // Each added field keeps its type, and the item's order once it has one puts a new field last.
         Assert.Equal(
-            [new EntryField("PIN", true, false), new EntryField("Region", false, false), new EntryField("STRIPE_SECRET_KEY", true, false), new EntryField("otp", true, true)],
+            [new EntryField("PIN", true, false), new EntryField("STRIPE_SECRET_KEY", true, false) { Type = FieldType.Hidden }, new EntryField("otp", true, true), new EntryField("Region", false, false) { Type = FieldType.Text }],
             Fields());
         Assert.Equal(_secret, Read("STRIPE_SECRET_KEY"));
-        Assert.Equal(["PIN", "Region", "STRIPE_SECRET_KEY", "otp"], detail.Fields.Select(field => field.Name));
+        Assert.Equal(["PIN", "STRIPE_SECRET_KEY", "otp", "Region"], detail.Fields.Select(field => field.Name));
     }
 
     [Theory]
@@ -205,7 +206,7 @@ public sealed class EntryFieldsTests : IDisposable
 
         Assert.Null(context.Entries.Error);
         Assert.False(detail.IsEditing);
-        Assert.Contains(new EntryField("Zone", false, false), Fields());
+        Assert.Contains(new EntryField("Zone", false, false) { Type = FieldType.Text }, Fields());
         Assert.DoesNotContain(Fields(), field => field.Name == "Region");
         Assert.Equal("eu", Read("Zone"));
         Assert.Equal(revisions + 1, Revisions());
@@ -469,7 +470,7 @@ public sealed class EntryFieldsTests : IDisposable
         detail.BeginAddFieldCommand.Press();
         var added = detail.EditedFields[^1];
         added.Name = name;
-        added.IsProtected = protect;
+        added.TypeChoice = FieldTypeChoice.Of(protect ? FieldType.Hidden : FieldType.Text);
 
         foreach (var c in value)
         {

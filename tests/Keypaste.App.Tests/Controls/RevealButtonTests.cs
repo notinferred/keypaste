@@ -279,7 +279,7 @@ public sealed class RevealButtonTests
                 Height = 200,
                 Content = new StackPanel { Children = { Cell, Button, Other } },
             };
-            Window.SetValue(PressToCopy.ClockProperty, Clock);
+            Window.SetValue(CopyableValue.ClockProperty, Clock);
             Window.Show();
             WindowInput.Drain();
         }

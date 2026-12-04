@@ -18,8 +18,8 @@ using Xunit;
 namespace Keypaste.App.Tests.Controls;
 
 /// <summary>
-/// The selected entry's current password: dots until the pointer rests on its row or Space on the row shows it, and a
-/// screen that says nothing different while it shows.
+/// The selected entry's current password: dots until its eye shows it, shown until Hide, leaving the item, the window
+/// losing focus or a lock, one value at a time, and a screen that says nothing different while it shows.
 /// </summary>
 /// <remarks>
 /// The pointer and the keys go through the window onto the row the template built, which keeps every binding the
@@ -34,7 +34,7 @@ public sealed class CurrentPasswordRevealAutomationTests
     private const string _neighbour = "SENTINEL-NEIGHBOUR-PASSWORD-80c2f4";
 
     [Fact]
-    public Task Space_on_the_password_row_shows_it_and_a_second_hides_it() => HeadlessSession.On(() =>
+    public Task Space_on_the_eye_shows_it_and_a_second_hides_it() => HeadlessSession.On(() =>
     {
         using var screen = new EntryScreen();
         var dots = new string('•', _current.Length);
@@ -50,44 +50,54 @@ public sealed class CurrentPasswordRevealAutomationTests
         Assert.Equal(0, screen.Countdown.Landings);
     });
 
-    /// <summary>The pointer resting on the row shows the password, as Passwords on a Mac does, and moving off hides it.</summary>
+    /// <summary>The pointer resting on the row shows nothing; the eye's click shows it, and it stays once the pointer leaves, until Hide.</summary>
     [Fact]
-    public Task Resting_the_pointer_on_the_row_shows_the_password_and_moving_off_hides_it() => HeadlessSession.On(() =>
+    public Task The_eye_keeps_it_shown_after_the_pointer_leaves_until_Hide() => HeadlessSession.On(() =>
     {
         using var screen = new EntryScreen();
         screen.Window.Activate();
         Drain();
 
-        WindowInput.Hover(screen.Window, screen.Toggle);
+        WindowInput.Hover(screen.Window, screen.Cell);
+        Assert.False(screen.Cell.IsRevealed, "the pointer resting on the row showed the password");
+
+        WindowInput.Tap(screen.Window, screen.Toggle);
         Assert.Equal(_current, screen.Cell.Rendered);
         AutomationSurface.AssertNothingExposes(screen.Window, _current);
 
         WindowInput.Leave(screen.Window);
+        Assert.True(screen.Cell.IsRevealed, "moving the pointer off hid what the eye showed");
+
+        WindowInput.Hover(screen.Window, screen.Toggle);
+        WindowInput.Tap(screen.Window, screen.Toggle);
         Assert.False(screen.Cell.IsRevealed);
         Assert.Null(RevealedValue.Shown);
     });
 
-    /// <summary>A window behind another hides what it shows, so the pointer passing over it shows nothing.</summary>
+    /// <summary>A window that stops being in front hides what it shows.</summary>
     [Fact]
-    public Task The_pointer_shows_nothing_in_a_window_behind_another() => HeadlessSession.On(() =>
+    public Task The_window_losing_focus_hides_it() => HeadlessSession.On(() =>
     {
         using var screen = new EntryScreen();
-        WindowInput.Deactivate(screen.Window);
+        screen.Window.Activate();
+        screen.Click();
+        Assert.True(screen.Cell.IsRevealed);
 
-        WindowInput.Hover(screen.Window, screen.Toggle);
+        WindowInput.Deactivate(screen.Window);
 
         Assert.False(screen.Cell.IsRevealed);
         Assert.Equal(new string('•', _current.Length), screen.Cell.Rendered);
     });
 
-    /// <summary>A click copies through the clipboard that clears itself and never keeps the value shown once the pointer moves on.</summary>
+    /// <summary>The copy icon copies through the clipboard that clears itself and never shows the value.</summary>
     [Fact]
-    public Task A_click_on_the_cell_copies_and_leaves_it_masked() => HeadlessSession.On(() =>
+    public Task The_copy_icon_copies_and_leaves_it_masked() => HeadlessSession.On(() =>
     {
         using var screen = new EntryScreen();
 
-        WindowInput.Tap(screen.Window, screen.Cell);
-        Assert.True(SpinWait.SpinUntil(() => { Drain(); return screen.Countdown.Landings == 1; }, TimeSpan.FromSeconds(10)), "the click copied nothing");
+        WindowInput.Hover(screen.Window, screen.Cell);
+        WindowInput.Tap(screen.Window, screen.Value.CopyButton!);
+        Assert.True(SpinWait.SpinUntil(() => { Drain(); return screen.Countdown.Landings == 1; }, TimeSpan.FromSeconds(10)), "the copy icon copied nothing");
         WindowInput.Leave(screen.Window);
 
         Assert.False(screen.Cell.IsRevealed);
@@ -97,19 +107,19 @@ public sealed class CurrentPasswordRevealAutomationTests
         Assert.True(screen.Countdown.IsCounting);
     });
 
-    /// <summary>What Space showed goes when the keyboard leaves the row, as leaving any reveal hides it.</summary>
+    /// <summary>The keyboard moving on within the item keeps what the eye showed, so a person can read it while tabbing to Copy.</summary>
     [Fact]
-    public Task Leaving_the_row_by_keyboard_hides_what_Space_showed() => HeadlessSession.On(() =>
+    public Task The_keyboard_moving_within_the_item_keeps_it_shown() => HeadlessSession.On(() =>
     {
         using var screen = new EntryScreen();
 
         screen.Click();
         Assert.True(screen.Cell.IsRevealed);
 
-        screen.Window.GetVisualDescendants().OfType<PressToCopy>().Single(row => row.Name == "CopyUsername").Focus(Avalonia.Input.NavigationMethod.Tab);
+        screen.Value.CopyButton!.Focus(Avalonia.Input.NavigationMethod.Tab);
         Drain();
 
-        Assert.False(screen.Cell.IsRevealed);
+        Assert.True(screen.Cell.IsRevealed);
     });
 
     /// <summary>
@@ -189,7 +199,7 @@ public sealed class CurrentPasswordRevealAutomationTests
     {
         using var screen = new EntryScreen();
 
-        // At rest with focus on the row, so the only difference Space can make is the reveal.
+        // At rest with focus on the eye, so the only difference Space can make is the reveal.
         ToolTip.SetServiceEnabled(screen.Toggle, false);
         screen.Toggle.Focus();
         Drain();
@@ -272,11 +282,14 @@ public sealed class CurrentPasswordRevealAutomationTests
         internal RevealedValue Cell =>
             Window.GetVisualDescendants().OfType<RevealedValue>().Single(cell => cell.Name == "CurrentPassword");
 
-        /// <summary>The password's row, whose pointer and Space show the value and whose click copies it.</summary>
-        internal PressToCopy Toggle =>
-            Window.GetVisualDescendants().OfType<PressToCopy>().Single(row => row.Name == "CopyPasswordValue");
+        /// <summary>The password's value with its icons.</summary>
+        internal CopyableValue Value =>
+            Window.GetVisualDescendants().OfType<CopyableValue>().Single(row => row.Name == "CopyPasswordValue");
 
-        /// <summary>Space on the row, its keyboard's show and hide.</summary>
+        /// <summary>The password's eye, whose press shows or hides the value.</summary>
+        internal RevealButton Toggle => Value.RevealToggle!;
+
+        /// <summary>Space on the eye, its keyboard's show and hide.</summary>
         internal void Click()
         {
             Toggle.Focus(Avalonia.Input.NavigationMethod.Tab);

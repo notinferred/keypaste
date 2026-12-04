@@ -154,30 +154,28 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:ReceivedFieldRow">
-                    <!-- As an item's row reads: the label, then the value at the row's end; a click copies it, and a protected one shows while the pointer rests on it or Space shows it. -->
+                    <!-- As an item's row reads: the label, then the value at the row's end with its copy icon, and a protected one's eye before it. -->
                     <ctl:FieldRow Classes="item-field" ActionsFirst="True" Label="{Binding Label}">
-                      <ctl:PressToCopy x:Name="CopyReceived"
-                                       Classes="quiet"
-                                       RevealsOnHover="{Binding IsProtected}"
-                                       Command="{Binding CopyCommand}"
-                                       SelectionLabel="{Binding Label}"
-                                       ToolTip.Tip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}"
-                                       AutomationProperties.Name="{Binding Label, StringFormat={x:Static res:Strings.CopyValue}}">
+                      <ctl:CopyableValue x:Name="CopyReceived"
+                                         Masked="{Binding IsProtected}"
+                                         Command="{Binding CopyCommand}"
+                                         Subject="{Binding Label}"
+                                         CopyTip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}">
                         <Panel>
-                          <SelectableTextBlock Classes="value" Focusable="True" TextWrapping="Wrap" IsVisible="{Binding !IsProtected}" Text="{Binding Shown}" />
+                          <ctl:SelectableValueText Classes="value" TextWrapping="Wrap" IsVisible="{Binding !IsProtected}" Text="{Binding Shown}" />
                           <ctl:RevealedValue x:Name="ReceivedSecret"
                                              IsVisible="{Binding IsProtected}"
                                              Source="{Binding}"
                                              MaskedLength="{Binding MaskedLength}"
                                              AutomationProperties.Name="{Binding Label}"
                                              FontFamily="{DynamicResource KpMono}"
-                                             Width="{Binding $parent[ctl:PressToCopy].ValueWidth}"
+                                             Width="{Binding $parent[ctl:CopyableValue].ValueWidth}"
                                              WrapsShownValue="True"
                                              HorizontalAlignment="Left"
                                              VerticalAlignment="Center"
                                              ClipToBounds="True" />
                         </Panel>
-                      </ctl:PressToCopy>
+                      </ctl:CopyableValue>
                     </ctl:FieldRow>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>

@@ -44,6 +44,12 @@ internal static class UseText
     /// <summary>A menu entry marked as the default Settings › Agents sets.</summary>
     internal static string Default(string entry) => string.Format(CultureInfo.CurrentCulture, Strings.ValueDefault, entry);
 
+    /// <summary>A copy icon's name: Copy and the field's label.</summary>
+    internal static string Copy(string label) => string.Format(CultureInfo.CurrentCulture, Strings.CopyValue, label);
+
+    /// <summary>What a built value is built from, the fields named in words.</summary>
+    internal static string BuiltFrom(string fields) => string.Format(CultureInfo.CurrentCulture, Strings.BuiltFromValue, fields);
+
     /// <summary>The setup prompt for one AI tool, naming its id.</summary>
     internal static string SetupPromptFor(string clientId) => string.Format(CultureInfo.CurrentCulture, Strings.SetupPromptForToolValue, clientId);
 

@@ -514,6 +514,28 @@ public sealed class TotpSpecTests
         Assert.DoesNotContain(_seed, refused.Message, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Theory]
+    [InlineData("otpauth://totp/RFC?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&digits=8", "94287082")]
+    [InlineData("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "287082")]
+    [InlineData(" gezd-gnbv gy3t-qojq gezd-gnbv gy3t-qojq ", "287082")]
+    public void A_one_time_code_field_reads_as_a_uri_or_else_as_a_bare_base32_key_with_the_defaults(string value, string code)
+    {
+        using var spec = TotpSpec.FromField(value, "Backup code", out var refusal);
+
+        Assert.Null(refusal);
+        Assert.Equal(code, spec!.Code(DateTimeOffset.FromUnixTimeSeconds(59)).Value);
+    }
+
+    [Theory]
+    [InlineData("not a key 1890", "The Backup code field is neither an otpauth://totp/ URI nor a base32 key.")]
+    [InlineData("", "The Backup code field is neither an otpauth://totp/ URI nor a base32 key.")]
+    [InlineData("otpauth://hotp/Bank?secret=JBSWY3DPEHPK3PXP", "The Backup code field holds a counter-based HOTP, which keypaste does not compute.")]
+    public void A_one_time_code_field_that_is_neither_is_refused_naming_the_field_and_never_the_value(string value, string expected)
+    {
+        Assert.Null(TotpSpec.FromField(value, "Backup code", out var refusal));
+        Assert.Equal(expected, refusal);
+    }
+
     private static TotpSpec Parsed(string uri)
     {
         var spec = TotpSpec.FromUri(uri, out var refusal);

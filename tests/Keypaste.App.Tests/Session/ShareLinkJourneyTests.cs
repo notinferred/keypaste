@@ -188,10 +188,10 @@ public sealed class ShareLinkJourneyTests : IDisposable
         Assert.Equal(Resources.Strings.ShareOpenedLastView, Visible<TextBlock>(window, "ReceivedViewsLeft").Text);
         Assert.Equal(1, Assert.Single(_server.Opened.Values));
 
-        // The password is masked and copied by a press, as an item's is.
-        var copies = window.GetVisualDescendants().OfType<Keypaste.App.Controls.PressToCopy>().Where(press => press.Name == "CopyReceived").ToList();
+        // The password is masked and copied by its copy icon, as an item's is.
+        var copies = window.GetVisualDescendants().OfType<Keypaste.App.Controls.CopyableValue>().Where(value => value.Name == "CopyReceived").ToList();
         Assert.Equal(3, copies.Count);
-        Press(window, copies[1]);
+        Press(window, copies[1].CopyButton!);
         await Until(() => _clipboard.Content == "the-shared-password");
 
         Assert.Equal("Sam's bank", Visible<TextBox>(window, "ReceivedItemTitle").Text);
@@ -497,7 +497,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
         foreach (var row in rows)
         {
             var label = At(row.GetVisualDescendants().OfType<TextBlock>().First(block => block.Name == "Label"));
-            var value = At(row.GetVisualDescendants().OfType<PressToCopy>().Single());
+            var value = At(row.GetVisualDescendants().OfType<CopyableValue>().Single());
             var columns = At(row.GetVisualDescendants().OfType<Grid>().First(grid => grid.Name == "Columns"));
             var actions = row.GetVisualDescendants().OfType<ContentPresenter>().Single(presenter => presenter.Name == "Actions")
                 .GetVisualDescendants().OfType<RevealButton>().Where(reveal => reveal.IsEffectivelyVisible).Select(At).ToList();
@@ -518,14 +518,19 @@ public sealed class ShareLinkJourneyTests : IDisposable
             Assert.Equal(rightToLeft ? columns.Left : columns.Right, rightToLeft ? value.Left : value.Right, 0.5);
         }
 
-        Assert.Equal([false, true, true], rows.Select(row => row.GetVisualDescendants().OfType<PressToCopy>().Single().RevealsOnHover));
+        Assert.Equal([false, true, true], rows.Select(row => row.GetVisualDescendants().OfType<CopyableValue>().Single().Masked));
 
-        // A protected value shows while the pointer rests on its row, and goes when the pointer does.
+        // A protected value shows by its eye, not by the pointer resting on it, and stays until Hide.
         var secret = rows[1].GetVisualDescendants().OfType<RevealedValue>().Single(cell => cell.IsEffectivelyVisible);
+        var received = rows[1].GetVisualDescendants().OfType<CopyableValue>().Single();
         window.Activate();
-        WindowInput.Hover(window, rows[1].GetVisualDescendants().OfType<PressToCopy>().Single());
-        Assert.True(secret.IsRevealed, "the pointer resting on a protected row shows nothing");
+        WindowInput.Hover(window, received);
+        Assert.False(secret.IsRevealed, "the pointer resting on a protected row showed it");
+        WindowInput.Tap(window, received.RevealToggle!);
+        Assert.True(secret.IsRevealed, "the eye did not show the protected value");
         WindowInput.Leave(window);
+        Assert.True(secret.IsRevealed, "the pointer leaving hid what the eye showed");
+        WindowInput.Tap(window, received.RevealToggle!);
         Assert.False(secret.IsRevealed);
         window.Close();
     });

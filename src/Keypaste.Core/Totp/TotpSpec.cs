@@ -245,6 +245,40 @@ public sealed class TotpSpec : IDisposable
     /// </remarks>
     internal static TotpSpec? FromUri(string uri, out string? refusal) => FromUri(uri, OtpField, out refusal);
 
+    /// <summary>A TOTP from one custom field typed as a one-time code: an <c>otpauth://totp/</c> URI, or else a bare base32 key read as SHA-1, 6 digits every 30 seconds.</summary>
+    /// <param name="value">The field's value.</param>
+    /// <param name="field">The field's name, which a refusal names.</param>
+    /// <param name="refusal">Why it cannot be computed, naming the field and never the value; null otherwise.</param>
+    /// <returns>The spec, which the caller disposes, or null when it is refused.</returns>
+    internal static TotpSpec? FromField(string value, string field, out string? refusal)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        ArgumentNullException.ThrowIfNull(field);
+
+        if (IsUri(value))
+        {
+            return FromUri(value, field, out refusal);
+        }
+
+        // A setup key is often shown grouped by spaces or dashes; Base32 skips the spaces and the padding.
+        char[] key = [.. value.Where(c => c != '-')];
+
+        try
+        {
+            if (Base32(key.AsSpan().Trim()) is not { } seed)
+            {
+                return Refuse(out refusal, $"The {field} field is neither an otpauth://totp/ URI nor a base32 key.");
+            }
+
+            refusal = null;
+            return new TotpSpec(seed, TotpAlgorithm.Sha1, _defaultDigits, _defaultPeriod, isSteam: false);
+        }
+        finally
+        {
+            Array.Clear(key);
+        }
+    }
+
     /// <summary>
     /// A TOTP from KeeOTP's form, as KeePassXC 2.7 reads it in <c>otp</c> or <c>TOTP Settings</c>: <c>key=…</c>, the
     /// base32 seed, with optional <c>size</c>, <c>step</c>, <c>otpHashMode</c> and <c>type</c>.

@@ -99,6 +99,7 @@ public static class Strings
     public static string BrowserFillIsNotAvailableHere => Manager.GetString("BrowserFillIsNotAvailableHere", CultureInfo.CurrentUICulture)!;
     public static string Browsers => Manager.GetString("Browsers", CultureInfo.CurrentUICulture)!;
     public static string BuiltFromTheFields => Manager.GetString("BuiltFromTheFields", CultureInfo.CurrentUICulture)!;
+    public static string BuiltFromValue => Manager.GetString("BuiltFromValue", CultureInfo.CurrentUICulture)!;
     public static string CanSee => Manager.GetString("CanSee", CultureInfo.CurrentUICulture)!;
     public static string CanSeeHostsAndReferences => Manager.GetString("CanSeeHostsAndReferences", CultureInfo.CurrentUICulture)!;
     public static string CanSeeUsernames => Manager.GetString("CanSeeUsernames", CultureInfo.CurrentUICulture)!;
@@ -174,7 +175,6 @@ public static class Strings
     public static string ConnectionStringNotRead => Manager.GetString("ConnectionStringNotRead", CultureInfo.CurrentUICulture)!;
     public static string ConvertCaption => Manager.GetString("ConvertCaption", CultureInfo.CurrentUICulture)!;
     public static string ConvertedValue => Manager.GetString("ConvertedValue", CultureInfo.CurrentUICulture)!;
-    public static string Copied => Manager.GetString("Copied", CultureInfo.CurrentUICulture)!;
     public static string Copy => Manager.GetString("Copy", CultureInfo.CurrentUICulture)!;
     public static string CopyAsDotEnv => Manager.GetString("CopyAsDotEnv", CultureInfo.CurrentUICulture)!;
     public static string CopyDiagnostics => Manager.GetString("CopyDiagnostics", CultureInfo.CurrentUICulture)!;
@@ -319,7 +319,17 @@ public static class Strings
     public static string Favorites => Manager.GetString("Favorites", CultureInfo.CurrentUICulture)!;
     public static string Field => Manager.GetString("Field", CultureInfo.CurrentUICulture)!;
     public static string FieldName => Manager.GetString("FieldName", CultureInfo.CurrentUICulture)!;
+    public static string FieldNoLongerProtected => Manager.GetString("FieldNoLongerProtected", CultureInfo.CurrentUICulture)!;
     public static string FieldToAdd => Manager.GetString("FieldToAdd", CultureInfo.CurrentUICulture)!;
+    public static string FieldTypeCheckbox => Manager.GetString("FieldTypeCheckbox", CultureInfo.CurrentUICulture)!;
+    public static string FieldTypeDate => Manager.GetString("FieldTypeDate", CultureInfo.CurrentUICulture)!;
+    public static string FieldTypeEmail => Manager.GetString("FieldTypeEmail", CultureInfo.CurrentUICulture)!;
+    public static string FieldTypeHidden => Manager.GetString("FieldTypeHidden", CultureInfo.CurrentUICulture)!;
+    public static string FieldTypeMultiline => Manager.GetString("FieldTypeMultiline", CultureInfo.CurrentUICulture)!;
+    public static string FieldTypeOfValue => Manager.GetString("FieldTypeOfValue", CultureInfo.CurrentUICulture)!;
+    public static string FieldTypeOneTimeCode => Manager.GetString("FieldTypeOneTimeCode", CultureInfo.CurrentUICulture)!;
+    public static string FieldTypeText => Manager.GetString("FieldTypeText", CultureInfo.CurrentUICulture)!;
+    public static string FieldTypeUrl => Manager.GetString("FieldTypeUrl", CultureInfo.CurrentUICulture)!;
     public static string FieldValue => Manager.GetString("FieldValue", CultureInfo.CurrentUICulture)!;
     public static string File => Manager.GetString("File", CultureInfo.CurrentUICulture)!;
     public static string FileMenu => Manager.GetString("FileMenu", CultureInfo.CurrentUICulture)!;
@@ -509,6 +519,8 @@ public static class Strings
     public static string MoveToFolder => Manager.GetString("MoveToFolder", CultureInfo.CurrentUICulture)!;
     public static string MoveToStage => Manager.GetString("MoveToStage", CultureInfo.CurrentUICulture)!;
     public static string MoveToTrash => Manager.GetString("MoveToTrash", CultureInfo.CurrentUICulture)!;
+    public static string MoveValueDown => Manager.GetString("MoveValueDown", CultureInfo.CurrentUICulture)!;
+    public static string MoveValueUp => Manager.GetString("MoveValueUp", CultureInfo.CurrentUICulture)!;
     public static string MoveWritesReferences => Manager.GetString("MoveWritesReferences", CultureInfo.CurrentUICulture)!;
     public static string MovedValueIntoValue => Manager.GetString("MovedValueIntoValue", CultureInfo.CurrentUICulture)!;
     public static string N30Days => Manager.GetString("N30Days", CultureInfo.CurrentUICulture)!;
@@ -637,8 +649,6 @@ public static class Strings
     public static string ProjectSection => Manager.GetString("ProjectSection", CultureInfo.CurrentUICulture)!;
     public static string ProjectTagsDropped => Manager.GetString("ProjectTagsDropped", CultureInfo.CurrentUICulture)!;
     public static string ProtectField => Manager.GetString("ProtectField", CultureInfo.CurrentUICulture)!;
-    public static string ProtectThisField => Manager.GetString("ProtectThisField", CultureInfo.CurrentUICulture)!;
-    public static string ProtectValue => Manager.GetString("ProtectValue", CultureInfo.CurrentUICulture)!;
     public static string QuickSearch => Manager.GetString("QuickSearch", CultureInfo.CurrentUICulture)!;
     public static string QuickSearchHint => Manager.GetString("QuickSearchHint", CultureInfo.CurrentUICulture)!;
     public static string QuickSearchResults => Manager.GetString("QuickSearchResults", CultureInfo.CurrentUICulture)!;
@@ -749,6 +759,7 @@ public static class Strings
     public static string Security => Manager.GetString("Security", CultureInfo.CurrentUICulture)!;
     public static string SelectAll => Manager.GetString("SelectAll", CultureInfo.CurrentUICulture)!;
     public static string SelectValue => Manager.GetString("SelectValue", CultureInfo.CurrentUICulture)!;
+    public static string Selection => Manager.GetString("Selection", CultureInfo.CurrentUICulture)!;
     public static string SendAgain => Manager.GetString("SendAgain", CultureInfo.CurrentUICulture)!;
     public static string SendCrashReports => Manager.GetString("SendCrashReports", CultureInfo.CurrentUICulture)!;
     public static string SendSignInLink => Manager.GetString("SendSignInLink", CultureInfo.CurrentUICulture)!;

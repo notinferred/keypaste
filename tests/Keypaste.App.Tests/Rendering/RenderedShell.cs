@@ -256,33 +256,16 @@ internal sealed class RenderedShell : IDisposable
     /// <summary>A click on the window at the centre of <paramref name="control"/>, hit-tested by the platform.</summary>
     internal void Tap(Visual control) => WindowInput.Tap(Window, control);
 
-    /// <summary>
-    /// What shows and hides <paramref name="cell"/> on purpose, which every cell has: its Reveal button, or the row holding it where the
-    /// pointer resting on it shows it and Space shows or hides it. Failing here means a value cannot be reached.
-    /// </summary>
-    internal Control ToggleOf(RevealedValue cell)
+    /// <summary>What shows and hides <paramref name="cell"/> on purpose, which every cell has: its eye. Failing here means a value cannot be reached.</summary>
+    internal RevealButton ToggleOf(RevealedValue cell)
     {
         var toggles = Window.GetVisualDescendants().OfType<RevealButton>()
-            .Where(toggle => ReferenceEquals(toggle.Target, cell) || (toggle.Target is null && ReferenceEquals(toggle.TargetSource, cell.Source)))
-            .Cast<Control>()
-            .Concat(cell.GetVisualAncestors().OfType<PressToCopy>().Where(row => row.RevealsOnHover).Take(1));
+            .Where(toggle => toggle.IsEffectivelyVisible && (ReferenceEquals(toggle.Target, cell) || (toggle.Target is null && ReferenceEquals(toggle.TargetSource, cell.Source))));
         return Assert.Single(toggles);
     }
 
-    /// <summary>Shows or hides a cell from what <see cref="ToggleOf"/> gave: a click on a Reveal button, or Space on the row that holds the cell.</summary>
-    internal void Toggle(Control toggle)
-    {
-        if (toggle is PressToCopy row)
-        {
-            row.Focus(NavigationMethod.Tab);
-            Window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
-            Window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
-            Drain();
-            return;
-        }
-
-        Tap(toggle);
-    }
+    /// <summary>Shows or hides a cell from what <see cref="ToggleOf"/> gave: a click on its eye.</summary>
+    internal void Toggle(Control toggle) => Tap(toggle);
 
     internal void PressLock()
     {
@@ -303,9 +286,13 @@ internal sealed class RenderedShell : IDisposable
                 TimeSpan.FromSeconds(10)),
             "the lock did not put the unlock screen up");
 
+    /// <summary>The control of that name; where a row's template repeats it, the one that shows.</summary>
     internal T Named<T>(string name)
-        where T : Control =>
-        Window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+        where T : Control
+    {
+        var named = Window.GetVisualDescendants().OfType<T>().Where(control => control.Name == name).ToList();
+        return named.Count == 1 ? named[0] : Assert.Single(named, control => control.IsEffectivelyVisible);
+    }
 
     /// <summary>Opens the menu the named button holds, as pressing it does, and gives back the menu and the window it is drawn in.</summary>
     internal (MenuFlyout Menu, TopLevel Drawn) OpenMenu(string button) => Menus.Open(Named<Button>(button));

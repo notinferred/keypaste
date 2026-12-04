@@ -48,6 +48,7 @@
         <Border Name="Surface" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
         <Panel>
         <Border Name="Rule" Height="1" VerticalAlignment="Top" Background="{DynamicResource KpBorderSubtle}" IsVisible="False" />
+        <Ellipse Name="ChangedDot" Width="6" Height="6" Margin="-10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Fill="{DynamicResource KpTextSecondary}" IsVisible="False" />
         <Grid Name="Columns" ColumnDefinitions="130,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" Margin="0,6">
           <TextBlock Name="Label"
                      Classes="label"
@@ -81,10 +82,17 @@
       </ControlTemplate>
     </Setter>
   </Style>
+  <!-- A field changed since its item's edit began: a dot before the row and its label in semibold, so the mark is never colour alone. -->
+  <Style Selector="ctl|FieldRow.changed /template/ Ellipse#ChangedDot">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
   <!-- A row's label, as System Settings draws one: 12/400 in the secondary text. -->
   <Style Selector="ctl|FieldRow /template/ TextBlock#Label">
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+  </Style>
+  <Style Selector="ctl|FieldRow.changed /template/ TextBlock#Label">
+    <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector="ctl|FieldRow:resizable /template/ Border#LabelGrip">
     <Setter Property="IsVisible" Value="True" />
@@ -143,104 +151,79 @@
     <Setter Property="Margin" Value="0,2,0,0" />
   </Style>
 
-  <Style Selector="Button.press-to-copy">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
-    <Setter Property="Padding" Value="6,4" />
-    <Setter Property="MinHeight" Value="28" />
+  <!-- A field's value with its icons at its end: the eye for a masked value, then copy. The value takes the row's whole text column, so every
+       value ends on the same edge whatever its row holds; the icons lie over that end, on the group's own ground so the value under them does
+       not show through, and fade in while the pointer is over the row or the keyboard is in it. Only their opacity changes, so nothing moves when they
+       appear; a reveal changes neither, so nothing outside the eye says a value is shown. -->
+  <Style Selector="ctl|CopyableValue">
     <Setter Property="HorizontalAlignment" Value="Stretch" />
-    <Setter Property="HorizontalContentAlignment" Value="Left" />
-    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="HorizontalContentAlignment" Value="Right" />
+    <Setter Property="MinHeight" Value="24" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Name="Surface" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource KpRadiusField}" Padding="{TemplateBinding Padding}">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-            <ContentPresenter Name="Value"
-                              Content="{TemplateBinding Content}"
-                              ContentTemplate="{TemplateBinding ContentTemplate}"
-                              HorizontalAlignment="Stretch"
-                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                              VerticalContentAlignment="Center" />
-            <!-- Copied, drawn over the value in the same cell, so showing it moves nothing. -->
-            <StackPanel Name="CopiedMark" Orientation="Horizontal" Spacing="4" Opacity="0" IsVisible="False" IsHitTestVisible="False" VerticalAlignment="Center"
-                        HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}">
-              <ctl:KpIcon Icon="check" Size="14" Foreground="{DynamicResource KpOk}" VerticalAlignment="Center" />
-              <TextBlock Text="{x:Static res:Strings.Copied}" Foreground="{DynamicResource KpOk}" FontWeight="SemiBold" VerticalAlignment="Center" />
-            </StackPanel>
-            <Panel Grid.Column="1" Width="14" Height="14" VerticalAlignment="Center">
-              <ctl:KpIcon Name="CopyGlyph" Icon="copy" Size="14" Foreground="{DynamicResource KpTextMuted}" Opacity="0" />
-            </Panel>
-          </Grid>
-        </Border>
+        <Panel>
+          <ContentPresenter Name="Value"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="Center" />
+          <StackPanel Name="RowIcons" Orientation="Horizontal" Spacing="0" HorizontalAlignment="Right" VerticalAlignment="Center" Background="{DynamicResource KpBgPanel}">
+            <ctl:RevealButton Name="RevealToggle" Classes="icon ghost sm" IsVisible="{TemplateBinding Masked}" />
+            <Button Name="CopyButton" Classes="icon ghost sm">
+              <Panel>
+                <ctl:KpIcon Name="CopyGlyph" Icon="copy" Size="14" />
+                <ctl:KpIcon Name="CopiedGlyph" Icon="check" Size="14" Foreground="{DynamicResource KpOk}" IsVisible="False" />
+              </Panel>
+            </Button>
+          </StackPanel>
+        </Panel>
       </ControlTemplate>
     </Setter>
   </Style>
+  <Style Selector="ctl|CopyableValue /template/ StackPanel#RowIcons">
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.08" Easing="CubicEaseOut" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="ctl|FieldRow:pointerover ctl|CopyableValue /template/ StackPanel#RowIcons,
+                   ctl|CopyableValue:pointerover /template/ StackPanel#RowIcons,
+                   ctl|CopyableValue:focus-within /template/ StackPanel#RowIcons,
+                   ctl|CopyableValue:copied /template/ StackPanel#RowIcons">
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="IsHitTestVisible" Value="True" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="ctl|CopyableValue:copied /template/ ctl|KpIcon#CopyGlyph">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="ctl|CopyableValue:copied /template/ ctl|KpIcon#CopiedGlyph">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
   <!-- An item's field reads label, actions, value, the value kept to the row's end; a masked value keeps its width, so a reveal moves nothing.
-       After press-to-copy's own style, which it overrides. -->
+       After the value's own style, which it overrides. -->
   <Style Selector="ctl|FieldRow:actions-first /template/ ContentPresenter#Actions">
     <Setter Property="Grid.Column" Value="1" />
   </Style>
   <Style Selector="ctl|FieldRow:actions-first /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Grid.Column" Value="2" />
   </Style>
-  <Style Selector="ctl|FieldRow:actions-first Button.press-to-copy">
-    <Setter Property="HorizontalContentAlignment" Value="Right" />
-  </Style>
   <Style Selector="ctl|FieldRow:actions-first ctl|RevealedValue">
     <Setter Property="KeepsToEnd" Value="True" />
   </Style>
-  <Style Selector="Button.press-to-copy:pointerover /template/ Border#Surface">
-    <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
-  </Style>
-  <!-- Fluent's Button shrinks on a press, which would resample the value drawn in it; the pressed surface is feedback enough. -->
-  <Style Selector="Button.press-to-copy:pressed">
-    <Setter Property="RenderTransform" Value="none" />
-  </Style>
-  <Style Selector="Button.press-to-copy:pressed /template/ Border#Surface">
-    <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
-  </Style>
-  <Style Selector="Button.press-to-copy:pointerover /template/ ctl|KpIcon#CopyGlyph, Button.press-to-copy:focus-visible /template/ ctl|KpIcon#CopyGlyph">
-    <Setter Property="Opacity" Value="1" />
-  </Style>
-  <Style Selector="Button.press-to-copy:copied /template/ ctl|KpIcon#CopyGlyph">
-    <Setter Property="Opacity" Value="0" />
-  </Style>
-  <!-- A click's copy, as Passwords confirms one: the value gives way to Copied where it was, quickly in, held, then back. -->
-  <Style Selector="Button.press-to-copy /template/ ContentPresenter#Value, Button.press-to-copy /template/ StackPanel#CopiedMark">
-    <Setter Property="Transitions">
-      <Transitions>
-        <DoubleTransition Property="Opacity" Duration="0:0:0.2" Easing="CubicEaseOut" />
-      </Transitions>
-    </Setter>
-  </Style>
-  <Style Selector="Button.press-to-copy:copied /template/ ContentPresenter#Value, Button.press-to-copy:copied /template/ StackPanel#CopiedMark">
-    <Setter Property="Transitions">
-      <Transitions>
-        <DoubleTransition Property="Opacity" Duration="0:0:0.1" Easing="CubicEaseOut" />
-      </Transitions>
-    </Setter>
-  </Style>
-  <Style Selector="Button.press-to-copy:copied /template/ ContentPresenter#Value">
-    <Setter Property="Opacity" Value="0" />
-  </Style>
-  <Style Selector="Button.press-to-copy:copied /template/ StackPanel#CopiedMark">
-    <Setter Property="Opacity" Value="1" />
-  </Style>
-  <!-- In the tree only from a copy until its fade back ends, so a row at rest holds its value alone. -->
-  <Style Selector="Button.press-to-copy:copied /template/ StackPanel#CopiedMark, Button.press-to-copy:uncopying /template/ StackPanel#CopiedMark">
-    <Setter Property="IsVisible" Value="True" />
-  </Style>
-  <!-- Reduce Motion: the swap is instant both ways. -->
-  <Style Selector="Button.press-to-copy.instant /template/ ContentPresenter#Value, Button.press-to-copy.instant /template/ StackPanel#CopiedMark">
-    <Setter Property="Transitions" Value="{x:Null}" />
+  <!-- A shown value keeps clear of the eye and copy icon, which stay over the cell's end while it shows. -->
+  <Style Selector="ctl|CopyableValue ctl|RevealedValue">
+    <Setter Property="ShownEndInset" Value="56" />
   </Style>
   <!-- On a group's panel the window's hover is nearly its ground, so a pointed control in a group takes the active ground and a press a step beyond. -->
-  <Style Selector="Border.group Button.press-to-copy:pointerover /template/ Border#Surface">
-    <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
-  </Style>
-  <Style Selector="Border.group Button.press-to-copy:pressed /template/ Border#Surface">
-    <Setter Property="Background" Value="{DynamicResource KpBgActiveHover}" />
-  </Style>
   <Style Selector="Border.group Button.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter,
                    Border.group ToggleButton.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter,
                    Border.group Button.ghost:flyout-open /template/ ContentPresenter#PART_ContentPresenter">
@@ -249,9 +232,6 @@
   <Style Selector="Border.group Button.ghost:pressed /template/ ContentPresenter#PART_ContentPresenter,
                    Border.group ToggleButton.ghost:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource KpBgActiveHover}" />
-  </Style>
-  <Style Selector="Button.press-to-copy:disabled">
-    <Setter Property="Opacity" Value="1" />
   </Style>
 
   <!-- An item's row, as Passwords reads one: the label in the primary text, the value at the row's end in the secondary text, nothing between. -->
@@ -267,37 +247,6 @@
   </Style>
   <Style Selector="ctl|FieldRow.item-field ctl|RevealedValue">
     <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
-  </Style>
-
-  <!-- A quiet value: what it holds alone, flush with the row's end, so nothing but the value sits right of the label. -->
-  <Style Selector="Button.press-to-copy.quiet">
-    <Setter Property="Padding" Value="0" />
-    <Setter Property="MinHeight" Value="24" />
-    <Setter Property="HorizontalContentAlignment" Value="Right" />
-    <Setter Property="Template">
-      <ControlTemplate>
-        <Border Name="Surface" Background="Transparent" CornerRadius="{DynamicResource KpRadiusField}" Padding="{TemplateBinding Padding}">
-          <Panel>
-            <ContentPresenter Name="Value"
-                              Content="{TemplateBinding Content}"
-                              ContentTemplate="{TemplateBinding ContentTemplate}"
-                              HorizontalAlignment="Stretch"
-                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                              VerticalContentAlignment="Center" />
-            <!-- Copied, drawn over the value in the same cell, so showing it moves nothing. -->
-            <StackPanel Name="CopiedMark" Orientation="Horizontal" Spacing="4" Opacity="0" IsVisible="False" IsHitTestVisible="False" VerticalAlignment="Center"
-                        HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}">
-              <ctl:KpIcon Icon="check" Size="14" Foreground="{DynamicResource KpOk}" VerticalAlignment="Center" />
-              <TextBlock Text="{x:Static res:Strings.Copied}" Foreground="{DynamicResource KpOk}" FontWeight="SemiBold" VerticalAlignment="Center" />
-            </StackPanel>
-          </Panel>
-        </Border>
-      </ControlTemplate>
-    </Setter>
-  </Style>
-  <Style Selector="Border.group Button.press-to-copy.quiet:pointerover /template/ Border#Surface, Border.group Button.press-to-copy.quiet:pressed /template/ Border#Surface,
-                   Button.press-to-copy.quiet:pointerover /template/ Border#Surface, Button.press-to-copy.quiet:pressed /template/ Border#Surface">
-    <Setter Property="Background" Value="Transparent" />
   </Style>
 
   <!-- A row of the two-line list: a tile, title and one secondary line, and an optional time. -->

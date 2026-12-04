@@ -678,21 +678,30 @@ internal sealed class AppCommands
     // A TextBox copies its selection even behind a password character unless CanCopy is asked first.
     private bool CanCopy(bool text) =>
         SelectedText() is not null
+        || FocusedPlainValue() is { Text.Length: > 0 }
         || (TextToCopy() is { } field ? text && field.CanCopy
         : FocusedRevision() is { } revision ? revision.CopyPasswordCommand.CanExecute(null)
         : (!InField() || SearchHoldsNoSelection()) && Pane() is { } detail && detail.CopyPasswordCommand.CanExecute(null));
 
     // An earlier version's password holding the keyboard is what Copy copies, never the item's password now.
-    private EntryRevisionRow? FocusedRevision() => Focus() is PressToCopy { DataContext: EntryRevisionRow revision } ? revision : null;
+    private EntryRevisionRow? FocusedRevision() =>
+        (Focus() as Control)?.FindAncestorOfType<CopyableValue>(includeSelf: true) is { DataContext: EntryRevisionRow revision } ? revision : null;
 
     // A value selected in the item view, such as part of a username or the notes, copies the selection, never the password.
     private SelectableTextBlock? SelectedText() => Focus() is SelectableTextBlock { SelectedText.Length: > 0 } selected ? selected : null;
+
+    // A plain value holding the keyboard with nothing selected is what Copy copies, never the password beside it.
+    private SelectableTextBlock? FocusedPlainValue() => Focus() is SelectableTextBlock value && string.IsNullOrEmpty(value.SelectedText) ? value : null;
 
     private void Copy()
     {
         if (SelectedText() is { } selected)
         {
             selected.Copy();
+        }
+        else if (FocusedPlainValue() is { } value)
+        {
+            CopyWhole(value);
         }
         else if (TextToCopy() is { } field)
         {
@@ -705,6 +714,19 @@ internal sealed class AppCommands
         else
         {
             Pane()?.CopyPasswordCommand.Press();
+        }
+    }
+
+    // The row's own copy where the value has one, so it fills in as its icon's does; otherwise the text, through the clipboard that clears itself.
+    private static void CopyWhole(SelectableTextBlock value)
+    {
+        if (value.FindAncestorOfType<CopyableValue>() is { } row)
+        {
+            row.Copy();
+        }
+        else if (CopyableValue.GetClipboard(value) is { } clipboard && value.Text is { Length: > 0 } text)
+        {
+            _ = clipboard.CopyAsync(text, value.FindAncestorOfType<FieldRow>()?.Label ?? Strings.Selection);
         }
     }
 

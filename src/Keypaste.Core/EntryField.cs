@@ -7,7 +7,11 @@ namespace Keypaste.Core;
 /// Whether keypaste leaves it to KeePassXC: its name is one <see cref="FieldNameRules.IsWritable"/>
 /// refuses, such as <c>otp</c>.
 /// </param>
-public sealed record EntryField(string Name, bool IsProtected, bool IsReadOnly);
+public sealed record EntryField(string Name, bool IsProtected, bool IsReadOnly)
+{
+    /// <summary>The type stored for it, or null when none is; <see cref="FieldTypes.ShownAs"/> says how it shows either way.</summary>
+    public FieldType? Type { get; init; }
+}
 
 /// <summary>One change to one custom field, for <see cref="Vault.SetFields"/>.</summary>
 /// <param name="Name">The field's name.</param>
@@ -15,7 +19,11 @@ public sealed record EntryField(string Name, bool IsProtected, bool IsReadOnly);
 /// <param name="Protect">
 /// Whether to protect it. Null keeps an existing field's flag and protects a new field.
 /// </param>
-public sealed record FieldWrite(string Name, string? Value, bool? Protect = null)
+/// <param name="Type">
+/// The type to store for it, which <see cref="Vault.CreateEntry(VaultEntry, IReadOnlyList{FieldWrite}, IReadOnlyList{string})"/>
+/// keeps and <see cref="Vault.SetFields"/> leaves alone; null for none.
+/// </param>
+public sealed record FieldWrite(string Name, string? Value, bool? Protect = null, FieldType? Type = null)
 {
     /// <summary>The field's name only, so a log line or a debugger never shows the value.</summary>
     /// <returns>The name.</returns>

@@ -376,8 +376,12 @@ public sealed class SecretFieldAutomationTests
         /// </summary>
         protected static void Drain() => Dispatcher.UIThread.RunJobs();
 
-        protected MaskedInput Field(string name) =>
-            Window.GetVisualDescendants().OfType<MaskedInput>().Single(input => input.Name == name);
+        // A row's template repeats a name in every row, so where it does, the one that shows.
+        protected MaskedInput Field(string name)
+        {
+            var named = Window.GetVisualDescendants().OfType<MaskedInput>().Where(input => input.Name == name).ToList();
+            return named.Count == 1 ? named[0] : named.Single(input => input.IsEffectivelyVisible);
+        }
     }
 
     private sealed class EntriesScreen : Screen
@@ -385,8 +389,8 @@ public sealed class SecretFieldAutomationTests
         internal EntriesScreen()
         {
             Model = new EntriesViewModel(Session, Countdown);
-            // New item and Edit are sheets the shell draws over the window, so the screen draws them over Items as the shell does.
-            Show(new Panel { Children = { new EntriesView { DataContext = Model }, new NewItemSheet { DataContext = Model }, new EditItemSheet { DataContext = Model } } });
+            // New item is a sheet the shell draws over the window, so the screen draws it over Items as the shell does; Edit is in the pane.
+            Show(new Panel { Children = { new EntriesView { DataContext = Model }, new NewItemSheet { DataContext = Model } } });
         }
 
         internal EntriesViewModel Model { get; }
@@ -403,13 +407,14 @@ public sealed class SecretFieldAutomationTests
 
         internal MaskedInput EditedFieldValue => Field("EditedFieldValue");
 
-        /// <summary>Selects an entry and chooses Add field…, which opens its edit with a new empty field.</summary>
+        /// <summary>Selects an entry and chooses Add field…, which opens its edit with a new field that, unnamed, starts hidden.</summary>
         internal void BeginAddField()
         {
             Model.Selected = Model.Rows.Single(row => row.Title == "github");
             Drain();
             Model.Detail!.BeginAddFieldCommand.Press();
             Drain();
+            Assert.Equal(Keypaste.Core.FieldType.Hidden, Model.Detail.EditedFields.Single(row => row.IsNew).Type);
         }
 
         /// <summary>Selects an entry and opens its edit, whose one custom field takes a new value.</summary>

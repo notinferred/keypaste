@@ -71,7 +71,7 @@ public sealed class EntriesViewLayoutTests
             if (!comparing)
             {
                 controls["the entry's title"] = Bounds(shell, shell.Named<TextBlock>("EntryTitle"));
-                controls["the password"] = Bounds(shell, shell.Named<PressToCopy>("CopyPasswordValue"));
+                controls["the password"] = Bounds(shell, shell.Named<CopyableValue>("CopyPasswordValue"));
             }
 
             var rows = shell.Named<ListBox>("Rows");
@@ -95,7 +95,7 @@ public sealed class EntriesViewLayoutTests
             Assert.True(list.Right <= pane.Left, $"the list {list} is not left of the entry {pane} at {at}");
 
             // The web address fits the entry's width.
-            var copy = Bounds(shell, shell.Named<Button>("CopyUrl"));
+            var copy = Bounds(shell, shell.Named<CopyableValue>("CopyUrl"));
             Assert.True(pane.Left <= copy.Left && copy.Right <= pane.Right, $"the web address row leaves the entry {pane} at {at}");
 
             Assert.False(shell.Named<Button>("BackToList").IsEffectivelyVisible, $"a Back shows beside the list at {at}");
@@ -139,7 +139,7 @@ public sealed class EntriesViewLayoutTests
 
             var content = Bounds(shell, shell.Root);
             Assert.True(content.Contains(Bounds(shell, shell.Named<Button>("EditItem"))), $"Edit leaves the window at {at}");
-            Assert.True(content.Contains(Bounds(shell, shell.Named<PressToCopy>("CopyPasswordValue"))), $"the password's row leaves the window at {at}");
+            Assert.True(content.Contains(Bounds(shell, shell.Named<CopyableValue>("CopyPasswordValue"))), $"the password's row leaves the window at {at}");
 
             shell.Tap(back);
             RenderedShell.Drain();

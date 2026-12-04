@@ -51,7 +51,7 @@ readonly MASTER='ActsMaster1a7'
 readonly NEW_MASTER='ActsChanged1a7'
 readonly VAULT_NAME='acts.kdbx'
 readonly ENTRY_FIELD='acts-field'
-readonly FIELD='ACTS_FIELD'
+readonly FIELD='ACTS_TOKEN'
 readonly ENTRY_NOTES='acts-notes'
 readonly NOTE_KEY='ACTS_NOTE_KEY'
 readonly ENTRY_SCRATCH='acts-scratch'
@@ -372,7 +372,17 @@ perform() {
   lines="$(lines_in "$AUDIT")"
   if "act_$(printf '%s' "$act" | tr - _)"; then fact performed true; else fact performed false; fi
   screenshot "$act"
+  out_of_edit
   fact audit "$(lines_after "$AUDIT" "$lines" 2> /dev/null | tr -d "$CR" || true)"
+}
+
+# out_of_edit: an act that stopped part way through editing an item in place leaves its pane's Cancel showing; Cancel, and
+# Discard when it asks, so the next act starts on the item as it is and not inside the edit.
+out_of_edit() {
+  drive wait id:CancelEdit 1 > /dev/null 2>&1 || return 0
+  drive invoke id:CancelEdit > /dev/null 2>&1 || true
+  if drive wait id:ConfirmDiscard 2 > /dev/null 2>&1; then drive invoke id:ConfirmDiscard > /dev/null 2>&1 || true; fi
+  drive wait-gone id:CancelEdit 5 > /dev/null 2>&1 || fact left_in_edit true
 }
 
 # screenshot <name> [window title]: the app's window, or the one titled, as <name>.png.
@@ -1088,7 +1098,8 @@ act_field() {
   attempt choose drive select "$ENTRY_FIELD" || return 1
   attempt entry-menu drive invoke id:EntryMenu || return 1
   # A menu's items offer no invoke to the drivers, so each is clicked, as a person does.
-  # Add field… opens Edit with one new field, the only one on this item, so its name and value are the only ones there.
+  # Add field… turns the item's pane into its editor with one new field, the only one on this item, so its name and value are the
+  # only ones there; named like a secret, it stays hidden, so its value is the masked input. Save is the pane toolbar's.
   attempt add-field drive click id:AddField || return 1
   attempt name drive set-named id:EditedFieldName "$FIELD" || return 1
   attempt value-focus drive focus id:EditedFieldValue || return 1
@@ -1109,7 +1120,7 @@ act_notes_flag() {
 act_project_run() {
   attempt items go RailEntries || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
-  # A tag is added in Edit; its first Save only says which project the tag puts the item in, and Save again writes it.
+  # A tag is added in the item's in-place editor; its first Save only says which project the tag puts the item in, and Save again writes it.
   attempt edit drive invoke id:EditItem || return 1
   attempt tag drive set-named id:EditTag "env:$PROJECT" || return 1
   attempt add-tag drive invoke id:EditAddTag || return 1
@@ -1131,7 +1142,8 @@ act_project_run() {
 act_edit_rerun() {
   attempt items go RailEntries || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
-  # Edit turns the whole item into inputs behind one Save; the item's one custom field's value box starts empty, keeping the value unless one is typed.
+  # Edit turns the item's pane into inputs in place behind the toolbar's one Save; the item's one custom field is hidden, so its
+  # value box starts empty, keeping the value unless one is typed.
   attempt edit drive invoke id:EditItem || return 1
   attempt value-focus drive focus id:EditedFieldValue || return 1
   attempt value drive type "$VALUE2" || return 1
@@ -1579,7 +1591,7 @@ selftest() {
   expect field-unsaved field contradiction 'did not change'
   expect notes-kept notes-flag contradiction 'still hold'
   expect notes-unread notes-flag unreached 'could not read'
-  expect child-unset project-run contradiction 'without ACTS_FIELD'
+  expect child-unset project-run contradiction 'without ACTS_TOKEN'
   expect child-unset edit-rerun unreached
   expect folder-unmapped project-run contradiction 'maps no folder'
   expect folder-elsewhere project-run contradiction 'not the run folder'

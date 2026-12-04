@@ -169,7 +169,7 @@ public sealed class SecretCopyParityTests
         using var screen = new ShellScreen();
 
         // A ⌘-click, or a Ctrl-click off macOS, on the website opens it.
-        screen.CommandClick(screen.Named(screen.OpenEntry("ci"), "CopyUrl"));
+        screen.CommandClickUrl(screen.OpenEntry("ci"));
 
         Assert.Equal(["https://example.test/ci-bot"], screen.Launcher.Opened.Select(uri => uri.AbsoluteUri));
     });
@@ -180,7 +180,7 @@ public sealed class SecretCopyParityTests
         using var screen = new ShellScreen();
         var entries = screen.OpenEntry("legacy");
 
-        screen.CommandClick(screen.Named(entries, "CopyUrl"));
+        screen.CommandClickUrl(entries);
 
         Assert.Empty(screen.Launcher.Opened);
         Assert.Equal(
@@ -316,7 +316,7 @@ public sealed class SecretCopyParityTests
             (string Value, Button Button) target = surface switch
             {
                 "current" => ($"{_deployKey}:ci-bot", Named(OpenEntry("ci"), "CopyPasswordValue")),
-                "username" => ("ci-bot", Bound(OpenEntry("ci").Detail!.CopyUsernameCommand)),
+                "username" => ("ci-bot", Named(OpenEntry("ci"), "CopyUsername")),
                 "url" => ("https://example.test/ci-bot", Named(OpenEntry("ci"), "CopyUrl")),
                 "field" => ($"u:{_deployKey}:ci-bot@db", FieldCopy("ci", "CONN")),
                 "revision" => ("ci-old-was", Named(OpenRevision("ci"), "CopyRevisionPassword")),
@@ -336,7 +336,7 @@ public sealed class SecretCopyParityTests
             (string Subject, Button Button) target = surface switch
             {
                 "current" => ("The password", Named(OpenEntry("legacy"), "CopyPasswordValue")),
-                "username" => ("The username", Bound(OpenEntry("legacy").Detail!.CopyUsernameCommand)),
+                "username" => ("The username", Named(OpenEntry("legacy"), "CopyUsername")),
                 "url" => ("The URL", Named(OpenEntry("legacy"), "CopyUrl")),
                 "field" => ("TOKEN", FieldCopy("legacy", "TOKEN")),
                 "revision" => RevisionCopy("legacy"),
@@ -382,10 +382,13 @@ public sealed class SecretCopyParityTests
             Drain();
         }
 
-        internal void CommandClick(Button button)
+        /// <summary>A ⌘-click, or a Ctrl-click off macOS, on the website's text.</summary>
+        internal void CommandClickUrl(EntriesViewModel entries)
         {
-            Rendering.WindowInput.Reveal(Window, button);
-            Rendering.WindowInput.CommandTap(Window, button);
+            Assert.NotNull(entries.Detail);
+            var text = Window.GetVisualDescendants().OfType<Control>().Single(control => control.Name == "UrlText");
+            Rendering.WindowInput.Reveal(Window, text);
+            Rendering.WindowInput.CommandTap(Window, text);
         }
 
         internal async Task Settle()
@@ -410,10 +413,11 @@ public sealed class SecretCopyParityTests
             }
         }
 
+        /// <summary>The copy icon of the value of that name.</summary>
         internal Button Named(EntriesViewModel entries, string name)
         {
             Assert.NotNull(entries.Detail);
-            return Window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == name);
+            return Window.GetVisualDescendants().OfType<CopyableValue>().Single(value => value.Name == name).CopyButton!;
         }
 
         private Button EnvCopy(string project, string key)
@@ -425,16 +429,16 @@ public sealed class SecretCopyParityTests
             env.OpenCommand.Press(project);
             Drain();
 
-            return Window.GetVisualDescendants().OfType<Button>()
-                .Single(button => button.DataContext is EnvVariableRow row && row.Key == key && button is PressToCopy);
+            return Window.GetVisualDescendants().OfType<CopyableValue>()
+                .Single(value => value.DataContext is EnvVariableRow row && row.Key == key).CopyButton!;
         }
 
         private Button FieldCopy(string title, string field)
         {
             OpenEntry(title);
 
-            return Window.GetVisualDescendants().OfType<Button>()
-                .Single(button => button.DataContext is EntryFieldRow row && row.Name == field && button is PressToCopy);
+            return Window.GetVisualDescendants().OfType<CopyableValue>()
+                .Single(value => value.DataContext is EntryFieldRow row && row.Name == field).CopyButton!;
         }
 
         private (string Subject, Button Button) RevisionCopy(string title)
@@ -444,8 +448,6 @@ public sealed class SecretCopyParityTests
             return ($"The password from {entries.Detail!.History.Selected!.When}", Named(entries, "CopyRevisionPassword"));
         }
 
-        private Button Bound(object command) =>
-            Window.GetVisualDescendants().OfType<Button>().Single(button => ReferenceEquals(button.Command, command));
     }
 
     /// <summary>Records each address the item pane asks the platform to open.</summary>

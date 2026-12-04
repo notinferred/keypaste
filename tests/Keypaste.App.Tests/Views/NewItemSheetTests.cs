@@ -90,7 +90,7 @@ public sealed class NewItemSheetTests
     /// and Save at the bottom right.
     /// </summary>
     [Fact]
-    public Task New_item_is_Edits_sheet_with_its_tile_and_title_centred_and_borderless_rows() => HeadlessSession.On(() =>
+    public Task New_item_is_a_sheet_with_its_tile_and_title_centred_and_inputs_with_the_control_edge() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-new-item-as-edit-");
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -104,7 +104,8 @@ public sealed class NewItemSheetTests
         var title = shell.Named<TextBox>("NewItemTitle");
         Assert.Equal(string.Empty, title.Text ?? string.Empty);
         Assert.Equal(Strings.Title, title.PlaceholderText);
-        Assert.Contains("bare", title.Classes);
+        Assert.Contains("in-row", title.Classes);
+        AssertEdged(title);
         Assert.Contains("title-field", title.Classes);
         Assert.Equal(Avalonia.Media.TextAlignment.Center, title.TextAlignment);
         var tile = shell.Named<Panel>("NewItemTile");
@@ -115,13 +116,14 @@ public sealed class NewItemSheetTests
         Assert.All(rows, row => Assert.Contains("item-field", row.Classes));
 
         var url = shell.Named<TextBox>("NewEntryUrl");
-        Assert.Contains("bare", url.Classes);
-        Assert.Equal(Avalonia.Media.TextAlignment.Right, url.TextAlignment);
+        Assert.Contains("in-row", url.Classes);
+        AssertEdged(url);
         Assert.Equal(Strings.ExampleWebAddress, url.PlaceholderText);
         var username = shell.Named<UsernameBox>("NewEntryUsername");
-        Assert.Contains("bare", username.Classes);
+        Assert.Contains("in-row", username.Classes);
         Assert.Equal(Strings.ExampleUsername, username.PlaceholderText);
-        Assert.Contains("bare", shell.Named<MaskedInput>("NewEntryPassword").Classes);
+        Assert.Contains("in-row", shell.Named<MaskedInput>("NewEntryPassword").Classes);
+        AssertEdged(shell.Named<MaskedInput>("NewEntryPassword"));
 
         var generate = shell.Named<Button>("NewEntryGenerate");
         Assert.Contains("ghost", generate.Classes);
@@ -143,9 +145,9 @@ public sealed class NewItemSheetTests
         Assert.True(save.IsEffectivelyEnabled);
     });
 
-    /// <summary>A database's connection string is a borderless masked row like the rest, still filling the rows under it when one is pasted.</summary>
+    /// <summary>A database's connection string is a masked row with the control edge like the rest, still filling the rows under it when one is pasted.</summary>
     [Fact]
-    public Task A_databases_connection_string_is_a_borderless_row_that_fills_the_rest() => HeadlessSession.On(async () =>
+    public Task A_databases_connection_string_is_an_edged_row_that_fills_the_rest() => HeadlessSession.On(async () =>
     {
         using var shell = new RenderedShell("keypaste-new-item-connection-");
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -153,15 +155,43 @@ public sealed class NewItemSheetTests
         RenderedShell.Drain();
 
         var connection = shell.Named<MaskedInput>("NewItemConnectionString");
-        Assert.Contains("bare", connection.Classes);
+        Assert.Contains("in-row", connection.Classes);
+        AssertEdged(connection);
         Assert.Contains("item-field", connection.FindAncestorOfType<FieldRow>()!.Classes);
 
         shell.Clipboard.Plant("postgres://app:pw@db.example.com:5432/shop");
         await items.NewItem!.ConnectionString.Paste();
         RenderedShell.Drain();
         Assert.Equal("db.example.com", shell.Named<TextBox>("NewItemHost").Text);
-        Assert.Contains("bare", shell.Named<TextBox>("NewItemHost").Classes);
+        Assert.Contains("in-row", shell.Named<TextBox>("NewItemHost").Classes);
     });
+
+    /// <summary>The DATABASE_URL a new database builds says in words what it is built from, never its KeePass placeholders.</summary>
+    [Fact]
+    public Task A_databases_url_preview_names_the_fields_it_is_built_from_in_words() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-new-item-url-preview-");
+        var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        items.BeginAddOfKindCommand.Press(ItemTemplate.Database);
+        RenderedShell.Drain();
+        items.NewItem!.Engine = Core.DatabaseEngines.All[0];
+        items.NewItem.Username = "app";
+        RenderedShell.Drain();
+
+        var preview = shell.Named<SelectableTextBlock>("BuiltValuePreview");
+        Assert.True(preview.IsEffectivelyVisible, "the built value shows no preview");
+        Assert.StartsWith("Built from Host", preview.Text, StringComparison.Ordinal);
+        Assert.Contains("User", preview.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("{", preview.Text, StringComparison.Ordinal);
+    });
+
+    /// <summary>An input keeps a visible edge all round, so a person sees what can be typed in.</summary>
+    private static void AssertEdged(Control input)
+    {
+        var edge = input.GetVisualDescendants().OfType<Border>().First(border => border.Name is "PART_BorderElement" or "Frame");
+        Assert.True(edge.BorderThickness is { Left: > 0, Top: > 0, Right: > 0, Bottom: > 0 }, $"{input.Name}'s edge is {edge.BorderThickness}");
+        Assert.True(edge.BorderBrush is Avalonia.Media.ISolidColorBrush { Color.A: > 0 }, $"{input.Name}'s edge has no colour");
+    }
 
     private static object? Token(RenderedShell shell, string key) =>
         shell.Window.TryFindResource(key, shell.Window.ActualThemeVariant, out var value) ? value : null;

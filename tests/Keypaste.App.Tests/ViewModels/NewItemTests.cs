@@ -340,9 +340,30 @@ public sealed class NewItemTests : IDisposable
         _entries.ConfirmAddCommand.Press();
 
         var item = Reopened(new EntryName(string.Empty, "extras"));
-        Assert.Equal([new EntryField("RECOVERY_CODE", true, false), new EntryField("Region", false, false)], item.Fields);
+        // Each named field keeps its type, and the item keeps the order they were added in.
+        Assert.Equal([new EntryField("Region", false, false) { Type = FieldType.Text }, new EntryField("RECOVERY_CODE", true, false) { Type = FieldType.Hidden }], item.Fields);
         Assert.Equal("eu", item.Read("Region"));
         Assert.Equal("1234", item.Read("RECOVERY_CODE"));
+    }
+
+    [Fact]
+    public void Changing_a_fields_type_after_typing_keeps_the_typed_value()
+    {
+        var form = NewItemForm.Open(_entries, "retyped");
+        form.AddFieldCommand.Execute(NewItemField.CustomField);
+        form.AddFieldCommand.Execute(NewItemField.CustomField);
+        form.CustomFields[0].Name = "Region";
+        form.CustomFields[0].Value = "eu-west-1";
+        form.CustomFields[0].TypeChoice = FieldTypeChoice.Of(FieldType.Hidden);
+        form.CustomFields[1].Name = "DEPLOY_TOKEN";
+        Type(form.CustomFields[1].Secret, "tok-1234");
+        form.CustomFields[1].TypeChoice = FieldTypeChoice.Of(FieldType.Text);
+        _entries.ConfirmAddCommand.Press();
+
+        var item = Reopened(new EntryName(string.Empty, "retyped"));
+        Assert.Equal("eu-west-1", item.Read("Region"));
+        Assert.Equal("tok-1234", item.Read("DEPLOY_TOKEN"));
+        Assert.Contains(new EntryField("Region", true, false) { Type = FieldType.Hidden }, item.Fields);
     }
 
     [Fact]
@@ -582,7 +603,7 @@ public sealed class NewItemTests : IDisposable
 
         var item = Reopened(new EntryName(string.Empty, "mine"));
         Assert.Equal([tag], item.Tags);
-        Assert.Equal([new EntryField(field, true, false)], item.Fields);
+        Assert.Equal([new EntryField(field, true, false) { Type = form.PresetCustomFields.Any(custom => custom.Name == field) ? null : FieldType.Hidden }], item.Fields);
         Assert.Equal("4111", item.Read(field));
         Assert.Equal(category, FieldCategories.Of(field, item.Tags, isProtected: true));
     }

@@ -89,6 +89,44 @@ public sealed class ContextMenuTests
         Assert.True(project.IsReplacing);
     });
 
+    /// <summary>Replace value… edits the value in its own row, as an item's field is edited in place: Return saves what was typed, and Escape leaves the value as it was.</summary>
+    [Fact]
+    public Task Replace_value_edits_the_row_in_place_where_Return_saves_and_Escape_cancels() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-context-key-in-place-");
+        var project = shell.OpenProject();
+        FieldRow Row() => shell.Window.GetVisualDescendants().OfType<FieldRow>().First(field => field.DataContext is EnvKeyRow && field.Classes.Contains("variable-row"));
+        var variable = ((EnvKeyRow)Row().DataContext!).Variable!;
+        var source = variable.Source;
+
+        Choose(RightClick(shell.Window, Row()), "Replace value…");
+        RenderedShell.Drain();
+        var input = Row().GetVisualDescendants().OfType<MaskedInput>().Single(found => found.Name == "ReplacementEnvValue");
+        Assert.True(input.IsEffectivelyVisible && input.IsFocused, "the row did not become its editor with the keyboard in it");
+        Assert.False(Row().GetVisualDescendants().OfType<CopyableValue>().Single().IsEffectivelyVisible, "the value stayed beside its editor");
+        WindowInput.Type(shell.Window, "first-new-value");
+        WindowInput.Escape(shell.Window);
+        if (shell.Shell.HasDiscardPrompt)
+        {
+            shell.Shell.ConfirmDiscardCommand.Press();
+            RenderedShell.Drain();
+        }
+
+        Assert.False(project.IsReplacing, "Escape left the row's editor open");
+        Assert.Equal(RenderedShell.EnvValue, shell.Session.Unlocked!.ReadField(source.Entry, source.Field));
+
+        Choose(RightClick(shell.Window, Row()), "Replace value…");
+        RenderedShell.Drain();
+        WindowInput.Type(shell.Window, "second-new-value");
+        shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        RenderedShell.Drain();
+
+        Assert.False(project.IsReplacing, $"Return left the row's editor open: {project.ReplaceProblem}");
+        Assert.Equal("second-new-value", shell.Session.Unlocked!.ReadField(source.Entry, source.Field));
+        Assert.True(Row().GetVisualDescendants().OfType<CopyableValue>().Single().IsEffectivelyVisible, "the row did not come back to its value");
+    });
+
     [Fact]
     public Task A_key_rows_menu_acts_on_the_row_it_opened_on_and_not_the_one_holding_the_keyboard() => HeadlessSession.On(() =>
     {

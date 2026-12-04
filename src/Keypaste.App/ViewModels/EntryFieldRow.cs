@@ -1,19 +1,19 @@
+using System.Globalization;
 using Keypaste.Core;
 
 namespace Keypaste.App.ViewModels;
 
 /// <summary>
-/// One custom field in the entry pane: its name, whether it is protected, a mask, and a way to see
-/// or copy the value briefly; or, for a known plain field such as a database's Host, its value in the clear.
+/// One custom field in the entry pane: its name, its field type, and for a hidden one a mask and a way to see or copy the
+/// value briefly; a plain one shows its value in the clear, drawn as its type says.
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>The value is not a property of this object</b>, whether or not the field is protected, unless
-/// <see cref="KnownPlainFields"/> names it and it is unprotected, when <see cref="Value"/> holds it.
-/// <see cref="Reveal"/> reads it out of the open vault at the moment it is revealed, as
-/// <see cref="EnvVariableRow"/> does, and the mask is a fixed width so nothing is read to draw it.
-/// KeePassXC protects a new attribute only when asked, so any other plain field is as likely as a protected
-/// one to hold an API key.
+/// <b>A hidden value is not a property of this object.</b> <see cref="Reveal"/> reads it out of the open vault at the moment
+/// it is revealed, as <see cref="EnvVariableRow"/> does, and the mask is a fixed width so nothing is read to draw it. Only a
+/// field whose type shows it in the clear (<see cref="FieldTypes.ShownAs"/>) holds its value in <see cref="Value"/>: an
+/// unprotected field with no type stays hidden unless <see cref="KnownPlainFields"/> names it, since KeePassXC protects a
+/// new attribute only when asked and an imported plain field is as likely as a protected one to hold an API key.
 /// </para>
 /// <para>
 /// A field keypaste does not write (<see cref="EntryField.IsReadOnly"/>), such as KeePassXC's
@@ -39,11 +39,14 @@ internal sealed class EntryFieldRow : ObservableObject, IRevealSource
         Name = field.Name;
         IsProtected = field.IsProtected;
         IsReadOnly = field.IsReadOnly;
-        ShowsInClear = KnownPlainFields.IsPlain(field.Name, field.IsProtected);
-        IsMultiline = preset?.IsMultiline ?? false;
+        StoredType = field.Type;
+        var shownAs = FieldTypes.ShownAs(field);
+        Type = shownAs == FieldType.Text && preset is { IsMultiline: true } ? FieldType.Multiline : shownAs;
+        ShowsInClear = !FieldTypes.IsSecret(Type);
         Value = ShowsInClear ? owner.ReadField(field.Name) ?? string.Empty : null;
 
         CopyValueCommand = new AsyncRelayCommand(CopyAsync);
+        OpenCommand = new AsyncRelayCommand(() => _owner.OpenFieldAsync(this), () => Type == FieldType.Url);
         GenerateCommand = new RelayCommand(() => _owner.GenerateField(this), () => !IsReadOnly && IsProtected);
         ToggleProtectionCommand = new RelayCommand(() => _owner.ToggleProtection(this), () => !IsReadOnly);
         RemoveCommand = new RelayCommand(() => _owner.BeginRemoveField(this), () => !IsReadOnly);
@@ -57,22 +60,36 @@ internal sealed class EntryFieldRow : ObservableObject, IRevealSource
 
     internal bool IsProtected { get; }
 
-    /// <summary>Whether its value shows in the clear: a known plain field, unprotected.</summary>
+    /// <summary>The type keypaste keeps for the field, or null when it has none.</summary>
+    internal FieldType? StoredType { get; }
+
+    /// <summary>How the field shows: its stored type, or what its protection and name say when it has none.</summary>
+    internal FieldType Type { get; }
+
+    /// <summary>Whether its value shows in the clear, as its type says.</summary>
     internal bool ShowsInClear { get; }
 
-    /// <summary>Whether it shows a mask, revealed only while pointed at.</summary>
+    /// <summary>Whether it shows a mask, revealed only by its eye.</summary>
     internal bool IsMasked => !ShowsInClear;
 
     /// <summary>The value of a field that shows in the clear, as the vault holds it; null for every other field, whose value is read only at a reveal or a copy.</summary>
     internal string? Value { get; }
 
     /// <summary>Whether its value takes lines, as an Access or an Address does.</summary>
-    internal bool IsMultiline { get; }
+    internal bool IsMultiline => Type == FieldType.Multiline;
 
-    /// <summary>The value as the row draws it.</summary>
-    internal string DisplayValue => Value is null
-        ? string.Empty
-        : DisplayTextSanitizer.Sanitize(Value, IsMultiline ? DisplayTextSanitizer.MaximumNotesLength : DisplayTextSanitizer.MaximumLength).Text;
+    /// <summary>Whether a ⌘-click on its value opens it: a web address.</summary>
+    internal bool IsLink => Type == FieldType.Url;
+
+    /// <summary>The value as the row draws it: a checkbox as Yes or No, a date in the person's own way of writing one.</summary>
+    internal string DisplayValue => Value switch
+    {
+        null => string.Empty,
+        _ when Type == FieldType.Checkbox => FieldTypes.IsChecked(Value) ? Resources.Strings.Yes : Resources.Strings.No,
+        _ when Type == FieldType.Date && FieldTypes.TryReadDate(Value, out var date) =>
+            date.ToString("D", CultureInfo.CurrentCulture),
+        _ => DisplayTextSanitizer.Sanitize(Value, IsMultiline ? DisplayTextSanitizer.MaximumNotesLength : DisplayTextSanitizer.MaximumLength).Text,
+    };
 
     /// <summary>Whether keypaste leaves the field to KeePassXC.</summary>
     internal bool IsReadOnly { get; }
@@ -91,6 +108,9 @@ internal sealed class EntryFieldRow : ObservableObject, IRevealSource
 
     internal AsyncRelayCommand CopyValueCommand { get; }
 
+    /// <summary>Opens a web address in the browser, its placeholders filled in.</summary>
+    internal AsyncRelayCommand OpenCommand { get; }
+
     /// <summary>Generate, on a protected field: Edit with a generated value for it.</summary>
     internal RelayCommand GenerateCommand { get; }
 
@@ -102,7 +122,7 @@ internal sealed class EntryFieldRow : ObservableObject, IRevealSource
     internal string ProtectionHeader => IsProtected ? "Stop protecting field" : "Protect field";
 
     /// <inheritdoc/>
-    public string? Reveal() => _owner.ReadField(Name);
+    public string? Reveal() => Type == FieldType.OneTimeCode ? _owner.ReadFieldCode(this) : _owner.ReadField(Name);
 
     /// <inheritdoc/>
     /// <remarks>The value was only ever the control's; there is nothing here to give back.</remarks>
@@ -112,7 +132,7 @@ internal sealed class EntryFieldRow : ObservableObject, IRevealSource
 
     private async Task CopyAsync()
     {
-        if (_owner.ReadFilledField(this) is { } value)
+        if ((Type == FieldType.OneTimeCode ? _owner.ReadFieldCode(this) : _owner.ReadFilledField(this)) is { } value)
         {
             await _owner.Clipboard.CopyAsync(value, DisplayName).ConfigureAwait(true);
         }

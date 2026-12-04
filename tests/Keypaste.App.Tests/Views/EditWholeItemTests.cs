@@ -62,7 +62,7 @@ public sealed class EditWholeItemTests
     });
 
     [Fact]
-    public Task A_field_and_a_tag_are_added_and_removed_and_protection_changes_in_the_same_save() => HeadlessSession.On(() =>
+    public Task A_field_and_a_tag_are_added_and_removed_and_a_type_changes_in_the_same_save() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-edit-fields-");
         OpenGithub(shell);
@@ -75,18 +75,25 @@ public sealed class EditWholeItemTests
         RenderedShell.Drain();
         TypeInto(shell, FieldValue(shell, "DEPLOY_KEY"), "deploy-secret");
         PressButton(shell, RowControl<Button>(shell, "Region", "EditedFieldRemove"));
-        PressButton(shell, RowControl<ToggleButton>(shell, "API_TOKEN", "EditedFieldProtected"));
+        RowControl<ComboBox>(shell, "API_TOKEN", "EditedFieldType").SelectedItem = FieldTypeChoice.Of(FieldType.Text);
+        RenderedShell.Drain();
         WindowInput.Click(shell.Window, shell.Named<AutoCompleteBox>("EditTag").GetVisualDescendants().OfType<TextBox>().First());
         WindowInput.Type(shell.Window, "work");
         Press(shell, PhysicalKey.Enter);
         Assert.True(shell.Named<Button>("SaveEdit").IsEffectivelyVisible, "Return in the tag box saved instead of adding the tag");
         PressButton(shell, "SaveEdit");
 
+        // The token stops being protected, which Save says before Save again writes it.
+        Assert.Contains("API_TOKEN will no longer be protected.", shell.Named<Border>("SaveLines").GetVisualDescendants().OfType<TextBlock>().Select(line => line.Text));
+        PressButton(shell, "SaveEdit");
+
         using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
         Assert.Equal("deploy-secret", file.ReadField(_github, "DEPLOY_KEY"));
-        Assert.Contains(file.Fields(_github)!, field => field is { Name: "DEPLOY_KEY", IsProtected: true });
+        Assert.Contains(file.Fields(_github)!, field => field is { Name: "DEPLOY_KEY", IsProtected: true, Type: FieldType.Hidden });
         Assert.Null(file.ReadField(_github, "Region"));
-        Assert.Contains(file.Fields(_github)!, field => field is { Name: "API_TOKEN", IsProtected: false });
+
+        // Made plain by its type, the token keeps its value, unread while the item was edited.
+        Assert.Contains(file.Fields(_github)!, field => field is { Name: "API_TOKEN", IsProtected: false, Type: FieldType.Text });
         Assert.Equal(RenderedShell.FieldValue, file.ReadField(_github, "API_TOKEN"));
         Assert.Contains("work", file.Tags(_github)!);
         Assert.Equal(revisions + 1, file.ReadHistory(_github)!.Count);
@@ -290,7 +297,7 @@ public sealed class EditWholeItemTests
         pane.Hide();
         RenderedShell.Drain();
 
-        var field = shell.Window.GetVisualDescendants().OfType<PressToCopy>().Single(row => row.DataContext is EntryFieldRow { Name: "API_TOKEN" });
+        var field = shell.Window.GetVisualDescendants().OfType<CopyableValue>().Single(row => row.DataContext is EntryFieldRow { Name: "API_TOKEN" });
         field.RaiseEvent(new ContextRequestedEventArgs());
         RenderedShell.Drain();
         var row = Assert.IsType<MenuFlyout>(FlyoutBase.GetAttachedFlyout(field));
@@ -299,6 +306,119 @@ public sealed class EditWholeItemTests
 
         var item = shell.Commands.Menus.Single(menu => menu.Header == "Item");
         Assert.DoesNotContain(item.Entries.OfType<AppCommand>().Select(command => command.Header), gone.Contains);
+    });
+
+    /// <summary>Edit turns the pane's rows into inputs in place: Save and Cancel take the pane toolbar's place, and each field changed is marked before Save.</summary>
+    [Fact]
+    public Task Edit_in_place_holds_Save_and_Cancel_in_the_pane_toolbar_and_marks_each_changed_field() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-in-place-");
+        OpenGithub(shell);
+
+        PressEdit(shell);
+        var bar = shell.Named<Border>("ItemToolbarBar");
+        Assert.True(bar.IsVisualAncestorOf(shell.Named<Button>("SaveEdit")), "Save is not in the pane's toolbar");
+        Assert.True(bar.IsVisualAncestorOf(shell.Named<Button>("CancelEdit")), "Cancel is not in the pane's toolbar");
+        Assert.False(shell.Named<StackPanel>("ItemToolbar").IsEffectivelyVisible, "the item's own actions stayed beside Save");
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<FieldRow>(), row => row.IsEffectivelyVisible && row.Classes.Contains("changed"));
+
+        shell.Named<TextBox>("DraftNotes").Text = "two-factor on";
+        FieldName(shell, "Region").Text = "Area";
+        RenderedShell.Drain();
+
+        var changed = shell.Window.GetVisualDescendants().OfType<FieldRow>().Where(row => row.IsEffectivelyVisible && row.Classes.Contains("changed")).ToList();
+        Assert.Contains(changed, row => row.Label == Resources.Strings.Notes);
+        Assert.Contains(changed, row => row.DataContext is EditedFieldRow { OpenedName: "Region" });
+        Assert.Equal(2, changed.Count);
+        Assert.All(changed, row => Assert.True(row.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>().Single(dot => dot.Name == "ChangedDot").IsEffectivelyVisible, $"{row.Label}'s mark is not drawn"));
+    });
+
+    /// <summary>
+    /// A new field named like a secret starts hidden and any other starts as text; a type the person chooses stays whatever the name
+    /// becomes; Save writes each type, and a plain one then shows in the clear.
+    /// </summary>
+    [Fact]
+    public Task A_new_fields_type_follows_its_name_until_chosen_and_Save_writes_it() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-types-");
+        var entries = OpenGithub(shell);
+
+        PressEdit(shell);
+        PressButton(shell, "AddEditedField");
+        FieldName(shell, string.Empty).Text = "GITHUB_TOKEN";
+        RenderedShell.Drain();
+        Assert.True(FieldValue(shell, "GITHUB_TOKEN").IsEffectivelyVisible, "a field named like a secret did not start hidden");
+        TypeInto(shell, FieldValue(shell, "GITHUB_TOKEN"), "ghp-secret");
+
+        PressButton(shell, "AddEditedField");
+        FieldName(shell, string.Empty).Text = "Zone";
+        RenderedShell.Drain();
+        Assert.True(RowControl<TextBox>(shell, "Zone", "EditedFieldText").IsEffectivelyVisible, "a field named Zone did not start as text");
+
+        RowControl<ComboBox>(shell, "Zone", "EditedFieldType").SelectedItem = FieldTypeChoice.Of(FieldType.Url);
+        FieldName(shell, "Zone").Text = "Console key";
+        RenderedShell.Drain();
+        Assert.Equal(FieldType.Url, entries.Detail!.EditedFields.Single(row => row.Name == "Console key").Type);
+        RowControl<TextBox>(shell, "Console key", "EditedFieldText").Text = "https://console.example.test";
+        PressButton(shell, "SaveEdit");
+        Assert.False(entries.Detail!.IsEditing, $"the pane stayed in edit after Save: {entries.Error}");
+
+        using (var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master))
+        {
+            Assert.Contains(file.Fields(_github)!, field => field is { Name: "GITHUB_TOKEN", IsProtected: true, Type: FieldType.Hidden });
+            Assert.Contains(file.Fields(_github)!, field => field is { Name: "Console key", IsProtected: false, Type: FieldType.Url });
+            Assert.Equal("ghp-secret", file.ReadField(_github, "GITHUB_TOKEN"));
+        }
+
+        var console = shell.Window.GetVisualDescendants().OfType<CopyableValue>().Single(value => value.DataContext is EntryFieldRow { Name: "Console key" });
+        Assert.Contains(console.GetVisualDescendants().OfType<SelectableTextBlock>(), text => text.IsEffectivelyVisible && text.Text == "https://console.example.test");
+        var token = shell.Window.GetVisualDescendants().OfType<CopyableValue>().Single(value => value.DataContext is EntryFieldRow { Name: "GITHUB_TOKEN" });
+        Assert.DoesNotContain(token.GetVisualDescendants().OfType<SelectableTextBlock>(), text => text.IsEffectivelyVisible);
+    });
+
+    /// <summary>A protected field given a plain type says in its row, before Save, that it will no longer be protected.</summary>
+    [Fact]
+    public Task A_protected_field_made_plain_says_so_in_its_row_before_Save() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-unprotect-");
+        OpenGithub(shell);
+
+        PressEdit(shell);
+        var note = RowControl<TextBlock>(shell, "API_TOKEN", "LosesProtection");
+        Assert.False(note.IsEffectivelyVisible, "the note shows before the type changed");
+
+        RowControl<ComboBox>(shell, "API_TOKEN", "EditedFieldType").SelectedItem = FieldTypeChoice.Of(FieldType.Text);
+        RenderedShell.Drain();
+
+        Assert.True(note.IsEffectivelyVisible, "a protected field made plain says nothing before Save");
+        Assert.Equal(Resources.Strings.FieldNoLongerProtected, note.Text);
+
+        RowControl<ComboBox>(shell, "API_TOKEN", "EditedFieldType").SelectedItem = FieldTypeChoice.Of(FieldType.Hidden);
+        RenderedShell.Drain();
+        Assert.False(note.IsEffectivelyVisible, "the note stays once the field is hidden again");
+    });
+
+    /// <summary>Move down puts a field after the next one and Save writes the item's field order, which the pane then reads in.</summary>
+    [Fact]
+    public Task Move_down_reorders_the_fields_and_Save_writes_the_order() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-order-");
+        var entries = OpenGithub(shell);
+        Assert.Equal(["API_TOKEN", "Region"], entries.Detail!.ListedFields.Select(row => row.Name));
+
+        PressEdit(shell);
+        PressButton(shell, RowControl<Button>(shell, "API_TOKEN", "EditedFieldDown"));
+        Assert.Equal(["Region", "API_TOKEN"], entries.Detail!.EditedFields.Select(row => row.Name));
+        Assert.True(RowControl<Button>(shell, "API_TOKEN", "EditedFieldDown").IsFocused || RowControl<Button>(shell, "API_TOKEN", "EditedFieldUp").IsFocused, "the keyboard did not follow the moved row");
+        PressButton(shell, "SaveEdit");
+
+        Assert.False(entries.Detail!.IsEditing, $"the pane stayed in edit after Save: {entries.Error}");
+        using (var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master))
+        {
+            Assert.Equal(["Region", "API_TOKEN"], file.Fields(_github)!.Select(field => field.Name));
+        }
+
+        Assert.Equal(["Region", "API_TOKEN"], entries.Detail!.ListedFields.Select(row => row.Name));
     });
 
     private static List<string> Headers(MenuFlyout menu) =>

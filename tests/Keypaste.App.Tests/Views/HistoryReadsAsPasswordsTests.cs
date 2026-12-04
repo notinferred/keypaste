@@ -11,9 +11,8 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>
-/// An item's history reads as its pane does (founder, 2026-11-29): rows with the label at the left and the old value at the end, a masked one shown
-/// while the pointer rests on it or by Space, copied by a click or Copy through the clipboard that clears itself, with no Reveal or Copy button,
-/// and Restore one quiet action under the chosen revision.
+/// An item's history reads as its pane does: rows with the label at the left and the old value at the end, a masked one shown by its eye
+/// until Hide, copied by its copy icon or Copy through the clipboard that clears itself, and Restore one quiet action under the chosen revision.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class HistoryReadsAsPasswordsTests
@@ -33,18 +32,16 @@ public sealed class HistoryReadsAsPasswordsTests
     private static double Left(Control control, RenderedShell shell) => control.TranslatePoint(default, shell.Window)!.Value.X;
 
     [Fact]
-    public Task A_revision_reads_as_label_and_value_rows_with_no_reveal_or_copy_button() => HeadlessSession.On(() =>
+    public Task A_revision_reads_as_label_and_value_rows_with_the_values_own_icons() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-history-rows-");
         var cell = shell.Open("revision").Cell;
 
         var form = shell.Named<StackPanel>("HistoryForm");
-        Assert.DoesNotContain(form.GetVisualDescendants().OfType<RevealButton>(), toggle => toggle.IsEffectivelyVisible);
-
-        var row = shell.Named<PressToCopy>("CopyRevisionPassword");
-        Assert.True(row.RevealsOnHover);
-        Assert.Contains("quiet", row.Classes);
-        Assert.Same(row, cell.FindAncestorOfType<PressToCopy>());
+        var row = shell.Named<CopyableValue>("CopyRevisionPassword");
+        Assert.True(row.Masked);
+        Assert.Same(row, cell.FindAncestorOfType<CopyableValue>());
+        Assert.Same(cell, row.RevealToggle!.Target);
 
         var field = row.FindAncestorOfType<FieldRow>()!;
         Assert.Contains("item-field", field.Classes);
@@ -52,50 +49,55 @@ public sealed class HistoryReadsAsPasswordsTests
         Assert.Equal(Resources.Strings.Password, label.Text);
         Assert.True(Left(label, shell) + label.Bounds.Width <= Left(row, shell), "the label is not at the value's left");
 
-        // Restore is the only other button about the chosen revision, and a quiet one.
+        // Restore is the only other button about the chosen revision, and a quiet one; the rest are the password's eye and copy icon.
         var restore = shell.Named<Button>("RestoreRevision");
         Assert.Contains("ghost", restore.Classes);
         Assert.Equal(
-            [row, restore],
-            form.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible && button.FindAncestorOfType<ListBox>() is null).OrderBy(button => button.Name));
+            ["CopyButton", "RestoreRevision", "RevealToggle"],
+            form.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible && button.FindAncestorOfType<ListBox>() is null).Select(button => button.Name).Order(StringComparer.Ordinal));
     });
 
     [Fact]
-    public Task The_old_password_shows_while_pointed_at_or_by_Space_and_never_by_a_press() => HeadlessSession.On(() =>
+    public Task The_old_password_shows_by_its_eye_until_Hide_and_never_by_a_pointer_or_a_press() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-history-show-");
         var cell = shell.Open("revision").Cell;
-        var row = shell.Named<PressToCopy>("CopyRevisionPassword");
+        var row = shell.Named<CopyableValue>("CopyRevisionPassword");
+        shell.Window.Activate();
 
         shell.Hover(row);
-        Assert.True(cell.IsRevealed, "resting the pointer on the old password did not show it");
+        Assert.False(cell.IsRevealed, "resting the pointer on the old password showed it");
+        shell.Tap(cell);
+        Assert.False(cell.IsRevealed, "a click on the old password showed it");
+
+        shell.Tap(row.RevealToggle!);
+        Assert.True(cell.IsRevealed, "the eye did not show the old password");
         Assert.Equal(RenderedShell.Superseded, cell.Rendered);
         shell.Hover(shell.Named<Button>("RestoreRevision"));
-        Assert.False(cell.IsRevealed, "the old password stayed when the pointer left");
+        Assert.True(cell.IsRevealed, "the old password went when the pointer left, before Hide");
 
-        row.Focus(NavigationMethod.Tab);
-        Key(shell, PhysicalKey.Space);
-        Assert.True(cell.IsRevealed);
-        Assert.Equal(0, shell.Clipboard.SetCount);
+        row.RevealToggle!.Focus(NavigationMethod.Tab);
         Key(shell, PhysicalKey.Space);
         Assert.False(cell.IsRevealed);
+        Assert.Equal(0, shell.Clipboard.SetCount);
     });
 
     [Fact]
-    public Task A_click_or_Copy_copies_the_old_password_through_the_clipboard_that_clears_itself() => HeadlessSession.On(() =>
+    public Task The_copy_icon_or_Copy_copies_the_old_password_through_the_clipboard_that_clears_itself() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-history-copy-");
         shell.Open("revision");
-        var row = shell.Named<PressToCopy>("CopyRevisionPassword");
+        var row = shell.Named<CopyableValue>("CopyRevisionPassword");
 
-        shell.Tap(row);
-        Assert.True(Copied(shell, 0), "a click on the old password copied nothing");
+        shell.Hover(row);
+        shell.Tap(row.CopyButton!);
+        Assert.True(Copied(shell, 0), "the old password's copy icon copied nothing");
         Assert.Equal(RenderedShell.Superseded, shell.Clipboard.Content);
         Assert.True(shell.Clipboard.ContentWasSetAsASecret);
         Assert.True(shell.Shell.Clipboard.IsCounting);
 
-        // Copy on the revision's row copies what the row shows, never the item's password now.
-        row.Focus(NavigationMethod.Tab);
+        // Copy with the revision's row holding the keyboard copies what the row shows, never the item's password now.
+        row.RevealToggle!.Focus(NavigationMethod.Tab);
         Key(shell, PhysicalKey.C, _command);
         Assert.True(Copied(shell, 1), "Copy on the old password copied nothing");
         Assert.Equal(RenderedShell.Superseded, shell.Clipboard.Content);

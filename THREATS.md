@@ -424,9 +424,9 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** People nearby, screen captures or remote sessions see a value the person revealed.
 
-**Mitigation.** A reveal shows one value at a time and hides it when the person hides it or moves the pointer off it, the row changes, a menu opens, or the window loses focus, minimizes or locks, the idle lock included. A pointer resting on a value shows it only in a window in front. Planned (D.10): an eye toggle replaces the pointer, and a shown value stays until Hide, the row changes, or the window loses focus, minimizes or locks. The value is drawn, so the accessibility layer never carries it.
+**Mitigation.** A value shows only by its eye, a toggle that says Reveal or Hide; the pointer resting on a value shows nothing. A reveal shows one value at a time and hides it when the person presses Hide, leaves the item, a menu opens, or the window loses focus, minimizes, closes or locks, the idle lock included. The value is drawn, so the accessibility layer never carries it, and a masked value is never selectable text.
 
-**Limit.** A value left revealed in a window that keeps focus stays readable until the idle lock, up to its limit of eight hours, and hiding it cannot erase a capture.
+**Limit.** A value left revealed in a window that keeps focus stays readable until the idle lock, up to its limit of eight hours, and hiding it cannot erase a capture. A field a person adds and names unlike a secret, such as Region, starts as Text: it is stored unprotected and shown in the clear until the person sets it Hidden, so a secret kept under such a name is on screen and outside the inner stream's protection. A plain type applies only while the field holds the value keypaste last typed or wrote; one another app changed, deleted and re-added, or restored from a revision another app made without keypaste's data, shows masked until a type is set again.
 
 **Status.** Unreleased.
 

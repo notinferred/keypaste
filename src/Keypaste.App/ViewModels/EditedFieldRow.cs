@@ -3,17 +3,25 @@ using Keypaste.Core;
 
 namespace Keypaste.App.ViewModels;
 
-/// <summary>One custom field while its item is edited: its name, a new value or none, and its protection.</summary>
+/// <summary>One custom field while its item is edited in place: its name, its field type, a new value or none, and its place.</summary>
 /// <remarks>
-/// A protected value, and a plain one <see cref="KnownPlainFields"/> does not name, is never read into the row: an empty
-/// <see cref="Value"/> keeps it, as the edit's password does, so it stays masked and out of every view model while the item
-/// is edited. A known plain field, unprotected, is shown in the clear in the item's pane already, so its row starts with its
-/// value in <see cref="Text"/> and it changes without being typed again.
+/// <para>
+/// A hidden value is never read into the row: an empty <see cref="Value"/> keeps it, as the edit's password does, so it stays
+/// masked and out of every view model while the item is edited. A field whose type shows it in the clear is shown in the
+/// item's pane already, so its row starts with its value in <see cref="Text"/> and it changes without being typed again.
+/// </para>
+/// <para>
+/// Changing a field's type changes how it shows and whether it is protected, never its value unless one is typed: a hidden
+/// field made plain keeps its value until a new one is typed, and is shown in the clear once saved.
+/// </para>
 /// </remarks>
 internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
 {
     private readonly bool _openedProtected;
-    private readonly string _openedText;
+    private readonly FieldType _openedType;
+    private readonly string? _openedText;
+    private bool _typeChosen;
+    private readonly bool _opening = true;
 
     /// <summary>A row for a field the item has, or for a new one when <paramref name="field"/> is null.</summary>
     /// <param name="field">The field the item has, or null for one the edit adds.</param>
@@ -21,14 +29,16 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     /// <param name="changed">Called whenever the row changes.</param>
     /// <param name="remove">Removes the row.</param>
     /// <param name="generate">Opens the generator for its value.</param>
+    /// <param name="move">Moves the row up (-1) or down (+1) among the person's own fields.</param>
     /// <param name="preset">The item's template's own field this row is, labelled by its name and drawn among the item's rows; null for one the person names.</param>
-    /// <param name="text">The value of a known plain field, unprotected, which the row starts with; null for every other field.</param>
+    /// <param name="text">The value of a field shown in the clear, which the row starts with; null for every other field.</param>
     internal EditedFieldRow(
         EntryField? field,
         ClipboardCountdown clipboard,
         Action changed,
         Action<EditedFieldRow> remove,
         Action<SecretField> generate,
+        Action<EditedFieldRow, int> move,
         PresetField? preset = null,
         string? text = null)
     {
@@ -36,32 +46,42 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(changed);
         ArgumentNullException.ThrowIfNull(remove);
         ArgumentNullException.ThrowIfNull(generate);
+        ArgumentNullException.ThrowIfNull(move);
 
         OpenedName = field?.Name;
-        Name = field?.Name ?? preset?.Name ?? string.Empty;
-        _openedProtected = field?.IsProtected ?? preset?.IsProtected ?? true;
-        IsProtected = _openedProtected;
-        IsReadOnly = field?.IsReadOnly ?? false;
         Preset = preset;
-        TakesText = text is not null || (field is null && preset is { IsProtected: false });
-        _openedText = text ?? string.Empty;
-        Text = _openedText;
+        Name = field?.Name ?? preset?.Name ?? string.Empty;
+        IsReadOnly = field?.IsReadOnly ?? false;
+        var shownAs = field is not null ? FieldTypes.ShownAs(field)
+            : preset is not null ? (preset.IsProtected ? FieldType.Hidden : FieldType.Text)
+            : FieldTypes.ForNewField(Name);
+        _openedType = shownAs == FieldType.Text && preset is { IsMultiline: true } ? FieldType.Multiline : shownAs;
+        Type = _openedType;
+        _openedProtected = field?.IsProtected ?? preset?.IsProtected ?? FieldTypes.IsSecret(_openedType);
+        IsProtected = _openedProtected;
+        _openedText = text ?? (field is null ? string.Empty : null);
+        Text = text ?? string.Empty;
         Value = new SecretField(clipboard);
         Value.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(NameProblem));
             OnPropertyChanged(nameof(HasNameProblem));
+            OnPropertyChanged(nameof(IsChanged));
             changed();
         };
         PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(Name) or nameof(IsProtected) or nameof(Text))
+            if (e.PropertyName is nameof(Name) or nameof(IsProtected) or nameof(Text) or nameof(Type))
             {
+                OnPropertyChanged(nameof(IsChanged));
                 changed();
             }
         };
         RemoveCommand = new RelayCommand(() => remove(this), () => !IsReadOnly);
         GenerateCommand = new RelayCommand(() => generate(Value), () => !IsReadOnly);
+        MoveUpCommand = new RelayCommand(() => move(this, -1));
+        MoveDownCommand = new RelayCommand(() => move(this, 1));
+        _opening = false;
     }
 
     /// <summary>The field's name as the item holds it, or null for a field the edit adds.</summary>
@@ -75,17 +95,57 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     /// <summary>Whether it is one of the template's own rows, labelled by its name with no box to rename it.</summary>
     internal bool IsTemplate => Preset is not null;
 
-    /// <summary>Whether its name is typed in its row: a field the person names.</summary>
+    /// <summary>Whether its name is typed in its row: a field the person names, whose type and place the person chooses.</summary>
     internal bool IsNamed => Preset is null;
 
-    /// <summary>Whether its value is a plain text box holding it, rather than a masked input that keeps it unless typed over.</summary>
-    internal bool TakesText { get; }
+    /// <summary>The types a person's own field can take, for its type menu.</summary>
+    public static IReadOnlyList<FieldTypeChoice> TypeChoices => FieldTypeChoice.All;
 
-    /// <summary>Whether its value is a masked input.</summary>
-    internal bool TakesSecret => !TakesText;
+    /// <summary>The field's type: how it shows, and whether it is protected.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TakesSecret), nameof(TakesText), nameof(TakesLine), nameof(TakesLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(CanGenerate), nameof(TypeChoice), nameof(ValuePlaceholder))]
+    internal partial FieldType Type { get; set; }
 
-    /// <summary>Whether its text box takes lines, as an Access or an Address does.</summary>
-    internal bool IsMultiline => Preset?.IsMultiline ?? false;
+    partial void OnTypeChanged(FieldType value)
+    {
+        if (!_opening && IsNamed && !IsReadOnly)
+        {
+            IsProtected = FieldTypes.IsSecret(value);
+        }
+    }
+
+    /// <summary>The type menu's choice, which sets <see cref="Type"/> as the person's own.</summary>
+    internal FieldTypeChoice TypeChoice
+    {
+        get => FieldTypeChoice.Of(Type);
+        set
+        {
+            if (value is not null && value.Type != Type)
+            {
+                _typeChosen = true;
+                Type = value.Type;
+            }
+        }
+    }
+
+    /// <summary>Whether its value is a masked input that keeps the value unless typed over.</summary>
+    internal bool TakesSecret => FieldTypes.IsSecret(Type);
+
+    /// <summary>Whether its value is typed as text, on one line or on several.</summary>
+    internal bool TakesText => TakesLine || TakesLines;
+
+    /// <summary>Whether its value is one line of text: text, a web address or an email address.</summary>
+    internal bool TakesLine => Type is FieldType.Text or FieldType.Url or FieldType.Email;
+
+    /// <summary>Whether its value takes lines, as an Access or an Address does.</summary>
+    internal bool TakesLines => Type == FieldType.Multiline;
+
+    internal bool TakesDate => Type == FieldType.Date;
+
+    internal bool TakesCheckbox => Type == FieldType.Checkbox;
+
+    /// <summary>Whether its text box takes lines.</summary>
+    internal bool IsMultiline => TakesLines;
 
     /// <summary>What its empty text box shows as an example, or null.</summary>
     internal string? Example => Preset?.Example is { Length: > 0 } example ? example : null;
@@ -93,19 +153,48 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     /// <summary>Whether Generate is offered: on a masked value keypaste may write.</summary>
     internal bool CanGenerate => TakesSecret && !IsReadOnly;
 
-    /// <summary>The name being typed.</summary>
+    /// <summary>The name being typed; a new field's type follows it until the person chooses one, so a name like a secret's starts hidden.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NameProblem), nameof(HasNameProblem))]
+    [NotifyPropertyChangedFor(nameof(NameProblem), nameof(HasNameProblem), nameof(DisplayName))]
     internal partial string Name { get; set; }
+
+    partial void OnNameChanged(string value)
+    {
+        if (!_opening && IsNew && IsNamed && !_typeChosen)
+        {
+            Type = FieldTypes.ForNewField(value.Trim());
+        }
+    }
 
     /// <summary>Whether the field is protected once saved.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LosesProtection), nameof(ProtectionNote))]
     internal partial bool IsProtected { get; set; }
 
-    /// <summary>The value of a field whose row takes text; ignored on a masked row.</summary>
+    /// <summary>Whether Save would stop protecting a field the item protects, which its row and Save say first.</summary>
+    internal bool LosesProtection => !IsNew && _openedProtected && !IsProtected;
+
+    /// <summary>What the row announces while it loses protection, or null.</summary>
+    internal string? ProtectionNote => LosesProtection ? Resources.Strings.FieldNoLongerProtected : null;
+
+    /// <summary>The value of a field whose row takes text, a date or a checkbox; ignored on a masked row.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NameProblem), nameof(HasNameProblem))]
+    [NotifyPropertyChangedFor(nameof(NameProblem), nameof(HasNameProblem), nameof(Date), nameof(IsChecked))]
     internal partial string Text { get; set; }
+
+    /// <summary>The date a date field holds, or null; written as its text in <see cref="FieldTypes.DateFormat"/>.</summary>
+    internal DateTime? Date
+    {
+        get => FieldTypes.TryReadDate(Text, out var date) ? date.ToDateTime(TimeOnly.MinValue) : null;
+        set => Text = value is { } day ? DateOnly.FromDateTime(day).ToString(FieldTypes.DateFormat, System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
+    }
+
+    /// <summary>Whether a checkbox field is checked; written as its text.</summary>
+    internal bool IsChecked
+    {
+        get => FieldTypes.IsChecked(Text);
+        set => Text = FieldTypes.Checkbox(value);
+    }
 
     /// <summary>Whether keypaste leaves the field to KeePassXC, so the row offers nothing that changes it.</summary>
     internal bool IsReadOnly { get; }
@@ -115,8 +204,8 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     /// <summary>The new value of a masked row; empty keeps the one the field has.</summary>
     internal SecretField Value { get; }
 
-    /// <summary>What the value box says while it is empty: that an existing field keeps its value.</summary>
-    internal string? ValuePlaceholder => IsNew ? null : Resources.Strings.Unchanged;
+    /// <summary>What an empty value box says: that an existing field whose value was not read keeps its value.</summary>
+    internal string? ValuePlaceholder => IsNew || (TakesText && _openedText is not null) ? Example : Resources.Strings.Unchanged;
 
     /// <summary>The name as a screen reader and a menu say it.</summary>
     internal string DisplayName => EntryNameSanitizer.Sanitize(Name.Trim().Length > 0 ? Name.Trim() : OpenedName ?? "new field").Text;
@@ -130,26 +219,35 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
 
     internal bool HasNameProblem => NameProblem is not null;
 
-    private bool HoldsValue => TakesText ? Text != _openedText : Value.HasValue;
+    // A value the row did not open with counts as typed only once something is in it, so an unread value is kept.
+    private bool TextTyped => _openedText is null ? Text.Length > 0 : Text != _openedText;
+
+    private bool HoldsValue => TextTyped || Value.HasValue;
+
+    private bool TypeChanged => IsNamed && Type != _openedType;
 
     // A template's row the item lacks is offered empty, and left so, Save skips it as it skips an added row left empty.
     private bool IsUntouched => IsNew && (IsTemplate || Name.Trim().Length == 0) && Name.Trim() == (Preset?.Name ?? string.Empty) && !HoldsValue;
 
-    /// <summary>Whether saving would change the field.</summary>
-    internal bool IsChanged => IsNew || Name.Trim() != OpenedName || IsProtected != _openedProtected || HoldsValue;
+    /// <summary>Whether saving would change the field, which marks its row.</summary>
+    internal bool IsChanged => !IsUntouched && (IsNew || Name.Trim() != OpenedName || IsProtected != _openedProtected || HoldsValue || TypeChanged);
 
     /// <summary>Whether the row holds what a person typed, which leaving would lose.</summary>
     internal bool HoldsTyping => IsNew
-        ? !IsUntouched && ((IsNamed && Name.Trim().Length > 0) || (TakesText ? Text.Length > 0 : Value.HasValue && !Value.IsGenerated))
+        ? !IsUntouched && ((IsNamed && Name.Trim().Length > 0) || TextTyped || (Value.HasValue && !Value.IsGenerated))
         : IsChanged;
 
     /// <summary>Whether its text changed from the value it opened with.</summary>
-    internal bool TextChanged => TakesText && Text != _openedText;
+    internal bool TextChanged => TakesText && TextTyped;
 
     internal RelayCommand RemoveCommand { get; }
 
     /// <summary>Generate, beside the value: the generator, whose Apply puts its value in this field.</summary>
     internal RelayCommand GenerateCommand { get; }
+
+    internal RelayCommand MoveUpCommand { get; }
+
+    internal RelayCommand MoveDownCommand { get; }
 
     /// <summary>What Save writes for this field, or null when it changes nothing.</summary>
     internal FieldEdit? ToEdit()
@@ -160,11 +258,39 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         }
 
         var name = Name.Trim();
-        var value = TakesText ? (HoldsValue || IsNew ? Text : null) : (Value.HasValue || IsNew ? Value.Compose() : null);
+        var value = ComposeValue() ?? (IsNew ? string.Empty : null);
+        var protect = IsNew || IsProtected != _openedProtected ? IsProtected : (bool?)null;
 
-        return new FieldEdit(OpenedName, name, value, IsNew || IsProtected != _openedProtected ? IsProtected : null);
+        return new FieldEdit(OpenedName, name, value, protect, IsNamed && (IsNew || TypeChanged) ? Type : null);
     }
+
+    // The input of the type it has now speaks first; a value typed under another type before the change still counts.
+    private string? ComposeValue() =>
+        TakesSecret
+            ? Value.HasValue ? Value.Compose() : TextTyped ? Text : null
+            : TextTyped ? Text : Value.HasValue ? Value.Compose() : null;
 
     /// <inheritdoc/>
     public void Dispose() => Value.Dispose();
+}
+
+/// <summary>One field type as the type menu offers it: the type and its words.</summary>
+internal sealed record FieldTypeChoice(FieldType Type, string Label)
+{
+    internal static IReadOnlyList<FieldTypeChoice> All { get; } =
+    [
+        new(FieldType.Text, Resources.Strings.FieldTypeText),
+        new(FieldType.Hidden, Resources.Strings.FieldTypeHidden),
+        new(FieldType.Url, Resources.Strings.FieldTypeUrl),
+        new(FieldType.Email, Resources.Strings.FieldTypeEmail),
+        new(FieldType.Date, Resources.Strings.FieldTypeDate),
+        new(FieldType.Multiline, Resources.Strings.FieldTypeMultiline),
+        new(FieldType.OneTimeCode, Resources.Strings.FieldTypeOneTimeCode),
+        new(FieldType.Checkbox, Resources.Strings.FieldTypeCheckbox),
+    ];
+
+    internal static FieldTypeChoice Of(FieldType type) => All.First(choice => choice.Type == type);
+
+    /// <inheritdoc/>
+    public override string ToString() => Label;
 }

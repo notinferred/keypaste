@@ -77,13 +77,14 @@ public sealed class ItemPaneJourneyTests
             var items = Assert.IsType<EntriesViewModel>(shell.Content);
             DrawnFrame.Capture(main);
 
-            // An https address opens through the launcher at a ⌘-click (Ctrl-click elsewhere), and a click copies it.
+            // An https address opens through the launcher at a ⌘-click (Ctrl-click elsewhere) on its text, and its copy icon copies it.
             Select(main, items, "pane-login");
             Assert.False(Named<FieldRow>(main, "AgentAccessCard").IsEffectivelyVisible, "the card showed with no agent able to see the item");
-            WindowInput.Reveal(main, Named<PressToCopy>(main, "CopyUrl"));
-            WindowInput.CommandTap(main, Named<PressToCopy>(main, "CopyUrl"));
+            WindowInput.Reveal(main, Named<Control>(main, "UrlText"));
+            WindowInput.CommandTap(main, Named<Control>(main, "UrlText"));
             Assert.Equal(["https://github.com/login"], launcher.Opened.Select(uri => uri.AbsoluteUri));
-            Press(main, Named<PressToCopy>(main, "CopyUrl"));
+            WindowInput.Hover(main, Named<CopyableValue>(main, "CopyUrl"));
+            Press(main, Named<CopyableValue>(main, "CopyUrl").CopyButton!);
             var copied = SHA256.HashData(Encoding.UTF8.GetBytes("https://github.com/login"));
             var deadline = DateTime.UtcNow + _wait;
             while ((await new AvaloniaClipboard(main).TryReadHashAsync())?.SequenceEqual(copied) != true)
@@ -110,9 +111,9 @@ public sealed class ItemPaneJourneyTests
             foreach (var title in (string[])["bookmarklet", "calculator"])
             {
                 Select(main, items, title);
-                WindowInput.CommandTap(main, Named<PressToCopy>(main, "CopyUrl"));
+                WindowInput.CommandTap(main, Named<Control>(main, "UrlText"));
                 Assert.True(Named<TextBlock>(main, "UrlNote").IsEffectivelyVisible, $"{title}'s address did not say why it opens nothing");
-                Assert.True(Named<PressToCopy>(main, "CopyUrl").IsEffectivelyEnabled);
+                Assert.True(Named<CopyableValue>(main, "CopyUrl").CopyButton!.IsEffectivelyEnabled);
             }
 
             Assert.Single(launcher.Opened);

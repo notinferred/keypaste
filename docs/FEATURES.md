@@ -100,6 +100,8 @@ Every row is 1.0.0. [The desktop guide](desktop.md) describes the app. Screens a
 | Folders: a vault's groups one level deep in the sidebar, nested ones flattened to their path, with counts; New folder at the top level, rename, delete to Trash; Move to folder and drag onto a folder, several items at once, with Undo; smart groups of tag, kind, website, field and expiry conditions, with counts, kept in the vault file; a tag made a smart group in one click; the tag box offers every tag in use | Unreleased. The file is never restructured; a move says when it changes which connected agents see an item, since their globs match group paths; smart groups list their own vault's items |
 | Search from any app: ⌃⌘K or Alt+Shift+K, chosen or turned off in Settings, and Search… in the menu bar, tray and Dock, opening quick search, which copies a password, username or one-time code and hands back to the app in use, or the window | None under Wayland; no person has pressed it ([T-7], [T-19]) |
 | Copy and reveal, a copy cleared on a timer, a reveal hidden on leaving, and both on lock and on quit, with clipboard markers | The CLI's macOS and Linux copies carry no marker ([T-19]) |
+| One row and one editor for every field: copy and reveal icons at a row's end on hover and keyboard focus, a reveal kept until Hide, plain values selected as in any text view, an item and a project's variables edited in place with changed fields marked | Unreleased. A value shown stays readable until hidden, the item left, the window left or the idle lock ([T-25]) |
+| Field types (text, hidden, web address, email, date, multi-line, one-time code, checkbox) and field order, kept as keypaste's data in the item, which KeePassXC keeps; a plain type shows in the clear, a new field named like a secret starts hidden | Unreleased. A field with no type keeps today's masking; only keypaste reads the types and order |
 | Generator and rotate | Rotation changes the vault, not the provider ([T-12]) |
 | History: list, reveal and restore a revision | History is in the same file, not a backup |
 | Trash: delete, restore, erase, empty | |
@@ -139,7 +141,7 @@ These tests run against source; `v0.3.0` passed its own release's gate. This is 
 | Workflow | CLI | Desktop |
 |---|---|---|
 | Open | `ls` | Unlock with a password, a key file or both |
-| Edit and fields | `env set`, `set --field`, `rm --field` | Change the password, notes and URL; add, replace, protect and remove fields |
+| Edit and fields | `env set`, `set --field`, `rm --field` | Change the password, notes and URL; add, replace, type, reorder, protect and remove fields, in place |
 | Tags | `env tag`, `env untag` | Add and remove a tag |
 | Notes review and dropped tags | | Security |
 | History, organize, delete and recover | `rm` | Restore a revision; rename in Edit; Trash |
@@ -160,6 +162,7 @@ These tests run against source; `v0.3.0` passed its own release's gate. This is 
 [T-14]: ../THREATS.md#t-14--an-allow-is-a-standing-grant-to-anything-that-can-reach-the-owner
 [T-19]: ../THREATS.md#t-19--clipboard-scraping
 [T-23]: ../THREATS.md#t-23--what-auto-lock-is-for-and-what-it-is-not
+[T-25]: ../THREATS.md#t-25--a-value-on-screen-because-somebody-asked-to-see-it
 [T-26]: ../THREATS.md#t-26--restoring-a-backup-while-the-app-is-locked
 [T-28]: ../THREATS.md#t-28--a-keyfile-that-is-any-file-at-all-is-one-edit-from-losing-the-vault
 [T-29]: ../THREATS.md#t-29--who-holds-a-vault

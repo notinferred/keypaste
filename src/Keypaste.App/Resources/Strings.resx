@@ -266,7 +266,6 @@
   <data name="NewProject" xml:space="preserve"><value>New environment</value></data>
   <data name="NewToken" xml:space="preserve"><value>New token</value></data>
   <data name="NewValue" xml:space="preserve"><value>New value</value></data>
-  <data name="ProtectValue" xml:space="preserve"><value>Protect {0}</value></data>
   <data name="NewVault" xml:space="preserve"><value>New vault</value></data>
   <data name="NoActivityYet" xml:space="preserve"><value>No activity yet</value></data>
   <data name="NoKeyFile" xml:space="preserve"><value>No key file</value></data>
@@ -464,7 +463,6 @@
   <data name="ScopeOfOneKeyExample" xml:space="preserve"><value>read:billing/staging/STRIPE_KEY</value></data>
   <data name="CheckingThisBackup" xml:space="preserve"><value>Checking this backup…</value></data>
   <data name="Passphrase" xml:space="preserve"><value>Passphrase</value></data>
-  <data name="ProtectThisField" xml:space="preserve"><value>Protect this field</value></data>
   <data name="CopyGroupValue" xml:space="preserve"><value>Copy {0}</value></data>
   <data name="DisconnectLabel" xml:space="preserve"><value>Disconnect…</value></data>
   <data name="ThisComputer" xml:space="preserve"><value>This computer</value></data>
@@ -992,7 +990,6 @@
   <data name="File" xml:space="preserve"><value>File</value></data>
   <data name="Stage" xml:space="preserve"><value>Stage</value></data>
   <data name="RenameStageLabel" xml:space="preserve"><value>Rename stage…</value></data>
-  <data name="Copied" xml:space="preserve"><value>Copied</value></data>
   <data name="GroupBy" xml:space="preserve"><value>Group by</value></data>
   <data name="SortBy" xml:space="preserve"><value>Sort by</value></data>
   <data name="GroupByDate" xml:space="preserve"><value>Date</value></data>
@@ -1060,4 +1057,18 @@
   <data name="ExpiresWithinDays" xml:space="preserve"><value>Expires within (days)</value></data>
   <data name="ItemsMeetEveryCondition" xml:space="preserve"><value>Lists the items that meet every condition. Kept in the vault file, so it goes wherever the vault goes; KeePassXC keeps it and ignores it.</value></data>
   <data name="ProjectSection" xml:space="preserve"><value>{0} (environment)</value></data>
+  <data name="Selection" xml:space="preserve"><value>Selection</value></data>
+  <data name="FieldTypeText" xml:space="preserve"><value>Text</value></data>
+  <data name="FieldTypeHidden" xml:space="preserve"><value>Hidden</value></data>
+  <data name="FieldTypeUrl" xml:space="preserve"><value>Web address</value></data>
+  <data name="FieldTypeEmail" xml:space="preserve"><value>Email</value></data>
+  <data name="FieldTypeDate" xml:space="preserve"><value>Date</value></data>
+  <data name="FieldTypeMultiline" xml:space="preserve"><value>Multi-line</value></data>
+  <data name="FieldTypeOneTimeCode" xml:space="preserve"><value>One-time code</value></data>
+  <data name="FieldTypeCheckbox" xml:space="preserve"><value>Checkbox</value></data>
+  <data name="FieldTypeOfValue" xml:space="preserve"><value>Type of {0}</value></data>
+  <data name="MoveValueUp" xml:space="preserve"><value>Move {0} up</value></data>
+  <data name="MoveValueDown" xml:space="preserve"><value>Move {0} down</value></data>
+  <data name="BuiltFromValue" xml:space="preserve"><value>Built from {0}</value></data>
+  <data name="FieldNoLongerProtected" xml:space="preserve"><value>This field will no longer be protected.</value></data>
 </root>

@@ -54,6 +54,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private (string Title, string Username, string Url, string Notes) _editOpenedWith = (string.Empty, string.Empty, string.Empty, string.Empty);
     private IReadOnlyList<string> _editOpenedTags = [];
     private List<string> _editRemovedFields = [];
+    private bool _editOrderChanged;
 
     private string? _uuid;
     private RecommendationsViewModel? _securityCheck;
@@ -133,6 +134,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         Reference = session.Unlocked?.NameIsShared(Name) == true ? null : KpReferences.ForEntry(Name);
 
         NewPassword = new SecretField(clipboard);
+        NewPassword.PropertyChanged += (_, _) => OnPropertyChanged(nameof(PasswordChanged));
         NewTotp = new SecretField(clipboard);
         _restored = restored;
         History = new EntryHistoryViewModel(session, clipboard, this, Restored);
@@ -288,7 +290,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private bool EditChanges() =>
         DraftTitle != _editOpenedWith.Title || DraftUsername != _editOpenedWith.Username || DraftUrl != _editOpenedWith.Url
         || DraftNotes != _editOpenedWith.Notes || NewPassword.HasValue || DraftTag.Trim().Length > 0
-        || _editRemovedFields.Count > 0 || AllEditedFields.Any(row => row.HoldsTyping) || ComposeExpiry() is not null
+        || _editRemovedFields.Count > 0 || _editOrderChanged || AllEditedFields.Any(row => row.HoldsTyping) || ComposeExpiry() is not null
         || !DraftTags.Select(chip => chip.Tag).SequenceEqual(_editOpenedTags.Where(tag => !IsKindTag(tag)), StringComparer.Ordinal);
 
     internal Func<string?> SetTotpDraft => () => IsSettingTotp && NewTotp.HasValue ? "this one-time code" : null;
@@ -308,8 +310,21 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The title being typed while the item is edited.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TitleProblem), nameof(HasTitleProblem), nameof(RenameAgentNote))]
+    [NotifyPropertyChangedFor(nameof(TitleProblem), nameof(HasTitleProblem), nameof(RenameAgentNote), nameof(TitleChanged))]
     internal partial string DraftTitle { get; set; } = string.Empty;
+
+    /// <summary>Whether the title typed differs from the item's, which marks its row before Save.</summary>
+    internal bool TitleChanged => IsEditing && DraftTitle.Trim() != _editOpenedWith.Title;
+
+    internal bool UsernameChanged => IsEditing && DraftUsername != _editOpenedWith.Username;
+
+    internal bool PasswordChanged => IsEditing && NewPassword.HasValue;
+
+    internal bool UrlChanged => IsEditing && DraftUrl != _editOpenedWith.Url;
+
+    internal bool NotesChanged => IsEditing && DraftNotes != _editOpenedWith.Notes;
+
+    internal bool TagsChanged => IsEditing && !DraftTags.Select(chip => chip.Tag).SequenceEqual(_editOpenedTags.Where(tag => !IsKindTag(tag)), StringComparer.Ordinal);
 
     /// <summary>Why the title typed cannot be used, or null.</summary>
     /// <remarks>The rejected text is not echoed back unless the sanitizer offers a name it will create.</remarks>
@@ -342,6 +357,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The item's own tags while it is edited; a project's among them, which the edit's Tags row draws as any other, and never a card's or an identity's, which the edit keeps.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TagsChanged))]
     internal partial IReadOnlyList<EntryTagChip> DraftTags { get; private set; } = [];
 
     /// <summary>
@@ -443,6 +459,34 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
                 Report(refusal is null
                     ? "This item's TOTP could not be read. The vault may have locked: unlock it, then try again."
                     : TotpRefusal(refusal));
+                return null;
+            }
+
+            return spec.Code(_session.Clock).Value;
+        }
+        catch (VaultException e)
+        {
+            Report(e.Message);
+            return null;
+        }
+    }
+
+    /// <summary>The current code of a field typed as a one-time code, computed from the open vault for a reveal or a copy; the seed is zeroed before this returns.</summary>
+    /// <returns>The code, or null once what went wrong was reported.</returns>
+    internal string? ReadFieldCode(EntryFieldRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
+        try
+        {
+            string? refusal = null;
+            using var spec = _session.Unlocked?.ReadFieldTotp(Name, row.Name, out refusal);
+
+            if (spec is null)
+            {
+                Report(refusal is null
+                    ? $"{row.DisplayName} could not be read. The vault may have locked: unlock it, then try again."
+                    : $"{row.DisplayName} is not a one-time code keypaste can compute: {refusal}");
                 return null;
             }
 
@@ -1042,12 +1086,16 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal EntryAttachmentsViewModel Attachments { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsTotp), nameof(ShowsTotpProblem), nameof(CanAddTotp), nameof(CanRemoveTotp), nameof(HasOwnPrimary), nameof(ShowsEnvironments))]
+    [NotifyPropertyChangedFor(nameof(ShowsTotp), nameof(ShowsTotpProblem), nameof(CanAddTotp), nameof(CanRemoveTotp), nameof(HasOwnPrimary), nameof(ShowsEnvironments), nameof(IsViewing))]
+    [NotifyPropertyChangedFor(nameof(TitleChanged), nameof(UsernameChanged), nameof(PasswordChanged), nameof(UrlChanged), nameof(NotesChanged), nameof(TagsChanged), nameof(ExpiryChanged))]
     [NotifyCanExecuteChangedFor(nameof(EditCommand), nameof(CancelCommand), nameof(SaveCommand), nameof(RotateCommand), nameof(GeneratePasswordCommand), nameof(OpenGeneratorCommand), nameof(BeginSetTotpCommand), nameof(BeginRemoveTotpCommand))]
     internal partial bool IsEditing { get; private set; }
 
+    /// <summary>Whether the pane shows the item rather than its in-place editor.</summary>
+    internal bool IsViewing => !IsEditing;
+
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SuggestedUsernames), nameof(SuggestedUsernamesSpoken))]
+    [NotifyPropertyChangedFor(nameof(SuggestedUsernames), nameof(SuggestedUsernamesSpoken), nameof(UsernameChanged))]
     internal partial string DraftUsername { get; set; } = string.Empty;
 
     /// <summary>The usernames this vault already uses that hold what is typed, which Edit's username box offers; choosing one fills it.</summary>
@@ -1064,9 +1112,11 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal IReadOnlyList<string> UsedUsernames => _usernames.Used;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UrlChanged))]
     internal partial string DraftUrl { get; set; } = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NotesChanged))]
     internal partial string DraftNotes { get; set; } = string.Empty;
 
     /// <summary>Copies the password, with the auto-clearing countdown.</summary>
@@ -1295,16 +1345,29 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>Opens the URL in the default browser, its placeholders filled in.</summary>
     [RelayCommand(CanExecute = nameof(OpensUrl))]
-    private async Task OpenUrlAsync()
+    private async Task OpenUrlAsync() => await OpenAddressAsync(Url, "The URL", DisplayUrl).ConfigureAwait(true);
+
+    /// <summary>Opens a web-address field in the default browser, its placeholders filled in, as the URL opens.</summary>
+    internal async Task OpenFieldAsync(EntryFieldRow row)
     {
-        if (Filled(vault => vault.FillPlaceholders(Name, Url), "The URL", "opened") is not { } url)
+        ArgumentNullException.ThrowIfNull(row);
+
+        if (row.Value is { } stored)
+        {
+            await OpenAddressAsync(stored, row.DisplayName, row.DisplayValue).ConfigureAwait(true);
+        }
+    }
+
+    private async Task OpenAddressAsync(string stored, string what, string shown)
+    {
+        if (Filled(vault => vault.FillPlaceholders(Name, stored), what, "opened") is not { } url)
         {
             return;
         }
 
         if (!WebAddress.TryOpenable(url, out var address))
         {
-            Report("Filled in, the URL is not one keypaste opens, so it was not opened. Copy it to use it.");
+            Report($"Filled in, {what} is not a web address keypaste opens, so it was not opened. Copy it to use it.");
             return;
         }
 
@@ -1312,7 +1375,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         if (_web is null || !await _web.OpenAsync(address).ConfigureAwait(true))
 #pragma warning restore RS0030
         {
-            Report($"Your system didn't open {DisplayUrl}. Copy it and paste it into your browser.");
+            Report($"Your system didn't open {shown}. Copy it and paste it into your browser.");
         }
     }
 
@@ -1694,7 +1757,27 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     }
 
     private EditedFieldRow NewEditedField(EntryField? field, PresetField? preset = null, string? text = null) =>
-        new(field, _clipboard, EditedRowChanged, RemoveEditedField, OpenGeneratorFor, preset, text);
+        new(field, _clipboard, EditedRowChanged, RemoveEditedField, OpenGeneratorFor, MoveEditedField, preset, text);
+
+    /// <summary>Moves one of the person's own fields up or down among them, which Save writes as the item's field order.</summary>
+    private void MoveEditedField(EditedFieldRow row, int step)
+    {
+        var from = EditedFields.IndexOf(row);
+        var to = from + step;
+
+        if (from < 0 || to < 0 || to >= EditedFields.Count)
+        {
+            return;
+        }
+
+        EditedFields.Move(from, to);
+        _editOrderChanged = true;
+        EditedRowChanged();
+        EditedFieldMoved?.Invoke(row);
+    }
+
+    /// <summary>Raised with a row the person moved, so the view keeps the keyboard on it.</summary>
+    internal event Action<EditedFieldRow>? EditedFieldMoved;
 
     private void AddEditedField()
     {
@@ -1736,6 +1819,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         EditedLeadFields.Clear();
         EditedTrailFields.Clear();
         _editRemovedFields = [];
+        _editOrderChanged = false;
     }
 
     /// <summary>Cancel and Escape: the edit is dropped, first asking when it holds a change.</summary>
@@ -1882,6 +1966,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             Notes = DraftNotes != _editOpenedWith.Notes ? DraftNotes : null,
             Password = NewPassword.HasValue ? NewPassword.Compose() : null,
             Fields = [.. _editRemovedFields.Select(name => new FieldEdit(name, null)), .. AllEditedFields.Select(row => row.ToEdit()).OfType<FieldEdit>()],
+            Order = _editOrderChanged ? [.. AllEditedFields.Where(row => row.ToEdit() is not null || !row.IsNew).Select(row => row.Name.Trim())] : null,
             AddedTags = [.. drafted.Where(tag => !opened.Contains(tag))],
             RemovedTags = [.. _editOpenedTags.Where(tag => !IsKindTag(tag) && !drafted.Contains(tag, StringComparer.Ordinal))],
             Expires = ComposeExpiry(),
@@ -1912,6 +1997,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             {
                 lines.AddRange(Breaks(vault, field.From!, field.To!));
             }
+
+            lines.AddRange(AllEditedFields.Where(row => row.LosesProtection).Select(row => $"{row.DisplayName} will no longer be protected."));
 
             return lines;
         }

@@ -74,6 +74,10 @@ internal sealed class RevealedValue : Control
     internal static readonly StyledProperty<double> KeepsClearProperty =
         AvaloniaProperty.Register<RevealedValue, double>(nameof(KeepsClear));
 
+    /// <summary>How much of the cell's end a shown value leaves clear, for icons that lie over the end of a value at rest and stay while it shows.</summary>
+    internal static readonly StyledProperty<double> ShownEndInsetProperty =
+        AvaloniaProperty.Register<RevealedValue, double>(nameof(ShownEndInset));
+
     /// <summary>Whether a shown value wraps within the width it has, taller instead of cut, for a cell whose width is fixed at rest.</summary>
     internal static readonly StyledProperty<bool> WrapsShownValueProperty =
         AvaloniaProperty.Register<RevealedValue, bool>(nameof(WrapsShownValue));
@@ -148,6 +152,12 @@ internal sealed class RevealedValue : Control
 
     /// <summary>How wide a shown value may be drawn from the cell's left edge.</summary>
     internal double ShownRoom => Room(Bounds.Width);
+
+    internal double ShownEndInset
+    {
+        get => GetValue(ShownEndInsetProperty);
+        set => SetValue(ShownEndInsetProperty, value);
+    }
 
     internal bool KeepsToEnd
     {
@@ -263,7 +273,7 @@ internal sealed class RevealedValue : Control
     {
         var text = Layout();
 
-        var wraps = HugsShownValue ? availableSize.Width - (2 * _revealInset) : availableSize.Width;
+        var wraps = (HugsShownValue ? availableSize.Width - (2 * _revealInset) : availableSize.Width) - ShownEndInset;
 
         if (_shown is not null && WrapsShownValue && wraps is > 0 and < double.PositiveInfinity && text.Width > wraps)
         {
@@ -297,9 +307,10 @@ internal sealed class RevealedValue : Control
 
         // A shown value may run on over whatever lies to its right, on its own face, as far as the
         // clipping ancestor allows; past that it is cut with an ellipsis.
-        var room = Room(bounds.Width);
+        var room = Room(bounds.Width) - ShownEndInset;
+        var end = bounds.Width - ShownEndInset;
 
-        var wraps = HugsShownValue ? bounds.Width - (2 * _revealInset) : bounds.Width;
+        var wraps = HugsShownValue ? end - (2 * _revealInset) : end;
 
         if (WrapsShownValue)
         {
@@ -317,11 +328,11 @@ internal sealed class RevealedValue : Control
 
         // A face as wide as the value stays inside the cell, so the value ends its inset short of where the dots end.
         var drawn = text.WidthIncludingTrailingWhitespace;
-        var hugged = Math.Min(drawn, Math.Max(0, bounds.Width - (2 * _revealInset)));
+        var hugged = Math.Min(drawn, Math.Max(0, end - (2 * _revealInset)));
         var start = !KeepsToEnd || HasMirrorTransform ? 0
-            : HugsShownValue ? EndOffset(bounds.Width - _revealInset, hugged)
-            : EndOffset(bounds.Width, drawn);
-        var width = Math.Max(bounds.Width, Math.Min(room, drawn + _revealInset));
+            : HugsShownValue ? EndOffset(end - _revealInset, hugged)
+            : EndOffset(end, drawn);
+        var width = Math.Max(end, Math.Min(room, drawn + _revealInset));
         var face = HugsShownValue
             ? new Rect(start - _revealInset, -2, hugged + (2 * _revealInset), bounds.Height + 4)
             : new Rect(-_revealInset, -2, width + _revealInset, bounds.Height + 4);

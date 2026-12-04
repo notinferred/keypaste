@@ -3,7 +3,8 @@ using Keypaste.Core;
 namespace Keypaste.App.ViewModels;
 
 /// <summary>
-/// One row of a project's variable table: a name, a mask, and a way to see the value briefly.
+/// One row of a project's variable table: a name, a mask, and a way to see the value briefly; while it is edited in place, the
+/// input its new value is typed in.
 /// </summary>
 /// <remarks>
 /// <b>The value is not a property of this object.</b> <see cref="Reveal"/> reads it out of the open
@@ -17,6 +18,7 @@ internal sealed class EnvVariableRow : ObservableObject, IRevealSource
     private readonly EnvProjectViewModel _owner;
     private int _maskedLength;
     private bool _isConfirmingRemove;
+    private bool _isEditing;
 
     internal EnvVariableRow(EnvProjectViewModel owner, EnvSource source, int length)
     {
@@ -50,8 +52,23 @@ internal sealed class EnvVariableRow : ObservableObject, IRevealSource
     /// <summary>Asks to remove this variable.</summary>
     internal RelayCommand RemoveCommand { get; }
 
-    /// <summary>Opens the form that writes a new value over this one.</summary>
+    /// <summary>Turns the row into its editor, which writes a new value over this one.</summary>
     internal RelayCommand ReplaceCommand { get; }
+
+    /// <summary>Whether the row is its editor: a masked input for the new value, with Generate, Cancel and Save.</summary>
+    internal bool IsEditing => _isEditing;
+
+    /// <summary>Whether the row shows its value, neither edited nor asking to be removed.</summary>
+    internal bool IsAtRest => !_isEditing && !_isConfirmingRemove;
+
+    /// <summary>The new value typed in the row's editor; empty keeps the value it has.</summary>
+    internal SecretField ReplacementValue => _owner.ReplacementValue;
+
+    internal RelayCommand ConfirmReplaceCommand => _owner.ConfirmReplaceCommand;
+
+    internal RelayCommand CancelReplaceCommand => _owner.CancelReplaceCommand;
+
+    internal Func<string?> ReplaceDraft => _owner.ReplaceDraft;
 
     /// <summary>Whether the row asks, in place, to remove this variable.</summary>
     internal bool IsConfirmingRemove => _isConfirmingRemove;
@@ -76,6 +93,13 @@ internal sealed class EnvVariableRow : ObservableObject, IRevealSource
     {
         SetProperty(ref _isConfirmingRemove, asking, nameof(IsConfirmingRemove));
         OnPropertyChanged(nameof(RemovePrompt));
+        OnPropertyChanged(nameof(IsAtRest));
+    }
+
+    internal void EditInPlace(bool editing)
+    {
+        SetProperty(ref _isEditing, editing, nameof(IsEditing));
+        OnPropertyChanged(nameof(IsAtRest));
     }
 
     /// <summary>Picks up a new length after the value changed.</summary>

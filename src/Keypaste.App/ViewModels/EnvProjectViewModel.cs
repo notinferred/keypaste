@@ -412,8 +412,11 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         }
     }
 
-    partial void OnReplacingChanged(EnvVariableRow? value)
+    partial void OnReplacingChanged(EnvVariableRow? oldValue, EnvVariableRow? newValue)
     {
+        oldValue?.EditInPlace(false);
+        newValue?.EditInPlace(true);
+
         if (GeneratorFor(ReplacementValue) is not null)
         {
             CloseGenerator();

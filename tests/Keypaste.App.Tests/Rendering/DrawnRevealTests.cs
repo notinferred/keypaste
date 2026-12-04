@@ -55,18 +55,18 @@ public sealed class DrawnRevealTests
         ToolTip.SetServiceEnabled(cell, false);
         ToolTip.SetServiceEnabled(toggle, false);
 
-        // At rest with focus on the toggle and the pointer already over a Reveal button, so the only difference the click
-        // can make is the click: both change IsPointerOver or focus on every ancestor. A row the pointer shows by resting
-        // on it is left unpointed, and Space is its toggle.
+        // At rest, with neither the pointer nor the keyboard in the row, the icons are hidden and the dots drawn whole to the row's end.
+        Calm(shell);
+        var calm = shell.Frame();
+        Assert.True(calm.Shows(dots, style, calm.Of(cell, shell.Window)), "the cell's dots are not drawn at rest");
+
+        // Then with focus on the eye and the pointer already over it, so the only difference the click
+        // can make is the click: both change IsPointerOver or focus on every ancestor.
         toggle.Focus();
-        if (toggle is RevealButton)
-        {
-            shell.Hover(toggle);
-        }
+        shell.Hover(toggle);
 
         var atRest = shell.Frame();
         var surfaceAtRest = AutomationSurface.OutsideTheToggles(shell.Window);
-        Assert.True(atRest.Shows(dots, style, atRest.Of(cell, shell.Window)), "the cell's dots are not drawn at rest");
         AssertNoSecretIn(atRest, style);
 
         shell.Toggle(toggle);
@@ -84,11 +84,23 @@ public sealed class DrawnRevealTests
         AssertNoSecretExposed(shell);
 
         shell.Toggle(toggle);
+        AssertNoSecretIn(shell.Frame(), style);
+        Calm(shell);
         var hidden = shell.Frame();
         Assert.True(hidden.Shows(dots, style, hidden.Of(cell, shell.Window)), "the dots are not drawn after the second click");
         AssertNoSecretIn(hidden, style);
         AssertNoSecretExposed(shell);
     });
+
+    /// <summary>Takes the pointer off the window and the keyboard off every control, so no row shows its icons.</summary>
+    private static void Calm(RenderedShell shell)
+    {
+        WindowInput.Leave(shell.Window);
+        shell.Window.GetVisualDescendants().OfType<Button>()
+            .First(button => button.IsEffectivelyVisible && button.FindAncestorOfType<CopyableValue>() is null && button.FindAncestorOfType<FieldRow>() is null)
+            .Focus();
+        RenderedShell.Drain();
+    }
 
     [Theory]
     [MemberData(nameof(Surfaces))]
@@ -117,41 +129,38 @@ public sealed class DrawnRevealTests
         AssertNoSecretExposed(shell);
     });
 
-    /// <summary>An env value shows by Space on its row, as an item's password does, until Space again; the row keeps the keyboard.</summary>
+    /// <summary>An env value shows by Space on its eye, as an item's password does, until Space again; the eye keeps the keyboard.</summary>
     [Fact]
-    public Task Space_on_an_env_value_draws_it_until_Space_again() => HeadlessSession.On(() =>
+    public Task Space_on_an_env_values_eye_draws_it_until_Space_again() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
         var (cell, value) = shell.Open("env");
         var style = TextStyle.Of(cell);
-        var row = Assert.IsType<PressToCopy>(shell.ToggleOf(cell));
-        row.Focus(NavigationMethod.Tab);
+        var eye = shell.ToggleOf(cell);
+        eye.Focus(NavigationMethod.Tab);
         RenderedShell.Drain();
 
         TapSpace(shell);
         var shown = shell.Frame();
-        Assert.True(shown.Shows(value, style, shown.Of(cell, shell.Window)), "Space on the value's row does not draw the value");
-        Assert.True(row.IsFocused, "the row lost focus");
+        Assert.True(shown.Shows(value, style, shown.Of(cell, shell.Window)), "Space on the value's eye does not draw the value");
+        Assert.True(eye.IsFocused, "the eye lost focus");
 
         TapSpace(shell);
+        AssertNoSecretIn(shell.Frame(), style);
+        Calm(shell);
         var hidden = shell.Frame();
         Assert.True(hidden.Shows(new string('•', cell.MaskedLength), style, hidden.Of(cell, shell.Window)), "the dots are not drawn after the second Space");
         AssertNoSecretIn(hidden, style);
         AssertNoSecretExposed(shell);
     });
 
-    /// <summary>
-    /// A stray click must not leave a secret on the screen: a value is revealed by its button, or while the pointer rests on its row,
-    /// and a click there copies without keeping it shown once the pointer moves on.
-    /// </summary>
+    /// <summary>A stray click must not leave a secret on the screen: a value is revealed only by its eye, and a click on its dots shows and copies nothing.</summary>
     [Theory]
     [MemberData(nameof(Surfaces))]
     public Task A_click_on_a_masked_cell_leaves_it_masked(string surface) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
-        var clock = new ManualClock();
         shell.Window.Width = _roomForValues;
-        shell.Window.SetValue(PressToCopy.ClockProperty, clock);
         var (cell, _) = shell.Open(surface);
         var style = TextStyle.Of(cell);
 
@@ -159,17 +168,10 @@ public sealed class DrawnRevealTests
         WindowInput.Leave(shell.Window);
         RenderedShell.Drain();
 
-        // A copy says Copied where the value was, showing neither the value nor its dots, then the dots come back.
-        AssertNoSecretIn(shell.Frame(), style);
-        clock.Advance(PressToCopy.CheckShownFor);
-        RenderedShell.Drain();
-        Thread.Sleep(TimeSpan.FromMilliseconds(300));
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick(30);
-        RenderedShell.Drain();
-
         var frame = shell.Frame();
         Assert.False(cell.IsRevealed);
         Assert.Null(RevealedValue.Shown);
+        Assert.Null(shell.Clipboard.Content);
         Assert.True(frame.Shows(new string('•', cell.MaskedLength), style, frame.Of(cell, shell.Window)), "the cell's dots are not drawn after a click on it");
         AssertNoSecretIn(frame, style);
     });
@@ -191,33 +193,40 @@ public sealed class DrawnRevealTests
         Assert.Null(RevealedValue.Shown);
     });
 
-    /// <summary>The keyboard's way to a value on Env: Tab reaches the value, named by its key and never by its value, Space shows it, and Tab on hides it again.</summary>
+    /// <summary>
+    /// The keyboard's way to a value on Env: Tab reaches its eye, named by its key and never by its value, Space shows it, Tab on to
+    /// its copy icon keeps it shown, and Space on the eye again hides it.
+    /// </summary>
     [Fact]
-    public Task On_Env_Tab_reaches_a_value_Space_shows_it_and_leaving_hides_it() => HeadlessSession.On(() =>
+    public Task On_Env_Tab_reaches_a_values_eye_Space_shows_it_until_Space_again() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
         var (cell, value) = shell.Open("env");
         var style = TextStyle.Of(cell);
-        var row = Assert.IsType<PressToCopy>(shell.ToggleOf(cell));
+        var eye = shell.ToggleOf(cell);
 
-        for (var tab = 0; tab < 200 && !row.IsFocused; tab++)
+        for (var tab = 0; tab < 200 && !eye.IsFocused; tab++)
         {
             shell.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
             shell.Window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
             RenderedShell.Drain();
         }
 
-        Assert.True(row.IsFocused, "Tab does not reach the value");
-        Assert.Equal("Copy STRIPE_KEY", AutomationProperties.GetName(row));
+        Assert.True(eye.IsFocused, "Tab does not reach the value's eye");
+        Assert.Equal("Reveal STRIPE_KEY", AutomationProperties.GetName(eye));
 
         TapSpace(shell);
         var shown = shell.Frame();
-        Assert.True(shown.Shows(value, style, shown.Of(cell, shell.Window)), "Space on the value does not draw it");
+        Assert.True(shown.Shows(value, style, shown.Of(cell, shell.Window)), "Space on the eye does not draw the value");
 
         shell.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
         shell.Window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
         RenderedShell.Drain();
-        Assert.False(row.IsFocused);
+        Assert.False(eye.IsFocused);
+        Assert.True(cell.IsRevealed, "moving the keyboard to the copy icon hid the value");
+
+        eye.Focus(NavigationMethod.Tab);
+        TapSpace(shell);
         Assert.False(cell.IsRevealed);
         AssertNoSecretIn(shell.Frame(), style);
     });
@@ -369,7 +378,7 @@ public sealed class DrawnRevealTests
         AssertNoSecretIn(shell.Frame(), style);
     });
 
-    /// <summary>The pane's edit form hides the password row and leaves it attached; cancelling must find dots.</summary>
+    /// <summary>Editing in place hides the password row and leaves it attached; cancelling must find dots.</summary>
     [Fact]
     public Task The_edit_form_hides_the_value_and_cancelling_finds_dots() => HeadlessSession.On(() =>
     {

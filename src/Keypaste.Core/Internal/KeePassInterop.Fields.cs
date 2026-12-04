@@ -18,7 +18,7 @@ internal sealed partial class KeePassInterop
         new("notes", PwDefs.NotesField),
     ];
 
-    /// <summary>The custom fields of the one entry with this name, by name and flag, or null when there is no such entry.</summary>
+    /// <summary>The custom fields of the one entry with this name, by name, flag and stored type in its order, or null when there is no such entry.</summary>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
     internal IReadOnlyList<EntryField>? ReadFields(EntryName name)
     {
@@ -26,15 +26,6 @@ internal sealed partial class KeePassInterop
 
         return Locate(name) is { } found ? FieldsOf(found.Entry) : null;
     }
-
-    /// <summary>An entry's or a revision's custom fields by name and flag, in ordinal order of name.</summary>
-    private static List<EntryField> FieldsOf(PwEntry entry) =>
-    [
-        .. entry.Strings
-            .Where(field => !PwDefs.IsStandardField(field.Key))
-            .OrderBy(field => field.Key, StringComparer.Ordinal)
-            .Select(field => new EntryField(field.Key, field.Value.IsProtected, !FieldNameRules.IsWritable(field.Key, out _))),
-    ];
 
     /// <summary>One custom field's value, or null when there is no such entry or no such field.</summary>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
@@ -315,12 +306,19 @@ internal sealed partial class KeePassInterop
         }
 
         entry.CreateBackup(_database);
+        List<EntryField> before = FieldsOf(entry);
 
         foreach (FieldWrite write in writes)
         {
             ProtectedString? existing = entry.Strings.Get(write.Name);
             bool protect = write.Protect ?? existing?.IsProtected ?? true;
             entry.Strings.Set(write.Name, new ProtectedString(protect, write.Value ?? existing!.ReadString()));
+        }
+
+        // A typed field whose value keypaste writes stays the field it typed.
+        if (before.Exists(field => field.Type is not null))
+        {
+            StoreLayout(entry, before.Select(field => (field.Name, field.Type)));
         }
 
         MarkEdited(entry);
@@ -416,7 +414,10 @@ internal sealed partial class KeePassInterop
 
         RefuseTakenFieldNames(entry, title, edit.Fields);
 
-        if (!renames && !ChangesAnything(entry, edit))
+        List<EntryField> before = FieldsOf(entry);
+        List<(string Name, FieldType? Type)> layout = LayoutAfter(entry, before, edit);
+
+        if (!renames && !ChangesAnything(entry, edit) && SameLayout(before, layout))
         {
             return new ItemEditResult(ItemEditOutcome.Unchanged, name);
         }
@@ -452,6 +453,8 @@ internal sealed partial class KeePassInterop
         {
             entry.Strings.Set(key, value);
         }
+
+        StoreLayout(entry, layout);
 
         foreach (string tag in edit.AddedTags)
         {

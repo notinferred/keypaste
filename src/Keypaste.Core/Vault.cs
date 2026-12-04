@@ -879,7 +879,7 @@ public sealed class Vault : IDisposable
     /// no history item. Call <see cref="Save"/> to persist it.
     /// </summary>
     /// <param name="entry">The entry's standard fields and the group it goes in, which must exist.</param>
-    /// <param name="fields">Its custom fields, each named once and holding a value; a field is protected unless its write says otherwise.</param>
+    /// <param name="fields">Its custom fields, each named once and holding a value; a field is protected unless its write says otherwise. When any carries a type, each type and this order are stored.</param>
     /// <param name="tags">Its tags, each named once.</param>
     /// <remarks>
     /// Every check runs before anything is written: the name by <see cref="IsCreatable"/>, the field
@@ -1015,9 +1015,12 @@ public sealed class Vault : IDisposable
         return Change(() => _interop.UpdateEntry(name, values) > 0, updated => updated ? VaultEdit.Of(name) : null);
     }
 
-    /// <summary>The custom fields of the one entry with this name, by name and protection, never by value.</summary>
+    /// <summary>The custom fields of the one entry with this name, by name, protection and stored type, never by value.</summary>
     /// <param name="name">The entry.</param>
-    /// <returns>Its custom fields in ordinal order of name, or null when no entry answers to that name.</returns>
+    /// <returns>
+    /// Its custom fields in the item's order, those its stored order names first and the rest after them in ordinal order of
+    /// name, so an item with no stored order reads in ordinal order; or null when no entry answers to that name.
+    /// </returns>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
     public IReadOnlyList<EntryField>? Fields(EntryName name)
     {
@@ -1077,6 +1080,38 @@ public sealed class Vault : IDisposable
             return _interop.ReadCustomFields(name, TotpSpec.IsSourceField) is { } fields
                 ? TotpSpec.Read(fields, out refusal)
                 : null;
+        }
+    }
+
+    /// <summary>The TOTP one custom field holds, as a field typed <see cref="FieldType.OneTimeCode"/> keeps it: an <c>otpauth://totp/</c> URI, or a bare base32 key read as SHA-1, 6 digits every 30 seconds.</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="field">The field's name, matched exactly.</param>
+    /// <param name="refusal">Why the field gives no TOTP, naming the field and never its value; null otherwise.</param>
+    /// <returns>The spec, which the caller disposes; null when there is no such entry, or <paramref name="refusal"/> says why there is none.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public TotpSpec? ReadFieldTotp(EntryName name, string field, out string? refusal)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        refusal = null;
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            if (_interop.ReadCustomFields(name, held => string.Equals(held, field, StringComparison.Ordinal)) is not { } fields)
+            {
+                return null;
+            }
+
+            if (!fields.TryGetValue(field, out var value))
+            {
+                refusal = $"This item has no field {EntryNameSanitizer.Sanitize(field).Text}.";
+                return null;
+            }
+
+            return TotpSpec.FromField(value, field, out refusal);
         }
     }
 

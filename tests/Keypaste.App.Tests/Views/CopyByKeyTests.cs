@@ -88,7 +88,7 @@ public sealed class CopyByKeyTests
         Assert.True(shell.Clipboard.ContentWasSetAsASecret);
         Assert.True(shell.Shell.Clipboard.IsCounting, "the copied code is not counting down");
 
-        shell.Named<Keypaste.App.Controls.PressToCopy>("CopyPasswordValue").Focus();
+        shell.Named<Keypaste.App.Controls.CopyableValue>("CopyPasswordValue").CopyButton!.Focus();
         Chord(shell, PhysicalKey.C, _command | RawInputModifiers.Shift);
         Assert.True(Copied(shell, 2), "Shift Copy from the pane copied nothing");
         Assert.Equal("ops", shell.Clipboard.Content);

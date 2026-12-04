@@ -147,7 +147,7 @@ public sealed class IconRailTests
     });
 
     [Fact]
-    public Task A_draft_in_Edits_sheet_keeps_the_rails_place() => HeadlessSession.On(() =>
+    public Task Leaving_an_edit_with_a_draft_by_the_rail_asks_and_Keep_holds_the_rails_place() => HeadlessSession.On(() =>
     {
         using var shell = Narrow("keypaste-rail-draft-");
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -156,10 +156,13 @@ public sealed class IconRailTests
         entries.Detail.DraftUsername = "half typed";
         RenderedShell.Drain();
 
-        // Edit is a sheet over the window, so a press where the rail is lands on the sheet's backdrop and goes nowhere.
+        // Edit is in place in the pane, so the rail is in reach, and leaving asks before a draft is lost.
         shell.Tap(Row(shell, DestinationKind.Settings));
         RenderedShell.Drain();
-        Assert.False(shell.Shell.HasDiscardPrompt);
+        Assert.True(shell.Shell.HasDiscardPrompt, "the rail left an edit's draft without asking");
+        shell.Shell.KeepDraftCommand.Press();
+        RenderedShell.Drain();
+
         Assert.Equal("half typed", entries.Detail.DraftUsername);
         Assert.Equal(DestinationKind.Entries, shell.Shell.Current.Kind);
         Assert.True(Row(shell, DestinationKind.Entries).IsSelected);

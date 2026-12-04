@@ -12,26 +12,34 @@
   <UserControl.Resources>
     <!-- A custom field's row, as Edit draws one: a template's own labelled by its name, one the person adds with its name typed in it before its value. -->
     <DataTemplate x:Key="CustomFieldRow" x:DataType="vm:NewItemCustomField">
-      <ctl:FieldRow Classes="item-field adaptive" Label="{Binding Name}" Classes.named="{Binding !IsPreset}" Classes.top-label="{Binding IsMultiline}">
+      <ctl:FieldRow Classes="item-field adaptive" Label="{Binding Name}" Classes.named="{Binding !IsPreset}" Classes.top-label="{Binding TakesLines}">
         <ctl:FieldRow.Actions>
           <Button Classes="icon ghost sm remove-row" Command="{Binding RemoveCommand}" ToolTip.Tip="{Binding Spoken, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Spoken, StringFormat={x:Static res:Strings.RemoveValue}}">
             <ctl:KpIcon Icon="x" Size="14" />
           </Button>
         </ctl:FieldRow.Actions>
         <StackPanel Spacing="4">
-          <Grid ColumnDefinitions="Auto,*">
-            <TextBox Classes="bare mono" Width="150" Margin="0,0,8,0" IsVisible="{Binding !IsPreset}" Text="{Binding Name}" PlaceholderText="STRIPE_SECRET_KEY" AutomationProperties.Name="{x:Static res:Strings.FieldName}" />
-            <Panel Grid.Column="1">
-              <ctl:MaskedInput Classes="bare"
+          <Grid ColumnDefinitions="Auto,Auto,*">
+            <TextBox Classes="in-row mono" Width="150" Margin="0,0,8,0" IsVisible="{Binding !IsPreset}" Text="{Binding Name}" PlaceholderText="STRIPE_SECRET_KEY" AutomationProperties.Name="{x:Static res:Strings.FieldName}" />
+            <!-- A named field's type, as the item pane's editor offers it; its name chooses it until the person does. -->
+            <ComboBox Grid.Column="1" MinWidth="96" Margin="0,0,8,0" IsVisible="{Binding !IsPreset}"
+                      ItemsSource="{x:Static vm:EditedFieldRow.TypeChoices}"
+                      SelectedItem="{Binding TypeChoice}"
+                      ToolTip.Tip="{Binding Spoken, StringFormat={x:Static res:Strings.FieldTypeOfValue}}"
+                      AutomationProperties.Name="{Binding Spoken, StringFormat={x:Static res:Strings.FieldTypeOfValue}}" />
+            <Panel Grid.Column="2">
+              <ctl:MaskedInput Classes="in-row"
                                AllowsPaste="True"
                                IsVisible="{Binding TakesSecret}"
                                Sink="{Binding Secret}"
                                MaskedLength="{Binding Secret.MaskedLength}"
                                AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
-              <TextBox Classes="bare" Classes.lines="{Binding IsMultiline}" IsVisible="{Binding TakesText}" Text="{Binding Value}" PlaceholderText="{Binding Example}" AcceptsReturn="{Binding IsMultiline}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Spoken}" />
-              <!-- A value built from the other fields shows what Save writes: placeholders, never a secret. -->
+              <TextBox Classes="in-row" Classes.lines="{Binding TakesLines}" IsVisible="{Binding TakesText}" Text="{Binding Value}" PlaceholderText="{Binding Example}" AcceptsReturn="{Binding TakesLines}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Spoken}" />
+              <CalendarDatePicker HorizontalAlignment="Stretch" IsVisible="{Binding TakesDate}" SelectedDate="{Binding Date}" AutomationProperties.Name="{Binding Spoken}" />
+              <CheckBox IsVisible="{Binding TakesCheckbox}" IsChecked="{Binding IsChecked}" AutomationProperties.Name="{Binding Spoken}" />
+              <!-- A value built from the other fields says, in words, which it is built from; never a secret. -->
               <StackPanel Spacing="2" IsVisible="{Binding IsBuilt}">
-                <SelectableTextBlock Classes="mono secondary size-12" Text="{Binding Value}" TextWrapping="Wrap" TextAlignment="Right" />
+                <ctl:SelectableValueText x:Name="BuiltValuePreview" Classes="secondary size-13" Text="{Binding Preview}" TextWrapping="Wrap" TextAlignment="Right" />
                 <TextBlock Classes="caption" Text="{x:Static res:Strings.BuiltFromTheFields}" TextWrapping="Wrap" TextAlignment="Right" />
               </StackPanel>
             </Panel>
@@ -185,7 +193,7 @@
                       <Rectangle RadiusX="14" RadiusY="14" Stroke="{DynamicResource KpBorderDefault}" StrokeThickness="1" StrokeDashArray="3,3" />
                       <ctl:KpIcon Icon="{Binding SelectedTemplate.Icon, FallbackValue=plus}" Size="26" Foreground="{DynamicResource KpTextMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Panel>
-                    <TextBox x:Name="NewItemTitle" Classes="bare title title-field size-20" FontWeight="Bold" Text="{Binding Title}" PlaceholderText="{x:Static res:Strings.Title}" AutomationProperties.Name="{x:Static res:Strings.Title}" />
+                    <TextBox x:Name="NewItemTitle" Classes="in-row title title-field size-20" FontWeight="Bold" Text="{Binding Title}" PlaceholderText="{x:Static res:Strings.Title}" AutomationProperties.Name="{x:Static res:Strings.Title}" />
                     <TextBlock x:Name="NewItemTitleProblem" ctl:ShowInView.Scrolls="True"
                                Classes="caption danger"
                                TextWrapping="Wrap"
@@ -203,7 +211,7 @@
                         </Button>
                       </ctl:FieldRow.Actions>
                       <StackPanel Spacing="4">
-                        <TextBox x:Name="NewItemKeyName" AutomationProperties.Name="{x:Static res:Strings.Name}" Classes="bare mono" Text="{Binding KeyName}" PlaceholderText="OPENAI_API_KEY" ToolTip.Tip="{x:Static res:Strings.TheNameAProjectReadsItUnderX9a2ebe}" />
+                        <TextBox x:Name="NewItemKeyName" AutomationProperties.Name="{x:Static res:Strings.Name}" Classes="in-row mono" Text="{Binding KeyName}" PlaceholderText="OPENAI_API_KEY" ToolTip.Tip="{x:Static res:Strings.TheNameAProjectReadsItUnderX9a2ebe}" />
                         <TextBlock x:Name="NewItemKeyNameProblem" ctl:ShowInView.Scrolls="True"
                                    Classes="caption danger"
                                    TextWrapping="Wrap"
@@ -215,7 +223,7 @@
                     <ctl:FieldRow Classes="item-field adaptive" Label="{x:Static res:Strings.Key}" IsVisible="{Binding ShowsKey}">
                       <StackPanel Spacing="4">
                         <ctl:MaskedInput x:Name="NewItemKeyValue"
-                                         Classes="bare"
+                                         Classes="in-row"
                                          AllowsPaste="True"
                                          Sink="{Binding KeyValue}"
                                          MaskedLength="{Binding KeyValue.MaskedLength}"
@@ -239,7 +247,7 @@
                       </ctl:FieldRow.Actions>
                       <StackPanel Spacing="4">
                         <ctl:MaskedInput x:Name="NewItemConnectionString"
-                                         Classes="bare"
+                                         Classes="in-row"
                                          AllowsPaste="True"
                                          Sink="{Binding ConnectionString}"
                                          MaskedLength="{Binding ConnectionString.MaskedLength}"
@@ -271,7 +279,7 @@
                           <ctl:KpIcon Icon="x" Size="14" />
                         </Button>
                       </ctl:FieldRow.Actions>
-                      <TextBox x:Name="NewItemHost" AutomationProperties.Name="{x:Static res:Strings.Host}" Classes="bare" Text="{Binding Host}" PlaceholderText="{Binding HostExample}" />
+                      <TextBox x:Name="NewItemHost" AutomationProperties.Name="{x:Static res:Strings.Host}" Classes="in-row" Text="{Binding Host}" PlaceholderText="{Binding HostExample}" />
                     </ctl:FieldRow>
 
                     <!-- A template's own fields come next, so a database's port and name sit under its host and a Wi-Fi's network name above its password. -->
@@ -291,7 +299,7 @@
                       </ctl:FieldRow.Actions>
                       <!-- Lists the usernames this vault already uses that hold what is typed, under the row, since its text keeps to the row's end. -->
                       <ctl:UsernameBox x:Name="NewEntryUsername"
-                                       Classes="bare"
+                                       Classes="in-row"
                                        ListsAsTyped="True"
                                        PlaceholderText="{x:Static res:Strings.ExampleUsername}"
                                        AutomationProperties.Name="{x:Static res:Strings.Username}"
@@ -320,7 +328,7 @@
                       </ctl:FieldRow.Actions>
                       <StackPanel Spacing="4">
                         <ctl:MaskedInput x:Name="NewEntryPassword"
-                                         Classes="bare"
+                                         Classes="in-row"
                                          AllowsPaste="True"
                                          Sink="{Binding Password}"
                                          MaskedLength="{Binding Password.MaskedLength}"
@@ -344,7 +352,7 @@
                           <ctl:KpIcon Icon="x" Size="14" />
                         </Button>
                       </ctl:FieldRow.Actions>
-                      <TextBox x:Name="NewEntryUrl" Classes="bare" AutomationProperties.Name="{x:Static res:Strings.URL}" Text="{Binding Url}" PlaceholderText="{x:Static res:Strings.ExampleWebAddress}" />
+                      <TextBox x:Name="NewEntryUrl" Classes="in-row" AutomationProperties.Name="{x:Static res:Strings.URL}" Text="{Binding Url}" PlaceholderText="{x:Static res:Strings.ExampleWebAddress}" />
                     </ctl:FieldRow>
 
                     <!-- Masked as the password is: a setup key is the seed every code is computed from. -->
@@ -356,7 +364,7 @@
                       </ctl:FieldRow.Actions>
                       <StackPanel Spacing="4">
                         <ctl:MaskedInput x:Name="NewItemOneTimeCode"
-                                         Classes="bare"
+                                         Classes="in-row"
                                          AllowsPaste="True"
                                          Sink="{Binding OneTimeCode}"
                                          MaskedLength="{Binding OneTimeCode.MaskedLength}"
@@ -378,7 +386,7 @@
                           <ctl:KpIcon Icon="x" Size="14" />
                         </Button>
                       </ctl:FieldRow.Actions>
-                      <TextBox x:Name="NewItemNotes" Classes="bare lines" AutomationProperties.Name="{x:Static res:Strings.Notes}" MinHeight="56" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Text="{Binding Notes}" />
+                      <TextBox x:Name="NewItemNotes" Classes="in-row lines" AutomationProperties.Name="{x:Static res:Strings.Notes}" MinHeight="56" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Text="{Binding Notes}" />
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
                 </StackPanel>
@@ -466,7 +474,7 @@
                       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" ctl:FormKeys.Confirm="{Binding AddTagCommand}">
                         <AutoCompleteBox x:Name="NewItemTag"
                                          AutomationProperties.Name="{x:Static res:Strings.Tags}"
-                                         Classes="bare mono"
+                                         Classes="in-row mono"
                                          Text="{Binding DraftTag, Mode=TwoWay}"
                                          ItemsSource="{Binding TagSuggestions}"
                                          FilterMode="ContainsOrdinal"

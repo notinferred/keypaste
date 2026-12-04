@@ -67,6 +67,28 @@ public sealed class VaultMergeTests : IDisposable
         Assert.Equal(new EntryName("billing", "stripe-live"), Assert.Single(report.Combined));
     }
 
+    /// <summary>Field types and order are the entry's custom data, so a copy that changed only them is the newer version of that entry.</summary>
+    [Fact]
+    public void FieldTypesAndOrderTheOpenCopyAloneChanged_SurviveAMergeWithTheFilesOtherChange()
+    {
+        Seed(
+            database =>
+            {
+                Entry(database, "stripe").Strings.Set("Region", new ProtectedString(false, "eu"));
+                Entry(database, "stripe").Strings.Set("KEY", new ProtectedString(true, "sk-1"));
+            },
+            "stripe",
+            "github");
+        using var open = ClaimedVault.Open(VaultPath, _password);
+        Assert.Equal(ItemEditOutcome.Edited, open.EditItem(_stripe, new ItemEdit { Fields = [new FieldEdit("Region", "Region", Type: FieldType.Text)], Order = ["Region", "KEY"] }).Outcome);
+        InFile(FilePath, database => Edit(database, "github", _later, entry => SetPassword(entry, "theirs")));
+
+        using var merged = MergeKeeping(open, out _);
+
+        Assert.Equal([new EntryField("Region", false, false) { Type = FieldType.Text }, new EntryField("KEY", true, false)], merged.Fields(_stripe));
+        Assert.Equal("theirs", merged.Find(new EntryName(_work, "github"))!.Password);
+    }
+
     /// <summary>The file holds the base's version in the entry's history, so its change is taken though its clock stamped it earlier.</summary>
     [Fact]
     public void AnEntryOnlyTheFileChanged_IsTheFilesVersion_EvenWhenStampedEarlier()

@@ -31,5 +31,5 @@ namespace Keypaste.Core;
 /// <param name="ModifiedUtc">When this revision was last modified, in UTC.</param>
 /// <param name="Fields">The values this revision held.</param>
 /// <param name="Tags">The revision's own tags, as KeePass normalizes them.</param>
-/// <param name="CustomFields">The revision's custom fields by name and protection, in ordinal order of name, never by value.</param>
+/// <param name="CustomFields">The revision's custom fields by name, protection and stored type, in its order as <see cref="Vault.Fields"/> reads one, never by value.</param>
 public sealed record EntryRevision(int Index, DateTime ModifiedUtc, VaultEntry Fields, IReadOnlyList<string> Tags, IReadOnlyList<EntryField> CustomFields);

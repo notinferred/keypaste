@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using Avalonia.Controls;
 using Keypaste.App.Clipboard;
 using Keypaste.App.Resources;
@@ -214,18 +215,27 @@ internal enum NewItemField
 /// <summary>One field option as the add button's list shows it, with its icon.</summary>
 internal sealed record NewItemFieldOption(NewItemField Field, string Label, string Icon);
 
-/// <summary>A field the person named, added from the list; protected, its value is masked and read once, at Save.</summary>
+/// <summary>
+/// A field the person named, added from the list, with its field type, or a template's own; a hidden one's value is masked and read
+/// once, at Save. A named field's type follows its name until the person chooses one, so a name like a secret's starts hidden.
+/// </summary>
 internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
 {
     private readonly Action<NewItemCustomField> _remove;
 
     private readonly string _presetName;
 
+    private readonly bool _presetProtected;
+
+    private bool _typeChosen;
+
     internal NewItemCustomField(bool isProtected, Action<NewItemCustomField> remove, ClipboardCountdown clipboard, string presetName = "")
     {
-        IsProtected = isProtected;
+        _presetProtected = isProtected;
         _remove = remove;
         _presetName = presetName;
+        Type = isProtected ? FieldType.Hidden : FieldTypes.ForNewField(presetName);
+        _typeChosen = isProtected;
         Name = presetName;
         Secret = new SecretField(clipboard);
         RemoveCommand = new RelayCommand(() => _remove(this));
@@ -241,7 +251,48 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
         Trails = trails;
     }
 
-    internal bool IsProtected { get; }
+    /// <summary>Whether it is protected once saved: a template's as its template says, a named one as its type says.</summary>
+    internal bool IsProtected => IsPreset ? _presetProtected : FieldTypes.IsSecret(Type);
+
+    /// <summary>A named field's type, which its type menu chooses; a template's own field keeps its template's.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsProtected), nameof(TakesText), nameof(TakesSecret), nameof(TakesLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(Kind), nameof(Spoken), nameof(TypeChoice))]
+    internal partial FieldType Type { get; private set; }
+
+    /// <summary>The type menu's choice.</summary>
+    internal FieldTypeChoice TypeChoice
+    {
+        get => FieldTypeChoice.Of(Type);
+        set
+        {
+            if (value is not null && value.Type != Type)
+            {
+                _typeChosen = true;
+                Type = value.Type;
+            }
+        }
+    }
+
+    /// <summary>Whether a template's own takes lines, or a named one is multi-line.</summary>
+    internal bool TakesLines => IsPreset ? IsMultiline : Type == FieldType.Multiline;
+
+    internal bool TakesDate => !IsPreset && Type == FieldType.Date;
+
+    internal bool TakesCheckbox => !IsPreset && Type == FieldType.Checkbox;
+
+    /// <summary>The date a date field holds, written as its value.</summary>
+    internal DateTime? Date
+    {
+        get => FieldTypes.TryReadDate(Value, out var date) ? date.ToDateTime(TimeOnly.MinValue) : null;
+        set => Value = value is { } day ? DateOnly.FromDateTime(day).ToString(FieldTypes.DateFormat, CultureInfo.InvariantCulture) : string.Empty;
+    }
+
+    /// <summary>Whether a checkbox field is checked, written as its value.</summary>
+    internal bool IsChecked
+    {
+        get => FieldTypes.IsChecked(Value);
+        set => Value = FieldTypes.Checkbox(value);
+    }
 
     /// <summary>What its empty input shows as an example, or empty for none.</summary>
     [ObservableProperty]
@@ -256,8 +307,8 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
     /// <summary>Whether its row is drawn under the password rather than above the username.</summary>
     internal bool Trails { get; }
 
-    /// <summary>Whether its input is a plain text box: a plain field whose value is typed.</summary>
-    internal bool TakesText => !IsProtected && !IsBuilt;
+    /// <summary>Whether its input is a plain text box: a plain field whose value is typed as text.</summary>
+    internal bool TakesText => !IsProtected && !IsBuilt && !TakesDate && !TakesCheckbox;
 
     /// <summary>Whether its input is masked: a protected field whose value is typed.</summary>
     internal bool TakesSecret => IsProtected && !IsBuilt;
@@ -273,7 +324,14 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
     /// <summary>Whether it is a template's field still as the template named it with nothing in it, which Save leaves out.</summary>
     internal bool IsUntouchedPreset => _presetName.Length > 0 && Name == _presetName && !HasValue;
 
-    private bool HasValue => IsProtected ? Secret.HasValue : Value.Length > 0;
+    // A built value is the form's, not typed, so it never makes its row touched.
+    private bool HasValue => !IsBuilt && (Secret.HasValue || Value.Length > 0);
+
+    /// <summary>The value Save writes: the input of the type it has now first, then one typed under another type before the change, so changing type never drops what was typed.</summary>
+    internal string ComposeValue() =>
+        IsProtected
+            ? Secret.HasValue ? Secret.Compose() : Value
+            : Value.Length > 0 ? Value : Secret.HasValue ? Secret.Compose() : string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNameProblem), nameof(Spoken))]
@@ -281,7 +339,12 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
 
     /// <summary>The value of a plain field.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Date), nameof(IsChecked))]
     internal partial string Value { get; set; } = string.Empty;
+
+    /// <summary>What a built value's row shows of it: the fields it is built from, in words.</summary>
+    [ObservableProperty]
+    internal partial string Preview { get; set; } = string.Empty;
 
     internal SecretField Secret { get; }
 
@@ -293,9 +356,17 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
 
     internal RelayCommand RemoveCommand { get; }
 
-    internal bool HoldsDraft => Name.Trim() != _presetName || (!IsBuilt && (IsProtected ? Secret.HasValue && !Secret.IsGenerated : Value.Length > 0));
+    internal bool HoldsDraft => Name.Trim() != _presetName || (!IsBuilt && ((Secret.HasValue && !Secret.IsGenerated) || Value.Length > 0));
 
-    partial void OnNameChanged(string value) => NameProblem = null;
+    partial void OnNameChanged(string value)
+    {
+        NameProblem = null;
+
+        if (!IsPreset && !_typeChosen)
+        {
+            Type = FieldTypes.ForNewField(value.Trim());
+        }
+    }
 
     public void Dispose() => Secret.Dispose();
 }
@@ -935,7 +1006,30 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         if (CustomFields.FirstOrDefault(custom => custom.IsBuilt) is { } url)
         {
             url.Value = DatabaseUrl() ?? Strings.ChooseAnEngineToBuildIt;
+            url.Preview = _hasEngine && Engine is not null ? BuiltFrom() : Strings.ChooseAnEngineToBuildIt;
         }
+    }
+
+    /// <summary>What the DATABASE_URL is built from, in the form's own labels, so the preview reads as words rather than placeholders.</summary>
+    private string BuiltFrom()
+    {
+        bool Holds(string name) => CustomFields.Any(custom => custom.IsPreset && custom.Name == name && custom.Value.Trim().Length > 0);
+
+        List<string> parts = [HostField];
+        parts.AddRange(new[] { PortField, DatabaseField, DatabaseEngines.SslModeField, OptionsField }.Where(Holds));
+
+        if (_hasUsername && Username.Trim().Length > 0)
+        {
+            parts.Add(Strings.User);
+        }
+
+        if (_hasPassword && (Password.HasValue || _generatePassword))
+        {
+            parts.Add(Strings.Password);
+        }
+
+        var said = parts.Count == 1 ? parts[0] : $"{string.Join(", ", parts[..^1])} and {parts[^1]}";
+        return UseText.BuiltFrom(said);
     }
 
     /// <summary>The DATABASE_URL Save writes, or null while there is no engine to give it a scheme.</summary>
@@ -1322,7 +1416,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
                 continue;
             }
 
-            fields.Add(new FieldWrite(name, field.IsProtected ? field.Secret.Compose() : field.Value, field.IsProtected));
+            fields.Add(new FieldWrite(name, field.ComposeValue(), field.IsProtected, field.IsPreset ? null : field.Type));
         }
 
         return !refused;

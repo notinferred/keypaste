@@ -25,9 +25,9 @@ public sealed class EachFactOnceTests
         where T : Control =>
         shell.Window.GetVisualDescendants().OfType<T>().Where(control => control.IsEffectivelyVisible);
 
-    /// <summary>A custom field's row, whose context menu holds its commands.</summary>
-    private static PressToCopy FieldMenu(RenderedShell shell, string field) =>
-        Shown<PressToCopy>(shell).Single(row => row.DataContext is EntryFieldRow candidate && candidate.Name == field);
+    /// <summary>A custom field's value, whose context menu holds its commands.</summary>
+    private static CopyableValue FieldMenu(RenderedShell shell, string field) =>
+        Shown<CopyableValue>(shell).Single(row => row.DataContext is EntryFieldRow candidate && candidate.Name == field);
 
     private static EntriesViewModel OpenGithub(RenderedShell shell)
     {
@@ -40,7 +40,7 @@ public sealed class EachFactOnceTests
     /// <summary>Opens a control's menu: a button's own, or a row's context menu, as a right-click or the menu key asks for it.</summary>
     private static MenuFlyout PressMenu(Control menuButton)
     {
-        menuButton.RaiseEvent(menuButton is PressToCopy ? new ContextRequestedEventArgs() : new RoutedEventArgs(Button.ClickEvent));
+        menuButton.RaiseEvent(menuButton is CopyableValue ? new ContextRequestedEventArgs() : new RoutedEventArgs(Button.ClickEvent));
         RenderedShell.Drain();
         var menu = Assert.IsType<MenuFlyout>(FlyoutBase.GetAttachedFlyout(menuButton));
         Assert.True(menu.IsOpen);
@@ -57,16 +57,17 @@ public sealed class EachFactOnceTests
         RenderedShell.Drain();
     }
 
-    /// <summary>A field's row holds its value alone, which a click copies and is named by the field, with its protection as its tooltip; the rest is its context menu, on while each command can run.</summary>
+    /// <summary>A field's row holds its value and its eye and copy icon, named by the field, with its protection as its tooltip; the rest is its context menu, on while each command can run.</summary>
     [Fact]
-    public Task A_fields_row_holds_only_its_value_and_its_menu_holds_the_rest() => HeadlessSession.On(() =>
+    public Task A_fields_row_holds_only_its_value_and_icons_and_its_menu_holds_the_rest() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-field-row-");
         OpenGithub(shell);
 
-        var row = FieldMenu(shell, "API_TOKEN").GetVisualAncestors().OfType<FieldRow>().First();
-        Assert.Equal([FieldMenu(shell, "API_TOKEN")], row.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible));
-        Assert.Equal("Copy API_TOKEN", AutomationProperties.GetName(FieldMenu(shell, "API_TOKEN")));
+        var value = FieldMenu(shell, "API_TOKEN");
+        var row = value.GetVisualAncestors().OfType<FieldRow>().First();
+        Assert.Equal(new Button[] { value.RevealToggle!, value.CopyButton! }, row.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible));
+        Assert.Equal("Copy API_TOKEN", AutomationProperties.GetName(value.CopyButton!));
         Assert.Equal("protected", ToolTip.GetTip(row));
 
         var menu = PressMenu(FieldMenu(shell, "API_TOKEN"));
@@ -113,7 +114,7 @@ public sealed class EachFactOnceTests
 
         Assert.False(Command("Copy value").CanRun(), "Copy is on with no field in hand");
 
-        FieldMenu(shell, "Region").Focus(NavigationMethod.Tab);
+        FieldMenu(shell, "Region").CopyButton!.Focus(NavigationMethod.Tab);
         RenderedShell.Drain();
 
         Assert.True(Command("Copy value").CanRun());
@@ -176,7 +177,7 @@ public sealed class EachFactOnceTests
         Assert.DoesNotContain("Password", labels);
         Assert.DoesNotContain("Website", labels);
         Assert.DoesNotContain(Shown<RevealedValue>(shell), value => value.Name == "CurrentPassword");
-        Assert.DoesNotContain(Shown<PressToCopy>(shell), row => row.Name == "CopyPasswordValue");
+        Assert.DoesNotContain(Shown<CopyableValue>(shell), row => row.Name == "CopyPasswordValue");
         Assert.DoesNotContain(Shown<Border>(shell), card => card.Name == "SecurityCard");
 
         entries.Detail!.EditCommand.Press();
@@ -184,16 +185,16 @@ public sealed class EachFactOnceTests
         Assert.True(entries.Detail!.IsEditing);
     });
 
-    /// <summary>The password's row says what a click on it copies, and its chord, since no button says it.</summary>
+    /// <summary>The password's copy icon says what it copies, and its chord.</summary>
     [Fact]
-    public Task The_password_row_says_what_a_click_copies() => HeadlessSession.On(() =>
+    public Task The_password_copy_icon_says_what_it_copies() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-copy-password-");
         OpenGithub(shell);
-        var row = shell.Named<PressToCopy>("CopyPasswordValue");
+        var copy = shell.Named<CopyableValue>("CopyPasswordValue").CopyButton!;
 
-        Assert.Equal("Copy the password", AutomationProperties.GetName(row));
-        Assert.Equal(ShortcutText.CopyPassword, ToolTip.GetTip(row));
+        Assert.Equal("Copy Password", AutomationProperties.GetName(copy));
+        Assert.Equal(ShortcutText.CopyPassword, ToolTip.GetTip(copy));
     });
 
     /// <summary>A row says its kind by its icon, named for a tooltip and a screen reader, and has no Kind column.</summary>
@@ -369,7 +370,7 @@ public sealed class EachFactOnceTests
         Choose(PressMenu(FieldMenu(shell, "Region")), "Protect field");
         RenderedShell.Drain();
 
-        Assert.True(FieldMenu(shell, "Region").IsFocused, "the keyboard went nowhere");
+        Assert.True(FieldMenu(shell, "Region").CopyButton!.IsFocused, "the keyboard went nowhere");
         Assert.True(field.Entries().OfType<AppCommand>().Single(command => command.Header == "Copy value").CanRun());
         Assert.True(entries.Detail!.Fields.Single(field => field.Name == "Region").IsProtected);
     });
@@ -388,7 +389,7 @@ public sealed class EachFactOnceTests
         var (menu, _) = shell.OpenMenu("EntryMenu");
         Assert.False(Menus.Item(menu, "RotateFromPane").IsVisible);
         menu.Hide();
-        Assert.DoesNotContain(Shown<PressToCopy>(shell), row => row.Name == "CopyPasswordValue");
+        Assert.DoesNotContain(Shown<CopyableValue>(shell), row => row.Name == "CopyPasswordValue");
     });
 
     /// <summary>The buttons a selection adds leave Trash's note and table where they were.</summary>

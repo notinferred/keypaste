@@ -167,6 +167,113 @@ public sealed class FieldsTests
         Assert.Equal("plain-value", KeePassXcVault.StringValue(history[^1], "plain"));
     }
 
+    /// <summary>Types and order are keypaste's own custom data: KeePassXC shows the values as ordinary attributes and keeps the data through its own edit.</summary>
+    [Fact]
+    public void KeePassXC_shows_typed_fields_as_ordinary_attributes_and_keeps_their_types_and_order_through_its_own_edit()
+    {
+        using var file = new KeePassXcVault();
+        var item = new EntryName(string.Empty, "Typed");
+        using (var vault = file.Create())
+        {
+            vault.CreateEntry(
+                new VaultEntry { Title = "Typed" },
+                [
+                    new FieldWrite("Zone", "eu-west", Protect: false, Type: FieldType.Text),
+                    new FieldWrite("GITHUB_TOKEN", "ghp-1", Type: FieldType.Hidden),
+                    new FieldWrite("Login page", "https://example.com", Protect: false, Type: FieldType.Url),
+                    new FieldWrite("Account", "acct-1", Protect: false),
+                ],
+                []);
+            vault.Save();
+        }
+
+        var written = KeePassXcVault.Entry(KeePassXcCli.Export(file.Path_), "Typed");
+        Assert.True(KeePassXcVault.IsProtected(written, "GITHUB_TOKEN"));
+        Assert.False(KeePassXcVault.IsProtected(written, "Login page"));
+        Assert.Equal(["eu-west", "ghp-1", "https://example.com", "acct-1"], KeePassXcCli.Show(file.Path_, "Typed", "Zone", "GITHUB_TOKEN", "Login page", "Account"));
+
+        KeePassXcCli.Run("edit", file.Path_, "Typed", "--notes", "edited in KeePassXC");
+
+        using var reopened = file.Open();
+        Assert.Equal("edited in KeePassXC", reopened.Find(item)!.Notes);
+        Assert.Equal(
+            [
+                new EntryField("Zone", false, false) { Type = FieldType.Text },
+                new EntryField("GITHUB_TOKEN", true, false) { Type = FieldType.Hidden },
+                new EntryField("Login page", false, false) { Type = FieldType.Url },
+                new EntryField("Account", false, false),
+            ],
+            reopened.Fields(item));
+        Assert.Equal(["eu-west", "ghp-1", "https://example.com", "acct-1"], new[] { "Zone", "GITHUB_TOKEN", "Login page", "Account" }.Select(field => reopened.ReadField(item, field)));
+    }
+
+    /// <summary>
+    /// keepassxc-cli has no command for a custom attribute, so the field is written again through KeePassXC's own XML: exported,
+    /// its value replaced, and imported by KeePassXC into a new database, which keeps keypaste's custom data as it was.
+    /// </summary>
+    [Theory]
+    [InlineData("a secret now", null)]
+    [InlineData("eu-west", FieldType.Text)]
+    public void A_text_field_KeePassXC_writes_again_keeps_its_type_only_while_its_value_is_the_one_keypaste_typed(string value, FieldType? type)
+    {
+        using var file = new KeePassXcVault();
+        using (var vault = file.Create())
+        {
+            vault.CreateEntry(new VaultEntry { Title = "Typed" }, [new FieldWrite("Zone", "eu-west", Protect: false, Type: FieldType.Text)], []);
+            vault.Save();
+        }
+
+        var export = KeePassXcCli.Export(file.Path_);
+        var zone = KeePassXcVault.Entry(export, "Typed").Elements("String").Single(field => (string?)field.Element("Key") == "Zone");
+        zone.Remove();
+        KeePassXcVault.Entry(export, "Typed").Add(new System.Xml.Linq.XElement("String", new System.Xml.Linq.XElement("Key", "Zone"), new System.Xml.Linq.XElement("Value", value)));
+        var xml = Path.Combine(file.Directory_, "rewritten.xml");
+        export.Save(xml);
+        var rewritten = Path.Combine(file.Directory_, "rewritten.kdbx");
+        var (exit, _, error) = KeePassXcCli.Try($"{KeePassXcCli.Password}\n{KeePassXcCli.Password}", ["import", "-q", "-p", xml, rewritten]);
+        Assert.True(exit == 0, $"keepassxc-cli import exited {exit}: {error}");
+        Assert.Contains("keypaste.fields", KeePassXcCli.Export(rewritten).ToString(), StringComparison.Ordinal);
+
+        using var reopened = ClaimedVault.Open(rewritten, KeePassXcCli.Password);
+        var item = new EntryName(string.Empty, "Typed");
+        Assert.Equal(value, reopened.ReadField(item, "Zone"));
+        Assert.Equal(type, Assert.Single(reopened.Fields(item)!).Type);
+    }
+
+    /// <summary>
+    /// Restoring a revision KeePassXC made gives back the types that revision kept: KeePassXC 2.7.12 on macOS copies no custom data into
+    /// the revisions it makes, so every field reads untyped, while other builds copy it, and the types come back with values they still match.
+    /// </summary>
+    [Fact]
+    public void Restoring_a_revision_KeePassXC_made_reads_every_field_untyped()
+    {
+        using var file = new KeePassXcVault();
+        var item = new EntryName(string.Empty, "Typed");
+        using (var vault = file.Create())
+        {
+            vault.CreateEntry(new VaultEntry { Title = "Typed" }, [new FieldWrite("Zone", "eu-west", Protect: false, Type: FieldType.Text), new FieldWrite("API_KEY", "k1", Type: FieldType.Hidden)], []);
+            vault.Save();
+        }
+
+        KeePassXcCli.Run("edit", file.Path_, "Typed", "--notes", "first");
+        KeePassXcCli.Run("edit", file.Path_, "Typed", "--notes", "second");
+
+        var kept = System.Xml.Linq.Extensions.Elements(KeePassXcCli.Export(file.Path_).Descendants("History"), "Entry")
+            .Single(entry => KeePassXcVault.StringValue(entry, "Notes") == "first")
+            .Descendants("Key").Any(key => key.Value == "keypaste.fields");
+
+        using var reopened = file.Open();
+        var revision = reopened.ReadHistory(item)!.ToList().FindIndex(candidate => candidate.Fields.Notes == "first");
+        Assert.True(revision >= 0, "KeePassXC kept no revision with the first notes");
+        Assert.True(reopened.RestoreRevision(item, revision));
+
+        Assert.Equal(
+            kept
+                ? [new EntryField("Zone", false, false) { Type = FieldType.Text }, new EntryField("API_KEY", true, false) { Type = FieldType.Hidden }]
+                : [new EntryField("API_KEY", true, false), new EntryField("Zone", false, false)],
+            reopened.Fields(item));
+    }
+
     private static KeePassXcVault Seeded()
     {
         var file = new KeePassXcVault();

@@ -58,9 +58,9 @@ public sealed class ItemFieldLayoutTests
             .GetVisualDescendants().OfType<Control>()
             .Where(control => control is Button or KpIcon { Name: "FieldProtected" } && control.IsEffectivelyVisible && control.FindAncestorOfType<Button>() is null)];
 
-    private static PressToCopy ValueOf(FieldRow row) => row.GetVisualDescendants().OfType<PressToCopy>().Single();
+    private static CopyableValue ValueOf(FieldRow row) => row.GetVisualDescendants().OfType<CopyableValue>().Single();
 
-    /// <summary>The room a value is drawn in: its copy button's content, short of the copy glyph.</summary>
+    /// <summary>The room a value is drawn in: its content, short of its icons.</summary>
     private static Rect RoomOf(RenderedShell shell, FieldRow row) =>
         At(shell, ValueOf(row).GetVisualDescendants().OfType<ContentPresenter>().Single(presenter => presenter.Name == "Value"));
 
@@ -135,7 +135,7 @@ public sealed class ItemFieldLayoutTests
         Assert.Equal(RoomOf(shell, row).Right, value.Right, 0.5);
     });
 
-    /// <summary>Notes keep to the row's end, level with the values, but their wrapped lines start level, since prose aligned to the right reads badly.</summary>
+    /// <summary>Notes keep to the row's end, where the values' icons end, but their wrapped lines start level, since prose aligned to the right reads badly.</summary>
     [Fact]
     public Task Notes_keep_to_the_rows_end_with_their_wrapped_lines_starting_level() => HeadlessSession.On(() =>
     {
@@ -143,7 +143,7 @@ public sealed class ItemFieldLayoutTests
         using var _ = shell;
         var notes = shell.Named<SelectableTextBlock>("NotesText");
         var row = notes.FindAncestorOfType<FieldRow>()!;
-        var valuesEnd = RoomOf(shell, RowOf(shell, "Username")).Right;
+        var valuesEnd = At(shell, ValueOf(RowOf(shell, "Username"))).Right;
         Assert.Equal(valuesEnd, At(shell, notes).Right, 0.5);
         Assert.True(At(shell, LabelOf(row)).Right <= At(shell, notes).Left, "the notes run into their label");
 
@@ -188,19 +188,19 @@ public sealed class ItemFieldLayoutTests
         Assert.True(Math.Abs(RoomOf(shell, row).Left - drawn.Left) <= 4, $"{field}'s value is drawn at {drawn}, not at the end of its room {RoomOf(shell, row)}");
     });
 
-    /// <summary>Tab meets the values in reading order, and each value's name says which field a click copies.</summary>
+    /// <summary>Tab meets the values in reading order, and each copy icon's name says which field it copies.</summary>
     [Fact]
-    public Task Tab_meets_the_values_in_reading_order_and_each_names_its_field() => HeadlessSession.On(() =>
+    public Task Tab_meets_the_values_in_reading_order_and_each_copy_icon_names_its_field() => HeadlessSession.On(() =>
     {
         var (shell, _) = OnGithub();
         using var _ = shell;
 
-        var password = ValueOf(RowOf(shell, "Password"));
+        var password = ValueOf(RowOf(shell, "Password")).CopyButton!;
         var url = ValueOf(RowOf(shell, "Website"));
-        Assert.Equal("Copy username", AutomationProperties.GetName(ValueOf(RowOf(shell, "Username"))));
-        Assert.Equal("Copy the password", AutomationProperties.GetName(password));
-        Assert.Equal("Copy website", AutomationProperties.GetName(url));
-        Assert.Equal("Copy API_TOKEN", AutomationProperties.GetName(ValueOf(RowOf(shell, "API_TOKEN"))));
+        Assert.Equal("Copy Username", AutomationProperties.GetName(ValueOf(RowOf(shell, "Username")).CopyButton!));
+        Assert.Equal("Copy Password", AutomationProperties.GetName(password));
+        Assert.Equal("Copy Website", AutomationProperties.GetName(url.CopyButton!));
+        Assert.Equal("Copy API_TOKEN", AutomationProperties.GetName(ValueOf(RowOf(shell, "API_TOKEN")).CopyButton!));
         Assert.True(TabsFrom(shell, password, url), "Tab from the password does not reach the website");
     });
 
@@ -223,10 +223,15 @@ public sealed class ItemFieldLayoutTests
         var token = shell.Window.GetVisualDescendants().OfType<Control>()
             .First(row => row.Name == "EditedField" && row.DataContext is EditedFieldRow { OpenedName: "API_TOKEN" });
         Control In(string name) => token.GetVisualDescendants().OfType<Control>().Single(control => control.Name == name);
-        After(In("EditedFieldName"), In("EditedFieldValue"));
+        After(In("EditedFieldName"), In("EditedFieldType"));
+
+        // A custom field's value has the row's width under its name and type, and Tab reaches it after the type.
+        Assert.True(At(shell, In("EditedFieldName")).Bottom <= At(shell, In("EditedFieldValue")).Top, "the value is not under the field's name");
+        Assert.True(TabsFrom(shell, In("EditedFieldType"), In("EditedFieldValue")), "Tab from the type does not reach the value");
         After(In("EditedFieldValue"), In("EditedFieldGenerate"));
-        Assert.True(At(shell, In("EditedFieldGenerate")).Right <= At(shell, In("EditedFieldProtected")).Left);
-        Assert.True(At(shell, In("EditedFieldProtected")).Right <= At(shell, In("EditedFieldRemove")).Left);
+        Assert.True(At(shell, In("EditedFieldGenerate")).Right <= At(shell, In("EditedFieldUp")).Left);
+        Assert.True(At(shell, In("EditedFieldUp")).Right <= At(shell, In("EditedFieldDown")).Left);
+        Assert.True(At(shell, In("EditedFieldDown")).Right <= At(shell, In("EditedFieldRemove")).Left);
     });
 
     public static TheoryData<bool, int, double> EditSizes => new()

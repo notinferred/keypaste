@@ -42,6 +42,16 @@ internal sealed partial class EntriesView : UserControl
         _rows.AddHandler(PointerMovedEvent, OnRowDragged, RoutingStrategies.Tunnel);
         _rows.AddHandler(PointerReleasedEvent, OnRowReleased, RoutingStrategies.Tunnel);
 
+        // The title an edit starts with is taken whole when the keyboard reaches it, so typing replaces it.
+        AddHandler(GotFocusEvent, OnFieldGotFocus, RoutingStrategies.Bubble);
+    }
+
+    private static void OnFieldGotFocus(object? sender, FocusChangedEventArgs e)
+    {
+        if (e.Source is TextBox { Name: "DraftTitle" } title && e.NavigationMethod != NavigationMethod.Pointer)
+        {
+            title.SelectAll();
+        }
     }
 
     /// <summary>
@@ -311,6 +321,8 @@ internal sealed partial class EntriesView : UserControl
         if (_detail is not null)
         {
             _detail.FieldRebuilt -= FocusField;
+            _detail.EditedFieldAdded -= FocusEditedFieldName;
+            _detail.EditedFieldMoved -= FocusMovedField;
         }
 
         _detail = _entries?.Detail;
@@ -318,15 +330,36 @@ internal sealed partial class EntriesView : UserControl
         if (_detail is not null)
         {
             _detail.FieldRebuilt += FocusField;
+            _detail.EditedFieldAdded += FocusEditedFieldName;
+            _detail.EditedFieldMoved += FocusMovedField;
         }
     }
+
+    // Below Loaded, so it runs after the handoffs that opening Edit and closing a menu post at Loaded, which take the title.
+    private void FocusEditedFieldName(EditedFieldRow added) => FocusInRow(added, "EditedFieldName");
+
+    // The row moved under the keyboard, so the keyboard follows it to its new place on the button it pressed.
+    private void FocusMovedField(EditedFieldRow moved) =>
+        FocusInRow(moved, TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control { Name: "EditedFieldDown" } ? "EditedFieldDown" : "EditedFieldUp");
+
+    private void FocusInRow(EditedFieldRow row, string control) =>
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (this.GetVisualDescendants().OfType<Control>().FirstOrDefault(found => found.Name == control && ReferenceEquals(found.DataContext, row)) is { } target)
+                {
+                    target.BringIntoView();
+                    target.Focus(NavigationMethod.Tab);
+                }
+            },
+            DispatcherPriority.Background);
 
     /// <summary>A rebuilt row took the keyboard's place with it, so its new value takes it, keeping the Item menu's field commands on.</summary>
     private void FocusField(string field) =>
         Dispatcher.UIThread.Post(
-            () => this.GetVisualDescendants().OfType<PressToCopy>()
+            () => this.GetVisualDescendants().OfType<CopyableValue>()
                 .FirstOrDefault(value => value.Name == "CopyFieldValue" && value.DataContext is EntryFieldRow row && row.Name == field)
-                ?.Focus(NavigationMethod.Tab),
+                ?.CopyButton?.Focus(NavigationMethod.Tab),
             DispatcherPriority.Loaded);
 
     private void OnEntriesChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
