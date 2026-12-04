@@ -425,7 +425,9 @@ public sealed class AuditCompactionTests : IDisposable
         Assert.Equal(AuditCompactionOutcome.Compacted, result.Outcome);
         var report = AuditChainVerifier.Verify(LogPath, null, [_key, acme]);
         Assert.Equal((AuditChainVerdict.Intact, AuditCompactionCheck.Verified), (report.Verdict, report.Compaction));
-        Assert.Equal(AuditCompactionCheck.OtherVault, AuditChainVerifier.Verify(LogPath, checkpoints: _key).Compaction);
+        Assert.Equal(
+            (AuditCompactionCheck.OtherVault, acme.Vault),
+            (AuditChainVerifier.Verify(LogPath, checkpoints: _key).Compaction, AuditChainVerifier.Verify(LogPath, checkpoints: _key).SealedBy));
     }
 
     private void OldLog()

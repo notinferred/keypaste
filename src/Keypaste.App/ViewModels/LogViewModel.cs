@@ -66,6 +66,8 @@ internal sealed partial class LogViewModel : ObservableObject
     private readonly TimeProvider _clock;
     private readonly ClipboardCountdown? _clipboard;
     private readonly Func<AuditCheckpointKey?>? _checkpointKey;
+    private readonly Func<string, Task<string?>>? _cleanupWaitsOn;
+    private int _reads;
 
     private AuditHistory _history = new(AuditReadKind.Missing, string.Empty);
     private IReadOnlyList<LogRow> _all = [];
@@ -85,7 +87,18 @@ internal sealed partial class LogViewModel : ObservableObject
     /// <param name="connect">Opens Agents' Connect, the next step from an empty log.</param>
     /// <param name="table">How the table is sized, or null for its own widths.</param>
     /// <param name="checkpointKey">Reads the unlocked vault's checkpoint key for each check, or null when there is none.</param>
-    internal LogViewModel(string? home, TimeProvider? clock = null, ClipboardCountdown? clipboard = null, Action? connect = null, TableState? table = null, Func<AuditCheckpointKey?>? checkpointKey = null)
+    /// <param name="cleanupWaitsOn">
+    /// Given the vault that sealed the log, answers with its name when this app's cleanup refuses for want of it unlocked, empty when its
+    /// name is not known here, or null when it is unlocked here; the screen shows the answer when it comes.
+    /// </param>
+    internal LogViewModel(
+        string? home,
+        TimeProvider? clock = null,
+        ClipboardCountdown? clipboard = null,
+        Action? connect = null,
+        TableState? table = null,
+        Func<AuditCheckpointKey?>? checkpointKey = null,
+        Func<string, Task<string?>>? cleanupWaitsOn = null)
     {
         ConnectCommand = new RelayCommand(() => connect?.Invoke(), () => connect is not null);
         Table = table ?? TableStates.NewLog();
@@ -93,6 +106,7 @@ internal sealed partial class LogViewModel : ObservableObject
         _clock = clock ?? TimeProvider.System;
         _clipboard = clipboard;
         _checkpointKey = checkpointKey;
+        _cleanupWaitsOn = cleanupWaitsOn;
         _filter = Filters[0];
 
         VerifyCommand = new RelayCommand(() => ShowVerdict(true), () => _verdict is not null);
@@ -292,6 +306,7 @@ internal sealed partial class LogViewModel : ObservableObject
             AuditReadKind.Unchecked => "That log couldn't be checked, so nothing from it is shown here. Check the file, then open this screen again.",
             _ => string.Empty,
         };
+        var read = ++_reads;
 
         _all = NewestFirst([.. _history.Entries.Select(entry => LogRow.From(entry, !_history.Unverified.Contains(entry.Line), _clock, _history.Edited.Contains(entry.Line)))]);
 
@@ -314,6 +329,48 @@ internal sealed partial class LogViewModel : ObservableObject
         CopyHashCommand.NotifyCanExecuteChanged();
 
         Apply();
+        AskWhatCleanupWaitsOn(read);
+    }
+
+    /// <summary>The name of the vault among <paramref name="paths"/> that <paramref name="sealedBy"/> names in <paramref name="home"/>, shown as a notice names a file, or empty when none is.</summary>
+    /// <remarks>Each path is resolved on disk, which a drive that is offline can hold up, so it is called off the screen's thread.</remarks>
+    internal static string SealerName(string home, IEnumerable<string> paths, string sealedBy) =>
+        paths.FirstOrDefault(path => Core.Ownership.VaultIdentity.Of(home, path).Key == sealedBy) is { } sealer
+            ? Core.DisplayTextSanitizer.Sanitize(Path.GetFileName(sealer)).Text
+            : string.Empty;
+
+    /// <summary>Asks which vault a refused cleanup waits on, when the unlocked vault's cleanup refuses because another vault sealed the log, and shows the answer unless the log was read again meanwhile.</summary>
+    /// <remarks>A cleanup accepts a seal only from a vault unlocked in the same process, whose key can check it (docs/audit-log.md).</remarks>
+    private async void AskWhatCleanupWaitsOn(int read)
+    {
+        if (_history.Report is not { Compaction: AuditCompactionCheck.OtherVault, SealedBy: { Length: > 0 } sealedBy } || _cleanupWaitsOn is null)
+        {
+            return;
+        }
+
+        string? vault;
+
+        try
+        {
+            vault = await _cleanupWaitsOn(sealedBy).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A notice is all it adds; a path that cannot be resolved leaves the screen as it is.
+            return;
+        }
+
+        if (vault is null || read != _reads || _message.Length > 0)
+        {
+            return;
+        }
+
+        _message = vault.Length == 0
+            ? "Old lines aren't being cleaned up. The log was last cleaned up by a vault keypaste doesn't list here, and only that vault's key can vouch for what it removed. Unlock that vault in the keypaste app or keypaste approve to clean the log up."
+            : $"Old lines aren't being cleaned up. The log was last cleaned up by {vault}, and only its key can vouch for what it removed. Unlock {vault} in the keypaste app or keypaste approve to clean the log up.";
+        OnPropertyChanged(nameof(Message));
+        OnPropertyChanged(nameof(HasMessage));
+        OnPropertyChanged(nameof(HasNotice));
     }
 
     /// <summary><c>8 records</c>, or <c>2 of 8 records · refused calls only</c> when a filter hides some.</summary>

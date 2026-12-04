@@ -252,6 +252,76 @@ public sealed class LogViewModelTests : IDisposable
         Assert.Contains("1 checkpoint found, 0 signed by this vault's key. No checkpoint is signed by this vault's key, so no record is signed.", model.Verdict.Paragraphs);
     }
 
+    /// <summary>
+    /// A cleanup accepts a seal only from the vault that wrote it, unlocked in the same process, so a log another vault sealed is
+    /// not cleaned up while that vault is locked, and Activity names the vault to unlock.
+    /// </summary>
+    [Fact]
+    public void A_cleanup_refused_for_another_vaults_seal_names_the_vault_to_unlock()
+    {
+        const string sealer = "fedcba9876543210";
+        SealedBy(sealer);
+        string? asked = null;
+
+        var model = new LogViewModel(_home.Home, checkpointKey: () => Key(_vaultKey, _vault), cleanupWaitsOn: vault => Task.FromResult((asked = vault) == sealer ? "work.kdbx" : null));
+
+        Assert.Equal(sealer, asked);
+        Assert.True(model.HasNotice);
+        Assert.Equal(
+            "Old lines aren't being cleaned up. The log was last cleaned up by work.kdbx, and only its key can vouch for what it removed. Unlock work.kdbx in the keypaste app or keypaste approve to clean the log up.",
+            model.Message);
+    }
+
+    [Fact]
+    public void A_cleanup_waiting_on_a_vault_this_app_does_not_list_says_so()
+    {
+        SealedBy("fedcba9876543210");
+
+        var model = new LogViewModel(_home.Home, checkpointKey: () => Key(_vaultKey, _vault), cleanupWaitsOn: _ => Task.FromResult<string?>(string.Empty));
+
+        Assert.StartsWith("Old lines aren't being cleaned up. The log was last cleaned up by a vault keypaste doesn't list here", model.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_seal_whose_vault_is_unlocked_here_or_this_vaults_own_seal_says_nothing()
+    {
+        SealedBy("fedcba9876543210");
+        var otherUnlocked = new LogViewModel(_home.Home, checkpointKey: () => Key(_vaultKey, _vault), cleanupWaitsOn: _ => Task.FromResult<string?>(null));
+
+        Assert.False(otherUnlocked.HasMessage);
+
+        var own = new LogViewModel(_home.Home, checkpointKey: () => Key(_vaultKey, "fedcba9876543210"), cleanupWaitsOn: _ => Task.FromResult<string?>("work.kdbx"));
+
+        Assert.False(own.HasMessage);
+    }
+
+    /// <summary>An answer that comes after the screen read the log again describes the earlier read, so it is not shown.</summary>
+    [Fact]
+    public async Task A_late_answer_about_an_earlier_read_is_not_shown()
+    {
+        SealedBy("fedcba9876543210");
+        var first = new TaskCompletionSource<string?>();
+        var answers = new Queue<Task<string?>>([first.Task, Task.FromResult<string?>(null)]);
+
+        var model = new LogViewModel(_home.Home, checkpointKey: () => Key(_vaultKey, _vault), cleanupWaitsOn: _ => answers.Dequeue());
+        model.Refresh();
+        first.SetResult("work.kdbx");
+        await Task.Yield();
+
+        Assert.False(model.HasMessage);
+    }
+
+    /// <summary>The sealing vault is named by the file of whichever known path this home identifies it by.</summary>
+    [Fact]
+    public void The_sealing_vault_is_named_by_its_file_among_the_paths_known_here()
+    {
+        var work = Path.Combine(_home.Home, "work.kdbx");
+        var sealedBy = Core.Ownership.VaultIdentity.Of(_home.Home, work).Key;
+
+        Assert.Equal("work.kdbx", LogViewModel.SealerName(_home.Home, [Path.Combine(_home.Home, "personal.kdbx"), work], sealedBy));
+        Assert.Equal(string.Empty, LogViewModel.SealerName(_home.Home, [Path.Combine(_home.Home, "personal.kdbx")], sealedBy));
+    }
+
     [Fact]
     public void Without_a_checkpoint_key_no_checkpoint_is_checked_and_Verify_says_so()
     {
@@ -523,6 +593,15 @@ public sealed class LogViewModelTests : IDisposable
 
     private static AuditRecord BrowserLookup(string reason) =>
         RequestRecords.Browser(BrowserIdentity.ChromeWebStore, "Chrome on studio", BrowserAct.List, AuditDecision.Granted, AuditMethod.Exposure, reason, "session-one", _vault);
+
+    /// <summary>Writes a day old enough to remove and one today, and compacts the log under <paramref name="vault"/>'s key, which seals it.</summary>
+    private void SealedBy(string vault)
+    {
+        _home.AppendAt(AppClock.Start.AddDays(-40), "env/dev/OLD_KEY");
+        _home.AppendAt(AppClock.Start, "env/dev/STRIPE_KEY");
+        var result = AuditCompaction.Compact(_home.LogPath, Key(_vaultKey, vault), AuditRetention.MinimumDays, AppClock.Start, "session");
+        Assert.Equal(AuditCompactionOutcome.Compacted, result.Outcome);
+    }
 
     /// <summary>A fresh copy each time, since the screen zeroes the key it was handed once it has checked.</summary>
     private static AuditCheckpointKey Key(byte[] key, string vault) => new([.. key], vault);

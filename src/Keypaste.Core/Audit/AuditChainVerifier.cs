@@ -152,6 +152,9 @@ public sealed record AuditChainReport
     /// <summary>How many chained lines the compaction record seals, itself excluded.</summary>
     public int SealedRecords { get; init; }
 
+    /// <summary>The vault the compaction record names as its signer, when its lines match it, else empty: the vault whose key a later compaction needs.</summary>
+    public string SealedBy { get; init; } = string.Empty;
+
     /// <summary>How many physical lines the log held before it was last compacted.</summary>
     public long CompactedFrom { get; init; }
 
@@ -382,6 +385,7 @@ public static class AuditChainVerifier
         private Sealed? _seal;
         private AuditCompactionCheck _compaction;
         private int _sealedRecords;
+        private string _sealedBy = string.Empty;
         private long _compactedFrom;
 
         /// <summary>A compaction record whose lines are still being walked, and the findings its seal may answer for.</summary>
@@ -486,6 +490,7 @@ public static class AuditChainVerifier
                 Findings = [.. _findings.OrderBy(f => f.Line)],
                 Compaction = _compaction,
                 SealedRecords = _sealedRecords,
+                SealedBy = _sealedBy,
                 CompactedFrom = _compactedFrom,
             };
         }
@@ -609,6 +614,7 @@ public static class AuditChainVerifier
             }
 
             _sealedRecords = open.Records;
+            _sealedBy = open.Seal.Vault;
 
             if (keys.Count == 0)
             {

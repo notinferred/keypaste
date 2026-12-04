@@ -816,8 +816,38 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         return false;
     }
 
+    /// <summary>The names <see cref="CleanupWaitsOn"/> found, by sealing vault; read and written on the screen's thread.</summary>
+    private readonly Dictionary<string, Task<string?>> _sealerNames = new(StringComparer.Ordinal);
+
     private Core.Audit.AuditCheckpointKey? CheckpointKey() =>
         _session.Unlocked is { } vault && _session.Identity is { } identity ? Core.Audit.AuditCheckpointKey.Read(vault, identity) : null;
+
+    /// <summary>The file name of the vault that sealed the audit log, when none unlocked here is it; empty when no vault known here is it.</summary>
+    /// <param name="sealedBy">The sealing vault, as <see cref="VaultIdentity.Key"/> names it.</param>
+    /// <returns>Null when that vault is unlocked here, so this app's cleanup can check its seal.</returns>
+    /// <remarks>The name is looked up once per sealing vault, off the screen's thread, since each path known here is resolved on disk.</remarks>
+    private Task<string?> CleanupWaitsOn(string sealedBy)
+    {
+        List<AppVaultSession> open = Vaults is { } vaults ? [.. vaults.All.Select(vault => vault.Session)] : [_session];
+
+        if (open.Any(session => session.IsUnlocked && session.Identity?.Key == sealedBy))
+        {
+            return Task.FromResult<string?>(null);
+        }
+
+        if (!_sealerNames.TryGetValue(sealedBy, out var named))
+        {
+            var home = _session.Home;
+            List<string> held = [.. open.Select(session => Vaults?.PathOf(session) ?? session.VaultPath).OfType<string>()];
+            named = Task.Run<string?>(() => LogViewModel.SealerName(
+                home,
+                held.Concat(Core.Recent.RecentVaults.Load(Core.Audit.KeypasteHome.RecentPath(home)).Select(recent => recent.Path)),
+                sealedBy));
+            _sealerNames[sealedBy] = named;
+        }
+
+        return named;
+    }
 
     /// <summary>Builds the current destination's content.</summary>
     private void Show(Destination destination)
@@ -844,7 +874,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Content = destination.Kind switch
         {
             // The audit log is machine state, which is why `keypaste log` reads it without a vault.
-            DestinationKind.Log => new LogViewModel(Home, _clock, Clipboard, ConnectAnAITool, Tables.Log, CheckpointKey),
+            DestinationKind.Log => new LogViewModel(Home, _clock, Clipboard, ConnectAnAITool, Tables.Log, CheckpointKey, CleanupWaitsOn),
             DestinationKind.Settings => Settings(),
             DestinationKind.AgentActivity => Activity(),
             DestinationKind.Entries => ItemsScreen(),

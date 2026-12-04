@@ -56,6 +56,8 @@ An item's history lists its revisions in the order the file holds them, newest w
 
 The copy a save keeps of a KDBX 3 file it upgraded, or of data from another program it left out, now stays in `<vault>.backups`, named with `.kept`, until the first save after four weeks, as the notice says. It used to rotate with the other backups, so five more saves that day could delete it.
 
+When old lines of the audit log can't be cleaned up because the vault whose key sealed the last cleanup isn't unlocked, Activity now says so and names that vault, where the log used to keep every line without a word.
+
 ## 1.0.0
 
 A value you click to copy, in an item or an environment, now says Copied with a check where it was for about a second, as Apple's Passwords does, and nothing on the screen moves; with Reduce motion on, the change is instant, and the clipboard's toast with its countdown shows as before. A copied secret now clears after 15 seconds instead of 20, in the app and `keypaste get`.
