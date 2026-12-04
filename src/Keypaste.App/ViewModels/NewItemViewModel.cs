@@ -55,7 +55,7 @@ internal sealed record TemplateChoice(ItemTemplate Template, string Label, strin
         new(ItemTemplate.Blank, "Blank item", "plus"),
     ];
 
-    /// <summary>The templates the list's "+" offers where its place holds every kind, before More templates….</summary>
+    /// <summary>The common kinds: New item's menu lists them first, and its grid puts them in its first row.</summary>
     internal static IReadOnlyList<TemplateChoice> Common { get; } = [.. All.Take(5)];
 
     /// <summary>The templates that keep a kind, which an item's Change kind offers.</summary>
@@ -959,8 +959,14 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         panel?.Dispose();
     }
 
-    /// <summary>The grid's tiles.</summary>
+    /// <summary>Every template, in the grid's order.</summary>
     internal IReadOnlyList<TemplateChoice> Templates { get; } = TemplateChoice.All;
+
+    /// <summary>The grid's first row: the common kinds, as large tiles.</summary>
+    internal IReadOnlyList<TemplateChoice> CommonTemplates { get; } = TemplateChoice.Common;
+
+    /// <summary>The grid's other tiles: every template the common kinds leave out.</summary>
+    internal IReadOnlyList<TemplateChoice> MoreTemplates { get; } = [.. TemplateChoice.All.Except(TemplateChoice.Common)];
 
     /// <summary>The template the form started from, or null while the grid shows.</summary>
     internal ItemTemplate? Template => _template;

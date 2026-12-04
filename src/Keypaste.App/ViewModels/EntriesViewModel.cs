@@ -1132,6 +1132,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         Open(kind);
     }
 
+    /// <summary>Told the kind of each item New item saves and the vault it saved in, for New's menu of the kinds used last.</summary>
+    internal Action<ItemTemplate, AppVaultSession>? KindMade { get; init; }
+
     /// <summary>What New › Environment… does: starts a project in Environments, since a project is what an environment is; null opens an item's form.</summary>
     internal Action? StartProject { get; init; }
 
@@ -1190,6 +1193,12 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
         var savedIn = form.SaveIn;
         var handBack = form.HandBack;
+
+        if (form.Template is { } made)
+        {
+            KindMade?.Invoke(made, savedIn.Session);
+        }
+
         NewItem = null;
         Error = null;
         Reload();

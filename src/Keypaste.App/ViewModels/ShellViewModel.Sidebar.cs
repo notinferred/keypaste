@@ -573,8 +573,31 @@ internal sealed partial class ShellViewModel
         OnItemsPlace()?.BeginAddOfKindCommand.Press(kind);
     }
 
+    /// <summary>New's face: an item of the kind of the place in view, else a login, saving in the vault in view.</summary>
+    [RelayCommand]
+    private void NewItemHere() => OnItemsPlace()?.BeginAddCommand.Press();
+
     /// <summary>The heading of New's menu, naming the vault it adds to.</summary>
     internal string NewItemHeading => $"New in {_itemsVault.Title}";
+
+    /// <summary>The kind New's face and ⌘N make: the place's in view, else a login.</summary>
+    internal TemplateChoice KindHere => TemplateChoice.Of((EntriesInView is { } entries ? ItemPlaces.TemplateOf(entries.Place) : null) ?? ItemTemplate.Login);
+
+    /// <summary>The kinds New's menu offers after its common five: the two made last in the vault in view that those leave out.</summary>
+    internal IReadOnlyList<TemplateChoice> KindsMadeLast =>
+        [.. Preferences.Current.KindsUsedIn(_itemsVault.VaultPath)
+            .Select(name => Enum.TryParse<ItemTemplate>(name, out var kind) && Enum.IsDefined(kind) ? TemplateChoice.Of(kind) : null)
+            .OfType<TemplateChoice>()
+            .Where(kind => !TemplateChoice.Common.Contains(kind))
+            .Take(2)];
+
+    private void KeepKindMade(ItemTemplate kind, AppVaultSession vault)
+    {
+        if (vault.VaultPath is { } path)
+        {
+            Preferences.KeepKindUsed(path, kind.ToString());
+        }
+    }
 
     private EntriesViewModel? OnItemsPlace()
     {

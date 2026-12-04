@@ -530,6 +530,7 @@ public static class Strings
     public static string Modified => Manager.GetString("Modified", CultureInfo.CurrentUICulture)!;
     public static string ModifiedValue => Manager.GetString("ModifiedValue", CultureInfo.CurrentUICulture)!;
     public static string MoreActions => Manager.GetString("MoreActions", CultureInfo.CurrentUICulture)!;
+    public static string MoreKinds => Manager.GetString("MoreKinds", CultureInfo.CurrentUICulture)!;
     public static string MoreTemplatesLabel => Manager.GetString("MoreTemplatesLabel", CultureInfo.CurrentUICulture)!;
     public static string Move => Manager.GetString("Move", CultureInfo.CurrentUICulture)!;
     public static string MoveIgnoresDotEnv => Manager.GetString("MoveIgnoresDotEnv", CultureInfo.CurrentUICulture)!;

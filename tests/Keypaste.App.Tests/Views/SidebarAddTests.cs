@@ -22,7 +22,7 @@ public sealed class SidebarAddTests
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
         Assert.Equal(Strings.NewItem, Avalonia.Automation.AutomationProperties.GetName(shell.Named<Button>("NewItemButton")));
 
-        var (menu, _) = shell.OpenMenu("NewItemButton");
+        var (menu, _) = shell.OpenMenu("NewItemMenuButton");
         Menus.Choose(menu, Menus.Item(menu, "MoreTemplates"));
         RenderedShell.Drain();
 
@@ -36,7 +36,7 @@ public sealed class SidebarAddTests
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         shell.Frame();
 
-        string[] order = ["NewItemButton", "DeleteButton", "MoveToFolderButton", "FavoriteButton", "ShareButton", "GenerateButton", "ToolbarLock", "ToolbarMore"];
+        string[] order = ["NewItemButton", "NewItemMenuButton", "DeleteButton", "MoveToFolderButton", "FavoriteButton", "ShareButton", "GenerateButton", "ToolbarLock", "ToolbarMore"];
         var lefts = order.Select(name => shell.Named<Button>(name).TranslatePoint(default, shell.Window)!.Value.X).ToList();
         Assert.Equal(lefts.Order(), lefts);
         Assert.DoesNotContain(shell.Named<Border>("Sidebar").GetVisualDescendants().OfType<Button>(), button => button.Name == "NewItemButton");

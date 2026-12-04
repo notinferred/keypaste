@@ -64,28 +64,47 @@
       <Setter Property="Opacity" Value="1" />
     </Style>
 
-    <!-- A template's tile, calm: its icon in the primary text on a grey ground over its name, the pointed tile a step lighter, never the accent, so Save keeps the sheet's one. -->
+    <!-- A template's tile, calm: its icon in the primary text over its name on a grey face a step darker when pointed, never the accent, so Save keeps the
+         sheet's one. The tile draws its own focus ring, 2px round a 2px gap that follows the face's corners, inside its bounds, so no clip cuts it. -->
     <Style Selector="Button.template-tile">
       <Setter Property="HorizontalAlignment" Value="Stretch" />
-      <Setter Property="HorizontalContentAlignment" Value="Center" />
-      <Setter Property="Padding" Value="8,12" />
-      <Setter Property="Margin" Value="2" />
-      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusLargeTile}" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Stretch" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="BorderThickness" Value="0" />
       <Setter Property="FontWeight" Value="Normal" />
-      <!-- A 2px gap and a 2px accent ring that follow the tile's corners, as every focus ring is drawn. -->
-      <Setter Property="FocusAdorner">
-        <FocusAdornerTemplate>
-          <Border Margin="-4" BorderThickness="2" CornerRadius="16" BorderBrush="{DynamicResource KpFocusRing}" />
-        </FocusAdornerTemplate>
-      </Setter>
+      <Setter Property="FocusAdorner" Value="{x:Null}" />
     </Style>
-    <Style Selector="Button.template-tile /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="Button.template-tile /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.template-tile:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     Button.template-tile:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
       <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
     </Style>
-    <Style Selector="Button.template-tile Border.template-icon">
+    <Style Selector="Button.template-tile Border.tile-face">
+      <Setter Property="Margin" Value="4" />
+      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
+      <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
+    </Style>
+    <Style Selector="Button.template-tile:pointerover Border.tile-face">
+      <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
+    </Style>
+    <Style Selector="Button.template-tile:pressed Border.tile-face">
       <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
     </Style>
-    <Style Selector="Button.template-tile Border.template-icon ctl|KpIcon">
+    <Style Selector="Button.template-tile Border.tile-ring">
+      <Setter Property="IsVisible" Value="False" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpFocusRing}" />
+    </Style>
+    <Style Selector="Button.template-tile:focus-visible Border.tile-ring">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="Button.template-tile Border.template-icon">
+      <Setter Property="Background" Value="{DynamicResource KpBgCard}" />
+    </Style>
+    <Style Selector="Button.template-tile ctl|KpIcon">
       <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
     </Style>
   </UserControl.Styles>
@@ -144,42 +163,67 @@
         </StackPanel>
 
         <Panel>
-          <!-- The templates, when the way in named none: the sheet's head as the form will have it, then one card of tiles, each opening its form here. -->
-          <StackPanel x:Name="TemplateSheet" Spacing="16" IsVisible="{Binding IsChoosingTemplate, FallbackValue=False}">
-            <StackPanel Spacing="10" Margin="0,8,0,0">
-              <Panel Width="64" Height="64" HorizontalAlignment="Center">
-                <Rectangle RadiusX="14" RadiusY="14" Stroke="{DynamicResource KpBorderDefault}" StrokeThickness="1" StrokeDashArray="3,3" />
-                <ctl:KpIcon Icon="plus" Size="26" Foreground="{DynamicResource KpTextMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-              </Panel>
-              <TextBlock Classes="title size-20" FontWeight="Bold" TextAlignment="Center" HorizontalAlignment="Center" Text="{x:Static res:Strings.NewItem}" />
-            </StackPanel>
-            <Border Classes="group">
-              <!-- The tiles keep clear of the viewport's rounded clip, so a tile's focus ring, drawn 4px outside it, is whole. -->
-              <ScrollViewer Margin="2" HorizontalScrollBarVisibility="Disabled">
-                <ItemsControl x:Name="TemplateTiles" Margin="12" ItemsSource="{Binding Templates}">
+          <!-- The templates, when the way in named none: the sheet's title, then the common kinds as large tiles in one row and the rest in two even rows,
+               each opening its form here; the arrow keys move between them. -->
+          <StackPanel x:Name="TemplateSheet" Spacing="12" IsVisible="{Binding IsChoosingTemplate, FallbackValue=False}">
+            <TextBlock Classes="title size-20" FontWeight="Bold" TextAlignment="Center" HorizontalAlignment="Center" Margin="0,4,0,0" Text="{x:Static res:Strings.NewItem}" />
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+              <!-- 465px splits evenly into the five common tiles and the three a row of the rest, so every row ends at the same edge. -->
+              <StackPanel x:Name="TemplateTiles" Width="465" Spacing="4" XYFocus.NavigationModes="Keyboard">
+                <ItemsControl x:Name="CommonTemplateTiles" ItemsSource="{Binding CommonTemplates}">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                      <UniformGrid Columns="4" />
+                      <UniformGrid Columns="5" />
                     </ItemsPanelTemplate>
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:TemplateChoice">
-                      <Button Classes="ghost template-tile"
+                      <Button Classes="template-tile"
                               Command="{Binding $parent[ItemsControl].((vm:NewItemViewModel)DataContext).ChooseTemplateCommand}"
                               CommandParameter="{Binding Template}"
                               AutomationProperties.Name="{Binding Label}">
-                        <StackPanel Spacing="8">
-                          <Border Classes="template-icon" Width="44" Height="44" CornerRadius="{DynamicResource KpRadiusLargeTile}" HorizontalAlignment="Center">
-                            <ctl:KpIcon Icon="{Binding Icon}" Size="26" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Panel>
+                          <Border Classes="tile-ring" />
+                          <Border Classes="tile-face" Padding="4,12">
+                            <StackPanel Spacing="8">
+                              <Border Classes="template-icon" Width="44" Height="44" CornerRadius="{DynamicResource KpRadiusTile}" HorizontalAlignment="Center">
+                                <ctl:KpIcon Icon="{Binding Icon}" Size="26" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                              </Border>
+                              <TextBlock Classes="label" Text="{Binding Label}" TextAlignment="Center" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" ToolTip.Tip="{Binding Label}" />
+                            </StackPanel>
                           </Border>
-                          <TextBlock Classes="label" Text="{Binding Label}" TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center" />
-                        </StackPanel>
+                        </Panel>
                       </Button>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-              </ScrollViewer>
-            </Border>
+                <ItemsControl x:Name="MoreTemplateTiles" ItemsSource="{Binding MoreTemplates}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <UniformGrid Columns="3" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TemplateChoice">
+                      <Button Classes="template-tile"
+                              Command="{Binding $parent[ItemsControl].((vm:NewItemViewModel)DataContext).ChooseTemplateCommand}"
+                              CommandParameter="{Binding Template}"
+                              AutomationProperties.Name="{Binding Label}">
+                        <Panel>
+                          <Border Classes="tile-ring" />
+                          <Border Classes="tile-face" Padding="12,0" MinHeight="40">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                              <ctl:KpIcon Icon="{Binding Icon}" Size="20" VerticalAlignment="Center" />
+                              <TextBlock Classes="label" Text="{Binding Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Label}" />
+                            </StackPanel>
+                          </Border>
+                        </Panel>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </ScrollViewer>
           </StackPanel>
 
           <ScrollViewer x:Name="NewItemRows" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsChoosingTemplate, FallbackValue=False}" ctl:ShowInView.OnShow="True">

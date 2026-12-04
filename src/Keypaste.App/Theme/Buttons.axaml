@@ -10,6 +10,7 @@
       icon                          a 30px square for an icon alone; add ghost for no fill, sm for a 28px row action
       link                          text colour, no box, a 20px target: "Choose…"
       more                          the 30px ⋯ button whose Flyout is a ctl:ButtonMenu
+      split-face / split-menu       the two halves of a split button, in a Border.split with a Border.split-line between: the face acts, the ▾ opens its menu
       capsule                       a toolbar's quiet pill, as Passwords' Edit and Share: the group's surface and no line; add icon for an icon alone, or more for ⋯
       disclosure                    an Expander's header toggle: ghost, whether open or not
       sm / lg                       28px / 34px tall instead of 30px
@@ -266,6 +267,58 @@
   <Style Selector="Button.primary.busy:disabled /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource AccentButtonBackground}" />
     <Setter Property="Foreground" Value="{DynamicResource AccentButtonForeground}" />
+  </Style>
+
+  <!-- A split button: one 28px pill with a line round it, its face acting and its arrow opening its menu, each its own press target and focus ring. -->
+  <Style Selector="Border.split">
+    <Setter Property="Height" Value="28" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusButton}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpBorderDefault}" />
+    <Setter Property="Background" Value="{DynamicResource KpBgCard}" />
+  </Style>
+  <Style Selector="Border.split-line">
+    <Setter Property="Width" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource KpBorderDefault}" />
+  </Style>
+  <Style Selector="Button.split-face, Button.split-menu">
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Height" Value="26" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="Button.split-face">
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="CornerRadius" Value="14,0,0,14" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border Margin="-4" BorderThickness="2" CornerRadius="18,4,4,18" BorderBrush="{DynamicResource KpFocusRing}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.split-menu">
+    <Setter Property="Width" Value="26" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="CornerRadius" Value="0,14,14,0" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border Margin="-4" BorderThickness="2" CornerRadius="4,18,18,4" BorderBrush="{DynamicResource KpFocusRing}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.split-face /template/ ContentPresenter#PART_ContentPresenter, Button.split-menu /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+  </Style>
+  <Style Selector="Button.split-face:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.split-menu:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+  </Style>
+  <Style Selector="Button.split-face:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.split-menu:pressed /template/ ContentPresenter#PART_ContentPresenter,
+                   Button.split-menu:flyout-open /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
   </Style>
 
 </Styles>

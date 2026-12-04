@@ -309,18 +309,31 @@
                             Margin="12,0"
                             VerticalAlignment="Center"
                             AutomationProperties.Name="{x:Static res:Strings.ItemActions}">
-            <Button Name="NewItemButton"
-                    ToolTip.Tip="{Binding NewItemHeading}"
-                    AutomationProperties.Name="{x:Static res:Strings.NewItem}">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <ctl:KpIcon Icon="square-pen" Size="16" />
-                <TextBlock Classes="label" Text="{x:Static res:Strings.NewItem}" VerticalAlignment="Center" />
-                <ctl:KpIcon Icon="chevron-down" Size="14" Foreground="{DynamicResource KpTextMuted}" />
+            <!-- New item, a split button: its face makes the place's kind, else a login; its arrow opens the menu of kinds. -->
+            <Border Name="NewItemSplit" Classes="split">
+              <StackPanel Orientation="Horizontal">
+                <Button Name="NewItemButton"
+                        Classes="split-face"
+                        Command="{Binding NewItemHereCommand}"
+                        ToolTip.Tip="{Binding NewItemHeading}"
+                        AutomationProperties.Name="{x:Static res:Strings.NewItem}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <ctl:KpIcon Icon="square-pen" Size="16" />
+                    <TextBlock Classes="label" Text="{x:Static res:Strings.NewItem}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Border Classes="split-line" />
+                <Button Name="NewItemMenuButton"
+                        Classes="split-menu"
+                        ToolTip.Tip="{x:Static res:Strings.MoreKinds}"
+                        AutomationProperties.Name="{x:Static res:Strings.MoreKinds}">
+                  <ctl:KpIcon Icon="chevron-down" Size="14" />
+                  <Button.Flyout>
+                    <ctl:ButtonMenu views:NewItemMenu.OffersTemplates="True" />
+                  </Button.Flyout>
+                </Button>
               </StackPanel>
-              <Button.Flyout>
-                <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" views:NewItemMenu.OffersTemplates="True" />
-              </Button.Flyout>
-            </Button>
+            </Border>
             <Button Name="DeleteButton"
                     Classes="ghost"
                     Command="{Binding EntriesInView.DeleteCommand, FallbackValue={x:Null}}"

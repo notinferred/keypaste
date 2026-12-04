@@ -40,7 +40,7 @@ internal sealed partial class NewItemSheet : UserControl
 
     private void FocusFirstTile()
     {
-        if (this.FindControl<ItemsControl>("TemplateTiles")?.GetVisualDescendants().OfType<Button>().FirstOrDefault(tile => tile.IsEffectivelyVisible) is { } first)
+        if (this.FindControl<Panel>("TemplateTiles")?.GetVisualDescendants().OfType<Button>().FirstOrDefault(tile => tile.IsEffectivelyVisible) is { } first)
         {
             first.Focus(NavigationMethod.Tab);
         }

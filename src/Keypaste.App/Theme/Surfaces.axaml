@@ -305,7 +305,26 @@
     <Setter Property="MinHeight" Value="28" />
     <Setter Property="Padding" Value="8,4" />
     <Setter Property="FontSize" Value="13" />
-    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusField}" />
+  </Style>
+  <!-- A menu that hangs under its button, as New item's: raised on the popover's shadow, which draws whole in the margin the menu keeps round it. -->
+  <Style Selector="MenuFlyoutPresenter.raised">
+    <Setter Property="Margin" Value="24,16,24,32" />
+    <Setter Property="MinWidth" Value="232" />
+  </Style>
+  <Style Selector="MenuFlyoutPresenter.raised /template/ Border">
+    <Setter Property="BoxShadow" Value="{StaticResource KpShadowPopover}" />
+  </Style>
+  <!-- A separator spans the pointed row's fill, inside the menu's padding alike, so the two line up. -->
+  <Style Selector="MenuFlyoutPresenter.raised Separator">
+    <Setter Property="Margin" Value="0,4" />
+  </Style>
+  <!-- A menu's heading, such as "New in Personal": a caption over its rows, never a row that is off. -->
+  <Style Selector="MenuItem.heading">
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
   </Style>
   <Style Selector="MenuItem.danger">
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />

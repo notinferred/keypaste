@@ -8,7 +8,7 @@ using Xunit;
 
 namespace Keypaste.App.Tests.Views;
 
-/// <summary>A menu or popover closes at a click anywhere outside it, as every Mac and Windows app's does.</summary>
+/// <summary>A menu or popover closes at a click anywhere outside it, as every Mac and Windows app's does; New item's menu once its 100 ms fade ends.</summary>
 [Trait("Level", "UI")]
 public sealed class LightDismissTests
 {
@@ -17,10 +17,11 @@ public sealed class LightDismissTests
     {
         using var shell = new RenderedShell("keypaste-light-dismiss-menu-");
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        var (menu, _) = shell.OpenMenu("NewItemButton");
+        var (menu, _) = shell.OpenMenu("NewItemMenuButton");
 
         shell.Tap(shell.Named<TextBox>("TitleSearch"));
 
+        Menus.WaitOutTheExit(menu);
         Assert.False(menu.IsOpen);
     });
 
@@ -29,10 +30,11 @@ public sealed class LightDismissTests
     {
         using var shell = new RenderedShell("keypaste-light-dismiss-title-");
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        var (menu, _) = shell.OpenMenu("NewItemButton");
+        var (menu, _) = shell.OpenMenu("NewItemMenuButton");
 
         shell.Tap(shell.Named<Border>("TitleBar"));
 
+        Menus.WaitOutTheExit(menu);
         Assert.False(menu.IsOpen);
     });
 
@@ -41,10 +43,11 @@ public sealed class LightDismissTests
     {
         using var shell = new RenderedShell("keypaste-light-dismiss-deactivate-");
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        var (menu, _) = shell.OpenMenu("NewItemButton");
+        var (menu, _) = shell.OpenMenu("NewItemMenuButton");
 
         WindowInput.Deactivate(shell.Window);
 
+        Menus.WaitOutTheExit(menu);
         Assert.False(menu.IsOpen);
     });
 
@@ -54,10 +57,11 @@ public sealed class LightDismissTests
     {
         using var shell = new RenderedShell("keypaste-light-dismiss-activate-");
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        var (menu, _) = shell.OpenMenu("NewItemButton");
+        var (menu, _) = shell.OpenMenu("NewItemMenuButton");
 
         Activate(shell.Window);
 
+        Menus.WaitOutTheExit(menu);
         Assert.False(menu.IsOpen);
     });
 
@@ -80,11 +84,12 @@ public sealed class LightDismissTests
     {
         using var shell = new RenderedShell("keypaste-light-dismiss-background-");
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        var (menu, _) = shell.OpenMenu("NewItemButton");
+        var (menu, _) = shell.OpenMenu("NewItemMenuButton");
 
         Keypaste.App.Controls.LightDismiss.CloseAll();
         RenderedShell.Drain();
 
+        Menus.WaitOutTheExit(menu);
         Assert.False(menu.IsOpen);
     });
 
@@ -116,6 +121,7 @@ public sealed class LightDismissTests
 
         shell.Tap(shell.Named<TextBox>("NewItemTitle"));
 
+        Menus.WaitOutTheExit(menu);
         Assert.False(menu.IsOpen);
     });
 
@@ -131,10 +137,11 @@ public sealed class LightDismissTests
         {
             using var shell = new RenderedShell("keypaste-light-dismiss-zoom-");
             shell.Show<EntriesViewModel>(DestinationKind.Entries);
-            var (menu, _) = shell.OpenMenu("NewItemButton");
+            var (menu, _) = shell.OpenMenu("NewItemMenuButton");
 
             ClickFarRight(shell);
 
+            Menus.WaitOutTheExit(menu);
             Assert.False(menu.IsOpen);
         }
         finally

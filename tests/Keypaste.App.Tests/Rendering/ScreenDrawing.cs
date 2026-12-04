@@ -1043,7 +1043,13 @@ internal static class ScreenDrawing
 
         WindowInput.Drain();
         SaveMenu(window, "EntryMenu", output, "12-secrets-menu");
-        SaveMenu(window, "NewItemButton", output, "13i-items-add-menu");
+        // New item's split button: its face pointed at, its ▾ pointed at, and its menu open.
+        WindowInput.Hover(window, window.GetVisualDescendants().OfType<Button>().Single(control => control.Name == "NewItemButton"));
+        Save(window, output, "13i0-items-new-face-hover");
+        WindowInput.Hover(window, window.GetVisualDescendants().OfType<Button>().Single(control => control.Name == "NewItemMenuButton"));
+        Save(window, output, "13i0-items-new-menu-hover");
+        WindowInput.Leave(window);
+        SaveMenu(window, "NewItemMenuButton", output, "13i-items-add-menu");
 
         // On Logins the "+" opens a login's form at once; its tooltip, "New login in acme", is ItemAddMenuTests', since a headless tooltip draws at the window's corner.
         entries.Place = ItemPlace.Logins;
@@ -1052,6 +1058,8 @@ internal static class ScreenDrawing
 
         entries.ChooseTemplateCommand.Press();
         Save(window, output, "13k-items-new-templates");
+        window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+        Save(window, output, "13k-items-new-templates-focus");
         var templatesWidth = window.Width;
         window.Width = 720 * InterfaceZoom.Factor;
         Save(window, output, "13k-items-new-templates-720");
@@ -2810,10 +2818,18 @@ internal static class ScreenDrawing
         // A size set just before is laid out first, so the menu opens where the button now is, as it does under a person's click.
         WindowInput.Drain();
         var (menu, drawn) = Menus.Open(window.GetVisualDescendants().OfType<Button>().Single(control => control.Name == button));
+
+        // A menu that grows in runs on the render clock's real time, which forced ticks barely move, so its frame waits it out.
+        if (menu.FlyoutPresenterClasses.Contains("raised"))
+        {
+            Menus.WaitOutTheEntrance();
+        }
+
         Save(window, output, name);
         Save(drawn, output, $"{name}-popup");
         menu.Hide();
         WindowInput.Drain();
+        Menus.WaitOutTheExit(menu);
     }
 
     /// <summary>A combo box's list opened, drawn with the window and on its own, as a person sees it after clicking.</summary>

@@ -4,8 +4,8 @@ using Keypaste.Core.Recent;
 namespace Keypaste.Core.Settings;
 
 /// <summary>
-/// Every list on this computer that names a vault by its file: <c>recent.toml</c>, the local account and the chosen vault in
-/// <c>app.toml</c>. Removing a vault or finding where it moved changes all three at once, so none of them offers it again.
+/// Every list on this computer that names a vault by its file: <c>recent.toml</c>, and the local account, the chosen vault and the kinds New
+/// item made last in <c>app.toml</c>. Removing a vault or finding where it moved changes them all at once, so none of them offers it again.
 /// </summary>
 public static class RememberedVaults
 {
@@ -38,12 +38,14 @@ public static class RememberedVaults
             ? keptRecent.Select(vault => vault.Path).Concat(held).FirstOrDefault(File.Exists)
             : settings.Vault;
 
-        if (held.Count == settings.AccountVaults.Count && chosen == settings.Vault)
+        var kinds = settings.WithoutKindsIn(vaultPath).KindsUsed;
+
+        if (held.Count == settings.AccountVaults.Count && chosen == settings.Vault && kinds.Count == settings.KindsUsed.Count)
         {
             return recentWritten;
         }
 
-        return AppSettings.Save(settingsPath, settings with { AccountVaults = held, Vault = chosen }) && recentWritten;
+        return AppSettings.Save(settingsPath, settings with { AccountVaults = held, Vault = chosen, KindsUsed = kinds }) && recentWritten;
     }
 
     /// <summary>
@@ -82,11 +84,13 @@ public static class RememberedVaults
             .Select(path => ChosenVault.Same(path, from) ? full : path)];
         var chosen = ChosenVault.Same(settings.Vault, from) ? full : settings.Vault;
 
-        if (held.SequenceEqual(settings.AccountVaults, StringComparer.Ordinal) && chosen == settings.Vault)
+        var kinds = settings.WithKindsMoved(from, full).KindsUsed;
+
+        if (held.SequenceEqual(settings.AccountVaults, StringComparer.Ordinal) && chosen == settings.Vault && kinds.SequenceEqual(settings.KindsUsed))
         {
             return recentWritten;
         }
 
-        return AppSettings.Save(settingsPath, settings with { AccountVaults = held, Vault = chosen }) && recentWritten;
+        return AppSettings.Save(settingsPath, settings with { AccountVaults = held, Vault = chosen, KindsUsed = kinds }) && recentWritten;
     }
 }

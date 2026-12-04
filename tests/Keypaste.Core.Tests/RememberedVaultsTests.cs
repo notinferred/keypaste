@@ -54,6 +54,39 @@ public sealed class RememberedVaultsTests : IDisposable
     }
 
     [Fact]
+    public void Forgetting_a_vault_forgets_the_kinds_New_item_made_last_in_it()
+    {
+        var forgotten = Existing("forgotten.kdbx");
+        var kept = Existing("kept.kdbx");
+        Remember(forgotten, kept);
+        var settingsFile = KeypasteHome.SettingsPath(_home);
+        Assert.True(AppSettings.Save(settingsFile, AppSettings.Load(settingsFile).WithKindUsed(forgotten, "SshKey").WithKindUsed(kept, "Wifi")));
+
+        Assert.True(RememberedVaults.Forget(_home, forgotten));
+
+        var settings = AppSettings.Load(settingsFile);
+        Assert.Empty(settings.KindsUsedIn(forgotten));
+        Assert.Equal(["Wifi"], settings.KindsUsedIn(kept));
+        Assert.DoesNotContain("forgotten", File.ReadAllText(settingsFile), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_vault_found_elsewhere_keeps_the_kinds_New_item_made_last_in_it()
+    {
+        var gone = Path.Combine(_home, "gone.kdbx");
+        Remember(gone);
+        var settingsFile = KeypasteHome.SettingsPath(_home);
+        Assert.True(AppSettings.Save(settingsFile, AppSettings.Load(settingsFile).WithKindUsed(gone, "Server")));
+        var found = Existing(Path.Combine("moved", "vault.kdbx"));
+
+        Assert.True(RememberedVaults.Relocate(_home, gone, found));
+
+        var settings = AppSettings.Load(settingsFile);
+        Assert.Equal(["Server"], settings.KindsUsedIn(found));
+        Assert.Empty(settings.KindsUsedIn(gone));
+    }
+
+    [Fact]
     public void A_missing_vault_found_elsewhere_is_named_by_its_new_file_on_every_list_keeping_its_key_file()
     {
         var gone = Path.Combine(_home, "gone.kdbx");

@@ -61,7 +61,7 @@ public sealed class AccessibleDriveTests
         RenderedShell.Drain();
         AssertNamedByText(shell, "Items");
 
-        foreach (var button in new[] { "EntryMenu", "NewItemButton" })
+        foreach (var button in new[] { "EntryMenu", "NewItemMenuButton" })
         {
             var (menu, drawn) = shell.OpenMenu(button);
             AssertNamedByText(drawn, "Items' menus");

@@ -29,6 +29,30 @@ internal static class Menus
         item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         menu.Hide();
         WindowInput.Drain();
+        WaitOutTheExit(menu);
+    }
+
+    /// <summary>Lets a menu that fades as it leaves finish: its fade starts at a render tick and runs on the clock's real time.</summary>
+    internal static void WaitOutTheExit(MenuFlyout menu)
+    {
+        for (var tick = 0; tick < 20 && menu.IsOpen; tick++)
+        {
+            Tick(Keypaste.App.Controls.MenuMotion.Leaving / 2);
+        }
+    }
+
+    /// <summary>Lets a menu that grows in finish: its entrance starts at a render tick and runs on the clock's real time.</summary>
+    internal static void WaitOutTheEntrance()
+    {
+        Tick(TimeSpan.Zero);
+        Tick(Keypaste.App.Controls.MenuMotion.Entering * 2);
+    }
+
+    private static void Tick(TimeSpan after)
+    {
+        Thread.Sleep(after);
+        Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        WindowInput.Drain();
     }
 
     /// <summary>What the open menu draws, for where it sits.</summary>
@@ -39,4 +63,39 @@ internal static class Menus
 
     private static Popup Popup(MenuFlyout menu) =>
         (Popup)typeof(PopupFlyoutBase).GetProperty("Popup", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.GetValue(menu)!;
+}
+
+/// <summary>Menus' motion on frames the test hands out, and with Reduce motion as the test says, whatever the runner's clock or its system setting.</summary>
+internal sealed class DrivenMenuMotion : IDisposable
+{
+    private readonly List<Action<TimeSpan>> _waiting = [];
+    private TimeSpan _now;
+
+    internal DrivenMenuMotion(bool reduced)
+    {
+        Keypaste.App.Controls.MenuMotion.RequestFrame = (_, frame) => _waiting.Add(frame);
+        Keypaste.App.Controls.MenuMotion.ReducesMotion = () => reduced;
+    }
+
+    /// <summary>Draws a frame now, which starts what began since the last one, then another <paramref name="by"/> later.</summary>
+    internal void Advance(TimeSpan by)
+    {
+        Frame();
+        _now += by;
+        Frame();
+        WindowInput.Drain();
+    }
+
+    public void Dispose()
+    {
+        Keypaste.App.Controls.MenuMotion.RequestFrame = (window, frame) => window.RequestAnimationFrame(frame);
+        Keypaste.App.Controls.MenuMotion.ReducesMotion = () => ReducedMotion.IsAsked;
+    }
+
+    private void Frame()
+    {
+        var due = _waiting.ToList();
+        _waiting.Clear();
+        due.ForEach(frame => frame(_now));
+    }
 }

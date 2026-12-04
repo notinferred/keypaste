@@ -251,6 +251,7 @@
   <data name="NewItemByKind" xml:space="preserve"><value>New item by kind</value></data>
   <data name="NewItemFromTemplateLabel" xml:space="preserve"><value>New item from template…</value></data>
   <data name="MoreTemplatesLabel" xml:space="preserve"><value>More templates…</value></data>
+  <data name="MoreKinds" xml:space="preserve"><value>More kinds</value></data>
   <data name="SaveIn" xml:space="preserve"><value>Save in</value></data>
   <data name="FillsInYourBrowser" xml:space="preserve"><value>Fills in your browser on this website.</value></data>
   <data name="Cards" xml:space="preserve"><value>Cards</value></data>

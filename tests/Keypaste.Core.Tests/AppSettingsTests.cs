@@ -52,6 +52,67 @@ public sealed class AppSettingsTests : IDisposable
     }
 
     [Fact]
+    public void The_kinds_new_item_made_last_are_kept_per_vault_most_recent_first_and_round_trip()
+    {
+        var personal = Path.Combine(_directory, "Personal.kdbx");
+        var acme = Path.Combine(_directory, "Acme.kdbx");
+
+        var settings = AppSettings.Default
+            .WithKindUsed(personal, "SshKey")
+            .WithKindUsed(personal, "Wifi")
+            .WithKindUsed(acme, "Server")
+            .WithKindUsed(personal, "SshKey");
+
+        Assert.Equal(["SshKey", "Wifi"], settings.KindsUsedIn(personal));
+        Assert.Equal(["Server"], settings.KindsUsedIn(acme));
+        Assert.Empty(settings.KindsUsedIn(Path.Combine(_directory, "Other.kdbx")));
+
+        Assert.True(AppSettings.Save(SettingsFile, settings));
+        var read = AppSettings.Load(SettingsFile);
+        Assert.Equal(["SshKey", "Wifi"], read.KindsUsedIn(personal));
+        Assert.Equal(["Server"], read.KindsUsedIn(acme));
+
+        // Saving again writes each vault's section once, not once more per save.
+        Assert.True(AppSettings.Save(SettingsFile, read));
+        Assert.Equal(2, File.ReadAllText(SettingsFile).Split("[[new_item]]").Length - 1);
+    }
+
+    [Fact]
+    public void Only_the_vaults_New_item_made_in_last_keep_their_kinds_so_the_file_stays_within_its_sections()
+    {
+        var settings = AppSettings.Default;
+        var vaults = Enumerable.Range(0, 40).Select(index => Path.Combine(_directory, $"vault{index}.kdbx")).ToList();
+
+        foreach (var vault in vaults)
+        {
+            settings = settings.WithKindUsed(vault, "Server");
+        }
+
+        settings = settings.WithKindUsed(vaults[35], "Wifi");
+
+        Assert.Equal(AppSettings.VaultsKept, settings.KindsUsed.Count);
+        Assert.Empty(settings.KindsUsedIn(vaults[31]));
+        Assert.Equal(["Wifi", "Server"], settings.KindsUsedIn(vaults[35]));
+        Assert.Equal(["Server"], settings.KindsUsedIn(vaults[39]));
+        Assert.True(AppSettings.Save(SettingsFile, settings));
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { IdleTimeoutSeconds = 600 }));
+    }
+
+    [Fact]
+    public void A_vault_keeps_only_the_last_eight_kinds_it_made()
+    {
+        var vault = Path.Combine(_directory, "Personal.kdbx");
+        var settings = AppSettings.Default;
+
+        foreach (var kind in new[] { "A", "B", "C", "D", "E", "F", "G", "H", "I" })
+        {
+            settings = settings.WithKindUsed(vault, kind);
+        }
+
+        Assert.Equal(["I", "H", "G", "F", "E", "D", "C", "B"], settings.KindsUsedIn(vault));
+    }
+
+    [Fact]
     public void An_absent_file_reads_as_the_defaults()
     {
         var settings = AppSettings.Load(SettingsFile);
