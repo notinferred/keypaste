@@ -113,7 +113,7 @@ internal sealed partial class KeePassInterop
             entry = found.Entry.History.GetAt(order[index]);
         }
 
-        List<string> names = [.. entry.Strings.Select(field => field.Key).Where(key => !PwDefs.IsStandardField(key))];
+        List<EntryField> held = [.. entry.Strings.Where(field => !PwDefs.IsStandardField(field.Key)).Select(field => new EntryField(field.Key, field.Value.IsProtected, IsReadOnly: false))];
         List<KeyValuePair<string, PlantedPlaceholders>> planted = [];
 
         foreach (var field in entry.Strings
@@ -129,7 +129,7 @@ internal sealed partial class KeePassInterop
                     continue;
                 }
 
-                var judged = KeePassPlaceholders.Planted(Encoding.UTF8.GetString(utf8), names, field.Key);
+                var judged = KeePassPlaceholders.Planted(Encoding.UTF8.GetString(utf8), held, field.Key);
 
                 if (judged.Refused is not null || judged.Fills.Count > 0)
                 {
@@ -463,6 +463,12 @@ internal sealed partial class KeePassInterop
             RemoveTagFrom(entry, tag);
         }
 
+        if (edit.Expires is { } expires)
+        {
+            entry.Expires = expires.At is not null;
+            entry.ExpiryTime = expires.At?.UtcDateTime ?? entry.ExpiryTime;
+        }
+
         MarkEdited(entry);
         return new ItemEditResult(ItemEditOutcome.Edited, after);
     }
@@ -488,7 +494,11 @@ internal sealed partial class KeePassInterop
         StandardValues(edit).Any(pair => !string.Equals(ReadField(entry, pair.Field), pair.Value, StringComparison.Ordinal))
         || edit.Fields.Any(field => ChangesField(entry, field))
         || edit.AddedTags.Any(tag => !HasTag(entry, tag))
-        || edit.RemovedTags.Any(tag => HasTag(entry, tag));
+        || edit.RemovedTags.Any(tag => HasTag(entry, tag))
+        || (edit.Expires is { } expires && ChangesExpiry(entry, expires));
+
+    private static bool ChangesExpiry(PwEntry entry, ItemExpiry expires) =>
+        expires.At is { } at ? !entry.Expires || entry.ExpiryTime != at.UtcDateTime : entry.Expires;
 
     private static bool ChangesField(PwEntry entry, FieldEdit field)
     {
@@ -615,6 +625,7 @@ internal sealed partial class KeePassInterop
         return PlaceholderFields.Of(
             Read(entry, groupPath),
             names.Where(Approval.CredentialFields.IsCustom).Select(name => new KeyValuePair<string, string>(name, ReadField(entry, name))),
-            names);
+            names,
+            names.Where(name => KnownPlainFields.IsPlain(name, entry.Strings.Get(name)?.IsProtected ?? true)).Select(name => new KeyValuePair<string, string>(name, ReadField(entry, name))));
     }
 }

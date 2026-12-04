@@ -444,6 +444,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 previous.PropertyChanged -= OnDetailChanged;
                 previous.KindChanged -= OnKindChanged;
                 previous.Renamed -= FollowRenamed;
+                previous.OpenRequested -= OpenOther;
+                previous.AddUserRequested -= AddUserOn;
             }
 
             if (value is not null)
@@ -451,6 +453,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 value.PropertyChanged += OnDetailChanged;
                 value.KindChanged += OnKindChanged;
                 value.Renamed += FollowRenamed;
+                value.OpenRequested += OpenOther;
+                value.AddUserRequested += AddUserOn;
             }
 
             if (SetProperty(ref _detail, value))
@@ -848,6 +852,16 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// An <see cref="EntryRow"/> is a record, so reselecting an equal row changes nothing.
     /// </remarks>
     private void OnKindChanged(EntryName name) => Reselect(name, _session);
+
+    /// <summary>Opens another item of the same vault, as a server card's user row does.</summary>
+    private void OpenOther(EntryName name) => SelectIfListed(name, _selectionVault ?? _session);
+
+    /// <summary>Add another user…: New item's Database form in the item's vault, holding the server's connection and no user or password.</summary>
+    private void AddUserOn(ServerConnection connection)
+    {
+        Open(ItemTemplate.Database);
+        _newItem?.StartAsUserOf(connection);
+    }
 
     private void Reselect(EntryName name, AppVaultSession vault)
     {

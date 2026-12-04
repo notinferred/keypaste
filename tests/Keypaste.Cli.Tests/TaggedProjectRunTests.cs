@@ -135,6 +135,26 @@ public sealed class TaggedProjectRunTests : IDisposable
         Assert.DoesNotContain("-c1b", _harness.Out + _harness.Err, StringComparison.Ordinal);
     }
 
+    /// <summary>A Database item's DATABASE_URL, as New item builds it, fills in from its own Host, Port and Database fields for the child.</summary>
+    [Fact]
+    public void Run_gives_the_child_a_database_url_built_from_its_items_host_port_and_database()
+    {
+        Edit(vault => vault.SetFields(
+            new EntryName("services", "Database"),
+            [
+                new FieldWrite(DatabaseEngines.UrlField, "postgresql://{USERNAME}:{PASSWORD}@{S:Host}:{S:Port}/{S:Database}"),
+                new FieldWrite(IndexedEntry.HostField, "db-c1b.internal", Protect: false),
+                new FieldWrite(DatabaseEngines.PortField, "5432", Protect: false),
+                new FieldWrite(DatabaseEngines.DatabaseField, "billing", Protect: false),
+            ]));
+
+        _harness.AssertExit(CliApp.ExitSuccess, Run("run", "billing", "--", "node"));
+
+        Assert.Equal("postgresql://:database-login-c1b@db-c1b.internal:5432/billing", _harness.ProcessLauncher.Environment["DATABASE_URL"]);
+        Assert.False(_harness.ProcessLauncher.Environment.ContainsKey("Host"));
+        Assert.DoesNotContain("-c1b", _harness.Out + _harness.Err, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Export_writes_a_reference_for_each_tagged_field_and_none_for_an_untagged_env_entry()
     {

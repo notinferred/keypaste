@@ -379,6 +379,26 @@ public sealed class OnePassword1PuxReaderTests : IDisposable
         Assert.Null(reopened.Find(new EntryName("imported/Personal", "Old")));
     }
 
+    /// <summary>Each category keypaste has a kind for lands with that kind's icon, so a database, a server key or a router opens as one; any other keeps KeePass's default.</summary>
+    [Theory]
+    [InlineData("imported/Personal", "GitHub", ItemKind.Login)]
+    [InlineData("imported/Personal", "Visa", ItemKind.Card)]
+    [InlineData("imported/Personal", "Me", ItemKind.Identity)]
+    [InlineData("imported/Personal", "Recovery", ItemKind.SecureNote)]
+    [InlineData("imported/Personal", "Server key", ItemKind.SshKey)]
+    [InlineData("imported/Personal", "Postgres", ItemKind.Database)]
+    [InlineData("imported/Shared", "Router", ItemKind.Wifi)]
+    [InlineData("imported/Personal", "Door code", ItemKind.None)]
+    [InlineData("imported/Personal", "Scan", ItemKind.None)]
+    public void Each_category_lands_as_its_kind(string group, string title, ItemKind kind)
+    {
+        Commit();
+
+        using var reopened = ClaimedVault.Open(_vaultPath, _master);
+
+        Assert.Equal(kind, reopened.Find(new EntryName(group, title))!.Kind);
+    }
+
     [Fact]
     public void A_document_and_a_file_field_land_as_attachments_byte_for_byte()
     {

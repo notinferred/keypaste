@@ -31,10 +31,17 @@ public sealed record ItemEdit
     /// <summary>The tags to remove; one the item does not carry is skipped.</summary>
     public IReadOnlyList<string> RemovedTags { get; init; } = [];
 
+    /// <summary>When the item expires, as KeePass's own expiry keeps it, or null to keep what it has.</summary>
+    public ItemExpiry? Expires { get; init; }
+
     /// <summary>Names no value, so a log line or a debugger never shows one.</summary>
     /// <returns>Fixed words.</returns>
     public override string ToString() => "an item edit";
 }
+
+/// <summary>An item's expiry in an <see cref="ItemEdit"/>.</summary>
+/// <param name="At">When it expires, or null for never.</param>
+public sealed record ItemExpiry(DateTimeOffset? At);
 
 /// <summary>One custom field's part in an <see cref="ItemEdit"/>.</summary>
 /// <param name="From">The field's name as the item holds it, or null for a new field.</param>

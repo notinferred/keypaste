@@ -90,6 +90,9 @@ public sealed class ExportItem
     /// <summary>Its tags.</summary>
     public IReadOnlyList<string> Tags { get; init; } = [];
 
+    /// <summary>The kind the export's category for it names, which it lands with as its icon; <see cref="ItemKind.None"/> where the category names none.</summary>
+    public ItemKind Kind { get; init; }
+
     /// <summary>Its TOTP as KeePassXC's <c>otp</c> field holds one, an <c>otpauth://totp/</c> URI or KeeOTP's <c>key=</c> form, or empty; it lands in <c>otp</c> when keypaste reads it as written.</summary>
     public string Totp { get; init; } = string.Empty;
 

@@ -69,7 +69,7 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.Equal(FieldCategory.Card, FieldCategories.Of("Number", [.. detail.Tags.Select(chip => chip.Tag)], isProtected: true));
     }
 
-    /// <summary>A Bitwarden card or identity keeps KeePass's default icon and carries only its tag, which makes it a card or an identity on the list, in the sidebar's count and on the pane.</summary>
+    /// <summary>A Bitwarden card or identity lands with its kind's icon and its tag, which make it a card or an identity on the list, in the sidebar's count and on the pane.</summary>
     [Fact]
     public void A_card_and_an_identity_imported_from_bitwarden_are_a_card_and_an_identity_by_their_tags()
     {
@@ -92,7 +92,7 @@ public sealed class EntryFieldsTests : IDisposable
         }
 
         context.Entries.Reload();
-        Assert.Equal(ItemKind.None, context.Session.Unlocked!.Find(new EntryName("imported", "Visa"))!.Kind);
+        Assert.Equal(ItemKind.Card, context.Session.Unlocked!.Find(new EntryName("imported", "Visa"))!.Kind);
         Assert.Equal(EntryKind.Card, context.Entries.Rows.Single(row => row is { GroupPath: "imported", Title: "Visa" }).Kind);
         Assert.Equal(EntryKind.Identity, context.Entries.Rows.Single(row => row is { GroupPath: "imported", Title: "Me" }).Kind);
         Assert.Equal("Identity", context.Open(new EntryName("imported", "Me")).KindLabel);

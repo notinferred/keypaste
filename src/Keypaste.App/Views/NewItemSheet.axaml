@@ -4,6 +4,7 @@
              xmlns:ctl="using:Keypaste.App.Controls"
              xmlns:vm="using:Keypaste.App.ViewModels"
              xmlns:views="using:Keypaste.App.Views"
+             xmlns:core="using:Keypaste.Core"
              x:Class="Keypaste.App.Views.NewItemSheet"
              x:DataType="vm:EntriesViewModel"
              IsVisible="{Binding IsAdding, FallbackValue=False}">
@@ -11,7 +12,7 @@
   <UserControl.Resources>
     <!-- A custom field's row, as Edit draws one: a template's own labelled by its name, one the person adds with its name typed in it before its value. -->
     <DataTemplate x:Key="CustomFieldRow" x:DataType="vm:NewItemCustomField">
-      <ctl:FieldRow Classes="item-field adaptive" Label="{Binding Name}" Classes.named="{Binding !IsPreset}">
+      <ctl:FieldRow Classes="item-field adaptive" Label="{Binding Name}" Classes.named="{Binding !IsPreset}" Classes.top-label="{Binding IsMultiline}">
         <ctl:FieldRow.Actions>
           <Button Classes="icon ghost sm remove-row" Command="{Binding RemoveCommand}" ToolTip.Tip="{Binding Spoken, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Spoken, StringFormat={x:Static res:Strings.RemoveValue}}">
             <ctl:KpIcon Icon="x" Size="14" />
@@ -23,11 +24,16 @@
             <Panel Grid.Column="1">
               <ctl:MaskedInput Classes="bare"
                                AllowsPaste="True"
-                               IsVisible="{Binding IsProtected}"
+                               IsVisible="{Binding TakesSecret}"
                                Sink="{Binding Secret}"
                                MaskedLength="{Binding Secret.MaskedLength}"
                                AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
-              <TextBox Classes="bare" IsVisible="{Binding !IsProtected}" Text="{Binding Value}" AutomationProperties.Name="{Binding Spoken}" />
+              <TextBox Classes="bare" Classes.lines="{Binding IsMultiline}" IsVisible="{Binding TakesText}" Text="{Binding Value}" PlaceholderText="{Binding Example}" AcceptsReturn="{Binding IsMultiline}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Spoken}" />
+              <!-- A value built from the other fields shows what Save writes: placeholders, never a secret. -->
+              <StackPanel Spacing="2" IsVisible="{Binding IsBuilt}">
+                <SelectableTextBlock Classes="mono secondary size-12" Text="{Binding Value}" TextWrapping="Wrap" TextAlignment="Right" />
+                <TextBlock Classes="caption" Text="{x:Static res:Strings.BuiltFromTheFields}" TextWrapping="Wrap" TextAlignment="Right" />
+              </StackPanel>
             </Panel>
           </Grid>
           <TextBlock Classes="caption danger" TextWrapping="Wrap" IsVisible="{Binding HasNameProblem}" ctl:Announcer.Says="{Binding NameProblem}" Text="{Binding NameProblem}" />
@@ -249,6 +255,16 @@
                       </StackPanel>
                     </ctl:FieldRow>
 
+                    <!-- The engine gives the DATABASE_URL its scheme; a pasted string chooses it. -->
+                    <ctl:FieldRow Classes="item-field adaptive" Label="{x:Static res:Strings.Engine}" IsVisible="{Binding ShowsEngine}">
+                      <ctl:FieldRow.Actions>
+                        <Button Classes="icon ghost sm remove-row" Command="{Binding RemoveEngineCommand}" ToolTip.Tip="{x:Static res:Strings.RemoveEngine}" AutomationProperties.Name="{x:Static res:Strings.RemoveEngine}">
+                          <ctl:KpIcon Icon="x" Size="14" />
+                        </Button>
+                      </ctl:FieldRow.Actions>
+                      <ComboBox x:Name="NewItemEngine" HorizontalAlignment="Stretch" ItemsSource="{x:Static core:DatabaseEngines.All}" SelectedItem="{Binding Engine}" AutomationProperties.Name="{x:Static res:Strings.Engine}" />
+                    </ctl:FieldRow>
+
                     <ctl:FieldRow Classes="item-field adaptive" Label="{x:Static res:Strings.Host}" IsVisible="{Binding ShowsHost}">
                       <ctl:FieldRow.Actions>
                         <Button Classes="icon ghost sm remove-row" Command="{Binding RemoveHostCommand}" ToolTip.Tip="{Binding Source={x:Static res:Strings.Host}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.Host}, StringFormat={x:Static res:Strings.RemoveValue}}">
@@ -267,7 +283,7 @@
                       </ItemsControl.ItemsPanel>
                     </ItemsControl>
 
-                    <ctl:FieldRow Classes="item-field adaptive" Label="{x:Static res:Strings.Username}" IsVisible="{Binding ShowsUsername}">
+                    <ctl:FieldRow Classes="item-field adaptive" Label="{Binding SelectedTemplate.UsernameLabel, FallbackValue={x:Static res:Strings.Username}}" IsVisible="{Binding ShowsUsername}">
                       <ctl:FieldRow.Actions>
                         <Button Classes="icon ghost sm remove-row" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static vm:NewItemField.Username}" ToolTip.Tip="{Binding Source={x:Static res:Strings.Username}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.Username}, StringFormat={x:Static res:Strings.RemoveValue}}">
                           <ctl:KpIcon Icon="x" Size="14" />
@@ -312,6 +328,15 @@
                         <TextBlock Classes="caption" TextAlignment="End" TextWrapping="Wrap" IsVisible="{Binding Password.Note.Length}" Text="{Binding Password.Note}" />
                       </StackPanel>
                     </ctl:FieldRow>
+
+                    <!-- A template's fields that follow the password: a database's SSL mode, the DATABASE_URL built from the fields, and Access. -->
+                    <ItemsControl x:Name="NewItemTrailFields" ItemsSource="{Binding TrailCustomFields}" IsVisible="{Binding TrailCustomFields.Count}" ItemTemplate="{StaticResource CustomFieldRow}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <ctl:GroupedRows />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                    </ItemsControl>
 
                     <ctl:FieldRow Classes="item-field adaptive" Label="{x:Static res:Strings.URL}" IsVisible="{Binding ShowsUrl}">
                       <ctl:FieldRow.Actions>

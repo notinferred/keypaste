@@ -254,7 +254,7 @@
   <data name="Name" xml:space="preserve"><value>Name</value></data>
   <data name="NewStage" xml:space="preserve"><value>New stage</value></data>
   <data name="NewItem" xml:space="preserve"><value>New item</value></data>
-  <data name="NewItemByType" xml:space="preserve"><value>New item by type</value></data>
+  <data name="NewItemByKind" xml:space="preserve"><value>New item by kind</value></data>
   <data name="NewItemFromTemplateLabel" xml:space="preserve"><value>New item from template…</value></data>
   <data name="MoreTemplatesLabel" xml:space="preserve"><value>More templates…</value></data>
   <data name="SaveIn" xml:space="preserve"><value>Save in</value></data>
@@ -867,8 +867,8 @@
     <value>Unlock a vault to finish signing in.</value>
   </data>
   <data name="ConnectionString" xml:space="preserve"><value>Connection string</value></data>
-  <data name="PasteAConnectionStringToFillTheFields" xml:space="preserve"><value>Paste one to fill in the host, port, user, password and database.</value></data>
-  <data name="ConnectionStringNotRead" xml:space="preserve"><value>keypaste can't read that as a connection string. It is kept as pasted; fill in the fields below.</value></data>
+  <data name="PasteAConnectionStringToFillTheFields" xml:space="preserve"><value>Paste one to fill in the engine, host, port, user, password and database. keypaste keeps the fields, not the string.</value></data>
+  <data name="ConnectionStringNotRead" xml:space="preserve"><value>keypaste can't read that as a connection string, so nothing was filled in or kept. Fill in the fields below.</value></data>
   <data name="RemoveConnectionString" xml:space="preserve"><value>Remove connection string</value></data>
   <data name="StrongPassword" xml:space="preserve"><value>Strong password</value></data>
   <data name="StrongPasswordExplanation" xml:space="preserve"><value>Long and unpredictable enough to resist guessing, and no other item uses it.</value></data>
@@ -1018,4 +1018,22 @@
   <data name="OpenSpoken" xml:space="preserve"><value>{0}, {1}, open</value></data>
   <data name="GroupBySpoken" xml:space="preserve"><value>Group by {0}</value></data>
   <data name="GroupBySpokenChosen" xml:space="preserve"><value>Group by {0}, chosen</value></data>
+  <data name="User" xml:space="preserve"><value>User</value></data>
+  <data name="Engine" xml:space="preserve"><value>Engine</value></data>
+  <data name="Expired" xml:space="preserve"><value>Expired</value></data>
+  <data name="ExpiresInOneDay" xml:space="preserve"><value>expires tomorrow</value></data>
+  <data name="ExpiresInValueDays" xml:space="preserve"><value>expires in {0} days</value></data>
+  <data name="OneUserOnThisServer" xml:space="preserve"><value>1 user on this server</value></data>
+  <data name="ValueUsersOnThisServer" xml:space="preserve"><value>{0} users on this server</value></data>
+  <data name="UpdateTheOtherUsersValue" xml:space="preserve"><value>Update the other users ({0}) to this host and port</value></data>
+  <data name="AddAnotherUser" xml:space="preserve"><value>Add another user…</value></data>
+  <data name="AddAnotherUserTip" xml:space="preserve"><value>A new Database item with this server's connection, its user and password left blank</value></data>
+  <data name="ChooseAnEngineToBuildIt" xml:space="preserve"><value>Choose an engine to build it.</value></data>
+  <data name="BuiltFromTheFields" xml:space="preserve"><value>Built from the fields above when it leaves keypaste. Remove it if you don't want it.</value></data>
+  <data name="RemoveEngine" xml:space="preserve"><value>Remove engine</value></data>
+  <data name="NeverExpires" xml:space="preserve"><value>Never</value></data>
+  <data name="ExpiresNever" xml:space="preserve"><value>Remove the expiry</value></data>
+  <data name="OpenThisUser" xml:space="preserve"><value>Open this user's item</value></data>
+  <data name="DatabaseUrlBreaks" xml:space="preserve"><value>The user or password holds a character such as @, : or / that DATABASE_URL takes only percent-encoded, so the URL that leaves keypaste won't work. Change the password, or write DATABASE_URL with that value encoded.</value></data>
+  <data name="UsersOnThisServer" xml:space="preserve"><value>Users on this server</value></data>
 </root>

@@ -10,7 +10,66 @@
 
   <UserControl.Styles>
     <StyleInclude Source="avares://keypaste-app/Views/ItemSheetStyles.axaml" />
+    <!-- A template's row keeps the room of Generate and a ×, so the inputs' ends line up; a × shows only while its row is pointed at or holds the keyboard. -->
+    <Style Selector="Border.item-sheet ctl|FieldRow.template-row /template/ ContentPresenter#Actions">
+      <Setter Property="MinWidth" Value="56" />
+    </Style>
+    <Style Selector="Button.remove-row">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="ctl|FieldRow:pointerover Button.remove-row, ctl|FieldRow:focus-within Button.remove-row">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
   </UserControl.Styles>
+
+  <UserControl.Resources>
+    <!-- A template's own field, labelled by its name as New item draws it: a known plain value in a text box holding it, any other masked and kept unless typed over. -->
+    <DataTemplate x:Key="TemplateFieldRow" x:DataType="vm:EditedFieldRow">
+      <ctl:FieldRow x:Name="TemplateField" Classes="item-field adaptive template-row" Classes.top-label="{Binding IsMultiline}" Label="{Binding DisplayName}">
+        <StackPanel Spacing="4">
+          <Panel>
+            <TextBox x:Name="TemplateFieldText"
+                     Classes="bare"
+                     Classes.lines="{Binding IsMultiline}"
+                     IsVisible="{Binding TakesText}"
+                     IsEnabled="{Binding IsWritable}"
+                     Text="{Binding Text}"
+                     PlaceholderText="{Binding Example}"
+                     AcceptsReturn="{Binding IsMultiline}"
+                     TextWrapping="Wrap"
+                     AutomationProperties.Name="{Binding DisplayName}" />
+            <ctl:MaskedInput x:Name="TemplateFieldValue"
+                             Classes="bare"
+                             IsVisible="{Binding TakesSecret}"
+                             AllowsPaste="True"
+                             IsEnabled="{Binding IsWritable}"
+                             Sink="{Binding Value}"
+                             PlaceholderText="{Binding ValuePlaceholder}"
+                             MaskedLength="{Binding Value.MaskedLength}"
+                             AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
+          </Panel>
+          <TextBlock Classes="caption" TextAlignment="Right" TextWrapping="Wrap" IsVisible="{Binding Value.Note.Length}" Text="{Binding Value.Note}" />
+        </StackPanel>
+        <ctl:FieldRow.Actions>
+          <StackPanel Orientation="Horizontal" Spacing="0" VerticalAlignment="Top" Margin="0,2,0,0">
+            <Button Classes="icon ghost sm remove-row"
+                    Command="{Binding RemoveCommand}"
+                    ToolTip.Tip="{Binding DisplayName, StringFormat={x:Static res:Strings.RemoveValue}}"
+                    AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.RemoveValue}}">
+              <ctl:KpIcon Icon="x" Size="14" />
+            </Button>
+            <Button Classes="icon ghost sm"
+                    IsVisible="{Binding CanGenerate}"
+                    Command="{Binding GenerateCommand}"
+                    ToolTip.Tip="{x:Static res:Strings.GenerateAValue}"
+                    AutomationProperties.Name="{x:Static res:Strings.GenerateAValue}">
+              <ctl:KpIcon Icon="wand-2" Size="14" />
+            </Button>
+          </StackPanel>
+        </ctl:FieldRow.Actions>
+      </ctl:FieldRow>
+    </DataTemplate>
+  </UserControl.Resources>
 
   <!-- Edit, as a sheet over the window, as Passwords edits: the tile and the title centred, then each field's row with its input at the row's end,
        then Cancel and Save. The whole item is one edit behind the one Save; Return saves unless the field takes lines, and Escape, as Cancel, asks about a draft. -->
@@ -72,7 +131,13 @@
                 </StackPanel>
                 <Border Classes="divider" Margin="14,0" />
                 <ctl:GroupedRows>
-                  <ctl:FieldRow Classes="item-field adaptive" Label="{x:Static res:Strings.Username}">
+                  <!-- Only the rows the item's kind uses, and any standard field the item holds: a card's Number and Expiration date, never a website. -->
+                  <ItemsControl x:Name="EditedLeadFields" ItemsSource="{Binding EditedLeadFields}" IsVisible="{Binding EditedLeadFields.Count}" ItemTemplate="{StaticResource TemplateFieldRow}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                  </ItemsControl>
+                  <ctl:FieldRow Classes="item-field adaptive" Label="{Binding UsernameLabel}" IsVisible="{Binding EditsUsername}">
                     <ctl:UsernameBox x:Name="DraftUsername"
                                      Classes="bare"
                                      ListsAsTyped="True"
@@ -85,7 +150,7 @@
                                      AutomationProperties.Name="{x:Static res:Strings.Username}" />
                   </ctl:FieldRow>
                   <!-- Empty keeps the saved password, which is never read here; Generate is the row's one quiet control. -->
-                  <ctl:FieldRow Classes="item-field adaptive" Label="{x:Static res:Strings.Password}">
+                  <ctl:FieldRow Classes="item-field adaptive" Label="{x:Static res:Strings.Password}" IsVisible="{Binding EditsPassword}">
                     <StackPanel Spacing="6">
                       <ctl:MaskedInput x:Name="ReplacementPassword"
                                        Classes="bare"
@@ -107,14 +172,44 @@
                       </Button>
                     </ctl:FieldRow.Actions>
                   </ctl:FieldRow>
-                  <ctl:FieldRow Classes="item-field adaptive" Label="{x:Static res:Strings.URL}">
+                  <ItemsControl x:Name="EditedTrailFields" ItemsSource="{Binding EditedTrailFields}" IsVisible="{Binding EditedTrailFields.Count}" ItemTemplate="{StaticResource TemplateFieldRow}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                  </ItemsControl>
+                  <ctl:FieldRow Classes="item-field adaptive" Label="{x:Static res:Strings.URL}" IsVisible="{Binding EditsUrl}">
                     <TextBox x:Name="DraftUrl" Classes="bare" Text="{Binding DraftUrl}" PlaceholderText="https://" AutomationProperties.Name="{x:Static res:Strings.URL}" />
                   </ctl:FieldRow>
                   <ctl:FieldRow Classes="item-field adaptive top-label" Label="{x:Static res:Strings.Notes}">
                     <TextBox x:Name="DraftNotes" Classes="bare lines" Text="{Binding DraftNotes}" AutomationProperties.Name="{x:Static res:Strings.Notes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56" VerticalContentAlignment="Top" />
                   </ctl:FieldRow>
+                  <!-- KeePass's own expiry, which KeePassXC shows too: a database user's, or any item's that has one. Cleared, it never expires. -->
+                  <ctl:FieldRow Classes="item-field adaptive" Label="{x:Static res:Strings.Expires}" IsVisible="{Binding ShowsExpiryEdit}">
+                    <CalendarDatePicker x:Name="DraftExpires"
+                                        HorizontalAlignment="Stretch"
+                                        SelectedDate="{Binding DraftExpires}"
+                                        PlaceholderText="{x:Static res:Strings.NeverExpires}"
+                                        AutomationProperties.Name="{x:Static res:Strings.Expires}" />
+                    <ctl:FieldRow.Actions>
+                      <Button x:Name="ClearExpires"
+                              Classes="icon ghost sm"
+                              Command="{Binding ClearExpiresCommand}"
+                              IsVisible="{Binding DraftExpires, Converter={x:Static ObjectConverters.IsNotNull}}"
+                              ToolTip.Tip="{x:Static res:Strings.ExpiresNever}"
+                              AutomationProperties.Name="{x:Static res:Strings.ExpiresNever}">
+                        <ctl:KpIcon Icon="x" Size="14" />
+                      </Button>
+                    </ctl:FieldRow.Actions>
+                  </ctl:FieldRow>
                 </ctl:GroupedRows>
               </StackPanel>
+            </Border>
+
+            <!-- A database user's new host or port can go to every user on its server in the same save. -->
+            <Border x:Name="ServerUpdate" Classes="note" IsVisible="{Binding OffersServerUpdate}">
+              <CheckBox x:Name="UpdateOtherUsers" IsChecked="{Binding UpdateOtherUsers}" AutomationProperties.Name="{Binding ServerUpdateLabel}">
+                <TextBlock Text="{Binding ServerUpdateLabel}" TextWrapping="Wrap" />
+              </CheckBox>
             </Border>
 
             <!-- Each custom field's name and a new value or none, with Generate, its shield and its bin as quiet controls; an empty value keeps the one the field holds, which is never read here. -->

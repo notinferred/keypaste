@@ -4,14 +4,15 @@ namespace Keypaste.App.ViewModels;
 
 /// <summary>
 /// One custom field in the entry pane: its name, whether it is protected, a mask, and a way to see
-/// or copy the value briefly.
+/// or copy the value briefly; or, for a known plain field such as a database's Host, its value in the clear.
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>The value is not a property of this object</b>, whether or not the field is protected.
+/// <b>The value is not a property of this object</b>, whether or not the field is protected, unless
+/// <see cref="KnownPlainFields"/> names it and it is unprotected, when <see cref="Value"/> holds it.
 /// <see cref="Reveal"/> reads it out of the open vault at the moment it is revealed, as
 /// <see cref="EnvVariableRow"/> does, and the mask is a fixed width so nothing is read to draw it.
-/// KeePassXC protects a new attribute only when asked, so a plain field is as likely as a protected
+/// KeePassXC protects a new attribute only when asked, so any other plain field is as likely as a protected
 /// one to hold an API key.
 /// </para>
 /// <para>
@@ -26,7 +27,10 @@ internal sealed class EntryFieldRow : ObservableObject, IRevealSource
 
     private readonly EntryDetailViewModel _owner;
 
-    internal EntryFieldRow(EntryDetailViewModel owner, EntryField field)
+    /// <param name="owner">The pane.</param>
+    /// <param name="field">The field.</param>
+    /// <param name="preset">The item's template's own field of that name, or null for one the person added.</param>
+    internal EntryFieldRow(EntryDetailViewModel owner, EntryField field, PresetField? preset = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(field);
@@ -35,6 +39,9 @@ internal sealed class EntryFieldRow : ObservableObject, IRevealSource
         Name = field.Name;
         IsProtected = field.IsProtected;
         IsReadOnly = field.IsReadOnly;
+        ShowsInClear = KnownPlainFields.IsPlain(field.Name, field.IsProtected);
+        IsMultiline = preset?.IsMultiline ?? false;
+        Value = ShowsInClear ? owner.ReadField(field.Name) ?? string.Empty : null;
 
         CopyValueCommand = new AsyncRelayCommand(CopyAsync);
         GenerateCommand = new RelayCommand(() => _owner.GenerateField(this), () => !IsReadOnly && IsProtected);
@@ -49,6 +56,23 @@ internal sealed class EntryFieldRow : ObservableObject, IRevealSource
     internal string DisplayName => EntryNameSanitizer.Sanitize(Name).Text;
 
     internal bool IsProtected { get; }
+
+    /// <summary>Whether its value shows in the clear: a known plain field, unprotected.</summary>
+    internal bool ShowsInClear { get; }
+
+    /// <summary>Whether it shows a mask, revealed only while pointed at.</summary>
+    internal bool IsMasked => !ShowsInClear;
+
+    /// <summary>The value of a field that shows in the clear, as the vault holds it; null for every other field, whose value is read only at a reveal or a copy.</summary>
+    internal string? Value { get; }
+
+    /// <summary>Whether its value takes lines, as an Access or an Address does.</summary>
+    internal bool IsMultiline { get; }
+
+    /// <summary>The value as the row draws it.</summary>
+    internal string DisplayValue => Value is null
+        ? string.Empty
+        : DisplayTextSanitizer.Sanitize(Value, IsMultiline ? DisplayTextSanitizer.MaximumNotesLength : DisplayTextSanitizer.MaximumLength).Text;
 
     /// <summary>Whether keypaste leaves the field to KeePassXC.</summary>
     internal bool IsReadOnly { get; }

@@ -81,7 +81,7 @@ public sealed class ItemAddMenuTests
         using var shell = new RenderedShell("keypaste-item-add-menu-");
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         var file = shell.Commands.Menus.Single(group => group.Header == Strings.FileMenu).Entries;
-        var kinds = file.OfType<AppSubmenu>().Single(submenu => submenu.Header == Strings.NewItemByType).Entries().OfType<AppCommand>().ToList();
+        var kinds = file.OfType<AppSubmenu>().Single(submenu => submenu.Header == Strings.NewItemByKind).Entries().OfType<AppCommand>().ToList();
 
         Assert.Equal(TemplateChoice.All.Select(kind => kind.MenuLabel), kinds.Select(command => command.Header));
         Assert.DoesNotContain(TemplateChoice.Kept, kind => kind.Template == ItemTemplate.Blank);

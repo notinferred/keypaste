@@ -200,7 +200,7 @@ public sealed class NewItemSheetTests
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         var file = shell.Commands.Menus.Single(group => group.Header == Strings.FileMenu).Entries;
         var newItem = file.OfType<AppCommand>().Single(command => command.Header == Strings.NewItemLabel);
-        var byKind = file.OfType<AppSubmenu>().Single(submenu => submenu.Header == Strings.NewItemByType).Entries().OfType<AppCommand>().ToList();
+        var byKind = file.OfType<AppSubmenu>().Single(submenu => submenu.Header == Strings.NewItemByKind).Entries().OfType<AppCommand>().ToList();
 
         (Action Open, ItemTemplate Kind)[] ways =
         [

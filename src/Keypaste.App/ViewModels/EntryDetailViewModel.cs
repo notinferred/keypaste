@@ -156,15 +156,17 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The entry's custom fields, by name, in ordinal order.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasFields), nameof(ListedFields), nameof(HasListedFields), nameof(FieldsSummary), nameof(CanRemoveTotp))]
+    [NotifyPropertyChangedFor(nameof(HasFields), nameof(ListedFields), nameof(HasListedFields), nameof(LeadFields), nameof(TrailFields), nameof(FieldsSummary), nameof(CanRemoveTotp))]
     [NotifyCanExecuteChangedFor(nameof(BeginRemoveTotpCommand))]
     internal partial IReadOnlyList<EntryFieldRow> Fields { get; private set; } = [];
 
     internal bool HasFields => Fields.Count > 0;
 
-    /// <summary>The custom fields the pane lists: <see cref="Fields"/> without the ones the one-time code row already shows a code from.</summary>
-    internal IReadOnlyList<EntryFieldRow> ListedFields =>
-        _totp is null ? Fields : [.. Fields.Where(row => !TotpSpec.IsSourceField(row.Name))];
+    /// <summary>
+    /// The custom fields the Custom fields card lists: <see cref="Fields"/> without the ones the one-time code row already shows a
+    /// code from, and without the template's own, which the item's card draws in the template's order.
+    /// </summary>
+    internal IReadOnlyList<EntryFieldRow> ListedFields => [.. Shown.Where(row => Layout.Place(row.Name) is null)];
 
     internal bool HasListedFields => ListedFields.Count > 0;
 
@@ -258,8 +260,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     internal bool HasTags => Tags.Count > 0;
 
-    /// <summary>The tags the Tags row draws: all but a project's, which its Environments line names once.</summary>
-    internal IReadOnlyList<EntryTagChip> ChipTags => [.. Tags.Where(chip => !Environments.Any(row => ReferenceEquals(row.Tag, chip)))];
+    /// <summary>The tags the Tags row draws: all but a project's, which its Environments line names once, and a card's or an identity's, which its kind says.</summary>
+    internal IReadOnlyList<EntryTagChip> ChipTags => [.. Tags.Where(chip => !Environments.Any(row => ReferenceEquals(row.Tag, chip)) && !IsKindTag(chip.Tag))];
 
     /// <summary>Whether the tags row shows: a tag other than a project's.</summary>
     internal bool HasChipTags => ChipTags.Count > 0;
@@ -275,8 +277,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private bool EditChanges() =>
         DraftTitle != _editOpenedWith.Title || DraftUsername != _editOpenedWith.Username || DraftUrl != _editOpenedWith.Url
         || DraftNotes != _editOpenedWith.Notes || NewPassword.HasValue || DraftTag.Trim().Length > 0
-        || _editRemovedFields.Count > 0 || EditedFields.Any(row => row.HoldsTyping)
-        || !DraftTags.Select(chip => chip.Tag).SequenceEqual(_editOpenedTags, StringComparer.Ordinal);
+        || _editRemovedFields.Count > 0 || AllEditedFields.Any(row => row.HoldsTyping) || ComposeExpiry() is not null
+        || !DraftTags.Select(chip => chip.Tag).SequenceEqual(_editOpenedTags.Where(tag => !IsKindTag(tag)), StringComparer.Ordinal);
 
     internal Func<string?> SetTotpDraft => () => IsSettingTotp && NewTotp.HasValue ? "this one-time code" : null;
 
@@ -318,7 +320,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             ? $"{string.Join(", ", agents)} sees {DisplayTitle} by its title; renaming it can hide it from {string.Join(", ", agents)}."
             : null;
 
-    /// <summary>The custom fields while the item is edited, in the order the item lists them and then the ones the edit adds.</summary>
+    /// <summary>The person's own custom fields while the item is edited, in the order the item lists them and then the ones the edit adds.</summary>
     internal System.Collections.ObjectModel.ObservableCollection<EditedFieldRow> EditedFields { get; } = [];
 
     /// <summary>Adds an empty field to the edit.</summary>
@@ -327,7 +329,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>Raised with the row a field added to the edit, so the view hands it the keyboard.</summary>
     internal event Action<EditedFieldRow>? EditedFieldAdded;
 
-    /// <summary>The item's own tags while it is edited; a project's among them, which the edit's Tags row draws as any other.</summary>
+    /// <summary>The item's own tags while it is edited; a project's among them, which the edit's Tags row draws as any other, and never a card's or an identity's, which the edit keeps.</summary>
     [ObservableProperty]
     internal partial IReadOnlyList<EntryTagChip> DraftTags { get; private set; } = [];
 
@@ -616,11 +618,13 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     partial void OnIsEditingChanged(bool value)
     {
-        if (!value && _generatorPanel is { } panel && (ReferenceEquals(panel.Target, NewPassword) || EditedFields.Any(row => ReferenceEquals(panel.Target, row.Value))))
+        if (!value && _generatorPanel is { } panel && (ReferenceEquals(panel.Target, NewPassword) || AllEditedFields.Any(row => ReferenceEquals(panel.Target, row.Value))))
         {
             CloseGenerator();
         }
 
+        OnPropertyChanged(nameof(ShowsServer));
+        OnPropertyChanged(nameof(OffersServerUpdate));
         OnPropertyChanged(nameof(TitleProblem));
         OnPropertyChanged(nameof(HasTitleProblem));
         OnPropertyChanged(nameof(RenameAgentNote));
@@ -1341,6 +1345,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             ModifiedLine = times?.Modified is { } modified ? UseText.Modified(UseText.DaysAgo(modified, now)) : string.Empty;
             Expiry = UseText.LocalMinute(times?.Expires);
             IsExpired = times?.Expires <= now;
+            _expires = times?.Expires;
+            OnPropertyChanged(nameof(ShowsExpiryEdit));
             Rotated = UseText.Dated(EntryRotation.LastRotated(vault, Name), now);
             OnPropertyChanged(nameof(TimesTip));
             _uuid = vault.EntryUuid(Name);
@@ -1382,12 +1388,14 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         try
         {
-            Fields = [.. (vault.Fields(Name) ?? []).Select(field => new EntryFieldRow(this, field))];
             Tags = [.. (vault.Tags(Name) ?? []).Select(tag => new EntryTagChip(tag, RemoveTag))];
             Kind = EntryKinds.Tagged(_iconKind, Tags.Select(chip => chip.Tag));
+            Fields = [.. (vault.Fields(Name) ?? []).Select(field => new EntryFieldRow(this, field, Layout.Preset(field.Name)))];
             TagSuggestions = [.. ProjectCatalog.MemberTags(vault).Except(Tags.Select(chip => chip.Tag), StringComparer.Ordinal)];
             Environments = [.. (_session.ReadEnvironments(vault, Name) ?? []).Select(environment => new EnvironmentRow(environment, Tags))];
             ReadTotp(vault);
+            ReadServer(vault);
+            LayoutChanged();
         }
         catch (VaultException e)
         {
@@ -1553,6 +1561,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     {
         if (choice is not null && Write(vault => vault.SetKind(Name, choice.Kind), $"This item is already a {choice.Label}."))
         {
+            // The kind its icon keeps is read again, so its rows follow the new template at once.
+            Reload();
             KindChanged?.Invoke(Name);
         }
     }
@@ -1664,22 +1674,16 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         DraftUrl = Url;
         DraftNotes = Notes;
         NewPassword.Clear();
-        DisposeEditedFields();
-
-        foreach (var row in ListedFields)
-        {
-            EditedFields.Add(NewEditedField(new EntryField(row.Name, row.IsProtected, row.IsReadOnly)));
-        }
-
-        DraftTags = [.. _editOpenedTags.Select(tag => new EntryTagChip(tag, RemoveDraftTag))];
+        OpenEditedRows();
+        DraftTags = [.. _editOpenedTags.Where(tag => !IsKindTag(tag)).Select(tag => new EntryTagChip(tag, RemoveDraftTag))];
         DraftTag = string.Empty;
         SaveLines = [];
         IsEditing = true;
         Report(null);
     }
 
-    private EditedFieldRow NewEditedField(EntryField? field) =>
-        new(field, _clipboard, () => SaveLines = [], RemoveEditedField, OpenGeneratorFor);
+    private EditedFieldRow NewEditedField(EntryField? field, PresetField? preset = null, string? text = null) =>
+        new(field, _clipboard, EditedRowChanged, RemoveEditedField, OpenGeneratorFor, preset, text);
 
     private void AddEditedField()
     {
@@ -1692,6 +1696,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     {
         CloseGeneratorFor(row.Value);
         EditedFields.Remove(row);
+        EditedLeadFields.Remove(row);
+        EditedTrailFields.Remove(row);
 
         if (row.OpenedName is { } name)
         {
@@ -1699,7 +1705,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
 
         row.Dispose();
-        SaveLines = [];
+        EditedRowChanged();
     }
 
     private void RemoveDraftTag(EntryTagChip chip)
@@ -1710,12 +1716,14 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     private void DisposeEditedFields()
     {
-        foreach (var row in EditedFields)
+        foreach (var row in AllEditedFields)
         {
             row.Dispose();
         }
 
         EditedFields.Clear();
+        EditedLeadFields.Clear();
+        EditedTrailFields.Clear();
         _editRemovedFields = [];
     }
 
@@ -1759,13 +1767,13 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// </remarks>
     private void SaveEdit()
     {
-        if ((TitleProblem ?? EditedFields.Select(row => row.NameProblem).FirstOrDefault(problem => problem is not null)) is { } refused)
+        if ((TitleProblem ?? AllEditedFields.Select(row => row.NameProblem).FirstOrDefault(problem => problem is not null)) is { } refused)
         {
             Report(refused);
             return;
         }
 
-        if (RefusesWithdrawn(NewPassword) || EditedFields.Any(row => RefusesWithdrawn(row.Value)))
+        if (RefusesWithdrawn(NewPassword) || AllEditedFields.Any(row => RefusesWithdrawn(row.Value)))
         {
             return;
         }
@@ -1779,7 +1787,24 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             return;
         }
 
-        var write = _session.Write(vault => vault.EditItem(Name, edit), result => result.Outcome == ItemEditOutcome.Edited);
+        var others = OtherUserChanges();
+        var write = _session.Write(
+            vault =>
+            {
+                var result = vault.EditItem(Name, edit);
+
+                // The other users on the server follow in the same save, each its own revision.
+                if (result.Outcome == ItemEditOutcome.Edited)
+                {
+                    foreach (var (other, values) in others)
+                    {
+                        WriteOtherUser(vault, other, values);
+                    }
+                }
+
+                return result;
+            },
+            result => result.Outcome == ItemEditOutcome.Edited);
         var problem = write.Outcome == WriteOutcome.NothingToSave
             ? write.Value?.Outcome switch
             {
@@ -1845,9 +1870,10 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             Url = DraftUrl != _editOpenedWith.Url ? DraftUrl : null,
             Notes = DraftNotes != _editOpenedWith.Notes ? DraftNotes : null,
             Password = NewPassword.HasValue ? NewPassword.Compose() : null,
-            Fields = [.. _editRemovedFields.Select(name => new FieldEdit(name, null)), .. EditedFields.Select(row => row.ToEdit()).OfType<FieldEdit>()],
+            Fields = [.. _editRemovedFields.Select(name => new FieldEdit(name, null)), .. AllEditedFields.Select(row => row.ToEdit()).OfType<FieldEdit>()],
             AddedTags = [.. drafted.Where(tag => !opened.Contains(tag))],
-            RemovedTags = [.. _editOpenedTags.Where(tag => !drafted.Contains(tag, StringComparer.Ordinal))],
+            RemovedTags = [.. _editOpenedTags.Where(tag => !IsKindTag(tag) && !drafted.Contains(tag, StringComparer.Ordinal))],
+            Expires = ComposeExpiry(),
         };
     }
 

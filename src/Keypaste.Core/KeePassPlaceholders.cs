@@ -21,8 +21,8 @@ namespace Keypaste.Core;
 /// <para>
 /// <c>{TITLE}</c>, <c>{USERNAME}</c>, <c>{PASSWORD}</c>, <c>{URL}</c>, <c>{NOTES}</c> and <c>{S:…}</c> fill in
 /// from the item's own fields, each filled in its turn; filled text is not scanned again, as in KeePassXC. A
-/// <c>{S:…}</c> reads a standard field or a custom one <see cref="Approval.CredentialFields.IsCustom"/> accepts,
-/// and an empty field fills in as empty. Any other placeholder, a field that cannot be read, a loop, nesting
+/// <c>{S:…}</c> reads a standard field, a custom one <see cref="Approval.CredentialFields.IsCustom"/> accepts or an
+/// unprotected one <see cref="KnownPlainFields"/> names, such as a database's Host, and an empty field fills in as empty. Any other placeholder, a field that cannot be read, a loop, nesting
 /// deeper than <see cref="MaximumDepth"/> and a result longer than <see cref="MaximumLength"/> refuse the value
 /// whole, naming the placeholder and never a value.
 /// </para>
@@ -110,14 +110,14 @@ public static class KeePassPlaceholders
 
     /// <summary>The placeholders a value an edit writes plants, judged by name before any value is read.</summary>
     /// <param name="value">The value the edit writes.</param>
-    /// <param name="held">The name of each custom field its item has once the edit is written.</param>
+    /// <param name="held">Each custom field its item has once the edit is written, with whether it is protected.</param>
     /// <param name="field">The field the value is written to, such as <c>Password</c> or <c>API_KEY</c>, so a value naming it is a loop; null when none.</param>
     /// <returns>What fills in when the value leaves, or the first placeholder that refuses it.</returns>
     /// <remarks>
     /// Only the value's own placeholders are judged; what the fields they name hold is judged when the value leaves.
     /// An escape plants nothing, so a value that is wholly one fills in nothing and is refused nowhere.
     /// </remarks>
-    internal static PlantedPlaceholders Planted(string value, IEnumerable<string> held, string? field = null)
+    internal static PlantedPlaceholders Planted(string value, IEnumerable<EntryField> held, string? field = null)
     {
         ArgumentNullException.ThrowIfNull(value);
         ArgumentNullException.ThrowIfNull(held);
@@ -416,7 +416,7 @@ public static class KeePassPlaceholders
         /// <summary>Why the value was refused, once it was.</summary>
         internal PlaceholderRefusal? Refusal { get; private set; }
 
-        /// <summary>Each distinct non-empty text filled in, innermost first.</summary>
+        /// <summary>Each distinct non-empty secret text filled in, innermost first: a known plain field's counts only once a placeholder in it filled something in.</summary>
         internal IReadOnlyList<string> Parts => _parts;
 
         private PlaceholderFields Fields => _fields ??= read();
@@ -508,7 +508,9 @@ public static class KeePassPlaceholders
             {
                 _filled[field] = filled;
 
-                if (filled.Text.Length > 0 && !_parts.Contains(filled.Text))
+                var secret = !Fields.IsPlain(field) || filled.Height > 0;
+
+                if (secret && filled.Text.Length > 0 && !_parts.Contains(filled.Text))
                 {
                     _parts.Add(filled.Text);
                 }

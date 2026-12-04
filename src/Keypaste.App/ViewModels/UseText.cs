@@ -385,6 +385,22 @@ internal static class UseText
     /// <summary>Where the shell hook's line goes, and what it does.</summary>
     internal static string ShellHookNote(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ShellHookNoteValue, file);
 
+    /// <summary>When a database user's item expires, as the server card says it: "Expired", "expires tomorrow" or "expires in 5 days".</summary>
+    internal static string ExpiresIn(int days) => days switch
+    {
+        <= 0 => Strings.Expired,
+        1 => Strings.ExpiresInOneDay,
+        _ => string.Format(CultureInfo.CurrentCulture, Strings.ExpiresInValueDays, days),
+    };
+
+    /// <summary>How many users the vault keeps on a database server.</summary>
+    internal static string UsersOnServer(int count) => count == 1
+        ? Strings.OneUserOnThisServer
+        : string.Format(CultureInfo.CurrentCulture, Strings.ValueUsersOnThisServer, count);
+
+    /// <summary>What Edit's offer to move a server's other users to the new host and port says.</summary>
+    internal static string UpdateOtherUsers(int count) => string.Format(CultureInfo.CurrentCulture, Strings.UpdateTheOtherUsersValue, count);
+
     /// <summary>What a screen reader says of a fold in Items' list: what it holds, how many, and whether it is folded.</summary>
     internal static string Fold(bool folded, string title, string count) =>
         string.Format(CultureInfo.CurrentCulture, folded ? Strings.FoldedSpoken : Strings.OpenSpoken, title, count);

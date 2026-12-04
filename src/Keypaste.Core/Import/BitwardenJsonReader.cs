@@ -52,6 +52,16 @@ internal sealed class BitwardenJsonReader : IExportReader
         ("creationDate", "creation date"),
     ];
 
+    /// <summary>The kind each of Bitwarden's item types lands as, by its number; one keypaste has no kind for lands with KeePass's default icon.</summary>
+    private static readonly Dictionary<int, ItemKind> _kinds = new()
+    {
+        [_login] = ItemKind.Login,
+        [2] = ItemKind.SecureNote,
+        [_card] = ItemKind.Card,
+        [_identity] = ItemKind.Identity,
+        [5] = ItemKind.SshKey,
+    };
+
     private static readonly ItemType[] _types =
     [
         new(_login, "login", [], ["uris", "username", "password", "totp", "fido2Credentials"]),
@@ -294,6 +304,7 @@ internal sealed class BitwardenJsonReader : IExportReader
             Notes = notes,
             Fields = fields,
             Tags = tags,
+            Kind = _kinds.GetValueOrDefault(type.Number),
             Totp = totp,
             Passkeys = passkeys,
             History = History(element, where, username, urls.FirstOrDefault() ?? string.Empty, notes, omitted),

@@ -15,8 +15,11 @@ internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IR
     /// <summary>The name of each of its custom fields in ordinal order, read only when a project tag names the entry; no value.</summary>
     public IReadOnlyList<string> FieldNames { get; init; } = [];
 
+    /// <summary>Its unprotected <see cref="KnownPlainFields"/> with their values, read only when a project tag names the entry: no variable, only what a placeholder may fill in from.</summary>
+    public IReadOnlyList<KeyValuePair<string, string>> PlainFields { get; init; } = [];
+
     /// <summary>What a placeholder in one of its values may fill in from.</summary>
-    internal PlaceholderFields Placeholders => PlaceholderFields.Of(Entry, Fields, FieldNames);
+    internal PlaceholderFields Placeholders => PlaceholderFields.Of(Entry, Fields, FieldNames, PlainFields);
 
     /// <summary>Whether one of its own tags puts it in a project's environment.</summary>
     /// <param name="project">The project.</param>

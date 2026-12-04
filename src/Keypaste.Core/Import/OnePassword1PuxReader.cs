@@ -65,6 +65,20 @@ internal sealed class OnePassword1PuxReader : IExportReader
         ["114"] = "SSH Key",
     };
 
+    /// <summary>The kind each of 1Password's categories lands as, by its id; a category keypaste has no kind for lands with KeePass's default icon.</summary>
+    private static readonly Dictionary<string, ItemKind> _kinds = new(StringComparer.Ordinal)
+    {
+        ["001"] = ItemKind.Login,
+        ["002"] = ItemKind.Card,
+        ["003"] = ItemKind.SecureNote,
+        ["004"] = ItemKind.Identity,
+        ["102"] = ItemKind.Database,
+        ["109"] = ItemKind.Wifi,
+        ["110"] = ItemKind.Server,
+        ["112"] = ItemKind.ApiKey,
+        ["114"] = ItemKind.SshKey,
+    };
+
     // The members each object holds that these rules read, or leave as 1Password's own reckoning: a password's strength
     // (ps, pbe, pgrng), a subtitle it derives, and how a field is shown, typed or generated.
     private static readonly string[] _rootMembers = ["accounts"];
@@ -565,7 +579,9 @@ internal sealed class OnePassword1PuxReader : IExportReader
                 Overview(landing, held, overviewWhere);
             }
 
-            if (Text(element, "categoryUuid", where) is { Length: > 0 } category)
+            var categoryId = Text(element, "categoryUuid", where);
+
+            if (categoryId is { Length: > 0 } category)
             {
                 if (_categories.TryGetValue(category, out var named))
                 {
@@ -622,6 +638,7 @@ internal sealed class OnePassword1PuxReader : IExportReader
                 Notes = notes,
                 Fields = landing.Fields,
                 Tags = landing.Tags,
+                Kind = _kinds.GetValueOrDefault(categoryId),
                 Totp = landing.Totps.Count > 0 ? CsvExport.Totp(landing.Totps[0], title, landing.Username) : string.Empty,
                 Attachments = landing.Attachments,
                 History = history,

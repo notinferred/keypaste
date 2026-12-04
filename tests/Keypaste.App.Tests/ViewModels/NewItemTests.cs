@@ -125,42 +125,124 @@ public sealed class NewItemTests : IDisposable
         Assert.Equal(0, item.Revisions);
     }
 
-    [Theory]
-    [InlineData("Database", "db.example.com:5432")]
-    [InlineData("Server", "build.example.com")]
-    public void A_database_or_server_is_its_host_username_and_password(string template, string host)
+    [Fact]
+    public void A_server_is_its_host_port_username_and_password()
     {
-        var form = NewItemForm.Open(_entries, "box", Enum.Parse<ItemTemplate>(template));
-        form.Host = host;
+        var form = NewItemForm.Open(_entries, "box", ItemTemplate.Server);
+
+        Assert.Equal("server.example.com", form.HostExample);
+        Assert.Equal([(NewItemViewModel.PortField, "22")], form.PresetCustomFields.Select(field => (field.Name, field.Example)));
+        Assert.False(form.ShowsOneTimeCode);
+
+        form.Host = "build.example.com";
+        form.PresetCustomFields.Single().Value = "2222";
         form.Username = "admin";
         form.GeneratePassword = false;
         Type(form.Password, "box-pw");
         _entries.ConfirmAddCommand.Press();
 
         var item = Reopened(new EntryName(string.Empty, "box"));
-        Assert.Equal([new EntryField(NewItemViewModel.HostField, false, false)], item.Fields);
-        Assert.Equal(host, item.Read(NewItemViewModel.HostField));
+        Assert.Equal([new EntryField(NewItemViewModel.HostField, false, false), new EntryField(NewItemViewModel.PortField, false, false)], item.Fields);
+        Assert.Equal(("build.example.com", "2222"), (item.Read(NewItemViewModel.HostField), item.Read(NewItemViewModel.PortField)));
         Assert.Equal(("admin", "box-pw", string.Empty), (item.Entry.Username, item.Entry.Password, item.Entry.Url));
         Assert.Equal(0, item.Revisions);
     }
 
+    /// <summary>
+    /// A database is its engine, host, user and password and a DATABASE_URL of placeholders built from them, which fills in
+    /// wherever it leaves keypaste; its generated password is letters and digits alone, since a placeholder fills in unencoded.
+    /// </summary>
     [Fact]
-    public async Task A_pasted_connection_string_fills_a_database_and_is_kept_protected()
+    public void A_database_is_its_engine_host_user_password_and_a_url_built_from_them()
     {
-        const string pasted = "postgres://app:s3cret@db.example.com:5432/billing?sslmode=require";
         var form = NewItemForm.Open(_entries, "billing db", ItemTemplate.Database);
-        Assert.True(form.ShowsConnectionString);
+
+        Assert.True(form.ShowsEngine);
+        Assert.Equal("PostgreSQL", form.Engine?.Name);
+        Assert.False(form.ShowsOneTimeCode);
         Assert.Equal([NewItemViewModel.PortField, NewItemViewModel.DatabaseField], form.PresetCustomFields.Select(field => field.Name));
+        Assert.Equal([DatabaseEngines.SslModeField, DatabaseEngines.UrlField, NewItemViewModel.AccessField], form.TrailCustomFields.Select(field => field.Name));
+        Assert.True(form.TrailCustomFields.Single(field => field.Name == NewItemViewModel.AccessField).IsMultiline);
+
+        form.Host = "db.acme.internal";
+        form.Username = "app_rw";
+        form.PresetCustomFields.Single(field => field.Name == NewItemViewModel.DatabaseField).Value = "billing";
+        form.Engine = DatabaseEngines.Named("MySQL");
+
+        Assert.Equal("3306", form.PresetCustomFields.Single(field => field.Name == NewItemViewModel.PortField).Example);
+        Assert.Equal("mysql://{USERNAME}:{PASSWORD}@{S:Host}/{S:Database}", form.TrailCustomFields.Single(field => field.IsBuilt).Value);
+
+        form.Engine = DatabaseEngines.Named("PostgreSQL");
+        form.PresetCustomFields.Single(field => field.Name == NewItemViewModel.PortField).Value = "5432";
+        form.TrailCustomFields.Single(field => field.Name == NewItemViewModel.AccessField).Value = "read/write on billing\nno DDL";
+        _entries.ConfirmAddCommand.Press();
+
+        var item = Reopened(new EntryName(string.Empty, "billing db"));
+        Assert.Equal(PasswordGenerator.DefaultLength, item.Entry.Password.Length);
+        Assert.True(item.Entry.Password.All(char.IsAsciiLetterOrDigit), "a database's generated password is URL-safe");
+        Assert.Equal("PostgreSQL", item.Read(DatabaseEngines.EngineField));
+        Assert.Equal("read/write on billing\nno DDL", item.Read(NewItemViewModel.AccessField));
+        Assert.Equal("postgresql://{USERNAME}:{PASSWORD}@{S:Host}:{S:Port}/{S:Database}", item.Read(DatabaseEngines.UrlField));
+        Assert.Contains(new EntryField(DatabaseEngines.UrlField, true, false), item.Fields);
+        Assert.DoesNotContain(item.Fields, field => field.Name == NewItemViewModel.ConnectionStringField);
+        Assert.Equal(
+            $"postgresql://app_rw:{item.Entry.Password}@db.acme.internal:5432/billing",
+            _session.Unlocked!.FillPlaceholders(new EntryName(string.Empty, "billing db"), item.Read(DatabaseEngines.UrlField))!.Value);
+    }
+
+    [Fact]
+    public void A_database_url_can_be_removed_and_is_written_only_with_a_host()
+    {
+        var form = NewItemForm.Open(_entries, "no host", ItemTemplate.Database);
+        _entries.ConfirmAddCommand.Press();
+        Assert.DoesNotContain(Reopened(new EntryName(string.Empty, "no host")).Fields, field => field.Name == DatabaseEngines.UrlField);
+
+        form = NewItemForm.Open(_entries, "no url", ItemTemplate.Database);
+        form.Host = "db.acme.internal";
+        form.TrailCustomFields.Single(field => field.IsBuilt).RemoveCommand.Press();
+        _entries.ConfirmAddCommand.Press();
+        Assert.DoesNotContain(Reopened(new EntryName(string.Empty, "no url")).Fields, field => field.Name == DatabaseEngines.UrlField);
+    }
+
+    [Fact]
+    public void A_wifi_network_waits_for_its_password_to_be_typed()
+    {
+        var form = NewItemForm.Open(_entries, template: ItemTemplate.Wifi);
+
+        Assert.True(form.ShowsPassword);
+        Assert.False(form.GeneratePassword);
+        Assert.False(form.Password.HasValue);
+        Assert.Null(form.UnsavedDraft);
+    }
+
+    [Fact]
+    public void An_identity_starts_with_an_address_and_no_passport_number()
+    {
+        var form = NewItemForm.Open(_entries, "me", ItemTemplate.Identity);
+
+        Assert.Equal(["First name", "Last name", "Email", "Phone", "Address"], form.CustomFields.Select(custom => custom.Name));
+        Assert.All(form.CustomFields, custom => Assert.False(custom.IsProtected));
+    }
+
+    /// <summary>A pasted string fills the fields, the engine from its scheme and the SSL mode from its options, and is not kept: a copy of the password beside the fields goes stale.</summary>
+    [Fact]
+    public async Task A_pasted_connection_string_fills_a_database_and_is_not_kept()
+    {
+        const string pasted = "postgres://app:s3cret@db.example.com:5432/billing?sslmode=require&connect_timeout=10";
+        var form = NewItemForm.Open(_entries, "billing db", ItemTemplate.Database);
+        form.Engine = DatabaseEngines.Named("Redis");
+        Assert.True(form.ShowsConnectionString);
 
         _clipboard.Plant(pasted);
         await form.ConnectionString.Paste();
 
         Assert.Null(form.ConnectionStringNote);
-        Assert.Equal(("db.example.com", "app"), (form.Host, form.Username));
+        Assert.False(form.ConnectionString.HasValue);
+        Assert.Equal(("db.example.com", "app", "PostgreSQL"), (form.Host, form.Username, form.Engine?.Name));
         Assert.False(form.GeneratePassword);
         Assert.Equal(
-            [(NewItemViewModel.PortField, "5432"), (NewItemViewModel.DatabaseField, "billing"), (NewItemViewModel.OptionsField, "sslmode=require")],
-            form.PresetCustomFields.Select(field => (field.Name, field.Value)));
+            [(NewItemViewModel.PortField, "5432"), (NewItemViewModel.DatabaseField, "billing"), (DatabaseEngines.SslModeField, "require"), (NewItemViewModel.OptionsField, "connect_timeout=10")],
+            form.CustomFields.Where(field => !field.IsBuilt && field.Value.Length > 0).Select(field => (field.Name, field.Value)));
         _entries.ConfirmAddCommand.Press();
 
         var item = Reopened(new EntryName(string.Empty, "billing db"));
@@ -168,14 +250,15 @@ public sealed class NewItemTests : IDisposable
         Assert.Equal("db.example.com", item.Read(NewItemViewModel.HostField));
         Assert.Equal("5432", item.Read(NewItemViewModel.PortField));
         Assert.Equal("billing", item.Read(NewItemViewModel.DatabaseField));
-        Assert.Equal("sslmode=require", item.Read(NewItemViewModel.OptionsField));
-        Assert.Equal(pasted, item.Read(NewItemViewModel.ConnectionStringField));
-        Assert.Contains(new EntryField(NewItemViewModel.ConnectionStringField, true, false), item.Fields);
-        Assert.Contains(new EntryField(NewItemViewModel.OptionsField, false, false), item.Fields);
+        Assert.Equal("require", item.Read(DatabaseEngines.SslModeField));
+        Assert.Equal("connect_timeout=10", item.Read(NewItemViewModel.OptionsField));
+        Assert.Equal("postgresql://{USERNAME}:{PASSWORD}@{S:Host}:{S:Port}/{S:Database}?sslmode={S:SSL mode}&connect_timeout=10", item.Read(DatabaseEngines.UrlField));
+        Assert.DoesNotContain(item.Fields, field => field.Name == NewItemViewModel.ConnectionStringField);
+        Assert.DoesNotContain(item.Values.Values, value => value.Contains(pasted, StringComparison.Ordinal));
     }
 
     [Fact]
-    public async Task A_connection_string_keypaste_cannot_read_fills_nothing_says_so_and_is_kept()
+    public async Task A_connection_string_keypaste_cannot_read_fills_nothing_says_so_and_is_not_kept()
     {
         const string pasted = "not a connection string at all";
         var form = NewItemForm.Open(_entries, "odd db", ItemTemplate.Database);
@@ -185,11 +268,12 @@ public sealed class NewItemTests : IDisposable
 
         Assert.Equal(Resources.Strings.ConnectionStringNotRead, form.ConnectionStringNote);
         Assert.DoesNotContain(pasted, form.ConnectionStringNote, StringComparison.Ordinal);
+        Assert.False(form.ConnectionString.HasValue);
         Assert.Equal((string.Empty, string.Empty), (form.Host, form.Username));
         Assert.True(form.GeneratePassword);
         _entries.ConfirmAddCommand.Press();
 
-        Assert.Equal(pasted, Reopened(new EntryName(string.Empty, "odd db")).Read(NewItemViewModel.ConnectionStringField));
+        Assert.DoesNotContain(Reopened(new EntryName(string.Empty, "odd db")).Values.Values, value => value.Contains(pasted, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -197,16 +281,17 @@ public sealed class NewItemTests : IDisposable
     {
         var form = NewItemForm.Open(_entries, "cache", ItemTemplate.Database);
         form.RemoveHostCommand.Execute(null);
+        form.RemoveEngineCommand.Execute(null);
         form.RemoveFieldCommand.Execute(NewItemField.Username);
         form.PresetCustomFields[0].RemoveCommand.Execute(null);
 
         _clipboard.Plant("Server=tcp:sql.example.com,1433;Database=orders;User Id=sa;Password=pw;Encrypt=True");
         await form.ConnectionString.Paste();
 
-        Assert.True(form.ShowsHost && form.ShowsUsername && form.ShowsPassword);
-        Assert.Equal(("sql.example.com", "sa"), (form.Host, form.Username));
+        Assert.True(form.ShowsHost && form.ShowsUsername && form.ShowsPassword && form.ShowsEngine);
+        Assert.Equal(("sql.example.com", "sa", "SQL Server"), (form.Host, form.Username, form.Engine?.Name));
         Assert.Contains((NewItemViewModel.PortField, "1433"), form.PresetCustomFields.Select(field => (field.Name, field.Value)));
-        Assert.Contains((NewItemViewModel.OptionsField, "Encrypt=True"), form.PresetCustomFields.Select(field => (field.Name, field.Value)));
+        Assert.Contains((NewItemViewModel.OptionsField, "Encrypt=True"), form.TrailCustomFields.Select(field => (field.Name, field.Value)));
     }
 
     [Fact]
@@ -400,6 +485,7 @@ public sealed class NewItemTests : IDisposable
             nameof(NewItemViewModel.ShowsUrl),
             nameof(NewItemViewModel.ShowsOneTimeCode),
             nameof(NewItemViewModel.ShowsHost),
+            nameof(NewItemViewModel.ShowsEngine),
             nameof(NewItemViewModel.ShowsKey),
             nameof(NewItemViewModel.ShowsConnectionString),
             nameof(NewItemViewModel.ShowsNotes),
@@ -409,6 +495,7 @@ public sealed class NewItemTests : IDisposable
             nameof(NewItemViewModel.FieldOptions),
             nameof(NewItemViewModel.HasFieldOptions),
             nameof(NewItemViewModel.PresetCustomFields),
+            nameof(NewItemViewModel.TrailCustomFields),
             nameof(NewItemViewModel.AddedCustomFields),
         ];
         Assert.Equal(shown.Order(StringComparer.Ordinal), raised.Order(StringComparer.Ordinal));
@@ -481,7 +568,13 @@ public sealed class NewItemTests : IDisposable
         Assert.Equal([tag], form.Tags.Select(chip => chip.Tag));
         Assert.False(form.ShowsTags);
         Assert.Empty(form.ShownTags);
-        Assert.Contains(form.PresetCustomFields, custom => custom.Name == field);
+
+        // An identity starts with no protected field, so the person adds one.
+        if (!form.PresetCustomFields.Any(custom => custom.Name == field))
+        {
+            form.AddFieldCommand.Execute(NewItemField.ProtectedField);
+            form.CustomFields[^1].Name = field;
+        }
 
         Type(form.CustomFields.Single(custom => custom.Name == field).Secret, "4111");
         _entries.ConfirmAddCommand.Press();

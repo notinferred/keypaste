@@ -22,7 +22,7 @@ public sealed class PlaceholderFill
     /// </summary>
     public string? Refusal { get; }
 
-    /// <summary>Each distinct non-empty text filled in at any depth, so a run's output can be scrubbed of it.</summary>
+    /// <summary>Each distinct non-empty secret text filled in at any depth, so a run's output can be scrubbed of it; a known plain field's own value, such as a port, is not one.</summary>
     internal IReadOnlyList<string> Parts { get; }
 
     internal static PlaceholderFill Filled(string value, IReadOnlyList<string> parts) => new(value, null, parts);
@@ -48,25 +48,35 @@ internal sealed record PlaceholderRefusal(string Placeholder, string Ending)
 /// <param name="Refused">The first one that refuses the value wherever it would leave, or null when none does.</param>
 internal sealed record PlantedPlaceholders(IReadOnlyList<string> Fills, PlaceholderRefusal? Refused);
 
-/// <summary>What a placeholder in one item's value may fill in from: its standard fields, and its custom fields keypaste releases by name.</summary>
+/// <summary>What a placeholder in one item's value may fill in from: its standard fields, its custom fields keypaste releases by name, and its unprotected known plain fields.</summary>
 /// <remarks>Every custom field's name is kept, so a refusal can tell a field keypaste never releases from one the item lacks.</remarks>
 internal sealed class PlaceholderFields
 {
     private readonly Dictionary<string, string> _values;
     private readonly HashSet<string> _names;
+    private readonly HashSet<string> _plain;
 
-    private PlaceholderFields(Dictionary<string, string> values, HashSet<string> names)
+    private PlaceholderFields(Dictionary<string, string> values, HashSet<string> names, HashSet<string> plain)
     {
         _values = values;
         _names = names;
+        _plain = plain;
     }
 
     /// <summary>One item's fields.</summary>
     /// <param name="entry">Its standard fields.</param>
     /// <param name="fields">Custom fields with their values; only those <see cref="CredentialFields.IsCustom"/> accepts are kept.</param>
     /// <param name="names">The name of each of its custom fields, whatever keypaste does with it.</param>
+    /// <param name="plainFields">
+    /// Its unprotected custom fields with their values, which only the caller can tell; only those <see cref="KnownPlainFields"/>
+    /// names are kept, so a field whose protection is not known never fills in as a plain one.
+    /// </param>
     /// <returns>The fields.</returns>
-    internal static PlaceholderFields Of(VaultEntry entry, IEnumerable<KeyValuePair<string, string>> fields, IEnumerable<string> names)
+    internal static PlaceholderFields Of(
+        VaultEntry entry,
+        IEnumerable<KeyValuePair<string, string>> fields,
+        IEnumerable<string> names,
+        IEnumerable<KeyValuePair<string, string>>? plainFields = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(fields);
@@ -86,20 +96,37 @@ internal sealed class PlaceholderFields
             values[name] = value;
         }
 
-        return new PlaceholderFields(values, [.. values.Keys, .. names]);
+        HashSet<string> plain = new(StringComparer.Ordinal);
+
+        foreach (var (name, value) in (plainFields ?? []).Where(field => KnownPlainFields.IsPlain(field.Key, isProtected: false)))
+        {
+            values[name] = value;
+            plain.Add(name);
+        }
+
+        return new PlaceholderFields(values, [.. values.Keys, .. names], plain);
     }
 
-    /// <summary>An item's fields known by name only, each read as empty, for judging a value before it is written.</summary>
-    /// <param name="names">The name of each custom field the item will have.</param>
+    /// <summary>An item's fields known by name only, each read as empty, for judging a value before it is written by the rule <see cref="Of"/> fills it by.</summary>
+    /// <param name="fields">Each custom field the item will have, with whether it is protected.</param>
     /// <returns>The fields.</returns>
-    internal static PlaceholderFields Named(IEnumerable<string> names)
+    internal static PlaceholderFields Named(IEnumerable<EntryField> fields)
     {
-        ArgumentNullException.ThrowIfNull(names);
+        ArgumentNullException.ThrowIfNull(fields);
 
-        List<string> known = [.. names];
+        List<EntryField> known = [.. fields];
 
-        return Of(new VaultEntry { Title = string.Empty }, known.Select(name => KeyValuePair.Create(name, string.Empty)), known);
+        return Of(
+            new VaultEntry { Title = string.Empty },
+            known.Select(field => KeyValuePair.Create(field.Name, string.Empty)),
+            known.Select(field => field.Name),
+            known.Where(field => !field.IsProtected).Select(field => KeyValuePair.Create(field.Name, string.Empty)));
     }
+
+    /// <summary>Whether a placeholder fills in from this field as a known plain field, whose value is no secret.</summary>
+    /// <param name="field">The field's name.</param>
+    /// <returns><see langword="true"/> for an unprotected field <see cref="KnownPlainFields"/> names.</returns>
+    internal bool IsPlain(string field) => _plain.Contains(field);
 
     /// <summary>Whether the item has a field of this name, a standard one or any custom one, matched exactly.</summary>
     /// <param name="field">The field's name.</param>

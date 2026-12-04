@@ -113,9 +113,9 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** An agent asks for more than one field, a field it should never get, or a value carrying other fields inside it.
 
-**Mitigation.** Listing, search and credential replies are separate message kinds, and a credential reply carries one field, or the linked set the person allowed (T-56). One-time-code seeds are refused before anything is read, passkey fields are always Blocked, and `totp` releases only the current code. Placeholders fill only from the same item's releasable fields, and a value past its limits is refused whole, never truncated.
+**Mitigation.** Listing, search and credential replies are separate message kinds, and a credential reply carries one field, or the linked set the person allowed (T-56). One-time-code seeds are refused before anything is read, passkey fields are always Blocked, and `totp` releases only the current code. Placeholders fill only from the same item's releasable fields and its unprotected fields that keypaste's templates write for values that are not secret, such as a database's Host, Port and Database, and a value past its limits is refused whole, never truncated.
 
-**Limit.** A variable holding `{PASSWORD}` gives the password, under the variable's name, to whoever may get the variable. A run resolves references before its prompt, so a denial does not mean nothing was read (T-18). A one-time code with the password lets an agent sign in as the person within that period.
+**Limit.** A variable holding `{PASSWORD}` gives the password, under the variable's name, to whoever may get the variable. An unprotected field with one of those names that holds a secret anyway, as an imported item's may, leaves inside a variable that names it; protecting the field stops that. A run resolves references before its prompt, so a denial does not mean nothing was read (T-18). A one-time code with the password lets an agent sign in as the person within that period.
 
 **Status.** `v0.3.0` for one field per release and oversized values; custom fields, codes, placeholders and attachments unreleased.
 
@@ -578,7 +578,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** An agent that names the command, and can often edit what it runs, uses the `run` tool to get at the values given to it.
 
-**Mitigation.** The tool exists only under `--allow-run`, for labels the person turned run on. Every command is asked, Allow once only, showing the program, arguments, directory, variable names and reason, and output is scrubbed of each value.
+**Mitigation.** The tool exists only under `--allow-run`, for labels the person turned run on. Every command is asked, Allow once only, showing the program, arguments, directory, variable names and reason, and output is scrubbed of each value and each secret piece a placeholder filled into one; a known plain field's own value, such as a database's port, is left, since scrubbing it would mangle the output and it holds no secret.
 
 **Limit.** An approved run can leak a value encoded past the scrubber, to a file or over the network, and any same-user process can read the child's environment. Runs give no confidentiality against an agent with its own shell.
 

@@ -69,12 +69,12 @@ public sealed class ItemFieldLayoutTests
     /// </summary>
     private static Rect DrawnOf(RenderedShell shell, FieldRow row)
     {
-        if (row.GetVisualDescendants().OfType<SelectableTextBlock>().FirstOrDefault() is { } text)
+        if (row.GetVisualDescendants().OfType<SelectableTextBlock>().FirstOrDefault(text => text.IsEffectivelyVisible) is { } text)
         {
             return At(shell, text);
         }
 
-        var cell = At(shell, row.GetVisualDescendants().OfType<RevealedValue>().Single());
+        var cell = At(shell, row.GetVisualDescendants().OfType<RevealedValue>().Single(value => value.IsEffectivelyVisible));
         var frame = shell.Frame();
         var pixels = PixelRect.FromRect(cell, frame.Scaling);
         var shape = frame.Shape(pixels);

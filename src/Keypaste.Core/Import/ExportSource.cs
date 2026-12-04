@@ -211,7 +211,10 @@ public sealed class ExportSource : IDisposable
             parts.Attachments,
             item.History,
             item.Created,
-            item.Modified);
+            item.Modified)
+        {
+            Kind = item.Kind,
+        };
     }
 
     /// <summary>What of an item's landing does not depend on the group it lands under; it keeps no field value, so no further copy of a secret outlives the plan.</summary>
@@ -429,6 +432,9 @@ internal sealed record ImportedEntry(
     DateTimeOffset? Created,
     DateTimeOffset? Modified)
 {
+    /// <summary>The kind it lands with as its icon, or <see cref="ItemKind.None"/> for KeePass's default.</summary>
+    public ItemKind Kind { get; init; }
+
     /// <summary>The name only, so a log line or a debugger never shows a value.</summary>
     public override string ToString() => Name.ToString();
 }

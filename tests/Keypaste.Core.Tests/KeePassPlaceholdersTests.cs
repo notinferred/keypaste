@@ -187,18 +187,18 @@ public sealed class KeePassPlaceholdersTests
     [Fact]
     public void A_planted_value_names_what_fills_in_or_the_first_placeholder_that_refuses_it()
     {
-        var planted = KeePassPlaceholders.Planted("{USERNAME}@{url}/{USERNAME}/{S:NEW_KEY}", ["NEW_KEY"]);
+        var planted = Planted("{USERNAME}@{url}/{USERNAME}/{S:NEW_KEY}", ["NEW_KEY"]);
 
         Assert.Equal(["{USERNAME}", "{URL}", "{S:NEW_KEY}"], planted.Fills);
         Assert.Null(planted.Refused);
-        Assert.Empty(KeePassPlaceholders.Planted("{\"json\":true}", []).Fills);
-        Assert.Equal(new PlaceholderRefusal("{REF:…}", "keypaste does not fill in"), KeePassPlaceholders.Planted("a{PASSWORD}{REF:T@I:0}", []).Refused);
-        Assert.Equal(new PlaceholderRefusal("{T-CONV:…}", "keypaste does not fill in"), KeePassPlaceholders.Planted("{T-CONV:/{USERNAME}/Upper/}", []).Refused);
-        Assert.Equal(new PlaceholderRefusal("{S:…}", "names no field of its item"), KeePassPlaceholders.Planted("{S:NEW_KEY}", []).Refused);
+        Assert.Empty(Planted("{\"json\":true}", []).Fills);
+        Assert.Equal(new PlaceholderRefusal("{REF:…}", "keypaste does not fill in"), Planted("a{PASSWORD}{REF:T@I:0}", []).Refused);
+        Assert.Equal(new PlaceholderRefusal("{T-CONV:…}", "keypaste does not fill in"), Planted("{T-CONV:/{USERNAME}/Upper/}", []).Refused);
+        Assert.Equal(new PlaceholderRefusal("{S:…}", "names no field of its item"), Planted("{S:NEW_KEY}", []).Refused);
         Assert.Equal(
             new PlaceholderRefusal("{S:Recovery codes}", "names a field keypaste never releases"),
-            KeePassPlaceholders.Planted("{S:Recovery codes}", ["Recovery codes"]).Refused);
-        Assert.Equal(new PlaceholderRefusal("{PASSWORD}", "leads back to itself"), KeePassPlaceholders.Planted("x{PASSWORD}", [], "Password").Refused);
+            Planted("{S:Recovery codes}", ["Recovery codes"]).Refused);
+        Assert.Equal(new PlaceholderRefusal("{PASSWORD}", "leads back to itself"), Planted("x{PASSWORD}", [], "Password").Refused);
     }
 
     /// <summary>
@@ -261,7 +261,7 @@ public sealed class KeePassPlaceholdersTests
         const string Differs = "KeePassXC 2.7 and 2.8 fill in differently inside braces that name no placeholder";
 
         Assert.Equal(_refused + shown + ", which " + Differs, KeePassPlaceholders.Fill(value, () => _stripe).Refusal);
-        Assert.Equal(new PlaceholderRefusal(shown, Differs), KeePassPlaceholders.Planted(value, ["API_KEY"]).Refused);
+        Assert.Equal(new PlaceholderRefusal(shown, Differs), Planted(value, ["API_KEY"]).Refused);
         Assert.True(KeePassPlaceholders.HoldsPlaceholder(value));
     }
 
@@ -284,7 +284,7 @@ public sealed class KeePassPlaceholdersTests
     [InlineData(@"{S:\{PASSWORD\}}")]
     public void A_named_field_whose_name_holds_braces_is_one_field_and_one_the_item_lacks_refuses_the_value(string value)
     {
-        var planted = KeePassPlaceholders.Planted(value, ["API_KEY"]);
+        var planted = Planted(value, ["API_KEY"]);
 
         Assert.Equal(_refused + "{S:…}, which names no field of its item", KeePassPlaceholders.Fill(value, () => _stripe).Refusal);
         Assert.Equal(new PlaceholderRefusal("{S:…}", "names no field of its item"), planted.Refused);
@@ -303,7 +303,7 @@ public sealed class KeePassPlaceholdersTests
         Assert.Equal(_refused + "{S:a PASSWORD b}, which names a field keypaste never releases", fill.Refusal);
         Assert.Equal(
             new PlaceholderRefusal("{S:a PASSWORD b}", "names a field keypaste never releases"),
-            KeePassPlaceholders.Planted(Value, ["a{PASSWORD}b"]).Refused);
+            Planted(Value, ["a{PASSWORD}b"]).Refused);
         Assert.True(KeePassPlaceholders.Names(Value, "a{PASSWORD}b"));
     }
 
@@ -333,7 +333,7 @@ public sealed class KeePassPlaceholdersTests
     [Fact]
     public void An_escape_plants_nothing_and_names_no_field()
     {
-        var whole = KeePassPlaceholders.Planted(@"\{S:NEW_KEY\}", []);
+        var whole = Planted(@"\{S:NEW_KEY\}", []);
 
         Assert.Empty(whole.Fills);
         Assert.Null(whole.Refused);
@@ -351,4 +351,8 @@ public sealed class KeePassPlaceholdersTests
             [.. Enumerable.Range(1, length).Select(n => ($"F{n}", n == length ? "end" : $"{{S:F{n + 1}}}"))]);
 
     private static string Repeated(string text, int count) => string.Concat(Enumerable.Repeat(text, count));
+
+    /// <summary>Judges a value against an item whose custom fields are all protected, so only the names decide.</summary>
+    private static PlantedPlaceholders Planted(string value, string[] held, string? field = null) =>
+        KeePassPlaceholders.Planted(value, held.Select(name => new EntryField(name, IsProtected: true, IsReadOnly: false)), field);
 }

@@ -374,7 +374,7 @@ public static class TerminalEdits
             $"Sets {names} on {Shown(path)} to values the terminal sent; the item's earlier state stays in its history.",
             .. Planting(
                 [.. set.Fields.Select(field => new Written($"The new value of {Shown(field.Name)}", field.Value, field.Name))],
-                () => [.. current.Select(field => field.Name), .. set.Fields.Select(field => field.Name)]),
+                () => [.. current, .. set.Fields.Where(field => !current.Any(held => held.Name == field.Name)).Select(field => new EntryField(field.Name, IsProtected: !set.Plain, IsReadOnly: false))]),
         ];
 
         if (set.Plain)
@@ -844,11 +844,11 @@ public static class TerminalEdits
     /// leaves keypaste, or what refuses it there, by keyword and never by value.
     /// </summary>
     /// <param name="written">Each value the edit writes to the item; one not yet read plants nothing.</param>
-    /// <param name="held">Reads the name of each custom field the item has once the edit is written; called only when a value holds a placeholder.</param>
-    private static List<string> Planting(List<Written> written, Func<List<string>> held)
+    /// <param name="held">Reads each custom field the item has once the edit is written, with its protection; called only when a value holds a placeholder.</param>
+    private static List<string> Planting(List<Written> written, Func<List<EntryField>> held)
     {
         List<string> sentences = [];
-        List<string>? names = null;
+        List<EntryField>? names = null;
 
         foreach (var value in written)
         {
@@ -873,8 +873,13 @@ public static class TerminalEdits
     }
 
     /// <summary>The name of each custom field an item has once an edit writes these to it.</summary>
-    private static List<string> Held(Vault vault, EntryName item, IEnumerable<string> written) =>
-        [.. (vault.Fields(item) ?? []).Select(field => field.Name), .. written];
+    // A field the edit writes keeps the protection the item gives it; a new one is taken as protected, so it never fills in as a plain one.
+    private static List<EntryField> Held(Vault vault, EntryName item, IEnumerable<string> written)
+    {
+        List<EntryField> held = [.. vault.Fields(item) ?? []];
+
+        return [.. held, .. written.Where(name => !held.Any(field => field.Name == name)).Select(name => new EntryField(name, IsProtected: true, IsReadOnly: false))];
+    }
 
     private static EditCheck Ready(EditPreview preview) => new() { Preview = preview };
 

@@ -271,6 +271,24 @@ public sealed class BitwardenJsonReaderTests : IDisposable
         Assert.Equal(code, totp.Code(DateTimeOffset.FromUnixTimeSeconds(59)).Value);
     }
 
+    /// <summary>Each item type keypaste has a kind for lands with that kind's icon; a bank account, which it has none for, keeps KeePass's default.</summary>
+    [Theory]
+    [InlineData("imported/Work/Projects", "GitHub", ItemKind.Login)]
+    [InlineData("imported", "Recovery", ItemKind.SecureNote)]
+    [InlineData("imported", "Visa", ItemKind.Card)]
+    [InlineData("imported", "Me", ItemKind.Identity)]
+    [InlineData("imported", "Server key", ItemKind.SshKey)]
+    [InlineData("imported", "Checking", ItemKind.None)]
+    public void Each_item_type_lands_as_its_kind(string group, string title, ItemKind kind)
+    {
+        using var source = Open("bitwarden_export.json", _personal);
+        source.Commit(_vault, source.Plan(_vault, "imported"), vault => vault.Save());
+
+        using var reopened = ClaimedVault.Open(_vaultPath, _master);
+
+        Assert.Equal(kind, reopened.Find(new EntryName(group, title))!.Kind);
+    }
+
     [Fact]
     public void Every_other_item_type_lands_its_details_as_fields_protected_where_bitwarden_masks_them()
     {

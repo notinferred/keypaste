@@ -95,6 +95,30 @@ public sealed class ProjectsTests
         Assert.Contains(new EnvVariable("DATABASE_URL", shown), EnvResolution.Resolve(vault, "billing", TimeProvider.System).Variables);
     }
 
+    /// <summary>A Database item's DATABASE_URL, placeholders naming its own Host, Port and Database fields, is released as KeePassXC fills it in.</summary>
+    [Fact]
+    public void A_database_url_built_from_its_items_fields_is_released_as_KeePassXC_shows_it()
+    {
+        const string database = """
+            <Entry><UUID>ZmRiaXRlbSAgICAgICAgIA==</UUID><IconID>26</IconID><Tags>env:shop</Tags><String><Key>Title</Key><Value>Postgres</Value></String>
+            <String><Key>UserName</Key><Value>app_rw</Value></String>
+            <String><Key>Password</Key><Value ProtectInMemory="True">postgres-login-c1b</Value></String>
+            <String><Key>Engine</Key><Value>PostgreSQL</Value></String>
+            <String><Key>Host</Key><Value>db-c1b.internal</Value></String>
+            <String><Key>Port</Key><Value>5432</Value></String>
+            <String><Key>Database</Key><Value>shop</Value></String>
+            <String><Key>SSL mode</Key><Value>require</Value></String>
+            <String><Key>DATABASE_URL</Key><Value ProtectInMemory="True">postgresql://{USERNAME}:{PASSWORD}@{S:Host}:{S:Port}/{S:Database}?sslmode={S:SSL mode}</Value></String></Entry>
+            """;
+        using var file = Imported(FieldsSeed(databaseUrl: "db-c1b", extra: database));
+        var shown = KeePassXcCli.Show(file.Path_, "services/Postgres", "DATABASE_URL")[0];
+        Assert.Equal("postgresql://app_rw:postgres-login-c1b@db-c1b.internal:5432/shop?sslmode=require", shown);
+
+        using var vault = file.Open();
+        Assert.Equal([new EnvVariable("DATABASE_URL", shown)], EnvResolution.Resolve(vault, "shop", TimeProvider.System).Variables);
+        Assert.Equal(ItemKind.Database, vault.Find(new EntryName("services", "Postgres"))!.Kind);
+    }
+
     [Fact]
     public void Values_using_KeePassXCs_escape_are_released_as_KeePassXC_2_7_11_gives_them_with_nothing_in_an_escape_filled_in()
     {

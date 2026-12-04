@@ -10,6 +10,11 @@ namespace Keypaste.Core;
 /// <param name="Options">Everything else the string sets: a URL's query, or the other pairs of a key-value string, as written.</param>
 public sealed record DatabaseConnection(string Host, string Port, string Username, string Password, string Database, string Options)
 {
+    /// <summary>The URL's scheme in lower case, such as <c>postgres</c>, or <c>sqlserver</c> for a key-value string only SQL Server writes; empty where the string does not say.</summary>
+    public string Scheme { get; init; } = string.Empty;
+
+    private static readonly string[] _sqlServerOnlyKeys = ["initial catalog", "data source", "trusted_connection", "integrated security", "trustservercertificate", "encrypt"];
+
     private static readonly string[] _urlSchemes =
         ["postgres", "postgresql", "mysql", "mariadb", "mongodb", "mongodb+srv", "redis", "rediss", "sqlserver", "mssql"];
 
@@ -37,7 +42,7 @@ public sealed record DatabaseConnection(string Host, string Port, string Usernam
         if (separator > 0)
         {
             var scheme = trimmed[..separator].ToLowerInvariant();
-            return _urlSchemes.Contains(scheme) ? FromUrl(scheme, trimmed[(separator + 3)..]) : null;
+            return _urlSchemes.Contains(scheme) && FromUrl(scheme, trimmed[(separator + 3)..]) is { } parts ? parts with { Scheme = scheme } : null;
         }
 
         return trimmed.Contains('=', StringComparison.Ordinal) ? FromPairs(trimmed, server: null) : null;
@@ -149,6 +154,7 @@ public sealed record DatabaseConnection(string Host, string Port, string Usernam
     {
         string host = string.Empty, port = string.Empty, username = string.Empty, password = string.Empty, database = string.Empty;
         var others = new List<string>();
+        var sqlServer = server is not null;
 
         if (server is not null)
         {
@@ -158,6 +164,7 @@ public sealed record DatabaseConnection(string Host, string Port, string Usernam
         foreach (var (key, value, written) in Pairs(text))
         {
             var name = key.Trim().ToLowerInvariant();
+            sqlServer |= _sqlServerOnlyKeys.Contains(name) || (_hostKeys.Contains(name) && value.TrimStart().StartsWith("tcp:", StringComparison.OrdinalIgnoreCase));
 
             if (_hostKeys.Contains(name))
             {
@@ -190,7 +197,9 @@ public sealed record DatabaseConnection(string Host, string Port, string Usernam
             }
         }
 
-        return host.Length == 0 ? null : new DatabaseConnection(host, port, username, password, database, string.Join(';', others));
+        return host.Length == 0
+            ? null
+            : new DatabaseConnection(host, port, username, password, database, string.Join(';', others)) { Scheme = sqlServer ? "sqlserver" : string.Empty };
     }
 
     // tcp:host,1433 or host\instance, as SQL Server names a server; host:port as JDBC does.

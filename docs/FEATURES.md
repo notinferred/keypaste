@@ -94,7 +94,7 @@ Every row is 1.0.0. [The desktop guide](desktop.md) describes the app. Screens a
 |---|---|
 | Open and create with a password, key file, both or a YubiKey; Windows Hello or Touch ID after a lock | Not run against a physical YubiKey ([T-37], [T-44]) |
 | Change access in Settings: password, key file and YubiKey | [T-28] |
-| Items: templates, custom fields, tags, URLs, one-time codes, attachments, duplicate, undo; Edit changes the whole item, its title among it, as one revision | No auto-type editor |
+| Items: templates, custom fields, tags, URLs, one-time codes, attachments, duplicate, undo; Edit changes the whole item, its title among it, as one revision; an item's rows and Edit follow its kind; database users grouped by server, with a `DATABASE_URL` built from the item's fields | No auto-type editor |
 | Find over titles, groups, usernames, URLs and tags | Never reads a password, note or protected field |
 | The window laid out as Outlook's: search in the title bar, Items' toolbar, each vault's heading folding its places, the list in sections grouped by date, folder, kind, website or none, a switch of kinds, accounts on one site folded into one row, a dot on items needing review, and the item's Details | Unreleased. Grouping by folder only shows a file's groups; nothing moves an item between them |
 | Search from any app: ⌃⌘K or Alt+Shift+K, chosen or turned off in Settings, and Search… in the menu bar, tray and Dock, opening quick search, which copies a password, username or one-time code and hands back to the app in use, or the window | None under Wayland; no person has pressed it ([T-7], [T-19]) |
