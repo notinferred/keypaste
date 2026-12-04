@@ -1034,6 +1034,7 @@ public static class Strings
     public static string UpdateReferencesValue => Manager.GetString("UpdateReferencesValue", CultureInfo.CurrentUICulture)!;
     public static string UpdateRefusedCannotReplace => Manager.GetString("UpdateRefusedCannotReplace", CultureInfo.CurrentUICulture)!;
     public static string UpdateRefusedChecksum => Manager.GetString("UpdateRefusedChecksum", CultureInfo.CurrentUICulture)!;
+    public static string UpdateRefusedNoLongerOffered => Manager.GetString("UpdateRefusedNoLongerOffered", CultureInfo.CurrentUICulture)!;
     public static string UpdateRefusedNotNewer => Manager.GetString("UpdateRefusedNotNewer", CultureInfo.CurrentUICulture)!;
     public static string UpdateRefusedNotarization => Manager.GetString("UpdateRefusedNotarization", CultureInfo.CurrentUICulture)!;
     public static string UpdateRefusedPublisher => Manager.GetString("UpdateRefusedPublisher", CultureInfo.CurrentUICulture)!;

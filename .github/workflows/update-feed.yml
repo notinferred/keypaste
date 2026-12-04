@@ -6,7 +6,8 @@ name: update-feed
 # release-targets.json on main, so no green run promotes itself into every installed copy.
 #
 # scripts/publish-update-feed.sh holds the decision: a release version only, advertised for the app in
-# the definition, whole in the bucket, and later than the version the feed names now.
+# the definition, whole in the bucket, and later than the version the feed names now. With back_to_last_known_good, it
+# moves the feed back instead, to the last known good release, once the version it names is withdrawn there.
 
 on:
   workflow_dispatch:
@@ -19,6 +20,11 @@ on:
         description: 'One line on what changed, at most 200 characters, shown beside Update to <version>. Optional.'
         required: false
         type: string
+      back_to_last_known_good:
+        description: 'Move the feed back to version, the last known good, after the version it names was withdrawn (docs/RELEASE.md).'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -54,4 +60,10 @@ jobs:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           VERSION: ${{ inputs.version }}
           NOTES: ${{ inputs.notes }}
-        run: scripts/publish-update-feed.sh "$VERSION" "$NOTES"
+          BACK: ${{ inputs.back_to_last_known_good }}
+        run: |
+          if [ "$BACK" = true ]; then
+            scripts/publish-update-feed.sh --back-to "$VERSION" "$NOTES"
+          else
+            scripts/publish-update-feed.sh "$VERSION" "$NOTES"
+          fi

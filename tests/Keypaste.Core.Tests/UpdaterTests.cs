@@ -94,6 +94,24 @@ public sealed class UpdaterTests : IDisposable
         AssertInstalledUntouched();
     }
 
+    [Theory]
+    [InlineData("1.0.0")]
+    [InlineData("1.0.2")]
+    public async Task A_release_the_feed_no_longer_names_is_refused_before_its_package_is_fetched(string feedNow)
+    {
+        using var downloads = FakeDownloads.Release(_target, "1.0.1", _package);
+        using var updater = Updater(downloads, "1.0.0");
+        var offer = (await updater.CheckAsync(Token)).Offer!;
+        downloads.Serve("latest.json", $$"""{"schema":1,"version":"{{feedNow}}"}""");
+
+        var install = await updater.InstallAsync(offer, null, Token);
+
+        Assert.Equal(UpdateRefusal.NoLongerOffered, install.Refusal);
+        Assert.All(downloads.Requests, request => Assert.EndsWith("/latest.json", request.Uri.AbsolutePath, StringComparison.Ordinal));
+        Assert.Empty(_platform.Prepared);
+        AssertInstalledUntouched();
+    }
+
     [Fact]
     public async Task A_package_whose_bytes_match_the_published_checksum_goes_to_the_platform_checks()
     {
@@ -108,7 +126,7 @@ public sealed class UpdaterTests : IDisposable
         Assert.Equal(_package, prepared.Bytes);
         Assert.Equal("keypaste-app-1.0.1-linux-x64.AppImage", Path.GetFileName(prepared.Package));
         Assert.Equal(
-            ["https://dl.keypaste.com/v1.0.1/keypaste-app-1.0.1-linux-x64.AppImage.sha256", "https://dl.keypaste.com/v1.0.1/keypaste-app-1.0.1-linux-x64.AppImage"],
+            ["https://dl.keypaste.com/latest.json", "https://dl.keypaste.com/v1.0.1/keypaste-app-1.0.1-linux-x64.AppImage.sha256", "https://dl.keypaste.com/v1.0.1/keypaste-app-1.0.1-linux-x64.AppImage"],
             downloads.Requests.Select(request => request.Uri.ToString()));
         Assert.Contains(stages, stage => stage.Stage == UpdateStage.Verifying);
         Assert.Equal(UpdateStage.Installing, stages[^1].Stage);
@@ -165,7 +183,8 @@ public sealed class UpdaterTests : IDisposable
         var install = await updater.InstallAsync(Offer("1.0.1"), null, Token);
 
         Assert.Equal(UpdateRefusal.Unreachable, install.Refusal);
-        Assert.Single(downloads.Requests);
+        Assert.Equal(2, downloads.Requests.Count);
+        Assert.DoesNotContain(downloads.Requests, request => request.Uri.AbsolutePath.EndsWith(".AppImage", StringComparison.Ordinal));
         AssertInstalledUntouched();
     }
 

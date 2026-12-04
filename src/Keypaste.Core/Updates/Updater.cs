@@ -100,6 +100,19 @@ public sealed class Updater : IDisposable
             return UpdateInstall.Refused(UpdateRefusal.NotNewer);
         }
 
+        // The offer may predate a withdrawal that moved the feed back, so the feed is read again before anything downloads.
+        var now = await CheckAsync(ct).ConfigureAwait(false);
+
+        if (!now.Answered)
+        {
+            return UpdateInstall.Refused(UpdateRefusal.Unreachable);
+        }
+
+        if (now.Offer?.Version != offer.Version)
+        {
+            return UpdateInstall.Refused(UpdateRefusal.NoLongerOffered);
+        }
+
         ClearStaging();
 
         try

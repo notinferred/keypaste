@@ -94,7 +94,48 @@ A release that includes the desktop app also needs the [manual desktop checklist
 
 The first tag after a change to how a release is gated or built is a release candidate, `v<version>-rc.<n>`, left unadvertised, so a defect in the pipeline uses up a candidate's version rather than a release's.
 
-Published paths are immutable. An upload that stops partway uses up its version, so recovery is a new version number. A recovery procedure and last-known-good promotion wait until after the first desktop release.
+Published paths are immutable. An upload that stops partway uses up its version, so recovery is a new version number, as [Last known good and recovery](#last-known-good-and-recovery) describes.
+
+## Last known good and recovery
+
+A release is promoted as last known good by being advertised, and recovered from by being withdrawn and replaced by a later version. No published path is rewritten or deleted, since a copy, a checksum or an attestation someone already holds must keep matching what the origin serves.
+
+### What marks last known good
+
+- **The pointer.** The last known good release of a component is the highest version in the definition's `published[]` for that component with `advertised: true`, never a prerelease, wherever its entry sits in the list. Steps 8 to 10 of [Cutting a release](#cutting-a-release) promote a version by setting that flag, by hand, after its installation is verified. [verify-release-matrix.sh](../scripts/verify-release-matrix.sh) holds [install.md](install.md) to the last advertised entry in the list, which is the same version unless a backport was appended after a higher release, and keypaste.com's repository holds its download page to the definition on `main`.
+- **The feed's copy.** `latest.json` names the version installed desktop apps are offered. It follows the definition's pointer for the app: [publish-update-feed.sh](../scripts/publish-update-feed.sh) writes only a version advertised there, and moves back only to the last known good once the version it names is no longer advertised. It reads the production bucket back only from `https://dl.keypaste.com`, and any other bucket only from another origin.
+- **Who moves it.** The founder alone: advertising and withdrawing are reviewed commits to `main`, and `update-feed.yml` is dispatched by hand. No workflow moves either on its own. `update-feed.yml` runs only from `main`, with `contents: read`, and holds the one credential that writes `latest.json`; `release.yml` writes only new version prefixes and refuses a prefix that is not empty.
+
+### Withdrawing a bad release
+
+A release is bad when a defect it carries should stop new installations of it: data loss, a security defect, or a package that does not install. Each step can be undone, as noted.
+
+1. **Withdraw it from the pointer.** In one commit to `main`, set `advertised: false` on each of the version's `published[]` entries, add the defect to its `known_defects`, and point [install.md](install.md) back at the last known good version. Run `bash scripts/verify-release-matrix.sh` before pushing; it fails while any page still names the withdrawn version. The entries stay: `published[]` is append-only. Undo: revert the commit.
+2. **Move the feed back.** `gh workflow run update-feed.yml --ref main -f version=<last known good> -f back_to_last_known_good=true`, with an optional `-f notes=…`. It refuses unless the version the feed names is no longer advertised and the version given is the last known good. Copies older than the last known good are then offered it; copies already on the withdrawn version are offered nothing, since the app never offers a version below its own (`UpdateFeed.IsOfferedTo`). A copy that was offered the withdrawn version before the move reads the feed again when its person chooses Update, and refuses with nothing downloaded once the feed no longer names that version (`UpdateRefusal.NoLongerOffered`). Undo: advertise the version again (step 1's revert), then dispatch `update-feed.yml` with it, without `back_to_last_known_good`.
+3. **Move keypaste.com back.** Point its download page at the last known good in keypaste.com's repository, and once the page is deployed, run that repository's disclosure check against the served page. Undo: revert that commit.
+4. **Tell people.** Add the defect under the withdrawn version in [CHANGELOG](../CHANGELOG.md) and, for a security defect, in [SECURITY](../SECURITY.md) with a GitHub security advisory. The CLI and MCP bridge have no update check, and a desktop app already on the withdrawn version sees an offer only once a later release exists, so these notices and step 5 are how those people learn of it.
+5. **Replace it.** Cut a new version through [Cutting a release](#cutting-a-release), with the fix or with the last known good's code reverted onto `main`, at a version above the withdrawn one. Promoting it moves the feed forward, which reaches every copy on the withdrawn version; its `notes` say what the withdrawn version got wrong. Nothing undoes a published version; a defect in the replacement is withdrawn the same way.
+
+The withdrawn version's files stay at their paths, with their checksums and attestations, and pages stop naming them.
+
+### A partial upload
+
+An upload that stopped partway was never advertised, so the pointer, the feed and the pages still name the last known good, and none of them moves. Its prefix keeps what it holds: `publish-release.sh` refuses a prefix that is not empty, so the version cannot be completed or retried. Leave it out of `published[]`, name it as never published under [Published releases](#published-releases), as 0.4.0 and 0.5.0 are, and cut the next version through [Cutting a release](#cutting-a-release).
+
+- **Package managers.** keypaste has no Homebrew, Scoop or winget entry. Once one exists, step 1 also moves its manifest back to the last known good, and step 5 forward.
+- **Browser extension stores.** The extension ships separately through the Chrome Web Store, Microsoft Edge Add-ons and Firefox Add-ons, and a browser updates it only to a higher version. A bad extension version is replaced by resubmitting the last known good extension at a higher version to each store, whose review sets how soon it arrives.
+
+### Rehearsal
+
+The rehearsal moves a feed through a withdrawal and back, against a bucket that no installed copy reads; the app's origin is fixed in code (`UpdateClient.Origin`), so nothing reaches the public channel.
+
+- **On every ci run.** `publish-update-feed.sh --selftest` runs each refusal and each move, the move back included, against a fake bucket and origin.
+- **Once, before the next promotion, with credentials.** It needs a separate R2 bucket with a public URL, never `keypaste-public-dl`, and an R2 token scoped to that bucket alone. From `keypaste/`, with `R2_BUCKET`, `R2_ACCOUNT_ID`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` naming it, `AWS_DEFAULT_REGION=auto`, `KEYPASTE_FEED_ORIGIN` set to its public URL, and `KEYPASTE_RELEASE_DEFINITION` set to a scratch definition listing app releases `9.0.0` and `9.0.1`, both advertised:
+  1. Upload an empty `v9.0.0/keypaste-app-9.0.0-manifest.json` and `v9.0.1/keypaste-app-9.0.1-manifest.json`, then run `scripts/publish-update-feed.sh 9.0.0` and `scripts/publish-update-feed.sh 9.0.1`: the bad release is now offered.
+  2. Run `scripts/publish-update-feed.sh --back-to 9.0.0`: it refuses, since 9.0.1 is still advertised. Set 9.0.1 `advertised: false` in the scratch definition and run it again: the read-back shows 9.0.0.
+  3. Undo it: advertise 9.0.1 again and run `scripts/publish-update-feed.sh 9.0.1`. Then withdraw it again, move back again, add `9.0.2` with its manifest, advertised, and run `scripts/publish-update-feed.sh 9.0.2`: the replacement moves the feed forward.
+  4. On a throwaway branch, set the current release's entries `advertised: false` and run `bash scripts/verify-release-matrix.sh` to see each page step 1 would change; then delete the branch.
+  5. Keep each command's output as the rehearsal's evidence, then delete the bucket and its token.
 
 ## Release requirements
 
@@ -132,7 +173,7 @@ A signing claim needs a verified identity and delivered files. Package managers 
 
 ### Update feed
 
-`https://dl.keypaste.com/latest.json`, `{"schema": 1, "version": "1.0.1", "notes": "…"}`, is the one mutable file on the origin: the release the desktop app's updater offers. The app builds every other address from its version, `v<version>/keypaste-app-<version>-<rid>.<ext>` and its `.sha256`, so the feed cannot point elsewhere. [update-feed.yml](../.github/workflows/update-feed.yml), dispatched by hand on `main`, runs [publish-update-feed.sh](../scripts/publish-update-feed.sh), which writes it only for a release version the definition records published for the app and advertised, whose desktop manifest the bucket holds, and that is later than the version the feed names now. The feed is not signed: no key the pipeline holds is one the app could check, so the installed bytes carry the checks instead ([THREATS](../THREATS.md) T-67).
+`https://dl.keypaste.com/latest.json`, `{"schema": 1, "version": "1.0.1", "notes": "…"}`, is the one mutable file on the origin: the release the desktop app's updater offers. The app builds every other address from its version, `v<version>/keypaste-app-<version>-<rid>.<ext>` and its `.sha256`, so the feed cannot point elsewhere. [update-feed.yml](../.github/workflows/update-feed.yml), dispatched by hand on `main`, runs [publish-update-feed.sh](../scripts/publish-update-feed.sh), which writes it only for a release version the definition records published for the app and advertised, whose desktop manifest the bucket holds, and that is later than the version the feed names now, or, after a withdrawal, is the last known good ([Withdrawing a bad release](#withdrawing-a-bad-release)). The feed is not signed: no key the pipeline holds is one the app could check, so the installed bytes carry the checks instead ([THREATS](../THREATS.md) T-67).
 
 ### Desktop packages
 

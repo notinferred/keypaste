@@ -24,6 +24,9 @@ public enum UpdateRefusal
     /// <summary>The package is not a later version than the running app.</summary>
     NotNewer,
 
+    /// <summary>The feed no longer names the release offered, as after a withdrawn release (docs/RELEASE.md).</summary>
+    NoLongerOffered,
+
     /// <summary>keypaste could not write beside the installed app to put the update in place.</summary>
     CannotReplace,
 }

@@ -280,6 +280,7 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
         UpdateRefusal.UnsignedRunningCopy => Strings.UpdateRefusedUnsignedCopy,
         UpdateRefusal.NotNotarized => Strings.UpdateRefusedNotarization,
         UpdateRefusal.NotNewer => Strings.UpdateRefusedNotNewer,
+        UpdateRefusal.NoLongerOffered => Strings.UpdateRefusedNoLongerOffered,
         _ => Strings.UpdateRefusedCannotReplace,
     };
 
