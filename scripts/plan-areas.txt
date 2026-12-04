@@ -6,9 +6,9 @@
 #
 #   docs       nothing reads it but ci's checks job, which runs on every push
 #   backend    keypaste.slnx, what its gates build (the compat gate's AppDriver) and every repository file its tests read
-#              at run time, all of src/ among them: ci's test, macOS, aot and format jobs. WorkflowRulesTests, which also
-#              reads the workflows, the solutions, the project files and the scripts the workflows run, runs alone in
-#              ci's rules job for any change beyond documents that plans no backend.
+#              at run time, all of src/ among them: ci's test, macOS, aot, aot-keepassxc and format jobs.
+#              WorkflowRulesTests, which also reads the workflows, the solutions, the project files and the scripts the
+#              workflows run, runs alone in ci's rules job for any change beyond documents that plans no backend.
 #   desktop    keypaste.app.slnx, the consistency project and what the desktop gates build (Processes.Tests' programs
 #              and the browser host's fake browser): ci's desktop, desktop-macos and format jobs
 #   extension  the extension's pin, everything the projects its scripts build (the CLI and AppDriver) compile, and the

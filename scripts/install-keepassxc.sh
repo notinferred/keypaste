@@ -2,8 +2,9 @@
 # Puts the pinned KeePassXC on a runner and prints the path of its keepassxc-cli, once it reports the pinned version.
 #
 # One owner for the versions and the digests: every workflow that needs KeePassXC calls this, so no copy can drift from
-# the one the compat gate proves. Windows and macOS take upstream's 2.8.0; Linux takes Ubuntu's own package at an exact
-# version, because upstream's AppImage needs glibc 2.38, which ubuntu-22.04 lacks.
+# the one the compat gate proves. Windows and macOS take upstream's 2.8.0; Linux takes ubuntu-24.04's own package at
+# 2.7.6, so CI also reads with SECURITY.md law 14's oldest 2.7. ubuntu-22.04 packages 2.6.6, below the law, so none is
+# pinned there: a job that builds on 22.04 for its glibc floor has its binary read by KeePassXC on 24.04.
 #
 # Install logs go to stderr; the path of keepassxc-cli is the only line on stdout.
 #
@@ -18,8 +19,6 @@ readonly VERSION='2.8.0'
 readonly WINDOWS_SHA256='48ff4f088e9ce70e241da1270e5081528dba77c38b17dae4aa6690ffc50fc828'
 readonly MACOS_SHA256='85f0e75e258ef513f0fc7f5bf470cad0943b7d7e8191b2171f9898ad32e62b9c'
 readonly RELEASE="https://github.com/keepassxreboot/keepassxc/releases/download/$VERSION"
-# Ubuntu's archive per release; 22.04 offers no 2.7, so the 2.7 of law 14 is tested on 24.04.
-readonly UBUNTU_2204_PACKAGE='2.6.6+dfsg.1-1'
 readonly UBUNTU_2404_PACKAGE='2.7.6+dfsg.1-1build3'
 
 die() { echo "::error::$*" >&2; exit 1; }
@@ -57,9 +56,8 @@ case "$(uname -s)" in
     os_field() { sed -n "s/^$1=\"\{0,1\}\([^\"]*\)\"\{0,1\}\$/\1/p" /etc/os-release; }
     release="$(os_field ID)-$(os_field VERSION_ID)"
     case "$release" in
-      ubuntu-22.04) package=$UBUNTU_2204_PACKAGE ;;
       ubuntu-24.04) package=$UBUNTU_2404_PACKAGE ;;
-      *) die "no KeePassXC package is pinned for $release" ;;
+      *) die "no KeePassXC package is pinned for $release; law 14's 2.7 is pinned for ubuntu-24.04" ;;
     esac
     "$ROOT/scripts/apt-install.sh" --no-install-recommends "keepassxc=$package" >&2
     cli="$(command -v keepassxc-cli)" || die "keepassxc=$package installed no keepassxc-cli"

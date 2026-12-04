@@ -59,7 +59,10 @@ aot            Publish the CLI with NativeAOT for this machine, after the libarg
                gates: run injection and signals, the shell hook, MCP over stdio, approval, policy, the log chain, the demo
                pages and what KeePassXC reads of what it writes. KEYPASTE_RELEASE_VERSION, which release.yml sets,
                publishes that version and requires the binary to report it; KEYPASTE_RID, when set, must name this
-               machine. Needs a C toolchain and keepassxc-cli (or KPXC_CLI). Never run without being named.
+               machine. --prepare-only publishes and runs every gate but KeePassXC's; --test-only runs KeePassXC's
+               on the binary a prepare left in artifacts/release/<rid>, so Linux builds on Ubuntu 22.04 and is read
+               by Ubuntu 24.04's KeePassXC 2.7. Needs a C toolchain to publish and keepassxc-cli (or KPXC_CLI) to
+               test. Never run without being named.
 extension      Build the browser extension, lint it and run its own tests, then load both builds in real browsers and fill
                logins with them. Linux only, with Node; Playwright installs its browsers' system packages. Never run
                without being named.
@@ -72,8 +75,8 @@ cultures-full  Build Core.Tests and run all of it, but KeePassXC's namespace, un
 scaled         Run the test classes labelled Needs=Stress at the KEYPASTE_TEST_SCALE the environment sets: ci's weekly run
                sets 4, where per-push runs set 0.25. Never run without being named.
 
---list prints the selection and commands without executing them. Backend, desktop, desktop-gates
-and integration accept --prepare-only and --test-only for CI or a build already prepared by this
+--list prints the selection and commands without executing them. Backend, desktop, desktop-gates,
+integration and aot accept --prepare-only and --test-only for CI or a build already prepared by this
 command; compat --test-only takes a backend this job built and tested with KEYPASTE_KEEPASSXC=required, so it runs
 only the scripts and the app driver. test, compile and prepush take the SDK global.json pins from ~/.dotnet when the dotnet on PATH lacks it.
 Use Git Bash on Windows. A full run needs dotnet, git, jq, GNU timeout and running Docker.
@@ -133,8 +136,8 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 case "$phase:$profile" in
-  all:*|*:backend|*:desktop|*:desktop-gates|*:integration|test-only:compat) ;;
-  *) bad_usage 'phase selection is only supported for backend, desktop, desktop-gates, integration and compat --test-only' ;;
+  all:*|*:backend|*:desktop|*:desktop-gates|*:integration|*:aot|test-only:compat) ;;
+  *) bad_usage 'phase selection is only supported for backend, desktop, desktop-gates, integration, aot and compat --test-only' ;;
 esac
 if [ -n "$profile" ] && [ -n "$from" ]; then bad_usage '--from resumes a full run; it cannot accompany a named profile'; fi
 project_file() {
@@ -988,9 +991,11 @@ require_doctor_argon2() {
 }
 
 # Without KEYPASTE_RELEASE_VERSION, ci's aot job's checks; with it, release.yml's on each target it builds.
-# KEYPASTE_RID, the RID a workflow's matrix names, must be this machine's.
+# KEYPASTE_RID, the RID a workflow's matrix names, must be this machine's. --prepare-only publishes and runs every gate but
+# KeePassXC's, and --test-only runs KeePassXC's on the binary already in artifacts/release/<rid>, so a Linux binary built
+# on Ubuntu 22.04 for its glibc floor is read by the KeePassXC 2.7 only Ubuntu 24.04 packages (SECURITY.md law 14).
 profile_aot() {
-  local rid out log version="${KEYPASTE_RELEASE_VERSION:-}" publish_options=()
+  local rid out version="${KEYPASTE_RELEASE_VERSION:-}"
   if [ "${KEYPASTE_RELEASE_VERSION+set}" = set ] && [ -z "$version" ]; then
     echo '::error::KEYPASTE_RELEASE_VERSION is set and empty, so this would build no release version' >&2
     return 1
@@ -998,8 +1003,14 @@ profile_aot() {
   rid="${KEYPASTE_RID:-$(host_rid)}"
   require_host_rid "$rid"
   out="artifacts/release/$rid"
-  log="artifacts/aot/publish-cli-$rid.log"
   export KEYPASTE_BIN="$out/keypaste"
+  if [ "$phase" != test-only ]; then publish_and_check_aot "$rid" "$out" "$version"; fi
+  if [ "$phase" != prepare-only ]; then check_aot_keepassxc "$version"; fi
+}
+
+publish_and_check_aot() {
+  local rid="$1" out="$2" version="$3" log publish_options=()
+  log="artifacts/aot/publish-cli-$rid.log"
   # Windows and macOS carry it beside keypaste; Linux finds the system's.
   timed libargon2 run bash scripts/build-argon2.sh "$rid"
   # Linked into keypaste, which a publish without it refuses.
@@ -1030,13 +1041,16 @@ profile_aot() {
   limited_script 600 scripts/verify-policy-e2e.sh
   timed verify-log-chain run bash scripts/verify-log-chain.sh
   limited_script 480 scripts/verify-demo.sh
+}
 
-  # Every built target must pass the real KeePassXC compatibility gate (SECURITY.md law 14).
+# Every built target must pass the real KeePassXC compatibility gate (SECURITY.md law 14).
+check_aot_keepassxc() {
+  local version="$1"
   export KP_COMPAT_PASSWORD=ci-master-pw
   timed make-compat-fixture run bash scripts/make-compat-fixture.sh artifacts/compat/aot.kdbx
   timed verify-keepassxc-compat run bash scripts/verify-keepassxc-compat.sh artifacts/compat/aot.kdbx
   timed verify-keepassxc-writeback run bash scripts/verify-keepassxc-writeback.sh artifacts/compat/aot-writeback.kdbx
-  # Keyfiles reach XmlSerializer, which trimming can remove; only the AOT binary shows it. ci's aot job runs these
+  # Keyfiles reach XmlSerializer, which trimming can remove; only the AOT binary shows it. ci's aot jobs run these
   # gates for linux-x64, and a release build runs the ones above for every target it packages.
   if [ -z "$version" ]; then
     timed verify-keepassxc-xml-attach run bash scripts/verify-keepassxc-xml-attach.sh artifacts/compat/aot-xml-attach
@@ -1116,10 +1130,12 @@ require_for() {
       if [ "$(uname -s)" = Linux ] && [ "${GITHUB_ACTIONS:-}" != true ] && clipboard_markers_wanted; then require_tools Xvfb xclip; fi
       ;;
     aot)
-      require_tools dotnet git jq
+      if [ "$phase" = test-only ]; then require_tools git jq; else require_tools dotnet git jq; fi
       # release.yml's macOS build installs nothing to time its gates.
       gnu_timeout || require_tools perl
-      command -v "${KPXC_CLI:-keepassxc-cli}" >/dev/null || { echo 'set KPXC_CLI to an installed keepassxc-cli' >&2; exit 1; }
+      if [ "$phase" != prepare-only ]; then
+        command -v "${KPXC_CLI:-keepassxc-cli}" >/dev/null || { echo 'set KPXC_CLI to an installed keepassxc-cli' >&2; exit 1; }
+      fi
       ;;
     extension) require_tools dotnet git jq node npm npx sha256sum ;;
     tools)

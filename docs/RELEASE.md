@@ -116,7 +116,7 @@ A signing claim needs a verified identity and delivered files. Package managers 
 
 ### CLI and MCP build
 
-[release.yml](../.github/workflows/release.yml) builds the CLI/MCP natively on four targets and tests the NativeAOT binaries, KeePassXC compatibility included, before packaging. Each target runs `bash scripts/verify.sh aot` with `KEYPASTE_RELEASE_VERSION` set, from a fresh restore, as ci's `aot` job runs it for linux-x64. A dispatch builds and verifies without publishing. Each archive's `THIRD_PARTY_NOTICES.md` must list exactly the NuGet packages it ships: after a dependency change, restore both solutions and run [third-party-notices.sh](../scripts/third-party-notices.sh) `generate`.
+[release.yml](../.github/workflows/release.yml) builds the CLI/MCP natively on four targets and tests the NativeAOT binaries, KeePassXC compatibility included, before packaging. Each target runs `bash scripts/verify.sh aot` with `KEYPASTE_RELEASE_VERSION` set, from a fresh restore, as ci's `aot` job runs it for linux-x64. A target built on `ubuntu-22.04` for its glibc floor runs it `--prepare-only`, and the `keepassxc` job reads its packaged archive with KeePassXC 2.7 on `ubuntu-24.04` (or `-arm`) with `--test-only`, since 22.04 packages KeePassXC 2.6; publish waits for both. A dispatch builds and verifies without publishing. Each archive's `THIRD_PARTY_NOTICES.md` must list exactly the NuGet packages it ships: after a dependency change, restore both solutions and run [third-party-notices.sh](../scripts/third-party-notices.sh) `generate`.
 
 ### Publication
 

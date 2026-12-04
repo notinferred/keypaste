@@ -59,7 +59,8 @@ jobs:
   # .github/actions/setup keeps the caches every job on a runner OS shares: the NuGet packages, the pinned downloads and
   # the built native libraries. The package jobs keep only their pinned downloads, which fetch-pinned-asset.sh checks on
   # every use, so they restore NuGet fresh and build their native libraries; release.yml caches none.
-  # Every job needs only plan, or nothing, so a failure in one never hides another's verdict.
+  # Every job needs only plan, or nothing, so a failure in one never hides another's verdict, but those that take another
+  # job's output: package's targets and aot-keepassxc's binary.
   # plan decides which areas the change can affect (scripts/plan-areas.txt), and each job runs only for its own. A
   # branch push compares with its merge-base with main and main's push with the commit main held; every other event
   # plans everything, because a release counts only a ci run that skipped none.
@@ -298,14 +299,16 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # verify.sh aot: the CLI published with NativeAOT and its own gates, as release.yml's build job runs them.
+  # verify.sh aot: the CLI published with NativeAOT and its own gates, as release.yml's build job runs them. KeePassXC's
+  # gates read the same binary in aot-keepassxc.
   aot:
     name: aot publish (linux-x64)
     needs: plan
     if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'true' }}
     # NativeAOT inherits the build machine's glibc floor, which must match release.yml.
     runs-on: ubuntu-22.04
-    timeout-minutes: 19
+    # Twice its slowest green, 5.9 minutes over 40 runs to 2026-12-04, KeePassXC's install and gates included.
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -319,15 +322,53 @@ jobs:
       - name: Install the native toolchain
         run: bash scripts/apt-install.sh --no-install-recommends clang zlib1g-dev zsh
 
-      - name: Install KeePassXC
-        timeout-minutes: 10
-        run: cli="$(bash scripts/install-keepassxc.sh)"; echo "KPXC_CLI=$cli" >> "$GITHUB_ENV"
-
       - name: Publish the CLI with NativeAOT and verify the binary
         shell: bash
         env:
           KEYPASTE_RID: linux-x64
-        run: bash scripts/verify.sh aot
+        run: bash scripts/verify.sh aot --prepare-only
+
+      - name: Keep the binary for aot-keepassxc
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aot-linux-x64
+          path: artifacts/release/linux-x64/keypaste
+          if-no-files-found: error
+          retention-days: 1
+
+  # What KeePassXC reads of what the AOT binary writes (SECURITY.md law 14), on ubuntu-24.04 because ubuntu-22.04, where
+  # aot builds for its glibc floor, packages KeePassXC 2.6, below the law's 2.7.
+  aot-keepassxc:
+    name: aot KeePassXC (linux-x64)
+    needs: [plan, aot]
+    if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'true' }}
+    runs-on: ubuntu-24.04
+    # Unmeasured: above the install step's own limit and the gates, until its green runs give a slowest time to double.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: aot-linux-x64
+          path: artifacts/release/linux-x64
+
+      # A stalled apt mirror otherwise holds the job for its whole limit.
+      - name: Install KeePassXC
+        timeout-minutes: 10
+        run: cli="$(bash scripts/install-keepassxc.sh)"; echo "KPXC_CLI=$cli" >> "$GITHUB_ENV"
+
+      # An artifact keeps no file modes. The comment is ci-verdict.sh's reproduce hint, since --test-only needs a build.
+      - name: Verify what the AOT binary writes against real KeePassXC
+        shell: bash
+        env:
+          KEYPASTE_RID: linux-x64
+        run: |
+          # scripts/verify.sh aot --prepare-only, then the same with --test-only
+          chmod +x artifacts/release/linux-x64/keypaste
+          bash scripts/verify.sh aot --test-only
 
   targets:
     needs: plan
@@ -878,7 +919,7 @@ jobs:
   ok:
     name: ci ok
     if: always()
-    needs: [plan, checks, rules, format, test, macos, aot, targets, desktop, extension, desktop-macos, package, package-signed, install-acts, branded-browsers, cultures-full, scaled-tests, tools]
+    needs: [plan, checks, rules, format, test, macos, aot, aot-keepassxc, targets, desktop, extension, desktop-macos, package, package-signed, install-acts, branded-browsers, cultures-full, scaled-tests, tools]
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     # Reading the run's jobs and their annotations, to label each failure.
