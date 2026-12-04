@@ -15,6 +15,12 @@ public sealed record HookState
     /// <summary>The longest encoded state read, in characters; a longer one reads as empty.</summary>
     public const int MaximumLength = 16 * 1024;
 
+    /// <summary>
+    /// The variable the hook's <c>keypaste</c> function sets for one <c>keypaste run</c> and exports nowhere else, so the
+    /// run knows the stage this terminal uses.
+    /// </summary>
+    public const string EnvironmentVariable = "KEYPASTE_HOOK_STATE";
+
     /// <summary>What a shell passes before the hook has done anything.</summary>
     public const string None = "none";
 

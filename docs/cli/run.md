@@ -24,9 +24,9 @@ The desktop app starts no program itself: its Copy ▾ › Copy run command give
 | Option | Effect |
 |---|---|
 | `--vault <path>` | Which vault to use. Or set `KEYPASTE_VAULT`. |
-| `-p <stage>`, `--profile <stage>` | The stage. By default the one the app set for this folder, else `dev`. |
+| `-p <stage>`, `--profile <stage>` | The stage. By default, in a folder the app saved, the stage chosen in that terminal with `keypaste stage`, else the folder's saved stage; elsewhere `dev`. |
 | `--project <name>` | The environment, even one whose name starts with `-`. |
-| `--env-file <file>` | Run with the variables a file of `kp://` references names, such as `.env.keypaste`, instead of an environment. Every reference resolves, or nothing starts. |
+| `--env-file <file>` | Run with the variables a file of `kp://` references names, such as `.env.keypaste`, instead of an environment. Every reference resolves, or nothing starts. A stage-free reference such as `kp://acme-api/DATABASE_URL` takes the stage `-p` names, else in its environment's folder the stage chosen in that terminal with `keypaste stage` or the folder's saved stage; with none, nothing starts ([kp:// references](../references.md)). |
 | `--keyfile <path>` | The vault's key file. Or set `KEYPASTE_KEYFILE`. |
 | `--session` | Only ask the desktop app or `keypaste approve` holding the vault, and never open it here. |
 | `--no-session` | Open the vault here with its master password, even while the app or `keypaste approve` holds it. |

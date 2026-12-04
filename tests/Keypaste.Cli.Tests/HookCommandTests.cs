@@ -334,6 +334,20 @@ public sealed class HookCommandTests : IAsyncLifetime
         Assert.Equal("staging", HookState.Parse(StateAfter()).Chosen);
     }
 
+    /// <summary>The hook reads no file in the folder (T-31): a stage-free .env.keypaste there changes nothing it asks for.</summary>
+    [Fact]
+    public void Entering_a_folder_with_a_stage_free_file_loads_the_folders_saved_stage_and_chooses_none_for_a_run()
+    {
+        Map(new ProjectMapping(_harness.VaultPath, "acme", _folder) { Stage = "staging" });
+        File.WriteAllText(Path.Combine(_folder, EnvReferenceFile.FileName), "API_TOKEN=kp://acme/API_TOKEN\n");
+        _owner.Releases(("API_TOKEN", _value));
+
+        _harness.AssertExit(0, Export());
+
+        Assert.Equal("staging", Assert.Single(_owner.Loads).Stage);
+        Assert.Null(HookState.Parse(StateAfter()).Chosen);
+    }
+
     [Fact]
     public void A_folder_saved_without_autoload_loads_nothing_on_its_own()
     {

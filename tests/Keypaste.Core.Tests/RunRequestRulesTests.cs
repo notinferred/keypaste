@@ -59,6 +59,7 @@ public sealed class RunRequestRulesTests
             { "env", References(("A", "not a reference")) },
             { "env", References(("A", "literal-value")) },
             { "env", References(("A", "kp://acme api/dev/A")) },
+            { "env", References(("A", "kp://acme-api/A")) },
             { "profile", Set(profile: "Prod!") },
             { "project", Set(project: "has/slash") },
             { "reason", Set(reason: string.Empty) },

@@ -111,6 +111,10 @@ public static class EnvReferenceResolution
 
                     break;
 
+                case StageFreeReference:
+                    (value, why) = (null, "names no stage, and no stage was chosen");
+                    break;
+
                 default:
                     (value, why) = (line.Literal ?? string.Empty, null);
                     break;

@@ -67,7 +67,8 @@ internal static class HookCommand
         "stage",
         "switch the stage loaded in this terminal\n\n"
             + "asks for the stage named in the folder this terminal is in, as entering it asks for the folder's own; a protected "
-            + "stage such as prod is asked about every time. the folder's saved stage is unchanged. it needs keypaste's shell "
+            + "stage such as prod is asked about every time. the folder's saved stage is unchanged, and `keypaste run` there takes "
+            + "this stage too. it needs keypaste's shell "
             + "hook, which `keypaste hook <shell>` installs.",
         SwitchStage)
     {
@@ -393,7 +394,7 @@ internal static class HookCommand
     }
 
     /// <summary>Whether a state belongs to the folder, vault and project a mapping names, so it stays as the shell moves within the folder.</summary>
-    private static bool Belongs(HookState state, ProjectMapping mapping) =>
+    internal static bool Belongs(HookState state, ProjectMapping mapping) =>
         string.Equals(state.Folder, Normal(mapping.Directory), PathIdentity.Comparison)
         && state.Vault is not null
         && PathIdentity.SameFile(state.Vault, mapping.Vault)

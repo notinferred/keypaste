@@ -23,6 +23,21 @@ public sealed record EnvReference(string Project, string Profile, string Key) : 
     public override string ToString() => KpReferences.For(Project, Profile, Key);
 }
 
+/// <summary>One variable of a project in whichever stage the run chooses: <c>kp://&lt;project&gt;/&lt;KEY&gt;</c>.</summary>
+/// <param name="Project">The project.</param>
+/// <param name="Key">The variable name.</param>
+/// <remarks>Nothing resolves it until <see cref="In"/> gives it a stage, so a run with no stage chosen releases nothing.</remarks>
+public sealed record StageFreeReference(string Project, string Key) : KpReference
+{
+    /// <summary>The same variable in one stage.</summary>
+    /// <param name="stage">The stage the run chose.</param>
+    /// <returns>The stage-named reference.</returns>
+    public EnvReference In(string stage) => new(Project, stage, Key);
+
+    /// <inheritdoc/>
+    public override string ToString() => KpReferences.For(Project, Key);
+}
+
 /// <summary>One field of one vault entry: <c>kp:///&lt;group…&gt;/&lt;title&gt;[#field]</c>.</summary>
 /// <param name="Entry">The entry, by group and title.</param>
 /// <param name="Field">A field <see cref="CredentialFields.IsReleasable"/> accepts, <c>password</c> when the reference names none.</param>
@@ -34,9 +49,10 @@ public sealed record EntryReference(EntryName Entry, string Field) : KpReference
 
 /// <summary>Reads and writes <c>kp://</c> references.</summary>
 /// <remarks>
-/// A non-empty authority names an env value and an empty one (<c>kp:///</c>) a vault entry. Every
-/// byte outside <c>ALPHA / DIGIT / - . _ ~</c> is percent-encoded, so a written reference never holds
-/// whitespace, a quote or a separator of its own, and a title holding <c>/</c> stays one segment.
+/// A non-empty authority names an env value, in a named stage or the one the run chooses, and an
+/// empty one (<c>kp:///</c>) a vault entry. Every byte outside <c>ALPHA / DIGIT / - . _ ~</c> is
+/// percent-encoded, so a written reference never holds whitespace, a quote or a separator of its
+/// own, and a title holding <c>/</c> stays one segment.
 /// </remarks>
 public static class KpReferences
 {
@@ -92,6 +108,18 @@ public static class KpReferences
         return Scheme + Encode(project) + "/" + Encode(profile) + "/" + Encode(key);
     }
 
+    /// <summary>The stage-free reference to one variable of a project.</summary>
+    /// <param name="project">The project.</param>
+    /// <param name="key">The variable name.</param>
+    /// <returns>The canonical reference.</returns>
+    public static string For(string project, string key)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(key);
+
+        return Scheme + Encode(project) + "/" + Encode(key);
+    }
+
     /// <summary>The reference to one field of one vault entry.</summary>
     /// <param name="entry">The entry.</param>
     /// <param name="field">The field; the password is written without a fragment.</param>
@@ -138,9 +166,9 @@ public static class KpReferences
 
         var segments = rest.Split('/');
 
-        if (segments.Length != 3)
+        if (segments.Length is not (2 or 3))
         {
-            error = $"a reference to an env value is {Scheme}<project>/<stage>/<KEY>";
+            error = $"a reference to an env value is {Scheme}<project>/<KEY> or {Scheme}<project>/<stage>/<KEY>";
             return false;
         }
 
@@ -150,13 +178,15 @@ public static class KpReferences
         }
 
         if (!EnvConvention.IsValidProject(project, out error)
-            || !EnvProfileNames.IsValid(segments[1], out error)
-            || !EnvConvention.IsValidKey(segments[2], out error))
+            || (segments.Length == 3 && !EnvProfileNames.IsValid(segments[1], out error))
+            || !EnvConvention.IsValidKey(segments[^1], out error))
         {
             return false;
         }
 
-        reference = new EnvReference(project, segments[1], segments[2]);
+        reference = segments.Length == 3
+            ? new EnvReference(project, segments[1], segments[2])
+            : new StageFreeReference(project, segments[1]);
         return true;
     }
 

@@ -93,6 +93,12 @@ internal static class ShareCommand
                 return Refuse(context, "a kp:// reference names its field, so it takes no --field", CliApp.ExitUsageError);
             }
 
+            // A share outlives any run, so its reference names the stage it shares rather than borrowing one.
+            if (reference is StageFreeReference)
+            {
+                return Refuse(context, "a shared env value's reference names its stage: kp://<project>/<stage>/<KEY>", CliApp.ExitUsageError);
+            }
+
             field = reference is EntryReference named ? named.Field : ((EnvReference)reference).Key;
         }
 

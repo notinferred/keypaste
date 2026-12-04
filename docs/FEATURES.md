@@ -57,6 +57,7 @@ A removed name runs nothing: it exits 1 and names its replacement.
 | Projects by tag: `env:<project>` or `env:<project>:<stage>`, `env tag`, `env untag`, `-p`, `env diff`, protected `prod` and `production` | 1.0.0 | A `v0.3.0`-layout item is no longer a variable |
 | References: `kp://` in `env export`, `run --env-file`, `.env.keypaste` | 1.0.0 | [T-31] |
 | A mapped folder's stage: `run` and `env export` use it when `-p` names none | 1.0.0 | A `.env.keypaste` found there keeps the stage it names |
+| Stage-free references, `kp://<project>/<KEY>`: `run` gives them `-p`'s stage, else in that project's folder the stage chosen in the terminal or the folder's saved stage | 1.0.1 | With no stage chosen nothing starts; an agent's `run`, `share` and the exports take only the stage-named form ([T-31]) |
 | `run` from a terminal asks the app or `keypaste approve` while one holds the vault, with no password typed; `--session` only asks, `--no-session` and a piped password never do | 1.0.0 | [T-30] |
 | Scoped tokens: `token create` and `run --token` for CI | 1.0.0 | Asks nobody except for a protected stage ([T-32]) |
 | Edits while the vault is held go to its holder, which asks you | 1.0.0 | At most 64 KiB per request ([T-43]) |

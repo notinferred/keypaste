@@ -118,9 +118,13 @@ public static class EnvReferenceFile
         ArgumentNullException.ThrowIfNull(inferredProject);
 
         var projects = document.Lines
-            .Select(line => line.Reference)
-            .OfType<EnvReference>()
-            .Select(reference => reference.Project)
+            .Select(line => line.Reference switch
+            {
+                EnvReference env => env.Project,
+                StageFreeReference free => free.Project,
+                _ => null,
+            })
+            .OfType<string>()
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)
             .ToList();
@@ -134,7 +138,7 @@ public static class EnvReferenceFile
         return reason.Length == 0;
     }
 
-    /// <summary>The file with every env reference moved to one profile; entry references and literals are unchanged.</summary>
+    /// <summary>The file with every env reference, stage-named or stage-free, moved to one profile; entry references and literals are unchanged.</summary>
     /// <param name="document">The file.</param>
     /// <param name="profile">The profile.</param>
     /// <returns>The rewritten file.</returns>
@@ -147,8 +151,34 @@ public static class EnvReferenceFile
         {
             Lines =
             [
-                .. document.Lines.Select(line => line.Reference is EnvReference env
-                    ? line with { Reference = env with { Profile = profile } }
+                .. document.Lines.Select(line => line.Reference switch
+                {
+                    EnvReference env => line with { Reference = env with { Profile = profile } },
+                    StageFreeReference free => line with { Reference = free.In(profile) },
+                    _ => line,
+                }),
+            ],
+        };
+    }
+
+    /// <summary>The file with each stage-free reference to one project given a stage; every other line is unchanged.</summary>
+    /// <param name="document">The file.</param>
+    /// <param name="project">The project whose stage was chosen.</param>
+    /// <param name="stage">The stage.</param>
+    /// <returns>The rewritten file.</returns>
+    /// <remarks>A stage is chosen for one project, so a stage-free reference to another stays without one.</remarks>
+    public static EnvReferenceDocument WithStage(EnvReferenceDocument document, string project, string stage)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(stage);
+
+        return document with
+        {
+            Lines =
+            [
+                .. document.Lines.Select(line => line.Reference is StageFreeReference free && string.Equals(free.Project, project, StringComparison.Ordinal)
+                    ? line with { Reference = free.In(stage) }
                     : line),
             ],
         };

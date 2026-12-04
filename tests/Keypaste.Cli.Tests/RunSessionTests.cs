@@ -252,6 +252,36 @@ public sealed class RunSessionTests : IDisposable
         Assert.Contains("resolving", _harness.Err, StringComparison.Ordinal);
     }
 
+    /// <summary>A cloned stage-free file resolves against whatever stage is chosen, so a protected one is still asked about first (T-31).</summary>
+    [Fact]
+    public async Task RunSession_AStageFreeFileInAProtectedStage_IsAskedBeforeAnythingIsReleased()
+    {
+        using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
+        {
+            ProjectVariables.Set(vault, "dev", "prod", "TOKEN", "prod-token");
+            vault.Save();
+        }
+
+        var file = WriteFile("API_TOKEN=kp://dev/TOKEN\n");
+        string[] run = ["run", "--session", "-p", "prod", "--env-file", file, "--vault", _harness.VaultPath, "--", "deploy"];
+
+        await using (var declined = Owner(ApprovalAnswer.Denied))
+        {
+            _harness.AssertExit(CliApp.ExitInternalError, _harness.Run(run));
+
+            Assert.Equal("prod", Assert.IsType<EnvReleasePrompt>(declined.Channel.Last).Profile);
+            Assert.Empty(_harness.ProcessLauncher.Started);
+        }
+
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+
+        _harness.AssertExit(0, _harness.Run(run));
+
+        Assert.Equal(["TOKEN"], Assert.IsType<EnvReleasePrompt>(owner.Channel.Last).Keys);
+        Assert.Equal("prod-token", _harness.ProcessLauncher.Environment["API_TOKEN"]);
+        Assert.Empty(_harness.Prompt.PromptsSeen);
+    }
+
     [Fact]
     public async Task RunSession_AnOwnerThatHangsUp_StartsNothing()
     {

@@ -40,7 +40,7 @@ Every load is recorded in the audit log, as `prompt` when you were asked and `sh
 keypaste stage staging
 ```
 
-This asks for that stage in this terminal, as entering the folder asks for the folder's own, and unloads the stage loaded before. The folder's saved stage doesn't change; the app's folder line sets it for new terminals. The choice lasts until the terminal leaves the folder.
+This asks for that stage in this terminal, as entering the folder asks for the folder's own, and unloads the stage loaded before. The folder's saved stage doesn't change; the app's folder line sets it for new terminals. The choice lasts until the terminal leaves the folder. A `keypaste run` typed in that terminal there uses the chosen stage, for the environment and for a stage-free reference such as `kp://acme-api/DATABASE_URL` ([kp:// references](../references.md)).
 
 ## AI agents' tools
 

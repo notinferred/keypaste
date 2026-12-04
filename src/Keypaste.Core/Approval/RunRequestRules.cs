@@ -260,6 +260,12 @@ public static class RunRequestRules
                 {
                     return new("env", "values must be kp:// references to an env value or an item");
                 }
+
+                // An agent's run has no folder or terminal to choose a stage from, so the reference names its own.
+                if (reference.Parsed is StageFreeReference)
+                {
+                    return new("env", "an env value's reference names its stage: kp://<project>/<stage>/<KEY>");
+                }
             }
 
             return null;

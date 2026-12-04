@@ -151,6 +151,8 @@ public static class ShellScripts
           keypaste() {
             if [[ $1 == stage && $# -eq 2 ]]; then
               _keypaste_run --stage "$2"
+            elif [[ $1 == run ]]; then
+              KEYPASTE_HOOK_STATE="${_KEYPASTE_HOOK:-none}" command keypaste "$@"
             else
               command keypaste "$@"
             fi
@@ -205,6 +207,8 @@ public static class ShellScripts
           keypaste() {
             if [ "$1" = stage ] && [ $# -eq 2 ]; then
               _keypaste_run --stage "$2"
+            elif [ "$1" = run ]; then
+              KEYPASTE_HOOK_STATE="${_KEYPASTE_HOOK:-none}" command keypaste "$@"
             else
               command keypaste "$@"
             fi
@@ -261,6 +265,11 @@ public static class ShellScripts
           function keypaste
             if test (count $argv) -eq 2; and test "$argv[1]" = stage
               _keypaste_run --stage $argv[2]
+            else if test "$argv[1]" = run
+              begin
+                set -lx KEYPASTE_HOOK_STATE $_KEYPASTE_HOOK
+                command keypaste $argv
+              end
             else
               command keypaste $argv
             end
@@ -315,7 +324,12 @@ public static class ShellScripts
               __keypaste_run --stage $args[1]
             } else {
               $program = Get-Command -Name keypaste -CommandType Application -ErrorAction Stop | Select-Object -First 1
-              & $program @args
+              if ($args.Count -ge 1 -and $args[0] -eq 'run') {
+                $env:KEYPASTE_HOOK_STATE = $global:__keypaste_state
+                try { & $program @args } finally { Remove-Item Env:\KEYPASTE_HOOK_STATE -ErrorAction SilentlyContinue }
+              } else {
+                & $program @args
+              }
             }
           }
         }

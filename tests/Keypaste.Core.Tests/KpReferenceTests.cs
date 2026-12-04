@@ -17,6 +17,21 @@ public sealed class KpReferenceTests
         Assert.Equal(text, reference.ToString());
     }
 
+    [Theory]
+    [InlineData("acme-api", "kp://acme-api/DATABASE_URL")]
+    [InlineData("acme api", "kp://acme%20api/DATABASE_URL")]
+    [InlineData("café #1", "kp://caf%C3%A9%20%231/DATABASE_URL")]
+    public void A_stage_free_reference_round_trips_with_its_project_percent_encoded(string project, string expected)
+    {
+        var text = KpReferences.For(project, "DATABASE_URL");
+
+        Assert.Equal(expected, text);
+        Assert.True(KpReferences.TryParse(text, out var reference, out var error), error);
+        Assert.Equal(new StageFreeReference(project, "DATABASE_URL"), reference);
+        Assert.Equal(text, reference.ToString());
+        Assert.Equal(KpReferences.For(project, "staging", "DATABASE_URL"), ((StageFreeReference)reference).In("staging").ToString());
+    }
+
     [Fact]
     public void The_dev_profile_names_the_flat_project_group()
     {
@@ -58,7 +73,9 @@ public sealed class KpReferenceTests
     [InlineData("kp:///a//b")]
     [InlineData("kp:///")]
     [InlineData("kp://")]
-    [InlineData("kp://acme-api/KEY")]
+    [InlineData("kp://acme-api/bad-key")]
+    [InlineData("kp://acme-api/KEY#password")]
+    [InlineData("kp://acme%20api/")]
     [InlineData("kp://acme-api/dev/KEY/MORE")]
     [InlineData("kp://acme-api/dev/KEY#password")]
     [InlineData("kp://acme-api/dev/BAD-KEY")]

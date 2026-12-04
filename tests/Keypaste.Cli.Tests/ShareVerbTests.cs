@@ -389,6 +389,7 @@ public sealed class ShareVerbTests : IDisposable
     [Theory]
     [InlineData(CliApp.ExitUsageError, "kp://acme-api/dev/STRIPE_KEY", "--field", "notes")]
     [InlineData(CliApp.ExitUsageError, "kp://acme-api")]
+    [InlineData(CliApp.ExitUsageError, "kp://acme-api/STRIPE_KEY")]
     [InlineData(CliApp.ExitNotFound, "kp://acme-api/staging/STRIPE_KEY")]
     [InlineData(CliApp.ExitUsageError, "kp:///.keypaste/shares/anything")]
     public void Share_AReferenceThatNamesNothingShareable_IsRefused(int expected, params string[] args)

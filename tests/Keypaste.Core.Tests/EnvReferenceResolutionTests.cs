@@ -40,6 +40,17 @@ public sealed class EnvReferenceResolutionTests : IDisposable
     }
 
     [Fact]
+    public void A_stage_free_reference_given_no_stage_releases_nothing()
+    {
+        var resolved = Resolve("DATABASE_URL=kp://acme-api/DATABASE_URL\nOTHER=kp://acme-api/staging/STRIPE_KEY\n");
+
+        Assert.Equal(EnvOutcome.Unusable, resolved.Outcome);
+        Assert.Empty(resolved.Variables);
+        Assert.Equal("DATABASE_URL", Assert.Single(resolved.Problems).Key);
+        Assert.Contains("names no stage", resolved.Problems[0].Reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AllOrNothing_OneMissingKeyRefusesTheWhole()
     {
         var resolved = Resolve("DATABASE_URL=kp://acme-api/staging/DATABASE_URL\nMISSING=kp://acme-api/staging/NOT_THERE\n");

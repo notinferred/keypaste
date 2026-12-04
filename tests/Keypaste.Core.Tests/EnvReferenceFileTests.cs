@@ -100,6 +100,40 @@ public sealed class EnvReferenceFileTests
     }
 
     [Fact]
+    public void IsDiscoverableFor_CountsAStageFreeReferencesProject()
+    {
+        Assert.True(EnvReferenceFile.IsDiscoverableFor(Parse("A=kp://acme-api/A\nB=kp://acme-api/prod/B\n"), "acme-api", out _));
+
+        Assert.False(EnvReferenceFile.IsDiscoverableFor(Parse("A=kp://acme-api/dev/A\nB=kp://billing/B\n"), "acme-api", out var two));
+        Assert.Equal("several environments (acme-api, billing)", two);
+    }
+
+    [Fact]
+    public void WithProfile_GivesStageFreeReferencesTheProfileToo()
+    {
+        var rewritten = EnvReferenceFile.WithProfile(Parse("A=kp://acme-api/A\nB=kp://billing/staging/B\n"), "prod");
+
+        Assert.Equal([new EnvReference("acme-api", "prod", "A"), new EnvReference("billing", "prod", "B")], rewritten.Lines.Select(line => line.Reference));
+    }
+
+    [Fact]
+    public void WithStage_GivesOnlyItsProjectsStageFreeReferencesTheStage()
+    {
+        var document = Parse("A=kp://acme-api/A\nB=kp://acme-api/dev/B\nC=kp://billing/C\nD=literal\n");
+
+        var staged = EnvReferenceFile.WithStage(document, "acme-api", "staging");
+
+        Assert.Equal(
+            [
+                new EnvReference("acme-api", "staging", "A"),
+                new EnvReference("acme-api", "dev", "B"),
+                new StageFreeReference("billing", "C"),
+                null,
+            ],
+            staged.Lines.Select(line => line.Reference));
+    }
+
+    [Fact]
     public void WithProfile_RewritesEnvReferencesOnly()
     {
         var document = Parse("A=kp://acme-api/dev/A\nB=kp://acme-api/staging/B\nC=kp:///work/aws#url\nD=literal\n");

@@ -7,7 +7,8 @@ namespace Keypaste.Processes.Tests;
 /// The shell hook in real interactive zsh and bash, and fish and pwsh where installed, each on a terminal script(1) gives
 /// it, loading through the app's own approver as tests/Keypaste.AppDriver holds it: a mapped folder's stage loads on
 /// entering and unloads on leaving and on lock, earlier values come back, <c>keypaste stage</c> switches it, a
-/// <c>-c</c> shell never loads, and neither tracing, history nor the temporary directory shows a value (T-65).
+/// <c>-c</c> shell never loads, a run there takes the stage chosen, and neither tracing, history nor the temporary
+/// directory shows a value (T-65).
 /// KEYPASTE_SHELLS=required makes a missing zsh or bash a failure rather than a skip, for a runner that has both.
 /// </summary>
 [Trait("Level", "Process")]
@@ -74,6 +75,12 @@ public sealed class ShellHookTests : IDisposable
 
         session.Run("keypaste stage staging");
         Assert.Equal(_staging, session.Value());
+
+        // The hook's keypaste function tells a run the stage chosen in this terminal, which a stage-free reference takes;
+        // what the approver then asks is RunSessionTests'.
+        File.WriteAllText(Path.Combine(_folder, ".env.keypaste"), "RUN_SECRET=kp://acme/KP_SECRET\n");
+        session.Run("keypaste run -- true");
+        session.Saw("keypaste run: resolving .env.keypaste .+ environment acme stage staging");
 
         held.Act("lock");
         session.Run("true");

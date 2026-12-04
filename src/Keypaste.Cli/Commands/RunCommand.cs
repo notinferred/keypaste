@@ -6,6 +6,8 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Launch;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Projects;
+using Keypaste.Core.Shell;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
@@ -63,7 +65,9 @@ internal static class RunCommand
         "run a command with a project's values in its environment\n\n"
             + "nothing is written to disk, and the vault is closed before the command starts. with no environment, the one "
             + $"projects.json maps this directory to is used, and its {EnvReferenceFile.FileName} only when that file names "
-            + "nothing but that environment's variables.\n\n"
+            + "nothing but that environment's variables. a stage-free reference, kp://<project>/<KEY>, takes -p's stage, else "
+            + "in its project's folder the stage chosen in this terminal with `keypaste stage`, else the folder's saved stage; with none, "
+            + "nothing starts.\n\n"
             + "run from a terminal while the keypaste app or `keypaste approve` holds the vault unlocked, that process is asked "
             + "instead and no password is typed here: it shows you the environment, its variable names, the command and this directory, "
             + "and logs the run. with standard input piped, the vault is opened here with the password it reads from it. "
@@ -206,10 +210,14 @@ internal static class RunCommand
 
     /// <summary>
     /// Decides what runs: the named project, else <c>--env-file</c>, else the project
-    /// <c>projects.json</c> maps this directory to, in the folder's stage unless <c>-p</c> names one, with its
+    /// <c>projects.json</c> maps this directory to, in the stage <c>-p</c> or <see cref="FolderStage"/> chooses, with its
     /// <c>.env.keypaste</c> only when that file names nothing but env references to that project and literals.
     /// </summary>
-    /// <remarks>A discovered file keeps the stage it names unless <c>-p</c> is given, as before folders had a stage.</remarks>
+    /// <remarks>
+    /// A stage-named reference keeps its stage unless <c>-p</c> is given, as before folders had a stage. A stage-free one
+    /// takes <c>-p</c>'s, else in its project's folder the terminal's or the folder's (<see cref="FolderStage"/>), else
+    /// nothing starts.
+    /// </remarks>
     private static bool TryChoose(
         ParseResult line, IReadOnlyList<string> projects, string? envFile, string profile, string vaultPath, CliContext context, out RunSet set, out int exit)
     {
@@ -240,8 +248,12 @@ internal static class RunCommand
                 return false;
             }
 
-            set = RunSet.For(profileGiven ? EnvReferenceFile.WithProfile(named, profile) : named, envFile);
-            return true;
+            if (!profileGiven && EnvCommand.TryInferProject(context, vaultPath, out var here, out _))
+            {
+                named = EnvReferenceFile.WithStage(named, here.Project, FolderStage(here, context));
+            }
+
+            return TryStaged(profileGiven ? EnvReferenceFile.WithProfile(named, profile) : named, envFile, context, out set, out exit);
         }
 
         var discovered = Path.Combine(context.WorkingDirectory, EnvReferenceFile.FileName);
@@ -262,7 +274,7 @@ internal static class RunCommand
 
         if (!hasFile)
         {
-            set = new RunSet(project, EnvCommand.StageOf(line, profile, mapping), null, project);
+            set = new RunSet(project, profileGiven ? profile : FolderStage(mapping, context), null, project);
             return true;
         }
 
@@ -280,7 +292,44 @@ internal static class RunCommand
             return false;
         }
 
-        set = RunSet.For(profileGiven ? EnvReferenceFile.WithProfile(document, profile) : document, EnvReferenceFile.FileName);
+        return TryStaged(
+            profileGiven ? EnvReferenceFile.WithProfile(document, profile) : EnvReferenceFile.WithStage(document, project, FolderStage(mapping, context)),
+            EnvReferenceFile.FileName,
+            context,
+            out set,
+            out exit);
+    }
+
+    /// <summary>The stage a run in a mapped folder takes when <c>-p</c> names none: the one chosen in this terminal there, else the folder's saved stage.</summary>
+    /// <remarks>
+    /// Any environment can set the hook's state, not only the hook; it counts only when it names this folder, vault and
+    /// project, and it can choose only a stage <c>-p</c> could, which a protected stage still asks about.
+    /// </remarks>
+    private static string FolderStage(ProjectMapping mapping, CliContext context)
+    {
+        var terminal = HookState.Parse(context.Environment.Get(HookState.EnvironmentVariable));
+
+        return HookCommand.Belongs(terminal, mapping) && terminal.Chosen is { } stage && EnvProfileNames.IsValid(stage, out _)
+            ? stage
+            : mapping.Stage;
+    }
+
+    /// <summary>The set a reference file makes, refused when a stage-free reference was given no stage.</summary>
+    private static bool TryStaged(EnvReferenceDocument file, string label, CliContext context, out RunSet set, out int exit)
+    {
+        set = null!;
+        exit = CliApp.ExitSuccess;
+
+        if (file.Lines.FirstOrDefault(fileLine => fileLine.Reference is StageFreeReference) is { } unstaged)
+        {
+            exit = Fail(
+                context,
+                $"{OneLine(label)} line {unstaged.Line}: {unstaged.Reference} names no stage, so nothing was started; choose one with -p <stage>, " +
+                "or run in its project's folder, which uses the stage chosen in this terminal with `keypaste stage`, else the folder's saved stage");
+            return false;
+        }
+
+        set = RunSet.For(file, label);
         return true;
     }
 
@@ -726,14 +775,14 @@ internal static class RunCommand
         }
     }
 
-    /// <summary>The environment a child inherits: this process's, less a launch pass, which belongs to the one run it was issued for.</summary>
+    /// <summary>The environment a child inherits: this process's, less a launch pass, which belongs to the one run it was issued for, and the hook's state, which is this terminal's.</summary>
     internal static Dictionary<string, string> Inherited(CliContext context)
     {
         var parent = new Dictionary<string, string>(EnvironmentMerge.Comparer);
 
         foreach (var (name, value) in context.Environment.All())
         {
-            if (!EnvironmentMerge.Comparer.Equals(name, LaunchPasses.EnvironmentVariable))
+            if (!EnvironmentMerge.Comparer.Equals(name, LaunchPasses.EnvironmentVariable) && !EnvironmentMerge.Comparer.Equals(name, HookState.EnvironmentVariable))
             {
                 parent[name] = value;
             }
