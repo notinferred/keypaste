@@ -34,6 +34,7 @@ Connecting AI tools, using your vault's variables in projects, and the reference
 - [kp:// references](../references.md): name a value in a file you can commit.
 - [The audit log](../audit-log.md): reading, checking and archiving the log, and what a line holds.
 - [Files and environment variables](../files.md): where keypaste keeps things, and what each variable changes.
+- [What keypaste keeps in a KeePass file](../kdbx.md): every field, tag and hidden key keypaste writes or reads.
 
 ## Concepts
 

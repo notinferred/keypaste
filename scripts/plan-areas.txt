@@ -68,6 +68,7 @@ docs/browser-fill.md                              docs
 docs/import.md                                    docs
 docs/references.md                                docs
 docs/files.md                                     docs
+docs/kdbx.md                                      docs
 docs/policy.md                                    docs
 docs/approvals.md                                 docs
 docs/audit-log.md                                 docs

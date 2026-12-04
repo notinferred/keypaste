@@ -5,7 +5,7 @@
 
 Both are also published at [keypaste.com/help](https://keypaste.com/help/) and [keypaste.com/developers](https://keypaste.com/developers/).
 
-The full versions of some topics stay here: [the desktop app](desktop.md), [browser fill](browser-fill.md), [share links](share-links.md), [import](import.md), [approvals](approvals.md) and [running agents safely](safe-agents.md). [SECURITY](../SECURITY.md) and [THREATS](../THREATS.md) set out what keypaste guarantees and what it leaves open.
+The full versions of some topics stay here: [the desktop app](desktop.md), [browser fill](browser-fill.md), [share links](share-links.md), [import](import.md), [approvals](approvals.md) and [running agents safely](safe-agents.md). [SECURITY](../SECURITY.md) and [THREATS](../THREATS.md) set out what keypaste guarantees and what it leaves open, and [What keypaste keeps in a KeePass file](kdbx.md) lists every field, tag and hidden key it writes or reads.
 
 ## For contributors
 

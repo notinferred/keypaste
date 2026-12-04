@@ -6,7 +6,7 @@ Where keypaste keeps things on your computer, and the environment variables that
 
 | Path | Holds |
 |---|---|
-| `<vault>.kdbx` | Your vault: a KDBX 4 file KeePassXC and other KeePass apps open. |
+| `<vault>.kdbx` | Your vault: a KDBX 4 file KeePassXC and other KeePass apps open. [What keypaste keeps in it](kdbx.md). |
 | `<vault>.backups/` | Copies made by the first save after each unlock: recent, daily and weekly ([Backups](desktop.md#backups)). They cover a bad save, not a lost disk. |
 
 ## keypaste's home

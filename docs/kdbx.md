@@ -1,0 +1,216 @@
+# What keypaste keeps in a KeePass file
+
+keypaste keeps everything in a KDBX file the person owns, and that file must stay theirs: readable by KeePassXC and other KeePass apps, with nothing in it that only keypaste understands unless it is keypaste's own bookkeeping. This page lists every field, tag and hidden key keypaste writes or reads, and why each is the one it is. It is offered to other KeePass projects as a starting point: anything here another app finds useful can be read, written or proposed as a shared name.
+
+Three rules decide every entry below:
+
+1. **KeePass's own structure first.** A value goes in a standard element (Title, UserName, Password, URL, Notes, Tags, Times, Expires, the icon, attachments, history, the Recycle Bin) wherever one fits, because every KeePass app reads those.
+2. **Another app's name before a new one.** Where an established app already names something, such as KeePassXC's `otp` field or KeePass2Android's `KP2A_URL_1`, keypaste writes that name and does not invent its own.
+3. **keypaste-only data is hidden data under one prefix.** What only keypaste needs is kept in KDBX custom data, which KeePass apps keep without showing, under keys beginning `keypaste.`. A name other apps might share is proposed to them first, and never invented alone under a new prefix ([below](#proposing-shared-names)).
+
+keypaste reads and writes the KDBX 4 format through KeePassLib and writes no format of its own ([security law 6](../SECURITY.md#security-laws)). Every file keypaste writes opens in KeePassXC 2.7 or later ([law 14](../SECURITY.md#security-laws)), which CI checks against the real KeePassXC.
+
+## File version
+
+keypaste writes KDBX 4.0, or KDBX 4.1 when the file holds something only 4.1 can: an entry whose password-quality check is off (`QualityCheck`, [below](#browser-and-report-flags)), an entry or group in the Recycle Bin that remembers where it came from (`PreviousParentGroup`), tags on a group, a custom icon with a name or a modification time, or a modification time on the database's own custom data. KeePassLib picks the lowest version that holds everything in the file, so a vault with none of these stays 4.0. keypaste's own records turn the password-quality check off ([below](#keypastes-own-records)), so a vault that holds any is 4.1. A file older than KDBX 4 is saved as KDBX 4.
+
+KDBX 4.1 is described in [KeePass's KDBX 4.1 notes](https://keepass.info/help/kb/kdbx_4.1.html). KeePassXC implements it from 2.7.0 ([its changelog](https://github.com/keepassxreboot/keepassxc/blob/develop/CHANGELOG.md), "Implement KDBX 4.1 [#7114]", released 2022-03-21), and its reader maps `QualityCheck` to excluding an entry from its reports ([`KdbxXmlReader.cpp`](https://github.com/keepassxreboot/keepassxc/blob/2.7.0/src/format/KdbxXmlReader.cpp)), so law 14 holds for 4.1 files. An app that reads only 4.0 may refuse a 4.1 file or drop its 4.1 elements when it saves.
+
+## Entries
+
+### Standard fields
+
+| Element | keypaste uses it for |
+|---|---|
+| Title | What the item is called. |
+| UserName | A login's, server's or database's user name. |
+| Password | The item's main secret. An API key keeps its key in a named field instead ([below](#field-names)). |
+| URL | The website it opens and fills on; a server's or database's address stays in Host. |
+| Notes | Free text. Notes are a value: they reach an agent only as an approved field. |
+| Tags | The person's tags, plus the tags [below](#tags). |
+| IconID | Drawn as the item's kind ([below](#kind)); read for a kind only while the item keeps none. |
+| Expires, ExpiryTime | When the item expires; Security lists items about to. |
+| Times: LastAccessTime, UsageCount | When the person last copied from the item and how often ([below](#use)). |
+| History | Earlier versions, restorable. |
+| Binary (attachments) | Files kept in the item. |
+| AutoType | Read, to type the item as KeePass and KeePassXC would, and kept; keypaste never changes it. |
+
+### Kind
+
+An item's kind, such as login or card, is kept in the entry's custom data as `keypaste.kind`, with one of these values:
+
+| `keypaste.kind` | Kind | Icon written | CXF credential |
+|---|---|---|---|
+| `login` | Login | 1, World | `basic-auth` |
+| `api_key` | API key | 13, MultiKeys | `api-key` |
+| `card` | Card | 66, Money | `credit-card` |
+| `identity` | Identity | 9, Identity | `person-name`, `address` |
+| `secure_note` | Note | 7, Notepad | `note` |
+| `ssh_key` | SSH key | 29, TerminalEncrypted | `ssh-key` |
+| `server` | Server | 3, NetworkServer | `custom-fields` |
+| `database` | Database | 26, Disk | `custom-fields` |
+| `wifi` | Wi-Fi network | 12, IRCommunication | `wifi` |
+| `environment` | A project's variables | 30, Console | `custom-fields` |
+
+The values are the names keypaste's agent tools already use for kinds, so a vault and an agent never need a translation. The icon numbers are KeePass's standard icon indices; an entry with a custom icon keeps it. A blank item has no kind and no `keypaste.kind`. A value of `none`, or one not in the table, is read as if the key were absent, and keypaste leaves it as it is.
+
+Why a hidden key and not the icon or a tag: a person changes an item's icon for looks, and KeePass apps let them; a tag is the person's own word and shows on every screen. The kind decides what keypaste shows, which fields its form offers and which category an agent's request falls under, so it needs a place no cosmetic change moves. The icon is still written, so other apps draw the kind as keypaste does.
+
+**An entry from elsewhere.** For an entry without `keypaste.kind`, keypaste reads a kind from its tags, then its icon, then its fields, in this order:
+
+1. A `Credit Card` tag makes it a card, an `Identity` tag an identity, in any case.
+2. A standard icon from the table above gives that kind; a custom icon, or any other standard icon, gives none.
+3. A user name or URL makes it a login.
+4. Notes with no password make it a note.
+5. Any other entry tagged into a project ([below](#projects)) is `environment`, with or without a password.
+6. Otherwise it has no kind.
+
+keypaste's next save writes the kind it read into `keypaste.kind`, for every entry outside its [own records](#keypastes-own-records) that has no `keypaste.kind` at all, without changing the entry's modification time or adding a history version, so other devices do not see every item as changed. A copy that lost the key is read the same way again.
+
+Once kept, the kind no longer follows the entry's tags or icon: a tag or icon another app changes leaves `keypaste.kind` as it is, since the kind decides which category an agent's request falls under. Changing the kind is keypaste's Change kind, which writes the new kind's icon unless the entry has a custom one, removes a `Credit Card` or `Identity` tag naming another kind, and asks first when the new kind's fields fall under a category the person's agent rules release more freely.
+
+When two copies of a vault merge and differ in nothing but the kind they keep for one entry, the kind its tags, icon and fields give wins, then the one that sorts first, so the result is the same whichever copy merges into which. When they differ in more, the merged entry keeps the kind of the version the merge chose, or, if that version keeps none, the kind either copy kept.
+
+### Field names
+
+Each kind has one set of field names, in English, so the same item reads the same in any KeePass app and every importer writes the same names:
+
+| Kind | Fields, in order | Protected | CXF member |
+|---|---|---|---|
+| Login | UserName, Password, URL, `otp` | Password, `otp` | `basic-auth.username`, `.password`; `scope.urls`; `totp` |
+| API key | An environment-style name holding the key, such as `OPENAI_API_KEY`; URL | the key | `api-key.key`, `.url`; the field's name as `keyType` |
+| Card | Cardholder name, Brand, Number, Expiration date (`MM/YY`), Security code, PIN | Number, Security code, PIN | `credit-card.fullName`, `.cardType`, `.number`, `.expiryDate`, `.verificationNumber`, `.pin` |
+| Identity | Name title, First name, Middle name, Last name, Company, Email, Phone, Address (several lines), City, State, Postal code, Country | none | `person-name.title`, `.given`, `.given2`, `.surname`; `address.streetAddress`, `.city`, `.territory`, `.postalCode`, `.country`, `.tel` |
+| Note | Notes | — | `note.content` |
+| SSH key | Private key, Public key, Fingerprint, Key type | Private key | `ssh-key.privateKey`, `.keyType`; the public key and fingerprint as custom fields |
+| Server | Host, Port, UserName, Password | Password | `custom-fields` |
+| Database | Engine, Host, Port, Database, UserName, Password, SSL mode, Options, `DATABASE_URL`, Access | Password, Options, `DATABASE_URL` | `custom-fields` |
+| Wi-Fi network | Network name, Password | Password | `wifi.ssid`, `.passphrase` |
+
+CXF is the FIDO Alliance's [Credential Exchange Format 1.0](https://fidoalliance.org/specs/cx/cxf-v1.0-ps-20250814.html), the format password managers are adopting to move items between one another. keypaste does not read or write CXF yet; the last column is the member each field corresponds to, so an app moving these items to or from CXF can map them the same way, and a field with no CXF member belongs in the item's `custom-fields`.
+
+Options holds the rest of a pasted connection string, which can carry a password, so it stays protected. `DATABASE_URL` is built from the item's own fields with KeePass placeholders, such as `postgresql://{USERNAME}:{PASSWORD}@{S:Host}:{S:Port}/{S:Database}`, so it never goes stale.
+
+An identity's title, such as Dr, is Name title, because Title is KeePass's standard field for the item's own name.
+
+**Protection.** keypaste shows an unprotected field in the clear only when its name is one of the set's plain fields above, spelled exactly; any other unprotected field is masked and released to an agent as a protected one is, because KeePass items often keep a secret in an unprotected field. A name only one kind's set holds, such as a card's Brand or an identity's Company, is plain only on an item of that kind.
+
+Importers map other managers' names into this set: Bitwarden's Expiration month and Expiration year become one Expiration date, and its Address 1, 2 and 3 become the lines of one Address. An item written before these names keeps its own: keypaste never renames an item's fields unasked.
+
+**Field types.** keypaste keeps each custom field's type and order in the entry's custom data `keypaste.fields`, as a JSON list such as `[{"name":"Region","type":"text","fingerprint":"…"}]`. The types are `text`, `hidden`, `url`, `email`, `date` (written `yyyy-MM-dd`), `multiline`, `otp` and `checkbox`. The values stay ordinary fields. A plain type holds only while the field keeps the value keypaste wrote, which the fingerprint checks, since another app may since have put a secret there.
+
+### Names keypaste refuses
+
+A person cannot give a custom field a name another app reserves, because that app would read it as its own: `otp`, `TOTP Seed`, `TOTP Settings`, `_EXEC_CMD`, `URL_<n>`, `AndroidApp` and `AndroidApp_<n>`, `AndroidApp Signature` and `AndroidApp Signature_<n>`, in any case, and any name starting `KP2A_URL`, `KPEX_` or `KPXC_`. Nor can a custom field take a standard field's name (Title, UserName, Password, URL, Notes) in any case. A field with one of these names that another app wrote is kept and shown, never renamed or removed by keypaste.
+
+### One-time codes
+
+keypaste writes an item's one-time code as the protected `otp` field holding an `otpauth://` URI, as KeePassXC does. It reads one as KeePassXC 2.7 does: KeePassXC's older `TOTP Seed` and `TOTP Settings` pair, then `otp` holding an `otpauth://totp/` URI or KeeOTP's `key=` form, then KeePass 2's `TimeOtp-Secret`, `TimeOtp-Secret-Hex`, `TimeOtp-Secret-Base32` or `TimeOtp-Secret-Base64` with `TimeOtp-Algorithm`, `TimeOtp-Length` and `TimeOtp-Period`. Removing an item's code removes `otp`, `TOTP Seed` and `TOTP Settings`, as KeePassXC does.
+
+### Passkeys
+
+KeePassXC keeps a passkey in fields named `KPEX_PASSKEY_*` and tags the item `Passkey`. keypaste reads and keeps every such field and never releases one to an agent, since a passkey's private key signs in wherever it is registered. An import from another manager writes an item's first passkey the same way: `KPEX_PASSKEY_CREDENTIAL_ID`, `KPEX_PASSKEY_PRIVATE_KEY_PEM`, `KPEX_PASSKEY_RELYING_PARTY`, `KPEX_PASSKEY_USERNAME` and `KPEX_PASSKEY_USER_HANDLE`, all protected, and the `Passkey` tag.
+
+### More websites
+
+| Field | Written | Read |
+|---|---|---|
+| `KP2A_URL_1`, `KP2A_URL_2` … | Yes, by an import, for an item's websites after the first, as KeePass2Android names them and KeePassXC reads them | Yes, any field whose name starts `KP2A_URL` |
+| `URL_1`, `URL_2` … | No | Yes, as further websites, as KeePassDX names them ([its AutoFill notes](https://github.com/Kunzisoft/KeePassDX/wiki/AutoFill)) |
+| `AndroidApp`, `AndroidApp_1` … | No | Kept and shown; a desktop browser never matches an Android app's package name |
+
+A website read from any of these lists the item on that site's pages, under the same matching as the URL field.
+
+### Browser and report flags
+
+| Name | Where | Written | Read |
+|---|---|---|---|
+| `QualityCheck` (KDBX 4.1 element) | Entry | `False` on keypaste's own records, and on an item the person leaves out of Security's checks | An entry with `False` is left out of Security's password checks |
+| `KnownBad` (custom data) | Entry | No; removed when the person puts the item back in Security's checks | `true` leaves the entry out of Security's password checks, as KeePassXC 2.6 wrote it |
+| `BrowserHideEntry` (custom data) | Entry, or a group for everything in it | `true` on keypaste's own records and their groups, and on an item the person hides from browser fill | An entry is never offered for browser fill when its own value is `true`, or when the nearest group above it that sets one says `true`; an entry's own `true` holds even when a group says `false` |
+| `BrowserOnlyHttpAuth` (custom data) | Entry, or a group | No | `true` keeps the entry from keypaste's browser fill, which does not fill HTTP authentication |
+| `BrowserRestrictKey` (custom data) | Group | No | A non-empty value on the group or the nearest group above it that sets one keeps the entries from keypaste's browser fill, since it names one KeePassXC browser connection, which a keypaste pairing never is; an empty value on a nearer group lifts a restriction above it |
+| `KeePassXC-Browser Settings` (custom data) | Entry | No | The hosts in its `Deny` list are never offered the entry, as KeePassXC's access dialog decided |
+| `KPEX_DoNotSuggestForAutoFill` (custom data) | Entry | No | An entry whose value is `true`, in any case, or `1`, as Strongbox reads it, is never offered for browser fill |
+| `_LAST_MODIFIED` (custom data) | Entry | No | Ignored when deciding whether an item changed, since KeePassXC rewrites it on every save |
+
+`BrowserHideEntry` is KeePassXC's ([`BrowserService.cpp`](https://github.com/keepassxreboot/keepassxc/blob/2.7.0/src/browser/BrowserService.cpp)), `KPEX_DoNotSuggestForAutoFill` Strongbox's ([`Constants.m`](https://github.com/strongbox-password-safe/Strongbox/blob/master/StrongBox/Constants.m)).
+
+### Use
+
+When the person copies one of an item's values in the keypaste app, keypaste sets the entry's standard LastAccessTime to now and adds one to its UsageCount. These are KeePass's own fields for use, so other apps can sort by recent use too. A copy does not change the entry's modification time or add a history version, because nothing in it changed. The new times are written with the next save; if nothing else is saved, keypaste saves them once when the vault locks or the app quits, never once per copy, and drops them instead when that save would need a merge with another program's changes, a hardware key's touch, a conversion from an older format, a change to the key derivation, or leaving out another program's data keypaste cannot keep.
+
+An item counts as used only when its UsageCount is above zero and its LastAccessTime falls in a later second than its last modification: KeePass 2, KeePassLib and earlier keypaste releases count every edit as a use and set LastAccessTime to the edit's time, and importers set it to the last change, so an access time alone does not mean a use. keypaste stamps a copy at least one second after the item's last modification, so a clock behind the one that changed the item still records the use. An edit in keypaste leaves both fields as they were.
+
+A value released to an agent, filled in a browser or printed by the `keypaste` command counts nothing here; the audit log records agents' and browsers' requests.
+
+When two copies of a vault merge, the later LastAccessTime wins and UsageCount takes the larger of the two. Neither makes an entry count as changed.
+
+LastAccessTime and UsageCount live inside the encrypted file, readable by whoever can open the vault, like everything else in it.
+
+## Tags
+
+| Tag | Means |
+|---|---|
+| `favorite` | One of the person's favorites; read in any case, since other apps write `Favorite`. |
+| `shared` | Opened from a keypaste share link. |
+| `needs-update` | Marked as needing a new value; an agent may set or clear it. |
+| `Passkey` | Holds a passkey, as KeePassXC tags one. |
+| `Archived` | Written by an import for an item the export marks archived. |
+| `Credit Card`, `Identity` | Written on a new card or identity and by a Bitwarden import; read, in any case, to infer a kind ([above](#kind)), and not shown as tags. |
+| `env:<project>`, `env:<project>:<stage>` | Puts the entry in a project ([below](#projects)). |
+
+## Projects
+
+A project is the set of variables one codebase needs. keypaste keeps it in ordinary KeePass structure, so a project survives any KeePass app:
+
+- An entry is in a project's stage when it carries the tag `env:<project>:<stage>`; `env:<project>` alone is the stage `dev`.
+- The project's variables are the entry's custom fields with environment-style names, such as `DATABASE_URL`.
+- A committed `.env.keypaste` file refers to a value as `kp://<project>/<stage>/<KEY>`, or `kp://<project>/<KEY>` for whichever stage the run chooses, never holding it.
+- Entries keypaste creates for a project sit in the group `env/<project>`, `env` in lower case directly under the root and recognised only in that case, titled `.env` for `dev` and `.env.<stage>` for another stage. Which entries are in a project is always their tags' answer, never their group's.
+
+A variable's name is a capitalised environment-style name on any tagged entry, or any name a shell can export on the project's own entries in `env/<project>`. The full rules (tag syntax, variable names, placeholders, protected stages such as `prod`) are published as the [Agent Credential Access Format v1.2](https://keypaste.com/acaf/v1.2/), which calls a stage an environment, so any app can read or write a project without keypaste. KeePass apps and CXF have no convention for projects, stages or variables; this one is offered to them.
+
+## keypaste's own records
+
+keypaste keeps its own records in a group `.keypaste` directly under the root group:
+
+| Group | One entry per |
+|---|---|
+| `.keypaste/keys` | Key keypaste keeps for this vault: `agent-rules`, which seals each computer's agent rules, `browser-pairings`, which seals its browser pairings, and `audit-checkpoints` |
+| `.keypaste/audit` | Computer that saved the vault, holding where its audit log stood at the save, so a log cut short or rewritten is noticed |
+| `.keypaste/tokens` | Scoped token, holding a verifier, never the token |
+| `.keypaste/shares` | Share link, holding its revoke token, never its key |
+| `.keypaste/generated` | Generated password, kept so none is lost; the password is protected |
+| `.keypaste/imports` | `.env` file converted to references, its original bytes protected, kept for a week so the conversion can be undone |
+| `.keypaste/agents` | Read by no current release; records earlier versions wrote are kept, and marked as below |
+| `.keypaste/browsers` | Read by no current release; pairings earlier versions kept here are removed at the computer's next pairing change, since pairings now live on each computer |
+
+These are ordinary groups and entries, so other KeePass apps show them and keep them through their own saves; hiding them would need a feature KDBX does not have. Every save marks each record keypaste wrote, and its group, as keypaste's: a note saying what it is and not to edit it, where its notes are empty (a token's and a share's notes hold their data, so their group's note says what they are), `BrowserHideEntry` so no browser offers it, and `QualityCheck` off so no app reports its value as a weak password. The marks change no modification time and add no history version, so merging two copies settles a record by the changes made to it. An entry another app put in these groups is left unmarked.
+
+keypaste never lists a record as an item, names one to an agent or releases one as a secret. It hides a top-level group named `.keypaste` in any case, with everything in it, so such a group can never be a way to plant items; it reads, writes and marks records only in the groups named exactly as above, matched group by group, so a person's own `.KeyPaste` group is never treated as records, and a group whose own name is `.keypaste/tokens` is not one of them.
+
+## Hidden data
+
+Custom data is KDBX's place for an app's own key-value data, which other apps keep and do not show. Every key keypaste writes there begins `keypaste.`:
+
+| Key | On | Holds |
+|---|---|---|
+| `keypaste.kind` | Entry | The item's kind ([above](#kind)). |
+| `keypaste.fields` | Entry | Each custom field's type and order ([above](#field-names)). |
+| `keypaste.generator-settings` | Entry | The generator settings last used for this item, as JSON. |
+| `keypaste.generated-for`, `keypaste.generated-field` | Entry in `.keypaste/generated` | The UUID of the item and the field a generated password was made for. |
+| `keypaste.generated-for-browser` | Entry in `.keypaste/generated` | The browser pairing a generated password was made for. |
+| `keypaste.import` | Entry in `.keypaste/imports` | What a conversion to references did, by name, never a value. |
+| `keypaste.browser-draft` | Entry | `true` on a login kept as a draft when a generated password was filled on a sign-up page. |
+| `keypaste.browser-any-page` | Entry | `true` to fill the item on any page of its registrable domain. |
+| `keypaste.agent-created` | Entry | The agent whose approved save created the item, so only that agent may ask to delete it for good. |
+| `keypaste.kept-by-merge` | History version | A version a merge kept, so history trimming keeps it until the entry's next edit. |
+| `keypaste.save-count` | Root group | A count of keypaste's saves, so an older copy put back is noticed. Kept on the root group, not the database, because KeePassLib dates the database's custom data, which would alone raise the file to 4.1. |
+| `keypaste.smart-groups` | Root group | The person's smart groups: saved rules with their names, as JSON. Kept on the root group for the same reason. |
+
+keypaste 1.0.0 wrote `acaf.agent-created` and `KEYPASTE_KEPT_BY_MERGE`; keypaste still reads both and writes the new names.
+
+## Proposing shared names
+
+A name here another app could use, such as `keypaste.kind`, is offered to KeePassXC, KeePassDX, Strongbox and KeePassium as a `KPEX_` name, the prefix KeePass apps already share for extensions, such as KeePassXC's `KPEX_PASSKEY_*` fields and Strongbox's `KPEX_DoNotSuggestForAutoFill`. If they agree, keypaste writes the shared name and keeps reading its own. Issues and suggestions are welcome in [keypaste's repository](https://github.com/notinferred/keypaste/issues).
