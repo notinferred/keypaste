@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Core.Tests;
 using Xunit;
 
 namespace Keypaste.Cli.Tests;
@@ -58,6 +59,47 @@ public sealed class GenerateFlagTests
         Assert.Contains(value, char.IsAsciiLetterUpper);
     }
 
+    /// <summary>The newer flags reach the stored password too, through the same parser as <c>keypaste generate</c>.</summary>
+    [Fact]
+    public void TheMinimumsAndSymbolSet_ShapeTheStoredPassword()
+    {
+        using var harness = Seeded();
+
+        harness.Prompt.Enqueue(Master);
+        Assert.Equal(
+            CliApp.ExitSuccess,
+            harness.Run("set", "svc/api", "--generate", "--length", "16", "--symbols", "$%", "--min-digits", "4", "--min-symbols", "2", "--vault", harness.VaultPath));
+
+        var value = Read(harness, "svc/api");
+
+        Assert.Equal(16, value.Length);
+        Assert.True(value.Count(char.IsAsciiDigit) >= 4, "fewer than 4 digits");
+        Assert.True(value.Count(c => c is '$' or '%') >= 2, "fewer than 2 symbols");
+        Assert.All(value, c => Assert.True(char.IsAsciiLetterOrDigit(c) || c is '$' or '%', $"'{c}' is outside the recipe"));
+    }
+
+    /// <summary><c>set --generate</c> keeps the value in the generator history and the recipe on the item; <c>generate</c> opens no vault.</summary>
+    [Fact]
+    public void Set_Generate_KeepsTheValueInTheHistory_AndRemembersTheRecipe()
+    {
+        using var harness = Seeded();
+
+        harness.Prompt.Enqueue(Master);
+        Assert.Equal(CliApp.ExitSuccess, harness.Run("set", "svc/api", "--generate", "--length", "24", "--min-digits", "3", "--vault", harness.VaultPath));
+        var value = Read(harness, "svc/api");
+
+        using var vault = ClaimedVault.Open(harness.VaultPath, Master);
+        var item = new EntryName("svc", "api");
+        var kept = Assert.Single(vault.ReadGeneratorHistory());
+        Assert.Equal(vault.EntryUuid(item), kept.ItemUuid);
+        using (var held = vault.ReadGenerated(kept.Id)!)
+        {
+            Assert.Equal(value, new string(held.Value));
+        }
+
+        Assert.Equal(SecretRecipe.For(PasswordRecipe.Default with { Length = 24, MinimumDigits = 3 }), vault.ReadGeneratorSettings(item));
+    }
+
     /// <summary>
     /// A shaping flag on its own is a mistake, not a silent no-op.
     /// </summary>
@@ -71,6 +113,9 @@ public sealed class GenerateFlagTests
     [InlineData("--no-lookalikes")]
     [InlineData("--words", "6")]
     [InlineData("--separator", ".")]
+    [InlineData("--min-digits", "2")]
+    [InlineData("--site", "apple.com")]
+    [InlineData("--capitalize")]
     public void AShapingFlagWithoutGenerate_IsAUsageError(params string[] flags)
     {
         using var harness = Seeded();

@@ -332,7 +332,7 @@ done
 
 grep -q -- --generate "$WORK/set-help.txt" || die "keypaste set no longer offers --generate, which docs/FEATURES.md names"
 grep -q -- 'keypaste generate --help' "$WORK/set-help.txt" || die "keypaste set --help no longer points to keypaste generate --help, which docs/FEATURES.md says it does"
-for opt in --length --no-symbols --no-lookalikes --words --separator; do
+for opt in --length --no-upper --no-lower --no-digits --no-symbols --symbols --exclude --no-lookalikes --min-digits --min-symbols --rules --site --words --separator --capitalize --number; do
   grep -q -- "$opt" "$WORK/generate-help.txt" || die "keypaste generate no longer offers $opt, which docs/FEATURES.md names"
 done
 grep -q 'not stored' "$WORK/generate-help.txt"   || die "keypaste generate no longer says what it prints is not stored, which docs/FEATURES.md promises"

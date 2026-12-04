@@ -76,6 +76,20 @@ public sealed class ApproverEditProtocolTests
         Assert.DoesNotContain("\"value\":", frame, StringComparison.Ordinal);
     }
 
+    /// <summary>Every setting of a recipe reaches the holder, and one a 1.0 holder can't honour goes as a kind it refuses rather than a plainer recipe.</summary>
+    [Theory]
+    [InlineData("custom-characters")]
+    [InlineData("custom-words")]
+    public void A_shaped_recipe_reaches_the_holder_whole_under_a_kind_1_0_refuses(string which)
+    {
+        var recipe = SecretRecipeJsonTests.Recipe(which);
+        var frame = ApproverProtocol.Encode(Request(new SetPassword(_name, NewSecret.Generated(recipe))));
+
+        Assert.Contains($"\"kind\":\"{which}\"", Encoding.UTF8.GetString(frame), StringComparison.Ordinal);
+        Assert.True(ApproverProtocol.TryDecode(frame, out EditRequest? decoded));
+        Assert.Equal(recipe, ((SetPassword)decoded.Edit).Password!.Recipe);
+    }
+
     /// <summary>
     /// An action's number and word are what a 1.0.0 terminal and app read, so none ever changes: a new edit takes a new
     /// number and a new word, which an older app refuses.

@@ -505,14 +505,27 @@ internal sealed class EditRequestFrame(EditRequest request)
     };
 }
 
+/// <summary>A recipe on the wire, spelled as <see cref="SecretRecipeJson"/> spells it, which is also what reads it back.</summary>
 internal sealed class RecipeFrame(SecretRecipe recipe)
 {
-    public string Kind => recipe.Kind == SecretRecipeKind.Words ? "words" : "characters";
-    public int? Length => recipe.Kind == SecretRecipeKind.Characters ? recipe.Characters.Length : null;
-    public int? Alphabet => recipe.Kind == SecretRecipeKind.Characters ? (int)recipe.Characters.Alphabet : null;
-    public bool? NoLookalikes => recipe.Kind == SecretRecipeKind.Characters ? recipe.Characters.ExcludeLookalikes : null;
-    public int? Words => recipe.Kind == SecretRecipeKind.Words ? recipe.Words.WordCount : null;
-    public string? Separator => recipe.Kind == SecretRecipeKind.Words ? new string(recipe.Words.Separator, 1) : null;
+    private bool IsCharacters => recipe.Kind == SecretRecipeKind.Characters;
+
+    private bool IsWords => recipe.Kind == SecretRecipeKind.Words;
+
+    public string Kind => SecretRecipeJson.KindOf(recipe);
+    public int? Length => IsCharacters ? recipe.Characters.Length : null;
+    public int? Alphabet => IsCharacters ? (int)recipe.Characters.Alphabet : null;
+    public bool? NoLookalikes => IsCharacters ? recipe.Characters.ExcludeLookalikes : null;
+    public string? Symbols => IsCharacters ? recipe.Characters.SymbolSet : null;
+    public string? Exclude => IsCharacters && !string.IsNullOrEmpty(recipe.Characters.Excluded) ? recipe.Characters.Excluded : null;
+    public int? MinDigits => IsCharacters && recipe.Characters.MinimumDigits > 0 ? recipe.Characters.MinimumDigits : null;
+    public int? MinSymbols => IsCharacters && recipe.Characters.MinimumSymbols > 0 ? recipe.Characters.MinimumSymbols : null;
+    public int? MaxRepeating => IsCharacters && recipe.Characters.MaximumRepeating > 0 ? recipe.Characters.MaximumRepeating : null;
+    public int? MaxSequential => IsCharacters && recipe.Characters.MaximumSequential > 0 ? recipe.Characters.MaximumSequential : null;
+    public int? Words => IsWords ? recipe.Words.WordCount : null;
+    public string? Separator => IsWords ? new string(recipe.Words.Separator, 1) : null;
+    public bool? Capitalize => IsWords && recipe.Words.Capitalize ? true : null;
+    public bool? Number => IsWords && recipe.Words.AddNumber ? true : null;
 }
 
 internal sealed class FieldFrame(string name, string value)

@@ -146,6 +146,29 @@ internal sealed partial class KeePassInterop
         }
     }
 
+    /// <summary>KeePass's estimate of a password's bits, the one Recommendations rates with, or null when it is empty or longer than <see cref="_longestRated"/>.</summary>
+    /// <remarks>The UTF-8 copy is zeroed before this returns, and the estimator zeroes its own.</remarks>
+    internal static uint? EstimateBits(ReadOnlySpan<char> password)
+    {
+        if (password.IsEmpty || password.Length > _longestRated)
+        {
+            return null;
+        }
+
+        _ = _commonPasswords.Value;
+        byte[] utf8 = new byte[Encoding.UTF8.GetByteCount(password)];
+
+        try
+        {
+            Encoding.UTF8.GetBytes(password, utf8);
+            return QualityEstimation.EstimatePasswordBits(utf8);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(utf8);
+        }
+    }
+
     private static bool LoadCommonPasswords()
     {
         PopularPasswords.Add(CommonPasswords.Read(), bGZipped: false);

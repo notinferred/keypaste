@@ -115,15 +115,77 @@ public sealed class GenerateCommandTests
         Assert.StartsWith("40-character password, about ", harness.Err, StringComparison.Ordinal);
     }
 
+    /// <summary>Each character set is its own switch, and the symbols, the left-out characters and the minimums are honoured.</summary>
+    [Fact]
+    public void Each_set_the_symbols_the_left_out_characters_and_the_minimums_shape_the_password()
+    {
+        using var harness = new CliHarness();
+
+        Assert.Equal(
+            CliApp.ExitSuccess,
+            harness.Run("generate", "--length", "16", "--no-upper", "--symbols", "!$", "--exclude", "abc", "--min-digits", "3", "--min-symbols", "2"));
+
+        var password = harness.Out.Trim();
+        Assert.Equal(16, password.Length);
+        Assert.DoesNotContain(password, char.IsAsciiLetterUpper);
+        Assert.DoesNotContain(password, "abc".Contains);
+        Assert.All(password.Where(c => !char.IsAsciiLetterOrDigit(c)), c => Assert.Contains(c, "!$"));
+        Assert.True(password.Count(char.IsAsciiDigit) >= 3, password);
+        Assert.True(password.Count(c => c is '!' or '$') >= 2, password);
+    }
+
+    /// <summary>A site's rules, given or bundled, shape the password; Apple's file gives apple.com 8 to 63 characters with every kind.</summary>
+    [Fact]
+    public void Rules_and_a_site_shape_the_password()
+    {
+        using var rules = new CliHarness();
+        Assert.Equal(CliApp.ExitSuccess, rules.Run("generate", "--rules", "minlength: 12; maxlength: 14; required: digit; allowed: lower;"));
+        var password = rules.Out.Trim();
+        Assert.Equal(14, password.Length);
+        Assert.All(password, c => Assert.True(char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c), $"'{c}' is outside the rules"));
+        Assert.Contains(password, char.IsAsciiDigit);
+
+        using var site = new CliHarness();
+        Assert.Equal(CliApp.ExitSuccess, site.Run("generate", "--site", "https://appleid.apple.com", "--length", "30"));
+        Assert.Equal(30, site.Out.Trim().Length);
+    }
+
+    [Fact]
+    public void Capitalize_and_number_shape_the_passphrase()
+    {
+        using var harness = new CliHarness();
+
+        Assert.Equal(CliApp.ExitSuccess, harness.Run("generate", "--words", "6", "--capitalize", "--number"));
+
+        var words = harness.Out.Trim().Split(PasswordGenerator.DefaultSeparator);
+        Assert.Equal(6, words.Length);
+        Assert.All(words, word => Assert.True(char.IsAsciiLetterUpper(word[0]), word));
+        Assert.Single(harness.Out, char.IsAsciiDigit);
+    }
+
     /// <summary>
     /// Every recipe mistake is a usage error naming it, with an empty stdout. The bounds and separators themselves are
     /// the generators' rules, tested in Core; these rows are the parser's own rules and one row for each of theirs.
     /// </summary>
     [Theory]
     [InlineData("--separator only means something with --words", "--separator", "_")]
-    [InlineData("--words and --length, --no-symbols and --no-lookalikes describe different kinds of secret; pick one", "--words", "6", "--length", "30")]
-    [InlineData("--words and --length, --no-symbols and --no-lookalikes describe different kinds of secret; pick one", "--words", "6", "--no-symbols")]
-    [InlineData("--words and --length, --no-symbols and --no-lookalikes describe different kinds of secret; pick one", "--words", "6", "--no-lookalikes")]
+    [InlineData("--words and --length describe different kinds of secret; pick one", "--words", "6", "--length", "30")]
+    [InlineData("--words and --no-symbols describe different kinds of secret; pick one", "--words", "6", "--no-symbols")]
+    [InlineData("--words and --no-lookalikes describe different kinds of secret; pick one", "--words", "6", "--no-lookalikes")]
+    [InlineData("--words and --min-digits describe different kinds of secret; pick one", "--words", "6", "--min-digits", "2")]
+    [InlineData("--words and --site describe different kinds of secret; pick one", "--words", "6", "--site", "apple.com")]
+    [InlineData("--capitalize only means something with --words", "--capitalize")]
+    [InlineData("--number only means something with --words", "--number")]
+    [InlineData("--min-digits needs a whole number", "--min-digits", "two")]
+    [InlineData("the minimums need at least 22 characters, and the password is 20", "--min-digits", "10", "--min-symbols", "10")]
+    [InlineData("a symbol set takes printable punctuation only, and 'a' is not", "--symbols", "!a")]
+    [InlineData("every one of the digits is left out", "--exclude", "0123456789")]
+    [InlineData("--no-symbols and --symbols contradict each other; pick one", "--no-symbols", "--symbols", "!")]
+    [InlineData("--rules and --site each give the rules; pick one", "--rules", "minlength: 10", "--site", "apple.com")]
+    [InlineData("--site decides which characters to use, so --no-digits can't go with it", "--site", "apple.com", "--no-digits")]
+    [InlineData("no password rules known for 'example.org'; give the site's own with --rules", "--site", "example.org")]
+    [InlineData("--rules: a '[' listing characters is never closed with ']'", "--rules", "required: [abc")]
+    [InlineData("apple.com's rules: the rules allow 8 to 63 characters, and 70 was asked for", "--site", "apple.com", "--length", "70")]
     [InlineData("--length needs a whole number of characters", "--length", "-4")]
     [InlineData("a generated password must be between 8 and 256 characters", "--length", "7")]
     [InlineData("--words needs a whole number of words", "--words", "six")]
@@ -171,7 +233,11 @@ public sealed class GenerateCommandTests
         Assert.StartsWith("print a password, or a passphrase with --words; it is not stored", harness.Out, StringComparison.Ordinal);
         Assert.Contains("32", harness.Out, StringComparison.Ordinal);
 
-        foreach (var flag in new[] { "--length", "--no-symbols", "--no-lookalikes", "--words", "--separator" })
+        foreach (var flag in new[]
+        {
+            "--length", "--no-upper", "--no-lower", "--no-digits", "--no-symbols", "--symbols", "--exclude", "--no-lookalikes",
+            "--min-digits", "--min-symbols", "--rules", "--site", "--words", "--separator", "--capitalize", "--number",
+        })
         {
             Assert.Contains(flag, harness.Out, StringComparison.Ordinal);
         }

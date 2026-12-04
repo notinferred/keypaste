@@ -333,8 +333,9 @@ public sealed class WorkflowRulesTests
                 "src/",
                 // BanExemptionsTests reads the analyzer settings and the build properties.
                 ".editorconfig", "Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props",
-                // VendoredWordList, GenerateCommandTests, CommonPasswordsTests and PublicSuffixListTests read the vendored data.
+                // VendoredWordList, GenerateCommandTests, CommonPasswordsTests, PublicSuffixListTests and PasswordRulesTests read the vendored data.
                 "third_party/eff-large-wordlist/", "third_party/seclists-common-passwords/", "third_party/publicsuffix/",
+                "third_party/apple-password-rules/",
                 // ShareCryptoTests and CrashReportShapeTests read the shared vectors.
                 "tests/vectors/",
                 // PlatformUpdateTests reads the release definition.

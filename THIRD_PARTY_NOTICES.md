@@ -1,6 +1,6 @@
 # Third-party notices
 
-keypaste is distributed under AGPL-3.0-only and incorporates KeePassLib, BouncyCastle's Twofish, the Argon2 reference implementation, libsodium, the EFF long word list, SecLists' list of common passwords, Mozilla's Public Suffix List, the Instrument Sans and Fragment Mono typefaces, Lucide icons and Simple Icons' brand icons, and links Polly and System.CommandLine. Its desktop app also links Yubico's .NET SDK, and its Windows package the Windows SDK's .NET projection, and its tests carry one KeePassXC test database. Its browser extension is a separate GPL-3.0 program forked from KeePassXC-Browser, with its own components under [keypaste's browser extension](#keypastes-browser-extension). Every NuGet package a release carries, direct or indirect, is listed with its licence and copyright under [NuGet packages a release carries](#nuget-packages-a-release-carries).
+keypaste is distributed under AGPL-3.0-only and incorporates KeePassLib, BouncyCastle's Twofish, the Argon2 reference implementation, libsodium, the EFF long word list, SecLists' list of common passwords, Mozilla's Public Suffix List, Apple's password rules for sites, the Instrument Sans and Fragment Mono typefaces, Lucide icons and Simple Icons' brand icons, and links Polly and System.CommandLine. Its desktop app also links Yubico's .NET SDK, and its Windows package the Windows SDK's .NET projection, and its tests carry one KeePassXC test database. Its browser extension is a separate GPL-3.0 program forked from KeePassXC-Browser, with its own components under [keypaste's browser extension](#keypastes-browser-extension). Every NuGet package a release carries, direct or indirect, is listed with its licence and copyright under [NuGet packages a release carries](#nuget-packages-a-release-carries).
 
 ## KeePassLib
 
@@ -53,6 +53,14 @@ Copyright (c) 2018 Daniel Miessler. Licensed under the MIT License; the full tex
 The [upstream file](https://github.com/danielmiessler/SecLists/blob/913b327317496d062bcc7cace524aaad8a693be2/Passwords/Common-Credentials/10k-most-common.txt) is SecLists' `Passwords/Common-Credentials/10k-most-common.txt` at commit `913b3273`. It is vendored gzipped at `third_party/seclists-common-passwords/`; [UPSTREAM.md](third_party/seclists-common-passwords/UPSTREAM.md) records provenance and how the compressed file is made from upstream's bytes.
 
 keypaste reads it as data: `Keypaste.Core.Recommendations.CommonPasswords` embeds the file, verifies the SHA-256 of what it decompresses to at first use, and KeePassLib's password estimate rates each password against it for Settings › Recommendations. The list is not code and its contents are not modified. The combined distribution is AGPL-3.0-only; the list remains available under the MIT License.
+
+## Apple password-manager-resources password rules
+
+Copyright 2020 - 2026 Apple Inc. Licensed under the MIT License; the full text is in `third_party/apple-password-rules/LICENSE`.
+
+The [upstream file](https://github.com/apple/password-manager-resources/blob/d21740609294a398b5d11f9bd607dcdc17085a9d/quirks/password-rules.json) is password-manager-resources' `quirks/password-rules.json` at commit `d2174060`. It is vendored verbatim at `third_party/apple-password-rules/`; [UPSTREAM.md](third_party/apple-password-rules/UPSTREAM.md) records provenance and how an update is reviewed.
+
+keypaste reads it as data: `Keypaste.Core.SitePasswordRules` embeds the file, verifies its SHA-256 at first use, and presets the generator from the rules it lists for a site, as `keypaste generate --site` does. It is never fetched at run time. The file is not code and is not modified. The combined distribution is AGPL-3.0-only; the file remains available under the MIT License.
 
 ## Public Suffix List
 

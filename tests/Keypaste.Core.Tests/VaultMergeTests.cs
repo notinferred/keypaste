@@ -123,6 +123,26 @@ public sealed class VaultMergeTests : IDisposable
         Assert.Equal(new MergeConflict(_stripe, OpenCopyCurrent: !fileNewer), Assert.Single(report.Conflicts));
     }
 
+    /// <summary>
+    /// Remembering generator settings changes only the item's custom data, and is stamped as an edit, so a file that changed the
+    /// password since keeps both: the file's password and the open copy's settings, with no conflict to report.
+    /// </summary>
+    [Fact]
+    public void Remembered_generator_settings_on_one_side_and_a_password_on_the_other_are_both_kept()
+    {
+        Seed("stripe");
+        using var open = ClaimedVault.Open(VaultPath, _password);
+        var settings = SecretRecipe.For(PassphraseRecipe.Default with { Capitalize = true });
+        Assert.True(open.RememberGeneratorSettings(_stripe, settings));
+        InFile(FilePath, database => Edit(database, "stripe", _seeded.AddHours(1), entry => SetPassword(entry, "theirs")));
+
+        using var merged = MergeKeeping(open, out var report);
+
+        Assert.Equal("theirs", merged.Find(_stripe)!.Password);
+        Assert.Equal(settings, merged.ReadGeneratorSettings(_stripe));
+        Assert.Empty(report.Conflicts);
+    }
+
     /// <summary>Neither copy's change is dropped: the open copy's is current a second later and the file's in history at its own second.</summary>
     [Fact]
     public void AnEntryBothChangedInOneSecond_KeepsBoth_EachInASecondOfItsOwn()

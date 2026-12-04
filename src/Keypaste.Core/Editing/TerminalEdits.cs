@@ -101,7 +101,7 @@ public static class TerminalEdits
             return Refuse(EditRefusalKind.Conflict, "the vault changed while you were asked; nothing was written");
         }
 
-        return edit switch
+        var result = edit switch
         {
             AddItem add => ApplyAdd(vault, add, preview),
             SetPassword set => ApplySet(vault, set, preview),
@@ -116,6 +116,37 @@ public static class TerminalEdits
             TagItem tag => ApplyTag(vault, tag, preview),
             _ => throw new ArgumentException($"{edit} is not an edit keypaste makes", nameof(edit)),
         };
+
+        if (result.Done is { Outcome: not EditOutcome.Unchanged } && GeneratedPassword(edit) is ({ } item, { } secret))
+        {
+            KeepGenerated(vault, item, secret);
+        }
+
+        return result;
+    }
+
+    /// <summary>The item and its password, when the edit sets a password it generated.</summary>
+    private static (EntryName? Item, NewSecret? Secret) GeneratedPassword(TerminalEdit edit) => edit switch
+    {
+        AddItem { Password: { Recipe: not null } secret } add => (add.Name, secret),
+        SetPassword { Password: { Recipe: not null } secret } set => (set.Name, secret),
+        SetDetails { Password: { Recipe: not null } secret } details => (details.Name, secret),
+        _ => (null, null),
+    };
+
+    /// <summary>
+    /// Keeps a generated password in the generator history for its item, and the recipe on the item as the settings last used,
+    /// in the edit's own unsaved change; the write just made kept the item's revision, so remembering keeps none of its own.
+    /// </summary>
+    private static void KeepGenerated(Vault vault, EntryName item, NewSecret secret)
+    {
+        using (var value = new SecretBuffer())
+        {
+            value.Append(secret.Text!);
+            vault.KeepGenerated(value, vault.EntryUuid(item));
+        }
+
+        vault.RememberGeneratorSettings(item, secret.Recipe!.Value, keepRevision: false);
     }
 
     private static EditCheck CheckAdd(Vault vault, AddItem add)

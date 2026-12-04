@@ -24,6 +24,12 @@ public enum PasswordAlphabet
 }
 
 /// <summary>What to generate.</summary>
+/// <remarks>
+/// Every setting beyond <see cref="Length"/>, <see cref="Alphabet"/> and <see cref="ExcludeLookalikes"/> defaults to
+/// "no constraint", so <c>new PasswordRecipe { Length = 20, Alphabet = … }</c> means what it meant before they existed:
+/// a null <see cref="SymbolSet"/> is <see cref="PasswordGenerator.Symbols"/>, a null <see cref="Excluded"/> leaves
+/// nothing out, and a zero minimum, <see cref="MaximumRepeating"/> or <see cref="MaximumSequential"/> asks for nothing.
+/// </remarks>
 public readonly record struct PasswordRecipe
 {
     /// <summary>How many characters.</summary>
@@ -34,6 +40,25 @@ public readonly record struct PasswordRecipe
 
     /// <summary>Whether to leave out the characters that look alike.</summary>
     public bool ExcludeLookalikes { get; init; }
+
+    /// <summary>The punctuation <see cref="PasswordAlphabet.Symbols"/> draws from, or null for <see cref="PasswordGenerator.Symbols"/>.</summary>
+    /// <remarks>Printable ASCII punctuation only, which <see cref="TryValidate"/> holds it to; a repeated character counts once.</remarks>
+    public string? SymbolSet { get; init; }
+
+    /// <summary>Characters never generated, from any class, or null for none.</summary>
+    public string? Excluded { get; init; }
+
+    /// <summary>The fewest digits a password holds; zero asks only that a selected class appears.</summary>
+    public int MinimumDigits { get; init; }
+
+    /// <summary>The fewest symbols a password holds; zero asks only that a selected class appears.</summary>
+    public int MinimumSymbols { get; init; }
+
+    /// <summary>The most of one character in a row, as a site's <c>max-repeating</c> rule says, or zero for no limit.</summary>
+    public int MaximumRepeating { get; init; }
+
+    /// <summary>The longest run up or down the character codes, such as <c>abc</c> or <c>321</c>, as a site's <c>max-sequential</c> rule says, or zero for no limit.</summary>
+    public int MaximumSequential { get; init; }
 
     /// <summary>Twenty characters from all four classes, keeping the lookalikes.</summary>
     /// <remarks>
@@ -53,22 +78,35 @@ public readonly record struct PasswordRecipe
     /// Counted from the alphabet this recipe actually draws from, not from a number written down
     /// beside it, for the same reason <see cref="WordList.BitsPerWord"/> is derived: the default
     /// alphabet is 85 characters and 20 of them is about 128 bits, and a
-    /// widened symbol set has to move the figure rather than leave it stale. Zero for a recipe
-    /// with no alphabet, which <see cref="TryValidate"/> refuses anyway.
+    /// widened symbol set has to move the figure rather than leave it stale. Discarding the draws that miss a kind,
+    /// a minimum or a run limit keeps only <see cref="Acceptance"/> of them, so the base-2 logarithm of that share is
+    /// taken off: about a tenth of a bit for the default, more for a recipe with minimums. The run limits' part of the
+    /// share is an estimate. Zero for a recipe with no alphabet, which <see cref="TryValidate"/> refuses anyway.
     /// </remarks>
     public double Bits
     {
         get
         {
             var alphabet = Characters().Length;
+            var acceptance = Acceptance;
 
-            return alphabet == 0 ? 0 : Length * Math.Log2(alphabet);
+            return alphabet == 0 || acceptance <= 0 ? 0 : (Length * Math.Log2(alphabet)) + Math.Log2(acceptance);
         }
     }
+
+    /// <summary>Whether this recipe sets anything beyond length, classes and lookalikes, which a 1.0 holder of the vault cannot honour.</summary>
+    internal bool IsCustom =>
+        SymbolSet is not null || !string.IsNullOrEmpty(Excluded) || MinimumDigits != 0 || MinimumSymbols != 0 || MaximumRepeating != 0
+        || MaximumSequential != 0;
 
     /// <summary>Whether this is a recipe that can be generated.</summary>
     /// <param name="error">A message naming the problem, or empty when the recipe is valid.</param>
     /// <returns><see langword="true"/> when the recipe is valid.</returns>
+    /// <remarks>
+    /// Besides its shape, a recipe is refused when a fair draw would rarely meet it: <see cref="PasswordGenerator.Fill"/>
+    /// discards draws until one does, so a recipe met by fewer than <see cref="PasswordGenerator.MinimumAcceptance"/> of
+    /// draws is refused here, with the reason, rather than failing after thousands of attempts.
+    /// </remarks>
     public bool TryValidate(out string error)
     {
         if (Length < PasswordGenerator.MinimumLength || Length > PasswordGenerator.MaximumLength)
@@ -80,6 +118,63 @@ public readonly record struct PasswordRecipe
         if (Alphabet == PasswordAlphabet.None)
         {
             error = "a generated password needs at least one kind of character";
+            return false;
+        }
+
+        if (SymbolSet is { } symbols && TryFindNonSymbol(symbols) is { } stray)
+        {
+            error = $"a symbol set takes printable punctuation only, and {Describe(stray)} is not";
+            return false;
+        }
+
+        if (SymbolSet is { Length: 0 } && (Alphabet & PasswordAlphabet.Symbols) != 0)
+        {
+            error = "the symbol set is empty; name at least one symbol, or turn symbols off";
+            return false;
+        }
+
+        if (MinimumDigits < 0 || MinimumSymbols < 0 || MaximumRepeating < 0 || MaximumSequential < 0)
+        {
+            error = "a minimum or a run limit cannot be negative";
+            return false;
+        }
+
+        if (MinimumDigits > 0 && (Alphabet & PasswordAlphabet.Digits) == 0)
+        {
+            error = "a minimum of digits needs digits turned on";
+            return false;
+        }
+
+        if (MinimumSymbols > 0 && (Alphabet & PasswordAlphabet.Symbols) == 0)
+        {
+            error = "a minimum of symbols needs symbols turned on";
+            return false;
+        }
+
+        foreach (var single in PasswordGenerator.Classes)
+        {
+            if ((Alphabet & single) != 0 && Characters(single).Length == 0)
+            {
+                error = $"every one of the {PasswordGenerator.NameOf(single)} is left out";
+                return false;
+            }
+        }
+
+        var needed = 0;
+        foreach (var single in PasswordGenerator.Classes)
+        {
+            needed += MinimumOf(single);
+        }
+
+        if (needed > Length)
+        {
+            error = Invariant($"the minimums need at least {needed} characters, and the password is {Length}");
+            return false;
+        }
+
+        if (Acceptance < PasswordGenerator.MinimumAcceptance)
+        {
+            error = Invariant($"a {Length}-character password rarely meets these minimums or run limit by chance; lower them, lengthen the password or allow more characters");
             return false;
         }
 
@@ -104,7 +199,7 @@ public readonly record struct PasswordRecipe
     /// The characters of one class this recipe may produce, or empty when it is not selected.
     /// </summary>
     /// <param name="single">One of the four classes.</param>
-    /// <returns>The characters of that class, after any lookalike exclusion.</returns>
+    /// <returns>The characters of that class, after any lookalike exclusion and <see cref="Excluded"/>, each once.</returns>
     internal string Characters(PasswordAlphabet single)
     {
         if ((Alphabet & single) == 0)
@@ -112,18 +207,16 @@ public readonly record struct PasswordRecipe
             return string.Empty;
         }
 
-        var source = PasswordGenerator.SourceOf(single);
-
-        if (!ExcludeLookalikes)
-        {
-            return source;
-        }
-
+        var source = single == PasswordAlphabet.Symbols && SymbolSet is { } symbols ? symbols : PasswordGenerator.SourceOf(single);
         var kept = new StringBuilder(source.Length);
 
         foreach (var c in source)
         {
-            if (!PasswordGenerator.Lookalikes.Contains(c, StringComparison.Ordinal))
+            var leftOut = (ExcludeLookalikes && PasswordGenerator.Lookalikes.Contains(c, StringComparison.Ordinal))
+                || (Excluded?.Contains(c, StringComparison.Ordinal) ?? false)
+                || PasswordGenerator.ClassOf(c) != single;
+
+            if (!leftOut && kept.ToString().IndexOf(c, StringComparison.Ordinal) < 0)
             {
                 kept.Append(c);
             }
@@ -131,6 +224,148 @@ public readonly record struct PasswordRecipe
 
         return kept.ToString();
     }
+
+    /// <summary>How many characters of one class every password holds at least: its minimum, or one when it is selected.</summary>
+    internal int MinimumOf(PasswordAlphabet single)
+    {
+        if ((Alphabet & single) == 0)
+        {
+            return 0;
+        }
+
+        var minimum = single switch
+        {
+            PasswordAlphabet.Digits => MinimumDigits,
+            PasswordAlphabet.Symbols => MinimumSymbols,
+            _ => 0,
+        };
+
+        return Math.Max(1, minimum);
+    }
+
+    /// <summary>The share of uniform draws over <see cref="Characters()"/> that meet the class minimums and the run limit.</summary>
+    /// <remarks>
+    /// The minimums' share is exact: the sum, over every count of each class at or above its minimum, of the ways to
+    /// place those counts times each class's share of the alphabet to that power. The run limit's share is exact for
+    /// the whole alphabet, and the two are multiplied as if independent; that product only decides a refusal, and a
+    /// recipe it misjudges still never yields a password breaking the recipe, since <see cref="PasswordGenerator.Fill"/>
+    /// checks every draw.
+    /// </remarks>
+    internal double Acceptance
+    {
+        get
+        {
+            var alphabet = Characters().Length;
+
+            if (alphabet == 0 || Length <= 0)
+            {
+                return 0;
+            }
+
+            // used[k]: the probability that the classes so far fill exactly k positions, each meeting its minimum.
+            var used = new double[Length + 1];
+            used[0] = 1;
+
+            foreach (var single in PasswordGenerator.Classes)
+            {
+                var size = Characters(single).Length;
+
+                if (size == 0)
+                {
+                    continue;
+                }
+
+                var share = (double)size / alphabet;
+                var next = new double[Length + 1];
+
+                for (var before = 0; before <= Length; before++)
+                {
+                    if (used[before] == 0)
+                    {
+                        continue;
+                    }
+
+                    for (var count = MinimumOf(single); before + count <= Length; count++)
+                    {
+                        next[before + count] += used[before] * Choose(Length - before, count) * Math.Pow(share, count);
+                    }
+                }
+
+                used = next;
+            }
+
+            var same = 1.0 / alphabet;
+
+            // A sequence starts up or down from any character, and goes on only the way it started.
+            return used[Length] * RunAcceptance(MaximumRepeating, same, same) * RunAcceptance(MaximumSequential, 2 * same, same);
+        }
+    }
+
+    /// <summary>The share of draws whose runs stay within <paramref name="limit"/>, where a run grows from one character with <paramref name="start"/> and after that with <paramref name="extend"/>.</summary>
+    private double RunAcceptance(int limit, double start, double extend)
+    {
+        if (limit == 0 || limit >= Length)
+        {
+            return 1;
+        }
+
+        // run[r]: the probability that the draw so far meets the limit and ends in a run of r + 1 characters.
+        var run = new double[limit];
+        run[0] = 1;
+
+        for (var position = 1; position < Length; position++)
+        {
+            var next = new double[limit];
+
+            for (var r = 0; r < run.Length; r++)
+            {
+                var grows = r == 0 ? start : extend;
+
+                if (r + 1 < run.Length)
+                {
+                    next[r + 1] += run[r] * grows;
+                }
+
+                next[0] += run[r] * (1 - grows);
+            }
+
+            run = next;
+        }
+
+        return run.Sum();
+    }
+
+    private static double Choose(int n, int k)
+    {
+        var result = 1.0;
+
+        for (var i = 1; i <= k; i++)
+        {
+            result = result * (n - k + i) / i;
+        }
+
+        return result;
+    }
+
+    private static char? TryFindNonSymbol(string symbols)
+    {
+        foreach (var c in symbols)
+        {
+            if (PasswordGenerator.ClassOf(c) != PasswordAlphabet.Symbols)
+            {
+                return c;
+            }
+        }
+
+        return null;
+    }
+
+    private static string Describe(char c) => c switch
+    {
+        ' ' => "a space",
+        _ when char.IsControl(c) => "a control character",
+        _ => $"'{c}'",
+    };
 }
 
 /// <summary>Generates passwords, and does not hand back a <see cref="string"/>.</summary>
@@ -180,13 +415,17 @@ public static class PasswordGenerator
     /// <summary>The characters <see cref="PasswordRecipe.ExcludeLookalikes"/> removes.</summary>
     public const string Lookalikes = "Il1O0";
 
-    /// <summary>How many draws missing a selected class are discarded before giving up.</summary>
+    /// <summary>How many draws that miss the recipe are discarded before giving up.</summary>
     /// <remarks>
-    /// A fail-closed backstop, not a tuning knob. At the default length the chance of even one
-    /// retry is vanishing; a recipe that somehow needed a hundred is one nobody should get a
-    /// password out of.
+    /// A fail-closed backstop, not a tuning knob. <see cref="PasswordRecipe.TryValidate"/> refuses a recipe met by
+    /// fewer than <see cref="MinimumAcceptance"/> of draws, so for any recipe it admits the chance of all of these
+    /// missing is below (1 − 0.003)^10,000, about one in ten trillion. A draw is at most 256 characters, so the
+    /// worst case is a few milliseconds.
     /// </remarks>
-    public const int MaximumAttempts = 100;
+    public const int MaximumAttempts = 10_000;
+
+    /// <summary>The smallest share of fair draws a recipe's minimums and run limit may keep and still be generated.</summary>
+    public const double MinimumAcceptance = 0.003;
 
     /// <summary>The fewest words this will generate.</summary>
     /// <remarks>
@@ -233,8 +472,8 @@ public static class PasswordGenerator
     /// <exception cref="InvalidOperationException">No draw satisfied the recipe.</exception>
     /// <remarks>
     /// <para>
-    /// <b>Every selected class appears, by discarding a draw that misses one and drawing again</b>
-    /// rather than by overwriting positions or shuffling a seeded set. Both of those need an
+    /// <b>Every selected class appears, with its minimum and within the run limit, by discarding a draw that
+    /// misses and drawing again</b> rather than by overwriting positions or shuffling a seeded set. Both of those need an
     /// argument about the distribution they leave behind. This one does not: rejecting draws from a
     /// uniform distribution is uniform over what survives.
     /// </para>
@@ -260,12 +499,15 @@ public static class PasswordGenerator
         }
 
         var alphabet = recipe.Characters();
+        var wanted = Classes.Select(single => (Characters: recipe.Characters(single), Minimum: recipe.MinimumOf(single)))
+            .Where(kind => kind.Characters.Length > 0)
+            .ToArray();
 
         for (var attempt = 0; attempt < MaximumAttempts; attempt++)
         {
             RandomNumberGenerator.GetItems<char>(alphabet, destination);
 
-            if (HasEveryClass(recipe, destination))
+            if (Meets(recipe, wanted, destination))
             {
                 return;
             }
@@ -273,7 +515,7 @@ public static class PasswordGenerator
 
         destination.Clear();
         throw new InvalidOperationException(
-            $"could not generate a password holding every requested kind of character in {MaximumAttempts} attempts");
+            $"could not generate a password meeting the recipe in {MaximumAttempts} attempts");
     }
 
     /// <summary>Appends a freshly generated password to <paramref name="buffer"/>.</summary>
@@ -330,6 +572,9 @@ public static class PasswordGenerator
         var drawn = new string[recipe.WordCount];
         RandomNumberGenerator.GetItems(WordList.Words, drawn.AsSpan());
 
+        // GetInt32 is documented as uniform over its range, so the number's word and digit need no arithmetic of ours.
+        var numbered = recipe.AddNumber ? RandomNumberGenerator.GetInt32(drawn.Length) : -1;
+
         for (var i = 0; i < drawn.Length; i++)
         {
             if (i > 0)
@@ -337,7 +582,20 @@ public static class PasswordGenerator
                 buffer.Append(recipe.Separator);
             }
 
-            buffer.Append(drawn[i]);
+            if (recipe.Capitalize)
+            {
+                buffer.Append(InvariantUpper.Of(drawn[i][0]));
+                buffer.Append(drawn[i].AsSpan(1));
+            }
+            else
+            {
+                buffer.Append(drawn[i]);
+            }
+
+            if (i == numbered)
+            {
+                buffer.Append((char)('0' + RandomNumberGenerator.GetInt32(10)));
+            }
         }
     }
 
@@ -363,18 +621,83 @@ public static class PasswordGenerator
         _ => string.Empty,
     };
 
-    private static bool HasEveryClass(PasswordRecipe recipe, ReadOnlySpan<char> candidate)
+    /// <summary>The class a character belongs to: a letter's case, a digit, printable ASCII punctuation, or none.</summary>
+    internal static PasswordAlphabet ClassOf(char c) => c switch
     {
-        foreach (var single in Classes)
-        {
-            var wanted = recipe.Characters(single);
+        >= 'a' and <= 'z' => PasswordAlphabet.Lowercase,
+        >= 'A' and <= 'Z' => PasswordAlphabet.Uppercase,
+        >= '0' and <= '9' => PasswordAlphabet.Digits,
+        > ' ' and < (char)0x7F => PasswordAlphabet.Symbols,
+        _ => PasswordAlphabet.None,
+    };
 
-            if (wanted.Length > 0 && candidate.IndexOfAny(wanted) < 0)
+    /// <summary>What a class is called in a sentence.</summary>
+    internal static string NameOf(PasswordAlphabet single) => single switch
+    {
+        PasswordAlphabet.Lowercase => "lower-case letters",
+        PasswordAlphabet.Uppercase => "upper-case letters",
+        PasswordAlphabet.Digits => "digits",
+        _ => "symbols",
+    };
+
+    private static bool Meets(PasswordRecipe recipe, (string Characters, int Minimum)[] wanted, ReadOnlySpan<char> candidate)
+    {
+        foreach (var (characters, minimum) in wanted)
+        {
+            if (Count(candidate, characters) < minimum)
             {
                 return false;
             }
         }
 
-        return true;
+        return (recipe.MaximumRepeating == 0 || LongestRepeat(candidate) <= recipe.MaximumRepeating)
+            && (recipe.MaximumSequential == 0 || LongestSequence(candidate) <= recipe.MaximumSequential);
+    }
+
+    private static int Count(ReadOnlySpan<char> candidate, string wanted)
+    {
+        var count = 0;
+
+        foreach (var c in candidate)
+        {
+            if (wanted.Contains(c, StringComparison.Ordinal))
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private static int LongestRepeat(ReadOnlySpan<char> candidate)
+    {
+        var longest = 0;
+        var run = 0;
+
+        for (var i = 0; i < candidate.Length; i++)
+        {
+            run = i > 0 && candidate[i] == candidate[i - 1] ? run + 1 : 1;
+            longest = Math.Max(longest, run);
+        }
+
+        return longest;
+    }
+
+    /// <summary>The longest run of characters each one code after the one before, or each one before.</summary>
+    private static int LongestSequence(ReadOnlySpan<char> candidate)
+    {
+        var longest = Math.Min(candidate.Length, 1);
+        var run = 1;
+        var step = 0;
+
+        for (var i = 1; i < candidate.Length; i++)
+        {
+            var difference = candidate[i] - candidate[i - 1];
+            run = difference is 1 or -1 ? (difference == step ? run + 1 : 2) : 1;
+            step = difference;
+            longest = Math.Max(longest, run);
+        }
+
+        return longest;
     }
 }

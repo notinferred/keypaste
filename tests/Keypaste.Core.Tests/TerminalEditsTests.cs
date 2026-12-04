@@ -540,6 +540,39 @@ public sealed class TerminalEditsTests : IDisposable
         Assert.Equal("a generated 20-character password", generated.Password.Describe("password"));
     }
 
+    /// <summary>
+    /// A generated password is kept in the generator history for its item, and the item remembers the recipe, in the same unsaved
+    /// change, whether the CLI applies it to a vault it opened or the vault's holder does; the item gains one revision, not two.
+    /// </summary>
+    [Fact]
+    public void A_generated_password_is_kept_in_the_history_and_its_recipe_remembered()
+    {
+        var recipe = SecretRecipe.For(PasswordRecipe.Default with { MinimumDigits = 3 });
+        var revisions = _vault.ReadHistory(_stripe)!.Count;
+
+        var made = (SetPassword)TerminalEdits.Generate(new SetPassword(_stripe, NewSecret.Generated(recipe)));
+        Assert.Equal(EditOutcome.Updated, Apply(made).Done!.Outcome);
+
+        var kept = Assert.Single(_vault.ReadGeneratorHistory());
+        Assert.Equal(_vault.EntryUuid(_stripe), kept.ItemUuid);
+        using (var value = _vault.ReadGenerated(kept.Id)!)
+        {
+            Assert.Equal(_vault.Find(_stripe)!.Password, new string(value.Value));
+        }
+
+        Assert.Equal(recipe, _vault.ReadGeneratorSettings(_stripe));
+        Assert.Equal(revisions + 1, _vault.ReadHistory(_stripe)!.Count);
+    }
+
+    [Fact]
+    public void A_password_a_person_gave_is_neither_kept_nor_remembered()
+    {
+        Apply(new SetPassword(_stripe, NewSecret.Of(_sentinel)));
+
+        Assert.Empty(_vault.ReadGeneratorHistory());
+        Assert.Null(_vault.ReadGeneratorSettings(_stripe));
+    }
+
     [Theory]
     [InlineData(ReservedGroups.Tokens, "x")]
     [InlineData("a//b", "x")]

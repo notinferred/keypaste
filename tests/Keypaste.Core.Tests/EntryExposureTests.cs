@@ -226,6 +226,7 @@ public sealed class EntryExposureTests
 
         Assert.False(Allows(exposure, Name(ReservedGroups.Tokens, "7d2e91c0")));
         Assert.False(Allows(exposure, Name(ReservedGroups.Shares, "link")));
+        Assert.False(Allows(exposure, Name(ReservedGroups.Generated, "2026-12-03 16:40:12Z")));
         Assert.False(Allows(exposure, Name(".Keypaste/tokens", "7d2e91c0")));
         Assert.False(Allows(exposure, Name(ReservedGroups.Root, "loose")));
     }
@@ -450,6 +451,12 @@ public sealed class EntryExposureTests
         vault.AddEntry(new VaultEntry { GroupPath = "env/dev", Title = "KEY", Password = "v" });
         vault.AddEntry(new VaultEntry { GroupPath = ReservedGroups.Tokens, Title = "7d2e91c0", Password = "verifier" });
         vault.AddEntry(new VaultEntry { GroupPath = ReservedGroups.Shares, Title = "link", Password = "revoke" });
+        using (var generated = new SecretBuffer())
+        {
+            generated.Append("generated-value");
+            vault.KeepGenerated(generated, null);
+        }
+
         vault.Save();
         return vault;
     }

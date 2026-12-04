@@ -1483,40 +1483,8 @@ public static partial class ApproverProtocol
         return (!root.TryGetProperty("value", out _) && !root.TryGetProperty("generate", out _)) || TrySecret(root, out secret);
     }
 
-    private static bool TryRecipe(JsonElement element, out SecretRecipe recipe)
-    {
-        recipe = default;
-
-        if (element.ValueKind != JsonValueKind.Object || !TryString(element, "kind", out var kind))
-        {
-            return false;
-        }
-
-        if (string.Equals(kind, "characters", StringComparison.Ordinal)
-            && TryInteger(element, "length", out var length)
-            && TryInteger(element, "alphabet", out var alphabet))
-        {
-            recipe = SecretRecipe.For(new PasswordRecipe
-            {
-                Length = length,
-                Alphabet = (PasswordAlphabet)alphabet,
-                ExcludeLookalikes = TrueOnly(element, "no_lookalikes"),
-            });
-        }
-        else if (string.Equals(kind, "words", StringComparison.Ordinal)
-            && TryInteger(element, "words", out var words)
-            && TryString(element, "separator", out var separator)
-            && separator.Length == 1)
-        {
-            recipe = SecretRecipe.For(new PassphraseRecipe { WordCount = words, Separator = separator[0] });
-        }
-        else
-        {
-            return false;
-        }
-
-        return recipe.TryValidate(out _);
-    }
+    private static bool TryRecipe(JsonElement element, out SecretRecipe recipe) =>
+        SecretRecipeJson.TryRead(element, out recipe);
 
     private static bool TryFields(JsonElement root, [NotNullWhen(true)] out IReadOnlyList<FieldWrite>? fields)
     {

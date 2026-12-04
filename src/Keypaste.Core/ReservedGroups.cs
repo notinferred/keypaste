@@ -22,6 +22,13 @@ public static class ReservedGroups
     /// <summary>The keys keypaste keeps for this vault, such as the one that seals each computer's agent rules.</summary>
     public const string Keys = Root + "/keys";
 
+    /// <summary>The generator history: one entry per generated value, its password protected, so a value made and not yet saved anywhere is never lost (THREATS T-71).</summary>
+    /// <remarks>
+    /// An entry per value rather than one entry holding them all: a merge of two copies keeps both copies' values, each by
+    /// its own UUID, and a deletion is a tombstone a merge carries, where one shared entry would keep only the newer copy's.
+    /// </remarks>
+    public const string Generated = Root + "/generated";
+
     /// <summary>Whether a group path is reserved or inside a reserved group.</summary>
     /// <param name="groupPath">A group path as <see cref="VaultEntry.GroupPath"/> spells it.</param>
     /// <returns><see langword="true"/> for <see cref="Root"/> and everything under it, in any case.</returns>

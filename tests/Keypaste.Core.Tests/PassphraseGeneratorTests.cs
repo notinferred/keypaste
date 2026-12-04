@@ -21,9 +21,9 @@ namespace Keypaste.Core.Tests;
 /// <b>Why passphrases add no KeePassXC gate, which is a claim and so belongs somewhere checkable.</b> A
 /// passphrase is stored as an ordinary KDBX Protected String through the same
 /// <c>Vault.AddEntry</c> or <c>EnvStore.Set</c> then <c>Vault.Save</c> path the character
-/// generator already uses, and the only characters it introduces are ASCII lowercase letters, the
-/// hyphen four of the list's words are spelled with, and a separator — all of which are inside
-/// <see cref="PasswordGenerator.Symbols"/> and already round-tripped by
+/// generator already uses, and the only characters it introduces are ASCII letters, a digit when a
+/// number is added, the hyphen four of the list's words are spelled with, and a separator, all of which
+/// the character generator also writes and which are already round-tripped by
 /// <c>scripts/verify-keepassxc-writeback.sh</c>. The day a passphrase can hold a character that
 /// gate has never written, that sentence stops being true and this suite is where it is written
 /// down; <see cref="WordListTests.Every_word_is_three_to_nine_characters_of_lowercase_letters_and_hyphens"/>
@@ -258,6 +258,58 @@ public sealed class PassphraseGeneratorTests
 
         Assert.False(SecretRecipe.For(PasswordRecipe.Default with { Length = 1 }).TryValidate(out var characters));
         Assert.NotEmpty(characters);
+    }
+
+    [Fact]
+    public void Capitalize_starts_every_word_with_its_capital_and_changes_nothing_else()
+    {
+        var known = VendoredWordList.Words().ToHashSet(StringComparer.Ordinal);
+        var recipe = PassphraseRecipe.Default with { Capitalize = true };
+
+        for (var i = 0; i < 100; i++)
+        {
+            foreach (var piece in Render(recipe).Split(PasswordGenerator.DefaultSeparator))
+            {
+                Assert.True(char.IsAsciiLetterUpper(piece[0]), $"'{piece}' does not start with a capital");
+                Assert.Contains(char.ToLowerInvariant(piece[0]) + piece[1..], known);
+            }
+        }
+
+        Assert.Equal(PassphraseRecipe.Default.Bits, recipe.Bits);
+    }
+
+    /// <summary>One digit, at the end of one word, on every word in turn across draws, and counted in the bits.</summary>
+    [Fact]
+    public void A_number_is_one_digit_ending_one_word()
+    {
+        var known = VendoredWordList.Words().ToHashSet(StringComparer.Ordinal);
+        var recipe = PassphraseRecipe.Default with { AddNumber = true };
+        var numberedPositions = new HashSet<int>();
+        var digits = new HashSet<char>();
+
+        for (var i = 0; i < 300; i++)
+        {
+            var pieces = Render(recipe).Split(PasswordGenerator.DefaultSeparator);
+            var numbered = Assert.Single(Enumerable.Range(0, pieces.Length), position => pieces[position].Any(char.IsAsciiDigit));
+
+            Assert.True(char.IsAsciiDigit(pieces[numbered][^1]));
+            Assert.Contains(pieces[numbered][..^1], known);
+            numberedPositions.Add(numbered);
+            digits.Add(pieces[numbered][^1]);
+        }
+
+        Assert.Equal(PasswordGenerator.DefaultWords, numberedPositions.Count);
+        Assert.Equal(10, digits.Count);
+        Assert.Equal(PassphraseRecipe.Default.Bits + Math.Log2(10 * PasswordGenerator.DefaultWords), recipe.Bits, precision: 9);
+    }
+
+    [Fact]
+    public void A_separator_that_would_blur_the_number_or_the_capitals_is_refused()
+    {
+        Assert.False((PassphraseRecipe.Default with { AddNumber = true, Separator = '7' }).TryValidate(out var digit));
+        Assert.Contains("digit", digit, StringComparison.Ordinal);
+        Assert.False((PassphraseRecipe.Default with { Capitalize = true, Separator = 'Q' }).TryValidate(out var letter));
+        Assert.Contains("letter", letter, StringComparison.Ordinal);
     }
 
     private static bool AllDistinct(Func<string> draw, int draws)

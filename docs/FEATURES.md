@@ -49,6 +49,9 @@ A removed name runs nothing: it exits 1 and names its replacement.
 | Items: `set --username`, `--url` and `--notes`, asking a new item's password as `add` did, `get --field` for any field, `show` listing attachments | 1.0.1 | A 1.0.0 app refuses `set --username`, `--url` and `--notes` sent to it, asking to be updated |
 | Passwords: `--generate`, `--length`, `--no-symbols`, `--no-lookalikes` | `v0.3.0` | 1.0.1: `keypaste generate` prints one and lists these flags in its help, where `set --help` points |
 | Passphrases: `--words`, `--separator`, and `keypaste generate`, which stores nothing | 1.0.0 | EFF word list |
+| Generator flags: `--no-upper`, `--no-lower`, `--no-digits`, `--symbols`, `--exclude`, `--min-digits`, `--min-symbols`, and a passphrase's `--capitalize` and `--number` | 1.0.1 | A recipe a fair draw would rarely meet is refused with what to change; a 1.0.0 app holding the vault doesn't make a change using these flags |
+| A site's rules: `generate --rules '<passwordrules>'`, and `--site <domain>` from Apple's password-manager-resources rules, bundled and never fetched | 1.0.1 | A site allowing fewer than 8 characters is refused, since keypaste generates no shorter password |
+| Core: an item's remembered generator settings and a generator history of 100 values in the vault, out of lists, search, agents and browsers; a strength estimate of a value from KeePass's estimator | 1.0.1 | `set --generate` keeps each value there and remembers its recipe on the item; no screen shows them yet; another KeePass app shows the history as entries under `.keypaste/generated` ([T-71]) |
 | Projects: `env pull`, `set`, `ls`, `rm`, `export --dotenv`, and `run <project> -- <command>` | `v0.3.0` | `--dotenv` writes plaintext ([plaintext limits](../SECURITY.md#plaintext-and-file-limits)) |
 | Projects by tag: `env:<project>` or `env:<project>:<stage>`, `env tag`, `env untag`, `-p`, `env diff`, protected `prod` and `production` | 1.0.0 | A `v0.3.0`-layout item is no longer a variable |
 | References: `kp://` in `env export`, `run --env-file`, `.env.keypaste` | 1.0.0 | [T-31] |
@@ -177,3 +180,4 @@ These tests run against source; `v0.3.0` passed its own release's gate. This is 
 [T-63]: ../THREATS.md#t-63--all-vaults-reaches-vaults-added-later
 [T-65]: ../THREATS.md#t-65--a-terminal-allowed-to-load-a-stage-keeps-loading-it
 [T-67]: ../THREATS.md#t-67--an-update-replaces-the-app
+[T-71]: ../THREATS.md#t-71--generated-passwords-and-drafts-kept-in-the-vault

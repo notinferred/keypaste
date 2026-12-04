@@ -3086,6 +3086,128 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>How many values the generator history keeps; adding one past it deletes the oldest.</summary>
+    public const int GeneratorHistoryCap = 100;
+
+    /// <summary>The generator settings last used for an item, or null when it remembers none, or none it can still generate from.</summary>
+    /// <param name="name">The item.</param>
+    /// <returns>The settings, or null.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public SecretRecipe? ReadGeneratorSettings(EntryName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        string? json;
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            json = _interop.ReadGeneratorSettings(name);
+        }
+
+        return json is not null && SecretRecipeJson.TryRead(json, out var recipe) ? recipe : null;
+    }
+
+    /// <summary>Remembers on an item the generator settings just used for it. Call <see cref="Save"/> to persist it.</summary>
+    /// <param name="name">The item, outside keypaste's own groups.</param>
+    /// <param name="recipe">The settings.</param>
+    /// <returns>Whether anything changed: false when no item answers to the name, it is in a reserved group, or it already remembers these.</returns>
+    /// <exception cref="ArgumentException">The recipe cannot be generated from.</exception>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    /// <remarks>
+    /// Kept in the entry's custom data, which KeePassXC keeps and ignores. The entry as it was is kept in its history and the
+    /// change stamped as an edit, since a merge with another copy joins changes only from a version both keep.
+    /// </remarks>
+    public bool RememberGeneratorSettings(EntryName name, SecretRecipe recipe) =>
+        RememberGeneratorSettings(name, recipe, keepRevision: true);
+
+    /// <summary>Remembers settings as <see cref="RememberGeneratorSettings(EntryName, SecretRecipe)"/> does, keeping no revision when <paramref name="keepRevision"/> is false: only right after this change wrote the same item and kept one.</summary>
+    internal bool RememberGeneratorSettings(EntryName name, SecretRecipe recipe, bool keepRevision)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        if (!recipe.TryValidate(out var error))
+        {
+            throw new ArgumentException(error, nameof(recipe));
+        }
+
+        if (ReservedGroups.IsReserved(name.GroupPath))
+        {
+            return false;
+        }
+
+        var json = SecretRecipeJson.Write(recipe);
+        return Change(() => _interop.WriteGeneratorSettings(name, json, keepRevision), changed => changed ? VaultEdit.Of(name) : null);
+    }
+
+    /// <summary>Keeps a generated value in the generator history, deleting the oldest past <see cref="GeneratorHistoryCap"/>. Call <see cref="Save"/> to persist it.</summary>
+    /// <param name="value">The value.</param>
+    /// <param name="itemUuid">The UUID of the item it was generated for, or null.</param>
+    /// <returns>The kept value's id.</returns>
+    /// <remarks>
+    /// It is kept as a protected string in <see cref="ReservedGroups.Generated"/>, which no list, search, agent or browser
+    /// reaches (THREATS T-71). An item's own edit is not touched.
+    /// </remarks>
+    public string KeepGenerated(SecretBuffer value, string? itemUuid)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        byte[] utf8 = new byte[Encoding.UTF8.GetByteCount(value.Value)];
+
+        try
+        {
+            Encoding.UTF8.GetBytes(value.Value, utf8);
+            return Change(() => _interop.KeepGenerated(utf8, itemUuid, GeneratorHistoryCap), _ => VaultEdit.Of());
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(utf8);
+        }
+    }
+
+    /// <summary>The generator history, newest first, without its values.</summary>
+    /// <returns>Each kept value's id, time and item.</returns>
+    public IReadOnlyList<GeneratedValue> ReadGeneratorHistory()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadGenerated();
+        }
+    }
+
+    /// <summary>One value the generator history keeps.</summary>
+    /// <param name="id">Its id, from <see cref="ReadGeneratorHistory"/>.</param>
+    /// <returns>The value in a buffer the caller disposes, or null when the history no longer holds it.</returns>
+    public SecretBuffer? ReadGenerated(string id)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadGeneratedValue(id);
+        }
+    }
+
+    /// <summary>Deletes one value from the generator history for good. Call <see cref="Save"/> to persist it.</summary>
+    /// <param name="id">Its id.</param>
+    /// <returns>Whether the history held it.</returns>
+    public bool ForgetGenerated(string id)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+
+        return Change(() => _interop.ForgetGenerated(id), forgotten => forgotten ? VaultEdit.Of() : null);
+    }
+
+    /// <summary>Deletes every value in the generator history for good. Call <see cref="Save"/> to persist it.</summary>
+    /// <returns>How many were deleted.</returns>
+    /// <remarks>Backups and synced copies keep them until they roll over (THREATS T-71).</remarks>
+    public int ClearGeneratorHistory() =>
+        Change(() => _interop.ClearGenerated(), count => count > 0 ? VaultEdit.Of() : null);
+
     /// <summary>Sets an entry's expiry. A test seam; KeePassXC is what writes expiry.</summary>
     internal void SetExpiryUnchecked(EntryName name, DateTimeOffset? expires) =>
         Change(() => _interop.SetExpiryUnchecked(name, expires), VaultEdit.Of(name));

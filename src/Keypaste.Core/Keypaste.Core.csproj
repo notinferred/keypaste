@@ -53,6 +53,13 @@
     -->
     <EmbeddedResource Include="../../third_party/publicsuffix/public_suffix_list.dat"
                       LogicalName="Keypaste.Core.public_suffix_list.dat" />
+    <!--
+      Apple's password-manager-resources quirks/password-rules.json, vendored verbatim, from which the CLI's site option and the
+      generator preset a site's rules. Provenance and licence: third_party/apple-password-rules/UPSTREAM.md. Its SHA-256 is
+      pinned in SitePasswordRules.Digest and checked at first use.
+    -->
+    <EmbeddedResource Include="../../third_party/apple-password-rules/password-rules.json"
+                      LogicalName="Keypaste.Core.password-rules.json" />
     <!-- keypaste's terms of use for its online services, which the app and the CLI ask for and record as one agreement. -->
     <EmbeddedResource Include="Terms/terms-of-use.txt" LogicalName="Keypaste.Core.Terms.terms-of-use.txt" />
   </ItemGroup>

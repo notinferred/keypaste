@@ -33,6 +33,12 @@ public readonly record struct PassphraseRecipe
     /// <summary>The character written between the words.</summary>
     public char Separator { get; init; }
 
+    /// <summary>Whether each word starts with a capital, for a site that requires upper case; it adds no entropy.</summary>
+    public bool Capitalize { get; init; }
+
+    /// <summary>Whether one digit is added to the end of one word, both drawn at random, for a site that requires a digit.</summary>
+    public bool AddNumber { get; init; }
+
     /// <summary>Six words separated by a full stop.</summary>
     /// <remarks>
     /// Six because that is the share passphrase's length, so nothing can be
@@ -47,7 +53,11 @@ public readonly record struct PassphraseRecipe
     };
 
     /// <summary>How much entropy a passphrase from this recipe carries.</summary>
-    public double Bits => WordCount * WordList.BitsPerWord;
+    /// <remarks>An added number is one of ten digits on one of <see cref="WordCount"/> words, so it adds the base-2 logarithm of ten times the word count.</remarks>
+    public double Bits => (WordCount * WordList.BitsPerWord) + (AddNumber && WordCount > 0 ? Math.Log2(10.0 * WordCount) : 0);
+
+    /// <summary>Whether this recipe sets anything a 1.0 holder of the vault cannot honour.</summary>
+    internal bool IsCustom => Capitalize || AddNumber;
 
     /// <summary>Whether this is a recipe that can be generated.</summary>
     /// <param name="error">A message naming the problem, or empty when the recipe is valid.</param>
@@ -77,6 +87,18 @@ public readonly record struct PassphraseRecipe
             return false;
         }
 
+        if (AddNumber && char.IsAsciiDigit(Separator))
+        {
+            error = "a digit cannot separate the words when a number is added to one of them";
+            return false;
+        }
+
+        if (Capitalize && char.IsAsciiLetter(Separator))
+        {
+            error = "a letter cannot separate capitalised words";
+            return false;
+        }
+
         error = string.Empty;
         return true;
     }
@@ -85,10 +107,10 @@ public readonly record struct PassphraseRecipe
 /// <summary>Either kind of recipe, and which kind it is.</summary>
 /// <remarks>
 /// <para>
-/// This type is how a recipe records which kind produced a value.
-/// Nothing in keypaste persists a recipe — a <see cref="VaultEntry"/> has no field for one — so
-/// the kind travels with the recipe to the surface that stores the value, which is what lets
-/// <c>keypaste set</c> say it generated a six-word passphrase rather than a password.
+/// This type is how a recipe records which kind produced a value. It travels with the recipe to the
+/// surface that stores the value, which is what lets <c>keypaste set</c> say it generated a six-word
+/// passphrase rather than a password, and <see cref="Vault.RememberGeneratorSettings(EntryName, SecretRecipe)"/> keeps one on an
+/// item as the settings last used for it.
 /// </para>
 /// <para>
 /// The two payloads are private on purpose, and only the approver protocol reads them back, to carry
@@ -149,6 +171,9 @@ public readonly record struct SecretRecipe
 
     /// <summary>How much entropy a secret from this recipe carries.</summary>
     public double Bits => Kind == SecretRecipeKind.Words ? _passphrase.Bits : _password.Bits;
+
+    /// <summary>Whether this recipe sets anything beyond what keypaste 1.0 knew, so it must reach only a holder that honours it.</summary>
+    internal bool IsCustom => Kind == SecretRecipeKind.Words ? _passphrase.IsCustom : _password.IsCustom;
 
     /// <summary>What this recipe makes, for a line a person reads.</summary>
     /// <param name="characterNoun">What a character secret is called here: a password, a value.</param>

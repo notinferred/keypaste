@@ -28,9 +28,11 @@ internal static class GenerateCommand
         "print a password, or a passphrase with --words; it is not stored\n\n"
             + string.Format(
                 CultureInfo.InvariantCulture,
-                "the password is {0} characters of letters, digits and symbols unless the flags below shape it. --words "
-                    + "gives {1} to {2} words from the {3} of {4:N0}, about {5:F1} bits each. it goes to stdout and is not "
-                    + "stored; to keep one, use `keypaste set <item> --generate` with the same flags.",
+                "the password is {0} characters of letters, digits and symbols unless the flags below shape it. --rules "
+                    + "takes a site's passwordrules, and --site the rules Apple's password-manager-resources lists for it, "
+                    + "bundled with keypaste. --words gives {1} to {2} words from the {3} of {4:N0}, about {5:F1} bits each. "
+                    + "it goes to stdout and is not stored; to keep one, use `keypaste set <item> --generate` with the same "
+                    + "flags.",
                 PasswordGenerator.DefaultLength,
                 PasswordGenerator.MinimumWords,
                 PasswordGenerator.MaximumWords,
