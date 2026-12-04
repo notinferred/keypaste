@@ -1910,7 +1910,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     }
 
     private EditedFieldRow NewEditedField(EntryField? field, PresetField? preset = null, string? text = null) =>
-        new(field, _clipboard, EditedRowChanged, RemoveEditedField, OpenGeneratorFor, MoveEditedField, preset, text);
+        new(field, _clipboard, EditedRowChanged, RemoveEditedField, OpenGeneratorFor, MoveEditedField, preset, text, Layout.Kind);
 
     /// <summary>Moves one of the person's own fields up or down among them, which Save writes as the item's field order.</summary>
     private void MoveEditedField(EditedFieldRow row, int step)

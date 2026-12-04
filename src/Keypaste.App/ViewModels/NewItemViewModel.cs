@@ -34,7 +34,13 @@ internal enum ItemTemplate
 /// <param name="IsMultiline">Whether its input takes lines.</param>
 /// <param name="StartsInForm">Whether the New form starts with it as a custom field's row; one the form keeps a row of its own for, or only knows on an item, does not.</param>
 /// <param name="IsBuilt">Whether the New form builds its value from the other fields rather than taking one typed.</param>
-internal sealed record PresetField(string Name, bool IsProtected, string Example = "", bool IsMultiline = false, bool StartsInForm = true, bool IsBuilt = false);
+/// <param name="OnlyWhenHeld">Whether it is a name of the kind's set the template does not offer, such as a card's PIN an import writes: a row of the kind only on an item that holds it.</param>
+internal sealed record PresetField(
+    string Name, bool IsProtected, string Example = "", bool IsMultiline = false, bool StartsInForm = true, bool IsBuilt = false, bool OnlyWhenHeld = false)
+{
+    /// <summary>A name of the kind's set that only an item holding it shows.</summary>
+    internal static PresetField Held(string name, bool isProtected) => new(name, isProtected, StartsInForm: false, OnlyWhenHeld: true);
+}
 
 /// <summary>One template as New item's grid, the list's "+" and the menus show it, with the fields it presets.</summary>
 internal sealed record TemplateChoice(ItemTemplate Template, string Label, string Icon)
@@ -94,10 +100,24 @@ internal sealed record TemplateChoice(ItemTemplate Template, string Label, strin
     /// <summary>The template's own custom fields drawn above the username, in order: in its form, and among an item's rows.</summary>
     internal IReadOnlyList<PresetField> Lead => Template switch
     {
-        ItemTemplate.Card => [new("Cardholder name", false), new("Number", true), new("Expiration date", false, "MM/YY"), new("Security code", true)],
-        ItemTemplate.Identity => [new("First name", false), new("Last name", false), new("Email", false), new("Phone", false), new("Address", false, IsMultiline: true)],
-        ItemTemplate.SshKey => [new("Private key", true), new("Public key", false)],
-        ItemTemplate.Wifi => [new("Network name", false)],
+        ItemTemplate.Card =>
+        [
+            new(KindFieldNames.CardholderName, false), PresetField.Held(KindFieldNames.Brand, false), new(KindFieldNames.Number, true),
+            new(KindFieldNames.ExpirationDate, false, "MM/YY"), new(KindFieldNames.SecurityCode, true), PresetField.Held(KindFieldNames.Pin, true),
+        ],
+        ItemTemplate.Identity =>
+        [
+            PresetField.Held(KindFieldNames.NameTitle, false), new(KindFieldNames.FirstName, false), PresetField.Held(KindFieldNames.MiddleName, false),
+            new(KindFieldNames.LastName, false), PresetField.Held(KindFieldNames.Company, false), new(KindFieldNames.Email, false), new(KindFieldNames.Phone, false),
+            new(KindFieldNames.Address, false, IsMultiline: true), PresetField.Held(KindFieldNames.City, false), PresetField.Held(KindFieldNames.State, false),
+            PresetField.Held(KindFieldNames.PostalCode, false), PresetField.Held(KindFieldNames.Country, false),
+        ],
+        ItemTemplate.SshKey =>
+        [
+            new(KindFieldNames.PrivateKey, true), new(KindFieldNames.PublicKey, false), PresetField.Held(KindFieldNames.Fingerprint, false),
+            PresetField.Held(KindFieldNames.KeyType, false),
+        ],
+        ItemTemplate.Wifi => [new(KindFieldNames.NetworkName, false)],
         ItemTemplate.Server => [new(NewItemViewModel.HostField, false, StartsInForm: false), new(NewItemViewModel.PortField, false, "22")],
         ItemTemplate.Database =>
         [
@@ -112,7 +132,7 @@ internal sealed record TemplateChoice(ItemTemplate Template, string Label, strin
     {
         ItemTemplate.Database =>
         [
-            new(DatabaseEngines.SslModeField, false, "require"), new(NewItemViewModel.OptionsField, false, StartsInForm: false),
+            new(DatabaseEngines.SslModeField, false, "require"), new(NewItemViewModel.OptionsField, true, StartsInForm: false),
             new(DatabaseEngines.UrlField, true, IsBuilt: true), new(NewItemViewModel.ConnectionStringField, true, StartsInForm: false),
             new(NewItemViewModel.AccessField, false, IsMultiline: true),
         ],
@@ -166,12 +186,12 @@ internal sealed record TemplateChoice(ItemTemplate Template, string Label, strin
         return trail >= 0 ? (false, trail) : null;
     }
 
-    /// <summary>Whether Edit offers a template's field the item lacks, empty: every one but a value the New form builds and a database's other settings or old connection string, which only a paste writes.</summary>
+    /// <summary>Whether Edit offers a template's field the item lacks, empty: every one but a value the New form builds, a database's other settings or old connection string, which only a paste writes, and a name of the set the template does not offer.</summary>
     internal static bool EditOffersEmpty(PresetField preset)
     {
         ArgumentNullException.ThrowIfNull(preset);
 
-        return !preset.IsBuilt && preset.Name is not (NewItemViewModel.OptionsField or NewItemViewModel.ConnectionStringField);
+        return !preset.IsBuilt && !preset.OnlyWhenHeld && preset.Name is not (NewItemViewModel.OptionsField or NewItemViewModel.ConnectionStringField);
     }
 
     /// <summary>The template's own field of this name, or null.</summary>
@@ -391,13 +411,13 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
     internal const string DatabaseField = DatabaseEngines.DatabaseField;
 
-    internal const string OptionsField = "Options";
+    internal const string OptionsField = KindFieldNames.Options;
 
     /// <summary>The protected field a database item made before keypaste stopped keeping the pasted string held it in, which such an item keeps.</summary>
     internal const string ConnectionStringField = "Connection string";
 
     /// <summary>The plain field a database user's item says what the user is for in.</summary>
-    internal const string AccessField = "Access";
+    internal const string AccessField = KindFieldNames.Access;
 
     private const string _keyNameRule = "Name the key as an environment reads it: capitals, digits and _, such as OPENAI_API_KEY.";
 
@@ -687,6 +707,15 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
                 RefreshDatabaseUrl();
             }
         };
+
+        // A protected field, such as Options, holds its value masked, and the URL is built from it too.
+        field.Secret.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SecretField.MaskedLength))
+            {
+                RefreshDatabaseUrl();
+            }
+        };
         CustomFields.Add(field);
         RefreshDatabaseUrl();
         return field;
@@ -869,7 +898,11 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             field = AddPreset(SelectedTemplate?.Preset(name) ?? new PresetField(name, false));
         }
 
-        if (field is not null)
+        if (field is not null && field.IsProtected)
+        {
+            field.Secret.Replace(value);
+        }
+        else if (field is not null)
         {
             field.Value = value;
         }
@@ -1036,7 +1069,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     /// <summary>What the DATABASE_URL is built from, in the form's own labels, so the preview reads as words rather than placeholders.</summary>
     private string BuiltFrom()
     {
-        bool Holds(string name) => CustomFields.Any(custom => custom.IsPreset && custom.Name == name && custom.Value.Trim().Length > 0);
+        bool Holds(string name) => CustomFields.Any(custom => custom.IsPreset && custom.Name == name && custom.ComposeValue().Trim().Length > 0);
 
         List<string> parts = [HostField];
         parts.AddRange(new[] { PortField, DatabaseField, DatabaseEngines.SslModeField, OptionsField }.Where(Holds));
@@ -1063,7 +1096,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             return null;
         }
 
-        bool Holds(string name) => CustomFields.Any(custom => custom.IsPreset && custom.Name == name && custom.Value.Trim().Length > 0);
+        bool Holds(string name) => CustomFields.Any(custom => custom.IsPreset && custom.Name == name && custom.ComposeValue().Trim().Length > 0);
 
         return DatabaseEngines.UrlTemplate(
             engine,
@@ -1074,7 +1107,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
                 Holds(DatabaseField),
                 Holds(DatabaseEngines.SslModeField))
             {
-                Options = CustomFields.FirstOrDefault(custom => custom.IsPreset && custom.Name == OptionsField)?.Value.Trim() ?? string.Empty,
+                Options = CustomFields.FirstOrDefault(custom => custom.IsPreset && custom.Name == OptionsField)?.ComposeValue().Trim() ?? string.Empty,
             });
     }
 

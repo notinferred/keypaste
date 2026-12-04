@@ -32,6 +32,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     /// <param name="move">Moves the row up (-1) or down (+1) among the person's own fields.</param>
     /// <param name="preset">The item's template's own field this row is, labelled by its name and drawn among the item's rows; null for one the person names.</param>
     /// <param name="text">The value of a field shown in the clear, which the row starts with; null for every other field.</param>
+    /// <param name="kind">The item's kind, whose set may name the field plain.</param>
     internal EditedFieldRow(
         EntryField? field,
         ClipboardCountdown clipboard,
@@ -40,7 +41,8 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         Action<SecretField> generate,
         Action<EditedFieldRow, int> move,
         PresetField? preset = null,
-        string? text = null)
+        string? text = null,
+        ItemKind kind = ItemKind.None)
     {
         ArgumentNullException.ThrowIfNull(clipboard);
         ArgumentNullException.ThrowIfNull(changed);
@@ -52,7 +54,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         Preset = preset;
         Name = field?.Name ?? preset?.Name ?? string.Empty;
         IsReadOnly = field?.IsReadOnly ?? false;
-        var shownAs = field is not null ? FieldTypes.ShownAs(field)
+        var shownAs = field is not null ? FieldTypes.ShownAs(field, kind)
             : preset is not null ? (preset.IsProtected ? FieldType.Hidden : FieldType.Text)
             : FieldTypes.ForNewField(Name);
         _openedType = shownAs == FieldType.Text && preset is { IsMultiline: true } ? FieldType.Multiline : shownAs;

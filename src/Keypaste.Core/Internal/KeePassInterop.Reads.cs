@@ -379,7 +379,7 @@ internal sealed partial class KeePassInterop
                     .Where(key => !PwDefs.IsStandardField(key))
                     .Order(StringComparer.Ordinal));
                 plain.AddRange(entry.Strings
-                    .Where(field => !PwDefs.IsStandardField(field.Key) && KnownPlainFields.IsPlain(field.Key, field.Value.IsProtected))
+                    .Where(field => !PwDefs.IsStandardField(field.Key) && KnownPlainFields.IsPlain(field.Key, field.Value.IsProtected, KindOf(entry)))
                     .Select(field => new KeyValuePair<string, string>(field.Key, field.Value.ReadString())));
             }
 

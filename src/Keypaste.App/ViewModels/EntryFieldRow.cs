@@ -40,7 +40,7 @@ internal sealed class EntryFieldRow : ObservableObject, IRevealSource
         IsProtected = field.IsProtected;
         IsReadOnly = field.IsReadOnly;
         StoredType = field.Type;
-        var shownAs = FieldTypes.ShownAs(field);
+        var shownAs = FieldTypes.ShownAs(field, owner.Layout.Kind);
         Type = shownAs == FieldType.Text && preset is { IsMultiline: true } ? FieldType.Multiline : shownAs;
         ShowsInClear = !FieldTypes.IsSecret(Type);
         Value = ShowsInClear ? owner.ReadField(field.Name) ?? string.Empty : null;

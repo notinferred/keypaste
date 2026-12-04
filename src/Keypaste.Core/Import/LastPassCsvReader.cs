@@ -1,3 +1,4 @@
+using System.Globalization;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Core.Import;
@@ -31,6 +32,49 @@ internal sealed class LastPassCsvReader : IExportReader
 
     /// <summary>The names of LastPass's SSH key note, any other of which continues its private key, as <c>lpass</c>'s <c>note_has_field</c> decides, and <c>Notes</c>.</summary>
     private static readonly HashSet<string> _sshKeyNames = new(StringComparer.Ordinal) { "Bit Strength", "Format", "Passphrase", _privateKey, "Public Key", "Hostname", "Date", _notes };
+
+    /// <summary>
+    /// The note types keypaste has a kind for: the kind, and the note's names that land under that kind's own names, protected as
+    /// those are; any other name lands as LastPass writes it, protected, since LastPass's export marks no value as secret.
+    /// </summary>
+    private static readonly Dictionary<string, (ItemKind Kind, Dictionary<string, string> Names)> _kinds = new(StringComparer.Ordinal)
+    {
+        ["Credit Card"] = (ItemKind.Card, new(StringComparer.Ordinal)
+        {
+            ["Name on Card"] = KindFieldNames.CardholderName,
+            ["Type"] = KindFieldNames.Brand,
+            ["Number"] = KindFieldNames.Number,
+            ["Security Code"] = KindFieldNames.SecurityCode,
+            ["Expiration Date"] = KindFieldNames.ExpirationDate,
+        }),
+        ["Address"] = (ItemKind.Identity, new(StringComparer.Ordinal)
+        {
+            ["Title"] = KindFieldNames.NameTitle,
+            ["First Name"] = KindFieldNames.FirstName,
+            ["Middle Name"] = KindFieldNames.MiddleName,
+            ["Last Name"] = KindFieldNames.LastName,
+            ["Company"] = KindFieldNames.Company,
+            ["Address 1"] = KindFieldNames.Address,
+            ["Address 2"] = KindFieldNames.Address,
+            ["Address 3"] = KindFieldNames.Address,
+            ["City / Town"] = KindFieldNames.City,
+            ["State"] = KindFieldNames.State,
+            ["Zip / Postal Code"] = KindFieldNames.PostalCode,
+            ["Country"] = KindFieldNames.Country,
+            ["Email Address"] = KindFieldNames.Email,
+            ["Phone"] = KindFieldNames.Phone,
+        }),
+        ["SSH Key"] = (ItemKind.SshKey, new(StringComparer.Ordinal) { [_privateKey] = KindFieldNames.PrivateKey, ["Public Key"] = KindFieldNames.PublicKey }),
+        ["Wi-Fi Password"] = (ItemKind.Wifi, new(StringComparer.Ordinal) { ["SSID"] = KindFieldNames.NetworkName }),
+        ["Database"] = (ItemKind.Database, new(StringComparer.Ordinal)
+        {
+            ["Type"] = DatabaseEngines.EngineField,
+            ["Hostname"] = IndexedEntry.HostField,
+            ["Port"] = DatabaseEngines.PortField,
+            ["Database"] = DatabaseEngines.DatabaseField,
+        }),
+        ["Server"] = (ItemKind.Server, new(StringComparer.Ordinal) { ["Hostname"] = IndexedEntry.HostField }),
+    };
 
     public string Format => "LastPass CSV";
 
@@ -76,6 +120,7 @@ internal sealed class LastPassCsvReader : IExportReader
         var notes = cell("extra");
         List<string> tags = [];
         List<ExportField> fields = [];
+        var kind = ItemKind.None;
 
         if (url == _secureNoteUrl)
         {
@@ -110,6 +155,12 @@ internal sealed class LastPassCsvReader : IExportReader
                             break;
                     }
                 }
+
+                if (values.Count > 0 && _kinds.TryGetValue(values[0].Value, out var typed))
+                {
+                    kind = typed.Kind;
+                    fields = KindFields(fields, typed.Names);
+                }
             }
         }
 
@@ -135,9 +186,58 @@ internal sealed class LastPassCsvReader : IExportReader
             Notes = notes,
             Fields = fields,
             Tags = tags,
+            Kind = kind,
             Totp = CsvExport.Totp(cell("totp"), title, username),
             Omitted = omitted,
         };
+    }
+
+    /// <summary>A typed note's fields under its kind's names, protected as those are, its address lines as one Address and its expiry as <c>MM/YY</c>; an expiry that is not one keeps LastPass's name, so nothing is lost.</summary>
+    private static List<ExportField> KindFields(List<ExportField> fields, Dictionary<string, string> names)
+    {
+        List<ExportField> landed = [];
+
+        foreach (var field in fields)
+        {
+            if (!names.TryGetValue(field.Name, out var name))
+            {
+                landed.Add(field);
+            }
+            else if (name == DatabaseEngines.EngineField)
+            {
+                landed.Add(DatabaseEngines.Exported(field.Value) is { } engine ? new ExportField(name, engine.Name, Protect: false) : field);
+            }
+            else if (name == KindFieldNames.ExpirationDate)
+            {
+                landed.Add(CardExpiry(field.Value) is { } expiry ? new ExportField(name, expiry, Protect: false) : field);
+            }
+            else if (name == KindFieldNames.Address && landed.FindIndex(held => held.Name == name) is var line and >= 0)
+            {
+                landed[line] = landed[line] with { Value = $"{landed[line].Value}\n{field.Value}" };
+            }
+            else
+            {
+                landed.Add(new ExportField(name, field.Value, KindFieldNames.IsProtected(name)));
+            }
+        }
+
+        return landed;
+    }
+
+    /// <summary>A card's expiry as LastPass writes it, the month's English name and the year, such as <c>June,2027</c>, as <c>MM/YY</c>; null for any other.</summary>
+    private static string? CardExpiry(string value)
+    {
+        var parts = value.Split(',');
+
+        if (parts.Length != 2)
+        {
+            return null;
+        }
+
+        var month = Array.FindIndex(
+            CultureInfo.InvariantCulture.DateTimeFormat.MonthNames, named => named.Length > 0 && string.Equals(named, parts[0].Trim(), StringComparison.OrdinalIgnoreCase));
+
+        return month < 0 ? null : KindFieldNames.CardExpiry((month + 1).ToString(CultureInfo.InvariantCulture), parts[1]);
     }
 
     /// <summary>A typed secure note's <c>name:value</c> lines in order, and its notes, the text after <c>Notes:</c> less one closing line break.</summary>

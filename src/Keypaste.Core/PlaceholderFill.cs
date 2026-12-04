@@ -98,7 +98,7 @@ internal sealed class PlaceholderFields
 
         HashSet<string> plain = new(StringComparer.Ordinal);
 
-        foreach (var (name, value) in (plainFields ?? []).Where(field => KnownPlainFields.IsPlain(field.Key, isProtected: false)))
+        foreach (var (name, value) in (plainFields ?? []).Where(field => KnownPlainFields.IsPlain(field.Key, isProtected: false, entry.Kind)))
         {
             values[name] = value;
             plain.Add(name);

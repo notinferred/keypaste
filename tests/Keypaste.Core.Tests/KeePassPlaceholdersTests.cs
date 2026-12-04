@@ -341,6 +341,19 @@ public sealed class KeePassPlaceholdersTests
         Assert.True(KeePassPlaceholders.Names(@"x\{S:API_KEY}\}", "API_KEY"));
     }
 
+    /// <summary>A name only one kind's set keeps plain, such as an identity's Company, fills in as plain only on that kind's item, so a project's variable of that name stays a secret.</summary>
+    [Fact]
+    public void A_kinds_own_plain_name_is_plain_only_on_an_item_of_that_kind()
+    {
+        KeyValuePair<string, string>[] plain = [KeyValuePair.Create("Company", "Acme"), KeyValuePair.Create("Host", "db.example")];
+
+        var project = PlaceholderFields.Of(new VaultEntry { Title = "billing", Kind = ItemKind.Environment }, [], ["Company", "Host"], plain);
+        var identity = PlaceholderFields.Of(new VaultEntry { Title = "Me", Kind = ItemKind.Identity }, [], ["Company", "Host"], plain);
+
+        Assert.Equal((false, true), (project.IsPlain("Company"), project.IsPlain("Host")));
+        Assert.Equal((true, true), (identity.IsPlain("Company"), identity.IsPlain("Host")));
+    }
+
     private static PlaceholderFields Fields(VaultEntry entry, params (string Name, string Value)[] custom) =>
         PlaceholderFields.Of(entry, custom.Select(field => KeyValuePair.Create(field.Name, field.Value)), custom.Select(field => field.Name));
 

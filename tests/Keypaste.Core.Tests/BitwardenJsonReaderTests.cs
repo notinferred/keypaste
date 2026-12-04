@@ -83,7 +83,10 @@ public sealed class BitwardenJsonReaderTests : IDisposable
             },
             {
               "id": "item-identity", "type": 4, "name": "Me",
-              "identity": { "title": "Dr", "firstName": "bw-first", "lastName": "bw-last", "email": "bw-mail@example.com", "ssn": "bw-ssn", "username": "bw-identity-user" }
+              "identity": {
+                "title": "Dr", "firstName": "bw-first", "lastName": "bw-last", "email": "bw-mail@example.com", "ssn": "bw-ssn", "username": "bw-identity-user",
+                "licenseNumber": "bw-license", "address1": "1 Main St", "address3": "Floor 3", "city": "Springfield", "postalCode": "12345"
+              }
             },
             {
               "id": "item-ssh", "type": 5, "name": "Server key",
@@ -300,13 +303,17 @@ public sealed class BitwardenJsonReaderTests : IDisposable
         Assert.Equal("bw-notes-recovery", reopened.Find(new EntryName("imported", "Recovery"))!.Notes);
         Assert.Empty(reopened.Fields(new EntryName("imported", "Recovery"))!);
         Assert.Equal(
-            [Plain("Brand"), Plain("Cardholder name"), Plain("Expiration month"), Plain("Expiration year"), Masked("Number"), Masked("Security code")],
+            [Plain("Brand"), Plain("Cardholder name"), Plain("Expiration date"), Masked("Number"), Masked("Security code")],
             reopened.Fields(new EntryName("imported", "Visa")));
-        Assert.Equal("bw-card-number", reopened.ReadField(new EntryName("imported", "Visa"), "Number"));
+        Assert.Equal(("bw-card-number", "04/30"), (reopened.ReadField(new EntryName("imported", "Visa"), "Number"), reopened.ReadField(new EntryName("imported", "Visa"), "Expiration date")));
         Assert.Equal("bw-identity-user", reopened.Find(new EntryName("imported", "Me"))!.Username);
         Assert.Equal(
-            [Plain("Email"), Plain("First name"), Plain("Last name"), Plain("Name title"), Masked("Social Security number")],
+            [
+                Plain("Address"), Plain("City"), Plain("Email"), Plain("First name"), Plain("Last name"), Masked("License number"), Plain("Name title"),
+                Plain("Postal code"), Masked("Social Security number"),
+            ],
             reopened.Fields(new EntryName("imported", "Me")));
+        Assert.Equal("1 Main St\nFloor 3", reopened.ReadField(new EntryName("imported", "Me"), "Address"));
         Assert.Equal(
             [Plain("Fingerprint"), Masked("Private key"), Plain("Public key")],
             reopened.Fields(new EntryName("imported", "Server key")));
@@ -399,6 +406,24 @@ public sealed class BitwardenJsonReaderTests : IDisposable
 
         string[] values = [_valueMark, _keePassXcCredentialId, "MIGHAgEA", _keePassXcUserHandle, "KPXC_BITWARDEN", "AQIDBA", "BAMCAQ", "webauthn.io"];
         ExportLeakCheck.AssertNothingSaidHoldsAValue(source, plan, values);
+    }
+
+    [Theory]
+    [InlineData("13", "2030")]
+    [InlineData("4", "1999")]
+    [InlineData("4", "")]
+    [InlineData("", "2030")]
+    public void A_card_expiry_that_is_no_month_and_year_keeps_bitwardens_two_fields(string month, string year)
+    {
+        var json = $$"""
+            { "encrypted": false, "items": [ { "id": "c", "type": 3, "name": "Odd", "card": { "number": "bw-n", "expMonth": "{{month}}", "expYear": "{{year}}" } } ] }
+            """;
+
+        using var source = Open("odd_card.json", json);
+
+        List<ExportField> expected = [new ExportField("Number", "bw-n", Protect: true)];
+        expected.AddRange(new[] { ("Expiration month", month), ("Expiration year", year) }.Where(part => part.Item2.Length > 0).Select(part => new ExportField(part.Item1, part.Item2, Protect: false)));
+        Assert.Equal(expected, source.Items.Single().Fields);
     }
 
     private static EntryField Plain(string name) => new(name, false, false);

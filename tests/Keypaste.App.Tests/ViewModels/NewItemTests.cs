@@ -226,6 +226,18 @@ public sealed class NewItemTests : IDisposable
     }
 
     /// <summary>A pasted string fills the fields, the engine from its scheme and the SSL mode from its options, and is not kept: a copy of the password beside the fields goes stale.</summary>
+    /// <summary>Each template writes the kind's field names protected as the set says, so a pasted connection string's Options is never plain.</summary>
+    [Fact]
+    public void Every_templates_fields_are_protected_as_the_kinds_set_says()
+    {
+        var presets = TemplateChoice.All.SelectMany(choice => choice.Lead.Concat(choice.Trail).Select(preset => (choice.Kind, Preset: preset))).ToList();
+
+        Assert.Contains(presets, held => held.Preset.Name == NewItemViewModel.OptionsField);
+        Assert.Contains(presets, held => held.Preset is { Name: KindFieldNames.Pin, OnlyWhenHeld: true });
+        Assert.Contains(presets, held => held.Preset is { Name: KindFieldNames.Brand, OnlyWhenHeld: true });
+        Assert.All(presets, held => Assert.Equal(!KnownPlainFields.IsPlain(held.Preset.Name, isProtected: false, held.Kind), held.Preset.IsProtected));
+    }
+
     [Fact]
     public async Task A_pasted_connection_string_fills_a_database_and_is_not_kept()
     {
@@ -243,7 +255,8 @@ public sealed class NewItemTests : IDisposable
         Assert.False(form.GeneratePassword);
         Assert.Equal(
             [(NewItemViewModel.PortField, "5432"), (NewItemViewModel.DatabaseField, "billing"), (DatabaseEngines.SslModeField, "require"), (NewItemViewModel.OptionsField, "connect_timeout=10")],
-            form.CustomFields.Where(field => !field.IsBuilt && field.Value.Length > 0).Select(field => (field.Name, field.Value)));
+            form.CustomFields.Where(field => !field.IsBuilt && field.ComposeValue().Length > 0).Select(field => (field.Name, field.ComposeValue())));
+        Assert.True(form.CustomFields.Single(field => field.Name == NewItemViewModel.OptionsField).TakesSecret);
         _entries.ConfirmAddCommand.Press();
 
         var item = Reopened(new EntryName(string.Empty, "billing db"));
@@ -253,6 +266,7 @@ public sealed class NewItemTests : IDisposable
         Assert.Equal("billing", item.Read(NewItemViewModel.DatabaseField));
         Assert.Equal("require", item.Read(DatabaseEngines.SslModeField));
         Assert.Equal("connect_timeout=10", item.Read(NewItemViewModel.OptionsField));
+        Assert.Contains(new EntryField(NewItemViewModel.OptionsField, true, false), item.Fields);
         Assert.Equal("postgresql://{USERNAME}:{PASSWORD}@{S:Host}:{S:Port}/{S:Database}?sslmode={S:SSL mode}&connect_timeout=10", item.Read(DatabaseEngines.UrlField));
         Assert.DoesNotContain(item.Fields, field => field.Name == NewItemViewModel.ConnectionStringField);
         Assert.DoesNotContain(item.Values.Values, value => value.Contains(pasted, StringComparison.Ordinal));
@@ -292,7 +306,7 @@ public sealed class NewItemTests : IDisposable
         Assert.True(form.ShowsHost && form.ShowsUsername && form.ShowsPassword && form.ShowsEngine);
         Assert.Equal(("sql.example.com", "sa", "SQL Server"), (form.Host, form.Username, form.Engine?.Name));
         Assert.Contains((NewItemViewModel.PortField, "1433"), form.PresetCustomFields.Select(field => (field.Name, field.Value)));
-        Assert.Contains((NewItemViewModel.OptionsField, "Encrypt=True"), form.TrailCustomFields.Select(field => (field.Name, field.Value)));
+        Assert.Contains((NewItemViewModel.OptionsField, "Encrypt=True"), form.TrailCustomFields.Select(field => (field.Name, field.ComposeValue())));
     }
 
     [Fact]

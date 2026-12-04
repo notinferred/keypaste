@@ -70,7 +70,7 @@ public static class DatabaseServers
         var fields = vault.Fields(name) ?? [];
 
         string Plain(string field) =>
-            fields.Any(held => held.Name == field && KnownPlainFields.IsPlain(held.Name, held.IsProtected)) ? vault.ReadField(name, field)?.Trim() ?? string.Empty : string.Empty;
+            fields.Any(held => held.Name == field && KnownPlainFields.IsPlain(held.Name, held.IsProtected, entry.Kind)) ? vault.ReadField(name, field)?.Trim() ?? string.Empty : string.Empty;
 
         var host = Plain(IndexedEntry.HostField);
 

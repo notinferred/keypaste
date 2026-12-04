@@ -73,6 +73,16 @@ public static class DatabaseEngines
     public static DatabaseEngine? Named(string? name) =>
         All.FirstOrDefault(engine => string.Equals(engine.Name, name?.Trim(), StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>The engine another manager's export names, by the engine's name or its scheme, in any case, such as 1Password's <c>postgresql</c>.</summary>
+    /// <param name="value">What the export holds.</param>
+    /// <returns>The engine, or null for one keypaste does not know.</returns>
+    public static DatabaseEngine? Exported(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        return Named(value) ?? _schemes.Where(pair => string.Equals(pair.Key, value.Trim(), StringComparison.OrdinalIgnoreCase)).Select(pair => Named(pair.Value)).FirstOrDefault();
+    }
+
     /// <summary>The engine a connection string's scheme names.</summary>
     /// <param name="scheme">The scheme in lower case, as <see cref="DatabaseConnection.Scheme"/> gives it.</param>
     /// <returns>The engine, or null when the scheme names none.</returns>

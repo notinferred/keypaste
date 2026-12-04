@@ -98,7 +98,8 @@ public sealed class OnePassword1PuxReaderTests : IDisposable
                               { "title": "expiry date", "id": "expiry", "value": { "monthYear": 202706 } }
                             ]
                           },
-                          { "title": "Contact Information", "name": "contactInfo", "fields": [ { "title": "phone (local)", "id": "phoneLocal", "value": { "phone": "" } } ] }
+                          { "title": "Contact Information", "name": "contactInfo", "fields": [ { "title": "phone (local)", "id": "phoneLocal", "value": { "phone": "" } } ] },
+                          { "title": "Additional Details", "name": "details", "fields": [ { "title": "PIN", "id": "pin", "value": { "concealed": "op-card-pin" } } ] }
                         ],
                         "passwordHistory": []
                       }
@@ -112,6 +113,7 @@ public sealed class OnePassword1PuxReaderTests : IDisposable
                             "title": "Identification", "name": "name",
                             "fields": [
                               { "title": "first name", "id": "firstname", "value": { "string": "op-first" } },
+                              { "title": "last name", "id": "lastname", "value": { "string": "op-last" } },
                               { "title": "birth date", "id": "birthdate", "value": { "date": 1451649660 } }
                             ]
                           },
@@ -187,7 +189,8 @@ public sealed class OnePassword1PuxReaderTests : IDisposable
                               { "title": "username", "id": "username", "value": { "string": "op-db-user" } },
                               { "title": "password", "id": "password", "value": { "concealed": "op-db-pw" } },
                               { "title": "URL", "id": "url", "value": { "url": "https://db.example/op-console" } },
-                              { "title": "notes", "id": "notes", "value": { "string": "op-db-notes-field" } }
+                              { "title": "notes", "id": "notes", "value": { "string": "op-db-notes-field" } },
+                              { "title": "connection options", "id": "options", "value": { "string": "op-db-options" } }
                             ]
                           }
                         ]
@@ -213,7 +216,8 @@ public sealed class OnePassword1PuxReaderTests : IDisposable
                             "title": "",
                             "fields": [
                               { "title": "base station password", "id": "password", "value": { "concealed": "op-router-pw" } },
-                              { "title": "network name", "id": "network_name", "value": { "string": "op-network" } }
+                              { "title": "network name", "id": "network_name", "value": { "string": "op-network" } },
+                              { "title": "wireless network password", "id": "wireless_password", "value": { "concealed": "op-wifi-pw" } }
                             ]
                           }
                         ]
@@ -352,28 +356,38 @@ public sealed class OnePassword1PuxReaderTests : IDisposable
         var postgres = new EntryName("imported/Personal", "Postgres");
         var router = new EntryName("imported/Shared", "Router");
 
-        Assert.Equal([Plain("cardholder name"), Plain("expiry date"), Masked("number"), Plain("type"), Masked("verification number")], reopened.Fields(visa));
-        Assert.Equal(("op-card-number", "op-card-cvv", "2027-06"), (reopened.ReadField(visa, "number"), reopened.ReadField(visa, "verification number"), reopened.ReadField(visa, "expiry date")));
+        Assert.Equal([Plain("Brand"), Plain("Cardholder name"), Plain("Expiration date"), Masked("Number"), Masked("PIN"), Masked("Security code")], reopened.Fields(visa));
+        Assert.Equal(
+            ("op-holder", "visa", "op-card-number", "op-card-cvv", "06/27", "op-card-pin"),
+            (reopened.ReadField(visa, "Cardholder name"), reopened.ReadField(visa, "Brand"), reopened.ReadField(visa, "Number"), reopened.ReadField(visa, "Security code"),
+                reopened.ReadField(visa, "Expiration date"), reopened.ReadField(visa, "PIN")));
         Assert.Equal(["Credit Card"], reopened.Tags(visa));
 
-        // KeePassXC's own testOPUX expects an identity's address as Address_address, joined over three lines.
+        // An identity's address lands as its own fields; a field of no kind's name keeps KeePassXC's own 1PUX import's name.
         Assert.Equal(
-            [Plain("Address_address"), Plain("Identification_birth date"), Plain("Identification_first name"), Plain("Internet Details_email"), Plain("Internet Details_email provider")],
+            [
+                Plain("Address"), Plain("City"), Plain("Country"), Plain("Email"), Plain("Email provider"), Plain("First name"), Plain("Identification_birth date"),
+                Plain("Last name"), Plain("Postal code"), Plain("State"),
+            ],
             reopened.Fields(me));
-        Assert.Equal("op-street\nBoston, MA 12345\nus", reopened.ReadField(me, "Address_address"));
-        Assert.Equal(("2016-01-01", "op-me@example.com", "op-provider"), (reopened.ReadField(me, "Identification_birth date"), reopened.ReadField(me, "Internet Details_email"), reopened.ReadField(me, "Internet Details_email provider")));
+        Assert.Equal(
+            ("op-street", "Boston", "MA", "12345", "us", "op-first", "op-last"),
+            (reopened.ReadField(me, "Address"), reopened.ReadField(me, "City"), reopened.ReadField(me, "State"), reopened.ReadField(me, "Postal code"),
+                reopened.ReadField(me, "Country"), reopened.ReadField(me, "First name"), reopened.ReadField(me, "Last name")));
+        Assert.Equal(("2016-01-01", "op-me@example.com", "op-provider"), (reopened.ReadField(me, "Identification_birth date"), reopened.ReadField(me, "Email"), reopened.ReadField(me, "Email provider")));
 
-        Assert.Equal([Plain("fingerprint"), Plain("key type"), Masked("private key"), Masked("private key (2)"), Plain("public key")], reopened.Fields(key));
-        Assert.Equal(("op-ssh-described", "op-ssh-stored", "ssh-ed25519 op-ssh-public"), (reopened.ReadField(key, "private key"), reopened.ReadField(key, "private key (2)"), reopened.ReadField(key, "public key")));
+        Assert.Equal([Plain("Fingerprint"), Plain("Key type"), Masked("Private key"), Masked("Private key (2)"), Plain("Public key")], reopened.Fields(key));
+        Assert.Equal(("op-ssh-described", "op-ssh-stored", "ssh-ed25519 op-ssh-public"), (reopened.ReadField(key, "Private key"), reopened.ReadField(key, "Private key (2)"), reopened.ReadField(key, "Public key")));
 
         var database = reopened.Find(postgres)!;
         Assert.Equal(("op-db-user", "op-db-pw", "https://db.example/op-console"), (database.Username, database.Password, database.Url));
-        Assert.Equal([Plain("notes (2)"), Plain("server")], reopened.Fields(postgres));
+        Assert.Equal([Plain("Host"), Masked("Options"), Plain("notes (2)")], reopened.Fields(postgres));
+        Assert.Equal(("op-db-host", "op-db-options"), (reopened.ReadField(postgres, "Host"), reopened.ReadField(postgres, "Options")));
 
         Assert.Equal("op-pw-door", reopened.Find(new EntryName("imported/Personal", "Door code"))!.Password);
         Assert.Equal(["Password"], reopened.Tags(new EntryName("imported/Personal", "Door code")));
-        Assert.Equal([Masked("base station password"), Plain("network name")], reopened.Fields(router));
-        Assert.Equal(string.Empty, reopened.Find(router)!.Password);
+        Assert.Equal([Plain("Network name"), Masked("base station password")], reopened.Fields(router));
+        Assert.Equal("op-wifi-pw", reopened.Find(router)!.Password);
         Assert.Equal(["Archived", "Secure Note"], reopened.Tags(new EntryName("imported/Personal", "Recovery"))!.Order(StringComparer.Ordinal));
         Assert.Equal([Masked("mood")], reopened.Fields(new EntryName("imported/Personal", "Recovery")));
         Assert.Null(reopened.Find(new EntryName("imported/Personal", "Old")));
@@ -446,6 +460,90 @@ public sealed class OnePassword1PuxReaderTests : IDisposable
         using var source = Open(Archive(export));
 
         Assert.Equal(["Home/Personal", "Work/Personal"], source.Items.Select(item => string.Join("/", item.Folder)));
+    }
+
+    [Fact]
+    public void A_server_database_and_wifi_land_under_their_kinds_names_and_an_engine_keypaste_knows_as_engine()
+    {
+        const string export = """
+            {
+              "accounts": [
+                {
+                  "attrs": { "accountName": "Home" },
+                  "vaults": [
+                    {
+                      "attrs": { "name": "Personal" },
+                      "items": [
+                        {
+                          "categoryUuid": "110", "overview": { "title": "Box" },
+                          "details": { "sections": [ { "title": "", "fields": [
+                            { "title": "URL", "id": "url", "value": { "url": "box.example" } },
+                            { "title": "username", "id": "username", "value": { "string": "root" } },
+                            { "title": "password", "id": "password", "value": { "concealed": "op-box-pw" } }
+                          ] } ] }
+                        },
+                        {
+                          "categoryUuid": "102", "overview": { "title": "Known engine" },
+                          "details": { "sections": [ { "title": "", "fields": [ { "title": "type", "id": "database_type", "value": { "menu": "postgresql" } } ] } ] }
+                        },
+                        {
+                          "categoryUuid": "102", "overview": { "title": "Other engine" },
+                          "details": { "sections": [ { "title": "", "fields": [ { "title": "type", "id": "database_type", "value": { "menu": "db2" } } ] } ] }
+                        },
+                        {
+                          "categoryUuid": "109", "overview": { "title": "Router" },
+                          "details": {
+                            "password": "op-station-pw",
+                            "sections": [ { "title": "", "fields": [ { "title": "wireless network password", "id": "wireless_password", "value": { "concealed": "op-wifi-pw" } } ] } ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+            """;
+
+        using var source = Open(Archive(export));
+        var items = source.Items.ToDictionary(item => item.Title);
+
+        Assert.Equal(("root", "op-box-pw", ItemKind.Server), (items["Box"].Username, items["Box"].Password, items["Box"].Kind));
+        Assert.Equal([new ExportField("Host", "box.example", Protect: false)], items["Box"].Fields);
+        Assert.Empty(items["Box"].Urls);
+        Assert.Equal([new ExportField("Engine", "PostgreSQL", Protect: false)], items["Known engine"].Fields);
+        Assert.Equal([new ExportField("type", "db2", Protect: false)], items["Other engine"].Fields);
+        Assert.Equal("op-station-pw", items["Router"].Password);
+        Assert.Equal([new ExportField("wireless network password", "op-wifi-pw", Protect: true)], items["Router"].Fields);
+    }
+
+    [Fact]
+    public void A_card_expiry_that_is_no_month_of_this_century_keeps_1passwords_name_and_digits()
+    {
+        const string export = """
+            {
+              "accounts": [
+                {
+                  "attrs": { "accountName": "Home" },
+                  "vaults": [
+                    {
+                      "attrs": { "name": "Personal" },
+                      "items": [
+                        {
+                          "categoryUuid": "002", "overview": { "title": "Old card" },
+                          "details": { "sections": [ { "title": "", "fields": [ { "title": "expiry date", "id": "expiry", "value": { "monthYear": 199912 } } ] } ] }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+            """;
+
+        using var source = Open(Archive(export));
+
+        Assert.Equal([new ExportField("expiry date", "1999-12", Protect: false)], source.Items.Single().Fields);
     }
 
     [Fact]

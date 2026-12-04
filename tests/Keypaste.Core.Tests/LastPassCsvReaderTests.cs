@@ -64,6 +64,10 @@ public sealed class LastPassCsvReaderTests : IDisposable
         Language:en-US
         Title:mr
         First Name:Alan
+        Address 1:1 Main St
+        Address 2:Apt 2
+        City / Town:Springfield
+        Zip / Postal Code:12345
         Notes:
 
         """;
@@ -93,10 +97,10 @@ public sealed class LastPassCsvReaderTests : IDisposable
                 @"GitHub | Work/Dev | octo | lp-pw-github | https://github.com/login | lp-notes-github |  | favorite | otpauth://totp/GitHub:octo?secret=JBSWY3DPEHPK3PXP | ",
                 "Bank | Shared-Family/Money | ada@example.com | lp-pw,\"bank\" | https://bank.example | lp-notes-bank line one\nline two |  |  |  | ",
                 "Router |  |  |  |  | lp-wifi-note: a colon\nsecond line |  |  |  | ",
-                "Visa | Finance |  |  |  | lp-card-notes\ncontinued | Name on Card=Ada Lovelace (protected); Number=lp-card-number (protected); Security Code=lp-card-csc (protected); Start Date=, (protected); Expiration Date=June,2030 (protected) | Credit Card |  | field Language",
-                "Database server | Work | admin | lp-pw-server |  |  | Hostname=db.example (protected) | Server |  | field Language",
-                $"Deploy key | Work/Dev |  |  |  |  | Bit Strength=2048 (protected); Format=RSA (protected); Passphrase=lp-ssh-passphrase (protected); Private Key={_privateKey} (protected); Public Key=ssh-ed25519 AAAA deploy (protected) | SSH Key |  | field Language",
-                "Home |  |  |  |  |  | Title=mr (protected); First Name=Alan (protected) | Address |  | field Language",
+                "Visa | Finance |  |  |  | lp-card-notes\ncontinued | Cardholder name=Ada Lovelace; Number=lp-card-number (protected); Security code=lp-card-csc (protected); Start Date=, (protected); Expiration date=06/30 | Credit Card |  | field Language",
+                "Database server | Work | admin | lp-pw-server |  |  | Host=db.example | Server |  | field Language",
+                $"Deploy key | Work/Dev |  |  |  |  | Bit Strength=2048 (protected); Format=RSA (protected); Passphrase=lp-ssh-passphrase (protected); Private key={_privateKey} (protected); Public key=ssh-ed25519 AAAA deploy | SSH Key |  | field Language",
+                "Home |  |  |  |  |  | Name title=mr; First name=Alan; Address=1 Main St\nApt 2; City=Springfield; Postal code=12345 | Address |  | field Language",
                 " |  |  | lp-pw-untitled | https://untitled.example |  |  |  | otpauth://totp/:?secret=lp-totp-bad | ",
             ],
             contents.Items.Select(Shape));
@@ -185,7 +189,6 @@ public sealed class LastPassCsvReaderTests : IDisposable
                 new ExportLoss(3, "Finance/Visa", "field Language", _languageReason),
                 new ExportLoss(4, "Work/Database server", "field Language", _languageReason),
                 new ExportLoss(5, "Work/Dev/Deploy key", "field Language", _languageReason),
-                new ExportLoss(6, "Home", "field Title", "'Title' is one of the item's standard fields, not a custom field"),
                 new ExportLoss(6, "Home", "field Language", _languageReason),
                 new ExportLoss(7, string.Empty, "TOTP", "The otp field's secret is not base32."),
             ],
@@ -212,13 +215,17 @@ public sealed class LastPassCsvReaderTests : IDisposable
         Assert.Equal(["favorite"], reopened.Tags(github));
         Assert.Equal("lp-pw,\"bank\"", reopened.Find(new EntryName("LastPass/Shared-Family/Money", "Bank"))!.Password);
         Assert.Equal(
-            ["Expiration Date", "Name on Card", "Number", "Security Code", "Start Date"],
-            reopened.Fields(visa)!.Where(field => field.IsProtected && !field.IsReadOnly).Select(field => field.Name));
+            [Plain("Cardholder name"), Plain("Expiration date"), Masked("Number"), Masked("Security code"), Masked("Start Date")],
+            reopened.Fields(visa)!.Where(field => !field.IsReadOnly));
         Assert.Equal("lp-card-number", reopened.ReadField(visa, "Number"));
         Assert.Equal("lp-card-notes\ncontinued", reopened.Find(visa)!.Notes);
         Assert.Equal(["Credit Card"], reopened.Tags(visa));
         Assert.Equal(("admin", "lp-pw-server"), (reopened.Find(server)!.Username, reopened.Find(server)!.Password));
-        Assert.Equal(_privateKey, reopened.ReadField(deploy, "Private Key"));
+        Assert.Equal(_privateKey, reopened.ReadField(deploy, "Private key"));
+        Assert.Equal(
+            [ItemKind.Card, ItemKind.Server, ItemKind.SshKey, ItemKind.Identity],
+            new[] { visa, server, deploy, new EntryName("LastPass", "Home") }.Select(name => reopened.Find(name)!.Kind));
+        Assert.Equal("1 Main St\nApt 2", reopened.ReadField(new EntryName("LastPass", "Home"), "Address"));
         Assert.Empty(reopened.Fields(untitled)!);
         Assert.DoesNotContain(reopened.ReadGroupPaths(includeReserved: true), group => group.StartsWith("LastPass/Archive", StringComparison.Ordinal));
     }
@@ -233,6 +240,40 @@ public sealed class LastPassCsvReaderTests : IDisposable
 
         ExportLeakCheck.AssertNothingSaidHoldsAValue(source, plan, _values);
     }
+
+    [Fact]
+    public void A_wifi_and_a_database_note_land_as_their_kinds_under_their_kinds_names()
+    {
+        var wifi = "NoteType:Wi-Fi Password\nSSID:home-net\nPassword:lp-wifi-pw\nConnection Type:WPA2\nNotes:";
+        var database = "NoteType:Database\nType:PostgreSQL\nHostname:db.example\nPort:5432\nDatabase:billing\nUsername:app\nPassword:lp-db-pw\nSID:\nNotes:";
+        var other = "NoteType:Database\nType:Db2\nHostname:db2.example\nNotes:";
+        var contents = _reader.Read(Bytes(_header, $"http://sn,,,,{Quoted(wifi)},Home wifi,,0", $"http://sn,,,,{Quoted(database)},Billing,,0", $"http://sn,,,,{Quoted(other)},Old db,,0"));
+
+        Assert.Equal(
+            [
+                "Home wifi |  |  | lp-wifi-pw |  |  | Network name=home-net; Connection Type=WPA2 (protected) | Wi-Fi Password |  | ",
+                "Billing |  | app | lp-db-pw |  |  | Engine=PostgreSQL; Host=db.example; Port=5432; Database=billing | Database |  | ",
+                "Old db |  |  |  |  |  | Type=Db2 (protected); Host=db2.example | Database |  | ",
+            ],
+            contents.Items.Select(Shape));
+        Assert.Equal([ItemKind.Wifi, ItemKind.Database, ItemKind.Database], contents.Items.Select(item => item.Kind));
+    }
+
+    [Fact]
+    public void A_card_expiry_that_is_no_month_and_year_keeps_lastpasss_name_and_value_protected()
+    {
+        var note = "NoteType:Credit Card\nName on Card:Ada\nExpiration Date:someday\nNotes:";
+        var contents = _reader.Read(Bytes(_header, $"http://sn,,,,{Quoted(note)},Odd card,,0"));
+
+        Assert.Equal(
+            "Odd card |  |  |  |  |  | Cardholder name=Ada; Expiration Date=someday (protected) | Credit Card |  | ",
+            Shape(contents.Items.Single()));
+        Assert.Equal(ItemKind.Card, contents.Items.Single().Kind);
+    }
+
+    private static EntryField Plain(string name) => new(name, false, false);
+
+    private static EntryField Masked(string name) => new(name, true, false);
 
     /// <summary>An item's parts in one line, each field with its value and whether it is protected, and what the reader omitted by name.</summary>
     private static string Shape(ExportItem item) => string.Join(

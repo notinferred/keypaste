@@ -63,7 +63,7 @@ public static class FieldTypes
     {
         ArgumentNullException.ThrowIfNull(name);
 
-        if (KnownPlainFields.IsPlain(name, false))
+        if (KnownPlainFields.IsPlain(name, false, ItemKind.None))
         {
             return FieldType.Text;
         }
@@ -81,7 +81,8 @@ public static class FieldTypes
     /// for a <see cref="KnownPlainFields"/> name and <see cref="FieldType.Hidden"/> for any other, because an imported item often
     /// keeps a secret in an unprotected field.
     /// </returns>
-    public static FieldType ShownAs(EntryField field)
+    /// <param name="kind">The item's kind, whose set may name the field plain.</param>
+    public static FieldType ShownAs(EntryField field, ItemKind kind)
     {
         ArgumentNullException.ThrowIfNull(field);
 
@@ -90,7 +91,7 @@ public static class FieldTypes
             return field.Type == FieldType.OneTimeCode ? FieldType.OneTimeCode : FieldType.Hidden;
         }
 
-        return field.Type ?? (KnownPlainFields.IsPlain(field.Name, false) ? FieldType.Text : FieldType.Hidden);
+        return field.Type ?? (KnownPlainFields.IsPlain(field.Name, false, kind) ? FieldType.Text : FieldType.Hidden);
     }
 
     /// <summary>Whether a field of this type holds a secret.</summary>

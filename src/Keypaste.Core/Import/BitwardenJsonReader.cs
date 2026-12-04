@@ -7,8 +7,8 @@ namespace Keypaste.Core.Import;
 /// <summary>Reads Bitwarden's <c>.json</c> export, of a person's vault or an organization's, and refuses an encrypted one.</summary>
 /// <remarks>
 /// A login's username, password, web addresses and TOTP land in their own places, and every other item type's details
-/// as custom fields under Bitwarden's labels, protected where Bitwarden masks them. What a vault has no place
-/// for is named with why.
+/// as custom fields under their kind's <see cref="KindFieldNames"/>, else Bitwarden's labels, protected where Bitwarden
+/// masks them. What a vault has no place for is named with why.
 /// </remarks>
 internal sealed class BitwardenJsonReader : IExportReader
 {
@@ -61,24 +61,34 @@ internal sealed class BitwardenJsonReader : IExportReader
         [5] = ItemKind.SshKey,
     };
 
+    // Bitwarden's split card expiry and address lines, which land joined as one Expiration date and one Address.
+    private const string _expirationMonth = "Expiration month";
+    private const string _expirationYear = "Expiration year";
+    private static readonly string[] _addressLines = ["Address 1", "Address 2", "Address 3"];
+
     private static readonly ItemType[] _types =
     [
         new(_login, "login", [], ["uris", "username", "password", "totp", "fido2Credentials"]),
         new(2, "secureNote", [], ["type"]),
         new(_card, "card",
         [
-            new("cardholderName", "Cardholder name"), new("brand", "Brand"), new("number", "Number", Protect: true),
-            new("expMonth", "Expiration month"), new("expYear", "Expiration year"), new("code", "Security code", Protect: true),
+            new("cardholderName", KindFieldNames.CardholderName), new("brand", KindFieldNames.Brand), new("number", KindFieldNames.Number, Protect: true),
+            new("expMonth", _expirationMonth), new("expYear", _expirationYear), new("code", KindFieldNames.SecurityCode, Protect: true),
         ], []),
         new(_identity, "identity",
         [
-            new("title", "Name title"), new("firstName", "First name"), new("middleName", "Middle name"), new("lastName", "Last name"),
-            new("company", "Company"), new("email", "Email"), new("phone", "Phone"), new("ssn", "Social Security number", Protect: true),
-            new("passportNumber", "Passport number", Protect: true), new("licenseNumber", "License number"), new("address1", "Address 1"),
-            new("address2", "Address 2"), new("address3", "Address 3"), new("city", "City"), new("state", "State"),
-            new("postalCode", "Postal code"), new("country", "Country"),
+            new("title", KindFieldNames.NameTitle), new("firstName", KindFieldNames.FirstName), new("middleName", KindFieldNames.MiddleName),
+            new("lastName", KindFieldNames.LastName), new("company", KindFieldNames.Company), new("email", KindFieldNames.Email),
+            new("phone", KindFieldNames.Phone), new("ssn", "Social Security number", Protect: true), new("passportNumber", "Passport number", Protect: true),
+            new("licenseNumber", "License number", Protect: true), new("address1", _addressLines[0]), new("address2", _addressLines[1]),
+            new("address3", _addressLines[2]), new("city", KindFieldNames.City), new("state", KindFieldNames.State),
+            new("postalCode", KindFieldNames.PostalCode), new("country", KindFieldNames.Country),
         ], ["username"]),
-        new(5, "sshKey", [new("privateKey", "Private key", Protect: true), new("publicKey", "Public key"), new("keyFingerprint", "Fingerprint")], []),
+        new(5, "sshKey",
+        [
+            new("privateKey", KindFieldNames.PrivateKey, Protect: true), new("publicKey", KindFieldNames.PublicKey),
+            new("keyFingerprint", KindFieldNames.Fingerprint),
+        ], []),
         new(6, "bankAccount",
         [
             new("bankName", "Bank name"), new("nameOnAccount", "Name on account"), new("accountType", "Account type"),
@@ -254,6 +264,15 @@ internal sealed class BitwardenJsonReader : IExportReader
                 }
             }
 
+            if (type.Number == _card)
+            {
+                JoinExpiry(fields);
+            }
+            else if (type.Number == _identity)
+            {
+                JoinAddress(fields);
+            }
+
             if (type.Number is _login or _identity)
             {
                 username = Text(details, "username", detailsWhere);
@@ -311,6 +330,36 @@ internal sealed class BitwardenJsonReader : IExportReader
             Modified = Date(element, "revisionDate", where),
             Omitted = omitted,
         };
+    }
+
+    /// <summary>A card's Expiration month and year as one Expiration date where the month is 1 to 12 and the year of this century; either is kept as it is otherwise, so nothing is lost.</summary>
+    private static void JoinExpiry(List<ExportField> fields)
+    {
+        var month = fields.FindIndex(field => field.Name == _expirationMonth);
+        var year = fields.FindIndex(field => field.Name == _expirationYear);
+
+        if (month < 0 || year < 0 || KindFieldNames.CardExpiry(fields[month].Value, fields[year].Value) is not { } expiry)
+        {
+            return;
+        }
+
+        fields[Math.Min(month, year)] = new ExportField(KindFieldNames.ExpirationDate, expiry, Protect: false);
+        fields.RemoveAt(Math.Max(month, year));
+    }
+
+    /// <summary>An identity's Address 1, 2 and 3 as the lines of one Address, where the first of them was.</summary>
+    private static void JoinAddress(List<ExportField> fields)
+    {
+        var lines = fields.Where(field => _addressLines.Contains(field.Name, StringComparer.Ordinal)).ToList();
+
+        if (lines.Count == 0)
+        {
+            return;
+        }
+
+        var first = fields.IndexOf(lines[0]);
+        fields.RemoveAll(lines.Contains);
+        fields.Insert(first, new ExportField(KindFieldNames.Address, string.Join('\n', lines.Select(line => line.Value)), Protect: false));
     }
 
     /// <summary>The folder an item lands in: its own, else its first collection, every other collection it is in named; each it is in joins <paramref name="referenced"/>.</summary>

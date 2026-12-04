@@ -73,9 +73,9 @@ public sealed class ItemKindTests : IDisposable
     [Theory]
     [InlineData("Database", "Engine,Host,Port,Database", "SSL mode,Options,DATABASE_URL,Connection string,Access")]
     [InlineData("Server", "Host,Port", "")]
-    [InlineData("Card", "Cardholder name,Number,Expiration date,Security code", "")]
-    [InlineData("Identity", "First name,Last name,Email,Phone,Address", "")]
-    [InlineData("SshKey", "Private key,Public key", "")]
+    [InlineData("Card", "Cardholder name,Brand,Number,Expiration date,Security code,PIN", "")]
+    [InlineData("Identity", "Name title,First name,Middle name,Last name,Company,Email,Phone,Address,City,State,Postal code,Country", "")]
+    [InlineData("SshKey", "Private key,Public key,Fingerprint,Key type", "")]
     [InlineData("Wifi", "Network name", "")]
     [InlineData("Login", "", "")]
     public void The_registry_gives_each_kind_its_template_order(string template, string lead, string trail)
@@ -109,6 +109,37 @@ public sealed class ItemKindTests : IDisposable
         Assert.Equal(["Cardholder name", "Number", "Expiration date", "Security code"], detail.LeadFields.Select(row => row.Name));
         Assert.Equal(["Region"], detail.ListedFields.Select(row => row.Name));
         Assert.Equal("Username", detail.UsernameLabel);
+    }
+
+    /// <summary>A name of the kind's set the template does not offer, such as an imported card's Brand and PIN, is a row of the kind in the set's order on an item that holds it, and never an empty row.</summary>
+    [Fact]
+    public void A_set_field_the_template_does_not_offer_is_a_row_of_the_kind_only_when_held()
+    {
+        var imported = new EntryName(string.Empty, "Imported Visa");
+
+        using (var vault = ClaimedVault.Open(_vaultPath, _master))
+        {
+            vault.CreateEntry(
+                new VaultEntry { Title = imported.Title, GroupPath = string.Empty, Kind = ItemKind.Card },
+                [new FieldWrite("PIN", "1234", Protect: true), new FieldWrite("Number", _secret, Protect: true), new FieldWrite("Brand", "Visa", Protect: false), new FieldWrite("Region", _plainSecret, Protect: false)],
+                []);
+            vault.Save();
+        }
+
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var held = context.Open(imported);
+
+        Assert.Equal(["Brand", "Number", "PIN"], held.LeadFields.Select(row => row.Name));
+        Assert.Equal(["Region"], held.ListedFields.Select(row => row.Name));
+        Assert.Equal("Visa", held.LeadFields[0].DisplayValue);
+
+        held.EditCommand.Press();
+        Assert.Equal(["Cardholder name", "Brand", "Number", "Expiration date", "Security code", "PIN"], held.EditedLeadFields.Select(row => row.Name));
+        held.CancelCommand.Press();
+
+        var bare = context.Open(_card);
+        bare.EditCommand.Press();
+        Assert.Equal(["Cardholder name", "Number", "Expiration date", "Security code"], bare.EditedLeadFields.Select(row => row.Name));
     }
 
     /// <summary>A known plain field shows its value; every other unprotected field stays masked and holds none, since imported items often keep a secret in one.</summary>

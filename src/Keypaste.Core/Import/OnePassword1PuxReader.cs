@@ -12,7 +12,8 @@ namespace Keypaste.Core.Import;
 /// The archive is read in memory from the buffer <see cref="ExportImport"/> hands over, and refused before anything is
 /// unpacked when it lists more entries than keypaste reads, an entry's path leaves the archive or two entries share one,
 /// or it would unpack to more than keypaste reads. Each vault becomes a group, each section's fields custom
-/// fields named as KeePassXC's own 1PUX import names them, and what lands nowhere is named with why.
+/// fields under their kind's <see cref="KindFieldNames"/>, or, for one the kind has no name for, as KeePassXC's own
+/// 1PUX import names it, and what lands nowhere is named with why.
 /// </remarks>
 internal sealed class OnePassword1PuxReader : IExportReader
 {
@@ -76,6 +77,44 @@ internal sealed class OnePassword1PuxReader : IExportReader
         ["110"] = ItemKind.Server,
         ["112"] = ItemKind.ApiKey,
         ["114"] = ItemKind.SshKey,
+    };
+
+    /// <summary>
+    /// The fields, by 1Password's id within each category keypaste has a kind for, that land under that kind's own names; any
+    /// other keeps the name KeePassXC's own 1PUX import gives it.
+    /// </summary>
+    private static readonly Dictionary<string, Dictionary<string, string>> _kindNames = new(StringComparer.Ordinal)
+    {
+        ["002"] = new(StringComparer.Ordinal)
+        {
+            ["cardholder"] = KindFieldNames.CardholderName,
+            ["type"] = KindFieldNames.Brand,
+            ["ccnum"] = KindFieldNames.Number,
+            ["cvv"] = KindFieldNames.SecurityCode,
+            ["expiry"] = KindFieldNames.ExpirationDate,
+            ["pin"] = KindFieldNames.Pin,
+        },
+        ["004"] = new(StringComparer.Ordinal)
+        {
+            ["firstname"] = KindFieldNames.FirstName,
+            ["initial"] = KindFieldNames.MiddleName,
+            ["lastname"] = KindFieldNames.LastName,
+            ["company"] = KindFieldNames.Company,
+            ["email"] = KindFieldNames.Email,
+            ["defphone"] = KindFieldNames.Phone,
+            ["address"] = KindFieldNames.Address,
+        },
+        ["102"] = new(StringComparer.Ordinal)
+        {
+            ["database_type"] = DatabaseEngines.EngineField,
+            ["hostname"] = IndexedEntry.HostField,
+            ["port"] = DatabaseEngines.PortField,
+            ["database"] = DatabaseEngines.DatabaseField,
+            ["options"] = KindFieldNames.Options,
+        },
+        ["109"] = new(StringComparer.Ordinal) { ["network_name"] = KindFieldNames.NetworkName, ["wireless_password"] = "Password" },
+        ["110"] = new(StringComparer.Ordinal) { ["url"] = IndexedEntry.HostField },
+        ["114"] = new(StringComparer.Ordinal) { ["private_key"] = KindFieldNames.PrivateKey },
     };
 
     // The members each object holds that these rules read, or leave as 1Password's own reckoning: a password's strength
@@ -329,6 +368,12 @@ internal sealed class OnePassword1PuxReader : IExportReader
         yearMonth is >= 100_001 and <= 999_912 && yearMonth % 100 is >= 1 and <= 12
             ? string.Create(CultureInfo.InvariantCulture, $"{yearMonth / 100}-{yearMonth % 100:D2}")
             : yearMonth.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>A month field's <c>YYYYMM</c> as a card's <c>MM/YY</c>, or null when it is no month of this century.</summary>
+    private static string? CardExpiry(long yearMonth) =>
+        yearMonth is >= 100_001 and <= 999_912
+            ? KindFieldNames.CardExpiry((yearMonth % 100).ToString(CultureInfo.InvariantCulture), (yearMonth / 100).ToString(CultureInfo.InvariantCulture))
+            : null;
 
     private static DateTimeOffset UnixTime(long seconds, string where) =>
         seconds >= _earliestSecond && seconds <= _latestSecond ? DateTimeOffset.FromUnixTimeSeconds(seconds) : throw new ExportFormatException($"{where} is not a time");
@@ -616,7 +661,7 @@ internal sealed class OnePassword1PuxReader : IExportReader
             if (details is { } inside)
             {
                 notes = Text(inside, "notesPlain", detailsWhere);
-                Details(landing, inside, detailsWhere);
+                Details(landing, inside, detailsWhere, categoryId);
             }
 
             for (var more = 1; more < landing.Totps.Count; more++)
@@ -706,7 +751,7 @@ internal sealed class OnePassword1PuxReader : IExportReader
             }
         }
 
-        private void Details(Landing landing, JsonElement details, string where)
+        private void Details(Landing landing, JsonElement details, string where, string category)
         {
             landing.Omitted.AddRange(Unknown(details, _detailsMembers, "details."));
 
@@ -748,7 +793,7 @@ internal sealed class OnePassword1PuxReader : IExportReader
 
                 foreach (var (field, fieldWhere) in Objects(section, "fields", sectionWhere))
                 {
-                    Field(landing, field, fieldWhere, heading);
+                    Field(landing, field, fieldWhere, heading, category);
                 }
             }
 
@@ -758,12 +803,20 @@ internal sealed class OnePassword1PuxReader : IExportReader
             }
         }
 
-        /// <summary>One section field, by the kind its value names: text plain, a concealed value or card number protected, a TOTP for the item's <c>otp</c>, a file an attachment.</summary>
-        private void Field(Landing landing, JsonElement field, string where, string section)
+        /// <summary>
+        /// One section field, by the kind its value names: text plain, a concealed value or card number protected, a TOTP for
+        /// the item's <c>otp</c>, a file an attachment. A field of the item's kind lands under the kind's name, protected as
+        /// that name is, and is never left plain where 1Password conceals it.
+        /// </summary>
+        private void Field(Landing landing, JsonElement field, string where, string section, string category)
         {
             landing.Omitted.AddRange(Unknown(field, _fieldMembers, "field."));
 
-            var name = FieldName(section, Text(field, "title", where), Text(field, "id", where));
+            var id = Text(field, "id", where);
+            var own = FieldName(section, Text(field, "title", where), id);
+            var kindName = _kindNames.TryGetValue(category, out var names) && names.TryGetValue(id, out var named) ? named : null;
+            var name = kindName ?? own;
+            var plain = kindName is null || !KindFieldNames.IsProtected(kindName);
 
             if (OptionalObject(field, "value", where) is not { } value || !value.EnumerateObject().Any())
             {
@@ -781,11 +834,18 @@ internal sealed class OnePassword1PuxReader : IExportReader
 
             switch (kind.Name)
             {
+                case "string" or "menu" when kindName == DatabaseEngines.EngineField:
+                    Engine(landing, own, TextOf(held, heldWhere));
+                    break;
                 case "string" or "url" or "phone" or "menu" or "gender" or "creditCardType":
-                    landing.Put(name, TextOf(held, heldWhere), protect: false);
+                    landing.Put(name, TextOf(held, heldWhere), protect: !plain);
                     break;
                 case "concealed" or "creditCardNumber":
-                    landing.Put(name, TextOf(held, heldWhere), protect: true);
+                    var concealed = TextOf(held, heldWhere);
+
+                    // A Wi-Fi password the item's password already differs from keeps 1Password's name rather than landing as Password (2).
+                    var taken = kindName == "Password" && landing.Password.Length > 0 && landing.Password != concealed;
+                    landing.Put(taken ? own : name, concealed, protect: true);
                     break;
                 case "totp":
                     if (TextOf(held, heldWhere) is { Length: > 0 } totp)
@@ -797,25 +857,36 @@ internal sealed class OnePassword1PuxReader : IExportReader
                 case "date":
                     if (WholeOf(held, heldWhere) is { } seconds)
                     {
-                        landing.Put(name, Day(seconds, heldWhere), protect: false);
+                        landing.Put(name, Day(seconds, heldWhere), protect: !plain);
                     }
 
                     break;
                 case "monthYear":
                     if (WholeOf(held, heldWhere) is { } yearMonth)
                     {
-                        landing.Put(name, Month(yearMonth), protect: false);
+                        // A card's expiry lands as MM/YY; a month that is none keeps 1Password's name and digits, so nothing is lost.
+                        if (kindName == KindFieldNames.ExpirationDate && CardExpiry(yearMonth) is { } expiry)
+                        {
+                            landing.Put(name, expiry, protect: false);
+                        }
+                        else
+                        {
+                            landing.Put(kindName == KindFieldNames.ExpirationDate ? own : name, Month(yearMonth), protect: !plain);
+                        }
                     }
 
                     break;
                 case "email":
                     Email(landing, name, held, heldWhere);
                     break;
+                case "address" when kindName == KindFieldNames.Address:
+                    IdentityAddress(landing, held, heldWhere);
+                    break;
                 case "address":
                     Address(landing, name, held, heldWhere);
                     break;
                 case "sshKey":
-                    SshKey(landing, name, section, held, heldWhere);
+                    SshKey(landing, name, section, held, heldWhere, kindName is not null);
                     break;
                 case "file":
                     if (held.ValueKind != JsonValueKind.Null)
@@ -876,8 +947,42 @@ internal sealed class OnePassword1PuxReader : IExportReader
             landing.Put(name, Joined("\n", Text(value, "street", where), place, Text(value, "country", where)), protect: false);
         }
 
-        /// <summary>An SSH key: its private key protected under the field's name, in the form 1Password describes it and, when that differs, as it stores it, and its public key, fingerprint and type plain.</summary>
-        private static void SshKey(Landing landing, string name, string section, JsonElement value, string where)
+        /// <summary>A database's engine under Engine, by the name keypaste gives it, so the item's DATABASE_URL can be built; one keypaste does not know keeps 1Password's name.</summary>
+        private static void Engine(Landing landing, string own, string value)
+        {
+            if (DatabaseEngines.Exported(value) is { } engine)
+            {
+                landing.Put(DatabaseEngines.EngineField, engine.Name, protect: false);
+            }
+            else
+            {
+                landing.Put(own, value, protect: false);
+            }
+        }
+
+        /// <summary>An identity's address as its own fields: the street as Address, then City, State, Postal code and Country.</summary>
+        private static void IdentityAddress(Landing landing, JsonElement value, string where)
+        {
+            if (value.ValueKind == JsonValueKind.Null)
+            {
+                return;
+            }
+
+            RequireObject(value, where);
+            landing.Omitted.AddRange(Unknown(value, _addressMembers, "address."));
+            landing.Put(KindFieldNames.Address, Text(value, "street", where), protect: false);
+            landing.Put(KindFieldNames.City, Text(value, "city", where), protect: false);
+            landing.Put(KindFieldNames.State, Text(value, "state", where), protect: false);
+            landing.Put(KindFieldNames.PostalCode, Text(value, "zip", where), protect: false);
+            landing.Put(KindFieldNames.Country, Text(value, "country", where), protect: false);
+        }
+
+        /// <summary>
+        /// An SSH key: its private key protected under the field's name, in the form 1Password describes it and, when that
+        /// differs, as it stores it, and its public key, fingerprint and type plain, under an SSH key's own names when
+        /// <paramref name="kindNames"/>.
+        /// </summary>
+        private static void SshKey(Landing landing, string name, string section, JsonElement value, string where, bool kindNames)
         {
             if (value.ValueKind == JsonValueKind.Null)
             {
@@ -905,9 +1010,11 @@ internal sealed class OnePassword1PuxReader : IExportReader
                 landing.Put(name, stored, protect: true);
             }
 
-            landing.Put(FieldName(section, "public key", string.Empty), Text(metadata, "publicKey", metadataWhere), protect: false);
-            landing.Put(FieldName(section, "fingerprint", string.Empty), Text(metadata, "fingerprint", metadataWhere), protect: false);
-            landing.Put(FieldName(section, "key type", string.Empty), Text(metadata, "keyType", metadataWhere), protect: false);
+            string KeyName(string kindName, string title) => kindNames ? kindName : FieldName(section, title, string.Empty);
+
+            landing.Put(KeyName(KindFieldNames.PublicKey, "public key"), Text(metadata, "publicKey", metadataWhere), protect: false);
+            landing.Put(KeyName(KindFieldNames.Fingerprint, "fingerprint"), Text(metadata, "fingerprint", metadataWhere), protect: false);
+            landing.Put(KeyName(KindFieldNames.KeyType, "key type"), Text(metadata, "keyType", metadataWhere), protect: false);
         }
 
         /// <summary>A file an item holds, found at <c>files/&lt;documentId&gt;__&lt;fileName&gt;</c> as 1Password writes it, unpacked later when no larger than the attachment cap.</summary>
