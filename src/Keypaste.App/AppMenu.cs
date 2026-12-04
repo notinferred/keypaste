@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Keypaste.App.Controls;
 
@@ -136,11 +137,13 @@ internal static class AppMenu
             CommandParameter = command,
             Gesture = command.Shown,
             IsVisible = command.IsShown,
+            ToolTip = command.Tip?.Invoke(),
         };
         command.Reworded += () =>
         {
             item.Header = command.HeaderNow;
             item.IsVisible = command.IsShown;
+            item.ToolTip = command.Tip?.Invoke();
         };
         return item;
     }
@@ -209,18 +212,29 @@ internal static class AppMenu
     {
         var relay = new RelayCommand(command.Run, command.CanRun);
         var item = new MenuItem { Header = command.HeaderNow, Command = relay, InputGesture = command.Shown, IsVisible = command.IsShown };
+        ShowTip(item, command);
         command.Reworded += () =>
         {
             item.Header = command.HeaderNow;
             item.IsVisible = command.IsShown;
+            ShowTip(item, command);
         };
         made.Add(() =>
         {
             relay.NotifyCanExecuteChanged();
             item.Header = command.HeaderNow;
             item.IsVisible = command.IsShown;
+            ShowTip(item, command);
         });
         return item;
+    }
+
+    /// <summary>The tooltip, such as the reference Copy reference copies, is also what a screen reader hears after the header.</summary>
+    private static void ShowTip(MenuItem item, AppCommand command)
+    {
+        var tip = command.Tip?.Invoke();
+        ToolTip.SetTip(item, tip);
+        AutomationProperties.SetHelpText(item, tip);
     }
 
     private static MenuItem Submenu(AppSubmenu submenu, List<Action> made)

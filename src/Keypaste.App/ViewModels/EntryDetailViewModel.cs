@@ -1484,7 +1484,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     {
         if (Reference is { } reference)
         {
-            await _clipboard.CopyPlainAsync(reference, "Reference").ConfigureAwait(true);
+            await _clipboard.CopyPlainAsync(reference, Strings.Reference).ConfigureAwait(true);
         }
     }
 

@@ -905,6 +905,9 @@
   <data name="SavedVariablesInValue" xml:space="preserve"><value>Saved {0} variables in {1}.</value></data>
   <data name="LineValue" xml:space="preserve"><value>Line {0}</value></data>
   <data name="AlsoChangesValue" xml:space="preserve"><value>also changes {0}</value></data>
+  <data name="FieldOnValueStageValue" xml:space="preserve"><value>→ field on {0} · {1}</value></data>
+  <data name="ValueFieldOnValueStageValue" xml:space="preserve"><value>{0}, field on {1}, stage {2}</value></data>
+  <data name="Reference" xml:space="preserve"><value>Reference</value></data>
   <data name="ValueAndValue" xml:space="preserve"><value>{0} and {1}</value></data>
   <data name="NoFolderOnThisComputer" xml:space="preserve"><value>No folder on this computer</value></data>
   <data name="ChooseTheFolderThisProjectLivesIn" xml:space="preserve"><value>Choose the folder this environment lives in, so keypaste run and your shell know which stage to use there.</value></data>

@@ -9,12 +9,18 @@
              x:DataType="vm:EnvSetsViewModel">
 
   <!-- A row action keeps its word as its content, for the accessibility name, and draws its icon. -->
-  <!-- One name of a paste or a move as its preview shows it: the name, the other stages it changes, and what saving does to it, never a value. -->
+  <!-- One name of a paste or a move as its preview shows it: the name and the item and stage it goes to, the other stages it changes, and what saving does to it, never a value. -->
   <UserControl.Resources>
     <DataTemplate x:Key="PasteRow" x:DataType="vm:EnvPastePreviewRow">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,2">
         <StackPanel Spacing="2" VerticalAlignment="Center">
-          <TextBlock Classes="mono primary size-13" Text="{Binding Key}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Key}" />
+          <DockPanel>
+            <!-- The name speaks for both, as "DATABASE_URL, field on acme-api, stage dev", so the arrow and dot are never read out. -->
+            <TextBlock DockPanel.Dock="Left" Classes="mono primary size-13" Text="{Binding Key}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Key}"
+                       AutomationProperties.Name="{Binding Spoken}" />
+            <TextBlock Classes="size-13 muted" Margin="6,0,0,0" Text="{Binding Destination}" IsVisible="{Binding Destination.Length}"
+                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Destination}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+          </DockPanel>
           <TextBlock Classes="size-11 muted" Text="{Binding Also}" IsVisible="{Binding HasAlso}" TextWrapping="Wrap" />
         </StackPanel>
         <TextBlock Grid.Column="1" Classes="size-13 secondary" Classes.danger="{Binding IsRefused}" Text="{Binding Change}" TextWrapping="Wrap" MaxWidth="320"

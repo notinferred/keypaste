@@ -49,6 +49,9 @@ internal sealed record AppCommand(string Header, IReadOnlyList<KeyGesture> Keys,
 
     internal bool IsShown => Shows?.Invoke() ?? true;
 
+    /// <summary>What its menu item's tooltip shows now, such as the reference it copies; none otherwise.</summary>
+    internal Func<string?>? Tip { get; init; }
+
     /// <summary>Raised when <see cref="Says"/> would answer differently, for the menu item drawn from it.</summary>
     internal event Action? Reworded;
 
@@ -378,6 +381,7 @@ internal sealed class AppCommands
         var pasteDotEnv = Routed(Strings.PasteDotEnvLabel, Project, project => project.Paste.PasteCommand);
         var changeFolder = Routed(Strings.ChangeFolderLabel, Project, project => project.Folder.SetUpCommand);
         var copyVariable = Routed(Strings.CopyValueMenu, Variable, variable => variable.CopyValueCommand);
+        var copyVariableReference = Routed(Strings.CopyReference, Variable, variable => variable.CopyReferenceCommand) with { Tip = () => Variable()?.Reference };
         var replaceVariable = Routed(Strings.ReplaceValueLabel, Variable, variable => variable.ReplaceCommand);
         var removeVariable = Routed(Strings.RemoveKey, Variable, variable => variable.RemoveCommand);
         var removeMember = Routed(Strings.TakeOutOfThisStage, () => Project() is not null ? Target<EnvMemberRow>() : null, member => member.Remove);
@@ -449,7 +453,7 @@ internal sealed class AppCommands
         _agentMenu = [agentSettings, connect, repair, _line, disconnect];
         _fieldMenu = [copyField, generateField, protectField, _line, removeField];
         _attachmentMenu = [saveAttachment, replaceAttachment, _line, removeAttachment];
-        _variableMenu = [copyVariable, replaceVariable, _line, removeVariable];
+        _variableMenu = [copyVariable, copyVariableReference, replaceVariable, _line, removeVariable];
         _memberMenu = [removeMember];
         _tokenMenu = [newToken, _line, revokeToken];
         _linkMenu = [checkLinks, _line, revokeLink];
@@ -489,7 +493,7 @@ internal sealed class AppCommands
             copyDotEnv, copyReferences, copyRunCommand, _line,
             changeFolder, _line,
             renameProject, deleteProject, _line,
-            Folder(Strings.KeyMenu, copyVariable, replaceVariable, _line, removeVariable),
+            Folder(Strings.KeyMenu, copyVariable, copyVariableReference, replaceVariable, _line, removeVariable),
             removeMember,
         ]);
 
@@ -858,6 +862,7 @@ internal sealed class AppCommands
                 CanRun = () => On(row, command.CanRun),
                 Run = () => On(row, () => { command.Run(); return true; }),
                 Says = command.Says is { } says ? () => On(row, says) : null,
+                Tip = command.Tip is { } tip ? () => On(row, tip) : null,
             }
             : entry),
     ];

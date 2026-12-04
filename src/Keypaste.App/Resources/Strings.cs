@@ -377,6 +377,9 @@ public static class Strings
     public static string FoundOnThisComputer => Manager.GetString("FoundOnThisComputer", CultureInfo.CurrentUICulture)!;
     public static string FragileKeyFileWarningValue => Manager.GetString("FragileKeyFileWarningValue", CultureInfo.CurrentUICulture)!;
     public static string FreeSoftwareUnderTheGNUAfferoGeneralXba93e5 => Manager.GetString("FreeSoftwareUnderTheGNUAfferoGeneralXba93e5", CultureInfo.CurrentUICulture)!;
+    public static string FieldOnValueStageValue => Manager.GetString("FieldOnValueStageValue", CultureInfo.CurrentUICulture)!;
+    public static string ValueFieldOnValueStageValue => Manager.GetString("ValueFieldOnValueStageValue", CultureInfo.CurrentUICulture)!;
+    public static string Reference => Manager.GetString("Reference", CultureInfo.CurrentUICulture)!;
     public static string FromValue => Manager.GetString("FromValue", CultureInfo.CurrentUICulture)!;
     public static string General => Manager.GetString("General", CultureInfo.CurrentUICulture)!;
     public static string Generate => Manager.GetString("Generate", CultureInfo.CurrentUICulture)!;

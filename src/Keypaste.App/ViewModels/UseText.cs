@@ -382,6 +382,12 @@ internal static class UseText
     /// <summary>"Line 3", for a line of a paste that names no variable.</summary>
     internal static string Line(int line) => string.Format(CultureInfo.CurrentCulture, Strings.LineValue, line);
 
+    /// <summary>"→ field on acme-api · dev", beside a name in an import's review: the item and stage its value is written to.</summary>
+    internal static string FieldOn(string item, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.FieldOnValueStageValue, item, stage);
+
+    /// <summary>"DATABASE_URL, field on acme-api, stage dev": what a screen reader hears for <see cref="FieldOn"/>'s row.</summary>
+    internal static string SpokenFieldOn(string key, string item, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.ValueFieldOnValueStageValue, key, item, stage);
+
     /// <summary>"also changes dev and staging", under a pasted name whose item other stages read.</summary>
     internal static string AlsoChanges(IReadOnlyList<string> stages) =>
         string.Format(CultureInfo.CurrentCulture, Strings.AlsoChangesValue, stages.Count switch

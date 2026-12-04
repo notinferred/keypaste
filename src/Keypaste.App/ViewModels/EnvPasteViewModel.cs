@@ -257,7 +257,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         Cancel();
         _pendingVariable = (key, value);
         _shownKeys = plan.Keys;
-        Rows = [.. plan.Keys.Select(write => EnvPastePreviewRow.Of(write, _project))];
+        Rows = [.. plan.Keys.Select(write => EnvPastePreviewRow.Of(write, _project, _stage()))];
         Notes = string.Empty;
         SaveLabel = UseText.SaveCounts(plan.Created.Count, plan.Updated.Count);
         CanSave = plan.WritesAnything;
@@ -344,11 +344,12 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var plan = EnvImport.PlanText(new EnvStore(vault), _project, _stage(), text.Value);
+        var stage = _stage();
+        var plan = EnvImport.PlanText(new EnvStore(vault), _project, stage, text.Value);
 
         _pendingText = text;
         _shownRows = plan.Rows;
-        Rows = [.. plan.Rows.Select(row => EnvPastePreviewRow.Of(row, _project))];
+        Rows = [.. plan.Rows.Select(row => EnvPastePreviewRow.Of(row, _project, stage))];
         var refusal = plan.Refusal is { } refused ? EntryNameSanitizer.SanitizeProse(refused, 1024).Text.TrimEnd('.') + "." : string.Empty;
         Notes = string.Join(" ", new[] { refusal, NotesOf(plan.Notes) }.Where(note => note.Length > 0));
         SaveLabel = UseText.SaveCounts(
@@ -527,7 +528,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
     }
 }
 
-/// <summary>One name of a paste as its preview shows it: what saving does to it, and which other stages change too. Holds no value.</summary>
+/// <summary>One name of a paste as its preview shows it: where it goes, what saving does to it, and which other stages change too. Holds no value.</summary>
 /// <param name="Key">The name, as drawn, or the line it is on when it has none.</param>
 /// <param name="Change">What saving does, in words.</param>
 /// <param name="Also">Which other stages change with it, in words; empty when none.</param>
@@ -539,8 +540,14 @@ internal sealed record EnvPastePreviewRow(string Key, string Change, string Also
     /// <summary>The whole reason a refused line is refused, for its tooltip; null for any other.</summary>
     internal string? Tip { get; init; }
 
-    /// <summary>How a screen of <paramref name="project"/> shows one row of a plan.</summary>
-    internal static EnvPastePreviewRow Of(EnvPasteRow row, string project) => new(
+    /// <summary>"→ field on acme-api · dev" beside the name: the item, or the project for one of its own items, and the stage its value is written to; empty for a refused line.</summary>
+    internal string Destination { get; init; } = string.Empty;
+
+    /// <summary>What a screen reader hears for the name, such as "DATABASE_URL, field on acme-api, stage dev"; the name alone for a refused line.</summary>
+    internal string Spoken { get; init; } = string.Empty;
+
+    /// <summary>How a screen of <paramref name="project"/> shows one row of a plan into <paramref name="stage"/>.</summary>
+    internal static EnvPastePreviewRow Of(EnvPasteRow row, string project, string stage) => new EnvPastePreviewRow(
         row.Key.Length > 0 ? EntryNameSanitizer.Sanitize(row.Key).Text : UseText.Line(row.Line),
         row.Change switch
         {
@@ -553,10 +560,10 @@ internal sealed record EnvPastePreviewRow(string Key, string Change, string Also
         row.Change == EnvPasteChange.Refused)
     {
         Tip = row.Change == EnvPasteChange.Refused ? EntryNameSanitizer.SanitizeProse(row.Reason, 1024).Text : null,
-    };
+    }.Going(row.Change != EnvPasteChange.Refused ? row.Entry : null, project, stage);
 
-    /// <summary>How a screen of <paramref name="project"/> shows one key of a variable's write.</summary>
-    internal static EnvPastePreviewRow Of(EnvKeyWrite write, string project) => new(
+    /// <summary>How a screen of <paramref name="project"/> shows one key of a variable's write into <paramref name="stage"/>.</summary>
+    internal static EnvPastePreviewRow Of(EnvKeyWrite write, string project, string stage) => new EnvPastePreviewRow(
         EntryNameSanitizer.Sanitize(write.Key).Text,
         write.Change switch
         {
@@ -565,7 +572,21 @@ internal sealed record EnvPastePreviewRow(string Key, string Change, string Also
             _ => Strings.PasteUnchanged,
         },
         AlsoChanges(write.AlsoIn, project),
-        false);
+        false).Going(write.Entry, project, stage);
+
+    /// <summary>This row naming where it goes: <paramref name="entry"/> and <paramref name="stage"/>, or the name alone when nothing is written.</summary>
+    /// <remarks>A project's own items are named by the project, since their titles, such as <c>.env</c>, read as the file being imported.</remarks>
+    private EnvPastePreviewRow Going(EntryName? entry, string project, string stage)
+    {
+        if (entry is null)
+        {
+            return this with { Spoken = Key };
+        }
+
+        var item = EntryNameSanitizer.Sanitize(EnvConvention.IsHomeGroup(entry.GroupPath.Split('/', StringSplitOptions.RemoveEmptyEntries), project) ? project : entry.Title).Text;
+        var shownStage = EntryNameSanitizer.Sanitize(stage).Text;
+        return this with { Destination = UseText.FieldOn(item, shownStage), Spoken = UseText.SpokenFieldOn(Key, item, shownStage) };
+    }
 
     private static string AlsoChanges(IReadOnlyList<ProjectMembership> also, string project) =>
         also.Count == 0 ? string.Empty : UseText.AlsoChanges([.. also.Select(membership => membership.ShownFrom(project))]);

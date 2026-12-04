@@ -639,7 +639,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             .. listing.Variables
                 .Zip(listing.Sources)
                 .Where(pair => single.Contains(pair.Second.Key))
-                .Select(pair => new EnvVariableRow(this, pair.Second, pair.First.Value.Length)),
+                .Select(pair => new EnvVariableRow(this, pair.Second, pair.First.Value.Length, SelectedProfile)),
         ];
 
         _catalog = ProjectCatalog.Read(vault);

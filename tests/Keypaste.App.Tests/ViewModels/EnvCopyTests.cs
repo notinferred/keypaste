@@ -139,6 +139,31 @@ public sealed class EnvCopyTests : IDisposable
         Assert.Equal(copy.RunCommand, _clipboard.Content);
     }
 
+    /// <summary>A variable's Copy reference copies the line a run resolves to that variable's own field, plainly, and never its value.</summary>
+    [Fact]
+    public async Task A_variables_Copy_reference_copies_the_reference_a_run_resolves_to_its_field_and_no_value()
+    {
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+        project.SelectedProfile = "prod";
+        var variable = project.Variables.Single(row => row.Key == "DATABASE_URL");
+
+        await variable.CopyReferenceCommand.ExecuteAsync(null);
+        await _countdown.SettledAsync();
+
+        Assert.Equal("kp://acme-api/prod/DATABASE_URL", _clipboard.Content);
+        Assert.False(_clipboard.ContentWasSetAsASecret);
+        Assert.DoesNotContain(_prodValue, _clipboard.Content, StringComparison.Ordinal);
+        Assert.DoesNotContain(_devValue, _clipboard.Content, StringComparison.Ordinal);
+        Assert.False(_countdown.IsCounting);
+
+        Assert.True(EnvReferenceFile.TryParse(System.Text.Encoding.UTF8.GetBytes("DATABASE_URL=" + _clipboard.Content + "\n"), out var document));
+        var resolved = EnvReferenceResolution.Resolve(_session.Unlocked!, document, _clock);
+        Assert.Equal(EnvOutcome.Resolved, resolved.Outcome);
+        var source = Assert.Single(resolved.Sources);
+        Assert.Equal((variable.Source.Entry, variable.Source.Field), (source.Entry, source.Field));
+    }
+
     [Fact]
     public void A_stage_with_no_variable_offers_neither_copy()
     {

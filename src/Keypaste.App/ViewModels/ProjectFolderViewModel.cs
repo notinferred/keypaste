@@ -559,7 +559,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         ReviewTitle = UseText.ImportFile(Shown(file));
         MoveRefusal = adoption.ImportRefusal is { } refusal ? EntryNameSanitizer.SanitizeProse(refusal, 1024).Text.TrimEnd('.') + ". Nothing was brought in." : string.Empty;
         MoveOnlyRefusal = adoption.ImportRefusal is null && adoption.Refusal is { } moveOnly ? EntryNameSanitizer.SanitizeProse(moveOnly, 1024).Text.TrimEnd('.') + ", so it can only be imported and kept." : string.Empty;
-        MoveRows = [.. adoption.Rows.Select(row => EnvPastePreviewRow.Of(row, _project))];
+        MoveRows = [.. adoption.Rows.Select(row => EnvPastePreviewRow.Of(row, _project, adoption.Stage))];
         MoveNotes = NotesFor(adoption);
         DeleteWarning = adoption.Repository is { } repository
             ? $"{OverwriteWarning} It is inside the git repository at {Shown(repository)}, and deleting it does not remove it from git history."

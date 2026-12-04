@@ -86,6 +86,20 @@ public sealed class AppMenuTests : IDisposable
         Assert.Equal(new KeyGesture(Key.Q, KeyModifiers.Meta), Item(app, "Quit keypaste").Gesture);
     });
 
+    /// <summary>A command's tooltip, such as the reference Copy reference copies, shows in the mac menu bar too, and follows what it acts on.</summary>
+    [Fact]
+    public Task A_commands_tooltip_shows_in_the_mac_menu_bar_and_follows_its_row() => HeadlessSession.On(() =>
+    {
+        var tip = "kp://acme-api/dev/DATABASE_URL";
+        var command = new AppCommand("Copy reference", [], () => true, () => { }) { Tip = () => tip };
+        var item = Item(AppMenu.Native([command]), "Copy reference");
+        Assert.Equal("kp://acme-api/dev/DATABASE_URL", item.ToolTip);
+
+        tip = "kp://acme-api/prod/DATABASE_URL";
+        command.Reword();
+        Assert.Equal("kp://acme-api/prod/DATABASE_URL", item.ToolTip);
+    });
+
     [Fact]
     public Task The_menu_button_opens_the_same_menus_with_their_chords_shown() => HeadlessSession.On(() =>
     {

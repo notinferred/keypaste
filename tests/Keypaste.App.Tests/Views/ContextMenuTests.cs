@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -80,7 +81,10 @@ public sealed class ContextMenuTests
         var row = shell.Window.GetVisualDescendants().OfType<FieldRow>().First(field => field.DataContext is EnvKeyRow && field.Classes.Contains("variable-row"));
 
         var menu = RightClick(shell.Window, row);
-        Assert.Equal(["Copy value", "Replace value…", "-", "Remove key"], Headers(menu));
+        Assert.Equal(["Copy value", "Copy reference", "Replace value…", "-", "Remove key"], Headers(menu));
+        var reference = Item(menu, "Copy reference");
+        Assert.Equal(((EnvKeyRow)row.DataContext!).Variable!.Reference, ToolTip.GetTip(reference));
+        Assert.Equal(((EnvKeyRow)row.DataContext!).Variable!.Reference, AutomationProperties.GetHelpText(reference));
         Choose(menu, "Copy value");
         WindowInput.Drain();
         Assert.True(shell.Clipboard.ContentWasSetAsASecret);

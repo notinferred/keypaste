@@ -112,7 +112,7 @@ public sealed class EnvPasteTests : IDisposable
         project.Paste.SaveNewCommand.Execute(null);
 
         Assert.True(project.Paste.IsPreviewing);
-        Assert.Equal([new EnvPastePreviewRow("DATABASE_URL", "replaces the current value", string.Empty, false)], project.Paste.Rows);
+        Assert.Equal([new EnvPastePreviewRow("DATABASE_URL", "replaces the current value", string.Empty, false) { Destination = "→ field on acme-api · dev", Spoken = "DATABASE_URL, field on acme-api, stage dev" }], project.Paste.Rows);
         Assert.Equal("Replace 1", project.Paste.SaveLabel);
         Assert.False(project.Paste.HasDraft);
         Assert.Equal(before, File.ReadAllBytes(_fixture.Path_));
@@ -166,6 +166,49 @@ public sealed class EnvPasteTests : IDisposable
         Assert.Equal(_pastedValue, _session.Unlocked!.ReadField(home, "NEW_TOKEN"));
         Assert.Equal("y", _session.Unlocked.ReadField(home, "lower_case"));
         Assert.Equal(["DATABASE_URL", "NEW_TOKEN", "REPLACED_LATER", "lower_case"], project.Variables.Select(row => row.Key));
+    }
+
+    /// <summary>The review names the item and stage each variable is written to, so the field a reference will resolve to is visible before saving.</summary>
+    [Fact]
+    public async Task The_review_names_the_item_and_stage_each_variable_goes_to()
+    {
+        var stripe = new EntryName("services", "Stripe");
+        _session.Unlocked!.AddEntry(new VaultEntry { GroupPath = "services", Title = "Stripe", Password = "login" });
+        Assert.True(_session.Unlocked.SetFields(stripe, [new FieldWrite("STRIPE_KEY", "old")]));
+        Assert.True(_session.Unlocked.AddTag(stripe, "env:acme-api"));
+        _session.Unlocked.Save();
+        _clipboard.Plant($"STRIPE_KEY={_pastedValue}\nNEW_TOKEN={_pastedValue}\nkpxc_note=refused\n");
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+
+        await project.Paste.PasteCommand.ExecuteAsync(null);
+
+        Assert.Equal(["STRIPE_KEY", "NEW_TOKEN", "kpxc_note"], project.Paste.Rows.Select(row => row.Key));
+        Assert.Equal(["→ field on Stripe · dev", "→ field on acme-api · dev", string.Empty], project.Paste.Rows.Select(row => row.Destination));
+        Assert.Equal(["STRIPE_KEY, field on Stripe, stage dev", "NEW_TOKEN, field on acme-api, stage dev", "kpxc_note"], project.Paste.Rows.Select(row => row.Spoken));
+        AssertNoValue(project.Paste);
+    }
+
+    /// <summary>Any of the project's own items, not only a stage's standard home, is named by the project, since its title reads as the file.</summary>
+    [Fact]
+    public async Task A_variable_on_another_of_the_projects_own_items_is_shown_on_the_project()
+    {
+        var second = new EntryName(EnvConvention.GroupPath("acme-api"), ".env (2)");
+        _session.Unlocked!.AddEntry(new VaultEntry { GroupPath = second.GroupPath, Title = second.Title });
+        Assert.True(_session.Unlocked.SetFields(second, [new FieldWrite("STAGING_KEY", "old")]));
+        Assert.True(_session.Unlocked.AddTag(second, "env:acme-api:staging"));
+        _session.Unlocked.Save();
+        _clipboard.Plant($"STAGING_KEY={_pastedValue}\n");
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+        project.SelectedProfile = "staging";
+
+        await project.Paste.PasteCommand.ExecuteAsync(null);
+
+        var row = Assert.Single(project.Paste.Rows);
+        Assert.Equal("→ field on acme-api · staging", row.Destination);
+        Assert.Equal("STAGING_KEY, field on acme-api, stage staging", row.Spoken);
+        AssertNoValue(project.Paste);
     }
 
     [Fact]

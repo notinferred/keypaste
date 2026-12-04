@@ -20,16 +20,19 @@ internal sealed class EnvVariableRow : ObservableObject, IRevealSource
     private bool _isConfirmingRemove;
     private bool _isEditing;
 
-    internal EnvVariableRow(EnvProjectViewModel owner, EnvSource source, int length)
+    internal EnvVariableRow(EnvProjectViewModel owner, EnvSource source, int length, string stage)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(stage);
 
         _owner = owner;
         Source = source;
         _maskedLength = length;
+        Reference = KpReferences.For(owner.Name, stage, source.Key);
 
         CopyValueCommand = new AsyncRelayCommand(CopyAsync);
+        CopyReferenceCommand = new AsyncRelayCommand(CopyReferenceAsync);
         RemoveCommand = new RelayCommand(() => _owner.BeginRemove(this));
         ReplaceCommand = new RelayCommand(() => _owner.BeginReplace(this));
     }
@@ -48,6 +51,12 @@ internal sealed class EnvVariableRow : ObservableObject, IRevealSource
 
     /// <summary>Copies the value, with the auto-clearing countdown.</summary>
     internal AsyncRelayCommand CopyValueCommand { get; }
+
+    /// <summary>The <c>kp://</c> reference a run resolves to this variable's field in its stage, which holds no value.</summary>
+    internal string Reference { get; }
+
+    /// <summary>Copies <see cref="Reference"/> plainly, since it holds no value.</summary>
+    internal AsyncRelayCommand CopyReferenceCommand { get; }
 
     /// <summary>Asks to remove this variable.</summary>
     internal RelayCommand RemoveCommand { get; }
@@ -116,4 +125,6 @@ internal sealed class EnvVariableRow : ObservableObject, IRevealSource
             await _owner.Clipboard.CopyAsync(value, Key).ConfigureAwait(true);
         }
     }
+
+    private Task CopyReferenceAsync() => _owner.Clipboard.CopyPlainAsync(Reference, Resources.Strings.Reference);
 }

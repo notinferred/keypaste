@@ -210,7 +210,7 @@ public sealed class ProjectsJourneyTests
                 Assert.True(project.Folder.OffersMove);
                 Assert.Contains("1 variable that isn't in dev yet", project.Folder.BannerText, StringComparison.Ordinal);
                 Unchanged(vault, () => Press(main, Named<Button>(main, "MoveIntoKeypaste")));
-                Assert.Equal([new EnvPastePreviewRow("FOLDER_KEY", "new", string.Empty, false)], project.Folder.MoveRows);
+                Assert.Equal([new EnvPastePreviewRow("FOLDER_KEY", "new", string.Empty, false) { Destination = "→ field on billing · dev", Spoken = "FOLDER_KEY, field on billing, stage dev" }], project.Folder.MoveRows);
                 Assert.DoesNotContain(_moved, AutomationNames(main));
                 AssertOneRevealed(main, Named<Button>(main, "ConfirmMove"), "moving the folder's .env");
                 Press(main, Named<Button>(main, "ConfirmMove"));
