@@ -170,6 +170,23 @@ internal sealed partial class EntriesView : UserControl
     /// <summary>What a drag of items from the list carries: only that it is one, since the shell moves the rows chosen.</summary>
     internal static readonly DataFormat<string> ItemsFormat = DataFormat.CreateInProcessFormat<string>("keypaste-items");
 
+    /// <summary>
+    /// The same mark in a format the system's drag pasteboard holds, empty and never read back: macOS makes one dragging item per item and aborts when
+    /// an item writes nothing, as one with only an in-process format does.
+    /// </summary>
+    internal static readonly DataFormat<string> ItemsPasteboardFormat = DataFormat.CreateStringApplicationFormat("keypaste-items");
+
+    /// <summary>A drag of the chosen rows: one item that names no row and holds no value, since other apps can read a drag's pasteboard.</summary>
+    internal static DataTransfer ChosenItemsDrag()
+    {
+        var item = new DataTransferItem();
+        item.Set(ItemsFormat, string.Empty);
+        item.Set(ItemsPasteboardFormat, string.Empty);
+        var data = new DataTransfer();
+        data.Add(item);
+        return data;
+    }
+
     private const double _dragStartsAfter = 6;
     private PointerPressedEventArgs? _press;
     private EntryRow? _pressedChosen;
@@ -217,8 +234,7 @@ internal sealed partial class EntriesView : UserControl
 
     private static async Task DragChosenAsync(PointerPressedEventArgs press)
     {
-        using var data = new DataTransfer();
-        data.Add(DataTransferItem.Create(ItemsFormat, "items"));
+        using var data = ChosenItemsDrag();
         await DragDrop.DoDragDropAsync(press, data, DragDropEffects.Move).ConfigureAwait(true);
     }
 

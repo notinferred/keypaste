@@ -1,9 +1,11 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.App.Navigation;
 using Keypaste.App.Resources;
 using Keypaste.App.Tests.Rendering;
 using Keypaste.App.ViewModels;
+using Keypaste.App.Views;
 using Keypaste.Core;
 using Xunit;
 
@@ -60,6 +62,36 @@ public sealed class FoldersInTheWindowTests
         Assert.Equal("Work", entries.Selected?.GroupPath);
         Assert.Equal("1", shell.Shell.SidebarRows.OfType<FolderRow>().Single(row => row.Name == "Work").Count);
     });
+
+    [Fact]
+    public Task Chosen_items_dragged_onto_a_sidebar_folder_move_there() => HeadlessSession.On(() =>
+    {
+        using var shell = WithFolders("keypaste-folders-drag-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var github = entries.Rows.Single(row => row.Title == "github");
+        entries.Selected = github;
+        entries.Chosen = [github];
+        RenderedShell.Drain();
+        var folder = shell.Named<ListBox>("Nav").GetVisualDescendants().OfType<ListBoxItem>().Single(item => item.DataContext is FolderRow { Name: "Work / AWS" });
+
+        using var drag = EntriesView.ChosenItemsDrag();
+        WindowDrag.Drop(shell.Window, WindowDrag.Centre(shell.Window, folder), drag);
+
+        Assert.Null(entries.Error);
+        Assert.Equal("Work/AWS", entries.Rows.Single(row => row.Title == "github").GroupPath);
+    });
+
+    // The 1.0.0 crash on macOS: an item with only an in-process format put a dragging item over an empty pasteboard, and AppKit aborted the app.
+    [Fact]
+    public void Each_item_of_a_drag_of_items_writes_to_the_system_pasteboard_and_carries_no_value()
+    {
+        using var drag = EntriesView.ChosenItemsDrag();
+
+        var item = Assert.Single(drag.Items);
+        Assert.True(item.Formats.Any(format => format.Kind != DataFormatKind.InProcess), $"the drag's item has only in-process formats: {string.Join(", ", item.Formats)}");
+        Assert.All(item.Formats.OfType<DataFormat<string>>(), format => Assert.Equal(string.Empty, item.TryGetValue(format)));
+        Assert.Equal(item.Formats.Count, item.Formats.OfType<DataFormat<string>>().Count());
+    }
 
     [Fact]
     public Task A_folders_menu_renames_it_in_a_dialog_that_takes_the_keyboard() => HeadlessSession.On(() =>
