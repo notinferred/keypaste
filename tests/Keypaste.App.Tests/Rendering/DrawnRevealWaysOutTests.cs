@@ -111,19 +111,68 @@ public sealed class DrawnRevealWaysOutTests
         opened.Cell.EndReveal();
     });
 
+    /// <summary>
+    /// The popover's preview shows on its own as it opens; each hiding rule takes it off the frame, never into the
+    /// accessibility tree, and a new value after it stays hidden until its eye shows it.
+    /// </summary>
+    [Theory]
+    [InlineData("hide")]
+    [InlineData("window focus")]
+    [InlineData("minimize")]
+    [InlineData("lock")]
+    public Task A_generated_value_shown_as_the_popover_opens_leaves_the_frame_by_each_hiding_rule_and_stays_hidden(string way) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-ways-out-", seed: SeedItems);
+        shell.Shell.OpenGeneratorCommand.Press();
+        RenderedShell.Drain();
+        Thread.Sleep(TimeSpan.FromMilliseconds(200));
+        RenderedShell.Drain();
+        var popover = shell.Shell.GeneratorPopover!;
+        var cell = shell.Named<RevealedValue>("GeneratedValue");
+        var value = popover.Reveal()!;
+        var style = TextStyle.Of(cell);
+
+        Assert.True(cell.IsRevealed);
+        var shown = shell.Frame();
+        Assert.True(shown.Shows(value, style, shown.Of(cell, shell.Window)), "the preview is not drawn as the popover opens");
+        AutomationSurface.AssertNothingExposes(shell.Window, value);
+
+        Leave(shell, new Opened(cell, value, value, null), way);
+        RenderedShell.Drain();
+
+        var after = shell.Frame();
+        Assert.False(after.Shows(value, style, after.Everywhere), "the preview is still in the frame");
+        Assert.False(cell.IsRevealed);
+        AutomationSurface.AssertNothingExposes(shell.Window, value);
+
+        if (way == "lock")
+        {
+            Assert.True(popover.Value.IsZeroed);
+            return;
+        }
+
+        popover.RegenerateCommand.Execute(null);
+        RenderedShell.Drain();
+        var next = popover.Reveal()!;
+        var later = shell.Frame();
+
+        Assert.False(cell.IsRevealed);
+        Assert.False(later.Shows(next, style, later.Everywhere), "a new value showed again on its own after the preview was hidden");
+    });
+
     [Fact]
     public Task A_generated_value_shown_while_regenerated_is_drawn_again_as_the_new_value() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-ways-out-", seed: SeedItems);
         var opened = Open(shell, "generated");
         var style = TextStyle.Of(opened.Cell);
-        var dialog = shell.Shell.GeneratorDialog!;
+        var dialog = shell.Shell.GeneratorPopover!;
 
         shell.Toggle(shell.ToggleOf(opened.Cell));
         var shown = shell.Frame();
         Assert.True(shown.Shows(opened.Value, style, shown.Of(opened.Cell, shell.Window)), "the value is not drawn before regenerating");
 
-        shell.Tap(shell.Named<Button>("Regenerate"));
+        shell.Tap(shell.Named<Button>("RegenerateGenerated"));
 
         var next = dialog.Reveal()!;
         Assert.NotEqual(opened.Value, next);
@@ -155,7 +204,12 @@ public sealed class DrawnRevealWaysOutTests
             case "generated":
                 shell.Shell.OpenGeneratorCommand.Press();
                 RenderedShell.Drain();
-                var dialog = shell.Shell.GeneratorDialog!;
+
+                // The popover enters over 150 ms of real time, and its preview opens shown; it starts hidden here so its eye shows it, as every surface's does.
+                Thread.Sleep(TimeSpan.FromMilliseconds(200));
+                RenderedShell.Drain();
+                shell.Named<RevealedValue>("GeneratedValue").EndReveal();
+                var dialog = shell.Shell.GeneratorPopover!;
                 var generated = dialog.Reveal()!;
                 return new Opened(shell.Named<RevealedValue>("GeneratedValue"), generated, generated, way =>
                 {
@@ -215,7 +269,7 @@ public sealed class DrawnRevealWaysOutTests
                 Assert.True(shell.IsLocked);
                 break;
             case "cancel":
-                shell.Tap(shell.Named<Button>(shell.Shell.HasGeneratorDialog ? "CloseStandaloneGenerator" : "CloseGenerator"));
+                shell.Tap(shell.Named<Button>(shell.Shell.HasGeneratorPopover ? "CloseStandaloneGenerator" : "CancelGenerator"));
                 break;
             case "escape":
                 shell.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);

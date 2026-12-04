@@ -84,9 +84,9 @@ public sealed class SecurityRowsTests
         Assert.Equal("Mail", items.Selected?.Title);
         Assert.True(items.Detail!.IsEditing);
         Assert.NotNull(items.Detail.NewPasswordGenerator);
-        Assert.True(shell.Named<Button>("ApplyGenerated").IsEffectivelyVisible);
+        Assert.True(shell.Named<Button>("UseGenerated").IsEffectivelyVisible);
 
-        items.Detail.GeneratorPanel!.CancelCommand.Execute(null);
+        items.Detail.GeneratorPopover!.CancelCommand.Execute(null);
         items.Detail.CancelCommand.Execute(null);
         RenderedShell.Drain();
     });

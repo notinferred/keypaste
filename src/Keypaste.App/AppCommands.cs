@@ -217,6 +217,7 @@ internal sealed class AppCommands
             newProject,
             Routed(Strings.NewFolderLabel, Unmodal, shell => shell.NewFolderCommand),
             new AppCommand(GenerateHeader, [], () => Unmodal() is not null, () => Unmodal()?.OpenGeneratorCommand.Press()),
+            new AppCommand(Strings.GeneratorHistoryMenuLabel, [], () => Unmodal() is not null, () => Unmodal()?.OpenGeneratorHistoryCommand.Press()),
             _line,
             _openVault,
             new AppSubmenu(Strings.OpenRecent, RecentEntries),
@@ -559,7 +560,7 @@ internal sealed class AppCommands
 
     // The import, share, discard, handed-file and YubiKey-touch dialogs are modal: nothing may move focus or the page out from under them.
     private ShellViewModel? Unmodal() =>
-        _host.Shell() is { HasImport: false, HasShare: false, HasReceived: false, HasDiscardPrompt: false, HasGeneratorDialog: false, HasSheet: false, HasHandedPrompt: false, IsWaitingForTouch: false } shell ? shell : null;
+        _host.Shell() is { HasImport: false, HasShare: false, HasReceived: false, HasDiscardPrompt: false, HasGeneratorPopover: false, HasGeneratorHistory: false, HasSheet: false, HasHandedPrompt: false, IsWaitingForTouch: false } shell ? shell : null;
 
     private EntriesViewModel? Items() => Unmodal()?.Content as EntriesViewModel;
 

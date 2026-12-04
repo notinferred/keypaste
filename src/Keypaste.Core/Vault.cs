@@ -3215,8 +3215,12 @@ public sealed class Vault : IDisposable
     public bool RememberGeneratorSettings(EntryName name, SecretRecipe recipe) =>
         RememberGeneratorSettings(name, recipe, keepRevision: true);
 
-    /// <summary>Remembers settings as <see cref="RememberGeneratorSettings(EntryName, SecretRecipe)"/> does, keeping no revision when <paramref name="keepRevision"/> is false: only right after this change wrote the same item and kept one.</summary>
-    internal bool RememberGeneratorSettings(EntryName name, SecretRecipe recipe, bool keepRevision)
+    /// <summary>Remembers settings as <see cref="RememberGeneratorSettings(EntryName, SecretRecipe)"/> does, keeping no revision when <paramref name="keepRevision"/> is false: only right after this change wrote the same item and kept one, or created it.</summary>
+    /// <param name="name">The item, outside keypaste's own groups.</param>
+    /// <param name="recipe">The settings.</param>
+    /// <param name="keepRevision">Whether to keep the item as it was in its history.</param>
+    /// <returns>Whether anything changed.</returns>
+    public bool RememberGeneratorSettings(EntryName name, SecretRecipe recipe, bool keepRevision)
     {
         ArgumentNullException.ThrowIfNull(name);
 
@@ -3242,7 +3246,14 @@ public sealed class Vault : IDisposable
     /// It is kept as a protected string in <see cref="ReservedGroups.Generated"/>, which no list, search, agent or browser
     /// reaches (THREATS T-71). An item's own edit is not touched.
     /// </remarks>
-    public string KeepGenerated(SecretBuffer value, string? itemUuid)
+    public string KeepGenerated(SecretBuffer value, string? itemUuid) => KeepGenerated(value, itemUuid, field: null);
+
+    /// <summary>Keeps a generated value as <see cref="KeepGenerated(SecretBuffer, string?)"/> does, for one custom field of the item.</summary>
+    /// <param name="value">The value.</param>
+    /// <param name="itemUuid">The UUID of the item it was generated for, or null.</param>
+    /// <param name="field">The item's custom field it was generated for, or null for its password; a name, never a value.</param>
+    /// <returns>The kept value's id.</returns>
+    public string KeepGenerated(SecretBuffer value, string? itemUuid, string? field)
     {
         ArgumentNullException.ThrowIfNull(value);
 
@@ -3251,7 +3262,7 @@ public sealed class Vault : IDisposable
         try
         {
             Encoding.UTF8.GetBytes(value.Value, utf8);
-            return Change(() => _interop.KeepGenerated(utf8, itemUuid, GeneratorHistoryCap), _ => VaultEdit.Of());
+            return Change(() => _interop.KeepGenerated(utf8, itemUuid, field, GeneratorHistoryCap), _ => VaultEdit.Of());
         }
         finally
         {
@@ -3279,7 +3290,7 @@ public sealed class Vault : IDisposable
         try
         {
             Encoding.UTF8.GetBytes(value.Value, utf8);
-            return Change(() => _interop.KeepGenerated(utf8, null, BrowserGeneratorHistoryCap, pairing), _ => VaultEdit.Of());
+            return Change(() => _interop.KeepGenerated(utf8, null, null, BrowserGeneratorHistoryCap, pairing), _ => VaultEdit.Of());
         }
         finally
         {

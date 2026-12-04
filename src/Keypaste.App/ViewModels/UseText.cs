@@ -50,6 +50,15 @@ internal static class UseText
     /// <summary>A copy icon's name: Copy and the field's label.</summary>
     internal static string Copy(string label) => string.Format(CultureInfo.CurrentCulture, Strings.CopyValue, label);
 
+    /// <summary>A generated password's Delete, naming it by its time.</summary>
+    internal static string Delete(string label) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteValue, label);
+
+    /// <summary>A generated password's Use in Details, naming it by its time.</summary>
+    internal static string UseAsPassword(string label) => string.Format(CultureInfo.CurrentCulture, Strings.UseValueAsPassword, label);
+
+    /// <summary>The strength meter's bits, said of the value rather than of the settings.</summary>
+    internal static string BitsOnThisValue(uint bits) => string.Format(CultureInfo.CurrentCulture, Strings.AboutBitsOnThisValue, bits);
+
     /// <summary>What a built value is built from, the fields named in words.</summary>
     internal static string BuiltFrom(string fields) => string.Format(CultureInfo.CurrentCulture, Strings.BuiltFromValue, fields);
 

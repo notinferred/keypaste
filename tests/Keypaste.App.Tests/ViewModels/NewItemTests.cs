@@ -399,8 +399,8 @@ public sealed class NewItemTests : IDisposable
         var before = form.Password.Compose();
         form.OpenGeneratorCommand.Execute(null);
 
-        var panel = form.GeneratorPanel!;
-        Assert.True(panel.Applies);
+        var panel = form.GeneratorPopover!;
+        Assert.True(panel.Uses);
         Assert.Same(form.Password, panel.Target);
         Assert.Equal(before, panel.Reveal());
 
@@ -409,17 +409,17 @@ public sealed class NewItemTests : IDisposable
         Assert.Equal(12, panel.MaskedLength);
 
         panel.CancelCommand.Execute(null);
-        Assert.False(form.HasGeneratorPanel);
+        Assert.False(form.HasGeneratorPopover);
         Assert.Equal(before, form.Password.Compose());
         Assert.NotEqual(12, form.Generator.Length);
 
         form.OpenGeneratorCommand.Execute(null);
-        panel = form.GeneratorPanel!;
+        panel = form.GeneratorPopover!;
         panel.Generator.Length = 12;
         var chosen = panel.Reveal();
-        panel.ApplyCommand.Execute(null);
+        panel.UseCommand.Execute(null);
 
-        Assert.False(form.HasGeneratorPanel);
+        Assert.False(form.HasGeneratorPopover);
         Assert.Equal(chosen, form.Password.Compose());
         Assert.True(form.Password.IsGenerated);
         Assert.Equal(12, form.Generator.Length);
@@ -427,21 +427,51 @@ public sealed class NewItemTests : IDisposable
     }
 
     [Fact]
+    public void A_used_value_is_kept_at_once_and_Create_moves_it_to_the_new_item_with_its_settings()
+    {
+        var form = NewItemForm.Open(_entries, "mastodon");
+        form.OpenGeneratorCommand.Execute(null);
+        var popover = form.GeneratorPopover!;
+        popover.Generator.UseWords = true;
+        var chosen = popover.Reveal();
+        popover.UseCommand.Execute(null);
+
+        var kept = Assert.Single(_session.Unlocked!.ReadGeneratorHistory());
+        Assert.Null(kept.ItemUuid);
+
+        _entries.ConfirmAddCommand.Press();
+
+        var vault = _session.Unlocked!;
+        var created = vault.ReadEntries().Single(entry => entry.Title == "mastodon");
+        var name = new EntryName(created.GroupPath, created.Title);
+        var moved = Assert.Single(vault.ReadGeneratorHistory());
+        Assert.Equal(vault.EntryUuid(name), moved.ItemUuid);
+        using (var value = vault.ReadGenerated(moved.Id))
+        {
+            Assert.Equal(chosen, new string(value!.Value));
+        }
+
+        Assert.Equal(SecretRecipeKind.Words, vault.ReadGeneratorSettings(name)?.Kind);
+        Assert.Empty(vault.ReadHistory(name)!);
+    }
+
+    [Fact]
     public void Choices_the_generator_refuses_disable_Apply()
     {
         var form = NewItemForm.Open(_entries);
         form.OpenGeneratorCommand.Execute(null);
-        var panel = form.GeneratorPanel!;
+        var panel = form.GeneratorPopover!;
 
-        panel.Generator.Letters = false;
+        panel.Generator.Uppercase = false;
+        panel.Generator.Lowercase = false;
         panel.Generator.Digits = false;
         panel.Generator.Symbols = false;
 
-        Assert.False(panel.ApplyCommand.CanExecute(null));
+        Assert.False(panel.UseCommand.CanExecute(null));
 
         panel.Generator.Digits = true;
 
-        Assert.True(panel.ApplyCommand.CanExecute(null));
+        Assert.True(panel.UseCommand.CanExecute(null));
     }
 
     [Fact]

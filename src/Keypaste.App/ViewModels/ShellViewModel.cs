@@ -128,9 +128,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Toasts = new ToastStack(_clock, Post);
         PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(HasImport) or nameof(HasShare) or nameof(HasReceived) or nameof(HasDiscardPrompt) or nameof(HasGeneratorDialog))
+            if (e.PropertyName is nameof(HasImport) or nameof(HasShare) or nameof(HasReceived) or nameof(HasDiscardPrompt) or nameof(HasGeneratorPopover) or nameof(HasGeneratorHistory))
             {
-                Toasts.IsHeld = HasImport || HasShare || HasReceived || HasDiscardPrompt || HasGeneratorDialog;
+                Toasts.IsHeld = HasImport || HasShare || HasReceived || HasDiscardPrompt || HasGeneratorPopover || HasGeneratorHistory;
             }
         };
         BackCommand = new RelayCommand(() => Current = Destinations.UpOf(Current), () => HasBack);
@@ -1199,37 +1199,61 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         return new AccountSignIn(client, new AccountStore(Core.Audit.KeypasteHome.Resolve(Home)), _clock);
     }
 
-    /// <summary>Generate password…, as a dialog over whatever screen is showing.</summary>
+    /// <summary>Generate password…, as the generator's popover at the toolbar's Generate ▾, over whatever screen is showing.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasGeneratorDialog))]
-    internal partial GeneratePasswordViewModel? GeneratorDialog { get; private set; }
+    [NotifyPropertyChangedFor(nameof(HasGeneratorPopover))]
+    internal partial GeneratorPopoverViewModel? GeneratorPopover { get; private set; }
 
-    internal bool HasGeneratorDialog => GeneratorDialog is not null;
+    internal bool HasGeneratorPopover => GeneratorPopover is not null;
 
     /// <summary>Whether New item, Edit or a form's generator covers the window as a sheet, which the menus wait behind as they do behind a dialog.</summary>
     internal bool HasSheet =>
         EntriesInView is { IsAdding: true }
         || EntriesInView?.Detail is { IsEditing: true }
-        || EntriesInView?.NewItem?.GeneratorPanel is not null
-        || EntriesInView?.Detail?.GeneratorPanel is not null
-        || ProjectsInView?.OpenProject?.GeneratorPanel is not null;
+        || EntriesInView?.NewItem?.GeneratorPopover is not null
+        || EntriesInView?.Detail?.GeneratorPopover is not null
+        || ProjectsInView?.OpenProject?.GeneratorPopover is not null;
 
     [RelayCommand]
     private void OpenGenerator()
     {
-        if (_disposed || GeneratorDialog is not null)
+        if (_disposed || GeneratorPopover is not null)
         {
             return;
         }
 
-        GeneratorDialog = new GeneratePasswordViewModel(Clipboard, CloseGenerator);
+        // The vault in view keeps what the popover makes, as it is the one the person is working in.
+        var vault = ShownSession;
+        GeneratorPopover = new GeneratorPopoverViewModel(Clipboard, value => GeneratorHistoryViewModel.Keep(vault, value, null), CloseGenerator);
     }
+
+    /// <summary>Generate ▾ › History…: the vault's generator history, as a dialog over whatever screen is showing.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasGeneratorHistory))]
+    internal partial GeneratorHistoryViewModel? GeneratorHistory { get; private set; }
+
+    internal bool HasGeneratorHistory => GeneratorHistory is not null;
+
+    [RelayCommand]
+    private void OpenGeneratorHistory()
+    {
+        if (_disposed || GeneratorHistory is not null)
+        {
+            return;
+        }
+
+        CloseGenerator();
+        GeneratorHistory = new GeneratorHistoryViewModel(ShownSession, Clipboard, CloseGeneratorHistory);
+    }
+
+    [RelayCommand]
+    private void CloseGeneratorHistory() => GeneratorHistory = null;
 
     [RelayCommand]
     private void CloseGenerator()
     {
-        var generator = GeneratorDialog;
-        GeneratorDialog = null;
+        var generator = GeneratorPopover;
+        GeneratorPopover = null;
         generator?.Dispose();
     }
 
@@ -2103,6 +2127,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         CloseShare();
         CloseReceived();
         CloseGenerator();
+        CloseGeneratorHistory();
 
         _statusTimer?.Dispose();
         Toasts.Dispose();

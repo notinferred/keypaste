@@ -398,6 +398,7 @@
                             IsEnabled="{Binding EntriesInView.Detail.HasPassword, FallbackValue={x:False}}"
                             Command="{Binding EntriesInView.Detail.GeneratePasswordCommand, FallbackValue={x:Null}}"
                             AutomationProperties.Name="{x:Static res:Strings.GenerateANewPassword}" />
+                  <MenuItem Name="GeneratorHistoryFromToolbar" Header="{x:Static res:Strings.GeneratorHistoryLabel}" Command="{Binding OpenGeneratorHistoryCommand}" AutomationProperties.Name="{x:Static res:Strings.GeneratorHistory}" />
                 </ctl:ButtonMenu>
               </Button.Flyout>
             </Button>
@@ -653,18 +654,23 @@
     <!-- New item, from the list's add, the File menu, its chord or a generator, as a sheet over the window. -->
     <views:NewItemSheet DataContext="{Binding EntriesInView}" />
 
-    <!-- The one generator's sheet: on its own, or opened from a field of New item, the open item or a project. -->
+    <!-- The one generator's popover: on its own from Generate ▾, or at a field of New item, the open item or a project. -->
     <!-- Its DataContext is its own choice of the four, so each reads the shell's. -->
-    <views:GeneratePasswordView>
-      <views:GeneratePasswordView.DataContext>
+    <views:GeneratorPopover>
+      <views:GeneratorPopover.DataContext>
         <MultiBinding Converter="{x:Static views:FirstOpen.Generator}">
-          <Binding Path="$parent[views:ShellView].((vm:ShellViewModel)DataContext).GeneratorDialog" />
-          <Binding Path="$parent[views:ShellView].((vm:ShellViewModel)DataContext).EntriesInView.NewItem.GeneratorPanel" />
-          <Binding Path="$parent[views:ShellView].((vm:ShellViewModel)DataContext).EntriesInView.Detail.GeneratorPanel" />
-          <Binding Path="$parent[views:ShellView].((vm:ShellViewModel)DataContext).ProjectsInView.OpenProject.GeneratorPanel" />
+          <Binding Path="$parent[views:ShellView].((vm:ShellViewModel)DataContext).GeneratorPopover" />
+          <Binding Path="$parent[views:ShellView].((vm:ShellViewModel)DataContext).EntriesInView.NewItem.GeneratorPopover" />
+          <Binding Path="$parent[views:ShellView].((vm:ShellViewModel)DataContext).EntriesInView.Detail.GeneratorPopover" />
+          <Binding Path="$parent[views:ShellView].((vm:ShellViewModel)DataContext).ProjectsInView.OpenProject.GeneratorPopover" />
         </MultiBinding>
-      </views:GeneratePasswordView.DataContext>
-    </views:GeneratePasswordView>
+      </views:GeneratorPopover.DataContext>
+    </views:GeneratorPopover>
+
+    <!-- Generate ▾ › History…: the vault's generator history, modal over the whole window. -->
+    <Border Classes="backdrop" IsVisible="{Binding HasGeneratorHistory}" Padding="24">
+      <views:GeneratorHistoryView DataContext="{Binding GeneratorHistory}" />
+    </Border>
 
     <!-- The import dialogs, modal over the whole window: a KeePass database's, or another app's export's. -->
     <Border Classes="backdrop" IsVisible="{Binding HasKdbxImport}" Padding="24">

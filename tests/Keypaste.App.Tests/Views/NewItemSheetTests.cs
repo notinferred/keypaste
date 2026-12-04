@@ -253,7 +253,7 @@ public sealed class NewItemSheetTests
             Assert.True(sheet.IsEffectivelyVisible);
             Assert.Equal(kind, items.NewItem!.Template);
             Assert.Equal(string.Empty, shell.Named<TextBox>("NewItemTitle").Text ?? string.Empty);
-            Assert.Null(shell.Shell.GeneratorDialog);
+            Assert.Null(shell.Shell.GeneratorPopover);
 
             items.CancelAddCommand.Execute(null);
             RenderedShell.Drain();

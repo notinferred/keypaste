@@ -42,7 +42,10 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     private ProjectCatalog? _catalog;
     private EnvEntryCandidate? _chosenEntry;
     private string _selectedProfile = EnvProfileNames.Default;
-    private GeneratePasswordViewModel? _generatorPanel;
+    private GeneratorPopoverViewModel? _generatorPopover;
+
+    // Whether the replacement value is the one the popover made for it, so a save remembers the settings it was made by.
+    private bool _replacementFromPopover;
 
     internal EnvProjectViewModel(
         AppVaultSession session,
@@ -79,7 +82,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         // While the panel is open, its Apply is what changes these choices, and the value it hands over is the one shown.
         Generator.PropertyChanged += (_, _) =>
         {
-            if (_generatorPanel is not null)
+            if (_generatorPopover is not null)
             {
                 return;
             }
@@ -363,10 +366,10 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     internal RelayCommand<SecretField> OpenGeneratorCommand { get; }
 
     /// <summary>The generator while it is open for a replacement value, else null.</summary>
-    internal GeneratePasswordViewModel? ReplacementGenerator => GeneratorFor(ReplacementValue);
+    internal GeneratorPopoverViewModel? ReplacementGenerator => GeneratorFor(ReplacementValue);
 
-    private GeneratePasswordViewModel? GeneratorFor(SecretField field) =>
-        _generatorPanel is { } panel && ReferenceEquals(panel.Target, field) ? panel : null;
+    private GeneratorPopoverViewModel? GeneratorFor(SecretField field) =>
+        _generatorPopover is { } panel && ReferenceEquals(panel.Target, field) ? panel : null;
 
     private void OpenGeneratorFor(SecretField? field)
     {
@@ -376,30 +379,37 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         }
 
         CloseGenerator();
-        GeneratorPanel = new GeneratePasswordViewModel(Clipboard, Generator, field, value => ApplyGenerated(field, value), CloseGenerator);
+        GeneratorPopover = new GeneratorPopoverViewModel(Clipboard, Generator, field, value => KeepGenerated(field, value), value => UseGenerated(field, value), CloseGenerator);
     }
 
-    private void ApplyGenerated(SecretField field, SecretField value)
+    // A replaced variable's value is kept on the item that holds it, under the variable's field; a new variable has no item yet.
+    private string? KeepGenerated(SecretField field, SecretField value) =>
+        ReferenceEquals(field, ReplacementValue) && Replacing is { } row
+            ? GeneratorHistoryViewModel.Keep(_session, value, _session.Unlocked?.EntryUuid(row.Source.Entry), row.Source.Field)
+            : GeneratorHistoryViewModel.Keep(_session, value, null);
+
+    private void UseGenerated(SecretField field, SecretField value)
     {
         field.TakeFrom(value);
+        _replacementFromPopover |= ReferenceEquals(field, ReplacementValue);
         ReplaceProblem = null;
     }
 
     private void CloseGenerator()
     {
-        var panel = GeneratorPanel;
-        GeneratorPanel = null;
+        var panel = GeneratorPopover;
+        GeneratorPopover = null;
         panel?.Dispose();
     }
 
     /// <summary>The generator open for one of the project's fields, or null while it is closed.</summary>
-    internal GeneratePasswordViewModel? GeneratorPanel
+    internal GeneratorPopoverViewModel? GeneratorPopover
     {
-        get => _generatorPanel;
+        get => _generatorPopover;
         private set
         {
-            _generatorPanel = value;
-            OnPropertyChanged(nameof(GeneratorPanel));
+            _generatorPopover = value;
+            OnPropertyChanged(nameof(GeneratorPopover));
             OnPropertyChanged(nameof(ReplacementGenerator));
         }
     }
@@ -414,6 +424,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     partial void OnReplacingChanged(EnvVariableRow? oldValue, EnvVariableRow? newValue)
     {
+        _replacementFromPopover = false;
         oldValue?.EditInPlace(false);
         newValue?.EditInPlace(true);
 
@@ -1328,8 +1339,21 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         }
 
         var value = ReplacementValue.Compose();
+
+        // Only a value the popover made, and nobody typed over, says which settings the variable's item last used.
+        var usedRecipe = _replacementFromPopover && ReplacementValue.IsGenerated ? Generator.Recipe : null;
         var write = _session.Write(
-            vault => new EnvStore(vault).Set(Name, SelectedProfile, row.Key, value, row.Source.Entry),
+            vault =>
+            {
+                var plan = new EnvStore(vault).Set(Name, SelectedProfile, row.Key, value, row.Source.Entry);
+
+                if (usedRecipe is { } recipe && plan.Refusal is null && plan.WritesAnything)
+                {
+                    vault.RememberGeneratorSettings(row.Source.Entry, recipe, keepRevision: false);
+                }
+
+                return plan;
+            },
             plan => plan.Refusal is null && plan.WritesAnything);
 
         if (write.Value?.Refusal is { } refusal)

@@ -1221,6 +1221,33 @@
                       <TextBlock x:Name="FillsOn" Classes="value" TextWrapping="Wrap" Text="{Binding FillsOn}" />
                     </ctl:FieldRow>
 
+                    <!-- The values the generator history keeps for this item, masked, newest first: the eye shows one, copy copies it, Use makes it the password Save writes (THREATS T-71). -->
+                    <ctl:FieldRow x:Name="GeneratedPasswordsCard" Classes="item-field top-label" Label="{x:Static res:Strings.GeneratedPasswords}" IsVisible="{Binding HasGeneratedPasswords}">
+                      <ItemsControl x:Name="GeneratedPasswordLines" ItemsSource="{Binding GeneratedPasswords}" HorizontalAlignment="Stretch">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:GeneratedPasswordRow">
+                            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="2" Margin="0,2">
+                              <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                <ctl:RevealedValue x:Name="GeneratedPasswordValue"
+                                                   Source="{Binding}"
+                                                   MaskedLength="{Binding MaskedLength}"
+                                                   KeepsToEnd="True"
+                                                   AutomationProperties.Name="{Binding Spoken}"
+                                                   FontFamily="{DynamicResource KpMono}"
+                                                   Foreground="{DynamicResource KpTextPrimary}" />
+                                <TextBlock Classes="caption" HorizontalAlignment="Right" Text="{Binding Caption}" />
+                              </StackPanel>
+                              <ctl:RevealButton Grid.Column="1" Classes="icon ghost sm" VerticalAlignment="Center" Target="{Binding #GeneratedPasswordValue}" Subject="{Binding Spoken}" />
+                              <Button Grid.Column="2" Classes="icon ghost sm" VerticalAlignment="Center" Command="{Binding CopyCommand}" ToolTip.Tip="{x:Static res:Strings.Copy}" AutomationProperties.Name="{Binding CopyName}">
+                                <ctl:KpIcon Icon="copy" Size="14" />
+                              </Button>
+                              <Button Grid.Column="3" Classes="ghost sm" VerticalAlignment="Center" Content="{x:Static res:Strings.Use}" Command="{Binding UseCommand}" IsVisible="{Binding Uses}" ToolTip.Tip="{x:Static res:Strings.UseAsPassword}" AutomationProperties.Name="{Binding UseName}" />
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </ctl:FieldRow>
+
                     <!-- Its earlier versions, read only when asked for: one reading materialises every superseded password (EntryHistoryViewModel). -->
                     <ctl:FieldRow Classes="item-field" Label="{x:Static res:Strings.History}">
                       <ctl:FieldRow.Actions>

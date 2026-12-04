@@ -1081,12 +1081,15 @@ internal static class ScreenDrawing
         usernameBox.IsDropDownOpen = false;
         entries.NewItem.Username = string.Empty;
 
+        window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "NewEntryGenerate" && button.IsEffectivelyVisible).Focus();
         entries.NewItem!.OpenGeneratorCommand.Execute(null);
+        LetThePopoverSettle();
         Save(window, output, "13f-secrets-new-generator");
         window.Width = 720 * InterfaceZoom.Factor;
         Save(window, output, "13g-secrets-new-generator-720");
         window.Width = newItemWidth;
         entries.NewItem.CloseGeneratorCommand.Execute(null);
+        LetThePopoverSettle();
 
         // A login with one custom field added, as the target draws it.
         entries.NewItem.AddFieldCommand.Execute(NewItemField.CustomField);
@@ -1230,17 +1233,48 @@ internal static class ScreenDrawing
         entries.Detail.CancelCommand.Press();
         shell.ConfirmDiscardCommand.Press();
 
-        // Generate on the saved password opens Edit fields with one, and Generate password… stands on its own.
+        // Generate on the saved password opens Edit with the popover at its Generate: a password, a passphrase, Advanced open and settings nothing meets.
         entries.Detail.GeneratePasswordCommand.Press();
+        entries.Detail.CloseGeneratorCommand.Press();
+        WindowInput.Drain();
+        window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ReplacementPasswordGenerate" && button.IsEffectivelyVisible).Focus();
+        entries.Detail.OpenGeneratorCommand.Press();
+        LetThePopoverSettle();
         Save(window, output, "20b-secrets-edit-generated");
-        entries.Detail.CancelCommand.Press();
+        var popover = entries.Detail.GeneratorPopover!;
+        popover.Generator.UseWords = true;
+        popover.Generator.Capitalize = true;
+        Save(window, output, "20e-generator-passphrase");
+        popover.Generator.UseWords = false;
+        popover.Generator.IsAdvancedOpen = true;
+        popover.Generator.LeaveOut = "0O1lI";
+        popover.Generator.MinimumDigits = 2;
+        Save(window, output, "20f-generator-advanced");
+        popover.Generator.Length = 8;
+        popover.Generator.MinimumDigits = 5;
+        popover.Generator.MinimumSymbols = 5;
+        Save(window, output, "20g-generator-too-strict");
+        popover.Generator.MinimumDigits = 2;
+        popover.Generator.MinimumSymbols = 0;
+        popover.Generator.Length = 20;
+        popover.UseCommand.Press();
+        LetThePopoverSettle();
+        entries.Detail.SaveCommand.Press();
+        entries.Detail.IsDetailsOpen = true;
+        Save(window, output, "20h-details-generated-passwords");
+        entries.Detail.IsDetailsOpen = false;
 
         shell.OpenGeneratorCommand.Press();
+        LetThePopoverSettle();
         Save(window, output, "13b-secrets-generate");
-        DrawRevealed(window, output, "GeneratedValue", "13b-secrets-generate-revealed");
-        shell.GeneratorDialog!.Generator.UseWords = true;
+        shell.GeneratorPopover!.Generator.UseWords = true;
         Save(window, output, "13c-secrets-generate-words");
         shell.CloseGeneratorCommand.Press();
+        LetThePopoverSettle();
+
+        shell.OpenGeneratorHistoryCommand.Press();
+        Save(window, output, "13d-generator-history");
+        shell.CloseGeneratorHistoryCommand.Press();
 
         shell.Search = "no-such-secret";
         Save(window, output, "23-secrets-no-match");
@@ -2753,6 +2787,15 @@ internal static class ScreenDrawing
         value.Copy();
         WindowInput.Drain();
         LetTheToastFadeIn();
+    }
+
+    /// <summary>The generator popover enters over 150 ms and leaves over 100 ms of the render clock's real time, as the toast fades in, so a frame waits it out.</summary>
+    private static void LetThePopoverSettle()
+    {
+        WindowInput.Drain();
+        Thread.Sleep(TimeSpan.FromMilliseconds(200));
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        WindowInput.Drain();
     }
 
     /// <summary>The clipboard toast's fade runs on the render clock's real time, which forced ticks barely move, so its frame waits it out.</summary>

@@ -135,10 +135,11 @@ public readonly record struct SecretRecipe
     public SecretRecipeKind Kind { get; }
 
     /// <summary>The character recipe, meaningful when <see cref="Kind"/> is <see cref="SecretRecipeKind.Characters"/>.</summary>
-    internal PasswordRecipe Characters => _password;
+    /// <remarks>Public so a screen that starts from remembered settings shows each one as it was kept.</remarks>
+    public PasswordRecipe Characters => _password;
 
     /// <summary>The passphrase recipe, meaningful when <see cref="Kind"/> is <see cref="SecretRecipeKind.Words"/>.</summary>
-    internal PassphraseRecipe Words => _passphrase;
+    public PassphraseRecipe Words => _passphrase;
 
     /// <summary>Twenty characters from all four classes.</summary>
     public static SecretRecipe Default { get; } = For(PasswordRecipe.Default);

@@ -65,6 +65,26 @@ public sealed class GeneratorHistoryTests : IDisposable
     }
 
     [Fact]
+    public void A_value_kept_for_a_custom_field_reads_back_with_the_fields_name_and_a_password_with_none()
+    {
+        var uuid = _vault.EntryUuid(_item);
+        using (var value = new SecretBuffer())
+        {
+            value.Append("field-value");
+            _vault.KeepGenerated(value, uuid, "PIN");
+        }
+
+        Keep(_sentinel, uuid);
+        _vault.Save();
+
+        using var reopened = ClaimedVault.Open(_path, VaultHistoryTests.MasterPassword);
+        var history = reopened.ReadGeneratorHistory();
+
+        Assert.Equal("PIN", Assert.Single(history, kept => kept.Field is not null).Field);
+        Assert.Single(history, kept => kept.Field is null);
+    }
+
+    [Fact]
     public void The_history_keeps_the_newest_hundred()
     {
         for (var i = 0; i < Vault.GeneratorHistoryCap + 5; i++)

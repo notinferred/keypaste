@@ -106,6 +106,35 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         Changed();
     }
 
+    /// <summary>Takes a value the generator history kept, as a generated one, so the next key typed replaces it whole.</summary>
+    internal void TakeGenerated(SecretBuffer value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        if (_disposed)
+        {
+            return;
+        }
+
+        _buffer.Clear();
+        _buffer.Append(value.Value);
+        Note = string.Empty;
+        IsGenerated = true;
+        Changed();
+    }
+
+    /// <summary>Keeps the value in the vault's generator history, straight from the buffer.</summary>
+    /// <returns>The kept value's id.</returns>
+    internal string KeepGenerated(Vault vault, string? itemUuid, string? field = null)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+
+        return vault.KeepGenerated(_buffer, itemUuid, field);
+    }
+
+    /// <summary>KeePass's estimate of the value's bits, or null when it is empty.</summary>
+    internal uint? EstimateBits() => _disposed ? null : PasswordStrength.EstimateBits(_buffer.Value);
+
     /// <inheritdoc/>
     public void Type(char value)
     {

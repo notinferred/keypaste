@@ -40,7 +40,13 @@ namespace Keypaste.App.ViewModels;
 internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSource, IDisposable
 {
     private SecretField? _generatedInto;
-    private GeneratePasswordViewModel? _generatorPanel;
+
+    // Whether the new password holds the value the popover made for it, so Save remembers the settings it was made by.
+    private bool _passwordFromPopover;
+
+    // Whether a Use in this edit moved the generator's settings on from those the item remembers.
+    private bool _usedInEdit;
+    private GeneratorPopoverViewModel? _generatorPopover;
     private readonly AppVaultSession _session;
     private UsernameSuggestions _usernames = new(null);
     private readonly ClipboardCountdown _clipboard;
@@ -101,7 +107,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         // While the panel is open, its Apply is what changes these choices, and the value it hands over is the one shown.
         Generator.PropertyChanged += (_, _) =>
         {
-            if (_generatorPanel is null && _generatedInto is { IsGenerated: true } field)
+            if (_generatorPopover is null && _generatedInto is { IsGenerated: true } field)
             {
                 GenerateInto(field);
             }
@@ -148,6 +154,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             }
         };
         Attachments = new EntryAttachmentsViewModel(session, Name, picker, report, History.Refresh);
+        ReadGeneratedPasswords();
 
         ReadTimes();
         ReadFieldsAndTags();
@@ -605,30 +612,30 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal RelayCommand<SecretField> OpenFieldGeneratorCommand { get; }
 
     /// <summary>The generator while it is open for the new password, else null.</summary>
-    internal GeneratePasswordViewModel? NewPasswordGenerator => GeneratorFor(NewPassword);
+    internal GeneratorPopoverViewModel? NewPasswordGenerator => GeneratorFor(NewPassword);
 
-    private GeneratePasswordViewModel? GeneratorFor(SecretField field) =>
-        _generatorPanel is { } panel && ReferenceEquals(panel.Target, field) ? panel : null;
+    private GeneratorPopoverViewModel? GeneratorFor(SecretField field) =>
+        _generatorPopover is { } panel && ReferenceEquals(panel.Target, field) ? panel : null;
 
     internal RelayCommand CloseGeneratorCommand { get; }
 
     /// <summary>The generator open for one of the pane's fields, or null while it is closed.</summary>
-    internal GeneratePasswordViewModel? GeneratorPanel
+    internal GeneratorPopoverViewModel? GeneratorPopover
     {
-        get => _generatorPanel;
+        get => _generatorPopover;
         private set
         {
-            if (SetProperty(ref _generatorPanel, value))
+            if (SetProperty(ref _generatorPopover, value))
             {
-                OnPropertyChanged(nameof(HasGeneratorPanel));
+                OnPropertyChanged(nameof(HasGeneratorPopover));
                 OnPropertyChanged(nameof(NewPasswordGenerator));
             }
         }
     }
 
-    internal bool HasGeneratorPanel
+    internal bool HasGeneratorPopover
     {
-        get => _generatorPanel is not null;
+        get => _generatorPopover is not null;
         set
         {
             if (!value)
@@ -646,13 +653,32 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
 
         CloseGenerator();
-        GeneratorPanel = new GeneratePasswordViewModel(_clipboard, Generator, field, value => ApplyGenerated(field, value), CloseGenerator);
+
+        // The item's generator starts where it was last used, until a Use in this edit moves it on.
+        if (!_usedInEdit && _session.Unlocked?.ReadGeneratorSettings(Name) is { } remembered)
+        {
+            _generatedInto = null;
+            Generator.TakeRecipe(remembered);
+        }
+
+        GeneratorPopover = new GeneratorPopoverViewModel(_clipboard, Generator, field, value => KeepGenerated(field, value), value => UseGenerated(field, value), CloseGenerator);
     }
 
-    private void ApplyGenerated(SecretField field, SecretField value)
+    // A custom field's value is kept under the field's name, so Details never offers it as the password.
+    private string? KeepGenerated(SecretField field, SecretField value)
+    {
+        var forField = ReferenceEquals(field, NewPassword) ? null : AllEditedFields.FirstOrDefault(row => ReferenceEquals(row.Value, field))?.Name;
+        var problem = GeneratorHistoryViewModel.Keep(_session, value, _uuid, forField);
+        ReadGeneratedPasswords();
+        return problem;
+    }
+
+    private void UseGenerated(SecretField field, SecretField value)
     {
         field.TakeFrom(value);
         _generatedInto = field;
+        _usedInEdit = true;
+        _passwordFromPopover |= ReferenceEquals(field, NewPassword);
         Report(null);
     }
 
@@ -666,14 +692,14 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     private void CloseGenerator()
     {
-        var panel = GeneratorPanel;
-        GeneratorPanel = null;
+        var panel = GeneratorPopover;
+        GeneratorPopover = null;
         panel?.Dispose();
     }
 
     partial void OnIsEditingChanged(bool value)
     {
-        if (!value && _generatorPanel is { } panel && (ReferenceEquals(panel.Target, NewPassword) || AllEditedFields.Any(row => ReferenceEquals(panel.Target, row.Value))))
+        if (!value && _generatorPopover is { } panel && (ReferenceEquals(panel.Target, NewPassword) || AllEditedFields.Any(row => ReferenceEquals(panel.Target, row.Value))))
         {
             CloseGenerator();
         }
@@ -1085,6 +1111,49 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>The item's attachments by name and size, and the way to add, replace, remove and save them.</summary>
     internal EntryAttachmentsViewModel Attachments { get; }
 
+    /// <summary>Details' Generated passwords: the values the generator history keeps for this item, newest first, each masked.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasGeneratedPasswords))]
+    internal partial IReadOnlyList<GeneratedPasswordRow> GeneratedPasswords { get; private set; } = [];
+
+    internal bool HasGeneratedPasswords => GeneratedPasswords.Count > 0;
+
+    private void ReadGeneratedPasswords()
+    {
+        if (_uuid is not { Length: > 0 } uuid)
+        {
+            GeneratedPasswords = [];
+            return;
+        }
+
+        GeneratedPasswords = [.. GeneratorHistoryViewModel.For(_session.Unlocked, uuid)
+            .Select(kept => new GeneratedPasswordRow(_session, _clipboard, kept, Title, use: kept.Field is null ? UseAsPassword : null))];
+    }
+
+    /// <summary>Use, on a generated password in Details: Edit with that value as the new password, which Save writes and history keeps the old one of.</summary>
+    private void UseAsPassword(GeneratedPasswordRow row) =>
+        LeavingFieldForm(() =>
+        {
+            if (!IsEditing)
+            {
+                BeginEdit();
+            }
+
+            using var value = row.Read();
+
+            if (value is null)
+            {
+                Report(Strings.GeneratedPasswordIsGone);
+                return;
+            }
+
+            CloseGeneratorFor(NewPassword);
+            _generatedInto = null;
+            _passwordFromPopover = false;
+            NewPassword.TakeGenerated(value);
+            Report(null);
+        });
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsTotp), nameof(ShowsTotpProblem), nameof(CanAddTotp), nameof(CanRemoveTotp), nameof(HasOwnPrimary), nameof(ShowsEnvironments), nameof(IsViewing))]
     [NotifyPropertyChangedFor(nameof(TitleChanged), nameof(UsernameChanged), nameof(PasswordChanged), nameof(UrlChanged), nameof(NotesChanged), nameof(TagsChanged), nameof(ExpiryChanged))]
@@ -1159,6 +1228,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         Kind = _iconKind;
         ReadFieldsAndTags();
         Attachments.Read();
+        ReadGeneratedPasswords();
     }
 
     /// <summary>Reads again what a change this pane did not make can reach: its values, its times and an open history.</summary>
@@ -1844,6 +1914,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private void EndEdit()
     {
         IsEditing = false;
+        _usedInEdit = false;
+        _passwordFromPopover = false;
         NewPassword.Clear();
         DisposeEditedFields();
         DraftTags = [];
@@ -1883,6 +1955,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
 
         var others = OtherUserChanges();
+        // Only a password the popover made, and nobody typed over, says which settings the item last used.
+        var usedRecipe = _passwordFromPopover && NewPassword.IsGenerated ? Generator.Recipe : null;
         var write = _session.Write(
             vault =>
             {
@@ -1891,6 +1965,11 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
                 // The other users on the server follow in the same save, each its own revision.
                 if (result.Outcome == ItemEditOutcome.Edited)
                 {
+                    if (usedRecipe is { } recipe)
+                    {
+                        vault.RememberGeneratorSettings(result.Name ?? Name, recipe, keepRevision: false);
+                    }
+
                     foreach (var (other, values) in others)
                     {
                         WriteOtherUser(vault, other, values);

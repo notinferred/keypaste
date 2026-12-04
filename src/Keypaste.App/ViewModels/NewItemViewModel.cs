@@ -413,6 +413,9 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     private bool _keyNameRefused;
     private SaveInChoice _saveIn;
     private bool _generatePassword = true;
+
+    // Kept at once, for no item yet, so a value used and not yet saved is never lost; Create moves it to the item it made.
+    private (AppVaultSession Session, string Id)? _keptBeforeCreate;
     private readonly ClipboardCountdown _clipboard;
     private readonly HashSet<NewItemField> _added = [];
     private bool _hasUsername;
@@ -423,7 +426,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     private bool _hasEngine;
     private bool _hasConnectionString;
     private bool _hasKey;
-    private GeneratePasswordViewModel? _generatorPanel;
+    private GeneratorPopoverViewModel? _generatorPopover;
     private UsernameSuggestions _usernames = new(null);
 
     /// <param name="places">The open vaults it can be saved in, the one in view first, where it starts.</param>
@@ -894,21 +897,21 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     internal RelayCommand CloseGeneratorCommand { get; }
 
     /// <summary>The generator opened from the password field, or null while it is closed.</summary>
-    internal GeneratePasswordViewModel? GeneratorPanel
+    internal GeneratorPopoverViewModel? GeneratorPopover
     {
-        get => _generatorPanel;
+        get => _generatorPopover;
         private set
         {
-            if (SetProperty(ref _generatorPanel, value))
+            if (SetProperty(ref _generatorPopover, value))
             {
-                OnPropertyChanged(nameof(HasGeneratorPanel));
+                OnPropertyChanged(nameof(HasGeneratorPopover));
             }
         }
     }
 
-    internal bool HasGeneratorPanel
+    internal bool HasGeneratorPopover
     {
-        get => _generatorPanel is not null;
+        get => _generatorPopover is not null;
         set
         {
             if (!value)
@@ -920,15 +923,29 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
     private void OpenGenerator()
     {
-        if (GeneratorPanel is not null)
+        if (GeneratorPopover is not null)
         {
             return;
         }
 
-        GeneratorPanel = new GeneratePasswordViewModel(_clipboard, Generator, Password, ApplyGenerated, CloseGenerator);
+        GeneratorPopover = new GeneratorPopoverViewModel(_clipboard, Generator, Password, KeepGenerated, UseGenerated, CloseGenerator);
     }
 
-    private void ApplyGenerated(SecretField value)
+    private string? KeepGenerated(SecretField value)
+    {
+        var session = _saveIn.Session;
+        var kept = session.Write(vault => value.KeepGenerated(vault, null), _ => true);
+
+        if (kept.Outcome != WriteOutcome.Saved || kept.Value is not { } id)
+        {
+            return kept.Problem("generate it again") ?? Strings.GeneratedValueNotKept;
+        }
+
+        _keptBeforeCreate = (session, id);
+        return null;
+    }
+
+    private void UseGenerated(SecretField value)
     {
         SetProperty(ref _generatePassword, true, nameof(GeneratePassword));
         Password.TakeFrom(value);
@@ -937,8 +954,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
     private void CloseGenerator()
     {
-        var panel = GeneratorPanel;
-        GeneratorPanel = null;
+        var panel = GeneratorPopover;
+        GeneratorPopover = null;
         panel?.Dispose();
     }
 
@@ -1342,6 +1359,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
         OneTimeCodeProblem = null;
 
+        var keepsPassword = ShowsPassword && Password.IsGenerated && Password.HasValue ? Generator.Recipe : null;
+        var keptBeforeCreate = _keptBeforeCreate is { } kept && ReferenceEquals(kept.Session, _saveIn.Session) ? kept.Id : null;
         var write = _saveIn.Session.Write(
             vault =>
             {
@@ -1359,6 +1378,19 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
                     fields,
                     [.. Tags.Select(chip => chip.Tag)],
                     oneTimeCode);
+
+                // The generated password goes into the item's own generator history, and its settings stay with it.
+                if (keepsPassword is { } recipe && vault.EntryUuid(new EntryName(SaveInGroup, title)) is { } uuid)
+                {
+                    if (keptBeforeCreate is not null)
+                    {
+                        vault.ForgetGenerated(keptBeforeCreate);
+                    }
+
+                    Password.KeepGenerated(vault, uuid);
+                    vault.RememberGeneratorSettings(new EntryName(SaveInGroup, title), recipe, keepRevision: false);
+                }
+
                 return true;
             },
             created => created);

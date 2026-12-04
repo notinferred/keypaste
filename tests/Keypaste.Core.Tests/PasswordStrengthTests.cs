@@ -13,9 +13,9 @@ public sealed class PasswordStrengthTests
         using var generated = new SecretBuffer();
         PasswordGenerator.Append(PasswordRecipe.Default, generated);
 
-        Assert.True(PasswordStrength.EstimateBits(generated.Value) >= PasswordStrength.StrongBits);
-        Assert.True(PasswordStrength.EstimateBits("password123") < PasswordStrength.StrongBits);
-        Assert.Equal(PasswordHealthCheck.StrongBits, PasswordStrength.StrongBits);
+        Assert.True(PasswordStrength.EstimateBits(generated.Value) >= PasswordStrength.GoodBits);
+        Assert.True(PasswordStrength.EstimateBits("password123") < PasswordStrength.GoodBits);
+        Assert.Equal(PasswordHealthCheck.StrongBits, PasswordStrength.GoodBits);
     }
 
     /// <summary>The estimate is of the value, not the recipe: a value that happens to repeat rates lower than its recipe's bits.</summary>
@@ -23,6 +23,18 @@ public sealed class PasswordStrengthTests
     public void The_estimate_is_of_the_value_not_its_recipe()
     {
         Assert.True(PasswordStrength.EstimateBits("aaaaaaaaaaaaaaaaaaaa") < PasswordStrength.EstimateBits("q7#Lm2!vR9@xT4$kW8&p"));
+    }
+
+    [Theory]
+    [InlineData(0u, PasswordStrengthLevel.Weak)]
+    [InlineData(63u, PasswordStrengthLevel.Weak)]
+    [InlineData(64u, PasswordStrengthLevel.Good)]
+    [InlineData(99u, PasswordStrengthLevel.Good)]
+    [InlineData(100u, PasswordStrengthLevel.Strong)]
+    public void A_value_is_weak_where_Recommendations_flags_it_good_from_there_and_strong_from_100_bits(uint bits, PasswordStrengthLevel level)
+    {
+        Assert.Equal(level, PasswordStrength.LevelOf(bits));
+        Assert.Equal(PasswordHealthCheck.StrongBits, PasswordStrength.GoodBits);
     }
 
     [Fact]

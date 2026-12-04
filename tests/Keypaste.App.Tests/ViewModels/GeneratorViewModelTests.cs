@@ -34,31 +34,119 @@ public sealed class GeneratorViewModelTests
         var generator = new GeneratorViewModel();
 
         Assert.Equal(PasswordGenerator.DefaultLength, generator.Length);
-        Assert.True(generator.Letters);
+        Assert.True(generator.Uppercase);
+        Assert.True(generator.Lowercase);
         Assert.True(generator.Digits);
         Assert.True(generator.Symbols);
-        Assert.False(generator.LeaveOutLookalikes);
-        Assert.Equal("Strong", generator.Strength);
-        Assert.Equal("About 128 bits", generator.StrengthTip);
+        Assert.Equal(PasswordGenerator.Symbols, generator.SymbolSet);
+        Assert.Empty(generator.LeaveOut);
+        Assert.Equal(0, generator.MinimumDigits);
+        Assert.Equal(0, generator.MinimumSymbols);
+        Assert.False(generator.IsAdvancedOpen);
+        Assert.Equal(SecretRecipe.Default, generator.Recipe);
     }
 
     [Fact]
     public void The_character_options_make_the_recipe_the_core_generates()
     {
-        var generator = new GeneratorViewModel { Length = 32, Symbols = false, LeaveOutLookalikes = true };
+        var generator = new GeneratorViewModel { Length = 32, Symbols = false, LeaveOut = PasswordGenerator.Lookalikes };
 
         Assert.Equal("32-character password", generator.Recipe?.Describe("password"));
-        Assert.Equal("About 187 bits", generator.StrengthTip);
+        Assert.Equal(PasswordAlphabet.Uppercase | PasswordAlphabet.Lowercase | PasswordAlphabet.Digits, generator.Recipe!.Value.Characters.Alphabet);
+        Assert.Equal(PasswordGenerator.Lookalikes, generator.Recipe!.Value.Characters.Excluded);
         Assert.Null(generator.Error);
     }
 
-    [Theory]
-    [InlineData(true, false, false)]
-    [InlineData(false, true, false)]
-    [InlineData(false, false, true)]
-    public void Any_one_kind_of_character_is_enough(bool letters, bool digits, bool symbols)
+    [Fact]
+    public void Advanced_makes_the_symbols_the_characters_left_out_and_the_minimums_of_the_recipe()
     {
-        var generator = new GeneratorViewModel { Letters = letters, Digits = digits, Symbols = symbols };
+        var generator = new GeneratorViewModel { SymbolSet = "!-_", LeaveOut = "0O", MinimumDigits = 2, MinimumSymbols = 3 };
+        var recipe = generator.Recipe!.Value.Characters;
+
+        Assert.Equal("!-_", recipe.SymbolSet);
+        Assert.Equal("0O", recipe.Excluded);
+        Assert.Equal(2, recipe.MinimumDigits);
+        Assert.Equal(3, recipe.MinimumSymbols);
+        Assert.True(generator.IsAdvancedOpen);
+
+        generator.IsAdvancedOpen = false;
+
+        Assert.True(generator.IsAdvancedOpen);
+    }
+
+    [Fact]
+    public void Advanced_stays_folded_until_opened_and_folds_again_once_nothing_in_it_is_set()
+    {
+        var generator = new GeneratorViewModel();
+
+        Assert.False(generator.IsAdvancedOpen);
+
+        generator.IsAdvancedOpen = true;
+        Assert.True(generator.IsAdvancedOpen);
+
+        generator.IsAdvancedOpen = false;
+        Assert.False(generator.IsAdvancedOpen);
+    }
+
+    [Fact]
+    public void Minimums_the_core_cannot_meet_offer_no_recipe_and_show_the_core_s_reason()
+    {
+        var generator = new GeneratorViewModel { Length = 8, MinimumDigits = 5, MinimumSymbols = 5 };
+        (PasswordRecipe.Default with { Length = 8, MinimumDigits = 5, MinimumSymbols = 5 }).TryValidate(out var reason);
+
+        Assert.Null(generator.Recipe);
+        Assert.Equal(reason, generator.Error);
+    }
+
+    [Fact]
+    public void A_passphrase_takes_its_capitals_and_number()
+    {
+        var generator = new GeneratorViewModel { UseWords = true, Capitalize = true, AddNumber = true, Separator = "_" };
+        var recipe = generator.Recipe!.Value.Words;
+
+        Assert.True(recipe.Capitalize);
+        Assert.True(recipe.AddNumber);
+        Assert.Equal('_', recipe.Separator);
+    }
+
+    [Fact]
+    public void Remembered_settings_come_back_as_they_were_kept()
+    {
+        var characters = SecretRecipe.For(new PasswordRecipe
+        {
+            Length = 24,
+            Alphabet = PasswordAlphabet.Lowercase | PasswordAlphabet.Digits | PasswordAlphabet.Symbols,
+            SymbolSet = "#$",
+            Excluded = "l",
+            ExcludeLookalikes = true,
+            MinimumDigits = 2,
+        });
+        var generator = new GeneratorViewModel();
+
+        generator.TakeRecipe(characters);
+
+        Assert.False(generator.Uppercase);
+        Assert.True(generator.Lowercase);
+        Assert.Equal("#$", generator.SymbolSet);
+        Assert.Equal("lI1O0", generator.LeaveOut);
+        Assert.True(generator.IsAdvancedOpen);
+        Assert.Equal(24, generator.Recipe!.Value.Characters.Length);
+        Assert.Equal(2, generator.Recipe!.Value.Characters.MinimumDigits);
+
+        var words = SecretRecipe.For(PassphraseRecipe.Default with { WordCount = 8, Separator = '_', Capitalize = true, AddNumber = true });
+        generator.TakeRecipe(words);
+
+        Assert.Equal(words, generator.Recipe);
+    }
+
+    [Theory]
+    [InlineData(true, false, false, false)]
+    [InlineData(false, true, false, false)]
+    [InlineData(false, false, true, false)]
+    [InlineData(false, false, false, true)]
+    public void Any_one_kind_of_character_is_enough(bool upper, bool lower, bool digits, bool symbols)
+    {
+        var generator = new GeneratorViewModel { Uppercase = upper, Lowercase = lower, Digits = digits, Symbols = symbols };
 
         Assert.NotNull(generator.Recipe);
         Assert.Null(generator.Error);
@@ -67,7 +155,7 @@ public sealed class GeneratorViewModelTests
     [Fact]
     public void Turning_every_kind_of_character_off_offers_no_recipe_and_shows_the_core_s_reason()
     {
-        var generator = new GeneratorViewModel { Letters = false, Digits = false, Symbols = false };
+        var generator = new GeneratorViewModel { Uppercase = false, Lowercase = false, Digits = false, Symbols = false };
         new PasswordRecipe { Length = generator.Length, Alphabet = PasswordAlphabet.None }.TryValidate(out var reason);
 
         Assert.Null(generator.Recipe);
@@ -88,7 +176,7 @@ public sealed class GeneratorViewModelTests
     }
 
     [Fact]
-    public void Each_character_option_raises_the_strength_and_error_lines()
+    public void Each_character_option_raises_the_error_line()
     {
         var generator = new GeneratorViewModel();
         var raised = new HashSet<string>();
@@ -97,16 +185,19 @@ public sealed class GeneratorViewModelTests
         foreach (var choose in new Action[]
         {
             () => generator.Length = 24,
-            () => generator.Letters = false,
+            () => generator.Uppercase = false,
+            () => generator.Lowercase = false,
             () => generator.Digits = false,
-            () => generator.LeaveOutLookalikes = true,
+            () => generator.LeaveOut = PasswordGenerator.Lookalikes,
+            () => generator.MinimumDigits = 1,
+            () => generator.MinimumSymbols = 1,
+            () => generator.SymbolSet = "!",
             () => generator.Symbols = false,
         })
         {
             raised.Clear();
             choose();
 
-            Assert.Contains(nameof(GeneratorViewModel.Strength), raised);
             Assert.Contains(nameof(GeneratorViewModel.Error), raised);
         }
     }
@@ -133,34 +224,11 @@ public sealed class GeneratorViewModelTests
         Assert.False(generator.UseWords);
     }
 
-    [Fact]
-    public void The_strength_is_one_word_with_the_bits_and_the_list_in_its_tooltip()
-    {
-        var generator = new GeneratorViewModel { UseWords = true };
-
-        Assert.Equal("Strong", generator.Strength);
-        Assert.StartsWith("About 78 bits, from ", generator.StrengthTip, StringComparison.Ordinal);
-        Assert.EndsWith("of 7,776 words", generator.StrengthTip, StringComparison.Ordinal);
-
-        generator.UseCharacters = true;
-        generator.Length = 9;
-        Assert.Equal("Fair", generator.Strength);
-
-        generator.Length = 8;
-        generator.Digits = false;
-        generator.Symbols = false;
-        Assert.Equal("Weak", generator.Strength);
-    }
-
     /// <summary>
-    /// The strength line changes announce themselves, or the screen keeps a stale figure.
+    /// The error line's changes announce themselves, or the screen keeps a stale reason.
     /// </summary>
-    /// <remarks>
-    /// The assertion above passes against a property nothing raises: the test reads the getter
-    /// directly, which a binding does not. This is the half that catches it.
-    /// </remarks>
     [Fact]
-    public void Changing_the_count_raises_the_strength_line()
+    public void Changing_the_count_raises_the_error_line()
     {
         var generator = new GeneratorViewModel { UseWords = true };
         var raised = new List<string?>();
@@ -168,7 +236,7 @@ public sealed class GeneratorViewModelTests
 
         generator.WordCount = 10;
 
-        Assert.Contains(nameof(GeneratorViewModel.Strength), raised);
+        Assert.Contains(nameof(GeneratorViewModel.Error), raised);
     }
 
     /// <summary>Each choice raises every line that reads it, and nothing else.</summary>
@@ -184,8 +252,6 @@ public sealed class GeneratorViewModelTests
             [
                 nameof(GeneratorViewModel.UseWords),
                 nameof(GeneratorViewModel.UseCharacters),
-                nameof(GeneratorViewModel.Strength),
-                nameof(GeneratorViewModel.StrengthTip),
                 nameof(GeneratorViewModel.Error),
             ],
             raised);
@@ -193,7 +259,7 @@ public sealed class GeneratorViewModelTests
         raised.Clear();
         generator.WordCount = 8;
         Assert.Equal(
-            [nameof(GeneratorViewModel.WordCount), nameof(GeneratorViewModel.Strength), nameof(GeneratorViewModel.StrengthTip), nameof(GeneratorViewModel.Error)],
+            [nameof(GeneratorViewModel.WordCount), nameof(GeneratorViewModel.Error)],
             raised);
 
         raised.Clear();

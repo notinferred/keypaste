@@ -91,7 +91,7 @@ public sealed class EachFactOnceTests
 
         Choose(PressMenu(FieldMenu(shell, "API_TOKEN")), "Generate value…");
         Assert.True(detail.IsEditing);
-        Assert.Same(detail.EditedFields.Single(field => field.OpenedName == "API_TOKEN").Value, detail.GeneratorPanel?.Target);
+        Assert.Same(detail.EditedFields.Single(field => field.OpenedName == "API_TOKEN").Value, detail.GeneratorPopover?.Target);
         detail.CancelCommand.Press();
         RenderedShell.Drain();
 
@@ -356,7 +356,7 @@ public sealed class EachFactOnceTests
 
         Assert.True(detail.IsEditing);
         Assert.False(detail.IsSettingTotp);
-        Assert.Same(detail.EditedFields.Single(field => field.OpenedName == "API_TOKEN").Value, detail.GeneratorPanel?.Target);
+        Assert.Same(detail.EditedFields.Single(field => field.OpenedName == "API_TOKEN").Value, detail.GeneratorPopover?.Target);
     });
 
     /// <summary>Protection rebuilds the rows, and the keyboard stays on the field it acted on.</summary>

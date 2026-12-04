@@ -13,7 +13,6 @@
   <data name="AboutKeypaste" xml:space="preserve"><value>About keypaste…</value></data>
   <data name="Activity" xml:space="preserve"><value>Activity</value></data>
   <data name="ActualSize" xml:space="preserve"><value>Actual size</value></data>
-  <data name="Apply" xml:space="preserve"><value>Apply</value></data>
   <data name="AddAField" xml:space="preserve"><value>Add a field</value></data>
   <data name="AddAYubiKey" xml:space="preserve"><value>Add a YubiKey</value></data>
   <data name="AddAStageSuchAsStagingOrProd" xml:space="preserve"><value>Add a stage, such as staging or prod</value></data>
@@ -77,7 +76,6 @@
   <data name="OpenAsItsOwnVault" xml:space="preserve"><value>Open as its own vault</value></data>
   <data name="RotateValuePassword" xml:space="preserve"><value>Rotate {0}'s password? Change it where you use it too.</value></data>
   <data name="RotateValuePasswordOnValue" xml:space="preserve"><value>Rotate {0}'s password? Change it on {1} too.</value></data>
-  <data name="StrengthFair" xml:space="preserve"><value>Fair</value></data>
   <data name="StrengthStrong" xml:space="preserve"><value>Strong</value></data>
   <data name="StrengthWeak" xml:space="preserve"><value>Weak</value></data>
   <data name="TrashIsEmpty" xml:space="preserve"><value>Trash is empty.</value></data>
@@ -178,7 +176,6 @@
   <data name="GenerateANewPassword" xml:space="preserve"><value>Generate a new password</value></data>
   <data name="GenerateAPassword" xml:space="preserve"><value>Generate a password</value></data>
   <data name="GenerateAValue" xml:space="preserve"><value>Generate a value</value></data>
-  <data name="GenerateAnother" xml:space="preserve"><value>Generate another</value></data>
   <data name="GeneratePasswordXf22f07" xml:space="preserve"><value>Generate password…</value></data>
   <data name="GroupToCopyInto" xml:space="preserve"><value>Group to copy into</value></data>
   <data name="Hide" xml:space="preserve"><value>Hide</value></data>
@@ -211,9 +208,7 @@
   <data name="KeysLeftInNotes" xml:space="preserve"><value>Keys left in notes</value></data>
   <data name="KeysLeftInNotesPasswordsThatAreXc4a5b0" xml:space="preserve"><value>Keys left in notes, passwords that are weak, reused or past their expiry date, items about to expire or marked as needing an update, and environment tags another app dropped, checked on this machine when you unlock and after each save. Nothing changes until you choose.</value></data>
   <data name="LastUsed" xml:space="preserve"><value>Last used</value></data>
-  <data name="LeaveOutLookalikes" xml:space="preserve"><value>Leave out lookalikes</value></data>
   <data name="Length" xml:space="preserve"><value>Length</value></data>
-  <data name="Letters" xml:space="preserve"><value>Letters</value></data>
   <data name="Link" xml:space="preserve"><value>Link</value></data>
   <data name="LinkTheKeypasteCommand" xml:space="preserve"><value>Link the keypaste command</value></data>
   <data name="LinkTheKeypasteCommandEllipsis" xml:space="preserve"><value>Link the keypaste command…</value></data>
@@ -236,7 +231,6 @@
   <data name="LogDayYesterday" xml:space="preserve"><value>Yesterday</value></data>
   <data name="Login" xml:space="preserve"><value>Login</value></data>
   <data name="LookingForAIToolsOnThisComputer" xml:space="preserve"><value>Looking for AI tools on this computer…</value></data>
-  <data name="LookalikesTip" xml:space="preserve"><value>Leaves out characters that look alike, such as 0 and O or 1 and l.</value></data>
   <data name="LowercaseLettersDigitsAndDashesSuchAsX8d843c" xml:space="preserve"><value>Such as staging or prod-eu. Its first variable saves it, and a prod or production stage always asks before a value leaves.</value></data>
   <data name="MapGroupsIntoThisVault" xml:space="preserve"><value>Map groups into this vault</value></data>
   <data name="MasterPassword" xml:space="preserve"><value>Master password</value></data>
@@ -1079,4 +1073,40 @@
   <data name="UpdateLogin" xml:space="preserve"><value>Update</value></data>
   <data name="NoUsername" xml:space="preserve"><value>no username</value></data>
   <data name="TopLevelFolder" xml:space="preserve"><value>top level</value></data>
+  <data name="StrengthGood" xml:space="preserve"><value>Good</value></data>
+  <data name="AboutBitsOnThisValue" xml:space="preserve"><value>About {0} bits on this value</value></data>
+  <data name="Use" xml:space="preserve"><value>Use</value></data>
+  <data name="Advanced" xml:space="preserve"><value>Advanced</value></data>
+  <data name="UppercaseLetters" xml:space="preserve"><value>Upper case</value></data>
+  <data name="LowercaseLetters" xml:space="preserve"><value>Lower case</value></data>
+  <data name="UppercaseRange" xml:space="preserve"><value>A–Z</value></data>
+  <data name="LowercaseRange" xml:space="preserve"><value>a–z</value></data>
+  <data name="DigitsRange" xml:space="preserve"><value>0–9</value></data>
+  <data name="SymbolSet" xml:space="preserve"><value>Symbol set</value></data>
+  <data name="LeaveOut" xml:space="preserve"><value>Leave out</value></data>
+  <data name="LeaveOutExample" xml:space="preserve"><value>e.g. 0O1lI</value></data>
+  <data name="AtLeast" xml:space="preserve"><value>At least</value></data>
+  <data name="MinimumDigits" xml:space="preserve"><value>Fewest digits</value></data>
+  <data name="MinimumSymbols" xml:space="preserve"><value>Fewest symbols</value></data>
+  <data name="DigitsLower" xml:space="preserve"><value>digits</value></data>
+  <data name="SymbolsLower" xml:space="preserve"><value>symbols</value></data>
+  <data name="Capitalise" xml:space="preserve"><value>Capitalise</value></data>
+  <data name="AddANumber" xml:space="preserve"><value>Add a number</value></data>
+  <data name="CopyTheGeneratedValue" xml:space="preserve"><value>Copy the generated value</value></data>
+  <data name="GeneratedPasswords" xml:space="preserve"><value>Generated passwords</value></data>
+  <data name="UseAsPassword" xml:space="preserve"><value>Use as password</value></data>
+  <data name="GeneratorHistoryLabel" xml:space="preserve"><value>History…</value></data>
+  <data name="GeneratorHistory" xml:space="preserve"><value>Generator history</value></data>
+  <data name="GeneratorHistoryNote" xml:space="preserve"><value>Every password keypaste generated and you used or copied, newest first, kept in this vault and nowhere else.</value></data>
+  <data name="GeneratorHistoryEmpty" xml:space="preserve"><value>Nothing generated yet.</value></data>
+  <data name="ClearHistory" xml:space="preserve"><value>Clear history</value></data>
+  <data name="ClearGeneratorHistoryQuestion" xml:space="preserve"><value>Delete every generated password in this history? Backups and synced copies keep them until they roll over.</value></data>
+  <data name="ForNoItem" xml:space="preserve"><value>For no item</value></data>
+  <data name="GeneratedValueName" xml:space="preserve"><value>Generated password</value></data>
+  <data name="GeneratorHistoryMenuLabel" xml:space="preserve"><value>Generator history…</value></data>
+  <data name="Options" xml:space="preserve"><value>Options</value></data>
+  <data name="DeleteValue" xml:space="preserve"><value>Delete {0}</value></data>
+  <data name="UseValueAsPassword" xml:space="preserve"><value>Use {0} as the password</value></data>
+  <data name="GeneratedPasswordIsGone" xml:space="preserve"><value>That generated password is no longer in this vault's history.</value></data>
+  <data name="GeneratedValueNotKept" xml:space="preserve"><value>keypaste couldn't keep this value in the generator history, so it wasn't copied or used. Try again.</value></data>
 </root>

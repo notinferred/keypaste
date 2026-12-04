@@ -1,60 +1,89 @@
-using System.Globalization;
-using Keypaste.App.Resources;
 using Keypaste.Core;
 
 namespace Keypaste.App.ViewModels;
 
 /// <summary>
-/// The choice between a character password and a word-list passphrase, and what it costs.
+/// The generator's settings: a password's length, its four kinds of character and Advanced's symbols, characters to leave
+/// out and minimums, or a passphrase's words, separator, capitals and number.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Shared by the new-entry form and the new-variable form rather than written twice: the drift
-/// worth preventing is two screens that disagree about what the generator does, and that lives in
-/// the recipe, not in the layout. Both views keep their own markup, because
-/// <c>Controls/</c> holds no <c>.axaml</c> control and this feature is not the place to invent the
-/// first one.
+/// Shared by every form that makes a value rather than written twice: the drift worth preventing is two screens that
+/// disagree about what the generator does, and that lives in the recipe, not in the layout.
 /// </para>
 /// <para>
-/// <b>It holds no secret.</b> A recipe is a length, a word count and a separator, so this survives
-/// a lock with nothing to clear and nothing to refuse. That is also why <see cref="Strength"/> and
-/// <see cref="StrengthTip"/> can be plain strings: they describe the recipe, not a value drawn
-/// from it.
-/// </para>
-/// <para>
-/// <b>The tooltip is built from the core's figures</b>, the recipe's bits and <see cref="WordList.Count"/>, so the screen cannot state a
-/// number the list contradicts, and both are recomputed on every change to a choice.
+/// <b>It holds no secret.</b> A recipe is settings, so this survives a lock with nothing to clear. How strong a value is
+/// belongs to the value, which the popover estimates; these settings only say what can be generated.
 /// </para>
 /// </remarks>
 internal sealed partial class GeneratorViewModel : ObservableObject
 {
     private string _separator = PasswordGenerator.DefaultSeparator.ToString();
+    private bool _advancedOpen;
 
     internal GeneratorViewModel()
     {
     }
 
-    /// <summary>Takes every choice <paramref name="other"/> holds, as Apply carries a generator's choices back to its form.</summary>
+    /// <summary>Takes every setting <paramref name="other"/> holds, as Use carries a generator's settings back to its form.</summary>
     internal void TakeChoicesFrom(GeneratorViewModel other)
     {
         ArgumentNullException.ThrowIfNull(other);
 
         UseWords = other.UseWords;
         Length = other.Length;
-        Letters = other.Letters;
+        Uppercase = other.Uppercase;
+        Lowercase = other.Lowercase;
         Digits = other.Digits;
         Symbols = other.Symbols;
-        LeaveOutLookalikes = other.LeaveOutLookalikes;
+        SymbolSet = other.SymbolSet;
+        LeaveOut = other.LeaveOut;
+        MinimumDigits = other.MinimumDigits;
+        MinimumSymbols = other.MinimumSymbols;
         WordCount = other.WordCount;
         Separator = other.Separator;
+        Capitalize = other.Capitalize;
+        AddNumber = other.AddNumber;
+        IsAdvancedOpen = other.IsAdvancedOpen || other.SetsAdvanced;
+    }
+
+    /// <summary>Takes the settings an item remembers, so its generator starts where it was last used.</summary>
+    internal void TakeRecipe(SecretRecipe recipe)
+    {
+        if (recipe.Kind == SecretRecipeKind.Words)
+        {
+            var words = recipe.Words;
+            UseWords = true;
+            WordCount = words.WordCount;
+            Separator = words.Separator.ToString();
+            Capitalize = words.Capitalize;
+            AddNumber = words.AddNumber;
+            return;
+        }
+
+        var characters = recipe.Characters;
+        UseWords = false;
+        Length = characters.Length;
+        Uppercase = (characters.Alphabet & PasswordAlphabet.Uppercase) != 0;
+        Lowercase = (characters.Alphabet & PasswordAlphabet.Lowercase) != 0;
+        Digits = (characters.Alphabet & PasswordAlphabet.Digits) != 0;
+        Symbols = (characters.Alphabet & PasswordAlphabet.Symbols) != 0;
+        SymbolSet = characters.SymbolSet ?? PasswordGenerator.Symbols;
+
+        // Leaving out the lookalikes is leaving out those characters, which the one box says without a second setting.
+        var leaveOut = (characters.Excluded ?? string.Empty) + (characters.ExcludeLookalikes ? PasswordGenerator.Lookalikes : string.Empty);
+        LeaveOut = new string([.. leaveOut.Distinct()]);
+        MinimumDigits = characters.MinimumDigits;
+        MinimumSymbols = characters.MinimumSymbols;
+        IsAdvancedOpen = SetsAdvanced;
     }
 
     /// <summary>Whether to draw words from the list rather than characters from an alphabet.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(UseCharacters), nameof(Strength), nameof(StrengthTip), nameof(Error))]
+    [NotifyPropertyChangedFor(nameof(UseCharacters), nameof(Error))]
     internal partial bool UseWords { get; set; }
 
-    /// <summary>The other half of the pair, so one binding can drive two radio buttons.</summary>
+    /// <summary>The other half of the pair, so one binding can drive two segments.</summary>
     internal bool UseCharacters
     {
         get => !UseWords;
@@ -63,26 +92,53 @@ internal sealed partial class GeneratorViewModel : ObservableObject
 
     /// <summary>How many characters a password gets.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Strength), nameof(StrengthTip), nameof(Error))]
+    [NotifyPropertyChangedFor(nameof(Error))]
     internal partial int Length { get; set; } = PasswordGenerator.DefaultLength;
 
-    /// <summary>Whether lowercase and uppercase letters may appear.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Strength), nameof(StrengthTip), nameof(Error))]
-    internal partial bool Letters { get; set; } = true;
+    [NotifyPropertyChangedFor(nameof(Error))]
+    internal partial bool Uppercase { get; set; } = true;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Strength), nameof(StrengthTip), nameof(Error))]
+    [NotifyPropertyChangedFor(nameof(Error))]
+    internal partial bool Lowercase { get; set; } = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Error))]
     internal partial bool Digits { get; set; } = true;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Strength), nameof(StrengthTip), nameof(Error))]
+    [NotifyPropertyChangedFor(nameof(Error))]
     internal partial bool Symbols { get; set; } = true;
 
-    /// <summary>Whether to leave out the characters that look alike, such as 0 and O.</summary>
+    /// <summary>The punctuation symbols are drawn from, as the box holds it.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Strength), nameof(StrengthTip), nameof(Error))]
-    internal partial bool LeaveOutLookalikes { get; set; }
+    [NotifyPropertyChangedFor(nameof(Error), nameof(SetsAdvanced), nameof(IsAdvancedOpen))]
+    internal partial string SymbolSet { get; set; } = PasswordGenerator.Symbols;
+
+    /// <summary>Characters never generated, from any kind.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Error), nameof(SetsAdvanced), nameof(IsAdvancedOpen))]
+    internal partial string LeaveOut { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Error), nameof(SetsAdvanced), nameof(IsAdvancedOpen))]
+    internal partial int MinimumDigits { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Error), nameof(SetsAdvanced), nameof(IsAdvancedOpen))]
+    internal partial int MinimumSymbols { get; set; }
+
+    /// <summary>Whether Advanced is unfolded; it stays open while anything in it is set, so a setting never hides.</summary>
+    internal bool IsAdvancedOpen
+    {
+        get => _advancedOpen || SetsAdvanced;
+        set => SetProperty(ref _advancedOpen, value);
+    }
+
+    /// <summary>Whether anything in Advanced differs from the generator's own default.</summary>
+    internal bool SetsAdvanced =>
+        !string.Equals(SymbolSet, PasswordGenerator.Symbols, StringComparison.Ordinal) || LeaveOut.Length > 0 || MinimumDigits != 0 || MinimumSymbols != 0;
 
     /// <summary>The fewest characters the generator will produce.</summary>
     internal static int MinimumLength => PasswordGenerator.MinimumLength;
@@ -92,7 +148,7 @@ internal sealed partial class GeneratorViewModel : ObservableObject
 
     /// <summary>How many words a passphrase gets.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Strength), nameof(StrengthTip), nameof(Error))]
+    [NotifyPropertyChangedFor(nameof(Error))]
     internal partial int WordCount { get; set; } = PasswordGenerator.DefaultWords;
 
     /// <summary>What goes between the words, as the box holds it.</summary>
@@ -108,44 +164,29 @@ internal sealed partial class GeneratorViewModel : ObservableObject
         }
     }
 
+    /// <summary>Whether each word starts with a capital.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Error))]
+    internal partial bool Capitalize { get; set; }
+
+    /// <summary>Whether one word gets a digit after it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Error))]
+    internal partial bool AddNumber { get; set; }
+
     /// <summary>The fewest words the generator will produce.</summary>
     internal static int MinimumWords => PasswordGenerator.MinimumWords;
 
     /// <summary>The most words the generator will produce.</summary>
     internal static int MaximumWords => PasswordGenerator.MaximumWords;
 
-    /// <summary>The bits a guesser faces, as the generator draws them; a strength word above, the figure in its tooltip.</summary>
-    private double Bits => UseWords
-        ? new PassphraseRecipe { WordCount = WordCount, Separator = PasswordGenerator.DefaultSeparator }.Bits
-        : CharacterRecipe.Bits;
-
-    /// <summary>How strong the current choice is, in one word.</summary>
-    internal string Strength => Bits switch
-    {
-        >= StrongBits => Strings.StrengthStrong,
-        >= FairBits => Strings.StrengthFair,
-        _ => Strings.StrengthWeak,
-    };
-
-    /// <summary>The strength word's tooltip: its bits, and for words the list they come from.</summary>
-    internal string StrengthTip => UseWords
-        ? string.Create(CultureInfo.CurrentCulture, $"About {Bits:F0} bits, from {WordList.Provenance} of {WordList.Count:N0} words")
-        : string.Create(CultureInfo.CurrentCulture, $"About {Bits:F0} bits");
-
-    /// <summary>At least this many bits is strong, which the generator's six-word and 20-character defaults clear.</summary>
-    internal const double StrongBits = 72;
-
-    /// <summary>At least this many bits is fair, under it weak.</summary>
-    internal const double FairBits = 50;
-
-    /// <summary>Why the current choice cannot be generated, or null when it can.</summary>
+    /// <summary>Why the current settings cannot be generated, or null when they can.</summary>
     internal string? Error => Recipe is null && Refusal() is { Length: > 0 } refusal ? refusal : null;
 
-    /// <summary>What to generate, or null when the choice on screen is not a recipe.</summary>
+    /// <summary>What to generate, or null when the settings on screen are not a recipe.</summary>
     /// <remarks>
-    /// Null rather than a fallback: a count or a separator the core refuses must stop the form,
-    /// not quietly become the default, or somebody who asked for four words gets six and is never
-    /// told.
+    /// Null rather than a fallback: a count or a separator the core refuses must stop the form, not quietly become the
+    /// default, or somebody who asked for four words gets six and is never told.
     /// </remarks>
     internal SecretRecipe? Recipe
     {
@@ -156,24 +197,29 @@ internal sealed partial class GeneratorViewModel : ObservableObject
                 return CharacterRecipe.TryValidate(out _) ? SecretRecipe.For(CharacterRecipe) : null;
             }
 
-            if (_separator.Length != 1)
-            {
-                return null;
-            }
-
-            var candidate = new PassphraseRecipe { WordCount = WordCount, Separator = _separator[0] };
-
-            return candidate.TryValidate(out _) ? SecretRecipe.For(candidate) : null;
+            return _separator.Length == 1 && WordRecipe.TryValidate(out _) ? SecretRecipe.For(WordRecipe) : null;
         }
     }
 
     private PasswordRecipe CharacterRecipe => new()
     {
         Length = Length,
-        Alphabet = (Letters ? PasswordAlphabet.Lowercase | PasswordAlphabet.Uppercase : PasswordAlphabet.None)
+        Alphabet = (Uppercase ? PasswordAlphabet.Uppercase : PasswordAlphabet.None)
+            | (Lowercase ? PasswordAlphabet.Lowercase : PasswordAlphabet.None)
             | (Digits ? PasswordAlphabet.Digits : PasswordAlphabet.None)
             | (Symbols ? PasswordAlphabet.Symbols : PasswordAlphabet.None),
-        ExcludeLookalikes = LeaveOutLookalikes,
+        SymbolSet = string.Equals(SymbolSet, PasswordGenerator.Symbols, StringComparison.Ordinal) ? null : SymbolSet,
+        Excluded = LeaveOut.Length == 0 ? null : LeaveOut,
+        MinimumDigits = Digits ? MinimumDigits : 0,
+        MinimumSymbols = Symbols ? MinimumSymbols : 0,
+    };
+
+    private PassphraseRecipe WordRecipe => new()
+    {
+        WordCount = WordCount,
+        Separator = _separator.Length == 1 ? _separator[0] : PasswordGenerator.DefaultSeparator,
+        Capitalize = Capitalize,
+        AddNumber = AddNumber,
     };
 
     private string Refusal()
@@ -188,9 +234,6 @@ internal sealed partial class GeneratorViewModel : ObservableObject
             return "Choose a single character to separate the words.";
         }
 
-        return new PassphraseRecipe { WordCount = WordCount, Separator = _separator[0] }
-            .TryValidate(out var error)
-            ? string.Empty
-            : error;
+        return WordRecipe.TryValidate(out var error) ? string.Empty : error;
     }
 }

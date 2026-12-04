@@ -14,11 +14,37 @@ namespace Keypaste.Core;
 /// </remarks>
 public static class PasswordStrength
 {
-    /// <summary>The fewest bits a value is rated not weak, as Recommendations rates it.</summary>
-    public const uint StrongBits = PasswordHealthCheck.StrongBits;
+    /// <summary>The fewest bits a value is rated good rather than weak, the line below which Recommendations flags a password.</summary>
+    public const uint GoodBits = PasswordHealthCheck.StrongBits;
+
+    /// <summary>The fewest bits a value is rated strong.</summary>
+    public const uint StrongBits = 100;
+
+    /// <summary>How strong a value is, from its estimate.</summary>
+    /// <param name="bits">The estimate from <see cref="EstimateBits"/>.</param>
+    /// <returns>Weak below <see cref="GoodBits"/>, strong from <see cref="StrongBits"/>, good between.</returns>
+    public static PasswordStrengthLevel LevelOf(uint bits) => bits switch
+    {
+        >= StrongBits => PasswordStrengthLevel.Strong,
+        >= GoodBits => PasswordStrengthLevel.Good,
+        _ => PasswordStrengthLevel.Weak,
+    };
 
     /// <summary>KeePass's estimate of a value's bits.</summary>
     /// <param name="value">The value, which is not kept.</param>
     /// <returns>The estimate, or null when the value is empty or longer than 256 characters, past which the estimator is not run.</returns>
     public static uint? EstimateBits(ReadOnlySpan<char> value) => KeePassInterop.EstimateBits(value);
+}
+
+/// <summary>How strong a value is rated, one rule for every screen and the command line.</summary>
+public enum PasswordStrengthLevel
+{
+    /// <summary>Below <see cref="PasswordStrength.GoodBits"/>: Recommendations flags it.</summary>
+    Weak = 0,
+
+    /// <summary>From <see cref="PasswordStrength.GoodBits"/> to below <see cref="PasswordStrength.StrongBits"/>.</summary>
+    Good = 1,
+
+    /// <summary>From <see cref="PasswordStrength.StrongBits"/>.</summary>
+    Strong = 2,
 }

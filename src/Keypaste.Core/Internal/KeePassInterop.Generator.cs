@@ -13,6 +13,7 @@ internal sealed partial class KeePassInterop
 
     // A generated value's custom data naming the UUID of the item it was generated for.
     private const string _generatedFor = "keypaste.generated-for";
+    private const string _generatedField = "keypaste.generated-field";
 
     // A value generated at a browser's request, naming its pairing, which counts against the browsers' own share of the history.
     private const string _generatedForBrowser = "keypaste.generated-for-browser";
@@ -57,11 +58,12 @@ internal sealed partial class KeePassInterop
     /// <summary>Keeps a generated value as its own entry in <see cref="ReservedGroups.Generated"/>, then drops the oldest beyond <paramref name="cap"/>.</summary>
     /// <param name="utf8">The value as UTF-8, which the caller zeroes.</param>
     /// <param name="itemUuid">The item it was generated for, or null.</param>
+    /// <param name="field">The item's custom field it was generated for, or null for its password.</param>
     /// <param name="cap">How many values of the same kind, the person's own or browsers', the history keeps.</param>
     /// <param name="browserPairing">The browser pairing it was generated for, or null for the person's own.</param>
     /// <returns>The new entry's UUID, as hex.</returns>
     /// <remarks>Browsers' values and the person's are evicted among themselves, so a browser's flood never pushes out the person's own (THREATS.md T-71).</remarks>
-    internal string KeepGenerated(byte[] utf8, string? itemUuid, int cap, string? browserPairing = null)
+    internal string KeepGenerated(byte[] utf8, string? itemUuid, string? field, int cap, string? browserPairing = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -75,6 +77,11 @@ internal sealed partial class KeePassInterop
         if (itemUuid is not null)
         {
             kept.CustomData.Set(_generatedFor, itemUuid);
+        }
+
+        if (field is not null)
+        {
+            kept.CustomData.Set(_generatedField, field);
         }
 
         if (browserPairing is not null)
@@ -102,7 +109,8 @@ internal sealed partial class KeePassInterop
             .. GeneratedNewestFirst().Select(found => new GeneratedValue(
                 found.Entry.Uuid.ToHexString(),
                 new DateTimeOffset(found.Entry.CreationTime.ToUniversalTime()),
-                found.Entry.CustomData.Get(_generatedFor))
+                found.Entry.CustomData.Get(_generatedFor),
+                found.Entry.CustomData.Get(_generatedField))
             {
                 Browser = found.Entry.CustomData.Get(_generatedForBrowser),
             }),

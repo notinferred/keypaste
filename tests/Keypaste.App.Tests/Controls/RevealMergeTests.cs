@@ -125,7 +125,7 @@ public sealed class RevealMergeTests
 
             case "generated":
                 shell.OpenGeneratorCommand.Press();
-                return ("GeneratedValue", shell.GeneratorDialog!.Reveal()!);
+                return ("GeneratedValue", shell.GeneratorPopover!.Reveal()!);
 
             default:
                 shell.Current = Destinations.Of(DestinationKind.Tokens);
