@@ -64,9 +64,8 @@ internal sealed partial class App : Application, IDisposable
     private AppTray? _tray;
     private SearchShortcut? _searchShortcut;
     private AppUpdates? _updates;
-    private QuickSearchWindow? _quickSearch;
-    private ActivityWatch? _quickSearchActivity;
-    private bool _quickSearchFromKeypaste;
+    private bool _windowWasShown;
+    private int _locks;
     private IActivatableLifetime? _activatable;
     private IDisposable? _reopen;
     private LockedNotice? _lockedNotice;
@@ -368,6 +367,12 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>Hides the whole app so the app used before it comes in front, as macOS's Hide keypaste does; none where the platform has no such call.</summary>
     internal Action? HideApp { get; init; }
 
+    /// <summary>Sends a window behind the app in use, where the platform can; off a Mac, how the search shortcut hands back.</summary>
+    internal Action<Window>? SendBehind { get; init; }
+
+    /// <summary>The time the search shortcut's wait for an unlock is measured by.</summary>
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
+
     /// <summary>
     /// The crash reports of the process the app's start runs, whose choice the unlock screen also asks; none for an
     /// app a test or the previewer composes, which then shows neither and leaves an exception on the UI thread to the runtime.
@@ -424,15 +429,16 @@ internal sealed partial class App : Application, IDisposable
 
     /// <summary>
     /// The search shortcut, pressed in any app, and Search… in the menu bar, tray and Dock: an agent's request waiting for an
-    /// answer comes forward first, focused on Deny and disarmed for a second (THREATS T-11). Otherwise, as Settings chooses,
-    /// quick search, or the window on Items with its search empty and holding the keyboard. With every vault locked, quick
-    /// search first asks Windows Hello or Touch ID where they can reopen a vault, and opens once it does; without them, and
-    /// for the window, it is the unlock screen, which asks them at once.
+    /// answer comes forward first, focused on Deny and disarmed for a second (THREATS T-11). Otherwise the window comes forward on
+    /// Items with the title bar's search holding the keyboard, its dropdown open; pressed from another app, a copy from it then hands
+    /// back. With every vault locked it is the unlock screen; where Windows Hello or Touch ID can reopen a vault the search follows the unlock
+    /// the press asked for, if it opens within <see cref="SearchWaitsForUnlock"/> and nothing locked meanwhile, and never a later one.
     /// </summary>
     internal void SearchAtPersonsAct()
     {
-        // Read before keypaste comes forward: whether the person was in keypaste, where quick search hands the keyboard back.
+        // Read before keypaste comes forward: whether the person was in keypaste, and whether the window was showing, which a hand back restores.
         var fromKeypaste = _desktop?.Windows.Any(window => window is { IsVisible: true, IsActive: true }) == true;
+        _windowWasShown = _window?.IsVisible == true && _window.WindowState != WindowState.Minimized;
 
         // A Mac app pressed from the background is made active first, so what it shows comes in front of the app in use.
         DockIcon?.Invoke(true);
@@ -442,106 +448,61 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
-        if (_preferences?.Current.SearchOpens != Core.Settings.SearchOpens.Window)
-        {
-            if (_shell is { } open)
-            {
-                ShowQuickSearch(open, fromKeypaste);
-                return;
-            }
-
-            if (_unlock is { AsksQuickUnlockAtOnce: true } unlock)
-            {
-                // The person's own act, so an unlock the browser asked for earlier no longer hands keypaste back to it.
-                _unlockForBrowser = null;
-                _ = QuickSearchAfterQuickUnlockAsync(unlock, fromKeypaste);
-                return;
-            }
-        }
-
         OpenWindow();
 
         if (_shell is null)
         {
-            AskQuickUnlockAtOnce();
+            if (_unlock is { AsksQuickUnlockAtOnce: true } unlock)
+            {
+                _unlockForBrowser = null;
+                _ = SearchAfterQuickUnlockAsync(unlock, handsBack: !fromKeypaste);
+            }
         }
         else
         {
-            _commands?.StartSearch();
+            _commands?.StartSearch(handsBack: !fromKeypaste);
         }
     }
 
-    /// <summary>Asks Windows Hello or Touch ID with no window shown, then opens quick search; the unlock screen says why one opened nothing, and a cancel shows nothing.</summary>
-    private async Task QuickSearchAfterQuickUnlockAsync(UnlockViewModel unlock, bool fromKeypaste)
+    /// <summary>How long the search shortcut's search waits for the quick unlock it asked for: past it, a vault opening shows the window as any unlock does.</summary>
+    internal static TimeSpan SearchWaitsForUnlock { get; } = TimeSpan.FromMinutes(2);
+
+    /// <summary>Asks Windows Hello or Touch ID for the vault the unlock screen offers, then searches if that unlock opened it in time with no lock between.</summary>
+    private async Task SearchAfterQuickUnlockAsync(UnlockViewModel unlock, bool handsBack)
     {
+        var asked = Clock.GetUtcNow();
+        var locks = _locks;
         await unlock.ResumeAsync().ConfigureAwait(true);
 
-        if (_shell is { } open)
+        if (_shell is not null && locks == _locks && Clock.GetUtcNow() - asked <= SearchWaitsForUnlock)
         {
-            ShowQuickSearch(open, fromKeypaste);
-        }
-        else if (ReferenceEquals(unlock, _unlock) && (unlock.HasMessage || unlock.HasOwner))
-        {
-            OpenWindow();
+            _commands?.StartSearch(handsBack);
         }
     }
 
-    /// <summary>Quick search's window, while it is open.</summary>
-    internal QuickSearchWindow? QuickSearch => _quickSearch;
-
-    /// <summary>Opens quick search over every unlocked vault, or brings it forward where it is open.</summary>
-    private void ShowQuickSearch(ShellViewModel shell, bool fromKeypaste)
+    /// <summary>
+    /// After a copy from the search the shortcut opened: keypaste goes back where it was, so the app the person was in is in front. A Mac
+    /// hides the app as Hide keypaste does; elsewhere a window that was hidden is hidden again and one that was open is sent behind
+    /// the app in use, never minimized, since minimizing can lock. An agent's prompt waiting beside it keeps keypaste in front.
+    /// </summary>
+    private void HandBackFromSearch()
     {
-        if (_quickSearch is { } showing)
+        if (_vaults?.IsAsking == true || _window is null)
         {
-            showing.Activate();
             return;
         }
 
-        _quickSearchFromKeypaste = fromKeypaste;
-        var window = new QuickSearchWindow(shell.QuickSearch(HandBackFromQuickSearch, () =>
+        if (HideApp is { } hide)
         {
-            CloseQuickSearch();
-            OpenWindow();
-        }));
-
-        window.Closed += (_, _) =>
-        {
-            if (ReferenceEquals(_quickSearch, window))
-            {
-                _quickSearch = null;
-                _quickSearchActivity?.Dispose();
-                _quickSearchActivity = null;
-            }
-
-            (window.DataContext as IDisposable)?.Dispose();
-        };
-
-        _quickSearch = window;
-
-        // Typing in quick search is someone at the computer, as in the window.
-        if (_vaults is { } vaults)
-        {
-            _quickSearchActivity = Observe(window, vaults, TimeProvider.System, () => _shell?.ClearCountdown());
+            hide();
         }
-
-        window.Show();
-        window.Activate();
-    }
-
-    private void CloseQuickSearch() => _quickSearch?.Close();
-
-    /// <summary>
-    /// Closes quick search so the app the person was in has the keyboard back: closing is enough on Windows and Linux, and on a
-    /// Mac keypaste hides as Hide keypaste does, unless the person was in keypaste or an agent's prompt waits beside it.
-    /// </summary>
-    private void HandBackFromQuickSearch()
-    {
-        CloseQuickSearch();
-
-        if (!_quickSearchFromKeypaste && _vaults?.IsAsking != true)
+        else if (!_windowWasShown)
         {
-            HideApp?.Invoke();
+            _window.Hide();
+        }
+        else
+        {
+            SendBehind?.Invoke(_window);
         }
     }
 
@@ -1105,11 +1066,10 @@ internal sealed partial class App : Application, IDisposable
     /// </summary>
     private void OnLocked(object? sender, VaultLockReason reason)
     {
+        _locks++;
+
         Dispatcher.UIThread.Post(() =>
         {
-            // Quick search lists every unlocked vault's items, so any lock closes it.
-            CloseQuickSearch();
-
             // An app ending after a crash builds no screen it is about to take down.
             if (_crashed || _vaults is not { } vaults)
             {
@@ -1238,8 +1198,7 @@ internal sealed partial class App : Application, IDisposable
         }
 
         // The shell leaves the tree rather than being hidden, and its view models are disposed, so
-        // nothing derived from an open vault can outlive the lock; quick search copies through its clipboard.
-        CloseQuickSearch();
+        // nothing derived from an open vault can outlive the lock, the search bar's hand back included.
         _agreeing?.Close();
         message = SayDroppedShare(message);
         _shell?.Dispose();
@@ -1346,7 +1305,6 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
-        CloseQuickSearch();
         notice = SayDroppedShare(notice);
         _shell?.Dispose();
         _lockedAll = false;
@@ -1372,6 +1330,7 @@ internal sealed partial class App : Application, IDisposable
             GlobalSearch = _searchShortcut,
             BrowserHosts = BrowserHostsFor(),
             HandBack = HandBackToBrowser,
+            HandBackFromSearch = HandBackFromSearch,
             Tools = ClientConnector.ForThisProcess,
             Crashes = Crashes,
             Updates = _updates,
@@ -1387,6 +1346,7 @@ internal sealed partial class App : Application, IDisposable
             _heldLink = null;
             _shell.TakeLink(held);
         }
+
     }
 
     /// <summary>
@@ -1572,7 +1532,6 @@ internal sealed partial class App : Application, IDisposable
         _activity = null;
         _shortcuts?.Dispose();
         _shortcuts = null;
-        CloseQuickSearch();
         _shell?.Dispose();
         _shell = null;
         _unlock?.Dispose();

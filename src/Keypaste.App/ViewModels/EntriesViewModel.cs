@@ -216,7 +216,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     }
 
     /// <summary>What the list header names, which is what the search covers: the place showing.</summary>
-    internal string ListTitle => Place switch
+    internal string ListTitle => IsSearching ? Strings.SearchResults : Place switch
     {
         ItemPlace.Folder => VaultFolders.NameOf(_folder ?? string.Empty),
         ItemPlace.Smart => EntryNameSanitizer.Sanitize(_smartGroup?.Name ?? string.Empty).Text,
@@ -242,6 +242,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     internal string ListEmptyNote =>
         Search.Trim() is { Length: > 0 } query
             ? $"No items match “{DisplayTextSanitizer.Sanitize(query, 64).Text}”."
+            : _searchFilter.Count > 0
+                ? Strings.NoItemsMatchTheFilter
             : _kindShown != KindShown.All && _all.Any(InPlace)
                 ? EmptyKindNote(_kindShown)
             : Place == ItemPlace.Favorites
@@ -294,6 +296,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         {
             if (SetProperty(ref _search, value))
             {
+                OnPropertyChanged(nameof(IsSearching));
+                OnPropertyChanged(nameof(ListTitle));
+                OnPropertyChanged(nameof(ShowsKindSwitch));
                 OnPropertyChanged(nameof(ListEmptyNote));
                 OnPropertyChanged(nameof(ListEmptyOffersClearSearch));
                 OnPropertyChanged(nameof(ListEmptyOffersImport));
@@ -668,6 +673,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         var wanted = _selection;
         var wantedVault = _selectionVault;
 
+        _filterMatches = null;
         _all = [.. RowsOf(_session, vault), .. _alsoListed.SelectMany(other => other.Unlocked is { } open ? RowsOf(other, open) : [])];
         _sorted = null;
         OnPropertyChanged(nameof(TotalCount));
@@ -958,7 +964,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
         List<EntryRow> rows = [];
 
-        foreach (var row in Sorted().Where(row => InPlace(row) && Shows(_kindShown, row.Kind)))
+        foreach (var row in Sorted().Where(InScope))
         {
             if (query.Length == 0)
             {
@@ -966,7 +972,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             }
             else if (_matches.TryGetValue((SessionOf(row), row.Uuid, row.Name), out var match))
             {
-                rows.Add(row with { Fields = match.Fields, Tags = match.Tags });
+                rows.Add(row with { Fields = match.Fields, Tags = match.Tags, Highlight = HighlightOf(query) });
             }
         }
 

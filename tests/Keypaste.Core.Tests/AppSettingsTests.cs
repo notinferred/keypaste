@@ -341,25 +341,20 @@ public sealed class AppSettingsTests : IDisposable
         Assert.DoesNotContain("[[shortcut]]", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
     }
 
-    /// <summary>What the search shortcut opens is quick search until the keypaste window is chosen, which alone is written, beside the chord and what its section holds.</summary>
+    /// <summary>An app.toml an earlier keypaste wrote reads whole, and its next save drops what it kept of searches: the retired quick search choice and any recent search, which named items in plain text.</summary>
     [Fact]
-    public void What_the_search_shortcut_opens_round_trips_and_is_quick_search_unless_the_window_is_written()
+    public void An_earlier_files_search_choice_and_recent_searches_are_read_and_dropped_on_the_next_save()
     {
-        Assert.Equal(SearchOpens.QuickSearch, AppSettings.Load(SettingsFile).SearchOpens);
+        File.WriteAllText(SettingsFile, "[[shortcut]]\nsearch = \"ctrl+cmd+k\"\nopens = \"window\"\nnote = \"kept\"\n\n[[search]]\nrecent = [\"github\", \"aws root\"]\n");
+        var settings = AppSettings.Load(SettingsFile);
+        Assert.Equal("ctrl+cmd+k", settings.SearchShortcut);
 
-        File.WriteAllText(SettingsFile, "[[shortcut]]\nsearch = \"ctrl+cmd+k\"\nopens = \"spotlight\"\nnote = \"kept\"\n");
-        Assert.Equal(SearchOpens.QuickSearch, AppSettings.Load(SettingsFile).SearchOpens);
-
-        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { SearchOpens = SearchOpens.Window }));
+        Assert.True(AppSettings.Save(SettingsFile, settings));
         var text = File.ReadAllText(SettingsFile);
-        Assert.Equal(SearchOpens.Window, AppSettings.Load(SettingsFile).SearchOpens);
-        Assert.Equal("ctrl+cmd+k", AppSettings.Load(SettingsFile).SearchShortcut);
         Assert.Contains("note = \"kept\"", text, StringComparison.Ordinal);
-        Assert.Single(text.Split('\n'), line => line.StartsWith("opens = ", StringComparison.Ordinal));
-
-        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { SearchOpens = SearchOpens.QuickSearch }));
-        Assert.DoesNotContain("opens = ", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
-        Assert.Equal(SearchOpens.QuickSearch, AppSettings.Load(SettingsFile).SearchOpens);
+        Assert.DoesNotContain("opens = ", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("[[search]]", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("github", text, StringComparison.Ordinal);
     }
 
     [Fact]

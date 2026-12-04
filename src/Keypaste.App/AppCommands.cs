@@ -338,7 +338,7 @@ internal sealed class AppCommands
         ]);
 
         // Neither chord means anything to a text field, and neither holds Alt, which Windows reads as AltGr.
-        var copyUsername = Routed(Strings.CopyUsername, Pane, detail => detail.CopyUsernameCommand) with { Keys = Chord(Key.C, KeyModifiers.Shift) };
+        var copyUsername = Routed(Strings.CopyUsername, Pane, detail => detail.CopyUsernameCommand) with { Keys = Chord(Key.C, KeyModifiers.Shift), ChordCanRun = () => !SearchHandsBack() && Pane() is { } detail && detail.CopyUsernameCommand.CanExecute(null) };
         var copyPassword = Routed(Strings.CopyPassword, Pane, detail => detail.CopyPasswordCommand);
         var copyUrl = Routed(Strings.CopyUrl, Pane, detail => detail.CopyUrlCommand);
         var copyReference = Routed(Strings.CopyReference, Pane, detail => detail.CopyReferenceCommand);
@@ -358,7 +358,7 @@ internal sealed class AppCommands
         var share = Routed(Strings.Share, Unmodal, shell => shell.ShareCommand, _ => Pane()?.Name);
         var restore = Routed(Strings.Restore, Trash, trash => trash.RestoreCommand);
         var purge = Routed(Strings.DeleteForGood, Trash, trash => trash.PurgeCommand);
-        var copyTotp = Routed(Strings.CopyTheTOTPCode, () => PaneOutOfEdit()?.Totp, totp => totp.CopyCommand) with { Keys = Chord(Key.T) };
+        var copyTotp = Routed(Strings.CopyTheTOTPCode, () => PaneOutOfEdit()?.Totp, totp => totp.CopyCommand) with { Keys = Chord(Key.T), ChordCanRun = () => !SearchHandsBack() && PaneOutOfEdit()?.Totp is { } totp && totp.CopyCommand.CanExecute(null) };
         var copyRevision = Routed(Strings.CopyThisRevisionsPassword, () => PaneOutOfEdit()?.History.Selected, revision => revision.CopyPasswordCommand);
         var restoreRevision = Routed(Strings.RestoreThisRevision, PaneOutOfEdit, detail => detail.History.RestoreCommand);
         var emptyTrash = Routed(Strings.EmptyTrash, Trash, trash => trash.EmptyCommand);
@@ -515,7 +515,8 @@ internal sealed class AppCommands
     }
 
     /// <summary>The search shortcut's and Search…'s: Items with an empty search holding the keyboard, unless a dialog holds the window.</summary>
-    internal void StartSearch() => Unmodal()?.StartSearch();
+    /// <param name="handsBack">Whether a copy from it then hides keypaste, as after the search shortcut from another app.</param>
+    internal void StartSearch(bool handsBack = false) => Unmodal()?.StartSearch(handsBack);
 
     /// <summary>Has the sidebar's menu item say what it would do now.</summary>
     internal void SidebarChanged() => _sidebar.Reword();
@@ -552,6 +553,9 @@ internal sealed class AppCommands
     private TextBox? Text() => Focus() as TextBox;
 
     private bool InField() => Focus() is TextBox or MaskedInput;
+
+    // While the search the shortcut opened hands back, its chosen item answers ⇧⌘C and ⌘T rather than the open item.
+    private bool SearchHandsBack() => Unmodal()?.SearchBar.HandsBack == true;
 
     // The search with nothing selected has nothing of its own to copy, so Copy there copies the chosen item's password, as outside a field.
     private bool SearchHoldsNoSelection() => Focus() is TextBox { Name: ShellView.SearchName } search && search.SelectionStart == search.SelectionEnd;

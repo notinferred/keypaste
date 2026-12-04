@@ -173,7 +173,11 @@ internal static class ScreenDrawing
         var everything = Assert.IsType<EntriesViewModel>(shell.Content);
         everything.Selected = everything.Rows.First(row => row.Title == "netflix");
         Save(window, output, "95-vaults-all-accounts");
-        DrawQuickSearch(shell, output);
+        shell.SearchBar.ScopeChoices.Single(choice => choice.Scope == SearchScope.AllVaults).Command.Execute(SearchScope.AllVaults);
+        shell.SearchBar.Run("i");
+        Save(window, output, "96-search-all-vaults");
+        shell.SearchBar.ScopeChoices.Single(choice => choice.Scope == SearchScope.ThisVault).Command.Execute(SearchScope.ThisVault);
+        shell.SearchBar.Clear();
 
         shell.Current = Destinations.Of(DestinationKind.Recommendations);
         Save(window, output, "95-vaults-security");
@@ -203,28 +207,53 @@ internal static class ScreenDrawing
         window.Close();
     }
 
-    /// <summary>Quick search over both vaults: waiting for a query, matches from each with the first chosen, none, and a copy it could not make.</summary>
-    private static void DrawQuickSearch(ShellViewModel shell, string output)
+    /// <summary>
+    /// The title bar's search in each of its states: at rest, pointed at, focused with recent searches and top items, typing with mixed
+    /// suggestions, a search's results, none found, the scope pill's menu and the filter; the palettes and the zoom draw each again.
+    /// </summary>
+    private static void DrawSearchBar(Window window, ShellViewModel shell, string output)
     {
-        using var model = shell.QuickSearch(() => { }, () => { });
-        var window = new QuickSearchWindow(model);
-        window.Show();
-        Save(window, output, "96-quick-search-empty");
+        var bar = shell.SearchBar;
+        var field = window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == ShellView.SearchName);
+        foreach (var earlier in new[] { "ssh", "tag:2fa", "aws" })
+        {
+            bar.Run(earlier);
+        }
 
-        model.Search = "i";
-        Save(window, output, "96-quick-search");
+        bar.Clear();
+        window.Focus();
+        Save(window, output, "18a-search-rest");
 
-        model.MoveChoice(1);
-        Save(window, output, "96-quick-search-second");
+        WindowInput.Hover(window, field);
+        Save(window, output, "18b-search-hover");
+        WindowInput.Leave(window);
 
-        model.Search = "nothing like this";
-        Save(window, output, "96-quick-search-no-match");
+        shell.FocusSearch();
+        WindowInput.Drain();
+        Save(window, output, "18c-search-focused-empty");
 
-        model.Search = "netflix";
-        Wait(model.CopyOneTimeCodeAsync());
-        Save(window, output, "96-quick-search-no-code");
+        WindowInput.Type(window, "wor");
+        Save(window, output, "18d-search-typing");
 
-        window.Close();
+        bar.Run("wor");
+        WindowInput.Drain();
+        Save(window, output, "18e-search-results");
+
+        bar.Run("no-such-item");
+        Save(window, output, "18f-search-no-results");
+
+        bar.Clear();
+        SaveMenu(window, "Scope", output, "18g-search-scope-menu");
+
+        bar.Run("git");
+        var filter = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "FilterButton");
+        filter.Flyout!.ShowAt(filter);
+        WindowInput.Drain();
+        Save(window, output, "18h-search-filter");
+        filter.Flyout.Hide();
+        bar.Clear();
+        window.Focus();
+        WindowInput.Drain();
     }
 
     /// <summary>A vault with nothing in it, as a new person's first look at each place finds it.</summary>
@@ -1170,6 +1199,7 @@ internal static class ScreenDrawing
         DrawnFrame.Capture(window);
         AccentElements.AssertOne(window, null, "a focused search in the title bar");
         Save(window, output, "17e-items-search-focused");
+        DrawSearchBar(window, shell, output);
 
         // The list's arrangements: by folder, a kind from the switch, a section folded, a same-site row unfolded, and the open item's Details.
         entries.Selected = entries.Rows.First(row => row.Title == "github");

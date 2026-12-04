@@ -2,6 +2,7 @@ using System.Text;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -114,6 +115,9 @@ public sealed class FourPlacesJourneyTests
             Chord(main, PhysicalKey.Digit1);
             Chord(main, PhysicalKey.F);
             WindowInput.Type(main, "git");
+            main.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            main.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            WindowInput.Drain();
             var items = Assert.IsType<EntriesViewModel>(shell.Content);
             Press(main, Row(main, "Rows", row => row is EntryRow { Title: "github" }));
             Assert.Equal("github", items.Selected?.Title);

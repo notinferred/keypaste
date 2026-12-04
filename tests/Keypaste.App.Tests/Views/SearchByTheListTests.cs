@@ -43,7 +43,7 @@ public sealed class SearchByTheListTests
         new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(shell.Window)!.Value);
 
     [Fact]
-    public Task Typing_in_the_title_bars_search_filters_the_list() => HeadlessSession.On(() =>
+    public Task Return_in_the_title_bars_search_fills_the_list_with_what_it_finds() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-search-header-", Seed);
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -54,10 +54,16 @@ public sealed class SearchByTheListTests
         Assert.Contains(search, shell.Named<Border>("TitleBar").GetVisualDescendants());
         Assert.DoesNotContain(shell.Named<Border>("ListColumn").GetVisualDescendants(), control => control is TextBox);
         Assert.True(Bounds(shell, search).Bottom <= Bounds(shell, shell.Named<TextBlock>("ListTitle")).Top);
-        Assert.Equal(ShellViewModel.SearchShortcut, shell.Named<Border>("SearchShortcut").GetVisualDescendants().OfType<TextBlock>().Single().Text);
+        Assert.Equal(ShellViewModel.SearchShortcut, shell.Named<TextBlock>("SearchShortcut").Text);
 
+        // Typing suggests; Return searches, filling the list (DESIGN, Search).
         Find(shell);
         WindowInput.Type(shell.Window, "box");
+        RenderedShell.Drain();
+        Assert.Contains(entries.Rows, row => row.Title == "spare");
+
+        shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         RenderedShell.Drain();
 
         Assert.Equal("box", search.Text);

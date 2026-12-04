@@ -35,6 +35,29 @@ public sealed class SmartGroupsTests : IDisposable
         Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.ExpiresWithin, "30")), Item(), _now));
     }
 
+    /// <summary>A saved search finds what the search bar found: the text in the title, folder, username, website or a tag, or <c>tag:</c> and a whole tag; never a value, which an item as conditions read it does not hold.</summary>
+    [Fact]
+    public void A_saved_search_finds_what_the_search_bar_finds()
+    {
+        static SmartGroup Saved(string query) => Group(new SmartCondition(SmartRule.SearchFinds, query));
+
+        Assert.True(SmartGroups.Matches(Saved("GIT"), Item(), _now));
+        Assert.True(SmartGroups.Matches(Saved("wor"), Item(), _now));
+        Assert.True(SmartGroups.Matches(Saved("maya@"), Item() with { Username = "maya@example.com" }, _now));
+        Assert.True(SmartGroups.Matches(Saved("amazon"), Item(url: "https://console.aws.amazon.com"), _now));
+        Assert.True(SmartGroups.Matches(Saved("fin"), Item(tags: ["finance"]), _now));
+        Assert.True(SmartGroups.Matches(Saved("tag:FINANCE"), Item(tags: ["finance"]), _now));
+
+        Assert.False(SmartGroups.Matches(Saved("tag:fin"), Item(tags: ["finance"]), _now));
+        Assert.False(SmartGroups.Matches(Saved("GITHUB_TOKEN"), Item(fields: ["GITHUB_TOKEN"]), _now));
+        Assert.False(SmartGroups.Matches(Saved("gitlab"), Item(), _now));
+        Assert.True(SmartGroups.Matches(Group(new SmartCondition(SmartRule.FolderIs, "work")), Item(), _now));
+        Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.FolderIs, "Wor")), Item(), _now));
+        Assert.True(SmartGroups.IsValid(Saved("tag:work"), out _));
+        Assert.Single(SmartGroups.Read(SmartGroups.Write([Saved("aws")])), group => group.Conditions is [{ Rule: SmartRule.SearchFinds, Value: "aws" }]);
+        Assert.Single(SmartGroups.Read(SmartGroups.Write([Group(new SmartCondition(SmartRule.FolderIs, "Work"))])), group => group.Conditions is [{ Rule: SmartRule.FolderIs, Value: "Work" }]);
+    }
+
     [Fact]
     public void An_item_already_expired_is_within_any_number_of_days()
     {
@@ -118,7 +141,7 @@ public sealed class SmartGroupsTests : IDisposable
     {
         var path = Path.Combine(_directory, "items.kdbx");
         using var vault = ClaimedVault.Create(path, _master);
-        vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "github", Url = "https://github.com", Password = "p" });
+        vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "github", Username = "maya", Url = "https://github.com", Password = "p" });
         vault.SetFields(new EntryName("Work", "github"), [new FieldWrite("GITHUB_TOKEN", "t", Protect: true)]);
         vault.AddTag(new EntryName("Work", "github"), "work");
 
@@ -128,6 +151,7 @@ public sealed class SmartGroupsTests : IDisposable
         Assert.Equal(["work"], item.Tags);
         Assert.Contains("GITHUB_TOKEN", item.Fields);
         Assert.Equal("https://github.com", item.Url);
+        Assert.Equal("maya", item.Username);
         Assert.NotNull(item.Name.Uuid);
     }
 

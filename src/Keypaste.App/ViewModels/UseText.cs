@@ -439,4 +439,45 @@ internal static class UseText
     /// <summary>What a screen reader says of a Group by choice, and whether it is the one chosen.</summary>
     internal static string GroupBy(string way, bool chosen) =>
         string.Format(CultureInfo.CurrentCulture, chosen ? Strings.GroupBySpokenChosen : Strings.GroupBySpoken, way);
+
+    /// <summary>The search bar's words with what they name.</summary>
+    internal static string SaveSearchNote(string query) => string.Format(CultureInfo.CurrentCulture, Strings.SaveSearchNoteValue, query);
+
+    /// <summary>The search bar's words with what they name.</summary>
+    internal static string SmartGroupAdded(string name) => string.Format(CultureInfo.CurrentCulture, Strings.SmartGroupValueAdded, name);
+
+    /// <summary>The search bar's words with what they name.</summary>
+    internal static string CopyPasswordWithKeys(string keys) => string.Format(CultureInfo.CurrentCulture, Strings.CopyPasswordWithKeysValue, keys);
+
+    /// <summary>The search bar's words with what they name.</summary>
+    internal static string SearchScope(string scope) => string.Format(CultureInfo.CurrentCulture, Strings.SearchScopeValue, scope);
+
+    /// <summary>The search bar's words with what they name.</summary>
+    internal static string NoSuggestions(string key, string typed) => string.Format(CultureInfo.CurrentCulture, Strings.NoSuggestionsValue, key, typed);
+
+    /// <summary>The search bar's words with what they name.</summary>
+    internal static string InFolder(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.InValue, folder);
+
+    /// <summary>The search bar's words with what they name.</summary>
+    internal static string ExpiresWithinDays(string days) => string.Format(CultureInfo.CurrentCulture, Strings.ExpiresWithinValueDays, days);
+
+    /// <summary>The search bar's words with what they name.</summary>
+    internal static string HasField(string field) => string.Format(CultureInfo.CurrentCulture, Strings.HasValue, field);
+
+    /// <summary>The search bar's words with what they name.</summary>
+    internal static string FolderWithCount(string count) => string.Format(CultureInfo.CurrentCulture, Strings.FolderWithCountValue, count);
+
+    /// <summary>The search field's tooltip, with the chord that reaches it.</summary>
+    internal static string SearchWithKeys(string keys) => string.Format(CultureInfo.CurrentCulture, Strings.SearchWithKeysValue, keys);
+
+    /// <summary>The search field's placeholder, naming where it looks.</summary>
+    internal static string SearchIn(string place) => string.Format(CultureInfo.CurrentCulture, Strings.SearchInValue, place);
+
+    /// <summary>How many items a search found, as a screen reader is told.</summary>
+    internal static string Results(int count) => count switch
+    {
+        0 => Strings.NoResults,
+        1 => Strings.OneResult,
+        _ => string.Format(CultureInfo.CurrentCulture, Strings.ValueResults, count),
+    };
 }

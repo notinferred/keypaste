@@ -132,6 +132,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             {
                 Toasts.IsHeld = HasImport || HasShare || HasReceived || HasDiscardPrompt || HasGeneratorPopover || HasGeneratorHistory;
             }
+
+            if (e.PropertyName is nameof(SearchPlaceholder) or nameof(SelectedSidebarRow))
+            {
+                SearchBar.NamesChanged();
+            }
         };
         BackCommand = new RelayCommand(() => Current = Destinations.UpOf(Current), () => HasBack);
         ShareCommand = new RelayCommand<EntryName>(OpenShare, item => item is not null && Share is null);
@@ -145,6 +150,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Account = new AccountSection(AccountSection.LocalTitle, [_itemsVault]);
         SidebarRows = SidebarOf();
 
+        _session.Locked += ForgetRecentSearches;
         _session.LockingSoon += OnLockingSoon;
         _session.WaitingForTouch += OnWaitingForTouch;
         _ownWatch = new VaultFileWatch(session);
@@ -496,6 +502,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 return;
             }
 
+            SearchBar.Show(_search);
+            OnPropertyChanged(nameof(ShowsSaveSearch));
+
             if (Content is EntriesViewModel)
             {
                 Leave(() => (Content as EntriesViewModel)!.Search = _search, () => TakeBackSearch(before));
@@ -511,6 +520,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private void TakeBackSearch(string before)
     {
         _search = before;
+        SearchBar.Show(before);
         OnPropertyChanged(nameof(Search));
     }
 
@@ -539,14 +549,16 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// The search shortcut's and Search…'s: Items, with its search emptied and holding the keyboard, from any place, asking
     /// first about a draft it would leave, as Find does.
     /// </summary>
-    internal void StartSearch()
+    /// <param name="handsBack">Whether a copy then hides keypaste, as after the search shortcut from another app.</param>
+    internal void StartSearch(bool handsBack = false)
     {
         CloseSidebarOverlay();
 
         // On Items nothing is left, so a draft is asked about only when the search changes, as typing in it asks.
         if (_current.Kind == DestinationKind.Entries)
         {
-            Search = string.Empty;
+            SearchBar.Clear();
+            SearchBar.Start(handsBack);
 
             if (!HasDiscardPrompt)
             {
@@ -559,7 +571,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Leave(() =>
         {
             MoveTo(Destinations.Of(DestinationKind.Entries));
-            Search = string.Empty;
+            SearchBar.Clear();
+            SearchBar.Start(handsBack);
             SearchFocusRequested?.Invoke(this, EventArgs.Empty);
         });
     }
@@ -747,7 +760,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     /// <summary>Whatever the current destination shows.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(EntriesInView), nameof(ProjectsInView))]
+    [NotifyPropertyChangedFor(nameof(EntriesInView), nameof(ProjectsInView), nameof(ShowsSaveSearch))]
     internal partial object? Content { get; private set; }
 
     /// <summary>Items, while it is the screen in view, whose New item and generator are sheets over the window.</summary>
@@ -1037,12 +1050,15 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         var unlocked = UnlockedSections;
         var home = _itemsVault.IsLocked && unlocked.Count > 0 ? unlocked[0] : _itemsVault;
-        IReadOnlyList<AppVaultSession> others = _allAccounts ? [.. unlocked.Where(vault => vault != home).Select(vault => vault.Session)] : [];
+        var spans = _allAccounts || (SearchBar.IsSearching && SearchBar.Scope == SearchScope.AllVaults);
+        IReadOnlyList<AppVaultSession> others = spans ? [.. unlocked.Where(vault => vault != home).Select(vault => vault.Session)] : [];
         var inView = ReferenceEquals(home.Session, _session);
         _contentSpansVaults = _allAccounts;
         var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { AskDiscard = AskDiscard, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, PaneLabels = Tables.ItemLabels, ShowActivity = () => Current = Destinations.Of(DestinationKind.Log), Folder = _folder, SmartGroup = _smartGroup, Place = _place, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), SaveInPlaces = () => [.. Account.Vaults.Select(vault => new SaveInChoice(vault.Session, Account.Title, vault.Title))], StartProject = NewProject, KindMade = KeepKindMade };
 
-        entries.ClearSearchBox = () => Search = string.Empty;
+        entries.ClearSearchBox = SearchBar.Clear;
+        entries.Scope = SearchBar.Scope;
+        entries.SearchFilter = SearchBar.Filter;
 
         if (_search.Length > 0)
         {
@@ -1050,29 +1066,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         return entries;
-    }
-
-    /// <summary>
-    /// Quick search over every unlocked vault, matching as Items' list does and copying through this shell's clipboard, so a
-    /// copy counts down and clears as one made in the window does, and a lock, which disposes the shell, clears it too.
-    /// </summary>
-    /// <param name="done">Closes quick search and gives the keyboard back to the app in use.</param>
-    /// <param name="showWindow">Closes quick search and brings the keypaste window forward.</param>
-    internal QuickSearchViewModel QuickSearch(Action done, Action showWindow)
-    {
-        ArgumentNullException.ThrowIfNull(done);
-        ArgumentNullException.ThrowIfNull(showWindow);
-
-        var unlocked = UnlockedSections;
-        var home = unlocked.Count > 0 ? unlocked[0] : _itemsVault;
-        IReadOnlyList<AppVaultSession> others = [.. unlocked.Where(vault => vault != home).Select(vault => vault.Session)];
-        var entries = new EntriesViewModel(home.Session, Clipboard, post: _post, table: Tables.Items, alsoListed: others, titleOf: session => SectionOf(session).Title) { VaultTitle = home.Title };
-
-        return new QuickSearchViewModel(entries, Clipboard, session => SectionOf(session).Title, done, (name, vault) =>
-        {
-            showWindow();
-            OpenEntry(name, vault);
-        });
     }
 
     /// <summary>Shows Agents with one agent's settings open on its row.</summary>
@@ -1606,6 +1599,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 session.Saved += OnSaved;
                 session.Merged += OnMerged;
                 session.Edited += OnEdited;
+                session.Locked += ForgetRecentSearches;
             }
 
             if (watch is not null)
@@ -1622,6 +1616,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         session.Saved -= OnSaved;
         session.Merged -= OnMerged;
         session.Edited -= OnEdited;
+        session.Locked -= ForgetRecentSearches;
+        _recentSearches.Remove(session);
 
         if (_followed.TryGetValue(session, out var watch) && watch is not null)
         {
@@ -2098,6 +2094,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         _disposed = true;
+        _session.Locked -= ForgetRecentSearches;
         _session.LockingSoon -= OnLockingSoon;
         _session.WaitingForTouch -= OnWaitingForTouch;
 
@@ -2115,6 +2112,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         Recommendations.Dispose();
+        DisposeFinder();
 
         foreach (var scan in _scans.Values)
         {

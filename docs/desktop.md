@@ -77,28 +77,31 @@ Move to folder, in the toolbar and an item's context menu, lists the vault's fol
 
 A smart group lists the items meeting every one of its conditions, with how many: Tag is, Kind is, Website contains, Has field and Expires within a number of days, which includes items already expired. The + beside Smart groups, or New smart group… in a vault's context menu, opens the editor, which counts the items matching as you change the conditions. A smart group's context menu edits or deletes it; deleting it changes no item. Make a smart group, in a tag's context menu in an item, makes one for that tag in one click, or shows the one already there. Smart groups are kept in the vault file, in its root group's custom data, so they go wherever the vault goes; KeePassXC keeps them and ignores them. When two computers change the vault, their smart groups merge one by one: one added on each is kept, one deleted on one stays deleted unless the other changed it, and where both changed the same one, the later change wins and the merge's notice says so. Each lists its own vault's items, and names its vault beside its count while several are open.
 
-The list shows how many items it holds beside its title. In a place of every kind, a switch under the title shows All, Logins, Keys or Other, and says, for example, No API keys here. when the place has none of that kind. The list runs in sections, Today, This week and Older, and the menu beside the title groups it by Date, Folder, Kind, Website or None, and sorts it. Pressing a section's heading folds it away. Two or more accounts on one website fold into one row, with the site, how many accounts and their usernames; pressing it lists each account under it. In the search, `Down`, `Up` and `Return` choose in the order the list draws. Choosing an item a fold hides opens what holds it while it stays chosen, and clearing the search folds it again as you left it. An item whose password Security found weak, reused or expiring carries a dot, and pointing at it says Needs review.
+The list shows how many items it holds beside its title. In a place of every kind, a switch under the title shows All, Logins, Keys or Other, and says, for example, No API keys here. when the place has none of that kind. The list runs in sections, Today, This week and Older, and the menu beside the title groups it by Date, Folder, Kind, Website or None, and sorts it. Pressing a section's heading folds it away. Two or more accounts on one website fold into one row, with the site, how many accounts and their usernames; pressing it lists each account under it. In the search, with its dropdown closed over results, `Down`, `Up` and `Return` choose in the order the list draws. Choosing an item a fold hides opens what holds it while it stays chosen, and clearing the search folds it again as you left it. An item whose password Security found weak, reused or expiring carries a dot, and pointing at it says Needs review.
 
 Grouping by folder names each section as the sidebar names the folder, a nested group by its path, such as `Work / AWS`, and an environment's own group by its name and "(environment)", so a folder named like an environment keeps its own section. Environments stay under Environments, never folders. It only arranges the list: no item moves, and the file is untouched for KeePassXC.
 
 ### Search
 
-Find searches titles, group paths, usernames, websites and tags. Passwords, notes and protected fields are never searched. A row never shows a secret value.
+The search sits in the middle of the title bar; `Ctrl/Cmd+F` reaches it from anywhere in the window. It matches titles, folders, usernames, websites and tags, and `tag:work` asks for that whole tag. Passwords, notes and protected fields are never searched, and no suggestion or row shows a secret value.
 
-While you type, `Down` and `Up` choose through the matches and `Return` chooses the first, with the keyboard still in the search. A search that hides the chosen item chooses its first match instead. In the search, `Ctrl/Cmd+C` copies the chosen item's password unless you have selected some of the search's text.
+- The pill at its left chooses where it looks: Current folder, This vault, which is the default, or All vaults. The filter button at its right narrows by kind, tag, folder, expiry and field; while a filter is set the button takes the accent.
+- Focused and empty, a dropdown lists your recent searches, each with × to forget it, then top items, each with a key that copies its password. Recent searches are kept in memory for the vault in view, only a search that found something, and are never written to a file; any lock forgets them.
+- As you type, the dropdown mixes items, folders, smart groups, tags, websites and earlier searches, the typed part in bold. `Down` and `Up` choose; `Return` opens the chosen item, folder or smart group, or searches what you typed; `Ctrl/Cmd+Return` copies the chosen item's password.
+- A screen reader hears the suggestion `Return` would choose or copy, and how many items a search found.
+- A search fills the list with Search results, its best three under Top results and the rest under All results, the match marked in yellow, and chooses the first. With the dropdown closed, `Down`, `Up` and `Return` choose among the results. → becomes × once a search has run; `Escape` puts back what the list shows, then clears the search, then leaves the field.
+- Save search, in the toolbar while results show, keeps the search, its scope's folder and its filter as a smart group of the vault in view, which updates as items change.
 
 <a id="search-from-any-app"></a>
 
 ### Search from any app
 
-`⌃⌘K` on a Mac, or `Alt+Shift+K` on Windows and Linux, opens quick search from whatever app you are in: a small window that searches every unlocked vault as [Search](#search) does. Search… in the menu bar or tray icon's menu, and in the Dock menu on a Mac, does the same.
+`⌃⌘K` on a Mac, or `Alt+Shift+K` on Windows and Linux, brings keypaste forward from whatever app you are in, with the search holding the keyboard and its dropdown open on top items, the first chosen. Search… in the menu bar or tray icon's menu, and in the Dock menu on a Mac, does the same. It replaces the quick search window.
 
-- Each match shows its title, username and vault, never a password, note or field's value. The first match is chosen as you type, and `Down` and `Up` choose another.
-- `Return` copies the chosen item's password, which clears after 15 seconds as any [copy](#copy-and-reveal) does, and closes quick search so the app you were in has the keyboard back; on a Mac keypaste hides, as Hide keypaste does. `Shift+Ctrl/Cmd+C` copies the username and `Ctrl/Cmd+T` the one-time code the same way.
-- `Ctrl/Cmd+Return`, or Open in keypaste, opens the item in keypaste's window. `Escape` closes quick search, and so do clicking another window and any lock.
-- With every vault locked it asks Windows Hello or Touch ID first where they can reopen a vault, then opens; if you cancel, nothing more shows. Where neither can, it shows the unlock screen.
+- `Return` copies the chosen item's password, which clears after 15 seconds as any [copy](#copy-and-reveal) does, and keypaste then steps back so the app you were in is in front: on a Mac it hides, as Hide keypaste does; elsewhere a window that was hidden is hidden again and one that was open is sent behind the app you were in, never minimized, so Lock when minimized never locks it. `Shift+Ctrl/Cmd+C` copies the username and `Ctrl/Cmd+T` the one-time code the same way.
+- `Escape` steps back without copying; clicking elsewhere and any lock end it without stepping back.
+- With every vault locked it shows the unlock screen, which asks Windows Hello or Touch ID at once where they can reopen a vault. The search follows only that unlock, if it opens within two minutes and nothing locks meanwhile; a cancel, or a later unlock, opens keypaste without it.
 - With an agent's request waiting, it brings that request's prompt forward instead, with Deny holding the keyboard and the allows waiting a second, as always.
-- Settings › General › The shortcut opens can choose The keypaste window instead, which comes forward on Items with the search empty and ready to type in, or with every vault locked on the unlock screen, which asks Windows Hello or Touch ID at once.
 - Settings › General › Search from any app chooses other keys, or Off. If another app already uses the keys, the row says so and they do nothing in keypaste until you choose others.
 - It needs no permission, not even Accessibility on a Mac: the system hands keypaste only that one chord, never another key. On Linux it needs an X11 session; Wayland lets no app take a key from the others, so the row says there is none.
 
@@ -307,9 +310,9 @@ Every command is also in the menus.
 |---|---|
 | `Ctrl/Cmd+1` … `4` | Items, Agents, Security, Settings |
 | `Ctrl/Cmd+F`, `Ctrl/Cmd+K` | Search |
-| `⌃⌘K` on a Mac, `Alt+Shift+K` elsewhere, in any app | Quick search, or the window as Settings chooses ([Search from any app](#search-from-any-app)) |
-| `Return`, `Shift+Ctrl/Cmd+C`, `Ctrl/Cmd+T` in quick search | Copy the chosen item's password, username or one-time code, and close |
-| `Ctrl/Cmd+Return` in quick search | Open the chosen item in the window |
+| `⌃⌘K` on a Mac, `Alt+Shift+K` elsewhere, in any app | The window, on the search ([Search from any app](#search-from-any-app)) |
+| `Return`, `Shift+Ctrl/Cmd+C`, `Ctrl/Cmd+T` in the search the shortcut opened | Copy the chosen item's password, username or one-time code, and step back to the app you were in |
+| `Ctrl/Cmd+Return` in the search | Copy the chosen suggestion's password |
 | `Ctrl/Cmd+N` | New item |
 | `Ctrl/Cmd+C` | Outside a text field, or in the search with none of its text selected, copy the chosen item's password |
 | `Shift+Ctrl/Cmd+C` | Copy the chosen item's username |

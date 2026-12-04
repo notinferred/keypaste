@@ -33,7 +33,7 @@ namespace Keypaste.App.Tests.Rendering;
 /// </para>
 /// <para>
 /// <b>Not counted</b> either, because they take the accent as a state rather than as a signal:
-/// the keyboard's focus ring, a focused field's border and glow and the lock field's caret. The marks' dot is a fixed system blue that never follows the accent, and no button holds a mark.
+/// the keyboard's focus ring, a focused field's border and glow and the lock field's caret. The search's scope pill is the accent DESIGN gives it. The marks' dot is a fixed system blue that never follows the accent, and no button holds a mark.
 /// </para>
 /// </remarks>
 internal static class AccentElements
@@ -245,6 +245,12 @@ internal static class AccentElements
         foreach (var mark in window.GetVisualDescendants().OfType<BrandOutline>().Where(mark => mark.IsEffectivelyVisible))
         {
             yield return Bounds(mark, window, scaling, inflate: 1);
+        }
+
+        // DESIGN's Search draws the search's scope pill in the accent: a part of the search that says where it looks, not an action.
+        foreach (var scope in window.GetVisualDescendants().OfType<Button>().Where(button => button is { Name: "Scope", IsEffectivelyVisible: true } && button.FindAncestorOfType<Keypaste.App.Views.SearchBarView>() is not null))
+        {
+            yield return Bounds(scope, window, scaling, inflate: 1);
         }
 
         if (window.FocusManager?.GetFocusedElement() is Control { IsEffectivelyVisible: true } focused)

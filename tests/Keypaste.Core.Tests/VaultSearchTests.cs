@@ -98,6 +98,26 @@ public sealed class VaultSearchTests : IDisposable
         Assert.Equal(["finance"], cased.Tags);
     }
 
+    /// <summary><c>tag:</c> asks for the whole tag, as the search bar completes it, so <c>tag:work</c> finds an item tagged Work and not one tagged workshop.</summary>
+    [Fact]
+    public void ATagQueryFindsTheWholeTagInAnyCase_AndNamesIt()
+    {
+        using var vault = Seeded();
+        var token = new EntryName("env/billing", "TOKEN");
+        var db = new EntryName("servers", "PROD_DB");
+        Assert.True(vault.AddTag(token, "Work"));
+        Assert.True(vault.AddTag(db, "workshop"));
+
+        var match = Assert.Single(vault.Search("tag:work"));
+
+        Assert.Equal(token, match.Name);
+        Assert.Equal(MatchedFields.Tag, match.Fields);
+        Assert.Equal(["Work"], match.Tags);
+        Assert.NotNull(match.Uuid);
+        Assert.Equal(db, Assert.Single(vault.Search(" TAG: Workshop ")).Name);
+        Assert.Empty(vault.Search("tag:"));
+    }
+
     [Fact]
     public void AMatchOnAnythingButATag_NamesNoTag()
     {

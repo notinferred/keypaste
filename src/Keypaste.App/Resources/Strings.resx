@@ -279,7 +279,7 @@
   <data name="OpenItem" xml:space="preserve"><value>Open item</value></data>
   <data name="OpenAtLogin" xml:space="preserve"><value>Open at login</value></data>
   <data name="SearchFromAnyApp" xml:space="preserve"><value>Search from any app</value></data>
-  <data name="SearchFromAnyAppHelp" xml:space="preserve"><value>These keys open quick search, or the keypaste window, whatever app you're in. With every vault locked they ask Touch ID or Windows Hello first where it can unlock one, or show the unlock screen, and with an agent's request waiting, its prompt.</value></data>
+  <data name="SearchFromAnyAppHelp" xml:space="preserve"><value>These keys bring keypaste forward with its search ready, whatever app you're in; a copy from it hands you back to that app. With every vault locked they ask Touch ID or Windows Hello first where it can unlock one, or show the unlock screen, and with an agent's request waiting, its prompt.</value></data>
   <data name="OpenVault" xml:space="preserve"><value>Open vault…</value></data>
   <data name="OptionalOneYouHaveOrANewX7bc1a7" xml:space="preserve"><value>Optional: one you have, or a new one keypaste makes where you choose. Losing it locks the vault.</value></data>
   <data name="PairInTheExtension" xml:space="preserve"><value>To pair a browser, choose Pair this browser… in keypaste's extension, then pair only if its code matches the one keypaste shows.</value></data>
@@ -716,13 +716,6 @@
   <data name="YourHardwareKeyAsksForATouchWhenItSaves" xml:space="preserve"><value>Your hardware key asks for a touch when it saves.</value></data>
   <data name="StrengthenedThisVaultsPasswordProtection" xml:space="preserve"><value>Strengthened this vault's password protection. A copy of the file from before is kept with this vault's backups.</value></data>
   <data name="AnotherProgramSavedThisVaultSoItWasntStrengthened" xml:space="preserve"><value>Another program saved this vault meanwhile, and keypaste has merged its save, so the vault wasn't strengthened. Strengthen again.</value></data>
-  <data name="QuickSearch" xml:space="preserve"><value>Quick search</value></data>
-  <data name="QuickSearchHint" xml:space="preserve"><value>Type to search the titles, usernames, websites and tags of every unlocked vault.</value></data>
-  <data name="OpenInKeypaste" xml:space="preserve"><value>Open in keypaste</value></data>
-  <data name="QuickSearchResults" xml:space="preserve"><value>Matching items</value></data>
-  <data name="TheShortcutOpens" xml:space="preserve"><value>The shortcut opens</value></data>
-  <data name="TheShortcutOpensHelp" xml:space="preserve"><value>Quick search copies an item's password and hands you back to the app you were in. The keypaste window opens on Items with its search ready.</value></data>
-  <data name="TheKeypasteWindow" xml:space="preserve"><value>The keypaste window</value></data>
   <data name="Account" xml:space="preserve"><value>Account</value></data>
   <data name="ShareLinksNeedAFreeKeypasteAccount" xml:space="preserve"><value>Share links need a free keypaste account</value></data>
   <data name="ShareLinksAccountExplanation" xml:space="preserve"><value>Links are encrypted on this computer and keypaste.com never sees what's in them. The account only lets you make them. Opening a link needs no account.</value></data>
@@ -1112,4 +1105,52 @@
   <data name="UseValueAsPassword" xml:space="preserve"><value>Use {0} as the password</value></data>
   <data name="GeneratedPasswordIsGone" xml:space="preserve"><value>That generated password is no longer in this vault's history.</value></data>
   <data name="GeneratedValueNotKept" xml:space="preserve"><value>keypaste couldn't keep this value in the generator history, so it wasn't copied or used. Try again.</value></data>
+  <data name="RemoveFromRecentSearches" xml:space="preserve"><value>Remove from recent searches</value></data>
+  <data name="CopyPasswordWithKeysValue" xml:space="preserve"><value>Copy password ({0})</value></data>
+  <data name="SearchScopeValue" xml:space="preserve"><value>Search scope: {0}</value></data>
+  <data name="SearchAllVaults" xml:space="preserve"><value>Search all vaults</value></data>
+  <data name="NoSuggestionsValue" xml:space="preserve"><value>No suggestions. Press {0} to search for “{1}”.</value></data>
+  <data name="BackToTheApp" xml:space="preserve"><value>Back to the app</value></data>
+  <data name="OpenItemOrSearch" xml:space="preserve"><value>Open item or search</value></data>
+  <data name="CurrentFolder" xml:space="preserve"><value>Current folder</value></data>
+  <data name="RecentSearches" xml:space="preserve"><value>Recent searches</value></data>
+  <data name="TopItems" xml:space="preserve"><value>Top items</value></data>
+  <data name="FolderWithCountValue" xml:space="preserve"><value>Folder · {0} items</value></data>
+  <data name="SmartGroup" xml:space="preserve"><value>Smart group</value></data>
+  <data name="Tag" xml:space="preserve"><value>Tag</value></data>
+  <data name="Website" xml:space="preserve"><value>Website</value></data>
+  <data name="Websites" xml:space="preserve"><value>Websites</value></data>
+  <data name="FoldersSmartGroupsAndTags" xml:space="preserve"><value>Folders, smart groups and tags</value></data>
+  <data name="SearchSuggestions" xml:space="preserve"><value>Search suggestions</value></data>
+  <data name="Any" xml:space="preserve"><value>Any</value></data>
+  <data name="InValue" xml:space="preserve"><value>in {0}</value></data>
+  <data name="ExpiresWithinValueDays" xml:space="preserve"><value>expires within {0} days</value></data>
+  <data name="HasValue" xml:space="preserve"><value>has {0}</value></data>
+  <data name="SearchResults" xml:space="preserve"><value>Search results</value></data>
+  <data name="TopResults" xml:space="preserve"><value>Top results</value></data>
+  <data name="AllResults" xml:space="preserve"><value>All results</value></data>
+  <data name="SaveSearch" xml:space="preserve"><value>Save search</value></data>
+  <data name="SaveAsSmartGroup" xml:space="preserve"><value>Save as smart group</value></data>
+  <data name="SaveSearchNoteValue" xml:space="preserve"><value>It appears under Smart groups in the sidebar and keeps “{0}” up to date as items change.</value></data>
+  <data name="SmartGroupValueAdded" xml:space="preserve"><value>Smart group “{0}” added</value></data>
+  <data name="ThatCouldntBeCopiedTryAgain" xml:space="preserve"><value>That couldn't be copied. Try again.</value></data>
+  <data name="ThisItemHasNoUsernameToCopy" xml:space="preserve"><value>This item has no username to copy.</value></data>
+  <data name="ThisItemHasNoOneTimeCode" xml:space="preserve"><value>This item has no one-time code.</value></data>
+  <data name="ThisItemHasNoPasswordToCopy" xml:space="preserve"><value>This item has no password to copy.</value></data>
+  <data name="Filter" xml:space="preserve"><value>Filter</value></data>
+  <data name="FilterSearch" xml:space="preserve"><value>Filter search</value></data>
+  <data name="Kind" xml:space="preserve"><value>Kind</value></data>
+  <data name="Clear" xml:space="preserve"><value>Clear</value></data>
+  <data name="SearchScope" xml:space="preserve"><value>Search scope</value></data>
+  <data name="Suggestions" xml:space="preserve"><value>Suggestions</value></data>
+  <data name="NoItemsMatchTheFilter" xml:space="preserve"><value>No items match the filter.</value></data>
+  <data name="FolderIs" xml:space="preserve"><value>Folder is</value></data>
+  <data name="SearchFinds" xml:space="preserve"><value>Search finds</value></data>
+  <data name="SearchWithKeysValue" xml:space="preserve"><value>Search, {0}</value></data>
+  <data name="SearchInValue" xml:space="preserve"><value>Search {0}</value></data>
+  <data name="NoResults" xml:space="preserve"><value>No results</value></data>
+  <data name="OneResult" xml:space="preserve"><value>1 result</value></data>
+  <data name="ValueResults" xml:space="preserve"><value>{0} results</value></data>
+  <data name="CannotSaveEveryVaultsSearch" xml:space="preserve"><value>A smart group belongs to one vault, so a search of every vault can't be saved. Choose This vault or Current folder to save it.</value></data>
+  <data name="CannotSaveSeveralKindsSearch" xml:space="preserve"><value>A smart group names one kind, and this place holds several. Choose This vault to save the search.</value></data>
 </root>

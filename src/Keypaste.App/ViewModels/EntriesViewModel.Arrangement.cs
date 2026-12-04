@@ -87,7 +87,7 @@ internal sealed partial class EntriesViewModel
     private void GroupBy(ListGrouping grouping) => Grouping = grouping;
 
     /// <summary>Whether the header shows the switch of kinds: only in a place of every kind, since one kind's place would switch nothing.</summary>
-    internal bool ShowsKindSwitch => Place is ItemPlace.All or ItemPlace.Favorites or ItemPlace.Shared or ItemPlace.Folder or ItemPlace.Smart;
+    internal bool ShowsKindSwitch => !IsSearching && Place is ItemPlace.All or ItemPlace.Favorites or ItemPlace.Shared or ItemPlace.Folder or ItemPlace.Smart;
 
     /// <summary>The switch's segments, in the language in force.</summary>
     public static IReadOnlyList<KindChoice> KindChoices =>
@@ -245,6 +245,11 @@ internal sealed partial class EntriesViewModel
     private IEnumerable<(string Key, string Title, IReadOnlyList<EntryRow> Rows)> Sections()
     {
         var grouping = Grouping;
+
+        if (IsSearching && Rows.Count > 0)
+        {
+            return ResultSections();
+        }
 
         if (grouping == ListGrouping.None || Rows.Count == 0)
         {

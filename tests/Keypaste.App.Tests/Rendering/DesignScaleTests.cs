@@ -44,6 +44,7 @@ public sealed partial class DesignScaleTests
         ["UnlockForm -4"] = "The unlock form's pills' and Touch ID's focus rings are drawn 4px outside them.",
         ["Groups -10,0,0,0"] = "A changed field's dot sits in its row's start padding, before the label, so marking a row moves nothing.",
         ["Buttons -4"] = "A split button's half draws its focus ring 4px outside itself, as Fluent draws every button's.",
+        ["SearchBarView -4"] = "The search's focus ring is drawn 4px outside the bar, a 2px gap and a 2px ring.",
     };
 
     /// <summary>Every radius off the list there is: a focus ring drawn outside a rounded surface follows its corners, so its radius is the surface's plus the ring's offset.</summary>
@@ -54,6 +55,7 @@ public sealed partial class DesignScaleTests
         ["UnlockForm.axaml: <Border> 16"] = "The ring of Touch ID at the password's end and of the 24px pills under Unlock, 4px outside their 12 radius.",
         ["Buttons.axaml: <Border> 18,4,4,18"] = "A split button's face's ring, 4px outside its 14 radius at the start and its square end.",
         ["Buttons.axaml: <Border> 4,18,18,4"] = "A split button's ▾'s ring, 4px outside its square start and its 14 radius at the end.",
+        ["SearchBarView.axaml: <Setter> 18"] = "The search's ring, 4px outside its 14 radius.",
     };
 
     /// <summary>Doubles that are not on any of the design system's lists because Fluent's own control defines what they mean.</summary>

@@ -369,11 +369,25 @@ internal sealed partial class EntriesView : UserControl
             WatchDetail();
         }
 
+        if (e.PropertyName is nameof(EntriesViewModel.Search) or nameof(EntriesViewModel.SearchFilter))
+        {
+            FadeInResults();
+        }
+
         // A new list of rows clears the ListBox's selection, and its binding re-reads Selected inside that change, where the value is lost and then counts as already published.
         if (e.PropertyName == nameof(EntriesViewModel.Selected) && !ReferenceEquals(_rows.SelectedItem, _entries?.Selected))
         {
             _rows.SelectedItem = _entries?.Selected;
         }
+    }
+
+    /// <summary>A search's results come in over 120 ms, as DESIGN's motion has them; a fade, which reduced motion keeps.</summary>
+    private void FadeInResults()
+    {
+        _rows.Transitions = null;
+        _rows.Opacity = 0;
+        _rows.Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(120), Easing = new Avalonia.Animation.Easings.SplineEasing(0, 0, 0, 1) }];
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => _rows.Opacity = 1, Avalonia.Threading.DispatcherPriority.Render);
     }
 
     // Notes often hold secrets, so a copied selection goes through the clipboard that clears itself, as Copy password does.

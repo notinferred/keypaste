@@ -2386,7 +2386,8 @@ public sealed class Vault : IDisposable
     }
 
     /// <summary>
-    /// Every entry whose title, group path, username, URL or one of whose own tags contains <paramref name="query"/>.
+    /// Every entry whose title, group path, username, URL or one of whose own tags contains <paramref name="query"/>, or, for
+    /// <c>tag:</c> and a name, that carries the whole tag (<see cref="SearchQuery"/>).
     /// </summary>
     /// <param name="query">
     /// What to look for, compared case-insensitively as a substring. An empty or whitespace query
@@ -2422,11 +2423,23 @@ public sealed class Vault : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            var matches = _interop.Search(query.Trim());
+            var matches = SearchQuery.TagOf(query) is { } tag ? TaggedWith(tag) : _interop.Search(query.Trim());
 
             return includeReserved ? matches : [.. matches.Where(match => !ReservedGroups.IsReserved(match.Name.GroupPath))];
         }
     }
+
+    /// <summary>Every entry carrying the whole tag in any case, named as a search names a tag match; none for a blank tag.</summary>
+    private List<EntryMatch> TaggedWith(string tag) =>
+        tag.Length == 0
+            ? []
+            : [.. _interop.ReadTags()
+                .Where(tagged => tagged.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase))
+                .Select(tagged => new EntryMatch(tagged.Name with { Uuid = null }, MatchedFields.Tag)
+                {
+                    Uuid = tagged.Name.Uuid!,
+                    Tags = [.. tagged.Tags.Where(own => string.Equals(own, tag, StringComparison.OrdinalIgnoreCase))],
+                })];
 
     /// <summary>Finds the one entry with this group path and title, or <see langword="null"/>.</summary>
     /// <remarks>

@@ -535,13 +535,15 @@
                       <ctl:Monogram Title="{Binding DisplayTitle}" Id="{Binding Hue}" Mark="{Binding Mark}" Size="30" />
                     </Panel>
                     <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                      <TextBlock Classes="row-title" Text="{Binding DisplayTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <!-- A search's match is marked in yellow in the title and the username, dark text on it in both themes. -->
+                      <ctl:MatchText Classes="row-title" Whole="{Binding DisplayTitle}" Match="{Binding Highlight}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                       <!-- Why it is in a result, what tells it from another of its title, its username, or its kind; never a password or a field's value. -->
-                      <TextBlock Name="RowSecondLine"
-                                 Classes="caption" TextWrapping="NoWrap"
-                                 Text="{Binding SecondLine}"
-                                 ToolTip.Tip="{Binding SecondLine}"
-                                 TextTrimming="CharacterEllipsis" />
+                      <ctl:MatchText Name="RowSecondLine"
+                                     Classes="caption" TextWrapping="NoWrap"
+                                     Whole="{Binding SecondLine}"
+                                     Match="{Binding Highlight}"
+                                     ToolTip.Tip="{Binding SecondLine}"
+                                     TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                     <!-- A dot while an agent uses it, not the accent, since several rows can be in use at once; and the accent's dot while Security found a problem with the password, as Mail marks unread. -->
                     <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Top" Margin="0,2,0,0">

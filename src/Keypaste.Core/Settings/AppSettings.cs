@@ -18,16 +18,6 @@ public enum AppTheme
     Dark = 2,
 }
 
-/// <summary>What the desktop's search shortcut, and Search… in its menus, opens while a vault is unlocked.</summary>
-public enum SearchOpens
-{
-    /// <summary>The small quick search window, which hands the keyboard back to the app in use once it copies.</summary>
-    QuickSearch = 0,
-
-    /// <summary>The keypaste window, on Items with its search ready.</summary>
-    Window = 1,
-}
-
 /// <summary>
 /// The desktop app's preferences and the chosen vault, as they sit in <c>app.toml</c>.
 /// </summary>
@@ -118,7 +108,13 @@ public sealed record AppSettings
     internal const string AccountVaultSectionName = "account_vault";
     internal const string ShortcutSectionName = "shortcut";
     internal const string SearchShortcutKey = "search";
-    internal const string SearchOpensKey = "opens";
+
+    // Where a keypaste before the search bar kept the choice between quick search and the window; dropped on the next save.
+    internal const string RetiredSearchOpensKey = "opens";
+
+    // Where a keypaste before memory-only recent searches kept them, item names in plain text; dropped on the next save.
+    internal const string RetiredSearchSectionName = "search";
+
     internal const string AccountVaultPathKey = "path";
     internal const string KindsUsedSectionName = "new_item";
     internal const string KindsUsedVaultKey = "vault";
@@ -136,10 +132,6 @@ public sealed record AppSettings
     private const string _accountVaultComment = "a vault the local account holds";
     private const string _kindsUsedComment = "a vault, and the kinds New item made last in it, most recent first";
     private const string _searchShortcutComment = "the keys that bring keypaste forward to search from any app, or off";
-    private const string _searchOpensComment = "what those keys open while a vault is unlocked: quick_search or window";
-
-    // Only the keypaste window is written, so a file that names anything else, or nothing, opens quick search.
-    private const string _opensWindow = "window";
 
     private static readonly string[] _knownKeys = [IdleTimeoutKey, ThemeKey, LockWhenMinimizedKey, StayInTrayKey, VaultKey, CrashReportsKey, EarlierCrashReportsKey, TermsKey];
     private static readonly string[] _knownWindowKeys = [WindowBoundsKey, WindowStateKey, WindowListShareKey, WindowSidebarHiddenKey, WindowZoomKey, WindowTableSortsKey, WindowTableWidthsKey];
@@ -235,10 +227,6 @@ public sealed record AppSettings
     /// <summary>The chord that brings the desktop forward to search from any app, as the app writes it, such as <c>ctrl+cmd+k</c>, or <c>off</c>; null until chosen, when the app's default holds.</summary>
     /// <remarks>Kept as text, since which chords a platform offers is the app's to say. In its own section, <c>[[shortcut]]</c>, since <c>[[settings]]</c> already holds seven of the eight keys a section may.</remarks>
     public string? SearchShortcut { get; init; }
-
-    /// <summary>What the search shortcut opens while a vault is unlocked; quick search until chosen.</summary>
-    /// <remarks>In <c>[[shortcut]]</c> beside the chord, written only once the keypaste window is chosen.</remarks>
-    public SearchOpens SearchOpens { get; init; }
 
     /// <summary>Whether the desktop app asks dl.keypaste.com for a new version at launch and once a day; on until turned off.</summary>
     /// <remarks>In its own section, <c>[[updates]]</c>, written only once turned off, since <c>[[settings]]</c> already holds seven of the eight keys a section may.</remarks>
@@ -406,10 +394,6 @@ public sealed record AppSettings
                 settings = settings with { SearchShortcut = search };
             }
 
-            if (TextOf(shortcut, SearchOpensKey) is { } opens && string.Equals(opens, _opensWindow, StringComparison.OrdinalIgnoreCase))
-            {
-                settings = settings with { SearchOpens = SearchOpens.Window };
-            }
         }
 
         List<string> held = [];
@@ -558,6 +542,7 @@ public sealed record AppSettings
         var appearance = existing.Tables.FirstOrDefault(IsAppearanceSection);
         var shortcut = existing.Tables.FirstOrDefault(IsShortcutSection);
         var updates = existing.Tables.FirstOrDefault(IsUpdatesSection);
+        var searches = existing.Tables.FirstOrDefault(IsRetiredSearchSection);
 
         try
         {
@@ -606,7 +591,7 @@ public sealed record AppSettings
                 }
             }
 
-            if (shortcut is not null || settings.SearchShortcut is not null || settings.SearchOpens != SearchOpens.QuickSearch)
+            if (shortcut is not null || settings.SearchShortcut is not null)
             {
                 writer.BlankLine().Table(ShortcutSectionName);
 
@@ -615,12 +600,7 @@ public sealed record AppSettings
                     writer.Text(SearchShortcutKey, search, _searchShortcutComment);
                 }
 
-                if (settings.SearchOpens == SearchOpens.Window)
-                {
-                    writer.Text(SearchOpensKey, _opensWindow, _searchOpensComment);
-                }
-
-                if (shortcut is not null && !TryWrite(writer, shortcut.Pairs.Where(pair => !string.Equals(pair.Key, SearchShortcutKey, StringComparison.Ordinal) && !string.Equals(pair.Key, SearchOpensKey, StringComparison.Ordinal))))
+                if (shortcut is not null && !TryWrite(writer, shortcut.Pairs.Where(pair => !string.Equals(pair.Key, SearchShortcutKey, StringComparison.Ordinal) && !string.Equals(pair.Key, RetiredSearchOpensKey, StringComparison.Ordinal))))
                 {
                     return false;
                 }
@@ -646,7 +626,7 @@ public sealed record AppSettings
                 writer.BlankLine().Table(KindsUsedSectionName).Text(KindsUsedVaultKey, RecentVaults.Portable(used.Vault), _kindsUsedComment).Strings(KindsUsedKey, used.Kinds);
             }
 
-            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !IsAccountVaultSection(other) && !IsKindsUsedSection(other)))
+            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, searches) && !IsAccountVaultSection(other) && !IsKindsUsedSection(other)))
             {
                 writer.BlankLine().Table(table.Name);
 
@@ -728,6 +708,8 @@ public sealed record AppSettings
     private static bool IsAppearanceSection(TomlTable table) => string.Equals(table.Name, AppearanceSectionName, StringComparison.Ordinal);
 
     private static bool IsUpdatesSection(TomlTable table) => string.Equals(table.Name, UpdatesSectionName, StringComparison.Ordinal);
+
+    private static bool IsRetiredSearchSection(TomlTable table) => string.Equals(table.Name, RetiredSearchSectionName, StringComparison.Ordinal);
 
     private static bool IsShortcutSection(TomlTable table) => string.Equals(table.Name, ShortcutSectionName, StringComparison.Ordinal);
 

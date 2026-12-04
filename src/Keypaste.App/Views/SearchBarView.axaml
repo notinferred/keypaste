@@ -1,0 +1,410 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.App.Resources"
+             xmlns:vm="using:Keypaste.App.ViewModels"
+             xmlns:ctl="using:Keypaste.App.Controls"
+             x:Class="Keypaste.App.Views.SearchBarView"
+             x:DataType="vm:SearchBarViewModel"
+             Height="28"
+             MaxWidth="880">
+
+  <!--
+    The title bar's search: a 28px pill on the field fill, a step darker under the pointer, the card's fill focused. The scope
+    pill sits 2 in from its left; the magnifier 8 after it, the text 6 after the magnifier; the ⌘F hint, the filter and the go button at its
+    right, 2 from the edge. Focused, one ring follows its corners: a 2px gap and a 2px accent ring, drawn here rather than by the field,
+    whose own border and glow are off, so there is never a second ring and nothing for a parent to clip.
+  -->
+  <UserControl.Resources>
+    <SplineEasing x:Key="Entering" X1="0" Y1="0" X2="0" Y2="1" />
+    <SplineEasing x:Key="Leaving" X1="0.3" Y1="0" X2="1" Y2="1" />
+  </UserControl.Resources>
+
+  <UserControl.Styles>
+    <Style Selector="Border#Box">
+      <Setter Property="Background" Value="{DynamicResource KpBgSearch}" />
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="BorderThickness" Value="0.5" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.1" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Panel#Bar:pointerover Border#Box">
+      <Setter Property="Background" Value="{DynamicResource KpBgSearchHover}" />
+    </Style>
+    <Style Selector="Panel#Bar.focused Border#Box">
+      <Setter Property="Background" Value="{DynamicResource KpBgCard}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpBorderDefault}" />
+    </Style>
+    <Style Selector="Border#Ring">
+      <Setter Property="Margin" Value="-4" />
+      <Setter Property="CornerRadius" Value="18" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpFocusRing}" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.1" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Panel#Bar.focused Border#Ring">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+
+    <!-- The field itself draws nothing of its own: no border, no fill, no glow and no adorner, in any state. -->
+    <Style Selector="TextBox#TitleSearch">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinHeight" Value="28" />
+      <Setter Property="Height" Value="28" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="CaretBrush" Value="{DynamicResource KpAccent}" />
+      <Setter Property="FocusAdorner" Value="{x:Null}" />
+    </Style>
+    <Style Selector="TextBox#TitleSearch /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="BoxShadow" Value="0 0 0 0 Transparent" />
+    </Style>
+    <Style Selector="TextBox#TitleSearch:pointerover /template/ Border#PART_BorderElement, TextBox#TitleSearch:focus /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="BoxShadow" Value="0 0 0 0 Transparent" />
+    </Style>
+    <Style Selector="TextBox#TitleSearch /template/ TextBlock#PART_Watermark, TextBox#TitleSearch:focus /template/ TextBlock#PART_Watermark">
+      <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
+    </Style>
+
+    <!-- A keycap, 18 tall on a fill visible in both themes. -->
+    <Style Selector="Border.kc">
+      <Setter Property="Height" Value="18" />
+      <Setter Property="MinWidth" Value="18" />
+      <Setter Property="Padding" Value="4,0" />
+      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusKeycap}" />
+      <Setter Property="Background" Value="{DynamicResource KpKeycap}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.kc > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource KpKeycapText}" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <!-- The hint comes back in 150 ms and fades in 100 ms as typing starts, as DESIGN's motion enters and leaves. -->
+    <Style Selector="Border#Hint">
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.15" Easing="{StaticResource Entering}" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Border#Hint.gone">
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.1" Easing="{StaticResource Leaving}" />
+        </Transitions>
+      </Setter>
+    </Style>
+
+    <!-- The scope pill, in the accent, joined to the field's left, naming where the search looks. -->
+    <Style Selector="Button#Scope">
+      <Setter Property="Height" Value="24" />
+      <Setter Property="MinHeight" Value="24" />
+      <Setter Property="Margin" Value="2,0,0,0" />
+      <Setter Property="Padding" Value="12,0,8,0" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="{DynamicResource KpAccent}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpOnAccent}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button#Scope:pointerover /template/ ContentPresenter, Button#Scope:pressed /template/ ContentPresenter, Button#Scope:flyout-open /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource KpAccentHover}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpOnAccent}" />
+    </Style>
+
+    <!-- The filter and go buttons: 24px circles, bare until pointed at. -->
+    <Style Selector="Button.round">
+      <Setter Property="Width" Value="24" />
+      <Setter Property="Height" Value="24" />
+      <Setter Property="MinHeight" Value="24" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.round:pointerover /template/ ContentPresenter, Button.round:flyout-open /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
+    </Style>
+    <Style Selector="Button.round.on">
+      <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
+    </Style>
+    <Style Selector="Button#Go">
+      <Setter Property="Margin" Value="0,0,2,0" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.1" />
+        </Transitions>
+      </Setter>
+    </Style>
+
+    <!-- The dropdown: under the field at its width, 12 round, 6 in; rows 44 tall at least, 8 round, the arrows' choice filled. -->
+    <Style Selector="Border#Dropdown">
+      <Setter Property="Background" Value="{DynamicResource KpBgPopover}" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="6" />
+      <Setter Property="BorderThickness" Value="0.5" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpBorderDefault}" />
+      <Setter Property="BoxShadow" Value="{StaticResource KpShadowPopover}" />
+      <Setter Property="Margin" Value="0,0,0,24" />
+    </Style>
+    <Style Selector="Border.suggestion">
+      <Setter Property="MinHeight" Value="44" />
+      <Setter Property="Padding" Value="10,4,8,4" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.suggestion:pointerover">
+      <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
+    </Style>
+    <Style Selector="Border.suggestion.active">
+      <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
+    </Style>
+    <!-- A narrow bar, under 360, drops the hint and lets the scope's name trim, so the filter and go buttons always fit inside it. -->
+    <Style Selector="Panel#Bar.narrow Border#Hint">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Border#Hint.gone, Button#Go.gone">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Border.separator.first">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+
+    <!-- The filter's kinds: 24px pills with a line, the chosen one on the accent's tint. -->
+    <Style Selector="ToggleButton.chip-choice">
+      <Setter Property="Height" Value="24" />
+      <Setter Property="MinHeight" Value="24" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpBorderDefault}" />
+      <Setter Property="Background" Value="{DynamicResource KpBgCard}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ToggleButton.chip-choice:checked /template/ ContentPresenter, ToggleButton.chip-choice:checked:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource KpAccentTint}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
+      <Setter Property="FontWeight" Value="Medium" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel Name="Bar" Classes.focused="{Binding IsFocused}">
+    <!-- Says the suggestion Return would choose or copy, and how many items a search found, for a screen reader. -->
+    <Border Name="SearchAnnouncer" ctl:Announcer.Says="{Binding Announcement}" IsHitTestVisible="False" />
+    <Border Name="Ring" />
+    <Border Name="Box" />
+
+    <Grid Name="Inside" ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto" VerticalAlignment="Stretch">
+
+      <Button Name="Scope"
+              Grid.Column="0"
+              AutomationProperties.Name="{Binding ScopeName}"
+              ToolTip.Tip="{Binding ScopeName}">
+        <StackPanel Orientation="Horizontal" Spacing="4">
+          <TextBlock Name="ScopeLabel" Classes="size-12 medium" Text="{Binding ScopeLabel}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          <ctl:KpIcon Icon="chevron-down" Size="14" StrokeThickness="2" VerticalAlignment="Center" />
+        </StackPanel>
+        <Button.Flyout>
+          <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" VerticalOffset="4" ItemsSource="{Binding ScopeChoices}">
+            <ctl:ButtonMenu.ItemContainerTheme>
+              <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:SearchScopeChoice">
+                <Setter Property="Header" Value="{Binding Label}" />
+                <Setter Property="InputGesture" Value="{x:Null}" />
+                <Setter Property="Command" Value="{Binding Command}" />
+                <Setter Property="CommandParameter" Value="{Binding Scope}" />
+                <Setter Property="ToggleType" Value="Radio" />
+                <Setter Property="IsChecked" Value="{Binding IsChosen}" />
+                <Setter Property="Icon">
+                  <Template>
+                    <ctl:KpIcon Icon="{Binding Mark}" Size="14" />
+                  </Template>
+                </Setter>
+              </ControlTheme>
+            </ctl:ButtonMenu.ItemContainerTheme>
+          </ctl:ButtonMenu>
+        </Button.Flyout>
+      </Button>
+
+      <ctl:KpIcon Grid.Column="1" Icon="search" Size="16" Margin="8,0,6,0" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" IsHitTestVisible="False" />
+
+      <TextBox Name="TitleSearch"
+               Grid.Column="2"
+               Classes="search"
+               Text="{Binding Text}"
+               PlaceholderText="{Binding Placeholder}"
+               ToolTip.Tip="{x:Static vm:SearchBarViewModel.Tooltip}"
+               AutomationProperties.Name="{x:Static res:Strings.Search}"
+               AutomationProperties.HelpText="{Binding Placeholder}" />
+
+      <Border Name="Hint" Grid.Column="3" Classes="kc" Margin="0,0,6,0" IsHitTestVisible="False" Classes.gone="{Binding !ShowsHint}">
+        <TextBlock Name="SearchShortcut" Classes="size-11 medium" Text="{x:Static vm:ShellViewModel.SearchShortcut}" />
+      </Border>
+
+      <Button Name="FilterButton"
+              Grid.Column="4"
+              Classes="round"
+              Classes.on="{Binding IsFiltered}"
+              ToolTip.Tip="{x:Static res:Strings.Filter}"
+              AutomationProperties.Name="{x:Static res:Strings.Filter}">
+        <ctl:KpIcon Icon="filter" Size="16" />
+        <Button.Flyout>
+          <Flyout Placement="BottomEdgeAlignedRight" VerticalOffset="4">
+            <StackPanel Name="FilterPopover" Width="328" Spacing="12" AutomationProperties.Name="{x:Static res:Strings.FilterSearch}">
+              <TextBlock Classes="size-13" FontWeight="SemiBold" Text="{x:Static res:Strings.Filter}" />
+              <Grid ColumnDefinitions="96,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="12" ColumnSpacing="8">
+                <TextBlock Classes="label secondary" Text="{x:Static res:Strings.Kind}" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center" />
+                <ItemsControl Grid.Column="1" Name="FilterKinds" ItemsSource="{Binding FilterKinds}" AutomationProperties.Name="{x:Static res:Strings.Kind}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel ItemSpacing="4" LineSpacing="4" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:FilterKindChip">
+                      <ToggleButton Classes="chip-choice sm"
+                                    IsChecked="{Binding IsChosen, Mode=OneWay}"
+                                    Command="{Binding ChooseCommand}"
+                                    AutomationProperties.Name="{Binding Label}">
+                        <TextBlock Classes="size-12 medium" Text="{Binding Label}" />
+                      </ToggleButton>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Grid.Row="1" Classes="label secondary" Text="{x:Static res:Strings.Tag}" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center" />
+                <ComboBox Grid.Row="1" Grid.Column="1" Name="FilterTag" HorizontalAlignment="Stretch" ItemsSource="{Binding FilterTags}" SelectedItem="{Binding FilterTag}" AutomationProperties.Name="{x:Static res:Strings.Tag}" />
+                <TextBlock Grid.Row="2" Classes="label secondary" Text="{x:Static res:Strings.Folder}" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center" />
+                <ComboBox Grid.Row="2" Grid.Column="1" Name="FilterFolder" HorizontalAlignment="Stretch" ItemsSource="{Binding FilterFolders}" SelectedItem="{Binding FilterFolder}" AutomationProperties.Name="{x:Static res:Strings.Folder}" />
+                <TextBlock Grid.Row="3" Classes="label secondary" Text="{x:Static res:Strings.ExpiresWithinDays}" HorizontalAlignment="Right" TextAlignment="Right" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <ComboBox Grid.Row="3" Grid.Column="1" Name="FilterExpiry" HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:SearchBarViewModel.FilterExpiries}" SelectedItem="{Binding FilterExpiry}" AutomationProperties.Name="{x:Static res:Strings.ExpiresWithinDays}" />
+                <TextBlock Grid.Row="4" Classes="label secondary" Text="{x:Static res:Strings.HasField}" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center" />
+                <ComboBox Grid.Row="4" Grid.Column="1" Name="FilterField" HorizontalAlignment="Stretch" ItemsSource="{Binding FilterFields}" SelectedItem="{Binding FilterField}" AutomationProperties.Name="{x:Static res:Strings.HasField}" />
+              </Grid>
+              <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button Name="ClearFilter" Classes="ghost" Content="{x:Static res:Strings.Clear}" Command="{Binding ClearFilterCommand}" />
+                <Button Name="ApplyFilter" Classes="primary" Content="{x:Static res:Strings.Search}" Command="{Binding ApplyFilterCommand}" />
+              </StackPanel>
+            </StackPanel>
+          </Flyout>
+        </Button.Flyout>
+      </Button>
+
+      <Button Name="Go"
+              Grid.Column="5"
+              Classes="round"
+              Command="{Binding GoCommand}"
+              IsHitTestVisible="{Binding ShowsGo}"
+              Focusable="{Binding ShowsGo}"
+              Classes.gone="{Binding !ShowsGo}"
+              ToolTip.Tip="{Binding GoLabel}"
+              AutomationProperties.Name="{Binding GoLabel}">
+        <ctl:KpIcon Icon="{Binding GoIcon}" Size="16" />
+      </Button>
+    </Grid>
+
+    <Popup Name="DropdownPopup"
+           PlacementTarget="{Binding #Box}"
+           Placement="BottomEdgeAlignedLeft"
+           VerticalOffset="4"
+           IsLightDismissEnabled="False"
+           ShouldUseOverlayLayer="True"
+           Focusable="False">
+      <Border Name="Dropdown" RenderTransformOrigin="50%,0%">
+        <Border.RenderTransform>
+          <TranslateTransform />
+        </Border.RenderTransform>
+        <DockPanel>
+          <!-- The keys, as keycaps, at the dropdown's foot. -->
+          <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource KpBorderSubtle}" BorderThickness="0,1,0,0" Margin="0,6,0,0" Padding="10,8,10,4">
+            <ItemsControl Name="KeyHints" ItemsSource="{Binding Keys}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel ItemSpacing="16" LineSpacing="6" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:KeyHint">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Border Classes="kc">
+                      <TextBlock Classes="size-11 medium" Text="{Binding Keys}" />
+                    </Border>
+                    <TextBlock Classes="caption" TextWrapping="NoWrap" Text="{Binding Does}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+
+          <TextBlock DockPanel.Dock="Top"
+                     Name="NoSuggestion"
+                     Classes="muted"
+                     Margin="10"
+                     TextWrapping="Wrap"
+                     Text="{Binding NoSuggestion}"
+                     IsVisible="{Binding ShowsNoSuggestion}" />
+
+          <ScrollViewer MaxHeight="560" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl Name="SuggestionRows" ItemsSource="{Binding Suggestions}" AutomationProperties.Name="{x:Static res:Strings.Suggestions}">
+              <ItemsControl.DataTemplates>
+                <DataTemplate DataType="vm:SuggestionHeading">
+                  <Border Classes="separator" Classes.first="{Binding IsFirst}" Height="1" Margin="10,4" Background="{DynamicResource KpBorderSubtle}" AutomationProperties.Name="{Binding Title}" />
+                </DataTemplate>
+                <DataTemplate DataType="vm:SearchSuggestion">
+                  <Border Classes="suggestion"
+                          Classes.active="{Binding IsActive}"
+                          AutomationProperties.Name="{Binding}"
+                          ToolTip.Tip="{Binding Text}">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+                      <ctl:Monogram Title="{Binding Item.DisplayTitle}" Id="{Binding Item.Hue}" Mark="{Binding Item.Mark}" Size="32" IsVisible="{Binding HasTile}" VerticalAlignment="Center" />
+                      <Panel Width="32" Height="32" IsVisible="{Binding !HasTile}" VerticalAlignment="Center">
+                        <ctl:KpIcon Icon="{Binding Icon}" Size="16" Foreground="{DynamicResource KpTextSecondary}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                      </Panel>
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Classes="size-13" TextTrimming="CharacterEllipsis">
+                          <Run Text="{Binding Before}" /><Run Text="{Binding Match}" FontWeight="Bold" /><Run Text="{Binding After}" />
+                        </TextBlock>
+                        <TextBlock Classes="caption" TextWrapping="NoWrap" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasDetail}" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="2" Classes="caption" TextWrapping="NoWrap" Text="{Binding Trail}" VerticalAlignment="Center" />
+                      <Button Grid.Column="3"
+                              Name="SuggestionAction"
+                              Classes="round"
+                              IsVisible="{Binding HasAction}"
+                              Focusable="False"
+                              Command="{Binding $parent[UserControl].((vm:SearchBarViewModel)DataContext).ActCommand, FallbackValue={x:Null}}"
+                              CommandParameter="{Binding}"
+                              ToolTip.Tip="{Binding ActionLabel}"
+                              AutomationProperties.Name="{Binding ActionLabel}">
+                        <ctl:KpIcon Icon="{Binding ActionIcon}" Size="14" />
+                      </Button>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.DataTemplates>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Popup>
+  </Panel>
+</UserControl>

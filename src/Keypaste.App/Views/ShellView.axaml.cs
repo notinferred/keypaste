@@ -43,7 +43,24 @@ internal sealed partial class ShellView : UserControl
         var rail = this.FindControl<ListBox>("RailNav")!;
         rail.AddHandler(TappedEvent, OnRailPlaceTapped);
         nav.AddHandler(PointerPressedEvent, OnHeadingPressed, RoutingStrategies.Tunnel);
-        this.FindControl<TextBox>(SearchName)!.AddHandler(KeyDownEvent, OnSearchKeyDown, RoutingStrategies.Tunnel);
+        this.FindControl<StackPanel>("TitleEnd")!.SizeChanged += (_, _) => CentreSearch();
+        CentreSearch();
+        var saveSearch = (PopupFlyoutBase)this.FindControl<Button>("SaveSearch")!.Flyout!;
+        saveSearch.Opening += (_, _) => _shell?.BeginSaveSearch();
+        this.FindControl<Button>("CancelSaveSearch")!.Click += (_, _) => saveSearch.Hide();
+        this.FindControl<Button>("ConfirmSaveSearch")!.Click += (_, _) => saveSearch.Hide();
+        this.FindControl<TextBox>("SaveSearchName")!.AddHandler(
+            KeyDownEvent,
+            (_, e) =>
+            {
+                if (e.Key == Key.Enter && _shell is { } shell)
+                {
+                    e.Handled = true;
+                    shell.SaveSearchCommand.Execute(null);
+                    saveSearch.Hide();
+                }
+            },
+            RoutingStrategies.Tunnel);
 
         AddHandler(GotFocusEvent, (_, e) => _lastFocused = e.Source as Visual);
         AddHandler(ContextRequestedEvent, OnContextRequested, RoutingStrategies.Bubble);
@@ -75,6 +92,8 @@ internal sealed partial class ShellView : UserControl
     {
         base.OnSizeChanged(e);
 
+        CentreSearch();
+
         if (_shell is not null)
         {
             _shell.IsNarrow = e.NewSize.Width < WindowChrome.NarrowBelow;
@@ -102,6 +121,7 @@ internal sealed partial class ShellView : UserControl
         var title = this.FindControl<Grid>("TitleColumns")!;
         title.Margin = WindowChrome.CaptionInset(InterfaceZoom.Factor);
         title.ColumnDefinitions[0].Width = new GridLength(WindowChrome.LeadingInset(InterfaceZoom.Factor));
+        CentreSearch();
         this.FindControl<Grid>("PlaceColumns")!.ColumnDefinitions[0].Width = new GridLength(beside ? WindowChrome.SidebarWidth : 0);
         Grid.SetColumnSpan(this.FindControl<Border>("Sidebar")!, _shell is { SidebarOverlays: true } ? 2 : 1);
     }
@@ -506,18 +526,22 @@ internal sealed partial class ShellView : UserControl
             DispatcherPriority.Loaded);
     }
 
-    /// <summary>The arrows and Return in the search choose among Items' matches, which its list knows how to show.</summary>
-    private void OnSearchKeyDown(object? sender, KeyEventArgs e)
+    /// <summary>
+    /// Centres the search on the window rather than on the room left beside the traffic lights or menu button: each side keeps the wider
+    /// of the leading column with the caption buttons' room outside the title bar's grid and the title's end, so the bar's middle is the
+    /// window's on every platform; a window too narrow for that gives the bar the room between them.
+    /// </summary>
+    private void CentreSearch()
     {
-        if (e.Key is not (Key.Down or Key.Up or Key.Enter) || e.KeyModifiers != KeyModifiers.None)
-        {
-            return;
-        }
+        var title = this.FindControl<Grid>("TitleColumns")!;
+        var end = this.FindControl<StackPanel>("TitleEnd")!;
+        var leading = title.Margin.Left + title.ColumnDefinitions[0].Width.Value + 8;
+        var trailing = title.Margin.Right + end.Bounds.Width + end.Margin.Right + 12 + 8;
+        var side = Math.Max(leading, trailing);
 
-        if (this.GetVisualDescendants().OfType<EntriesView>().FirstOrDefault() is { } items && items.ChooseFromSearch(e.Key, e.KeyModifiers))
-        {
-            e.Handled = true;
-        }
+        // Too narrow to centre at a useful width, the bar takes all the room between the leading column and the title's end instead.
+        var (left, right) = Bounds.Width - (2 * side) >= SearchBarView.LeastCentredWidth ? (side, side) : (leading, trailing);
+        this.FindControl<SearchBarView>("SearchBar")!.Margin = new Thickness(left - title.Margin.Left, 0, right - title.Margin.Right, 0);
     }
 
     /// <summary>Find from another place has only just asked for Items, so the list is there to show what it finds once it has been drawn.</summary>

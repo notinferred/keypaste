@@ -36,7 +36,14 @@
       <SolidColorBrush x:Key="KpBgSidebarVibrant" Color="#B3252528" />
       <SolidColorBrush x:Key="KpBgRailVibrant" Color="#CC1C1C1F" />
       <SolidColorBrush x:Key="KpBgTitleBar" Color="#262628" />
-      <SolidColorBrush x:Key="KpBgSearch" Color="#313133" />
+      <SolidColorBrush x:Key="KpBgSearch" Color="#3A3A3D" />
+      <SolidColorBrush x:Key="KpBgSearchHover" Color="#424246" />
+      <SolidColorBrush x:Key="KpBgPopover" Color="#2C2C2E" />
+      <SolidColorBrush x:Key="KpKeycap" Color="#1AFFFFFF" />
+      <SolidColorBrush x:Key="KpKeycapText" Color="#B4B4BA" />
+      <!-- A search's match in a row: dark text on yellow in both themes, 12:1 light and 9:1 dark. -->
+      <SolidColorBrush x:Key="KpMatch" Color="#E8C547" />
+      <SolidColorBrush x:Key="KpOnMatch" Color="#1D1D1F" />
 
       <SolidColorBrush x:Key="KpBorderSubtle" Color="#333336" />
       <SolidColorBrush x:Key="KpBorderDefault" Color="#444448" />
@@ -82,7 +89,13 @@
       <SolidColorBrush x:Key="KpBgSidebarVibrant" Color="#B8EEEEF1" />
       <SolidColorBrush x:Key="KpBgRailVibrant" Color="#C7E6E6EA" />
       <SolidColorBrush x:Key="KpBgTitleBar" Color="#F6F6F8" />
-      <SolidColorBrush x:Key="KpBgSearch" Color="#EAEAEC" />
+      <SolidColorBrush x:Key="KpBgSearch" Color="#E4E4E8" />
+      <SolidColorBrush x:Key="KpBgSearchHover" Color="#DCDCE1" />
+      <SolidColorBrush x:Key="KpBgPopover" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="KpKeycap" Color="#0F000000" />
+      <SolidColorBrush x:Key="KpKeycapText" Color="#6B6B70" />
+      <SolidColorBrush x:Key="KpMatch" Color="#FFE066" />
+      <SolidColorBrush x:Key="KpOnMatch" Color="#1D1D1F" />
 
       <SolidColorBrush x:Key="KpBorderSubtle" Color="#E4E4E7" />
       <SolidColorBrush x:Key="KpBorderDefault" Color="#D1D1D6" />

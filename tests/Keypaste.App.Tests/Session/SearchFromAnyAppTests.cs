@@ -7,7 +7,6 @@ using Keypaste.App.Tests.Rendering;
 using Keypaste.App.ViewModels;
 using Keypaste.App.Views;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Xunit;
 using static Keypaste.App.Tests.Session.ClosingTheMainWindowTests;
@@ -26,7 +25,7 @@ public sealed class SearchFromAnyAppTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    /// <summary>With the keypaste window chosen over quick search in Settings, which <see cref="QuickSearchTests"/> covers.</summary>
+    /// <summary>What a copy from the search the shortcut opened does is <see cref="SearchShortcutHandBackTests"/>'s.</summary>
     [Fact]
     public Task The_shortcut_and_Search_bring_Items_forward_with_an_empty_search_holding_the_keyboard() =>
         HeadlessSession.On(async () =>
@@ -37,7 +36,6 @@ public sealed class SearchFromAnyAppTests
             Attach(lifetime);
             var system = new FakeGlobalShortcut();
             var preferences = Tray(fixture, stays: true);
-            preferences.Update(preferences.Current with { SearchOpens = SearchOpens.Window });
             using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = preferences, GlobalShortcutFor = () => system };
             app.Launch(lifetime);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;

@@ -238,6 +238,9 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// <summary>The item's UUID as a <see cref="Guid"/>, which picks its monogram's hue.</summary>
     internal Guid Hue => Guid.TryParseExact(Uuid, "N", out var id) ? id : Guid.Empty;
 
+    /// <summary>The text the search found, which the row marks in its title and username; empty outside a search.</summary>
+    internal string Highlight { get; init; } = string.Empty;
+
     /// <summary>The entry's own tags the current query was in, or none when there is no query or it matched no tag.</summary>
     internal IReadOnlyList<string> Tags { get; init; } = [];
 

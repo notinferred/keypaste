@@ -82,6 +82,7 @@ internal static class Program
                         Crashes = crashes,
                         DockIcon = OperatingSystem.IsMacOS() ? MacDock.Show : null,
                         HideApp = OperatingSystem.IsMacOS() ? MacDock.Hide : null,
+                        SendBehind = OperatingSystem.IsMacOS() ? null : WindowLowering.SendBehind,
                         HandedPath = HandedFile.FromArguments(args, Environment.CurrentDirectory),
                         HandedLink = HandedLink.FromArguments(args),
                         BrowserHostsFor = () => browserHosts,

@@ -15,6 +15,8 @@ internal sealed record SmartRuleChoice(SmartRule Rule, string Label)
         new(SmartRule.WebsiteContains, Strings.WebsiteContains),
         new(SmartRule.HasField, Strings.HasField),
         new(SmartRule.ExpiresWithin, Strings.ExpiresWithinDays),
+        new(SmartRule.FolderIs, Strings.FolderIs),
+        new(SmartRule.SearchFinds, Strings.SearchFinds),
     ];
 
     public override string ToString() => Label;

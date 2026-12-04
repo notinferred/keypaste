@@ -20,6 +20,12 @@ public enum SmartRule
 
     /// <summary>The item expires within that many days, or has expired.</summary>
     ExpiresWithin = 4,
+
+    /// <summary>The search bar finds the item by the text, as <see cref="Vault.Search"/> does: a saved search.</summary>
+    SearchFinds = 5,
+
+    /// <summary>The item is in the folder, its group's path, in any case.</summary>
+    FolderIs = 6,
 }
 
 /// <summary>One condition of a smart group.</summary>
@@ -57,7 +63,11 @@ public sealed record SmartGroup(string Id, string Name, IReadOnlyList<SmartCondi
 /// <param name="Url">Its URL.</param>
 /// <param name="Fields">The names of its fields holding something.</param>
 /// <param name="Expires">When it expires, or null.</param>
-public sealed record SmartItem(EntryName Name, string Kind, IReadOnlyList<string> Tags, string Url, IReadOnlyList<string> Fields, DateTimeOffset? Expires);
+public sealed record SmartItem(EntryName Name, string Kind, IReadOnlyList<string> Tags, string Url, IReadOnlyList<string> Fields, DateTimeOffset? Expires)
+{
+    /// <summary>Its username, which a saved search reads as the search bar does.</summary>
+    public string Username { get; init; } = string.Empty;
+}
 
 /// <summary>
 /// Smart groups: saved rules kept in the vault file, in its root group's custom data as keypaste's metadata, which KeePassXC
@@ -168,6 +178,8 @@ public static class SmartGroups
             SmartRule.WebsiteContains => item.Url.Contains(value, StringComparison.OrdinalIgnoreCase),
             SmartRule.HasField => item.Fields.Contains(value, StringComparer.OrdinalIgnoreCase),
             SmartRule.ExpiresWithin => DaysOf(value) is { } days && item.Expires is { } expires && expires <= now.AddDays(days),
+            SmartRule.SearchFinds => SearchQuery.Finds(value, item),
+            SmartRule.FolderIs => string.Equals(item.Name.GroupPath, value, StringComparison.OrdinalIgnoreCase),
             _ => false,
         };
     }
@@ -201,7 +213,10 @@ public static class SmartGroups
                     own,
                     entry.Url,
                     fields.GetValueOrDefault(entry.Uuid!, []),
-                    entry.Expires);
+                    entry.Expires)
+                {
+                    Username = entry.Username,
+                };
             }),
         ];
     }
@@ -387,6 +402,8 @@ public static class SmartGroups
         SmartRule.WebsiteContains => "website-contains",
         SmartRule.HasField => "has-field",
         SmartRule.ExpiresWithin => "expires-within-days",
+        SmartRule.SearchFinds => "search-finds",
+        SmartRule.FolderIs => "folder-is",
         _ => throw new ArgumentOutOfRangeException(nameof(rule)),
     };
 
@@ -397,6 +414,8 @@ public static class SmartGroups
         "website-contains" => SmartRule.WebsiteContains,
         "has-field" => SmartRule.HasField,
         "expires-within-days" => SmartRule.ExpiresWithin,
+        "search-finds" => SmartRule.SearchFinds,
+        "folder-is" => SmartRule.FolderIs,
         _ => null,
     };
 }
