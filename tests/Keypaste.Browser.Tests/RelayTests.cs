@@ -80,7 +80,7 @@ public sealed class RelayTests
     public async Task A_message_of_a_mebibyte_is_read_and_answered()
     {
         await using var rig = new RelayRig();
-        var head = "{\"action\":\"get-totp\",\"padding\":\""u8;
+        var head = "{\"action\":\"delete-entry\",\"padding\":\""u8;
         var tail = "\"}"u8;
         var message = new byte[NativeMessages.MaximumBytes];
         head.CopyTo(message);
@@ -209,9 +209,6 @@ public sealed class RelayTests
     }
 
     [Theory]
-    [InlineData("get-totp", "6")]
-    [InlineData("generate-password", "6")]
-    [InlineData("set-login", "6")]
     [InlineData("delete-entry", "6")]
     [InlineData("request-autotype", "6")]
     [InlineData("create-new-group", "17")]
@@ -290,6 +287,130 @@ public sealed class RelayTests
         Assert.Equal("Database not opened", (string?)asking.Reply["error"]);
         Assert.True(await heard.WaitAsync(_wait, Token), "the locked app was not told");
         Assert.True(await KnocksHeardAsync(rig.LockedAppName, heard) == 0, "the locked app was told twice");
+    }
+
+    [Fact]
+    public async Task A_request_to_a_locked_keypaste_that_asks_to_unlock_is_held_until_the_unlock_and_then_finishes_itself()
+    {
+        await using var rig = await RelayRig.KeyedAsync(owner: false);
+        var key = Key();
+        var unlocks = new BrowserUnlocks(Paired(rig, key), TimeProvider.System);
+        var held = new TaskCompletionSource<BrowserUnlockHeld>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var app = BrowserUnlockEndpoint.Listen(rig.UnlockName, unlocks, shown => held.TrySetResult(shown), _ => { });
+        rig.Owner.ListReply = new BrowserListReply(BrowserOutcome.Done, string.Empty) { Site = "github.com", Names = [new BrowserLoginName("0123456789abcdef0123456789abcdef", "GitHub", "ada")] };
+
+        var asking = rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://github.com/login", ["id"] = _pairing, ["key"] = key }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
+        var shown = await held.Task.WaitAsync(_wait, Token);
+        Assert.Empty(rig.Owner.Heard);
+        rig.Owner.Listen();
+        unlocks.Unlocked();
+        var list = await asking.WaitAsync(_wait, Token);
+
+        Assert.Equal("Chrome asks keypaste to fill your login on github.com. Unlock to finish it; you're handed back to the page.", shown.Said);
+        Assert.Null(list.ErrorCode);
+        Assert.Equal("GitHub", (string?)list.Message!["entries"]![0]!["name"]);
+        Assert.Equal(new BrowserCheckRequest(_pairing, key) { Vault = rig.VaultPath, Session = "session-one" }, rig.Owner.Asked[0]);
+        Assert.Equal(new BrowserListRequest(_pairing, key, "https://github.com/login") { Vault = rig.VaultPath, Session = "session-one" }, rig.Owner.Asked[1]);
+        Assert.Equal(2, rig.Owner.Asked.Count);
+    }
+
+    [Fact]
+    public async Task A_held_request_whose_unlock_is_refused_is_answered_as_not_open_and_reaches_no_owner()
+    {
+        await using var rig = await RelayRig.KeyedAsync(owner: false);
+        var key = Key();
+        var unlocks = new BrowserUnlocks(Paired(rig, key), TimeProvider.System);
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var app = BrowserUnlockEndpoint.Listen(rig.UnlockName, unlocks, _ => held.TrySetResult(), _ => { });
+
+        var asking = rig.Browser.RequestAsync("generate-password", new JsonObject { ["url"] = "https://shop.example/", ["id"] = _pairing, ["key"] = key }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
+        await held.Task.WaitAsync(_wait, Token);
+        unlocks.Refused();
+        var answer = await asking.WaitAsync(_wait, Token);
+
+        Assert.Equal("1", answer.ErrorCode);
+        Assert.Empty(rig.Owner.Heard);
+    }
+
+    [Fact]
+    public async Task A_request_naming_its_pairing_on_an_unlocked_keypaste_is_checked_at_once_and_one_the_owner_does_not_hold_is_error_8()
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        var key = Key();
+
+        var proven = await rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://github.com/", ["id"] = _pairing, ["key"] = key }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
+        rig.Owner.CheckReply = new BrowserReply(BrowserOutcome.NotPaired, "no pairing of this browser has that id");
+        await rig.Browser.RequestAsync("test-associate", Pairing(Key()), Token);
+        var unknown = await rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://github.com/", ["id"] = _pairing, ["key"] = Key() }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
+
+        Assert.Null(proven.ErrorCode);
+        Assert.Equal(new BrowserCheckRequest(_pairing, key) { Vault = rig.VaultPath, Session = "session-one" }, rig.Owner.Asked[0]);
+        Assert.Equal("8", unknown.ErrorCode);
+    }
+
+    [Fact]
+    public async Task A_status_check_tells_the_extension_keypaste_is_locked_apart_from_not_running()
+    {
+        await using var rig = await RelayRig.KeyedAsync(owner: false);
+
+        var notRunning = await rig.Browser.RequestAsync("get-databasehash", null, Token);
+        using (BrowserUnlockEndpoint.Listen(rig.UnlockName, new BrowserUnlocks(BrowserPairings.In(rig.Home), TimeProvider.System), _ => { }, _ => { }))
+        {
+            var locked = await rig.Browser.RequestAsync("get-databasehash", null, Token);
+
+            Assert.Equal(("1", "locked"), (locked.ErrorCode, (string?)locked.Reply["keypaste"]));
+        }
+
+        Assert.Equal(("1", "not-running"), (notRunning.ErrorCode, (string?)notRunning.Reply["keypaste"]));
+    }
+
+    [Fact]
+    public async Task A_held_request_is_finished_only_by_the_unlock_done_for_it_not_by_a_vault_unlocked_otherwise_before_it_was_refused()
+    {
+        await using var rig = await RelayRig.KeyedAsync(owner: false);
+        var key = Key();
+        var unlocks = new BrowserUnlocks(Paired(rig, key), TimeProvider.System);
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var app = BrowserUnlockEndpoint.Listen(rig.UnlockName, unlocks, _ => held.TrySetResult(), _ => { });
+
+        var asking = rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://github.com/login", ["id"] = _pairing, ["key"] = key }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
+        await held.Task.WaitAsync(_wait, Token);
+        rig.Owner.Listen();
+        await Task.Delay(TimeSpan.FromSeconds(1), Token);
+        Assert.False(asking.IsCompleted, "the relay finished a request on an unlock that was not done for it");
+        unlocks.Refused();
+        var answer = await asking.WaitAsync(_wait, Token);
+
+        Assert.Equal("1", answer.ErrorCode);
+        Assert.Empty(rig.Owner.Asked);
+    }
+
+    [Fact]
+    public async Task A_status_check_says_locked_only_when_the_app_has_every_vault_locked()
+    {
+        await using var rig = await RelayRig.KeyedAsync(owner: false);
+
+        using (BrowserUnlockEndpoint.Listen(rig.UnlockName, new BrowserUnlocks(BrowserPairings.In(rig.Home), TimeProvider.System, everyVaultLocked: () => false), _ => { }, _ => { }))
+        {
+            var unlockedApp = await rig.Browser.RequestAsync("get-databasehash", null, Token);
+
+            Assert.Equal(("1", "not-running"), (unlockedApp.ErrorCode, (string?)unlockedApp.Reply["keypaste"]));
+        }
+    }
+
+    [Fact]
+    public async Task A_request_naming_a_pairing_this_computer_does_not_list_opens_no_unlock()
+    {
+        await using var rig = await RelayRig.KeyedAsync(owner: false);
+        var unlocks = new BrowserUnlocks(Paired(rig, Key()), TimeProvider.System);
+        var shown = 0;
+        using var app = BrowserUnlockEndpoint.Listen(rig.UnlockName, unlocks, _ => Interlocked.Increment(ref shown), _ => { });
+
+        var answer = await rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://github.com/login", ["id"] = _pairing, ["key"] = Key() }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
+
+        Assert.Equal("1", answer.ErrorCode);
+        Assert.Equal(0, shown);
+        Assert.Null(unlocks.Held);
     }
 
     /// <summary>
@@ -547,6 +668,130 @@ public sealed class RelayTests
     }
 
     [Fact]
+    public async Task Generate_password_sends_the_owner_the_page_and_its_field_s_rules_and_seals_the_password_KeePassXC_s_way()
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.GenerateReply = new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Password = "Tr0ub4dor&3-generated", Generated = "0123456789abcdef0123456789abcdef" };
+        var key = Key();
+        await CheckAsync(rig, key);
+
+        var answer = await rig.Browser.RequestAsync(
+            "generate-password",
+            new JsonObject { ["url"] = "https://shop.example/signup", ["passwordrules"] = "required: digit;", ["minlength"] = "10", ["maxlength"] = "40", ["pattern"] = "[a-z0-9]+" },
+            Token);
+
+        Assert.Equal(
+            new BrowserGenerateRequest(_pairing, key, "https://shop.example/signup") { PasswordRules = "required: digit;", MinLength = 10, MaxLength = 40, Pattern = "[a-z0-9]+", Vault = rig.VaultPath, Session = "session-one" },
+            Assert.IsType<BrowserGenerateRequest>(rig.Owner.Asked[^1]));
+        Assert.Equal("Tr0ub4dor&3-generated", (string?)answer.Message!["password"]);
+        Assert.Equal("0123456789abcdef0123456789abcdef", (string?)answer.Message["generated"]);
+        Assert.DoesNotContain("Tr0ub4dor", answer.Reply.ToJsonString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Generate_password_with_a_length_that_is_not_a_number_or_before_a_check_reaches_no_owner()
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+
+        var unchecked_ = await rig.Browser.RequestAsync("generate-password", new JsonObject { ["url"] = "https://shop.example/" }, Token);
+        await CheckAsync(rig, Key());
+        var asked = rig.Owner.Asked.Count;
+        var notANumber = await rig.Browser.RequestAsync("generate-password", new JsonObject { ["url"] = "https://shop.example/", ["maxlength"] = "lots" }, Token);
+
+        Assert.Equal("8", unchecked_.ErrorCode);
+        Assert.Equal("6", notANumber.ErrorCode);
+        Assert.Equal(asked, rig.Owner.Asked.Count);
+    }
+
+    [Theory]
+    [InlineData(null, "", BrowserWrite.Save)]
+    [InlineData(null, "0123456789abcdef0123456789abcdef", BrowserWrite.Update)]
+    [InlineData("choose", "", BrowserWrite.Choose)]
+    [InlineData("save", "0123456789abcdef0123456789abcdef", BrowserWrite.Save)]
+    public async Task Set_login_sends_the_owner_the_tab_s_page_the_form_s_login_and_what_the_person_answered(string? answered, string uuid, BrowserWrite write)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.SaveReply = new BrowserSaveReply(BrowserOutcome.Done, string.Empty) { Written = BrowserWritten.Saved, Uuid = "fedcba9876543210fedcba9876543210" };
+        var key = Key();
+        await CheckAsync(rig, key);
+        var message = new JsonObject
+        {
+            ["url"] = "https://github.com/settings",
+            ["submitUrl"] = "https://github.com/session",
+            ["login"] = "ada",
+            ["password"] = "n3w-s3cret",
+            ["group"] = "Work",
+            ["uuid"] = uuid,
+        };
+
+        if (answered is not null)
+        {
+            message["answer"] = answered;
+        }
+
+        var answer = await rig.Browser.RequestAsync("set-login", message, Token);
+
+        Assert.Equal(
+            new BrowserSaveRequest(_pairing, key, "https://github.com/settings", write) { SubmitUrl = "https://github.com/session", Username = "ada", Password = "n3w-s3cret", Uuid = uuid, Folder = "Work", Vault = rig.VaultPath, Session = "session-one" },
+            Assert.IsType<BrowserSaveRequest>(rig.Owner.Asked[^1]));
+        Assert.Null(answer.ErrorCode);
+        Assert.Equal("fedcba9876543210fedcba9876543210", (string?)answer.Message!["uuid"]);
+        Assert.Equal("saved", (string?)answer.Message["written"]);
+        Assert.Equal(string.Empty, (string?)answer.Message["error"]);
+    }
+
+    [Theory]
+    [InlineData("keep-draft", BrowserWrite.Draft)]
+    [InlineData("discard-draft", BrowserWrite.Discard)]
+    [InlineData("undo-login", BrowserWrite.Undo)]
+    public async Task Keypaste_s_own_draft_and_undo_actions_reach_the_owner_as_writes(string action, BrowserWrite write)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.SaveReply = new BrowserSaveReply(BrowserOutcome.Done, string.Empty) { Written = BrowserWritten.Drafted, Uuid = "fedcba9876543210fedcba9876543210" };
+        var key = Key();
+        await CheckAsync(rig, key);
+
+        var answer = await rig.Browser.RequestAsync(action, new JsonObject { ["url"] = "https://shop.example/", ["login"] = "ada", ["generated"] = "g1", ["uuid"] = "u1" }, Token);
+
+        var sent = Assert.IsType<BrowserSaveRequest>(rig.Owner.Asked[^1]);
+        Assert.Equal((write, string.Empty), (sent.Write, sent.Password));
+        Assert.Null(answer.ErrorCode);
+    }
+
+    [Fact]
+    public async Task A_write_the_owner_refuses_is_error_6()
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.SaveReply = new BrowserSaveReply(BrowserOutcome.Refused, "this browser proposed too many logins");
+        await CheckAsync(rig, Key());
+
+        var answer = await rig.Browser.RequestAsync("set-login", new JsonObject { ["url"] = "https://github.com/", ["login"] = "ada", ["password"] = "pw" }, Token);
+
+        Assert.Equal("6", answer.ErrorCode);
+    }
+
+    [Fact]
+    public async Task Get_totp_sends_the_owner_the_picked_item_and_seals_only_its_code()
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.CodeReply = new BrowserCodeReply(BrowserOutcome.Done, string.Empty) { Code = "492039" };
+        var key = Key();
+        await CheckAsync(rig, key);
+
+        var answer = await rig.Browser.RequestAsync("get-totp", new JsonObject { ["url"] = "https://github.com/sessions/two-factor", ["uuid"] = "0123456789abcdef0123456789abcdef" }, Token);
+        var asked = rig.Owner.Asked.Count;
+        var noItem = await rig.Browser.RequestAsync("get-totp", new JsonObject { ["url"] = "https://github.com/" }, Token);
+
+        Assert.Equal(
+            new BrowserCodeRequest(_pairing, key, "https://github.com/sessions/two-factor", "0123456789abcdef0123456789abcdef") { Vault = rig.VaultPath, Session = "session-one" },
+            Assert.IsType<BrowserCodeRequest>(rig.Owner.Asked[asked - 1]));
+        Assert.Equal("492039", (string?)answer.Message!["totp"]);
+        Assert.Equal(new[] { "id", "nonce", "success", "totp", "version" }, answer.Message.Select(member => member.Key).Order(StringComparer.Ordinal));
+        Assert.Equal("15", noItem.ErrorCode);
+        Assert.Equal(asked, rig.Owner.Asked.Count);
+    }
+
+    [Fact]
     public async Task A_pick_the_person_refused_is_error_6_and_one_with_no_item_reaches_no_owner()
     {
         await using var rig = await RelayRig.KeyedAsync();
@@ -736,4 +981,23 @@ public sealed class RelayTests
         new() { ["action"] = action, ["message"] = message, ["nonce"] = nonce, ["clientID"] = ExtensionClient.NewNonce() };
 
     private static string Key() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(NaclBox.KeyLength));
+
+    /// <summary>
+    /// The rig home's pairings file, listing this test's pairing for Chrome under <paramref name="key"/> as a vault's pairing
+    /// writes it; only an unlocked vault's seal proves it, which a locked keypaste has none of.
+    /// </summary>
+    private static BrowserPairings Paired(RelayRig rig, string key)
+    {
+        var pairings = BrowserPairings.In(rig.Home);
+        var pairing = new JsonObject
+        {
+            ["name"] = _pairing,
+            ["identity"] = BrowserIdentity.ChromeWebStore.Caller,
+            ["created"] = "2026-12-03T10:00:00Z",
+            ["key"] = BrowserPairings.KeyHash(key),
+            ["seals"] = new JsonObject(),
+        };
+        File.WriteAllText(pairings.Path, new JsonObject { ["v"] = 1, ["home"] = new string('a', 32), ["pairings"] = new JsonArray(pairing) }.ToJsonString());
+        return pairings;
+    }
 }

@@ -51,4 +51,28 @@ public interface IBrowserRequests
     /// <param name="cancellationToken">Cancelled when the connection goes.</param>
     /// <returns>Whether keypaste was brought forward.</returns>
     ValueTask<BrowserReply> ShowAsync(BrowserShowRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken);
+
+    /// <summary>Generates a password at the person's click, kept in the generator history before it leaves.</summary>
+    /// <param name="request">The pairing, its key, the page and its field's rules.</param>
+    /// <param name="browser">The build the connection attached as.</param>
+    /// <param name="connectionId">The connection it came on.</param>
+    /// <param name="cancellationToken">Cancelled when the connection goes, or a lock or reload withdraws the request.</param>
+    /// <returns>The password, or why none.</returns>
+    ValueTask<BrowserGenerateReply> GenerateAsync(BrowserGenerateRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken);
+
+    /// <summary>Writes a login a page's form held, as the person answered, recorded before the vault is saved.</summary>
+    /// <param name="request">The pairing, its key, the page, the answer and the login.</param>
+    /// <param name="browser">The build the connection attached as.</param>
+    /// <param name="connectionId">The connection it came on.</param>
+    /// <param name="cancellationToken">Cancelled when the connection goes, or a lock or reload withdraws the request.</param>
+    /// <returns>What was written, or why nothing was.</returns>
+    ValueTask<BrowserSaveReply> SaveAsync(BrowserSaveRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken);
+
+    /// <summary>Fills the one-time code of the login the person picked in a page's list, and nothing else of it.</summary>
+    /// <param name="request">The pairing, its key, the page and the item.</param>
+    /// <param name="browser">The build the connection attached as.</param>
+    /// <param name="connectionId">The connection it came on.</param>
+    /// <param name="cancellationToken">Cancelled when the connection goes, or a lock or reload withdraws the request.</param>
+    /// <returns>The code, or why none.</returns>
+    ValueTask<BrowserCodeReply> CodeAsync(BrowserCodeRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken);
 }

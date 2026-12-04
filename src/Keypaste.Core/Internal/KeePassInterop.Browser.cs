@@ -18,6 +18,12 @@ internal sealed partial class KeePassInterop
     /// <summary>KeePassXC's entry custom data holding the hosts its access dialog allowed and denied.</summary>
     private const string _keePassXcBrowserSettings = "KeePassXC-Browser Settings";
 
+    /// <summary>keypaste's custom data listing an entry on any page of its registrable domain, which KeePassXC keeps and ignores.</summary>
+    private const string _anyPageOnDomain = "keypaste.browser-any-page";
+
+    /// <summary>keypaste's custom data marking a draft login a browser's sign-up kept, which KeePassXC keeps and ignores.</summary>
+    private const string _browserDraft = "keypaste.browser-draft";
+
     /// <summary>The prefix of the custom fields KeePassXC and Keepass2Android read as more of an entry's addresses.</summary>
     private const string _moreAddresses = "KP2A_URL";
 
@@ -73,6 +79,8 @@ internal sealed partial class KeePassInterop
                 ],
                 Narrowing = narrowing,
                 DeniedHosts = DeniedHostsOf(entry.CustomData.Get(_keePassXcBrowserSettings)),
+                AnyPageOnDomain = entry.CustomData.Get(_anyPageOnDomain) == "true",
+                IsDraft = entry.CustomData.Get(_browserDraft) == "true",
             });
         }
 
@@ -83,6 +91,94 @@ internal sealed partial class KeePassInterop
                 CollectBrowserItems(child, ChildPath(groupPath, child.Name), items, bin, BrowserGroupSettings.Of(child, settings));
             }
         }
+    }
+
+    /// <summary>
+    /// Adds a login a browser's page held, or a draft of one, to a group the vault has, under the title asked or, when an item
+    /// there has it, the first of <c>title (2)</c>, <c>title (3)</c> and on that none has; no history item.
+    /// </summary>
+    /// <param name="entry">Its group, title, username, password and website, as a login.</param>
+    /// <param name="draft">Whether it is a draft a sign-up kept.</param>
+    /// <returns>The new entry's title and UUID, as hex.</returns>
+    /// <exception cref="VaultException">The group is missing. Nothing is changed.</exception>
+    internal (string Title, string Uuid) AddBrowserLogin(VaultEntry entry, bool draft)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        var destination = LocateGroup(entry.GroupPath)?.Group
+            ?? throw new VaultException($"There is no folder '{entry.GroupPath}'. Choose one the vault has.");
+
+        var existing = Projected(null, null, null, null);
+        var title = entry.Title;
+
+        for (var count = 2; RefuseCollision([.. existing, (entry.GroupPath, title, true)]) is not null; count++)
+        {
+            title = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{entry.Title} ({count})");
+        }
+
+        PwEntry pwEntry = new(true, true);
+        SetField(pwEntry, PwDefs.TitleField, title);
+        SetField(pwEntry, PwDefs.UserNameField, entry.Username);
+        SetField(pwEntry, PwDefs.PasswordField, entry.Password);
+        SetField(pwEntry, PwDefs.UrlField, entry.Url);
+        pwEntry.IconId = IconOf(ItemKind.Login);
+
+        if (draft)
+        {
+            pwEntry.CustomData.Set(_browserDraft, "true");
+        }
+
+        destination.AddEntry(pwEntry, true);
+        return (title, pwEntry.Uuid.ToHexString());
+    }
+
+    /// <summary>Whether an entry's switch lists it on any page of its registrable domain.</summary>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal bool? ReadAnyPageOnDomain(EntryName name)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        return Locate(name) is { } found ? found.Entry.CustomData.Get(_anyPageOnDomain) == "true" : null;
+    }
+
+    /// <summary>Turns an entry's switch listing it on any page of its registrable domain on or off, kept in its history and stamped as an edit.</summary>
+    /// <returns>Whether anything changed.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal bool WriteAnyPageOnDomain(EntryName name, bool on) => WriteFlag(name, _anyPageOnDomain, on, keepRevision: true);
+
+    /// <summary>Marks an entry as a browser's draft login, or no longer one, stamped as an edit.</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="on">Whether it is a draft.</param>
+    /// <param name="keepRevision">Whether to keep the entry as it was in its history first; false only right after a write to it that kept one.</param>
+    /// <returns>Whether anything changed.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal bool WriteBrowserDraft(EntryName name, bool on, bool keepRevision) => WriteFlag(name, _browserDraft, on, keepRevision);
+
+    private bool WriteFlag(EntryName name, string key, bool on, bool keepRevision)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (Locate(name) is not { } found || (found.Entry.CustomData.Get(key) == "true") == on)
+        {
+            return false;
+        }
+
+        if (keepRevision)
+        {
+            found.Entry.CreateBackup(_database);
+        }
+
+        if (on)
+        {
+            found.Entry.CustomData.Set(key, "true");
+        }
+        else
+        {
+            found.Entry.CustomData.Remove(key);
+        }
+
+        MarkEdited(found.Entry);
+        return true;
     }
 
     /// <summary>The hosts a <c>KeePassXC-Browser Settings</c> value's <c>Deny</c> list names; none when it is absent or not that JSON.</summary>

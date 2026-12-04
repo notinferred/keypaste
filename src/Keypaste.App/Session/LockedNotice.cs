@@ -4,6 +4,7 @@ using Keypaste.App.Notifications;
 using Keypaste.App.ViewModels;
 using Keypaste.App.Views;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Browser;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
 
@@ -38,6 +39,9 @@ internal sealed class LockedNotice : IDisposable
 
     // Read and written on the UI thread only.
     private readonly Dictionary<string, LockedAppEndpoint> _listening = new(StringComparer.Ordinal);
+
+    // Where a paired browser asks to unlock for one request, beside each vault's endpoint; read and written on the UI thread only.
+    private readonly Dictionary<string, BrowserUnlockEndpoint> _unlockListening = new(StringComparer.Ordinal);
     private FileSystemWatcher? _choiceWatcher;
     private ITimer? _choicePoller;
     private UnlockViewModel? _screen;
@@ -79,6 +83,12 @@ internal sealed class LockedNotice : IDisposable
         _vaults.Locked += OnLocked;
         _vaults.PlacesChanged += OnPlacesChanged;
     }
+
+    /// <summary>The one request a paired browser asked a locked keypaste to finish once unlocked (THREATS.md T-69), or null when the app answers none.</summary>
+    internal BrowserUnlocks? BrowserUnlocks { get; init; }
+
+    /// <summary>Puts a vault's unlock in front of the person for a browser's held request, on the UI thread: the vault's path and what the unlock says.</summary>
+    internal Action<string, BrowserUnlockHeld>? AskUnlock { get; init; }
 
     /// <summary>Raised on the UI thread once the notice's window is on screen.</summary>
     internal event EventHandler<Window>? Shown;
@@ -161,6 +171,7 @@ internal sealed class LockedNotice : IDisposable
     // A vault is open, so agents ask it now, and the next agent to find a vault locked may tell the person again.
     private void Unlocked()
     {
+        BrowserUnlocks?.Unlocked();
         TakeNoticeDown();
         _told = false;
         Listen();
@@ -206,6 +217,34 @@ internal sealed class LockedNotice : IDisposable
             // Owned by _listening from here, and disposed once no longer wanted or at quit. CA2000 cannot see a lifetime that leaves the method.
 #pragma warning disable CA2000
             _listening[name] = LockedAppEndpoint.Listen(name, () => UiThread.Post(() => Tell(name, vault)), _unreachable);
+#pragma warning restore CA2000
+        }
+
+        ListenForBrowsers(wanted);
+    }
+
+    // Beside each vault's endpoint, one a paired browser asks to unlock for one request on, while the app answers browsers.
+    private void ListenForBrowsers(Dictionary<string, string> wanted)
+    {
+        // Kept for an unlocked vault too, so the relay asks the app whether the unlock was done for its request before finishing it.
+        var unlockWanted = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        foreach (var vault in BrowserUnlocks is null ? [] : wanted.Values.Concat(_vaults.Listed.Select(open => _vaults.PathOf(open.Session)).OfType<string>()))
+        {
+            unlockWanted.TryAdd(BrowserUnlockEndpoint.NameFor(VaultIdentity.Of(Home, vault)), vault);
+        }
+
+        foreach (var (name, endpoint) in _unlockListening.Where(listening => !unlockWanted.ContainsKey(listening.Key)).ToList())
+        {
+            endpoint.Dispose();
+            _unlockListening.Remove(name);
+        }
+
+        foreach (var (name, vault) in unlockWanted.Where(want => !_unlockListening.ContainsKey(want.Key)))
+        {
+            // Owned by _unlockListening from here, and disposed once no longer wanted or at quit.
+#pragma warning disable CA2000
+            _unlockListening[name] = BrowserUnlockEndpoint.Listen(name, BrowserUnlocks!, held => UiThread.Post(() => AskUnlock?.Invoke(vault, held)), _unreachable);
 #pragma warning restore CA2000
         }
     }
@@ -366,6 +405,14 @@ internal sealed class LockedNotice : IDisposable
         }
 
         _listening.Clear();
+
+        foreach (var endpoint in _unlockListening.Values)
+        {
+            endpoint.Dispose();
+        }
+
+        _unlockListening.Clear();
+        BrowserUnlocks?.Locked();
     }
 
     private void TakeNoticeDown()

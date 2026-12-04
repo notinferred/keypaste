@@ -121,6 +121,47 @@ public sealed class LoginLookup
             || fields.Any(field => field.Key.StartsWith(_moreAddresses, StringComparison.Ordinal) && Matches(field.Value));
     }
 
+    /// <summary>
+    /// Whether an item matches the page as <see cref="MatchesItem(string?, IEnumerable{KeyValuePair{string, string}})"/> says, or beyond
+    /// its own host: on any page of its registrable domain when its switch says so, or on a site the bundled library says shares its
+    /// sign-in (<see cref="SharedSignIns"/>); either way on the same scheme and port, and never for an address that names one exact host.
+    /// </summary>
+    /// <param name="url">The item's URL.</param>
+    /// <param name="fields">The item's custom fields, by name and value.</param>
+    /// <param name="anyPageOnDomain">Whether the item's switch widens it to any page of its registrable domain.</param>
+    /// <returns><see langword="true"/> when one of its addresses does.</returns>
+    public bool MatchesItem(string? url, IEnumerable<KeyValuePair<string, string>> fields, bool anyPageOnDomain)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+
+        if (MatchesItem(url, fields))
+        {
+            return true;
+        }
+
+        IEnumerable<string?> addresses = [url, .. fields.Where(field => field.Key.StartsWith(_moreAddresses, StringComparison.Ordinal)).Select(field => field.Value)];
+        return addresses.Any(address => MatchesWidened(address, anyPageOnDomain));
+    }
+
+    private bool MatchesWidened(string? address, bool anyPageOnDomain)
+    {
+        var text = address?.Trim() ?? string.Empty;
+
+        if (text.Length == 0
+            || text.StartsWith('"')
+            || text.Contains('*', StringComparison.Ordinal)
+            || Page.IsExactHost
+            || !WebOrigin.TryReadItemParts(text, out var item)
+            || item.IsExactHost
+            || item.Scheme != Page.Scheme
+            || item.Port != Page.Port)
+        {
+            return false;
+        }
+
+        return (anyPageOnDomain && item.Site is { } site && site == Page.Site) || SharedSignIns.Joining(item.Host, Page.Host) is not null;
+    }
+
     private bool IsParentLabelOfPage(string host) =>
         Page.Host.Length > host.Length
         && Page.Host.EndsWith(host, StringComparison.Ordinal)

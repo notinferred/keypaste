@@ -74,6 +74,30 @@ public enum BrowserAct
 
     /// <summary>A page's list of its logins by name, which releases nothing that fills.</summary>
     List = 5,
+
+    /// <summary>A password generated at the person's click in a page, kept in the generator history.</summary>
+    Generate = 6,
+
+    /// <summary>A new login saved from a page, or a draft made one.</summary>
+    Save = 7,
+
+    /// <summary>A login's password updated from a page, the old one kept in its history.</summary>
+    Update = 8,
+
+    /// <summary>A draft login kept when a generated password was filled on a sign-up page.</summary>
+    Draft = 9,
+
+    /// <summary>A draft login removed when the person cancelled it.</summary>
+    Discard = 10,
+
+    /// <summary>The last save or update from a page taken back.</summary>
+    Undo = 11,
+
+    /// <summary>A picked login's one-time code filled in a page.</summary>
+    Code = 12,
+
+    /// <summary>A paired browser's request to a locked keypaste whose unlock was refused, closed, left to expire or ended by a lock.</summary>
+    Unlock = 13,
 }
 
 /// <summary>The audit line of each kind of agent request, built here for every process that writes one.</summary>
@@ -663,6 +687,14 @@ public static class RequestRecords
                     BrowserAct.Remove => "remove",
                     BrowserAct.Fill => "fill",
                     BrowserAct.List => BrowserListField,
+                    BrowserAct.Generate => "generate",
+                    BrowserAct.Save => "save",
+                    BrowserAct.Update => "update",
+                    BrowserAct.Draft => "draft",
+                    BrowserAct.Discard => "discard",
+                    BrowserAct.Undo => "undo",
+                    BrowserAct.Code => "code",
+                    BrowserAct.Unlock => "unlock",
                     _ => "pair",
                 },
             },
@@ -694,11 +726,36 @@ public static class RequestRecords
         AuditMethod method,
         string reason,
         string? session,
+        string? vault) =>
+        BrowserItem(identity, pairing, BrowserAct.Fill, item, origin, decision, method, reason, session, vault);
+
+    /// <summary>The line for one item a browser's act on a page reached, or was refused, naming the item and the page's origin and never a username, password or code.</summary>
+    /// <param name="identity">The build the browser named.</param>
+    /// <param name="pairing">The pairing's name.</param>
+    /// <param name="act">What the browser asked: a fill, a code, a save, an update, a draft, a discard, an undo or a generated password.</param>
+    /// <param name="item">The item's path, with its UUID, or null when none was reached.</param>
+    /// <param name="origin">The page's origin, as <c>scheme://host:port</c>, which the reason names; never a path, query or fragment.</param>
+    /// <param name="decision">Whether it was done.</param>
+    /// <param name="method">How that was decided.</param>
+    /// <param name="reason">keypaste's own words, completed with the origin. Trusted text.</param>
+    /// <param name="session">The unlocked session that answered.</param>
+    /// <param name="vault">The vault's identity key.</param>
+    /// <returns>The record to append.</returns>
+    public static AuditRecord BrowserItem(
+        BrowserIdentity identity,
+        string pairing,
+        BrowserAct act,
+        EntryName? item,
+        string origin,
+        AuditDecision decision,
+        AuditMethod method,
+        string reason,
+        string? session,
         string? vault)
     {
         ArgumentNullException.ThrowIfNull(origin);
 
-        var line = Browser(identity, pairing, BrowserAct.Fill, decision, method, $"{reason}, on {origin}", session, vault);
+        var line = Browser(identity, pairing, act, decision, method, $"{reason}, on {origin}", session, vault);
 
         return item is null ? line : line with
         {

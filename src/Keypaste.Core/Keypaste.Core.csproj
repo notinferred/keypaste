@@ -60,6 +60,13 @@
     -->
     <EmbeddedResource Include="../../third_party/apple-password-rules/password-rules.json"
                       LogicalName="Keypaste.Core.password-rules.json" />
+    <!--
+      Apple's password-manager-resources quirks/shared-credentials.json, vendored verbatim, which lists a login on the sites that
+      share its sign-in. Provenance and licence: third_party/apple-password-rules/UPSTREAM.md. Its SHA-256 is pinned in
+      SharedSignIns.Digest and checked at first use.
+    -->
+    <EmbeddedResource Include="../../third_party/apple-password-rules/shared-credentials.json"
+                      LogicalName="Keypaste.Core.shared-credentials.json" />
     <!-- keypaste's terms of use for its online services, which the app and the CLI ask for and record as one agreement. -->
     <EmbeddedResource Include="Terms/terms-of-use.txt" LogicalName="Keypaste.Core.Terms.terms-of-use.txt" />
   </ItemGroup>

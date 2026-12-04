@@ -48,7 +48,8 @@ namespace Keypaste.Core.Ownership;
 /// </para>
 /// <para>
 /// A browser's attachment, which names the KeePassXC-Browser build its relay was started for, makes only a pairing, a pairing
-/// check, a list, a release, a show and a lock, and no other attachment makes those. Its lock is answered as
+/// check, a list, a release, a show, a lock, a generated password, a login's save or update and a one-time code, and no other
+/// attachment makes those. Its lock is answered as
 /// <c>keypaste lock</c>'s; the others are decided by the <see cref="IBrowserRequests"/> this owner was given, and refused without one.
 /// </para>
 /// <para>
@@ -1832,6 +1833,88 @@ public sealed partial class SessionAuthority : IApproverHandler
             cancellationToken).ConfigureAwait(false);
     }
 
+    /// <inheritdoc/>
+    public async ValueTask<BrowserGenerateReply> GenerateBrowserAsync(BrowserGenerateRequest request, string connectionId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(connectionId);
+
+        if (!IsBoundTo(connectionId, request.Pairing))
+        {
+            return new BrowserGenerateReply(BrowserOutcome.NotPaired, _unbound);
+        }
+
+        var reply = await DecideBrowserAsync(
+            request.Vault,
+            request.Session,
+            connectionId,
+            (browsers, browser, token) => browsers.GenerateAsync(request, browser, connectionId, token),
+            static (outcome, reason) => new BrowserGenerateReply(outcome, reason),
+            admitted: null,
+            cancellationToken).ConfigureAwait(false);
+
+        return reply.Outcome == BrowserOutcome.Done ? reply : reply with { Password = string.Empty, Generated = string.Empty };
+    }
+
+    /// <inheritdoc/>
+    public async ValueTask<BrowserSaveReply> SaveBrowserAsync(BrowserSaveRequest request, string connectionId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(connectionId);
+
+        if (!IsBoundTo(connectionId, request.Pairing))
+        {
+            return new BrowserSaveReply(BrowserOutcome.NotPaired, _unbound);
+        }
+
+        return await DecideBrowserAsync(
+            request.Vault,
+            request.Session,
+            connectionId,
+            (browsers, browser, token) => browsers.SaveAsync(request, browser, connectionId, token),
+            static (outcome, reason) => new BrowserSaveReply(outcome, reason),
+            admitted: null,
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>The code leaves only while the lifetime the request was admitted to is live and nothing withdrew it.</remarks>
+    public async ValueTask<BrowserCodeReply> CodeBrowserAsync(BrowserCodeRequest request, string connectionId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(connectionId);
+
+        SessionLifetime? admitted = null;
+        var waiting = CancellationToken.None;
+
+        if (!IsBoundTo(connectionId, request.Pairing))
+        {
+            return new BrowserCodeReply(BrowserOutcome.NotPaired, _unbound);
+        }
+
+        var reply = await DecideBrowserAsync(
+            request.Vault,
+            request.Session,
+            connectionId,
+            (browsers, browser, token) => browsers.CodeAsync(request, browser, connectionId, token),
+            static (outcome, reason) => new BrowserCodeReply(outcome, reason),
+            (lifetime, wait) => (admitted, waiting) = (lifetime, wait),
+            cancellationToken).ConfigureAwait(false);
+
+        if (reply.Outcome != BrowserOutcome.Done)
+        {
+            return reply with { Code = string.Empty };
+        }
+
+        if (admitted is null || !admitted.TryCommitAfter(waiting))
+        {
+            var (method, reason) = admitted is null ? (AuditMethod.VaultLocked, _lockedReason) : WithdrawnBy(admitted, "the code was sent");
+            return new BrowserCodeReply(BrowserRefusal(method), reason);
+        }
+
+        return reply;
+    }
+
     private const string _unbound = "this connection has proved no pairing of that name; check it first";
 
     /// <summary>Whether a browser's connection is bound to the pairing a list or release names, as only a check or a pairing on it binds one.</summary>
@@ -1965,7 +2048,7 @@ public sealed partial class SessionAuthority : IApproverHandler
     };
 
     /// <summary>
-    /// Admits a request to the live session from the kind of attachment that may make it: a browser's makes only the four
+    /// Admits a request to the live session from the kind of attachment that may make it: a browser's makes only the requests
     /// <paramref name="browser"/> marks, and no other attachment makes those.
     /// </summary>
     private bool TryAdmit(
@@ -1992,8 +2075,8 @@ public sealed partial class SessionAuthority : IApproverHandler
         else if ((attachment.Browser is not null) != browser)
         {
             refusal = (AuditMethod.InvalidRequest, browser
-                ? "only a browser's connection pairs, checks a pairing, fills or locks for a browser"
-                : "a browser's connection only pairs, checks a pairing, fills and locks");
+                ? "only a browser's connection pairs, checks a pairing, fills, generates, saves or locks for a browser"
+                : "a browser's connection only pairs, checks a pairing, fills, generates a password, saves a login and locks");
         }
         else if (!_vault.Names(vault))
         {

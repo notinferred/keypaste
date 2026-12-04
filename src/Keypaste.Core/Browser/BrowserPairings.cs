@@ -237,6 +237,28 @@ public sealed class BrowserPairings(string path)
         return pairing is null ? PairingCheck.Unknown : PairingCheck.Valid;
     }
 
+    /// <summary>
+    /// Whether the pairings file lists a pairing of this name for this build whose key hash is the presented key's, with no vault
+    /// to vouch for it: only enough to let a browser's request to a locked vault put keypaste's unlock in front of the person
+    /// (THREATS.md T-69). Nothing is released on it; the request is proven again once a vault is unlocked.
+    /// </summary>
+    /// <param name="id">The pairing's name.</param>
+    /// <param name="identity">The build the browser named.</param>
+    /// <param name="identificationKey">The key the extension presents, in base64.</param>
+    /// <returns>Whether the file lists it.</returns>
+    public bool Lists(string id, BrowserIdentity identity, string identificationKey)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        ArgumentNullException.ThrowIfNull(identity);
+        ArgumentNullException.ThrowIfNull(identificationKey);
+
+        return Load(out var held) == Loaded.Read
+            && KeyHash(identificationKey) is { } presented
+            && held.Pairings.Any(stored => string.Equals(stored.Pairing.Id, id, StringComparison.Ordinal)
+                && ReferenceEquals(stored.Pairing.Identity, identity)
+                && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(stored.KeyHash), Encoding.ASCII.GetBytes(presented)));
+    }
+
     /// <summary>Whether every one of the vaults itself vouches for a pairing, so none needs to take it over.</summary>
     /// <param name="vaults">The unlocked vaults.</param>
     /// <param name="pairing">The pairing.</param>

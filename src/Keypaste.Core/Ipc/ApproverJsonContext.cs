@@ -50,6 +50,12 @@ namespace Keypaste.Core.Ipc;
 [JsonSerializable(typeof(BrowserReplyFrame))]
 [JsonSerializable(typeof(BrowserListReplyFrame))]
 [JsonSerializable(typeof(BrowserFillReplyFrame))]
+[JsonSerializable(typeof(BrowserGenerateRequestFrame))]
+[JsonSerializable(typeof(BrowserGenerateReplyFrame))]
+[JsonSerializable(typeof(BrowserSaveRequestFrame))]
+[JsonSerializable(typeof(BrowserSaveReplyFrame))]
+[JsonSerializable(typeof(BrowserCodeRequestFrame))]
+[JsonSerializable(typeof(BrowserCodeReplyFrame))]
 [JsonSerializable(typeof(ShellRequestFrame))]
 [JsonSerializable(typeof(ShellAliveReplyFrame))]
 internal sealed partial class ApproverJsonContext : JsonSerializerContext
@@ -697,6 +703,81 @@ internal sealed class BrowserLoginRow(BrowserLogin login)
     public string Password => login.Password;
     public string Name => login.Name;
     public string Uuid => login.Uuid;
+}
+
+internal sealed class BrowserGenerateRequestFrame(BrowserGenerateRequest request)
+{
+    public int V { get; } = ApproverProtocol.Version;
+    public string Kind { get; } = ApproverProtocol.BrowserGenerateKind;
+    public string Vault => request.Vault;
+    public string Session => request.Session;
+    public string Pairing => request.Pairing;
+    public string IdentificationKey => request.IdentificationKey;
+    public string Url => request.Url;
+    public string PasswordRules => request.PasswordRules;
+    public int? MinLength => request.MinLength;
+    public int? MaxLength => request.MaxLength;
+    public string Pattern => request.Pattern;
+}
+
+internal sealed class BrowserGenerateReplyFrame(BrowserGenerateReply reply)
+{
+    public int V { get; } = ApproverProtocol.Version;
+    public string Kind { get; } = ApproverProtocol.BrowserGenerateKind;
+    public int Outcome => (int)reply.Outcome;
+    public string Reason => reply.Reason;
+    public string Password => reply.Password;
+    public string Generated => reply.Generated;
+}
+
+internal sealed class BrowserSaveRequestFrame(BrowserSaveRequest request)
+{
+    public int V { get; } = ApproverProtocol.Version;
+    public string Kind { get; } = ApproverProtocol.BrowserSaveKind;
+    public string Vault => request.Vault;
+    public string Session => request.Session;
+    public string Pairing => request.Pairing;
+    public string IdentificationKey => request.IdentificationKey;
+    public string Url => request.Url;
+    public string? SubmitUrl => request.SubmitUrl;
+    public int Write => (int)request.Write;
+    public string Username => request.Username;
+    public string Password => request.Password;
+    public string Uuid => request.Uuid;
+    public string Folder => request.Folder;
+    public string Generated => request.Generated;
+}
+
+internal sealed class BrowserSaveReplyFrame(BrowserSaveReply reply)
+{
+    public int V { get; } = ApproverProtocol.Version;
+    public string Kind { get; } = ApproverProtocol.BrowserSaveKind;
+    public int Outcome => (int)reply.Outcome;
+    public string Reason => reply.Reason;
+    public int Written => (int)reply.Written;
+    public string Uuid => reply.Uuid;
+}
+
+internal sealed class BrowserCodeRequestFrame(BrowserCodeRequest request)
+{
+    public int V { get; } = ApproverProtocol.Version;
+    public string Kind { get; } = ApproverProtocol.BrowserCodeKind;
+    public string Vault => request.Vault;
+    public string Session => request.Session;
+    public string Pairing => request.Pairing;
+    public string IdentificationKey => request.IdentificationKey;
+    public string Url => request.Url;
+    public string? SubmitUrl => request.SubmitUrl;
+    public string Uuid => request.Uuid;
+}
+
+internal sealed class BrowserCodeReplyFrame(BrowserCodeReply reply)
+{
+    public int V { get; } = ApproverProtocol.Version;
+    public string Kind { get; } = ApproverProtocol.BrowserCodeKind;
+    public int Outcome => (int)reply.Outcome;
+    public string Reason => reply.Reason;
+    public string Code => reply.Code;
 }
 
 internal sealed class SaveRequestFrame(SaveRequest request)

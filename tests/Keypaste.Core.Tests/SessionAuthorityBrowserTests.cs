@@ -10,8 +10,8 @@ namespace Keypaste.Core.Tests;
 
 /// <summary>
 /// A vault's owner over a real pipe, as the browser relay reaches it: a browser's attachment names one of the three
-/// KeePassXC-Browser builds, makes only a pairing, a pairing check, a list, a release, a show and a lock, and no other
-/// attachment makes those; the lock locks as <c>keypaste lock</c> does, asking nobody, and a release fills nothing across a
+/// KeePassXC-Browser builds, makes only a pairing, a pairing check, a list, a release, a show, a lock, a generated password, a
+/// login's save and a one-time code, and no other attachment makes those; the lock locks as <c>keypaste lock</c> does, asking nobody, and a release fills nothing across a
 /// lock. A browser's attachment is told the database hash, and a list or a release is decided only for the pairing a check or a
 /// pairing on the same connection proved.
 /// </summary>
@@ -102,9 +102,9 @@ public sealed class SessionAuthorityBrowserTests : IDisposable
         ];
         var fill = await link.ReleaseAsync(new BrowserReleaseRequest("pairing", Key(), "https://github.com/", _item) { Vault = VaultPath, Session = "session-one" }, Token);
 
-        Assert.All(replies, reply => Assert.Equal(new BrowserReply(BrowserOutcome.Refused, "only a browser's connection pairs, checks a pairing, fills or locks for a browser"), reply));
+        Assert.All(replies, reply => Assert.Equal(new BrowserReply(BrowserOutcome.Refused, "only a browser's connection pairs, checks a pairing, fills, generates, saves or locks for a browser"), reply));
         Assert.Equal(BrowserOutcome.Refused, fill?.Outcome);
-        Assert.Equal("only a browser's connection pairs, checks a pairing, fills or locks for a browser", fill?.Reason);
+        Assert.Equal("only a browser's connection pairs, checks a pairing, fills, generates, saves or locks for a browser", fill?.Reason);
         Assert.Empty(fill!.Logins);
         Assert.Empty(browsers.Decided);
         Assert.Equal(0, locks);
@@ -123,7 +123,7 @@ public sealed class SessionAuthorityBrowserTests : IDisposable
         var listing = await client.ListAsync(new NamesRequest(["**"]) { Vault = VaultPath, Session = "session-one" }, Token);
         var locking = await client.LockAsync(new LockRequest { Vault = VaultPath, Session = "session-one" }, Token);
 
-        const string onlyFour = "a browser's connection only pairs, checks a pairing, fills and locks";
+        const string onlyFour = "a browser's connection only pairs, checks a pairing, fills, generates a password, saves a login and locks";
         Assert.NotNull(listing);
         Assert.False(listing.VaultUnlocked);
         Assert.Empty(listing.Names);
@@ -205,6 +205,46 @@ public sealed class SessionAuthorityBrowserTests : IDisposable
         Assert.Equal(BrowserOutcome.Done, list?.Outcome);
         Assert.Equal(BrowserOutcome.Done, show?.Outcome);
         Assert.Equal(["check", "list", "show"], browsers.Decided.Select(decided => decided.Act));
+    }
+
+    [Fact]
+    public async Task A_generate_a_save_and_a_code_are_decided_only_on_a_browser_s_attachment_once_it_proved_a_pairing()
+    {
+        var browsers = new FakeBrowsers();
+        await using var owner = Owner.Start(this, browsers: browsers);
+        await using var agent = await owner.ConnectAsync();
+        Assert.True((await agent.AttachAsync(new AttachRequest(VaultPath), Token))!.Attached);
+        await using var unproved = await owner.AttachAsync(BrowserIdentity.ChromeWebStore);
+        await using var proved = await owner.AttachAsync(BrowserIdentity.ChromeWebStore);
+        await CheckAsync(proved, "laptop");
+        var generate = new BrowserGenerateRequest("laptop", Key(), "https://github.com/") { Vault = VaultPath, Session = "session-one" };
+        var save = new BrowserSaveRequest("laptop", Key(), "https://github.com/", BrowserWrite.Save) { Password = "pw", Vault = VaultPath, Session = "session-one" };
+        var code = new BrowserCodeRequest("laptop", Key(), "https://github.com/", _item) { Vault = VaultPath, Session = "session-one" };
+
+        var byAgent = (await agent.GenerateAsync(generate, Token), await agent.SaveLoginAsync(save, Token), await agent.CodeAsync(code, Token));
+        var byUnproved = (await unproved.GenerateAsync(generate, Token), await unproved.SaveLoginAsync(save, Token), await unproved.CodeAsync(code, Token));
+        var byProved = (await proved.GenerateAsync(generate, Token), await proved.SaveLoginAsync(save, Token), await proved.CodeAsync(code, Token));
+
+        Assert.Equal((BrowserOutcome.Refused, BrowserOutcome.Refused, BrowserOutcome.Refused), (byAgent.Item1?.Outcome, byAgent.Item2?.Outcome, byAgent.Item3?.Outcome));
+        Assert.Empty(byAgent.Item1!.Password);
+        Assert.Empty(byAgent.Item3!.Code);
+        Assert.Equal((BrowserOutcome.NotPaired, BrowserOutcome.NotPaired, BrowserOutcome.NotPaired), (byUnproved.Item1?.Outcome, byUnproved.Item2?.Outcome, byUnproved.Item3?.Outcome));
+        Assert.Equal(("generated-pw", BrowserWritten.Saved, "123456"), (byProved.Item1?.Password, byProved.Item2?.Written, byProved.Item3?.Code));
+        Assert.Equal(["check", "generate", "save", "code"], browsers.Decided.Select(decided => decided.Act));
+    }
+
+    [Fact]
+    public async Task A_code_whose_unlock_ends_while_it_is_decided_releases_nothing()
+    {
+        var browsers = new FakeBrowsers { Deciding = () => _lifetime!.End() };
+        await using var owner = Owner.Start(this, browsers: browsers);
+        await using var link = await owner.AttachAsync(BrowserIdentity.ChromeWebStore);
+        await CheckAsync(link, "laptop");
+
+        var code = await link.CodeAsync(new BrowserCodeRequest("laptop", Key(), "https://github.com/", _item) { Vault = VaultPath, Session = "session-one" }, Token);
+
+        Assert.NotEqual(BrowserOutcome.Done, code?.Outcome);
+        Assert.Empty(code!.Code);
     }
 
     /// <summary>The relay attaches again before each of the extension's requests; the same build on the same connection keeps its pairing, another build does not.</summary>
@@ -415,6 +455,25 @@ public sealed class SessionAuthorityBrowserTests : IDisposable
         {
             Decided.Enqueue((browser, connectionId, "show"));
             return ValueTask.FromResult(new BrowserReply(BrowserOutcome.Done, string.Empty));
+        }
+
+        public ValueTask<BrowserGenerateReply> GenerateAsync(BrowserGenerateRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken)
+        {
+            Decided.Enqueue((browser, connectionId, "generate"));
+            return ValueTask.FromResult(new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Password = "generated-pw", Generated = _item });
+        }
+
+        public ValueTask<BrowserSaveReply> SaveAsync(BrowserSaveRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken)
+        {
+            Decided.Enqueue((browser, connectionId, "save"));
+            return ValueTask.FromResult(new BrowserSaveReply(BrowserOutcome.Done, string.Empty) { Written = BrowserWritten.Saved, Uuid = _item });
+        }
+
+        public ValueTask<BrowserCodeReply> CodeAsync(BrowserCodeRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken)
+        {
+            Decided.Enqueue((browser, connectionId, "code"));
+            Deciding?.Invoke();
+            return ValueTask.FromResult(new BrowserCodeReply(BrowserOutcome.Done, string.Empty) { Code = "123456" });
         }
     }
 

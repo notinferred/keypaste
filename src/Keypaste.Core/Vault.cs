@@ -3180,7 +3180,7 @@ public sealed class Vault : IDisposable
         }
     }
 
-    /// <summary>How many values the generator history keeps; adding one past it deletes the oldest.</summary>
+    /// <summary>How many values the person generated the generator history keeps; adding one past it deletes their oldest.</summary>
     public const int GeneratorHistoryCap = 100;
 
     /// <summary>The generator settings last used for an item, or null when it remembers none, or none it can still generate from.</summary>
@@ -3259,6 +3259,34 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>How many values generated at browsers' requests the history keeps, apart from <see cref="GeneratorHistoryCap"/> of the person's own.</summary>
+    public const int BrowserGeneratorHistoryCap = 20;
+
+    /// <summary>
+    /// Keeps a value generated at a paired browser's request in the generator history, deleting the oldest such value past
+    /// <see cref="BrowserGeneratorHistoryCap"/> and never one the person generated (THREATS.md T-71). Call <see cref="Save"/> to persist it.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <param name="pairing">The browser pairing it was generated for.</param>
+    /// <returns>The kept value's id.</returns>
+    internal string KeepGeneratedForBrowser(SecretBuffer value, string pairing)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        ArgumentNullException.ThrowIfNull(pairing);
+
+        byte[] utf8 = new byte[Encoding.UTF8.GetByteCount(value.Value)];
+
+        try
+        {
+            Encoding.UTF8.GetBytes(value.Value, utf8);
+            return Change(() => _interop.KeepGenerated(utf8, null, BrowserGeneratorHistoryCap, pairing), _ => VaultEdit.Of());
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(utf8);
+        }
+    }
+
     /// <summary>The generator history, newest first, without its values.</summary>
     /// <returns>Each kept value's id, time and item.</returns>
     public IReadOnlyList<GeneratedValue> ReadGeneratorHistory()
@@ -3301,6 +3329,69 @@ public sealed class Vault : IDisposable
     /// <remarks>Backups and synced copies keep them until they roll over (THREATS T-71).</remarks>
     public int ClearGeneratorHistory() =>
         Change(() => _interop.ClearGenerated(), count => count > 0 ? VaultEdit.Of() : null);
+
+    /// <summary>Whether an item's switch lists it on any page of its registrable domain in a browser.</summary>
+    /// <param name="name">The item.</param>
+    /// <returns>Whether it is on, or null when no item answers to the name.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public bool? ReadAnyPageOnDomain(EntryName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadAnyPageOnDomain(name);
+        }
+    }
+
+    /// <summary>Turns on or off an item's switch listing it on any page of its registrable domain in a browser. Call <see cref="Save"/> to persist it.</summary>
+    /// <param name="name">The item, outside keypaste's own groups.</param>
+    /// <param name="on">Whether it is listed on every page of its registrable domain, not only its own host and subdomains.</param>
+    /// <returns>Whether anything changed.</returns>
+    /// <remarks>
+    /// Kept in the entry's custom data, which KeePassXC keeps and ignores, with the entry as it was kept in its history. A widened
+    /// login is listed on every page of the domain, which the page's list names (THREATS.md T-58).
+    /// </remarks>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public bool SetAnyPageOnDomain(EntryName name, bool on)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        return !ReservedGroups.IsReserved(name.GroupPath)
+            && Change(() => _interop.WriteAnyPageOnDomain(name, on), changed => changed ? VaultEdit.Of(name) : null);
+    }
+
+    /// <summary>Adds a login a browser's page held, or a draft of one, to a folder the vault has. Call <see cref="Save"/> to persist it.</summary>
+    /// <param name="entry">Its folder, title, username, password and website.</param>
+    /// <param name="draft">Whether it is a draft a sign-up kept, until the person saves or cancels it (THREATS.md T-71).</param>
+    /// <returns>Its name, under the title asked or the first <c>title (2)</c> and on that the folder doesn't hold, with its UUID.</returns>
+    /// <exception cref="VaultException">The folder is missing. Nothing is changed.</exception>
+    internal EntryName AddBrowserLogin(VaultEntry entry, bool draft)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        EntryName? added = null;
+        Change(
+            () =>
+            {
+                var (title, uuid) = _interop.AddBrowserLogin(entry, draft);
+                added = new EntryName(entry.GroupPath, title) { Uuid = uuid };
+                return true;
+            },
+            _ => VaultEdit.Of(added));
+        return added!;
+    }
+
+    /// <summary>Marks an item as a browser's draft login, or no longer one. Call <see cref="Save"/> to persist it.</summary>
+    /// <param name="name">The item.</param>
+    /// <param name="on">Whether it is a draft.</param>
+    /// <param name="keepRevision">Whether to keep the item as it was in its history first; false only right after a write to it that kept one.</param>
+    /// <returns>Whether anything changed.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal bool MarkBrowserDraft(EntryName name, bool on, bool keepRevision) =>
+        Change(() => _interop.WriteBrowserDraft(name, on, keepRevision), changed => changed ? VaultEdit.Of(name) : null);
 
     /// <summary>Sets an entry's expiry. A test seam; KeePassXC is what writes expiry.</summary>
     internal void SetExpiryUnchecked(EntryName name, DateTimeOffset? expires) =>

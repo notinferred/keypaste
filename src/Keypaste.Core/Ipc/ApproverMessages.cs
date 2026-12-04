@@ -72,6 +72,15 @@ public enum ApproverMessageKind
 
     /// <summary>A terminal's question whether an item it names exists, answered without asking anybody and recorded.</summary>
     ItemExists = 28,
+
+    /// <summary>A browser's request for a new password at the person's click, made only on a browser's attachment.</summary>
+    BrowserGenerate = 29,
+
+    /// <summary>A browser's write of a login a page's form held, as the person answered, made only on a browser's attachment.</summary>
+    BrowserSave = 30,
+
+    /// <summary>A browser's request for the one-time code of the login the person picked, made only on a browser's attachment.</summary>
+    BrowserCode = 31,
 }
 
 /// <summary>Who a bridge says its client is, for display and counting only (THREATS.md T-3).</summary>

@@ -62,6 +62,12 @@ internal sealed class RelayRig : IAsyncDisposable
     /// <summary>Where the app open and locked on the first vault listens.</summary>
     internal string LockedAppName => Vaults[0].LockedAppName;
 
+    /// <summary>Where the app open and locked on the first vault listens for a browser's request to unlock.</summary>
+    internal string UnlockName => Vaults[0].UnlockName;
+
+    /// <summary>The rig's keypaste home, whose pairings file a locked app's unlock reads.</summary>
+    internal string Home => _home;
+
     /// <summary>The first vault's owner.</summary>
     internal FakeOwner Owner { get; }
 
@@ -101,7 +107,8 @@ internal sealed class RelayRig : IAsyncDisposable
     private RelayVault Vault(string name)
     {
         var path = Path.Combine(_home, name + ".kdbx");
-        return new RelayVault(path, "keypaste-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8)), LockedAppEndpoint.NameFor(VaultIdentity.Of(_home, path)));
+        var identity = VaultIdentity.Of(_home, path);
+        return new RelayVault(path, "keypaste-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8)), LockedAppEndpoint.NameFor(identity), BrowserUnlockEndpoint.NameFor(identity));
     }
 
     public async ValueTask DisposeAsync()
@@ -168,6 +175,12 @@ internal sealed class FakeOwner(string pipeName) : IApproverHandler, IAsyncDispo
     internal BrowserReply ShowReply { get; set; } = new(BrowserOutcome.Done, string.Empty);
 
     internal BrowserReply LockReply { get; set; } = new(BrowserOutcome.Done, string.Empty);
+
+    internal BrowserGenerateReply GenerateReply { get; set; } = new(BrowserOutcome.Done, string.Empty);
+
+    internal BrowserSaveReply SaveReply { get; set; } = new(BrowserOutcome.Done, string.Empty);
+
+    internal BrowserCodeReply CodeReply { get; set; } = new(BrowserOutcome.Done, string.Empty);
 
     /// <summary>Starts answering on the pipe, as an owner does once it unlocks.</summary>
     internal void Listen()
@@ -239,6 +252,15 @@ internal sealed class FakeOwner(string pipeName) : IApproverHandler, IAsyncDispo
 
     public ValueTask<BrowserReply> LockBrowserAsync(BrowserLockRequest request, string connectionId, CancellationToken cancellationToken) =>
         Answer(request, LockReply);
+
+    public ValueTask<BrowserGenerateReply> GenerateBrowserAsync(BrowserGenerateRequest request, string connectionId, CancellationToken cancellationToken) =>
+        Answer(request, GenerateReply);
+
+    public ValueTask<BrowserSaveReply> SaveBrowserAsync(BrowserSaveRequest request, string connectionId, CancellationToken cancellationToken) =>
+        Answer(request, SaveReply);
+
+    public ValueTask<BrowserCodeReply> CodeBrowserAsync(BrowserCodeRequest request, string connectionId, CancellationToken cancellationToken) =>
+        Answer(request, CodeReply);
 
     public void Disconnected(string connectionId)
     {

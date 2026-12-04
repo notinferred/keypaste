@@ -46,6 +46,25 @@ public sealed class GeneratorHistoryTests : IDisposable
     }
 
     [Fact]
+    public void Values_a_browser_had_generated_are_kept_apart_and_never_push_out_the_person_s_own()
+    {
+        var own = Keep("the-person-s-own", null);
+
+        for (var i = 0; i < Vault.BrowserGeneratorHistoryCap * 3; i++)
+        {
+            using var value = new SecretBuffer();
+            value.Append($"browser-{i:D3}");
+            _vault.KeepGeneratedForBrowser(value, "laptop");
+        }
+
+        var history = _vault.ReadGeneratorHistory();
+
+        Assert.Contains(history, kept => kept.Id == own && kept.Browser is null);
+        Assert.Equal(Vault.BrowserGeneratorHistoryCap, history.Count(kept => kept.Browser == "laptop"));
+        Assert.Equal($"browser-{(Vault.BrowserGeneratorHistoryCap * 3) - 1:D3}", Value(_vault.ReadGenerated(history[0].Id)));
+    }
+
+    [Fact]
     public void The_history_keeps_the_newest_hundred()
     {
         for (var i = 0; i < Vault.GeneratorHistoryCap + 5; i++)

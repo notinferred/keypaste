@@ -127,6 +127,8 @@ Every row is 1.0.0. [The desktop guide](desktop.md) describes the app. Screens a
 | Capability | Note |
 |---|---|
 | Browser fill: pair keypaste's extension once per browser, then fill a site's logins from every open vault | Tested in Chrome, Edge, Brave, Firefox and LibreWolf under test IDs; not in any store (8.1g) ([T-48]) |
+| A browser's one-time codes, generated passwords, saves and updates with Undo, draft logins from sign-up pages, and an unlock that finishes its request | 1.0.1, keypaste's side; the extension's bar, code fields and sign-up offers follow (D.10f) ([T-68], [T-69], [T-71]) |
+| Sites that share one sign-in, from Apple's password-manager-resources, bundled and pinned; an item's switch to fill any page of its registrable domain | 1.0.1; the switch has no screen yet ([T-70]) |
 
 ## KeePassXC compatibility
 
@@ -180,6 +182,9 @@ These tests run against source; `v0.3.0` passed its own release's gate. This is 
 [T-43]: ../THREATS.md#t-43--a-terminal-asks-the-owner-to-change-the-vault
 [T-44]: ../THREATS.md#t-44--quick-unlock-stands-in-for-the-master-password-after-a-lock
 [T-48]: ../THREATS.md#t-48--the-browser-relay-holds-released-passwords-in-plaintext-and-anything-can-start-it-or-ask-to-pair
+[T-68]: ../THREATS.md#t-68--a-page-or-the-extension-proposes-a-save-or-an-update
+[T-69]: ../THREATS.md#t-69--an-unlock-a-browser-asked-for-finishes-its-request
+[T-70]: ../THREATS.md#t-70--a-library-update-changes-which-sites-share-a-login
 [T-51]: ../THREATS.md#t-51--a-notification-is-read-by-more-than-the-person
 [T-54]: ../THREATS.md#t-54--an-agent-asks-the-person-to-save-a-value
 [T-63]: ../THREATS.md#t-63--all-vaults-reaches-vaults-added-later

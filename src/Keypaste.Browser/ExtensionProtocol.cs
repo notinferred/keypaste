@@ -6,8 +6,8 @@ namespace Keypaste.Browser;
 internal static class ExtensionProtocol
 {
     /// <summary>
-    /// The KeePassXC version the relay reports: the lowest KeePassXC-Browser accepts, so it offers neither its password
-    /// generator nor passkeys, which keypaste refuses.
+    /// The KeePassXC version the relay reports: the lowest KeePassXC-Browser accepts, so it offers no passkeys, which keypaste
+    /// refuses; keypaste's extension asks for a generated password itself.
     /// </summary>
     internal const string ReportedVersion = "2.6.0";
 
@@ -23,6 +23,24 @@ internal static class ExtensionProtocol
     /// <summary>keypaste's own action: bring keypaste forward for what the person pressed in a page's list.</summary>
     internal const string OpenKeypaste = "open-keypaste";
     internal const string LockDatabase = "lock-database";
+
+    /// <summary>A new password at the person's click in a page's password field, preset by the field's rules.</summary>
+    internal const string GeneratePassword = "generate-password";
+
+    /// <summary>A login the page's form held, saved or updated as the person answered in keypaste's bar or window.</summary>
+    internal const string SetLogin = "set-login";
+
+    /// <summary>The one-time code of the login the person picked in a page's list.</summary>
+    internal const string GetTotp = "get-totp";
+
+    /// <summary>keypaste's own action: a password it generated was filled on a sign-up page, so keep a draft login until the person saves or cancels.</summary>
+    internal const string KeepDraft = "keep-draft";
+
+    /// <summary>keypaste's own action: the person cancelled the site's draft login.</summary>
+    internal const string DiscardDraft = "discard-draft";
+
+    /// <summary>keypaste's own action: the person pressed Undo after a save or an update.</summary>
+    internal const string UndoLogin = "undo-login";
     internal const string DatabaseLocked = "database-locked";
     internal const string DatabaseUnlocked = "database-unlocked";
 
@@ -35,9 +53,6 @@ internal static class ExtensionProtocol
     /// </summary>
     internal static FrozenDictionary<string, ExtensionError> Refused { get; } = new Dictionary<string, ExtensionError>(StringComparer.Ordinal)
     {
-        ["get-totp"] = ExtensionError.ActionCancelledOrDenied,
-        ["generate-password"] = ExtensionError.ActionCancelledOrDenied,
-        ["set-login"] = ExtensionError.ActionCancelledOrDenied,
         ["delete-entry"] = ExtensionError.ActionCancelledOrDenied,
         ["request-autotype"] = ExtensionError.ActionCancelledOrDenied,
         ["create-new-group"] = ExtensionError.CannotCreateNewGroup,

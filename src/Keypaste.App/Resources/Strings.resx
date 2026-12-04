@@ -1071,4 +1071,12 @@
   <data name="MoveValueDown" xml:space="preserve"><value>Move {0} down</value></data>
   <data name="BuiltFromValue" xml:space="preserve"><value>Built from {0}</value></data>
   <data name="FieldNoLongerProtected" xml:space="preserve"><value>This field will no longer be protected.</value></data>
+  <data name="LoginChoiceWindowTitle" xml:space="preserve"><value>keypaste: which login gets the new password</value></data>
+  <data name="UpdateWhichLogin" xml:space="preserve"><value>Update which login?</value></data>
+  <data name="SiteChangedAPasswordValue" xml:space="preserve"><value>{0} changed a password. Pick the login it belongs to; its old password moves to History.</value></data>
+  <data name="SavedLoginsThatMatchThisSite" xml:space="preserve"><value>Saved logins that match this site</value></data>
+  <data name="SaveAsNewLogin" xml:space="preserve"><value>Save as new login</value></data>
+  <data name="UpdateLogin" xml:space="preserve"><value>Update</value></data>
+  <data name="NoUsername" xml:space="preserve"><value>no username</value></data>
+  <data name="TopLevelFolder" xml:space="preserve"><value>top level</value></data>
 </root>

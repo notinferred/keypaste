@@ -218,6 +218,30 @@ public interface IApproverHandler
     ValueTask<BrowserReply> LockBrowserAsync(BrowserLockRequest request, string connectionId, CancellationToken cancellationToken) =>
         ValueTask.FromResult(new BrowserReply(BrowserOutcome.Refused, _noBrowsers));
 
+    /// <summary>Generates a password at the person's click for the browser attached on this connection.</summary>
+    /// <param name="request">The pairing, its key, the page and its field's rules, and the attachment it is made under.</param>
+    /// <param name="connectionId">Who is asking.</param>
+    /// <param name="cancellationToken">Cancelled when the connection goes away.</param>
+    /// <returns>The password, or why none. A handler that answers no browser refuses.</returns>
+    ValueTask<BrowserGenerateReply> GenerateBrowserAsync(BrowserGenerateRequest request, string connectionId, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(new BrowserGenerateReply(BrowserOutcome.Refused, _noBrowsers));
+
+    /// <summary>Writes a login a page's form held, as the person answered, for the browser attached on this connection.</summary>
+    /// <param name="request">The pairing, its key, the page, the answer and the login, and the attachment it is made under.</param>
+    /// <param name="connectionId">Who is asking.</param>
+    /// <param name="cancellationToken">Cancelled when the connection goes away.</param>
+    /// <returns>What was written, or why nothing was. A handler that answers no browser refuses.</returns>
+    ValueTask<BrowserSaveReply> SaveBrowserAsync(BrowserSaveRequest request, string connectionId, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(new BrowserSaveReply(BrowserOutcome.Refused, _noBrowsers));
+
+    /// <summary>Fills the one-time code of the login the person picked for the browser attached on this connection.</summary>
+    /// <param name="request">The pairing, its key, the page and the item, and the attachment it is made under.</param>
+    /// <param name="connectionId">Who is asking.</param>
+    /// <param name="cancellationToken">Cancelled when the connection goes away.</param>
+    /// <returns>The code, or why none. A handler that answers no browser refuses.</returns>
+    ValueTask<BrowserCodeReply> CodeBrowserAsync(BrowserCodeRequest request, string connectionId, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(new BrowserCodeReply(BrowserOutcome.Refused, _noBrowsers));
+
     /// <summary>What a handler that answers no browser says.</summary>
     private const string _noBrowsers = "this keypaste process does not answer browsers";
 

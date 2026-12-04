@@ -360,6 +360,18 @@ internal sealed class FakeChannel : IApprovalChannel
         return ValueTask.FromResult(AnswerPairing(prompt));
     }
 
+    /// <summary>How keypaste's window choosing which login a page's new password belongs to is answered; Cancel unless a test says otherwise.</summary>
+    internal Func<LoginChoicePrompt, LoginChoiceAnswer> AnswerLoginChoice { get; set; } = _ => new LoginChoiceAnswer(ApprovalAnswer.Denied, LoginChoiceAction.None, null);
+
+    /// <summary>Every choice of login shown, in order.</summary>
+    internal List<LoginChoicePrompt> LoginChoicePrompts { get; } = [];
+
+    public ValueTask<LoginChoiceAnswer> AskAsync(LoginChoicePrompt prompt, CancellationToken cancellationToken)
+    {
+        LoginChoicePrompts.Add(prompt);
+        return ValueTask.FromResult(AnswerLoginChoice(prompt));
+    }
+
     private async ValueTask<ApprovalAnswer> AnswerAsync(CancellationToken cancellationToken)
     {
         Asked++;

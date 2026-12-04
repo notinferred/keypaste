@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Browser;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Infrastructure;
@@ -41,6 +42,8 @@ internal sealed class Relay : IAsyncDisposable
 
     // The extension gives a status check 500 ms in all, however many vaults are locked; an owner that is up keeps a listener waiting, so it answers at once.
     private static readonly TimeSpan _statusConnectTimeout = TimeSpan.FromMilliseconds(50);
+    // How often a request held for an unlock looks for an unlocked vault.
+    private static readonly TimeSpan _unlockPoll = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan _answerBound = TimeSpan.FromSeconds((2 * ApprovalLimits.MaximumWindowSeconds) + 15);
     private static readonly JsonDocumentOptions _strict = new() { AllowDuplicateProperties = false };
 
@@ -148,7 +151,8 @@ internal sealed class Relay : IAsyncDisposable
             return Error(action, refused, outer.GetValueOrDefault("requestID"));
         }
 
-        if (action is not (GetDatabaseHash or Associate or TestAssociate or GetLogins or GetLogin or OpenKeypaste or LockDatabase))
+        if (action is not (GetDatabaseHash or Associate or TestAssociate or GetLogins or GetLogin or OpenKeypaste or LockDatabase
+            or GeneratePassword or SetLogin or GetTotp or KeepDraft or DiscardDraft or UndoLogin))
         {
             return Error(action, ExtensionError.IncorrectAction);
         }
@@ -178,6 +182,9 @@ internal sealed class Relay : IAsyncDisposable
             GetLogins => await GetLoginsAsync(inner, replyNonce, knock, stop).ConfigureAwait(false),
             GetLogin => await GetLoginAsync(inner, replyNonce, knock, stop).ConfigureAwait(false),
             OpenKeypaste => await OpenKeypasteAsync(inner, replyNonce, stop).ConfigureAwait(false),
+            GeneratePassword => await GeneratePasswordAsync(inner, replyNonce, knock, outer.GetValueOrDefault("requestID"), stop).ConfigureAwait(false),
+            SetLogin or KeepDraft or DiscardDraft or UndoLogin => await SetLoginAsync(action, inner, replyNonce, knock, stop).ConfigureAwait(false),
+            GetTotp => await GetTotpAsync(inner, replyNonce, knock, stop).ConfigureAwait(false),
             _ => await LockAsync(replyNonce, stop).ConfigureAwait(false),
         };
     }
@@ -255,7 +262,8 @@ internal sealed class Relay : IAsyncDisposable
     {
         if (await AttachAsync(knock, _statusConnectTimeout, stop).ConfigureAwait(false) is null)
         {
-            return Error(GetDatabaseHash, ExtensionError.DatabaseNotOpened);
+            var state = await IsLockedAsync(stop).ConfigureAwait(false) ? "locked" : "not-running";
+            return Error(GetDatabaseHash, ExtensionError.DatabaseNotOpened, extra: writer => writer.WriteString("keypaste", state));
         }
 
         return _databaseHash is { } hash
@@ -411,6 +419,197 @@ internal sealed class Relay : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Asks for a new password at the person's click, sending the owner the tab's page and the field's <c>passwordrules</c>,
+    /// <c>minlength</c>, <c>maxlength</c> and <c>pattern</c>, which keypaste's extension adds to KeePassXC's message as strings;
+    /// answered with KeePassXC's <c>password</c> and keypaste's <c>generated</c>, the history's id a draft names.
+    /// </summary>
+    private async Task<byte[]> GeneratePasswordAsync(Dictionary<string, string> inner, byte[] replyNonce, bool knock, string? requestId, CancellationToken stop)
+    {
+        if (!TryLength(inner, "minlength", out var minimum) || !TryLength(inner, "maxlength", out var maximum))
+        {
+            return Error(GeneratePassword, ExtensionError.ActionCancelledOrDenied, requestId);
+        }
+
+        var (page, refusal) = await PageAsync(GeneratePassword, inner, knock, stop).ConfigureAwait(false);
+
+        if (page is null)
+        {
+            return refusal!;
+        }
+
+        var request = new BrowserGenerateRequest(page.Paired.Id, page.Paired.Key, page.Url)
+        {
+            PasswordRules = inner.GetValueOrDefault("passwordrules") ?? string.Empty,
+            MinLength = minimum,
+            MaxLength = maximum,
+            Pattern = inner.GetValueOrDefault("pattern") ?? string.Empty,
+            Vault = VaultPath,
+            Session = page.Session,
+        };
+
+        if (request.PasswordRules.Length > ApproverProtocol.LongestPageRule || request.Pattern.Length > ApproverProtocol.LongestPageRule
+            || ApproverProtocol.Encode(request).Length > MessageFramer.MaximumPayloadBytes)
+        {
+            return Error(GeneratePassword, ExtensionError.ActionCancelledOrDenied, requestId);
+        }
+
+        var reply = await ExchangeAsync((link, token) => link.GenerateAsync(request, token), stop).ConfigureAwait(false);
+
+        return reply switch
+        {
+            { Outcome: BrowserOutcome.Done } => Sealed(GeneratePassword, replyNonce, writer =>
+            {
+                writer.WriteString("password", reply.Password);
+                writer.WriteString("generated", reply.Generated);
+            }),
+            _ => Refusal(GeneratePassword, reply?.Outcome, requestId),
+        };
+    }
+
+    /// <summary>
+    /// Asks the owner to write a login the page's form held: KeePassXC's <c>set-login</c> with its <c>url</c>, <c>submitUrl</c>,
+    /// <c>login</c>, <c>password</c>, <c>group</c> and <c>uuid</c>, and keypaste's <c>answer</c> (<c>save</c>, <c>update</c> or
+    /// <c>choose</c>; without one, a <c>uuid</c> updates and none saves), or keypaste's own <c>keep-draft</c>,
+    /// <c>discard-draft</c> and <c>undo-login</c>. Answered as KeePassXC answers <c>set-login</c>, with keypaste's
+    /// <c>uuid</c> and <c>written</c>.
+    /// </summary>
+    private async Task<byte[]> SetLoginAsync(string action, Dictionary<string, string> inner, byte[] replyNonce, bool knock, CancellationToken stop)
+    {
+        var uuid = inner.GetValueOrDefault("uuid") ?? string.Empty;
+        BrowserWrite? write = action switch
+        {
+            KeepDraft => BrowserWrite.Draft,
+            DiscardDraft => BrowserWrite.Discard,
+            UndoLogin => BrowserWrite.Undo,
+            _ => inner.GetValueOrDefault("answer") switch
+            {
+                null => uuid.Length > 0 ? BrowserWrite.Update : BrowserWrite.Save,
+                "save" => BrowserWrite.Save,
+                "update" => BrowserWrite.Update,
+                "choose" => BrowserWrite.Choose,
+                _ => null,
+            },
+        };
+
+        if (write is not { } answered || uuid.Length > AttachClient.MaximumLength)
+        {
+            return Error(action, ExtensionError.IncorrectAction);
+        }
+
+        var (page, refusal) = await PageAsync(action, inner, knock, stop).ConfigureAwait(false);
+
+        if (page is null)
+        {
+            return refusal!;
+        }
+
+        var carriesLogin = answered is BrowserWrite.Save or BrowserWrite.Update or BrowserWrite.Choose;
+        var request = new BrowserSaveRequest(page.Paired.Id, page.Paired.Key, page.Url, answered)
+        {
+            SubmitUrl = page.SubmitUrl,
+            Username = answered is BrowserWrite.Discard or BrowserWrite.Undo ? string.Empty : inner.GetValueOrDefault("login") ?? string.Empty,
+            Password = carriesLogin ? inner.GetValueOrDefault("password") ?? string.Empty : string.Empty,
+            Uuid = uuid,
+            Folder = carriesLogin ? inner.GetValueOrDefault("group") ?? string.Empty : string.Empty,
+            Generated = answered == BrowserWrite.Draft ? inner.GetValueOrDefault("generated") ?? string.Empty : string.Empty,
+            Vault = VaultPath,
+            Session = page.Session,
+        };
+
+        if (request.Generated.Length > AttachClient.MaximumLength || ApproverProtocol.Encode(request).Length > MessageFramer.MaximumPayloadBytes)
+        {
+            return Error(action, ExtensionError.ActionCancelledOrDenied);
+        }
+
+        var reply = await ExchangeAsync((link, token) => link.SaveLoginAsync(request, token), stop).ConfigureAwait(false);
+
+        return reply switch
+        {
+            { Outcome: BrowserOutcome.Done } => Sealed(action, replyNonce, writer =>
+            {
+                writer.WriteNull("count");
+                writer.WriteNull("entries");
+                writer.WriteString("error", string.Empty);
+
+                if (_databaseHash is { } hash)
+                {
+                    writer.WriteString("hash", hash);
+                }
+
+                writer.WriteString("uuid", reply.Uuid);
+                writer.WriteString("written", reply.Written.ToString().ToLowerInvariant());
+            }),
+            _ => Refusal(action, reply?.Outcome),
+        };
+    }
+
+    /// <summary>Asks for the one-time code of the login the person picked, which keypaste fills at once; answered with KeePassXC's <c>totp</c> alone.</summary>
+    private async Task<byte[]> GetTotpAsync(Dictionary<string, string> inner, byte[] replyNonce, bool knock, CancellationToken stop)
+    {
+        if (inner.GetValueOrDefault("uuid") is not { } uuid || !IsPairing(uuid))
+        {
+            return Error(GetTotp, ExtensionError.NoLoginsFound);
+        }
+
+        var (page, refusal) = await PageAsync(GetTotp, inner, knock, stop).ConfigureAwait(false);
+
+        if (page is null)
+        {
+            return refusal!;
+        }
+
+        var request = new BrowserCodeRequest(page.Paired.Id, page.Paired.Key, page.Url, uuid) { SubmitUrl = page.SubmitUrl, Vault = VaultPath, Session = page.Session };
+
+        if (ApproverProtocol.Encode(request).Length > MessageFramer.MaximumPayloadBytes)
+        {
+            return Error(GetTotp, ExtensionError.NoLoginsFound);
+        }
+
+        var reply = await ExchangeAsync((link, token) => link.CodeAsync(request, token), stop).ConfigureAwait(false);
+
+        return reply switch
+        {
+            { Outcome: BrowserOutcome.Done } => Sealed(GetTotp, replyNonce, writer =>
+            {
+                writer.WriteString("totp", reply.Code);
+                writer.WriteString("id", page.Paired.Id);
+            }),
+            _ => Refusal(GetTotp, reply?.Outcome),
+        };
+    }
+
+    /// <summary>KeePassXC's error for a request the owner did not do: not paired, not open, or refused.</summary>
+    private byte[] Refusal(string action, BrowserOutcome? outcome, string? requestId = null)
+    {
+        if (outcome == BrowserOutcome.NotPaired)
+        {
+            _paired = null;
+            return Error(action, ExtensionError.AssociationFailed, requestId);
+        }
+
+        return Error(action, outcome is null or BrowserOutcome.Locked ? ExtensionError.DatabaseNotOpened : ExtensionError.ActionCancelledOrDenied, requestId);
+    }
+
+    /// <summary>A field length the extension sent as a decimal string, or none; false for anything else.</summary>
+    private static bool TryLength(Dictionary<string, string> inner, string name, out int? length)
+    {
+        length = null;
+
+        if (inner.GetValueOrDefault(name) is not { Length: > 0 } text)
+        {
+            return true;
+        }
+
+        if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var number) || number is < 1 or > 4096)
+        {
+            return false;
+        }
+
+        length = number;
+        return true;
+    }
+
     /// <summary>Asks the owner to bring keypaste forward for what the person pressed in a page's list, under the pairing the last check proved.</summary>
     private async Task<byte[]> OpenKeypasteAsync(Dictionary<string, string> inner, byte[] replyNonce, CancellationToken stop)
     {
@@ -451,6 +650,18 @@ internal sealed class Relay : IAsyncDisposable
     /// </summary>
     private async Task<(PageRequest? Page, byte[]? Refusal)> PageAsync(string action, Dictionary<string, string> inner, bool knock, CancellationToken stop)
     {
+        if (_paired is null && knock && inner.GetValueOrDefault("id") is { } named && IsPairing(named) && inner.GetValueOrDefault("key") is { } key && IsKey(key))
+        {
+            var (proven, opened) = await ProveAfterUnlockAsync(action, named, key, inner.GetValueOrDefault("url") ?? string.Empty, stop).ConfigureAwait(false);
+
+            if (proven is null)
+            {
+                return (null, Error(action, opened ? ExtensionError.AssociationFailed : ExtensionError.DatabaseNotOpened));
+            }
+
+            _paired = proven;
+        }
+
         if (_paired is not { } paired)
         {
             return (null, Error(action, ExtensionError.AssociationFailed));
@@ -479,6 +690,107 @@ internal sealed class Relay : IAsyncDisposable
         }
 
         return (new PageRequest(paired, session, url, inner.GetValueOrDefault("submitUrl")), null);
+    }
+
+    /// <summary>
+    /// Proves the pairing a page's request names, which keypaste's extension sends with a request that may unlock (THREATS.md T-69).
+    /// With a vault unlocked it is checked at once. With every vault locked, the app locked on one is asked to hold this one request
+    /// and put its unlock in front of the person; the relay then waits, reading nothing more from the browser, until a vault is
+    /// unlocked, the app lets the request go, or <see cref="BrowserUnlocks.Expiry"/> passes, and only then checks the pairing. An
+    /// app that holds no unlock for the request is knocked on as before.
+    /// </summary>
+    /// <returns>The pairing proven in the unlock, or null when it was not; and whether a vault was open to check it.</returns>
+    private async Task<(Pairing? Proven, bool Opened)> ProveAfterUnlockAsync(string action, string pairing, string key, string url, CancellationToken stop)
+    {
+        var session = await AttachAsync(knock: false, _connectTimeout, stop).ConfigureAwait(false);
+
+        if (session is null && await HoldUnlockAsync(new BrowserUnlockAsk(_options.Identity.Caller, pairing, key, url, action), stop).ConfigureAwait(false) is { } held)
+        {
+            session = await AwaitUnlockAsync(held.Name, held.Token, stop).ConfigureAwait(false);
+        }
+
+        if (session is null)
+        {
+            return (null, false);
+        }
+
+        var request = new BrowserCheckRequest(pairing, key) { Vault = VaultPath, Session = session };
+        var reply = await ExchangeAsync((link, token) => link.CheckAsync(request, token), stop).ConfigureAwait(false);
+
+        return reply is { Outcome: BrowserOutcome.Done } ? (new Pairing(pairing, key, session), true) : (null, reply is not null and not { Outcome: BrowserOutcome.Locked });
+    }
+
+    /// <summary>Asks each vault's locked app in turn to hold the request, knocking as before on one that won't; the app and token that hold it, or null.</summary>
+    private async Task<(string Name, string Token)?> HoldUnlockAsync(BrowserUnlockAsk ask, CancellationToken stop)
+    {
+        foreach (var vault in _options.Vaults())
+        {
+            var (token, refusal) = await BrowserUnlockEndpoint.AskAsync(vault.UnlockName, ask, stop).ConfigureAwait(false);
+
+            if (token is not null)
+            {
+                return (vault.UnlockName, token);
+            }
+
+            // An app that answered no is not knocked on: its refusal is the answer.
+            if (refusal.Length > 0)
+            {
+                return null;
+            }
+        }
+
+        foreach (var vault in _options.Vaults())
+        {
+            if (await LockedAppEndpoint.TellAsync(vault.LockedAppName, stop).ConfigureAwait(false))
+            {
+                break;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Waits until the app says a vault was unlocked for the held request, and returns the session that holds it; null when the app
+    /// let it go, stopped answering, or it expired. Only that answer lets the relay attach, so a vault unlocked for anything else, as
+    /// after the person refused, finishes nothing.
+    /// </summary>
+    private async Task<string?> AwaitUnlockAsync(string name, string token, CancellationToken stop)
+    {
+        var deadline = DateTimeOffset.UtcNow + BrowserUnlocks.Expiry + _unlockPoll;
+
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            await Task.Delay(_unlockPoll, stop).ConfigureAwait(false);
+
+            switch (await BrowserUnlockEndpoint.StateAsync(name, token, stop).ConfigureAwait(false))
+            {
+                case BrowserUnlockState.Waiting:
+                    continue;
+                case BrowserUnlockState.Unlocked:
+                    return await AttachAfterUnlockAsync(stop).ConfigureAwait(false);
+                default:
+                    return null;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Attaches to the owner the unlock just started, which may take a moment to listen.</summary>
+    private async Task<string?> AttachAfterUnlockAsync(CancellationToken stop)
+    {
+        for (var attempt = 0; attempt < 8; attempt++)
+        {
+            if (await AttachAsync(knock: false, _connectTimeout, stop).ConfigureAwait(false) is { } session)
+            {
+                return session;
+            }
+
+            await Task.Delay(_unlockPoll, stop).ConfigureAwait(false);
+        }
+
+        return null;
     }
 
     /// <summary>Locks as <c>keypaste lock</c> does, asking nobody; the link's end then tells the extension it is locked.</summary>
@@ -724,7 +1036,7 @@ internal sealed class Relay : IAsyncDisposable
     }
 
     /// <summary>KeePassXC's error reply: in plaintext and with no nonce, which is how the extension tells it from an answer.</summary>
-    private static byte[] Error(string action, ExtensionError error, string? requestId = null) =>
+    private static byte[] Error(string action, ExtensionError error, string? requestId = null, Action<Utf8JsonWriter>? extra = null) =>
         Json(writer =>
         {
             writer.WriteString("action", Echoed(action));
@@ -735,7 +1047,33 @@ internal sealed class Relay : IAsyncDisposable
             {
                 writer.WriteString("requestID", Echoed(requestId));
             }
+
+            extra?.Invoke(writer);
         });
+
+    /// <summary>
+    /// Whether an app is open with every vault locked, as each vault's browser-unlock endpoint says without asking anybody, so the
+    /// extension tells locked apart from not running in keypaste's own <c>keypaste</c> member of error 1. An app with a vault unlocked
+    /// that the relay could not attach to is not locked.
+    /// </summary>
+    private async Task<bool> IsLockedAsync(CancellationToken stop)
+    {
+        var locked = false;
+
+        foreach (var vault in _options.Vaults())
+        {
+            switch (await BrowserUnlockEndpoint.LockedAsync(vault.UnlockName, stop).ConfigureAwait(false))
+            {
+                case false:
+                    return false;
+                case true:
+                    locked = true;
+                    break;
+            }
+        }
+
+        return locked;
+    }
 
     /// <summary>A signal the relay sends unasked, in plaintext as KeePassXC sends it.</summary>
     private static byte[] Signal(string action) => Json(writer => writer.WriteString("action", action));

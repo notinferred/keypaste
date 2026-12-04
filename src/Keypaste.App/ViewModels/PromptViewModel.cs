@@ -90,7 +90,7 @@ internal abstract partial class PromptViewModel : ObservableObject
     internal void Escape() => DenyCommand.Execute(null);
 
     /// <summary>Whether <paramref name="command"/> allows, so that a key reaches it only once the prompt is armed.</summary>
-    internal bool IsAllow(ICommand? command) => command is not null && (command == AllowOnceCommand || command == AlwaysAllowCommand);
+    internal virtual bool IsAllow(ICommand? command) => command is not null && (command == AllowOnceCommand || command == AlwaysAllowCommand);
 
     /// <summary>An item as a card names it: its title, and the vault it is in when one is named.</summary>
     protected string InVault(string title) => Vault is { } vault ? $"{title} \u00b7 {vault}" : title;

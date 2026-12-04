@@ -375,6 +375,39 @@ public sealed class ApprovalGate : IDisposable
             : new PairingAnswer(answer == ApprovalAnswer.ApprovedOnce ? ApprovalAnswer.Denied : answer, null);
     }
 
+    /// <summary>Asks a human which saved login a page's new password belongs to, under the same window and slot as every other question.</summary>
+    /// <param name="prompt">What the human is shown.</param>
+    /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
+    /// <returns>The answer, naming a login only when it is one the prompt offered.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="prompt"/> is null.</exception>
+    /// <remarks>No cooldown here: <see cref="Ownership.OwnerPairings"/> limits a pairing's proposals in rate (THREATS.md T-68).</remarks>
+    public async ValueTask<LoginChoiceAnswer> AskAsync(LoginChoicePrompt prompt, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(prompt);
+
+        var chosen = LoginChoiceAnswer.NoChannel;
+        var answer = await AskThroughAsync(
+            [],
+            new Asked(null, null, null, null),
+            async token =>
+            {
+                chosen = await _channel.AskAsync(prompt, token).ConfigureAwait(false);
+                return chosen.Answer;
+            },
+            cancellationToken).ConfigureAwait(false);
+
+        var offered = chosen.Action switch
+        {
+            LoginChoiceAction.Update => prompt.Logins.Any(login => string.Equals(login.Uuid, chosen.Uuid, StringComparison.OrdinalIgnoreCase)),
+            LoginChoiceAction.SaveNew => true,
+            _ => false,
+        };
+
+        return answer == ApprovalAnswer.ApprovedOnce && offered
+            ? chosen with { Answer = answer }
+            : new LoginChoiceAnswer(answer == ApprovalAnswer.ApprovedOnce ? ApprovalAnswer.Denied : answer, LoginChoiceAction.None, null);
+    }
+
     private async ValueTask<ApprovalAnswer> AskThroughAsync(
         IReadOnlyList<string> cooldownKeys,
         Asked listed,

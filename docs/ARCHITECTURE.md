@@ -96,7 +96,8 @@ It refuses to start without its audit log. It then holds the unlocked vault and 
 - `Relay.cs` speaks the extension's protocol; `NativeMessages.cs` frames messages and `NonceLedger.cs` keeps nonces. It sends the owner only typed requests over `Core/Ipc/BrowserLink.cs` and writes no audit line.
 - `RelayOptions.cs` finds the owners it may reach again at each attach, as a browser keeps one relay running: the vaults whose claims the app or `keypaste approve` holds, then the chosen vault and `app.toml`'s local account.
 - The NaCl box is `Sodium.cs` alone, over libsodium, which [build-libsodium.sh](../scripts/build-libsodium.sh) builds from its signed release. `KnownAnswers.cs` holds the vectors `keypaste --selftest` checks.
-- On the owner's side, `Core/Ownership/SessionBrowsers.cs` handles pairing, list, release and show. `Core/Browser/BrowserPairings.cs` keeps pairings in `browsers.json`, sealed under each unlocked vault's key.
+- On the owner's side, `Core/Ownership/SessionBrowsers.cs` handles pairing, list, release, show, a one-time code, a generated password (recipe from `Core/PagePasswordRules.cs`) and a login's save, update, draft, discard and undo; several matching logins are put to the person in `App/Views/LoginChoiceWindow` through the gate's `LoginChoicePrompt`. `Core/Browser/BrowserPairings.cs` keeps pairings in `browsers.json`, sealed under each unlocked vault's key. `Core/Browser/SharedSignIns.cs` reads Apple's bundled list of sites that share a sign-in, which `LoginLookup` matches with.
+- With every vault locked, a request that may unlock is held: the relay asks the app on `Core/Ownership/BrowserUnlockEndpoint.cs`, where `Core/Browser/BrowserUnlocks.cs` holds one request at a time and `App/Session/LockedNotice.cs` puts the vault's unlock up through `App.AskUnlockForBrowser`; the relay waits for an owner to attach and then finishes the request.
 
 ### keypaste run
 

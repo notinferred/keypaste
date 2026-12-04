@@ -30,15 +30,29 @@ Click keypaste's key icon in a login field. It lists the page's logins from ever
 - Any item with a username, a password and a website can fill.
 - With every vault locked, Unlock… in the list brings keypaste forward on that vault's unlock, then hides it again once the vault opens.
 - New login… in the list opens a new login in keypaste, titled with the page's site, with the page's address as its website.
+- An item whose "any page on its domain" switch is on is listed on every page of its registrable domain, such as `www.example.com` for a login saved on `login.example.com`. Sites that share one sign-in, as Apple's password-manager-resources lists them, such as `envato.com` and `themeforest.net`, list each other's logins. The list names the page's site either way.
+
+## 4. Codes, new passwords and saving
+
+These need the extension's next release; keypaste already answers them.
+
+- **One-time codes.** Picking a login in a code field fills its current one-time code and nothing else of it, logged with the page's origin like a fill.
+- **A new password.** Clicking the key icon in a sign-up page's password field asks keypaste for a password. It meets the field's `passwordrules`, then the rules keypaste's bundled library lists for the site, then the field's `pattern` where it is simple, such as `[a-z0-9]{8,16}`, and otherwise keypaste's default of 20 characters; the field's `minlength` and `maxlength` hold either way. The password is kept in the vault's generator history before it reaches the page. Once it is filled, keypaste keeps a draft login for the site with it, until you save it or press Cancel, which removes the draft.
+- **Saving and updating.** After you sign up or change a password, keypaste's bar in the page offers Save, Not now and Never for this site, or Update when one saved login matches. When several match, Choose in keypaste… opens keypaste's own window, centred on the screen, listing each by title, username, last change and folder, with Update, Cancel and Save as new login. An update keeps the old password in the item's history, and Undo takes back the last save or update for 30 minutes. A new login is titled with the site, such as `github.com`, and saved in the folder you choose or at the vault's top.
+- **Unlocking from the browser.** When every vault is locked, a request from your paired browser opens keypaste's unlock on that vault, saying which browser asks to do what on which site, with Touch ID or Windows Hello asked at once where they reopen it. Once you unlock, keypaste finishes that request alone and hands you back to the page. You type the master password only into keypaste, never the browser; if the browser ever asks for it, it isn't keypaste. The request waits two minutes, and one is held at a time.
+
+A browser may ask for 20 passwords and propose 5 saves, updates or drafts on one site in 10 minutes, and 30 in an hour across sites; past that keypaste refuses until the window passes.
 
 ## What is logged
 
-A fill is a line in the [audit log](audit-log.md) with the page's origin, written before the login leaves keypaste. Activity, in Agents, lists your browser's fills and pairings as you, in that browser. Its lookups, which list a page's logins by title and release no password, are folded into one line per pairing per day after 30 days.
+A fill is a line in the [audit log](audit-log.md) with the page's origin, written before the login leaves keypaste. So are a code fill, a generated password, and each save, update, draft, removed draft and undo, each written before the vault is saved; a write whose line can't be written isn't made. Activity, in Agents, lists your browser's fills and pairings as you, in that browser. Its lookups, which list a page's logins by title and release no password, are folded into one line per pairing per day after 30 days.
 
 ## Limits
 
 - A filled password belongs to the page and the extension from then on, whose scripts or updates can send it anywhere.
 - Whoever holds a pairing's key can list the login titles of any site it names, and get a login by claiming a pick on that site. Anything that can start keypaste as the browser can show you a pairing request, with a code that differs from your browser's: pair only when you started it.
-- A page that fools you into picking a login, or a compromised page of the site itself, gets the login picked there. Whoever controls a subdomain of an item's website has its login listed there.
+- A page that fools you into picking a login, or a compromised page of the site itself, gets the login picked there. Whoever controls a subdomain of an item's website has its login listed there, and with its switch on, any page of its domain; a site the shared sign-in library groups with the item's gets it listed too.
+- A page can draw a lookalike of keypaste's bar, but it saves nothing without keypaste. Whoever holds a pairing's key can claim your answer and save or update a login on a site it names, which the item's history and Undo reverse once you notice. A saved password is whatever the form held when the extension read it.
+- Whoever holds a pairing's key can put keypaste's unlock in front of you. Unlocking for a browser opens the vault for every agent and browser, not only that request.
 
-[SECURITY](../SECURITY.md) and [THREATS](../THREATS.md) (T-48, T-50, T-58, T-59 and T-60) set out the guarantees.
+[SECURITY](../SECURITY.md) and [THREATS](../THREATS.md) (T-48, T-50, T-58 to T-60 and T-68 to T-71) set out the guarantees.

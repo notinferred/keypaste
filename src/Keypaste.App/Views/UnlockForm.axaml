@@ -61,6 +61,12 @@
         <TextBlock ctl:MachineRuns.InText="True" Name="LockNote" Classes="caption" TextAlignment="Center" TextWrapping="Wrap" Text="{Binding LockNote}" IsVisible="{Binding HasLockNote}" />
       </StackPanel>
 
+      <!-- A paired browser's request this unlock would finish (THREATS.md T-69): what it asks, and Not now, which lets it go. -->
+      <StackPanel Name="BrowserAskPanel" Spacing="6" IsVisible="{Binding HasBrowserAsk}">
+        <TextBlock Name="BrowserAskText" Classes="caption" TextAlignment="Center" TextWrapping="Wrap" ctl:Announcer.Says="{Binding BrowserAsk}" Text="{Binding BrowserAsk}" />
+        <Button Name="BrowserNotNow" Classes="link" HorizontalAlignment="Center" Content="{x:Static res:Strings.NotNow}" Command="{Binding NotNowCommand}" />
+      </StackPanel>
+
       <StackPanel Spacing="2" IsVisible="{Binding HasNewFileLocation}" ctl:Announcer.Says="{Binding NewFileNotice}">
         <TextBlock Classes="caption" TextAlignment="Center" TextWrapping="Wrap" Text="{x:Static res:Strings.KeypasteHasntOpenedThisFileBefore}" />
         <TextBlock Name="NewFileLocation" Classes="mono muted size-12" TextAlignment="Center" TextWrapping="Wrap" Text="{Binding NewFileLocation}" />

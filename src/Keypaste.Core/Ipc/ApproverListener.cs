@@ -416,6 +416,18 @@ public sealed class ApproverListener : IDisposable
                 return ApproverProtocol.Encode(
                     await _handler.ShowBrowserAsync(show, connectionId, cancellationToken).ConfigureAwait(false));
 
+            case ApproverMessageKind.BrowserGenerate when ApproverProtocol.TryDecode(frame, out BrowserGenerateRequest? generate):
+                return ApproverProtocol.Encode(
+                    await _handler.GenerateBrowserAsync(generate, connectionId, cancellationToken).ConfigureAwait(false));
+
+            case ApproverMessageKind.BrowserSave when ApproverProtocol.TryDecode(frame, out BrowserSaveRequest? write):
+                return ApproverProtocol.Encode(
+                    await _handler.SaveBrowserAsync(write, connectionId, cancellationToken).ConfigureAwait(false));
+
+            case ApproverMessageKind.BrowserCode when ApproverProtocol.TryDecode(frame, out BrowserCodeRequest? code):
+                return ApproverProtocol.Encode(
+                    await _handler.CodeBrowserAsync(code, connectionId, cancellationToken).ConfigureAwait(false));
+
             case ApproverMessageKind.BrowserLock when ApproverProtocol.TryDecode(frame, out BrowserLockRequest? browserLock):
                 return ApproverProtocol.Encode(
                     await _handler.LockBrowserAsync(browserLock, connectionId, cancellationToken).ConfigureAwait(false));

@@ -475,6 +475,42 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>What a paired browser's held request asks the unlock to finish, such as <c>Chrome asks keypaste to fill your login on github.com…</c>, or null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBrowserAsk))]
+    internal partial string? BrowserAsk { get; private set; }
+
+    internal bool HasBrowserAsk => BrowserAsk is not null;
+
+    /// <summary>Lets the browser's held request go, unlocking nothing (THREATS.md T-69).</summary>
+    internal RelayCommand NotNowCommand => _notNowCommand ??= new RelayCommand(DeclineBrowserAsk, () => HasBrowserAsk);
+
+    private RelayCommand? _notNowCommand;
+    private Action? _browserDeclined;
+
+    /// <summary>Shows what a browser's held request would finish, with Not now, which calls <paramref name="declined"/>, as do a cancelled Windows Hello or Touch ID.</summary>
+    internal void ShowBrowserAsk(string said, Action declined)
+    {
+        _browserDeclined = declined;
+        BrowserAsk = said;
+        NotNowCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>Takes the browser's request's line down, its request let go or finished.</summary>
+    internal void ClearBrowserAsk()
+    {
+        _browserDeclined = null;
+        BrowserAsk = null;
+        NotNowCommand.NotifyCanExecuteChanged();
+    }
+
+    private void DeclineBrowserAsk()
+    {
+        var declined = _browserDeclined;
+        ClearBrowserAsk();
+        declined?.Invoke();
+    }
+
     /// <summary>Says that a <c>keypaste:</c> link waits for the unlock, which acts on it once a vault opens.</summary>
     internal void SayLinkWaits(Core.Ownership.HandedLinkKind kind) =>
         Message = kind == Core.Ownership.HandedLinkKind.Share ? Resources.Strings.UnlockToOpenTheShareLink : Resources.Strings.UnlockToFinishSigningIn;
@@ -956,6 +992,11 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
             if (!(outcome == UnlockOutcome.QuickUnlockRefused && _session.LastQuickUnlock == QuickUnlockOutcome.Cancelled))
             {
                 UsesPassword = true;
+            }
+            else if (HasBrowserAsk)
+            {
+                // Cancelling the Windows Hello or Touch ID a browser's request asked is the person's no to that request.
+                DeclineBrowserAsk();
             }
 
             if (ExplainResume(outcome) is { } refusal)

@@ -18,7 +18,7 @@ public enum AuditDecision
 /// <see cref="Prompt"/> with <see cref="AuditDecision.Denied"/> means a person said no, and only
 /// <see cref="Busy"/> and <see cref="TimedOut"/> mean nobody got to it.
 /// Only <see cref="Exposure"/>, <see cref="Prompt"/>, <see cref="Allowed"/>, <see cref="AlwaysAllowed"/>, <see cref="Automatic"/>,
-/// <see cref="Token"/>, <see cref="Narrowing"/>, <see cref="RulesChanged"/>, <see cref="Merged"/>, <see cref="Removed"/>, <see cref="Picked"/> and <see cref="LookedUp"/> ever accompany <see cref="AuditDecision.Granted"/>.
+/// <see cref="Token"/>, <see cref="Narrowing"/>, <see cref="RulesChanged"/>, <see cref="Merged"/>, <see cref="Removed"/>, <see cref="Picked"/>, <see cref="Answered"/> and <see cref="LookedUp"/> ever accompany <see cref="AuditDecision.Granted"/>.
 /// <see cref="Allowed"/>, <see cref="Automatic"/> and <see cref="AlwaysAllowed"/> are the releases no person saw, so they must
 /// never be logged as <see cref="Prompt"/>, which claims a person acted on this request.
 /// Adding a member means adding a case to <c>AuditLog.Wire</c>.
@@ -200,6 +200,10 @@ public enum AuditMethod
 
     /// <summary>A terminal was told whether an item it named exists, which released nothing else and was asked of nobody.</summary>
     LookedUp = 45,
+
+    /// <summary>A browser's password generated, or a login saved, updated, drafted, discarded or undone, on the person's click or answer in keypaste's bar in the page.</summary>
+    /// <remarks>The click and the answer are the extension's word, which keypaste cannot check (THREATS.md T-59, T-68), so it is never written as <see cref="Prompt"/>.</remarks>
+    Answered = 46,
 }
 
 /// <summary>How many lookups of one tool with one decision a summary line folds.</summary>

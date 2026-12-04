@@ -9,7 +9,7 @@ internal sealed record RefusedMatch(BrowserItem Item, string Reason);
 
 /// <summary>Which of the vault's items a page's request for logins may fill, and which matched and are kept out.</summary>
 /// <remarks>
-/// An item matches by <see cref="LoginLookup.MatchesItem"/>. One that matches is kept out when KeePassXC's browser settings on it
+/// An item matches by <see cref="LoginLookup.MatchesItem(string?, IEnumerable{KeyValuePair{string, string}}, bool)"/>, its switch and the shared sign-ins included. One that matches is kept out when KeePassXC's browser settings on it
 /// or its groups hide it, offer it only to HTTP authentication or only to one KeePassXC connection, or name the page's host, or
 /// its form's, among the hosts KeePassXC was told to deny it to; and when it has expired, as a run refuses an expired variable.
 /// KeePassXC's allow lists are not read: what the person allowed in keypaste decides.
@@ -29,7 +29,7 @@ internal static class LoginCandidates
         List<BrowserItem> candidates = [];
         List<RefusedMatch> refused = [];
 
-        foreach (var item in items.Where(item => lookup.MatchesItem(item.Url, item.Addresses)))
+        foreach (var item in items.Where(item => lookup.MatchesItem(item.Url, item.Addresses, item.AnyPageOnDomain)))
         {
             if (KeptOut(lookup, item, now) is { } reason)
             {

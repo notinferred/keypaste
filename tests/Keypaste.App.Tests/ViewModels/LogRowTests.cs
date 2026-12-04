@@ -70,6 +70,23 @@ public sealed class LogRowTests
         Assert.Equal("Asks again before filling", unallow.Action);
     }
 
+    /// <summary>A browser's code fill, generated password and writes each say what was done, and an answer in the page says it was the person's there.</summary>
+    [Theory]
+    [InlineData("code", "picked", "Filled a one-time code", "You picked it in the page")]
+    [InlineData("generate", "answered", "Generated a password", "You answered in the page")]
+    [InlineData("save", "answered", "Saved a login", "You answered in the page")]
+    [InlineData("save", "prompt", "Saved a login", "Allowed once")]
+    [InlineData("update", "answered", "Updated a password", "You answered in the page")]
+    [InlineData("draft", "answered", "Kept a draft login", "You answered in the page")]
+    [InlineData("discard", "answered", "Removed a draft login", "You answered in the page")]
+    [InlineData("undo", "answered", "Undid a save or update", "You answered in the page")]
+    public void A_browser_s_code_generated_password_and_writes_say_what_was_done(string field, string method, string action, string result)
+    {
+        var row = Row(Entry("browser", "granted", method) with { Field = field, Entry = "web/GitHub" });
+
+        Assert.Equal((action, result, LogTone.Ok), (row.Action, row.Result, row.Tone));
+    }
+
     /// <summary>A Run or an Open terminal started at the person's press in the app says which, apart from an answer on a card.</summary>
     [Fact]
     public void A_run_pressed_in_the_app_says_so()

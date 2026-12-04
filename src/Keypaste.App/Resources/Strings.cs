@@ -489,6 +489,7 @@ public static class Strings
     public static string LogKeptOneYear => Manager.GetString("LogKeptOneYear", CultureInfo.CurrentUICulture)!;
     public static string LogKeptTwoYears => Manager.GetString("LogKeptTwoYears", CultureInfo.CurrentUICulture)!;
     public static string Login => Manager.GetString("Login", CultureInfo.CurrentUICulture)!;
+    public static string LoginChoiceWindowTitle => Manager.GetString("LoginChoiceWindowTitle", CultureInfo.CurrentUICulture)!;
     public static string Logins => Manager.GetString("Logins", CultureInfo.CurrentUICulture)!;
     public static string LookalikesTip => Manager.GetString("LookalikesTip", CultureInfo.CurrentUICulture)!;
     public static string LookingForAIToolsOnThisComputer => Manager.GetString("LookingForAIToolsOnThisComputer", CultureInfo.CurrentUICulture)!;
@@ -573,6 +574,7 @@ public static class Strings
     public static string NoProjectsYet => Manager.GetString("NoProjectsYet", CultureInfo.CurrentUICulture)!;
     public static string NoSharedItemsYet => Manager.GetString("NoSharedItemsYet", CultureInfo.CurrentUICulture)!;
     public static string NoTokensYet => Manager.GetString("NoTokensYet", CultureInfo.CurrentUICulture)!;
+    public static string NoUsername => Manager.GetString("NoUsername", CultureInfo.CurrentUICulture)!;
     public static string NoVariablesInValueYet => Manager.GetString("NoVariablesInValueYet", CultureInfo.CurrentUICulture)!;
     public static string NoWebsite => Manager.GetString("NoWebsite", CultureInfo.CurrentUICulture)!;
     public static string NoYubiKey => Manager.GetString("NoYubiKey", CultureInfo.CurrentUICulture)!;
@@ -736,11 +738,13 @@ public static class Strings
     public static string SaveACopyOfTheAttachment => Manager.GetString("SaveACopyOfTheAttachment", CultureInfo.CurrentUICulture)!;
     public static string SaveACopyToAFile => Manager.GetString("SaveACopyToAFile", CultureInfo.CurrentUICulture)!;
     public static string SaveANewKeyFile => Manager.GetString("SaveANewKeyFile", CultureInfo.CurrentUICulture)!;
+    public static string SaveAsNewLogin => Manager.GetString("SaveAsNewLogin", CultureInfo.CurrentUICulture)!;
     public static string SaveAttachmentLabel => Manager.GetString("SaveAttachmentLabel", CultureInfo.CurrentUICulture)!;
     public static string SaveEllipsis => Manager.GetString("SaveEllipsis", CultureInfo.CurrentUICulture)!;
     public static string SaveIn => Manager.GetString("SaveIn", CultureInfo.CurrentUICulture)!;
     public static string SaveSmartGroup => Manager.GetString("SaveSmartGroup", CultureInfo.CurrentUICulture)!;
     public static string SaveWhatsOpenHere => Manager.GetString("SaveWhatsOpenHere", CultureInfo.CurrentUICulture)!;
+    public static string SavedLoginsThatMatchThisSite => Manager.GetString("SavedLoginsThatMatchThisSite", CultureInfo.CurrentUICulture)!;
     public static string SavedOneVariableInValue => Manager.GetString("SavedOneVariableInValue", CultureInfo.CurrentUICulture)!;
     public static string SavedVariableInValue => Manager.GetString("SavedVariableInValue", CultureInfo.CurrentUICulture)!;
     public static string SavedVariablesInValue => Manager.GetString("SavedVariablesInValue", CultureInfo.CurrentUICulture)!;
@@ -841,6 +845,7 @@ public static class Strings
     public static string SignedOut => Manager.GetString("SignedOut", CultureInfo.CurrentUICulture)!;
     public static string SignedOutOfEveryComputer => Manager.GetString("SignedOutOfEveryComputer", CultureInfo.CurrentUICulture)!;
     public static string SiteAccounts => Manager.GetString("SiteAccounts", CultureInfo.CurrentUICulture)!;
+    public static string SiteChangedAPasswordValue => Manager.GetString("SiteChangedAPasswordValue", CultureInfo.CurrentUICulture)!;
     public static string SkipThem => Manager.GetString("SkipThem", CultureInfo.CurrentUICulture)!;
     public static string Slot1 => Manager.GetString("Slot1", CultureInfo.CurrentUICulture)!;
     public static string Slot2 => Manager.GetString("Slot2", CultureInfo.CurrentUICulture)!;
@@ -916,6 +921,7 @@ public static class Strings
     public static string TokenName => Manager.GetString("TokenName", CultureInfo.CurrentUICulture)!;
     public static string TokenResult => Manager.GetString("TokenResult", CultureInfo.CurrentUICulture)!;
     public static string TokenScope => Manager.GetString("TokenScope", CultureInfo.CurrentUICulture)!;
+    public static string TopLevelFolder => Manager.GetString("TopLevelFolder", CultureInfo.CurrentUICulture)!;
     public static string TouchYourYubiKey => Manager.GetString("TouchYourYubiKey", CultureInfo.CurrentUICulture)!;
     public static string Trash => Manager.GetString("Trash", CultureInfo.CurrentUICulture)!;
     public static string TrashIsEmpty => Manager.GetString("TrashIsEmpty", CultureInfo.CurrentUICulture)!;
@@ -940,6 +946,7 @@ public static class Strings
     public static string UnpairEllipsis => Manager.GetString("UnpairEllipsis", CultureInfo.CurrentUICulture)!;
     public static string UnpairValue => Manager.GetString("UnpairValue", CultureInfo.CurrentUICulture)!;
     public static string UpdateCheckFailed => Manager.GetString("UpdateCheckFailed", CultureInfo.CurrentUICulture)!;
+    public static string UpdateLogin => Manager.GetString("UpdateLogin", CultureInfo.CurrentUICulture)!;
     public static string UpdateOneReferenceValue => Manager.GetString("UpdateOneReferenceValue", CultureInfo.CurrentUICulture)!;
     public static string UpdateReferencesValue => Manager.GetString("UpdateReferencesValue", CultureInfo.CurrentUICulture)!;
     public static string UpdateRefusedCannotReplace => Manager.GetString("UpdateRefusedCannotReplace", CultureInfo.CurrentUICulture)!;
@@ -952,6 +959,7 @@ public static class Strings
     public static string UpdateRefusedUnsignedCopy => Manager.GetString("UpdateRefusedUnsignedCopy", CultureInfo.CurrentUICulture)!;
     public static string UpdateTheOtherUsersValue => Manager.GetString("UpdateTheOtherUsersValue", CultureInfo.CurrentUICulture)!;
     public static string UpdateToValue => Manager.GetString("UpdateToValue", CultureInfo.CurrentUICulture)!;
+    public static string UpdateWhichLogin => Manager.GetString("UpdateWhichLogin", CultureInfo.CurrentUICulture)!;
     public static string Updates => Manager.GetString("Updates", CultureInfo.CurrentUICulture)!;
     public static string UpdatesNotCheckedYet => Manager.GetString("UpdatesNotCheckedYet", CultureInfo.CurrentUICulture)!;
     public static string UseAYubiKey => Manager.GetString("UseAYubiKey", CultureInfo.CurrentUICulture)!;

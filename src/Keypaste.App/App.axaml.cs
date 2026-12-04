@@ -75,6 +75,10 @@ internal sealed partial class App : Application, IDisposable
     private HandedLink? _heldLink;
     private int _unlockScreens;
     private string? _unlockForBrowser;
+
+    // The app's side of a browser's request held while every vault is locked, and the log its refusals are recorded in.
+    private BrowserUnlockPrompt? _browserUnlock;
+    private Core.Audit.AuditLog? _browserUnlockLog;
     private bool _shuttingDown;
     private bool _quitting;
     private bool _lockedAll;
@@ -184,7 +188,11 @@ internal sealed partial class App : Application, IDisposable
             TimeProvider.System,
             reason => Console.Error.WriteLine($"keypaste: an agent asking for a locked vault cannot reach this app: {reason}"),
             Unexpected,
-            _notifications);
+            _notifications)
+        {
+            BrowserUnlocks = BrowserUnlocksFor(_vaults),
+            AskUnlock = AskUnlockForBrowser,
+        };
         _vaults.Locked += OnLocked;
 
         // A page's list asks to bring keypaste forward: the window, a locked vault's unlock, or New login in the site's vault.
@@ -564,6 +572,9 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
+        // Closing the window is the person's no to a browser's request it was asking to unlock for.
+        _browserUnlock?.WindowClosed();
+
         var unlocked = _vaults?.Unlocked.Count > 0;
 
         if (!unlocked)
@@ -844,6 +855,8 @@ internal sealed partial class App : Application, IDisposable
         _reopen?.Dispose();
         _reopen = null;
         _lockedNotice?.Dispose();
+        _browserUnlock?.Dispose();
+        _browserUnlockLog?.Dispose();
         _lockedNotice = null;
     }
 
@@ -1399,6 +1412,42 @@ internal sealed partial class App : Application, IDisposable
             _unlock?.TakeHanded(path);
             AskQuickUnlockAtOnce();
         }
+    }
+
+    /// <summary>
+    /// A paired browser's request to a locked keypaste, held until the unlock (THREATS.md T-69): the window forward on that vault's
+    /// unlock, saying which browser asks to finish what on which site, with Touch ID or Windows Hello asked at once where they
+    /// reopen it, and keypaste handed back to the browser once the vault opens. The master password is typed only here.
+    /// </summary>
+    private void AskUnlockForBrowser(string vault, Core.Browser.BrowserUnlockHeld held)
+    {
+        OpenWindow();
+
+        if (_unlock is { } unlock && _browserUnlock is { } prompt)
+        {
+            _unlockForBrowser = vault;
+            unlock.TakeHanded(vault);
+            prompt.Ask(unlock, vault, held);
+            AskQuickUnlockAtOnce();
+        }
+    }
+
+    /// <summary>
+    /// The one browser request held at a time, recorded in this home's audit log when it is refused or expires, and followed so a
+    /// request let go takes its line down and stops keypaste handing back to the browser.
+    /// </summary>
+    private Core.Browser.BrowserUnlocks BrowserUnlocksFor(OpenVaults vaults)
+    {
+        var auditPath = Core.Audit.KeypasteHome.AuditPath(vaults.InView.Session.Home);
+        var unlocks = new Core.Browser.BrowserUnlocks(
+            vaults.Pairings.File,
+            TimeProvider.System,
+            () => _browserUnlockLog ??= Core.Audit.AuditLog.TryOpen(auditPath, TimeProvider.System, out var log, out _) ? log : null,
+            () => vaults.Unlocked.Count == 0);
+
+        _browserUnlock = new BrowserUnlockPrompt(unlocks, action => Dispatcher.UIThread.Post(action));
+        _browserUnlock.LetGo += (_, _) => _unlockForBrowser = null;
+        return unlocks;
     }
 
     /// <summary>

@@ -194,3 +194,178 @@ public sealed record BrowserFillReply(BrowserOutcome Outcome, string Reason)
     /// <returns>The outcome and how many logins it carries.</returns>
     public override string ToString() => $"BrowserFillReply {{ Outcome = {Outcome}, Logins = {Logins.Count} }}";
 }
+
+/// <summary>
+/// Asks the vault's owner for a new password at the person's click in a page's password field, under the one pairing the relay
+/// checked, preset by the rules the page states and those the bundled library records for its site.
+/// </summary>
+/// <param name="Pairing">The pairing's id.</param>
+/// <param name="IdentificationKey">The pairing's identification key, in base64.</param>
+/// <param name="Url">The tab's URL as the browser reports it to the extension.</param>
+public sealed record BrowserGenerateRequest(string Pairing, string IdentificationKey, string Url)
+{
+    /// <summary>The field's <c>passwordrules</c> attribute as the page wrote it, or empty.</summary>
+    public string PasswordRules { get; init; } = string.Empty;
+
+    /// <summary>The field's <c>minlength</c>, or null when it states none.</summary>
+    public int? MinLength { get; init; }
+
+    /// <summary>The field's <c>maxlength</c>, or null when it states none.</summary>
+    public int? MaxLength { get; init; }
+
+    /// <summary>The field's <c>pattern</c> as the page wrote it, or empty.</summary>
+    public string Pattern { get; init; } = string.Empty;
+
+    /// <summary>The vault this connection attached to.</summary>
+    public string Vault { get; init; } = string.Empty;
+
+    /// <summary>The session this connection attached to.</summary>
+    public string Session { get; init; } = string.Empty;
+
+    /// <summary>A description with the key left out.</summary>
+    /// <returns>The pairing and the page.</returns>
+    public override string ToString() => $"BrowserGenerateRequest {{ Pairing = {Pairing}, Url = {Url} }}";
+}
+
+/// <summary>The owner's answer to a request for a new password: the password and the generator history's id for it, or why none.</summary>
+/// <param name="Outcome">What became of the request.</param>
+/// <param name="Reason">keypaste's own words for a refusal, or empty.</param>
+public sealed record BrowserGenerateReply(BrowserOutcome Outcome, string Reason)
+{
+    /// <summary>The password, kept in the generator history before it left; empty unless <see cref="Outcome"/> is <see cref="BrowserOutcome.Done"/>.</summary>
+    public string Password { get; init; } = string.Empty;
+
+    /// <summary>The generator history's id for it, which a later draft names instead of sending the password back.</summary>
+    public string Generated { get; init; } = string.Empty;
+
+    /// <summary>A description with the password left out.</summary>
+    /// <returns>The outcome and the history's id.</returns>
+    public override string ToString() => $"BrowserGenerateReply {{ Outcome = {Outcome}, Generated = {Generated} }}";
+}
+
+/// <summary>What the person answered, in keypaste's bar in the page or in keypaste's own window, to a login the page's form held.</summary>
+public enum BrowserWrite
+{
+    /// <summary>Save: a new login for the tab's site, or the site's draft made a login.</summary>
+    Save = 0,
+
+    /// <summary>Update: the one login matching the page gets the form's password.</summary>
+    Update = 1,
+
+    /// <summary>Choose in keypaste: several logins match, so keypaste's own window asks which, or a new one.</summary>
+    Choose = 2,
+
+    /// <summary>A generated password was filled on a sign-up page: keep it as a draft login until the person saves or cancels.</summary>
+    Draft = 3,
+
+    /// <summary>Cancel: the draft this pairing made on the site is removed.</summary>
+    Discard = 4,
+
+    /// <summary>Undo: the last save or update this pairing made on the site is taken back.</summary>
+    Undo = 5,
+}
+
+/// <summary>Asks the vault's owner to write a login a page's form held, as the person answered, under the one pairing the relay checked.</summary>
+/// <param name="Pairing">The pairing's id.</param>
+/// <param name="IdentificationKey">The pairing's identification key, in base64.</param>
+/// <param name="Url">The tab's URL as the browser reports it to the extension, which alone names the site.</param>
+/// <param name="Write">What the person answered.</param>
+/// <remarks>A record prints every member, so the username and password are left out of its description.</remarks>
+public sealed record BrowserSaveRequest(string Pairing, string IdentificationKey, string Url, BrowserWrite Write)
+{
+    /// <summary>The URL the page's form posts to, as the extension reports it, or null when it named none.</summary>
+    public string? SubmitUrl { get; init; }
+
+    /// <summary>The form's username, or empty.</summary>
+    public string Username { get; init; } = string.Empty;
+
+    /// <summary>The form's password, empty for a draft, a discard and an undo.</summary>
+    public string Password { get; init; } = string.Empty;
+
+    /// <summary>The login an update names, as the page's list named it, or empty.</summary>
+    public string Uuid { get; init; } = string.Empty;
+
+    /// <summary>The folder a new login goes in, as the vault names it, or empty for the vault's top.</summary>
+    public string Folder { get; init; } = string.Empty;
+
+    /// <summary>The generator history's id of the password a draft holds, as a generate answered it, or empty.</summary>
+    public string Generated { get; init; } = string.Empty;
+
+    /// <summary>The vault this connection attached to.</summary>
+    public string Vault { get; init; } = string.Empty;
+
+    /// <summary>The session this connection attached to.</summary>
+    public string Session { get; init; } = string.Empty;
+
+    /// <summary>A description with the key, the username and the password left out.</summary>
+    /// <returns>The pairing, the page, the answer and the item.</returns>
+    public override string ToString() => $"BrowserSaveRequest {{ Pairing = {Pairing}, Url = {Url}, Write = {Write}, Uuid = {Uuid} }}";
+}
+
+/// <summary>What a browser's write came to.</summary>
+public enum BrowserWritten
+{
+    /// <summary>Nothing was written.</summary>
+    None = 0,
+
+    /// <summary>A new login was saved, or a draft made one.</summary>
+    Saved = 1,
+
+    /// <summary>A login's password was updated, the old one kept in its history.</summary>
+    Updated = 2,
+
+    /// <summary>A draft login was kept.</summary>
+    Drafted = 3,
+
+    /// <summary>A draft login was removed.</summary>
+    Discarded = 4,
+
+    /// <summary>The last save or update was taken back.</summary>
+    Undone = 5,
+}
+
+/// <summary>The owner's answer to a browser's write: what was written, and to which login.</summary>
+/// <param name="Outcome">What became of the request.</param>
+/// <param name="Reason">keypaste's own words for a refusal, or empty.</param>
+public sealed record BrowserSaveReply(BrowserOutcome Outcome, string Reason)
+{
+    /// <summary>What was written.</summary>
+    public BrowserWritten Written { get; init; }
+
+    /// <summary>The login written, which an undo names, or empty.</summary>
+    public string Uuid { get; init; } = string.Empty;
+}
+
+/// <summary>Asks the vault's owner to fill the one-time code of the login the person picked in a page's list.</summary>
+/// <param name="Pairing">The pairing's id.</param>
+/// <param name="IdentificationKey">The pairing's identification key, in base64.</param>
+/// <param name="Url">The tab's URL as the browser reports it to the extension.</param>
+/// <param name="Uuid">The picked item's UUID.</param>
+public sealed record BrowserCodeRequest(string Pairing, string IdentificationKey, string Url, string Uuid)
+{
+    /// <summary>The URL the page's form posts to, as the extension reports it, or null when it named none.</summary>
+    public string? SubmitUrl { get; init; }
+
+    /// <summary>The vault this connection attached to.</summary>
+    public string Vault { get; init; } = string.Empty;
+
+    /// <summary>The session this connection attached to.</summary>
+    public string Session { get; init; } = string.Empty;
+
+    /// <summary>A description with the key left out.</summary>
+    /// <returns>The pairing, the page and the item.</returns>
+    public override string ToString() => $"BrowserCodeRequest {{ Pairing = {Pairing}, Url = {Url}, Uuid = {Uuid} }}";
+}
+
+/// <summary>The owner's answer to a code fill: the picked login's current one-time code and nothing else of it, or why none.</summary>
+/// <param name="Outcome">What became of the request.</param>
+/// <param name="Reason">keypaste's own words for a refusal, or empty.</param>
+public sealed record BrowserCodeReply(BrowserOutcome Outcome, string Reason)
+{
+    /// <summary>The code; empty unless <see cref="Outcome"/> is <see cref="BrowserOutcome.Done"/>.</summary>
+    public string Code { get; init; } = string.Empty;
+
+    /// <summary>A description with the code left out.</summary>
+    /// <returns>The outcome.</returns>
+    public override string ToString() => $"BrowserCodeReply {{ Outcome = {Outcome} }}";
+}

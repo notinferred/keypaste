@@ -12,7 +12,8 @@ namespace Keypaste.Browser;
 /// <param name="Path">The vault, which every attach names.</param>
 /// <param name="PipeName">Its owner's pipe.</param>
 /// <param name="LockedAppName">Where the app listens while it is open and locked on the vault.</param>
-internal sealed record RelayVault(string Path, string PipeName, string LockedAppName);
+/// <param name="UnlockName">Where the app locked on the vault listens for a paired browser's request to unlock and finish it.</param>
+internal sealed record RelayVault(string Path, string PipeName, string LockedAppName, string UnlockName);
 
 /// <summary>Who started the relay, and how it finds the vaults whose owners it may reach.</summary>
 /// <param name="Identity">The KeePassXC-Browser build the browser named.</param>
@@ -111,7 +112,7 @@ internal sealed record RelayOptions(BrowserIdentity Identity, Func<IReadOnlyList
         try
         {
             var vault = VaultIdentity.Of(home, path);
-            return new RelayVault(path, ApproverEndpoint.Resolve(null, approver, vault)!, LockedAppEndpoint.NameFor(vault));
+            return new RelayVault(path, ApproverEndpoint.Resolve(null, approver, vault)!, LockedAppEndpoint.NameFor(vault), BrowserUnlockEndpoint.NameFor(vault));
         }
         catch (ArgumentException)
         {

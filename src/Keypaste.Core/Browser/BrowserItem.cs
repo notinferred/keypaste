@@ -15,6 +15,12 @@ internal sealed record BrowserItem(EntryName Name, string Username, string Url, 
 
     /// <summary>The hosts KeePassXC's own access dialog was told to deny it to, from its <c>KeePassXC-Browser Settings</c>.</summary>
     public IReadOnlyList<string> DeniedHosts { get; init; } = [];
+
+    /// <summary>Whether its switch lists it on any page of its registrable domain, from keypaste's custom data on it.</summary>
+    public bool AnyPageOnDomain { get; init; }
+
+    /// <summary>Whether it is a draft login a browser's sign-up kept, from keypaste's custom data on it.</summary>
+    public bool IsDraft { get; init; }
 }
 
 /// <summary>KeePassXC's browser settings that keep an item out of a page's logins, as KeePassXC 2.8.0's <c>BrowserService</c> reads them.</summary>

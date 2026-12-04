@@ -174,4 +174,56 @@ public sealed class ApproverBrowserProtocolTests
         Assert.DoesNotContain("hunter2", described, StringComparison.Ordinal);
         Assert.DoesNotContain("ada", described, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void A_generate_a_save_and_a_code_round_trip_and_carry_a_secret_only_when_done()
+    {
+        var generate = new BrowserGenerateRequest("pairing", _key, "https://shop.example/") { PasswordRules = "required: digit;", MinLength = 8, MaxLength = 64, Pattern = "[a-z]+", Vault = "/v.kdbx", Session = "s" };
+        var save = new BrowserSaveRequest("pairing", _key, "https://shop.example/", BrowserWrite.Choose) { SubmitUrl = "https://shop.example/post", Username = "ada", Password = "hunter2", Uuid = "u", Folder = "Work", Generated = "g", Vault = "/v.kdbx", Session = "s" };
+        var code = new BrowserCodeRequest("pairing", _key, "https://shop.example/", "u") { Vault = "/v.kdbx", Session = "s" };
+        var generated = new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Password = "hunter2", Generated = "g" };
+        var written = new BrowserSaveReply(BrowserOutcome.Done, string.Empty) { Written = BrowserWritten.Updated, Uuid = "u" };
+        var filled = new BrowserCodeReply(BrowserOutcome.Done, string.Empty) { Code = "123456" };
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(generate), out BrowserGenerateRequest? decodedGenerate));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(save), out BrowserSaveRequest? decodedSave));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(code), out BrowserCodeRequest? decodedCode));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(generated), out BrowserGenerateReply? decodedGenerated));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(written), out BrowserSaveReply? decodedWritten));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(filled), out BrowserCodeReply? decodedFilled));
+        Assert.Equal((generate, save, code), (decodedGenerate, decodedSave, decodedCode));
+        Assert.Equal((generated, written, filled), (decodedGenerated, decodedWritten, decodedFilled));
+        Assert.Equal(ApproverMessageKind.BrowserGenerate, ApproverProtocol.KindOf(ApproverProtocol.Encode(generate)));
+        Assert.Equal(ApproverMessageKind.BrowserSave, ApproverProtocol.KindOf(ApproverProtocol.Encode(save)));
+        Assert.Equal(ApproverMessageKind.BrowserCode, ApproverProtocol.KindOf(ApproverProtocol.Encode(code)));
+
+        var refusedWithPassword = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(ApproverProtocol.Encode(generated)).Replace("\"outcome\":0", "\"outcome\":2", StringComparison.Ordinal));
+        var refusedWithCode = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(ApproverProtocol.Encode(filled)).Replace("\"outcome\":0", "\"outcome\":2", StringComparison.Ordinal));
+        var unknownWrite = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(ApproverProtocol.Encode(save)).Replace("\"write\":2", "\"write\":9", StringComparison.Ordinal));
+        var longRules = ApproverProtocol.Encode(generate with { PasswordRules = new string('a', ApproverProtocol.LongestPageRule + 1) });
+        var shortLength = ApproverProtocol.Encode(generate with { MaxLength = 0 });
+
+        Assert.False(ApproverProtocol.TryDecode(refusedWithPassword, out BrowserGenerateReply? _));
+        Assert.False(ApproverProtocol.TryDecode(refusedWithCode, out BrowserCodeReply? _));
+        Assert.False(ApproverProtocol.TryDecode(unknownWrite, out BrowserSaveRequest? _));
+        Assert.False(ApproverProtocol.TryDecode(longRules, out BrowserGenerateRequest? _));
+        Assert.False(ApproverProtocol.TryDecode(shortLength, out BrowserGenerateRequest? _));
+    }
+
+    [Fact]
+    public void A_description_of_a_generate_a_save_or_a_code_leaves_keys_usernames_passwords_and_codes_out()
+    {
+        var described = string.Join(
+            "\n",
+            new BrowserGenerateRequest("pairing", _key, "https://github.com/").ToString(),
+            new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Password = "hunter2" }.ToString(),
+            new BrowserSaveRequest("pairing", _key, "https://github.com/", BrowserWrite.Save) { Username = "ada", Password = "hunter2" }.ToString(),
+            new BrowserCodeRequest("pairing", _key, "https://github.com/", "uuid").ToString(),
+            new BrowserCodeReply(BrowserOutcome.Done, string.Empty) { Code = "987654" }.ToString());
+
+        Assert.DoesNotContain(_key, described, StringComparison.Ordinal);
+        Assert.DoesNotContain("hunter2", described, StringComparison.Ordinal);
+        Assert.DoesNotContain("ada", described, StringComparison.Ordinal);
+        Assert.DoesNotContain("987654", described, StringComparison.Ordinal);
+    }
 }

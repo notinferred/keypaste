@@ -19,7 +19,12 @@ namespace Keypaste.FakeBrowser;
 /// presents the pairing <c>id</c> with the identification key, as it checks one, and a bare <c>test-associate</c> the id the last
 /// <c>associate</c> was answered with; <c>get-logins=&lt;url&gt;</c> asks for the names of a page's logins under the pairing last
 /// presented, as the person's click on the field's key icon does, and <c>pick=&lt;url&gt;</c> asks for the first login the last
-/// list named, as the person's pick in it does, both marked <c>triggerUnlock</c>; any other action is sent with nothing else in it. The identification key is
+/// list named, as the person's pick in it does, both marked <c>triggerUnlock</c> and naming the pairing, so a locked keypaste unlocks
+/// and finishes them. <c>totp=&lt;url&gt;</c> fills that login's one-time code; <c>generate=&lt;url&gt;</c> asks for a password, and
+/// <c>generate=&lt;url&gt;|&lt;passwordrules&gt;</c> with the field's rules; <c>draft=&lt;url&gt;|&lt;username&gt;</c> keeps the last generated
+/// password as a draft login; <c>save=&lt;url&gt;|&lt;username&gt;|&lt;password&gt;</c>, <c>update=…</c> and <c>choose=…</c> write the login
+/// as the person answered in the bar, <c>update</c> naming the login the last list named; <c>discard=&lt;url&gt;</c> and
+/// <c>undo=&lt;url&gt;</c> cancel the site's draft and take back the last write. Any other action is sent with nothing else in it. The identification key is
 /// <c>--id-key</c>'s, so two runs can pair and then check, or a fresh one. A host may be any program that speaks the protocol,
 /// <c>keepassxc-proxy</c> included, which drops what it cannot hand KeePassXC, hence <c>--within</c>.
 /// </para>
@@ -33,7 +38,8 @@ namespace Keypaste.FakeBrowser;
 internal static class Program
 {
     private const string _usage =
-        "usage: Keypaste.FakeBrowser <host> chrome|edge|firefox [--id-key <base64>] [--within <seconds>] [action | test-associate=<id> | get-logins=<url> | pick=<url>]...\n" +
+        "usage: Keypaste.FakeBrowser <host> chrome|edge|firefox [--id-key <base64>] [--within <seconds>] [action | test-associate=<id> | get-logins=<url> | pick=<url>\n" +
+        "                            | totp=<url> | generate=<url>[|<rules>] | draft=<url>|<user> | save|update|choose=<url>|<user>|<password> | discard=<url> | undo=<url>]...\n" +
         "       Keypaste.FakeBrowser find chrome|chromium|edge|brave|firefox|librewolf --home <dir> --config-home <dir> --app-data <dir>\n" +
         "                            --local-app-data <dir> --registry-root <key> [--id-key <base64>] [--within <seconds>] [action]...";
 
@@ -149,6 +155,8 @@ internal static class Program
 
         string? paired = null;
         string? listed = null;
+        string? generated = null;
+        string? written = null;
 
         foreach (var request in requests)
         {
@@ -157,35 +165,56 @@ internal static class Program
                 paired = request["test-associate=".Length..];
             }
 
-            var picked = request.StartsWith("pick=", StringComparison.Ordinal);
-            var listing = request.StartsWith("get-logins=", StringComparison.Ordinal);
-            var (action, fields) = request switch
+            var (verb, argument) = request.IndexOf('=', StringComparison.Ordinal) is > 0 and var equals ? (request[..equals], request[(equals + 1)..]) : (request, string.Empty);
+            var parts = argument.Split('|');
+            var url = parts[0];
+            var unlocks = verb is "get-logins" or "pick" or "totp" or "generate";
+            JsonObject Page(JsonObject fields)
+            {
+                fields["url"] = url;
+
+                // keypaste's extension names its pairing with a request that may unlock, so a locked keypaste can finish it.
+                fields["id"] = paired ?? string.Empty;
+                fields["key"] = identificationKey;
+                return fields;
+            }
+
+            var (action, fields) = verb switch
             {
                 "associate" => ("associate", new JsonObject { ["key"] = client.PublicKey, ["idKey"] = identificationKey }),
                 "test-associate" => ("test-associate", new JsonObject { ["id"] = paired ?? string.Empty, ["key"] = identificationKey }),
-                _ when request.StartsWith("test-associate=", StringComparison.Ordinal) =>
-                    ("test-associate", new JsonObject { ["id"] = paired, ["key"] = identificationKey }),
-                _ when listing =>
-                    ("get-logins", new JsonObject
-                    {
-                        ["url"] = request["get-logins=".Length..],
-                        ["keys"] = new JsonArray(new JsonObject { ["id"] = paired ?? string.Empty, ["key"] = identificationKey }),
-                    }),
-                _ when picked =>
-                    ("get-login", new JsonObject
-                    {
-                        ["url"] = request["pick=".Length..],
-                        ["uuid"] = listed ?? string.Empty,
-                        ["keys"] = new JsonArray(new JsonObject { ["id"] = paired ?? string.Empty, ["key"] = identificationKey }),
-                    }),
+                "get-logins" => ("get-logins", Page([])),
+                "pick" => ("get-login", Page(new JsonObject { ["uuid"] = listed ?? string.Empty })),
+                "totp" => ("get-totp", Page(new JsonObject { ["uuid"] = listed ?? string.Empty })),
+                "generate" => ("generate-password", Page(parts is [_, var rules, ..] ? new JsonObject { ["passwordrules"] = rules } : [])),
+                "draft" => ("keep-draft", Page(new JsonObject { ["login"] = parts.ElementAtOrDefault(1) ?? string.Empty, ["generated"] = generated ?? string.Empty })),
+                "save" or "update" or "choose" => ("set-login", Page(new JsonObject
+                {
+                    ["login"] = parts.ElementAtOrDefault(1) ?? string.Empty,
+                    ["password"] = parts.ElementAtOrDefault(2) ?? string.Empty,
+                    ["uuid"] = verb == "update" ? listed ?? string.Empty : string.Empty,
+                    ["answer"] = verb,
+                })),
+                "discard" => ("discard-draft", Page([])),
+                "undo" => ("undo-login", Page(new JsonObject { ["uuid"] = written ?? string.Empty })),
                 _ => (request, (JsonObject?)null),
             };
 
-            var answer = await client.RequestAsync(action, fields, ExtensionClient.NewNonce(), triggerUnlock: listing || picked, cancellationToken).ConfigureAwait(false);
+            var answer = await client.RequestAsync(action, fields, ExtensionClient.NewNonce(), triggerUnlock: unlocks, cancellationToken).ConfigureAwait(false);
 
-            if (listing && answer.Message?["entries"] is JsonArray { Count: > 0 } entries)
+            if (verb == "get-logins" && answer.Message?["entries"] is JsonArray { Count: > 0 } entries)
             {
                 listed = (string?)entries[0]?["uuid"];
+            }
+
+            if (action == "generate-password" && (string?)answer.Message?["generated"] is { } kept)
+            {
+                generated = kept;
+            }
+
+            if (action == "set-login" && (string?)answer.Message?["uuid"] is { } uuid)
+            {
+                written = uuid;
             }
 
             // The extension checks a pairing it has just made under the id the host answered, as this does for a bare test-associate.

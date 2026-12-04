@@ -129,6 +129,48 @@ public sealed class BrowserLink : IAsyncDisposable
         return Reply(await ExchangeAsync(ApproverProtocol.Encode(request), cancellationToken).ConfigureAwait(false));
     }
 
+    /// <summary>Asks the owner for a new password at the person's click.</summary>
+    /// <param name="request">The pairing, its key, the page and its field's rules, and the attachment it is made under.</param>
+    /// <param name="cancellationToken">Cancels the exchange, which spends the link.</param>
+    /// <returns>The reply, or null when the owner could not be reached or understood.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
+    public async ValueTask<BrowserGenerateReply?> GenerateAsync(BrowserGenerateRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var frame = await ExchangeAsync(ApproverProtocol.Encode(request), cancellationToken).ConfigureAwait(false);
+
+        return ApproverProtocol.Decoded<BrowserGenerateReply>(frame, ApproverProtocol.TryDecode);
+    }
+
+    /// <summary>Asks the owner to write a login a page's form held, as the person answered.</summary>
+    /// <param name="request">The pairing, its key, the page, the answer and the login, and the attachment it is made under.</param>
+    /// <param name="cancellationToken">Cancels the exchange, which spends the link.</param>
+    /// <returns>The reply, or null when the owner could not be reached or understood.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
+    public async ValueTask<BrowserSaveReply?> SaveLoginAsync(BrowserSaveRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var frame = await ExchangeAsync(ApproverProtocol.Encode(request), cancellationToken).ConfigureAwait(false);
+
+        return ApproverProtocol.Decoded<BrowserSaveReply>(frame, ApproverProtocol.TryDecode);
+    }
+
+    /// <summary>Asks the owner for the one-time code of the login the person picked.</summary>
+    /// <param name="request">The pairing, its key, the page and the item, and the attachment it is made under.</param>
+    /// <param name="cancellationToken">Cancels the exchange, which spends the link.</param>
+    /// <returns>The reply, or null when the owner could not be reached or understood.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
+    public async ValueTask<BrowserCodeReply?> CodeAsync(BrowserCodeRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var frame = await ExchangeAsync(ApproverProtocol.Encode(request), cancellationToken).ConfigureAwait(false);
+
+        return ApproverProtocol.Decoded<BrowserCodeReply>(frame, ApproverProtocol.TryDecode);
+    }
+
     /// <summary>Asks the owner to lock now.</summary>
     /// <param name="request">The attachment it is made under.</param>
     /// <param name="cancellationToken">Cancels the exchange, which spends the link.</param>
