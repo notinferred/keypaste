@@ -173,7 +173,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** An agent uses `request_item_change` to persuade the person to trash, expire or delete the wrong item, or toggles the `needs-update` tag to mislabel an item or hide a stale-item warning.
 
-**Mitigation.** A move to Trash, an expiry or a delete is asked every time, never covered by a rule, and stated in keypaste's words beside the agent's reason. A delete for good is refused unless keypaste's `acaf.agent-created` mark shows an approved save under the asking label created the item. The `needs-update` tag changes unasked at most once a minute per item, and every change is recorded before it is saved (T-6).
+**Mitigation.** A move to Trash, an expiry or a delete is asked every time, never covered by a rule, and stated in keypaste's words beside the agent's reason. A delete for good is refused unless keypaste's `keypaste.agent-created` mark, or the `acaf.agent-created` one keypaste 1.0.0 wrote, shows an approved save under the asking label created the item. The `needs-update` tag changes unasked at most once a minute per item, and every change is recorded before it is saved (T-6).
 
 **Limit.** A persuaded person has made the change, and nothing undoes a delete for good. Labels are unauthenticated, so a bridge under the creating agent's label may delete what that agent created (T-3). An agent can hide a stale-item warning by removing the tag, though each change is logged and kept in the item's history.
 

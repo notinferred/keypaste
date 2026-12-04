@@ -1,4 +1,7 @@
 using System.Text;
+using KeePassLib;
+using KeePassLib.Keys;
+using KeePassLib.Serialization;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
@@ -20,12 +23,14 @@ public sealed class ItemChangeRequestTests : IDisposable
     private const string _master = "correct horse battery staple";
     private const string _label = "claude-code";
     private static readonly EntryName _github = new("work", "github");
+    private const string _agentCreated = "keypaste.agent-created";
+    private const string _legacyAgentCreated = "acaf.agent-created";
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-item-change-").FullName;
     private readonly ManualClock _clock = new();
     private readonly FakeChannel _channel = new();
     private readonly ApprovalGate _gate;
-    private readonly Vault _vault;
+    private Vault _vault;
     private readonly OwnerLog _log;
     private readonly SessionLifetime _lifetime = new("session-one");
     private readonly SessionAuthority _authority;
@@ -338,6 +343,55 @@ public sealed class ItemChangeRequestTests : IDisposable
     }
 
     [Fact]
+    public async Task A_mark_keypaste_1_0_0_wrote_lets_only_its_agent_delete_for_good()
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        var scratch = new EntryName("work", "scratch-token");
+        await SaveAsync(new SaveRequest { Item = "work/scratch-token", Field = "API_TOKEN", Reason = "a scratch token", Exposure = ["**"] });
+        ReopenWithMarks("scratch-token", legacy: _label, current: null);
+
+        var other = await ChangeAsync(Change("work/scratch-token", ItemChangeRules.Delete), label: "codex");
+        var deleted = await ChangeAsync(Change("work/scratch-token", ItemChangeRules.Delete));
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest), (other.Decision, other.Method));
+        Assert.Equal(AuditDecision.Granted, deleted.Decision);
+        Assert.Null(Reopened(vault => vault.Find(scratch)));
+    }
+
+    [Fact]
+    public async Task With_both_marks_the_current_name_decides_who_may_delete_for_good()
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await SaveAsync(new SaveRequest { Item = "work/scratch-token", Field = "API_TOKEN", Reason = "a scratch token", Exposure = ["**"] });
+        ReopenWithMarks("scratch-token", legacy: "codex", current: _label);
+
+        var legacyOnly = await ChangeAsync(Change("work/scratch-token", ItemChangeRules.Delete), label: "codex");
+        var deleted = await ChangeAsync(Change("work/scratch-token", ItemChangeRules.Delete));
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest), (legacyOnly.Decision, legacyOnly.Method));
+        Assert.Equal(AuditDecision.Granted, deleted.Decision);
+    }
+
+    [Fact]
+    public async Task A_mark_keypaste_1_0_0_wrote_is_kept_through_a_save_and_renamed_by_the_items_next_edit()
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        var scratch = new EntryName("work", "scratch-token");
+        await SaveAsync(new SaveRequest { Item = "work/scratch-token", Field = "API_TOKEN", Reason = "a scratch token", Exposure = ["**"] });
+        ReopenWithMarks("scratch-token", legacy: _label, current: null);
+
+        Assert.True(_vault.AddTag(_github, "untouched-item"));
+        _vault.Save();
+        Assert.Equal((_label, (string?)null), Marks("scratch-token"));
+
+        var tagged = await ChangeAsync(Change("work/scratch-token", ItemChangeRules.MarkNeedsUpdate));
+
+        Assert.Equal(AuditDecision.Granted, tagged.Decision);
+        Assert.Equal(((string?)null, _label), Marks("scratch-token"));
+        Assert.Equal(_label, Reopened(vault => vault.AgentThatCreated(scratch)));
+    }
+
+    [Fact]
     public async Task A_move_to_Trash_in_a_vault_whose_Trash_is_off_is_refused_unasked()
     {
         _vault.SetRecyclesDeletedEntries(false);
@@ -452,6 +506,68 @@ public sealed class ItemChangeRequestTests : IDisposable
 
         _vault.Save();
         return AgentSave.Saved;
+    }
+
+    /// <summary>Closes the vault, gives an item the agent marks named as keypaste 1.0.0 and later releases write them, and opens it again.</summary>
+    private void ReopenWithMarks(string title, string? legacy, string? current)
+    {
+        _vault.Save();
+        _vault.Dispose();
+        InFile(database =>
+        {
+            var entry = database.RootGroup.GetEntries(true).Single(entry => entry.Strings.ReadSafe(PwDefs.TitleField) == title);
+            var uuid = entry.Uuid.ToHexString();
+            Mark(entry, _legacyAgentCreated, legacy is null ? null : $"{uuid} {legacy}");
+            Mark(entry, _agentCreated, current is null ? null : $"{uuid} {current}");
+        });
+        _vault = ClaimedVault.Open(VaultPath, _master);
+
+        static void Mark(PwEntry entry, string key, string? value)
+        {
+            if (value is null)
+            {
+                entry.CustomData.Remove(key);
+            }
+            else
+            {
+                entry.CustomData.Set(key, value);
+            }
+        }
+    }
+
+    /// <summary>The agents an item's saved file names under keypaste 1.0.0's mark and under the current one.</summary>
+    private (string? Legacy, string? Current) Marks(string title)
+    {
+        (string?, string?) marks = default;
+        InFile(database =>
+        {
+            var entry = database.RootGroup.GetEntries(true).Single(entry => entry.Strings.ReadSafe(PwDefs.TitleField) == title);
+            marks = (Agent(entry, _legacyAgentCreated), Agent(entry, _agentCreated));
+        }, save: false);
+        return marks;
+
+        static string? Agent(PwEntry entry, string key) => entry.CustomData.Get(key)?.Split(' ', 2)[1];
+    }
+
+    private void InFile(Action<PwDatabase> work, bool save = true)
+    {
+        CompositeKey key = new();
+        key.AddUserKey(new KcpPassword(Encoding.UTF8.GetBytes(_master), false));
+        PwDatabase database = new();
+
+        try
+        {
+            database.Open(IOConnectionInfo.FromPath(VaultPath), key, null);
+            work(database);
+            if (save)
+            {
+                database.Save(null);
+            }
+        }
+        finally
+        {
+            database.Close();
+        }
     }
 
     private T Reopened<T>(Func<Vault, T> read)

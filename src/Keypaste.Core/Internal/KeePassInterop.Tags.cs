@@ -156,11 +156,14 @@ internal sealed partial class KeePassInterop
         var retagged = before.CloneDeep();
         Retag(retagged, TagsOf(after));
 
-        // A merge's mark on a version it kept is no change to the version.
-        retagged.CustomData.Remove(PwEntry.KeptVersionKey);
-        if (after.CustomData.Exists(PwEntry.KeptVersionKey))
+        // A merge's mark on a version it kept, and an agent mark's rename at the next edit, are no change to the version.
+        foreach (string bookkeeping in (string[])[PwEntry.KeptVersionKey, PwEntry.LegacyKeptVersionKey, _agentCreated, _legacyAgentCreated])
         {
-            retagged.CustomData.Set(PwEntry.KeptVersionKey, after.CustomData.Get(PwEntry.KeptVersionKey));
+            retagged.CustomData.Remove(bookkeeping);
+            if (after.CustomData.Get(bookkeeping) is { } mark)
+            {
+                retagged.CustomData.Set(bookkeeping, mark);
+            }
         }
 
         return !retagged.EqualsEntry(

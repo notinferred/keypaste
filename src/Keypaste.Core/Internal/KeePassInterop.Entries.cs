@@ -8,7 +8,10 @@ namespace Keypaste.Core.Internal;
 internal sealed partial class KeePassInterop
 {
     // An entry's custom data, which KeePassXC keeps and shows nowhere, naming its UUID and the agent whose approved save created it (T-57).
-    private const string _agentCreated = "acaf.agent-created";
+    private const string _agentCreated = "keypaste.agent-created";
+
+    // The name keypaste 1.0.0 gave the same mark, still read and renamed when its entry is next edited.
+    private const string _legacyAgentCreated = "acaf.agent-created";
 
     /// <summary>Adds an entry, creating any missing groups along its group path.</summary>
     internal void AddEntry(VaultEntry entry)
@@ -235,6 +238,7 @@ internal sealed partial class KeePassInterop
             throw new VaultException($"'{name.Title}' is not in this vault.");
         }
 
+        found.Entry.CustomData.Remove(_legacyAgentCreated);
         found.Entry.CustomData.Set(_agentCreated, $"{found.Entry.Uuid.ToHexString()} {agent}");
     }
 
@@ -244,7 +248,8 @@ internal sealed partial class KeePassInterop
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        if (Locate(name) is not { } found || found.Entry.CustomData.Get(_agentCreated) is not { } mark)
+        if (Locate(name) is not { } found
+            || (found.Entry.CustomData.Get(_agentCreated) ?? found.Entry.CustomData.Get(_legacyAgentCreated)) is not { } mark)
         {
             return null;
         }
@@ -614,8 +619,23 @@ internal sealed partial class KeePassInterop
         DateTime previous = entry.LastModificationTime;
 
         PruneLayout(entry);
+        RenameLegacyAgentCreated(entry);
         entry.Touch(true);
         StampAfter(entry, entry.History.Select(revision => revision.LastModificationTime).Append(previous));
+    }
+
+    private static void RenameLegacyAgentCreated(PwEntry entry)
+    {
+        if (entry.CustomData.Get(_legacyAgentCreated) is not { } mark)
+        {
+            return;
+        }
+
+        entry.CustomData.Remove(_legacyAgentCreated);
+        if (!entry.CustomData.Exists(_agentCreated))
+        {
+            entry.CustomData.Set(_agentCreated, mark);
+        }
     }
 
     /// <summary>Moves an entry's modification time to the second after the latest of <paramref name="times"/>, unless it is already later.</summary>

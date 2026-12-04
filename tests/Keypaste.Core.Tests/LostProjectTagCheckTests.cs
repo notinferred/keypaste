@@ -67,6 +67,48 @@ public sealed class LostProjectTagCheckTests : IDisposable
         Assert.Empty(LostProjectTagCheck.Scan(reopened));
     }
 
+    /// <summary>A merge's mark on the version that held the tag, under either name, is no change by the version that dropped it.</summary>
+    [Theory]
+    [InlineData(PwEntry.KeptVersionKey)]
+    [InlineData(PwEntry.LegacyKeptVersionKey)]
+    public void A_tag_removed_alone_after_a_version_a_merge_kept_is_not_found(string mark)
+    {
+        Seed("env:billing");
+        EditElsewhere("Stripe", _first, entry => entry.Tags = []);
+        ForeignEdit.InFile(VaultPath, _master, database =>
+        {
+            var entry = database.RootGroup.GetEntries(true).Single();
+            entry.History.GetAt(entry.History.UCount - 1).CustomData.Set(mark, "1");
+        });
+
+        using var vault = ClaimedVault.Open(VaultPath, _master);
+
+        Assert.Empty(LostProjectTagCheck.Scan(vault));
+    }
+
+    /// <summary>The edit that removes a tag also gives keypaste 1.0.0's agent mark its new name, which is no change beyond the tag.</summary>
+    [Fact]
+    public void A_tag_removed_alone_from_an_item_under_1_0_0s_agent_mark_is_not_found()
+    {
+        Seed("env:billing", "kept");
+        ForeignEdit.InFile(VaultPath, _master, database =>
+        {
+            var entry = database.RootGroup.GetEntries(true).Single();
+            entry.CustomData.Set("acaf.agent-created", $"{entry.Uuid.ToHexString()} claude-code");
+        });
+
+        using (var vault = ClaimedVault.Open(VaultPath, _master))
+        {
+            Assert.True(vault.RemoveTags(_stripe, ["env:billing"]));
+            vault.Save();
+            Assert.Equal("claude-code", vault.AgentThatCreated(_stripe));
+        }
+
+        using var reopened = ClaimedVault.Open(VaultPath, _master);
+
+        Assert.Empty(LostProjectTagCheck.Scan(reopened));
+    }
+
     [Fact]
     public void Two_tags_for_one_environment_read_alike()
     {

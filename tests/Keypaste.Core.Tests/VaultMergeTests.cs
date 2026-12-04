@@ -350,6 +350,74 @@ public sealed class VaultMergeTests : IDisposable
         Read(FilePath, database => Assert.Empty(Entry(database, "stripe").History));
     }
 
+    /// <summary>
+    /// Versions a merge kept under keypaste 1.0.0's mark, under the current one, or one of each, are spared by the vault's trimming
+    /// through an open and a save, which renames neither, and the entry's next edit hands them all back to it.
+    /// </summary>
+    [Theory]
+    [InlineData(PwEntry.LegacyKeptVersionKey, PwEntry.LegacyKeptVersionKey)]
+    [InlineData(PwEntry.KeptVersionKey, PwEntry.KeptVersionKey)]
+    [InlineData(PwEntry.LegacyKeptVersionKey, PwEntry.KeptVersionKey)]
+    public void VersionsMarkedUnderEitherName_AreKeptPastTheHistoryLimit_UntilTheEntrysNextEdit(string firstMark, string secondMark)
+    {
+        Seed("stripe", "github");
+        InFile(VaultPath, database =>
+        {
+            database.HistoryMaxItems = 0;
+            var entry = Entry(database, "stripe");
+            Revise(database, "stripe", 2);
+            entry.History.GetAt(0).CustomData.Set(firstMark, "1");
+            entry.History.GetAt(1).CustomData.Set(secondMark, "1");
+        });
+
+        using (var open = ClaimedVault.Open(VaultPath, _password))
+        {
+            Assert.Equal(2, open.ReadHistory(_stripe)!.Count);
+            Assert.True(open.AddTag(new EntryName(_work, "github"), "elsewhere"));
+            open.Save();
+        }
+
+        Read(VaultPath, database => Assert.Equal(
+            [firstMark, secondMark],
+            Entry(database, "stripe").History.Select(version => version.CustomData.Single(item => item.Key != ItemKinds.CustomDataKey).Key)));
+
+        using (var open = ClaimedVault.Open(VaultPath, _password))
+        {
+            Update(open, "stripe", "next");
+            open.Save();
+        }
+
+        Read(VaultPath, database => Assert.Empty(Entry(database, "stripe").History));
+    }
+
+    /// <summary>
+    /// A version keypaste 1.0.0's merge marked in the file and the same version unmarked in the open copy are one version, so a merge
+    /// between a 1.0.0 device's save and a later keypaste keeps it once, and what this merge keeps carries only the current mark.
+    /// </summary>
+    [Fact]
+    public void AVersionUnder1_0_0sMark_IsTheSameVersionUnmarked_AndAMergeKeepsItOnce()
+    {
+        Seed(database => Revise(database, "stripe", 1), "stripe");
+        using var open = ClaimedVault.Open(VaultPath, _password);
+        Update(open, "stripe", "mine");
+        InFile(FilePath, database =>
+        {
+            Edit(database, "stripe", _later, entry => SetPassword(entry, "theirs"));
+            Entry(database, "stripe").History.GetAt(0).CustomData.Set(PwEntry.LegacyKeptVersionKey, "1");
+        });
+
+        Merge(open);
+
+        Read(FilePath, database =>
+        {
+            var entry = Entry(database, "stripe");
+            Assert.Equal("theirs", Password(entry));
+            Assert.Single(HistoryPasswords(entry), password => password == Value("stripe", 0));
+            var displaced = Assert.Single(entry.History, version => Password(version) == "mine");
+            Assert.Equal([PwEntry.KeptVersionKey], displaced.CustomData.Select(item => item.Key).Where(key => key != ItemKinds.CustomDataKey));
+        });
+    }
+
     /// <summary>An entry the file changed and this copy did not keeps the history the file gives it, its two identical versions included.</summary>
     [Fact]
     public void EntriesTheMergeDidNotTouch_KeepTheirHistory()

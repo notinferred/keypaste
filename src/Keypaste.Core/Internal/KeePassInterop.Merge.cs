@@ -827,14 +827,15 @@ internal sealed partial class KeePassInterop
 
             if (kept)
             {
+                held.CustomData.Remove(PwEntry.LegacyKeptVersionKey);
                 held.CustomData.Set(PwEntry.KeptVersionKey, "1");
             }
 
-            history.Insert(at ?? history.Count, new HistoryVersion(held, digest, IsKept(held)));
+            history.Insert(at ?? history.Count, new HistoryVersion(held, digest, held.IsKeptVersion));
             return true;
         }
 
-        private HistoryVersion Held(PwEntry version) => new(version, DigestOfVersion(version), IsKept(version));
+        private HistoryVersion Held(PwEntry version) => new(version, DigestOfVersion(version), version.IsKeptVersion);
 
         private byte[] DigestOfVersion(PwEntry version)
         {
@@ -857,8 +858,6 @@ internal sealed partial class KeePassInterop
 
             return digest;
         }
-
-        private static bool IsKept(PwEntry version) => version.CustomData.Exists(PwEntry.KeptVersionKey);
 
         private static bool HeldIn(List<HistoryVersion> history, byte[] digest) => history.Exists(held => Same(held.Digest, digest));
 
