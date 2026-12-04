@@ -528,7 +528,7 @@ internal static class ScreenDrawing
             made.Save();
         }
 
-        Core.Recent.RecentVaults.Save(Core.Audit.KeypasteHome.RecentPath(demo.Home), [new Core.Recent.RecentVault(demo.Path, DateTimeOffset.UtcNow)]);
+        Core.Recent.RecentVaults.Save(Core.Audit.KeypasteHome.RecentPath(demo.Home), [new Core.Recent.RecentVault(demo.Path, AppClock.Start)]);
 
         using (var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)))
         using (var unlock = new UnlockViewModel(session, demo.Home, new FakeVaultFilePicker(), () => { }))
@@ -659,7 +659,7 @@ internal static class ScreenDrawing
             }
 
             Core.Recent.RecentVaults.Save(
-                Core.Audit.KeypasteHome.RecentPath(home), [new Core.Recent.RecentVault(path, DateTimeOffset.UtcNow, null, 2)]);
+                Core.Audit.KeypasteHome.RecentPath(home), [new Core.Recent.RecentVault(path, AppClock.Start, null, 2)]);
 
             using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: home, hardwareKeys: device);
             using (var unlock = new UnlockViewModel(session, home, new FakeVaultFilePicker(), () => { }, action => Avalonia.Threading.Dispatcher.UIThread.Post(action)))
@@ -688,7 +688,7 @@ internal static class ScreenDrawing
             }
 
             Core.Recent.RecentVaults.Save(
-                Core.Audit.KeypasteHome.RecentPath(home), [new Core.Recent.RecentVault(path, DateTimeOffset.UtcNow)]);
+                Core.Audit.KeypasteHome.RecentPath(home), [new Core.Recent.RecentVault(path, AppClock.Start)]);
 
             using (var unlock = new UnlockViewModel(session, home, new FakeVaultFilePicker(), () => { }))
             {
@@ -1323,7 +1323,7 @@ internal static class ScreenDrawing
     {
         Core.Recent.RecentVaults.Save(
             Core.Audit.KeypasteHome.RecentPath(demo.Home),
-            [new Core.Recent.RecentVault(demo.Path, DateTimeOffset.UtcNow)]);
+            [new Core.Recent.RecentVault(demo.Path, AppClock.Start)]);
 
         var picker = new FakeVaultFilePicker();
 
@@ -1512,9 +1512,9 @@ internal static class ScreenDrawing
         Core.Recent.RecentVaults.Save(
             Core.Audit.KeypasteHome.RecentPath(demo.Home),
             [
-                new Core.Recent.RecentVault(demo.Path, DateTimeOffset.UtcNow),
-                new Core.Recent.RecentVault(source, DateTimeOffset.UtcNow.AddMinutes(-5)),
-                new Core.Recent.RecentVault(Path.Combine(demo.Home, "moved.kdbx"), DateTimeOffset.UtcNow.AddDays(-2)),
+                new Core.Recent.RecentVault(demo.Path, AppClock.Start),
+                new Core.Recent.RecentVault(source, AppClock.Start.AddMinutes(-5)),
+                new Core.Recent.RecentVault(Path.Combine(demo.Home, "moved.kdbx"), AppClock.Start.AddDays(-2)),
             ]);
 
         using (var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)))
@@ -1929,7 +1929,7 @@ internal static class ScreenDrawing
     {
         Core.Recent.RecentVaults.Save(
             Core.Audit.KeypasteHome.RecentPath(demo.Home),
-            [new Core.Recent.RecentVault(demo.Path, DateTimeOffset.UtcNow)]);
+            [new Core.Recent.RecentVault(demo.Path, AppClock.Start)]);
 
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var unlock = new UnlockViewModel(session, demo.Home, new FakeVaultFilePicker(), () => { });
@@ -2019,7 +2019,7 @@ internal static class ScreenDrawing
         others.ForEach(other => File.Copy(withRecents.Path_, other));
         Core.Recent.RecentVaults.Save(
             Core.Audit.KeypasteHome.RecentPath(withRecents.Home),
-            [new Core.Recent.RecentVault(withRecents.Path_, DateTimeOffset.UtcNow), .. others.Select(other => new Core.Recent.RecentVault(other, DateTimeOffset.UtcNow.AddDays(-1)))]);
+            [new Core.Recent.RecentVault(withRecents.Path_, AppClock.Start), .. others.Select(other => new Core.Recent.RecentVault(other, AppClock.Start.AddDays(-1)))]);
         using var recents = new UnlockViewModel(session, withRecents.Home, new FakeVaultFilePicker(), () => { });
 
         using var helloSession = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: withRecents.Home, hardwareKeys: new SoftwareYubiKey(new byte[20]), quickUnlock: new FakeQuickUnlockKeys());
@@ -2984,15 +2984,31 @@ internal static class ScreenDrawing
         }
     }
 
-    private sealed class DemoVault : IDisposable
+    /// <summary>The vault most screens draw: the same items, IDs and times on every build, so an export changes only the images of screens that changed.</summary>
+    internal sealed class DemoVault : IDisposable
     {
+        /// <summary>When every item was last written, a day before the app's clock starts.</summary>
+        internal static readonly DateTime WrittenAt = AppClock.Start.UtcDateTime.AddDays(-1);
+
+        private const int _idSeed = 2026;
+
         private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-screens-").FullName;
 
         internal DemoVault()
         {
             Path = System.IO.Path.Combine(_directory, "acme.kdbx");
+            Fill(Path);
+            Steady(Path);
+            WriteActivity(_directory);
+        }
 
-            using var vault = ClaimedVault.Create(Path, _master);
+        internal string Path { get; }
+
+        internal string Home => _directory;
+
+        private static void Fill(string path)
+        {
+            using var vault = ClaimedVault.Create(path, _master);
             vault.AddEntry(new VaultEntry { Title = "github", Username = "maya@acme.dev", Password = "demo-gh-7Hq2x", Url = "https://github.com", GroupPath = "Work" });
             vault.SetFields(new EntryName("Work", "github"), [new FieldWrite("GITHUB_TOKEN", "demo-ghp-4f2a9c"), new FieldWrite("Region", "eu-west-1", Protect: false)]);
             vault.AddTag(new EntryName("Work", "github"), "env:acme-api:prod");
@@ -3035,12 +3051,38 @@ internal static class ScreenDrawing
             }
 
             vault.Save();
-            WriteActivity(_directory);
         }
 
-        internal string Path { get; }
+        /// <summary>
+        /// Gives each item an ID from a fixed seed and the times <see cref="WrittenAt"/>, its revisions a minute apart before
+        /// it, in place of the fresh IDs and the real clock the vault wrote; the file is rewritten as another KeePass program would.
+        /// </summary>
+        private static void Steady(string path) =>
+            ForeignEdit.InFile(path, _master, database =>
+            {
+                var ids = new Random(_idSeed);
 
-        internal string Home => _directory;
+                foreach (var entry in database.RootGroup.GetEntries(true))
+                {
+                    var id = new byte[16];
+                    ids.NextBytes(id);
+                    entry.SetUuid(new KeePassLib.PwUuid(id), true);
+                    Stamp(entry, WrittenAt);
+
+                    for (uint i = 0; i < entry.History.UCount; i++)
+                    {
+                        Stamp(entry.History.GetAt(i), WrittenAt.AddMinutes(i - (double)entry.History.UCount));
+                    }
+                }
+            });
+
+        private static void Stamp(KeePassLib.PwEntry entry, DateTime at)
+        {
+            entry.CreationTime = at;
+            entry.LastModificationTime = at;
+            entry.LastAccessTime = at;
+            entry.LocationChanged = at;
+        }
 
         /// <summary>A morning of audit records, written through the real writer so the chain verifies.</summary>
         private static void WriteActivity(string home)
