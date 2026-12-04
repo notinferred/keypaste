@@ -54,6 +54,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     private IReadOnlyList<NoteKeyFinding> _noteKeys = [];
     private IReadOnlyList<LostProjectTag> _lost = [];
     private IReadOnlyList<PasswordFinding> _weakReusedExpired = [];
+    private IReadOnlyList<CheckedItem> _leftOut = [];
     private IReadOnlySet<string> _strong = new HashSet<string>(StringComparer.Ordinal);
     private IReadOnlyList<ItemReminder> _reminders = [];
     private int _expiryDays;
@@ -188,6 +189,13 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     ];
 
     internal bool HasReminders => Reminders.Count > 0;
+
+    /// <summary>Every item left out of Security's checks by its mark in the vault, in one place, each with Put back.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(HasLeftOutItems), nameof(Line))]
+    internal partial IReadOnlyList<LeftOutRow> LeftOutItems { get; private set; } = [];
+
+    internal bool HasLeftOutItems => LeftOutItems.Count > 0;
 
     /// <summary>Sync tools' conflicted copies beside the vault, each to review and merge.</summary>
     [ObservableProperty]
@@ -333,7 +341,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         get
         {
             var dismissed = Rows.Count + LostTags.Count + Passwords.Count + Reminders.Count + (HasFragileKeyFile ? 1 : 0) + (HasWeakKeyDerivation ? 1 : 0)
-                + ConflictedCopies.Count - NeedsReview;
+                + ConflictedCopies.Count + LeftOutItems.Count - NeedsReview;
 
             return NeedsReview > 0
                 ? string.Create(CultureInfo.InvariantCulture, $"Recommendations: {NeedsReview} to review")
@@ -348,7 +356,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         + (HasWeakKeyDerivation && !KeyDerivationDismissed ? 1 : 0) + ConflictedCopies.Count;
 
     internal bool IsEmpty => Rows.Count == 0 && LostTags.Count == 0 && Passwords.Count == 0 && Reminders.Count == 0 && !HasFragileKeyFile
-        && !HasWeakKeyDerivation && ConflictedCopies.Count == 0;
+        && !HasWeakKeyDerivation && ConflictedCopies.Count == 0 && LeftOutItems.Count == 0;
 
     internal bool HasNoteKeys => Rows.Count > 0;
 
@@ -389,6 +397,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             _noteKeys = [];
             _lost = [];
             _weakReusedExpired = [];
+            _leftOut = [];
             _strong = new HashSet<string>(StringComparer.Ordinal);
             _reminders = [];
             _tells = null;
@@ -437,8 +446,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             return new Findings(
                 check.Scan(vault),
                 LostProjectTagCheck.Scan(vault),
-                passwords.Findings,
-                passwords.StrongUuids,
+                passwords,
                 ItemReminderCheck.Scan(vault, now, expiryDays),
                 SameNameTells.Of(entries),
                 MarksOf(vault, entries),
@@ -466,12 +474,14 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         _noteKeys = found.NoteKeys;
         _lost = found.Lost;
-        _weakReusedExpired = found.Passwords;
-        _strong = found.Strong;
+        _weakReusedExpired = found.Passwords.Findings;
+        _leftOut = [.. found.Passwords.Items.Where(item => item.LeftOut)];
+        _strong = found.Passwords.StrongUuids;
         _reminders = found.Reminders;
         _tells = found.Tells;
         _marks = found.Marks;
         Show();
+        MoveWeakPasswordDismissals(found.Passwords.Items);
 
         if (found.NextChange is { } next)
         {
@@ -502,6 +512,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             LostTags = [];
             Passwords = [];
             Reminders = [];
+            LeftOutItems = [];
             FragileKeyFile = null;
             WeakKeyDerivation = null;
             ConfirmsStrengthen = false;
@@ -543,6 +554,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             .OrderBy(row => row.IsDismissed)
             .ThenBy(row => row.Finding.When ?? DateTimeOffset.MaxValue)
             .ThenBy(row => row.Entry, StringComparer.Ordinal)];
+        LeftOutItems = [.. _leftOut.Select(item => new LeftOutRow(this, item)).OrderBy(row => row.Entry, StringComparer.Ordinal)];
     }
 
     /// <summary>What the last check found about one item's password, by its UUID as hex: its problems not dismissed, or that it is strong, or null when it found neither.</summary>
@@ -846,11 +858,82 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     internal void ReviewAgain(LostTagRow row) =>
         ReviewAgain(new Dismissal(VaultKey(), row.Finding.EntryUuid, RecommendationDismissals.LostProjectTag, row.Finding.Key));
 
-    internal void Dismiss(PasswordRow row) =>
+    /// <summary>Dismisses a reused or expired password on this machine; a weak one leaves its item out of Security's checks in the vault, as KeePassXC reads it.</summary>
+    internal void Dismiss(PasswordRow row)
+    {
+        if (row.Finding.Problem == PasswordProblem.Weak)
+        {
+            LeaveOut(row, leftOut: true);
+            return;
+        }
+
         Dismiss(new Dismissal(VaultKey(), row.Finding.EntryUuid, RecommendationDismissals.Password, row.Finding.Key));
+    }
 
     internal void ReviewAgain(PasswordRow row) =>
         ReviewAgain(new Dismissal(VaultKey(), row.Finding.EntryUuid, RecommendationDismissals.Password, row.Finding.Key));
+
+    /// <summary>Puts an item left out of Security's checks back in them.</summary>
+    internal void PutBack(LeftOutRow row) => LeaveOut(row.Item.Uuid, row.Entry, leftOut: false);
+
+    private void LeaveOut(PasswordRow row, bool leftOut) => LeaveOut(row.Finding.EntryUuid, row.Entry, leftOut);
+
+    private void LeaveOut(string uuid, string shown, bool leftOut)
+    {
+        if (Find(uuid, shown) is not { } name)
+        {
+            return;
+        }
+
+        var write = _session.Write(vault => vault.SetLeftOutOfChecks(name, leftOut), changed => changed);
+
+        if (write.Problem(leftOut ? "leave it out again" : "check it again") is { } problem)
+        {
+            Message = problem;
+            return;
+        }
+
+        Message = leftOut ? UseText.LeftOutOfChecks(shown) : string.Empty;
+        Check();
+    }
+
+    /// <summary>
+    /// Moves each weak-password dismissal this machine kept for the vault onto its item, as left out of Security's checks, then drops it
+    /// here, so it moves once; another computer's own dismissal of the same item finds the item already left out and is dropped the same way.
+    /// </summary>
+    /// <remarks>A dismissal stays where the vault could not be saved, and moves at a later check. Reused and expired dismissals stay on this machine.</remarks>
+    private void MoveWeakPasswordDismissals(IReadOnlyList<CheckedItem> items)
+    {
+        var vaultKey = VaultKey();
+
+        if (!_dismissalsReadable || _session.Unlocked is not { } vault
+            || _dismissals.WeakPasswordDismissals(items, vaultKey, RecommendationDismissals.KeyOf(vault)) is not { Count: > 0 } moving)
+        {
+            return;
+        }
+
+        List<EntryName> leaving = [.. moving.Where(found => !found.Item.LeftOut).Select(found => found.Item.Entry)];
+
+        if (leaving.Count > 0)
+        {
+            var write = _session.Write(open => leaving.Aggregate(false, (changed, name) => open.SetLeftOutOfChecks(name, leftOut: true) | changed), changed => changed);
+
+            if (write.Outcome is not (WriteOutcome.Saved or WriteOutcome.NothingToSave))
+            {
+                return;
+            }
+        }
+
+        _dismissals.ReviewAgain([.. moving.Select(found => found.Dismissal)], RecommendationDismissals.KeyOf(vault));
+        _dismissals.Save(_dismissalsPath);
+
+        if (leaving.Count > 0)
+        {
+            // Said once, here: the move widens a dismissal of one finding to every check of the item.
+            Message = UseText.MovedWeakDismissals(string.Join(", ", leaving.Select(Named).Order(StringComparer.Ordinal)));
+            Check();
+        }
+    }
 
     internal void Dismiss(ReminderRow row) =>
         Dismiss(new Dismissal(VaultKey(), row.Finding.EntryUuid, RecommendationDismissals.Reminder, row.Finding.Key));
@@ -1023,8 +1106,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     private sealed record Findings(
         IReadOnlyList<NoteKeyFinding> NoteKeys,
         IReadOnlyList<LostProjectTag> Lost,
-        IReadOnlyList<PasswordFinding> Passwords,
-        IReadOnlySet<string> Strong,
+        PasswordHealthReport Passwords,
         IReadOnlyList<ItemReminder> Reminders,
         SameNameTells Tells,
         IReadOnlyDictionary<string, ItemMark> Marks,

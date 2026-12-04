@@ -31,8 +31,11 @@ public sealed class RecommendationDismissals
     /// <summary>The kind a project tag an entry lost is dismissed under.</summary>
     public const string LostProjectTag = "lost-project-tag";
 
-    /// <summary>The kind a weak, reused or expired password is dismissed under.</summary>
+    /// <summary>The kind a reused or expired password is dismissed under, and a weak one was before an item could be left out of Security's checks.</summary>
     public const string Password = "password";
+
+    /// <summary>The key a weak password's dismissal was kept under, <see cref="PasswordFinding.Key"/> for <see cref="PasswordProblem.Weak"/>.</summary>
+    public const string WeakKey = "weak";
 
     /// <summary>The kind an item expiring soon or marked as needing an update is dismissed under.</summary>
     public const string Reminder = "reminder";
@@ -158,6 +161,39 @@ public sealed class RecommendationDismissals
         finally
         {
             CryptographicOperations.ZeroMemory(subkey);
+        }
+    }
+
+    /// <summary>
+    /// The weak-password dismissals of a vault's items, which an earlier keypaste kept here before an item could be left out of Security's
+    /// checks in the vault itself; each is moved onto its item and then dropped with <see cref="ReviewAgain"/>, so it moves once.
+    /// </summary>
+    /// <param name="items">The vault's items, as the password check read them.</param>
+    /// <param name="vault">The vault's non-secret identity.</param>
+    /// <param name="key">Its vault's <see cref="KeyOf"/>, or null when it holds none.</param>
+    /// <returns>Each item's dismissal, in the items' order.</returns>
+    public IReadOnlyList<(CheckedItem Item, Dismissal Dismissal)> WeakPasswordDismissals(IEnumerable<CheckedItem> items, string vault, byte[]? key)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(vault);
+
+        var subkey = key is null ? null : Subkey(key);
+
+        try
+        {
+            return
+            [
+                .. items
+                    .Select(item => (Item: item, Dismissal: new Dismissal(vault, item.Uuid, Password, WeakKey)))
+                    .Where(found => _inTheClear.Contains(found.Dismissal) || (subkey is not null && _digests.Contains((vault, Digest(found.Dismissal, subkey))))),
+            ];
+        }
+        finally
+        {
+            if (subkey is not null)
+            {
+                CryptographicOperations.ZeroMemory(subkey);
+            }
         }
     }
 

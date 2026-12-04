@@ -116,32 +116,94 @@ public sealed class PasswordHealthRecommendationsTests : IDisposable
         }
     }
 
+    /// <summary>A weak password's dismissal leaves its item out of Security's checks in the vault, where KeePassXC reads it too, rather than on this machine.</summary>
     [Fact]
-    public async Task A_dismissal_survives_a_lock_and_unlock_and_review_again_lists_it_again()
+    public async Task A_dismissed_weak_password_leaves_its_item_out_of_the_checks_in_the_vault_and_review_again_puts_it_back()
     {
         using (var shell = Shell())
         {
             await shell.Recommendations.Checking;
 
-            shell.Recommendations.Passwords.Single(row => row.Finding.Entry == _mail).DismissCommand.Press();
+            var weak = shell.Recommendations.Passwords.Single(row => row.Finding.Entry == _mail);
+            Assert.Equal("Leave out of checks", weak.DismissLabel);
+            Assert.Contains("all of Security's checks", weak.DismissTip, StringComparison.Ordinal);
+            Assert.Equal("Dismiss", shell.Recommendations.Passwords.First(row => row.Finding.Problem == PasswordProblem.Reused).DismissLabel);
+
+            weak.DismissCommand.Press();
 
             Assert.Equal("3", Settings(shell).Count);
-            Assert.Equal((_mail, "Dismissed"), (shell.Recommendations.Passwords[^1].Finding.Entry, shell.Recommendations.Passwords[^1].StateLabel));
+            Assert.DoesNotContain(shell.Recommendations.Passwords, row => row.Finding.Entry == _mail);
+            Assert.Equal("Mail", Assert.Single(shell.Recommendations.LeftOutItems).Entry);
+            Assert.True(_session.Unlocked!.ReadExclusions(_mail)!.LeftOutOfChecks);
         }
 
+        Assert.False(File.Exists(KeypasteHome.RecommendationsPath(_fixture.Home)));
         _session.Lock(VaultLockReason.Manual);
         Unlock();
 
         using var again = Shell();
         await again.Recommendations.Checking;
-        var dismissed = again.Recommendations.Passwords.Single(row => row.IsDismissed);
-        Assert.Equal((_mail, PasswordProblem.Weak), (dismissed.Finding.Entry, dismissed.Finding.Problem));
+        var leftOut = Assert.Single(again.Recommendations.LeftOutItems);
+        Assert.Equal(_mail, leftOut.Item.Entry with { Uuid = null });
         Assert.Equal("3", Settings(again).Count);
 
-        dismissed.ReviewAgainCommand.Press();
+        leftOut.PutBackCommand.Press();
 
         Assert.Equal("4", Settings(again).Count);
-        Assert.DoesNotContain(again.Recommendations.Passwords, row => row.IsDismissed);
+        Assert.Empty(again.Recommendations.LeftOutItems);
+        Assert.False(_session.Unlocked!.ReadExclusions(_mail)!.LeftOutOfChecks);
+    }
+
+    /// <summary>
+    /// A weak password an earlier keypaste dismissed on this machine moves onto its item once and stays dismissed; another computer's own
+    /// dismissal of the same item finds it already left out and adds nothing. Other kinds of dismissal stay on this machine.
+    /// </summary>
+    [Fact]
+    public async Task A_weak_password_an_earlier_keypaste_dismissed_moves_onto_its_item_once_and_stays_dismissed()
+    {
+        var vault = _session.Identity!.Key;
+        var mail = _session.Unlocked!.EntryUuid(_mail)!;
+        var forum = _session.Unlocked!.EntryUuid(_forum)!;
+        var path = KeypasteHome.RecommendationsPath(_fixture.Home);
+        File.WriteAllText(path, $$"""
+            {"dismissed":[
+              {"vault":"{{vault}}","entry":"{{mail}}","kind":"password","key":"weak"},
+              {"vault":"{{vault}}","entry":"{{forum}}","kind":"password","key":"reused"}]}
+            """);
+
+        using (var shell = Shell())
+        {
+            await shell.Recommendations.Checking;
+
+            Assert.Equal("Mail", Assert.Single(shell.Recommendations.LeftOutItems).Entry);
+            Assert.Equal(
+                "Weak passwords you dismissed before now leave their items out of all of Security's checks, their reused and expired findings too: Mail. Put any of them back under Left out of checks.",
+                shell.Recommendations.Message);
+            Assert.True(shell.Recommendations.Passwords.Single(row => row.Finding.Entry == _forum).IsDismissed);
+            Assert.True(_session.Unlocked!.ReadExclusions(_mail)!.LeftOutOfChecks);
+            Assert.Single(_session.Unlocked!.ReadHistory(_mail)!);
+        }
+
+        Assert.True(RecommendationDismissals.TryLoad(path, out var kept));
+        var key = RecommendationDismissals.KeyOf(_session.Unlocked);
+        CheckedItem mailItem = new(_mail, mail, LeftOut: true);
+        Assert.Empty(kept.WeakPasswordDismissals([mailItem], vault, key));
+        Assert.True(kept.IsDismissed(new Dismissal(vault, forum, RecommendationDismissals.Password, "reused"), key));
+
+        // The same dismissal as another computer's file holds it, met once the item is already left out.
+        File.WriteAllText(path, $$"""{"dismissed":[{"vault":"{{vault}}","entry":"{{mail}}","kind":"password","key":"weak"}]}""");
+
+        using (var again = Shell())
+        {
+            await again.Recommendations.Checking;
+
+            Assert.Single(again.Recommendations.LeftOutItems);
+            Assert.Equal(string.Empty, again.Recommendations.Message);
+            Assert.Single(_session.Unlocked!.ReadHistory(_mail)!);
+        }
+
+        Assert.True(RecommendationDismissals.TryLoad(path, out var after));
+        Assert.Empty(after.WeakPasswordDismissals([mailItem], vault, key));
     }
 
     [Fact]

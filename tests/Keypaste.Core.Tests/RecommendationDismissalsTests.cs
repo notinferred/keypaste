@@ -73,6 +73,34 @@ public sealed class RecommendationDismissalsTests : IDisposable
         Assert.True(read.IsDismissed(other, null));
     }
 
+    /// <summary>A weak password's dismissal, kept here or by an earlier keypaste in the clear, is found by its item to move onto it; other kinds and vaults are not.</summary>
+    [Fact]
+    public void Weak_password_dismissals_are_found_by_item_however_they_were_kept_and_no_other_is()
+    {
+        const string vault = "0123456789abcdef";
+        CheckedItem hashed = new(new EntryName("Work", "github"), "11111111111111111111111111111111", LeftOut: false);
+        CheckedItem clear = new(new EntryName("Work", "gitlab"), "22222222222222222222222222222222", LeftOut: true);
+        CheckedItem reused = new(new EntryName("Work", "aws"), "33333333333333333333333333333333", LeftOut: false);
+        File.WriteAllText(Path_, $$"""
+            {"dismissed":[{"vault":"{{vault}}","entry":"{{clear.Uuid}}","kind":"password","key":"weak"}]}
+            """);
+        Assert.True(RecommendationDismissals.TryLoad(Path_, out var dismissals));
+        dismissals.Dismiss(
+            [
+                new Dismissal(vault, hashed.Uuid, RecommendationDismissals.Password, RecommendationDismissals.WeakKey),
+                new Dismissal(vault, reused.Uuid, RecommendationDismissals.Password, "reused"),
+                new Dismissal("fedcba9876543210", reused.Uuid, RecommendationDismissals.Password, RecommendationDismissals.WeakKey),
+            ],
+            _key);
+
+        var found = dismissals.WeakPasswordDismissals([hashed, clear, reused], vault, _key);
+
+        Assert.Equal([hashed, clear], found.Select(moving => moving.Item));
+        dismissals.ReviewAgain([.. found.Select(moving => moving.Dismissal)], _key);
+        Assert.Empty(dismissals.WeakPasswordDismissals([hashed, clear, reused], vault, _key));
+        Assert.True(dismissals.IsDismissed(new Dismissal(vault, reused.Uuid, RecommendationDismissals.Password, "reused"), _key));
+    }
+
     [Fact]
     public void Review_again_lists_a_finding_however_it_was_kept()
     {

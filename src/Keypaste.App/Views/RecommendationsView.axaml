@@ -314,7 +314,8 @@
                           </StackPanel>
                           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                             <Button Classes="sm" Content="{x:Static res:Strings.ChangePasswordLabel}" AutomationProperties.Name="{Binding ChangePasswordName}" IsVisible="{Binding OffersChangePassword}" Command="{Binding ChangePasswordCommand}" />
-                            <Button Classes="sm ghost on-point" Content="{x:Static res:Strings.Dismiss}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.DismissValue}}" IsVisible="{Binding NeedsReview}" Command="{Binding DismissCommand}" />
+                            <!-- On a weak password it leaves the item out of every check, in the vault, so it says so before it is pressed. -->
+                            <Button Classes="sm ghost on-point" Content="{Binding DismissLabel}" ToolTip.Tip="{Binding DismissTip}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.DismissValue}}" IsVisible="{Binding NeedsReview}" Command="{Binding DismissCommand}" />
                             <Button Classes="sm ghost" Content="{x:Static res:Strings.ReviewAgain}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.ReviewValueAgain}}" IsVisible="{Binding IsDismissed}" Command="{Binding ReviewAgainCommand}" />
                           </StackPanel>
                           <ctl:KpIcon Grid.Column="3" Icon="chevron-right" Size="14" VerticalAlignment="Center" Foreground="{DynamicResource KpTextMuted}" />
@@ -328,6 +329,29 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+
+      <!-- Every item left out of the checks by its mark in the vault, in one place, each with Put back. -->
+      <StackPanel Name="LeftOutOfChecks" Classes="section" IsVisible="{Binding HasLeftOutItems}">
+        <TextBlock Classes="section-heading" AutomationProperties.HeadingLevel="3" Text="{x:Static res:Strings.LeftOutOfChecksHeading}" ToolTip.Tip="{x:Static res:Strings.LeftOutOfChecksReason}" />
+        <Border Classes="group">
+          <ItemsControl ItemsSource="{Binding LeftOutItems}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:LeftOutRow">
+                <ctl:FieldRow Classes="wide">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <ctl:Monogram Title="{Binding Entry}" Id="{Binding Hue}" Mark="{Binding Mark}" Size="30" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Classes="row-title" TextTrimming="CharacterEllipsis" Text="{Binding Entry}" ToolTip.Tip="{Binding EntryPath}" VerticalAlignment="Center" />
+                    <Button Grid.Column="2" Classes="sm ghost" Content="{x:Static res:Strings.PutBack}" AutomationProperties.Name="{Binding PutBackName}" Command="{Binding PutBackCommand}" VerticalAlignment="Center" />
+                  </Grid>
+                </ctl:FieldRow>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+      </StackPanel>
 
       <!-- Reminders before an item expires and of the needs-update tag: the page opens only when pressed, and keypaste changes nothing at the provider. -->
       <ItemsControl Name="ReminderGroups" ItemsSource="{Binding ReminderGroups}" IsVisible="{Binding HasReminders}">

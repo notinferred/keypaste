@@ -1501,6 +1501,161 @@ public sealed class VaultMergeTests : IDisposable
         Read(FilePath, database => Assert.Equal(PwIcon.MultiKeys, Entry(database, "stripe").IconId));
     }
 
+    /// <summary>
+    /// Leaving an item out of Security's checks and hiding it from browsers, KDBX 4.1's <c>QualityCheck</c> and KeePassXC's
+    /// <c>BrowserHideEntry</c>, join the other copy's later edit of another field, whichever copy changed them.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void MarksOneCopyChanged_JoinTheOtherCopysLaterEdit(bool thisCopyChangedThem)
+    {
+        Seed("stripe");
+        using var open = ClaimedVault.Open(VaultPath, _password);
+
+        if (thisCopyChangedThem)
+        {
+            Assert.True(open.SetLeftOutOfChecks(_stripe, leftOut: true));
+            Assert.True(open.SetHiddenFromBrowsers(_stripe, hidden: true));
+            InFile(FilePath, database => Edit(database, "stripe", _later, entry => SetPassword(entry, "theirs")));
+        }
+        else
+        {
+            InFile(FilePath, database => Edit(database, "stripe", _seeded.AddHours(1), entry =>
+            {
+                entry.QualityCheck = false;
+                entry.CustomData.Set("BrowserHideEntry", "true");
+            }));
+            Update(open, "stripe", "mine");
+        }
+
+        using var merged = MergeKeeping(open, out var report);
+
+        Assert.Equal(new ItemExclusions(LeftOutOfChecks: true, HiddenFromBrowsers: true), merged.ReadExclusions(_stripe));
+        Assert.Equal(thisCopyChangedThem ? "theirs" : "mine", merged.Find(_stripe)!.Password);
+        Assert.Equal(new EntryName(_work, "stripe"), Assert.Single(report.Combined));
+        merged.Save();
+        Read(FilePath, database => Assert.False(Entry(database, "stripe").QualityCheck));
+    }
+
+    /// <summary>
+    /// A record another device changed, before this copy's save marked it, keeps that change after a merge in either direction, and the
+    /// marks once saved: the marks are no change, so marking first never outdates the other's change, and the merge reports no conflict.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ARecordChangedOnOneDevice_KeepsItsChange_WhenTheOtherMarkedItFirst(bool thisCopyMarked)
+    {
+        const string record = "agent-rules-home";
+        Seed(database =>
+        {
+            var root = new PwGroup(true, true, ".keypaste", PwIcon.Folder);
+            var keys = new PwGroup(true, true, "keys", PwIcon.Folder);
+            database.RootGroup.AddGroup(root, true);
+            root.AddGroup(keys, true);
+            var entry = new PwEntry(true, true);
+            entry.Strings.Set(PwDefs.TitleField, new ProtectedString(false, record));
+            entry.Strings.Set("count", new ProtectedString(false, "1"));
+            entry.CreationTime = entry.LastModificationTime = _seeded;
+            keys.AddEntry(entry, true);
+        }, "stripe");
+
+        // The change is an hour before the marking save, as an earlier keypaste's save that synced late.
+        Action<PwDatabase> change = database => Edit(database, record, _seeded.AddHours(1), entry => entry.Strings.Set("count", new ProtectedString(false, "2")));
+        Action<PwDatabase> mark = database =>
+        {
+            var entry = Entry(database, record);
+            entry.QualityCheck = false;
+            entry.CustomData.Set("BrowserHideEntry", "true");
+        };
+
+        InFile(FilePath, thisCopyMarked ? change : mark);
+
+        if (!thisCopyMarked)
+        {
+            InFile(VaultPath, change);
+        }
+
+        using var open = ClaimedVault.Open(VaultPath, _password);
+
+        if (thisCopyMarked)
+        {
+            open.Save();
+        }
+
+        using var merged = MergeKeeping(open, out var report);
+        merged.Save();
+
+        Assert.Empty(report.Conflicts);
+        Read(FilePath, database =>
+        {
+            var entry = Entry(database, record);
+            Assert.Equal("2", entry.Strings.ReadSafe("count"));
+            Assert.False(entry.QualityCheck);
+            Assert.Equal("true", entry.CustomData.Get("BrowserHideEntry"));
+            Assert.Equal("true", Group(database, ".keypaste").CustomData.Get("BrowserHideEntry"));
+        });
+        Assert.Equal(1, File.ReadAllBytes(FilePath)[8]);
+    }
+
+    /// <summary>Two copies of a record that differ only in the marks a save writes are one record: neither is kept in history.</summary>
+    [Fact]
+    public void TwoCopiesOfARecordDifferingOnlyInTheMarks_AreOneRecord()
+    {
+        const string record = "agent-rules-home";
+        Seed(database =>
+        {
+            var root = new PwGroup(true, true, ".keypaste", PwIcon.Folder);
+            var keys = new PwGroup(true, true, "keys", PwIcon.Folder);
+            database.RootGroup.AddGroup(root, true);
+            root.AddGroup(keys, true);
+            var entry = new PwEntry(true, true);
+            entry.Strings.Set(PwDefs.TitleField, new ProtectedString(false, record));
+            entry.CreationTime = entry.LastModificationTime = _seeded;
+            keys.AddEntry(entry, true);
+        }, "stripe");
+        using var open = ClaimedVault.Open(VaultPath, _password);
+        open.Save();
+
+        using var merged = MergeKeeping(open, out var report);
+        merged.Save();
+
+        Assert.Empty(report.Conflicts);
+        Read(FilePath, database =>
+        {
+            Assert.Equal(0u, Entry(database, record).History.UCount);
+            Assert.Equal(_seeded, Entry(database, record).LastModificationTime);
+        });
+    }
+
+    /// <summary>
+    /// Offering an item to browsers again in KeePassXC holds against another copy's older edit made while it was hidden, though KeePassXC
+    /// kept the version both share without its custom data, which then says nothing of the hide.
+    /// </summary>
+    [Fact]
+    public void OfferingAgainInKeePassXc_HoldsAgainstAnOlderEditMadeWhileHidden()
+    {
+        Seed(database => Entry(database, "stripe").CustomData.Set("BrowserHideEntry", "true"), "stripe");
+        InFile(VaultPath, database => Edit(database, "stripe", _later, entry =>
+        {
+            var kept = entry.History.GetAt(entry.History.UCount - 1).CustomData;
+            foreach (var key in kept.Select(item => item.Key).ToList())
+            {
+                kept.Remove(key);
+            }
+
+            entry.CustomData.Remove("BrowserHideEntry");
+        }));
+        InFile(FilePath, database => Edit(database, "stripe", _seeded.AddHours(1), entry => SetPassword(entry, "theirs")));
+        using var open = ClaimedVault.Open(VaultPath, _password);
+
+        using var merged = MergeKeeping(open, out _);
+
+        Assert.False(merged.ReadExclusions(_stripe)!.HiddenFromBrowsers);
+        Assert.Equal("theirs", merged.Find(_stripe)!.Password);
+    }
+
     /// <summary>A kind changed in one copy wins over the kind the other copy's save only kept for what the entry was, whichever copy changed it.</summary>
     [Theory]
     [InlineData(true)]

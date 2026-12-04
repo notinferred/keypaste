@@ -1,5 +1,6 @@
 extern alias KeePass;
 
+using System.Globalization;
 using KeePass::KeePassLib;
 using KeePass::KeePassLib.Security;
 
@@ -121,6 +122,115 @@ internal sealed partial class KeePassInterop
             && string.Equals(current.ReadString(), value, StringComparison.Ordinal);
 
         bool Tombstoned(PwUuid uuid) => _database.DeletedObjects.Any(tombstone => tombstone.Uuid.Equals(uuid));
+    }
+
+    /// <summary>The suffix of every note keypaste writes on its records, which says not to edit them.</summary>
+    private const string _recordNoteEnd = " keypaste reads and writes it; do not edit, move or delete it.";
+
+    /// <summary>The time a generated value's record is titled with.</summary>
+    private const string _generatedTitleFormat = "yyyy-MM-dd HH:mm:ss'Z'";
+
+    /// <summary>Each of keypaste's own groups whose records it marks: what its note says a record is, and how keypaste knows a record it wrote there.</summary>
+    /// <remarks>
+    /// By what keypaste writes, never by place alone, so an entry another app put in the group is left as it is: a key's title, an
+    /// agent's UUID its title derives, an anchor's field, a token's or a share's data in its notes, a generated value's time as its
+    /// title, an import's own custom data.
+    /// </remarks>
+    private static readonly (string Group, string What, Func<PwEntry, bool> IsRecord)[] _recordGroups =
+    [
+        (ReservedGroups.Keys, "A key keypaste keeps for this vault", entry =>
+            new[] { Agents.SealedAgentRules.KeyTitle, Browser.BrowserPairings.KeyTitle, Audit.AuditCheckpoint.KeyTitle }
+                .Any(key => ReadField(entry, PwDefs.TitleField) is var title && (title == key || title.StartsWith(key + "-", StringComparison.Ordinal)))),
+        (ReservedGroups.Tokens, "A scoped token's verifier, never the token", HoldsDataInNotes),
+        (ReservedGroups.Shares, "A share link's revoke token, never its key", HoldsDataInNotes),
+        (ReservedGroups.Agents, "An agent's access, as an earlier keypaste kept it", entry =>
+            entry.Uuid.Equals(ToPwUuid(Agents.AcafIds.Agent(ReadField(entry, PwDefs.TitleField))))),
+        (ReservedGroups.Audit, "Where one computer's keypaste audit log stood at this vault's last save", entry => entry.Strings.Get(Audit.AuditAnchor.Field) is not null),
+        (ReservedGroups.Generated, "A password keypaste generated, kept so it is never lost", entry =>
+            DateTime.TryParseExact(ReadField(entry, PwDefs.TitleField), _generatedTitleFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out _)),
+        (ReservedGroups.Imports, "A .env file keypaste converted to references, kept so the conversion can be undone", entry => entry.CustomData.Get(_importRecord) is not null),
+    ];
+
+    /// <summary>
+    /// Marks each record keypaste wrote in its own groups as keypaste's: a note saying what it is and not to edit it where its notes are
+    /// empty, <c>BrowserHideEntry</c> on it, on its group and on <see cref="ReservedGroups.Root"/>, and KDBX 4.1's <c>QualityCheck</c> off,
+    /// so no KeePass app offers one to a browser or reports its value as a weak password.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The marks change no modification time and add no history version: every save marks again, so a merge settles a record by the
+    /// changes made to it, and a copy marked first never outdates another copy's later change to the record.
+    /// </para>
+    /// <para>
+    /// Only the groups keypaste writes, by their exact names (<see cref="InNamedGroups"/>), so a person's <c>.KeyPaste</c> group is left
+    /// as it is, and in them only what keypaste wrote. A record whose notes hold its data, as a token's and a share's do, keeps them, and
+    /// its group's notes say what it is.
+    /// </para>
+    /// </remarks>
+    private void MarkRecords()
+    {
+        foreach (PwGroup root in NamedLevels(ReservedGroups.Root)[0])
+        {
+            MarkRecordGroup(root, "keypaste's records for this vault. keypaste reads and writes them; do not edit, move or delete them.");
+        }
+
+        foreach (var (groupPath, what, isRecord) in _recordGroups)
+        {
+            string note = what + "." + _recordNoteEnd;
+
+            foreach (PwGroup group in NamedLevels(groupPath)[^1])
+            {
+                MarkRecordGroup(group, note);
+
+                foreach (PwEntry entry in group.Entries.Where(isRecord))
+                {
+                    entry.QualityCheck = false;
+                    entry.CustomData.Set(_browserHideEntry, "true");
+
+                    if (entry.Strings.Get(PwDefs.NotesField) is null or { IsEmpty: true })
+                    {
+                        SetField(entry, PwDefs.NotesField, note);
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>Whether a record's notes hold keypaste's JSON for it, as a token's and a share's do.</summary>
+    private static bool HoldsDataInNotes(PwEntry entry) => ReadField(entry, PwDefs.NotesField).StartsWith('{');
+
+    /// <summary>Whether a record differs from a copy at most in the marks <see cref="MarkRecords"/> writes, which no save counts as a change.</summary>
+    private static bool OnlyMarksDiffer(PwEntry one, PwEntry other) =>
+        one.LastModificationTime.Ticks / TimeSpan.TicksPerSecond == other.LastModificationTime.Ticks / TimeSpan.TicksPerSecond
+        && Unmarked(one).EqualsEntry(
+            Unmarked(other),
+            PwCompareOptions.IgnoreParentGroup | PwCompareOptions.IgnoreTimes | PwCompareOptions.IgnoreHistory | PwCompareOptions.NullEmptyEquivStd,
+            MemProtCmpMode.Full);
+
+    private static PwEntry Unmarked(PwEntry entry)
+    {
+        PwEntry copy = entry.CloneDeep();
+        copy.QualityCheck = true;
+        copy.CustomData.Remove(_browserHideEntry);
+        copy.CustomData.Remove(_keePassXcStamp);
+
+        if (ReadField(copy, PwDefs.NotesField).EndsWith(_recordNoteEnd, StringComparison.Ordinal))
+        {
+            copy.Strings.Remove(PwDefs.NotesField);
+        }
+
+        return copy;
+    }
+
+    /// <summary>Hides a group of records from browsers and notes what it holds where its notes are empty, with no new modification time.</summary>
+    private static void MarkRecordGroup(PwGroup group, string note)
+    {
+        group.CustomData.Set(_browserHideEntry, "true");
+
+        if (group.Notes.Length == 0)
+        {
+            group.Notes = note;
+        }
     }
 
     private static PwUuid ToPwUuid(Guid id) => new(id.ToByteArray(bigEndian: true));

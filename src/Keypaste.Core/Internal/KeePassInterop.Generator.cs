@@ -68,7 +68,7 @@ internal sealed partial class KeePassInterop
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         PwEntry kept = new(true, true);
-        SetField(kept, PwDefs.TitleField, kept.CreationTime.ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture));
+        SetField(kept, PwDefs.TitleField, kept.CreationTime.ToUniversalTime().ToString(_generatedTitleFormat, CultureInfo.InvariantCulture));
         SetField(kept, PwDefs.UserNameField, string.Empty);
         kept.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, utf8));
         SetField(kept, PwDefs.UrlField, string.Empty);

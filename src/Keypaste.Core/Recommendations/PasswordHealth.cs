@@ -99,13 +99,26 @@ public static class PasswordHealthCheck
             }
         }
 
-        return new PasswordHealthReport(findings, strong);
+        return new PasswordHealthReport(findings, strong)
+        {
+            Items = [.. items.Select(item => new CheckedItem(item.Entry, item.Uuid, item.Excluded))],
+        };
     }
 }
 
 /// <summary>What one check found: its findings, and the UUIDs, as hex, of the items whose password it rated strong.</summary>
 /// <remarks>An item left out of quality checks, or whose password is empty or a placeholder, is in neither.</remarks>
-public sealed record PasswordHealthReport(IReadOnlyList<PasswordFinding> Findings, IReadOnlySet<string> StrongUuids);
+public sealed record PasswordHealthReport(IReadOnlyList<PasswordFinding> Findings, IReadOnlySet<string> StrongUuids)
+{
+    /// <summary>Every item the check read, left out or not, in tree order.</summary>
+    public IReadOnlyList<CheckedItem> Items { get; init; } = [];
+}
+
+/// <summary>One item the check read.</summary>
+/// <param name="Entry">The item.</param>
+/// <param name="Uuid">Its KDBX identifier as hex.</param>
+/// <param name="LeftOut">Whether it is left out of the checks.</param>
+public sealed record CheckedItem(EntryName Entry, string Uuid, bool LeftOut);
 
 /// <summary>One live item's password rating and expiry, as the check reads them.</summary>
 /// <param name="Entry">The item.</param>

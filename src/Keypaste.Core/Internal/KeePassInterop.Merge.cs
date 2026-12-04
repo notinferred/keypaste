@@ -447,7 +447,8 @@ internal sealed partial class KeePassInterop
             DateTime theirAccess = theirs.LastAccessTime;
             ulong theirUses = theirs.UsageCount;
 
-            bool equal = Same(myDigest, theirDigest);
+            // A record two copies hold differing only in the marks a save writes again is one record, whichever copy marked it.
+            bool equal = Same(myDigest, theirDigest) || (IsReservedEntry(mine, theirs) && OnlyMarksDiffer(mine, theirs));
             bool onlyMine = !equal && ((known is not null && Same(theirDigest, known.Digest)) || IsAncestor(theirs, mine));
 
             // The file descends from the base when the base's version is in its history: its change is taken whatever the stamps say.
@@ -588,9 +589,18 @@ internal sealed partial class KeePassInterop
                 ? olderKind
                 : null;
             bool icon = !SameIcon(older, shared) && SameIcon(newer, shared);
+            bool qualityCheck = older.QualityCheck != shared.QualityCheck && newer.QualityCheck == shared.QualityCheck;
+            // KeePassXC keeps a version without its custom data, so a shared version holding none where either copy holds some says nothing of the hide.
+            bool sharedKeepsCustomData = shared.CustomData.Count > 0 || (older.CustomData.Count == 0 && newer.CustomData.Count == 0);
+            bool browserHide = sharedKeepsCustomData && !SameBrowserHide(older, shared) && SameBrowserHide(newer, shared);
 
-            return strings.Count == 0 && attachments.Count == 0 && !tags && kind is null && !icon ? null : new FieldsToKeep(older, strings, attachments, tags, kind, icon);
+            return strings.Count == 0 && attachments.Count == 0 && !tags && kind is null && !icon && !qualityCheck && !browserHide
+                ? null
+                : new FieldsToKeep(older, strings, attachments, tags, kind, icon) { QualityCheck = qualityCheck, BrowserHide = browserHide };
         }
+
+        private static bool SameBrowserHide(PwEntry one, PwEntry other) =>
+            string.Equals(one.CustomData.Get(_browserHideEntry), other.CustomData.Get(_browserHideEntry), StringComparison.Ordinal);
 
         private static bool SameIcon(PwEntry one, PwEntry other) => one.IconId == other.IconId && one.CustomIconUuid.Equals(other.CustomIconUuid);
 
@@ -621,11 +631,34 @@ internal sealed partial class KeePassInterop
             return first is null ? second is null : second is not null && first.Equals(second, false);
         }
 
-        /// <summary>The fields, tags, kept kind and icon of an older version that join the newer one.</summary>
+        /// <summary>The fields, tags, kept kind, icon and leave-out marks of an older version that join the newer one.</summary>
         private sealed record FieldsToKeep(PwEntry Older, IReadOnlyList<string> Strings, IReadOnlyList<string> Attachments, bool Tags, string? Kind, bool Icon)
         {
+            /// <summary>Whether the older version's <c>QualityCheck</c> joins, as Security's and KeePassXC's reports read it.</summary>
+            internal bool QualityCheck { get; init; }
+
+            /// <summary>Whether the older version's own <c>BrowserHideEntry</c>, or its absence, joins.</summary>
+            internal bool BrowserHide { get; init; }
+
             internal void ApplyTo(PwEntry entry)
             {
+                if (QualityCheck)
+                {
+                    entry.QualityCheck = Older.QualityCheck;
+                }
+
+                if (BrowserHide)
+                {
+                    if (Older.CustomData.Get(_browserHideEntry) is { } hide)
+                    {
+                        entry.CustomData.Set(_browserHideEntry, hide);
+                    }
+                    else
+                    {
+                        entry.CustomData.Remove(_browserHideEntry);
+                    }
+                }
+
                 foreach (string name in Strings)
                 {
                     if (Older.Strings.Get(name) is { IsEmpty: false } value)

@@ -1296,6 +1296,55 @@ public sealed class Vault : IDisposable
         return Change(() => _interop.SetKind(name, kind) > 0, changed => changed ? VaultEdit.Of(name) : null);
     }
 
+    /// <summary>What the one entry with this name is left out of by its own marks.</summary>
+    /// <param name="name">The entry.</param>
+    /// <returns>Its marks, or null when no entry answers to that name.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public ItemExclusions? ReadExclusions(EntryName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadExclusions(name);
+        }
+    }
+
+    /// <summary>
+    /// Leaves an entry out of Security's password checks, or puts it back, as one edit with one history revision; KDBX 4.1's
+    /// <c>QualityCheck</c>, which KeePassXC reads as leaving it out of its reports. Call <see cref="Save"/> to persist it.
+    /// </summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="leftOut">Whether to leave it out.</param>
+    /// <returns><see langword="true"/> if the entry was found and changed.</returns>
+    /// <remarks>An entry left out makes the file KDBX 4.1, which KeePassXC reads from 2.7.0.</remarks>
+    /// <exception cref="VaultException">More than one entry answers to that name. Nothing is changed.</exception>
+    public bool SetLeftOutOfChecks(EntryName name, bool leftOut)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(name);
+
+        return Change(() => _interop.SetLeftOutOfChecks(name, leftOut) > 0, changed => changed ? VaultEdit.Of(name) : null);
+    }
+
+    /// <summary>
+    /// Hides an entry from browser fill, or offers it again, as one edit with one history revision; KeePassXC's
+    /// <c>BrowserHideEntry</c>, which its browser extension reads too. Call <see cref="Save"/> to persist it.
+    /// </summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="hidden">Whether to hide it.</param>
+    /// <returns><see langword="true"/> if the entry was found and changed.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name. Nothing is changed.</exception>
+    public bool SetHiddenFromBrowsers(EntryName name, bool hidden)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(name);
+
+        return Change(() => _interop.SetHiddenFromBrowsers(name, hidden) > 0, changed => changed ? VaultEdit.Of(name) : null);
+    }
+
     /// <summary>Fills in the KeePass placeholders a value of one item holds from that item's own fields, as this vault holds it now, saved or not.</summary>
     /// <param name="name">The item the value belongs to.</param>
     /// <param name="value">The value as the vault holds it.</param>

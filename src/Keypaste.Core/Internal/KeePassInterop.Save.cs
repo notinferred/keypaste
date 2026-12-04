@@ -13,7 +13,7 @@ internal sealed partial class KeePassInterop
     private const string _keePassXcStamp = "_LAST_MODIFIED";
 
     // The root group's custom data counting keypaste's saves of the vault, which KeePassXC keeps, so an older copy put back reads lower (T-26).
-    // Not the database's: KeePassLib dates each of its items, which raises the file to KDBX 4.1.
+    // Not the database's: KeePassLib dates each of its items, a KDBX 4.1 element, so a vault holding nothing else of 4.1 stays 4.0.
     private const string _saveCountKey = "keypaste.save-count";
 
     /// <summary>What the next save counts up from: the file's count as last read or written, or after a merge the larger of both copies'; null when no keypaste save has counted it.</summary>
@@ -38,6 +38,7 @@ internal sealed partial class KeePassInterop
     {
         _database.RootGroup.CustomData.Set(_saveCountKey, ((_saveCount ?? 0) + 1).ToString(CultureInfo.InvariantCulture));
         KeepInferredKinds();
+        MarkRecords();
         var bytes = Serialize();
 
         if (AfterSerializing is { } change)

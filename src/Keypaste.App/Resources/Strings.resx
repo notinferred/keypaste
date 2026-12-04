@@ -1178,4 +1178,17 @@
   <data name="UndoVariablesChangedValue" xml:space="preserve"><value>Changed since the import, so they stay: {0}</value></data>
   <data name="UndoNothingToDo" xml:space="preserve"><value>Everything the import changed is already as it was, or changed since. Undoing only forgets the import.</value></data>
   <data name="UndidImportValue" xml:space="preserve"><value>Undid importing {0}.</value></data>
+  <data name="LeaveOutOfSecurityChecks" xml:space="preserve"><value>Leave out of Security's checks</value></data>
+  <data name="IncludeInSecurityChecks" xml:space="preserve"><value>Include in Security's checks</value></data>
+  <data name="HideFromBrowserFill" xml:space="preserve"><value>Hide from browser fill</value></data>
+  <data name="OfferInBrowserFill" xml:space="preserve"><value>Offer in browser fill</value></data>
+  <data name="LeftOutOfChecksValue" xml:space="preserve"><value>Left {0} out of all of Security's checks, as KeePassXC's reports also read it. Put back, under Left out of checks, returns it.</value></data>
+  <data name="LeaveOutOfChecks" xml:space="preserve"><value>Leave out of checks</value></data>
+  <data name="LeaveOutOfChecksTip" xml:space="preserve"><value>Leaves this item out of all of Security's checks, its reused and expired findings too, on every computer and in KeePassXC's reports.</value></data>
+  <data name="LeftOutOfChecksHeading" xml:space="preserve"><value>Left out of checks</value></data>
+  <data name="LeftOutOfChecksReason" xml:space="preserve"><value>Security checks none of these items' passwords, and KeePassXC's reports leave them out too.</value></data>
+  <data name="PutBack" xml:space="preserve"><value>Put back</value></data>
+  <data name="PutBackValue" xml:space="preserve"><value>Put {0} back in Security's checks</value></data>
+  <data name="MovedWeakDismissalsValue" xml:space="preserve"><value>Weak passwords you dismissed before now leave their items out of all of Security's checks, their reused and expired findings too: {0}. Put any of them back under Left out of checks.</value></data>
+  <data name="HiddenFromBrowserFillByItsFolder" xml:space="preserve"><value>Hidden from browser fill by its folder</value></data>
 </root>

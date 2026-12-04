@@ -161,7 +161,7 @@ The types and the fields' order are kept in the item as keypaste's own data, whi
 
 ### Delete and undo
 
-Delete moves an item to the vault's Trash, which KeePassXC reads as its Recycle Bin. Restore puts it back. A vault that has used Trash is saved as KDBX 4.1, which KeePassXC 2.7 and KeePass 2.48 and later read.
+Delete moves an item to the vault's Trash, which KeePassXC reads as its Recycle Bin. Restore puts it back. A vault that has used Trash, holds keypaste's own records or has an item left out of Security's checks is saved as KDBX 4.1, which KeePassXC 2.7 and KeePass 2.48 and later read.
 
 Edit › Undo (`Ctrl/Cmd+Z`) reverses the last delete or duplicate, until the next write. An edit is undone through its history.
 
@@ -262,7 +262,7 @@ Security, on the rail, lists what needs attention, never by value. A weak, reuse
 - a vault whose password protection is weaker than keypaste's
 - a conflicted copy a sync tool left beside the vault
 
-Each finding offers its fix, and keypaste changes nothing unasked. Change password… on a weak password opens the item to edit with the generator open, and Save keeps the old password in history. Move to a field writes a note's key to a protected field. Strengthen upgrades the vault's protection once you confirm that KeePass before 2.35 can no longer open it, and keeps a copy of the file as it was. Dismiss hides a finding on this machine.
+Each finding offers its fix, and keypaste changes nothing unasked. Change password… on a weak password opens the item to edit with the generator open, and Save keeps the old password in history. Move to a field writes a note's key to a protected field. Strengthen upgrades the vault's protection once you confirm that KeePass before 2.35 can no longer open it, and keeps a copy of the file as it was. On a weak password, Leave out of checks leaves its item out of Security's checks, a mark kept in the vault that KeePassXC's reports also read, so every computer and KeePassXC agree; the item's reused and expired findings are left out with it. Left out of checks lists every such item, each with Put back, as does Include in Security's checks in the item's ⋯ menu. Dismiss on any other finding hides it on this machine. A weak password dismissed on this machine by an earlier keypaste moves onto its item once, at the first check after the update, and Security says which items it left out.
 
 <a id="editing-your-vault"></a>
 

@@ -179,6 +179,12 @@ internal static class UseText
 
     internal static string InNotesOf(string item) => string.Format(CultureInfo.CurrentCulture, Strings.InTheNotesOfValue, item);
 
+    internal static string LeftOutOfChecks(string item) => string.Format(CultureInfo.CurrentCulture, Strings.LeftOutOfChecksValue, item);
+
+    internal static string MovedWeakDismissals(string items) => string.Format(CultureInfo.CurrentCulture, Strings.MovedWeakDismissalsValue, items);
+
+    internal static string PutBackInChecks(string item) => string.Format(CultureInfo.CurrentCulture, Strings.PutBackValue, item);
+
     internal static string AlsoOn(string items) => string.Format(CultureInfo.CurrentCulture, Strings.AlsoOnValue, items);
 
     internal static string RotatePassword(string item, string? host) => host is null

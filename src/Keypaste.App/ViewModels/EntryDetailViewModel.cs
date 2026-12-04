@@ -295,6 +295,38 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
     }
 
+    /// <summary>What the item's own marks leave it out of: Security's checks, and browser fill.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ChecksLabel), nameof(BrowserFillLabel))]
+    [NotifyCanExecuteChangedFor(nameof(ToggleBrowserFillCommand))]
+    internal partial ItemExclusions Exclusions { get; private set; } = new(false, false);
+
+    /// <summary>What the menu's Security item does: leave the item out of Security's checks, or put it back in them.</summary>
+    internal string ChecksLabel => Exclusions.LeftOutOfChecks ? Resources.Strings.IncludeInSecurityChecks : Resources.Strings.LeaveOutOfSecurityChecks;
+
+    /// <summary>What the menu's browser item does: hide the item from browser fill, or offer it again.</summary>
+    /// <remarks>A folder that hides the item says so instead, since the item's own mark would change nothing a browser sees.</remarks>
+    internal string BrowserFillLabel => Exclusions.HiddenByFolder ? Resources.Strings.HiddenFromBrowserFillByItsFolder
+        : Exclusions.HiddenFromBrowsers ? Resources.Strings.OfferInBrowserFill : Resources.Strings.HideFromBrowserFill;
+
+    private bool CanToggleBrowserFill => !Exclusions.HiddenByFolder;
+
+    /// <summary>Leaves the item out of Security's checks, as KDBX 4.1's <c>QualityCheck</c> that KeePassXC's reports read too, or puts it back.</summary>
+    [RelayCommand]
+    private void ToggleChecks()
+    {
+        var leftOut = !Exclusions.LeftOutOfChecks;
+        Write(vault => vault.SetLeftOutOfChecks(Name, leftOut), null);
+    }
+
+    /// <summary>Hides the item from browser fill, as KeePassXC's <c>BrowserHideEntry</c>, or offers it again.</summary>
+    [RelayCommand(CanExecute = nameof(CanToggleBrowserFill))]
+    private void ToggleBrowserFill()
+    {
+        var hidden = !Exclusions.HiddenFromBrowsers;
+        Write(vault => vault.SetHiddenFromBrowsers(Name, hidden), null);
+    }
+
     /// <summary>The entry's own tags, never its group's.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasTags), nameof(TagsSummary), nameof(IsFavorite), nameof(FavoriteLabel), nameof(Mark), nameof(ChipTags), nameof(HasChipTags))]
@@ -1569,6 +1601,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         {
             Tags = [.. (vault.Tags(Name) ?? []).Select(tag => new EntryTagChip(tag, RemoveTag))];
             Kind = vault.Find(Name) is { } entry ? EntryKinds.Of(entry) : Kind;
+            Exclusions = vault.ReadExclusions(Name) ?? Exclusions;
             Fields = [.. (vault.Fields(Name) ?? []).Select(field => new EntryFieldRow(this, field, Layout.Preset(field.Name)))];
             TagSuggestions = [.. TagsInUse.Of(vault).Except(Tags.Select(chip => chip.Tag), StringComparer.Ordinal)];
             Environments = [.. (_session.ReadEnvironments(vault, Name) ?? []).Select(environment => new EnvironmentRow(environment, Tags))];

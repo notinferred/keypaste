@@ -134,6 +134,48 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.Empty(Assert.IsType<EntriesViewModel>(shell.Content).Rows);
     }
 
+    /// <summary>An item's menu leaves it out of Security's checks and hides it from browser fill, each a mark in the vault KeePassXC reads too, and puts it back.</summary>
+    [Fact]
+    public void An_items_menu_leaves_it_out_of_Securitys_checks_and_hides_it_from_browser_fill_and_puts_it_back()
+    {
+        using var shell = Shell();
+        var entries = Assert.IsType<EntriesViewModel>(shell.Content);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        var github = new EntryName("Work", "github");
+        Assert.Equal(("Leave out of Security's checks", "Hide from browser fill"), (entries.Detail!.ChecksLabel, entries.Detail.BrowserFillLabel));
+
+        entries.Detail.ToggleChecksCommand.Execute(null);
+        entries.Detail.ToggleBrowserFillCommand.Execute(null);
+
+        Assert.Equal(new ItemExclusions(LeftOutOfChecks: true, HiddenFromBrowsers: true), _session.Unlocked!.ReadExclusions(github));
+        Assert.Equal(("Include in Security's checks", "Offer in browser fill"), (entries.Detail.ChecksLabel, entries.Detail.BrowserFillLabel));
+
+        entries.Detail.ToggleChecksCommand.Execute(null);
+        entries.Detail.ToggleBrowserFillCommand.Execute(null);
+
+        Assert.Equal(new ItemExclusions(false, false), _session.Unlocked!.ReadExclusions(github));
+    }
+
+    /// <summary>An item a folder hides from browser fill says so in its menu, which offers no change its own mark could make.</summary>
+    [Fact]
+    public void An_item_its_folder_hides_from_browser_fill_says_so_and_offers_no_change()
+    {
+        _session.Lock(VaultLockReason.Manual);
+        ForeignEdit.InFile(_fixture.Path_, TempVault.Password, database =>
+            database.RootGroup.GetGroups(true).Single(group => group.Name == "Work").CustomData.Set("BrowserHideEntry", "true"));
+        using (var master = TempVault.Secret(TempVault.Password))
+        {
+            Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(_fixture.Path_, master.Value));
+        }
+
+        using var shell = Shell();
+        var entries = Assert.IsType<EntriesViewModel>(shell.Content);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+
+        Assert.Equal("Hidden from browser fill by its folder", entries.Detail!.BrowserFillLabel);
+        Assert.False(entries.Detail.ToggleBrowserFillCommand.CanExecute(null));
+    }
+
     /// <summary>The sidebar lists a vault's places and no group, and its All items lists the items of every group together.</summary>
     [Fact]
     public void The_sidebar_lists_no_group_and_All_items_lists_every_groups_items()

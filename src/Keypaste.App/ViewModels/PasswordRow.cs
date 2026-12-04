@@ -90,6 +90,12 @@ internal sealed class PasswordRow : IRecommendationRow
 
     internal string StateLabel => IsDismissed ? "Dismissed" : "Needs review";
 
+    /// <summary>What Dismiss says before it is pressed: on a weak password it leaves the item out of every check, in the vault.</summary>
+    internal string DismissLabel => Finding.Problem == PasswordProblem.Weak ? Resources.Strings.LeaveOutOfChecks : Resources.Strings.Dismiss;
+
+    /// <summary>Why, for Leave out of checks; null for a plain Dismiss.</summary>
+    internal string? DismissTip => Finding.Problem == PasswordProblem.Weak ? Resources.Strings.LeaveOutOfChecksTip : null;
+
     /// <summary>What a screen reader hears for the row.</summary>
     internal string Description => $"{Problem} {Where}, {StateLabel.ToLowerInvariant()}";
 

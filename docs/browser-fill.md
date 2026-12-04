@@ -28,6 +28,7 @@ Click in a login field, or on keypaste's key icon in it. It lists the page's log
 - An item matches a page on its own host or a subdomain, with the same scheme and port. On an `http` page, a single-label host, or a form that posts to another site, the list says so before you pick.
 - The extension takes the site from the browser's tab, never from the page, and refuses a login form in a frame from another site.
 - Any item with a username, a password and a website can fill.
+- An item hidden from browser fill, by Hide from browser fill in its ⋯ menu or by KeePassXC's own setting on it or a folder above it, is never listed. keypaste's own records in `.keypaste` are never listed either, and are marked so KeePassXC's extension does not offer them.
 - With every vault locked, Unlock… in the list brings keypaste forward on that vault's unlock, then hides it again once the vault opens.
 - New login… in the list opens a new login in keypaste, titled with the page's site, with the page's address as its website.
 - An item whose "any page on its domain" switch is on is listed on every page of its registrable domain, such as `www.example.com` for a login saved on `login.example.com`. Sites that share one sign-in, as Apple's password-manager-resources lists them, such as `envato.com` and `themeforest.net`, list each other's logins. The list names the page's site either way.
