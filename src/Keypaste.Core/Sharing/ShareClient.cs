@@ -43,27 +43,29 @@ public enum ShareFailure
 /// <param name="ExpiresAt">When the server stops serving it.</param>
 public sealed record ShareCreated(string Id, DateTimeOffset ExpiresAt);
 
-/// <summary>What the server says about a share, without spending a view.</summary>
+/// <summary>
+/// What the server says about a share without spending a view: whether it opens, how often and until when. For a share this
+/// app made, nothing more, since who sent it and the passphrase check come with an open, so a held link cannot test
+/// passphrase guesses for free (THREATS T-33); a share keypaste 1.0.0 made still carries its check here.
+/// </summary>
 /// <param name="Exists">Whether it still opens. False for opened, expired and revoked alike.</param>
 /// <param name="ViewsLeft">Views left, when it exists.</param>
 /// <param name="ExpiresAt">When it expires, when it exists.</param>
 /// <param name="Check">
-/// The envelope's key-derivation and check, without its ciphertext, which <see cref="ShareCrypto.TryCheck"/> tells a wrong
-/// passphrase from, or null when the server sent none.
+/// The envelope's key derivation and check without its ciphertext, which <see cref="ShareCrypto.TryCheck"/> tells a wrong
+/// passphrase from before a view is spent, or null where the server sends none, as for a share this app made.
 /// </param>
 public sealed record ShareStatus(bool Exists, int ViewsLeft, DateTimeOffset? ExpiresAt, string? Check = null)
 {
-    /// <summary>Whether opening it needs a passphrase, as the check's key derivation says.</summary>
+    /// <summary>Whether opening it needs a passphrase, as the check's key derivation says; false where there is no check.</summary>
     public bool NeedsPassphrase { get; init; }
-
-    /// <summary>The sender's keypaste account address as the server attests it, or null for a share made without one or a server that does not say.</summary>
-    public string? SharedBy { get; init; }
 }
 
-/// <summary>What the server spent a view on: the envelope, and who made the share as it attests.</summary>
-/// <param name="Envelope">The envelope, which only the link's key decrypts.</param>
+/// <summary>What the server spent a view on: the envelope, who made the share as it attests, and how often it still opens.</summary>
+/// <param name="Envelope">The envelope, which only the link's key decrypts, its passphrase check inside.</param>
 /// <param name="SharedBy">The sender's keypaste account address, or null where the server does not say.</param>
-public sealed record ShareEnvelope(string Envelope, string? SharedBy);
+/// <param name="ViewsLeft">How many more times it opens, or null where the server does not say.</param>
+public sealed record ShareEnvelope(string Envelope, string? SharedBy, int? ViewsLeft = null);
 
 /// <summary>One time a share was opened, as the server recorded it for its sender.</summary>
 /// <param name="At">When it was opened.</param>
@@ -86,6 +88,12 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
     // The share service sets this on the 404 of a lookup that found no live share, and on no other answer.
     private const string _goneHeader = "x-keypaste-share";
     private const string _goneMark = "gone";
+
+    // Tells the service this app asks for a passphrase after opening. A share made with it withholds its sender and check
+    // until an open, and its passphrase share is refused unspent to an open without it, since keypaste 1.0.0 read the check
+    // from the status and would open without asking; a share made without it, as 1.0.0 makes them, keeps its old answers.
+    private const string _checkHeader = "x-keypaste-share-check";
+    private const string _checksAfterOpen = "after-open";
 
     private readonly HttpMessageHandler _handler = handler ?? throw new ArgumentNullException(nameof(handler));
 
@@ -136,6 +144,7 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
         using var request = Request(HttpMethod.Post, "/v1/share");
         request.Content = new ByteArrayContent(buffer.ToArray());
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        request.Headers.Add(_checkHeader, _checksAfterOpen);
         if (accountToken is not null && ShareEndpoint.IsDefault(Endpoint))
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accountToken);
@@ -212,7 +221,6 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
         return (new ShareStatus(true, left, expires, check)
         {
             NeedsPassphrase = check is not null && root.GetProperty("kdf").ValueKind == JsonValueKind.Object,
-            SharedBy = AddressOf(root, "shared_by"),
         }, ShareFailure.None);
     }
 
@@ -234,6 +242,7 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
         }
 
         using var request = Request(HttpMethod.Post, "/v1/share/" + id + "/open");
+        request.Headers.Add(_checkHeader, _checksAfterOpen);
         var sendsToken = accountToken is not null && ShareEndpoint.IsDefault(Endpoint);
         if (sendsToken)
         {
@@ -267,7 +276,8 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
             return (null, ShareFailure.Protocol);
         }
 
-        return (new ShareEnvelope(envelope.GetRawText(), AddressOf(root, "shared_by")), ShareFailure.None);
+        int? viewsLeft = root.TryGetProperty("views_left", out var views) && views.TryGetInt32(out var left) && left >= 0 ? left : null;
+        return (new ShareEnvelope(envelope.GetRawText(), AddressOf(root, "shared_by"), viewsLeft), ShareFailure.None);
     }
 
     /// <summary>Asks when a share was opened and by whom, as the server keeps it for 30 days for whoever holds the revoke token.</summary>

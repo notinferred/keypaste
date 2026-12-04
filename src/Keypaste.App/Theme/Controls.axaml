@@ -34,7 +34,9 @@
                          VerticalAlignment="Center"
                          Foreground="{DynamicResource KpTextMuted}"
                          IsVisible="{TemplateBinding Display, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+              <!-- A long value, such as a generated passphrase, wraps onto more lines rather than drawing past the field. -->
               <TextBlock Text="{TemplateBinding Display}"
+                         TextWrapping="Wrap"
                          VerticalAlignment="Center"
                          Foreground="{DynamicResource KpTextPrimary}"
                          IsVisible="{TemplateBinding Shown, Converter={x:Static StringConverters.IsNullOrEmpty}}" />

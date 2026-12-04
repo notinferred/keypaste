@@ -13,8 +13,11 @@ namespace Keypaste.Cli.Commands;
 /// <c>--reveal</c>, added to a vault as a new item under <c>--add</c>, or both.
 /// </summary>
 /// <remarks>
-/// Opening spends one of the link's views, so a command that would show nothing is refused before the service is asked, and
-/// <c>--add</c> unlocks the vault first, so a mistyped password spends no view. Needs no keypaste account.
+/// Opening spends one of the link's views, so a command that would show nothing is refused before the service is asked,
+/// <c>--add</c> unlocks the vault first, so a mistyped password spends no view, and the opens left are said and agreed to,
+/// or <c>--yes</c> given, before one is spent. The service sends the passphrase check only with the envelope (THREATS
+/// T-33), so the passphrase is asked for after the open, and a mistyped one is asked again without another view. Needs no
+/// keypaste account.
 /// </remarks>
 internal static class ShareOpenCommand
 {
@@ -24,14 +27,19 @@ internal static class ShareOpenCommand
     private static readonly Option<string> _title = Syntax.Value("--title", "title", "the new item's title under --add, the shared title by default");
     private static readonly Option<string> _from = Syntax.Value("--from", "host", "agree to fetch a link made on a host other than keypaste.com");
 
+    // A person mistyping a long passphrase gets a few goes at the envelope already fetched; a script's one line is read once.
+    private const int _passphraseTries = 3;
+
     internal static CliVerb Command { get; } = new(
         "open",
         "open a share link sent to you\n\n"
             + "decrypts it on this machine and spends one of its views, so say what to do with it: --reveal prints it, --add "
-            + "puts it in your vault as a new item.",
+            + "puts it in your vault as a new item. it says how many opens are left and asks before using one; --yes skips the "
+            + "question, which a piped run must pass. a passphrase is asked for once the link is open, and a mistyped one can be "
+            + "typed again without using another view.",
         (line, context) => Run(line, context))
     {
-        _link, _reveal, _add, _title, _from, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
+        _link, _reveal, _add, _title, _from, CliOptions.Yes, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     private static int Run(ParseResult line, CliContext context)
@@ -66,6 +74,12 @@ internal static class ShareOpenCommand
             return Refuse(context, "--title names the item --add makes", CliApp.ExitUsageError);
         }
 
+        // Spending a view is not something to have answered by whatever the next line of stdin happens to be.
+        if (!line.GetValue(CliOptions.Yes) && !context.Prompt.IsInteractive)
+        {
+            return Refuse(context, "opening spends one of the link's views; pass --yes when stdin is not a terminal", CliApp.ExitUsageError);
+        }
+
         if (context.ShareTransport is { } given)
         {
             return Open(line, context, given, address, reveal, add, title);
@@ -78,10 +92,11 @@ internal static class ShareOpenCommand
     private static int Open(ParseResult line, CliContext context, HttpMessageHandler handler, ShareAddress address, bool reveal, bool add, string? title)
     {
         var opener = new ShareOpener(new ShareClient(handler, address.Endpoint));
+        var assumeYes = line.GetValue(CliOptions.Yes);
 
         if (!add)
         {
-            return Opened(context, opener, address, opened => Show(line, context, address, opened, null));
+            return Opened(context, opener, address, assumeYes, opened => Show(line, context, address, opened, null));
         }
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
@@ -89,7 +104,7 @@ internal static class ShareOpenCommand
             return Refuse(context, locateError, CliApp.ExitUsageError);
         }
 
-        return VaultSession.OpenHeld(path, line, context, vault => Opened(context, opener, address, opened =>
+        return VaultSession.OpenHeld(path, line, context, vault => Opened(context, opener, address, assumeYes, opened =>
         {
             ShareReceived received;
             try
@@ -112,8 +127,11 @@ internal static class ShareOpenCommand
         }));
     }
 
-    /// <summary>Asks whether the link opens, asks for its passphrase where it needs one, then opens it and hands it on.</summary>
-    private static int Opened(CliContext context, ShareOpener opener, ShareAddress address, Func<ShareOpened, int> then)
+    /// <summary>
+    /// Asks whether the link opens and says how many opens are left, asks before spending one, opens it, asks for its
+    /// passphrase where it needs one, and hands it on.
+    /// </summary>
+    private static int Opened(CliContext context, ShareOpener opener, ShareAddress address, bool assumeYes, Func<ShareOpened, int> then)
     {
         var peek = opener.PeekAsync(address, CancellationToken.None).GetAwaiter().GetResult();
         if (peek.End is ShareOpenEnd.Gone or ShareOpenEnd.Failed)
@@ -121,13 +139,21 @@ internal static class ShareOpenCommand
             return Refuse(context, peek.Message, peek.End == ShareOpenEnd.Gone ? CliApp.ExitNotFound : CliApp.ExitInternalError);
         }
 
-        using var passphrase = peek.End == ShareOpenEnd.NeedsPassphrase ? context.Prompt.ReadSecret("Passphrase: ") : null;
-        if (peek.End == ShareOpenEnd.NeedsPassphrase && passphrase is not { Length: > 0 })
+        context.Stderr.WriteLine($"  {OpensLeft(peek.ViewsLeft ?? 1)}; opening it uses one");
+        if (!assumeYes && !EditLines.Confirmed(context.Prompt.ReadLine("Open it? [y/N] ")))
         {
-            return Refuse(context, "this link needs the passphrase its sender gave you", CliApp.ExitAuthFailed);
+            context.Stderr.WriteLine("Cancelled. No view was used.");
+            return CliApp.ExitUsageError;
         }
 
-        var typed = passphrase is null ? [] : passphrase.Value.ToArray();
+        // A link keypaste 1.0.0 made still has its check in the free check, so its passphrase is asked for and checked first.
+        using var early = peek.End == ShareOpenEnd.NeedsPassphrase ? context.Prompt.ReadSecret("Passphrase: ") : null;
+        if (peek.End == ShareOpenEnd.NeedsPassphrase && early is not { Length: > 0 })
+        {
+            return Refuse(context, "this link needs the passphrase its sender gave you; no view was used", CliApp.ExitAuthFailed);
+        }
+
+        var typed = early is null ? [] : early.Value.ToArray();
         ShareOpened opened;
         try
         {
@@ -139,6 +165,28 @@ internal static class ShareOpenCommand
             Array.Clear(typed);
         }
 
+        for (var tries = 0; opened is { End: ShareOpenEnd.NeedsPassphrase or ShareOpenEnd.WrongPassphrase, Held: { } held }; tries++)
+        {
+            var spent = opened.ViewsLeft is 0 ? "opening it used its last view, so the link won't open again" : "opening it used one of its views";
+            if (tries >= _passphraseTries || (tries > 0 && !context.Prompt.IsInteractive))
+            {
+                return Refuse(context, $"that passphrase does not open this link; {spent}", CliApp.ExitAuthFailed);
+            }
+
+            if (opened.End == ShareOpenEnd.WrongPassphrase)
+            {
+                context.Stderr.WriteLine($"keypaste share open: {opened.Message}");
+            }
+
+            using var passphrase = context.Prompt.ReadSecret("Passphrase: ");
+            if (passphrase is not { Length: > 0 })
+            {
+                return Refuse(context, $"this link needs the passphrase its sender gave you; {spent}", CliApp.ExitAuthFailed);
+            }
+
+            opened = ShareOpener.Unseal(held, passphrase.Value);
+        }
+
         return opened.End switch
         {
             ShareOpenEnd.Opened => then(opened),
@@ -147,6 +195,8 @@ internal static class ShareOpenCommand
             _ => Refuse(context, opened.Message, CliApp.ExitInternalError),
         };
     }
+
+    private static string OpensLeft(int views) => views == 1 ? "this link opens once more" : $"this link opens {views} more times";
 
     private static int Show(ParseResult line, CliContext context, ShareAddress address, ShareOpened opened, ShareReceived? received, bool reveal = true)
     {

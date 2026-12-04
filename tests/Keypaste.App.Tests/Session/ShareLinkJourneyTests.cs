@@ -114,11 +114,19 @@ public sealed class ShareLinkJourneyTests : IDisposable
         await Until(() => Shows(window, "CreateLink"));
 
         Assert.True(Visible<CheckBox>(window, "ShareWholeItem").IsChecked);
+        Assert.True(Visible<CheckBox>(window, "RequirePassphrase").IsChecked);
         Press(window, Visible<Button>(window, "CreateLink"));
         await Until(() => Shows(window, "SharedLink"));
 
+        // The passphrase was generated, and shows beside the link to send another way; it is in neither the link nor the log.
+        Assert.True(Shows(window, "SharedPassphrase"));
+        var passphrase = shell.Share!.MadePassphrase.Compose();
+        Assert.Equal(6, passphrase.Split('.').Length);
+        Assert.True(Shows(window, "CopySharedPassphrase"));
+        Assert.DoesNotContain(passphrase, _clipboard.Content!, StringComparison.Ordinal);
+        Assert.DoesNotContain(passphrase, _server.Transcript, StringComparison.Ordinal);
         Assert.True(ShareAddress.TryRead(_clipboard.Content!, out var address));
-        var opened = await new ShareOpener(new ShareClient(_server, ShareEndpoint.Default)).OpenAsync(address, ReadOnlyMemory<char>.Empty, null, CancellationToken.None);
+        var opened = await new ShareOpener(new ShareClient(_server, ShareEndpoint.Default)).OpenAsync(address, passphrase.ToCharArray(), null, CancellationToken.None);
         Assert.Contains(opened.Payload!.Fields, field => field is { Name: "password", Value: TempVault.ExamplePassword, Protected: true });
         window.Close();
     });
@@ -225,9 +233,12 @@ public sealed class ShareLinkJourneyTests : IDisposable
 
     private IEnumerable<FakeShareServer.Seen> OpensSent => _server.Requests.Where(seen => seen.Method == HttpMethod.Post && seen.Uri.AbsolutePath.EndsWith("/open", StringComparison.Ordinal));
 
-    /// <summary>Signed in, the sheet names the sender and says the open names this account, which it then sends; the item it adds is marked as shared.</summary>
+    /// <summary>
+    /// Signed in, the sheet says the open names this account, which it then sends; the sender, whom the service names only
+    /// with the open, is named once it opened, and the item it adds is marked as shared.
+    /// </summary>
     [Fact]
-    public Task Signed_in_the_sheet_names_the_sender_and_says_the_open_names_you() => HeadlessSession.On(async () =>
+    public Task Signed_in_the_sheet_says_the_open_names_you_and_names_the_sender_once_open() => HeadlessSession.On(async () =>
     {
         Alice();
         var (shell, window) = Open();
@@ -236,7 +247,8 @@ public sealed class ShareLinkJourneyTests : IDisposable
         await shell.ReceivedOpening;
         WindowInput.Drain();
 
-        Assert.Equal("From alice@example.com", Visible<TextBlock>(window, "ReceiveSender").Text);
+        Assert.False(Shows(window, "ReceiveSender"));
+        Assert.Empty(shell.Received!.SenderText);
         Assert.Equal($"Opening tells them you received it as {TestAccount.Email}.", Visible<TextBlock>(window, "ReceivePrivacy").Text);
 
         Press(window, Visible<Button>(window, "OpenReceived"));
@@ -585,8 +597,9 @@ public sealed class ShareLinkJourneyTests : IDisposable
         window.Close();
     });
 
+    /// <summary>A passphrase link keypaste 1.0.0 made still has its check in the free check, so it asks first and a wrong passphrase spends no view.</summary>
     [Fact]
-    public Task A_link_with_a_passphrase_asks_for_it_and_a_wrong_one_spends_no_view() => HeadlessSession.On(async () =>
+    public Task A_passphrase_link_1_0_0_made_asks_for_it_before_Open_and_a_wrong_one_spends_no_view() => HeadlessSession.On(async () =>
     {
         var (shell, window) = Open();
         using var _ = shell;
@@ -598,9 +611,9 @@ public sealed class ShareLinkJourneyTests : IDisposable
         await shell.ReceivedOpening;
         WindowInput.Drain();
         Assert.True(Shows(window, "ReceivePassphrase"));
-        Assert.True(Shows(window, "ReceiveOpensOnce"));
-
         var received = shell.Received!;
+        Assert.Equal(Resources.Strings.ThisLinkNeedsItsPassphrase, received.Status);
+
         foreach (var c in "wrong horse battery staple now")
         {
             ((ISecretSink)received.Passphrase).Type(c);
@@ -609,6 +622,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
         Press(window, Visible<Button>(window, "OpenReceived"));
         await Until(() => received.IsError);
         Assert.False(_server.Opened.ContainsKey(id));
+        Assert.Empty(OpensSent);
 
         foreach (var c in "correct horse battery staple now")
         {
@@ -618,6 +632,50 @@ public sealed class ShareLinkJourneyTests : IDisposable
         Press(window, Visible<Button>(window, "OpenReceived"));
         await Until(() => Shows(window, "ReceivedFields"));
         Assert.Equal(1, _server.Opened[id]);
+        window.Close();
+    });
+
+    /// <summary>The passphrase is asked for once Open fetched the envelope, and a wrong one is tried again from it, spending no second view.</summary>
+    [Fact]
+    public Task A_link_with_a_passphrase_asks_for_it_after_Open_and_a_wrong_one_is_retried_without_a_second_view() => HeadlessSession.On(async () =>
+    {
+        var (shell, window) = Open();
+        using var _ = shell;
+        var sealedShare = ShareCrypto.Seal(_sam, "correct horse battery staple now");
+        var id = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(16));
+        _server.Shares[id] = new FakeShareServer.Share(sealedShare.Envelope, 1, _server.Now.AddDays(1), new string('0', 64), ChecksAfterOpen: true);
+
+        shell.TakeLink(Handed(ShareLink.Format(ShareEndpoint.Default, id, sealedShare.Key)));
+        await shell.ReceivedOpening;
+        WindowInput.Drain();
+        Assert.False(Shows(window, "ReceivePassphrase"));
+        Assert.True(Shows(window, "ReceiveOpensOnce"));
+
+        var received = shell.Received!;
+        Press(window, Visible<Button>(window, "OpenReceived"));
+        await Until(() => Shows(window, "ReceivePassphrase"));
+        Assert.Equal(1, _server.Opened[id]);
+        Assert.Equal(Resources.Strings.ThisLinkNeedsItsPassphraseAfterOpen, received.Status);
+        Assert.True(received.LosesOnClose, "closing now would lose the envelope the spent view fetched");
+
+        foreach (var c in "wrong horse battery staple now")
+        {
+            ((ISecretSink)received.Passphrase).Type(c);
+        }
+
+        Press(window, Visible<Button>(window, "OpenReceived"));
+        await Until(() => received.IsError);
+        Assert.False(received.IsOpened);
+
+        foreach (var c in "correct horse battery staple now")
+        {
+            ((ISecretSink)received.Passphrase).Type(c);
+        }
+
+        Press(window, Visible<Button>(window, "OpenReceived"));
+        await Until(() => Shows(window, "ReceivedFields"));
+        Assert.Equal(1, _server.Opened[id]);
+        Assert.Single(OpensSent);
         window.Close();
     });
 

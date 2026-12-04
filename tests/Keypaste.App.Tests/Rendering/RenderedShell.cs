@@ -229,6 +229,9 @@ internal sealed class RenderedShell : IDisposable
                 Shell.ShareCommand.Press(new EntryName(string.Empty, "github"));
                 Drain();
                 Shell.Share!.RequirePassphrase = true;
+
+                // The sheet starts with a generated passphrase; the field is measured from empty, as a person typing their own finds it.
+                Shell.Share.Passphrase.Clear();
                 break;
 
             default:

@@ -188,6 +188,40 @@
                 </Button>
               </Grid>
             </Border>
+            <StackPanel Spacing="6" IsVisible="{Binding HasMadePassphrase}">
+              <TextBlock Classes="label" Text="{x:Static res:Strings.Passphrase}" />
+              <Border Classes="group padded">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                  <ctl:RevealedValue x:Name="SharedPassphrase"
+                                     Source="{Binding ShownPassphrase}"
+                                     MaskedLength="{Binding MadePassphrase.MaskedLength}"
+                                     AutomationProperties.Name="{x:Static res:Strings.Passphrase}"
+                                     FontFamily="{DynamicResource KpMono}"
+                                     WrapsShownValue="True"
+                                     VerticalAlignment="Center"
+                                     Foreground="{DynamicResource KpTextPrimary}" />
+                  <ctl:RevealButton x:Name="RevealSharedPassphrase"
+                                    Grid.Column="1"
+                                    Classes="icon ghost sm"
+                                    VerticalAlignment="Top"
+                                    Target="{Binding #SharedPassphrase}"
+                                    Subject="{x:Static res:Strings.ThePassphraseAsAnObject}" />
+                  <Button x:Name="CopySharedPassphrase"
+                          Grid.Column="2"
+                          Classes="sm"
+                          VerticalAlignment="Top"
+                          ToolTip.Tip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}"
+                          AutomationProperties.Name="{x:Static res:Strings.CopyPassphrase}"
+                          Command="{Binding CopyPassphraseCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <ctl:KpIcon Icon="copy" Size="14" />
+                      <TextBlock Text="{x:Static res:Strings.Copy}" />
+                    </StackPanel>
+                  </Button>
+                </Grid>
+              </Border>
+              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.SendThePassphraseAnotherWayThanTheLink}" />
+            </StackPanel>
             <StackPanel Spacing="2">
               <TextBlock x:Name="SharedTerms" Classes="size-13" TextWrapping="Wrap" ctl:Announcer.Says="{Binding MadeTerms}" Text="{Binding MadeTerms}" />
               <TextBlock x:Name="SharedKeyNote" Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.CopyItNowKeypasteDoesntKeepTheKey}" />
@@ -280,7 +314,7 @@
                                ToolTip.Tip="{x:Static res:Strings.NotStoredSendItAnotherWayThanXdd068f}"
                                AutomationProperties.Name="{x:Static res:Strings.Passphrase}" />
               <TextBlock Classes="caption"
-                         Text="{x:Static res:Strings.AtLeast20CharactersSuchAsSixGeneratedWords}" />
+                         Text="{x:Static res:Strings.SixGeneratedWordsShownWithTheLink}" />
             </StackPanel>
           </StackPanel>
 

@@ -22,6 +22,32 @@ public sealed class ShareServiceTests : IDisposable
 
     public void Dispose() => _fixture.Dispose();
 
+    [Fact]
+    public async Task A_generated_passphrase_is_six_words_that_seal_the_share_and_is_never_logged_kept_sent_or_put_in_the_link()
+    {
+        using var passphrase = ShareService.GeneratePassphrase();
+        var words = new string(passphrase.Value);
+        Assert.Equal(6, words.Split(PasswordGenerator.DefaultSeparator).Length);
+        Assert.True(ShareService.IsValidPassphrase(passphrase.Value), "a generated passphrase must pass the rule a typed one does");
+        using var other = ShareService.GeneratePassphrase();
+        Assert.False(passphrase.ValueEquals(other), "two generated passphrases matched");
+
+        using var vault = _fixture.Open();
+        var request = ShareFixture.Request(ShareFixture.Chase) with { Passphrase = passphrase };
+        var outcome = await _fixture.Service().CreateAsync(vault, request, CancellationToken.None);
+        Assert.True(outcome.Ok, outcome.Message);
+        Assert.True(outcome.Info!.Passphrase);
+
+        foreach (var (place, text) in new[] { ("link", outcome.Link!), ("audit log", _fixture.AuditText()), ("vault", _fixture.EverythingOnDisk()), ("requests", _fixture.Server.Transcript) })
+        {
+            Assert.False(text.Contains(words, StringComparison.Ordinal), $"the passphrase reached the {place}");
+        }
+
+        Assert.True(ShareAddress.TryRead(outcome.Link!, out var address));
+        var opened = await new ShareOpener(new ShareClient(_fixture.Server, ShareEndpoint.Default)).OpenAsync(address, words.ToCharArray(), null, CancellationToken.None);
+        Assert.Equal(ShareOpenEnd.Opened, opened.End);
+    }
+
     private int ShareRecordsOnDisk()
     {
         using var vault = _fixture.Open();

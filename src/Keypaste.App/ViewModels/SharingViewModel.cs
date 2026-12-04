@@ -137,9 +137,13 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         _showToast = showToast ?? (_ => { });
         _misconfigured = unavailable is not null;
         Passphrase = new SecretField(clipboard);
+        Passphrase.Generate(SecretRecipe.For(PassphraseRecipe.Default));
+        MadePassphrase = new SecretField(clipboard);
+        ShownPassphrase = new SecretFieldReveal(MadePassphrase);
         CancelCommand = new RelayCommand(() => cancel?.Invoke());
         DoneCommand = new RelayCommand(() => cancel?.Invoke());
         CopyLinkCommand = new AsyncRelayCommand(() => Link is { } link ? CopyLinkAsync(link) : Task.CompletedTask);
+        CopyPassphraseCommand = new AsyncRelayCommand(() => MadePassphrase.HasValue ? CopyPassphraseAsync(MadePassphrase.Compose()) : Task.CompletedTask);
         RevokeLinkCommand = new AsyncRelayCommand(async () =>
         {
             if (_made is { } made && await RevokeMadeAsync(made).ConfigureAwait(true))
@@ -345,12 +349,23 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     internal partial int Views { get; set; } = 1;
 
-    /// <summary>Whether the recipient must also type a passphrase, sent to them separately.</summary>
+    /// <summary>
+    /// Whether the recipient must also type a passphrase, sent to them separately; on by default with six generated words,
+    /// since the link alone then grants only its views, and the passphrase check comes only with a spent one (THREATS T-33).
+    /// </summary>
     [ObservableProperty]
-    internal partial bool RequirePassphrase { get; set; }
+    internal partial bool RequirePassphrase { get; set; } = true;
+
+    partial void OnRequirePassphraseChanged(bool value)
+    {
+        if (value && !Passphrase.HasValue)
+        {
+            Passphrase.Generate(SecretRecipe.For(PassphraseRecipe.Default));
+        }
+    }
 
     /// <summary>What Escape would lose, for the dialog: a recipient or a passphrase typed before a link was made, or null.</summary>
-    internal Func<string?> Draft => () => !IsMade && (_recipient.Trim().Length > 0 || Passphrase.HasValue) ? "this share link" : null;
+    internal Func<string?> Draft => () => !IsMade && (_recipient.Trim().Length > 0 || Passphrase.HasValue && !Passphrase.IsGenerated) ? "this share link" : null;
 
     /// <summary>The link Create made, shown until Done; keypaste keeps no key, so nothing can show it again.</summary>
     [ObservableProperty]
@@ -366,6 +381,19 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 
     /// <summary>Copies the made link again, as any value is copied.</summary>
     internal AsyncRelayCommand CopyLinkCommand { get; }
+
+    /// <summary>The made link's passphrase, wiped at Done, empty for a link without one; shown masked beside the link until revealed, to send another way.</summary>
+    internal SecretField MadePassphrase { get; }
+
+    /// <summary>What the masked passphrase beside the link draws when revealed.</summary>
+    internal IRevealSource ShownPassphrase { get; }
+
+    /// <summary>Whether the made link has a passphrase to show.</summary>
+    [ObservableProperty]
+    internal partial bool HasMadePassphrase { get; private set; }
+
+    /// <summary>Copies the made link's passphrase, as any value is copied.</summary>
+    internal AsyncRelayCommand CopyPassphraseCommand { get; }
 
     /// <summary>Closes the sheet once the link is made; the link keeps working.</summary>
     internal RelayCommand DoneCommand { get; }
@@ -443,6 +471,8 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         Candidates = [];
         FieldChoices = [];
         Link = null;
+        HasMadePassphrase = false;
+        MadePassphrase.Dispose();
         _made = null;
         _entries = new(StringComparer.Ordinal);
         _item = null;
@@ -508,7 +538,20 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         _made = info.Id;
         MadeTerms = UseText.ShareTerms(info.Views, info.Expires - info.Created);
         Link = outcome.Link;
+        MadePassphrase.Clear();
+        if (RequirePassphrase)
+        {
+            MadePassphrase.TakeFrom(Passphrase);
+        }
+
+        HasMadePassphrase = MadePassphrase.HasValue;
         Passphrase.Clear();
+
+        // A link made next gets its own passphrase, never this one again.
+        if (RequirePassphrase)
+        {
+            Passphrase.Generate(SecretRecipe.For(PassphraseRecipe.Default));
+        }
         await CopyLinkAsync(outcome.Link!).ConfigureAwait(true);
 
         if (_item is null)
@@ -521,6 +564,12 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     {
         await _clipboard.CopyAsync(link, Strings.ShareLink).ConfigureAwait(true);
         Error = _clipboard.Failure is null ? null : Strings.TheLinkCouldNotBeCopied;
+    }
+
+    private async Task CopyPassphraseAsync(string passphrase)
+    {
+        await _clipboard.CopyAsync(passphrase, Strings.Passphrase).ConfigureAwait(true);
+        Error = _clipboard.Failure is null ? null : Strings.ThePassphraseCouldNotBeCopied;
     }
 
     private async Task<bool> RevokeMadeAsync(string id)
@@ -733,4 +782,16 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         message.Length == 0 ? message
         : message.StartsWith("keypaste", StringComparison.Ordinal) || message.StartsWith(ShareEndpoint.Default.Host, StringComparison.Ordinal) ? message + "."
         : char.ToUpperInvariant(message[0]) + message[1..] + ".";
+}
+
+/// <summary>A secret field read only while revealed, as the made link's passphrase is drawn.</summary>
+internal sealed class SecretFieldReveal(SecretField secret) : IRevealSource
+{
+    public int MaskedLength => secret.MaskedLength;
+
+    public string? Reveal() => secret.HasValue ? secret.Compose() : null;
+
+    public void Conceal()
+    {
+    }
 }

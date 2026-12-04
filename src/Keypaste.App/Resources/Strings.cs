@@ -93,7 +93,6 @@ public static class Strings
     public static string AskTheShareServerHowManyViewsXbaa6a2 => Manager.GetString("AskTheShareServerHowManyViewsXbaa6a2", CultureInfo.CurrentUICulture)!;
     public static string AskWhoeverSentItForANewLink => Manager.GetString("AskWhoeverSentItForANewLink", CultureInfo.CurrentUICulture)!;
     public static string AtLeast => Manager.GetString("AtLeast", CultureInfo.CurrentUICulture)!;
-    public static string AtLeast20CharactersSuchAsSixGeneratedWords => Manager.GetString("AtLeast20CharactersSuchAsSixGeneratedWords", CultureInfo.CurrentUICulture)!;
     public static string Attachment => Manager.GetString("Attachment", CultureInfo.CurrentUICulture)!;
     public static string Back => Manager.GetString("Back", CultureInfo.CurrentUICulture)!;
     public static string BackToTheApp => Manager.GetString("BackToTheApp", CultureInfo.CurrentUICulture)!;
@@ -199,6 +198,7 @@ public static class Strings
     public static string CopyLink => Manager.GetString("CopyLink", CultureInfo.CurrentUICulture)!;
     public static string CopyMenu => Manager.GetString("CopyMenu", CultureInfo.CurrentUICulture)!;
     public static string CopyOneProtectedValue => Manager.GetString("CopyOneProtectedValue", CultureInfo.CurrentUICulture)!;
+    public static string CopyPassphrase => Manager.GetString("CopyPassphrase", CultureInfo.CurrentUICulture)!;
     public static string CopyPassword => Manager.GetString("CopyPassword", CultureInfo.CurrentUICulture)!;
     public static string CopyPasswordWithKeysValue => Manager.GetString("CopyPasswordWithKeysValue", CultureInfo.CurrentUICulture)!;
     public static string CopyProtectedValues => Manager.GetString("CopyProtectedValues", CultureInfo.CurrentUICulture)!;
@@ -816,6 +816,7 @@ public static class Strings
     public static string SendAgain => Manager.GetString("SendAgain", CultureInfo.CurrentUICulture)!;
     public static string SendCrashReports => Manager.GetString("SendCrashReports", CultureInfo.CurrentUICulture)!;
     public static string SendSignInLink => Manager.GetString("SendSignInLink", CultureInfo.CurrentUICulture)!;
+    public static string SendThePassphraseAnotherWayThanTheLink => Manager.GetString("SendThePassphraseAnotherWayThanTheLink", CultureInfo.CurrentUICulture)!;
     public static string SendsWhatFailedNeverAnythingFromYourVault => Manager.GetString("SendsWhatFailedNeverAnythingFromYourVault", CultureInfo.CurrentUICulture)!;
     public static string Separator => Manager.GetString("Separator", CultureInfo.CurrentUICulture)!;
     public static string ServedFromAnEarlierApprovalUnderAXde6ddd => Manager.GetString("ServedFromAnEarlierApprovalUnderAXde6ddd", CultureInfo.CurrentUICulture)!;
@@ -895,6 +896,7 @@ public static class Strings
     public static string SignedOutOfEveryComputer => Manager.GetString("SignedOutOfEveryComputer", CultureInfo.CurrentUICulture)!;
     public static string SiteAccounts => Manager.GetString("SiteAccounts", CultureInfo.CurrentUICulture)!;
     public static string SiteChangedAPasswordValue => Manager.GetString("SiteChangedAPasswordValue", CultureInfo.CurrentUICulture)!;
+    public static string SixGeneratedWordsShownWithTheLink => Manager.GetString("SixGeneratedWordsShownWithTheLink", CultureInfo.CurrentUICulture)!;
     public static string SkipThem => Manager.GetString("SkipThem", CultureInfo.CurrentUICulture)!;
     public static string Slot1 => Manager.GetString("Slot1", CultureInfo.CurrentUICulture)!;
     public static string Slot2 => Manager.GetString("Slot2", CultureInfo.CurrentUICulture)!;
@@ -942,6 +944,8 @@ public static class Strings
     public static string TheClipboardClearsItself => Manager.GetString("TheClipboardClearsItself", CultureInfo.CurrentUICulture)!;
     public static string TheLinkCouldNotBeCopied => Manager.GetString("TheLinkCouldNotBeCopied", CultureInfo.CurrentUICulture)!;
     public static string TheNameAProjectReadsItUnderX9a2ebe => Manager.GetString("TheNameAProjectReadsItUnderX9a2ebe", CultureInfo.CurrentUICulture)!;
+    public static string ThePassphraseAsAnObject => Manager.GetString("ThePassphraseAsAnObject", CultureInfo.CurrentUICulture)!;
+    public static string ThePassphraseCouldNotBeCopied => Manager.GetString("ThePassphraseCouldNotBeCopied", CultureInfo.CurrentUICulture)!;
     public static string ThePassword => Manager.GetString("ThePassword", CultureInfo.CurrentUICulture)!;
     public static string ThePasswordAsAnObject => Manager.GetString("ThePasswordAsAnObject", CultureInfo.CurrentUICulture)!;
     public static string TheSignInLinkExpiredSendAnother => Manager.GetString("TheSignInLinkExpiredSendAnother", CultureInfo.CurrentUICulture)!;
@@ -958,6 +962,7 @@ public static class Strings
     public static string ThisItemHasNoPasswordToCopy => Manager.GetString("ThisItemHasNoPasswordToCopy", CultureInfo.CurrentUICulture)!;
     public static string ThisItemHasNoUsernameToCopy => Manager.GetString("ThisItemHasNoUsernameToCopy", CultureInfo.CurrentUICulture)!;
     public static string ThisLinkNeedsItsPassphrase => Manager.GetString("ThisLinkNeedsItsPassphrase", CultureInfo.CurrentUICulture)!;
+    public static string ThisLinkNeedsItsPassphraseAfterOpen => Manager.GetString("ThisLinkNeedsItsPassphraseAfterOpen", CultureInfo.CurrentUICulture)!;
     public static string ThisLinkWontOpenAgainCloseAnyway => Manager.GetString("ThisLinkWontOpenAgainCloseAnyway", CultureInfo.CurrentUICulture)!;
     public static string ThisLinkWontOpenAgainLockAnyway => Manager.GetString("ThisLinkWontOpenAgainLockAnyway", CultureInfo.CurrentUICulture)!;
     public static string ThisLinkWontOpenAgainQuitAnyway => Manager.GetString("ThisLinkWontOpenAgainQuitAnyway", CultureInfo.CurrentUICulture)!;

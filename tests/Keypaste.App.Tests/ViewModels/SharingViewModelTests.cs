@@ -234,7 +234,10 @@ public sealed class SharingViewModelTests : IDisposable
         Assert.Equal("24h", screen.Ttl);
         Assert.Equal(1, screen.Views);
         Assert.Equal(ShareService.WholeItem, screen.Field);
-        Assert.False(screen.RequirePassphrase);
+        Assert.True(screen.RequirePassphrase);
+        Assert.True(screen.Passphrase.IsGenerated);
+        Assert.True(screen.Passphrase.MaskedLength >= ShareService.MinimumPassphraseLength);
+        Assert.Null(screen.Draft());
         Assert.Equal(["1h", "24h", "7d"], screen.TtlChoices);
         Assert.Equal([1, 3, 10], screen.ViewChoices);
         Assert.Empty(screen.Rows);
@@ -253,10 +256,12 @@ public sealed class SharingViewModelTests : IDisposable
         screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
         screen.Views = 3;
         screen.Recipient = "sam@acme.dev";
+        screen.RequirePassphrase = false;
 
         await screen.CreateCommand.PressAsync();
 
         Assert.Null(screen.Error);
+        Assert.False(screen.HasMadePassphrase);
         Assert.NotNull(_clipboard.Content);
         Assert.True(_clipboard.ContentWasSetAsASecret);
         Assert.True(_countdown.IsCounting);
@@ -289,7 +294,7 @@ public sealed class SharingViewModelTests : IDisposable
     {
         using var screen = Screen();
         screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
-        screen.RequirePassphrase = true;
+        screen.Passphrase.Clear();
 
         await screen.CreateCommand.PressAsync();
         Assert.NotNull(screen.Error);
@@ -306,7 +311,41 @@ public sealed class SharingViewModelTests : IDisposable
         Assert.True(ShareLink.TryParse(_clipboard.Content!, out var id, out var key));
         Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, "a long enough passphrase", out _, out _));
         Assert.EndsWith(" · needs a passphrase", Assert.Single(screen.Rows).Detail, StringComparison.Ordinal);
-        Assert.False(screen.Passphrase.HasValue);
+        Assert.Equal("a long enough passphrase", screen.MadePassphrase.Compose());
+        Assert.True(screen.Passphrase.IsGenerated, "the next link gets a passphrase of its own");
+    }
+
+    [Fact]
+    public async Task Create_ByDefault_SealsWithAGeneratedPassphraseShownBesideTheLinkAndCopiedOnlyWhenAsked()
+    {
+        using var screen = Screen();
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+
+        await screen.CreateCommand.PressAsync();
+
+        Assert.Null(screen.Error);
+        Assert.True(screen.HasMadePassphrase);
+        var passphrase = screen.ShownPassphrase.Reveal()!;
+        Assert.Equal(passphrase.Length, screen.ShownPassphrase.MaskedLength);
+        Assert.Equal(6, passphrase.Split('.').Length);
+        Assert.True(ShareLink.TryParse(_clipboard.Content!, out var id, out var key));
+        Assert.DoesNotContain(passphrase, _clipboard.Content!, StringComparison.Ordinal);
+        Assert.False(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, ReadOnlySpan<char>.Empty, out _, out _));
+        Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, passphrase, out _, out _));
+        Assert.DoesNotContain(passphrase, _server.Transcript, StringComparison.Ordinal);
+        using (var log = new FileStream(KeypasteHome.AuditPath(_vault.Home), FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        using (var reader = new StreamReader(log))
+        {
+            Assert.DoesNotContain(passphrase, reader.ReadToEnd(), StringComparison.Ordinal);
+        }
+
+        await screen.CopyPassphraseCommand.PressAsync();
+        Assert.Equal(passphrase, _clipboard.Content);
+        Assert.True(_clipboard.ContentWasSetAsASecret);
+
+        screen.Dispose();
+        Assert.True(screen.MadePassphrase.IsZeroed, "the passphrase outlived the sheet");
+        Assert.Null(screen.ShownPassphrase.Reveal());
     }
 
     [Fact]

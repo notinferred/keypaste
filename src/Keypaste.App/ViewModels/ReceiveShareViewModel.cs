@@ -97,8 +97,11 @@ internal enum ShareLeave
 /// says what it did and offers Undo.
 /// </summary>
 /// <remarks>
-/// Before Open it names the sender as keypaste's server attests it, and says what opening tells them: who opened it, where
-/// this computer is signed in to a keypaste account, which the open then carries. Where the server no longer takes that
+/// Before Open it says what opening tells the sender: who opened it, where this computer is signed in to a keypaste
+/// account, which the open then carries. The service names the sender, as it attests them, and sends the passphrase check
+/// only with the open (THREATS T-33), so the sheet names the sender once it opened, asks for the passphrase of a link this
+/// app made after the view is spent, and takes a mistyped one again from the envelope it holds without spending another;
+/// a link keypaste 1.0.0 made still has its check in the free check, so its passphrase is asked for and checked first. Where the server no longer takes that
 /// sign-in nothing opens, and the sheet offers to sign in again rather than opening without it.
 /// A link made on a host other than keypaste's own asks first, naming the host, since any page could hand keypaste a link
 /// to anywhere. What it shows stays until it is added or the person closes it; while the link would not open again, closing,
@@ -117,6 +120,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     private readonly AccountSignIn? _account;
     private readonly TermsGate? _terms;
     private SharePayload? _payload;
+    private ShareHeld? _held;
     private string? _sharedBy;
     private SignedInAccount? _opensAs;
     private Action? _afterLeave;
@@ -324,10 +328,10 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     /// Whether closing would lose what it shows for good: it opened, not every field went into a vault, the link will not
     /// open again, and the person has not already agreed to let it go.
     /// </summary>
-    internal bool LosesOnClose => IsOpened && !_disposed && !_letGo && ViewsLeft is null or <= 0 && Fields.Any(row => !_kept.Contains(row.Name));
+    internal bool LosesOnClose => !_disposed && !_letGo && ViewsLeft is null or <= 0 && (IsOpened && Fields.Any(row => !_kept.Contains(row.Name)) || _held is not null);
 
-    /// <summary>Whether the sheet holds something another link must not replace: a share on screen not yet kept, or a view being spent.</summary>
-    internal bool IsHolding => IsOpening || IsOpened && Fields.Any(row => !_kept.Contains(row.Name));
+    /// <summary>Whether the sheet holds something another link must not replace: a share on screen not yet kept, one waiting for its passphrase, or a view being spent.</summary>
+    internal bool IsHolding => IsOpening || _held is not null || IsOpened && Fields.Any(row => !_kept.Contains(row.Name));
 
     /// <summary>What the sheet asks before dropping a share that will not open again, or null while it asks nothing.</summary>
     [ObservableProperty]
@@ -487,6 +491,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
 
         Fields = [];
         _payload = null;
+        _held = null;
         _opensAs = null;
         _afterLeave = null;
         TargetField = null;
@@ -527,7 +532,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         return AsksHost || CanRetry || !IsReady ? PeekAsync() : OpenAsync();
     }
 
-    /// <summary>Asks whether the link opens, how often and until when, and whether it needs its passphrase; this spends no view.</summary>
+    /// <summary>Asks whether the link opens, how often and until when; this spends no view.</summary>
     private async Task PeekAsync()
     {
         if (_address is not { } address)
@@ -561,7 +566,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
                 NeedsPassphrase = peeked.End == ShareOpenEnd.NeedsPassphrase;
                 OpensWarning = UseText.ShareOpensWarning(peeked.ViewsLeft ?? 1);
                 ExpiresText = peeked.ExpiresAt is { } expires ? UseText.ShareExpiresIn(expires - _clock.GetUtcNow()) : string.Empty;
-                Sender(peeked.SharedBy);
+                Sender(null);
                 _opensAs = peeked.OpensAs;
                 PrivacyText = UseText.ShareOpeningTells(_opensAs is { } account ? EntryNameSanitizer.SanitizeProse(account.Email).Text : null);
                 Status = NeedsPassphrase ? Resources.Strings.ThisLinkNeedsItsPassphrase : string.Empty;
@@ -579,7 +584,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         }
     }
 
-    /// <summary>Spends a view, then decrypts what the service sent here.</summary>
+    /// <summary>Spends a view, then decrypts what the service sent here; once it holds an envelope waiting for its passphrase, decrypts that, spending nothing.</summary>
     private async Task OpenAsync()
     {
         if (_address is not { } address)
@@ -587,11 +592,35 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
             return;
         }
 
+        // A passphrase typed before Open is checked against the check a link 1.0.0 made still sends, before its view is spent.
+        var typed = NeedsPassphrase ? Passphrase.Compose().ToCharArray() : [];
+        if (_held is { } held)
+        {
+            // Deriving a passphrase's key takes a moment, so it is off the UI thread.
+            IsBusy = true;
+            ShareOpened unsealed;
+            try
+            {
+                unsealed = await Task.Run(() => ShareOpener.Unseal(held, typed)).ConfigureAwait(true);
+            }
+            finally
+            {
+                Array.Clear(typed);
+                IsBusy = false;
+            }
+
+            if (!_disposed)
+            {
+                Opened(unsealed);
+            }
+
+            return;
+        }
+
         IsBusy = true;
         IsOpening = true;
         IsError = false;
         Status = Resources.Strings.OpeningTheLink;
-        var typed = NeedsPassphrase ? Passphrase.Compose().ToCharArray() : [];
         ShareOpened opened;
         try
         {
@@ -604,23 +633,31 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
             IsOpening = false;
         }
 
-        if (_disposed)
+        if (!_disposed)
         {
-            return;
+            Opened(opened);
         }
+    }
 
+    private void Opened(ShareOpened opened)
+    {
+        ViewsLeft = opened.ViewsLeft;
         switch (opened.End)
         {
             case ShareOpenEnd.Opened:
+                _held = null;
                 Show(opened);
                 return;
 
             case ShareOpenEnd.NeedsPassphrase:
+                _held = opened.Held;
                 NeedsPassphrase = true;
-                Status = Resources.Strings.ThisLinkNeedsItsPassphrase;
+                IsError = false;
+                Status = _held is null ? Resources.Strings.ThisLinkNeedsItsPassphrase : Resources.Strings.ThisLinkNeedsItsPassphraseAfterOpen;
                 return;
 
             case ShareOpenEnd.WrongPassphrase:
+                _held = opened.Held;
                 Passphrase.Clear();
                 IsError = true;
                 Status = SharingViewModel.Sentence(opened.Message);
@@ -643,6 +680,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
 
     private void Fail(string message, bool retry)
     {
+        _held = null;
         IsReady = false;
         NeedsPassphrase = false;
         Passphrase.Clear();

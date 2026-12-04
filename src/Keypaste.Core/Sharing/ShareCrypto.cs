@@ -210,12 +210,31 @@ public static class ShareCrypto
         string key,
         ReadOnlySpan<char> passphrase,
         [NotNullWhen(true)] out SharePayload? payload,
-        out string error)
+        out string error) => TryOpen(envelope, key, passphrase, out payload, out error, out _);
+
+    /// <summary>Opens an envelope as <see cref="TryOpen(string, string, ReadOnlySpan{char}, out SharePayload?, out string)"/> does, deriving its key once.</summary>
+    /// <param name="envelope">The envelope as the server stores it.</param>
+    /// <param name="key">The link key, base64url.</param>
+    /// <param name="passphrase">The passphrase, or empty.</param>
+    /// <param name="payload">What was shared, on success.</param>
+    /// <param name="error">Why it did not open, or empty.</param>
+    /// <param name="checkRefused">
+    /// Whether the envelope's check refused the key and passphrase, so the passphrase is mistyped or the link incomplete,
+    /// rather than the envelope altered; told from the same derived key, since a passphrase's derivation is the slow part.
+    /// </param>
+    public static bool TryOpen(
+        string envelope,
+        string key,
+        ReadOnlySpan<char> passphrase,
+        [NotNullWhen(true)] out SharePayload? payload,
+        out string error,
+        out bool checkRefused)
     {
         ArgumentNullException.ThrowIfNull(envelope);
         ArgumentNullException.ThrowIfNull(key);
 
         payload = null;
+        checkRefused = false;
 
         if (!TryParse(envelope, requireCiphertext: true, out var parsed, out error)
             || !TryKey(key, parsed, passphrase, out var keyBytes, out error))
@@ -250,6 +269,7 @@ public static class ShareCrypto
         catch (AuthenticationTagMismatchException)
         {
             error = "the share could not be decrypted: the key or passphrase is wrong, or it was altered";
+            checkRefused = !CheckOpens(parsed, cek);
             return false;
         }
         finally
@@ -260,10 +280,32 @@ public static class ShareCrypto
         }
     }
 
+    private static bool CheckOpens(Envelope parsed, ReadOnlySpan<byte> cek)
+    {
+        try
+        {
+            using var aes = new AesGcm(cek, TagBytes);
+            aes.Decrypt(parsed.CheckIv, ReadOnlySpan<byte>.Empty, parsed.Check, Span<byte>.Empty, "keypaste-share-check:v1"u8);
+            return true;
+        }
+        catch (AuthenticationTagMismatchException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Whether opening an envelope needs a passphrase, as its key derivation says; false for one that does not parse.</summary>
+    public static bool NeedsPassphrase(string envelope)
+    {
+        ArgumentNullException.ThrowIfNull(envelope);
+
+        return TryParse(envelope, requireCiphertext: false, out var parsed, out _) && parsed.Kdf is not null;
+    }
+
     /// <summary>Whether a key and passphrase open an envelope, judged from its check alone.</summary>
     /// <remarks>
-    /// Needs only what the server's metadata answer carries, which is how keypaste tells a wrong
-    /// passphrase before it spends a view.
+    /// The service sends the check only with an open, which spends a view (THREATS T-33), so this tells a mistyped
+    /// passphrase from an altered envelope once the envelope is in hand, and a passphrase is tried again without another view.
     /// </remarks>
     public static bool TryCheck(string envelope, string key, ReadOnlySpan<char> passphrase, out string error)
     {
@@ -281,13 +323,11 @@ public static class ShareCrypto
         try
         {
             DeriveContentKey(keyBytes, passphrase, parsed.Kdf, cek);
+            if (CheckOpens(parsed, cek))
+            {
+                return true;
+            }
 
-            using var aes = new AesGcm(cek, TagBytes);
-            aes.Decrypt(parsed.CheckIv, ReadOnlySpan<byte>.Empty, parsed.Check, Span<byte>.Empty, "keypaste-share-check:v1"u8);
-            return true;
-        }
-        catch (AuthenticationTagMismatchException)
-        {
             error = "the key or passphrase does not open this share";
             return false;
         }

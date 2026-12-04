@@ -32,7 +32,9 @@ internal static class ShareCommand
     private static readonly Option<string> _expires = new("--expires") { Hidden = true };
     private static readonly Option<string> _views = Syntax.Value("--views", "1-10", "how many times it opens, 1 by default");
     private static readonly Option<bool> _passphrase = Syntax.Flag(
-        "--passphrase", "ask for one the recipient must also type, of at least 20 characters; `keypaste generate --words 6` makes one");
+        "--passphrase", "type the passphrase yourself, of at least 20 characters, rather than have six words generated");
+    private static readonly Option<bool> _noPassphrase = Syntax.Flag(
+        "--no-passphrase", "make a link that opens without a passphrase, so whoever holds it can open it");
     private static readonly Option<string> _to = Syntax.Value("--to", "label", "a label for your own list, never sent");
     private static readonly Option<bool> _print = Syntax.Flag("--print", "print the link rather than copy it");
     private static readonly Option<string> _endpoint = Syntax.Value("--endpoint", "url", $"the share service, or set {ShareEndpoint.EnvironmentVariable}");
@@ -44,7 +46,9 @@ internal static class ShareCommand
         "share",
         "share an item or one of its fields by an encrypted, expiring link\n\n"
             + "encrypts one item's field, or the whole item with --field item, on this machine and uploads only ciphertext. the link holds the key, so it is "
-            + "copied to the clipboard; --print writes it to stdout instead.",
+            + "copied to the clipboard; --print writes it to stdout instead. a passphrase of six generated words is needed too, printed on "
+            + "stderr for you to send another way than the link, so a script that keeps stderr keeps the passphrase; --passphrase types "
+            + "your own instead, read from stdin when piped.",
         (line, context) => Sending(line, context, Create))
     {
         new CliVerb("ls", "list your share links", (line, context) => Sending(line, context, List))
@@ -56,7 +60,7 @@ internal static class ShareCommand
             _id, _expired, CliOptions.Vault, CliOptions.Keyfile,
         },
         ShareOpenCommand.Command,
-        _item, _field, _ttl, _expires, _views, _passphrase, _to, _print, _endpoint, CliOptions.Vault, CliOptions.Keyfile,
+        _item, _field, _ttl, _expires, _views, _passphrase, _noPassphrase, _to, _print, _endpoint, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     /// <summary>Runs a subcommand over the context's transport, or a new one of its own.</summary>
@@ -117,6 +121,13 @@ internal static class ShareCommand
             return Refuse(context, $"--views takes a whole number from 1 to {ShareService.MaximumViews}", CliApp.ExitUsageError);
         }
 
+        var typesPassphrase = line.GetValue(_passphrase);
+        var noPassphrase = line.GetValue(_noPassphrase);
+        if (typesPassphrase && noPassphrase)
+        {
+            return Refuse(context, "give --passphrase or --no-passphrase, not both", CliApp.ExitUsageError);
+        }
+
         var recipient = line.GetValue(_to);
         if (!ShareService.IsValidRecipient(recipient))
         {
@@ -161,8 +172,8 @@ internal static class ShareCommand
                 return resolveExit;
             }
 
-            using var passphrase = line.GetValue(_passphrase) ? ReadPassphrase(context) : null;
-            if (line.GetValue(_passphrase) && passphrase is null)
+            using var passphrase = noPassphrase ? null : typesPassphrase ? ReadPassphrase(context) : ShareService.GeneratePassphrase();
+            if (typesPassphrase && passphrase is null)
             {
                 return CliApp.ExitUsageError;
             }
@@ -193,7 +204,7 @@ internal static class ShareCommand
                 baseline = ClipboardBaseline.Take(context.Clipboard);
             }
 
-            Announce(context, outcome.Info!, endpoint, print);
+            Announce(context, outcome.Info!, endpoint, print, typesPassphrase ? null : passphrase);
             return CliApp.ExitSuccess;
         });
 
@@ -447,7 +458,8 @@ internal static class ShareCommand
         return first;
     }
 
-    private static void Announce(CliContext context, ShareInfo info, Uri endpoint, bool printed)
+    /// <summary>Says the link was made, and shows a generated passphrase once, since nothing keeps it.</summary>
+    private static void Announce(CliContext context, ShareInfo info, Uri endpoint, bool printed, SecretBuffer? generated)
     {
         var dot = Dot(context.Stderr);
         var views = info.Views == 1 ? "1 view" : $"{info.Views} views";
@@ -458,7 +470,13 @@ internal static class ShareCommand
         context.Stderr.WriteLine(
             $"  {context.ConsoleStyle.Glyph(context.Stderr, Mark.Done)} link {(printed ? "created" : "copied")} {dot} {views} {dot} expires {expires}{via}");
 
-        if (info.Passphrase)
+        if (generated is not null)
+        {
+            context.Stderr.Write("  passphrase: ");
+            context.Stderr.Write(generated.Value);
+            context.Stderr.WriteLine($" {dot} send it another way than the link");
+        }
+        else if (info.Passphrase)
         {
             context.Stderr.WriteLine("  passphrase: send it separately");
         }

@@ -17,7 +17,8 @@ internal sealed class FakeShareServer : HttpMessageHandler
 {
     internal sealed record Seen(HttpMethod Method, Uri Uri, string Headers, string Body);
 
-    internal sealed record Share(string Envelope, int ViewsLeft, DateTimeOffset ExpiresAt, string RevokeSha256, string? Account = null);
+    /// <summary>A stored share; <paramref name="ChecksAfterOpen"/> marks one made by an app that said it checks the passphrase after opening, false for one 1.0.0 made.</summary>
+    internal sealed record Share(string Envelope, int ViewsLeft, DateTimeOffset ExpiresAt, string RevokeSha256, string? Account = null, bool ChecksAfterOpen = false);
 
     /// <summary>A keypaste account: its address and when it was made.</summary>
     internal sealed record Account(string Email, DateTimeOffset CreatedAt);
@@ -92,6 +93,9 @@ internal sealed class FakeShareServer : HttpMessageHandler
     /// <summary>Answers as a server from before identities: no <c>shared_by</c>, no receipts, and a bearer on an open ignored.</summary>
     internal bool BeforeIdentities { get; set; }
 
+    /// <summary>Every status answer's body, in order, for a scan of what the free check says.</summary>
+    internal List<string> StatusAnswers { get; } = [];
+
     // A receipt outlives its share, as the service keeps it for 30 days.
     private readonly Dictionary<string, string> _revokeHashes = new(StringComparer.Ordinal);
 
@@ -151,7 +155,7 @@ internal sealed class FakeShareServer : HttpMessageHandler
                 SharesLeftToday = left - 1;
             }
 
-            return Create(body, account);
+            return Create(body, account, ChecksAfterOpen(request));
         }
 
         var parts = path["/v1/share/".Length..].Split('/');
@@ -179,12 +183,18 @@ internal sealed class FakeShareServer : HttpMessageHandler
                 return Gone();
             }
 
-            // As the service answers: the envelope's key derivation and check, never its ciphertext.
-            using var envelope = JsonDocument.Parse(share!.Envelope);
-            var root = envelope.RootElement;
-            return Json(HttpStatusCode.OK, string.Create(
-                CultureInfo.InvariantCulture,
-                $"{{\"views_left\":{share.ViewsLeft},\"expires_at\":\"{share.ExpiresAt:O}\",\"kdf\":{Raw(root, "kdf", "null")},\"check_iv\":{Raw(root, "check_iv", "\"x\"")},\"check\":{Raw(root, "check", "\"y\"")}{SharedBy(share)}}}"));
+            // As the service answers: whether it opens, how often and until when; for a share made by an app that checks after
+            // opening, nothing more, and for one 1.0.0 made, the check and the sender too.
+            var status = string.Create(CultureInfo.InvariantCulture, $"{{\"views_left\":{share!.ViewsLeft},\"expires_at\":\"{share.ExpiresAt:O}\"");
+            if (!share.ChecksAfterOpen)
+            {
+                using var envelope = JsonDocument.Parse(share.Envelope);
+                var root = envelope.RootElement;
+                status += $",\"kdf\":{Raw(root, "kdf", "null")},\"check_iv\":{Raw(root, "check_iv", "\"x\"")},\"check\":{Raw(root, "check", "\"y\"")}{SharedBy(share)}";
+            }
+
+            StatusAnswers.Add(status + "}");
+            return Json(HttpStatusCode.OK, status + "}");
         }
 
         if (request.Method == HttpMethod.Post && parts is [_, "open"])
@@ -192,6 +202,12 @@ internal sealed class FakeShareServer : HttpMessageHandler
             if (!live)
             {
                 return Gone();
+            }
+
+            // As the service refuses an app that would open a passphrase share without asking for the passphrase, as 1.0.0 did.
+            if (share!.ChecksAfterOpen && NeedsPassphrase(share.Envelope) && !ChecksAfterOpen(request))
+            {
+                return Json(HttpStatusCode.BadRequest, "{\"error\":\"update keypaste to open this link\"}");
             }
 
             // As the service answers a token it does not take: nothing opened and no view spent, never an anonymous open in its place.
@@ -247,6 +263,19 @@ internal sealed class FakeShareServer : HttpMessageHandler
         BeforeIdentities ? string.Empty
         : share.Account is { } account && Accounts.TryGetValue(account, out var holder) ? $",\"shared_by\":\"{holder.Email}\""
         : ",\"shared_by\":null";
+
+    private static bool NeedsPassphrase(string envelope)
+    {
+        try
+        {
+            using var parsed = JsonDocument.Parse(envelope);
+            return parsed.RootElement.ValueKind == JsonValueKind.Object && parsed.RootElement.TryGetProperty("kdf", out var kdf) && kdf.ValueKind == JsonValueKind.Object;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
 
     // A test that plants a share by hand may give an envelope of any shape; the status then answers as for a share with no passphrase.
     private static string Raw(JsonElement root, string name, string otherwise) =>
@@ -450,7 +479,10 @@ internal sealed class FakeShareServer : HttpMessageHandler
         return response;
     }
 
-    private HttpResponseMessage Create(string body, string? account)
+    private static bool ChecksAfterOpen(HttpRequestMessage request) =>
+        request.Headers.TryGetValues("x-keypaste-share-check", out var check) && check.Contains("after-open");
+
+    private HttpResponseMessage Create(string body, string? account, bool checksAfterOpen)
     {
         using var document = JsonDocument.Parse(body);
         var root = document.RootElement;
@@ -463,7 +495,8 @@ internal sealed class FakeShareServer : HttpMessageHandler
             root.GetProperty("views").GetInt32(),
             expires,
             root.GetProperty("revoke_sha256").GetString()!,
-            account);
+            account,
+            checksAfterOpen);
 
         return Json(HttpStatusCode.Created, string.Create(CultureInfo.InvariantCulture, $"{{\"id\":\"{id}\",\"expires_at\":\"{expires.UtcDateTime:yyyy-MM-dd'T'HH:mm:ss.fff'Z'}\"}}"));
     }

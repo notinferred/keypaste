@@ -70,10 +70,16 @@ public enum ShareOpenEnd
     /// <summary>It opened: one of its views is spent and its fields are in hand.</summary>
     Opened = 0,
 
-    /// <summary>It needs its passphrase, and no view is spent.</summary>
+    /// <summary>
+    /// It needs its passphrase. Where the service sent its check, as for a link keypaste 1.0.0 made, no view is spent;
+    /// otherwise its view is spent and its envelope is in <see cref="ShareOpened.Held"/>, so the passphrase is tried without another.
+    /// </summary>
     NeedsPassphrase = 1,
 
-    /// <summary>The passphrase does not open it, and no view is spent.</summary>
+    /// <summary>
+    /// The passphrase does not open it. Where the service sent its check, no view is spent; otherwise its view is spent and
+    /// its envelope is in <see cref="ShareOpened.Held"/>, so another is tried without another view.
+    /// </summary>
     WrongPassphrase = 2,
 
     /// <summary>It no longer opens: opened as many times as it allows, expired or revoked.</summary>
@@ -121,14 +127,48 @@ public sealed record ShareOpened(ShareOpenEnd End, SharePayload? Payload, int? V
     /// <summary>The keypaste account an open sends, which tells the sender who opened it, or null where it opens without one.</summary>
     public SignedInAccount? OpensAs { get; init; }
 
+    /// <summary>The envelope a spent view fetched, while it waits for its passphrase, for <see cref="ShareOpener.Unseal"/>; null otherwise.</summary>
+    public ShareHeld? Held { get; init; }
+
     /// <inheritdoc/>
-    public override string ToString() => $"ShareOpened {{ End = {End}, Payload = {Payload}, ViewsLeft = {ViewsLeft}, ExpiresAt = {ExpiresAt}, Spent = {Spent}, SharedBy = {SharedBy}, OpensAs = {OpensAs?.Email}, Message = {Message} }}";
+    public override string ToString() => $"ShareOpened {{ End = {End}, Payload = {Payload}, ViewsLeft = {ViewsLeft}, ExpiresAt = {ExpiresAt}, Spent = {Spent}, SharedBy = {SharedBy}, OpensAs = {OpensAs?.Email}, Held = {Held is not null}, Message = {Message} }}";
 }
 
 /// <summary>
-/// Opens a share link on this computer: asks the service whether it still opens, checks a passphrase against the envelope's
-/// check before spending a view, then spends one, fetches the envelope and decrypts it here. Nothing in it needs a vault,
-/// and nothing it reads is written anywhere.
+/// An envelope an open fetched, kept on this computer with the link's key so its passphrase can be tried again without
+/// spending another view. It is never written anywhere.
+/// </summary>
+public sealed class ShareHeld
+{
+    internal ShareHeld(string envelope, string key, int? viewsLeft, string? sharedBy, SignedInAccount? opensAs)
+    {
+        Envelope = envelope;
+        Key = key;
+        ViewsLeft = viewsLeft;
+        SharedBy = sharedBy;
+        OpensAs = opensAs;
+    }
+
+    internal string Envelope { get; }
+
+    internal string Key { get; }
+
+    internal int? ViewsLeft { get; }
+
+    internal string? SharedBy { get; }
+
+    internal SignedInAccount? OpensAs { get; }
+
+    /// <inheritdoc/>
+    public override string ToString() => "ShareHeld { (redacted) }";
+}
+
+/// <summary>
+/// Opens a share link on this computer: asks the service whether it still opens, then spends a view, fetches the envelope
+/// and decrypts it here. For a link this app made the service sends the passphrase check only with the envelope (THREATS
+/// T-33), so a passphrase is checked once the view is spent, and one mistyped is tried again from the envelope held,
+/// spending no more; a link keypaste 1.0.0 made still has its check in the free check, which is used before any view is
+/// spent. Nothing in it needs a vault, and nothing it reads is written anywhere.
 /// </summary>
 /// <remarks>
 /// Given the keypaste sign-in, a link on keypaste's own service opens as that account, which its sender is then shown; a
@@ -141,7 +181,11 @@ public sealed class ShareOpener(ShareClient client, AccountStore? accounts = nul
 {
     private readonly ShareClient _client = client ?? throw new ArgumentNullException(nameof(client));
 
-    /// <summary>Whether the share still opens, whether it needs a passphrase, who sent it and who it would open as, spending no view.</summary>
+    /// <summary>Whether the share still opens, how often and until when, and who it would open as, spending no view.</summary>
+    /// <remarks>
+    /// Whether it needs a passphrase is known now only for a link whose check the service still sends, as for one keypaste
+    /// 1.0.0 made; a link this app made says so once opened.
+    /// </remarks>
     public async Task<ShareOpened> PeekAsync(ShareAddress address, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(address);
@@ -151,26 +195,26 @@ public sealed class ShareOpener(ShareClient client, AccountStore? accounts = nul
 
         return failure != ShareFailure.None || status is null ? new ShareOpened(ShareOpenEnd.Failed, null, null, at.Describe(failure))
             : !status.Exists ? new ShareOpened(ShareOpenEnd.Gone, null, null, ShareClient.GoneMessage)
-            : new ShareOpened(status.NeedsPassphrase ? ShareOpenEnd.NeedsPassphrase : ShareOpenEnd.Opened, null, status.ViewsLeft, status.NeedsPassphrase ? "this link needs the passphrase its sender gave you" : string.Empty)
+            : new ShareOpened(status.NeedsPassphrase ? ShareOpenEnd.NeedsPassphrase : ShareOpenEnd.Opened, null, status.ViewsLeft, status.NeedsPassphrase ? _needsBeforeOpen : string.Empty)
             {
                 ExpiresAt = status.ExpiresAt,
-                SharedBy = status.SharedBy,
                 OpensAs = address.IsElsewhere ? null : accounts?.Read(),
             };
     }
 
-    /// <summary>Opens the share, spending one of its views, once a passphrase it needs has been checked.</summary>
+    /// <summary>Opens the share, spending one of its views, and decrypts it with the passphrase given, if any.</summary>
     /// <param name="address">The link.</param>
-    /// <param name="passphrase">The passphrase its sender gave, or empty.</param>
+    /// <param name="passphrase">The passphrase its sender gave, or empty, which a link that needs one then asks for from <see cref="ShareOpened.Held"/>.</param>
     /// <param name="opensAs">The account the person was told it opens as, from <see cref="PeekAsync"/>, or null to open it without one.</param>
-    /// <param name="ct">Cancels the requests.</param>
+    /// <param name="ct">Cancels the request.</param>
     public async Task<ShareOpened> OpenAsync(ShareAddress address, ReadOnlyMemory<char> passphrase, SignedInAccount? opensAs, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(address);
 
         var at = _client.WithEndpoint(address.Endpoint);
-        var (status, failure) = await at.StatusAsync(address.Id, ct).ConfigureAwait(false);
 
+        // The free check first, so a service that cannot be reached, or a link that is gone, is told with no view spent.
+        var (status, failure) = await at.StatusAsync(address.Id, ct).ConfigureAwait(false);
         if (failure != ShareFailure.None || status is null)
         {
             return new ShareOpened(ShareOpenEnd.Failed, null, null, at.Describe(failure) + _noViewUsed);
@@ -181,16 +225,20 @@ public sealed class ShareOpener(ShareClient client, AccountStore? accounts = nul
             return new ShareOpened(ShareOpenEnd.Gone, null, null, ShareClient.GoneMessage);
         }
 
-        if (status.NeedsPassphrase && passphrase.IsEmpty)
+        // A link whose check the service still sends, as one keypaste 1.0.0 made, is checked before its view is spent.
+        if (status.Check is { } check)
         {
-            return new ShareOpened(ShareOpenEnd.NeedsPassphrase, null, status.ViewsLeft, "this link needs the passphrase its sender gave you");
-        }
+            if (status.NeedsPassphrase && passphrase.IsEmpty)
+            {
+                return new ShareOpened(ShareOpenEnd.NeedsPassphrase, null, status.ViewsLeft, _needsBeforeOpen);
+            }
 
-        if (status.Check is { } check && !ShareCrypto.TryCheck(check, address.Key, passphrase.Span, out _))
-        {
-            return status.NeedsPassphrase
-                ? new ShareOpened(ShareOpenEnd.WrongPassphrase, null, status.ViewsLeft, "that passphrase does not open this link; no view was used")
-                : new ShareOpened(ShareOpenEnd.Failed, null, status.ViewsLeft, "the link's key does not open this share; it may have been copied incompletely");
+            if (!ShareCrypto.TryCheck(check, address.Key, passphrase.Span, out _))
+            {
+                return status.NeedsPassphrase
+                    ? new ShareOpened(ShareOpenEnd.WrongPassphrase, null, status.ViewsLeft, "that passphrase does not open this link" + _noViewUsed)
+                    : new ShareOpened(ShareOpenEnd.Failed, null, status.ViewsLeft, "the link's key does not open this share; it may have been copied incompletely" + _noViewUsed);
+            }
         }
 
         var token = address.IsElsewhere ? null : opensAs?.Token;
@@ -201,7 +249,7 @@ public sealed class ShareOpener(ShareClient client, AccountStore? accounts = nul
             if (opened == ShareFailure.AccountRequired && token is not null)
             {
                 accounts?.Forget(token);
-                return new ShareOpened(ShareOpenEnd.SignInExpired, null, status.ViewsLeft, SignInExpiredMessage) { SharedBy = status.SharedBy };
+                return new ShareOpened(ShareOpenEnd.SignInExpired, null, null, SignInExpiredMessage);
             }
 
             // An open sent with no answer back may have been spent on the service; one it answered with a refusal was not.
@@ -215,18 +263,47 @@ public sealed class ShareOpener(ShareClient client, AccountStore? accounts = nul
             };
         }
 
-        var left = Math.Max(0, status.ViewsLeft - 1);
-        var sharedBy = envelope.SharedBy ?? status.SharedBy;
-        return ShareCrypto.TryOpen(envelope.Envelope, address.Key, passphrase.Span, out var payload, out var error)
-            ? new ShareOpened(ShareOpenEnd.Opened, payload, left, string.Empty) { ExpiresAt = status.ExpiresAt, Spent = ShareViewSpent.Yes, SharedBy = sharedBy, OpensAs = token is null ? null : opensAs }
-            : new ShareOpened(ShareOpenEnd.Failed, null, left, error + (left == 0 ? "; opening it used its last view, so the link won't open again" : "; opening it used one of its views"))
-            { Spent = ShareViewSpent.Yes, SharedBy = sharedBy };
+        var left = envelope.ViewsLeft ?? Math.Max(0, status.ViewsLeft - 1);
+        return Unseal(new ShareHeld(envelope.Envelope, address.Key, left, envelope.SharedBy, token is null ? null : opensAs), passphrase.Span) with { ExpiresAt = status.ExpiresAt };
+    }
+
+    /// <summary>Decrypts an envelope an open already fetched with a passphrase, on this computer, spending no view; a passphrase's key derivation is slow, so a front end calls it off its UI thread.</summary>
+    /// <param name="held">The envelope, from <see cref="ShareOpened.Held"/>.</param>
+    /// <param name="passphrase">The passphrase its sender gave, or empty.</param>
+    public static ShareOpened Unseal(ShareHeld held, ReadOnlySpan<char> passphrase)
+    {
+        ArgumentNullException.ThrowIfNull(held);
+
+        var left = held.ViewsLeft;
+        if (ShareCrypto.TryOpen(held.Envelope, held.Key, passphrase, out var payload, out var error, out var checkRefused))
+        {
+            return new ShareOpened(ShareOpenEnd.Opened, payload, left, string.Empty) { Spent = ShareViewSpent.Yes, SharedBy = held.SharedBy, OpensAs = held.OpensAs };
+        }
+
+        // A passphrase the check refuses is one mistyped, or a link copied incompletely; one it takes means the envelope was altered.
+        if (ShareCrypto.NeedsPassphrase(held.Envelope) && (passphrase.IsEmpty || checkRefused))
+        {
+            return passphrase.IsEmpty
+                ? new ShareOpened(ShareOpenEnd.NeedsPassphrase, null, left, NeedsPassphraseMessage) { Spent = ShareViewSpent.Yes, SharedBy = held.SharedBy, Held = held }
+                : new ShareOpened(ShareOpenEnd.WrongPassphrase, null, left, WrongPassphraseMessage) { Spent = ShareViewSpent.Yes, SharedBy = held.SharedBy, Held = held };
+        }
+
+        return new ShareOpened(ShareOpenEnd.Failed, null, left, error + (left == 0 ? "; opening it used its last view, so the link won't open again" : "; opening it used one of its views"))
+        { Spent = ShareViewSpent.Yes, SharedBy = held.SharedBy };
     }
 
     /// <summary>What a front end says when the service no longer takes the sign-in a link was to open as.</summary>
     public const string SignInExpiredMessage = "your keypaste sign-in has expired, so the link did not open; sign in again to open it as you; no view was used";
 
+    /// <summary>What a front end says once an open fetched a link that needs its passphrase.</summary>
+    public const string NeedsPassphraseMessage = "this link needs the passphrase its sender gave you; opening it used a view, and typing the passphrase uses no more";
+
+    /// <summary>What a front end says when the passphrase does not open what an open fetched.</summary>
+    public const string WrongPassphraseMessage = "that passphrase does not open this link; try it again, which uses no more views";
+
     private const string _noViewUsed = "; no view was used";
+
+    private const string _needsBeforeOpen = "this link needs the passphrase its sender gave you";
 }
 
 /// <summary>What adding a received share to a vault left out.</summary>

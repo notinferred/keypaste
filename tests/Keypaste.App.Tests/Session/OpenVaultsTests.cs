@@ -640,7 +640,8 @@ public sealed class OpenVaultsTests : IDisposable
         items.Selected = items.Rows.Single(row => row.Title == "example");
         Assert.Equal(uuid, items.Detail!.Name.Uuid, ignoreCase: true);
         shell.ShareCommand.Press(items.Detail!.Name);
-        await shell.Share!.CreateCommand.PressAsync();
+        shell.Share!.RequirePassphrase = false;
+        await shell.Share.CreateCommand.PressAsync();
 
         Assert.True(shell.Share.IsMade, shell.Share.Error);
         shell.Share.DoneCommand.Execute(null);

@@ -27,7 +27,6 @@
   <data name="AllItems" xml:space="preserve"><value>All items</value></data>
   <data name="AnsweringAgents" xml:space="preserve"><value>Answering agents</value></data>
   <data name="AskTheShareServerHowManyViewsXbaa6a2" xml:space="preserve"><value>Ask keypaste's share service how many views each link has left</value></data>
-  <data name="AtLeast20CharactersSuchAsSixGeneratedWords" xml:space="preserve"><value>At least 20 characters, such as six generated words</value></data>
   <data name="Back" xml:space="preserve"><value>Back</value></data>
   <data name="BackToValue" xml:space="preserve"><value>Back to {0}</value></data>
   <data name="Backups" xml:space="preserve"><value>Backups</value></data>
@@ -353,6 +352,10 @@
   <data name="CopyItNowKeypasteDoesntKeepTheKey" xml:space="preserve"><value>Copy it now; keypaste doesn&apos;t keep the key, so it can&apos;t show this link again.</value></data>
   <data name="TheLinkCouldNotBeCopied" xml:space="preserve"><value>The link could not be copied. Select it and copy it, or press Copy again.</value></data>
   <data name="CopyLink" xml:space="preserve"><value>Copy link</value></data>
+  <data name="CopyPassphrase" xml:space="preserve"><value>Copy passphrase</value></data>
+  <data name="ThePassphraseCouldNotBeCopied" xml:space="preserve"><value>The passphrase could not be copied. Select it and copy it, or press Copy again.</value></data>
+  <data name="SendThePassphraseAnotherWayThanTheLink" xml:space="preserve"><value>Send it another way than the link, such as by phone or another app. keypaste doesn&apos;t keep it either.</value></data>
+  <data name="SixGeneratedWordsShownWithTheLink" xml:space="preserve"><value>Six generated words, shown with the link once it is made. Type your own of at least 20 characters to replace them.</value></data>
   <data name="LinksCantBeShownAgain" xml:space="preserve"><value>A link can&apos;t be shown again: it holds its key, which keypaste doesn&apos;t keep. Revoke it and share again to send a new one.</value></data>
   <data name="ShareLinks" xml:space="preserve"><value>Share links</value></data>
   <data name="ShowBrowserLookups" xml:space="preserve"><value>Show browser lookups</value></data>
@@ -394,6 +397,7 @@
   <data name="TheNameAProjectReadsItUnderX9a2ebe" xml:space="preserve"><value>The name an environment reads it under. It is kept as a protected field, and an environment tag puts it in that environment's stage.</value></data>
   <data name="ThePassword" xml:space="preserve"><value>The password</value></data>
   <data name="ThePasswordAsAnObject" xml:space="preserve"><value>the password</value></data>
+  <data name="ThePassphraseAsAnObject" xml:space="preserve"><value>the passphrase</value></data>
   <data name="TheTOTPCode" xml:space="preserve"><value>The one-time code</value></data>
   <data name="TheTokenAsAnObject" xml:space="preserve"><value>the token</value></data>
   <data name="TheVaultIsSavedOnceTheKeyX6aa2e0" xml:space="preserve"><value>The vault is saved once the key answers. Cancel leaves the change unsaved.</value></data>
@@ -768,6 +772,9 @@
   </data>
   <data name="ThisLinkNeedsItsPassphrase" xml:space="preserve">
     <value>This link needs the passphrase its sender gave you. Typing it uses no view until it is right.</value>
+  </data>
+  <data name="ThisLinkNeedsItsPassphraseAfterOpen" xml:space="preserve">
+    <value>This link needs the passphrase its sender gave you. Opening it used a view; typing the passphrase uses no more.</value>
   </data>
   <data name="ThatItemIsNotInThisVaultAnyMore" xml:space="preserve">
     <value>That item is not in this vault any more. Choose another.</value>

@@ -63,10 +63,18 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
 
     /// <summary>The shortest passphrase accepted.</summary>
     /// <remarks>
-    /// The status answer carries a passphrase check, so whoever holds the link can test guesses
-    /// offline without spending a view (T-33); only a long passphrase survives that.
+    /// Whoever holds the link and spends one of its views gets the envelope, and with it a passphrase check to test guesses
+    /// against offline (T-33); only a long passphrase survives that.
     /// </remarks>
     public const int MinimumPassphraseLength = 20;
+
+    /// <summary>A passphrase for a new share, six generated words, which the person sends apart from the link; the caller disposes it.</summary>
+    public static SecretBuffer GeneratePassphrase()
+    {
+        var passphrase = new SecretBuffer();
+        PasswordGenerator.Append(PassphraseRecipe.Default, passphrase);
+        return passphrase;
+    }
 
     /// <summary>The rule a refused passphrase is told, with the way to make one that passes.</summary>
     public static string PassphraseLengthRule { get; } =

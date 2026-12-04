@@ -54,9 +54,10 @@ public sealed class ShareVerbTests : IDisposable
         return CliApp.Run(["share", .. args, "--vault", _cli.VaultPath], _cli.NewContext(shareTransport: _server));
     }
 
+    /// <summary>A link that opens without a passphrase, for the tests about everything else.</summary>
     private string CreatePrinted(params string[] args)
     {
-        _cli.AssertExit(CliApp.ExitSuccess, Share(["env/acme-api/STRIPE_KEY", "--print", .. args]));
+        _cli.AssertExit(CliApp.ExitSuccess, Share(["env/acme-api/STRIPE_KEY", "--print", "--no-passphrase", .. args]));
         var link = _cli.Out.Trim();
         Clear();
         return link;
@@ -111,7 +112,7 @@ public sealed class ShareVerbTests : IDisposable
         TimeZoneInfo.ConvertTime(_server.Now + ttl, TimeZoneInfo.Local).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
 
     [Fact]
-    public void Share_CopiesTheLink_AndPrintsTheRule()
+    public void Share_CopiesTheLink_AndPrintsTheRule_AndAGeneratedPassphraseNeverLoggedOrInTheLink()
     {
         string? copied = null;
         _cli.ClearStrategy.DuringWait = () => copied = _cli.Clipboard.Content;
@@ -122,12 +123,22 @@ public sealed class ShareVerbTests : IDisposable
         Assert.NotNull(copied);
         Assert.True(ShareLink.TryParse(copied, out var id, out var key));
         Assert.StartsWith("https://share.keypaste.com/#", copied, StringComparison.Ordinal);
-        Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, ReadOnlySpan<char>.Empty, out var payload, out _));
+        var line = Assert.Single(Lines(_cli.Err), line => line.StartsWith("  passphrase: ", StringComparison.Ordinal));
+        Assert.EndsWith(" · send it another way than the link", line, StringComparison.Ordinal);
+        var passphrase = line["  passphrase: ".Length..line.IndexOf(" · ", StringComparison.Ordinal)];
+        Assert.Equal(6, passphrase.Split('.').Length);
+        Assert.False(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, ReadOnlySpan<char>.Empty, out _, out _));
+        Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, passphrase, out var payload, out _));
         Assert.Equal(_stripeValue, Assert.Single(payload.Fields).Value);
+        Assert.DoesNotContain(passphrase, copied, StringComparison.Ordinal);
+        Assert.DoesNotContain(passphrase, Audit(), StringComparison.Ordinal);
+        Assert.DoesNotContain(passphrase, _server.Transcript, StringComparison.Ordinal);
+        Assert.DoesNotContain(_cli.Prompt.SecretPrompts, prompt => prompt.Contains("assphrase", StringComparison.Ordinal));
 
         Assert.Empty(_cli.Out);
         Assert.Contains($"  ✓ link copied · 1 view · expires {LocalExpiry(TimeSpan.FromHours(24))}", _cli.Err, StringComparison.Ordinal);
-        Assert.DoesNotContain("via", _cli.Err, StringComparison.Ordinal);
+        // Spaced, because a generated passphrase on stderr may hold a word such as "deviation".
+        Assert.DoesNotContain(" via ", _cli.Err, StringComparison.Ordinal);
         Assert.DoesNotContain(key, _cli.Err, StringComparison.Ordinal);
         Assert.Equal(TimeSpan.FromSeconds(GetCommand.DefaultTimeoutSeconds), _cli.ClearStrategy.RequestedDelay);
         Assert.True(_cli.ClearStrategy.Cleared);
@@ -346,7 +357,7 @@ public sealed class ShareVerbTests : IDisposable
             vault.Save();
         }
 
-        var exit = Share(reference, "--print");
+        var exit = Share(reference, "--print", "--no-passphrase");
 
         _cli.AssertExit(CliApp.ExitSuccess, exit);
         Assert.True(ShareLink.TryParse(_cli.Out.Trim(), out var id, out var key));
@@ -690,6 +701,14 @@ public sealed class ShareVerbTests : IDisposable
     }
 
     [Fact]
+    public void Share_PassphraseAndNoPassphrase_Together_IsAUsageError()
+    {
+        Assert.Equal(CliApp.ExitUsageError, Share("env/acme-api/STRIPE_KEY", "--passphrase", "--no-passphrase"));
+        Assert.Contains("give --passphrase or --no-passphrase, not both", _cli.Err, StringComparison.Ordinal);
+        Assert.Empty(_server.Requests);
+    }
+
+    [Fact]
     public void Share_TtlAndExpires_Together_IsAUsageError()
     {
         Assert.Equal(CliApp.ExitUsageError, Share("env/acme-api/STRIPE_KEY", "--ttl", "1h", "--expires", "2h"));
@@ -703,8 +722,103 @@ public sealed class ShareVerbTests : IDisposable
         Assert.Contains("see keypaste share --help", _cli.Err, StringComparison.Ordinal);
     }
 
+    /// <summary>Opens as a script does, agreeing to spend the view up front.</summary>
     private int Open(params string[] args) =>
+        CliApp.Run(["share", "open", .. args, "--yes"], _cli.NewContext(shareTransport: _server));
+
+    private int OpenAsking(params string[] args) =>
         CliApp.Run(["share", "open", .. args], _cli.NewContext(shareTransport: _server));
+
+    [Fact]
+    public void Open_reveal_says_the_opens_left_and_spends_nothing_when_refused()
+    {
+        var link = CreatePrinted("--views", "3");
+        _cli.Prompt.Interactive = true;
+        _cli.Prompt.Enqueue("n");
+
+        _cli.AssertExit(CliApp.ExitUsageError, OpenAsking(link, "--reveal"));
+
+        Assert.Contains("  this link opens 3 more times; opening it uses one", _cli.Err, StringComparison.Ordinal);
+        Assert.Contains("Open it? [y/N] ", _cli.Prompt.PromptsSeen);
+        Assert.Contains("Cancelled. No view was used.", _cli.Err, StringComparison.Ordinal);
+        Assert.Empty(_server.Opened);
+        Assert.Empty(_cli.Out);
+
+        Clear();
+        _cli.Prompt.Interactive = false;
+        _cli.AssertExit(CliApp.ExitUsageError, OpenAsking(link, "--reveal"));
+        Assert.Contains("pass --yes when stdin is not a terminal", _cli.Err, StringComparison.Ordinal);
+        Assert.Empty(_server.Opened);
+
+        Clear();
+        _cli.Prompt.Interactive = true;
+        _cli.Prompt.Enqueue("y");
+        _cli.AssertExit(CliApp.ExitSuccess, OpenAsking(link, "--reveal"));
+        Assert.Contains($"password  {_stripeValue}", _cli.Out, StringComparison.Ordinal);
+        Assert.Contains("2 views left", _cli.Err, StringComparison.Ordinal);
+        Assert.Equal(1, Assert.Single(_server.Opened.Values));
+    }
+
+    [Fact]
+    public void Open_asks_for_the_passphrase_after_the_open_and_a_mistyped_one_again_without_a_second_view()
+    {
+        _cli.AssertExit(CliApp.ExitSuccess, Share("env/acme-api/STRIPE_KEY", "--print", "--views", "2"));
+        var link = _cli.Out.Trim();
+        var line = Lines(_cli.Err).Single(line => line.StartsWith("  passphrase: ", StringComparison.Ordinal));
+        var passphrase = line["  passphrase: ".Length..line.IndexOf(" · ", StringComparison.Ordinal)];
+        Clear();
+        _cli.Prompt.Interactive = true;
+        _cli.Prompt.Enqueue("y", "not the passphrase at all", passphrase);
+
+        _cli.AssertExit(CliApp.ExitSuccess, OpenAsking(link, "--reveal"));
+
+        Assert.Equal([CliHarness.MasterPasswordPrompt, "Passphrase: ", "Passphrase: "], _cli.Prompt.SecretPrompts);
+        Assert.Contains(ShareOpener.WrongPassphraseMessage, _cli.Err, StringComparison.Ordinal);
+        Assert.Contains($"password  {_stripeValue}", _cli.Out, StringComparison.Ordinal);
+        Assert.Equal(1, Assert.Single(_server.Opened.Values));
+        Assert.All(_cli.Prompt.IssuedSecrets, buffer => Assert.True(buffer.IsZeroed));
+    }
+
+    /// <summary>A passphrase link keypaste 1.0.0 made still has its check in the free check, so a wrong passphrase spends no view.</summary>
+    [Fact]
+    public void A_passphrase_link_1_0_0_made_is_checked_before_its_view_is_spent()
+    {
+        var sealedShare = ShareCrypto.Seal(new SharePayload("STRIPE_KEY", [new ShareField("password", _stripeValue, true)], _server.Now), "correct horse battery staple now");
+        const string id = "AAAAAAAAAAAAAAAAAAAAAA";
+        _server.Shares[id] = new FakeShareServer.Share(sealedShare.Envelope, 1, _server.Now.AddHours(1), new string('0', 64));
+        var link = ShareLink.Format(ShareEndpoint.Default, id, sealedShare.Key);
+
+        _cli.Prompt.Enqueue("wrong horse battery staple now");
+        _cli.AssertExit(CliApp.ExitAuthFailed, Open(link, "--reveal"));
+        Assert.Contains("that passphrase does not open this link; no view was used", _cli.Err, StringComparison.Ordinal);
+        Assert.Empty(_server.Opened);
+
+        Clear();
+        _cli.Prompt.Enqueue("correct horse battery staple now");
+        _cli.AssertExit(CliApp.ExitSuccess, Open(link, "--reveal"));
+        Assert.Contains($"password  {_stripeValue}", _cli.Out, StringComparison.Ordinal);
+        Assert.Equal(1, _server.Opened[id]);
+    }
+
+    [Fact]
+    public void A_piped_open_reads_the_passphrase_once_and_a_wrong_one_says_its_view_was_used()
+    {
+        _cli.AssertExit(CliApp.ExitSuccess, Share("env/acme-api/STRIPE_KEY", "--print", "--views", "2"));
+        var link = _cli.Out.Trim();
+        var line = Lines(_cli.Err).Single(line => line.StartsWith("  passphrase: ", StringComparison.Ordinal));
+        var passphrase = line["  passphrase: ".Length..line.IndexOf(" · ", StringComparison.Ordinal)];
+        Clear();
+
+        _cli.Prompt.Enqueue("not the passphrase at all", passphrase);
+        _cli.AssertExit(CliApp.ExitAuthFailed, Open(link, "--reveal"));
+        Assert.Contains("that passphrase does not open this link; opening it used one of its views", _cli.Err, StringComparison.Ordinal);
+        Assert.Empty(_cli.Out);
+
+        Clear();
+        _cli.AssertExit(CliApp.ExitSuccess, Open(link, "--reveal", "--json"));
+        Assert.Contains(_stripeValue, _cli.Out, StringComparison.Ordinal);
+        Assert.Equal(2, Assert.Single(_server.Opened.Values));
+    }
 
     [Fact]
     public void Open_without_reveal_or_add_spends_no_view()

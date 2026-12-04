@@ -69,7 +69,7 @@ public sealed class ShareIdentityTests : IDisposable
     }
 
     [Fact]
-    public async Task The_link_holder_learns_the_senders_address_before_and_after_opening()
+    public async Task The_link_holder_learns_the_senders_address_only_once_a_view_is_spent()
     {
         var (link, _) = await ShareAsync();
         var opener = Opener(signedIn: false);
@@ -77,7 +77,7 @@ public sealed class ShareIdentityTests : IDisposable
         var peek = await opener.PeekAsync(Address(link), CancellationToken.None);
         var opened = await opener.OpenAsync(Address(link), ReadOnlyMemory<char>.Empty, peek.OpensAs, CancellationToken.None);
 
-        Assert.Equal(TestAccount.Email, peek.SharedBy);
+        Assert.Null(peek.SharedBy);
         Assert.Equal(TestAccount.Email, opened.SharedBy);
     }
 
@@ -188,14 +188,15 @@ public sealed class ShareIdentityTests : IDisposable
     {
         var (link, _) = await ShareAsync();
         var address = Address(link);
-        _fixture.Server.Answer = request => request.Method == HttpMethod.Get
-            ? FakeShareServer.Json(System.Net.HttpStatusCode.OK, $"{{\"views_left\":1,\"expires_at\":\"2026-09-25T14:40:00Z\",\"kdf\":null,\"check_iv\":\"x\",\"check\":\"y\",{member}}}")
+        var envelope = _fixture.Server.Shares[address.Id].Envelope;
+        _fixture.Server.Answer = request => request.Method == HttpMethod.Post
+            ? FakeShareServer.Json(System.Net.HttpStatusCode.OK, $"{{\"envelope\":{envelope},\"views_left\":0,{member}}}")
             : null;
 
-        var peek = await Opener(signedIn: false).PeekAsync(address, CancellationToken.None);
+        var opened = await Opener(signedIn: false).OpenAsync(address, ReadOnlyMemory<char>.Empty, null, CancellationToken.None);
 
-        Assert.Equal(ShareOpenEnd.Opened, peek.End);
-        Assert.Null(peek.SharedBy);
+        Assert.Equal(ShareOpenEnd.Opened, opened.End);
+        Assert.Null(opened.SharedBy);
     }
 
     [Fact]

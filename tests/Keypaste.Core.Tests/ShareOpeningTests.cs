@@ -6,8 +6,9 @@ namespace Keypaste.Core.Tests;
 
 /// <summary>
 /// A share made as the whole item or picked fields opens in keypaste, never in a browser: the link is read in either of its
-/// two forms, a passphrase is checked before a view is spent, one view is spent per open, and what it held becomes a new
-/// item or one field of an item, the old value kept in history.
+/// two forms, one view is spent per open, a passphrase is checked once the envelope is in hand and a mistyped one tried
+/// again from it without another view, and what it held becomes a new item or one field of an item, the old value kept in
+/// history.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class ShareOpeningTests : IDisposable
@@ -96,19 +97,100 @@ public sealed class ShareOpeningTests : IDisposable
     }
 
     [Fact]
-    public async Task A_wrong_passphrase_spends_no_view_and_the_right_one_opens_it()
+    public async Task A_wrong_passphrase_after_the_open_is_tried_again_from_the_envelope_held_without_a_second_view()
     {
-        var link = await ShareAsync("password", passphrase: "correct horse battery staple now");
+        var link = await ShareAsync("password", passphrase: "correct horse battery staple now", views: 2);
         Assert.True(ShareAddress.TryRead(link, out var address));
         var id = address.Id;
 
-        Assert.Equal(ShareOpenEnd.NeedsPassphrase, (await Opener.PeekAsync(address, CancellationToken.None)).End);
-        Assert.Equal(ShareOpenEnd.NeedsPassphrase, (await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, null, CancellationToken.None)).End);
-        Assert.Equal(ShareOpenEnd.WrongPassphrase, (await Opener.OpenAsync(address, "wrong horse battery staple now".ToCharArray(), null, CancellationToken.None)).End);
-        Assert.False(_fixture.Server.Opened.ContainsKey(id));
+        Assert.Equal(ShareOpenEnd.Opened, (await Opener.PeekAsync(address, CancellationToken.None)).End);
+        var needs = await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, null, CancellationToken.None);
+        Assert.Equal(ShareOpenEnd.NeedsPassphrase, needs.End);
+        Assert.Equal(ShareViewSpent.Yes, needs.Spent);
+        Assert.Equal(1, needs.ViewsLeft);
+        Assert.Equal(1, _fixture.Server.Opened[id]);
+
+        var wrong = ShareOpener.Unseal(needs.Held!, "wrong horse battery staple now");
+        Assert.Equal(ShareOpenEnd.WrongPassphrase, wrong.End);
+        Assert.Equal(ShareOpener.WrongPassphraseMessage, wrong.Message);
+        Assert.Null(wrong.Payload);
+
+        var opened = ShareOpener.Unseal(wrong.Held!, "correct horse battery staple now");
+        Assert.Equal(ShareOpenEnd.Opened, opened.End);
+        Assert.Equal(ShareFixture.ChasePassword, Assert.Single(opened.Payload!.Fields).Value);
+        Assert.Equal(1, opened.ViewsLeft);
+        Assert.Equal(1, _fixture.Server.Opened[id]);
+        Assert.DoesNotContain("correct horse", needs.ToString() + needs.Held!.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(address.Key, needs.Held!.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_passphrase_given_with_the_open_decrypts_it_in_one_view()
+    {
+        var link = await ShareAsync("password", passphrase: "correct horse battery staple now");
+        Assert.True(ShareAddress.TryRead(link, out var address));
 
         var opened = await Opener.OpenAsync(address, "correct horse battery staple now".ToCharArray(), null, CancellationToken.None);
+
         Assert.Equal(ShareOpenEnd.Opened, opened.End);
+        Assert.Equal(0, opened.ViewsLeft);
+        Assert.Null(opened.Held);
+        Assert.Equal(1, _fixture.Server.Opened[address.Id]);
+    }
+
+    [Fact]
+    public async Task A_link_this_app_makes_is_marked_so_its_free_check_carries_no_sender_and_no_passphrase_check()
+    {
+        var link = await ShareAsync("password", passphrase: "correct horse battery staple now");
+        Assert.True(ShareAddress.TryRead(link, out var address));
+        Assert.True(_fixture.Server.Shares[address.Id].ChecksAfterOpen);
+        Assert.Contains("x-keypaste-share-check: after-open", _fixture.Server.Requests[0].Headers, StringComparison.OrdinalIgnoreCase);
+
+        await Opener.PeekAsync(address, CancellationToken.None);
+        await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, null, CancellationToken.None);
+
+        Assert.NotEmpty(_fixture.Server.StatusAnswers);
+        foreach (var status in _fixture.Server.StatusAnswers)
+        {
+            foreach (var withheld in new[] { "shared_by", "kdf", "check_iv", "check" })
+            {
+                Assert.DoesNotContain($"\"{withheld}\"", status, StringComparison.Ordinal);
+            }
+        }
+
+        var open = Assert.Single(_fixture.Server.Requests, seen => seen.Uri.AbsolutePath.EndsWith("/open", StringComparison.Ordinal));
+        Assert.Contains("x-keypaste-share-check: after-open", open.Headers, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>A link 1.0.0 made, from the cross-language vector, whose free check still carries its check: a wrong passphrase spends no view, and the right one opens it.</summary>
+    [Fact]
+    public async Task A_link_made_by_1_0_0_still_opens_and_is_checked_before_its_view_is_spent()
+    {
+        var path = Path.Combine(VendoredWordList.RepoRoot(), "tests", "vectors", "share-vector.json");
+        using var vector = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+        var sample = vector.RootElement.GetProperty("cases").EnumerateArray().Single(c => c.GetProperty("name").GetString() == "passphrase");
+        Assert.Equal(1, sample.GetProperty("payload_version").GetInt32());
+        const string id = "AAAAAAAAAAAAAAAAAAAAAA";
+        _fixture.Server.Shares[id] = new FakeShareServer.Share(sample.GetProperty("envelope").GetString()!, 1, _fixture.Server.Now.AddHours(1), FakeShareServer.Sha256("t"));
+        Assert.True(ShareAddress.TryRead($"https://share.keypaste.com/#{id}.{sample.GetProperty("key").GetString()}", out var address));
+
+        Assert.Equal(ShareOpenEnd.NeedsPassphrase, (await Opener.PeekAsync(address, CancellationToken.None)).End);
+        Assert.Contains("\"check\"", Assert.Single(_fixture.Server.StatusAnswers), StringComparison.Ordinal);
+
+        var needs = await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, null, CancellationToken.None);
+        Assert.Equal(ShareOpenEnd.NeedsPassphrase, needs.End);
+        Assert.Equal(ShareViewSpent.No, needs.Spent);
+        Assert.Null(needs.Held);
+        var wrong = await Opener.OpenAsync(address, "not the passphrase".ToCharArray(), null, CancellationToken.None);
+        Assert.Equal(ShareOpenEnd.WrongPassphrase, wrong.End);
+        var truncated = new ShareAddress(address.Endpoint, address.Id, address.Key[..^2] + (address.Key[^2] == 'A' ? "BA" : "AA"));
+        Assert.Equal(ShareOpenEnd.WrongPassphrase, (await Opener.OpenAsync(truncated, sample.GetProperty("passphrase").GetString().AsMemory(), null, CancellationToken.None)).End);
+        Assert.False(_fixture.Server.Opened.ContainsKey(id));
+
+        var opened = await Opener.OpenAsync(address, sample.GetProperty("passphrase").GetString().AsMemory(), null, CancellationToken.None);
+
+        Assert.Equal(ShareOpenEnd.Opened, opened.End);
+        Assert.Equal(sample.GetProperty("payload").GetProperty("title").GetString(), opened.Payload!.Title);
         Assert.Equal(1, _fixture.Server.Opened[id]);
     }
 
@@ -140,7 +222,6 @@ public sealed class ShareOpeningTests : IDisposable
         Assert.False(_fixture.Server.Opened.ContainsKey(address.Id));
     }
 
-    /// <summary>The status check proves the key before a view is spent, so only an envelope changed after it was made gets here.</summary>
     [Fact]
     public async Task An_envelope_that_will_not_decrypt_once_opened_says_its_view_was_used()
     {
