@@ -12,7 +12,11 @@ namespace Keypaste.Core;
 /// <see cref="TakenAt"/> is read from the file name and never from its modification time, which a
 /// copy does not carry across and which a restore or a folder sync rewrites.
 /// </remarks>
-public sealed record VaultBackup(string Path, DateTimeOffset TakenAt);
+public sealed record VaultBackup(string Path, DateTimeOffset TakenAt)
+{
+    /// <summary>Whether the copy is kept apart from rotation for <see cref="VaultBackups.KeptApartFor"/>, as a save keeps the file whose data or format it left behind.</summary>
+    public bool KeptApart { get; init; }
+}
 
 /// <summary>What <see cref="VaultBackups.Preserve"/> did.</summary>
 public enum VaultBackupOutcome
@@ -66,6 +70,12 @@ public static class VaultBackups
 
     /// <summary>For how many weeks, this one included, the newest backup of each week is kept.</summary>
     internal const int WeeklyFor = 4;
+
+    /// <summary>How long a copy kept apart from rotation stays before a save's pruning removes it: the four weeks <see cref="VaultLeftBehind"/> promises.</summary>
+    internal static readonly TimeSpan KeptApartFor = TimeSpan.FromDays(28);
+
+    /// <summary>What ends the stamp in the name of a copy kept apart from rotation.</summary>
+    private const string _keptApartMark = ".kept";
 
     /// <summary>The suffix on a vault's backup directory.</summary>
     internal const string DirectorySuffix = ".backups";
@@ -248,7 +258,7 @@ public static class VaultBackups
         {
             if (Read(Path.GetFileName(name), prefix, extension) is { } parsed)
             {
-                found.Add((new VaultBackup(name, parsed.TakenAt), parsed.Counter));
+                found.Add((new VaultBackup(name, parsed.TakenAt) { KeptApart = parsed.KeptApart }, parsed.Counter));
             }
         }
 
@@ -268,6 +278,7 @@ public static class VaultBackups
     /// </param>
     /// <param name="createdDirectory">Whether this call is what created the backup directory.</param>
     /// <param name="kept">The copy written, or <see langword="null"/> when the floor suppressed it.</param>
+    /// <param name="keepApart">Whether the copy is kept apart from rotation for <see cref="KeptApartFor"/>, so later saves cannot rotate it out sooner.</param>
     /// <exception cref="VaultBackupException">
     /// The copy could not be written. <b>Nothing was pruned and nothing was replaced</b>; the caller
     /// must abandon the save.
@@ -285,7 +296,7 @@ public static class VaultBackups
     /// </para>
     /// </remarks>
     internal static VaultBackupOutcome Preserve(
-        string vaultPath, DateTimeOffset now, bool applyFloor, out bool createdDirectory, out VaultBackup? kept)
+        string vaultPath, DateTimeOffset now, bool applyFloor, out bool createdDirectory, out VaultBackup? kept, bool keepApart = false)
     {
         createdDirectory = false;
         kept = null;
@@ -304,7 +315,7 @@ public static class VaultBackups
             return VaultBackupOutcome.SkippedRecent;
         }
 
-        kept = Keep(vaultPath, now, out createdDirectory);
+        kept = Keep(vaultPath, now, keepApart, out createdDirectory);
 
         Prune(vaultPath, now);
 
@@ -317,7 +328,7 @@ public static class VaultBackups
     /// drop the very backup it is restoring, so <see cref="Prune"/> is reachable only from
     /// <see cref="Preserve"/>.
     /// </remarks>
-    private static VaultBackup Keep(string vaultPath, DateTimeOffset now, out bool createdDirectory)
+    private static VaultBackup Keep(string vaultPath, DateTimeOffset now, bool keepApart, out bool createdDirectory)
     {
         var file = FileOf(vaultPath);
         var directory = Beside(file);
@@ -332,12 +343,12 @@ public static class VaultBackups
         {
             VaultFiles.Copy(vaultPath, reserved);
 
-            var kept = Name(directory, file, now);
+            var kept = Name(directory, file, now, keepApart);
             // A backup lost to a power cut leaves the vault as it is; the save that follows reports its own folder.
             _ = VaultFiles.Move(reserved, kept, overwrite: false);
 
             var utc = now.ToUniversalTime();
-            return new VaultBackup(kept, utc.AddTicks(-(utc.Ticks % TimeSpan.TicksPerSecond)));
+            return new VaultBackup(kept, utc.AddTicks(-(utc.Ticks % TimeSpan.TicksPerSecond))) { KeptApart = keepApart };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -484,7 +495,7 @@ public static class VaultBackups
                 if (alreadyKeptAs is null)
                 {
                     Sweep(DirectoryFor(vaultPath));
-                    preserved = Keep(vaultPath, DateTimeOffset.UtcNow, out _);
+                    preserved = Keep(vaultPath, DateTimeOffset.UtcNow, keepApart: false, out _);
                 }
             }
 
@@ -705,26 +716,28 @@ public static class VaultBackups
     /// copy to its vault by that extension. A second within the same second gets a counter — one backup per
     /// unlock makes that nearly unreachable, but a name collision must not be an exception.
     /// </remarks>
-    private static string Name(string directory, string vaultPath, DateTimeOffset now)
+    private static string Name(string directory, string vaultPath, DateTimeOffset now, bool keepApart)
     {
         var stem = Path.GetFileNameWithoutExtension(vaultPath);
         var extension = Path.GetExtension(vaultPath);
         var stamp = now.ToUniversalTime().ToString(_stampFormat, CultureInfo.InvariantCulture);
+        var mark = keepApart ? _keptApartMark : "";
 
-        var candidate = Path.Combine(directory, $"{stem}.{stamp}{extension}");
-        for (var counter = 2; File.Exists(candidate); counter++)
+        // A copy kept apart and a rotating one share the counter, so List can still order two from the same second.
+        var taken = $"{stem}.{stamp}";
+        for (var counter = 2; File.Exists(Path.Combine(directory, $"{taken}{extension}")) || File.Exists(Path.Combine(directory, $"{taken}{_keptApartMark}{extension}")); counter++)
         {
-            candidate = Path.Combine(directory, Invariant($"{stem}.{stamp}-{counter}{extension}"));
+            taken = Invariant($"{stem}.{stamp}-{counter}");
         }
 
-        return candidate;
+        return Path.Combine(directory, $"{taken}{mark}{extension}");
     }
 
     /// <summary>
-    /// Reads the stamp and the same-second counter back out of a backup's name, or null when the
-    /// name is not one this type wrote.
+    /// Reads the stamp, the same-second counter and whether the copy is kept apart back out of a
+    /// backup's name, or null when the name is not one this type wrote.
     /// </summary>
-    private static (DateTimeOffset TakenAt, int Counter)? Read(string name, string prefix, string extension)
+    private static (DateTimeOffset TakenAt, int Counter, bool KeptApart)? Read(string name, string prefix, string extension)
     {
         if (!name.StartsWith(prefix, StringComparison.Ordinal)
             || !name.EndsWith(extension, StringComparison.Ordinal)
@@ -735,6 +748,12 @@ public static class VaultBackups
 
         var middle = name[prefix.Length..^extension.Length];
         var counter = 1;
+        var keptApart = middle.EndsWith(_keptApartMark, StringComparison.Ordinal);
+
+        if (keptApart)
+        {
+            middle = middle[..^_keptApartMark.Length];
+        }
 
         if (middle.IndexOf('-', StringComparison.Ordinal) is var dash and >= 0)
         {
@@ -750,7 +769,7 @@ public static class VaultBackups
         return DateTimeOffset.TryParseExact(
             middle, _stampFormat, CultureInfo.InvariantCulture,
             DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var takenAt)
-            ? (takenAt, counter)
+            ? (takenAt, counter, keptApart)
             : null;
     }
 
@@ -800,19 +819,25 @@ public static class VaultBackups
 
     /// <summary>
     /// The <see cref="Retained"/> newest backups, the newest of each of the last <see cref="DailyFor"/>
-    /// UTC days and the newest of each of the last <see cref="WeeklyFor"/> weeks, Monday to Sunday.
+    /// UTC days and the newest of each of the last <see cref="WeeklyFor"/> weeks, Monday to Sunday,
+    /// and apart from those every copy kept apart that is younger than <see cref="KeptApartFor"/>.
     /// </summary>
     /// <param name="newestFirst">The backups, as <see cref="List"/> orders them.</param>
     /// <param name="now">The current time.</param>
-    /// <remarks>Calendar days and weeks, so a day's or a week's newest backup stays its newest once it ends and is never pruned before it ages out.</remarks>
+    /// <remarks>
+    /// Calendar days and weeks, so a day's or a week's newest backup stays its newest once it ends and is never pruned before it ages out.
+    /// A copy kept apart takes no place in the rotation, so it neither displaces a rotating copy nor is displaced by one; a stamp
+    /// ahead of <paramref name="now"/> keeps it, as the floor treats such a stamp as due.
+    /// </remarks>
     internal static IReadOnlySet<VaultBackup> Keeps(IReadOnlyList<VaultBackup> newestFirst, DateTimeOffset now)
     {
         var today = DayOf(now);
-        HashSet<VaultBackup> kept = [.. newestFirst.Take(Retained)];
+        var rotating = newestFirst.Where(backup => !backup.KeptApart).ToList();
+        HashSet<VaultBackup> kept = [.. rotating.Take(Retained), .. newestFirst.Where(backup => backup.KeptApart && now - backup.TakenAt < KeptApartFor)];
         HashSet<int> days = [];
         HashSet<int> weeks = [];
 
-        foreach (var backup in newestFirst)
+        foreach (var backup in rotating)
         {
             var day = DayOf(backup.TakenAt);
 

@@ -269,7 +269,7 @@ When another program such as KeePassXC or a sync tool saves the vault, the app m
 
 ### Backups
 
-The first save after each unlock copies the vault into `<vault>.backups` beside it, keeping recent, daily and weekly copies. Every save checks what it wrote before replacing the vault.
+The first save after each unlock copies the vault into `<vault>.backups` beside it, keeping recent, daily and weekly copies. A save that leaves out another program's data, or replaces a KDBX 3 file with KDBX 4, keeps the file it replaced apart from those, named with `.kept`, until the first save after four weeks, and says where. Every save checks what it wrote before replacing the vault.
 
 Copies beside the vault do not survive losing the disk. Settings › Export an encrypted copy writes the vault to a new file; keep one on another disk.
 

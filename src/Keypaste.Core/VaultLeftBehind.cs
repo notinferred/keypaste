@@ -11,7 +11,7 @@ public sealed record VaultLeftBehind(VaultBackup Kept, bool OtherProgramsData, b
     {
         get
         {
-            var stays = $"at '{Kept.Path}', which stays among the vault's backups for up to about four weeks.";
+            var stays = $"at '{Kept.Path}', which stays among the vault's backups until the first save after four weeks.";
 
             return (OtherProgramsData, OldFormat) switch
             {

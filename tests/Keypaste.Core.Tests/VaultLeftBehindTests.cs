@@ -38,7 +38,8 @@ public sealed class VaultLeftBehindTests : IDisposable
         Assert.True(ForeignXml.Holds(leftBehind.Kept.Path, _password));
         Assert.False(ForeignXml.Holds(VaultPath, _password));
         Assert.Contains($"another program that keypaste can't keep, so the save left it out. keypaste kept a copy of the file from before the save, with that data, at '{leftBehind.Kept.Path}'", leftBehind.Text, StringComparison.Ordinal);
-        Assert.Contains("for up to about four weeks", leftBehind.Text, StringComparison.Ordinal);
+        Assert.Contains("until the first save after four weeks", leftBehind.Text, StringComparison.Ordinal);
+        Assert.True(leftBehind.Kept.KeptApart);
         Assert.Null(vault.TakeLeftBehind());
 
         Add(vault, "second");
@@ -105,9 +106,10 @@ public sealed class VaultLeftBehindTests : IDisposable
         Assert.Equal((false, true), (leftBehind.OtherProgramsData, leftBehind.OldFormat));
         Assert.Equal(2, VaultBackups.List(VaultPath).Count);
         Assert.Equal(old, File.ReadAllBytes(leftBehind.Kept.Path));
+        Assert.True(leftBehind.Kept.KeptApart);
         Assert.Equal(4, KdbxHeader.Read(VaultPath).FormatMajorVersion);
         Assert.Equal(
-            $"keypaste saved this vault in the current KeePass format, which KeePass before 2.35 can't open. It kept a copy of the file in the old format at '{leftBehind.Kept.Path}', which stays among the vault's backups for up to about four weeks.",
+            $"keypaste saved this vault in the current KeePass format, which KeePass before 2.35 can't open. It kept a copy of the file in the old format at '{leftBehind.Kept.Path}', which stays among the vault's backups until the first save after four weeks.",
             leftBehind.Text);
         Assert.Null(vault.TakeLeftBehind());
 
@@ -130,7 +132,7 @@ public sealed class VaultLeftBehindTests : IDisposable
 
         Assert.Equal(
             "keypaste saved this vault in the current KeePass format, which KeePass before 2.35 can't open, and left out data from another program that it can't keep. " +
-            $"It kept a copy of the file from before the save, in the old format and with that data, at '{kept.Path}', which stays among the vault's backups for up to about four weeks.",
+            $"It kept a copy of the file from before the save, in the old format and with that data, at '{kept.Path}', which stays among the vault's backups until the first save after four weeks.",
             new VaultLeftBehind(kept, OtherProgramsData: true, OldFormat: true).Text);
     }
 

@@ -3996,7 +3996,7 @@ public sealed class Vault : IDisposable
 
             var stamp = _interop.Save(
                 hasChangedOnDisk, waitBetweenAttempts, clock, attempts, duringAttempt,
-                backUp || mustKeepCopy ? path => keptBeforeSave = PreserveBefore(path, applyFloor && !mustKeepCopy) : null,
+                backUp || mustKeepCopy ? path => keptBeforeSave = PreserveBefore(path, applyFloor && !mustKeepCopy, dropsForeignData || replacesOldFormat) : null,
                 keyChange,
                 cancellationToken);
             SeenSaveCount.Remember(_claim!.Home, _claim.Vault, _interop.SaveCount);
@@ -4074,11 +4074,12 @@ public sealed class Vault : IDisposable
     /// another program's data, replaces a format older than KDBX 4 or changes the key derivation, and
     /// <see cref="_backedUp"/> is set only when the floor applies, so an overwriting save can neither
     /// be suppressed by an ordinary edit earlier in the unlock nor suppress one later in it.
+    /// <paramref name="keepApart"/> keeps the copy out of rotation for the weeks <see cref="VaultLeftBehind"/> promises.
     /// </remarks>
-    private VaultBackup? PreserveBefore(string path, bool applyFloor)
+    private VaultBackup? PreserveBefore(string path, bool applyFloor, bool keepApart)
     {
         var outcome = VaultBackups.Preserve(
-            path, DateTimeOffset.UtcNow, applyFloor, out var createdDirectory, out _lastKept);
+            path, DateTimeOffset.UtcNow, applyFloor, out var createdDirectory, out _lastKept, keepApart);
 
         if (applyFloor)
         {

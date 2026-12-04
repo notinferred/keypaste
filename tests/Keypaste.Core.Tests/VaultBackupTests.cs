@@ -289,6 +289,51 @@ public sealed class VaultBackupTests : IDisposable
         Assert.Equal(expected, kept);
     }
 
+    /// <summary>
+    /// A copy kept apart, as a save keeps the file whose data or format it left behind (F.144), takes no
+    /// place in rotation: a day of saves after it leaves it and the five newest, and the save after its
+    /// four weeks removes it.
+    /// </summary>
+    [Fact]
+    public void ACopyKeptApart_OutlastsRotation_ForFourWeeks_ThenGoes()
+    {
+        var path = SeededVault("before");
+        var start = new DateTimeOffset(2026, 1, 5, 9, 0, 0, TimeSpan.Zero);
+
+        VaultBackups.Preserve(path, start, applyFloor: false, out _, out var apart, keepApart: true);
+        for (var save = 1; save <= VaultBackups.Retained + 2; save++)
+        {
+            VaultBackups.Preserve(path, start.AddMinutes(20 * save), applyFloor: true, out _, out _);
+        }
+
+        Assert.NotNull(apart);
+        Assert.True(apart.KeptApart);
+        var listed = VaultBackups.List(path);
+        Assert.Equal(VaultBackups.Retained + 1, listed.Count);
+        Assert.Contains(listed, backup => backup.Path == apart.Path && backup.KeptApart);
+        Assert.Equal(VaultBackups.Retained, listed.Count(backup => !backup.KeptApart));
+
+        VaultBackups.Preserve(path, start + VaultBackups.KeptApartFor - TimeSpan.FromHours(1), applyFloor: true, out _, out _);
+        Assert.True(File.Exists(apart.Path), "a copy kept apart went before its four weeks ended");
+
+        VaultBackups.Preserve(path, start + VaultBackups.KeptApartFor, applyFloor: true, out _, out _);
+        Assert.False(File.Exists(apart.Path), "a copy kept apart stayed after its four weeks");
+    }
+
+    /// <summary>A copy kept apart whose stamp is ahead of this machine's clock is never removed for its age.</summary>
+    [Fact]
+    public void ACopyKeptApart_StampedInTheFuture_IsKept()
+    {
+        var path = SeededVault("before");
+        var now = new DateTimeOffset(2026, 1, 5, 9, 0, 0, TimeSpan.Zero);
+
+        VaultBackups.Preserve(path, now.AddDays(40), applyFloor: false, out _, out var ahead, keepApart: true);
+        VaultBackups.Preserve(path, now, applyFloor: false, out _, out _);
+
+        Assert.NotNull(ahead);
+        Assert.True(File.Exists(ahead.Path), "a copy kept apart and stamped ahead of the clock was removed");
+    }
+
     [Fact]
     public void AFailedBackup_PrunesNothing()
     {
