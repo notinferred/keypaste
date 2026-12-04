@@ -364,6 +364,146 @@ public sealed class TokenStoreTests : IDisposable
         Assert.Equal(["kept"], store.List().Select(info => info.Name));
     }
 
+    /// <summary>
+    /// A root group whose own name is <c>.keypaste/tokens</c> joins to the tokens group's path and is not it: keypaste's group is
+    /// matched segment by segment, so a record moved there verifies nothing and lists nowhere (F.156b).
+    /// </summary>
+    [Fact]
+    public void ARootGroupNamedLikeTheTokensPath_IsNotTheTokensGroup()
+    {
+        var info = Create("ci", "read:a/dev/*", out var token);
+        _vault.Save();
+        InFile(VaultPath, database =>
+        {
+            PwGroup lookalike = new(true, true, ReservedGroups.Tokens, PwIcon.Folder);
+            database.RootGroup.AddGroup(lookalike, true);
+            var record = Record(database, info.Id);
+            record.ParentGroup.Entries.Remove(record);
+            lookalike.AddEntry(record, true);
+        });
+
+        using var reopened = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
+        var store = new TokenStore(reopened);
+
+        Assert.Equal(TokenCheck.Unknown, store.Verify(token, _now, out _));
+        Assert.Empty(store.List());
+    }
+
+    /// <summary>
+    /// A group <c>.KEYPASTE</c> is a person's own, since keypaste writes its group in lower case: its tokens verify nothing,
+    /// so a group someone named so is never read, merged or deleted as keypaste's records (F.156b).
+    /// </summary>
+    [Fact]
+    public void TheTokensGroupInAnotherCase_IsNotTheTokensGroup()
+    {
+        Create("ci", "read:a/dev/*", out var token);
+        _vault.Save();
+        InFile(VaultPath, database => database.RootGroup.Groups.Single(group => group.Name == ReservedGroups.Root).Name = ".KEYPASTE");
+
+        using var reopened = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
+        var store = new TokenStore(reopened);
+
+        Assert.Equal(TokenCheck.Unknown, store.Verify(token, _now, out _));
+        Assert.Empty(store.List());
+    }
+
+    /// <summary>
+    /// Revoking a token, and purging its record once it expires, change the record in the tokens group by its UUID, never an
+    /// entry of the same title in a root group whose own name is <c>.keypaste/tokens</c>, which the joined name also reaches (F.156b).
+    /// </summary>
+    [Fact]
+    public void RevokeAndPurge_TouchOnlyTheTokensRecord_BesideALookalikeOfTheSameName()
+    {
+        var revoked = Create("ci", "read:a/dev/*", out var token, TimeSpan.FromHours(1));
+        var expired = Create("gone", "read:a/dev/*", out _, TimeSpan.FromHours(1));
+        _vault.Save();
+        InFile(VaultPath, database =>
+        {
+            PwGroup lookalike = new(true, true, ReservedGroups.Tokens, PwIcon.Folder);
+            database.RootGroup.AddGroup(lookalike, true);
+            foreach (var id in new[] { revoked.Id, expired.Id })
+            {
+                PwEntry planted = new(true, true);
+                planted.Strings.Set(PwDefs.TitleField, new ProtectedString(false, id));
+                planted.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, "the person's own"));
+                lookalike.AddEntry(planted, true);
+            }
+        });
+
+        using var reopened = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
+        var store = new TokenStore(reopened);
+
+        Assert.True(store.Revoke("ci", _now));
+        reopened.Save();
+        Assert.Equal(TokenCheck.Unknown, store.Verify(token, _now, out _));
+
+        // Revoking an expired token purges it, and with it the revoked record whose token has expired by then.
+        Assert.True(store.Revoke("gone", _now.AddHours(2)));
+        reopened.Save();
+
+        Open(VaultPath, database =>
+        {
+            foreach (var id in new[] { revoked.Id, expired.Id })
+            {
+                var left = Assert.Single(database.RootGroup.GetEntries(true), entry => entry.Strings.ReadSafe(PwDefs.TitleField) == id);
+                Assert.Equal((ReservedGroups.Tokens, "the person's own"), (left.ParentGroup.Name, left.Strings.ReadSafe(PwDefs.PasswordField)));
+            }
+        });
+    }
+
+    /// <summary>
+    /// A merge's tombstone wins over a token's record only in keypaste's own tokens group: in a root group named
+    /// <c>.keypaste/tokens</c>, or in <c>.KEYPASTE/tokens</c>, the record is an ordinary entry, and one copy's later change keeps it
+    /// as it keeps any item (F.156b).
+    /// </summary>
+    [Theory]
+    [InlineData(ReservedGroups.Tokens, false)]
+    [InlineData("lookalike", true)]
+    [InlineData(".KEYPASTE/tokens", true)]
+    public void ATombstoneWinsOverATokensRecord_OnlyInTheTokensGroup(string place, bool kept)
+    {
+        var info = Create("ci", "read:a/dev/*", out _);
+        _vault.Save();
+        InFile(VaultPath, database =>
+        {
+            var record = Record(database, info.Id);
+            if (place == "lookalike")
+            {
+                PwGroup group = new(true, true, ReservedGroups.Tokens, PwIcon.Folder);
+                database.RootGroup.AddGroup(group, true);
+                record.ParentGroup.Entries.Remove(record);
+                group.AddEntry(record, true);
+            }
+            else if (place != ReservedGroups.Tokens)
+            {
+                database.RootGroup.Groups.Single(group => group.Name == ReservedGroups.Root).Name = ".KEYPASTE";
+            }
+        });
+
+        var name = new EntryName(place == "lookalike" ? ReservedGroups.Tokens : place, info.Id);
+        using var open = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
+        if (open.RemoveEntry(name, out var recycled) == DeletionOutcome.Recycled)
+        {
+            Assert.True(open.PurgeRecycled(recycled));
+        }
+
+        InFile(VaultPath, database =>
+        {
+            var record = Record(database, info.Id);
+            record.CreateBackup(database);
+            record.Strings.Set(PwDefs.UrlField, new ProtectedString(false, "https://ci.example"));
+            record.LastModificationTime = DateTime.UtcNow.AddHours(1);
+        });
+
+        using var file = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
+        Assert.Equal(VaultMergeOutcome.Merged, open.MergeInto(file, out _));
+        file.Save();
+
+        var held = false;
+        Open(VaultPath, database => held = database.RootGroup.GetEntries(true).Any(entry => entry.Strings.ReadSafe(PwDefs.TitleField) == info.Id));
+        Assert.Equal(kept, held);
+    }
+
     /// <summary>This copy revoked the token and saved, and an older copy still holding it is moved over the file, as a sync service delivers one.</summary>
     [Fact]
     public void ARevocationHere_SurvivesAMergeWithAnOlderCopyOfTheFile()

@@ -236,7 +236,7 @@ public sealed class EntryActivity
 
         foreach (var env in live.WaitingEnvs)
         {
-            activity._waiting.UnionWith(env.Prompt.Entries.Select(Key));
+            activity._waiting.UnionWith(env.Prompt.Entries.Where(entry => entry.Length > 0).Select(Key));
         }
 
         foreach (var set in live.WaitingSets)

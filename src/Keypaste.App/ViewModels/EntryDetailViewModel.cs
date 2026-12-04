@@ -1599,9 +1599,10 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private List<string> Breaks(Vault vault, string field, string newName)
     {
         var change = FieldRenameChange.Preview(vault, Name, field);
+        var groups = vault.GroupNamesOf(Name) ?? [];
         var stagesGivingField = Tags
             .Select(chip => ProjectTag.Read(chip.Tag))
-            .Where(tag => tag.Kind == ProjectTagKind.Member && EnvConvention.IsVariableField(field, GroupPath, tag.Project!))
+            .Where(tag => tag.Kind == ProjectTagKind.Member && EnvConvention.IsVariableField(field, groups, tag.Project!))
             .ToList();
 
         if (change is null || (stagesGivingField.Count == 0 && change.References.Count == 0 && change.Placeholders.Count == 0))
@@ -1614,7 +1615,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         List<string> lines = [];
 
         var byRenamedStillVariable = stagesGivingField
-            .GroupBy(tag => EnvConvention.IsVariableField(newName, GroupPath, tag.Project!))
+            .GroupBy(tag => EnvConvention.IsVariableField(newName, groups, tag.Project!))
             .OrderByDescending(group => group.Key);
 
         foreach (var stillVariable in byRenamedStillVariable)

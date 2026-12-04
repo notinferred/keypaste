@@ -672,7 +672,8 @@ public sealed class TerminalApprovalChannelTests
         Assert.Contains("environment  billing", shown, StringComparison.Ordinal);
         Assert.Contains("stage        dev", shown, StringComparison.Ordinal);
         Assert.Contains("variables    DATABASE_URL STRIPE_KEY", shown, StringComparison.Ordinal);
-        Assert.Contains("from         env/billing/DATABASE_URL, env/billing/STRIPE_KEY", shown, StringComparison.Ordinal);
+        Assert.DoesNotContain("from ", shown, StringComparison.Ordinal);
+        Assert.DoesNotContain("env/billing", shown, StringComparison.Ordinal);
         Assert.Contains("command      npm run deploy", shown, StringComparison.Ordinal);
         Assert.Contains("in           /home/me/billing", shown, StringComparison.Ordinal);
         Assert.DoesNotContain("scrubbed", shown, StringComparison.Ordinal);

@@ -95,7 +95,7 @@ public sealed class ShareStore(Vault vault)
     {
         ArgumentNullException.ThrowIfNull(id);
 
-        token = _vault.Find(Name(id))?.Password;
+        token = Name(id) is { } name ? _vault.Find(name)?.Password : null;
         if (string.IsNullOrEmpty(token))
         {
             token = null;
@@ -110,7 +110,12 @@ public sealed class ShareStore(Vault vault)
     {
         ArgumentNullException.ThrowIfNull(id);
 
-        var outcome = _vault.RemoveEntry(Name(id), out var recycled);
+        if (Name(id) is not { } name)
+        {
+            return false;
+        }
+
+        var outcome = _vault.RemoveEntry(name, out var recycled);
         if (outcome == DeletionOutcome.Recycled)
         {
             _vault.PurgeRecycled(recycled);
@@ -133,7 +138,17 @@ public sealed class ShareStore(Vault vault)
         return matches.Count == 1 ? matches[0] : null;
     }
 
-    private static EntryName Name(string id) => new(ReservedGroups.Shares, id);
+    /// <summary>
+    /// The share's record, by its UUID when it is the only one, so a group elsewhere whose path joins to the shares group's never
+    /// answers for it; by name when several are, which the vault refuses; null when none is.
+    /// </summary>
+    private EntryName? Name(string id) =>
+        _vault.ReadEntriesIn(ReservedGroups.Shares, out _).Where(entry => string.Equals(entry.Title, id, StringComparison.Ordinal)).ToList() switch
+        {
+            [] => null,
+            [var only] => new EntryName(only.GroupPath, only.Title) { Uuid = only.Uuid },
+            _ => new EntryName(ReservedGroups.Shares, id),
+        };
 
     private static string Notes(ShareInfo info)
     {

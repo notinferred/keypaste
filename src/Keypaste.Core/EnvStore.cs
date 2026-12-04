@@ -240,7 +240,7 @@ public sealed class EnvStore(Vault vault)
                 continue;
             }
 
-            if (!IsNewFieldName(key, EnvConvention.IsHomeGroup(target.GroupPath, project), out var badName))
+            if (!IsNewFieldName(key, EnvConvention.IsHomeGroup(GroupNamesOf(snapshot, target), project), out var badName))
             {
                 refusals.Add(new(key, badName));
                 continue;
@@ -451,6 +451,11 @@ public sealed class EnvStore(Vault vault)
         error = string.Empty;
         return true;
     }
+
+    /// <summary>The target's groups' own names, or for one not yet made, those its path creates group by group.</summary>
+    private static IReadOnlyList<string> GroupNamesOf(EnvSnapshot snapshot, EntryName target) =>
+        snapshot.Entries.FirstOrDefault(entry => entry.Name == target)?.GroupNames
+            ?? target.GroupPath.Split('/', StringSplitOptions.RemoveEmptyEntries);
 
     /// <summary>Why a new key cannot go on the target, or null; and whether the target is a home entry to create.</summary>
     private static string? JudgeTarget(EnvSnapshot snapshot, EntryName target, bool explicitly, string project, string environment, string tag, out bool createsHome)

@@ -368,6 +368,28 @@ internal sealed partial class KeePassInterop
     }
 
     /// <summary>The group's path, or null when it is not connected to the root group.</summary>
+    /// <summary>Each group's own name from the top of the vault down to <paramref name="group"/>, which a joined path cannot tell apart from a name holding a <c>/</c>.</summary>
+    private static List<string> NamesOf(PwGroup group)
+    {
+        List<string> names = [];
+
+        for (PwGroup? current = group; current?.ParentGroup is not null; current = current.ParentGroup)
+        {
+            names.Add(current.Name);
+        }
+
+        names.Reverse();
+        return names;
+    }
+
+    /// <summary>The group names of the one live entry with this name, or null when the vault holds none.</summary>
+    internal IReadOnlyList<string>? GroupNamesOf(EntryName name)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        return Locate(name) is { } found ? NamesOf(found.Group) : null;
+    }
+
     private string? PathOf(PwGroup group)
     {
         List<string> segments = [];
@@ -399,11 +421,16 @@ internal sealed partial class KeePassInterop
     /// </summary>
     /// <remarks>
     /// For keypaste's own records, which a group whose own name holds a <c>/</c> must not stand in for: a
-    /// root group named <c>.keypaste/agents</c> joins to the same path as <c>agents</c> inside
-    /// <c>.keypaste</c>, and only the second is where ACAF v1 keeps agents' settings.
+    /// root group named <c>.keypaste/tokens</c> joins to the same path as <c>tokens</c> inside
+    /// <c>.keypaste</c>, and only the second holds tokens. Exact case, as keypaste writes them: a person's
+    /// <c>.KeyPaste</c> group is hidden, but never read, merged or deleted as records.
     /// </remarks>
     private List<(PwGroup Group, PwEntry Entry)> InNamedGroups(string groupPath) =>
         [.. NamedLevels(groupPath)[^1].SelectMany(group => group.Entries.Select(entry => (group, entry)))];
+
+    /// <summary>Whether a group is one <see cref="InNamedGroups"/> reads for this path.</summary>
+    private bool IsNamedGroup(PwGroup group, string groupPath) =>
+        NamedLevels(groupPath)[^1].Exists(named => ReferenceEquals(named, group));
 
     /// <summary>For each segment of the path in turn, every group reached from the root by the names so far, outside the recycle bin.</summary>
     private List<List<PwGroup>> NamedLevels(string groupPath)

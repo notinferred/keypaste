@@ -434,9 +434,9 @@ internal sealed class TerminalApprovalChannel : IApprovalChannel
 
         lines.AddRange(request.FileLines.Select(line => $"  injects      {line}"));
 
-        if (request.Entries.Count > 0)
+        if (request.Entries.Where(entry => entry.Length > 0).Distinct(StringComparer.Ordinal).ToList() is { Count: > 0 } sources)
         {
-            lines.Add($"  from         {string.Join(", ", request.Entries.Distinct(StringComparer.Ordinal))}");
+            lines.Add($"  from         {string.Join(", ", sources)}");
         }
 
         lines.Add($"  folder       {request.Directory}");
@@ -672,9 +672,9 @@ internal sealed class TerminalApprovalChannel : IApprovalChannel
         lines.Add($"  variables    {(request.Keys.Count == 0 ? "(none)" : string.Join(' ', request.Keys))}");
         lines.AddRange(request.FileLines.Select(line => $"  injects      {line}"));
 
-        if (request.Entries.Count > 0)
+        if (request.Entries.Where(entry => entry.Length > 0).Distinct(StringComparer.Ordinal).ToList() is { Count: > 0 } sources)
         {
-            lines.Add($"  from         {string.Join(", ", request.Entries.Distinct(StringComparer.Ordinal))}");
+            lines.Add($"  from         {string.Join(", ", sources)}");
         }
 
         lines.Add($"  command      {request.Command}");

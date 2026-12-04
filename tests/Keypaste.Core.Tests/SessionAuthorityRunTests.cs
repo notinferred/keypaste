@@ -294,6 +294,30 @@ public sealed class SessionAuthorityRunTests : IDisposable
         Assert.Equal(1, _fixture.Channel.Asked);
     }
 
+    /// <summary>An agent's run takes no lower-case field from an item in a KeePassXC-made <c>Env/acme-api</c>, which is no project's home (F.156b).</summary>
+    [Fact]
+    public async Task AnAgentsRun_TakesNoLowerCaseFieldFromAnEnvGroupInAnotherCase()
+    {
+        var item = new EntryName("Env/acme-api", ".env");
+        _vault.AddGroupUnchecked(string.Empty, "Env");
+        _vault.AddGroupUnchecked("Env", "acme-api");
+        _vault.AddEntry(new VaultEntry { GroupPath = item.GroupPath, Title = item.Title });
+        _vault.SetFieldsUnchecked(item, [new FieldWrite("sentry_dsn", "lower-value"), new FieldWrite("SENTRY_DSN", "https://dsn.example")]);
+        Assert.True(_vault.AddTag(item, "env:acme-api"));
+        _vault.Save();
+
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(vaultSource: true);
+        await using var client = await AttachedAsync(owner);
+
+        var reply = await client.ReleaseRunAsync(Run() with { Exposure = [EntryExposure.DefaultGlob] }, Token);
+
+        Assert.NotNull(reply);
+        Assert.Equal(EnvOutcome.Resolved, reply.Set.Outcome);
+        Assert.Contains(new EnvVariable("SENTRY_DSN", "https://dsn.example"), reply.Set.Variables);
+        Assert.DoesNotContain(reply.Set.Variables, variable => variable.Value == "lower-value");
+    }
+
     [Fact]
     public async Task AMissingProjectAndAnOutOfScopeOne_LookTheSameToTheAgent()
     {

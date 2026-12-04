@@ -15,7 +15,7 @@ internal sealed class ShellApprovalViewModel : PromptViewModel
         Stage = prompt.Stage;
         Values = RunApprovalViewModel.CountOfValues(prompt.Keys.Count);
         Keys = [.. prompt.Keys.Select((key, i) => new EnvApprovalKey(key, i < prompt.Entries.Count ? prompt.Entries[i] : string.Empty))];
-        Entries = string.Join(", ", prompt.Entries.Distinct(StringComparer.Ordinal));
+        Entries = string.Join(", ", prompt.Entries.Where(entry => entry.Length > 0).Distinct(StringComparer.Ordinal));
         FileLines = string.Join(Environment.NewLine, prompt.FileLines);
         Directory = prompt.Directory;
         Shell = prompt.App is { } app ? $"{prompt.Shell} in {app}" : prompt.Shell;

@@ -433,7 +433,7 @@ internal sealed partial class KeePassInterop
             && ((mine is not null && IsBearer(_open, mine)) || (theirs is not null && IsBearer(_file, theirs)));
 
         private static bool IsBearer(KeePassInterop copy, PwEntry entry) =>
-            copy.PathOf(entry.ParentGroup) is ReservedGroups.Tokens or ReservedGroups.Browsers;
+            copy.IsNamedGroup(entry.ParentGroup, ReservedGroups.Tokens) || copy.IsNamedGroup(entry.ParentGroup, ReservedGroups.Browsers);
 
         /// <summary>An entry both copies hold, by whole versions: lineage where the base shows it, the later in whole seconds otherwise, and every version kept in its history.</summary>
         private void Merge(PwEntry mine, PwEntry theirs)

@@ -37,7 +37,7 @@ public sealed record ShellLoadPrompt
     /// <summary>The variable names, which are already exportable names.</summary>
     public required IReadOnlyList<string> Keys { get; init; }
 
-    /// <summary>The item each key's value lives in, in <see cref="Keys"/> order, as <see cref="ApprovalPrompt.Shown"/> writes it.</summary>
+    /// <summary>The item each key's value lives in, in <see cref="Keys"/> order, as <see cref="ApprovalPrompt.Shown"/> writes it, or empty for a literal or a preview made without a vault, which name no item.</summary>
     public IReadOnlyList<string> Entries { get; init; } = [];
 
     /// <summary>The folder the shell is in.</summary>
@@ -81,8 +81,7 @@ public sealed record ShellLoadPrompt
             Project = EntryNameSanitizer.Sanitize(preview.Project).Text,
             Stage = EntryNameSanitizer.Sanitize(preview.Profile).Text,
             Keys = preview.Keys,
-            Entries = [.. preview.Keys.Select((key, i) => ApprovalPrompt.Shown(
-                i < preview.Sources.Count ? preview.Sources[i].Entry : new EntryName(EnvProfileNames.SetName(preview.Project, preview.Profile), key)))],
+            Entries = [.. preview.Keys.Select((key, i) => i < preview.Sources.Count ? ApprovalPrompt.Shown(preview.Sources[i].Entry) : string.Empty)],
             Directory = shownDirectory,
             DirectoryWasAltered = !string.Equals(shownDirectory, directory, StringComparison.Ordinal),
             Shell = DisplayTextSanitizer.Sanitize(shell, DisplayTextSanitizer.MaximumLength).Text,

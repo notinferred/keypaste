@@ -50,6 +50,23 @@ public sealed class EnvReleasePromptTests
         Assert.NotNull(EnvReleasePrompt.Problem("dev", ["echo", atLimit + "a"], "/d"));
     }
 
+    /// <summary>
+    /// Each key names the item its value lives in, and a key with none, a literal or a preview read without a vault, names nothing
+    /// rather than an <c>env/&lt;project&gt;/&lt;stage&gt;</c> group no vault holds (F.156b).
+    /// </summary>
+    [Fact]
+    public void A_key_names_its_item_or_nothing()
+    {
+        var item = new EntryName("services", "billing");
+        var preview = new EnvPreview("acme-api", ["A", "B"]) { Profile = "staging", Sources = [new EnvSource("A", item, "A")] };
+
+        var env = EnvReleasePrompt.For(preview, ["make"], "/d");
+        var shell = ShellLoadPrompt.For(preview, "/d", "zsh", null);
+
+        Assert.Equal([ApprovalPrompt.Shown(item), string.Empty], env.Entries);
+        Assert.Equal([ApprovalPrompt.Shown(item), string.Empty], shell.Entries);
+    }
+
     /// <summary>The requester line names the run, or the token that asks for it, and outside a connection no app.</summary>
     [Fact]
     public void The_requester_is_the_run_or_its_token_and_names_no_app_outside_a_connection()

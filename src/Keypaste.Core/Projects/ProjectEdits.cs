@@ -56,7 +56,7 @@ public sealed class ProjectDeletion
 
         foreach (var tagged in ProjectEdit.Members(vault, project))
         {
-            var own = EnvConvention.IsHomeGroup(tagged.Entry.GroupPath, project)
+            var own = EnvConvention.IsHomeGroup(vault.GroupNamesOf(tagged.Entry) ?? [], project)
                 && (vault.Tags(tagged.Entry) ?? []).Select(ProjectTag.Read).Where(tag => tag.Kind == ProjectTagKind.Member)
                     .All(tag => string.Equals(tag.Project, project, StringComparison.Ordinal));
 
@@ -249,6 +249,9 @@ public sealed class ProjectRename
             return false;
         }
 
+        // Read before the rename moves them: which entries sit in the project's own group.
+        var home = Retagged.Where(tagged => EnvConvention.IsHomeGroup(vault.GroupNamesOf(tagged.Entry) ?? [], Project)).ToHashSet();
+
         // The group first: its rename refuses a collision whole, before any tag has changed.
         if (MovesGroup && vault.RenameGroup(EnvConvention.GroupPath(Project), Renamed, out _) != GroupOutcome.Renamed)
         {
@@ -258,7 +261,7 @@ public sealed class ProjectRename
 
         foreach (var tagged in Retagged)
         {
-            var entry = MovesGroup && EnvConvention.IsHomeGroup(tagged.Entry.GroupPath, Project)
+            var entry = MovesGroup && home.Contains(tagged)
                 ? new EntryName(EnvConvention.GroupPath(Renamed), tagged.Entry.Title)
                 : tagged.Entry;
             vault.RemoveTags(entry, tagged.Tags);

@@ -386,7 +386,7 @@ internal static class TokenCommand
 
                 var record = new AuditRecord
                 {
-                    Tool = "token bundle",
+                    Tool = AuditTools.TokenBundle,
                     Client = new AuditClient("keypaste token bundle", CoreInfo.Version, null),
                     Args = new AuditArgs
                     {

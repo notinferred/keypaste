@@ -153,7 +153,7 @@ internal sealed record LogRow
         ArgumentNullException.ThrowIfNull(clock);
 
         // Every browser line is the person's: in their browser, a day of its lookups folded, or a pairing they removed in keypaste.
-        var byYou = entry.ByBrowser || Is(entry.Tool, AuditTools.Browser) || Is(entry.Method, "share-created") || Is(entry.Method, "share-revoked") || Is(entry.Tool, "token bundle");
+        var byYou = entry.ByBrowser || Is(entry.Tool, AuditTools.Browser) || Is(entry.Method, "share-created") || Is(entry.Method, "share-revoked") || Is(entry.Tool, AuditTools.TokenBundle);
         var (secrets, where) = Place(entry);
         var (result, tone) = Outcome(entry);
         var local = entry.At is { } at ? TimeZoneInfo.ConvertTime(at, clock.LocalTimeZone) : (DateTimeOffset?)null;
@@ -243,7 +243,7 @@ internal sealed record LogRow
                 _ => entry.Granted ? "Paired a browser" : "Asked to pair",
             },
             "vault_merge" => "Merged another program's save",
-            "token bundle" => "Made a bundle",
+            AuditTools.TokenBundle => "Made a bundle",
             "" => _none,
             var tool when tool.EndsWith("_credential", StringComparison.Ordinal) => "Requested",
             var tool => tool,
@@ -253,13 +253,13 @@ internal sealed record LogRow
     private static (string Secrets, string Where) Place(AuditEntry entry)
     {
         // A run or a token names the sets it asked about, which are labels rather than groups.
-        string[] sets = Is(entry.Tool, "run") || Is(entry.Tool, "token bundle")
+        string[] sets = Is(entry.Tool, AuditTools.Run) || Is(entry.Tool, AuditTools.TokenBundle)
             ? entry.Entry.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             : [];
         var set = sets.Length switch
         {
             0 => null,
-            1 => SetLabel(sets[0]),
+            1 => EnvProfileNames.LabelOf(sets[0]),
             _ => $"{sets.Length} sets",
         };
 
@@ -413,15 +413,6 @@ internal sealed record LogRow
 
     /// <summary>A group path's last part, as the cell shows it; anything else as it is.</summary>
     private static string Last(string where) => where.Contains('/', StringComparison.Ordinal) ? Title(where) : where;
-
-    /// <summary>A set as a place: <c>env/acme-api/dev</c> reads <c>acme-api · dev</c>.</summary>
-    private static string SetLabel(string set)
-    {
-        var root = EnvConvention.RootGroup + "/";
-        return set.StartsWith(root, StringComparison.Ordinal)
-            ? set[root.Length..].Replace("/", " · ", StringComparison.Ordinal)
-            : set;
-    }
 
     private static bool Is(string text, string wanted) => string.Equals(text, wanted, StringComparison.Ordinal);
 }

@@ -98,25 +98,28 @@ public static class EnvConvention
                 && !FieldNameRules.IsStandard(name));
     }
 
-    /// <summary>Whether an item in <paramref name="groupPath"/> is one of <paramref name="project"/>'s own: in its <see cref="GroupPath"/>, where keypaste creates them.</summary>
-    /// <param name="groupPath">The item's group.</param>
+    /// <summary>Whether an item in the groups <paramref name="groupNames"/> is one of <paramref name="project"/>'s own: in its <see cref="GroupPath"/>, where keypaste creates them.</summary>
+    /// <param name="groupNames">Each of the item's groups' own names from the top of the vault down, as <see cref="Vault.GroupNamesOf"/> reads them.</param>
     /// <param name="project">The project.</param>
-    /// <returns><see langword="true"/> for the project's own group.</returns>
-    public static bool IsHomeGroup(string groupPath, string project)
+    /// <returns><see langword="true"/> for the group named as the project inside <see cref="RootGroup"/> at the top, matched exactly, group by group.</returns>
+    /// <remarks>Group by group, since a top-level group whose own name is <c>env/acme</c> joins to the same path and is a person's own group.</remarks>
+    public static bool IsHomeGroup(IReadOnlyList<string> groupNames, string project)
     {
-        ArgumentNullException.ThrowIfNull(groupPath);
+        ArgumentNullException.ThrowIfNull(groupNames);
         ArgumentNullException.ThrowIfNull(project);
 
-        return string.Equals(groupPath, GroupPath(project), StringComparison.Ordinal);
+        return groupNames is [var root, var own]
+            && string.Equals(root, RootGroup, StringComparison.Ordinal)
+            && string.Equals(own, project, StringComparison.Ordinal);
     }
 
-    /// <summary>Whether a field of an item in <paramref name="groupPath"/> is one of <paramref name="project"/>'s variables, once the item is tagged into it.</summary>
+    /// <summary>Whether a field of an item in the groups <paramref name="groupNames"/> is one of <paramref name="project"/>'s variables, once the item is tagged into it.</summary>
     /// <param name="name">The field's name.</param>
-    /// <param name="groupPath">The item's group.</param>
+    /// <param name="groupNames">Each of the item's groups' own names from the top of the vault down.</param>
     /// <param name="project">The project.</param>
     /// <returns><see cref="IsHomeVariableName"/> on the project's own items, <see cref="IsEnvNamedField"/> on any other.</returns>
-    public static bool IsVariableField(string name, string groupPath, string project) =>
-        IsHomeGroup(groupPath, project) ? IsHomeVariableName(name) : IsEnvNamedField(name);
+    public static bool IsVariableField(string name, IReadOnlyList<string> groupNames, string project) =>
+        IsHomeGroup(groupNames, project) ? IsHomeVariableName(name) : IsEnvNamedField(name);
 
     /// <summary>Whether a variable name is one keypaste is willing to create.</summary>
     /// <param name="key">The variable name to check.</param>

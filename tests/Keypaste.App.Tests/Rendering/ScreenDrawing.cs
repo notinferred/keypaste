@@ -1706,7 +1706,8 @@ internal static class ScreenDrawing
     private static void DrawPrompts(string output)
     {
         var directory = OperatingSystem.IsWindows() ? @"C:\Users\maya\acme\api" : "~/acme/api";
-        var preview = new EnvPreview("acme-api", ["DATABASE_URL", "STRIPE_SECRET_KEY", "STRIPE_RESTRICTED_KEY_FOR_WEBHOOK_SIGNING_IN_PRODUCTION"]);
+        string[] keys = ["DATABASE_URL", "STRIPE_SECRET_KEY", "STRIPE_RESTRICTED_KEY_FOR_WEBHOOK_SIGNING_IN_PRODUCTION"];
+        var preview = new EnvPreview("acme-api", keys) { Sources = [.. keys.Select(key => new EnvSource(key, new EntryName("env/acme-api", ".env"), key))] };
         var env = EnvReleasePrompt.For(preview, ["npm", "run", "migrate"], directory) with { Identity = new RequesterIdentity(EnvReleasePrompt.RunnerName, "Terminal") };
         DrawWindow(new EnvApprovalWindow(new EnvApprovalViewModel(env)), output, "91b-env-approval");
         var shell = ShellLoadPrompt.For(preview with { Profile = "dev" }, directory, "zsh (pid 4242)", "Cursor");

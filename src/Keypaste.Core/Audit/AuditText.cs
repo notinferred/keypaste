@@ -94,7 +94,7 @@ public static class AuditText
                 doubted && unverified!.Contains(entry.Line) ? UnverifiedMark : " ",
                 When(entry),
                 Or(entry.Client),
-                Folded(entry) is { Length: > 0 } folded ? folded : Or(entry.Entry),
+                Folded(entry) is { Length: > 0 } folded ? folded : Or(Place(entry)),
                 Or(entry.Decision),
                 entry.ReasonUnread ? $"{Or(entry.Method)} {UnreadMark}" : Or(entry.Method),
             ]);
@@ -509,6 +509,12 @@ public static class AuditText
         entry.At is { } at
             ? at.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)
             : Or(entry.Timestamp);
+
+    /// <summary>What a line names: a run's or a bundle's sets by project and stage, anything else as it is.</summary>
+    private static string Place(AuditEntry entry) =>
+        entry.Tool is AuditTools.Run or AuditTools.TokenBundle
+            ? string.Join(", ", entry.Entry.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(EnvProfileNames.LabelOf))
+            : entry.Entry;
 
     private static string Or(string text) => text.Length == 0 ? Blank : text;
 

@@ -253,6 +253,65 @@ public sealed class EnvResolutionTests : IDisposable
         Assert.Empty(missing.Variables);
     }
 
+    /// <summary>
+    /// Only <c>env</c> in lower case is projects' home: a lower-case field of an item in a KeePassXC-made <c>Env/acme</c> or
+    /// <c>ENV/acme</c> stays out of acme's set, as on any other tagged item, while its capitalised one is in (F.156b).
+    /// </summary>
+    [Theory]
+    [InlineData("env", true)]
+    [InlineData("Env", false)]
+    [InlineData("ENV", false)]
+    public void Only_a_lower_case_env_group_releases_lower_case_fields(string root, bool home)
+    {
+        var item = new EntryName(root + "/acme", ".env");
+        using var vault = Saved(v =>
+        {
+            v.AddGroupUnchecked(string.Empty, root);
+            v.AddGroupUnchecked(root, "acme");
+            v.AddEntry(new VaultEntry { GroupPath = item.GroupPath, Title = item.Title });
+            v.SetFieldsUnchecked(item, [new FieldWrite("api_key", "lower-value"), new FieldWrite("API_URL", "https://api.example")]);
+            Assert.True(v.AddTag(item, "env:acme"));
+        });
+
+        var resolved = EnvResolution.Resolve(vault, "acme", _clock);
+
+        Assert.Equal(EnvOutcome.Resolved, resolved.Outcome);
+        Assert.Equal(
+            home ? [new EnvVariable("API_URL", "https://api.example"), new EnvVariable("api_key", "lower-value")] : [new EnvVariable("API_URL", "https://api.example")],
+            resolved.Variables);
+    }
+
+    /// <summary>
+    /// A top-level group whose own name is <c>env/acme</c> joins to acme's home path and is a person's own group: its item's
+    /// lower-case field stays out of acme's set, matched group by group (F.156b).
+    /// </summary>
+    [Fact]
+    public void A_top_level_group_named_env_slash_project_is_not_the_projects_home()
+    {
+        var path = Path.Combine(_directory, "lookalike.kdbx");
+        var item = new EntryName("lookalike", ".env");
+        Saved(v =>
+        {
+            v.AddEntry(new VaultEntry { GroupPath = item.GroupPath, Title = item.Title });
+            v.SetFieldsUnchecked(item, [new FieldWrite("api_key", "lower-value"), new FieldWrite("API_URL", "https://api.example")]);
+            Assert.True(v.AddTag(item, "env:acme"));
+        }, path).Dispose();
+
+        KeePassLib.Keys.CompositeKey key = new();
+        key.AddUserKey(new KeePassLib.Keys.KcpPassword(System.Text.Encoding.UTF8.GetBytes(EnvStoreTests.MasterPassword), false));
+        KeePassLib.PwDatabase database = new();
+        database.Open(KeePassLib.Serialization.IOConnectionInfo.FromPath(path), key, null);
+        database.RootGroup.Groups.Single(group => group.Name == "lookalike").Name = "env/acme";
+        database.Save(null);
+        database.Close();
+
+        using var vault = ClaimedVault.Open(path, EnvStoreTests.MasterPassword);
+        var resolved = EnvResolution.Resolve(vault, "acme", _clock);
+
+        Assert.Equal(EnvOutcome.Resolved, resolved.Outcome);
+        Assert.Equal([new EnvVariable("API_URL", "https://api.example")], resolved.Variables);
+    }
+
     private Vault Saved(Action<Vault> build, string? path = null)
     {
         path ??= Path.Combine(_directory, Guid.NewGuid().ToString("N") + ".kdbx");

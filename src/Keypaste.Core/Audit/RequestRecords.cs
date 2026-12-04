@@ -18,6 +18,9 @@ public static class AuditTools
     /// <summary>A command run with released values in its environment: an agent's, or <c>keypaste run --session</c>'s or <c>--token</c>'s.</summary>
     public const string Run = "run";
 
+    /// <summary>A scoped token's bundle made by <c>keypaste token bundle</c>, naming the sets it holds.</summary>
+    public const string TokenBundle = "token bundle";
+
     /// <summary>A change to an agent's settings, from whichever surface asked for it.</summary>
     public const string AccessChange = "access_change";
 

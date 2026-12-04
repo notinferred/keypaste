@@ -117,6 +117,23 @@ public sealed class GeneratorHistoryTests : IDisposable
         Assert.Equal(0, _vault.ClearGeneratorHistory());
     }
 
+    /// <summary>
+    /// A person's own group <c>.KeyPaste/generated</c> is not the history, which keypaste keeps in lower case: clearing the
+    /// history leaves its entry, and only the history's values are deleted (F.156b).
+    /// </summary>
+    [Fact]
+    public void Clearing_the_history_leaves_a_persons_group_named_in_another_case()
+    {
+        _vault.AddGroupUnchecked(string.Empty, ".KeyPaste");
+        _vault.AddGroupUnchecked(".KeyPaste", "generated");
+        var own = new EntryName(".KeyPaste/generated", "mine");
+        _vault.AddEntry(new VaultEntry { GroupPath = own.GroupPath, Title = own.Title, Password = "the person's own" });
+        Keep("kept", null);
+
+        Assert.Equal(1, _vault.ClearGeneratorHistory());
+        Assert.Equal("the person's own", _vault.Find(own)?.Password);
+    }
+
     /// <summary>No list, search, agent listing, release, browser read or password report reaches the history (T-71).</summary>
     [Fact]
     public void Nothing_lists_or_releases_a_kept_value()

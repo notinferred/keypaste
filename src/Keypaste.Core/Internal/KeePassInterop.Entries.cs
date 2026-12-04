@@ -565,20 +565,20 @@ internal sealed partial class KeePassInterop
             : null;
     }
 
-    private List<(PwGroup Group, PwEntry Entry)> LiveHolders(string uuidHex)
+    private List<(PwGroup Group, PwEntry Entry)> LiveHolders(string uuidHex, bool includeReserved = false)
     {
         List<(PwGroup Group, PwEntry Entry)> holders = [];
 
         // Only the upper-case hex an entry's UUID prints as names it, so any other spelling finds nothing.
         if (uuidHex.Length == 32 && uuidHex.All(char.IsAsciiHexDigitUpper))
         {
-            CollectLiveHolders(_database.RootGroup, string.Empty, new PwUuid(Convert.FromHexString(uuidHex)), Bin(), holders);
+            CollectLiveHolders(_database.RootGroup, string.Empty, new PwUuid(Convert.FromHexString(uuidHex)), Bin(), includeReserved, holders);
         }
 
         return holders;
     }
 
-    private static void CollectLiveHolders(PwGroup group, string groupPath, PwUuid uuid, PwGroup? bin, List<(PwGroup Group, PwEntry Entry)> holders)
+    private static void CollectLiveHolders(PwGroup group, string groupPath, PwUuid uuid, PwGroup? bin, bool includeReserved, List<(PwGroup Group, PwEntry Entry)> holders)
     {
         foreach (PwEntry entry in group.Entries)
         {
@@ -592,9 +592,9 @@ internal sealed partial class KeePassInterop
         {
             var childPath = ChildPath(groupPath, child.Name);
 
-            if (!ReferenceEquals(child, bin) && !ReservedGroups.IsReserved(childPath))
+            if (!ReferenceEquals(child, bin) && (includeReserved || !ReservedGroups.IsReserved(childPath)))
             {
-                CollectLiveHolders(child, childPath, uuid, bin, holders);
+                CollectLiveHolders(child, childPath, uuid, bin, includeReserved, holders);
             }
         }
     }
@@ -704,7 +704,9 @@ internal sealed partial class KeePassInterop
     /// <see cref="Collect"/>, so a deleted entry cannot be found, read or removed by name.
     /// </para>
     /// <para>
-    /// A name carrying a UUID finds the item holding it alone, for a screen showing it. Otherwise,
+    /// A name carrying a UUID finds the item holding it alone, for a screen showing it; one of keypaste's own record stores
+    /// names its record so, reaching it only where its group and title also agree, so a group elsewhere whose path joins to
+    /// the same name never answers for it. Otherwise,
     /// two entries answering to one name are refused rather than resolved to whichever came first,
     /// because there is no answer that is not a guess (SECURITY.md law 7). KDBX permits that
     /// within one group and KeePassXC will make it; <see cref="EntryHandle"/> is what keeps each of
@@ -713,13 +715,14 @@ internal sealed partial class KeePassInterop
     /// </remarks>
     private (PwGroup Group, PwEntry Entry)? Locate(EntryName name)
     {
-        List<(PwGroup Group, PwEntry Entry)> matches = name.Uuid is { } uuid ? LiveHolders(uuid) : Matches(name);
+        List<(PwGroup Group, PwEntry Entry)> matches = name.Uuid is not { } uuid ? Matches(name)
+            : ReservedGroups.IsReserved(name.GroupPath) ? [.. LiveHolders(uuid, includeReserved: true).Where(found => IsNamed(found, name))]
+            : LiveHolders(uuid);
 
         // A file can hold one UUID twice, which the format forbids and opening does not refuse, and then the name has to agree too.
         if (name.Uuid is not null && matches.Count > 1)
         {
-            matches = [.. matches.Where(found => string.Equals(PathOf(found.Group), name.GroupPath, StringComparison.Ordinal)
-                && string.Equals(ReadField(found.Entry, PwDefs.TitleField), name.Title, StringComparison.Ordinal))];
+            matches = [.. matches.Where(found => IsNamed(found, name))];
         }
 
         if (matches.Count > 1)
@@ -735,11 +738,14 @@ internal sealed partial class KeePassInterop
 
     internal bool NameIsShared(EntryName name) => Matches(name).Count > 1;
 
+    /// <summary>Whether a found entry's group path and title are the name's.</summary>
+    private bool IsNamed((PwGroup Group, PwEntry Entry) found, EntryName name) =>
+        string.Equals(PathOf(found.Group), name.GroupPath, StringComparison.Ordinal)
+        && string.Equals(ReadField(found.Entry, PwDefs.TitleField), name.Title, StringComparison.Ordinal);
+
     /// <summary>Whether the item a name reaches is still called that, which a UUID alone would not notice.</summary>
     internal bool IsStillCalled(EntryName name) =>
-        Locate(name) is { } found
-        && string.Equals(PathOf(found.Group), name.GroupPath, StringComparison.Ordinal)
-        && string.Equals(ReadField(found.Entry, PwDefs.TitleField), name.Title, StringComparison.Ordinal);
+        Locate(name) is { } found && IsNamed(found, name);
 
     /// <summary>Every live entry answering to this name, in traversal order.</summary>
     /// <remarks>

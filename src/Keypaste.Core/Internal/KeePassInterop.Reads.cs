@@ -32,8 +32,8 @@ internal sealed partial class KeePassInterop
     }
 
     /// <summary>
-    /// Each entry <see cref="ReadEntries"/> returns whose <see cref="VaultEntry.GroupPath"/> is <paramref name="groupPath"/>, in its
-    /// order, and the name of each of them whose UUID the vault also holds a tombstone for; no other entry's value is read.
+    /// Each live entry directly in one of keypaste's own groups, found as <see cref="InNamedGroups"/> finds it, in its order,
+    /// and the name of each of them whose UUID the vault also holds a tombstone for; no other entry's value is read.
     /// </summary>
     internal IReadOnlyList<VaultEntry> ReadEntriesIn(string groupPath, out IReadOnlySet<EntryName> tombstoned)
     {
@@ -43,7 +43,17 @@ internal sealed partial class KeePassInterop
         List<VaultEntry> entries = [];
         HashSet<EntryName> names = [];
 
-        CollectIn(_database.RootGroup, string.Empty, groupPath, entries, deleted, names, Bin());
+        foreach (var (group, entry) in InNamedGroups(groupPath))
+        {
+            var read = Read(entry, PathOf(group)!);
+            entries.Add(read);
+
+            if (deleted.Contains(entry.Uuid))
+            {
+                names.Add(EntryName.Of(read));
+            }
+        }
+
         tombstoned = names;
         return entries;
     }
@@ -216,52 +226,6 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    private static void CollectIn(
-        PwGroup group,
-        string groupPath,
-        string wanted,
-        List<VaultEntry> entries,
-        HashSet<PwUuid> deleted,
-        HashSet<EntryName> tombstoned,
-        PwGroup? bin)
-    {
-        if (string.Equals(groupPath, wanted, StringComparison.Ordinal))
-        {
-            foreach (PwEntry entry in group.Entries)
-            {
-                var read = Read(entry, groupPath);
-                entries.Add(read);
-
-                if (deleted.Contains(entry.Uuid))
-                {
-                    tombstoned.Add(new EntryName(groupPath, read.Title));
-                }
-            }
-        }
-
-        foreach (PwGroup child in group.Groups)
-        {
-            if (ReferenceEquals(child, bin))
-            {
-                continue;
-            }
-
-            var childPath = ChildPath(groupPath, child.Name);
-
-            if (MayLeadTo(childPath, wanted))
-            {
-                CollectIn(child, childPath, wanted, entries, deleted, tombstoned, bin);
-            }
-        }
-    }
-
-    /// <summary>Whether a group or one below it can have the path wanted, as <see cref="ChildPath"/> joins paths.</summary>
-    /// <remarks>Below a group whose path is empty a path is its child's name alone; below any other it starts with the group's path and a <c>/</c>.</remarks>
-    private static bool MayLeadTo(string groupPath, string wanted) =>
-        groupPath.Length == 0
-        || (wanted.StartsWith(groupPath, StringComparison.Ordinal)
-            && (wanted.Length == groupPath.Length || wanted[groupPath.Length] == '/'));
-
     private static void CollectUsernames(PwGroup group, string groupPath, Dictionary<string, int> uses, PwGroup? bin)
     {
         if (ReservedGroups.IsReserved(groupPath))
@@ -405,7 +369,7 @@ internal sealed partial class KeePassInterop
             if (members.Count > 0)
             {
                 // A project's own item can hold lower-case variables; which project's they are is EnvResolution's to say.
-                bool home = members.Any(tag => tag.Project is { } project && EnvConvention.IsHomeGroup(groupPath, project));
+                bool home = members.Any(tag => tag.Project is { } project && EnvConvention.IsHomeGroup(NamesOf(group), project));
                 fields.AddRange(entry.Strings
                     .Where(field => !PwDefs.IsStandardField(field.Key) && (home ? EnvConvention.IsHomeVariableName(field.Key) : EnvConvention.IsEnvNamedField(field.Key)))
                     .OrderBy(field => field.Key, StringComparer.Ordinal)
@@ -419,7 +383,7 @@ internal sealed partial class KeePassInterop
                     .Select(field => new KeyValuePair<string, string>(field.Key, field.Value.ReadString())));
             }
 
-            found.Add(new EnvEntry(Read(entry, groupPath), tags, fields) { FieldNames = names, PlainFields = plain });
+            found.Add(new EnvEntry(Read(entry, groupPath), tags, fields) { GroupNames = NamesOf(group), FieldNames = names, PlainFields = plain });
         }
 
         foreach (PwGroup child in group.Groups)

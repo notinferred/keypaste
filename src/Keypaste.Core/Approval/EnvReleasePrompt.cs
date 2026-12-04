@@ -33,7 +33,7 @@ public sealed record EnvReleasePrompt
     /// <summary>The variable names, which are already exportable names.</summary>
     public required IReadOnlyList<string> Keys { get; init; }
 
-    /// <summary>The entry each key's value lives in, in <see cref="Keys"/> order, as <see cref="ApprovalPrompt.Shown"/> writes it.</summary>
+    /// <summary>The entry each key's value lives in, in <see cref="Keys"/> order, as <see cref="ApprovalPrompt.Shown"/> writes it, or empty for a literal or a preview made without a vault, which name no item.</summary>
     public IReadOnlyList<string> Entries { get; init; } = [];
 
     /// <summary>The command, one line, arguments with spaces quoted.</summary>
@@ -121,8 +121,7 @@ public sealed record EnvReleasePrompt
             Profile = EntryNameSanitizer.Sanitize(preview.Profile).Text,
             Identity = RequesterIdentity.Current(RunnerName),
             Keys = preview.Keys,
-            Entries = [.. preview.Keys.Select((key, i) => ApprovalPrompt.Shown(
-                i < preview.Sources.Count ? preview.Sources[i].Entry : new EntryName(EnvProfileNames.SetName(preview.Project, preview.Profile), key)))],
+            Entries = [.. preview.Keys.Select((key, i) => i < preview.Sources.Count ? ApprovalPrompt.Shown(preview.Sources[i].Entry) : string.Empty)],
             Command = shownCommand.Text,
             CommandWasAltered = shownCommand.WasAltered,
             Directory = shownDirectory.Text,

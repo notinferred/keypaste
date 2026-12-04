@@ -92,7 +92,7 @@ public sealed class EntryActivityTests
     public void AWaitingCredentialEnvOrRun_IsInUse()
     {
         var credential = new WaitingRequest(ApprovalPrompt.For("claude", _github, "password", "why"), TimeSpan.FromSeconds(30));
-        var env = new WaitingEnv(EnvReleasePrompt.For(new EnvPreview("acme-api", ["STRIPE_KEY"]), ["npm", "test"], "/work"), TimeSpan.FromSeconds(30));
+        var env = new WaitingEnv(EnvReleasePrompt.For(new EnvPreview("acme-api", ["STRIPE_KEY"]) { Sources = [new EnvSource("STRIPE_KEY", _stripe, "STRIPE_KEY")] }, ["npm", "test"], "/work"), TimeSpan.FromSeconds(30));
 
         Assert.Equal(EntryUseState.InUse, Build(live: new ApproverActivity([credential])).Use(_github).State);
         Assert.Equal(EntryUseState.InUse, Build(live: ApproverActivity.None with { WaitingEnvs = [env] }).Use(_stripe).State);

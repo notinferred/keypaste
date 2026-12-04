@@ -288,7 +288,7 @@ internal static class EnvExportCommand
         CliContext context)
     {
         var listing = EnvResolution.ListFilled(vault, project, profile, context.Clock, out var unusable);
-        var setName = EnvProfileNames.SetName(project, profile);
+        var setName = EnvProfileNames.Label(project, profile);
 
         if ((Missing(listing.Outcome, project, profile, context)
             ?? Repeated(listing, context)

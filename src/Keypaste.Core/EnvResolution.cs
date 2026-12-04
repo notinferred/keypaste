@@ -457,7 +457,7 @@ public static class EnvResolution
 
         exists = tagged.Count > 0;
         return [.. tagged.SelectMany(entry => entry.Fields
-            .Where(field => EnvConvention.IsVariableField(field.Key, entry.Entry.GroupPath, project))
+            .Where(field => EnvConvention.IsVariableField(field.Key, entry.GroupNames, project))
             .Select(field => new EnvMember(field.Key, field.Value, entry, field.Key)))];
     }
 

@@ -118,7 +118,8 @@ public sealed record ProjectTagChange(EntryName Entry, IReadOnlyList<string> Tag
         int? revision)
     {
         var read = ProjectTag.Read(tags[0]);
-        fields = [.. fields.Where(name => EnvConvention.IsVariableField(name, entry.GroupPath, read.Project ?? string.Empty))];
+        var groups = vault.GroupNamesOf(entry) ?? [];
+        fields = [.. fields.Where(name => EnvConvention.IsVariableField(name, groups, read.Project ?? string.Empty))];
         List<string> after = adding ? [.. held.Union(tags, StringComparer.Ordinal)] : [.. held.Except(tags, StringComparer.Ordinal)];
 
         bool InEnvironment(List<string> carried) =>

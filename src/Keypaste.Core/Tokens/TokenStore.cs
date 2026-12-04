@@ -265,7 +265,7 @@ public sealed class TokenStore(Vault vault)
             // An emptied verifier also makes a keypaste that predates the revoked mark refuse the version.
             if (record.Info is { } info && now < record.Lasts)
             {
-                _vault.UpdateEntry(record.Entry with
+                _vault.UpdateEntry(Named(record.Entry), record.Entry with
                 {
                     Password = string.Empty,
                     Notes = Notes(info with { Expires = record.Lasts }, Truncated(now)),
@@ -294,7 +294,7 @@ public sealed class TokenStore(Vault vault)
 
     private void Purge(VaultEntry entry)
     {
-        if (_vault.RemoveEntry(EntryName.Of(entry), out var recycled) == DeletionOutcome.Recycled)
+        if (_vault.RemoveEntry(Named(entry), out var recycled) == DeletionOutcome.Recycled)
         {
             _vault.PurgeRecycled(recycled);
         }
@@ -333,7 +333,7 @@ public sealed class TokenStore(Vault vault)
                     return TokenCheck.Unreadable;
             }
 
-            var matches = Entries(saved!).Where(entry => string.Equals(entry.Title, id, StringComparison.Ordinal)).ToList();
+            var matches = saved!.Where(entry => string.Equals(entry.Title, id, StringComparison.Ordinal)).ToList();
 
             if (matches is not [var entry]
                 || tombstoned!.Contains(EntryName.Of(entry))
@@ -363,7 +363,7 @@ public sealed class TokenStore(Vault vault)
 
         return
         [
-            .. Entries(entries).Select(entry =>
+            .. entries.Select(entry =>
             {
                 _ = TryRead(entry, out var info, out var lasts, out var revoked);
                 return new TokenRecord(entry, info, lasts, revoked || tombstoned.Contains(EntryName.Of(entry)));
@@ -371,8 +371,8 @@ public sealed class TokenStore(Vault vault)
         ];
     }
 
-    private static IEnumerable<VaultEntry> Entries(IEnumerable<VaultEntry> entries) =>
-        entries.Where(entry => string.Equals(entry.GroupPath, ReservedGroups.Tokens, StringComparison.Ordinal));
+    /// <summary>A record's name with its UUID, so a group elsewhere whose path joins to the tokens group's never answers for it.</summary>
+    private static EntryName Named(VaultEntry entry) => new(entry.GroupPath, entry.Title) { Uuid = entry.Uuid };
 
     private static DateTimeOffset Truncated(DateTimeOffset now) =>
         new(now.UtcTicks - (now.UtcTicks % TimeSpan.TicksPerSecond), TimeSpan.Zero);

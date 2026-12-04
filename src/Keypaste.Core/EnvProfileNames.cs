@@ -58,6 +58,32 @@ public static class EnvProfileNames
             : EnvConvention.GroupPath(project) + "/" + profile;
     }
 
+    /// <summary>How a screen names one profile's set: its project and stage, such as <c>acme-api · dev</c>, never a path, since no group holds a set.</summary>
+    public static string Label(string project, string profile)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(profile);
+
+        return $"{project} · {profile}";
+    }
+
+    /// <summary>A set as <see cref="SetName"/> names it in an audit line, named as <see cref="Label"/> names it; any other text as it is.</summary>
+    public static string LabelOf(string setName)
+    {
+        ArgumentNullException.ThrowIfNull(setName);
+
+        var root = EnvConvention.RootGroup + "/";
+        if (!setName.StartsWith(root, StringComparison.Ordinal))
+        {
+            return setName;
+        }
+
+        // A project's name holds no '/', so the first one after the root ends it.
+        var set = setName[root.Length..];
+        var slash = set.IndexOf('/', StringComparison.Ordinal);
+        return slash < 0 ? Label(set, Default) : Label(set[..slash], set[(slash + 1)..]);
+    }
+
     /// <summary>Whether releasing an entry must be asked about live every time, by any of its own tags.</summary>
     /// <param name="tags">The entry's own tags; a group's are never passed.</param>
     /// <returns><see langword="true"/> when a tag names a protected environment (<see cref="ProjectTag.Protects"/>).</returns>

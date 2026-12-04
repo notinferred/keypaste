@@ -607,6 +607,22 @@ public sealed class LogVerbTests : IDisposable
         Assert.Equal("[]" + Environment.NewLine, _cli.Out);
     }
 
+    /// <summary>A run's row names its project and stage, never the <c>env/&lt;project&gt;/&lt;stage&gt;</c> group no vault holds (F.156b).</summary>
+    [Fact]
+    public void Log_Table_NamesARunsProjectAndStage()
+    {
+        Write(
+            new DateTimeOffset(2026, 7, 27, 9, 57, 42, TimeSpan.Zero),
+            Record("claude-code", "env/acme", AuditDecision.Granted, AuditMethod.Prompt) with { Tool = "run" },
+            Record("claude-code", "env/acme/staging", AuditDecision.Granted, AuditMethod.Prompt) with { Tool = "run" });
+
+        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log"));
+
+        Assert.Contains("acme · dev", _cli.Out, StringComparison.Ordinal);
+        Assert.Contains("acme · staging", _cli.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain("env/acme", _cli.Out, StringComparison.Ordinal);
+    }
+
     /// <summary>The table the verify-demo pages paste: its header row and its two-space gutter.</summary>
     [Fact]
     public void Log_Table_IsUnchanged()

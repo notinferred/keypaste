@@ -688,7 +688,8 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     {
         try
         {
-            return [.. (vault.Fields(entry) ?? []).Select(field => field.Name).Where(name => EnvConvention.IsVariableField(name, entry.GroupPath, project)).Order(StringComparer.Ordinal)];
+            var groups = vault.GroupNamesOf(entry) ?? [];
+            return [.. (vault.Fields(entry) ?? []).Select(field => field.Name).Where(name => EnvConvention.IsVariableField(name, groups, project)).Order(StringComparer.Ordinal)];
         }
         catch (VaultException)
         {

@@ -12,6 +12,9 @@ internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IR
     /// <summary>The entry's name.</summary>
     public EntryName Name => EntryName.Of(Entry);
 
+    /// <summary>Each of its groups' own names from the top of the vault down, which <see cref="EnvConvention.IsHomeGroup"/> matches.</summary>
+    public IReadOnlyList<string> GroupNames { get; init; } = [];
+
     /// <summary>The name of each of its custom fields in ordinal order, read only when a project tag names the entry; no value.</summary>
     public IReadOnlyList<string> FieldNames { get; init; } = [];
 

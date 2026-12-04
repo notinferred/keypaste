@@ -1049,6 +1049,22 @@ public sealed class Vault : IDisposable
         return Change(() => _interop.UpdateEntry(name, values) > 0, updated => updated ? VaultEdit.Of(name) : null);
     }
 
+    /// <summary>Each group's own name from the top of the vault down to the one entry with this name, which a joined path cannot tell apart from a name holding a <c>/</c>.</summary>
+    /// <param name="name">The entry.</param>
+    /// <returns>The names, empty at the top level, or null when the vault holds no such entry.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public IReadOnlyList<string>? GroupNamesOf(EntryName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.GroupNamesOf(name);
+        }
+    }
+
     /// <summary>The custom fields of the one entry with this name, by name, protection and stored type, never by value.</summary>
     /// <param name="name">The entry.</param>
     /// <returns>

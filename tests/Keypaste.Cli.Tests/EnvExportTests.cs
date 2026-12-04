@@ -555,7 +555,7 @@ public sealed class EnvExportTests
 
         Assert.Contains("API_KEY=sk_staging_secret", harness.Out, StringComparison.Ordinal);
         Assert.DoesNotContain("sk_live_secret", harness.Out, StringComparison.Ordinal);
-        Assert.Contains("env/billing/staging has 1 value", harness.Err, StringComparison.Ordinal);
+        Assert.Contains("billing · staging has 1 value", harness.Err, StringComparison.Ordinal);
 
         harness.Stdout.GetStringBuilder().Clear();
         harness.Prompt.Enqueue(Master);

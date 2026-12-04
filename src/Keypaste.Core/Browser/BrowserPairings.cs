@@ -548,15 +548,14 @@ public sealed class BrowserPairings(string path)
     {
         var retired = false;
 
-        foreach (var title in open.ReadEntries(includeReserved: true)
-            .Where(entry => string.Equals(entry.GroupPath, ReservedGroups.Browsers, StringComparison.Ordinal))
-            .Select(entry => entry.Title)
-            .Distinct(StringComparer.Ordinal)
+        // By UUID, so a group elsewhere whose path joins to the pairings group's is never touched.
+        foreach (var name in open.ReadEntriesIn(ReservedGroups.Browsers, out _)
+            .Select(entry => new EntryName(entry.GroupPath, entry.Title) { Uuid = entry.Uuid })
             .ToList())
         {
             try
             {
-                if (open.RemoveEntry(new EntryName(ReservedGroups.Browsers, title), out var recycled) == DeletionOutcome.Recycled)
+                if (open.RemoveEntry(name, out var recycled) == DeletionOutcome.Recycled)
                 {
                     open.PurgeRecycled(recycled);
                 }
@@ -565,7 +564,7 @@ public sealed class BrowserPairings(string path)
             }
             catch (VaultException)
             {
-                // Two entries of one title, which only another program makes: left for KeePassXC, and read by nothing.
+                // One UUID held twice, which only another program makes: left for KeePassXC, and read by nothing.
             }
         }
 

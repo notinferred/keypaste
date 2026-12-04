@@ -97,6 +97,15 @@ public sealed class LogRowTests
         Assert.Equal((action, result, LogTone.Ok), (row.Action, row.Result, row.Tone));
     }
 
+    /// <summary>A run of a project's dev set names the project and the stage, never the <c>env/&lt;project&gt;</c> group (F.156b).</summary>
+    [Fact]
+    public void A_dev_run_names_its_project_and_stage()
+    {
+        var row = Row(Entry("run", "granted", "prompt") with { Entry = "env/acme-api" });
+
+        Assert.Equal("acme-api · dev", row.Where);
+    }
+
     /// <summary>A Run or an Open terminal started at the person's press in the app says which, apart from an answer on a card.</summary>
     [Fact]
     public void A_run_pressed_in_the_app_says_so()
