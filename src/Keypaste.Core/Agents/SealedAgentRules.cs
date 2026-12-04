@@ -21,6 +21,11 @@ namespace Keypaste.Core.Agents;
 /// the defaults, and another home sharing the vault changes nothing here.
 /// </para>
 /// <para>
+/// How long a new Always allow lasts is no rule in the file but a record of this home's own in the vault, beside its count, so only the
+/// owner holding the vault unlocked changes it, a file any program writes says nothing about it, and keypaste 1.0.0, which reads only the
+/// records it knows by title, leaves it as it is.
+/// </para>
+/// <para>
 /// Each vault keeps its own file, so two vaults open at once never seal over each other's rules. The one
 /// <c>agents.toml</c> a home kept before moves, whole and as it is, to the first vault whose key sealed it, read while that
 /// vault has no file of its own; one no open vault's key sealed stays where it is, and every vault asks about everything.
@@ -43,6 +48,12 @@ public sealed class SealedAgentRules(AgentRulesFile file, Func<Vault?> vault, Fu
 
     /// <summary>The field of each home's own record that counts that home's sealed writes, as a decimal number.</summary>
     internal const string CountField = "count";
+
+    /// <summary>The field of each home's own record that says how long a new Always allow lasts: <see cref="UntilRemovedWord"/>, or absent for the default.</summary>
+    internal const string LastsField = "lasts";
+
+    /// <summary>What <see cref="LastsField"/> holds while a new Always allow lasts until removed.</summary>
+    internal const string UntilRemovedWord = "until-removed";
 
     private readonly AgentRulesFile _file = file ?? throw new ArgumentNullException(nameof(file));
     private readonly Func<Vault?> _vault = vault ?? throw new ArgumentNullException(nameof(vault));
@@ -67,7 +78,7 @@ public sealed class SealedAgentRules(AgentRulesFile file, Func<Vault?> vault, Fu
         var key = KeyOf(open);
         var holds = !read.Present || Sealed(read, open, key);
         _ignored = holds ? null : IgnoredText;
-        rules = holds ? read.Rules : AgentRules.Defaults;
+        rules = (holds ? read.Rules : AgentRules.Defaults) with { AlwaysAllowLasts = Lasts(open, _file.HomeId()) };
         return true;
     }
 
@@ -119,7 +130,10 @@ public sealed class SealedAgentRules(AgentRulesFile file, Func<Vault?> vault, Fu
         }
 
         var counted = (count + 1).ToString(CultureInfo.InvariantCulture);
-        var saved = _save(vault => vault.WriteRecord(new EntryName(ReservedGroups.Keys, CountTitle(home)), AcafIds.Agent, CountField, counted));
+        var lasts = next.AlwaysAllowLasts == AlwaysAllowLasts.UntilRemoved ? UntilRemovedWord : string.Empty;
+        var saved = _save(vault =>
+            vault.WriteRecord(new EntryName(ReservedGroups.Keys, CountTitle(home)), AcafIds.Agent, CountField, counted)
+            | (next.AlwaysAllowLasts != current.AlwaysAllowLasts && vault.WriteRecord(new EntryName(ReservedGroups.Keys, LastsTitle(home)), AcafIds.Agent, LastsField, lasts)));
 
         if (!saved.Holds)
         {
@@ -193,6 +207,27 @@ public sealed class SealedAgentRules(AgentRulesFile file, Func<Vault?> vault, Fu
     /// <summary>The title of a home's own record of its count.</summary>
     /// <remarks>A record of its own, with a UUID derived from its title, because a merge takes an entry changed in both copies as the newer whole: two homes' counts in one entry would lose one.</remarks>
     internal static string CountTitle(string home) => $"{KeyTitle}-{home}";
+
+    /// <summary>The title of a home's own record of how long a new Always allow lasts.</summary>
+    /// <remarks>A record of its own beside the count, for the same reason, under a title keypaste 1.0.0 neither reads nor writes.</remarks>
+    internal static string LastsTitle(string home) => $"{KeyTitle}-lasts-{home}";
+
+    /// <summary>How long a new Always allow lasts for this home: until removed only when its record says so, otherwise, locked or unreadable included, until the vault locks.</summary>
+    internal static AlwaysAllowLasts Lasts(Vault? vault, string? home)
+    {
+        try
+        {
+            var title = home is null ? null : LastsTitle(home);
+            return title is not null
+                && vault?.ReadRecords(ReservedGroups.Keys, LastsField).FirstOrDefault(record => string.Equals(record.Title, title, StringComparison.Ordinal))?.Value is UntilRemovedWord
+                    ? AlwaysAllowLasts.UntilRemoved
+                    : AlwaysAllowLasts.UntilLocked;
+        }
+        catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
+        {
+            return AlwaysAllowLasts.UntilLocked;
+        }
+    }
 
     /// <summary>The vault's count of this home's sealed writes: none before the first, or null when the vault is locked or the count unreadable.</summary>
     private static ulong? Count(Vault? vault, string home)

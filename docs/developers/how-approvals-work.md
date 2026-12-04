@@ -24,7 +24,8 @@ The prompt names the agent by its label, the item and field, the vault, and the 
 |---|---|
 | Deny | Sends nothing. The same field is then refused for a minute without asking. |
 | Allow once | Sends this one value and keeps nothing. |
-| Always allow | Keeps sending that field to that agent without asking, until you remove it in Agents or with `keypaste clients`. |
+| Allow until locked | Keeps sending that field to that agent without asking until the vault locks, keypaste quits or a rule for that agent changes. The default. |
+| Always allow | Where Settings › Agents makes it last until removed: keeps sending that field to that agent without asking, until you remove it in Agents or with `keypaste clients`. |
 
 No answer within 45 seconds is a Deny, but the agent may ask again.
 

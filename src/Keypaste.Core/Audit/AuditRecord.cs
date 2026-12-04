@@ -17,9 +17,9 @@ public enum AuditDecision
 /// An agent reads a refusal and decides whether to try again: <see cref="OutOfScope"/> means never,
 /// <see cref="Prompt"/> with <see cref="AuditDecision.Denied"/> means a person said no, and only
 /// <see cref="Busy"/> and <see cref="TimedOut"/> mean nobody got to it.
-/// Only <see cref="Exposure"/>, <see cref="Prompt"/>, <see cref="Allowed"/>, <see cref="AlwaysAllowed"/>, <see cref="Automatic"/>,
+/// Only <see cref="Exposure"/>, <see cref="Prompt"/>, <see cref="Allowed"/>, <see cref="AlwaysAllowed"/>, <see cref="UntilLocked"/>, <see cref="UntilLockedEnded"/>, <see cref="Automatic"/>,
 /// <see cref="Token"/>, <see cref="Narrowing"/>, <see cref="RulesChanged"/>, <see cref="Merged"/>, <see cref="Removed"/>, <see cref="Picked"/>, <see cref="Answered"/> and <see cref="LookedUp"/> ever accompany <see cref="AuditDecision.Granted"/>.
-/// <see cref="Allowed"/>, <see cref="Automatic"/> and <see cref="AlwaysAllowed"/> are the releases no person saw, so they must
+/// <see cref="Allowed"/>, <see cref="Automatic"/>, <see cref="AlwaysAllowed"/> and <see cref="UntilLocked"/> are the releases no person saw, so they must
 /// never be logged as <see cref="Prompt"/>, which claims a person acted on this request.
 /// Adding a member means adding a case to <c>AuditLog.Wire</c>.
 /// </remarks>
@@ -204,6 +204,14 @@ public enum AuditMethod
     /// <summary>A browser's password generated, or a login saved, updated, drafted, discarded or undone, on the person's click or answer in keypaste's bar in the page.</summary>
     /// <remarks>The click and the answer are the extension's word, which keypaste cannot check (THREATS.md T-59, T-68), so it is never written as <see cref="Prompt"/>.</remarks>
     Answered = 46,
+
+    /// <summary>Released without asking under an Always allow the person gave in this unlock, which lasts until the vault locks.</summary>
+    /// <remarks>Nobody was shown this request, so it is never written as <see cref="Prompt"/>.</remarks>
+    UntilLocked = 47,
+
+    /// <summary>An Always allow that lasted until the vault locks ended: at the lock, as keypaste quit, at a rule change for its agent, or when the person forgot it.</summary>
+    /// <remarks>Released nothing and was asked of nobody; the line names the agent, the item and the field, never a value.</remarks>
+    UntilLockedEnded = 48,
 }
 
 /// <summary>How many lookups of one tool with one decision a summary line folds.</summary>

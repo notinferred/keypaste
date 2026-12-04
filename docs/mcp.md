@@ -11,7 +11,7 @@ An AI tool's configuration passes these; you do not run the bridge yourself.
 | `--vault <path>` | A vault to ask, once for each vault this agent may reach. Or `KEYPASTE_VAULT` ([below](#which-vault-the-bridge-reaches)). |
 | `--all-vaults` | Every vault of this computer's local account, in place of `--vault`; the app's Connect registers it by default. |
 | `--expose <glob>` | What this agent can see at most ([below](#what-the-agent-can-see)). `tag:env:*` by default. |
-| `--client-label <name>` | The agent's name: its [agent settings](policy.md) follow it, and the audit log uses it. |
+| `--client-label <name>` | The agent's name: its [agent settings](policy.md) follow it, and the audit log uses it. Only a labelled bridge is offered Always allow, which lasts until the vault locks unless Settings › Agents says until removed. |
 | `--allow-run` | Offers the `run` tool ([below](#running-a-command-with-secrets---allow-run)). |
 | `--audit-log <path>` | Where the bridge records a call it refuses itself or that no approver answered. The approver records the calls it answers in its own log. |
 | `--approver <name>` | Which approver's pipe to ask instead of the vault's own. Or `KEYPASTE_APPROVER`. |

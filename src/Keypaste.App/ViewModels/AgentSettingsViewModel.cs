@@ -61,8 +61,9 @@ internal sealed partial class KindRule : ObservableObject
 
 /// <summary>An answer keypaste remembers for this agent, as its row says it, with what Remove forgets.</summary>
 /// <param name="Text">What the row says, every name in it scrubbed.</param>
-/// <param name="Forget">The rules without it.</param>
-internal sealed record RememberedRow(string Text, Func<AgentRules, AgentRules> Forget);
+/// <param name="Forget">The rules without it, or null for an answer held in memory until the vault locks.</param>
+/// <param name="UntilLocked">The answer held in memory until the vault locks, which Remove ends without changing a rule; null for a kept one.</param>
+internal sealed record RememberedRow(string Text, Func<AgentRules, AgentRules>? Forget, Keypaste.Core.Approval.UntilLockedAnswer? UntilLocked = null);
 
 /// <summary>
 /// One agent's rules in its detail on Agents: one menu for what it gets when it asks, with each kind's own menu under
@@ -299,6 +300,12 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
             .. rules.Picks.Where(pick => pick.Agent == Agent).Select(pick => new RememberedRow(
                 $"Always picked: {Item(pick.Item)}, {Field(pick.Field)}, when it asks for {DisplayTextSanitizer.Sanitize(pick.Name).Text}",
                 held => held.Forgetting(pick))),
+            .. _authority.UntilLockedOf(Agent).Select(held => new RememberedRow(
+                held.Name is { } name
+                    ? $"Picked until the vault locks: {Item(held.Item)}, {Field(held.Field)}, when it asks for {DisplayTextSanitizer.Sanitize(name).Text}"
+                    : $"Allowed until the vault locks: {Item(held.Item)}, {Field(held.Field)}",
+                null,
+                held)),
         ];
 
         if (ChangesAnswers && !HasRemembered)
@@ -519,7 +526,18 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
         Change(pending.Change, pending.Made);
     }
 
-    private void Remove(RememberedRow row) => Change(row.Forget, "Removed. keypaste decides the next request as if you had never answered.");
+    private void Remove(RememberedRow row)
+    {
+        if (row.UntilLocked is { } held)
+        {
+            Message = _authority.ForgetUntilLocked(held) ? "Forgotten. keypaste asks again the next time." : "Already ended: the vault locked or a rule changed.";
+            Read();
+            _changed?.Invoke();
+            return;
+        }
+
+        Change(row.Forget!, "Removed. keypaste decides the next request as if you had never answered.");
+    }
 
     private void Change(Func<AgentRules, AgentRules> change, string made)
     {

@@ -1938,6 +1938,8 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             _warned = false;
         }
 
+        // Ended first with its cause, so what lasted until the lock says whether keypaste quit.
+        ended?.End(quitting: reason == VaultLockReason.Shutdown);
         Retire(ended, vault, hardwareKey);
 
         if (locked)

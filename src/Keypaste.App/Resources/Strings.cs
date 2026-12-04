@@ -79,6 +79,7 @@ public static class Strings
     public static string AllowedOnce => Manager.GetString("AllowedOnce", CultureInfo.CurrentUICulture)!;
     public static string AlsoChangesValue => Manager.GetString("AlsoChangesValue", CultureInfo.CurrentUICulture)!;
     public static string AlsoOnValue => Manager.GetString("AlsoOnValue", CultureInfo.CurrentUICulture)!;
+    public static string AlwaysAllowLasts => Manager.GetString("AlwaysAllowLasts", CultureInfo.CurrentUICulture)!;
     public static string AlwaysAllowed => Manager.GetString("AlwaysAllowed", CultureInfo.CurrentUICulture)!;
     public static string AlwaysAnswers => Manager.GetString("AlwaysAnswers", CultureInfo.CurrentUICulture)!;
     public static string AnotherDevicesChangesWerentMerged => Manager.GetString("AnotherDevicesChangesWerentMerged", CultureInfo.CurrentUICulture)!;
@@ -420,6 +421,7 @@ public static class Strings
     public static string History => Manager.GetString("History", CultureInfo.CurrentUICulture)!;
     public static string Host => Manager.GetString("Host", CultureInfo.CurrentUICulture)!;
     public static string HostsAndReferences => Manager.GetString("HostsAndReferences", CultureInfo.CurrentUICulture)!;
+    public static string HowLongANewAlwaysAllowLasts => Manager.GetString("HowLongANewAlwaysAllowLasts", CultureInfo.CurrentUICulture)!;
     public static string ImportADotEnvFile => Manager.GetString("ImportADotEnvFile", CultureInfo.CurrentUICulture)!;
     public static string ImportAKeePassDatabase => Manager.GetString("ImportAKeePassDatabase", CultureInfo.CurrentUICulture)!;
     public static string ImportAndConvertToReferences => Manager.GetString("ImportAndConvertToReferences", CultureInfo.CurrentUICulture)!;

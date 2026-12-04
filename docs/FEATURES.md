@@ -76,6 +76,7 @@ A removed name runs nothing: it exits 1 and names its replacement.
 | Tools: `request_attachment`, `request_save`, and `run` with `--allow-run` | 1.0.0 | [T-35], [T-54] |
 | Terminal approver `keypaste agent`, with time-limited grants and `policy.toml` rules | `v0.3.0` | |
 | Approvals: Deny, Allow once, and Always allow for a labelled agent's field, in `keypaste approve` or the desktop | 1.0.0 | Up to three waiting per agent, 45 seconds each ([T-36]) |
+| Always allow lasts until the vault locks by default, in memory only, or until removed as Settings › Agents chooses | Unreleased | Ends at that vault's lock, at quit and at any change to that agent's rules ([T-73]) |
 | Runs and terminal edits asked each time | 1.0.0 | No standing answer |
 | Shell loads: a mapped folder's stage into an interactive terminal, Deny or Allow in this terminal, then reloaded unasked in that shell until the lock; protected stages never | 1.0.0 | Bound to the shell's process, start time and terminal; every load logged ([T-65]) |
 | Shell hook: `keypaste hook <shell>` prints the startup line for zsh, bash, fish and PowerShell; leaving the folder or a lock unloads and restores earlier values; `keypaste stage <name>` switches a terminal's stage; agent CLIs start without the loaded names | 1.0.0 | Real zsh and bash under `verify-shell-hook.sh`; values only in shell memory; names that change the shell refused ([T-65], [hook](cli/hook.md)) |
@@ -195,3 +196,4 @@ These tests run against source; `v0.3.0` passed its own release's gate. This is 
 [T-65]: ../THREATS.md#t-65--a-terminal-allowed-to-load-a-stage-keeps-loading-it
 [T-67]: ../THREATS.md#t-67--an-update-replaces-the-app
 [T-71]: ../THREATS.md#t-71--generated-passwords-and-drafts-kept-in-the-vault
+[T-73]: ../THREATS.md#t-73--another-bridge-under-the-same-label-gets-an-always-allow-within-the-unlock

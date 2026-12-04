@@ -414,8 +414,9 @@ public static class AuditReader
                 continue;
             }
 
-            // always-allowed is what this writes; grant-cache stands in a log an older keypaste wrote.
+            // always-allowed and until-locked are what this writes; grant-cache stands in a log an older keypaste wrote.
             if (!string.Equals(entry.Method, "always-allowed", StringComparison.Ordinal)
+                && !string.Equals(entry.Method, "until-locked", StringComparison.Ordinal)
                 && !string.Equals(entry.Method, "grant-cache", StringComparison.Ordinal))
             {
                 continue;

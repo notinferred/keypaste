@@ -1156,4 +1156,6 @@
   <data name="ValueResults" xml:space="preserve"><value>{0} results</value></data>
   <data name="CannotSaveEveryVaultsSearch" xml:space="preserve"><value>A smart group belongs to one vault, so a search of every vault can't be saved. Choose This vault or Current folder to save it.</value></data>
   <data name="CannotSaveSeveralKindsSearch" xml:space="preserve"><value>A smart group names one kind, and this place holds several. Choose This vault to save the search.</value></data>
+  <data name="AlwaysAllowLasts" xml:space="preserve"><value>Always allow lasts</value></data>
+  <data name="HowLongANewAlwaysAllowLasts" xml:space="preserve"><value>How long a new Always allow on a prompt lasts. Until the vault locks keeps it in memory only, and a lock, quitting or any change to that agent's rules ends it. Answers already given stay as they were given.</value></data>
 </root>

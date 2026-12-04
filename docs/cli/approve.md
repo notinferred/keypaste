@@ -26,7 +26,7 @@ keypaste approve [--vault <path>] [--keyfile <path>] [--approver <name>] [--appr
 | Key | Answer |
 |---|---|
 | `o` | Allow once, and keep nothing. |
-| `a` | Always allow that field to that agent. Not offered without a `--client-label`, past 128 kept answers, or in a protected stage. |
+| `a` | Allow that field to that agent from now on: until the vault locks, shown as `[a] until locked`, or until removed where Settings › Agents in the app says so, shown as `[a] always`. Not offered without a `--client-label`, past 128 answers, or in a protected stage. |
 | Anything else, or the countdown ending | Deny. |
 
 An allow counts only after the choices have been on screen for a second. Runs, linked sets and item changes offer no Always allow; a linked set is allowed once with `y`.

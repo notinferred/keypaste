@@ -33,6 +33,7 @@ namespace Keypaste.App.Session;
 /// <param name="clipboard">Where a save prompt's value is pasted from, or null for none.</param>
 /// <param name="screen">What this channel shares with the other open vaults' channels, or null for a screen of its own.</param>
 /// <param name="vault">The vault's name each prompt shows, or null while it need not name one.</param>
+/// <param name="openLastsSetting">Opens Settings › Agents from a card's line about the lasting answer, or null where nothing can.</param>
 internal sealed class WindowApprovalChannel(
     TimeProvider clock,
     TimeSpan answerWindow,
@@ -40,7 +41,8 @@ internal sealed class WindowApprovalChannel(
     RequestNotices? notices = null,
     Func<Clipboard.IAppClipboard>? clipboard = null,
     WindowApprovalChannel.Screen? screen = null,
-    Func<string?>? vault = null) : IApprovalChannel
+    Func<string?>? vault = null,
+    Action? openLastsSetting = null) : IApprovalChannel
 {
     private static readonly TimeSpan _tick = TimeSpan.FromSeconds(1);
 
@@ -68,7 +70,7 @@ internal sealed class WindowApprovalChannel(
     {
         ArgumentNullException.ThrowIfNull(prompt);
 
-        var request = new ApprovalViewModel(prompt);
+        var request = new ApprovalViewModel(prompt) { OpenLastsSetting = openLastsSetting };
         return ShowAsync(request, () => new ApprovalWindow(request), cancellationToken);
     }
 
@@ -77,7 +79,7 @@ internal sealed class WindowApprovalChannel(
     {
         ArgumentNullException.ThrowIfNull(prompt);
 
-        var request = new ItemPickViewModel(prompt);
+        var request = new ItemPickViewModel(prompt) { OpenLastsSetting = openLastsSetting };
         var answer = await ShowAsync(request, () => new ItemPickWindow(request), cancellationToken).ConfigureAwait(false);
 
         return new ItemPick(answer, answer is ApprovalAnswer.ApprovedOnce or ApprovalAnswer.AlwaysAllowed ? request.PickedIndex : null);

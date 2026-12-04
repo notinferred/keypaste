@@ -207,6 +207,7 @@ internal sealed record LogRow
             AuditTools.Summary => "Looked up, in one line for the day",
             AuditTools.Removed => "Removed older days",
             "run" => entry.Granted ? "Ran with" : "Requested",
+            "access_change" when Is(entry.Method, "until-locked-ended") => "Allow until locked ended",
             "access_change" => entry.Granted ? "Changed settings" : "Asked to change settings",
             "terminal_edit" => entry.Granted ? "Changed from a terminal" : "Asked to change from a terminal",
             AuditTools.ItemExists => "Asked from a terminal whether it exists",
@@ -310,6 +311,8 @@ internal sealed record LogRow
             "shell-grant" => ("Loaded again in that terminal", LogTone.Ok),
             "prompt" => (entry.GrantedSeconds is > 0 and var seconds ? $"Allowed for {Lifetime(TimeSpan.FromSeconds(seconds))}" : Strings.AllowedOnce, LogTone.Ok),
             "always-allowed" => (Strings.AlwaysAllowed, LogTone.Ok),
+            "until-locked" => ("Allowed until locked", LogTone.Ok),
+            "until-locked-ended" => ("Ended", LogTone.Muted),
             // policy: released by a policy.toml rule, in a line written before agents had modes.
             "automatic" or "automatic-commands" or "policy" or "exposure" or "allowed" => (Strings.AllowedByRule, LogTone.Ok),
             "narrowing" => ("Narrowed", LogTone.Muted),

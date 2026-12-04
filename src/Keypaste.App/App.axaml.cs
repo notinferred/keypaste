@@ -169,7 +169,8 @@ internal sealed partial class App : Application, IDisposable
                     requestNotices,
                     () => _window is { } window ? Clipboards(window) : NoClipboard.Instance,
                     prompts,
-                    () => OpenVaults.NameShown(session)),
+                    () => OpenVaults.NameShown(session),
+                    () => Dispatcher.UIThread.Post(OpenAgentSettings)),
                 AppAuthority.RequestLock(session, action => Dispatcher.UIThread.Post(action)),
                 Unexpected,
                 vaults.Turns,
@@ -395,6 +396,13 @@ internal sealed partial class App : Application, IDisposable
         background && preferences.StaysInTray;
 
     /// <summary>Shows the window from the menu bar or tray.</summary>
+    /// <summary>Brings the window forward on Settings › Agents, where how long the lasting answer lasts is set.</summary>
+    private void OpenAgentSettings()
+    {
+        OpenWindow();
+        _shell?.OpenSettings(SettingsSectionChoice.Agents);
+    }
+
     internal void OpenWindow()
     {
         if (_window is null || _desktop is null)

@@ -26,7 +26,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 
 | Asset | Threats |
 |---|---|
-| Secret values: passwords, custom fields, project variables, one-time codes, attachments, generated passwords | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-35, T-38, T-56, T-64, T-65, T-66, T-71 |
+| Secret values: passwords, custom fields, project variables, one-time codes, attachments, generated passwords | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-35, T-38, T-56, T-64, T-65, T-66, T-71, T-73 |
 | The master password and the vault's other factors: key file, YubiKey, the copy quick unlock keeps | T-7, T-20, T-22, T-27, T-28, T-37, T-44 |
 | Item titles, sites and how items connect | T-1, T-4, T-24, T-55 |
 | The person's decision at a prompt | T-2, T-11, T-41, T-56 |
@@ -43,7 +43,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 |---|---|---|
 | The model, and the agent it drives | Compose requests from attacker-written context, write a request's reason, use every tool its bridge offers, and with a shell run `keypaste` itself | T-2, T-4, T-8, T-11, T-35, T-41, T-43, T-54 to T-57, T-65 |
 | Anyone who can write the vault | Plant titles, fields, tags and values through a shared, synced or KeePassXC-edited copy | T-1, T-13, T-43 |
-| An impersonating MCP client | Start the bridge under any name or label | T-3, T-14, T-36 |
+| An impersonating MCP client | Start the bridge under any name or label | T-3, T-14, T-36, T-73 |
 | A same-user process | Everything in assumption 1 | T-14, T-15, T-30, T-34, T-42, T-48, T-50, T-62, T-63, T-68, T-69 |
 | Another local user | Bind or pre-create the approver's pipe | T-10, T-29 |
 | Someone holding a copy of the vault | Guess its password offline | T-20, T-27, T-37 |
@@ -93,11 +93,11 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** A local process starts the bridge claiming to be another client, such as `claude-code`, to be credited as that agent and get its settings.
 
-**Mitigation.** The client's own name authorizes nothing; the operator's `--client-label` selects the agent's settings, and a bridge with no label gets only the every-agent settings, no Always allow and no run. No tool lets an agent change its settings. The prompt names the agent as it names itself, and the app keypaste read that name in.
+**Mitigation.** The client's own name authorizes nothing; the operator's `--client-label` selects the agent's settings, and a bridge with no label gets only the every-agent settings, no Always allow of either length, until the vault locks or until removed, and no run; an Always allow answered on a prompt that offered none is a refusal. No tool lets an agent change its settings. The prompt names the agent as it names itself, and the app keypaste read that name in.
 
 **Limit.** Whoever starts the bridge chooses the label, exposure and vault, so a label is no authentication (T-14, T-36). keypaste can't check an agent's name: a same-user process can start the real tool with its own configuration or run its installed script. 1.0.0's desktop prompt marked a caller Verified when the system showed keypaste's bridge started by the AI tool the label names; no real AI tool's request was seen to earn it, so 1.0.1 removed the mark.
 
-**Status.** `v0.3.0` (the label selects `policy.toml` rules); per-agent settings, Always allow and run 1.0.0; the Verified mark's removal unreleased.
+**Status.** `v0.3.0` (the label selects `policy.toml` rules); per-agent settings, Always allow and run 1.0.0; the Verified mark's removal and Always allow until the vault locks unreleased.
 
 ### T-4 — Over-exposure of the listing surface
 
@@ -205,11 +205,21 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** A same-user process starts `keypaste mcp --expose "**"` under any label or none, or speaks the pipe itself, to collect every value released unasked.
 
-**Mitigation.** Keep categories at Ask, and Block what agents never need. An Always allow covers one field for one label, every run is asked (T-35), and the approver records each unasked release in its own log.
+**Mitigation.** Keep categories at Ask, and Block what agents never need. An Always allow covers one field for one label, every run is asked (T-35), and the approver records each unasked release in its own log. A new Always allow lasts until the vault locks by default: held in the approver's memory only, it ends at that vault's lock, at quit and at any change to that agent's rules, whichever comes first, and never by a clock. Settings › Agents can make new ones last until removed, as every one kept before did; those stay in the rules file until removed.
 
-**Limit.** Such a process obtains every Allowed value except a protected stage's, and under another agent's label that agent's Allows and answers too. The pipe admits only the account without authenticating the peer.
+**Limit.** Such a process obtains every Allowed value except a protected stage's, and under another agent's label that agent's Allows and answers too, those lasting until the vault locks while the vault stays unlocked (T-73). Any 1.0.0 session (the app or `keypaste approve`) keeps every Always allow it is given until removed. The pipe admits only the account without authenticating the peer.
 
-**Status.** 1.0.0; `v0.3.0` has the same exposure over `policy.toml`.
+**Status.** 1.0.0; `v0.3.0` has the same exposure over `policy.toml`; Always allow until the vault locks unreleased.
+
+### T-73 — Another bridge under the same label gets an Always allow within the unlock
+
+**Threat.** A same-user process starts `keypaste mcp` under an agent's label while the person works with that agent, to be released the fields the person allowed that agent until the vault locks.
+
+**Mitigation.** An Always allow until the vault locks covers one field, or one picked item, for one label, and is offered only to a labelled bridge, never for a protected item or stage, a linked set or a run. It is held in the approver's memory only, never in the rules file, and ends at that vault's lock, at quit and at any change to that agent's rules, every agent's included; locking one vault ends only that vault's. A Block and a protected item still win over it. Each release under it is logged as `until-locked` before it leaves, and each end as `until-locked-ended`, with why, which Activity shows.
+
+**Limit.** Labels are unauthenticated (T-3), so until one of those ends, such a process gets what the person allowed under that label without a prompt, as it would under an Allow (T-14). Nothing ends it while the vault stays unlocked and the rules stay the same.
+
+**Status.** Unreleased.
 
 ### T-15 — Agent rules are a file any program of the person's can write
 

@@ -46,6 +46,19 @@ public sealed class AgentRulesFileTests : IDisposable
         Assert.Equal(CategoryRule.Allow, read.RuleFor(FieldCategory.ProjectVariable));
     }
 
+    /// <summary>How long an Always allow lasts is never written to the file, which any program can write, so the file renders as keypaste 1.0.0's does.</summary>
+    [Fact]
+    public void How_long_an_Always_allow_lasts_is_never_written_to_the_file()
+    {
+        var written = AgentRules.Defaults with { AlwaysAllowLasts = AlwaysAllowLasts.UntilRemoved };
+
+        Assert.True(File.TryWrite(written, null, out var problem), problem);
+        Assert.True(File.TryRead(out var read, out problem), problem);
+
+        Assert.Equal(AgentRulesFile.Canonical(AgentRules.Defaults), AgentRulesFile.Canonical(written));
+        Assert.Equal(AlwaysAllowLasts.UntilLocked, read.AlwaysAllowLasts);
+    }
+
     [Fact]
     public void An_agents_own_rules_and_remembered_answers_read_back_as_themselves()
     {

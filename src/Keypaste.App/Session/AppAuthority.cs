@@ -170,6 +170,16 @@ internal sealed class AppAuthority : IDisposable
     /// <returns>The item's name now.</returns>
     internal string? ItemShown(string item) => _host.ItemShown(item);
 
+    /// <summary>The Always allows one agent holds until the vault locks, kept in memory only.</summary>
+    /// <param name="agent">The agent's name.</param>
+    /// <returns>Its answers, none while the vault is locked.</returns>
+    internal IReadOnlyList<Core.Approval.UntilLockedAnswer> UntilLockedOf(string agent) => _host.UntilLockedOf(agent);
+
+    /// <summary>Ends an Always allow that lasts until the vault locks, and records it.</summary>
+    /// <param name="answer">The answer.</param>
+    /// <returns>Whether it was held.</returns>
+    internal bool ForgetUntilLocked(Core.Approval.UntilLockedAnswer answer) => _host.ForgetUntilLocked(answer);
+
     /// <summary>Changes this computer's agent rules, sealed with the vault's key and recorded.</summary>
     /// <param name="agent">The agent the change is about.</param>
     /// <param name="change">The new rules from those that hold now.</param>

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text;
 using Keypaste.Cli.Approval;
 using Keypaste.Core;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Xunit;
 
@@ -433,8 +434,32 @@ public sealed class TerminalApprovalChannelTests
         Assert.Equal(ApprovalAnswer.Denied, await hour.Channel.AskAsync(Prompt(), Token));
     }
 
-    private static ApprovalPrompt Offering() =>
-        ApprovalPrompt.For("Claude Code", new EntryName("env/dev", "STRIPE_KEY"), "password", "deploy billing", "claude-code") with { OffersAlways = true };
+    private static ApprovalPrompt Offering(AlwaysAllowLasts lasts = AlwaysAllowLasts.UntilRemoved) =>
+        ApprovalPrompt.For("Claude Code", new EntryName("env/dev", "STRIPE_KEY"), "password", "deploy billing", "claude-code") with { OffersAlways = true, AlwaysLasts = lasts };
+
+    /// <summary>Lasting until the vault locks, <c>a</c> is named for it and says nothing of it is written and how to end it sooner.</summary>
+    [Fact]
+    public async Task An_always_lasting_until_the_vault_locks_is_named_for_it_on_a()
+    {
+        var rig = Build("a");
+
+        Assert.Equal(ApprovalAnswer.AlwaysAllowed, await rig.Channel.AskAsync(Offering(AlwaysAllowLasts.UntilLocked), Token));
+        Assert.Contains("[d] deny  [o] once  [a] until locked  ", Assert.Single(rig.Prompt.PromptsSeen), StringComparison.Ordinal);
+        Assert.Contains("  Until the vault locks keypaste gives claude-code this item's password without asking you. Nothing of it is written to disk.", rig.Stderr.ToString(), StringComparison.Ordinal);
+        Assert.Contains("keypaste: allowed, and until the vault locks.", rig.Stderr.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("--forget", rig.Stderr.ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>The first prompt after an upgrade says <c>a</c> now lasts until the vault locks, and where that is set.</summary>
+    [Fact]
+    public async Task The_first_prompt_after_an_upgrade_says_a_now_lasts_until_the_vault_locks()
+    {
+        var rig = Build("d");
+
+        await rig.Channel.AskAsync(Offering(AlwaysAllowLasts.UntilLocked) with { SaysLastsChanged = true }, Token);
+
+        Assert.Contains("  [a] now lasts until the vault locks; answers kept before stay. Settings › Agents in the keypaste app sets how long it lasts.", rig.Stderr.ToString(), StringComparison.Ordinal);
+    }
 
     /// <summary>An offered always takes effect on <c>a</c> alone, asks nothing more, and says what keypaste keeps and where to undo it.</summary>
     [Fact]
@@ -460,7 +485,7 @@ public sealed class TerminalApprovalChannelTests
     public async Task The_undo_hint_quotes_an_agent_label_or_leaves_a_placeholder(string label, string command)
     {
         var rig = Build("a");
-        var prompt = ApprovalPrompt.For("Claude Code", new EntryName("env/dev", "STRIPE_KEY"), "password", "deploy billing", label) with { OffersAlways = true };
+        var prompt = ApprovalPrompt.For("Claude Code", new EntryName("env/dev", "STRIPE_KEY"), "password", "deploy billing", label) with { OffersAlways = true, AlwaysLasts = AlwaysAllowLasts.UntilRemoved };
 
         Assert.Equal(ApprovalAnswer.AlwaysAllowed, await rig.Channel.AskAsync(prompt, Token));
         Assert.Contains(command, rig.Stderr.ToString(), StringComparison.Ordinal);
@@ -481,7 +506,7 @@ public sealed class TerminalApprovalChannelTests
     {
         var rig = Build("2", "a");
 
-        var pick = await rig.Channel.AskToPickAsync(Picker() with { Label = "claude-code", OffersAlways = true }, Token);
+        var pick = await rig.Channel.AskToPickAsync(Picker() with { Label = "claude-code", OffersAlways = true, AlwaysLasts = AlwaysAllowLasts.UntilRemoved }, Token);
 
         Assert.Equal(new ItemPick(ApprovalAnswer.AlwaysAllowed, 1), pick);
         Assert.Equal(2, rig.Prompt.PromptsSeen.Count);

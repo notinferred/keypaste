@@ -83,7 +83,7 @@ keypaste: an agent is asking for a credential.
 [d] deny  [o] once  [a] always  45s ›
 ```
 
-Press `o` to allow this one request. The app shows the same question with Deny, Allow once and Always allow.
+Press `o` to allow this one request. The app shows the same question with Deny, Allow once and Allow until locked.
 
 ## 6. Read the log
 

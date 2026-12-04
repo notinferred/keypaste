@@ -92,6 +92,7 @@ public sealed partial class SessionAuthority : IApproverHandler
     private readonly ConcurrentDictionary<string, Attachment> _attached = new(StringComparer.Ordinal);
     private readonly Lock _ledgerGate = new();
     private (SessionLifetime Lifetime, ReleaseLedger Ledger)? _ledger;
+    private string? _untilLockedSession;
 
     /// <summary>Builds the authority for one owned vault.</summary>
     /// <param name="vault">The vault this process holds.</param>
@@ -138,6 +139,35 @@ public sealed partial class SessionAuthority : IApproverHandler
         _browsers = browsers;
         _lockNow = lockNow;
         _clock = clock ?? TimeProvider.System;
+        _inner.UntilLocked.Ending += (_, ending) => RecordEnded(ending);
+    }
+
+    /// <summary>The Always allows one agent holds until the vault locks, while a session is live.</summary>
+    /// <param name="agent">The agent's name.</param>
+    /// <returns>Its answers, none while the vault is locked.</returns>
+    public IReadOnlyList<UntilLockedAnswer> UntilLockedOf(string agent) => Live() is null ? [] : _inner.UntilLocked.Of(agent);
+
+    /// <summary>Ends an Always allow that lasts until the vault locks, as the person's Forget on the agent's page does, and records it.</summary>
+    /// <param name="answer">The answer.</param>
+    /// <returns>Whether it was held.</returns>
+    public bool ForgetUntilLocked(UntilLockedAnswer answer) => _inner.UntilLocked.Forget(answer);
+
+    /// <summary>Records one line for each Always allow that lasted until the vault locks and ended, naming why; it must not throw, since a lock may be what ended them.</summary>
+    private void RecordEnded(UntilLockedEnding ending)
+    {
+        foreach (var end in ending.Ended)
+        {
+            var because = end.Answer.Name is { } name ? $"{ending.Because}; it answered the name {name}" : ending.Because;
+
+            try
+            {
+                _recorder.Recorded(RequestRecords.UntilLockedEnded(end.Answer.Agent, end.Shown, end.Answer.Field, end.Answer.Item, because, _untilLockedSession, _vault.Key));
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                Unexpected?.Invoke(ex);
+            }
+        }
     }
 
     /// <summary>Told of an exception no rule expected, which the request it ended is refused for; it must not throw.</summary>
@@ -445,6 +475,9 @@ public sealed partial class SessionAuthority : IApproverHandler
             return Answer(CredentialRefused(refusal.Method, refusal.Reason));
         }
 
+        _untilLockedSession = lifetime.Id;
+        _inner.UntilLocked.Serve(lifetime);
+
         var waiting = lifetime.Waiting;
         using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waiting);
         Withdrawals.AddOwner(waiting);
@@ -608,7 +641,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         {
             try
             {
-                changed = _inner.TryChangeRules(change, out said);
+                changed = _inner.TryChangeRules(change, agent, out said);
             }
             catch (ArgumentException refused)
             {

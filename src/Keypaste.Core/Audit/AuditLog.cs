@@ -848,6 +848,8 @@ public sealed class AuditLog : IDisposable
         AuditMethod.Unbound => "unbound",
         AuditMethod.LookedUp => "looked-up",
         AuditMethod.Answered => "answered",
+        AuditMethod.UntilLocked => "until-locked",
+        AuditMethod.UntilLockedEnded => "until-locked-ended",
         _ => "unknown",
     };
 

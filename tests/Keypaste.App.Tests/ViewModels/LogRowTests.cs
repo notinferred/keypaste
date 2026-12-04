@@ -50,6 +50,7 @@ public sealed class LogRowTests
     [InlineData("automatic", "Allowed by rule")]
     [InlineData("automatic-commands", "Allowed by rule")]
     [InlineData("always-allowed", "Always allowed")]
+    [InlineData("until-locked", "Allowed until locked")]
     [InlineData("policy", "Allowed by rule")]
     public void A_release_nobody_was_asked_about_says_so(string method, string result)
     {
@@ -57,6 +58,15 @@ public sealed class LogRowTests
 
         Assert.Equal(result, row.Result);
         Assert.Equal(LogTone.Ok, row.Tone);
+    }
+
+    /// <summary>The end of an Allow until locked is its own muted row in Activity, never a release.</summary>
+    [Fact]
+    public void The_end_of_an_Allow_until_locked_says_it_ended()
+    {
+        var row = Row(Entry("access_change", "granted", "until-locked-ended") with { Entry = "work/github", Field = "password" });
+
+        Assert.Equal(("Ended", LogTone.Muted), (row.Result, row.Tone));
     }
 
     /// <summary>A login filled at the person's pick in a page says so; an old line asking again before a fill still reads.</summary>

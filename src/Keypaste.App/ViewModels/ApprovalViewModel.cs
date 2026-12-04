@@ -6,6 +6,8 @@ namespace Keypaste.App.ViewModels;
 internal sealed class ApprovalViewModel : PromptViewModel
 {
     private readonly bool _offersAlways;
+    private readonly Keypaste.Core.Agents.AlwaysAllowLasts _lasts;
+    private readonly bool _saysLastsChanged;
     private readonly string? _label;
     private readonly string _itemTitle;
 
@@ -15,6 +17,8 @@ internal sealed class ApprovalViewModel : PromptViewModel
         ArgumentNullException.ThrowIfNull(prompt);
 
         _offersAlways = prompt.OffersAlways;
+        _lasts = prompt.AlwaysLasts;
+        _saysLastsChanged = prompt.SaysLastsChanged;
         _label = prompt.Label;
         _itemTitle = prompt.ItemTitle;
         Client = prompt.Client;
@@ -59,7 +63,19 @@ internal sealed class ApprovalViewModel : PromptViewModel
     internal override bool OffersAlways => _offersAlways;
 
     /// <inheritdoc/>
-    internal override string AlwaysTip => $"Don't ask again for {Agent} and this key. Change it in Agents \u203a {Agent}.";
+    internal override string AlwaysLabel => AlwaysLabelFor(_lasts);
+
+    /// <inheritdoc/>
+    internal override bool SaysLastsChanged => _offersAlways && _saysLastsChanged;
+
+    /// <inheritdoc/>
+    internal override string AlwaysTip => AlwaysTipFor(_lasts, Agent);
+
+    /// <summary>What pointing at the lasting answer says, for how long it lasts.</summary>
+    internal static string AlwaysTipFor(Keypaste.Core.Agents.AlwaysAllowLasts lasts, string agent) =>
+        lasts == Keypaste.Core.Agents.AlwaysAllowLasts.UntilLocked
+            ? $"Don't ask again for {agent} and this key until the vault locks. Settings \u203a Agents sets how long this lasts."
+            : $"Don't ask again for {agent} and this key. Change it in Agents \u203a {agent}.";
 
     /// <inheritdoc/>
     internal override string NoAlways => Protected ? string.Empty : NoAlwaysText(_offersAlways, _label);

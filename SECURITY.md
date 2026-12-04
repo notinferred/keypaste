@@ -116,12 +116,13 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 
 ### Agent access
 
-- A value is released only on your answer or a rule you set: per-category Ask, Allow or Block, Ask by default, with each Allow confirmed in the app (1.0.0), or a `policy.toml` rule (v0.3.0) [T-12] [T-15].
+- A value is released only on your answer, an Always allow you gave, or a rule you set: per-category Ask, Allow or Block, Ask by default, with each Allow confirmed in the app (1.0.0), or a `policy.toml` rule (v0.3.0) [T-12] [T-15].
 - One approval releases one field (v0.3.0), or one field or attachment (1.0.0).
 - A linked set of up to four fields is allowed together, asked every time, and logged one line per field (1.0.0) [T-56].
 - `keypaste run` from a terminal, while the app or `keypaste approve` holds the vault unlocked, and the `run` tool get a whole env set for a child process, asked every time and logged by that holder. With nothing holding the vault, with its standard input piped, or with `--no-session`, `keypaste run` opens the vault itself with the master password, unlogged as in v0.3.0, so a password piped to it is read and never left for the child (1.0.0) [T-30] [T-35].
 - Copy as .env in the app puts a stage's values on the clipboard, all or none, through the countdown that clears it and with the secret markers; a protected stage asks first (1.0.0) [T-19] [T-66].
 - The shell hook loads a mapped folder's stage into an interactive terminal only through the app or `keypaste approve`, after you allow that terminal, and reloads it there unasked only until the vault locks. A protected stage never loads, a terminal an AI agent's markers name gets nothing, and every load is logged before it is released (1.0.0) [T-65].
+- An Always allow releases that field to that agent unasked only until the vault locks, by default: it is held in memory only, never on disk, and ends at that vault's lock, at quit and at any change to that agent's rules, never by a clock. Settings › Agents can make a new one last until you remove it, and one kept before keeps lasting until removed. It is offered only to a bridge with a label and never for a protected item, a protected stage, a linked set or a run; a Block still wins, and each release under it and each end is logged. The setting is kept in the vault, for each computer, never in a file another program can write. Any 1.0.0 session (the app or `keypaste approve`) keeps every Always allow it is given until removed (Unreleased) [T-3] [T-14] [T-73].
 - A scoped token releases its sets to `keypaste run --token` with no prompt, except protected sets (1.0.0) [T-32].
 - Agents see an item's title, group, tags and website unasked, and its username unless Settings hides it (1.0.0) [T-4].
 - An agent sees only what its bridge's `--expose` reaches (v0.3.0) [T-4].
@@ -311,3 +312,4 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 [T-69]: THREATS.md#t-69--an-unlock-a-browser-asked-for-finishes-its-request
 [T-70]: THREATS.md#t-70--a-library-update-changes-which-sites-share-a-login
 [T-71]: THREATS.md#t-71--generated-passwords-and-drafts-kept-in-the-vault
+[T-73]: THREATS.md#t-73--another-bridge-under-the-same-label-gets-an-always-allow-within-the-unlock

@@ -1,0 +1,254 @@
+using Keypaste.Core.Agents;
+using Keypaste.Core.Ownership;
+
+namespace Keypaste.Core.Approval;
+
+/// <summary>An Always allow that lasts until the vault locks: one agent gets one item's field without asking, or the item it picked for a name.</summary>
+/// <param name="Agent">The agent's name, its bridge's label.</param>
+/// <param name="Item">The item's UUID as hex: the one allowed, or the one picked.</param>
+/// <param name="Field">What a request names within the item, as <see cref="RememberedAnswer.Field"/>.</param>
+/// <param name="Name">For a pick, the name exactly as the agent's request gave it; null for an item's field.</param>
+public sealed record UntilLockedAnswer(string Agent, string Item, string Field, string? Name = null);
+
+/// <summary>An answer that ended, with its item as the prompt showed it, since the vault may no longer be open to name it.</summary>
+/// <param name="Answer">The answer.</param>
+/// <param name="Shown">The item as the prompt showed it.</param>
+public sealed record UntilLockedEnd(UntilLockedAnswer Answer, string Shown);
+
+/// <summary>Answers that ended, and why, as their audit lines say.</summary>
+/// <param name="Ended">The answers.</param>
+/// <param name="Because">Why they ended.</param>
+public sealed record UntilLockedEnding(IReadOnlyList<UntilLockedEnd> Ended, string Because);
+
+/// <summary>
+/// The Always allows that last until the vault locks, each with the agent's rules it was given under, for one unlock only.
+/// </summary>
+/// <remarks>
+/// Held in the owner's memory alone, never in the rules file, the vault or anywhere else on disk. The end of the unlock it
+/// serves ends every one, a change to an agent's rules ends that agent's, and each end is reported through <see cref="Ending"/>
+/// so it is recorded.
+/// </remarks>
+public sealed class UntilLockedAnswers
+{
+    /// <summary>Why an answer ended at the vault's lock.</summary>
+    public const string EndedAtLock = "the vault locked, which ends an Always allow that lasts until the vault locks";
+
+    /// <summary>Why an answer ended as keypaste quit.</summary>
+    public const string EndedAtQuit = "keypaste quit, which ends an Always allow that lasts until the vault locks";
+
+    /// <summary>Why an answer ended when a rule changed.</summary>
+    public const string EndedByRuleChange = "a rule for this agent changed, which ends its Always allows that last until the vault locks";
+
+    /// <summary>Why an answer ended when the person forgot it.</summary>
+    public const string EndedByForget = "the person forgot it on the agent's page";
+
+    private readonly Lock _gate = new();
+    private readonly Dictionary<UntilLockedAnswer, (string Governing, string Shown)> _held = [];
+    private SessionLifetime? _unlock;
+    private bool _served;
+
+    /// <summary>Raised, on the thread that ended them, with the answers that ended and why; never while the store's lock is held.</summary>
+    public event EventHandler<UntilLockedEnding>? Ending;
+
+    /// <summary>Whether another answer can be held, at most as many as the rules file keeps.</summary>
+    public bool HasRoom
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _held.Count < AgentRules.MaximumRemembered;
+            }
+        }
+    }
+
+    /// <summary>The answers one agent holds, in no order.</summary>
+    /// <param name="agent">The agent's name.</param>
+    /// <returns>Its answers.</returns>
+    public IReadOnlyList<UntilLockedAnswer> Of(string agent)
+    {
+        lock (_gate)
+        {
+            return [.. _held.Keys.Where(held => string.Equals(held.Agent, agent, StringComparison.Ordinal))];
+        }
+    }
+
+    /// <summary>Serves one unlock: ends every answer another unlock held, and every answer this one holds as it ends.</summary>
+    /// <param name="lifetime">The unlock a request was admitted under.</param>
+    public void Serve(SessionLifetime lifetime)
+    {
+        ArgumentNullException.ThrowIfNull(lifetime);
+
+        UntilLockedEnding? ended = null;
+
+        lock (_gate)
+        {
+            if (ReferenceEquals(_unlock, lifetime))
+            {
+                return;
+            }
+
+            ended = Take(_ => true, EndedAtLock);
+            _unlock = lifetime;
+            _served = true;
+        }
+
+        Report(ended);
+
+        // Registered outside the lock: a lifetime already ended runs the callback here, at once.
+        lifetime.Ended.Register(() => EndUnlock(lifetime));
+    }
+
+    /// <summary>Holds an answer the person gave, under the rules for its agent then.</summary>
+    /// <param name="answer">The answer.</param>
+    /// <param name="governing">What <see cref="AgentRules.GoverningAgent"/> said for its agent when the person gave it.</param>
+    /// <param name="shown">The item as the prompt showed it.</param>
+    /// <returns>Whether it is held; false when there is no room, or the unlock it was given in has ended, so every answer held is one whose end is reported.</returns>
+    public bool Keep(UntilLockedAnswer answer, string governing, string shown)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        ArgumentNullException.ThrowIfNull(governing);
+        ArgumentNullException.ThrowIfNull(shown);
+
+        var held = answer with { Item = answer.Item.ToLowerInvariant() };
+
+        lock (_gate)
+        {
+            if ((_served && _unlock is not { IsLive: true }) || (!_held.ContainsKey(held) && _held.Count >= AgentRules.MaximumRemembered))
+            {
+                return false;
+            }
+
+            _held[held] = (governing, shown);
+            return true;
+        }
+    }
+
+    /// <summary>The answer that releases an agent's request unasked under the rules that hold now, ending it first when they moved.</summary>
+    /// <param name="answer">The answer a request would be released under.</param>
+    /// <param name="rules">The rules now.</param>
+    /// <returns>Whether it holds.</returns>
+    public bool Holds(UntilLockedAnswer answer, AgentRules rules)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        ArgumentNullException.ThrowIfNull(rules);
+
+        var key = answer with { Item = answer.Item.ToLowerInvariant() };
+
+        lock (_gate)
+        {
+            if (!_held.TryGetValue(key, out var held))
+            {
+                return false;
+            }
+
+            if (string.Equals(held.Governing, rules.GoverningAgent(answer.Agent), StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        EndMoved(rules);
+        return false;
+    }
+
+    /// <summary>The item a held pick names for an agent's request, or null.</summary>
+    /// <param name="agent">The agent's name.</param>
+    /// <param name="name">The name exactly as the request gave it.</param>
+    /// <param name="field">What the request names within the item.</param>
+    /// <returns>The pick, or null.</returns>
+    public UntilLockedAnswer? PickFor(string agent, string name, string field)
+    {
+        lock (_gate)
+        {
+            return _held.Keys.FirstOrDefault(held =>
+                held.Name is not null
+                && string.Equals(held.Agent, agent, StringComparison.Ordinal)
+                && string.Equals(held.Name, name, StringComparison.Ordinal)
+                && string.Equals(held.Field, field, StringComparison.Ordinal));
+        }
+    }
+
+    /// <summary>Ends every answer whose agent's rules moved from those it was given under.</summary>
+    /// <param name="rules">The rules now.</param>
+    public void EndMoved(AgentRules rules)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+
+        UntilLockedEnding? ended;
+
+        lock (_gate)
+        {
+            ended = Take(held => !string.Equals(_held[held].Governing, rules.GoverningAgent(held.Agent), StringComparison.Ordinal), EndedByRuleChange);
+        }
+
+        Report(ended);
+    }
+
+    /// <summary>Ends every answer one agent holds, as a change made for that agent does.</summary>
+    /// <param name="agent">The agent's name.</param>
+    public void EndAgent(string agent)
+    {
+        UntilLockedEnding? ended;
+
+        lock (_gate)
+        {
+            ended = Take(held => string.Equals(held.Agent, agent, StringComparison.Ordinal), EndedByRuleChange);
+        }
+
+        Report(ended);
+    }
+
+    /// <summary>Ends one answer the person forgot.</summary>
+    /// <param name="answer">The answer.</param>
+    /// <returns>Whether it was held.</returns>
+    public bool Forget(UntilLockedAnswer answer)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+
+        var key = answer with { Item = answer.Item.ToLowerInvariant() };
+        UntilLockedEnding? ended;
+
+        lock (_gate)
+        {
+            ended = Take(held => held == key, EndedByForget);
+        }
+
+        Report(ended);
+        return ended is not null;
+    }
+
+    private void EndUnlock(SessionLifetime lifetime)
+    {
+        UntilLockedEnding? ended;
+
+        lock (_gate)
+        {
+            if (!ReferenceEquals(_unlock, lifetime))
+            {
+                return;
+            }
+
+            ended = Take(_ => true, lifetime.EndedByQuit ? EndedAtQuit : EndedAtLock);
+            _unlock = null;
+        }
+
+        Report(ended);
+    }
+
+    /// <summary>Removes the answers that match, under the store's lock, and says why they ended; null when none did.</summary>
+    private UntilLockedEnding? Take(Func<UntilLockedAnswer, bool> ends, string because)
+    {
+        List<UntilLockedEnd> ended = [.. _held.Where(held => ends(held.Key)).Select(held => new UntilLockedEnd(held.Key, held.Value.Shown))];
+        ended.ForEach(end => _held.Remove(end.Answer));
+        return ended.Count > 0 ? new UntilLockedEnding(ended, because) : null;
+    }
+
+    private void Report(UntilLockedEnding? ended)
+    {
+        if (ended is not null)
+        {
+            Ending?.Invoke(this, ended);
+        }
+    }
+}

@@ -89,10 +89,91 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal(edited, File.ReadAllText(_file.Path));
     }
 
+    /// <summary>With no record in the vault, a new Always allow lasts until the vault locks.</summary>
+    [Fact]
+    public void Always_allow_lasts_until_the_vault_locks_when_the_vault_holds_no_record()
+    {
+        Assert.True(_rules.TryChange(rules => rules.WithRun(_agent, run: true), out var problem), problem);
+
+        Assert.True(_rules.TryRead(out var held, out _));
+        Assert.Equal(AlwaysAllowLasts.UntilLocked, held.AlwaysAllowLasts);
+    }
+
+    /// <summary>
+    /// How long a new Always allow lasts is a record of this home's in the vault, never in the file: rewriting the file, sealed or not, as
+    /// any program can, leaves it as the owner set it.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Until_removed_is_kept_in_the_vault_and_no_write_to_the_file_changes_it(bool keepsTheSeal)
+    {
+        Assert.True(_rules.TryChange(rules => rules with { AlwaysAllowLasts = AlwaysAllowLasts.UntilRemoved }, out var problem), problem);
+        Assert.True(_file.TryReadFile(out var sealedRead, out problem), problem);
+        Assert.True(_file.TryWrite(sealedRead.Rules with { AlwaysAllowLasts = AlwaysAllowLasts.UntilLocked }, keepsTheSeal ? sealedRead.Seal : null, out problem), problem);
+
+        Assert.True(_rules.TryRead(out var held, out _));
+        Assert.Equal(AlwaysAllowLasts.UntilRemoved, held.AlwaysAllowLasts);
+        Assert.DoesNotContain("until-removed", File.ReadAllText(_file.Path), StringComparison.Ordinal);
+        Assert.Contains(_vault.ReadRecords(ReservedGroups.Keys, SealedAgentRules.LastsField), record => record.Value == SealedAgentRules.UntilRemovedWord);
+    }
+
+    /// <summary>
+    /// keypaste 1.0.0 changes the rules as its owner does, counting up this home's record and sealing the file, and never reads or writes
+    /// the setting's record, so the setting survives it; choosing Until the vault locks again then holds.
+    /// </summary>
+    [Fact]
+    public void Until_removed_survives_a_change_keypaste_1_0_0_makes_and_is_set_back()
+    {
+        Assert.True(_rules.TryChange(rules => rules with { AlwaysAllowLasts = AlwaysAllowLasts.UntilRemoved }, out var problem), problem);
+        Assert.True(_file.TryEnsureHomeId(out var home, out problem), problem);
+
+        // What 1.0.0's SealedAgentRules.TryChange does: count up its home's record, then write the file sealed over the new count.
+        var title = SealedAgentRules.CountTitle(home);
+        var count = ulong.Parse(_vault.ReadRecords(ReservedGroups.Keys, SealedAgentRules.CountField).Single(record => record.Title == title).Value!, System.Globalization.CultureInfo.InvariantCulture) + 1;
+        _vault.WriteRecord(new EntryName(ReservedGroups.Keys, title), AcafIds.Agent, SealedAgentRules.CountField, count.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        _vault.Save();
+        var oneZeroZero = AgentRules.Defaults.WithRun(_agent, run: true);
+        Assert.True(_file.TryWrite(oneZeroZero, SealedAgentRules.Seal(SealedAgentRules.KeyOf(_vault)!, home, count, oneZeroZero), out problem), problem);
+
+        Assert.True(_rules.TryRead(out var afterOneZeroZero, out _));
+        Assert.True(_rules.TryChange(rules => rules with { AlwaysAllowLasts = AlwaysAllowLasts.UntilLocked }, out problem), problem);
+        Assert.True(_rules.TryRead(out var setBack, out _));
+
+        Assert.Null(_rules.Ignored);
+        Assert.True(afterOneZeroZero.Runs(_agent));
+        Assert.Equal(AlwaysAllowLasts.UntilRemoved, afterOneZeroZero.AlwaysAllowLasts);
+        Assert.Equal(AlwaysAllowLasts.UntilLocked, setBack.AlwaysAllowLasts);
+    }
+
+    /// <summary>An Allow until locked is kept in the owner's memory alone: the rules file is not written, nor anything else under the home but the log.</summary>
+    [Fact]
+    public async Task An_Allow_until_locked_writes_nothing_to_disk()
+    {
+        Assert.True(_rules.TryChange(rules => rules.WithRun(_agent, run: true), out var problem), problem);
+        var before = Files();
+        _channel.Answer = ApprovalAnswer.AlwaysAllowed;
+
+        var first = await RequestAsync();
+        var second = await RequestAsync();
+
+        Assert.Equal((AuditMethod.Prompt, AuditMethod.UntilLocked), (first.Method, second.Method));
+        Assert.Equal(before, Files());
+        Assert.True(_rules.TryRead(out var held, out _));
+        Assert.Empty(held.Answers);
+    }
+
+    /// <summary>Every file under the home but the audit log and its lock, with its bytes, so a write anywhere else shows.</summary>
+    private Dictionary<string, string> Files() =>
+        Directory.EnumerateFiles(_directory, "*", SearchOption.AllDirectories)
+            .Where(path => !path.StartsWith(_log.Path, StringComparison.Ordinal))
+            .ToDictionary(path => path, path => Convert.ToHexString(File.ReadAllBytes(path)), StringComparer.Ordinal);
+
     /// <summary>An Always allow confirmed on a prompt is sealed like any change, so the next request is released unasked.</summary>
     [Fact]
     public async Task An_always_answered_on_a_prompt_is_sealed_and_holds()
     {
+        Assert.True(_rules.TryChange(rules => rules with { AlwaysAllowLasts = AlwaysAllowLasts.UntilRemoved }, out var problem), problem);
         _channel.Answer = ApprovalAnswer.AlwaysAllowed;
 
         var first = await RequestAsync();

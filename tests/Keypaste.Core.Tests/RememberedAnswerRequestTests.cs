@@ -129,6 +129,7 @@ public sealed class RememberedAnswerRequestTests : IDisposable
     [Fact]
     public async Task Always_allow_confirmed_on_the_prompt_releases_now_and_then_without_asking()
     {
+        _rules.Rules = UntilRemoved;
         _channel.Answer = ApprovalAnswer.AlwaysAllowed;
 
         var first = await RequestAsync("work/github", "password");
@@ -170,6 +171,7 @@ public sealed class RememberedAnswerRequestTests : IDisposable
     [Fact]
     public async Task Remove_asks_again()
     {
+        _rules.Rules = UntilRemoved;
         _channel.Answer = ApprovalAnswer.AlwaysAllowed;
         await RequestAsync("work/github", "password");
         _rules.Rules = _rules.Rules.Forgetting(Assert.Single(_rules.Rules.Answers));
@@ -196,6 +198,7 @@ public sealed class RememberedAnswerRequestTests : IDisposable
     [Fact]
     public async Task The_pickers_Always_allow_answers_that_agent_alone_for_that_name_with_the_picked_item()
     {
+        _rules.Rules = UntilRemoved;
         _channel.Answer = ApprovalAnswer.AlwaysAllowed;
         _channel.Pick = prompt => prompt.Candidates.ToList().FindIndex(candidate => candidate.Username == "bob");
 
@@ -291,9 +294,12 @@ public sealed class RememberedAnswerRequestTests : IDisposable
     }
 
     /// <summary>Rules with no room left to remember another answer.</summary>
+    /// <summary>Rules under which a new Always allow is kept in the file until removed.</summary>
+    private static AgentRules UntilRemoved => AgentRules.Defaults with { AlwaysAllowLasts = AlwaysAllowLasts.UntilRemoved };
+
     private static AgentRules Full()
     {
-        var rules = AgentRules.Defaults;
+        var rules = UntilRemoved;
 
         for (var i = 0; i < AgentRules.MaximumRemembered; i++)
         {

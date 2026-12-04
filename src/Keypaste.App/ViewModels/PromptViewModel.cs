@@ -20,7 +20,8 @@ namespace Keypaste.App.ViewModels;
 /// latest of those arms nothing. Denying needs no focus and no delay.
 /// </para>
 /// <para>
-/// Where a prompt offers it, Always allow answers at once, as Allow once does, and keypaste remembers it.
+/// Where a prompt offers it, the lasting answer answers at once, as Allow once does, and keypaste keeps it for as long as
+/// Settings › Agents says, which names its button: Allow until locked, or Always allow.
 /// </para>
 /// <para>
 /// A claim card answers Return with its primary, Allow once, only once the prompt is armed, and Escape with Deny. A
@@ -48,7 +49,17 @@ internal abstract partial class PromptViewModel : ObservableObject
         AllowOnceCommand = new RelayCommand(() => Decide(ApprovalAnswer.ApprovedOnce), () => IsInFront && CanAllow && !IsAnswered);
         DenyCommand = new RelayCommand(() => Decide(ApprovalAnswer.Denied), () => !IsAnswered);
         AlwaysAllowCommand = new RelayCommand(() => Decide(ApprovalAnswer.AlwaysAllowed), () => IsInFront && CanAllow && OffersAlways && !IsAnswered);
+        OpenLastsSettingCommand = new RelayCommand(() => OpenLastsSetting?.Invoke());
     }
+
+    /// <summary>The lasting answer's button, named for how long it lasts.</summary>
+    /// <param name="lasts">What Settings › Agents says.</param>
+    /// <returns>Allow until locked, or Always allow.</returns>
+    internal static string AlwaysLabelFor(Keypaste.Core.Agents.AlwaysAllowLasts lasts) =>
+        lasts == Keypaste.Core.Agents.AlwaysAllowLasts.UntilLocked ? "Allow until locked" : "Always allow";
+
+    /// <summary>What the card says, once after an upgrade, about the lasting answer now ending at the lock.</summary>
+    internal const string LastsChangedText = "Allow until locked now lasts until the vault locks. Answers you kept before stay until you remove them.";
 
     /// <summary>Who is asking, as Core read it, or null for a prompt with no requester line.</summary>
     internal RequesterIdentity? Requester { get; }
@@ -105,6 +116,21 @@ internal abstract partial class PromptViewModel : ObservableObject
 
     /// <summary>Whether the prompt offers Always allow.</summary>
     internal virtual bool OffersAlways => false;
+
+    /// <summary>The lasting answer's button: Allow until locked, or Always allow.</summary>
+    internal virtual string AlwaysLabel => "Always allow";
+
+    /// <summary>Whether the card says the lasting answer now lasts until the vault locks, with the way to the setting.</summary>
+    internal virtual bool SaysLastsChanged => false;
+
+    /// <summary>The card's line about the lasting answer now ending at the lock.</summary>
+    internal string LastsChanged => SaysLastsChanged ? LastsChangedText : string.Empty;
+
+    /// <summary>Opens Settings › Agents, where how long the lasting answer lasts is set, or null where nothing can.</summary>
+    internal Action? OpenLastsSetting { get; set; }
+
+    /// <summary>Opens Settings › Agents from the card's line about the lasting answer.</summary>
+    internal RelayCommand OpenLastsSettingCommand { get; }
 
     /// <summary>What pointing at Always allow says.</summary>
     internal virtual string AlwaysTip => string.Empty;

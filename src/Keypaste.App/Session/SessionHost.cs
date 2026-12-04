@@ -251,6 +251,36 @@ internal sealed class SessionHost : IDisposable
         return hosted?.ItemShown(item);
     }
 
+    /// <summary>The Always allows one agent holds until the vault locks, none while nothing here answers agents.</summary>
+    /// <param name="agent">The agent's name.</param>
+    /// <returns>Its answers.</returns>
+    internal IReadOnlyList<Core.Approval.UntilLockedAnswer> UntilLockedOf(string agent)
+    {
+        Hosted? hosted;
+
+        lock (_gate)
+        {
+            hosted = _hosted;
+        }
+
+        return hosted?.UntilLockedOf(agent) ?? [];
+    }
+
+    /// <summary>Ends an Always allow that lasts until the vault locks, as the person's Forget does, and records it.</summary>
+    /// <param name="answer">The answer.</param>
+    /// <returns>Whether it was held.</returns>
+    internal bool ForgetUntilLocked(Core.Approval.UntilLockedAnswer answer)
+    {
+        Hosted? hosted;
+
+        lock (_gate)
+        {
+            hosted = _hosted;
+        }
+
+        return hosted?.ForgetUntilLocked(answer) ?? false;
+    }
+
     /// <summary>Changes this computer's agent rules for the person at this app, sealed and recorded as keypaste app.</summary>
     /// <param name="agent">The agent the change is about.</param>
     /// <param name="change">The new rules from those that hold now.</param>
@@ -544,6 +574,10 @@ internal sealed class SessionHost : IDisposable
 
         internal string? ItemShown(string item) => AnswersAgents ? _server.Authority.ItemShown(item) : null;
 
+        internal IReadOnlyList<Core.Approval.UntilLockedAnswer> UntilLockedOf(string agent) => AnswersAgents ? _server.Authority.UntilLockedOf(agent) : [];
+
+        internal bool ForgetUntilLocked(Core.Approval.UntilLockedAnswer answer) => AnswersAgents && _server.Authority.ForgetUntilLocked(answer);
+
         internal RulesChangeReply ChangeRules(string agent, Func<Core.Agents.AgentRules, Core.Agents.AgentRules> change) =>
             AnswersAgents ? _server.Authority.ChangeRules(agent, change, Surface, out _) : new RulesChangeReply(false, _notAnswering);
 
@@ -608,6 +642,7 @@ internal sealed class SessionHost : IDisposable
                         () => session.UnlockedFor(lifetime),
                         edit => Saved(session.WriteFor(lifetime, edit, changed => changed)),
                         AgentRulesFile.Shared(session.Home)),
+                    LastsNotice = new Core.Settings.HomeLastsNotice(session.Home),
                     Audit = audit.Open,
                     AuditPath = auditPath,
                     KeepLogDays = () => Core.Settings.LogRetention.KeptDays(session.Home),

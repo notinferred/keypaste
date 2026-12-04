@@ -176,6 +176,7 @@ internal static class ApproveCommand
                 Channel = new TerminalApprovalChannel(context.Prompt, console, limits.Window, TimeProvider.System),
                 Limits = limits,
                 Rules = rules,
+                LastsNotice = new HomeLastsNotice(context.Environment.Get(KeypasteHome.EnvironmentVariable)),
                 Audit = () => audit,
                 AuditPath = audit.Path,
                 KeepLogDays = () => LogRetention.KeptDays(context.Environment.Get(KeypasteHome.EnvironmentVariable)),
@@ -308,9 +309,9 @@ internal static class ApproveCommand
     }
 
     /// <summary>Ends the lifetime, then stops the listener; a stop that arrives after the approver has gone does nothing.</summary>
-    private static void Stop(SessionLifetime lifetime, CancellationTokenSource stop)
+    private static void Stop(SessionLifetime lifetime, CancellationTokenSource stop, bool quitting = false)
     {
-        lifetime.End();
+        lifetime.End(quitting);
 
         try
         {
@@ -333,7 +334,7 @@ internal static class ApproveCommand
                 registrations.Add(PosixSignalRegistration.Create(signal, context =>
                 {
                     context.Cancel = true;
-                    Stop(lifetime, stop);
+                    Stop(lifetime, stop, quitting: true);
                 }));
             }
             catch (PlatformNotSupportedException)

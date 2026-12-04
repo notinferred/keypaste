@@ -39,6 +39,9 @@ public sealed record SessionServerOptions
     /// <summary>The rules every agent's request is decided by, this vault's file under the keypaste home.</summary>
     public required IAgentRules Rules { get; init; }
 
+    /// <summary>Whether this computer's prompts have said the lasting answer now lasts until the vault locks; kept for this process alone by default.</summary>
+    public ILastsNotice LastsNotice { get; init; } = new MemoryLastsNotice();
+
     /// <summary>Opens the audit log the owner records each request it answers in, or returns null when it cannot, which refuses the request before anybody is asked.</summary>
     public required Func<AuditLog?> Audit { get; init; }
 
@@ -135,7 +138,10 @@ public sealed class SessionServer : IDisposable
                 new VaultEntryNameLister(() => options.UnlockedFor(lifetime)),
                 gate,
                 options.Rules,
-                options.Narrate);
+                options.Narrate)
+            {
+                LastsNotice = options.LastsNotice,
+            };
 
             var editor = options.WriteEdit is { } write
                 ? new SessionEditor(gate, options.UnlockedFor, write, options.Clock, options.Narrate, options.Edited)

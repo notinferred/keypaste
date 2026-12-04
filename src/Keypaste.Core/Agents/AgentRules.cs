@@ -25,6 +25,16 @@ public sealed record RememberedAnswer(string Agent, string Item, string Field, C
 /// <param name="Item">The picked item's UUID as hex.</param>
 public sealed record RememberedPick(string Agent, string Name, string Field, string Item);
 
+/// <summary>How long a new Always allow lasts, one setting for every agent of a vault.</summary>
+public enum AlwaysAllowLasts
+{
+    /// <summary>Kept in the owner's memory alone and ended by the vault's lock, by quitting and by any change to that agent's rules; the default.</summary>
+    UntilLocked = 0,
+
+    /// <summary>Kept in the rules file until the person removes it.</summary>
+    UntilRemoved = 1,
+}
+
 /// <summary>Which answer decided a request, from the most specific.</summary>
 public enum RuleLevel
 {
@@ -75,6 +85,12 @@ public sealed record AgentRules
     /// the items one's KeePass field references name by UUID; while off, neither is read.
     /// </summary>
     public bool ShowsLinkedHosts { get; init; }
+
+    /// <summary>How long a new Always allow lasts; an answer already kept stays until removed whatever this says.</summary>
+    public AlwaysAllowLasts AlwaysAllowLasts { get; init; }
+
+    /// <summary>Whether the rules keep an Always allow or a pick until removed, as every one an install upgraded from 1.0.0 kept.</summary>
+    public bool KeepsAnAlwaysAllow => Answers.Any(answer => answer.Rule == CategoryRule.Allow) || Picks.Count > 0;
 
     /// <summary>The agents this computer knows, by name.</summary>
     /// <exception cref="ArgumentException">Two share a name, or there are more than <see cref="MaximumAgents"/>.</exception>
@@ -149,16 +165,22 @@ public sealed record AgentRules
             : new DecidedRule(RuleFor(category), RuleLevel.Settings);
     }
 
-    /// <summary>The rule a remembered pick's item is released under: Allow, as the pick is an answer for that item, unless a passkey's or the item's own remembered answer says otherwise.</summary>
+    /// <summary>
+    /// The rule a remembered pick's item is released under: Allow, as the pick answers the question an Ask would put, unless what decides
+    /// the item's field now blocks it: a passkey, the item's own answer, the agent's rule or Settings.
+    /// </summary>
     /// <param name="agent">The agent's name.</param>
     /// <param name="item">The picked item's UUID as hex.</param>
     /// <param name="field">What the request names within the item.</param>
-    /// <param name="category">The field's category.</param>
-    /// <returns>Block for a passkey, the item's remembered answer, otherwise Allow.</returns>
+    /// <param name="category">The field's category now.</param>
+    /// <returns>Block when the field is blocked now, the item's remembered answer, otherwise Allow.</returns>
     public CategoryRule DecidePicked(string agent, string item, string field, FieldCategory category) =>
-        category == FieldCategory.Passkey ? CategoryRule.Block
-        : Decide(agent, item, field, category) is { Level: RuleLevel.Item } remembered ? remembered.Rule
-        : CategoryRule.Allow;
+        Decide(agent, item, field, category) switch
+        {
+            { Rule: CategoryRule.Block } => CategoryRule.Block,
+            { Level: RuleLevel.Item } remembered => remembered.Rule,
+            _ => CategoryRule.Allow,
+        };
 
     /// <summary>Everything that can decide one item's field for any agent, so a change to the rules can tell whether that field's decision moved.</summary>
     /// <param name="item">The item's UUID as hex, or null.</param>
@@ -171,6 +193,20 @@ public sealed record AgentRules
         string.Join(',', AgentCategories.Where(own => own.Category == category).Select(own => $"{own.Agent}={own.Rule}").Order(StringComparer.Ordinal)),
         string.Join(',', Answers.Where(answer => item is not null && SameItem(answer.Item, item) && Same(answer.Field, field)).Select(answer => $"{answer.Agent}={answer.Rule}")),
         string.Join(',', Picks.Where(pick => Same(pick.Field, field)).Select(pick => $"{pick.Agent}:{pick.Name}={pick.Item}")));
+
+    /// <summary>Every rule that can decide a request of one agent, every agent's included, so a change to any of them can be told.</summary>
+    /// <param name="agent">The agent's name.</param>
+    /// <returns>A text equal for two rules exactly when they hold the same rules for that agent; how long an Always allow lasts is left out.</returns>
+    internal string GoverningAgent(string agent) => string.Join(
+        '\n',
+        ShowsUsername.ToString(),
+        ShowsLinkedHosts.ToString(),
+        _agents.Any(known => Same(known.Name, agent)).ToString(),
+        string.Join(',', FieldCategories.Ruled.Select(category => RuleFor(category).ToString())),
+        Runs(agent).ToString(),
+        string.Join(',', AgentCategories.Where(own => Same(own.Agent, agent)).Select(own => $"{own.Category}={own.Rule}").Order(StringComparer.Ordinal)),
+        string.Join(',', Answers.Where(answer => Same(answer.Agent, agent)).Select(answer => $"{answer.Item}:{answer.Field}={answer.Rule}")),
+        string.Join(',', Picks.Where(pick => Same(pick.Agent, agent)).Select(pick => $"{pick.Name}:{pick.Field}={pick.Item}")));
 
     /// <summary>The item a person always picks for an agent's request naming more than one, or null.</summary>
     /// <param name="agent">The bridge's raw label, or null.</param>
@@ -405,6 +441,7 @@ public sealed record AgentRules
         other is not null
         && ShowsUsername == other.ShowsUsername
         && ShowsLinkedHosts == other.ShowsLinkedHosts
+        && AlwaysAllowLasts == other.AlwaysAllowLasts
         && FieldCategories.Ruled.All(category => RuleFor(category) == other.RuleFor(category))
         && _agents.SequenceEqual(other._agents)
         && AgentCategories.ToHashSet().SetEquals(other.AgentCategories)
@@ -412,7 +449,7 @@ public sealed record AgentRules
         && Picks.SequenceEqual(other.Picks);
 
     /// <inheritdoc/>
-    public override int GetHashCode() => HashCode.Combine(ShowsUsername, ShowsLinkedHosts, _agents.Count, Answers.Count, Picks.Count);
+    public override int GetHashCode() => HashCode.Combine(ShowsUsername, ShowsLinkedHosts, AlwaysAllowLasts, _agents.Count, Answers.Count, Picks.Count);
 
     /// <summary>These rules as a file holds them, its sections read in turn, nothing confirmed by a person.</summary>
     internal AgentRules Read(IReadOnlyList<AgentCategoryRule> agentCategories, IReadOnlyList<RememberedAnswer> answers, IReadOnlyList<RememberedPick> picks) =>

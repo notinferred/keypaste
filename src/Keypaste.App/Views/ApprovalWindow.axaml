@@ -59,6 +59,12 @@
             <TextBlock Classes="claim-line size-13" Text="Protected &#x00B7; asked every time" />
           </StackPanel>
 
+          <StackPanel Name="LastsChangedLine" Spacing="2" IsVisible="{Binding SaysLastsChanged}">
+            <TextBlock Name="LastsChangedText" Classes="claim-line size-13" TextWrapping="Wrap" Text="{Binding LastsChanged}" />
+            <Button Name="LastsSetting" Classes="link" HorizontalAlignment="Left" Content="Change it in Settings &#x203A; Agents"
+                    Command="{Binding OpenLastsSettingCommand}" />
+          </StackPanel>
+
           <StackPanel Spacing="8">
             <ToggleButton Name="DetailsToggle" Classes="claim-details" AutomationProperties.Name="Details">
               <StackPanel Orientation="Horizontal" Spacing="4">
@@ -89,9 +95,9 @@
 
       <Border Classes="claim-rule" />
 
-      <!-- Always allow stands alone on the left, so a habit's click on the right never lands on a lasting answer. -->
+      <!-- The lasting answer stands alone on the left, so a habit's click on the right never lands on it. -->
       <DockPanel Classes="claim-foot">
-        <Button Name="AlwaysAllow" DockPanel.Dock="Left" Classes="claim" Content="Always allow" ToolTip.Tip="{Binding AlwaysTip}"
+        <Button Name="AlwaysAllow" DockPanel.Dock="Left" Classes="claim" Content="{Binding AlwaysLabel}" ToolTip.Tip="{Binding AlwaysTip}"
                 IsVisible="{Binding OffersAlways}" Command="{Binding AlwaysAllowCommand}" />
         <StackPanel Classes="claim-answers">
           <Button Name="Deny" Classes="claim keyed" Content="Deny" Tag="esc" Command="{Binding DenyCommand}" />

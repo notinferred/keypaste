@@ -24,7 +24,8 @@ namespace Keypaste.Core.Approval;
 /// prompt for an entry it was never allowed to name.
 /// </para>
 /// <para>
-/// A person answers Deny or Allow once. A passkey's fields are Blocked under every rule. The rules are
+/// A person answers Deny, Allow once or, where offered, Always allow, which lasts until the vault locks or until removed as the
+/// rules say. A passkey's fields are Blocked under every rule. The rules are
 /// this computer's, never a vault's, so an agent record a vault carries releases nothing unasked.
 /// </para>
 /// </remarks>
@@ -36,6 +37,7 @@ public sealed partial class ApproverHandler
     private readonly IAgentRules _rules;
     private readonly Action<string>? _narrate;
     private readonly Func<EntryName, bool> _requiresLiveApproval;
+    private readonly UntilLockedAnswers _untilLocked = new();
 
     /// <summary>Builds the handler over its four seams.</summary>
     /// <param name="source">Where entries are resolved and one field is read.</param>
@@ -68,6 +70,12 @@ public sealed partial class ApproverHandler
         _narrate = narrate;
         _requiresLiveApproval = requiresLiveApproval ?? source.RequiresLiveApproval;
     }
+
+    /// <summary>The Always allows that last until the vault locks, held in this owner's memory alone.</summary>
+    public UntilLockedAnswers UntilLocked => _untilLocked;
+
+    /// <summary>Whether this computer's prompts have said the lasting answer now lasts until the vault locks.</summary>
+    public ILastsNotice LastsNotice { get; init; } = new MemoryLastsNotice();
 
     /// <summary>Whether a release of this entry is asked about live every time, by the rule a scoped token is held to.</summary>
     /// <param name="name">The entry.</param>
@@ -102,8 +110,19 @@ public sealed partial class ApproverHandler
     /// <param name="change">The new rules from those that hold now.</param>
     /// <param name="problem">Why nothing changed, otherwise empty.</param>
     /// <returns>Whether the rules now hold the change.</returns>
-    /// <remarks>A refusal a person gave for a field whose rule the change moves ends with it, so the field is decided by the new rule.</remarks>
-    public bool TryChangeRules(Func<AgentRules, AgentRules> change, out string problem)
+    /// <remarks>
+    /// A refusal a person gave for a field whose rule the change moves ends with it, so the field is decided by the new rule; an
+    /// Always allow that lasts until the vault locks ends with any change to its agent's rules, every agent's included.
+    /// </remarks>
+    public bool TryChangeRules(Func<AgentRules, AgentRules> change, out string problem) => TryChangeRules(change, null, out problem);
+
+    /// <summary>Changes the rules as this owner does for one agent, ending that agent's Always allows that last until the vault locks whatever the change was.</summary>
+    /// <param name="change">The new rules from those that hold now.</param>
+    /// <param name="agent">The agent the change is for, or null for one that names none.</param>
+    /// <param name="problem">Why nothing changed, otherwise empty.</param>
+    /// <returns>Whether the rules now hold the change.</returns>
+    /// <remarks>Named, so removing an agent the rules never listed still ends what it holds.</remarks>
+    public bool TryChangeRules(Func<AgentRules, AgentRules> change, string? agent, out string problem)
     {
         ArgumentNullException.ThrowIfNull(change);
 
@@ -118,6 +137,12 @@ public sealed partial class ApproverHandler
         {
             // An expired refusal holds nothing back and IsInCooldown drops it, so only a standing one has its entry resolved.
             _gate.ClearCooldowns(key => _gate.IsInCooldown(key) && Moved(before, after, key));
+            _untilLocked.EndMoved(after);
+        }
+
+        if (agent is not null)
+        {
+            _untilLocked.EndAgent(agent);
         }
 
         return true;
@@ -360,24 +385,103 @@ public sealed partial class ApproverHandler
             return Unasked(request, name, itemId, display, cooldownKey, Allowed(category, decided.Level), AllowedBy(category, decided.Level), cancellationToken);
         }
 
+        // After a Block, a protected item and every rule that allows: an answer that lasts until the vault locks only spares a question.
+        if (!live && agent is not null && itemId is not null && _untilLocked.Holds(new UntilLockedAnswer(agent, itemId, subject), rules))
+        {
+            return Unasked(
+                request,
+                name,
+                itemId,
+                display,
+                cooldownKey,
+                $"released without asking: the person allows this item's {FieldCategories.One(category)} to this agent until the vault locks",
+                $"this item's {FieldCategories.One(category)} allowed until the vault locks",
+                cancellationToken,
+                AuditMethod.UntilLocked);
+        }
+
+        var lasts = rules.AlwaysAllowLasts;
+        var offersAlways = !live && agent is not null && itemId is not null && HasRoom(rules);
         var prompt = ApprovalPrompt.For(request.ClientName, name, Shown(request), request.Reason, request.ClientLabel) with
         {
             Item = itemId,
             Protected = live,
-            OffersAlways = !live && agent is not null && itemId is not null && rules.HasRoom,
+            OffersAlways = offersAlways,
+            AlwaysLasts = lasts,
+            SaysLastsChanged = SaysLastsChanged(offersAlways, rules),
         };
         var answer = await _gate.AskAsync(cooldownKey, prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
+        Told(prompt, answer);
         var unremembered = answer switch
         {
-            ApprovalAnswer.AlwaysAllowed => Remember(held => held.Remembering(new RememberedAnswer(agent!, itemId!, subject, CategoryRule.Allow), confirmed: true)),
+            ApprovalAnswer.AlwaysAllowed when lasts == AlwaysAllowLasts.UntilLocked => Hold(new UntilLockedAnswer(agent!, itemId!, subject), display),
+            ApprovalAnswer.AlwaysAllowed => Kept(Remember(held => held.Remembering(new RememberedAnswer(agent!, itemId!, subject, CategoryRule.Allow), confirmed: true))),
             _ => null,
         };
-        var approved = answer != ApprovalAnswer.AlwaysAllowed ? "a person approved this one request"
-            : unremembered is null ? "a person approved this request and always allows this item's field to this agent"
-            : $"a person approved this one request; keypaste could not remember Always allow: {unremembered}";
+        var approved = (answer, lasts, unremembered) switch
+        {
+            (not ApprovalAnswer.AlwaysAllowed, _, _) => "a person approved this one request",
+            (_, AlwaysAllowLasts.UntilLocked, null) => "a person approved this request and allows this item's field to this agent until the vault locks",
+            (_, _, null) => "a person approved this request and always allows this item's field to this agent",
+            _ => $"a person approved this one request; keypaste could not remember Always allow: {unremembered}",
+        };
 
-        return Answered(request, name, itemId, display, cooldownKey, prompt.Client, answer, unremembered, approved, cancellationToken);
+        return Answered(request, name, itemId, display, cooldownKey, prompt.Client, answer, Lasting(answer, lasts, unremembered), approved, cancellationToken);
     }
+
+    /// <summary>Whether a new Always allow has room where the setting keeps it: in memory until the vault locks, or in the rules file.</summary>
+    private bool HasRoom(AgentRules rules) =>
+        rules.AlwaysAllowLasts == AlwaysAllowLasts.UntilLocked ? _untilLocked.HasRoom : rules.HasRoom;
+
+    /// <summary>Holds a person's Always allow in memory until the vault locks, under the agent's rules now.</summary>
+    /// <returns>Null once it holds, otherwise why it does not.</returns>
+    private string? Hold(UntilLockedAnswer answer, string shown)
+    {
+        if (!_rules.TryRead(out var now, out var problem))
+        {
+            return Unusable(problem);
+        }
+
+        return _untilLocked.Keep(answer, now.GoverningAgent(answer.Agent), shown)
+            ? null
+            : $"the vault locked, or keypaste already holds {AgentRules.MaximumRemembered} answers until the vault locks";
+    }
+
+    /// <summary>
+    /// Whether a prompt says the lasting answer now lasts until the vault locks: it offers one that does, the rules keep an Always allow
+    /// as an install upgraded from 1.0.0 does, and no prompt the person answered on this computer has said so.
+    /// </summary>
+    private bool SaysLastsChanged(bool offersAlways, AgentRules rules) =>
+        offersAlways && rules.AlwaysAllowLasts == AlwaysAllowLasts.UntilLocked && rules.KeepsAnAlwaysAllow && !LastsNotice.Shown;
+
+    /// <summary>Records that the person answered a prompt saying the lasting answer now lasts until the vault locks; a prompt nobody answered tells nobody.</summary>
+    private void Told(ApprovalPrompt prompt, ApprovalAnswer answer)
+    {
+        if (prompt.SaysLastsChanged && answer is ApprovalAnswer.Denied or ApprovalAnswer.ApprovedOnce or ApprovalAnswer.AlwaysAllowed)
+        {
+            LastsNotice.MarkShown();
+        }
+    }
+
+    /// <summary>Records, once an answer this keypaste keeps until removed holds, that nothing is left to tell about the lasting answer.</summary>
+    /// <returns>What <paramref name="unremembered"/> said.</returns>
+    private string? Kept(string? unremembered)
+    {
+        if (unremembered is null)
+        {
+            LastsNotice.MarkShown();
+        }
+
+        return unremembered;
+    }
+
+    /// <summary>How the operator's terminal says a prompted release lasts.</summary>
+    private static string Lasting(ApprovalAnswer answer, AlwaysAllowLasts lasts, string? unremembered) => (answer, lasts, unremembered) switch
+    {
+        (ApprovalAnswer.AlwaysAllowed, AlwaysAllowLasts.UntilLocked, null) => ", and until the vault locks",
+        (ApprovalAnswer.AlwaysAllowed, _, null) => ", and always from now on",
+        _ => " once",
+    };
 
     /// <summary>The agent a request's answers are remembered for: its bridge's label when it names one, otherwise null, which Settings alone decides.</summary>
     private static string? Named(CredentialRequest request) => AgentNames.IsNamed(request.ClientLabel) ? request.ClientLabel : null;
@@ -440,10 +544,10 @@ public sealed partial class ApproverHandler
             return Refused(AuditMethod.Cooldown, Explain(ApprovalAnswer.Cooldown), display);
         }
 
-        // The pick is an answer for its item, so it outranks a category's rule, as an item's own Always allow does.
+        // The pick answers what an Ask would put, among the items offered now, so a field edited into a Blocked category is never released by it.
         if (agent is not null
             && rules.PickFor(agent, request.Entry, subject) is { } kept
-            && seen.FirstOrDefault(item => string.Equals(item.Name.Uuid, kept, StringComparison.OrdinalIgnoreCase)) is { } always
+            && offered.FirstOrDefault(item => string.Equals(item.Name.Uuid, kept, StringComparison.OrdinalIgnoreCase)) is { } always
             && rules.DecidePicked(agent, kept, subject, Category(always.Name, request.Field)) == CategoryRule.Allow
             && !RequiresLiveApproval(always.Name))
         {
@@ -458,20 +562,51 @@ public sealed partial class ApproverHandler
                 cancellationToken);
         }
 
+        if (agent is not null
+            && _untilLocked.PickFor(agent, request.Entry, subject) is { } heldPick
+            && offered.FirstOrDefault(item => string.Equals(item.Name.Uuid, heldPick.Item, StringComparison.OrdinalIgnoreCase)) is { } chosen
+            && rules.DecidePicked(agent, heldPick.Item, subject, Category(chosen.Name, request.Field)) == CategoryRule.Allow
+            && !RequiresLiveApproval(chosen.Name)
+            && _untilLocked.Holds(heldPick, rules))
+        {
+            return Unasked(
+                request,
+                chosen.Name,
+                chosen.Name.Uuid,
+                display,
+                cooldownKey,
+                "released without asking: the person picks this item for that name for this agent until the vault locks",
+                "this pick allowed until the vault locks",
+                cancellationToken,
+                AuditMethod.UntilLocked);
+        }
+
+        var lasts = rules.AlwaysAllowLasts;
         List<ItemCandidate> candidates = [.. offered.Select(item => Candidate(item) with { Protected = RequiresLiveApproval(item.Name) })];
+        var offersAlways = agent is not null && HasRoom(rules) && !offered.Any(item => RequiresLiveApproval(item.Name));
         var prompt = ApprovalPrompt.For(request.ClientName, shared, Shown(request), request.Reason, request.ClientLabel) with
         {
             Candidates = candidates,
-            OffersAlways = agent is not null && rules.HasRoom && !offered.Any(item => RequiresLiveApproval(item.Name)),
+            OffersAlways = offersAlways,
+            AlwaysLasts = lasts,
+            SaysLastsChanged = SaysLastsChanged(offersAlways, rules),
         };
         var pick = await _gate.AskPickingAsync(cooldownKey, prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
+        Told(prompt, pick.Answer);
         var picked = pick.Picked is { } index ? candidates[index] : null;
-        var unremembered = pick.Answer == ApprovalAnswer.AlwaysAllowed && picked is not null
-            ? Remember(held => held.Remembering(new RememberedPick(agent!, request.Entry, subject, picked.Item), confirmed: true))
-            : null;
-        var approved = pick.Answer != ApprovalAnswer.AlwaysAllowed ? "a person picked this item and approved this one request"
-            : unremembered is null ? "a person picked this item and always gives it to this agent for that name"
-            : $"a person picked this item and approved this one request; keypaste could not remember Always allow: {unremembered}";
+        var unremembered = (pick.Answer, picked, lasts) switch
+        {
+            (ApprovalAnswer.AlwaysAllowed, not null, AlwaysAllowLasts.UntilLocked) => Hold(new UntilLockedAnswer(agent!, picked.Item, subject, request.Entry), ApprovalPrompt.Shown(picked.Name)),
+            (ApprovalAnswer.AlwaysAllowed, not null, _) => Kept(Remember(held => held.Remembering(new RememberedPick(agent!, request.Entry, subject, picked.Item), confirmed: true))),
+            _ => null,
+        };
+        var approved = (pick.Answer, lasts, unremembered) switch
+        {
+            (not ApprovalAnswer.AlwaysAllowed, _, _) => "a person picked this item and approved this one request",
+            (_, AlwaysAllowLasts.UntilLocked, null) => "a person picked this item and gives it to this agent for that name until the vault locks",
+            (_, _, null) => "a person picked this item and always gives it to this agent for that name",
+            _ => $"a person picked this item and approved this one request; keypaste could not remember Always allow: {unremembered}",
+        };
 
         return Answered(
             request,
@@ -481,7 +616,7 @@ public sealed partial class ApproverHandler
             cooldownKey,
             prompt.Client,
             pick.Answer,
-            unremembered,
+            Lasting(pick.Answer, lasts, unremembered),
             approved,
             cancellationToken);
     }
@@ -506,7 +641,7 @@ public sealed partial class ApproverHandler
         string cooldownKey,
         string client,
         ApprovalAnswer answer,
-        string? unremembered,
+        string lasting,
         string approved,
         CancellationToken cancellationToken)
     {
@@ -543,11 +678,14 @@ public sealed partial class ApproverHandler
                 ForAttachment = request.Attachment is not null,
             },
             display,
-            answer == ApprovalAnswer.AlwaysAllowed && unremembered is null ? $"released {display} to {client}, and always from now on" : $"released {display} to {client} once",
+            $"released {display} to {client}{lasting}",
             cooldownKey);
     }
 
-    /// <summary>Releases a field nobody is asked about, because an Allow decides it: a URL, a username shown, a rule the person confirmed or an answer they told keypaste to remember.</summary>
+    /// <summary>
+    /// Releases a field nobody is asked about, because an Allow decides it: a URL, a username shown, a rule the person confirmed, an answer
+    /// they told keypaste to remember, or one that lasts until the vault locks.
+    /// </summary>
     /// <remarks>
     /// Its line names the category, and never a person, since nobody saw this request. The read is still
     /// last of all, exactly as on the prompted path.
@@ -560,7 +698,8 @@ public sealed partial class ApproverHandler
         string cooldownKey,
         string why,
         string allowedBy,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        AuditMethod method = AuditMethod.Allowed)
     {
         var client = ApprovalPrompt.For(request.ClientName, name, request.Field, string.Empty, request.ClientLabel).Client;
 
@@ -582,7 +721,7 @@ public sealed partial class ApproverHandler
             new CredentialReply
             {
                 Decision = AuditDecision.Granted,
-                Method = AuditMethod.Allowed,
+                Method = method,
                 Reason = why,
                 Entry = display,
                 Item = itemId,

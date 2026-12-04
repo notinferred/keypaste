@@ -49,6 +49,22 @@ public sealed class AgentRulesViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Always_allow_lasts_until_the_vault_locks_until_the_person_chooses_until_removed_and_back()
+    {
+        using var model = new AgentRulesViewModel(_authority);
+        var untilLocked = model.LastsChoices[0];
+
+        model.ChooseLastsCommand.Press(model.LastsChoices[1]);
+        var removed = (Rules().AlwaysAllowLasts, model.LastsChoices[1].IsChosen);
+        model.ChooseLastsCommand.Press(model.LastsChoices[0]);
+
+        Assert.Equal(("Until the vault locks", true), (untilLocked.Words, untilLocked.IsChosen));
+        Assert.Equal((AlwaysAllowLasts.UntilRemoved, true), removed);
+        Assert.Equal(AlwaysAllowLasts.UntilLocked, Rules().AlwaysAllowLasts);
+        Assert.False(model.IsConfirming);
+    }
+
+    [Fact]
     public void Cancel_leaves_the_rule_as_it_was()
     {
         using var model = new AgentRulesViewModel(_authority);

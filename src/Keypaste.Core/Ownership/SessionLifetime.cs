@@ -170,8 +170,15 @@ public sealed class SessionLifetime : IDisposable
         }
     }
 
+    /// <summary>Whether the lifetime ended because keypaste is quitting, which what ends with it says.</summary>
+    public bool EndedByQuit { get; private set; }
+
     /// <summary>Ends the lifetime. Doing it twice is not an error.</summary>
-    public void End()
+    public void End() => End(quitting: false);
+
+    /// <summary>Ends the lifetime, saying whether keypaste is quitting. Doing it twice is not an error.</summary>
+    /// <param name="quitting">Whether the process holding the vault is quitting.</param>
+    public void End(bool quitting)
     {
         List<IDisposable> owned;
         CancellationTokenSource waiting;
@@ -184,6 +191,7 @@ public sealed class SessionLifetime : IDisposable
             }
 
             _live = false;
+            EndedByQuit = quitting;
             owned = [.. _owned];
             _owned.Clear();
             waiting = _waiting;

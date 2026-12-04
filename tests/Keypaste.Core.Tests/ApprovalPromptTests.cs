@@ -64,6 +64,7 @@ public sealed class ApprovalPromptTests
 
         Assert.Equal(
             [
+                "AlwaysLasts",
                 "Candidates",
                 "Client",
                 "Entry",
@@ -78,6 +79,7 @@ public sealed class ApprovalPromptTests
                 "Reason",
                 "ReasonWasAltered",
                 "ReasonWasTruncated",
+                "SaysLastsChanged",
             ],
             members.Order(StringComparer.Ordinal));
     }

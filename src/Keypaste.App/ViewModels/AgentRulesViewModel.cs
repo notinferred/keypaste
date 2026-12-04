@@ -16,7 +16,13 @@ internal sealed record CategoryChoice(FieldCategory Category, CategoryRule Rule,
 /// <param name="Choices">Ask, Allow and Block.</param>
 internal sealed record CategoryRow(FieldCategory Category, string Name, IReadOnlyList<CategoryChoice> Choices);
 
-/// <summary>Settings › Agents: the defaults every agent gets on this computer, the username and the hosts and references switches, and each category's rule.</summary>
+/// <summary>One choice of how long a new Always allow lasts.</summary>
+/// <param name="Lasts">How long it lasts.</param>
+/// <param name="Words">Its words on the segment.</param>
+/// <param name="IsChosen">Whether it holds now.</param>
+internal sealed record LastsChoice(AlwaysAllowLasts Lasts, string Words, bool IsChosen);
+
+/// <summary>Settings › Agents: the defaults every agent gets on this computer, how long a new Always allow lasts, the username and the hosts and references switches, and each category's rule.</summary>
 /// <remarks>
 /// Each change goes through the authority that answers agents, which seals it with the vault's key and records it. Allow and
 /// turning a switch on take the person's confirmation first, since they give agents what nobody is asked about; Ask, Block and
@@ -28,6 +34,7 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
 
     private readonly Session.AppAuthority _authority;
     private IReadOnlyList<CategoryRow> _rows = [];
+    private IReadOnlyList<LastsChoice> _lastsChoices = [];
     private bool _showsUsername = true;
     private bool _showsLinkedHosts;
     private Confirmation? _confirming;
@@ -39,6 +46,7 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
 
         _authority = authority;
         ChooseCommand = new RelayCommand<CategoryChoice>(choice => Choose(choice!), choice => choice is not null && !HasProblem);
+        ChooseLastsCommand = new RelayCommand<LastsChoice>(choice => ChooseLasts(choice!), choice => choice is not null && !HasProblem);
         ConfirmGrantCommand = new RelayCommand(Confirm);
         CancelGrantCommand = new RelayCommand(() => Confirming = null);
 
@@ -51,6 +59,15 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
         get => _rows;
         private set => SetProperty(ref _rows, value);
     }
+
+    /// <summary>Until the vault locks and Until I remove it, the one holding now chosen.</summary>
+    internal IReadOnlyList<LastsChoice> LastsChoices
+    {
+        get => _lastsChoices;
+        private set => SetProperty(ref _lastsChoices, value);
+    }
+
+    internal IRelayCommand<LastsChoice> ChooseLastsCommand { get; }
 
     /// <summary>Whether agents see an item's username without asking; turning it off hides the username alone.</summary>
     internal bool ShowsUsername
@@ -169,7 +186,9 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
             Problem = "These rules can't be read or changed while the vault is locked or its agent rules can't be read. Correct that, then open Settings again.";
             Ignored = string.Empty;
             Rows = [];
+            LastsChoices = [];
             ChooseCommand.NotifyCanExecuteChanged();
+            ChooseLastsCommand.NotifyCanExecuteChanged();
             return;
         }
 
@@ -186,7 +205,35 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
             Rows = rows;
         }
 
+        List<LastsChoice> lasts =
+        [
+            new(AlwaysAllowLasts.UntilLocked, "Until the vault locks", rules.AlwaysAllowLasts == AlwaysAllowLasts.UntilLocked),
+            new(AlwaysAllowLasts.UntilRemoved, "Until I remove it", rules.AlwaysAllowLasts == AlwaysAllowLasts.UntilRemoved),
+        ];
+
+        if (!lasts.SequenceEqual(LastsChoices))
+        {
+            LastsChoices = lasts;
+        }
+
         ChooseCommand.NotifyCanExecuteChanged();
+        ChooseLastsCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>Sets how long each new Always allow lasts; answers already given keep the length they were given with.</summary>
+    private void ChooseLasts(LastsChoice choice)
+    {
+        if (choice.IsChosen)
+        {
+            return;
+        }
+
+        Confirming = null;
+        Change(
+            rules => rules with { AlwaysAllowLasts = choice.Lasts },
+            choice.Lasts == AlwaysAllowLasts.UntilLocked
+                ? "A new Always allow lasts until the vault locks. Answers already given stay as they were given."
+                : "A new Always allow lasts until you remove it on the agent's page. Answers already given stay as they were given.");
     }
 
     private static CategoryRow Row(FieldCategory category, CategoryRule held)

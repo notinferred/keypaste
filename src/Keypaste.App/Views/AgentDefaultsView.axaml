@@ -80,6 +80,35 @@
       </Border>
       <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.EachKindOfValueIsAskedAllowedOrBlocked}" />
 
+      <Border Classes="group">
+        <ctl:GroupedRows>
+          <ctl:FieldRow Label="{x:Static res:Strings.AlwaysAllowLasts}">
+            <Border Classes="segmented" HorizontalAlignment="Left">
+              <ItemsControl Name="AlwaysAllowLasts" ItemsSource="{Binding LastsChoices}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:LastsChoice">
+                    <ctl:ChoiceSegment Name="LastsChoice" Classes="segment"
+                                       IsChecked="{Binding IsChosen, Mode=OneWay}"
+                                       Command="{Binding $parent[UserControl].((vm:AgentRulesViewModel)DataContext).ChooseLastsCommand}"
+                                       CommandParameter="{Binding}"
+                                       AutomationProperties.Name="{Binding Words}">
+                      <TextBlock Text="{Binding Words}" VerticalAlignment="Center" />
+                    </ctl:ChoiceSegment>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+          </ctl:FieldRow>
+        </ctl:GroupedRows>
+      </Border>
+      <TextBlock Classes="caption" TextWrapping="Wrap"
+                 Text="{x:Static res:Strings.HowLongANewAlwaysAllowLasts}" />
+
       <Border Name="GrantConfirmation" Classes="form" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True"
               ctl:FormKeys.Cancel="{Binding CancelGrantCommand}">
         <StackPanel Spacing="8">

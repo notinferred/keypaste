@@ -233,7 +233,10 @@ When an agent asks, the app shows who is asking, the item and the agent's own wo
 |---|---|
 | Deny | Refuses; works at once, as does `Escape` |
 | Allow once | Releases this one value |
-| Always allow | For an agent whose bridge has a label: keeps allowing that field to that agent |
+| Allow until locked | For an agent whose bridge has a label: keeps allowing that field to that agent until the vault locks. Held in memory only, it also ends when keypaste quits or any of that agent's rules changes, and the agent's page lists it with Remove |
+| Always allow | The same button where Settings › Agents makes Always allow last until you remove it: keeps allowing that field to that agent until you remove it on the agent's page |
+
+The lasting answer's name says how long it lasts; Settings › Agents › Always allow lasts chooses Until the vault locks, the default, or Until I remove it, and a change applies only to answers given afterwards. Answers kept before keypaste 1.0.1 stay until you remove them, and the first prompt after the update says the button now lasts until the vault locks, with a link to the setting.
 
 A click on an allow works once the prompt has focus; Return and Space wait a second. The [search shortcut](#search-from-any-app) brings a waiting prompt forward the same way, on Deny. [Approvals](approvals.md) owns the prompt, what each answer keeps and the log.
 
@@ -297,7 +300,9 @@ Closing the window with Keep in menu bar, or Keep in tray, on leaves keypaste ru
 
 Locking refuses waiting and later agent requests until you unlock. Values already released to an agent, a terminal or the clipboard are not recalled. [SECURITY](../SECURITY.md) states the memory and clipboard limits.
 
-Settings also holds Open keypaste at login, the [search shortcut](#search-from-any-app), crash reports and where backups are kept. Send crash reports stays off until you turn it on and agree to the [terms of use](#terms-of-use).
+Locking a vault also ends every Allow until locked given for it; another open vault keeps its own.
+
+Settings also holds Open keypaste at login, the [search shortcut](#search-from-any-app), crash reports and where backups are kept. Settings › Agents holds what every agent gets and how long a new Always allow lasts. Send crash reports stays off until you turn it on and agree to the [terms of use](#terms-of-use).
 
 ### Files it keeps
 
