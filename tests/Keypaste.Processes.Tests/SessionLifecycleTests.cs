@@ -201,12 +201,17 @@ public sealed partial class SessionLifecycleTests
         return again.WaitForExit();
     }
 
-    // A person's second start hands itself to the running app, which shows its window before the second exits.
+    // A person's second start hands itself to the running app, which shows its window before the second exits. The app's output
+    // is read on a thread of its own, so a pong asked for after the exit is waited for: the window's line, written first, is ahead of it.
     private static void AssertReopens(Workspace workspace, RunningProcess running)
     {
         Assert.Equal(0, StartAgain(workspace));
-        Assert.Contains(running.Output, line => line == "window shown");
-        Assert.DoesNotContain(running.Output, line => line.StartsWith("shut down", StringComparison.Ordinal));
+        var pongs = running.Output.Count(line => line == "pong");
+        running.Send("ping");
+        running.WaitForOutput("^pong$", pongs + 1);
+        List<string> output = [.. running.Output];
+        Assert.Contains("window shown", output.Take(output.LastIndexOf("pong")));
+        Assert.DoesNotContain(output, line => line.StartsWith("shut down", StringComparison.Ordinal));
     }
 
     private static int Open(Workspace workspace)

@@ -1,11 +1,8 @@
 using System.ComponentModel;
-using Avalonia.Animation;
-using Avalonia.Animation.Easings;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
-using Avalonia.Styling;
 using Avalonia.Threading;
 using Keypaste.App.Controls;
 using Keypaste.App.Resources;
@@ -16,23 +13,11 @@ namespace Keypaste.App.Views;
 /// <summary>The one unlock form: each of its fields takes the keyboard as it appears, so typing never lands on a field that is gone.</summary>
 internal sealed partial class UnlockForm : UserControl
 {
-    /// <summary>What a wrong password does to the field: twice side to side in 300 ms, moving only sideways.</summary>
-    internal static readonly Animation RefusedShake = new()
-    {
-        Duration = TimeSpan.FromMilliseconds(300),
-        Easing = new LinearEasing(),
-        Children =
-        {
-            Sideways(0, 0),
-            Sideways(0.125, -6),
-            Sideways(0.375, 6),
-            Sideways(0.625, -4),
-            Sideways(0.875, 4),
-            Sideways(1, 0),
-        },
-    };
+    /// <summary>What a wrong password does to the field: twice side to side in 300 ms, moving only sideways, straight between its stops.</summary>
+    internal static readonly Shake RefusedShake = new(TimeSpan.FromMilliseconds(300), [(0, 0), (0.125, -6), (0.375, 6), (0.625, -4), (0.875, 4), (1, 0)]);
 
     private UnlockViewModel? _watched;
+    private int _shakes;
 
     public UnlockForm()
     {
@@ -102,6 +87,9 @@ internal sealed partial class UnlockForm : UserControl
     /// <summary>Whether a wrong password leaves the field still; unset, the system's Reduce motion decides at each refusal. The field's edge and the message still say it.</summary>
     internal bool? ReducesMotion { get; set; }
 
+    /// <summary>Asks for the next frame of a window: the window's own, which a test replaces with frames it hands out itself.</summary>
+    internal static Action<TopLevel, Action<TimeSpan>> RequestFrame { get; set; } = (window, frame) => window.RequestAnimationFrame(frame);
+
     /// <summary>Puts the keyboard in the field the form shows now.</summary>
     internal void FocusForm()
     {
@@ -131,20 +119,61 @@ internal sealed partial class UnlockForm : UserControl
         }
     }
 
-    // The keyframes move the field's own translate transform, which the animation finds on the field.
-    private static void Shake(Control field)
+    // Each frame the window draws moves the field to where the shake is by then; a later refusal's shake takes over, and leaving the window ends it at rest.
+    private void Shake(Control field)
     {
-        if (field.RenderTransform is not TranslateTransform)
+        var moved = field.RenderTransform as TranslateTransform ?? new TranslateTransform();
+        field.RenderTransform = moved;
+        var shake = ++_shakes;
+        TimeSpan? start = null;
+
+        void Frame(TimeSpan now)
         {
-            field.RenderTransform = new TranslateTransform();
+            if (shake != _shakes)
+            {
+                return;
+            }
+
+            if (TopLevel.GetTopLevel(field) is not { } window)
+            {
+                moved.X = 0;
+                return;
+            }
+
+            start ??= now;
+            var progress = Math.Clamp((now - start.Value) / RefusedShake.Duration, 0, 1);
+            moved.X = RefusedShake.OffsetAt(progress);
+
+            if (progress < 1)
+            {
+                RequestFrame(window, Frame);
+            }
         }
 
-        _ = RefusedShake.RunAsync(field);
+        if (TopLevel.GetTopLevel(field) is { } window)
+        {
+            RequestFrame(window, Frame);
+        }
     }
+}
 
-    private static KeyFrame Sideways(double cue, double offset) => new()
+/// <summary>A sideways shake as declared: how long it runs, and the offsets it passes through at cues from 0 to 1, moving straight between them.</summary>
+internal sealed record Shake(TimeSpan Duration, IReadOnlyList<(double Cue, double Offset)> Stops)
+{
+    /// <summary>Where the shake has the field at <paramref name="progress"/>, from 0 to 1 of its duration.</summary>
+    internal double OffsetAt(double progress)
     {
-        Cue = new Cue(cue),
-        Setters = { new Setter(TranslateTransform.XProperty, offset) },
-    };
+        for (var i = 1; i < Stops.Count; i++)
+        {
+            var (fromCue, from) = Stops[i - 1];
+            var (toCue, to) = Stops[i];
+
+            if (progress <= toCue)
+            {
+                return from + ((to - from) * ((progress - fromCue) / (toCue - fromCue)));
+            }
+        }
+
+        return Stops[^1].Offset;
+    }
 }

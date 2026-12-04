@@ -99,28 +99,37 @@ public sealed class UnlockScreenDrawnTests
         var window = Show(model);
         Named<UnlockForm>(window, "Form").ReducesMotion = false;
         var password = Named<MaskedInput>(window, "Password");
+        List<Action<TimeSpan>> waiting = [];
+        UnlockForm.RequestFrame = (_, frame) => waiting.Add(frame);
 
-        model.Type('x');
-        await model.UnlockAsync();
-        WindowInput.Drain();
-
-        var moved = 0d;
-
-        // The animation clock moves with drawn frames, so frames are drawn until the field moves, or a second passes.
-        for (var watch = Stopwatch.StartNew(); watch.ElapsedMilliseconds < 1000 && moved == 0;)
+        try
         {
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            model.Type('x');
+            await model.UnlockAsync();
             WindowInput.Drain();
-            moved = password.RenderTransform?.Value.M31 ?? 0;
-            Thread.Sleep(5);
+
+            var shake = UnlockForm.RefusedShake;
+            Assert.Equal(TimeSpan.FromMilliseconds(300), shake.Duration);
+            Assert.Equal([0, -1, 1, -1, 1, 0], shake.Stops.Select(stop => Math.Sign(stop.Offset)));
+
+            // The test hands out each frame at the time it names: at each stop's cue the field is at that stop, moved only sideways, and after the last it rests.
+            foreach (var (cue, offset) in shake.Stops)
+            {
+                var due = waiting.ToList();
+                waiting.Clear();
+                Assert.NotEmpty(due);
+                due.ForEach(frame => frame(shake.Duration * cue));
+                WindowInput.Drain();
+                Assert.Equal((offset, 0d), (password.RenderTransform!.Value.M31, password.RenderTransform.Value.M32));
+            }
+
+            Assert.Empty(waiting);
+        }
+        finally
+        {
+            UnlockForm.RequestFrame = (window, frame) => window.RequestAnimationFrame(frame);
         }
 
-        Assert.True(moved < 0, "the field did not start to shake");
-        var shake = UnlockForm.RefusedShake;
-        Assert.Equal(TimeSpan.FromMilliseconds(300), shake.Duration);
-        var offsets = shake.Children.Select(frame => Assert.IsType<double>(Assert.IsType<Setter>(Assert.Single(frame.Setters)).Value)).ToList();
-        Assert.All(shake.Children, frame => Assert.Equal(TranslateTransform.XProperty, ((Setter)frame.Setters[0]).Property));
-        Assert.Equal([0, -1, 1, -1, 1, 0], offsets.Select(offset => Math.Sign(offset)));
         Assert.Contains("refused", password.Classes);
         var message = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "PasswordMessage");
         Assert.True(message.IsEffectivelyVisible);

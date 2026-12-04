@@ -1,6 +1,5 @@
 using System.IO.Pipes;
 using System.Net.Sockets;
-using System.Security.Principal;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Keypaste.Core.Browser;
@@ -179,13 +178,18 @@ public sealed class BrowserUnlockEndpoint : IDisposable
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
 
-        await using var pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly, TokenImpersonationLevel.Identification);
-
         try
         {
+            // Connected off the pool, for the reason ApproverClient.TryConnectAsync gives: a pool-run connect can expire before it tries the pipe.
+            await using var pipe = await Ipc.ApproverClient.ConnectPipeAsync(name, connectBound, cancellationToken).ConfigureAwait(false);
+
+            if (pipe is null)
+            {
+                return null;
+            }
+
             using var bound = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            bound.CancelAfter(connectBound + _lineBound + _lineBound);
-            await pipe.ConnectAsync((int)connectBound.TotalMilliseconds, bound.Token).ConfigureAwait(false);
+            bound.CancelAfter(_lineBound + _lineBound);
             await WriteLineAsync(pipe, request, bound.Token).ConfigureAwait(false);
             return await ReadLineAsync(pipe, bound.Token).ConfigureAwait(false);
         }
@@ -208,25 +212,29 @@ public sealed class BrowserUnlockEndpoint : IDisposable
         await pipe.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>One line of JSON, read a byte at a time so nothing past it is taken, or null when it is too long, not an object or never ends.</summary>
+    /// <summary>One line of JSON, or null when it is too long, not an object or never ends; each side sends one line and nothing after it.</summary>
+    /// <remarks>Read as it arrives rather than a byte at a time: on Windows each read is a trip through the thread pool, and a few hundred of them can outlast the line's bound on a busy one.</remarks>
     private static async Task<JsonObject?> ReadLineAsync(Stream pipe, CancellationToken cancellationToken)
     {
         var buffer = new byte[LongestLine];
         var length = 0;
-        var one = new byte[1];
 
         while (length < buffer.Length)
         {
-            if (await pipe.ReadAsync(one, cancellationToken).ConfigureAwait(false) == 0)
+            var read = await pipe.ReadAsync(buffer.AsMemory(length), cancellationToken).ConfigureAwait(false);
+
+            if (read == 0)
             {
                 return null;
             }
 
-            if (one[0] == (byte)'\n')
+            var end = buffer.AsSpan(length, read).IndexOf((byte)'\n');
+
+            if (end >= 0)
             {
                 try
                 {
-                    return JsonNode.Parse(buffer.AsSpan(0, length)) as JsonObject;
+                    return JsonNode.Parse(buffer.AsSpan(0, length + end)) as JsonObject;
                 }
                 catch (JsonException)
                 {
@@ -234,7 +242,7 @@ public sealed class BrowserUnlockEndpoint : IDisposable
                 }
             }
 
-            buffer[length++] = one[0];
+            length += read;
         }
 
         return null;
