@@ -320,7 +320,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     internal IReadOnlyList<FilterKindChip> FilterKinds => _filterKinds ??=
     [
         new FilterKindChip(string.Empty, Strings.Any, ChooseFilterKind) { IsChosen = true },
-        .. SmartGroups.Kinds.Select(kind => new FilterKindChip(kind, EntryKinds.Label(Enum.Parse<EntryKind>(kind)), ChooseFilterKind)),
+        .. SmartGroups.Kinds.Select(kind => new FilterKindChip(kind, EntryKinds.ChoiceLabel(Enum.Parse<EntryKind>(kind)), ChooseFilterKind)),
     ];
 
     private IReadOnlyList<FilterKindChip>? _filterKinds;
@@ -358,7 +358,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
     private static string Chip(SmartCondition condition) => condition.Rule switch
     {
-        SmartRule.KindIs => EntryKinds.Label(Enum.Parse<EntryKind>(condition.Value)),
+        SmartRule.KindIs => EntryKinds.ChoiceLabel(Enum.Parse<EntryKind>(condition.Value)),
         SmartRule.TagIs => "#" + condition.Value,
         SmartRule.FolderIs => UseText.InFolder(VaultFolders.NameOf(condition.Value)),
         SmartRule.ExpiresWithin => UseText.ExpiresWithinDays(condition.Value),

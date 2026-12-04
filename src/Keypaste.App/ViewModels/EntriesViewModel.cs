@@ -161,7 +161,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         var now = _session.Clock.GetUtcNow();
-        _smartMatches.UnionWith(EntryKinds.SmartItemsOf(vault).Where(item => SmartGroups.Matches(group, item, now)).Select(item => item.Name.Uuid!));
+        _smartMatches.UnionWith(SmartGroups.ItemsOf(vault).Where(item => SmartGroups.Matches(group, item, now)).Select(item => item.Name.Uuid!));
     }
 
     /// <summary>The vault's title, which the item's kind line and the list's header name.</summary>
@@ -721,7 +721,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 VaultName = vaultName,
                 SharesItsUuid = heldTwice.Contains(entry.Uuid!),
                 SharedNameTell = tells.Of(EntryName.Of(entry) with { Uuid = entry.Uuid }),
-                Kind = EntryKinds.Of(entry, tags.GetValueOrDefault((entry.GroupPath, entry.Title), [])),
+                Kind = EntryKinds.Of(entry),
                 Username = entry.Username,
                 Url = entry.Url,
                 Modified = modified.TryGetValue(entry.Uuid!, out var changed) ? changed : null,

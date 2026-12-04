@@ -4,6 +4,7 @@ using Keypaste.App.Resources;
 using Keypaste.App.Session;
 using Keypaste.Core;
 using Keypaste.Core.Activity;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Totp;
 
 namespace Keypaste.App.ViewModels;
@@ -125,6 +126,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         ConfirmRemoveTotpCommand = new RelayCommand(ConfirmRemoveTotp, () => IsRemovingTotp);
         CancelRemoveTotpCommand = new RelayCommand(() => IsRemovingTotp = false, () => IsRemovingTotp);
         ChangeKindCommand = new RelayCommand<TemplateChoice>(ChangeKind, choice => choice is not null && !IsEditing);
+        ConfirmKindChangeCommand = new RelayCommand(ConfirmKindChange, () => PendingKindChange is not null);
+        CancelKindChangeCommand = new RelayCommand(() => PendingKindChange = null, () => PendingKindChange is not null);
 
         _title = entry.Title;
         _groupPath = entry.GroupPath;
@@ -133,8 +136,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         Url = entry.Url;
         Notes = entry.Notes;
         PasswordLength = entry.Password.Length;
-        _iconKind = EntryKinds.Of(entry);
-        Kind = _iconKind;
+        Kind = EntryKinds.Of(entry);
 
         // A reference names a path, and one two items answer to resolves to neither.
         Reference = session.Unlocked?.NameIsShared(Name) == true ? null : KpReferences.ForEntry(Name);
@@ -434,6 +436,23 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>Writes the pending tag change.</summary>
     internal RelayCommand ConfirmTagChangeCommand { get; }
+
+    /// <summary>A kind change held until the person confirms the fields it gives agents more freely, with what it says about them; null otherwise.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsConfirmingKindChange), nameof(KindChangeLines))]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmKindChangeCommand), nameof(CancelKindChangeCommand))]
+    internal partial (TemplateChoice Choice, IReadOnlyList<string> Lines)? PendingKindChange { get; private set; }
+
+    internal bool IsConfirmingKindChange => PendingKindChange is not null;
+
+    /// <summary>What the pending kind change gives agents more freely: the fields moved and the rules that release them, never a value.</summary>
+    internal IReadOnlyList<string> KindChangeLines => PendingKindChange?.Lines ?? [];
+
+    /// <summary>Writes the pending kind change.</summary>
+    internal RelayCommand ConfirmKindChangeCommand { get; }
+
+    /// <summary>Drops the pending kind change, writing nothing.</summary>
+    internal RelayCommand CancelKindChangeCommand { get; }
 
     /// <summary>Drops the pending tag change, writing nothing.</summary>
     internal RelayCommand CancelTagChangeCommand { get; }
@@ -900,10 +919,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     [NotifyPropertyChangedFor(nameof(ShowsAgentAccessSummary))]
     internal partial IReadOnlyList<string> AgentLines { get; private set; } = [];
 
-    // The kind its icon keeps, which a card's or an identity's tag overrides.
-    private EntryKind _iconKind;
-
-    /// <summary>What sort of entry this is: its tag's card or identity, or what its icon keeps.</summary>
+    /// <summary>What sort of entry this is, by Core's one rule.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(KindLabel), nameof(Mark))]
     internal partial EntryKind Kind { get; private set; }
@@ -1224,8 +1240,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         Notes = entry.Notes;
         PasswordLength = entry.Password.Length;
         Changed?.Invoke(this, EventArgs.Empty);
-        _iconKind = EntryKinds.Of(entry);
-        Kind = _iconKind;
+        Kind = EntryKinds.Of(entry);
         ReadFieldsAndTags();
         Attachments.Read();
         ReadGeneratedPasswords();
@@ -1533,7 +1548,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         try
         {
             Tags = [.. (vault.Tags(Name) ?? []).Select(tag => new EntryTagChip(tag, RemoveTag))];
-            Kind = EntryKinds.Tagged(_iconKind, Tags.Select(chip => chip.Tag));
+            Kind = vault.Find(Name) is { } entry ? EntryKinds.Of(entry) : Kind;
             Fields = [.. (vault.Fields(Name) ?? []).Select(field => new EntryFieldRow(this, field, Layout.Preset(field.Name)))];
             TagSuggestions = [.. TagsInUse.Of(vault).Except(Tags.Select(chip => chip.Tag), StringComparer.Ordinal)];
             Environments = [.. (_session.ReadEnvironments(vault, Name) ?? []).Select(environment => new EnvironmentRow(environment, Tags))];
@@ -1706,13 +1721,75 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
     }
 
+    /// <summary>Changes the item's kind, first holding it for the person to confirm when it moves fields to a category agents' rules release more freely.</summary>
     private void ChangeKind(TemplateChoice? choice)
     {
-        if (choice is not null && Write(vault => vault.SetKind(Name, choice.Kind), $"This item is already a {choice.Label}."))
+        if (choice is null || _session.Unlocked is not { } vault)
         {
-            // The kind its icon keeps is read again, so its rows follow the new template at once.
+            return;
+        }
+
+        IReadOnlyList<string> lines;
+
+        try
+        {
+            var rules = _session.ReadAgentRules(vault);
+            lines =
+            [
+                .. KindChanges.Moves(vault, Name, choice.Kind)
+                    .Select(move => (Move: move, Looser: KindChanges.Loosened(move, rules)))
+                    .Where(moved => moved.Looser.Count > 0)
+                    .Select(moved => KindChanges.Describe(moved.Move, moved.Looser)),
+            ];
+        }
+        catch (VaultException e)
+        {
+            Report(e.Message);
+            return;
+        }
+
+        if (lines.Count > 0)
+        {
+            PendingKindChange = (choice, [$"Changing this item to {choice.Label} gives agents more:", .. lines]);
+            Report(null);
+            return;
+        }
+
+        WriteKind(choice, confirmed: false);
+    }
+
+    private void ConfirmKindChange()
+    {
+        if (PendingKindChange is not { } pending)
+        {
+            return;
+        }
+
+        PendingKindChange = null;
+        WriteKind(pending.Choice, confirmed: true);
+    }
+
+    private void WriteKind(TemplateChoice choice, bool confirmed)
+    {
+        IReadOnlyList<CategoryMove> moves = [];
+
+        if (Write(
+            vault =>
+            {
+                moves = KindChanges.Moves(vault, Name, choice.Kind);
+                return vault.SetKind(Name, choice.Kind);
+            },
+            $"This item is already a {choice.Label}."))
+        {
+            // The kind is read again, so its rows follow the new template at once.
             Reload();
             KindChanged?.Invoke(Name);
+
+            // A change that moved fields between agents' categories is recorded, naming the fields and never a value.
+            if (moves.Count > 0 && !_session.RecordKindChange(Name, choice.Kind, moves, confirmed))
+            {
+                Report("The kind changed, but keypaste couldn't record it in its audit log.");
+            }
         }
     }
 
@@ -1811,6 +1888,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         // One form at a time: Edit holds every field, so the pane's smaller forms close, a draft in them already asked about.
         RemovingField = null;
         PendingTagChange = null;
+        PendingKindChange = null;
         IsConfirmingRotate = false;
         CloseTotpForms();
 

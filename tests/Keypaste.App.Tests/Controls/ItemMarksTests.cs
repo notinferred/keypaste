@@ -64,7 +64,7 @@ public sealed class ItemMarksTests
     [InlineData(nameof(EntryKind.SshKey), false, "key-square")]
     [InlineData(nameof(EntryKind.Wifi), false, "wifi")]
     [InlineData(nameof(EntryKind.Environment), false, "braces")]
-    [InlineData(nameof(EntryKind.Password), true, "braces")]
+    [InlineData(nameof(EntryKind.None), true, "braces")]
     [InlineData(nameof(EntryKind.ApiKey), true, "key")]
     public void An_item_with_no_service_draws_its_kinds_icon(string kind, bool inProject, string icon) =>
         Assert.Equal(new ItemMark(null, icon), ItemMarks.Of("http://10.0.0.5", Enum.Parse<EntryKind>(kind), inProject));
@@ -73,7 +73,7 @@ public sealed class ItemMarksTests
     public void A_service_outranks_the_kind_and_a_plain_login_or_password_keeps_the_letter()
     {
         Assert.Equal(new ItemMark("anthropic", null), ItemMarks.Of("https://console.anthropic.com", EntryKind.ApiKey, inProject: true));
-        Assert.Equal(ItemMark.Letter, ItemMarks.Of(string.Empty, EntryKind.Password, inProject: false));
+        Assert.Equal(ItemMark.Letter, ItemMarks.Of(string.Empty, EntryKind.None, inProject: false));
     }
 
     [Fact]

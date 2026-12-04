@@ -133,7 +133,7 @@ internal sealed class FindAccessTool(
                 : null;
 
         var kindName = Part("kind");
-        ItemKind? kind = Enum.GetValues<ItemKind>().Where(each => KindName(each) == kindName).Select(each => (ItemKind?)each).FirstOrDefault();
+        ItemKind? kind = ItemKinds.TryParse(kindName, out var named) ? named : null;
         var query = new AccessQuery(Part("text"), Part("host"), kind, Part("related_to"), Part("project"));
         var vault = Part("vault");
 
@@ -159,9 +159,6 @@ internal sealed class FindAccessTool(
 
         return query.IsEmpty ? (query, vault, ToolText.FindEmpty) : (query, vault, null);
     }
-
-    /// <summary>A kind as the schema and the audit line spell it.</summary>
-    private static string KindName(ItemKind kind) => JsonNamingPolicy.SnakeCaseLower.ConvertName(kind.ToString());
 
     /// <summary>The items this bridge's exposure reaches, each as its reach shows it, with only the links whose other end it reaches too.</summary>
     /// <remarks>
@@ -281,7 +278,7 @@ internal sealed class FindAccessTool(
 
             text.Append(row.Path);
 
-            if (row.Kind != KindName(ItemKind.None))
+            if (row.Kind != ItemKinds.Name(ItemKind.None))
             {
                 text.Append("  ").Append(row.Kind);
             }
@@ -481,7 +478,7 @@ internal sealed class FindAccessTool(
                 group,
                 name,
                 path,
-                KindName(entry.Kind),
+                ItemKinds.Name(entry.Kind),
                 origin?.Text,
                 username?.Text,
                 [.. fields.Select(field => field.Text)],

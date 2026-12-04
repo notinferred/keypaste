@@ -1378,6 +1378,23 @@
                         </StackPanel>
                       </StackPanel>
                     </Border>
+                    <!-- A kind change that gives agents fields more freely is written only after the person has seen
+                         which fields and which rules. -->
+                    <Border Classes="form" IsVisible="{Binding IsConfirmingKindChange}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmKindChangeCommand}" ctl:FormKeys.Cancel="{Binding CancelKindChangeCommand}">
+                      <StackPanel Spacing="8">
+                        <ItemsControl ItemsSource="{Binding KindChangeLines}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                              <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelKindChangeCommand}" />
+                          <Button Name="ConfirmKindChange" Classes="primary" Content="{x:Static res:Strings.ChangeKind}" Command="{Binding ConfirmKindChangeCommand}" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Border>
                     <!-- A project tag is written only after the person has seen the environment and the fields it
                          reaches. -->
                     <Border Classes="form" IsVisible="{Binding IsConfirmingTagChange}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmTagChangeCommand}" ctl:FormKeys.Cancel="{Binding CancelTagChangeCommand}">

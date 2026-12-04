@@ -57,7 +57,7 @@ internal static class ToolSchemas
             "kind": {
               "type": "string",
               "enum": ["none", "login", "api_key", "database", "server", "secure_note", "card", "identity", "ssh_key", "wifi", "environment"],
-              "description": "The kind of item; none is an item with no kind set."
+              "description": "The kind of item, as the app shows it; none is an item with no kind, such as a password on its own."
             },
             "related_to": {
               "type": "string",

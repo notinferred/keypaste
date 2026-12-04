@@ -29,7 +29,7 @@ public sealed class SmartGroupsTests : IDisposable
         Assert.True(SmartGroups.Matches(Group(new SmartCondition(SmartRule.ExpiresWithin, "30")), Item(expires: _now.AddDays(12)), _now));
 
         Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.TagIs, "work")), Item(tags: ["workshop"]), _now));
-        Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.KindIs, "Login")), Item(kind: "Password"), _now));
+        Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.KindIs, "Login")), Item(kind: SmartGroups.NoKind), _now));
         Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.HasField, "TOKEN")), Item(fields: ["GITHUB_TOKEN"]), _now));
         Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.ExpiresWithin, "30")), Item(expires: _now.AddDays(31)), _now));
         Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.ExpiresWithin, "30")), Item(), _now));
@@ -137,7 +137,7 @@ public sealed class SmartGroupsTests : IDisposable
     }
 
     [Fact]
-    public void An_items_tags_fields_and_url_are_read_by_name_and_its_kind_from_the_front_end()
+    public void An_items_tags_fields_and_url_are_read_by_name_and_its_kind_by_the_one_rule()
     {
         var path = Path.Combine(_directory, "items.kdbx");
         using var vault = ClaimedVault.Create(path, _master);
@@ -145,7 +145,7 @@ public sealed class SmartGroupsTests : IDisposable
         vault.SetFields(new EntryName("Work", "github"), [new FieldWrite("GITHUB_TOKEN", "t", Protect: true)]);
         vault.AddTag(new EntryName("Work", "github"), "work");
 
-        var item = Assert.Single(SmartGroups.ItemsOf(vault, (entry, tags) => tags.Contains("work") ? "Login" : "Note"));
+        var item = Assert.Single(SmartGroups.ItemsOf(vault));
 
         Assert.Equal("Login", item.Kind);
         Assert.Equal(["work"], item.Tags);
@@ -153,6 +153,33 @@ public sealed class SmartGroupsTests : IDisposable
         Assert.Equal("https://github.com", item.Url);
         Assert.Equal("maya", item.Username);
         Assert.NotNull(item.Name.Uuid);
+    }
+
+    /// <summary>
+    /// A group saved naming <c>Password</c>, which is no kind, is read once as naming no kind and lists the same items: those with no
+    /// username, website or tag giving a kind, and not notes alone, as the app named a password before.
+    /// </summary>
+    [Fact]
+    public void A_saved_Password_group_moves_to_no_kind_and_lists_the_same_items()
+    {
+        using var vault = ClaimedVault.Create(Path.Combine(_directory, "moved.kdbx"), _master);
+        vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "lone password", Password = "p" });
+        vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "blank" });
+        vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "github", Username = "maya", Password = "p" });
+        vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "note", Notes = "n" });
+        vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "acme .env", Password = "p" });
+        vault.AddTag(new EntryName("Work", "acme .env"), "env:acme");
+        vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "visa", Password = "p" });
+        vault.AddTag(new EntryName("Work", "visa"), "Credit Card");
+        const string saved = """{"version":1,"groups":[{"id":"a1","name":"Passwords","conditions":[{"rule":"kind-is","value":"Password"}]}]}""";
+
+        var moved = Assert.Single(SmartGroups.Read(saved));
+        var listed = SmartGroups.ItemsOf(vault).Where(item => SmartGroups.Matches(moved, item, _now)).Select(item => item.Name.Title);
+
+        Assert.Equal([new SmartCondition(SmartRule.KindIs, SmartGroups.NoKind)], moved.Conditions);
+        Assert.Equal(["lone password", "blank"], listed);
+        Assert.DoesNotContain("Password", SmartGroups.Kinds);
+        Assert.Contains("\"value\":\"None\"", SmartGroups.Write([moved]), StringComparison.Ordinal);
     }
 
     /// <summary>Two items sharing a group and title, as KeePassXC allows, are read each with its own tags, by UUID.</summary>
@@ -165,7 +192,7 @@ public sealed class SmartGroupsTests : IDisposable
         var uuids = vault.ReadEntries().Select(entry => entry.Uuid!).ToList();
         Assert.True(vault.AddTag(new EntryName("Work", "github") { Uuid = uuids[1] }, "second"));
 
-        var items = SmartGroups.ItemsOf(vault, (_, _) => "Login");
+        var items = SmartGroups.ItemsOf(vault);
 
         Assert.Empty(items.Single(item => item.Name.Uuid == uuids[0]).Tags);
         Assert.Equal(["second"], items.Single(item => item.Name.Uuid == uuids[1]).Tags);

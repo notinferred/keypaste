@@ -1009,7 +1009,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         {
             var tagged = tags.GetValueOrDefault((entry.GroupPath, entry.Title), []);
             var inProject = tagged.Any(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member);
-            marks.TryAdd(entry.Uuid!, ItemMarks.Of(entry.Url, EntryKinds.Of(entry, tagged), inProject));
+            marks.TryAdd(entry.Uuid!, ItemMarks.Of(entry.Url, EntryKinds.Of(entry), inProject));
         }
 
         return marks;

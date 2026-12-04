@@ -241,10 +241,7 @@ internal sealed partial class KeePassInterop
             PwEntry entry = new(true, true);
             SetStandardFields(entry, imported.Name.Title, imported.Username, imported.Password, imported.Url, imported.Notes);
 
-            if (imported.Kind != ItemKind.None)
-            {
-                entry.IconId = IconOf(imported.Kind);
-            }
+            KeepKind(entry, imported.Kind);
 
             foreach (FieldWrite field in imported.Fields)
             {

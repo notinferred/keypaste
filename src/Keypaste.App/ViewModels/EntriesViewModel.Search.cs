@@ -83,7 +83,7 @@ internal sealed partial class EntriesViewModel
             }
 
             var now = vault.Clock.GetUtcNow();
-            read.UnionWith(EntryKinds.SmartItemsOf(open).Where(item => SmartGroups.Matches(group, item, now)).Select(item => (vault, item.Name.Uuid!)));
+            read.UnionWith(SmartGroups.ItemsOf(open).Where(item => SmartGroups.Matches(group, item, now)).Select(item => (vault, item.Name.Uuid!)));
         }
 
         _filterMatches = read;

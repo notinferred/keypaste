@@ -23,6 +23,7 @@ internal sealed partial class KeePassInterop
         SetField(pwEntry, PwDefs.PasswordField, entry.Password);
         SetField(pwEntry, PwDefs.UrlField, entry.Url);
         SetField(pwEntry, PwDefs.NotesField, entry.Notes);
+        KeepKind(pwEntry, entry.Kind);
 
         group.AddEntry(pwEntry, true);
     }
@@ -67,10 +68,7 @@ internal sealed partial class KeePassInterop
         SetField(pwEntry, PwDefs.UrlField, entry.Url);
         SetField(pwEntry, PwDefs.NotesField, entry.Notes);
 
-        if (entry.Kind != ItemKind.None)
-        {
-            pwEntry.IconId = IconOf(entry.Kind);
-        }
+        KeepKind(pwEntry, entry.Kind);
 
         foreach (FieldWrite write in fields)
         {
@@ -646,16 +644,60 @@ internal sealed partial class KeePassInterop
         (ItemKind.Environment, PwIcon.Console),
     ];
 
+    /// <summary>The entry's kind, by the one rule <see cref="ItemKinds"/> keeps.</summary>
     private static ItemKind KindOf(PwEntry entry) =>
+        ItemKinds.Of(
+            entry.CustomData.Get(ItemKinds.CustomDataKey),
+            TagsOf(entry),
+            DrawnKindOf(entry),
+            ReadField(entry, PwDefs.UserNameField).Length > 0 || ReadField(entry, PwDefs.UrlField).Length > 0,
+            ReadField(entry, PwDefs.PasswordField).Length > 0,
+            ReadField(entry, PwDefs.NotesField).Length > 0);
+
+    /// <summary>The kind the entry's standard icon draws; none for a custom icon or one no kind draws.</summary>
+    private static ItemKind DrawnKindOf(PwEntry entry) =>
         entry.CustomIconUuid.Equals(PwUuid.Zero)
             ? _kindIcons.FirstOrDefault(pair => pair.Icon == entry.IconId).Kind
             : ItemKind.None;
 
     private static PwIcon IconOf(ItemKind kind) => _kindIcons.First(pair => pair.Kind == kind).Icon;
 
-    /// <summary>Keeps the entry's kind as its standard icon, as an edit with one history revision.</summary>
-    /// <returns>0 when there is no such entry or it already has that kind, otherwise 1.</returns>
-    /// <exception cref="VaultException">More than one entry answers to that name, or the entry has a custom icon, which is kept.</exception>
+    /// <summary>Whether an entry already keeps a kind: its name in the entry's custom data, its icon unless the entry has a custom one, and no tag naming another kind.</summary>
+    private static bool KeepsKind(PwEntry entry, ItemKind kind) =>
+        string.Equals(entry.CustomData.Get(ItemKinds.CustomDataKey), ItemKinds.Name(kind), StringComparison.Ordinal)
+        && (!entry.CustomIconUuid.Equals(PwUuid.Zero) || entry.IconId == IconOf(kind))
+        && StaleKindTags(entry, kind).Count == 0;
+
+    /// <summary>The entry's <c>Credit Card</c> or <c>Identity</c> tags that name a kind other than <paramref name="kind"/>, which a kept kind replaces.</summary>
+    private static List<string> StaleKindTags(PwEntry entry, ItemKind kind) =>
+    [
+        .. TagsOf(entry).Where(tag =>
+            (kind != ItemKind.Card && string.Equals(tag, Agents.FieldCategories.CardTag, StringComparison.OrdinalIgnoreCase))
+            || (kind != ItemKind.Identity && string.Equals(tag, Agents.FieldCategories.IdentityTag, StringComparison.OrdinalIgnoreCase))),
+    ];
+
+    /// <summary>Keeps a kind in a new or edited entry: its name in the entry's custom data, and its icon unless the entry has a custom one, which is the person's. No kind keeps nothing.</summary>
+    private static void KeepKind(PwEntry entry, ItemKind kind)
+    {
+        if (kind == ItemKind.None)
+        {
+            return;
+        }
+
+        entry.CustomData.Set(ItemKinds.CustomDataKey, ItemKinds.Name(kind));
+
+        if (entry.CustomIconUuid.Equals(PwUuid.Zero))
+        {
+            entry.IconId = IconOf(kind);
+        }
+    }
+
+    /// <summary>
+    /// Keeps the entry's kind, and its standard icon unless it has a custom one, as an edit with one history revision, removing any
+    /// <c>Credit Card</c> or <c>Identity</c> tag naming another kind, since the kept kind now decides and the tag would say otherwise.
+    /// </summary>
+    /// <returns>0 when there is no such entry or it already keeps that kind, otherwise 1.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
     internal int SetKind(EntryName name, ItemKind kind)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -667,20 +709,19 @@ internal sealed partial class KeePassInterop
 
         PwEntry entry = found.Entry;
 
-        if (!entry.CustomIconUuid.Equals(PwUuid.Zero))
-        {
-            throw new VaultException("This item has its own icon from another app, which keypaste keeps. Change its icon there.");
-        }
-
-        PwIcon icon = IconOf(kind);
-
-        if (entry.IconId == icon)
+        if (KeepsKind(entry, kind))
         {
             return 0;
         }
 
         KeepRevision(entry);
-        entry.IconId = icon;
+        KeepKind(entry, kind);
+
+        foreach (var stale in StaleKindTags(entry, kind))
+        {
+            RemoveTagFrom(entry, stale);
+        }
+
         MarkEdited(entry);
         return 1;
     }

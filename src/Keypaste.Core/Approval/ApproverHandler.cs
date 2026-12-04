@@ -163,7 +163,7 @@ public sealed partial class ApproverHandler
         var item = resolved ? _source.ItemId(name!) : null;
         var category = subject.StartsWith(_attachmentKey, StringComparison.Ordinal) ? FieldCategory.Attachment
             : resolved ? Category(name!, subject)
-            : FieldCategories.Of(subject, []);
+            : FieldCategories.Of(subject, [], ItemKind.None);
 
         return before is null || !string.Equals(before.Governing(item, subject, category), after.Governing(item, subject, category), StringComparison.Ordinal);
     }
@@ -177,7 +177,7 @@ public sealed partial class ApproverHandler
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(field);
 
-        return FieldCategories.Of(field, _source.Tags(name), _source.IsProtected(name, field));
+        return FieldCategories.Of(field, _source.Tags(name), _source.Kind(name), _source.IsProtected(name, field));
     }
 
     /// <summary>Which entry names may be shown to an agent: those its bridge's exposure reaches.</summary>

@@ -99,7 +99,7 @@ internal static class ItemPlaces
     internal static bool Holds(ItemPlace place, EntryKind kind) => place switch
     {
         ItemPlace.All => true,
-        ItemPlace.Logins => kind is EntryKind.Login or EntryKind.Password,
+        ItemPlace.Logins => kind is EntryKind.Login or EntryKind.None,
         ItemPlace.ApiKeys => kind == EntryKind.ApiKey,
         ItemPlace.Cards => kind == EntryKind.Card,
         ItemPlace.Notes => kind == EntryKind.Note,
@@ -202,7 +202,7 @@ internal sealed class VaultSection
 
             foreach (var entry in vault.ReadEntries())
             {
-                var kind = EntryKinds.Of(entry, tags.GetValueOrDefault((entry.GroupPath, entry.Title), []));
+                var kind = EntryKinds.Of(entry);
 
                 foreach (var place in ItemPlaces.InOrder.Where(place => ItemPlaces.Holds(place, kind)))
                 {
@@ -217,7 +217,7 @@ internal sealed class VaultSection
             _counts[ItemPlace.Shared] = tagged.Count(item => item.Tags.Contains(Core.Sharing.ShareReceipt.SharedTag, StringComparer.Ordinal));
             Projects = projects;
             Folders = VaultFolders.Read(vault);
-            var items = EntryKinds.SmartItemsOf(vault);
+            var items = Core.SmartGroups.ItemsOf(vault);
             var now = Session.Clock.GetUtcNow();
             SmartGroups = [.. vault.ReadSmartGroups().Select(group => (group, items.Count(item => Core.SmartGroups.Matches(group, item, now))))];
             _counted = new WeakReference<Vault>(vault);

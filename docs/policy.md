@@ -31,13 +31,13 @@ Each kind is Ask, Allow or Block for every agent. Ask is the default.
 | Passwords | An item's password |
 | Custom fields | A custom field of an item in no environment, other than a card's or identity's protected field |
 | Environment variables | A custom field of an item tagged `env:<project>` or `env:<project>:<stage>` |
-| Card values | A protected custom field of an item tagged `Credit Card` |
-| Identity values | A protected custom field of an item tagged `Identity` |
+| Card values | A protected custom field of a card |
+| Identity values | A protected custom field of an identity |
 | One-time codes | An item's current code, never its seed |
 | Notes | An item's notes |
 | Attachments | One attachment, by name, at most 5 MiB |
 
-A field's kind depends on its item's tags and whether it is protected, never on its name. A passkey's fields are always blocked.
+A field's kind depends on its item's project tags, the item's kind and whether the field is protected, never on its name. An item's kind is the one the app shows: the kind keypaste keeps in the file, or for an item keeping none, such as one made in another app, the one its `Credit Card` or `Identity` tag, its icon or its fields give. A passkey's fields are always blocked.
 
 | Rule | What it does |
 |---|---|

@@ -356,17 +356,37 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <returns>The environments, empty for an entry in no project, or null when no entry answers to the name.</returns>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
     internal IReadOnlyList<EntryEnvironment>? ReadEnvironments(Vault vault, EntryName entry) =>
-        EntryEnvironment.Read(
-            vault,
-            entry,
-            Identity is { } identity
-                ? new Core.Agents.SealedAgentRules(
-                    Core.Agents.AgentRulesFile.For(_home, identity),
-                    () => vault,
-                    _ => new Core.Agents.AgentSave(Core.Agents.AgentSaveOutcome.Refused, "reading only"),
-                    Core.Agents.AgentRulesFile.Shared(_home))
-                : Core.Agents.IAgentRules.Defaults,
-            Clock);
+        EntryEnvironment.Read(vault, entry, RulesOf(vault), Clock);
+
+    /// <summary>This computer's agent rules for the open vault, read only; the defaults when none can be read, since agents are then refused every value.</summary>
+    /// <param name="vault">The open vault, whose record seals them.</param>
+    /// <returns>The rules.</returns>
+    internal Core.Agents.AgentRules ReadAgentRules(Vault vault) =>
+        RulesOf(vault).TryRead(out var rules, out _) ? rules : Core.Agents.AgentRules.Defaults;
+
+    private Core.Agents.IAgentRules RulesOf(Vault vault) =>
+        Identity is { } identity
+            ? new Core.Agents.SealedAgentRules(
+                Core.Agents.AgentRulesFile.For(_home, identity),
+                () => vault,
+                _ => new Core.Agents.AgentSave(Core.Agents.AgentSaveOutcome.Refused, "reading only"),
+                Core.Agents.AgentRulesFile.Shared(_home))
+            : Core.Agents.IAgentRules.Defaults;
+
+    /// <summary>Records in the home's audit log a kind change that moved fields between categories of agents' rules.</summary>
+    /// <param name="name">The item.</param>
+    /// <param name="to">The kind it now has.</param>
+    /// <param name="moves">The fields it moved.</param>
+    /// <param name="confirmed">Whether the person confirmed a prompt naming the moves agents' rules release more freely.</param>
+    /// <returns>Whether the line was written.</returns>
+    internal bool RecordKindChange(EntryName name, ItemKind to, IReadOnlyList<Core.Agents.CategoryMove> moves, bool confirmed)
+    {
+        using var log = Core.Audit.AuditLog.TryOpen(Core.Audit.KeypasteHome.AuditPath(_home), _clock, out var opened, out _) ? opened : null;
+
+        return log is not null && log.TryAppend(
+            Core.Audit.RequestRecords.KindChange(Core.Audit.AuditClient.Of(SessionHost.Surface, CoreInfo.Version, null), name, to, moves, confirmed, Lifetime?.Id, Identity?.Key),
+            out _);
+    }
 
     /// <summary>
     /// The items the open vault changed since it was opened or last saved, which a reload discards: names

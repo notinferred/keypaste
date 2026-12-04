@@ -164,7 +164,7 @@ internal sealed class EntryActivitySource : IDisposable
 
     /// <summary>
     /// Whether the picture can use the line: only this vault's granted releases are held, so other vaults' lines, refusals,
-    /// a terminal's edit or lookup, an agent's item change and a merge are not kept and walked for a month.
+    /// a terminal's edit or lookup, an agent's item change, a merge and a kind change are not kept and walked for a month.
     /// </summary>
     private bool Usable(AuditEntry entry) =>
         entry.Granted
@@ -172,7 +172,8 @@ internal sealed class EntryActivitySource : IDisposable
         && !string.Equals(entry.Tool, AuditTools.Edit, StringComparison.Ordinal)
         && !string.Equals(entry.Tool, AuditTools.ItemExists, StringComparison.Ordinal)
         && !string.Equals(entry.Tool, AuditTools.ItemChange, StringComparison.Ordinal)
-        && !string.Equals(entry.Tool, AuditTools.Merge, StringComparison.Ordinal);
+        && !string.Equals(entry.Tool, AuditTools.Merge, StringComparison.Ordinal)
+        && !string.Equals(entry.Tool, AuditTools.KindChange, StringComparison.Ordinal);
 
     /// <summary>
     /// What agents can name here: for each attached bridge, named as a screen names its client, its announced exposure.

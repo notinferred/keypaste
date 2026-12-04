@@ -66,7 +66,7 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.Equal(_secret, detail.Fields[0].Reveal());
         context.Entries.Place = ItemPlace.Cards;
         Assert.Equal(["Visa"], context.Entries.Rows.Select(row => row.Path));
-        Assert.Equal(FieldCategory.Card, FieldCategories.Of("Number", [.. detail.Tags.Select(chip => chip.Tag)], isProtected: true));
+        Assert.Equal(FieldCategory.Card, FieldCategories.Of("Number", [.. detail.Tags.Select(chip => chip.Tag)], ItemKind.Card, isProtected: true));
     }
 
     /// <summary>A Bitwarden card or identity lands with its kind's icon and its tag, which make it a card or an identity on the list, in the sidebar's count and on the pane.</summary>

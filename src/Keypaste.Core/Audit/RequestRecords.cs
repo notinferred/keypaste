@@ -27,6 +27,9 @@ public static class AuditTools
     /// <summary>A terminal's edit to the vault's items, which the vault's holder asked about and saved.</summary>
     public const string Edit = "terminal_edit";
 
+    /// <summary>A person's change of an item's kind in the app that moved fields between categories of agents' rules.</summary>
+    public const string KindChange = "kind_change";
+
     /// <summary>A terminal's question whether an item it named exists, which the vault's holder answered without asking anybody.</summary>
     public const string ItemExists = "item_exists";
 
@@ -530,6 +533,40 @@ public static class RequestRecords
             Decision = decision,
             Method = method,
             Reason = reason,
+            Session = session,
+            Vault = vault,
+        };
+    }
+
+    /// <summary>The line for a person's change of an item's kind that moved fields between categories of agents' rules.</summary>
+    /// <param name="client">Where it was made: the app.</param>
+    /// <param name="item">The item, by its path.</param>
+    /// <param name="to">The kind it was changed to.</param>
+    /// <param name="moves">The fields it moved, naming no value.</param>
+    /// <param name="confirmed">Whether the person confirmed a prompt naming moves that agents' rules release more freely; otherwise none did.</param>
+    /// <param name="session">The unlocked session, or null.</param>
+    /// <param name="vault">The vault's identity key, or null.</param>
+    /// <returns>The record to append.</returns>
+    public static AuditRecord KindChange(AuditClient client, EntryName item, ItemKind to, IReadOnlyList<Agents.CategoryMove> moves, bool confirmed, string? session, string? vault)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(moves);
+
+        var moved = string.Join("; ", moves.Select(move => $"{string.Join(", ", move.Fields)} from {Agents.FieldCategories.Shown(move.From)} to {Agents.FieldCategories.Shown(move.To)}"));
+
+        return new AuditRecord
+        {
+            Tool = AuditTools.KindChange,
+            Client = client,
+            Args = new AuditArgs
+            {
+                Entry = EntryNameSanitizer.SanitizePath(Editing.TerminalEdit.PathOf(item), maximumLength: AuditArgs.EntryLength).Text,
+                EntryKind = EntryAddressKind.Path,
+            },
+            Decision = AuditDecision.Granted,
+            Method = confirmed ? AuditMethod.Prompt : AuditMethod.Narrowing,
+            Reason = EntryNameSanitizer.SanitizeProse($"changed the item's kind to {ItemKinds.Name(to)}, moving {moved}", AuditArgs.ReasonExcerptLength).Text,
             Session = session,
             Vault = vault,
         };

@@ -60,6 +60,8 @@ public sealed class FieldCategoryRequestTests : IDisposable
             Assert.True(created.SetFields(new EntryName("ids", "Me"), [new FieldWrite("Social Security number", "SENTINEL-SSN")]));
             created.AddEntry(new VaultEntry { GroupPath = "cards", Title = "Hand made" });
             Assert.True(created.SetFields(new EntryName("cards", "Hand made"), [new FieldWrite("Number", "SENTINEL-HAND-NUMBER")]));
+            created.AddEntry(new VaultEntry { GroupPath = "cards", Title = "Drawn" });
+            Assert.True(created.SetFields(new EntryName("cards", "Drawn"), [new FieldWrite("Number", "SENTINEL-DRAWN-NUMBER")]));
 
             foreach (var account in new[] { "first", "second" })
             {
@@ -73,6 +75,9 @@ public sealed class FieldCategoryRequestTests : IDisposable
 
             created.Save();
         }
+
+        // Another KeePass app's card: its icon draws the kind, and no tag or kept kind names it.
+        ForeignEdit.Apply(VaultPath, EnvStoreTests.MasterPassword, "Drawn", DateTime.UtcNow, entry => entry.IconId = KeePassLib.PwIcon.Money);
 
         _vault = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
         _log = new OwnerLog(_directory);
@@ -359,7 +364,7 @@ public sealed class FieldCategoryRequestTests : IDisposable
     [Fact]
     public async Task A_passkey_field_is_refused_under_every_rule()
     {
-        Assert.Equal(FieldCategory.Passkey, FieldCategories.Of("KPEX_PASSKEY_PRIVATE_KEY_PEM", ["env:acme-api"]));
+        Assert.Equal(FieldCategory.Passkey, FieldCategories.Of("KPEX_PASSKEY_PRIVATE_KEY_PEM", ["env:acme-api"], ItemKind.None));
 
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
         var allowingEverything = FieldCategories.Ruled.Aggregate(AgentRules.Defaults, (rules, category) => rules.Allowing(category, confirmed: true));
@@ -453,15 +458,15 @@ public sealed class FieldCategoryRequestTests : IDisposable
     }
 
     /// <summary>
-    /// A card's or an identity's tag makes only its item's protected fields theirs: its plain fields, and a hand-made
-    /// card nobody tagged, stay custom fields, so an unrecognised card releases nothing more.
+    /// A card's or an identity's kind makes only its item's protected fields theirs: its plain fields, and a hand-made
+    /// card of no kind, stay custom fields, so an unrecognised card releases nothing more.
     /// </summary>
     [Fact]
     public async Task Only_a_tagged_items_protected_fields_are_card_or_identity_values()
     {
         Assert.Equal(FieldCategory.CustomField, Category("cards/Visa", "Brand"));
         Assert.Equal(FieldCategory.CustomField, Category("cards/Hand made", "Number"));
-        Assert.Equal(FieldCategory.ProjectVariable, FieldCategories.Of("Number", ["env:acme-api", FieldCategories.CardTag], isProtected: true));
+        Assert.Equal(FieldCategory.ProjectVariable, FieldCategories.Of("Number", ["env:acme-api", FieldCategories.CardTag], ItemKind.Card, isProtected: true));
         _rules.Rules = AgentRules.Defaults.Allowing(FieldCategory.Card, confirmed: true);
         _channel.Answer = ApprovalAnswer.Denied;
 
@@ -471,6 +476,24 @@ public sealed class FieldCategoryRequestTests : IDisposable
         Assert.Equal(("SENTINEL-CARD-NUMBER", AuditMethod.Allowed), (tagged.Value, tagged.Method));
         Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt, null), (handMade.Decision, handMade.Method, handMade.Value));
         Assert.Equal(1, _channel.Asked);
+    }
+
+    /// <summary>
+    /// A card its icon makes one, with no tag naming it, is a card value to an agent's rule, as it is a card in the app: the item's kind
+    /// decides, by the one rule every reader shares.
+    /// </summary>
+    [Fact]
+    public async Task A_card_its_icon_makes_one_without_the_tag_is_decided_as_a_card_value()
+    {
+        Assert.Equal(ItemKind.Card, _vault.Find(new EntryName("cards", "Drawn"))!.Kind);
+        Assert.Equal(FieldCategory.Card, Category("cards/Drawn", "Number"));
+        _rules.Rules = AgentRules.Defaults.Allowing(FieldCategory.Card, confirmed: true);
+        _channel.Answer = ApprovalAnswer.Denied;
+
+        var reply = await RequestAsync("cards/Drawn", "Number");
+
+        Assert.Equal(("SENTINEL-DRAWN-NUMBER", AuditMethod.Allowed), (reply.Value, reply.Method));
+        Assert.Equal(0, _channel.Asked);
     }
 
     /// <summary>Rules that cannot be read refuse every agent request before anybody is asked.</summary>

@@ -122,7 +122,7 @@ public enum AuditMethod
     /// <summary>The agent's settings do not let it run commands, so a run was refused before anything was resolved.</summary>
     RunOff = 24,
 
-    /// <summary>A change to an agent's settings that gives it nothing more, applied at once without asking.</summary>
+    /// <summary>A change to an agent's settings, or to an item's kind, that gives agents nothing more, applied at once without asking.</summary>
     Narrowing = 25,
 
     /// <summary>A terminal's edit asked for what the vault already held, so nothing was written and nobody was asked.</summary>

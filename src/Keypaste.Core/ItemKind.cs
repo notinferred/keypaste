@@ -1,40 +1,100 @@
+using System.Text.Json;
+using Keypaste.Core.Agents;
+
 namespace Keypaste.Core;
 
 /// <summary>
-/// What an item is for, kept as the standard KeePass icon each kind sets, so KeePassXC shows the same icon.
+/// What an item is for, kept in the entry's custom data as <see cref="ItemKinds.CustomDataKey"/> and drawn as the standard KeePass icon each kind sets, so KeePassXC shows the same icon.
 /// </summary>
 public enum ItemKind
 {
-    /// <summary>No kind is kept: the entry has KeePass's default key icon, another standard icon or a custom one.</summary>
+    /// <summary>No kind: nothing is kept and none is read, such as a password on its own or a blank item.</summary>
     None = 0,
 
-    /// <summary>A website sign-in, kept as KeePass's world icon.</summary>
+    /// <summary>A website sign-in, drawn as KeePass's world icon.</summary>
     Login,
 
-    /// <summary>An API key or token, kept as KeePass's multiple keys icon.</summary>
+    /// <summary>An API key or token, drawn as KeePass's multiple keys icon.</summary>
     ApiKey,
 
-    /// <summary>A database's credentials, kept as KeePass's disk icon.</summary>
+    /// <summary>A database's credentials, drawn as KeePass's disk icon.</summary>
     Database,
 
-    /// <summary>A server's credentials, kept as KeePass's network server icon.</summary>
+    /// <summary>A server's credentials, drawn as KeePass's network server icon.</summary>
     Server,
 
-    /// <summary>A note with no password of its own, kept as KeePass's notepad icon.</summary>
+    /// <summary>A note with no password of its own, drawn as KeePass's notepad icon.</summary>
     SecureNote,
 
-    /// <summary>A payment card, kept as KeePass's money icon.</summary>
+    /// <summary>A payment card, drawn as KeePass's money icon.</summary>
     Card,
 
-    /// <summary>A person's identity details, kept as KeePass's identity icon.</summary>
+    /// <summary>A person's identity details, drawn as KeePass's identity icon.</summary>
     Identity,
 
-    /// <summary>An SSH key pair, kept as KeePass's encrypted terminal icon.</summary>
+    /// <summary>An SSH key pair, drawn as KeePass's encrypted terminal icon.</summary>
     SshKey,
 
-    /// <summary>A Wi-Fi network's name and password, kept as KeePass's wireless icon.</summary>
+    /// <summary>A Wi-Fi network's name and password, drawn as KeePass's wireless icon.</summary>
     Wifi,
 
-    /// <summary>A project's .env variables, kept as KeePass's console icon.</summary>
+    /// <summary>A project's .env variables, drawn as KeePass's console icon.</summary>
     Environment,
+}
+
+/// <summary>
+/// The one rule that gives an item its kind, which the app's places, search, smart groups, agents' searches and their rules' categories all read:
+/// the kind the entry keeps, or, where it keeps none, the one its tags, icon and fields give.
+/// </summary>
+public static class ItemKinds
+{
+    /// <summary>The entry's custom-data key holding its kind, by <see cref="Name"/>.</summary>
+    public const string CustomDataKey = "keypaste.kind";
+
+    /// <summary>A kind as the file keeps it and agents read it: <c>login</c>, <c>api_key</c>, <c>secure_note</c> and so on, and <c>none</c>.</summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>Its name in snake case.</returns>
+    public static string Name(ItemKind kind) => JsonNamingPolicy.SnakeCaseLower.ConvertName(kind.ToString());
+
+    /// <summary>The kind a name gives, exactly as <see cref="Name"/> spells it.</summary>
+    /// <param name="name">The name.</param>
+    /// <param name="kind">The kind, or <see cref="ItemKind.None"/> when the name gives none.</param>
+    /// <returns>Whether the name is one <see cref="Name"/> spells, <c>none</c> included.</returns>
+    public static bool TryParse(string? name, out ItemKind kind)
+    {
+        kind = Enum.GetValues<ItemKind>().FirstOrDefault(each => string.Equals(Name(each), name, StringComparison.Ordinal));
+        return name is not null && string.Equals(Name(kind), name, StringComparison.Ordinal);
+    }
+
+    /// <summary>An item's kind.</summary>
+    /// <param name="kept">The entry's <see cref="CustomDataKey"/>, or null when it keeps none.</param>
+    /// <param name="tags">The entry's own tags.</param>
+    /// <param name="drawn">The kind its standard icon draws, or <see cref="ItemKind.None"/> for a custom icon or one no kind draws.</param>
+    /// <param name="hasUsernameOrUrl">Whether its username or URL holds something.</param>
+    /// <param name="hasPassword">Whether its password holds something.</param>
+    /// <param name="hasNotes">Whether its notes hold something.</param>
+    /// <returns>
+    /// A kept kind <see cref="TryParse"/> reads, other than <c>none</c>, which is no kind to keep. Without one: a <see cref="FieldCategories.CardTag"/> tag makes a card and an
+    /// <see cref="FieldCategories.IdentityTag"/> tag an identity, in any case; then the icon's kind; then a username or URL makes a login, notes with no
+    /// password a note, and anything else tagged into a project its environment; otherwise none. A kept <c>none</c>, or a name this rule does not know, is read as if absent.
+    /// </returns>
+    internal static ItemKind Of(string? kept, IEnumerable<string> tags, ItemKind drawn, bool hasUsernameOrUrl, bool hasPassword, bool hasNotes)
+    {
+        ArgumentNullException.ThrowIfNull(tags);
+
+        if (TryParse(kept, out var keptKind) && keptKind != ItemKind.None)
+        {
+            return keptKind;
+        }
+
+        List<string> held = [.. tags];
+
+        return held.Contains(FieldCategories.CardTag, StringComparer.OrdinalIgnoreCase) ? ItemKind.Card
+            : held.Contains(FieldCategories.IdentityTag, StringComparer.OrdinalIgnoreCase) ? ItemKind.Identity
+            : drawn != ItemKind.None ? drawn
+            : hasUsernameOrUrl ? ItemKind.Login
+            : hasNotes && !hasPassword ? ItemKind.SecureNote
+            : held.Any(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member) ? ItemKind.Environment
+            : ItemKind.None;
+    }
 }

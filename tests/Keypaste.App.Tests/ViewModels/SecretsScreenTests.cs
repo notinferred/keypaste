@@ -61,14 +61,14 @@ public sealed class SecretsScreenTests : IDisposable
     }
 
     [Fact]
-    public void An_untagged_entry_under_env_is_a_password_named_by_its_entry_reference()
+    public void An_untagged_entry_under_env_has_no_kind_and_is_named_by_its_entry_reference()
     {
         using var context = new UnlockedScreens(_vaultPath, _master);
 
         context.Entries.Selected = context.Entries.Rows.Single(row => row.GroupPath == "env/acme-api");
         var detail = context.Entries.Detail!;
 
-        Assert.Equal(EntryKind.Password, detail.Kind);
+        Assert.Equal(EntryKind.None, detail.Kind);
         Assert.Equal("env › acme-api", detail.Location);
         Assert.Equal("kp:///env/acme-api/DATABASE_URL", detail.Reference);
     }

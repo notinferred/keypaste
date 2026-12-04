@@ -834,7 +834,7 @@ public sealed class Vault : IDisposable
     }
 
     /// <summary>Adds an entry, creating any groups <see cref="VaultEntry.GroupPath"/> names that do
-    /// not exist yet. Call <see cref="Save"/> to persist it.</summary>
+    /// not exist yet, keeping its <see cref="VaultEntry.Kind"/>. Call <see cref="Save"/> to persist it.</summary>
     /// <remarks>
     /// Checks no name, so it writes what KeePassXC could, keypaste's own records included. A person's new
     /// entry goes through <see cref="CreateEntry(VaultEntry, IReadOnlyList{FieldWrite}, IReadOnlyList{string})"/>
@@ -1266,13 +1266,13 @@ public sealed class Vault : IDisposable
     }
 
     /// <summary>
-    /// Changes what the item is for, keeping the kind as the standard KeePass icon it sets, as one edit with one history revision.
-    /// Its fields are untouched. Call <see cref="Save"/> to persist it.
+    /// Changes what the item is for, keeping the kind in its custom data and drawing it as the standard KeePass icon it sets, unless the
+    /// item has a custom icon, which is kept; one edit with one history revision. Its fields are untouched. Call <see cref="Save"/> to persist it.
     /// </summary>
     /// <param name="name">The entry.</param>
     /// <param name="kind">The kind to keep; not <see cref="ItemKind.None"/>.</param>
     /// <returns><see langword="true"/> if the entry was found and its kind changed.</returns>
-    /// <exception cref="VaultException">More than one entry answers to that name, or it has a custom icon, which is kept. Nothing is changed.</exception>
+    /// <exception cref="VaultException">More than one entry answers to that name. Nothing is changed.</exception>
     public bool SetKind(EntryName name, ItemKind kind)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);

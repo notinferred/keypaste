@@ -104,6 +104,21 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
     }
 
     /// <inheritdoc/>
+    public ItemKind Kind(EntryName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        try
+        {
+            return _unlockedVault()?.Find(name)?.Kind ?? ItemKind.None;
+        }
+        catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
+        {
+            return ItemKind.None;
+        }
+    }
+
+    /// <inheritdoc/>
     public bool IsProtected(EntryName name, string field)
     {
         ArgumentNullException.ThrowIfNull(name);

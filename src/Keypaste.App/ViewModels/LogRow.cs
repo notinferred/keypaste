@@ -225,6 +225,7 @@ internal sealed record LogRow
             "access_change" => entry.Granted ? "Changed settings" : "Asked to change settings",
             "terminal_edit" => entry.Granted ? "Changed from a terminal" : "Asked to change from a terminal",
             AuditTools.ItemExists => "Asked from a terminal whether it exists",
+            AuditTools.KindChange => "Changed an item's kind",
             "browser" => entry.Field switch
             {
                 "check" => "Checked its pairing",

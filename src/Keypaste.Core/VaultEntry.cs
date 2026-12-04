@@ -46,7 +46,10 @@ public sealed record VaultEntry
     /// <summary>The KDBX UUID as hex, on an entry read from a vault; null on one being written, whose UUID the vault mints.</summary>
     public string? Uuid { get; init; }
 
-    /// <summary>The kind its standard icon keeps; <see cref="ItemKind.None"/> for the default icon, another icon or a custom one, and on a write, for the default icon.</summary>
+    /// <summary>
+    /// On a read, its kind by <see cref="ItemKinds"/>' rule; on a create, the kind kept in its custom data and drawn as its icon, or
+    /// <see cref="ItemKind.None"/> to keep none. An update leaves the kind as it was.
+    /// </summary>
     public ItemKind Kind { get; init; }
 
     /// <summary>

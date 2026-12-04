@@ -139,13 +139,14 @@ public sealed class EntryActivity
 
         foreach (var entry in audit)
         {
-            // A terminal's edit or lookup, an agent's item change and a merge name items but release nothing, so none is a use.
+            // A terminal's edit or lookup, an agent's item change, a merge and a kind change name items but release nothing, so none is a use.
             if (!entry.Granted
                 || entry.At is not { } at
                 || string.Equals(entry.Tool, AuditTools.Edit, StringComparison.Ordinal)
                 || string.Equals(entry.Tool, AuditTools.ItemExists, StringComparison.Ordinal)
                 || string.Equals(entry.Tool, AuditTools.ItemChange, StringComparison.Ordinal)
                 || string.Equals(entry.Tool, AuditTools.Merge, StringComparison.Ordinal)
+                || string.Equals(entry.Tool, AuditTools.KindChange, StringComparison.Ordinal)
                 || (entry.Vault.Length > 0 && !string.Equals(entry.Vault, vaultKey, StringComparison.Ordinal)))
             {
                 continue;

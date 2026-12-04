@@ -132,7 +132,7 @@ internal sealed partial class ShellViewModel : ISearchBarHost
         [.. VaultsIn(scope).SelectMany(vault => vault.Session.Unlocked is { } open ? TagsInUse.Of(open) : []).Where(tag => !tag.StartsWith(ProjectTag.Prefix, StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase)];
 
     IReadOnlyList<string> ISearchBarHost.FieldNames(SearchScope scope) =>
-        [.. VaultsIn(scope).SelectMany(vault => vault.Session.Unlocked is { } open ? EntryKinds.SmartItemsOf(open).SelectMany(item => item.Fields) : []).Where(name => !_standardFields.Contains(name)).Distinct(StringComparer.OrdinalIgnoreCase)];
+        [.. VaultsIn(scope).SelectMany(vault => vault.Session.Unlocked is { } open ? SmartGroups.ItemsOf(open).SelectMany(item => item.Fields) : []).Where(name => !_standardFields.Contains(name)).Distinct(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     /// Items' list over a scope's vaults for the dropdown, kept while the scope and the unlocked vaults stay: it matches as Items does,

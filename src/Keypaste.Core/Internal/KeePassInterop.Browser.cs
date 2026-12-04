@@ -129,7 +129,7 @@ internal sealed partial class KeePassInterop
         SetField(pwEntry, PwDefs.UserNameField, entry.Username);
         SetField(pwEntry, PwDefs.PasswordField, entry.Password);
         SetField(pwEntry, PwDefs.UrlField, entry.Url);
-        pwEntry.IconId = IconOf(ItemKind.Login);
+        KeepKind(pwEntry, ItemKind.Login);
 
         if (draft)
         {

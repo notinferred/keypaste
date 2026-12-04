@@ -93,9 +93,25 @@ public static class SmartGroups
     /// <summary>The most days an expiry condition looks ahead, ten years.</summary>
     public const int MaximumDays = 3650;
 
-    /// <summary>The kinds a kind condition names, as the app names each item's kind.</summary>
+    /// <summary>The kinds a kind condition names, as the app names each item's kind, and <see cref="NoKind"/>.</summary>
     public static IReadOnlyList<string> Kinds { get; } =
-        ["Login", "Password", "Note", "ApiKey", "Database", "Server", "Card", "Identity", "SshKey", "Wifi", "Environment"];
+        ["Login", "Note", "ApiKey", "Database", "Server", "Card", "Identity", "SshKey", "Wifi", "Environment", NoKind];
+
+    /// <summary>The kind condition's value for an item with no kind, which a condition naming <c>Password</c>, no kind, is read as.</summary>
+    public const string NoKind = "None";
+
+    // What a kind condition named an item with no kind before keypaste kept kinds in the file; a group naming it lists the same items as NoKind.
+    private const string _formerNoKind = "Password";
+
+    /// <summary>A kind as a kind condition names it.</summary>
+    /// <param name="kind">The item's kind, by <see cref="ItemKinds"/>' rule.</param>
+    /// <returns>One of <see cref="Kinds"/>.</returns>
+    public static string KindName(ItemKind kind) => kind switch
+    {
+        ItemKind.None => NoKind,
+        ItemKind.SecureNote => "Note",
+        _ => kind.ToString(),
+    };
 
     /// <summary>A new group with an id of its own.</summary>
     /// <param name="name">What it is called.</param>
@@ -186,12 +202,10 @@ public static class SmartGroups
 
     /// <summary>Every item of an open vault as the conditions read it, keypaste's own and the recycle bin's left out.</summary>
     /// <param name="vault">The vault.</param>
-    /// <param name="kindOf">The kind of an item from it and its tags, one of <see cref="Kinds"/>, as the front end names kinds.</param>
     /// <returns>The items, in the order the vault lists them.</returns>
-    public static IReadOnlyList<SmartItem> ItemsOf(Vault vault, Func<VaultEntry, IReadOnlyList<string>, string> kindOf)
+    public static IReadOnlyList<SmartItem> ItemsOf(Vault vault)
     {
         ArgumentNullException.ThrowIfNull(vault);
-        ArgumentNullException.ThrowIfNull(kindOf);
 
         // By UUID, since two items may share a group and a title.
         Dictionary<string, IReadOnlyList<string>> tags = new(StringComparer.Ordinal);
@@ -209,7 +223,7 @@ public static class SmartGroups
                 var own = tags.GetValueOrDefault(entry.Uuid!, []);
                 return new SmartItem(
                     EntryName.Of(entry) with { Uuid = entry.Uuid },
-                    kindOf(entry, own),
+                    KindName(entry.Kind),
                     own,
                     entry.Url,
                     fields.GetValueOrDefault(entry.Uuid!, []),
@@ -333,7 +347,7 @@ public static class SmartGroups
                 return null;
             }
 
-            read.Add(new SmartCondition(rule, value));
+            read.Add(new SmartCondition(rule, rule == SmartRule.KindIs && string.Equals(value.Trim(), _formerNoKind, StringComparison.OrdinalIgnoreCase) ? NoKind : value));
         }
 
         return new SmartGroup(id, name, read)

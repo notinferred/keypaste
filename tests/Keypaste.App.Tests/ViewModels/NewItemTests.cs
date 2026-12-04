@@ -635,7 +635,7 @@ public sealed class NewItemTests : IDisposable
         Assert.Equal([tag], item.Tags);
         Assert.Equal([new EntryField(field, true, false) { Type = form.PresetCustomFields.Any(custom => custom.Name == field) ? null : FieldType.Hidden }], item.Fields);
         Assert.Equal("4111", item.Read(field));
-        Assert.Equal(category, FieldCategories.Of(field, item.Tags, isProtected: true));
+        Assert.Equal(category, FieldCategories.Of(field, item.Tags, item.Entry.Kind, isProtected: true));
     }
 
     [Fact]

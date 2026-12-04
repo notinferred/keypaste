@@ -26,7 +26,7 @@ internal sealed record SmartRuleChoice(SmartRule Rule, string Label)
 internal sealed record SmartKindChoice(string Kind, string Label)
 {
     internal static IReadOnlyList<SmartKindChoice> All =>
-        [.. Enum.GetValues<EntryKind>().Select(kind => new SmartKindChoice(kind.ToString(), EntryKinds.Label(kind)))];
+        [.. SmartGroups.Kinds.Select(kind => new SmartKindChoice(kind, EntryKinds.ChoiceLabel(Enum.Parse<EntryKind>(kind))))];
 
     public override string ToString() => Label;
 }
