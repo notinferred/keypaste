@@ -37,6 +37,7 @@ internal sealed partial class KeePassInterop
     private byte[] Produce(KeyChange? keyChange)
     {
         _database.RootGroup.CustomData.Set(_saveCountKey, ((_saveCount ?? 0) + 1).ToString(CultureInfo.InvariantCulture));
+        KeepInferredKinds();
         var bytes = Serialize();
 
         if (AfterSerializing is { } change)

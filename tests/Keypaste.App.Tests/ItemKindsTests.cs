@@ -66,6 +66,44 @@ public sealed class ItemKindsTests : IDisposable
         Write(path);
 
         using var vault = ClaimedVault.Open(path, _master);
+        AssertEveryReaderGivesTheTablesKind(vault);
+    }
+
+    /// <summary>
+    /// The kind a save keeps for each entry without one is the kind every reader already gave it, so no agent's rule moves, and
+    /// the save gives no entry a new modification time or history version.
+    /// </summary>
+    [Fact]
+    public void A_save_keeps_each_inferred_kind_and_every_reader_still_gives_the_same_kind()
+    {
+        var path = Path.Combine(_directory, "kept.kdbx");
+        using (var created = ClaimedVault.Create(path, _master))
+        {
+            created.Save();
+        }
+
+        Write(path);
+        var before = Stored(path);
+
+        using (var vault = ClaimedVault.Open(path, _master))
+        {
+            vault.Save();
+        }
+
+        var after = Stored(path);
+        foreach (var written in _table)
+        {
+            var expected = written.Kept ?? (written.Expected == ItemKind.None ? null : ItemKinds.Name(written.Expected));
+            Assert.Equal((written.Title, expected), (written.Title, after[written.Title].Kept));
+            Assert.Equal((written.Title, before[written.Title].Modified, before[written.Title].Versions), (written.Title, after[written.Title].Modified, after[written.Title].Versions));
+        }
+
+        using var reopened = ClaimedVault.Open(path, _master);
+        AssertEveryReaderGivesTheTablesKind(reopened);
+    }
+
+    private static void AssertEveryReaderGivesTheTablesKind(Vault vault)
+    {
         var source = new VaultCredentialSource(() => vault);
         Assert.Equal(SavedRead.Current, vault.ReadSavedIndex(showsUsername: true, showsLinkedHosts: false, out var index));
         var smart = SmartGroups.ItemsOf(vault);
@@ -90,6 +128,20 @@ public sealed class ItemKindsTests : IDisposable
             Assert.Equal((written.Title, SmartGroups.KindName(written.Expected)), (written.Title, smartItem.Kind));
             Assert.True(SmartGroups.Matches(SmartGroups.New("kind", [new SmartCondition(SmartRule.KindIs, SmartGroups.KindName(written.Expected))]), smartItem, DateTimeOffset.UtcNow), written.Title);
         }
+    }
+
+    /// <summary>Each entry's kept kind, modification time and number of history versions, by title, as another KeePass app reads them.</summary>
+    private static Dictionary<string, (string? Kept, DateTime Modified, uint Versions)> Stored(string path)
+    {
+        Dictionary<string, (string?, DateTime, uint)> stored = [];
+        ForeignEdit.InFile(path, _master, database =>
+        {
+            foreach (var entry in database.RootGroup.GetEntries(true))
+            {
+                stored[entry.Strings.ReadSafe(PwDefs.TitleField)] = (entry.CustomData.Get(ItemKinds.CustomDataKey), entry.LastModificationTime, entry.History.UCount);
+            }
+        });
+        return stored;
     }
 
     /// <summary>Writes the table's entries as another KeePass app does, each with a protected Number field.</summary>

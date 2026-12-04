@@ -1244,6 +1244,163 @@ public sealed class VaultMergeTests : IDisposable
 
     /// <summary>Writes the vault every test starts from, an item per title in <c>work</c> and everything stamped <see cref="_seeded"/>, and the other program's copy of it.</summary>
     /// <summary>Two devices each add a smart group: the merge keeps both, since smart groups merge one by one.</summary>
+    /// <summary>
+    /// Two copies of an entry, at one time and differing only in the kind they keep, keep one kind whichever copy merges into which: a kept
+    /// kind over none, and of two the one the entry's tags, icon and fields give, else the ordinally first. Neither counts as a change.
+    /// </summary>
+    [Theory]
+    [InlineData("card", null, "card")]
+    [InlineData(null, "card", "card")]
+    [InlineData("card", "login", "login")]
+    [InlineData("login", "card", "login")]
+    [InlineData("card", "wifi", "card")]
+    [InlineData("wifi", "card", "card")]
+    public void TwoCopiesDifferingOnlyInTheirKind_KeepOneKindByTheRule_AndNeitherChanges(string? mine, string? theirs, string kept)
+    {
+        Seed(database => SetKind(Entry(database, "stripe"), mine), "stripe");
+        InFile(FilePath, database => SetKind(Entry(database, "stripe"), theirs));
+        using var open = ClaimedVault.Open(VaultPath, _password);
+
+        using var merged = MergeKeeping(open, out var report);
+
+        Assert.Equal(ItemKinds.TryParse(kept, out var kind) ? kind : ItemKind.None, merged.Find(_stripe)!.Kind);
+        Assert.False(report.TookFromOpenCopy);
+        Assert.Empty(report.Conflicts);
+        Assert.Empty(report.Taken);
+        Assert.Empty(merged.ReadHistory(_stripe)!);
+        Assert.Equal(_seeded, merged.ReadTimes(_stripe)!.Modified.UtcDateTime);
+
+        merged.Save();
+        Read(FilePath, database =>
+        {
+            var entry = Entry(database, "stripe");
+            Assert.Equal((kept, _seeded, 0u), (entry.CustomData.Get(ItemKinds.CustomDataKey), entry.LastModificationTime, entry.History.UCount));
+        });
+    }
+
+    /// <summary>The kind this copy's save kept is no change to the entry, so the file it saved over, holding none, is no conflict.</summary>
+    [Fact]
+    public void AKindThisCopysSaveKept_IsNoConflictWithTheFileWithoutIt()
+    {
+        Seed(database => SetKind(Entry(database, "stripe"), null), "stripe");
+        using var open = ClaimedVault.Open(VaultPath, _password);
+        open.Save();
+
+        using var merged = MergeKeeping(open, out var report);
+
+        Assert.Empty(report.Conflicts);
+        Assert.False(report.TookFromOpenCopy);
+        Assert.Empty(merged.ReadHistory(_stripe)!);
+        Assert.Equal(_seeded, merged.ReadTimes(_stripe)!.Modified.UtcDateTime);
+        Assert.Equal(ItemKind.Login, merged.Find(_stripe)!.Kind);
+    }
+
+    /// <summary>KeePassXC's recycle of an item without the kind this copy kept is still the file's whole, and the kind stays.</summary>
+    [Fact]
+    public void AnItemKeePassXcRecycledWithoutTheKindThisCopyKept_IsTheFilesWhole_AndKeepsTheKind()
+    {
+        Seed(database => Recycle(database, AddEntry(Group(database, _work), "binned", _seeded)), "stripe");
+        InFile(FilePath, database =>
+        {
+            var entry = Entry(database, "stripe");
+            SetKind(entry, null);
+            MoveTo(entry, database.RootGroup.FindGroup(database.RecycleBinUuid, true)!, _later);
+            entry.LastModificationTime = _later;
+        });
+        using var open = ClaimedVault.Open(VaultPath, _password);
+
+        using var merged = MergeKeeping(open, out var report);
+
+        Assert.Empty(report.Conflicts);
+        merged.Save();
+        Read(FilePath, database =>
+        {
+            var entry = Entry(database, "stripe");
+            Assert.Equal((database.RecycleBinUuid, "login", 0u), (entry.ParentGroup.Uuid, entry.CustomData.Get(ItemKinds.CustomDataKey), entry.History.UCount));
+        });
+    }
+
+    /// <summary>
+    /// A kind one copy changed joins the other copy's later edit of another field, as a field does, and a kind the later copy only kept
+    /// for what the entry already was does not count as its change.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AKindOneCopyChanged_JoinsTheOtherCopysLaterEdit(bool thisCopyChangedTheKind)
+    {
+        Seed("stripe");
+        using var open = ClaimedVault.Open(VaultPath, _password);
+
+        if (thisCopyChangedTheKind)
+        {
+            Assert.True(open.SetKind(_stripe, ItemKind.ApiKey));
+            InFile(FilePath, database => Edit(database, "stripe", _later, entry => SetPassword(entry, "theirs")));
+        }
+        else
+        {
+            InFile(FilePath, database => Edit(database, "stripe", _seeded.AddHours(1), entry =>
+            {
+                SetKind(entry, "api_key");
+                entry.IconId = PwIcon.MultiKeys;
+            }));
+            Update(open, "stripe", "mine");
+        }
+
+        using var merged = MergeKeeping(open, out var report);
+
+        Assert.Equal(ItemKind.ApiKey, merged.Find(_stripe)!.Kind);
+        Assert.Equal(thisCopyChangedTheKind ? "theirs" : "mine", merged.Find(_stripe)!.Password);
+        Assert.Equal(new EntryName(_work, "stripe"), Assert.Single(report.Combined));
+        merged.Save();
+        Read(FilePath, database => Assert.Equal(PwIcon.MultiKeys, Entry(database, "stripe").IconId));
+    }
+
+    /// <summary>A kind changed in one copy wins over the kind the other copy's save only kept for what the entry was, whichever copy changed it.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AChangedKind_WinsOverAKindTheOtherCopyOnlyKept(bool thisCopyChangedTheKind)
+    {
+        Seed(database => SetKind(Entry(database, "stripe"), null), "stripe");
+        using var open = ClaimedVault.Open(VaultPath, _password);
+
+        if (thisCopyChangedTheKind)
+        {
+            Assert.True(open.SetKind(_stripe, ItemKind.ApiKey));
+            InFile(FilePath, database => SetKind(Entry(database, "stripe"), "login"));
+        }
+        else
+        {
+            open.Save();
+            InFile(FilePath, database => Edit(database, "stripe", _later, entry =>
+            {
+                SetKind(entry, "api_key");
+                entry.IconId = PwIcon.MultiKeys;
+            }));
+        }
+
+        using var merged = MergeKeeping(open, out var report);
+
+        Assert.Equal(ItemKind.ApiKey, merged.Find(_stripe)!.Kind);
+        Assert.Empty(report.Conflicts);
+    }
+
+    /// <summary>The kind another copy's save kept is no change to an entry this copy deleted, so the deletion stands.</summary>
+    [Fact]
+    public void AKindTheFilesSaveKept_DoesNotBringBackAnEntryThisCopyDeleted()
+    {
+        Seed(database => SetKind(Entry(database, "stripe"), null), "stripe", "github");
+        using var open = ClaimedVault.Open(VaultPath, _password);
+        Purge(open, "stripe");
+        InFile(FilePath, database => SetKind(Entry(database, "stripe"), "login"));
+
+        using var merged = MergeKeeping(open, out var report);
+
+        Assert.Null(merged.Find(_stripe));
+        Assert.Empty(report.Kept);
+    }
+
     [Fact]
     public void SmartGroupsEachCopyAdded_AreBothKept()
     {
@@ -1492,6 +1649,19 @@ public sealed class VaultMergeTests : IDisposable
 
     private static PwGroup Group(PwDatabase database, string name) =>
         database.RootGroup.GetGroups(true).Single(group => group.Name == name);
+
+    /// <summary>Keeps a kind in an entry, or none for null, as a save keeps one: its custom data alone.</summary>
+    private static void SetKind(PwEntry entry, string? kind)
+    {
+        if (kind is null)
+        {
+            entry.CustomData.Remove(ItemKinds.CustomDataKey);
+        }
+        else
+        {
+            entry.CustomData.Set(ItemKinds.CustomDataKey, kind);
+        }
+    }
 
     private static void SetPassword(PwEntry entry, string password) => entry.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, password));
 

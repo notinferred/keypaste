@@ -97,4 +97,30 @@ public static class ItemKinds
             : held.Any(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member) ? ItemKind.Environment
             : ItemKind.None;
     }
+
+    /// <summary>The <see cref="CustomDataKey"/> a merge keeps for two copies of one entry that differ in nothing else, the same whichever copy merges into which.</summary>
+    /// <param name="one">One copy's kept kind, or null when it keeps none.</param>
+    /// <param name="other">The other copy's, or null.</param>
+    /// <param name="inferred">The kind <see cref="Of"/> infers for the entry without a kept kind.</param>
+    /// <returns>
+    /// The kept kind when both agree or one alone keeps one; of two different ones, the one naming <paramref name="inferred"/>, and when neither does, the ordinally first.
+    /// </returns>
+    public static string? Merged(string? one, string? other, ItemKind inferred)
+    {
+        if (one is null || string.Equals(one, other, StringComparison.Ordinal))
+        {
+            return other;
+        }
+
+        if (other is null)
+        {
+            return one;
+        }
+
+        string name = Name(inferred);
+
+        return string.Equals(one, name, StringComparison.Ordinal) || string.Equals(other, name, StringComparison.Ordinal) ? name
+            : string.CompareOrdinal(one, other) < 0 ? one
+            : other;
+    }
 }

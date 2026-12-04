@@ -12,7 +12,7 @@ internal sealed partial class KeePassInterop
     /// <remarks>
     /// An entry is compared as <c>EqualsEntry</c> compares it with <c>IgnoreParentGroup</c>, <c>IgnoreLastAccess</c>, <c>IgnoreHistory</c>
     /// and <c>NullEmptyEquivStd</c>, times in whole seconds, and a group by what <c>AssignProperties</c> copies but its access times. Each
-    /// attachment enters as its SHA-256, taken once per instance. Custom data's own times, which KeePassLib keeps internal, the stamp KeePassXC rewrites on every save, keypaste's save count, which a merge sets itself, and a merge's mark on a version it kept are left out.
+    /// attachment enters as its SHA-256, taken once per instance. Custom data's own times, which KeePassLib keeps internal, the stamp KeePassXC rewrites on every save, keypaste's save count, which a merge sets itself, a merge's mark on a version it kept, and an entry's kept kind, which a save writes without a new time and a merge resolves by its own rule, are left out.
     /// </remarks>
     private sealed class ContentDigests(byte[] key) : IDisposable
     {
@@ -173,7 +173,7 @@ internal sealed partial class KeePassInterop
         {
             List<KeyValuePair<string, string>> items =
             [
-                .. data.Where(item => item.Key is not (PwEntry.KeptVersionKey or _keePassXcStamp or _saveCountKey))
+                .. data.Where(item => item.Key is not (PwEntry.KeptVersionKey or _keePassXcStamp or _saveCountKey or ItemKinds.CustomDataKey))
                     .OrderBy(item => item.Key, StringComparer.Ordinal),
             ];
             Add((long)items.Count);

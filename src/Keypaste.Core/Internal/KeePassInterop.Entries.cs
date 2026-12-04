@@ -645,14 +645,22 @@ internal sealed partial class KeePassInterop
     ];
 
     /// <summary>The entry's kind, by the one rule <see cref="ItemKinds"/> keeps.</summary>
-    private static ItemKind KindOf(PwEntry entry) =>
+    private static ItemKind KindOf(PwEntry entry) => KindOf(entry, entry.CustomData.Get(ItemKinds.CustomDataKey));
+
+    /// <summary>The kind <see cref="ItemKinds"/> infers for the entry from its tags, icon and fields, as if it kept none.</summary>
+    private static ItemKind InferredKindOf(PwEntry entry) => KindOf(entry, kept: null);
+
+    private static ItemKind KindOf(PwEntry entry, string? kept) =>
         ItemKinds.Of(
-            entry.CustomData.Get(ItemKinds.CustomDataKey),
+            kept,
             TagsOf(entry),
             DrawnKindOf(entry),
-            ReadField(entry, PwDefs.UserNameField).Length > 0 || ReadField(entry, PwDefs.UrlField).Length > 0,
-            ReadField(entry, PwDefs.PasswordField).Length > 0,
-            ReadField(entry, PwDefs.NotesField).Length > 0);
+            Holds(entry, PwDefs.UserNameField) || Holds(entry, PwDefs.UrlField),
+            Holds(entry, PwDefs.PasswordField),
+            Holds(entry, PwDefs.NotesField));
+
+    /// <summary>Whether a field holds something, told from its length without reading its value.</summary>
+    private static bool Holds(PwEntry entry, string field) => entry.Strings.Get(field) is { IsEmpty: false };
 
     /// <summary>The kind the entry's standard icon draws; none for a custom icon or one no kind draws.</summary>
     private static ItemKind DrawnKindOf(PwEntry entry) =>
@@ -675,6 +683,24 @@ internal sealed partial class KeePassInterop
             (kind != ItemKind.Card && string.Equals(tag, Agents.FieldCategories.CardTag, StringComparison.OrdinalIgnoreCase))
             || (kind != ItemKind.Identity && string.Equals(tag, Agents.FieldCategories.IdentityTag, StringComparison.OrdinalIgnoreCase))),
     ];
+
+    /// <summary>
+    /// Keeps in each item without a kept kind the one <see cref="ItemKinds"/> infers for it, as its custom data alone: no modification
+    /// time, history version or icon changes, so other devices and a list sorted by change see nothing changed. keypaste's own records
+    /// and items inferred to have no kind are left as they are.
+    /// </summary>
+    private void KeepInferredKinds()
+    {
+        foreach (PwEntry entry in _database.RootGroup.GetEntries(true))
+        {
+            if (!entry.CustomData.Exists(ItemKinds.CustomDataKey)
+                && !ReservedGroups.IsReserved(PathOf(entry.ParentGroup) ?? string.Empty)
+                && InferredKindOf(entry) is var kind and not ItemKind.None)
+            {
+                entry.CustomData.Set(ItemKinds.CustomDataKey, ItemKinds.Name(kind));
+            }
+        }
+    }
 
     /// <summary>Keeps a kind in a new or edited entry: its name in the entry's custom data, and its icon unless the entry has a custom one, which is the person's. No kind keeps nothing.</summary>
     private static void KeepKind(PwEntry entry, ItemKind kind)

@@ -19,20 +19,110 @@ public sealed class VaultItemKindTests : IDisposable
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
+    /// <summary>A save keeps the kind an entry without one is read as, written by another app or lost there, and nothing else about it changes.</summary>
     [Fact]
-    public void An_entry_added_without_a_kind_keeps_none_and_is_read_by_its_fields()
+    public void A_save_keeps_the_inferred_kind_of_an_entry_without_one_with_no_new_time_or_history()
     {
         var path = NewVaultPath();
         Seeded(path).Dispose();
+        ForeignEdit.InFile(path, _master, database => database.RootGroup.GetEntries(true).Single().CustomData.Remove(ItemKinds.CustomDataKey));
+        var before = Stamps(path);
 
         using (var vault = ClaimedVault.Open(path, _master))
         {
             Assert.Equal(ItemKind.Login, Read(vault).Kind);
+            vault.Save();
         }
 
-        var (kept, icon) = Raw(path);
-        Assert.Null(kept);
-        Assert.Equal(PwIcon.Key, icon);
+        Assert.Equal(("login", PwIcon.Key), Raw(path));
+        Assert.Equal(before, Stamps(path));
+
+        using (var vault = ClaimedVault.Open(path, _master))
+        {
+            vault.Save();
+        }
+
+        Assert.Equal(before, Stamps(path));
+    }
+
+    /// <summary>An item in the recycle bin keeps its inferred kind too, and an item with its own icon keeps that icon.</summary>
+    [Fact]
+    public void A_save_keeps_the_inferred_kind_of_a_recycled_item_and_of_one_with_its_own_icon()
+    {
+        var path = NewVaultPath();
+
+        using (var vault = ClaimedVault.Create(path, _master))
+        {
+            vault.AddEntry(new VaultEntry { Title = "binned", GroupPath = "Work", Username = "bob", Password = "pw" });
+            vault.AddEntry(new VaultEntry { Title = "drawn", GroupPath = "Work", Notes = "a note" });
+            Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(new EntryName("Work", "binned")));
+            vault.Save();
+        }
+
+        var custom = new PwUuid(true);
+        ForeignEdit.InFile(path, _master, database =>
+        {
+            database.CustomIcons.Add(new PwCustomIcon(custom, [0x89, 0x50, 0x4E, 0x47]));
+            foreach (var entry in database.RootGroup.GetEntries(true))
+            {
+                entry.CustomData.Remove(ItemKinds.CustomDataKey);
+                if (entry.Strings.ReadSafe(PwDefs.TitleField) == "drawn")
+                {
+                    entry.CustomIconUuid = custom;
+                }
+            }
+        });
+        var before = Stamps(path);
+
+        using (var vault = ClaimedVault.Open(path, _master))
+        {
+            vault.Save();
+        }
+
+        Assert.Equal(before, Stamps(path));
+        ForeignEdit.InFile(path, _master, database =>
+        {
+            var kept = database.RootGroup.GetEntries(true).ToDictionary(entry => entry.Strings.ReadSafe(PwDefs.TitleField));
+            Assert.Equal(database.RecycleBinUuid, kept["binned"].ParentGroup.Uuid);
+            Assert.Equal("login", kept["binned"].CustomData.Get(ItemKinds.CustomDataKey));
+            Assert.Equal(("secure_note", custom), (kept["drawn"].CustomData.Get(ItemKinds.CustomDataKey), kept["drawn"].CustomIconUuid));
+        });
+    }
+
+    /// <summary>An entry read as no kind, and keypaste's own records, keep no kind through a save.</summary>
+    [Fact]
+    public void A_save_keeps_no_kind_for_an_entry_read_as_none_or_a_record()
+    {
+        var path = NewVaultPath();
+
+        using (var vault = ClaimedVault.Create(path, _master))
+        {
+            vault.AddEntry(new VaultEntry { Title = "pin", Password = "1234" });
+            vault.AddEntry(new VaultEntry { Title = "record", GroupPath = ReservedGroups.Keys, Username = "keypaste", Password = "key" });
+            vault.Save();
+        }
+
+        ForeignEdit.InFile(path, _master, database =>
+        {
+            foreach (var entry in database.RootGroup.GetEntries(true))
+            {
+                Assert.Null(entry.CustomData.Get(ItemKinds.CustomDataKey));
+            }
+        });
+    }
+
+    [Theory]
+    [InlineData(null, null, ItemKind.Login, null)]
+    [InlineData("login", null, ItemKind.None, "login")]
+    [InlineData("card", "card", ItemKind.Login, "card")]
+    [InlineData("card", "login", ItemKind.Login, "login")]
+    [InlineData("card", "login", ItemKind.Card, "card")]
+    [InlineData("card", "login", ItemKind.Wifi, "card")]
+    [InlineData("rocket", "login", ItemKind.None, "login")]
+    public void A_merge_of_two_kept_kinds_keeps_one_whichever_copy_merges_into_which(string? one, string? other, ItemKind inferred, string? kept)
+    {
+        Assert.Equal(kept, ItemKinds.Merged(one, other, inferred));
+        Assert.Equal(kept, ItemKinds.Merged(other, one, inferred));
     }
 
     [Theory]
@@ -168,6 +258,14 @@ public sealed class VaultItemKindTests : IDisposable
             read = (entry.CustomData.Get(ItemKinds.CustomDataKey), entry.IconId);
         });
         return read;
+    }
+
+    /// <summary>The file's entries' modification times and history sizes, as another KeePass app reads them.</summary>
+    private static List<(DateTime Modified, uint History)> Stamps(string path)
+    {
+        List<(DateTime, uint)> stamps = [];
+        ForeignEdit.InFile(path, _master, database => stamps.AddRange(database.RootGroup.GetEntries(true).Select(entry => (entry.LastModificationTime, entry.History.UCount))));
+        return stamps;
     }
 
     private static Vault Seeded(string path)

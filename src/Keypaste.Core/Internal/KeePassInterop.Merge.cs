@@ -443,6 +443,7 @@ internal sealed partial class KeePassInterop
             byte[] theirDigest = _unmergedDigests.Remove(theirs, out byte[]? unmerged) ? unmerged : _digests.Of(theirs);
             List<HistoryVersion> history = [.. theirs.History.Select(Held)];
             int theirCount = history.Count;
+            string? theirKind = theirs.CustomData.Get(ItemKinds.CustomDataKey);
 
             bool equal = Same(myDigest, theirDigest);
             bool onlyMine = !equal && ((known is not null && Same(theirDigest, known.Digest)) || IsAncestor(theirs, mine));
@@ -502,6 +503,8 @@ internal sealed partial class KeePassInterop
                 SetHistory(theirs, history);
             }
 
+            KeepMergedKind(mine.CustomData.Get(ItemKinds.CustomDataKey), theirKind, theirs, equal);
+
             Place(mine, theirs, known);
 
             if (mineCurrent || combination is not null)
@@ -522,6 +525,21 @@ internal sealed partial class KeePassInterop
             else if (byTime && displacedHeld)
             {
                 _conflicts.Add((theirs, mineCurrent));
+            }
+        }
+
+        /// <summary>
+        /// Keeps a kind in the merged entry by <see cref="ItemKinds.Merged"/>'s rule: for two copies that differ at most in their kept kind,
+        /// whichever merges into which; otherwise a kind either copy kept stays when the version the merge chose keeps none.
+        /// </summary>
+        private static void KeepMergedKind(string? mine, string? theirs, PwEntry merged, bool equal)
+        {
+            string? kept = equal ? ItemKinds.Merged(mine, theirs, InferredKindOf(merged))
+                : merged.CustomData.Get(ItemKinds.CustomDataKey) ?? mine ?? theirs;
+
+            if (kept is not null)
+            {
+                merged.CustomData.Set(ItemKinds.CustomDataKey, kept);
             }
         }
 
@@ -559,8 +577,16 @@ internal sealed partial class KeePassInterop
             ];
             bool tags = !TagsOf(older).SequenceEqual(TagsOf(shared), StringComparer.Ordinal) && TagsOf(newer).SequenceEqual(TagsOf(shared), StringComparer.Ordinal);
 
-            return strings.Count == 0 && attachments.Count == 0 && !tags ? null : new FieldsToKeep(older, strings, attachments, tags);
+            // A kind is compared as the entry is read, so a kind a save only kept for what the entry already was is no change to it.
+            string? kind = older.CustomData.Get(ItemKinds.CustomDataKey) is { } olderKind && KindOf(older) != KindOf(shared) && KindOf(newer) == KindOf(shared)
+                ? olderKind
+                : null;
+            bool icon = !SameIcon(older, shared) && SameIcon(newer, shared);
+
+            return strings.Count == 0 && attachments.Count == 0 && !tags && kind is null && !icon ? null : new FieldsToKeep(older, strings, attachments, tags, kind, icon);
         }
+
+        private static bool SameIcon(PwEntry one, PwEntry other) => one.IconId == other.IconId && one.CustomIconUuid.Equals(other.CustomIconUuid);
 
         /// <summary>The newest version in both histories, matched without custom data, which KeePassXC leaves out of those it keeps.</summary>
         private PwEntry? LatestSharedVersion(PwEntry mine, PwEntry theirs)
@@ -589,8 +615,8 @@ internal sealed partial class KeePassInterop
             return first is null ? second is null : second is not null && first.Equals(second, false);
         }
 
-        /// <summary>The fields of an older version that join the newer one.</summary>
-        private sealed record FieldsToKeep(PwEntry Older, IReadOnlyList<string> Strings, IReadOnlyList<string> Attachments, bool Tags)
+        /// <summary>The fields, tags, kept kind and icon of an older version that join the newer one.</summary>
+        private sealed record FieldsToKeep(PwEntry Older, IReadOnlyList<string> Strings, IReadOnlyList<string> Attachments, bool Tags, string? Kind, bool Icon)
         {
             internal void ApplyTo(PwEntry entry)
             {
@@ -621,6 +647,17 @@ internal sealed partial class KeePassInterop
                 if (Tags)
                 {
                     Retag(entry, TagsOf(Older));
+                }
+
+                if (Kind is not null)
+                {
+                    entry.CustomData.Set(ItemKinds.CustomDataKey, Kind);
+                }
+
+                if (Icon)
+                {
+                    entry.IconId = Older.IconId;
+                    entry.CustomIconUuid = Older.CustomIconUuid;
                 }
             }
         }
@@ -704,6 +741,7 @@ internal sealed partial class KeePassInterop
         {
             PwEntry copy = entry.CloneDeep();
             copy.CustomData.Remove(_keePassXcStamp);
+            copy.CustomData.Remove(ItemKinds.CustomDataKey);
             return copy;
         }
 
