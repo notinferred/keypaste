@@ -991,15 +991,10 @@
   <data name="FavoriteLabel" xml:space="preserve"><value>Favorite</value></data>
   <data name="GenerateLabel" xml:space="preserve"><value>Generate</value></data>
   <data name="ItemActions" xml:space="preserve"><value>Item actions</value></data>
-  <data name="KindsToShow" xml:space="preserve"><value>Kinds to show</value></data>
   <data name="GroupAndSortThisList" xml:space="preserve"><value>Group and sort this list</value></data>
   <data name="SiteAccounts" xml:space="preserve"><value>{0} accounts</value></data>
   <data name="HideValue" xml:space="preserve"><value>Hide {0}</value></data>
   <data name="ShowValue" xml:space="preserve"><value>Show {0}</value></data>
-  <data name="KeysKind" xml:space="preserve"><value>Keys</value></data>
-  <data name="NoLoginsHere" xml:space="preserve"><value>No logins here.</value></data>
-  <data name="NoApiKeysHere" xml:space="preserve"><value>No API keys here.</value></data>
-  <data name="NoOtherItemsHere" xml:space="preserve"><value>No other items here.</value></data>
   <data name="ItemCount" xml:space="preserve"><value>{0} items</value></data>
   <data name="FoldedSpoken" xml:space="preserve"><value>{0}, {1}, folded</value></data>
   <data name="OpenSpoken" xml:space="preserve"><value>{0}, {1}, open</value></data>

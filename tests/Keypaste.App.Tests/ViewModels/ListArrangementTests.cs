@@ -6,8 +6,8 @@ using Xunit;
 namespace Keypaste.App.Tests.ViewModels;
 
 /// <summary>
-/// How Items' list is arranged, as Outlook arranges mail: sections by date, folder, kind or website, each folding away; accounts on one site
-/// folded into one row; and the switch of kinds. Each only shows: nothing here moves an item or reads a value.
+/// How Items' list is arranged, as Outlook arranges mail: sections by date, folder, kind or website, each folding away; and accounts on one site
+/// folded into one row. Each only shows: nothing here moves an item or reads a value.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class ListArrangementTests : IDisposable
@@ -182,24 +182,6 @@ public sealed class ListArrangementTests : IDisposable
         Assert.Null(entries.OrderChoices.Single(choice => choice.Name == "Date").Mark);
     }
 
-    [Fact]
-    public void The_switch_of_kinds_narrows_a_place_of_every_kind_and_resets_with_the_place()
-    {
-        using var screens = New();
-        var entries = screens.Entries;
-        Assert.True(entries.ShowsKindSwitch);
-
-        entries.SelectedKindChoice = EntriesViewModel.KindChoices.Single(choice => choice.Kind == KindShown.Other);
-        Assert.Equal(["wiki"], entries.Rows.Select(row => row.Title));
-
-        entries.SelectedKindChoice = EntriesViewModel.KindChoices.Single(choice => choice.Kind == KindShown.Logins);
-        Assert.Equal(3, entries.Rows.Count);
-
-        entries.Place = ItemPlace.Logins;
-        Assert.False(entries.ShowsKindSwitch);
-        Assert.Equal(KindShown.All, entries.SelectedKindChoice!.Kind);
-    }
-
     /// <summary>Return chooses the first item the list draws and the arrows walk the drawn order, sections and same-site rows included, not the sort's flat order.</summary>
     [Fact]
     public void Return_and_the_arrows_choose_in_the_order_the_list_draws()
@@ -240,24 +222,6 @@ public sealed class ListArrangementTests : IDisposable
         entries.Search = string.Empty;
 
         Assert.Equal(["[Today]"], Drawn(entries));
-    }
-
-    /// <summary>With the switch on a kind the place lacks, the empty list says so, rather than that the vault is empty.</summary>
-    [Fact]
-    public void An_empty_kind_says_the_kind_is_empty()
-    {
-        using var screens = New();
-        var entries = screens.Entries;
-
-        entries.SelectedKindChoice = EntriesViewModel.KindChoices.Single(choice => choice.Kind == KindShown.ApiKeys);
-        Assert.Empty(entries.Rows);
-        Assert.Equal(Keypaste.App.Resources.Strings.NoApiKeysHere, entries.ListEmptyNote);
-
-        Assert.True(screens.Vault.AddTag(new EntryName("Personal", "gmail"), ItemPlaces.FavoriteTag));
-        entries.Reload();
-        entries.Place = ItemPlace.Favorites;
-        entries.SelectedKindChoice = EntriesViewModel.KindChoices.Single(choice => choice.Kind == KindShown.Other);
-        Assert.Equal(Keypaste.App.Resources.Strings.NoOtherItemsHere, entries.ListEmptyNote);
     }
 
     /// <summary>A heading and a same-site row say whether they are folded, since a screen reader reads a row by its name.</summary>

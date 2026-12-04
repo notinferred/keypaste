@@ -1201,14 +1201,11 @@ internal static class ScreenDrawing
         Save(window, output, "17e-items-search-focused");
         DrawSearchBar(window, shell, output);
 
-        // The list's arrangements: by folder, a kind from the switch, a section folded, a same-site row unfolded, and the open item's Details.
+        // The list's arrangements: by folder, a section folded, a same-site row unfolded, and the open item's Details.
         entries.Selected = entries.Rows.First(row => row.Title == "github");
         entries.GroupByCommand.Execute(ListGrouping.Folder);
         Save(window, output, "17g-items-grouped-by-folder");
         entries.GroupByCommand.Execute(ListGrouping.Date);
-        entries.SelectedKindChoice = EntriesViewModel.KindChoices.Single(choice => choice.Kind == KindShown.Logins);
-        Save(window, output, "17h-items-logins-only");
-        entries.SelectedKindChoice = EntriesViewModel.KindChoices[0];
         if (entries.ListedRows.OfType<SiteRow>().FirstOrDefault() is { } site)
         {
             entries.ToggleSiteCommand.Execute(site);

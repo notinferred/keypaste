@@ -481,12 +481,10 @@ public static class Strings
     public static string KeypasteValueIsAvailable => Manager.GetString("KeypasteValueIsAvailable", CultureInfo.CurrentUICulture)!;
     public static string KeypasteVersionValue => Manager.GetString("KeypasteVersionValue", CultureInfo.CurrentUICulture)!;
     public static string KeypasteWasAskedToOpenThisFileX50ed11 => Manager.GetString("KeypasteWasAskedToOpenThisFileX50ed11", CultureInfo.CurrentUICulture)!;
-    public static string KeysKind => Manager.GetString("KeysKind", CultureInfo.CurrentUICulture)!;
     public static string KeysLeftInNotes => Manager.GetString("KeysLeftInNotes", CultureInfo.CurrentUICulture)!;
     public static string KeysLeftInNotesPasswordsThatAreXc4a5b0 => Manager.GetString("KeysLeftInNotesPasswordsThatAreXc4a5b0", CultureInfo.CurrentUICulture)!;
     public static string Kind => Manager.GetString("Kind", CultureInfo.CurrentUICulture)!;
     public static string KindIs => Manager.GetString("KindIs", CultureInfo.CurrentUICulture)!;
-    public static string KindsToShow => Manager.GetString("KindsToShow", CultureInfo.CurrentUICulture)!;
     public static string LastUsed => Manager.GetString("LastUsed", CultureInfo.CurrentUICulture)!;
     public static string LearnMore => Manager.GetString("LearnMore", CultureInfo.CurrentUICulture)!;
     public static string LearnMoreAboutBackups => Manager.GetString("LearnMoreAboutBackups", CultureInfo.CurrentUICulture)!;
@@ -597,7 +595,6 @@ public static class Strings
     public static string No => Manager.GetString("No", CultureInfo.CurrentUICulture)!;
     public static string NoAIToolsConnected => Manager.GetString("NoAIToolsConnected", CultureInfo.CurrentUICulture)!;
     public static string NoActivityYet => Manager.GetString("NoActivityYet", CultureInfo.CurrentUICulture)!;
-    public static string NoApiKeysHere => Manager.GetString("NoApiKeysHere", CultureInfo.CurrentUICulture)!;
     public static string NoCopiesYet => Manager.GetString("NoCopiesYet", CultureInfo.CurrentUICulture)!;
     public static string NoEnvironmentMatches => Manager.GetString("NoEnvironmentMatches", CultureInfo.CurrentUICulture)!;
     public static string NoFavoritesYet => Manager.GetString("NoFavoritesYet", CultureInfo.CurrentUICulture)!;
@@ -607,10 +604,8 @@ public static class Strings
     public static string NoKeyFile => Manager.GetString("NoKeyFile", CultureInfo.CurrentUICulture)!;
     public static string NoKeysFoundInNotesNoWeakX50d3ee => Manager.GetString("NoKeysFoundInNotesNoWeakX50d3ee", CultureInfo.CurrentUICulture)!;
     public static string NoLinksYet => Manager.GetString("NoLinksYet", CultureInfo.CurrentUICulture)!;
-    public static string NoLoginsHere => Manager.GetString("NoLoginsHere", CultureInfo.CurrentUICulture)!;
     public static string NoNameSoItUsesTheDefaults => Manager.GetString("NoNameSoItUsesTheDefaults", CultureInfo.CurrentUICulture)!;
     public static string NoNewLinkValue => Manager.GetString("NoNewLinkValue", CultureInfo.CurrentUICulture)!;
-    public static string NoOtherItemsHere => Manager.GetString("NoOtherItemsHere", CultureInfo.CurrentUICulture)!;
     public static string NoProjectYetCreateOneInEnvironments => Manager.GetString("NoProjectYetCreateOneInEnvironments", CultureInfo.CurrentUICulture)!;
     public static string NoProjectsYet => Manager.GetString("NoProjectsYet", CultureInfo.CurrentUICulture)!;
     public static string NoResults => Manager.GetString("NoResults", CultureInfo.CurrentUICulture)!;

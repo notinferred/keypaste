@@ -35,12 +35,6 @@
       <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
     </Style>
 
-    <!-- The switch's segments, a little tighter than a segmented control's, so four sit in the list's width. -->
-    <Style Selector="ListBox#KindSwitch > ListBoxItem">
-      <Setter Property="Padding" Value="8,4" />
-      <Setter Property="HorizontalContentAlignment" Value="Center" />
-    </Style>
-
     <!-- Items' rows are square-edged and run edge to edge, split by hairlines, as Outlook lists mail. -->
     <Style Selector="ListBox.items > ListBoxItem">
       <Setter Property="Margin" Value="0" />
@@ -371,7 +365,7 @@
 
     <ctl:ListDetail x:Name="Split" ListWidth="280" DetailLeast="380" ShowsDetail="{Binding HasOpenPane}">
 
-      <!-- The list: its header with the title, the group and sort menu and the switch of kinds, then its sections of two-line rows. Drawn above the detail so its menus can lie over it. -->
+      <!-- The list: its header with the title and the group and sort menu, then its sections of two-line rows. Drawn above the detail so its menus can lie over it. -->
       <Border x:Name="ListColumn" ZIndex="1" BorderBrush="{DynamicResource KpBorderSubtle}" BorderThickness="0,0,1,0">
         <DockPanel>
           <StackPanel DockPanel.Dock="Top" ZIndex="1" Margin="12,8,12,8" Spacing="8">
@@ -433,25 +427,6 @@
                 </Button.Flyout>
               </Button>
             </Grid>
-            <!-- The switch of kinds, in a place of every kind: one of several, so a segmented control, never the accent. Its segments share the list's width, so a long language trims a label rather than pushing one out of reach. -->
-            <ListBox x:Name="KindSwitch"
-                     Classes="segmented"
-                     HorizontalAlignment="Stretch"
-                     IsVisible="{Binding ShowsKindSwitch}"
-                     ItemsSource="{x:Static vm:EntriesViewModel.KindChoices}"
-                     SelectedItem="{Binding SelectedKindChoice}"
-                     AutomationProperties.Name="{x:Static res:Strings.KindsToShow}">
-              <ListBox.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <UniformGrid Rows="1" />
-                </ItemsPanelTemplate>
-              </ListBox.ItemsPanel>
-              <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:KindChoice">
-                  <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" ToolTip.Tip="{Binding Label}" />
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
           </StackPanel>
 
           <Panel>

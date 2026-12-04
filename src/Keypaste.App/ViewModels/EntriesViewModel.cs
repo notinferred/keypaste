@@ -145,10 +145,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         OnPropertyChanged(nameof(ListTitle));
         OnPropertyChanged(nameof(ListEmptyNote));
         OnPropertyChanged(nameof(ListEmptyOffersImport));
-        OnPropertyChanged(nameof(ShowsKindSwitch));
         _pinned = null;
-        _kindShown = KindShown.All;
-        OnPropertyChanged(nameof(SelectedKindChoice));
         Filter();
         ClosePaneTheListHid();
     }
@@ -244,8 +241,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             ? $"No items match “{DisplayTextSanitizer.Sanitize(query, 64).Text}”."
             : _searchFilter.Count > 0
                 ? Strings.NoItemsMatchTheFilter
-            : _kindShown != KindShown.All && _all.Any(InPlace)
-                ? EmptyKindNote(_kindShown)
             : Place == ItemPlace.Favorites
                 ? Strings.NoFavoritesYet
             : Place == ItemPlace.Shared
@@ -298,7 +293,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             {
                 OnPropertyChanged(nameof(IsSearching));
                 OnPropertyChanged(nameof(ListTitle));
-                OnPropertyChanged(nameof(ShowsKindSwitch));
                 OnPropertyChanged(nameof(ListEmptyNote));
                 OnPropertyChanged(nameof(ListEmptyOffersClearSearch));
                 OnPropertyChanged(nameof(ListEmptyOffersImport));

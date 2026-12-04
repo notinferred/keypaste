@@ -336,7 +336,6 @@ public sealed class SearchBarTests
         RenderedShell.Drain();
 
         Assert.Equal("Search results", shell.Named<TextBlock>("ListTitle").Text);
-        Assert.False(entries.ShowsKindSwitch);
         var sections = entries.ListedRows.OfType<ListSection>().ToList();
         Assert.Equal(["Top results", "All results"], sections.Select(section => section.Title));
         Assert.Equal(EntriesViewModel.TopResultCount, sections[0].Count);

@@ -39,7 +39,6 @@ internal sealed partial class EntriesViewModel
             OnPropertyChanged();
             OnPropertyChanged(nameof(IsSearching));
             OnPropertyChanged(nameof(ListTitle));
-            OnPropertyChanged(nameof(ShowsKindSwitch));
             Filter();
         }
     }
@@ -47,12 +46,12 @@ internal sealed partial class EntriesViewModel
     /// <summary>Whether the list shows a search's results rather than its place.</summary>
     internal bool IsSearching => Search.Trim().Length > 0 || _searchFilter.Count > 0;
 
-    /// <summary>Whether a row is within the search's scope while a search runs, or in the place and kind shown otherwise.</summary>
+    /// <summary>Whether a row is within the search's scope while a search runs, or in the place shown otherwise.</summary>
     private bool InScope(EntryRow row)
     {
         if (!IsSearching)
         {
-            return InPlace(row) && Shows(_kindShown, row.Kind);
+            return InPlace(row);
         }
 
         var inScope = _scope switch

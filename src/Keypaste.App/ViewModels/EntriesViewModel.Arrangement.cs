@@ -5,21 +5,6 @@ using Keypaste.Core;
 
 namespace Keypaste.App.ViewModels;
 
-/// <summary>The kinds the list header's switch shows within a place of every kind.</summary>
-internal enum KindShown
-{
-    All = 0,
-    Logins = 1,
-    ApiKeys = 2,
-    Other = 3,
-}
-
-/// <summary>One segment of the list header's switch of kinds.</summary>
-internal sealed record KindChoice(KindShown Kind, string Label)
-{
-    public override string ToString() => Label;
-}
-
 /// <summary>One row of the list header's menu: a heading, a way to group or a sort, the one in force marked.</summary>
 /// <param name="Name">What it says.</param>
 /// <param name="Spoken">What a screen reader says, which names its state.</param>
@@ -31,10 +16,9 @@ internal sealed record ListOrderChoice(string Name, string Spoken, string? Mark,
     internal bool IsChoice => Command is not null;
 }
 
-/// <summary>How Items' list is arranged: the switch of kinds, its sections and their folds, accounts on one site folded together, and the dot on items needing attention.</summary>
+/// <summary>How Items' list is arranged: its sections and their folds, accounts on one site folded together, and the dot on items needing attention.</summary>
 internal sealed partial class EntriesViewModel
 {
-    private KindShown _kindShown;
     private readonly List<RecommendationsViewModel> _attentionChecks = [];
     private Func<AppVaultSession, RecommendationsViewModel>? _securityChecks;
 
@@ -85,53 +69,6 @@ internal sealed partial class EntriesViewModel
 
     [RelayCommand]
     private void GroupBy(ListGrouping grouping) => Grouping = grouping;
-
-    /// <summary>Whether the header shows the switch of kinds: only in a place of every kind, since one kind's place would switch nothing.</summary>
-    internal bool ShowsKindSwitch => !IsSearching && Place is ItemPlace.All or ItemPlace.Favorites or ItemPlace.Shared or ItemPlace.Folder or ItemPlace.Smart;
-
-    /// <summary>The switch's segments, in the language in force.</summary>
-    public static IReadOnlyList<KindChoice> KindChoices =>
-    [
-        new(KindShown.All, Strings.All),
-        new(KindShown.Logins, Strings.Logins),
-        new(KindShown.ApiKeys, Strings.KeysKind),
-        new(KindShown.Other, Strings.OtherPlace),
-    ];
-
-    /// <summary>The switch's segment in force; choosing one narrows the list to its kinds.</summary>
-    internal KindChoice? SelectedKindChoice
-    {
-        get => KindChoices.Single(choice => choice.Kind == _kindShown);
-        set
-        {
-            if (value is null || value.Kind == _kindShown)
-            {
-                return;
-            }
-
-            _kindShown = value.Kind;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(ListEmptyNote));
-            Filter();
-            ClosePaneTheListHid();
-        }
-    }
-
-    /// <summary>What the empty list says when the switch shows a kind the place lacks.</summary>
-    private static string EmptyKindNote(KindShown shown) => shown switch
-    {
-        KindShown.Logins => Strings.NoLoginsHere,
-        KindShown.ApiKeys => Strings.NoApiKeysHere,
-        _ => Strings.NoOtherItemsHere,
-    };
-
-    private static bool Shows(KindShown shown, EntryKind kind) => shown switch
-    {
-        KindShown.Logins => ItemPlaces.Holds(ItemPlace.Logins, kind),
-        KindShown.ApiKeys => kind == EntryKind.ApiKey,
-        KindShown.Other => !ItemPlaces.Holds(ItemPlace.Logins, kind) && kind != EntryKind.ApiKey,
-        _ => true,
-    };
 
     /// <summary>The header menu's rows: Group by and its five ways, then Sort by and the sorts, the ones in force marked.</summary>
     internal IReadOnlyList<ListOrderChoice> OrderChoices =>
