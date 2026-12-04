@@ -2286,7 +2286,7 @@ internal static class ScreenDrawing
 
         SaveMenu(window, "CopyMenu", output, "41d-env-copy-menu");
         SaveMenu(window, "ProjectMore", output, "41k-env-more-menu");
-        SaveMenu(window, "NewEnvironmentMenu", output, "41l-env-new-menu");
+        SaveMenu(window, "NewItemMenuButton", output, "41l-env-new-menu");
 
         // Choosing another environment in the list switches the detail to it, and back.
         screen.SelectedRow = screen.Rows.Single(row => row.Name == "acme-web");

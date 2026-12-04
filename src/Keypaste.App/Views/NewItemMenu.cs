@@ -11,8 +11,8 @@ using Keypaste.App.ViewModels;
 namespace Keypaste.App.Views;
 
 /// <summary>
-/// New item's arrow menu: a heading naming the vault it adds to, the common kinds, the kinds made last in that vault and More templates…, opening 4px under
-/// the split button it belongs to, raised on a shadow, pointed at the shell as it opens.
+/// New item's arrow menu: a heading naming the vault it adds to, the common kinds, the kinds made last in that vault and More templates…, or on Environments
+/// Import .env…, opening 4px under the split button it belongs to, raised on a shadow, pointed at the shell as it opens.
 /// </summary>
 internal static class NewItemMenu
 {
@@ -76,11 +76,13 @@ internal static class NewItemMenu
             Icon = new KpIcon { Icon = "ellipsis", Size = 14 },
             InputGesture = new KeyGesture(Key.N, Command | KeyModifiers.Shift),
         });
+
+        menu.Items.Add(new MenuItem { Name = "ImportEnv", Header = Strings.ImportEnvLabel, Icon = new KpIcon { Icon = "file-input", Size = 14 }, IsVisible = false });
     }
 
     private static MenuItem Row(TemplateChoice kind)
     {
-        var row = new MenuItem();
+        var row = new MenuItem { Name = "CommonKind" };
         Show(row, kind);
         return row;
     }
@@ -93,7 +95,7 @@ internal static class NewItemMenu
         AutomationProperties.SetName(row, kind.Label);
     }
 
-    /// <summary>Points the rows at the shell the menu opens over: its vault's heading, the kinds made last there, ⌘N on the kind the face makes, and the commands.</summary>
+    /// <summary>Points the rows at the shell the menu opens over: its vault's heading, the kinds made last there, ⌘N on the kind the face makes, and the commands; on Environments, Import .env… alone under the heading.</summary>
     private static void Point(MenuFlyout menu)
     {
         if (menu.Target?.DataContext is not ShellViewModel shell)
@@ -104,6 +106,12 @@ internal static class NewItemMenu
         Place(menu);
         var madeLast = new Queue<TemplateChoice>(shell.KindsMadeLast);
         var here = shell.KindHere.Template;
+        var offersKinds = !shell.NewStartsProject;
+
+        foreach (var separator in menu.Items.OfType<Separator>())
+        {
+            separator.IsVisible = offersKinds;
+        }
 
         foreach (var item in menu.Items.OfType<MenuItem>())
         {
@@ -112,11 +120,19 @@ internal static class NewItemMenu
                 case "NewItemHeading":
                     item.Header = shell.NewItemHeading;
                     break;
+                case "ImportEnv":
+                    item.IsVisible = !offersKinds;
+                    item.Command = shell.ProjectsInView?.BeginImportCommand;
+                    break;
                 case "MoreTemplates":
+                    item.IsVisible = offersKinds;
                     item.Command = shell.NewItemCommand;
                     break;
+                case "CommonKind":
+                    item.IsVisible = offersKinds;
+                    goto default;
                 case "KindMadeLast":
-                    item.IsVisible = madeLast.TryDequeue(out var kind);
+                    item.IsVisible = madeLast.TryDequeue(out var kind) && offersKinds;
                     if (kind is not null)
                     {
                         Show(item, kind);

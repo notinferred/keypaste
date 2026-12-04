@@ -963,7 +963,6 @@
   <data name="SearchEnvironments" xml:space="preserve"><value>Search environments</value></data>
   <data name="NoEnvironmentMatches" xml:space="preserve"><value>No environment matches.</value></data>
   <data name="EnvironmentsList" xml:space="preserve"><value>Environments</value></data>
-  <data name="NewEnvironmentOrImport" xml:space="preserve"><value>New environment or import</value></data>
   <data name="Generate" xml:space="preserve"><value>Generate…</value></data>
   <data name="GeneratePassword" xml:space="preserve"><value>Generate password</value></data>
   <data name="Group" xml:space="preserve"><value>Group</value></data>

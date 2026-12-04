@@ -78,20 +78,10 @@
     <Border x:Name="EnvironmentsColumn" ZIndex="1" BorderBrush="{DynamicResource KpBorderSubtle}" BorderThickness="0,0,1,0">
       <DockPanel>
         <StackPanel DockPanel.Dock="Top" Margin="12,8,12,8" Spacing="8">
-          <Grid Height="28" Margin="4,0,0,0" ColumnDefinitions="Auto,Auto,*,Auto">
+          <!-- The toolbar's New over the screen adds an environment, so the list's heading holds none of its own. -->
+          <Grid Height="28" Margin="4,0,0,0" ColumnDefinitions="Auto,Auto">
             <TextBlock x:Name="EnvironmentsTitle" Classes="list-title" Text="{x:Static res:Strings.EnvironmentsList}" VerticalAlignment="Center" />
             <TextBlock Grid.Column="1" Classes="size-11 muted" Margin="6,0,0,0" Text="{Binding ListCount}" VerticalAlignment="Center" />
-            <!-- New environment… or Import .env…, which always makes an environment from the file. -->
-            <Button x:Name="NewEnvironmentMenu" Grid.Column="3" Classes="icon sm" VerticalAlignment="Center"
-                    ToolTip.Tip="{x:Static res:Strings.NewEnvironmentOrImport}" AutomationProperties.Name="{x:Static res:Strings.NewEnvironmentOrImport}">
-              <ctl:KpIcon Icon="plus" Size="16" />
-              <Button.Flyout>
-                <ctl:ButtonMenu Placement="BottomEdgeAlignedRight">
-                  <MenuItem Name="NewEnvironmentItem" Header="{x:Static res:Strings.NewProjectLabel}" Command="{Binding BeginAddCommand}" />
-                  <MenuItem Name="ImportEnvironmentItem" Header="{x:Static res:Strings.ImportEnvLabel}" Command="{Binding BeginImportCommand}" />
-                </ctl:ButtonMenu>
-              </Button.Flyout>
-            </Button>
           </Grid>
           <TextBox x:Name="EnvironmentSearch" Classes="search" Text="{Binding ListSearch}" PlaceholderText="{x:Static res:Strings.Search}"
                    AutomationProperties.Name="{x:Static res:Strings.SearchEnvironments}">

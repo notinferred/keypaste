@@ -654,6 +654,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(SelectedRailPlace));
             OnPropertyChanged(nameof(ShowsItemsPlace));
             OnPropertyChanged(nameof(ShowsToolbar));
+            OnPropertyChanged(nameof(NewHereLabel));
+            OnPropertyChanged(nameof(NewMenuLabel));
             OnPropertyChanged(nameof(ShowsSidebar));
             OnPropertyChanged(nameof(SidebarOverlays));
             OnPropertyChanged(nameof(ContentIsTight));
@@ -1399,7 +1401,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         share?.Dispose();
     }
 
-    /// <summary>New project, from Items' "+" menu: Environments, with its create form open.</summary>
+    /// <summary>New environment, from the File menu and, on Environments, New's face and ⌘N: Environments, with its create form open.</summary>
     [RelayCommand]
     private void NewProject() => Leave(() =>
     {

@@ -278,7 +278,8 @@
           </Panel>
         </Border>
 
-        <!-- Items' toolbar, over the sidebar, the list and the item, as Outlook's sits over mail: labelled actions on the list and the open item, each the menus' own command. -->
+        <!-- Items' toolbar, over the sidebar, the list and the item, as Outlook's sits over mail: labelled actions on the list and the open item, each the menus' own command.
+             Over Environments too, where New starts a project and what acts on an item waits, off, since no item list is in view. -->
         <DockPanel Grid.Column="1">
         <Border Name="Toolbar"
                 DockPanel.Dock="Top"
@@ -317,24 +318,24 @@
               </Button.Flyout>
             </Button>
             <Border Classes="toolbar-separator" IsVisible="{Binding ShowsSaveSearch}" Width="1" Height="20" Margin="2,0,8,0" Background="{DynamicResource KpBorderSubtle}" />
-            <!-- New item, a split button: its face makes the place's kind, else a login; its arrow opens the menu of kinds. -->
+            <!-- New item, a split button: its face makes the place's kind, else a login; its arrow opens the menu of kinds. On Environments its face starts a project and its arrow offers Import .env…. -->
             <Border Name="NewItemSplit" Classes="split">
               <StackPanel Orientation="Horizontal">
                 <Button Name="NewItemButton"
                         Classes="split-face"
-                        Command="{Binding NewItemHereCommand}"
+                        Command="{Binding NewHereCommand}"
                         ToolTip.Tip="{Binding NewItemHeading}"
-                        AutomationProperties.Name="{x:Static res:Strings.NewItem}">
+                        AutomationProperties.Name="{Binding NewHereLabel}">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <ctl:KpIcon Icon="square-pen" Size="16" />
-                    <TextBlock Classes="label" Text="{x:Static res:Strings.NewItem}" VerticalAlignment="Center" />
+                    <TextBlock Classes="label" Text="{Binding NewHereLabel}" VerticalAlignment="Center" />
                   </StackPanel>
                 </Button>
                 <Border Classes="split-line" />
                 <Button Name="NewItemMenuButton"
                         Classes="split-menu"
-                        ToolTip.Tip="{x:Static res:Strings.MoreKinds}"
-                        AutomationProperties.Name="{x:Static res:Strings.MoreKinds}">
+                        ToolTip.Tip="{Binding NewMenuLabel}"
+                        AutomationProperties.Name="{Binding NewMenuLabel}">
                   <ctl:KpIcon Icon="chevron-down" Size="14" />
                   <Button.Flyout>
                     <ctl:ButtonMenu views:NewItemMenu.OffersTemplates="True" />
@@ -344,6 +345,7 @@
             </Border>
             <Button Name="DeleteButton"
                     Classes="ghost"
+                    IsEnabled="{Binding EntriesInView, Converter={x:Static ObjectConverters.IsNotNull}}"
                     Command="{Binding EntriesInView.DeleteCommand, FallbackValue={x:Null}}"
                     ToolTip.Tip="{x:Static res:Strings.Delete}"
                     AutomationProperties.Name="{x:Static res:Strings.Delete}">
@@ -383,6 +385,7 @@
             <Button Name="FavoriteButton"
                     Classes="ghost"
                     Classes.favorite="{Binding EntriesInView.Detail.IsFavorite, FallbackValue={x:False}}"
+                    IsEnabled="{Binding EntriesInView, Converter={x:Static ObjectConverters.IsNotNull}}"
                     Command="{Binding EntriesInView.Detail.ToggleFavoriteCommand, FallbackValue={x:Null}}"
                     ToolTip.Tip="{Binding EntriesInView.Detail.FavoriteLabel, FallbackValue={x:Static res:Strings.AddToFavorites}}"
                     AutomationProperties.Name="{Binding EntriesInView.Detail.FavoriteLabel, FallbackValue={x:Static res:Strings.AddToFavorites}}">
@@ -440,7 +443,7 @@
               <ctl:KpIcon Icon="ellipsis" Size="16" />
               <Button.Flyout>
                 <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft">
-                  <MenuItem Name="DuplicateFromToolbar" Header="{x:Static res:Strings.Duplicate}" Command="{Binding EntriesInView.DuplicateCommand, FallbackValue={x:Null}}" />
+                  <MenuItem Name="DuplicateFromToolbar" Header="{x:Static res:Strings.Duplicate}" IsEnabled="{Binding EntriesInView, Converter={x:Static ObjectConverters.IsNotNull}}" Command="{Binding EntriesInView.DuplicateCommand, FallbackValue={x:Null}}" />
                   <Separator />
                   <MenuItem Name="ImportFromToolbar" Header="{x:Static res:Strings.ImportFromAnotherAppLabel}" Command="{Binding ImportCommand}" />
                 </ctl:ButtonMenu>

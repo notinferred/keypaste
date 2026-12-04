@@ -292,7 +292,9 @@ public sealed class FinishThePolishTests
             Assert.False(stages.Intersects(actionBounds), $"The stages at {stages} overlap {AutomationProperties.GetName(action)} at {actionBounds} at {width}");
         }
 
-        Button Named(string name) => shell.Window.GetVisualDescendants().OfType<Button>().Single(button => button.IsEffectivelyVisible && AutomationProperties.GetName(button) == name);
+        // The toolbar over Environments has its own More actions, so look only inside the screen's header row.
+        Button Named(string name) => shell.Window.GetVisualDescendants().OfType<EnvSetsView>().Single().GetVisualDescendants().OfType<Button>()
+            .Single(button => button.IsEffectivelyVisible && AutomationProperties.GetName(button) == name);
     });
 
     [Fact]

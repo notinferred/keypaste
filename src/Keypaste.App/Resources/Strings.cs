@@ -570,7 +570,6 @@ public static class Strings
     public static string Name => Manager.GetString("Name", CultureInfo.CurrentUICulture)!;
     public static string NeedsReview => Manager.GetString("NeedsReview", CultureInfo.CurrentUICulture)!;
     public static string NeverExpires => Manager.GetString("NeverExpires", CultureInfo.CurrentUICulture)!;
-    public static string NewEnvironmentOrImport => Manager.GetString("NewEnvironmentOrImport", CultureInfo.CurrentUICulture)!;
     public static string NewFolderLabel => Manager.GetString("NewFolderLabel", CultureInfo.CurrentUICulture)!;
     public static string NewItem => Manager.GetString("NewItem", CultureInfo.CurrentUICulture)!;
     public static string NewItemAddsOneHere => Manager.GetString("NewItemAddsOneHere", CultureInfo.CurrentUICulture)!;

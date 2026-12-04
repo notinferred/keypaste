@@ -93,8 +93,17 @@ internal sealed partial class ShellViewModel
     /// <summary>Whether Items, one of its vault places, is in view: the places the sidebar lists.</summary>
     internal bool ShowsItemsPlace => Destinations.PlaceOf(_current).Kind == DestinationKind.Entries;
 
-    /// <summary>Whether Items' toolbar is on the screen: over Items' list, whose items its actions act on.</summary>
-    internal bool ShowsToolbar => _current.Kind == DestinationKind.Entries;
+    /// <summary>Whether Items' toolbar is on the screen: over Items' list, whose items its actions act on, and over Environments, whose New starts a project.</summary>
+    internal bool ShowsToolbar => _current.Kind is DestinationKind.Entries or DestinationKind.EnvSets;
+
+    /// <summary>Whether New's face and ⌘N start a project rather than an item: on Environments, which lists projects.</summary>
+    internal bool NewStartsProject => _current.Kind == DestinationKind.EnvSets;
+
+    /// <summary>What New's face reads: New environment on Environments, else New item.</summary>
+    internal string NewHereLabel => NewStartsProject ? Strings.NewProject : Strings.NewItem;
+
+    /// <summary>What New's arrow is called: on Environments its one row, Import .env…, else More kinds.</summary>
+    internal string NewMenuLabel => NewStartsProject ? Strings.ImportEnvLabel : Strings.MoreKinds;
 
     /// <summary>Whether the sidebar is on the screen: beside the content on Items unless hidden, or over it in a narrow window.</summary>
     internal bool ShowsSidebar => ShowsItemsPlace && (IsNarrow ? SidebarOpenedOver : !SidebarHidden);
@@ -573,9 +582,18 @@ internal sealed partial class ShellViewModel
         OnItemsPlace()?.BeginAddOfKindCommand.Press(kind);
     }
 
-    /// <summary>New's face: an item of the kind of the place in view, else a login, saving in the vault in view.</summary>
+    /// <summary>New's face: a project on Environments, else an item of the kind of the place in view, or a login, saving in the vault in view.</summary>
     [RelayCommand]
-    private void NewItemHere() => OnItemsPlace()?.BeginAddCommand.Press();
+    private void NewHere()
+    {
+        if (NewStartsProject)
+        {
+            NewProject();
+            return;
+        }
+
+        OnItemsPlace()?.BeginAddCommand.Press();
+    }
 
     /// <summary>The heading of New's menu, naming the vault it adds to.</summary>
     internal string NewItemHeading => $"New in {_itemsVault.Title}";

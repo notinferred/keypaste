@@ -211,7 +211,7 @@ internal sealed class AppCommands
         var importEnv = new AppCommand(Strings.ImportEnvLabel, [], () => Unmodal() is not null, () => Unmodal()?.ImportEnvCommand.Press());
         var file = new AppMenuGroup(Strings.FileMenu,
         [
-            new AppCommand(Strings.NewItemLabel, Chord(Key.N), () => Unmodal() is not null, () => OnItems(items => items.BeginAddCommand.Press())),
+            new AppCommand(Strings.NewItemLabel, Chord(Key.N), () => Unmodal() is not null, NewHere),
             new AppCommand(Strings.NewItemFromTemplateLabel, Chord(Key.N, KeyModifiers.Shift), () => Unmodal() is not null, () => OnItems(items => items.ChooseTemplateCommand.Press())),
             Folder(Strings.NewItemByKind, [.. TemplateChoice.All.Select(kind => new AppCommand(kind.MenuLabel, [], () => Unmodal() is not null, () => OnItems(items => items.BeginAddOfKindCommand.Press(kind.Template))))]),
             newProject,
@@ -592,6 +592,18 @@ internal sealed class AppCommands
         {
             act(items);
         }
+    }
+
+    // ⌘N does what New's face does: a project on Environments, else an item in Items.
+    private void NewHere()
+    {
+        if (Unmodal() is { NewStartsProject: true } shell)
+        {
+            shell.NewProjectCommand.Press();
+            return;
+        }
+
+        OnItems(items => items.BeginAddCommand.Press());
     }
 
     private void NewToken()

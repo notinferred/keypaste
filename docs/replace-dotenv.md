@@ -77,7 +77,7 @@ In the app, the stage's last row adds one: a Name and a Value. The Name turns in
 
 ## From the desktop app
 
-Environments does steps 1 and 2 in one. Its + › Import .env… brings a `.env` from any folder into a new environment, and an environment's ⋯ › Import .env… into that one, with a Stage menu. Then **Import and keep the file** saves the values and leaves the file as it is, or **Import and convert to references** saves them, writes `.env.keypaste`, adds `.env` to `.gitignore` and removes `.env` if it hasn't changed since keypaste read it ([desktop guide](desktop.md#environments)).
+Environments does steps 1 and 2 in one. The toolbar's New environment ▾ › Import .env… brings a `.env` from any folder into a new environment, and an environment's ⋯ › Import .env… into that one, with a Stage menu. Then **Import and keep the file** saves the values and leaves the file as it is, or **Import and convert to references** saves them, writes `.env.keypaste`, adds `.env` to `.gitignore` and removes `.env` if it hasn't changed since keypaste read it ([desktop guide](desktop.md#environments)).
 
 ## Load them in every terminal
 

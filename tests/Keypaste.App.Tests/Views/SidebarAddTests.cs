@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.App.Controls;
 using Keypaste.App.Navigation;
@@ -11,7 +13,7 @@ using Xunit;
 
 namespace Keypaste.App.Tests.Views;
 
-/// <summary>Items' toolbar adds items, New item ▾ being the one add control, and acts on the open item; the sidebar adds vaults with Add vault… at its foot; each is the menus' own command.</summary>
+/// <summary>Items' toolbar adds items, New item ▾ being the one add control, and acts on the open item; over Environments its New starts a project; the sidebar adds vaults with Add vault… at its foot; each is the menus' own command.</summary>
 [Trait("Level", "UI")]
 public sealed class SidebarAddTests
 {
@@ -30,7 +32,7 @@ public sealed class SidebarAddTests
     });
 
     [Fact]
-    public Task The_toolbar_reads_as_Outlooks_over_Items_alone_and_acts_on_the_open_item() => HeadlessSession.On(() =>
+    public Task The_toolbar_reads_as_Outlooks_over_Items_and_acts_on_the_open_item() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-toolbar-");
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -60,6 +62,61 @@ public sealed class SidebarAddTests
         Assert.False(shell.Named<Border>("Toolbar").IsEffectivelyVisible);
         shell.Show<TrashViewModel>(DestinationKind.Trash);
         Assert.False(shell.Named<Border>("Toolbar").IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public Task Over_Environments_the_toolbars_New_starts_a_project_and_offers_Import_env() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-toolbar-environments-");
+        var projects = shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
+        var face = shell.Named<Button>("NewItemButton");
+
+        Assert.True(shell.Named<Border>("Toolbar").IsEffectivelyVisible, "the toolbar should show over Environments");
+        Assert.Equal(Strings.NewProject, Avalonia.Automation.AutomationProperties.GetName(face));
+        Assert.Contains(face.GetVisualDescendants().OfType<TextBlock>(), label => label.Text == Strings.NewProject);
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<Button>(), button => button.Name == "NewEnvironmentMenu");
+
+        // No item list is in view, so what acts on an item waits, off.
+        Assert.All(["DeleteButton", "MoveToFolderButton", "FavoriteButton", "ShareButton"], name => Assert.False(shell.Named<Button>(name).IsEffectivelyEnabled, $"{name} should be off over Environments"));
+
+        var (menu, _) = shell.OpenMenu("NewItemMenuButton");
+        var rows = menu.Items.OfType<MenuItem>().Where(row => row.IsVisible).ToList();
+        Assert.Equal([shell.Shell.NewItemHeading, Strings.ImportEnvLabel], rows.Select(row => row.Header));
+        Menus.Choose(menu, Menus.Item(menu, "ImportEnv"));
+        RenderedShell.Drain();
+        Assert.True(projects.IsAdding, "Import .env… should open the new environment's form, which imports once it is created");
+        projects.CancelAddCommand.Execute(null);
+        RenderedShell.Drain();
+
+        shell.Tap(face);
+        RenderedShell.Drain();
+        Assert.True(projects.IsAdding, "New environment should open the new environment's form");
+        projects.CancelAddCommand.Execute(null);
+        RenderedShell.Drain();
+
+        var command = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+        shell.Window.KeyPressQwerty(PhysicalKey.N, command);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.N, command);
+        RenderedShell.Drain();
+        Assert.Equal(DestinationKind.EnvSets, shell.Shell.Current.Kind);
+        Assert.True(Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).IsAdding, "⌘N over Environments should open the new environment's form");
+        Assert.Same(projects, shell.Shell.Content);
+        projects.CancelAddCommand.Execute(null);
+        RenderedShell.Drain();
+
+        // Back on Items, New makes an item again, and its menu offers the kinds.
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        Assert.Equal(Strings.NewItem, Avalonia.Automation.AutomationProperties.GetName(face));
+        (menu, _) = shell.OpenMenu("NewItemMenuButton");
+        Assert.DoesNotContain(menu.Items.OfType<MenuItem>().Where(row => row.IsVisible), row => row.Name == "ImportEnv");
+        Assert.Contains(menu.Items.OfType<MenuItem>().Where(row => row.IsVisible), row => row.Name == "MoreTemplates");
+        menu.Hide();
+        RenderedShell.Drain();
+
+        shell.Show<TrashViewModel>(DestinationKind.Trash);
+        Assert.False(shell.Named<Border>("Toolbar").IsEffectivelyVisible, "the toolbar should stay off over Trash");
+        shell.Show<AgentActivityViewModel>(DestinationKind.AgentActivity);
+        Assert.False(shell.Named<Border>("Toolbar").IsEffectivelyVisible, "the toolbar should stay off over Agents");
     });
 
     [Fact]
