@@ -24,6 +24,8 @@ public sealed class Vault : IDisposable
     private DateTimeOffset? _savedAt;
     private bool _pending;
     private long _changes;
+    private long _usesCounted;
+    private long _usesSaved;
     private bool _writing;
     private bool _disposed;
     private bool _backedUp;
@@ -339,6 +341,12 @@ public sealed class Vault : IDisposable
                 {
                     file._pending = true;
                     file._changes++;
+                }
+
+                // The merged copy holds this one's uses too, so those no save wrote are still to be written.
+                if (outcome == VaultMergeOutcome.Merged && _usesCounted != _usesSaved)
+                {
+                    file._usesCounted++;
                 }
 
                 return outcome;
@@ -1906,6 +1914,84 @@ public sealed class Vault : IDisposable
 
             return _interop.ReadModifiedTimes();
         }
+    }
+
+    /// <summary>When the person last used each item outside the recycle bin and keypaste's own groups and how often, by its UUID as hex, for each used at all; no field is read.</summary>
+    public IReadOnlyDictionary<string, PersonUse> ReadUses()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadUses();
+        }
+    }
+
+    /// <summary>
+    /// Counts a person's own copy of one of an item's values: its last access time becomes <paramref name="at"/> and its usage count one more,
+    /// with no modification time or history version, since nothing in it changed. The next save writes it; nothing is saved here.
+    /// </summary>
+    /// <param name="name">The item.</param>
+    /// <param name="at">When the copy was made.</param>
+    /// <returns>Whether there was such an item.</returns>
+    /// <exception cref="VaultException">More than one item answers to that name.</exception>
+    /// <remarks>Not an edit: <see cref="Edited"/> is not raised and the vault still holds what its file holds for every read that serves another process.</remarks>
+    public bool CountUse(EntryName name, DateTimeOffset at)
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            if (!_interop.CountUse(name, at))
+            {
+                return false;
+            }
+
+            _usesCounted++;
+            return true;
+        }
+    }
+
+    /// <summary>Whether a use <see cref="CountUse"/> counted is not yet in the file.</summary>
+    public bool UsesPending
+    {
+        get
+        {
+            lock (_state)
+            {
+                return _usesCounted != _usesSaved;
+            }
+        }
+    }
+
+    /// <summary>Saves the uses <see cref="CountUse"/> counted, when they are all the save would change.</summary>
+    /// <param name="cancellationToken">Cancelled once the save must not begin writing; nothing is written then.</param>
+    /// <returns>
+    /// Whether it saved; false when no use is pending, a change no save wrote is, the file is gone from its path, or the save would
+    /// convert an older format, leave out another program's data or change the key derivation, none of which a use is worth.
+    /// </returns>
+    /// <exception cref="VaultChangedOnDiskException">Something else wrote the file, so saving would need a merge; nothing was written.</exception>
+    /// <exception cref="OperationCanceledException">Cancelled before the save began writing.</exception>
+    public bool SaveUses(CancellationToken cancellationToken = default)
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            if (_usesCounted == _usesSaved || _pending || _holdsForeignData || _isOldFormat || _keyDerivationChanged)
+            {
+                return false;
+            }
+        }
+
+        // A missing file reads as unchanged, and the save would write a new one where it was.
+        if (!File.Exists(Path))
+        {
+            return false;
+        }
+
+        SaveUnlessCancelled(cancellationToken);
+        return true;
     }
 
     /// <summary>Each distinct username an entry outside the recycle bin and keypaste's own groups holds, with how many entries hold it, for a username box to suggest; no other field is read.</summary>
@@ -4082,6 +4168,7 @@ public sealed class Vault : IDisposable
         }
 
         var mustKeepCopy = dropsForeignData || replacesOldFormat || changesKeyDerivation;
+        long usesWritten;
 
         try
         {
@@ -4096,6 +4183,9 @@ public sealed class Vault : IDisposable
             {
                 Projects.ImportRecords.ForgetExpired(_interop.ReadImports(), Clock.GetUtcNow(), _interop.ForgetImport);
                 _writing = true;
+
+                // A use counted while the bytes are produced may miss them, so only those counted before stay written.
+                usesWritten = _usesCounted;
             }
 
             var stamp = _interop.Save(
@@ -4112,6 +4202,7 @@ public sealed class Vault : IDisposable
                 _savedAt = WrittenAt(Path);
                 _base = _interop.TakeBase(_baseKey);
                 _pending = false;
+                _usesSaved = usesWritten;
                 _changes++;
                 _writing = false;
                 _unflushed = !_interop.LastSaveFlushedItsFolder;

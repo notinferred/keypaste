@@ -73,6 +73,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         foreach (var listed in ListedVaults)
         {
             listed.Edited += OnVaultEdited;
+            listed.Used += OnUsed;
         }
 
         Table = table ?? TableStates.NewItems();
@@ -691,6 +692,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     {
         IReadOnlyList<VaultEntry> entries;
         IReadOnlyDictionary<string, DateTimeOffset> modified;
+        IReadOnlyDictionary<string, PersonUse> used;
         HashSet<(string, string)> favorites;
         HashSet<(string, string)> shared;
         Dictionary<(string GroupPath, string Title), IReadOnlyList<string>> tags;
@@ -699,6 +701,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         {
             entries = vault.ReadEntries();
             modified = vault.ReadModifiedTimes();
+            used = vault.ReadUses();
             tags = TagsByName(vault);
             favorites = [.. tags.Where(tagged => Favorites.AreFavorite(tagged.Value)).Select(tagged => tagged.Key)];
             shared = [.. tags.Where(tagged => tagged.Value.Contains(Core.Sharing.ShareReceipt.SharedTag, StringComparer.Ordinal)).Select(tagged => tagged.Key)];
@@ -729,6 +732,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 IsShared = shared.Contains((entry.GroupPath, entry.Title)),
                 InProject = tags.GetValueOrDefault((entry.GroupPath, entry.Title), []).Any(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member),
                 ChangedText = modified.TryGetValue(entry.Uuid!, out var at) ? UseText.Changed(at) : string.Empty,
+                CopiedTicks = used.TryGetValue(entry.Uuid!, out var use) ? use.LastUsed.UtcTicks : null,
+                CopyCount = use?.Count ?? 0,
             })];
     }
 
@@ -844,6 +849,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         foreach (var listed in ListedVaults)
         {
             listed.Edited -= OnVaultEdited;
+            listed.Used -= OnUsed;
         }
 
         Table.OrderChanged -= OnOrderChanged;
@@ -1434,6 +1440,16 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     }
 
     // Any write, from anywhere, ends the undo, so a reverse never overwrites newer work; a write here offers its own once it returns.
+    /// <summary>Gives the rows of an item the person just copied from its new use, which search ranks by.</summary>
+    private void OnUsed(object? sender, PersonUsed used)
+    {
+        foreach (var row in _all.Concat(Rows).Where(row => ReferenceEquals(row.Vault, sender) && row.Is(used.Item)))
+        {
+            row.CopiedTicks = used.At.UtcTicks;
+            row.CopyCount++;
+        }
+    }
+
     private void OnVaultEdited(object? sender, VaultEdit edit)
     {
         _undo = null;

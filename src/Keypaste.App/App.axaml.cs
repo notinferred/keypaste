@@ -1314,6 +1314,7 @@ internal sealed partial class App : Application, IDisposable
         }
 
         notice = SayDroppedShare(notice);
+        notice = anchor.Session.TakeUsesNotSaved() ? (notice is null ? Keypaste.App.Resources.Strings.UsesNotSaved : notice + " " + Keypaste.App.Resources.Strings.UsesNotSaved) : notice;
         _shell?.Dispose();
         _lockedAll = false;
         _shell = new ShellViewModel(

@@ -38,7 +38,7 @@ namespace Keypaste.App.ViewModels;
 /// or removed through core's own TOTP write, its setup entered into a <see cref="SecretField"/> as a password is.
 /// </para>
 /// </remarks>
-internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSource, IDisposable
+internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSource, IDisposable, ICountsCopies
 {
     private SecretField? _generatedInto;
 
@@ -164,6 +164,26 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The countdown every copy on this pane goes through.</summary>
     internal ClipboardCountdown Clipboard => _clipboard;
+
+    /// <summary>Copies one of the item's values as <paramref name="copy"/> does, and counts it as the person's use of the item once it reached the clipboard.</summary>
+    /// <param name="copy">The copy, through <see cref="Clipboard"/>.</param>
+    /// <returns>Completes once the copy was attempted and any use counted.</returns>
+    internal Task CopyCountedAsync(Func<Task> copy) => CopyCountedAsync(_clipboard, copy);
+
+    /// <inheritdoc/>
+    public async Task CopyCountedAsync(ClipboardCountdown clipboard, Func<Task> copy)
+    {
+        ArgumentNullException.ThrowIfNull(clipboard);
+        ArgumentNullException.ThrowIfNull(copy);
+
+        var landed = clipboard.Landings;
+        await copy().ConfigureAwait(true);
+
+        if (clipboard.Landings > landed)
+        {
+            _session.CountUse(Name);
+        }
+    }
 
     /// <summary>The entry's custom fields, by name, in ordinal order.</summary>
     [ObservableProperty]
@@ -1417,13 +1437,13 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         if (Filled(vault => vault.FillPlaceholders(Name, stored), "The password", "copied") is { } password)
         {
-            await _clipboard.CopyAsync(password, "Password").ConfigureAwait(true);
+            await CopyCountedAsync(() => _clipboard.CopyAsync(password, "Password")).ConfigureAwait(true);
         }
     }
 
     /// <summary>Copies the part of the notes the person selected, cleared after the countdown as a copied password is.</summary>
     /// <param name="selection">The selected text.</param>
-    internal Task CopyNotesSelectionAsync(string selection) => _clipboard.CopyAsync(selection, "Notes");
+    internal Task CopyNotesSelectionAsync(string selection) => CopyCountedAsync(() => _clipboard.CopyAsync(selection, "Notes"));
 
     private async Task CopyUsernameAsync() =>
         await CopyFilledAsync(Username, "The username", "Username").ConfigureAwait(true);
@@ -1475,7 +1495,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             return;
         }
 
-        await (string.Equals(value, stored, StringComparison.Ordinal)
+        await CopyCountedAsync(() => string.Equals(value, stored, StringComparison.Ordinal)
             ? _clipboard.CopyPlainAsync(value, label)
             : _clipboard.CopyAsync(value, label)).ConfigureAwait(true);
     }

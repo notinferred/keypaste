@@ -1,3 +1,4 @@
+using Keypaste.App.Clipboard;
 using Keypaste.Core.Totp;
 
 namespace Keypaste.App.ViewModels;
@@ -19,7 +20,7 @@ namespace Keypaste.App.ViewModels;
 /// screen share or a recording would carry it.
 /// </para>
 /// </remarks>
-internal sealed partial class EntryTotpRow : ObservableObject, IRevealSource, IDisposable
+internal sealed partial class EntryTotpRow : ObservableObject, IRevealSource, IDisposable, ICountsCopies
 {
     private static readonly TimeSpan _tick = TimeSpan.FromSeconds(1);
 
@@ -92,7 +93,10 @@ internal sealed partial class EntryTotpRow : ObservableObject, IRevealSource, ID
     {
         if (_owner.ReadTotpCode() is { } code)
         {
-            await _owner.Clipboard.CopyAsync(code, "One-time code").ConfigureAwait(true);
+            await _owner.CopyCountedAsync(() => _owner.Clipboard.CopyAsync(code, "One-time code")).ConfigureAwait(true);
         }
     }
+
+    /// <inheritdoc/>
+    public Task CopyCountedAsync(ClipboardCountdown clipboard, Func<Task> copy) => _owner.CopyCountedAsync(clipboard, copy);
 }

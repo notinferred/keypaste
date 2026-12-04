@@ -42,6 +42,83 @@ public sealed class VaultMergeTests : IDisposable
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
+    /// <summary>Use is not content: whichever copy merges into which, the later access time and the larger count are kept, and no item is changed.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UsesOnBothCopies_KeepTheLaterTimeAndTheLargerCount_InEitherOrder_AndChangeNoItem(bool fileIntoOpen)
+    {
+        Seed("stripe", "github");
+        var early = _seeded.AddMinutes(10);
+        var late = _seeded.AddMinutes(20);
+        InFile(VaultPath, database => Use(Entry(database, "stripe"), late, 2));
+        InFile(FilePath, database => Use(Entry(database, "stripe"), early, 7));
+        var (openPath, filePath) = fileIntoOpen ? (FilePath, VaultPath) : (VaultPath, FilePath);
+
+        using (var open = ClaimedVault.Open(openPath, _password))
+        using (var file = ClaimedVault.Open(filePath, _password))
+        {
+            Assert.Equal(VaultMergeOutcome.Merged, open.MergeInto(file, out var report));
+            Assert.False(report!.TookFromOpenCopy);
+            Assert.Empty(report.Taken);
+            Assert.Empty(report.Combined);
+            Assert.Empty(report.Conflicts);
+            Assert.Empty(report.Kept);
+            file.Save();
+        }
+
+        Read(filePath, database =>
+        {
+            var stripe = Entry(database, "stripe");
+            Assert.Equal((late, 7UL), (stripe.LastAccessTime, stripe.UsageCount));
+            Assert.Equal((_seeded, 0u), (stripe.LastModificationTime, stripe.History.UCount));
+            Assert.Equal(0UL, Entry(database, "github").UsageCount);
+        });
+    }
+
+    /// <summary>A use the open copy counted and no save wrote is still to be written by the merged copy that replaces it.</summary>
+    [Fact]
+    public void UsesTheOpenCopyCounted_ArePendingInTheMergedCopy_OverTheFilesEdit()
+    {
+        Seed("stripe");
+        using var open = ClaimedVault.Open(VaultPath, _password);
+        Assert.True(open.CountUse(_stripe, new DateTimeOffset(_later)));
+        InFile(FilePath, database => Edit(database, "stripe", _seeded.AddMinutes(5), entry => SetPassword(entry, "theirs")));
+
+        using var merged = MergeKeeping(open, out var report);
+
+        Assert.False(report.TookFromOpenCopy);
+        Assert.True(merged.UsesPending);
+        Assert.Equal("theirs", merged.Find(_stripe)!.Password);
+        Assert.Equal(new PersonUse(new DateTimeOffset(_later), 1), merged.ReadUses()[merged.EntryUuid(_stripe)!]);
+        Assert.True(merged.SaveUses(TestContext.Current.CancellationToken));
+        Read(FilePath, database => Assert.Equal(1UL, Entry(database, "stripe").UsageCount));
+    }
+
+    /// <summary>A merge refused leaves the file's copy as it was, uses included.</summary>
+    [Fact]
+    public void AMergeRefused_LeavesNoUsePending()
+    {
+        Seed("stripe");
+        using var open = ClaimedVault.Open(VaultPath, _password);
+        Assert.True(open.CountUse(_stripe, new DateTimeOffset(_later)));
+        var other = Path.Combine(_directory, "other.kdbx");
+        using (var created = ClaimedVault.Create(other, _password))
+        {
+            created.Save();
+        }
+
+        using var file = ClaimedVault.Open(other, _password);
+        Assert.Equal(VaultMergeOutcome.AnotherVault, open.MergeInto(file, out _));
+        Assert.False(file.UsesPending);
+    }
+
+    private static void Use(PwEntry entry, DateTime at, ulong count)
+    {
+        entry.LastAccessTime = at;
+        entry.UsageCount = count;
+    }
+
     [Fact]
     public void AnEntryRenamedAndMovedInTheFile_IsMatchedByItsUuid()
     {

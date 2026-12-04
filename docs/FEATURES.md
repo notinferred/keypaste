@@ -104,6 +104,7 @@ Every row is 1.0.0 unless its note names 1.0.1. [The desktop guide](desktop.md) 
 | The title bar's search: scope (current folder, this vault, all vaults), filter by kind, tag, folder, expiry and field, a dropdown of recent searches and top items, mixed suggestions with the typed part bold, Search results with Top and All results and matches marked, and Save search as a smart group | 1.0.1. Matches names only; recent searches kept in memory per vault, forgotten on any lock; a search of every vault, or within Logins or Other, can't be saved, since a smart group belongs to one vault and names one kind |
 | Search from any app: ⌃⌘K or Alt+Shift+K, chosen or turned off in Settings, and Search… in the menu bar, tray and Dock, bringing the window forward on the search, which copies a password, username or one-time code and hands back to the app in use | 1.0.1; 1.0.0 opens quick search instead. None under Wayland; no person has pressed it ([T-7], [T-19]) |
 | Copy and reveal, a copy cleared on a timer, a reveal hidden on leaving, and both on lock and on quit, with clipboard markers | The CLI's macOS and Linux copies carry no marker ([T-19]) |
+| A person's own copy counted as use of the item, in KeePass's last access time and usage count, saved with the next save or once at lock or quit; search ranks by it | 1.0.1. The app's copies only, Copy as .env counting each item; `keypaste get` reads the file itself and counts nothing, as an agent's release or a browser fill doesn't. Used only when copied after the last change ([T-72]) |
 | One row and one editor for every field: copy and reveal icons at a row's end on hover and keyboard focus, a reveal kept until Hide, plain values selected as in any text view, an item and a project's variables edited in place with changed fields marked | 1.0.1. A value shown stays readable until hidden, the item left, the window left or the idle lock ([T-25]) |
 | Field types (text, hidden, web address, email, date, multi-line, one-time code, checkbox) and field order, kept as keypaste's data in the item, which KeePassXC keeps; a plain type shows in the clear, a new field named like a secret starts hidden | 1.0.1. A field with no type keeps today's masking; only keypaste reads the types and order |
 | Generator and rotate | Rotation changes the vault, not the provider ([T-12]) |
@@ -198,5 +199,6 @@ These tests run against source; `v0.3.0` passed its own release's gate. This is 
 [T-65]: ../THREATS.md#t-65--a-terminal-allowed-to-load-a-stage-keeps-loading-it
 [T-67]: ../THREATS.md#t-67--an-update-replaces-the-app
 [T-71]: ../THREATS.md#t-71--generated-passwords-and-drafts-kept-in-the-vault
+[T-72]: ../THREATS.md#t-72--the-vault-records-when-and-how-often-each-item-was-copied
 [T-73]: ../THREATS.md#t-73--another-bridge-under-the-same-label-gets-an-always-allow-within-the-unlock
 [T-74]: ../THREATS.md#t-74--the-original-env-kept-so-a-conversion-can-be-undone

@@ -28,7 +28,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 |---|---|
 | Secret values: passwords, custom fields, project variables, one-time codes, attachments, generated passwords | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-35, T-38, T-56, T-64, T-65, T-66, T-71, T-73, T-74 |
 | The master password and the vault's other factors: key file, YubiKey, the copy quick unlock keeps | T-7, T-20, T-22, T-27, T-28, T-37, T-44 |
-| Item titles, sites and how items connect | T-1, T-4, T-24, T-55 |
+| Item titles, sites and how items connect | T-1, T-4, T-24, T-55, T-72 |
 | The person's decision at a prompt | T-2, T-11, T-41, T-56 |
 | The audit log as evidence | T-5, T-6, T-16, T-53 |
 | Agent settings | T-3, T-15, T-36, T-41 |
@@ -541,6 +541,16 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 **Limit.** Anyone who passes Windows Hello, PIN included, or whose fingerprint was enrolled, can reopen the vault after those locks. A same-user program with the key and a read of the app's memory gets parts that open every copy of the vault, and a kept copy has no maximum age. Nothing has been tested against a real Windows Hello; Touch ID was seen on one Mac, with the notarized app, on 2026-11-23.
 
 **Status.** 1.0.0, Windows and macOS.
+
+### T-72 — The vault records when and how often each item was copied
+
+**Threat.** Each item's KeePass last access time and usage count say when the person last copied one of its values in keypaste and how often, so whoever can open the vault, in keypaste, another KeePass app or a backup or synced copy, learns which accounts the person uses and when.
+
+**Mitigation.** Only the person's own copy in the app counts: an agent's release, a browser fill and `keypaste get`, which opens the file itself, are not counted, and the first two are recorded in the audit log. An item counts as used only while its access time is later than its last change, so the edits KeePass 2 and keypaste 1.0.0 counted, and the access times importers set, make nothing a recent item; the count only breaks ties. The two values are inside the encrypted file like every field, and a use changes no modification time or history version. They are written with the next save, or by one save at lock, quit, a reload or an unlock replacing the vault, never a save per copy. At a lock with uses pending, requests are refused and values hidden at once; the save then reads its file back (security law 12) before the key is dropped. A save of uses alone that would need a merge or a hardware key's touch, convert an older format, leave out another program's data, or write a file no longer at its path drops the uses instead.
+
+**Limit.** Whoever can open the vault reads them, and backups and synced copies keep them as they keep everything; nothing turns the count off. A merge keeps the later time and the larger count, so a use on one device shows in every copy. For the moments the lock's save takes, at most 10 seconds before an unlock or a quit goes on without it, the key stays in memory after the window shows the vault locked; an unlock that went on says the uses were not kept, and a save still writing then can finish later, which the new unlock sees as another program's save.
+
+**Status.** Unreleased, with its tests.
 
 ## Runs, tokens and share links
 

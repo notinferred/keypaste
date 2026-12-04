@@ -119,6 +119,16 @@ internal sealed partial class KeePassInterop
         return times;
     }
 
+    /// <summary>When a person last used each live entry outside keypaste's own groups and how often, by its UUID as hex, for each <see cref="IsUsed"/>; no field is read.</summary>
+    internal IReadOnlyDictionary<string, PersonUse> ReadUses()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        Dictionary<string, PersonUse> uses = new(StringComparer.Ordinal);
+        CollectUses(_database.RootGroup, string.Empty, uses, Bin());
+        return uses;
+    }
+
     /// <summary>The names of each live entry's fields that hold something, by its UUID as hex, as a listing names them; no value is read.</summary>
     internal IReadOnlyDictionary<string, IReadOnlyList<string>> ReadFieldNames()
     {
@@ -267,6 +277,35 @@ internal sealed partial class KeePassInterop
             if (!ReferenceEquals(child, bin))
             {
                 CollectModifiedTimes(child, ChildPath(groupPath, child.Name), times, bin);
+            }
+        }
+    }
+
+    /// <summary>Whether a person copied from the entry since its last change: an access in a later second than its modification.</summary>
+    /// <remarks>
+    /// Not the usage count alone: KeePass 2 and keypaste 1.0.0 counted every edit as a use and set the access time to the edit's, and
+    /// importers set it to the last change, so only an access after the last change is a copy. The count then breaks ties.
+    /// </remarks>
+    private static bool IsUsed(PwEntry entry) =>
+        entry.UsageCount > 0 && Second(entry.LastAccessTime) > Second(entry.LastModificationTime);
+
+    private static void CollectUses(PwGroup group, string groupPath, Dictionary<string, PersonUse> uses, PwGroup? bin)
+    {
+        if (ReservedGroups.IsReserved(groupPath))
+        {
+            return;
+        }
+
+        foreach (PwEntry entry in group.Entries.Where(IsUsed))
+        {
+            uses[entry.Uuid.ToHexString()] = new PersonUse(new DateTimeOffset(DateTime.SpecifyKind(entry.LastAccessTime, DateTimeKind.Utc)), entry.UsageCount);
+        }
+
+        foreach (PwGroup child in group.Groups)
+        {
+            if (!ReferenceEquals(child, bin))
+            {
+                CollectUses(child, ChildPath(groupPath, child.Name), uses, bin);
             }
         }
     }

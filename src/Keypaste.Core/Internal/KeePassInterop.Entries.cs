@@ -613,14 +613,38 @@ internal sealed partial class KeePassInterop
         }
     }
 
+    /// <summary>Counts one use of an entry: its last access time becomes <paramref name="at"/> and its usage count one more, with no modification time or history version.</summary>
+    /// <returns>Whether there was such an entry.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    /// <remarks>A use is an access later than the last change (<see cref="IsUsed"/>), so a clock behind the one that changed the entry still stamps it a second after that change.</remarks>
+    internal bool CountUse(EntryName name, DateTimeOffset at)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (Locate(name) is not { } found)
+        {
+            return false;
+        }
+
+        DateTime afterChange = new((Second(found.Entry.LastModificationTime) + 1) * TimeSpan.TicksPerSecond, DateTimeKind.Utc);
+        found.Entry.LastAccessTime = at.UtcDateTime > afterChange ? at.UtcDateTime : afterChange;
+        found.Entry.UsageCount = found.Entry.UsageCount == ulong.MaxValue ? ulong.MaxValue : found.Entry.UsageCount + 1;
+        return true;
+    }
+
     // KeePassXC's merge keeps one version of an entry per whole second, so each edit takes a later second than every version it keeps.
+    // An edit is not a use, so the access time and usage count Touch moves are put back: only a person's copy counts (CountUse).
     private static void MarkEdited(PwEntry entry)
     {
         DateTime previous = entry.LastModificationTime;
+        DateTime accessed = entry.LastAccessTime;
+        ulong used = entry.UsageCount;
 
         PruneLayout(entry);
         RenameLegacyAgentCreated(entry);
         entry.Touch(true);
+        entry.LastAccessTime = accessed;
+        entry.UsageCount = used;
         StampAfter(entry, entry.History.Select(revision => revision.LastModificationTime).Append(previous));
     }
 

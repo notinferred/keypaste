@@ -244,7 +244,9 @@ internal sealed class CopyableValue : ContentControl
         if (e.Source is SelectableTextBlock { SelectedText: { Length: > 0 } selection } && GetValue(ClipboardProperty) is { } clipboard)
         {
             e.Handled = true;
-            _ = clipboard.CopyAsync(selection, Subject ?? Strings.Selection);
+            _ = DataContext is ViewModels.ICountsCopies item
+                ? item.CopyCountedAsync(clipboard, () => clipboard.CopyAsync(selection, Subject ?? Strings.Selection))
+                : clipboard.CopyAsync(selection, Subject ?? Strings.Selection);
         }
     }
 

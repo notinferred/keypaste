@@ -1,4 +1,5 @@
 using System.Globalization;
+using Keypaste.App.Clipboard;
 using Keypaste.Core;
 
 namespace Keypaste.App.ViewModels;
@@ -20,7 +21,7 @@ namespace Keypaste.App.ViewModels;
 /// <c>otp</c>, is revealed and copied like any other and offers nothing that changes it.
 /// </para>
 /// </remarks>
-internal sealed class EntryFieldRow : ObservableObject, IRevealSource
+internal sealed class EntryFieldRow : ObservableObject, IRevealSource, ICountsCopies
 {
     /// <summary>How many dots every field's mask draws, whatever its length.</summary>
     internal const int MaskWidth = 12;
@@ -134,7 +135,10 @@ internal sealed class EntryFieldRow : ObservableObject, IRevealSource
     {
         if ((Type == FieldType.OneTimeCode ? _owner.ReadFieldCode(this) : _owner.ReadFilledField(this)) is { } value)
         {
-            await _owner.Clipboard.CopyAsync(value, DisplayName).ConfigureAwait(true);
+            await _owner.CopyCountedAsync(() => _owner.Clipboard.CopyAsync(value, DisplayName)).ConfigureAwait(true);
         }
     }
+
+    /// <inheritdoc/>
+    public Task CopyCountedAsync(ClipboardCountdown clipboard, Func<Task> copy) => _owner.CopyCountedAsync(clipboard, copy);
 }

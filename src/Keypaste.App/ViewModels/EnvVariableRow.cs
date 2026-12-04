@@ -1,3 +1,4 @@
+using Keypaste.App.Clipboard;
 using Keypaste.Core;
 
 namespace Keypaste.App.ViewModels;
@@ -13,7 +14,7 @@ namespace Keypaste.App.ViewModels;
 /// value in memory, in a view model, for as long as the screen is open — the thing
 /// <c>SecretHygieneTests</c> exists to catch.
 /// </remarks>
-internal sealed class EnvVariableRow : ObservableObject, IRevealSource
+internal sealed class EnvVariableRow : ObservableObject, IRevealSource, ICountsCopies
 {
     private readonly EnvProjectViewModel _owner;
     private int _maskedLength;
@@ -122,9 +123,12 @@ internal sealed class EnvVariableRow : ObservableObject, IRevealSource
     {
         if (_owner.ReadFilled(this) is { } value)
         {
-            await _owner.Clipboard.CopyAsync(value, Key).ConfigureAwait(true);
+            await CopyCountedAsync(_owner.Clipboard, () => _owner.Clipboard.CopyAsync(value, Key)).ConfigureAwait(true);
         }
     }
 
     private Task CopyReferenceAsync() => _owner.Clipboard.CopyPlainAsync(Reference, Resources.Strings.Reference);
+
+    /// <inheritdoc/>
+    public Task CopyCountedAsync(ClipboardCountdown clipboard, Func<Task> copy) => _owner.CopyCountedAsync(Source.Entry, clipboard, copy);
 }

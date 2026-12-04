@@ -838,6 +838,7 @@
   <data name="ThisLinkWontOpenAgainLockAnyway" xml:space="preserve"><value>This link won&apos;t open again. Lock anyway?</value></data>
   <data name="ThisLinkWontOpenAgainQuitAnyway" xml:space="preserve"><value>This link won&apos;t open again. Quit anyway?</value></data>
   <data name="Quit" xml:space="preserve"><value>Quit</value></data>
+  <data name="UsesNotSaved" xml:space="preserve"><value>The last lock was still saving which items you copied from, so keypaste opened without waiting and those uses weren&apos;t kept.</value></data>
   <data name="ShareClosedByTheLock" xml:space="preserve"><value>keypaste locked, so the share you had open is gone. Its link won&apos;t open again; ask whoever sent it for a new one if you still need it.</value></data>
   <data name="CloseTheOpenShareFirst" xml:space="preserve"><value>Another share link arrived. Close this one first, then open the new link again; it wasn&apos;t used.</value></data>
   <data name="ThatIsNotAShareLink" xml:space="preserve">

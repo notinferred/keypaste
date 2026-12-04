@@ -1060,6 +1060,7 @@ public static class Strings
     public static string Username => Manager.GetString("Username", CultureInfo.CurrentUICulture)!;
     public static string Usernames => Manager.GetString("Usernames", CultureInfo.CurrentUICulture)!;
     public static string UsersOnThisServer => Manager.GetString("UsersOnThisServer", CultureInfo.CurrentUICulture)!;
+    public static string UsesNotSaved => Manager.GetString("UsesNotSaved", CultureInfo.CurrentUICulture)!;
     public static string Value => Manager.GetString("Value", CultureInfo.CurrentUICulture)!;
     public static string ValueAddsValueToValue => Manager.GetString("ValueAddsValueToValue", CultureInfo.CurrentUICulture)!;
     public static string ValueAndValue => Manager.GetString("ValueAndValue", CultureInfo.CurrentUICulture)!;

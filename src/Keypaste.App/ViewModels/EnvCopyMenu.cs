@@ -250,7 +250,17 @@ internal sealed partial class EnvCopyMenu : ObservableObject
         }
 
         _report(null);
+        var landed = _clipboard.Landings;
         await _clipboard.CopyAsync(new string(text.Value), $"{DisplayName}/{EntryNameSanitizer.Sanitize(stage).Text} .env").ConfigureAwait(true);
+
+        // A use of each item a value came from.
+        if (_clipboard.Landings > landed)
+        {
+            foreach (var item in copy.Items)
+            {
+                _session.CountUse(item);
+            }
+        }
     }
 
     private async Task CopyReferencesAsync()

@@ -30,6 +30,9 @@ public sealed class EnvDotEnvCopy : IDisposable
     /// <summary>Why nothing was copied, naming each variable and its item and never a value; null when <see cref="Text"/> holds the stage.</summary>
     public string? Refusal { get; }
 
+    /// <summary>Each item a value in <see cref="Text"/> came from, once, for counting the copy as a use of each; empty when refused.</summary>
+    public IReadOnlyList<EntryName> Items { get; private init; } = [];
+
     /// <summary>Whether a copy must be confirmed first: the stage is protected by name, or one of its items by a tag (<see cref="EnvProfileNames.RequiresLiveApproval"/>).</summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="project">The project.</param>
@@ -99,7 +102,7 @@ public sealed class EnvDotEnvCopy : IDisposable
 
         var text = new SecretBuffer();
         text.Append(file.Text);
-        return new EnvDotEnvCopy(listing.Outcome, text, listing.Variables.Count, file.Notes, null);
+        return new EnvDotEnvCopy(listing.Outcome, text, listing.Variables.Count, file.Notes, null) { Items = [.. listing.Sources.Select(source => source.Entry).Distinct()] };
     }
 
     /// <inheritdoc/>

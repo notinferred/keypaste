@@ -747,7 +747,10 @@ internal sealed class AppCommands
         }
         else if (CopyableValue.GetClipboard(value) is { } clipboard && value.Text is { Length: > 0 } text)
         {
-            _ = clipboard.CopyAsync(text, value.FindAncestorOfType<FieldRow>()?.Label ?? Strings.Selection);
+            var label = value.FindAncestorOfType<FieldRow>()?.Label ?? Strings.Selection;
+            _ = value.DataContext is ViewModels.ICountsCopies item
+                ? item.CopyCountedAsync(clipboard, () => clipboard.CopyAsync(text, label))
+                : clipboard.CopyAsync(text, label);
         }
     }
 

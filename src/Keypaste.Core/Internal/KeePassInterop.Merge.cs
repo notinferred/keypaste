@@ -444,6 +444,8 @@ internal sealed partial class KeePassInterop
             List<HistoryVersion> history = [.. theirs.History.Select(Held)];
             int theirCount = history.Count;
             string? theirKind = theirs.CustomData.Get(ItemKinds.CustomDataKey);
+            DateTime theirAccess = theirs.LastAccessTime;
+            ulong theirUses = theirs.UsageCount;
 
             bool equal = Same(myDigest, theirDigest);
             bool onlyMine = !equal && ((known is not null && Same(theirDigest, known.Digest)) || IsAncestor(theirs, mine));
@@ -506,6 +508,10 @@ internal sealed partial class KeePassInterop
             KeepMergedKind(mine.CustomData.Get(ItemKinds.CustomDataKey), theirKind, theirs, equal);
 
             Place(mine, theirs, known);
+
+            // Use is not content, so it changes no item: the later access and the larger count are kept whichever version won.
+            theirs.LastAccessTime = mine.LastAccessTime > theirAccess ? mine.LastAccessTime : theirAccess;
+            theirs.UsageCount = Math.Max(mine.UsageCount, theirUses);
 
             if (mineCurrent || combination is not null)
             {

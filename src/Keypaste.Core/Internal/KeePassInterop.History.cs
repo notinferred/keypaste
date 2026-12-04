@@ -84,11 +84,17 @@ internal sealed partial class KeePassInterop
 
         // A revision is values, never identity, so the restore keeps the current title.
         string title = ReadField(pwEntry, PwDefs.TitleField);
+        DateTime accessed = pwEntry.LastAccessTime;
+        ulong used = pwEntry.UsageCount;
 
         pwEntry.RestoreFromBackup(order[index], null);
         TrimHistory(pwEntry);
 
         SetField(pwEntry, PwDefs.TitleField, title);
+
+        // Nor its old use: the person's copies stay counted.
+        pwEntry.LastAccessTime = accessed;
+        pwEntry.UsageCount = used;
 
         // The restore assigned the revision's old times back.
         MarkEdited(pwEntry);

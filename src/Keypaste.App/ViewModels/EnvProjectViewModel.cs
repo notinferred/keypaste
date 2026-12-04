@@ -169,6 +169,25 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>The clipboard a row copies through.</summary>
     internal ClipboardCountdown Clipboard { get; }
 
+    /// <summary>Copies a variable's value as <paramref name="copy"/> does, and counts it as the person's use of its item once it reached the clipboard.</summary>
+    /// <param name="item">The item the value is in.</param>
+    /// <param name="clipboard">The countdown <paramref name="copy"/> copies through.</param>
+    /// <param name="copy">The copy, through <see cref="Clipboard"/>.</param>
+    /// <returns>Completes once the copy was attempted and any use counted.</returns>
+    internal async Task CopyCountedAsync(EntryName item, ClipboardCountdown clipboard, Func<Task> copy)
+    {
+        ArgumentNullException.ThrowIfNull(clipboard);
+        ArgumentNullException.ThrowIfNull(copy);
+
+        var landed = clipboard.Landings;
+        await copy().ConfigureAwait(true);
+
+        if (clipboard.Landings > landed)
+        {
+            _session.CountUse(item);
+        }
+    }
+
     /// <summary>The variables, masked.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Count), nameof(Summary))]

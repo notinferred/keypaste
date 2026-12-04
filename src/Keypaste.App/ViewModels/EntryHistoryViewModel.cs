@@ -254,7 +254,7 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
 
         if (_owner.Leaving(fill, $"The password from {row.When}", "copied") is { } password)
         {
-            await _clipboard.CopyAsync(password, $"Password from {row.When}").ConfigureAwait(true);
+            await _owner.CopyCountedAsync(_clipboard, () => _clipboard.CopyAsync(password, $"Password from {row.When}")).ConfigureAwait(true);
         }
     }
 

@@ -610,18 +610,20 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
     private static string FolderOf(EntryRow item) => VaultFolders.IsFolder(item.GroupPath) ? VaultFolders.NameOf(item.GroupPath) : string.Empty;
 
-    /// <summary>Top items, while nothing is typed: those used last, then favorites; an item neither used nor a favorite is none.</summary>
+    /// <summary>Top items, while nothing is typed: those the person copied from last, then favorites; an item neither used nor a favorite is none.</summary>
     private IEnumerable<EntryRow> TopItems() =>
         _host.Find(string.Empty, Scope)
-            .Where(item => item.LastUsedTicks is not null || item.IsFavorite)
-            .OrderByDescending(item => item.LastUsedTicks ?? long.MinValue)
+            .Where(item => item.CopiedTicks is not null || item.IsFavorite)
+            .OrderByDescending(item => item.CopiedTicks ?? long.MinValue)
+            .ThenByDescending(item => item.CopyCount)
             .ThenByDescending(item => item.IsFavorite)
             .Take(_topItems);
 
-    /// <summary>A title starting with the typed text first, then one holding it, then the rest; each by its last use.</summary>
+    /// <summary>A title starting with the typed text first, then one holding it, then the rest; each by the person's last copy from it.</summary>
     internal static IEnumerable<EntryRow> Ranked(IEnumerable<EntryRow> items, string typed) =>
         items.OrderBy(item => item.DisplayTitle.StartsWith(typed, StringComparison.OrdinalIgnoreCase) ? 0 : item.DisplayTitle.Contains(typed, StringComparison.OrdinalIgnoreCase) ? 1 : 2)
-            .ThenByDescending(item => item.LastUsedTicks ?? long.MinValue);
+            .ThenByDescending(item => item.CopiedTicks ?? long.MinValue)
+            .ThenByDescending(item => item.CopyCount);
 
     /// <summary>↓ or ↑: the next or previous suggestion, round from the last to the first.</summary>
     internal void MoveActive(int by)

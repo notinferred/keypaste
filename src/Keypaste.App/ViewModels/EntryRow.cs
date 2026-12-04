@@ -89,6 +89,12 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
         }
     }
 
+    /// <summary>When the person last copied one of its values in keypaste (GL-098), or null when never, which search ranks by.</summary>
+    internal long? CopiedTicks { get; set; }
+
+    /// <summary>The item's usage count while it counts as copied from, which ranks items copied from at the same time.</summary>
+    internal ulong CopyCount { get; set; }
+
     /// <summary>When it was last used, for sorting: in use is the latest there is, and never answered has no time.</summary>
     internal long? LastUsedTicks { get; private set; }
 

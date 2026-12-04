@@ -450,6 +450,20 @@ public sealed partial class SessionBrowsersTests : IDisposable
         Assert.DoesNotContain("next=", _log.Text(), StringComparison.Ordinal);
     }
 
+    /// <summary>A fill is recorded in the audit log, not as the person's use of the item, which only their own copy counts (GL-098).</summary>
+    [Fact]
+    public async Task A_fill_counts_no_use_of_the_item()
+    {
+        var github = AddLogin("web", "GitHub", "dana", "s3cret", "https://github.com");
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        Assert.Single((await link.ReleaseAsync(Release("https://github.com/", github), Token))!.Logins);
+
+        Assert.Empty(_vault.ReadUses());
+        Assert.False(_vault.UsesPending);
+    }
+
     [Fact]
     public async Task A_subdomain_lists_its_site_s_login_and_a_pick_there_fills_at_once()
     {

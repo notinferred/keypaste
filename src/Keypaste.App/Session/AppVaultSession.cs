@@ -94,6 +94,10 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     private TimeSpan _idleTimeout;
     private bool _warned;
     private bool _disposed;
+    private Task _savingUses = Task.CompletedTask;
+    private CancellationTokenSource? _savingUsesCancel;
+    private VaultClaim? _savingUsesClaim;
+    private bool _usesNotSaved;
 
     /// <param name="keyDerivation">What vaults are created with and called weak against.</param>
     /// <param name="clock">The clock idleness is measured on.</param>
@@ -540,6 +544,63 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
     internal bool IsUnlocked => Unlocked is not null;
 
+    /// <summary>Counts the person's own copy of one of an item's values in the open vault, for the next save, or the lock's, to write.</summary>
+    /// <param name="name">The item.</param>
+    /// <returns>Whether it was counted; false when locked or the item is gone.</returns>
+    internal bool CountUse(EntryName name)
+    {
+        var at = _clock.GetUtcNow();
+        EntryName used;
+
+        try
+        {
+            if (Unlocked is not { } vault || !vault.CountUse(name, at))
+            {
+                return false;
+            }
+
+            // Rows know an item by its UUID.
+            used = name.Uuid is null ? name with { Uuid = vault.EntryUuid(name) } : name;
+        }
+        catch (Exception ex) when (ex is VaultException or ObjectDisposedException)
+        {
+            // Gone with a lock or a rename since the copy: a use is not worth an error.
+            return false;
+        }
+
+        Used?.Invoke(this, new PersonUsed(used, at));
+        return true;
+    }
+
+    /// <summary>Raised once <see cref="CountUse"/> has counted a copy, so lists rank the item by it without reading the vault again.</summary>
+    internal event EventHandler<PersonUsed>? Used;
+
+    /// <summary>How long an unlock or a quit waits for the last lock's save of uses before it goes on without them.</summary>
+    internal TimeSpan UsesSaveWait { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>Whether an unlock went on without the last lock's save of uses, which was still writing, once; the shell says so.</summary>
+    internal bool TakeUsesNotSaved()
+    {
+        lock (_gate)
+        {
+            var not = _usesNotSaved;
+            _usesNotSaved = false;
+            return not;
+        }
+    }
+
+    /// <summary>Completes once the save of the uses the last lock left pending has finished, and that vault's key is dropped.</summary>
+    internal Task SavingUses
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _savingUses;
+            }
+        }
+    }
+
     /// <summary>The clock idleness is measured on, for anything else that must expire by it.</summary>
     internal TimeProvider Clock => _clock;
 
@@ -921,11 +982,20 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <summary>Takes the claim on a vault, or reuses the one this session already holds on it or a restore kept for it.</summary>
     private bool TryClaim(string path, [NotNullWhen(true)] out VaultClaim? claim)
     {
+        SaveUsesBeforeReplacing();
+        var abandoned = WaitForLockSave();
+
         lock (_gate)
         {
             var held = _claim is { } own && own.Vault.Names(path) ? own
                 : _restoring is { } restored && restored.Vault.Names(path) ? restored
+                : abandoned is { } kept && kept.Vault.Names(path) ? kept
                 : null;
+
+            if (abandoned is not null && !ReferenceEquals(held, abandoned))
+            {
+                abandoned.Dispose();
+            }
 
             if (held is not null)
             {
@@ -975,6 +1045,75 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         if (path is not null && !_disposed)
         {
             _holderWatch = _clock.CreateTimer(_ => CheckHolder(path), null, HolderCheck, HolderCheck);
+        }
+    }
+
+    /// <summary>
+    /// Waits, at most <see cref="UsesSaveWait"/>, for the last lock's save of uses, which holds that vault's claim. One still writing
+    /// then is cancelled where it can be and its uses dropped; its claim is returned for this unlock to reuse or give back, so a stalled
+    /// save never holds up an unlock. A save it lets finish later is refused by the reused unlock's own stale-write check, never merged blind.
+    /// </summary>
+    private VaultClaim? WaitForLockSave()
+    {
+        Task saving;
+        CancellationTokenSource? cancel;
+
+        lock (_gate)
+        {
+            saving = _savingUses;
+            cancel = _savingUsesCancel;
+        }
+
+        if (saving.Wait(UsesSaveWait))
+        {
+            return null;
+        }
+
+        cancel?.Cancel();
+
+        lock (_gate)
+        {
+            var claim = _savingUsesClaim;
+            _savingUsesClaim = null;
+            _usesNotSaved = true;
+            return claim;
+        }
+    }
+
+    /// <summary>Saves the open vault's pending uses before an unlock replaces it, when that save is safe, as a lock does; otherwise they are dropped with it.</summary>
+    private void SaveUsesBeforeReplacing()
+    {
+        lock (_editGate)
+        {
+            Vault? vault;
+            HardwareKey? hardwareKey;
+            SessionLifetime? lifetime;
+
+            lock (_gate)
+            {
+                vault = _vault;
+                hardwareKey = _hardwareKey;
+                lifetime = _lifetime;
+            }
+
+            if (vault is not null && hardwareKey is null && lifetime is not null)
+            {
+                TrySaveUses(vault, lifetime.Ended);
+            }
+        }
+    }
+
+    /// <summary>Saves a vault's pending uses if that is all the save would change, dropping them on any refusal or failure.</summary>
+    /// <remarks>A save that would need a merge, or that fails, drops the uses rather than ask: they are a convenience, and the file stays as it was.</remarks>
+    private static void TrySaveUses(Vault vault, CancellationToken cancellationToken)
+    {
+        try
+        {
+            vault.SaveUses(cancellationToken);
+        }
+        catch (Exception ex) when (ex is VaultException or IOException or UnauthorizedAccessException or InvalidOperationException or ObjectDisposedException or OperationCanceledException)
+        {
+            // Dropped.
         }
     }
 
@@ -1576,6 +1715,12 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             return new ReloadResult(ReloadOutcome.Locked);
         }
 
+        // A reload discards the open copy, so its pending uses are saved first where that is safe, as at a lock.
+        if (hardwareKey is null && lifetime is not null)
+        {
+            TrySaveUses(vault, lifetime.Ended);
+        }
+
         Vault reloaded;
         try
         {
@@ -1918,12 +2063,18 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     public void Reevaluate() => Tick();
 
     /// <summary>Closes the vault. Doing it twice is not an error.</summary>
+    /// <remarks>
+    /// With uses pending, requests are refused and values hidden at once as always; the uses are then saved on a thread of their own,
+    /// or before this returns when quitting, and only then is the key dropped and the claim given back (<see cref="SavingUses"/>).
+    /// A vault whose save would ask a hardware key's touch drops them instead, as a save that would need a merge does.
+    /// </remarks>
     internal void Lock(VaultLockReason reason)
     {
         bool locked;
         SessionLifetime? ended;
         Vault? vault;
         HardwareKey? hardwareKey;
+        VaultClaim? savesUsesUnder = null;
 
         // A save waiting for a touch fails and writes nothing, rather than finishing into a closed vault.
         CancelHardwareKeyWait();
@@ -1956,7 +2107,15 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                 ForgetQuickUnlock(_claim?.Vault);
             }
 
-            _claim?.Dispose();
+            if (vault is { UsesPending: true } && hardwareKey is null && _claim is not null)
+            {
+                savesUsesUnder = _claim;
+            }
+            else
+            {
+                _claim?.Dispose();
+            }
+
             _claim = null;
             _restoring?.Dispose();
             _restoring = null;
@@ -1965,12 +2124,59 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         // Ended first with its cause, so what lasted until the lock says whether keypaste quit.
         ended?.End(quitting: reason == VaultLockReason.Shutdown);
-        Retire(ended, vault, hardwareKey);
+
+        if (savesUsesUnder is null)
+        {
+            Retire(ended, vault, hardwareKey);
+        }
+        else
+        {
+            Retire(ended, null, hardwareKey);
+            var saving = vault!;
+            var cancel = new CancellationTokenSource();
+
+            lock (_gate)
+            {
+                _savingUsesCancel?.Dispose();
+                _savingUsesCancel = cancel;
+                _savingUsesClaim = savesUsesUnder;
+                _savingUses = OnItsOwnThread(() => SaveUsesThenClose(saving, savesUsesUnder, cancel.Token));
+            }
+
+            // Quitting waits for it here, as long as an unlock would.
+            if (reason == VaultLockReason.Shutdown && !SavingUses.Wait(UsesSaveWait))
+            {
+                cancel.Cancel();
+            }
+        }
 
         if (locked)
         {
             Locked?.Invoke(this, reason);
             LockedForWatch?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>Saves a locked vault's pending uses, reading the file back as every save does, then drops its key and gives back its claim, unless an unlock took it meanwhile.</summary>
+    /// <remarks>No one is there to answer at a lock, so any refusal drops the uses (<see cref="TrySaveUses"/>).</remarks>
+    private void SaveUsesThenClose(Vault vault, VaultClaim claim, CancellationToken cancellationToken)
+    {
+        try
+        {
+            TrySaveUses(vault, cancellationToken);
+        }
+        finally
+        {
+            vault.Dispose();
+
+            lock (_gate)
+            {
+                if (ReferenceEquals(_savingUsesClaim, claim))
+                {
+                    _savingUsesClaim = null;
+                    claim.Dispose();
+                }
+            }
         }
     }
 
@@ -2032,6 +2238,13 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
 
         Lock(VaultLockReason.Shutdown);
+
+        // A save still writing after the wait is left to end with the process; its file is replaced whole or not at all.
+        if (SavingUses.Wait(UsesSaveWait))
+        {
+            _savingUsesCancel?.Dispose();
+        }
+
         QuickUnlock?.Dispose();
     }
 
@@ -2130,3 +2343,8 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
     }
 }
+
+/// <summary>A person's copy of one of an item's values, counted as use.</summary>
+/// <param name="Item">The item.</param>
+/// <param name="At">When.</param>
+internal sealed record PersonUsed(EntryName Item, DateTimeOffset At);
