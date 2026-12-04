@@ -68,6 +68,7 @@ internal sealed partial class ShellView : UserControl
         AddHandler(KeyDownEvent, OnShiftF10, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnShiftF10, RoutingStrategies.Tunnel);
         AddHandler(PointerPressedEvent, OnPressOutsideSidebar, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerPressedEvent, OnPressOutsideSearch, RoutingStrategies.Tunnel, handledEventsToo: true);
 
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragEnterEvent, OnDragOver);
@@ -195,6 +196,15 @@ internal sealed partial class ShellView : UserControl
             && !source.GetSelfAndVisualAncestors().Contains(this.FindControl<Border>("Sidebar")))
         {
             shell.CloseSidebarOverlay();
+        }
+    }
+
+    /// <summary>A press outside the search, on a surface that takes no focus such as the list's or the pane's ground, still ends the search's hold on the keyboard (DESIGN, Interaction 21).</summary>
+    private void OnPressOutsideSearch(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Source is Visual source)
+        {
+            this.FindControl<SearchBarView>("SearchBar")!.LetGoUnlessOwn(source);
         }
     }
 

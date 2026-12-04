@@ -54,7 +54,7 @@ public sealed class SearchByTheListTests
         Assert.Contains(search, shell.Named<Border>("TitleBar").GetVisualDescendants());
         Assert.DoesNotContain(shell.Named<Border>("ListColumn").GetVisualDescendants(), control => control is TextBox);
         Assert.True(Bounds(shell, search).Bottom <= Bounds(shell, shell.Named<TextBlock>("ListTitle")).Top);
-        Assert.Equal(ShellViewModel.SearchShortcut, shell.Named<TextBlock>("SearchShortcut").Text);
+        Assert.Contains(ShellViewModel.SearchShortcut, Assert.IsType<string>(ToolTip.GetTip(search)), StringComparison.Ordinal);
 
         // Typing suggests; Return searches, filling the list (DESIGN, Search).
         Find(shell);

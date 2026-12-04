@@ -465,6 +465,9 @@ internal static class UseText
     internal static string HasField(string field) => string.Format(CultureInfo.CurrentCulture, Strings.HasValue, field);
 
     /// <summary>The search bar's words with what they name.</summary>
+    internal static string WebsiteContains(string text) => string.Format(CultureInfo.CurrentCulture, Strings.WebsiteContainsValue, text);
+
+    /// <summary>The search bar's words with what they name.</summary>
     internal static string FolderWithCount(string count) => string.Format(CultureInfo.CurrentCulture, Strings.FolderWithCountValue, count);
 
     /// <summary>The search field's tooltip, with the chord that reaches it.</summary>

@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Headless;
@@ -166,6 +167,29 @@ public sealed class SearchShortcutHandBackTests
         });
 
     [Fact]
+    public Task A_click_elsewhere_in_the_window_ends_it_without_a_copy_or_handing_back() =>
+        HeadlessSession.On(async () =>
+        {
+            using var fixture = new TempVault();
+            using var running = await Running.UnlockedAsync(fixture);
+
+            running.System.Press();
+            var bar = await BarAsync(running);
+            var rows = running.Main.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == "Rows" && list.IsEffectivelyVisible);
+            DrawnFrame.Capture(running.Main);
+            var drawn = new Rect(rows.Bounds.Size).TransformToAABB(rows.TransformToVisual(running.Main)!.Value);
+            var ground = new Point(drawn.Center.X, drawn.Bottom - 8);
+            running.Main.MouseDown(ground, MouseButton.Left);
+            running.Main.MouseUp(ground, MouseButton.Left);
+            WindowInput.Drain();
+
+            Assert.False(bar.HandsBack, "a click elsewhere left the search handing back");
+            Assert.False(bar.IsDropdownOpen);
+            Assert.Null(running.Clipboard.Content);
+            Assert.Equal(0, running.Hidden);
+        });
+
+    [Fact]
     public Task With_every_vault_locked_the_unlock_screen_asks_quick_unlock_at_once_and_the_search_follows_it() =>
         HeadlessSession.On(async () =>
         {
@@ -328,6 +352,8 @@ public sealed class SearchShortcutHandBackTests
                 created.AddEntry(new VaultEntry { Title = "github", Username = _username, Password = _password, Notes = _notes, Url = "https://github.com" });
                 Assert.True(created.SetFields(_github, [new FieldWrite("Recovery code", _custom, Protect: true)]));
                 Assert.True(created.SetTotp(_github, _seed));
+                // A favorite, so the empty search lists it among top items, which no use has made yet.
+                Assert.True(created.AddTag(_github, Favorites.Tag));
                 TempVault.Sees(created, "f21");
                 created.Save();
             }

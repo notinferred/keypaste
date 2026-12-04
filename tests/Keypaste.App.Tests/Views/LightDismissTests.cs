@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Keypaste.App.Navigation;
@@ -8,7 +9,10 @@ using Xunit;
 
 namespace Keypaste.App.Tests.Views;
 
-/// <summary>A menu or popover closes at a click anywhere outside it, as every Mac and Windows app's does; New item's menu once its 100 ms fade ends.</summary>
+/// <summary>
+/// A menu or popover closes at a click anywhere outside it, as every Mac and Windows app's does; New item's menu once its 100 ms fade ends.
+/// The search lets go of the keyboard at a click outside it and what it opened, its dropdown closing, even on ground that takes no focus.
+/// </summary>
 [Trait("Level", "UI")]
 public sealed class LightDismissTests
 {
@@ -153,10 +157,81 @@ public sealed class LightDismissTests
         }
     });
 
+    // A press on ground that takes no focus left the keyboard in the search, its dropdown open, until the window learned to take it back.
+    [Theory]
+    [InlineData("the list's ground")]
+    [InlineData("the item pane's ground")]
+    [InlineData("the title bar")]
+    public Task A_click_on_ground_outside_the_search_closes_its_dropdown_and_takes_the_keyboard_from_its_field(string where) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-light-dismiss-search-", vault => vault.AddEntry(new Keypaste.Core.VaultEntry { Title = "github", Username = "maya", Password = "p" }));
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows[0];
+        RenderedShell.Drain();
+        var field = shell.Named<TextBox>(ShellView.SearchName);
+        shell.Shell.FocusSearch();
+        RenderedShell.Drain();
+        Assert.True(field.IsFocused && shell.Shell.SearchBar.IsDropdownOpen, "the search never held the keyboard with its dropdown open");
+
+        var point = where switch
+        {
+            "the list's ground" => Inside(shell, shell.Named<ListBox>("Rows"), fromBottom: true),
+            "the item pane's ground" => Inside(shell, shell.Named<ContentControl>("EntryPane"), fromBottom: true),
+            _ => Inside(shell, shell.Named<Border>("TitleBar"), fromBottom: false),
+        };
+
+        ClickAt(shell, point);
+
+        Assert.False(field.IsFocused, $"a click on {where} left the keyboard in the search");
+        Assert.False(shell.Shell.SearchBar.IsDropdownOpen, $"a click on {where} left the search's dropdown open");
+    });
+
+    [Fact]
+    public Task A_click_on_the_search_its_dropdown_or_its_filter_panel_keeps_what_is_open() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-light-dismiss-search-inside-");
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var bar = shell.Shell.SearchBar;
+        var field = shell.Named<TextBox>(ShellView.SearchName);
+        shell.Shell.FocusSearch();
+        RenderedShell.Drain();
+
+        shell.Tap(field);
+        Assert.True(field.IsFocused && bar.IsDropdownOpen, "a click on the field closed its dropdown");
+
+        shell.Tap(shell.Named<ItemsControl>("KeyHints"));
+        Assert.True(field.IsFocused && bar.IsDropdownOpen, "a click inside the dropdown closed it");
+
+        shell.Tap(shell.Named<Button>("FilterButton"));
+        Assert.True(bar.IsFilterOpen, "the filter button opened no panel");
+        shell.Tap(shell.Named<Grid>("FilterRows").Children.OfType<TextBlock>().First());
+        Assert.True(bar.IsFilterOpen && shell.Named<Popup>("FilterPopup").IsOpen, "a click inside the filter's panel closed it");
+
+        ClickAt(shell, Inside(shell, shell.Named<ListBox>("Rows"), fromBottom: true));
+        Assert.False(shell.Named<Popup>("FilterPopup").IsOpen, "a click outside the filter's panel left it open");
+        Assert.False(bar.IsFilterOpen);
+    });
+
+    // A control's ground, where no row, button or text sits: halfway across and 8 up from its foot, or for a bar 40 in from its start, halfway down.
+    private static Point Inside(RenderedShell shell, Visual control, bool fromBottom)
+    {
+        shell.Frame();
+        var drawn = new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(shell.Window)!.Value);
+        return fromBottom ? new Point(drawn.Center.X, drawn.Bottom - 8) : new Point(drawn.X + 40, drawn.Center.Y);
+    }
+
+    private static void ClickAt(RenderedShell shell, Point point)
+    {
+        shell.Frame();
+        Avalonia.Headless.HeadlessWindowExtensions.MouseDown(shell.Window, point, Avalonia.Input.MouseButton.Left);
+        Avalonia.Headless.HeadlessWindowExtensions.MouseUp(shell.Window, point, Avalonia.Input.MouseButton.Left);
+        RenderedShell.Drain();
+    }
+
     // The middle of the window's right edge, which no menu opened from the sidebar covers at any size.
     private static void ClickFarRight(RenderedShell shell)
     {
-        var point = new Avalonia.Point(shell.Window.ClientSize.Width - 24, shell.Window.ClientSize.Height / 2);
+        var point = new Point(shell.Window.ClientSize.Width - 24, shell.Window.ClientSize.Height / 2);
         shell.Frame();
         Avalonia.Headless.HeadlessWindowExtensions.MouseDown(shell.Window, point, Avalonia.Input.MouseButton.Left);
         Avalonia.Headless.HeadlessWindowExtensions.MouseUp(shell.Window, point, Avalonia.Input.MouseButton.Left);

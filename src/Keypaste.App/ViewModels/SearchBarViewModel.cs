@@ -72,6 +72,9 @@ internal interface ISearchBarHost
     /// <summary>Remembers a search that found something, for the vault in view.</summary>
     void RememberSearch(string query);
 
+    /// <summary>Keeps the search the list shows as a smart group of the vault in view, named for what it asks, and says how it went.</summary>
+    void SaveSearch();
+
     /// <summary>Forgets a recent search.</summary>
     void ForgetSearch(string query);
 }
@@ -157,7 +160,7 @@ internal sealed partial class SearchSuggestion : ObservableObject
     public override string ToString() => string.Join(", ", new[] { Text, Detail, Trail }.Where(part => part.Length > 0));
 }
 
-/// <summary>One kind the filter can narrow to, a chip in its popover.</summary>
+/// <summary>One kind the filter can narrow to, a chip in its panel.</summary>
 internal sealed partial class FilterKindChip(string kind, string label, Action<FilterKindChip> choose) : ObservableObject
 {
     /// <summary>The kind as a smart group's condition names it, or empty for any.</summary>
@@ -183,7 +186,8 @@ internal sealed record SearchScopeChoice(SearchScope Scope, string Label, string
 /// <summary>
 /// The title bar's search, the app's one: a scope pill, the field, a filter and a go button; a dropdown of recent
 /// searches and top items while it is empty, and of mixed suggestions with the typed part bold as it is typed; Return searches,
-/// filling Items' list with the results. The search shortcut opens it handing back: a copy then hides keypaste.
+/// filling Items' list with the results. The filter opens a panel in the dropdown's place, never beside it. The search shortcut
+/// opens it handing back: a copy then hides keypaste.
 /// </summary>
 /// <remarks>
 /// <b>Nothing here matches or copies.</b> The items come from <see cref="ISearchBarHost.Find"/>, which asks Core's
@@ -193,7 +197,8 @@ internal sealed record SearchScopeChoice(SearchScope Scope, string Label, string
 internal sealed partial class SearchBarViewModel : ObservableObject
 {
     private const int _itemsTyping = 4;
-    private const int _topItems = 5;
+    private const int _recentSearches = 3;
+    private const int _topItems = 3;
     private const int _placesTyping = 2;
 
     private readonly ISearchBarHost _host;
@@ -208,12 +213,14 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
     /// <summary>What is typed, which suggests as it changes and searches on Return.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsHint), nameof(ShowsGo), nameof(GoClears), nameof(GoIcon), nameof(GoLabel), nameof(Keys))]
+    [NotifyPropertyChangedFor(nameof(GoClears), nameof(GoIcon), nameof(GoLabel), nameof(Keys))]
+    [NotifyCanExecuteChangedFor(nameof(GoCommand))]
     internal partial string Text { get; set; } = string.Empty;
 
     /// <summary>The search the list shows, empty while it shows a place.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSearching), nameof(ShowsGo), nameof(GoClears), nameof(GoIcon), nameof(GoLabel))]
+    [NotifyPropertyChangedFor(nameof(IsSearching), nameof(GoClears), nameof(GoIcon), nameof(GoLabel))]
+    [NotifyCanExecuteChangedFor(nameof(GoCommand))]
     internal partial string Query { get; private set; } = string.Empty;
 
     /// <summary>Whether the field holds the keyboard, which opens the dropdown.</summary>
@@ -222,6 +229,10 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
     [ObservableProperty]
     internal partial bool IsDropdownOpen { get; private set; }
+
+    /// <summary>Whether the filter's panel is open under the bar, in the dropdown's place.</summary>
+    [ObservableProperty]
+    internal partial bool IsFilterOpen { get; set; }
 
     /// <summary>The dropdown's rows: separators between kinds, and suggestions.</summary>
     [ObservableProperty]
@@ -247,13 +258,8 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     /// <summary>Whether the list shows a search's results.</summary>
     internal bool IsSearching => Query.Length > 0 || _filter.Count > 0;
 
-    /// <summary>The ⌘F hint, while nothing is typed.</summary>
-    internal bool ShowsHint => Text.Length == 0;
-
-    /// <summary>The go button: → while there is something to search, × once the search has run.</summary>
-    internal bool ShowsGo => Text.Length > 0 || IsSearching;
-
-    internal bool GoClears => IsSearching && string.Equals(Text.Trim(), Query, StringComparison.Ordinal);
+    /// <summary>The go button is × while the list shows the search typed, or a search with the field emptied, and → otherwise.</summary>
+    internal bool GoClears => IsSearching && (Text.Trim().Length == 0 || string.Equals(Text.Trim(), Query, StringComparison.Ordinal));
 
     internal string GoIcon => GoClears ? "x" : "arrow-right";
 
@@ -289,10 +295,10 @@ internal sealed partial class SearchBarViewModel : ObservableObject
             OnPropertyChanged();
             OnPropertyChanged(nameof(IsFiltered));
             OnPropertyChanged(nameof(IsSearching));
-            OnPropertyChanged(nameof(ShowsGo));
             OnPropertyChanged(nameof(GoClears));
             OnPropertyChanged(nameof(GoIcon));
             OnPropertyChanged(nameof(GoLabel));
+            GoCommand.NotifyCanExecuteChanged();
         }
     }
 
@@ -319,7 +325,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
     private IReadOnlyList<FilterKindChip>? _filterKinds;
 
-    /// <summary>The filter's choices of tag, folder and field, Any first, read as its popover opens.</summary>
+    /// <summary>The filter's choices of tag, folder and field, Any first, read as its panel opens.</summary>
     [ObservableProperty]
     internal partial IReadOnlyList<string> FilterTags { get; private set; } = [];
 
@@ -343,6 +349,10 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     [ObservableProperty]
     internal partial string FilterField { get; set; } = Strings.Any;
 
+    /// <summary>What the website must contain, empty for any.</summary>
+    [ObservableProperty]
+    internal partial string FilterWebsite { get; set; } = string.Empty;
+
     /// <summary>The filter in force in words, as chips in the results' header.</summary>
     internal IReadOnlyList<string> FilterChips => [.. _filter.Select(Chip)];
 
@@ -353,10 +363,21 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         SmartRule.FolderIs => UseText.InFolder(VaultFolders.NameOf(condition.Value)),
         SmartRule.ExpiresWithin => UseText.ExpiresWithinDays(condition.Value),
         SmartRule.HasField => UseText.HasField(condition.Value),
+        SmartRule.WebsiteContains => UseText.WebsiteContains(condition.Value),
         _ => condition.Value,
     };
 
-    /// <summary>The filter's popover opens: its choices read from the scope, and what is in force shown.</summary>
+    /// <summary>The filter's panel opens in the dropdown's place, its choices read from the scope and what is in force shown.</summary>
+    partial void OnIsFilterOpenChanged(bool value)
+    {
+        if (value)
+        {
+            IsDropdownOpen = false;
+            OpenFilter();
+        }
+    }
+
+    /// <summary>The filter's choices read from the scope, and what is in force shown.</summary>
     internal void OpenFilter()
     {
         IReadOnlyList<string> Any(IEnumerable<string> names) => [Strings.Any, .. names.Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase)];
@@ -369,6 +390,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         FilterFolder = Chosen(SmartRule.FolderIs);
         FilterExpiry = Chosen(SmartRule.ExpiresWithin);
         FilterField = Chosen(SmartRule.HasField);
+        FilterWebsite = _filter.FirstOrDefault(condition => condition.Rule == SmartRule.WebsiteContains)?.Value ?? string.Empty;
         var kind = Chosen(SmartRule.KindIs);
 
         foreach (var chip in FilterKinds)
@@ -385,9 +407,26 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         }
     }
 
-    /// <summary>The filter's Search: what its popover holds narrows the search, which runs.</summary>
+    /// <summary>The filter's Search: what its panel holds narrows the search, which runs, and the panel closes.</summary>
     [RelayCommand]
     private void ApplyFilter()
+    {
+        Filter = PanelConditions();
+        OnPropertyChanged(nameof(FilterChips));
+        IsFilterOpen = false;
+        Run(Text);
+    }
+
+    /// <summary>The filter's Save search: what its panel holds and anything typed run as a search, kept as a smart group.</summary>
+    [RelayCommand]
+    private void SaveFilter()
+    {
+        ApplyFilter();
+        _host.SaveSearch();
+    }
+
+    /// <summary>What the panel's rows hold, as smart group conditions.</summary>
+    private List<SmartCondition> PanelConditions()
     {
         List<SmartCondition> conditions = [];
 
@@ -404,9 +443,12 @@ internal sealed partial class SearchBarViewModel : ObservableObject
             }
         }
 
-        Filter = conditions;
-        OnPropertyChanged(nameof(FilterChips));
-        Run(Text);
+        if (FilterWebsite.Trim() is { Length: > 0 } website)
+        {
+            conditions.Add(new(SmartRule.WebsiteContains, website));
+        }
+
+        return conditions;
     }
 
     /// <summary>The filter's Clear: nothing narrows the search any more.</summary>
@@ -470,6 +512,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     {
         if (value)
         {
+            IsFilterOpen = false;
             Refresh();
         }
         else
@@ -508,7 +551,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
         if (typed.Length == 0)
         {
-            group.AddRange(recent.Select(query => new SearchSuggestion(SuggestionKind.Recent, query, string.Empty)));
+            group.AddRange(recent.Take(_recentSearches).Select(query => new SearchSuggestion(SuggestionKind.Recent, query, string.Empty)));
             Close(Strings.RecentSearches);
             group.AddRange(TopItems().Select(item => ItemSuggestion(item, string.Empty)));
             Close(Strings.TopItems);
@@ -557,7 +600,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
             Announcement = first.ToString();
         }
 
-        IsDropdownOpen = IsFocused;
+        IsDropdownOpen = IsFocused && !IsFilterOpen;
         OnPropertyChanged(nameof(ShowsNoSuggestion));
         OnPropertyChanged(nameof(NoSuggestion));
     }
@@ -567,12 +610,12 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
     private static string FolderOf(EntryRow item) => VaultFolders.IsFolder(item.GroupPath) ? VaultFolders.NameOf(item.GroupPath) : string.Empty;
 
-    /// <summary>Top items, while nothing is typed: those used last, then those changed last.</summary>
+    /// <summary>Top items, while nothing is typed: those used last, then favorites; an item neither used nor a favorite is none.</summary>
     private IEnumerable<EntryRow> TopItems() =>
         _host.Find(string.Empty, Scope)
+            .Where(item => item.LastUsedTicks is not null || item.IsFavorite)
             .OrderByDescending(item => item.LastUsedTicks ?? long.MinValue)
             .ThenByDescending(item => item.IsFavorite)
-            .ThenByDescending(item => item.ModifiedTicks ?? long.MinValue)
             .Take(_topItems);
 
     /// <summary>A title starting with the typed text first, then one holding it, then the rest; each by its last use.</summary>
@@ -711,8 +754,11 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         }
     }
 
+    /// <summary>The go button is off while there is nothing to search and nothing to clear.</summary>
+    private bool CanGo() => GoClears || Text.Trim().Length > 0 || IsFiltered;
+
     /// <summary>The go button: searches what is typed, or once it has run, clears it.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanGo))]
     private void Go()
     {
         if (GoClears)

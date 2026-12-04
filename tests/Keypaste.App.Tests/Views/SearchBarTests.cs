@@ -14,9 +14,10 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>
-/// The title bar's search: centred on the window with one ring following its corners; a dropdown of recent searches and top
-/// items, then of mixed suggestions with the typed part bold; Return fills the list with Search results, Top then All, the match marked;
-/// Escape clears, then leaves; the scope pill, the filter and Save search, which makes a smart group in the vault through Core.
+/// The title bar's search: one element centred on the window, its scope pill its left end, with one ring round all of it drawn inside its
+/// own bounds; a dropdown of at most three recent searches and three top items, used last then favorites, then of mixed suggestions with
+/// the typed part bold; Return fills the list with Search results, Top then All, the match marked; Escape clears, then leaves; the scope
+/// pill, the filter's panel in the dropdown's place, and Save search, which makes a smart group in the vault through Core.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class SearchBarTests
@@ -32,6 +33,7 @@ public sealed class SearchBarTests
         vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "gitlab", Username = "dan", Password = "g-secret" });
         vault.AddEntry(new VaultEntry { Title = "netflix", Username = "family", Password = "n-secret" });
         Assert.True(vault.AddTag(new EntryName("Work", "gitlab"), "work"));
+        Assert.True(vault.AddTag(new EntryName(string.Empty, "netflix"), Favorites.Tag));
     }
 
     private static void Find(RenderedShell shell)
@@ -51,26 +53,11 @@ public sealed class SearchBarTests
     private static Rect Bounds(RenderedShell shell, Visual control) =>
         new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(shell.Window)!.Value);
 
-    [Fact]
-    public Task The_bar_is_centred_on_the_window_and_focused_draws_one_ring_that_follows_its_corners() => HeadlessSession.On(() =>
+    private static List<string> ItemsSuggested(SearchBarViewModel bar) =>
+        [.. bar.Suggestions.OfType<SearchSuggestion>().Where(row => row.Kind == SuggestionKind.Item).Select(row => row.Text)];
+
+    private static void UntilRingShows(Border ring)
     {
-        using var shell = new RenderedShell("keypaste-bar-ring-", Seed);
-        shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        shell.Window.Width = 1440;
-        RenderedShell.Drain();
-        var box = shell.Named<Border>("Box");
-        var ring = shell.Named<Border>("Ring");
-        var field = shell.Named<TextBox>("TitleSearch");
-
-        var drawn = Bounds(shell, box);
-        Assert.Equal(shell.Window.Bounds.Width / 2, drawn.Center.X, 1);
-        Assert.Equal(880, drawn.Width, 1);
-        Assert.Equal(28, drawn.Height, 1);
-
-        Find(shell);
-        Assert.True(field.IsFocused);
-        Assert.Contains("focused", shell.Named<Panel>("Bar").Classes);
-
         for (var tick = 0; tick < 200 && ring.Opacity < 1; tick++)
         {
             AvaloniaHeadlessPlatform.ForceRenderTimerTick(5);
@@ -78,18 +65,92 @@ public sealed class SearchBarTests
         }
 
         Assert.Equal(1, ring.Opacity);
+    }
+
+    [Fact]
+    public Task The_bar_is_one_element_centred_on_the_window_and_focused_draws_one_ring_inside_its_own_bounds() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-ring-", Seed);
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Window.Width = 1440;
+        RenderedShell.Drain();
+        var view = shell.Window.GetVisualDescendants().OfType<Keypaste.App.Views.SearchBarView>().Single();
+        var box = shell.Named<Border>("Box");
+        var ring = shell.Named<Border>("Ring");
+        var field = shell.Named<TextBox>("TitleSearch");
+        var scope = shell.Named<Button>("Scope");
+
+        var drawn = Bounds(shell, box);
+        Assert.Equal(shell.Window.Bounds.Width / 2, drawn.Center.X, 1);
+        Assert.Equal(880, drawn.Width, 1);
+        Assert.Equal(28, drawn.Height, 1);
+
+        // The scope pill is the bar's left end: flush with it, its height, and its outer corners.
+        var pill = Bounds(shell, scope);
+        Assert.Equal((drawn.Left, drawn.Top, drawn.Height), (pill.Left, pill.Top, pill.Height));
+        Assert.Equal(new CornerRadius(box.CornerRadius.TopLeft, 0, 0, box.CornerRadius.BottomLeft), scope.CornerRadius);
+
+        // The filter and → sit inside the bar's right end, side by side.
+        var filter = Bounds(shell, shell.Named<Button>("FilterButton"));
+        var go = Bounds(shell, shell.Named<Button>("Go"));
+        Assert.True(drawn.Contains(filter) && drawn.Contains(go), "the filter or → runs out of the bar");
+        Assert.True(filter.Right <= go.Left && drawn.Right - go.Right <= 4, $"the filter ({filter}) and → ({go}) are not side by side at the bar's end ({drawn})");
+
+        Find(shell);
+        Assert.True(field.IsFocused);
+        Assert.Contains("focused", shell.Named<Panel>("Bar").Classes);
+        UntilRingShows(ring);
+
+        // One ring, a 2px gap and 2px of accent round the whole bar, inside the control so nothing clips it.
         Assert.Equal(new CornerRadius(box.CornerRadius.TopLeft + 4), ring.CornerRadius);
-        Assert.Equal(new Thickness(-4), ring.Margin);
+        Assert.Equal(Bounds(shell, view), Bounds(shell, ring));
+        Assert.Equal(drawn.Inflate(4), Bounds(shell, ring));
+        Assert.True(Bounds(shell, shell.Named<Border>("TitleBar")).Contains(Bounds(shell, ring)), "the ring runs out of the title bar");
         Assert.Null(field.FocusAdorner);
 
-        // The field's own border and glow stay off focused, so the ring is the only one.
+        // The box draws no line of its own focused, and the field no border, fill or glow, so the ring is the only outline.
+        Assert.Equal(default, box.BorderThickness);
         var border = field.GetVisualDescendants().OfType<Border>().First(part => part.Name == "PART_BorderElement");
         Assert.Equal(default, border.BorderThickness);
+        Assert.True(border.Background is null || border.Background is Avalonia.Media.ISolidColorBrush { Color.A: 0 }, $"the field draws a fill of its own: {border.Background}");
         Assert.True(border.BoxShadow.Count == 0 || border.BoxShadow[0] is { Blur: 0, Spread: 0 }, "the field draws a glow of its own");
+    });
 
-        // The ring fits the title bar, so nothing clips it.
-        var bar = shell.Named<Border>("TitleBar");
-        Assert.True(Bounds(shell, bar).Contains(Bounds(shell, ring).Inflate(-0.5)));
+    [Fact]
+    public Task The_focused_bar_draws_its_ring_at_the_top_of_its_middle_where_a_clipped_ring_showed_only_its_corners() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-ring-drawn-", Seed);
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Window.Width = 1440;
+        RenderedShell.Drain();
+        var ring = shell.Named<Border>("Ring");
+        Find(shell);
+        UntilRingShows(ring);
+
+        Assert.True(shell.Window.TryFindResource("KpFocusRing", shell.Window.ActualThemeVariant, out var resource), "no KpFocusRing");
+        var expected = resource switch
+        {
+            Avalonia.Media.ISolidColorBrush brush => brush.Color,
+            Avalonia.Media.Color color => color,
+            _ => throw new Xunit.Sdk.XunitException($"KpFocusRing is a {resource?.GetType().Name}"),
+        };
+
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick(30);
+        RenderedShell.Drain();
+        using var frame = shell.Window.CaptureRenderedFrame();
+        Assert.True(frame is not null, "the session drew no frame");
+        var (pixels, width, _) = AccentElements.Read(frame);
+
+        // The ring's top edge, halfway along: 2px thick, so the row one in from its top lies wholly on it.
+        var drawn = Bounds(shell, ring);
+        var scaling = shell.Window.RenderScaling;
+        var x = (int)(drawn.Center.X * scaling);
+        var y = (int)((drawn.Top + 1) * scaling);
+        var at = ((y * width) + x) * 4;
+        var found = Avalonia.Media.Color.FromRgb(pixels[at + 2], pixels[at + 1], pixels[at]);
+        Assert.True(
+            Math.Abs(found.R - expected.R) <= 8 && Math.Abs(found.G - expected.G) <= 8 && Math.Abs(found.B - expected.B) <= 8,
+            $"expected the ring's {expected} at ({x}, {y}), the top of the ring {drawn} halfway along; found {found}");
     });
 
     [Fact]
@@ -104,27 +165,26 @@ public sealed class SearchBarTests
         RenderedShell.Drain();
 
         var box = Bounds(shell, shell.Named<Border>("Box"));
-        Assert.False(shell.Named<Border>("Hint").IsEffectivelyVisible);
         Assert.All(new Control[] { shell.Named<Button>("Scope"), shell.Named<Button>("FilterButton"), shell.Named<Button>("Go") }, control => Assert.True(box.Contains(Bounds(shell, control)), $"{control.Name} runs out of the bar"));
     });
 
     [Fact]
-    public Task The_hint_fades_as_you_type_the_go_button_searches_then_clears_and_Escape_clears_then_leaves() => HeadlessSession.On(() =>
+    public Task Go_is_always_shown_off_until_there_is_something_to_search_searches_then_clears_and_Escape_clears_then_leaves() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-bar-keys-", Seed);
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         var bar = shell.Shell.SearchBar;
-        var hint = shell.Named<Border>("Hint");
         var go = shell.Named<Button>("Go");
 
         Find(shell);
-        Assert.DoesNotContain("gone", hint.Classes);
-        Assert.Contains("gone", go.Classes);
+        Assert.True(go.IsEffectivelyVisible);
+        Assert.Equal(1, go.Opacity);
+        Assert.False(go.IsEffectivelyEnabled, "→ is on with nothing typed and no filter");
+        Assert.Equal("arrow-right", bar.GoIcon);
 
         WindowInput.Type(shell.Window, "wor");
         RenderedShell.Drain();
-        Assert.Contains("gone", hint.Classes);
-        Assert.DoesNotContain("gone", go.Classes);
+        Assert.True(go.IsEffectivelyEnabled, "→ is off with something typed");
         Assert.Equal("arrow-right", bar.GoIcon);
         Assert.Equal(string.Empty, shell.Shell.Search);
         Assert.Contains(entries.Rows, row => row.Title == "netflix");
@@ -133,6 +193,7 @@ public sealed class SearchBarTests
         RenderedShell.Drain();
         Assert.Equal("wor", shell.Shell.Search);
         Assert.Equal("x", bar.GoIcon);
+        Assert.True(go.IsEffectivelyEnabled, "× is off once the search has run");
         Assert.DoesNotContain(entries.Rows, row => row.Title == "netflix");
 
         WindowInput.Type(shell.Window, "k");
@@ -184,6 +245,37 @@ public sealed class SearchBarTests
         shell.Session.Lock(Keypaste.App.Session.VaultLockReason.Manual);
         RenderedShell.Drain();
         Assert.False(model.HoldsRecentSearches);
+    });
+
+    [Fact]
+    public Task Empty_shows_three_recent_searches_then_only_used_or_favorite_items_and_typing_lists_any_item() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-empty-", vault =>
+        {
+            Seed(vault);
+            Assert.True(vault.AddTag(new EntryName("Work", "wordpress admin"), Favorites.Tag));
+        });
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var bar = shell.Shell.SearchBar;
+
+        foreach (var query in new[] { "gitlab", "workday", "netflix", "work vpn", "wordpress" })
+        {
+            bar.Run(query);
+        }
+
+        bar.Clear();
+        Find(shell);
+        Assert.Equal(["wordpress", "work vpn", "netflix"], bar.Suggestions.OfType<SearchSuggestion>().Where(row => row.Kind == SuggestionKind.Recent).Select(row => row.Text));
+
+        // Nothing used yet: only the favorites are top items, never an item listed by when it changed.
+        Assert.Equal(["netflix", "wordpress admin"], ItemsSuggested(bar).Order(StringComparer.Ordinal));
+
+        // Typing suggests items whether or not they were used or are favorites.
+        WindowInput.Type(shell.Window, "wor");
+        RenderedShell.Drain();
+        var typed = ItemsSuggested(bar);
+        Assert.Equal(4, typed.Count);
+        Assert.Contains("work vpn", typed);
     });
 
     [Fact]
@@ -247,19 +339,121 @@ public sealed class SearchBarTests
     });
 
     [Fact]
-    public Task The_filter_offers_every_kind_and_the_hint_fades_in_over_150_ms_and_out_over_100() => HeadlessSession.On(() =>
+    public Task The_filter_offers_every_kind_and_the_bar_shows_no_keycap_its_field_naming_the_chord_in_its_tooltip() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-bar-kinds-", Seed);
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
 
         Assert.Equal(SmartGroups.Kinds, shell.Shell.SearchBar.FilterKinds.Where(chip => chip.Kind.Length > 0).Select(chip => chip.Kind));
 
-        var hint = shell.Named<Border>("Hint");
-        Assert.Equal(TimeSpan.FromMilliseconds(150), Assert.IsType<Avalonia.Animation.DoubleTransition>(Assert.Single(hint.Transitions!)).Duration);
-        Find(shell);
-        WindowInput.Type(shell.Window, "w");
+        var view = shell.Window.GetVisualDescendants().OfType<Keypaste.App.Views.SearchBarView>().Single();
+        Assert.DoesNotContain(view.GetVisualDescendants().OfType<Border>(), border => border.Classes.Contains("kc"));
+        Assert.DoesNotContain(view.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == ShellViewModel.SearchShortcut);
+        Assert.Contains(ShellViewModel.SearchShortcut, Assert.IsType<string>(ToolTip.GetTip(shell.Named<TextBox>("TitleSearch"))), StringComparison.Ordinal);
+    });
+
+    private static Popup OpenFilterPanel(RenderedShell shell)
+    {
+        shell.Tap(shell.Named<Button>("FilterButton"));
         RenderedShell.Drain();
-        Assert.Equal(TimeSpan.FromMilliseconds(100), Assert.IsType<Avalonia.Animation.DoubleTransition>(Assert.Single(hint.Transitions!)).Duration);
+        var panel = shell.Named<Popup>("FilterPopup");
+        Assert.True(panel.IsOpen, "the filter button opened no panel");
+        return panel;
+    }
+
+    [Fact]
+    public Task The_filter_opens_a_panel_under_the_bar_at_its_width_in_the_dropdowns_place_and_Escape_gives_the_field_back() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-panel-", Seed);
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Window.Width = 1440;
+        RenderedShell.Drain();
+        var bar = shell.Shell.SearchBar;
+        var dropdown = shell.Named<Popup>("DropdownPopup");
+        var field = shell.Named<TextBox>("TitleSearch");
+
+        Find(shell);
+        Assert.True(bar.IsDropdownOpen);
+
+        var panel = OpenFilterPanel(shell);
+        Assert.True(bar.IsFilterOpen);
+        Assert.False(bar.IsDropdownOpen, "the dropdown stayed open under the filter's panel");
+        await Session.ClosingTheMainWindowTests.Until(() => !dropdown.IsOpen);
+
+        shell.Frame();
+        var box = Bounds(shell, shell.Named<Border>("Box"));
+        var drawn = Bounds(shell, shell.Named<Border>("FilterPanel"));
+        Assert.Equal(box.Width, drawn.Width, 1);
+        Assert.Equal(box.Left, drawn.Left, 1);
+        Assert.True(drawn.Top >= box.Bottom && drawn.Top - box.Bottom <= 8, $"the panel ({drawn}) is not attached under the bar ({box})");
+
+        // Kind, tag, folder, website, field and expiry, each with its label at the left; Save search, Clear and Search below.
+        var labels = shell.Named<Grid>("FilterRows").Children.OfType<TextBlock>().Select(label => label.Text).ToList();
+        Assert.Equal(["Kind is", "Tag is", "Folder is", "Website contains", "Has field", "Expires within (days)"], labels);
+        var save = Bounds(shell, shell.Named<Button>("SaveFilter"));
+        var clear = Bounds(shell, shell.Named<Button>("ClearFilter"));
+        var search = Bounds(shell, shell.Named<Button>("ApplyFilter"));
+        Assert.True(save.Right < clear.Left && clear.Right < search.Left, "the footer is not Save search, then Clear and Search");
+        Assert.Contains("primary", shell.Named<Button>("ApplyFilter").Classes);
+
+        Key(shell, PhysicalKey.Escape);
+        Assert.False(bar.IsFilterOpen);
+        Assert.False(panel.IsOpen);
+        Assert.True(field.IsFocused, "Escape in the panel left the field without the keyboard");
+
+        // Focusing the field closes the panel; it and the dropdown are never open together.
+        OpenFilterPanel(shell);
+        field.Focus();
+        RenderedShell.Drain();
+        Assert.False(bar.IsFilterOpen);
+        Assert.True(bar.IsDropdownOpen);
+    });
+
+    [Fact]
+    public Task The_filters_website_contains_narrows_by_a_website_condition() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-website-", Seed);
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var bar = shell.Shell.SearchBar;
+
+        OpenFilterPanel(shell);
+        shell.Named<TextBox>("FilterWebsite").Text = "workday";
+        bar.ApplyFilterCommand.Execute(null);
+        RenderedShell.Drain();
+
+        Assert.Equal([new SmartCondition(SmartRule.WebsiteContains, "workday")], bar.Filter);
+        Assert.Equal(["website contains workday"], bar.FilterChips);
+        Assert.Equal(["workday"], entries.Rows.Select(row => row.Title));
+        Assert.False(bar.IsFilterOpen);
+    });
+
+    [Fact]
+    public Task The_filters_Save_search_keeps_its_conditions_and_anything_typed_as_a_smart_group_even_with_nothing_typed() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-save-filter-", Seed);
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var bar = shell.Shell.SearchBar;
+
+        OpenFilterPanel(shell);
+        bar.FilterTag = "work";
+        bar.SaveFilterCommand.Execute(null);
+        RenderedShell.Drain();
+
+        var saved = Assert.Single(shell.Session.Unlocked!.ReadSmartGroups());
+        Assert.Equal([new SmartCondition(SmartRule.TagIs, "work")], saved.Conditions);
+        Assert.Equal("#work", saved.Name);
+        Assert.Contains(shell.Shell.SidebarRows.OfType<SmartGroupRow>(), row => row.Group.Id == saved.Id);
+
+        bar.Clear();
+        bar.Text = "git";
+        OpenFilterPanel(shell);
+        bar.FilterKinds.Single(chip => chip.Kind == "Login").ChooseCommand.Execute(null);
+        bar.SaveFilterCommand.Execute(null);
+        RenderedShell.Drain();
+
+        var typed = Assert.Single(shell.Session.Unlocked!.ReadSmartGroups(), group => group.Id != saved.Id);
+        Assert.Equal([new SmartCondition(SmartRule.SearchFinds, "git"), new SmartCondition(SmartRule.KindIs, "Login")], typed.Conditions);
+        Assert.Equal("git", typed.Name);
     });
 
     [Fact]

@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -14,7 +15,7 @@ using Keypaste.App.ViewModels;
 
 namespace Keypaste.App.Views;
 
-/// <summary>The title bar's search: the keys its field answers, and its dropdown coming and going.</summary>
+/// <summary>The title bar's search: the keys its field answers, its dropdown coming and going, and the filter's panel in the dropdown's place.</summary>
 internal sealed partial class SearchBarView : UserControl
 {
     // DESIGN's motion: things enter in 150 ms on 0,0,0,1 and leave in 100 ms on 0.3,0,1,1, sliding 4px unless motion is reduced.
@@ -28,6 +29,7 @@ internal sealed partial class SearchBarView : UserControl
 
     private readonly TextBox _field;
     private readonly Popup _popup;
+    private readonly Popup _filterPopup;
     private readonly Border _box;
     private readonly Border _dropdown;
     private readonly TranslateTransform _slide;
@@ -39,6 +41,7 @@ internal sealed partial class SearchBarView : UserControl
         AvaloniaXamlLoader.Load(this);
         _field = this.FindControl<TextBox>(ShellView.SearchName)!;
         _popup = this.FindControl<Popup>("DropdownPopup")!;
+        _filterPopup = this.FindControl<Popup>("FilterPopup")!;
         _box = this.FindControl<Border>("Box")!;
         _dropdown = this.FindControl<Border>("Dropdown")!;
         _slide = (TranslateTransform)_dropdown.RenderTransform!;
@@ -48,18 +51,58 @@ internal sealed partial class SearchBarView : UserControl
         _field.LostFocus += (_, _) => SetFocused(false);
         _box.SizeChanged += (_, e) => FitTo(e.NewSize.Width);
         this.FindControl<ItemsControl>("SuggestionRows")!.AddHandler(TappedEvent, OnSuggestionTapped);
-        ((PopupFlyoutBase)this.FindControl<Button>("FilterButton")!.Flyout!).Opening += (_, _) => _bar?.OpenFilter();
+        this.FindControl<Button>("FilterButton")!.Click += (_, _) => OpenFilter();
+        this.FindControl<Border>("FilterPanel")!.AddHandler(KeyDownEvent, OnFilterKeyDown);
+        AddHandler(KeyDownEvent, OnFilterKeyDown);
     }
 
     /// <summary>
-    /// Keeps the bar's controls inside it at any width, as a long language or a narrow window leaves it: under 360 the hint goes, and the
-    /// scope's name takes at most a third of the bar, trimming, its full name still its tooltip and accessible name.
+    /// A press anywhere in the window outside the bar and what it opened ends the search's hold on the keyboard, so its dropdown closes
+    /// and what the search shortcut began ends without a copy; the press still does what it presses, and moves the keyboard nowhere else.
+    /// </summary>
+    internal void LetGoUnlessOwn(Visual pressed)
+    {
+        if (_field.IsFocused && !pressed.GetSelfAndVisualAncestors().Contains(this) && !((pressed as ILogical)?.GetSelfAndLogicalAncestors().Contains(this) ?? false))
+        {
+            TopLevel.GetTopLevel(this)?.FocusManager?.Focus(null);
+        }
+    }
+
+    /// <summary>
+    /// Keeps the bar's controls inside it at any width, as a long language or a narrow window leaves it: the scope's name takes at most a
+    /// third of the bar, trimming, its full name still its tooltip and accessible name. The dropdown and the filter's panel take its width.
     /// </summary>
     private void FitTo(double width)
     {
         _popup.Width = width;
-        this.FindControl<Panel>("Bar")!.Classes.Set("narrow", width < 360);
+        _filterPopup.Width = width;
         this.FindControl<TextBlock>("ScopeLabel")!.MaxWidth = Math.Max(24, (width / 3) - 30);
+    }
+
+    /// <summary>The filter button opens its panel in the dropdown's place, the keyboard on its first kind.</summary>
+    private void OpenFilter()
+    {
+        if (_bar is null)
+        {
+            return;
+        }
+
+        _filterPopup.Width = _box.Bounds.Width;
+        _bar.IsFilterOpen = true;
+        Dispatcher.UIThread.Post(
+            () => this.FindControl<Border>("FilterPanel")!.GetVisualDescendants().OfType<ToggleButton>().FirstOrDefault()?.Focus(NavigationMethod.Directional),
+            DispatcherPriority.Loaded);
+    }
+
+    /// <summary>Escape in the filter's panel, a choice's own list closed, closes it and gives the field the keyboard back.</summary>
+    private void OnFilterKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && _bar is { IsFilterOpen: true } bar)
+        {
+            e.Handled = true;
+            bar.IsFilterOpen = false;
+            _field.Focus(NavigationMethod.Directional);
+        }
     }
 
     protected override void OnDataContextChanged(EventArgs e)

@@ -103,6 +103,49 @@ public sealed class EntryActivityRowsTests
         Assert.Equal(["alpha days", "alpha minutes", "example"], entries.Rows.Select(row => row.Title));
     }
 
+    /// <summary>The title bar's search reads the same uses as the list: empty, its top items are those used last, then favorites; typing ranks by last use.</summary>
+    [Fact]
+    public async Task SearchTopItems_AreThoseUsedLastThenFavorites_AndTypingRanksByLastUse()
+    {
+        await using var app = await App.StartAsync();
+        var key = app.Authority.Session.Identity!.Key;
+        Assert.True(app.Authority.Session.Write(
+            vault =>
+            {
+                vault.AddEntry(new VaultEntry { Title = "alpha days" });
+                vault.AddEntry(new VaultEntry { Title = "alpha minutes" });
+                vault.AddEntry(new VaultEntry { Title = "starred" });
+                vault.AddEntry(new VaultEntry { Title = "alpha changed last" });
+                return vault.AddTag(new EntryName(string.Empty, "starred"), Favorites.Tag);
+            },
+            _ => true).Problem("add them") is null);
+        app.Audit("alpha days", key, ago: TimeSpan.FromDays(3));
+        app.Audit("alpha minutes", key, ago: TimeSpan.FromMinutes(30));
+
+        using var shell = new ShellViewModel(app.Authority.Session, app.Fixture.Home, app.Authority, clipboard: new FakeClipboard(), clock: app.Clock, post: run => run());
+        // With a post the first read of the log runs off this thread, so wait for it, then rebuild here so the rows hold its uses.
+        await WaitUntilAsync(() => shell.EntryActivity!.Current is not null);
+        shell.EntryActivity!.Refresh();
+        var bar = shell.SearchBar;
+        bar.IsFocused = true;
+
+        Assert.Equal(["alpha minutes", "alpha days", "starred"], Items(bar));
+
+        // A third use fills the three places, so the favorite gives way.
+        app.Audit("alpha days", key, ago: TimeSpan.FromMinutes(1));
+        app.Audit("example", key, ago: TimeSpan.FromHours(5));
+        shell.EntryActivity!.Refresh();
+        bar.IsFocused = false;
+        bar.IsFocused = true;
+        Assert.Equal(["alpha days", "alpha minutes", "example"], Items(bar));
+
+        bar.Text = "alpha";
+        Assert.Equal(["alpha days", "alpha minutes", "alpha changed last"], Items(bar));
+
+        static List<string> Items(SearchBarViewModel bar) =>
+            [.. bar.Suggestions.OfType<SearchSuggestion>().Where(row => row.Kind == SuggestionKind.Item).Select(row => row.Text)];
+    }
+
     /// <summary>A line that passes the horizon on a refresh that read nothing new is dropped, though the last fold is reused until lines change.</summary>
     [Fact]
     public async Task ALinePastTheHorizon_IsDropped_WhenNoNewLineWasRead()

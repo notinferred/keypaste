@@ -986,6 +986,7 @@ public static class Strings
     public static string TryAgain => Manager.GetString("TryAgain", CultureInfo.CurrentUICulture)!;
     public static string TurnOnForThisBrowser => Manager.GetString("TurnOnForThisBrowser", CultureInfo.CurrentUICulture)!;
     public static string TurnTheSwitchOffHereToStopIt => Manager.GetString("TurnTheSwitchOffHereToStopIt", CultureInfo.CurrentUICulture)!;
+    public static string TypeASearchOrChooseAFilterToSave => Manager.GetString("TypeASearchOrChooseAFilterToSave", CultureInfo.CurrentUICulture)!;
     public static string URL => Manager.GetString("URL", CultureInfo.CurrentUICulture)!;
     public static string Unchanged => Manager.GetString("Unchanged", CultureInfo.CurrentUICulture)!;
     public static string Undo => Manager.GetString("Undo", CultureInfo.CurrentUICulture)!;
@@ -1067,6 +1068,7 @@ public static class Strings
     public static string WantsValue => Manager.GetString("WantsValue", CultureInfo.CurrentUICulture)!;
     public static string Website => Manager.GetString("Website", CultureInfo.CurrentUICulture)!;
     public static string WebsiteContains => Manager.GetString("WebsiteContains", CultureInfo.CurrentUICulture)!;
+    public static string WebsiteContainsValue => Manager.GetString("WebsiteContainsValue", CultureInfo.CurrentUICulture)!;
     public static string Websites => Manager.GetString("Websites", CultureInfo.CurrentUICulture)!;
     public static string WelcomeToKeypaste => Manager.GetString("WelcomeToKeypaste", CultureInfo.CurrentUICulture)!;
     public static string What => Manager.GetString("What", CultureInfo.CurrentUICulture)!;

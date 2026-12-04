@@ -1120,6 +1120,8 @@
   <data name="InValue" xml:space="preserve"><value>in {0}</value></data>
   <data name="ExpiresWithinValueDays" xml:space="preserve"><value>expires within {0} days</value></data>
   <data name="HasValue" xml:space="preserve"><value>has {0}</value></data>
+  <data name="WebsiteContainsValue" xml:space="preserve"><value>website contains {0}</value></data>
+  <data name="TypeASearchOrChooseAFilterToSave" xml:space="preserve"><value>Type a search or choose a filter to save.</value></data>
   <data name="SearchResults" xml:space="preserve"><value>Search results</value></data>
   <data name="TopResults" xml:space="preserve"><value>Top results</value></data>
   <data name="AllResults" xml:space="preserve"><value>All results</value></data>

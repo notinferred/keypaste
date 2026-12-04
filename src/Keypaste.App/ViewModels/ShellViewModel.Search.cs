@@ -161,7 +161,8 @@ internal sealed partial class ShellViewModel : ISearchBarHost
 
         var home = vaults[0];
         IReadOnlyList<AppVaultSession> others = [.. vaults.Skip(1).Select(vault => vault.Session)];
-        _finder = new EntriesViewModel(home.Session, Clipboard, post: _post, table: Tables.Items, alsoListed: others, titleOf: session => SectionOf(session).Title)
+        // The activity source reads the vault this window opened, so only that vault's rows carry their last use, as on Items.
+        _finder = new EntriesViewModel(home.Session, Clipboard, ReferenceEquals(home.Session, _session) ? EntryActivity : null, post: _post, table: Tables.Items, alsoListed: others, titleOf: session => SectionOf(session).Title)
         {
             VaultTitle = home.Title,
             Place = scope == SearchScope.CurrentFolder ? _place : ItemPlace.All,
@@ -260,12 +261,26 @@ internal sealed partial class ShellViewModel : ISearchBarHost
 
     void ISearchBarHost.HandBackAfterSearch() => HandBackFromSearch?.Invoke();
 
-    /// <summary>Save search's popover opens, its name the query.</summary>
+    /// <summary>Save search's popover opens, its name the query, or with none the filter's words, cut to the longest name a smart group takes.</summary>
     internal void BeginSaveSearch()
     {
-        SaveSearchName = SearchBar.Query.Length > 0 ? SearchBar.Query : string.Join(" ", SearchBar.FilterChips);
+        var name = SearchBar.Query.Length > 0 ? SearchBar.Query : string.Join(" ", SearchBar.FilterChips);
+        SaveSearchName = name.Length > SmartGroups.MaximumNameLength ? name[..SmartGroups.MaximumNameLength].TrimEnd() : name;
         OnPropertyChanged(nameof(SaveSearchNote));
         SaveSearchCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>The filter panel's Save search: the search it just ran kept under the name Save search's popover would start with.</summary>
+    void ISearchBarHost.SaveSearch()
+    {
+        if (!SearchBar.IsSearching)
+        {
+            ShowToast(Strings.TypeASearchOrChooseAFilterToSave, ToastTone.Warning);
+            return;
+        }
+
+        BeginSaveSearch();
+        SaveSearch();
     }
 
     /// <summary>Save: the search, its scope's place and its filter kept as a smart group of the vault in view, listed under Smart groups and kept up to date as items change.</summary>

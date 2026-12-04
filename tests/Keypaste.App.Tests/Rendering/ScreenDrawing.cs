@@ -208,19 +208,14 @@ internal static class ScreenDrawing
     }
 
     /// <summary>
-    /// The title bar's search in each of its states: at rest, pointed at, focused with recent searches and top items, typing with mixed
-    /// suggestions, a search's results, none found, the scope pill's menu and the filter; the palettes and the zoom draw each again.
+    /// The title bar's search in each of its states: at rest, pointed at, focused with its one ring round the whole bar and recent searches
+    /// and top items, typing with mixed suggestions, a search's results, none found, the scope pill's menu and the filter's panel in the
+    /// dropdown's place; the palettes and the zoom draw each again.
     /// </summary>
     private static void DrawSearchBar(Window window, ShellViewModel shell, string output)
     {
         var bar = shell.SearchBar;
         var field = window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == ShellView.SearchName);
-        foreach (var earlier in new[] { "ssh", "tag:2fa", "aws" })
-        {
-            bar.Run(earlier);
-        }
-
-        bar.Clear();
         window.Focus();
         Save(window, output, "18a-search-rest");
 
@@ -230,6 +225,7 @@ internal static class ScreenDrawing
 
         shell.FocusSearch();
         WindowInput.Drain();
+        Assert.True(field.IsFocused && bar.IsDropdownOpen, "18c: the search does not hold the keyboard with its dropdown open");
         Save(window, output, "18c-search-focused-empty");
 
         WindowInput.Type(window, "wor");
@@ -246,11 +242,10 @@ internal static class ScreenDrawing
         SaveMenu(window, "Scope", output, "18g-search-scope-menu");
 
         bar.Run("git");
-        var filter = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "FilterButton");
-        filter.Flyout!.ShowAt(filter);
-        WindowInput.Drain();
+        WindowInput.Tap(window, window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "FilterButton"));
+        Assert.True(bar.IsFilterOpen && !bar.IsDropdownOpen, "18h: the filter's panel is not open in the dropdown's place");
         Save(window, output, "18h-search-filter");
-        filter.Flyout.Hide();
+        bar.IsFilterOpen = false;
         bar.Clear();
         window.Focus();
         WindowInput.Drain();
@@ -1194,6 +1189,14 @@ internal static class ScreenDrawing
         Save(window, output, "17d-items-no-match");
         shell.Search = string.Empty;
 
+        // Searches that each find an item, since only those are kept, so the empty dropdown lists them above the items agents used.
+        foreach (var earlier in new[] { "aws", "tag:work", "linear" })
+        {
+            shell.SearchBar.Run(earlier);
+        }
+
+        shell.SearchBar.Clear();
+        entries.Selected = entries.Rows.First(row => row.Title == "github");
         shell.FocusSearch();
         WindowInput.Drain();
         DrawnFrame.Capture(window);
