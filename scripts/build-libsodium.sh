@@ -49,13 +49,18 @@ sha256_of() {
 }
 
 # An OpenSSL 3 or later, which knows Ed25519 and BLAKE2b: the runners' own on Linux and in Git Bash, Homebrew's on macOS,
-# whose /usr/bin/openssl is LibreSSL.
+# whose /usr/bin/openssl is LibreSSL. Any other program, LibreSSL or an older OpenSSL, is passed over.
 openssl_3() {
-  local candidate
-  for candidate in openssl /mingw64/bin/openssl /usr/bin/openssl /opt/homebrew/opt/openssl@3/bin/openssl /usr/local/opt/openssl@3/bin/openssl; do
-    case "$("$candidate" version 2>/dev/null)" in "OpenSSL "[3-9]*) echo "$candidate"; return ;; esac
+  local candidate prefix
+  local candidates=(openssl /mingw64/bin/openssl /usr/bin/openssl)
+  # Homebrew keeps each openssl@N and its unversioned openssl out of PATH, under opt/ in its prefix.
+  for prefix in "$(brew --prefix 2>/dev/null || true)" /opt/homebrew /usr/local; do
+    if [ -n "$prefix" ]; then candidates+=("$prefix"/opt/openssl*/bin/openssl); fi
   done
-  die 'no OpenSSL 3 to check the release signature with; on macOS, brew install openssl@3'
+  for candidate in "${candidates[@]}"; do
+    case "$("$candidate" version 2>/dev/null)" in "OpenSSL "[3-9]* | "OpenSSL "[1-9][0-9]*) echo "$candidate"; return ;; esac
+  done
+  die 'no OpenSSL 3 or later to check the release signature with; on macOS, brew install openssl'
 }
 
 ed25519_verifies() {

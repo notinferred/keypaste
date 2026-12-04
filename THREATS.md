@@ -20,7 +20,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 - **Unasked release**: a value released under an Allow, with no prompt.
 - **Same-user process**: any program running as the person's own account.
 - **Threat IDs** are permanent and grouped below by surface. T-45, T-46, T-47 and T-61 are retired.
-- **Status**: `v0.3.0` means the published CLI and bridge have the mitigation. *Unreleased* means only the source build headed for 1.0.0 has it, which includes all of the desktop app. *Planned (D.10)* means decided and not yet built. [RELEASE](docs/RELEASE.md) defines the states.
+- **Status**: `v0.3.0` means the published CLI and bridge have the mitigation. *1.0.0* means the published 1.0.0 has it, which includes all of the desktop app. *Unreleased* means only the source on `main` after 1.0.0 has it, headed for the next release. [RELEASE](docs/RELEASE.md) defines the states.
 
 ## Assets
 
@@ -77,7 +77,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** Plain-language instructions survive, and there is no phrase blocklist, because paraphrases bypass it. One large title can crowd others out of a listing; `keypaste ls` still works.
 
-**Status.** `v0.3.0`; field and tag names unreleased.
+**Status.** `v0.3.0`; field and tag names 1.0.0.
 
 ### T-2 — Prompt injection through the agent's stated reason
 
@@ -87,7 +87,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** A sanitized reason can still persuade, and nothing judges whether it is honest. Sanitizing does not detect sensitive text an agent put in its arguments.
 
-**Status.** `v0.3.0` for the terminal prompt and audit excerpt; desktop prompts unreleased.
+**Status.** `v0.3.0` for the terminal prompt and audit excerpt; desktop prompts 1.0.0.
 
 ### T-3 — Confused deputy: a malicious or impersonating client
 
@@ -97,7 +97,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** Whoever starts the bridge chooses the label, exposure and vault, so a label is no authentication (T-14, T-36). keypaste can't check an agent's name: a same-user process can start the real tool with its own configuration or run its installed script. 1.0.0's desktop prompt marked a caller Verified when the system showed keypaste's bridge started by the AI tool the label names; no real AI tool's request was seen to earn it, so 1.0.1 removed the mark.
 
-**Status.** `v0.3.0` (the label selects `policy.toml` rules); per-agent settings, Always allow and run unreleased.
+**Status.** `v0.3.0` (the label selects `policy.toml` rules); per-agent settings, Always allow and run 1.0.0; the Verified mark's removal unreleased.
 
 ### T-4 — Over-exposure of the listing surface
 
@@ -107,7 +107,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** A wide view with a category set to Allow releases every such value unasked; `--expose "**"` reaches every item whole. A variable naming another field by placeholder carries that field out (T-8). An agent with a shell can test whether a guessed path names an item, beyond its `--expose`, by asking the holder from a terminal (T-43).
 
-**Status.** `v0.3.0` for place patterns; tag selectors, setup's `**` and the visibility switches unreleased.
+**Status.** `v0.3.0` for place patterns; tag selectors, setup's `**` and the visibility switches 1.0.0; the terminal's item lookup (T-43) unreleased.
 
 ### T-8 — Only the requested field leaves, and only on one path
 
@@ -117,7 +117,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** A variable holding `{PASSWORD}` gives the password, under the variable's name, to whoever may get the variable. An unprotected field with one of those names that holds a secret anyway, as an imported item's may, leaves inside a variable that names it; protecting the field stops that. A run resolves references before its prompt, so a denial does not mean nothing was read (T-18). A one-time code with the password lets an agent sign in as the person within that period.
 
-**Status.** `v0.3.0` for one field per release and oversized values; custom fields, codes, placeholders and attachments unreleased.
+**Status.** `v0.3.0` for one field per release and oversized values; custom fields, codes, placeholders and attachments 1.0.0; unprotected template fields in a variable unreleased.
 
 ### T-11 — Prompt fatigue, and clicking yes to make it stop
 
@@ -127,7 +127,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** There is no cap across different items: twenty items can mean twenty prompts. The pause is Block, or turning an agent's run off ([approvals](docs/approvals.md#when-you-say-no)). With several vaults open, a prompt names its vault in its window title, not yet on the card.
 
-**Status.** `v0.3.0` for one prompt at a time, `BUSY` and the cooldown; the per-agent queue and the desktop's focus rule and key arming unreleased.
+**Status.** `v0.3.0` for one prompt at a time, `BUSY` and the cooldown; the per-agent queue and the desktop's focus rule and key arming 1.0.0.
 
 ### T-53 — What two entries of one name did is recorded under the name they share
 
@@ -137,7 +137,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** Lines written before lines named UUIDs give only the path, and count for neither item.
 
-**Status.** Unreleased.
+**Status.** 1.0.0.
 
 ### T-54 — An agent asks the person to save a value
 
@@ -147,7 +147,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** A persuaded person has stored the value, and the agent's later request for it meets its category's setting. A crash between the line and the save records a value the vault does not hold.
 
-**Status.** Unreleased.
+**Status.** 1.0.0.
 
 ### T-55 — A search maps the person's infrastructure
 
@@ -157,7 +157,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** Under `--expose "**"`, repeated searches can name every host, username and shared project, and with hosts and references on, every `Host` field and reference. Reading references decrypts every field of each item into the approver's memory.
 
-**Status.** Unreleased.
+**Status.** 1.0.0.
 
 ### T-56 — A linked set rides one approval
 
@@ -167,7 +167,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** Four fields at once may be read less carefully than one. A link says items share a site, project, account or reference, not that they belong to one task.
 
-**Status.** Unreleased.
+**Status.** 1.0.0.
 
 ### T-57 — An agent changes an item
 
@@ -177,7 +177,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** A persuaded person has made the change, and nothing undoes a delete for good. Labels are unauthenticated, so a bridge under the creating agent's label may delete what that agent created (T-3). An agent can hide a stale-item warning by removing the tag, though each change is logged and kept in the item's history.
 
-**Status.** Unreleased.
+**Status.** 1.0.0.
 
 ## Allow and agent settings
 
@@ -189,7 +189,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** Nobody reads the reason before an unasked release, and reasons are not judged. An untagged item follows its category's Allow, and Websites and shown usernames always leave unasked. Nothing revokes a released credential at its issuer.
 
-**Status.** Unreleased; `v0.3.0` releases unasked under `policy.toml` rules, recorded as `policy`.
+**Status.** 1.0.0; `v0.3.0` releases unasked under `policy.toml` rules, recorded as `policy`.
 
 ### T-13 — An Allow covers a kind of value, not the values you pictured
 
@@ -199,7 +199,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** A rule covers whatever values of its category exist when a request arrives. A pattern not ending in exactly `**` constrains the title, so `env/dev*` matches `env/devops_ROOT_TOKEN`. Nothing previews which values a rule covers, and a tag added in KeePassXC or by a merge says nothing.
 
-**Status.** Unreleased; `v0.3.0`'s `policy.toml` rules behave the same.
+**Status.** 1.0.0; `v0.3.0`'s `policy.toml` rules behave the same.
 
 ### T-14 — An Allow is a standing grant to anything that can reach the owner
 
@@ -209,7 +209,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** Such a process obtains every Allowed value except a protected stage's, and under another agent's label that agent's Allows and answers too. The pipe admits only the account without authenticating the peer.
 
-**Status.** Unreleased; `v0.3.0` has the same exposure over `policy.toml`.
+**Status.** 1.0.0; `v0.3.0` has the same exposure over `policy.toml`.
 
 ### T-15 — Agent rules are a file any program of the person's can write
 
@@ -219,7 +219,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** The seal authenticates the process holding the unlocked vault, not the person, so a same-user process holding it or reading its memory can seal any settings. The seal does not name its vault, so a copy of the vault unlocked first could take the file.
 
-**Status.** Unreleased; `v0.3.0` reads an unsealed `policy.toml`, with no permission check on Windows.
+**Status.** 1.0.0; `v0.3.0` reads an unsealed `policy.toml`, with no permission check on Windows.
 
 ### T-17 — A timing oracle over Allow
 
@@ -229,7 +229,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** Unmitigated, since a delay would not hide the difference from the next prompted request. The client learns nothing it could not learn by asking.
 
-**Status.** Unreleased; `v0.3.0` has the same exposure.
+**Status.** 1.0.0; `v0.3.0` has the same exposure.
 
 ### T-36 — An agent's settings bind only the bridge that names them
 
@@ -239,7 +239,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** Such an agent can take another agent's label, with its run, Allows and answers, or change its `--vault` or `--expose`. No setting covers `keypaste run` from an agent's own shell.
 
-**Status.** Unreleased; `v0.3.0` labels select `policy.toml` rules the same way.
+**Status.** 1.0.0; `v0.3.0` labels select `policy.toml` rules the same way.
 
 ### T-63 — All vaults reaches vaults added later
 
@@ -249,7 +249,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** A same-user process that writes `app.toml` adds a vault to every All-vaults tool's reach, as it could already edit a tool's `--vault` (T-36). A bridge already running keeps the list it read until its tool restarts it. An Allow covers its category in every vault the tool reaches (T-14).
 
-**Status.** Unreleased.
+**Status.** 1.0.0.
 
 ### T-38 — One secret shared by two stages
 
@@ -259,7 +259,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** Exposure and protection are per item, not per stage; a value that must stay out of a stage belongs on its own item.
 
-**Status.** Unreleased.
+**Status.** 1.0.0.
 
 ### T-41 — An agent asks for more access
 
@@ -269,7 +269,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** A person who confirms an Allow gives every agent every value of that category.
 
-**Status.** Unreleased.
+**Status.** 1.0.0.
 
 ## The audit log
 
@@ -281,7 +281,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** The chain is tamper-evident, not tamper-proof: lines after the last checkpoint can be recomputed, and deleting the end leaves a valid file unless the person kept an anchor elsewhere. On Windows the log has no append-only protection. `v0.3.0` stops appending after a line longer than 4 KiB, which fails closed.
 
-**Status.** `v0.3.0` for the chain, `log verify` and `--expect`; checkpoints and compaction unreleased.
+**Status.** `v0.3.0` for the chain, `log verify` and `--expect`; checkpoints and compaction 1.0.0.
 
 ### T-6 — Unlogged access
 
@@ -291,7 +291,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** A crash or lost reply after the append records an access that never reached the client. A settings change sealed when no line could record it still holds, and the person is told.
 
-**Status.** `v0.3.0`; approver-side recording unreleased.
+**Status.** `v0.3.0`; approver-side recording 1.0.0.
 
 ### T-16 — The audit vocabulary is the only evidence a person was involved
 
@@ -301,7 +301,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** Editing the vocabulary later breaks the chain unless the attacker repairs it too (T-5).
 
-**Status.** Unreleased; `v0.3.0` records rule releases as `policy`.
+**Status.** 1.0.0; `v0.3.0` records rule releases as `policy`.
 
 ## The approver and the local machine
 
@@ -311,9 +311,9 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Mitigation.** The password is typed only into the desktop app or the terminal running `keypaste approve`. No request can make a password prompt appear: a request to a locked vault is refused, and the app's notice opens the unlock screen only at the person's press.
 
-**Limit.** `keypaste approve` has no idle lock. A same-user process can bring the app's unlock screen forward (T-29). On a Mac, it can also make Touch ID ask where Touch ID can reopen the vault, because a Dock click and a reopen request from another program arrive alike. A process that can type keys, as any same-user program can on Windows and X11 and one with the Accessibility permission on a Mac, can press the search shortcut, which asks Windows Hello or Touch ID the same way, on the unlock screen. Planned (D.10): a paired browser's request to a locked vault opens the app's unlock, so whoever holds a pairing's key can too (T-69).
+**Limit.** `keypaste approve` has no idle lock. A same-user process can bring the app's unlock screen forward (T-29). On a Mac, it can also make Touch ID ask where Touch ID can reopen the vault, because a Dock click and a reopen request from another program arrive alike. A process that can type keys, as any same-user program can on Windows and X11 and one with the Accessibility permission on a Mac, can press the search shortcut, which asks Windows Hello or Touch ID the same way, on the unlock screen. Unreleased: a paired browser's request to a locked vault opens the app's unlock, so whoever holds a pairing's key can too (T-69).
 
-**Status.** `v0.3.0` for the terminal approver; the locked-app notice unreleased.
+**Status.** `v0.3.0` for the terminal approver; the locked-app notice 1.0.0; a browser's unlock (T-69) unreleased.
 
 ### T-10 — The approver channel
 
@@ -323,7 +323,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** Another user can pre-create the Unix socket path, so requests fail closed. On Unix the socket sits under each process's `TMPDIR`, so a process with another `TMPDIR` doesn't find the approver, and one whose `TMPDIR` makes the path too long for a socket is told so; both fail closed. There is no confidentiality against root or same-user processes, and the connecting program each line records is advisory. Cross-user refusal is untested and rests on .NET's documented pipe behavior.
 
-**Status.** `v0.3.0` for the per-user pipe; session binding and the recorded program unreleased.
+**Status.** `v0.3.0` for the per-user pipe; session binding and the recorded program 1.0.0.
 
 ### T-18 — Memory dumping
 
@@ -333,7 +333,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** keypaste makes no claim of in-memory secrecy: garbage collection, strings and the OS leave copies, and resolution reads fields before approval. The diagnostics port stays open in some desktop starts, letting a same-user process read memory. Nothing tests memory erasure.
 
-**Status.** Unreleased; `v0.3.0` keeps each approved credential for its grant lifetime, at most `--max-ttl` (default 300 seconds).
+**Status.** 1.0.0; `v0.3.0` keeps each approved credential for its grant lifetime, at most `--max-ttl` (default 300 seconds).
 
 ### T-19 — Clipboard scraping
 
@@ -343,7 +343,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** Managers may ignore the markers, nothing stops a process reading the clipboard, and remote sessions can copy it elsewhere. A crash, forced quit or power loss skips the clear. A process that can type keys, as any same-user program can on Windows and X11, can press the search shortcut, type a title and press Return in the search the shortcut opens, as it could anywhere in the window, and so put a password on the clipboard it then reads.
 
-**Status.** `v0.3.0` for `keypaste get`; desktop clearing and markers unreleased.
+**Status.** `v0.3.0` for `keypaste get`; desktop clearing and markers 1.0.0; the title bar's search in place of quick search unreleased.
 
 ### T-29 — Who holds a vault
 
@@ -353,7 +353,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** A same-user process can put a file named like the person's vault on the unlock screen; the full path is the only protection. KeePassXC takes no claim, so its save in the milliseconds before keypaste's rename is overwritten; other saves are detected and merged.
 
-**Status.** Unreleased; `v0.3.0` has no claim.
+**Status.** 1.0.0; `v0.3.0` has no claim.
 
 ### T-43 — A terminal asks the owner to change the vault
 
@@ -363,7 +363,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** A person who allows without reading gets the change. A crash between the line and the save records an edit the vault does not hold. The holder says, without asking anyone, whether a path a terminal typed names an item, as an edit's refusal already does, so a same-user program, an agent's shell included, can test guessed paths beyond any bridge's `--expose` (T-4); each test is recorded in the audit log.
 
-**Status.** Unreleased.
+**Status.** 1.0.0; the item lookup and the old → new website and username unreleased.
 
 ## The desktop app
 
@@ -375,7 +375,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** Keystrokes and pastes arrive as strings that cannot be wiped, and keyloggers are outside this control (T-18). A secret typed into the Name, rather than pasted, shows there in capitals and is published as the box's text.
 
-**Status.** Unreleased.
+**Status.** 1.0.0.
 
 ### T-66 — Copy as .env puts a whole stage on the clipboard
 
@@ -385,7 +385,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** Everything T-19 says of one value holds for the whole stage at once. A same-user process driving the window through UI Automation, AT-SPI or macOS accessibility can press Copy as .env, and confirm a protected stage's question, then read the clipboard (assumption 1).
 
-**Status.** Unreleased.
+**Status.** 1.0.0.
 
 ### T-23 — What auto-lock is for, and what it is not
 
@@ -395,7 +395,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** A closed window is not a locked vault: until the idle lock, anyone at the computer can open the window again from the Dock, the menu bar or the tray, and agents' requests keep reaching the prompt. Windows Hello, PIN included, and Touch ID can undo these locks (T-44). Locking cannot erase copies (T-18), and `keypaste approve` has no idle lock.
 
-**Status.** Unreleased.
+**Status.** 1.0.0.
 
 ### T-24 — `recent.toml` tells anything that can read `~/.keypaste` where your vaults are
 
@@ -418,7 +418,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 | `crash-reports/` | Reports scrubbed of names, paths and values |
 | `agents.id`, `save-counts/`, lock files | A random identity, numbers or nothing |
 
-**Status.** Unreleased.
+**Status.** 1.0.0; recent searches unreleased.
 
 ### T-25 — A value on screen, because somebody asked to see it
 
@@ -428,7 +428,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** A value left revealed in a window that keeps focus stays readable until the idle lock, up to its limit of eight hours, and hiding it cannot erase a capture. A field a person adds and names unlike a secret, such as Region, starts as Text: it is stored unprotected and shown in the clear until the person sets it Hidden, so a secret kept under such a name is on screen and outside the inner stream's protection. A plain type applies only while the field holds the value keypaste last typed or wrote; one another app changed, deleted and re-added, or restored from a revision another app made without keypaste's data, shows masked until a type is set again.
 
-**Status.** Unreleased.
+**Status.** 1.0.0; reveal only by its eye, the generator's popover and fields starting as Text unreleased.
 
 ### T-71 — Generated passwords and drafts kept in the vault
 
@@ -438,7 +438,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** Backups and synced copies keep a deleted value until they roll over. Another KeePass app may show the history's place as an ordinary entry, so keypaste's hiding holds only in keypaste. A draft neither saved nor cancelled stays in the vault as an ordinary item, seen by agents as any item is (T-4).
 
-**Status.** Planned (D.10), with its tests.
+**Status.** Unreleased, with its tests.
 
 ### T-51 — A notification is read by more than the person
 
@@ -448,7 +448,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** Anyone who sees it learns keypaste is here and something asked. A removal the system ignores leaves the words in history.
 
-**Status.** Unreleased.
+**Status.** 1.0.0.
 
 ### T-52 — A culture changes what a rule means
 
@@ -458,7 +458,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** Letters newer than the Unicode version .NET carries can fold differently, so the app and the CLI can disagree on such a name.
 
-**Status.** Unreleased.
+**Status.** 1.0.0.
 
 ## The vault and its key factors
 
@@ -470,7 +470,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** Protection rests on the passphrase: offline guessing has no rate limit, and a recovered passphrase opens older copies too. The audit file stays plaintext (T-5, T-9).
 
-**Status.** `v0.3.0`; Twofish vaults unreleased.
+**Status.** `v0.3.0`; Twofish vaults 1.0.0.
 
 ### T-26 — Restoring a backup while the app is locked
 
@@ -480,7 +480,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** Such a person can roll the vault back, losing the newer state's availability without disclosing anything; delete old copies after a password change. The warning refuses nothing, and misses a copy whose count is not lower or a first open in a new home.
 
-**Status.** Unreleased.
+**Status.** 1.0.0.
 
 ### T-27 — Naming a keyfile tells the machine where the second factor is
 
@@ -490,7 +490,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** Anything running as the user learns where to look. A key file protects against someone holding the vault without it, not against code on the unlocked machine, and a lost key file cannot be reconstructed.
 
-**Status.** Unreleased; `v0.3.0` has no key files.
+**Status.** 1.0.0; `v0.3.0` has no key files.
 
 ### T-28 — A keyfile that is any file at all is one edit from losing the vault
 
@@ -500,7 +500,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** With the any-file form, any change to the file's bytes loses the vault for good. Anyone who can read a key file has that factor.
 
-**Status.** Unreleased; `v0.3.0` has no key files.
+**Status.** 1.0.0; `v0.3.0` has no key files.
 
 ### T-37 — A YubiKey protects a copied vault, not an unlocked one, and a lost key locks it
 
@@ -510,7 +510,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** Nothing protects an open vault from a same-user process, and malware driving the key can get its answer. A lost key locks the vault for good unless a second key was programmed with the same secret. The CLI cannot open such a vault, and nothing has been tested against a physical YubiKey.
 
-**Status.** Unreleased.
+**Status.** 1.0.0.
 
 ### T-44 — Quick unlock stands in for the master password after a lock
 
@@ -520,7 +520,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** Anyone who passes Windows Hello, PIN included, or whose fingerprint was enrolled, can reopen the vault after those locks. A same-user program with the key and a read of the app's memory gets parts that open every copy of the vault, and a kept copy has no maximum age. Nothing has been tested against a real Windows Hello; Touch ID was seen on one Mac, with the notarized app, on 2026-11-23.
 
-**Status.** Unreleased, Windows and macOS.
+**Status.** 1.0.0, Windows and macOS.
 
 ## Runs, tokens and share links
 
@@ -532,7 +532,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** The command and directory are the runner's claim, so allow only a run you started. A terminal's shell hook asks for a whole set too, under its own per-terminal allow (T-65). The child keeps its values after a lock. A `keypaste run` with nothing holding the vault unlocked, with its standard input piped, or with `--no-session`, opens the vault itself with the master password and is not audited; piped, it reads the password from that input, so the line is never left for the child.
 
-**Status.** Unreleased; `v0.3.0` has only the standalone `keypaste run`.
+**Status.** 1.0.0; `v0.3.0` has only the standalone `keypaste run`.
 
 ### T-31 — A committed reference file chooses what a run injects
 
@@ -542,7 +542,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** A file the person names can still add literals, which the person must read.
 
-**Status.** Unreleased.
+**Status.** 1.0.0.
 
 ### T-32 — A scoped token is a bearer credential
 
@@ -552,7 +552,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** A bundle cannot be revoked and its expiry is a check against the local clock, so rotate its values once it is retired or may have leaked. A copy whose token record was edited after the revocation makes the token work again until expiry.
 
-**Status.** Unreleased.
+**Status.** 1.0.0.
 
 ### T-33 — Whoever holds a share link can open it
 
@@ -560,9 +560,9 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Mitigation.** `keypaste share` and the app encrypt on this machine and upload only ciphertext, with the key in the link's fragment. Links have a view limit and expiry, can be revoked, and can require a separately sent passphrase. A link opens only in keypaste: share.keypaste.com's page never decrypts or shows a value and offers Open in keypaste, so no browser holds the plaintext. Loading share.keypaste.com's page, however often, and handing a link to keypaste read only whether the link opens, which spends no view; the sheet says how many times it still opens before Open spends one. keypaste checks the link's key and any passphrase against the envelope's check before it spends a view, decrypts on this machine, keeps what it read on screen until it is added to a vault or the person closes it, asking first while the link will not open again, and drops it then. A `keypaste:` link is read only in its exact shape, fetches from api.keypaste.com, and fetches from another host only once the person agrees to that host, named, in the sheet, or passes `--from <host>` to `keypaste share open`. What a share holds is the sender's text: the sheet sanitizes it and the CLI prints no value holding control characters except under `--json`. The sheet names the sender only as an address keypaste.com attests, and says before Open whether the open names the person's keypaste account to the sender; it sends the sign-in only then, and a sign-in the service refuses opens nothing rather than opening without it.
 
-**Limit.** Anyone holding the link opens it until it runs out, and can test passphrase guesses offline, so only a generated passphrase (`keypaste generate --words 6`) protects an intercepted link. A link made on keypaste.com names its keypaste account to the service until the link is deleted, and its address to whoever holds the link. Opening a link tells its service this computer's IP address, and, from the app while signed in, the opener's address, which the sender reads for 30 days. Who sent a link and who opened it is keypaste.com's word, not signed by either app, so a compromised service could name anyone; signed shares come with keypaste Cloud. The service spends a view as it sends the envelope, before keypaste can decrypt it, so the view is lost when that answer never arrives, which the sheet says may have happened, or when the envelope was altered on the service, which it says did; a lock keypaste must make, such as the idle lock, drops a share on screen and the unlock screen says so. A 1.0.0 recipient opened links in share.keypaste.com's viewer, so those links' plaintext was in a browser.
+**Limit.** Anyone holding the link opens it until it runs out, and can test passphrase guesses offline, so only a generated passphrase (`keypaste generate --words 6`) protects an intercepted link. A link made on keypaste.com names its keypaste account to the service until the link is deleted, and its address to whoever holds the link. Opening a link tells its service this computer's IP address, and, from the app while signed in, the opener's address, which the sender reads for 30 days. Who sent a link and who opened it is keypaste.com's word, not signed by either app, so a compromised service could name anyone; signed shares come with keypaste Cloud. The service spends a view as it sends the envelope, before keypaste can decrypt it, so the view is lost when that answer never arrives, which the sheet says may have happened, or when the envelope was altered on the service, which it says did; a lock keypaste must make, such as the idle lock, drops a share on screen and the unlock screen says so. Before 2026-11-29, test builds and share.keypaste.com's viewer opened links in the browser, so the plaintext of a link opened that way was in a browser; no published release opened links there.
 
-**Status.** Unreleased.
+**Status.** 1.0.0.
 
 ### T-34 — A run's request is the runner's claim
 
@@ -572,7 +572,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** What a run says it will start is its claim (T-30).
 
-**Status.** Unreleased.
+**Status.** 1.0.0.
 
 ### T-35 — A run keeps values out of the result, not out of the agent's reach
 
@@ -582,7 +582,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** An approved run can leak a value encoded past the scrubber, to a file or over the network, and any same-user process can read the child's environment. Runs give no confidentiality against an agent with its own shell.
 
-**Status.** Unreleased.
+**Status.** 1.0.0; scrubbing placeholder pieces unreleased.
 
 ### T-65 — A terminal allowed to load a stage keeps loading it
 
@@ -594,7 +594,7 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Limit.** Whatever the shell starts inherits the loaded values, and keeps them after a lock. Stripping them from agent CLIs reads the command as typed, so a tool started through a script, `npx`, another name or another program still inherits them, and PowerShell never strips. A shell started inside a loaded one inherits the values and never unloads them. The folder is the hook's claim. A same-user process can read the shell's environment, type into the terminal, or start a real interactive shell under a program it controls (assumption 1); the agent markers are advisory, since an agent can unset them. Which app a shell runs in is read from its parent processes, so Deny is the default only where that names VS Code or Cursor. Windows reads no terminal, so there the binding is the process id and start time alone. Values already loaded stay in the shell after a lock until its next prompt.
 
-**Status.** Unreleased.
+**Status.** 1.0.0.
 
 ### T-42 — A launch pass is a bearer for one run
 
@@ -604,7 +604,7 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Limit.** A same-user process can present the pass first; the person's window then says it was used, and Activity shows both requests. Only Terminal is supported.
 
-**Status.** Unreleased; an unsigned bundle's launcher runs only once its quarantine is cleared.
+**Status.** 1.0.0; an unsigned bundle's launcher runs only once its quarantine is cleared.
 
 ### T-62 — A share token is a bearer for making links
 
@@ -614,7 +614,7 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Limit.** A same-user process can read the token and the pending sign-ins (assumption 1), and so can a proxy or certificate setting in the person's shell, such as `HTTPS_PROXY` or an added root certificate, on the token's way to api.keypaste.com. Once a day's 300 sign-in emails to new addresses are used up, a sign-in answers differently for an address that has an account, so on such a day anyone can learn whether an address has one; making the day that busy takes a few hundred sign-ins from a handful of connections. Someone who starts a sign-in to the person's address and gets them to read out the page's code is still signed in as them.
 
-**Status.** Unreleased.
+**Status.** 1.0.0.
 
 ### T-64 — Moving a folder's .env into keypaste could lose or leave its values
 
@@ -624,7 +624,7 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Limit.** Deleting `.env` removes neither a copy in git history, in every clone, nor one in a backup. Without git installed, whether `.env` is tracked or `.env.keypaste` ignored is not checked, and the move says so. The values exist as ordinary strings while the move runs, as in every `.env` read.
 
-**Status.** Unreleased.
+**Status.** 1.0.0.
 
 ## Install, setup and release
 
@@ -636,7 +636,7 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Limit.** Any package in the process could use the network, bounded only by its pin. A report shows api.keypaste.com the sender's IP address, and Settings asks for reports as a switch of its own, off by default, with the terms of use agreed to before the first report, which has not been checked against EU consent law.
 
-**Status.** `v0.3.0` for the stdio bridge, with no crash reports; crash reports unreleased.
+**Status.** `v0.3.0` for the stdio bridge, with no crash reports; crash reports 1.0.0.
 
 ### T-21 — The released binary is not the source you read
 
@@ -646,7 +646,7 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Limit.** The attestation cannot detect a compromised workflow run, which attests what it built. Builds are not reproducible. Binaries up to `v0.3.0` are unsigned; from 1.0.0 the Windows and macOS ones are signed, the macOS ones notarized, and the Linux ones stay unsigned.
 
-**Status.** `v0.3.0`, the first release with an attestation; desktop packages unreleased ([RELEASE](docs/RELEASE.md)).
+**Status.** `v0.3.0`, the first release with an attestation; desktop packages 1.0.0 ([RELEASE](docs/RELEASE.md)).
 
 ### T-67 — An update replaces the app
 
@@ -656,7 +656,7 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Limit.** On Linux the checksum is the only check: it comes from the same origin as the AppImage, so whoever can replace both there runs code on the next update, as for a downloaded AppImage (T-21); the app does not check the build attestation. A release workflow that signs with keypaste's own identity passes every check (T-21). Whoever blocks or freezes the feed keeps the app on its version; Settings says when a check could not reach the origin, not that a release was withheld. A same-user process can change the package between its check and its install (assumption 1). The Windows publisher check rests on Microsoft's identity validation, and a renewed identity that changed its validation usage would be refused until the person installs the update by hand. The request shows dl.keypaste.com the IP address and the running version.
 
-**Status.** Unreleased.
+**Status.** 1.0.0.
 
 ### T-39 — The terminal's `keypaste` is whatever its PATH entry or link names
 
@@ -666,7 +666,7 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Limit.** The macOS link is on every account's PATH and points into a bundle the installing account can write, so that account chooses what `keypaste` runs for every account, root included; it is the only limit that crosses accounts, and it is accepted. An earlier `keypaste` elsewhere on PATH goes unseen.
 
-**Status.** Unreleased.
+**Status.** 1.0.0.
 
 ### T-40 — Setup edits another program's configuration file and starts its command
 
@@ -676,7 +676,7 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Limit.** A tool writing its file during keypaste's edit loses that write, and the backup keeps the original's tokens. An install link names the person's home and vault paths wherever it is pasted.
 
-**Status.** Unreleased; `v0.3.0`'s `keypaste setup` runs Claude Code's and Codex's `mcp add`.
+**Status.** 1.0.0; `v0.3.0`'s `keypaste setup` runs Claude Code's and Codex's `mcp add`.
 
 ## Browser fill
 
@@ -684,11 +684,11 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Threat.** A same-user process starts the relay as a browser would, or speaks its pipe, to get logins released to a browser or a pairing.
 
-**Mitigation.** The relay holds no vault and cannot reach vault access or the audit log, and a browser's connection may only pair, list a page's logins by name and release the one picked. Planned (D.10): it may also fill a picked login's one-time code, ask for a generated password, propose saving a new login or updating a login's password, which only the person's answer makes (T-68), and ask for an unlock that finishes its request (T-69). Pairing needs the person to confirm a six-digit code the extension also shows. A refusal holds pairing requests back for a minute, doubling up to an hour.
+**Mitigation.** The relay holds no vault and cannot reach vault access or the audit log, and a browser's connection may only pair, list a page's logins by name and release the one picked. Unreleased: it may also fill a picked login's one-time code, ask for a generated password, propose saving a new login or updating a login's password, which only the person's answer makes (T-68), and ask for an unlock that finishes its request (T-69). Pairing needs the person to confirm a six-digit code the extension also shows. A refusal holds pairing requests back for a minute, doubling up to an hour.
 
-**Limit.** A same-user process can read decoded logins in the relay's memory and obtain what pairing and fills allow (T-59), and, once planned, propose saves and updates and open the unlock (T-68, T-69). A person who pairs without comparing the codes can pair that program.
+**Limit.** A same-user process can read decoded logins in the relay's memory and obtain what pairing and fills allow (T-59), and, unreleased, propose saves and updates and open the unlock (T-68, T-69). A person who pairs without comparing the codes can pair that program.
 
-**Status.** Unreleased.
+**Status.** 1.0.0; one-time codes, generated passwords, saves and a browser's unlock unreleased.
 
 ### T-49 — Another program answers keypaste's host name
 
@@ -698,7 +698,7 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Limit.** keypaste does not watch the manifests, so a replacement is seen only when the status is read (T-50). LibreWolf reads its own folder before Firefox's, which keypaste neither writes nor reads, so a manifest there answers LibreWolf while Settings shows keypaste on.
 
-**Status.** Unreleased.
+**Status.** 1.0.0.
 
 ### T-50 — A pairing is a bearer key
 
@@ -708,37 +708,37 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Limit.** A same-user process can read the profile's key and use it, since KeePassXC's protocol has only that key as proof. The seal authenticates the process holding a vault, not the person.
 
-**Status.** Unreleased.
+**Status.** 1.0.0.
 
 ### T-58 — A page that is not the item's site
 
 **Threat.** A page made to look like the item's site gets its login filled: a lookalike domain, another tenant of a shared host, a hostile subdomain, plain `http`, or a form posting elsewhere.
 
-**Mitigation.** The extension takes the address from the browser's tab and refuses login forms in cross-origin frames. An item matches only its own host or subdomains within one registrable domain, on the same scheme and port. On `http` pages, single-label hosts and forms posting to another site, keypaste's list warns before the pick. Planned (D.10): an item's own switch, off by default, widens it to any page on its registrable domain, and a library of sites that share one sign-in, reviewed before it ships, lists the login on the sites it groups (T-70); the list names the site either way.
+**Mitigation.** The extension takes the address from the browser's tab and refuses login forms in cross-origin frames. An item matches only its own host or subdomains within one registrable domain, on the same scheme and port. On `http` pages, single-label hosts and forms posting to another site, keypaste's list warns before the pick. Unreleased: an item's own switch, off by default, widens it to any page on its registrable domain, and a library of sites that share one sign-in, reviewed before it ships, lists the login on the sites it groups (T-70); the list names the site either way.
 
-**Limit.** A person can fill a lookalike they misread. Whoever controls a subdomain of the item's site gets its login when the person picks it there, and anyone on the network can answer for an `http` page. A widened match or a library group extends that to every page of the domain and every grouped site.
+**Limit.** A person can fill a lookalike they misread. Whoever controls a subdomain of the item's site gets its login when the person picks it there, and anyone on the network can answer for an `http` page. Unreleased: a widened match or a library group extends that to every page of the domain and every grouped site.
 
-**Status.** Unreleased.
+**Status.** 1.0.0; the widened match and the library of shared sign-ins unreleased.
 
 ### T-59 — keypaste believes the extension about which page asks, and whether the person picked
 
 **Threat.** A page tricks the person into a click on keypaste's list, by clickjacking as Marek Tóth showed at DEF CON 33 in 2025, or a process holding a pairing's key names any page and claims the person picked.
 
-**Mitigation.** Only a trusted click on keypaste's key icon lists logins, in a list the page can neither read nor restyle. Planned (D.10): a trusted click in the login field itself also opens it, never autofocus or a page script's event, and the same list fills a login's one-time code. A pick counts only on a list that has been visible, topmost and unobscured for half a second. The pick is the person's answer, and the fill is logged with the page's origin as `picked`.
+**Mitigation.** Only a trusted click on keypaste's key icon lists logins, in a list the page can neither read nor restyle. Unreleased: a trusted click in the login field itself also opens it, never autofocus or a page script's event, and the same list fills a login's one-time code. A pick counts only on a list that has been visible, topmost and unobscured for half a second. The pick is the person's answer, and the fill is logged with the page's origin as `picked`.
 
-**Limit.** keypaste sees only the extension's word, not the page or the click. A process holding a pairing's key lists any site's login names and receives any of them by claiming a pick, and, once planned, any one-time code the same way, and claims the person's answer to a save or update (T-68). keypaste attributes a browser pairing's lines to the person, so when an AI agent drives the person's browser, its fills are logged as the person's.
+**Limit.** keypaste sees only the extension's word, not the page or the click. A process holding a pairing's key lists any site's login names and receives any of them by claiming a pick, and, unreleased, any one-time code the same way, and claims the person's answer to a save or update (T-68). keypaste attributes a browser pairing's lines to the person, so when an AI agent drives the person's browser, its fills are logged as the person's.
 
-**Status.** Unreleased.
+**Status.** 1.0.0; a click in the login field and one-time codes unreleased.
 
 ### T-60 — The extension, someone else's code, receives passwords
 
 **Threat.** A malicious or compromised extension build, a compromised store account or the browser itself receives every login released to a browser.
 
-**Mitigation.** keypaste answers only its own extension's builds and binds each pairing to its build. A release carries only the picked item's username, password, title and UUID; planned (D.10), a code fill carries only the current one-time code. The extension is keypaste's published fork and keeps no password after filling, except a generated one until it is used or closed and a submitted one, in background memory only, until its bar is answered, the tab closes or leaves its site, keypaste locks, or two minutes pass.
+**Mitigation.** keypaste answers only its own extension's builds and binds each pairing to its build. A release carries only the picked item's username, password, title and UUID; unreleased, a code fill carries only the current one-time code. The extension is keypaste's published fork and keeps no password after filling, except, unreleased, a generated one until it is used or closed and a submitted one, in background memory only, until its bar is answered, the tab closes or leaves its site, keypaste locks, or two minutes pass.
 
-**Limit.** Once released, the extension and the page hold the password, and an update could send it anywhere. keypaste cannot verify the code the browser runs. Once planned, a generated password and the login a save sends pass through the extension the same way, and a compromised extension can propose saves and updates (T-68).
+**Limit.** Once released, the extension and the page hold the password, and an update could send it anywhere. keypaste cannot verify the code the browser runs. Unreleased: a generated password and the login a save sends pass through the extension the same way, and a compromised extension can propose saves and updates (T-68).
 
-**Status.** Unreleased; the extension is not yet in a store.
+**Status.** 1.0.0; the extension is not yet in a store; one-time codes and the extension holding generated and submitted passwords unreleased.
 
 ### T-68 — A page or the extension proposes a save or an update
 
@@ -748,7 +748,7 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Limit.** A lookalike bar writes nothing, but a compromised extension or a process holding a pairing's key can claim the person's answer and save or update a login on any site it names; history and Undo reverse it only once noticed. The saved password is whatever the form held when the extension read it, so a page script can change it first. A person who answers Update on the wrong account replaces its password, which history keeps.
 
-**Status.** Planned (D.10), with its tests.
+**Status.** Unreleased, with its tests.
 
 ### T-69 — An unlock a browser asked for finishes its request
 
@@ -758,7 +758,7 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Limit.** Whoever holds a pairing's key can put keypaste's unlock in front of the person at any time. A page can draw a fake unlock in the page; keypaste never asks there, which only the person can tell. Unlocking for a browser opens the vault for every agent and browser, not only that request.
 
-**Status.** Planned (D.10), with its tests.
+**Status.** Unreleased, with its tests.
 
 ### T-70 — A library update changes which sites share a login
 
@@ -768,7 +768,7 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Limit.** A reviewer can miss a bad entry, and a grouped site that is later compromised or changes hands gets the login the person picks there. A generated password is only as strong as the site's rules allow. A group stays until the next release removes it.
 
-**Status.** Planned (D.10), with its tests.
+**Status.** Unreleased, with its tests.
 
 ## Known limits
 

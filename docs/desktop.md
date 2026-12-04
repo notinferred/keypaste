@@ -222,7 +222,7 @@ The app doesn't start programs. In a terminal, `keypaste run <environment> -- <c
 
 Settings › General shows the shell hook's line for your shell, such as `eval "$(keypaste hook init zsh)"`, with Copy; on a Mac or Linux, until a terminal can run `keypaste`, it says so and offers Link first, and shows the line once the command is linked. Add it to your shell's file once; keypaste never edits it. Then entering an environment's folder in a terminal loads its stage into that terminal while keypaste is unlocked, after you allow it once for that terminal. A protected stage never loads on its own.
 
-The values go into that terminal's environment, so everything run there can read them. Locking the app does not take them back.
+The values go into that terminal's environment, so everything run there can read them. Locking the app, by hand or when idle, or quitting it unloads them at that terminal's next prompt: a terminal waiting at its prompt keeps them until you press Enter, and programs it already started keep their copy. A lock doesn't reach a program `keypaste run` started either; it keeps the variables it was given.
 
 ## Answer an agent's request
 

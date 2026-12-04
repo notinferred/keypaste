@@ -26,7 +26,7 @@ keypaste.com's product labels map onto these states:
 
 ## Published releases
 
-The public release is the CLI and MCP bridge `v0.3.0` at `https://dl.keypaste.com/v0.3.0/`. Later source changes are under 1.0.0 in CHANGELOG, which is not yet published.
+The public release is 1.0.0, the desktop app and the CLI and MCP bridge, at `https://dl.keypaste.com/v1.0.0/`, published on 2026-12-01. Later source changes are under Unreleased in CHANGELOG.
 
 | Release | Implemented | Packaged | Published | Installation-verified |
 |---|---|---|---|---|
@@ -37,7 +37,7 @@ The public release is the CLI and MCP bridge `v0.3.0` at `https://dl.keypaste.co
 
 Superseded releases stay available and immutable. 0.4.0 and 0.5.0 are never published. `v0.5.0-rc.1` is an unadvertised release candidate.
 
-**The desktop app has no release.** Its packages are Packaged: `ci.yml`'s package jobs sign the MSI and the DMG, and the AppImage is unsigned and published on its build attestation, as the Linux CLI is. Its first release is 1.0.0, for Windows x64, macOS arm64 and Linux x64, and the CLI/MCP ships with it at the same number on its four targets. A desktop release is complete when every target it advertises is Published and Installation-verified.
+**The desktop app's first release is 1.0.0**, published on 2026-12-01 for Windows x64, macOS arm64 and Linux x64, with the CLI/MCP at the same number on its four targets. `ci.yml`'s package jobs sign the MSI and the DMG, and the AppImage is unsigned and published on its build attestation, as the Linux CLI is. A desktop release is complete when every target it advertises is Published and Installation-verified.
 
 ## Distribution matrix
 

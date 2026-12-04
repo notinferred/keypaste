@@ -23,18 +23,19 @@ Security reports get the highest priority. Credit in the advisory and changelog 
 
 ## Supported versions
 
-The published release is the CLI and MCP bridge `v0.3.0`. The desktop app has no release yet; 1.0.0 will be its first. [RELEASE](docs/RELEASE.md) records distribution status.
+The published release is 1.0.0, the desktop app's first release, with the CLI and MCP bridge at the same number. The CLI and MCP bridge's previous release was `v0.3.0`. [RELEASE](docs/RELEASE.md) records distribution status.
 
 | Version | Supported | Status |
 |---|---|---|
 | `main` | Yes | Fixes land here first |
-| `0.3.x` | Yes | Current release line |
+| `1.0.x` | Yes | Current release line |
+| `0.3.x` | Yes | Previous release line |
 | `0.2.x` | No | Superseded; affected by the defects below |
 | `0.1.x` | No | Superseded; affected by the defects below |
 
 There is no long-term support line before 1.0. Fixes go to `main` and the next release. Published archives never change, so an old download keeps its defects.
 
-**If you installed `v0.1.0` or `v0.2.0`, replace it with `v0.3.0`** ([changelog](CHANGELOG.md#030)). These are the recorded defects of the superseded versions:
+**If you installed `v0.1.0` or `v0.2.0`, replace it with the current release, 1.0.0** ([changelog](CHANGELOG.md#100)). These are the recorded defects of the superseded versions:
 
 | Defect | In | Fixed in |
 |---|---|---|
@@ -111,31 +112,31 @@ These laws stand above every other rule of keypaste's and change only by the fou
 
 ## Guarantees and limits
 
-What keypaste holds to under the [laws](#security-laws), and what it can't prevent. [THREATS](THREATS.md) has each one's detail and tests. **v0.3.0** marks what the published CLI and bridge do, which the source build keeps. **Unreleased** marks the source build headed for 1.0.0, which includes the whole desktop app. A line with neither mark holds for both. **Planned (D.10)** marks what is decided and not yet built.
+What keypaste holds to under the [laws](#security-laws), and what it can't prevent. [THREATS](THREATS.md) has each one's detail and tests. **v0.3.0** marks what the published CLI and bridge `v0.3.0` do, which later versions keep. **1.0.0** marks what the published 1.0.0 added, which includes the whole desktop app. **Unreleased** marks what is in the source on `main` after 1.0.0, headed for the next release. A line with no mark holds from `v0.3.0` on, or, under a heading with a mark, from that heading's version on.
 
 ### Agent access
 
-- A value is released only on your answer or a rule you set: per-category Ask, Allow or Block, Ask by default, with each Allow confirmed in the app (unreleased), or a `policy.toml` rule (v0.3.0) [T-12] [T-15].
-- One approval releases one field (v0.3.0), or one field or attachment (unreleased).
-- A linked set of up to four fields is allowed together, asked every time, and logged one line per field (unreleased) [T-56].
-- `keypaste run` from a terminal, while the app or `keypaste approve` holds the vault unlocked, and the `run` tool get a whole env set for a child process, asked every time and logged by that holder. With nothing holding the vault, with its standard input piped, or with `--no-session`, `keypaste run` opens the vault itself with the master password, unlogged as in v0.3.0, so a password piped to it is read and never left for the child (unreleased) [T-30] [T-35].
-- Copy as .env in the app puts a stage's values on the clipboard, all or none, through the countdown that clears it and with the secret markers; a protected stage asks first (unreleased) [T-19] [T-66].
-- The shell hook loads a mapped folder's stage into an interactive terminal only through the app or `keypaste approve`, after you allow that terminal, and reloads it there unasked only until the vault locks. A protected stage never loads, a terminal an AI agent's markers name gets nothing, and every load is logged before it is released (unreleased) [T-65].
-- A scoped token releases its sets to `keypaste run --token` with no prompt, except protected sets (unreleased) [T-32].
-- Agents see an item's title, group, tags and website unasked, and its username unless Settings hides it (unreleased) [T-4].
+- A value is released only on your answer or a rule you set: per-category Ask, Allow or Block, Ask by default, with each Allow confirmed in the app (1.0.0), or a `policy.toml` rule (v0.3.0) [T-12] [T-15].
+- One approval releases one field (v0.3.0), or one field or attachment (1.0.0).
+- A linked set of up to four fields is allowed together, asked every time, and logged one line per field (1.0.0) [T-56].
+- `keypaste run` from a terminal, while the app or `keypaste approve` holds the vault unlocked, and the `run` tool get a whole env set for a child process, asked every time and logged by that holder. With nothing holding the vault, with its standard input piped, or with `--no-session`, `keypaste run` opens the vault itself with the master password, unlogged as in v0.3.0, so a password piped to it is read and never left for the child (1.0.0) [T-30] [T-35].
+- Copy as .env in the app puts a stage's values on the clipboard, all or none, through the countdown that clears it and with the secret markers; a protected stage asks first (1.0.0) [T-19] [T-66].
+- The shell hook loads a mapped folder's stage into an interactive terminal only through the app or `keypaste approve`, after you allow that terminal, and reloads it there unasked only until the vault locks. A protected stage never loads, a terminal an AI agent's markers name gets nothing, and every load is logged before it is released (1.0.0) [T-65].
+- A scoped token releases its sets to `keypaste run --token` with no prompt, except protected sets (1.0.0) [T-32].
+- Agents see an item's title, group, tags and website unasked, and its username unless Settings hides it (1.0.0) [T-4].
 - An agent sees only what its bridge's `--expose` reaches (v0.3.0) [T-4].
-- A search names at most 25 items it reaches, with their origins, the usernames Settings shows and the links among them, never a value (unreleased) [T-55].
-- An agent may ask you to save a value at a place it names, and never receives that value (unreleased) [T-54].
-- An agent may ask you to move an item it sees whole to Trash or mark it expired, and to delete for good only an item it created through an approved save. Each is asked every time and made only once you allow it. It may add or remove the item's `needs-update` tag without asking. Each change's line is written before the vault is saved, and a change whose line can't be written isn't made (unreleased) [T-57].
+- A search names at most 25 items it reaches, with their origins, the usernames Settings shows and the links among them, never a value (1.0.0) [T-55].
+- An agent may ask you to save a value at a place it names, and never receives that value (1.0.0) [T-54].
+- An agent may ask you to move an item it sees whole to Trash or mark it expired, and to delete for good only an item it created through an approved save. Each is asked every time and made only once you allow it. It may add or remove the item's `needs-update` tag without asking. Each change's line is written before the vault is saved, and a change whose line can't be written isn't made (1.0.0) [T-57].
 - Every answered request is logged before the reply, and a release that can't be logged is refused (v0.3.0) [T-6].
 - Titles and reasons are sanitized, and the reason is shown as the agent's (v0.3.0) [T-1] [T-2].
-- One prompt at a time across every vault open in the app (unreleased). A prompt expires after 45 seconds, and a refusal holds the next for 60 seconds (v0.3.0) [T-11].
+- One prompt at a time across every vault open in the app (1.0.0). A prompt expires after 45 seconds, and a refusal holds the next for 60 seconds (v0.3.0) [T-11].
 - No agent request can make a password prompt appear (v0.3.0) [T-7].
 - The bridge holds no vault and makes no network request (v0.3.0) [T-9].
 - The local pipe admits only the current user (v0.3.0) [T-10].
-- Each vault has one approver; CLI edits go to it and wait for you (unreleased) [T-29] [T-43].
-- Agent settings hold only while sealed, each vault's apart under its own key; otherwise every value is asked (unreleased) [T-15].
-- A tool Connect sets up reaches the vaults chosen for it: All vaults, the local account's as the bridge reads them at each start, by default, or only those ticked, through one bridge that asks each vault's own approver (unreleased) [T-4] [T-63].
+- Each vault has one approver; CLI edits go to it and wait for you (1.0.0) [T-29] [T-43].
+- Agent settings hold only while sealed, each vault's apart under its own key; otherwise every value is asked (1.0.0) [T-15].
+- A tool Connect sets up reaches the vaults chosen for it: All vaults, the local account's as the bridge reads them at each start, by default, or only those ticked, through one bridge that asks each vault's own approver (1.0.0) [T-4] [T-63].
 
 **Limits**
 
@@ -147,22 +148,22 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - There is no prompt limit across items [T-11].
 - Nothing recalls a client's copies or revokes a credential at its issuer [T-12].
 
-### Browser fill (unreleased)
+### Browser fill (1.0.0)
 
 - keypaste answers only its own extension's three builds, under its own host name, and never writes KeePassXC's [T-48] [T-49] [T-60].
 - A browser pairs only once you confirm, in keypaste, the code its extension shows. One pairing request is asked at a time, and a refusal holds the next back for a minute up to an hour [T-48].
 - One pairing per browser serves every vault unlocked on this computer. keypaste keeps only a hash of the extension's key, and the pairing counts only while an unlocked vault's seal holds it [T-50].
-- Nothing is asked of keypaste as a page loads. Clicking keypaste's key icon in a login field lists the page's logins from every open vault by title, with no password. Planned (D.10): a trusted click in the login field itself opens the same list, and autofocus or a page script's event never does [T-59].
-- A login fills only when you pick it in that list, at once, and every fill is logged with the page's origin before it leaves keypaste. Planned (D.10): a login's one-time code fills the same way [T-59].
+- Nothing is asked of keypaste as a page loads. Clicking keypaste's key icon in a login field lists the page's logins from every open vault by title, with no password. Unreleased: a trusted click in the login field itself opens the same list, and autofocus or a page script's event never does [T-59].
+- A login fills only when you pick it in that list, at once, and every fill is logged with the page's origin before it leaves keypaste. Unreleased: a login's one-time code fills the same way [T-59].
 - A pick counts only from a trusted click or key on a list the page hasn't faded, filtered or covered. The extension takes the site from the browser's tab, never from the page [T-59].
-- An item matches a page only on its own host or a subdomain, with the same scheme and port, within one registrable domain. Planned (D.10): an item's own switch, off by default, widens it to any page on its registrable domain, and a reviewed library lists sites that share one sign-in [T-58] [T-70]. On an `http` page, a single-label host or a form posting to another site, the list says so before you pick [T-58].
+- An item matches a page only on its own host or a subdomain, with the same scheme and port, within one registrable domain. Unreleased: an item's own switch, off by default, widens it to any page on its registrable domain, and a reviewed library lists sites that share one sign-in [T-58] [T-70]. On an `http` page, a single-label host or a form posting to another site, the list says so before you pick [T-58].
 - The extension refuses a login form in a frame from another origin before keypaste is asked [T-58].
-- A release carries one item's username, password, title and UUID, and nothing else. Planned (D.10): a code fill carries only the picked item's current one-time code [T-60].
-- Planned (D.10): a browser may ask keypaste for a generated password, preset by the page's `passwordrules`, `maxlength` and `pattern` and by the library's rules for the site; it stays in the generator's history, and once filled on a sign-up page it is kept as a draft login until you save it or cancel [T-70] [T-71].
-- Planned (D.10): a save or update is made only on your answer in the extension's bar in the page (Save, Not now, Never for this site; Update, Not now). When several logins match, the bar opens keypaste's own window, which lists them by title, username, last change and folder to update one or save a new login. The old password stays in the item's history, Undo follows, proposals are limited in rate, and each write is logged with the page's origin before the vault is saved [T-68].
-- A password typed into a site's sign-in or sign-up form reaches the extension's background, and leaves it only for keypaste, when the person saves it; sites set to Never are not offered.
-- Planned (D.10): a paired browser's request to a locked vault opens one keypaste unlock centered on the desktop, by master password, Touch ID or Windows Hello, which then finishes that request alone, under the rules above, and hands back to the browser. The master password is never typed into the browser [T-69].
-- Planned (D.10): the library of sites that share one sign-in and of sites' password rules is Apple's password-manager-resources (MIT), pinned, reviewed before each update ships and bundled with keypaste, never fetched while it runs [T-70].
+- A release carries one item's username, password, title and UUID, and nothing else. Unreleased: a code fill carries only the picked item's current one-time code [T-60].
+- Unreleased: a browser may ask keypaste for a generated password, preset by the page's `passwordrules`, `maxlength` and `pattern` and by the library's rules for the site; it stays in the generator's history, and once filled on a sign-up page it is kept as a draft login until you save it or cancel [T-70] [T-71].
+- Unreleased: a save or update is made only on your answer in the extension's bar in the page (Save, Not now, Never for this site; Update, Not now). When several logins match, the bar opens keypaste's own window, which lists them by title, username, last change and folder to update one or save a new login. The old password stays in the item's history, Undo follows, proposals are limited in rate, and each write is logged with the page's origin before the vault is saved [T-68].
+- Unreleased: a password typed into a site's sign-in or sign-up form reaches the extension's background, and leaves it only for keypaste, when the person saves it; sites set to Never are not offered.
+- Unreleased: a paired browser's request to a locked vault opens one keypaste unlock centered on the desktop, by master password, Touch ID or Windows Hello, which then finishes that request alone, under the rules above, and hands back to the browser. The master password is never typed into the browser [T-69].
+- Unreleased: the library of sites that share one sign-in and of sites' password rules is Apple's password-manager-resources (MIT), pinned, reviewed before each update ships and bundled with keypaste, never fetched while it runs [T-70].
 - Checked in real Chrome, Edge, Brave, Firefox and LibreWolf on Windows, macOS and Linux with keypaste's test build (8.3a3).
 
 **Limits**
@@ -170,16 +171,16 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - Whoever holds a pairing's key can list the login titles of any site it names, and get any login listed there by claiming a pick on that site. Anything that can start keypaste as the browser can put a pairing confirmation in front of you at any time, with a code that differs from your browser's [T-48] [T-50] [T-59].
 - A filled password belongs to the page and the extension, whose scripts or updates can send it anywhere [T-60].
 - A page that fools you into picking from a list it didn't tamper with, or a compromised page of the site itself, gets the login picked on it. Whoever controls a subdomain of an item's site has its login listed there [T-58] [T-59].
-- Planned (D.10): a widened match lists the login on every page of the registrable domain, and the library on every site it groups with the item's; a site there that is compromised or changes hands gets the login you pick on it [T-58] [T-70].
-- Planned (D.10): a page can draw a lookalike of keypaste's bar but can't save anything without keypaste. A compromised extension, or whoever holds a pairing's key, can claim your answer and save or update a login on a site it names, which history and Undo reverse once noticed. A saved password is whatever the form held when the extension read it [T-68].
-- Planned (D.10): whoever holds a pairing's key can put keypaste's unlock in front of you, and a page can draw a fake unlock asking for the master password, which keypaste never asks in a page [T-69].
+- Unreleased: a widened match lists the login on every page of the registrable domain, and the library on every site it groups with the item's; a site there that is compromised or changes hands gets the login you pick on it [T-58] [T-70].
+- Unreleased: a page can draw a lookalike of keypaste's bar but can't save anything without keypaste. A compromised extension, or whoever holds a pairing's key, can claim your answer and save or update a login on a site it names, which history and Undo reverse once noticed. A saved password is whatever the form held when the extension read it [T-68].
+- Unreleased: whoever holds a pairing's key can put keypaste's unlock in front of you, and a page can draw a fake unlock asking for the master password, which keypaste never asks in a page [T-69].
 
 ### What unlocks a vault
 
-- A master password. Unreleased: also a key file, with or without a password, in every KeePass form; keypaste never creates a key file that is any file at all [T-27] [T-28].
-- Unreleased: a YubiKey slot in the desktop app [T-37], and Windows Hello on Windows or Touch ID on a Mac after a lock [T-44].
+- A master password. 1.0.0: also a key file, with or without a password, in every KeePass form; keypaste never creates a key file that is any file at all [T-27] [T-28].
+- 1.0.0: a YubiKey slot in the desktop app [T-37], and Windows Hello on Windows or Touch ID on a Mac after a lock [T-44].
 - New vaults are KDBX4 with Argon2d at 2 iterations, 64 MiB and parallelism 2, pinned in `src/Keypaste.Core/KdbxFormat.cs` rather than taken from KeePassLib's defaults. keypaste writes no cryptography of its own and reaches the format only through `src/Keypaste.Core/Internal/`.
-- Unreleased: unlocking warns, and still opens the vault, when the file has a lower save count than the copy this computer's keypaste last opened or saved, as putting an older copy back leaves it. keypaste's own restore doesn't warn [T-26].
+- 1.0.0: unlocking warns, and still opens the vault, when the file has a lower save count than the copy this computer's keypaste last opened or saved, as putting an older copy back leaves it. keypaste's own restore doesn't warn [T-26].
 
 **Limits**
 
@@ -189,15 +190,15 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - A lost key file or YubiKey can't be recovered [T-27] [T-37].
 - Whoever passes Windows Hello as you, PIN included, or whose fingerprint is enrolled in Touch ID, can reopen the vault while the app runs [T-44].
 
-### The desktop app (unreleased)
+### The desktop app (1.0.0)
 
-- Secret fields show automation only their length [T-22]. A value shows only by its eye, one at a time, until you hide it, leave its item, the window loses focus or the vault locks [T-25].
-- A field you add starts Hidden, protected in the file, until it has a name; then it starts Hidden when its name contains, in any case, key, token, secret, pass, pwd, pin, cvv, seed, mnemonic, passphrase, auth, credential, private, cert or otp, unless it is one of the template fields keypaste knows hold no secret, and Text otherwise. A Text field is stored unprotected and shown in the clear; set Hidden on any field that holds a secret. A field keypaste did not type, such as one KeePassXC added or re-added, shows masked unless keypaste's templates write it for a value that is not secret [T-25].
-- Planned (D.10): every generated password is kept in the vault's generator history as a protected value that the item list, search, agents and browsers never show, until you delete it [T-71].
+- Secret fields show automation only their length [T-22]. Unreleased: a value shows only by its eye, one at a time, until you hide it, leave its item, the window loses focus or the vault locks [T-25].
+- Unreleased: a field you add starts Hidden, protected in the file, until it has a name; then it starts Hidden when its name contains, in any case, key, token, secret, pass, pwd, pin, cvv, seed, mnemonic, passphrase, auth, credential, private, cert or otp, unless it is one of the template fields keypaste knows hold no secret, and Text otherwise. A Text field is stored unprotected and shown in the clear; set Hidden on any field that holds a secret. A field keypaste did not type, such as one KeePassXC added or re-added, shows masked unless keypaste's templates write it for a value that is not secret [T-25].
+- Unreleased: every generated password is kept in the vault's generator history as a protected value that the item list, search, agents and browsers never show, until you delete it [T-71].
 - Copies clear after 15 seconds if unchanged, as `keypaste get` does [T-19].
 - Several vaults can be open at once, each with its own claim and pipe. The idle lock, `Ctrl/Cmd+L`, Lock in the menu bar or tray and quitting lock them all. Closing the window into the menu bar or tray locks none: they stay unlocked and keep answering agents until one of those, or `keypaste lock` [T-23] [T-29].
 - The idle lock comes after 30 minutes by default, and at most 8 hours [T-23].
-- The search shortcut, ⌃⌘K or Alt+Shift+K until changed, is registered through the system's own hot key or key grab, which hands keypaste that chord alone and reads no other key. It only brings forward the window with its search, the unlock screen or a waiting prompt, which comes on Deny and disarmed. The search names items by title, username and folder or vault, copies only at the person's key through the same clearing copy, and a lock ends it; the window keeps its fixed title. Recent searches are kept in memory for the vault they ran in, only when the search found an item, never written to a file, and any lock forgets them [T-7] [T-11] [T-19].
+- The search shortcut, ⌃⌘K or Alt+Shift+K until changed, is registered through the system's own hot key or key grab, which hands keypaste that chord alone and reads no other key. It only brings forward the window with its search, the unlock screen or a waiting prompt, which comes on Deny and disarmed. The search names items by title, username and folder or vault, copies only at the person's key through the same clearing copy, and a lock ends it; the window keeps its fixed title. Recent searches are kept in memory for the vault they ran in, only when the search found an item, never written to a file, and any lock forgets them (unreleased) [T-7] [T-11] [T-19].
 - Notifications carry fixed words only [T-51].
 - Crash reports are sent only after you agree, hold no value, name or path, and never come from the CLI or bridge [T-9]. [PRIVACY](PRIVACY.md#crash-reports) lists what a report holds.
 - An update installs only when you choose Update, never a version older than or the same as the running one, and never a prerelease to a release. It comes only from dl.keypaste.com, must match the release's published SHA-256, and on macOS must be notarized and signed with the running app's Developer ID team, on Windows signed by the running program's publisher. A failed check or an interrupted download changes nothing, and updating never needs the vault [T-67].
@@ -218,40 +219,40 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 **Limits**
 
 - There is no in-memory secrecy. Immutable strings, swap, dumps and any process running as you can expose values, resolving a request reads passwords into memory, and keypaste can't defend a compromised local account [T-18].
-- v0.3.0 keeps an approved value for its `--max-ttl`; unreleased keeps none [T-18].
+- v0.3.0 keeps an approved value for its `--max-ttl`; 1.0.0 keeps none [T-18].
 - `keypaste approve` has no idle lock [T-7].
 
 ### Plaintext and file limits
 
 - `keypaste run` passes values only in the child's environment and writes no environment file, which `verify-run-injection.sh` checks (v0.3.0) [T-30].
-- The shell hook passes values only to the shell's memory: no file, no here-document, tracing off while it runs and nothing in history, which `verify-shell-hook.sh` checks in real zsh and bash. PowerShell sets each value from JSON data and runs none of it. It never loads a name that changes how the shell runs, such as `PATH`, `PROMPT_COMMAND` or `LD_PRELOAD` (unreleased) [T-65].
+- The shell hook passes values only to the shell's memory: no file, no here-document, tracing off while it runs and nothing in history, which `verify-shell-hook.sh` checks in real zsh and bash. PowerShell sets each value from JSON data and runs none of it. It never loads a name that changes how the shell runs, such as `PATH`, `PROMPT_COMMAND` or `LD_PRELOAD` (1.0.0) [T-65].
 
 **Limits**
 
 - The child keeps those values after a lock, and process inspection and logs can expose them.
-- A terminal the hook loaded keeps the values until its next prompt after a lock, and everything it starts inherits them and keeps them; stripping them from AI agents' tools is best effort (unreleased) [T-65].
+- A terminal the hook loaded keeps the values until its next prompt after a lock, and everything it starts inherits them and keeps them; stripping them from AI agents' tools is best effort (1.0.0) [T-65].
 - `env set project KEY=value` puts the value in shell history; the command warns (v0.3.0).
 - A variable's earlier values, up to ten, stay in the vault's encrypted history.
 - `env export --dotenv` writes plaintext, owner-only except on Windows, where the file inherits directory permissions (v0.3.0).
-- `get --attachment` writes an attachment unencrypted to a file keypaste can't take back (unreleased).
+- `get --attachment`, `attachment save` in 1.0.0, writes an attachment unencrypted to a file keypaste can't take back (1.0.0).
 - Deleting a file doesn't erase storage; rotate credentials that were committed or shared.
-- A share link opens for anyone holding it, and only a generated passphrase protects an intercepted link (unreleased) [T-33].
-- A share link opens only in keypaste, which decrypts it on this computer; keypaste.com's page never shows a value, and a link from another host is fetched only once you agree to that host (unreleased) [T-33].
-- A sign-in link confirms only a sign-in this computer asked for (unreleased) [T-62].
+- A share link opens for anyone holding it, and only a generated passphrase protects an intercepted link (1.0.0) [T-33].
+- A share link opens only in keypaste, which decrypts it on this computer; keypaste.com's page never shows a value, and a link from another host is fetched only once you agree to that host (1.0.0) [T-33].
+- A sign-in link confirms only a sign-in this computer asked for (1.0.0) [T-62].
 - A reference file chooses what a run injects [T-31].
 
 ### Audit
 
 - The log is hash-chained and appended to. `keypaste log verify --expect <hash>` checks it against an anchor you kept (v0.3.0) [T-5].
-- Only the vault's approver rewrites it: lookups older than 30 days fold into one summary line per agent or browser pairing per day, and days past the period you keep it for (a year by default) are removed whole. Every other line keeps its bytes, and a line signed with the vault's key seals the result (unreleased) [T-5].
-- The approver signs the chain every 64 lines and when its session ends, and `keypaste log verify --checkpoints` checks those signatures, so rewriting before the last one needs the unlocked vault (unreleased) [T-5].
-- Each line written for a connection names the program on it, its process id, executable path and code signature state, as advice that refuses nothing (unreleased) [T-10].
+- Only the vault's approver rewrites it: lookups older than 30 days fold into one summary line per agent or browser pairing per day, and days past the period you keep it for (a year by default) are removed whole. Every other line keeps its bytes, and a line signed with the vault's key seals the result (1.0.0) [T-5].
+- The approver signs the chain every 64 lines and when its session ends, and `keypaste log verify --checkpoints` checks those signatures, so rewriting before the last one needs the unlocked vault (1.0.0) [T-5].
+- Each line written for a connection names the program on it, its process id, executable path and code signature state, as advice that refuses nothing (1.0.0) [T-10].
 - Item titles are sanitized. A reason is kept as a 200-character excerpt, its length and its hash (v0.3.0) [T-2]. `v0.1.0` records the request argument, which can be an opaque handle.
 
 **Limits**
 
 - Lines after the last checkpoint are unsigned, and the tail can be deleted without trace unless you kept an anchor; keypaste keeps none [T-5].
-- A browser fill's line names the site, as its origin, where each item was filled or refused (unreleased), and so does each save or update's (planned, D.10).
+- A browser fill's line names the site, as its origin, where each item was filled or refused (1.0.0), and so does each save or update's (unreleased).
 - Kept forever, the log grows until archived ([archiving it](docs/audit-log.md#archiving-it)), and it can hold sensitive text agents wrote.
 
 [T-1]: THREATS.md#t-1--prompt-injection-through-entry-names

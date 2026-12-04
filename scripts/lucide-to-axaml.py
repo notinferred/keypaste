@@ -145,7 +145,8 @@ def main():
     for name in names:
         lines.append(f'  <StreamGeometry x:Key="Icon.{name}">{geometry(name)}</StreamGeometry>')
     lines += ["", "</ResourceDictionary>", ""]
-    TARGET.write_text("\n".join(lines), encoding="utf-8", newline="\n")
+    with open(TARGET, "w", encoding="utf-8", newline="\n") as target:
+        target.write("\n".join(lines))
     print(f"wrote {len(names)} icons to {TARGET.relative_to(ROOT)}")
 
 

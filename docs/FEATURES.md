@@ -1,16 +1,16 @@
 # Features
 
-What keypaste can do, on which surface, and in which version, reviewed against source and tests on 2026-11-12. Versions use [RELEASE](RELEASE.md)'s states:
+What keypaste can do, on which surface, and in which version, reviewed against source and tests on 2026-11-12, with each version checked against the `v1.0.0` tag on 2026-12-04. Versions use [RELEASE](RELEASE.md)'s states:
 
 - **`v0.3.0`**: Published, and installation-verified on runner images for all four targets ([RELEASE](RELEASE.md#published-releases)).
-- **1.0.0**: Implemented, in no download yet. Desktop capabilities are also in the desktop packages CI builds: a signed MSI, a signed DMG that `notarize.yml` notarizes, and an unsigned AppImage that a release publishes with its build attestation.
-- **1.0.1**: Implemented, unreleased.
+- **1.0.0**: Published on 2026-12-01, and installation-verified on runner images for the CLI and MCP bridge's four targets; the desktop app ships as a signed MSI, a signed and notarized DMG, and an unsigned AppImage published with its build attestation ([RELEASE](RELEASE.md#published-releases)).
+- **1.0.1**: Implemented in the source on `main` after 1.0.0, unreleased; the next release.
 
 [SECURITY](../SECURITY.md#guarantees-and-limits) and [THREATS](../THREATS.md) own the guarantees and limits. [CHANGELOG](../CHANGELOG.md) lists each change.
 
 ## Older command names in v0.3.0
 
-The guides use the 1.0.0 names.
+The guides use 1.0.1's names. This table maps `v0.3.0`'s to 1.0.0's, and the [next](#command-names-changed-in-101) maps 1.0.0's to 1.0.1's.
 
 | `v0.3.0` | 1.0.0 |
 |---|---|
@@ -89,21 +89,21 @@ A removed name runs nothing: it exits 1 and names its replacement.
 
 ## Desktop app
 
-Every row is 1.0.0. [The desktop guide](desktop.md) describes the app. Screens are checked headless, and installed packages were driven on runners, not by a person ([RELEASE](RELEASE.md#installation-verification)).
+Every row is 1.0.0 unless its note names 1.0.1. [The desktop guide](desktop.md) describes the app. Screens are checked headless, and installed packages were driven on runners, not by a person ([RELEASE](RELEASE.md#installation-verification)).
 
 | Capability | Note |
 |---|---|
 | Open and create with a password, key file, both or a YubiKey; Windows Hello or Touch ID after a lock | Not run against a physical YubiKey ([T-37], [T-44]) |
 | Change access in Settings: password, key file and YubiKey | [T-28] |
-| Items: templates, New item's split button and the kinds made last in each vault, custom fields, tags, URLs, one-time codes, attachments, duplicate, undo; Edit changes the whole item, its title among it, as one revision; an item's rows and Edit follow its kind; database users grouped by server, with a `DATABASE_URL` built from the item's fields | No auto-type editor |
+| Items: templates, New item's split button and the kinds made last in each vault, custom fields, tags, URLs, one-time codes, attachments, duplicate, undo; Edit changes the whole item, its title among it, as one revision; an item's rows and Edit follow its kind; database users grouped by server, with a `DATABASE_URL` built from the item's fields | 1.0.1 adds New item's split button and recent kinds, rows and Edit following the kind, and database users grouped by server with a built `DATABASE_URL`. No auto-type editor |
 | Find over titles, groups, usernames, URLs and tags | Never reads a password, note or protected field |
-| The window laid out as Outlook's: search in the title bar, Items' toolbar, each vault's heading folding its places, the list in sections grouped by date, folder, kind, website or none, accounts on one site folded into one row, a dot on items needing review, and the item's Details | Unreleased |
-| Folders: a vault's groups one level deep in the sidebar, nested ones flattened to their path, with counts; New folder at the top level, rename, delete to Trash; Move to folder and drag onto a folder, several items at once, with Undo; smart groups of tag, kind, website, field and expiry conditions, with counts, kept in the vault file; a tag made a smart group in one click; the tag box offers every tag in use | Unreleased. The file is never restructured; a move says when it changes which connected agents see an item, since their globs match group paths; smart groups list their own vault's items |
-| The title bar's search: scope (current folder, this vault, all vaults), filter by kind, tag, folder, expiry and field, a dropdown of recent searches and top items, mixed suggestions with the typed part bold, Search results with Top and All results and matches marked, and Save search as a smart group | Unreleased. Matches names only; recent searches kept in memory per vault, forgotten on any lock; a search of every vault, or within Logins or Other, can't be saved, since a smart group belongs to one vault and names one kind |
-| Search from any app: ⌃⌘K or Alt+Shift+K, chosen or turned off in Settings, and Search… in the menu bar, tray and Dock, bringing the window forward on the search, which copies a password, username or one-time code and hands back to the app in use | None under Wayland; no person has pressed it ([T-7], [T-19]) |
+| The window laid out as Outlook's: search in the title bar, Items' toolbar, each vault's heading folding its places, the list in sections grouped by date, folder, kind, website or none, accounts on one site folded into one row, a dot on items needing review, and the item's Details | 1.0.1 |
+| Folders: a vault's groups one level deep in the sidebar, nested ones flattened to their path, with counts; New folder at the top level, rename, delete to Trash; Move to folder and drag onto a folder, several items at once, with Undo; smart groups of tag, kind, website, field and expiry conditions, with counts, kept in the vault file; a tag made a smart group in one click; the tag box offers every tag in use | 1.0.1. The file is never restructured; a move says when it changes which connected agents see an item, since their globs match group paths; smart groups list their own vault's items |
+| The title bar's search: scope (current folder, this vault, all vaults), filter by kind, tag, folder, expiry and field, a dropdown of recent searches and top items, mixed suggestions with the typed part bold, Search results with Top and All results and matches marked, and Save search as a smart group | 1.0.1. Matches names only; recent searches kept in memory per vault, forgotten on any lock; a search of every vault, or within Logins or Other, can't be saved, since a smart group belongs to one vault and names one kind |
+| Search from any app: ⌃⌘K or Alt+Shift+K, chosen or turned off in Settings, and Search… in the menu bar, tray and Dock, bringing the window forward on the search, which copies a password, username or one-time code and hands back to the app in use | 1.0.1; 1.0.0 opens quick search instead. None under Wayland; no person has pressed it ([T-7], [T-19]) |
 | Copy and reveal, a copy cleared on a timer, a reveal hidden on leaving, and both on lock and on quit, with clipboard markers | The CLI's macOS and Linux copies carry no marker ([T-19]) |
-| One row and one editor for every field: copy and reveal icons at a row's end on hover and keyboard focus, a reveal kept until Hide, plain values selected as in any text view, an item and a project's variables edited in place with changed fields marked | Unreleased. A value shown stays readable until hidden, the item left, the window left or the idle lock ([T-25]) |
-| Field types (text, hidden, web address, email, date, multi-line, one-time code, checkbox) and field order, kept as keypaste's data in the item, which KeePassXC keeps; a plain type shows in the clear, a new field named like a secret starts hidden | Unreleased. A field with no type keeps today's masking; only keypaste reads the types and order |
+| One row and one editor for every field: copy and reveal icons at a row's end on hover and keyboard focus, a reveal kept until Hide, plain values selected as in any text view, an item and a project's variables edited in place with changed fields marked | 1.0.1. A value shown stays readable until hidden, the item left, the window left or the idle lock ([T-25]) |
+| Field types (text, hidden, web address, email, date, multi-line, one-time code, checkbox) and field order, kept as keypaste's data in the item, which KeePassXC keeps; a plain type shows in the clear, a new field named like a secret starts hidden | 1.0.1. A field with no type keeps today's masking; only keypaste reads the types and order |
 | Generator and rotate | Rotation changes the vault, not the provider ([T-12]) |
 | History: list, reveal and restore a revision | History is in the same file, not a backup |
 | Trash: delete, restore, erase, empty | |

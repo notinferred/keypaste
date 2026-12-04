@@ -123,7 +123,7 @@ When nothing holds the vault unlocked, every request is denied and the agent is 
 
 ## The audit log
 
-The approver writes one line to `~/.keypaste/audit.jsonl` for every call it answers, before it replies, and refuses a call whose line cannot be written. A line never holds a value. `keypaste log` reads it, and the app shows it as Activity, in Agents. [The audit log](audit-log.md) covers checking, keeping and archiving it, and every field and `method` a line can hold.
+The approver writes one line to `~/.keypaste/audit.jsonl` for every call it answers, before it replies, and refuses a call whose line cannot be written. keypaste never writes a value to a line, but a line can hold text an agent wrote: the first 200 characters of its stated reason, and a run's command. Either could contain a secret the agent put there, so treat the log as sensitive. `keypaste log` reads it, and the app shows it as Activity, in Agents. [The audit log](audit-log.md) covers checking, keeping and archiving it, and every field and `method` a line can hold.
 
 <a id="the-honest-limits"></a>
 
