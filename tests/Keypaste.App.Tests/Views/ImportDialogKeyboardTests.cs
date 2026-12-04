@@ -142,7 +142,7 @@ public sealed class ImportDialogKeyboardTests
         window.Show();
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
-        var button = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "SidebarNew");
+        var button = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "NewItemButton");
         button.Focus();
         Drain(shell.ImportCommand.PressAsync());
         Assert.NotNull(shell.Import);

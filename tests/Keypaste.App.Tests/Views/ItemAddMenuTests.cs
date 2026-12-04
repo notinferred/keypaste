@@ -17,7 +17,7 @@ public sealed class ItemAddMenuTests
         using var shell = new RenderedShell("keypaste-item-add-");
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
 
-        var (menu, _) = shell.OpenMenu("SidebarNew");
+        var (menu, _) = shell.OpenMenu("NewItemButton");
         var rows = menu.Items.OfType<MenuItem>().ToList();
 
         Assert.Equal($"New in {items.VaultTitle}", rows[0].Header);
@@ -39,7 +39,7 @@ public sealed class ItemAddMenuTests
 
         foreach (var kind in TemplateChoice.Common)
         {
-            var (menu, _) = shell.OpenMenu("SidebarNew");
+            var (menu, _) = shell.OpenMenu("NewItemButton");
             Menus.Choose(menu, menu.Items.OfType<MenuItem>().Single(entry => Equals(entry.CommandParameter, kind.Template)));
 
             // An environment is a project's stage: Environment… names a new project, not an item no project holds.

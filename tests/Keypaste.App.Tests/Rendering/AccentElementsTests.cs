@@ -110,6 +110,38 @@ public sealed class AccentElementsTests
         Assert.Single(Count(new Panel { Children = { behind, backdrop } }));
     });
 
+    /// <summary>The filled accent marks one primary action per form or dialog, so two forms side by side may each hold one, and one form may not hold two.</summary>
+    [Fact]
+    public Task One_primary_in_each_form_passes_and_two_in_one_form_do_not() => HeadlessSession.On(() =>
+    {
+        Assert.Empty(Crowded(Row(Form(Primary("Save")), Form(Primary("Send")))));
+        Assert.Single(Crowded(Row(Form(Primary("Save"), Primary("Send")))));
+        Assert.Single(Crowded(Row(Primary("Save"), Primary("Send"))));
+    });
+
+    private static Border Form(params Control[] controls)
+    {
+        var form = new Border { Child = Row(controls) };
+        form.Classes.Add("form");
+        return form;
+    }
+
+    private static IReadOnlyList<string> Crowded(Control content)
+    {
+        var window = new Window { Width = 640, Height = 240, Content = content, RequestedThemeVariant = ThemeVariant.Dark };
+        window.Bind(Window.BackgroundProperty, window.GetResourceObservable("KpBgApp"));
+        window.Show();
+
+        try
+        {
+            return AccentElements.CrowdedForms(window);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     private static Button Primary(string text)
     {
         var button = new Button { Content = text };

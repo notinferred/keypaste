@@ -210,9 +210,10 @@
 
   <CornerRadius x:Key="KpRadiusChip">10</CornerRadius>
   <CornerRadius x:Key="KpRadiusKeycap">4</CornerRadius>
-  <CornerRadius x:Key="KpRadiusField">7</CornerRadius>
-  <CornerRadius x:Key="KpRadiusButton">7</CornerRadius>
-  <CornerRadius x:Key="KpRadiusRow">8</CornerRadius>
+  <CornerRadius x:Key="KpRadiusField">6</CornerRadius>
+  <!-- Controls are pills and lists square (DESIGN, Shape): half a 28px search field's or segmented track's height, and as near a pill as the radii go on a 30px button. -->
+  <CornerRadius x:Key="KpRadiusButton">14</CornerRadius>
+  <CornerRadius x:Key="KpRadiusRow">0</CornerRadius>
   <CornerRadius x:Key="KpRadiusTile">8</CornerRadius>
   <CornerRadius x:Key="KpRadiusCard">10</CornerRadius>
   <CornerRadius x:Key="KpRadiusLargeTile">12</CornerRadius>

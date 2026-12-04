@@ -38,6 +38,7 @@
   </Style>
 
   <Style Selector="TextBox.search">
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusButton}" />
     <Setter Property="MinHeight" Value="28" />
     <Setter Property="Height" Value="28" />
     <Setter Property="Padding" Value="8,0,4,0" />
@@ -244,7 +245,7 @@
   <!-- Segmented control, as macOS draws one: a sunken track, and the chosen segment raised on it with a soft shadow. -->
   <Style Selector="Border.segmented">
     <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusButton}" />
     <Setter Property="Padding" Value="2" />
     <Setter Property="HorizontalAlignment" Value="Left" />
   </Style>
@@ -262,7 +263,7 @@
                 Background="{TemplateBinding Background}"
                 BorderBrush="Transparent"
                 BorderThickness="2"
-                CornerRadius="6"
+                CornerRadius="12"
                 Padding="{TemplateBinding Padding}">
           <ContentPresenter Content="{TemplateBinding Content}"
                             ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -293,7 +294,7 @@
 
   <Style Selector="ListBox.segmented">
     <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusButton}" />
     <Setter Property="Padding" Value="2" />
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />

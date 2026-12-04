@@ -13,7 +13,7 @@ using Xunit;
 
 namespace Keypaste.App.Tests.Views;
 
-/// <summary>Items' one search, atop the list, what the list's header names, and a pane that shows only what the list does.</summary>  (the search is ListSearch in EntriesView's ListColumn, and the first test asserts it sits above ListTitle, not in the title bar)
+/// <summary>The app's one search, centred in the title bar over Items, what the list's header names, and a pane that shows only what the list does.</summary>
 [Trait("Level", "UI")]
 public sealed class SearchByTheListTests
 {
@@ -43,17 +43,18 @@ public sealed class SearchByTheListTests
         new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(shell.Window)!.Value);
 
     [Fact]
-    public Task Typing_in_the_search_atop_the_list_filters_it() => HeadlessSession.On(() =>
+    public Task Typing_in_the_title_bars_search_filters_the_list() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-search-header-", Seed);
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        var search = shell.Named<TextBox>("ListSearch");
+        var search = shell.Named<TextBox>("TitleSearch");
 
-        Assert.Equal("Search", search.PlaceholderText);
+        Assert.Equal("Search vault", search.PlaceholderText);
         Assert.Equal("Search", AutomationProperties.GetName(search));
-        Assert.Contains(search, shell.Named<Border>("ListColumn").GetVisualDescendants());
-        Assert.True(Bounds(shell, shell.Named<TextBlock>("ListTitle")).Bottom <= Bounds(shell, search).Top);
-        Assert.Equal(ShellViewModel.SearchShortcut, shell.Named<Border>("ListSearchShortcut").GetVisualDescendants().OfType<TextBlock>().Single().Text);
+        Assert.Contains(search, shell.Named<Border>("TitleBar").GetVisualDescendants());
+        Assert.DoesNotContain(shell.Named<Border>("ListColumn").GetVisualDescendants(), control => control is TextBox);
+        Assert.True(Bounds(shell, search).Bottom <= Bounds(shell, shell.Named<TextBlock>("ListTitle")).Top);
+        Assert.Equal(ShellViewModel.SearchShortcut, shell.Named<Border>("SearchShortcut").GetVisualDescendants().OfType<TextBlock>().Single().Text);
 
         Find(shell);
         WindowInput.Type(shell.Window, "box");
@@ -79,10 +80,10 @@ public sealed class SearchByTheListTests
         Assert.Equal("vault", shell.Named<TextBlock>("ListSubtitle").Text);
         Assert.Equal(entries.Rows.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), shell.Named<TextBlock>("ListCount").Text);
 
-        // The title, its count, its vault and the sort share one line, the sort as tall as the search under them.
+        // The title, its count, its vault and the group and sort menu share one line, the menu as tall as the title bar's search.
         var line = Bounds(shell, title).Center.Y;
         Assert.All(new Control[] { shell.Named<TextBlock>("ListCount"), shell.Named<TextBlock>("ListSubtitle"), shell.Named<Button>("SortMenu") }, control => Assert.Equal(line, Bounds(shell, control).Center.Y, 0.5));
-        Assert.Equal(Bounds(shell, shell.Named<TextBox>("ListSearch")).Height, Bounds(shell, shell.Named<Button>("SortMenu")).Height, 0.5);
+        Assert.Equal(Bounds(shell, shell.Named<TextBox>("TitleSearch")).Height, Bounds(shell, shell.Named<Button>("SortMenu")).Height, 0.5);
         Assert.False(shell.Named<TextBlock>("VaultSaveState").IsEffectivelyVisible, "a saved vault says nothing of it");
         Assert.Contains(shell.Session.VaultPath!, shell.Shell.VaultStatusDetail, StringComparison.Ordinal);
         Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBlock>(), block => block.IsEffectivelyVisible && block.Text?.Contains("vault.kdbx", StringComparison.Ordinal) == true);
@@ -102,7 +103,7 @@ public sealed class SearchByTheListTests
         Find(shell);
 
         Assert.Equal(DestinationKind.Entries, shell.Shell.Current.Kind);
-        Assert.True(shell.Named<TextBox>("ListSearch").IsFocused);
+        Assert.True(shell.Named<TextBox>("TitleSearch").IsFocused);
     });
 
     [Fact]
@@ -118,7 +119,7 @@ public sealed class SearchByTheListTests
         Find(shell);
 
         Assert.False(shell.Shell.SidebarOverlays);
-        Assert.True(shell.Named<TextBox>("ListSearch").IsFocused);
+        Assert.True(shell.Named<TextBox>("TitleSearch").IsFocused);
     });
 
     [Fact]
@@ -126,7 +127,7 @@ public sealed class SearchByTheListTests
     {
         using var shell = new RenderedShell("keypaste-search-keycap-", Seed);
 
-        Assert.Equal($"Search, {(OperatingSystem.IsMacOS() ? "⌘F" : "Ctrl F")}", ToolTip.GetTip(shell.Named<TextBox>("ListSearch")));
+        Assert.Equal($"Search, {(OperatingSystem.IsMacOS() ? "⌘F" : "Ctrl F")}", ToolTip.GetTip(shell.Named<TextBox>("TitleSearch")));
     });
 
     [Fact]
@@ -162,7 +163,7 @@ public sealed class SearchByTheListTests
             vault.AddEntry(new VaultEntry { Title = "crate", Username = "ops", GroupPath = "servers" });
         });
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        var search = shell.Named<TextBox>("ListSearch");
+        var search = shell.Named<TextBox>("TitleSearch");
 
         void Press(PhysicalKey key)
         {
@@ -258,7 +259,7 @@ public sealed class SearchByTheListTests
     {
         using var shell = new RenderedShell("keypaste-search-draft-", Seed);
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        var search = shell.Named<TextBox>("ListSearch");
+        var search = shell.Named<TextBox>("TitleSearch");
         entries.Selected = entries.Rows.Single(row => row.Title == "box");
         entries.Detail!.EditCommand.Press();
         entries.Detail.DraftUsername = "half typed";
@@ -347,16 +348,16 @@ public sealed class SearchByTheListTests
     {
         using var shell = new RenderedShell("keypaste-search-amber-", SeedWithAPassword);
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        var add = shell.Named<Button>("SidebarNew");
+        var add = shell.Named<Button>("NewItemButton");
         shell.Frame();
         Assert.DoesNotContain("primary", add.Classes);
         AccentElements.AssertOne(shell.Window, null, "Items at rest");
-        var fieldAtRest = Bounds(shell, shell.Named<TextBox>("ListSearch"));
+        var fieldAtRest = Bounds(shell, shell.Named<TextBox>("TitleSearch"));
 
         Find(shell);
         shell.Frame();
         AccentElements.AssertOne(shell.Window, null, "the search focused");
-        Assert.Equal(fieldAtRest, Bounds(shell, shell.Named<TextBox>("ListSearch")));
+        Assert.Equal(fieldAtRest, Bounds(shell, shell.Named<TextBox>("TitleSearch")));
 
         entries.Selected = entries.Rows.Single(row => row.Title == "box");
         RenderedShell.Drain();

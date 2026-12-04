@@ -67,9 +67,13 @@ On a Mac, move keypaste.app to Applications and open it from there before you li
 
 ## Find and use items
 
-The rail at the left holds Items, Agents, Security and Settings. On Items, the sidebar lists New, Favorites, Shared with me once you have added an item from a share link, the vault's places and Trash. Other lists the identities, SSH keys and Wi-Fi networks no other place holds, and the list shows how many items it holds beside its title, with the search under it.
+The window is laid out as Outlook for Mac lays out mail. The title bar holds the search, centred. The rail at the left holds Items, Agents, Security and Settings. On Items, a toolbar runs over the sidebar, the list and the open item: New item ▾, Delete, Favorite, Share, Generate ▾, Lock and ⋯. Where the window is too narrow for their names, the buttons show their icons alone, and pointing at one names it.
 
-A vault is one flat list of items, organized by tags. The app shows no groups, and leaves the groups a file already holds untouched for KeePassXC.
+The sidebar lists Favorites, Shared with me once you have added an item from a share link, then each vault under its own heading, as a mail account heads its folders: its places, such as All items, Logins and Environments, then its Trash. The heading's chevron, or `Left` and `Right`, folds a vault's places away. Other lists the identities, SSH keys and Wi-Fi networks no other place holds.
+
+The list shows how many items it holds beside its title. In a place of every kind, a switch under the title shows All, Logins, Keys or Other, and says, for example, No API keys here. when the place has none of that kind. The list runs in sections, Today, This week and Older, and the menu beside the title groups it by Date, Folder, Kind, Website or None, and sorts it. Pressing a section's heading folds it away. Two or more accounts on one website fold into one row, with the site, how many accounts and their usernames; pressing it lists each account under it. In the search, `Down`, `Up` and `Return` choose in the order the list draws. Choosing an item a fold hides opens what holds it while it stays chosen, and clearing the search folds it again as you left it. An item whose password Security found weak, reused or expiring carries a dot, and pointing at it says Needs review.
+
+Grouping by folder shows the groups a file already holds, a nested group as one folder named by its path, such as `Work / AWS`. It only arranges the list: no item moves, and the file is untouched for KeePassXC.
 
 ### Search
 
@@ -104,7 +108,7 @@ A copied secret clears after 15 seconds, and sooner on lock or quit. Each copy a
 
 ### Add an item
 
-New in the sidebar offers Login, API key, Environment, Card and Note, and More templates… (`Shift+Ctrl/Cmd+N`) opens the full grid in the same sheet, where a tile opens its form. The form is Edit's sheet: the template's tile and an empty title, Title in grey, centred, then a row for each field with its input at the row's end and a grey example, such as `user` and `https://example.com`, Generate at the password's end, Add field…, and Cancel and Save at the bottom right. Save waits for a title, and Return saves except in the notes. Save in, beside Cancel, picks the vault when more than one is open.
+New item ▾ in the toolbar offers Login, API key, Environment, Card and Note, and More templates… (`Shift+Ctrl/Cmd+N`) opens the full grid in the same sheet, where a tile opens its form. The form is Edit's sheet: the template's tile and an empty title, Title in grey, centred, then a row for each field with its input at the row's end and a grey example, such as `user` and `https://example.com`, Generate at the password's end, Add field…, and Cancel and Save at the bottom right. Save waits for a title, and Return saves except in the notes. Save in, beside Cancel, picks the vault when more than one is open.
 
 - A template only presets fields; Add field… adds any field.
 - An API key is kept as a protected field named like a variable, such as `OPENAI_API_KEY`.
@@ -116,7 +120,7 @@ The password generator, opened from a password field, makes random characters, 8
 
 ### Edit an item
 
-The item's toolbar, at the top right of its pane, holds the star, Share, Edit and ⋯. Edit, also Edit fields… in the Item menu and the item's context menu, opens the whole item in a sheet: its tile and title, then a row for each field with its value at the row's end, typed in place, for its username, password, website and notes, each custom field's name, value, Generate, shield and bin, Add field, and its tags. Save writes everything you changed as one change, so it is one revision in the item's history; Cancel or Escape drops it, asking first once you have changed something. If Save can't write, the sheet says why above Save and keeps what you typed. Return saves, except in the notes, where it starts a new line.
+The item's own toolbar, along the top of its pane, holds the star, Share, Edit and ⋯. Details, closed at the pane's foot, holds what is not one of the item's fields: which agents received it, the projects it is in, where browsers fill it, and its history. Edit, also Edit fields… in the Item menu and the item's context menu, opens the whole item in a sheet: its tile and title, then a row for each field with its value at the row's end, typed in place, for its username, password, website and notes, each custom field's name, value, Generate, shield and bin, Add field, and its tags. Save writes everything you changed as one change, so it is one revision in the item's history; Cancel or Escape drops it, asking first once you have changed something. If Save can't write, the sheet says why above Save and keeps what you typed. Return saves, except in the notes, where it starts a new line.
 
 - **Title.** Agent settings and a bridge's `--expose` match titles, so a new title can take an item out of an agent's view or bring it in; the form says so under the title.
 - **Passwords and protected values.** Their boxes start empty and keep what the item holds until you type or generate a new one, and what you type shows as dots.
@@ -133,7 +137,7 @@ Edit › Undo (`Ctrl/Cmd+Z`) reverses the last delete or duplicate, until the ne
 
 ### Restore an earlier version
 
-Show history lists an item's earlier revisions by when each was saved and what it holds that the item doesn't now. Choosing one shows a card of those fields, each its label at the left and the old value at the row's end; an old password shows while the pointer rests on it or by Space, and a click or Copy copies it, clearing the clipboard as every copy does. Restore this revision, under the card, makes it current. As in KeePass, the item becomes that revision whole, so attachments and fields added since are dropped. The title stays, since a revision holds values and the title is how agents and references find the item; Edit changes it back.
+Show history, in the item's Details or the Item menu, lists an item's earlier revisions by when each was saved and what it holds that the item doesn't now. Choosing one shows a card of those fields, each its label at the left and the old value at the row's end; an old password shows while the pointer rests on it or by Space, and a click or Copy copies it, clearing the clipboard as every copy does. Restore this revision, under the card, makes it current. As in KeePass, the item becomes that revision whole, so attachments and fields added since are dropped. The title stays, since a revision holds values and the title is how agents and references find the item; Edit changes it back.
 
 ### Share an item
 

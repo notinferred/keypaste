@@ -118,7 +118,7 @@
           <StackPanel Spacing="8" IsVisible="{Binding #ShowWhereItemsLand.IsChecked}">
             <Border BorderBrush="{DynamicResource KpBorderDefault}"
                     BorderThickness="1"
-                    CornerRadius="{DynamicResource KpRadiusButton}"
+                    CornerRadius="{DynamicResource KpRadiusSm}"
                     ClipToBounds="True">
               <ScrollViewer MaxHeight="200" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                 <ItemsControl x:Name="ExportRows" ItemsSource="{Binding Rows}">
@@ -193,7 +193,7 @@
           <Border BorderBrush="{DynamicResource KpBorderDefault}"
                   IsVisible="{Binding #ShowNotImported.IsChecked}"
                   BorderThickness="1"
-                  CornerRadius="{DynamicResource KpRadiusButton}"
+                  CornerRadius="{DynamicResource KpRadiusSm}"
                   ClipToBounds="True">
             <ScrollViewer MaxHeight="160" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
               <ItemsControl x:Name="ExportNotImported" ItemsSource="{Binding NotImported}">

@@ -7,7 +7,7 @@ using Keypaste.Core;
 namespace Keypaste.App.ViewModels;
 
 /// <summary>
-/// The Entries screen: each vault's items as one flat list, searchable, and one entry's detail.
+/// The Entries screen: each vault's items as one list, searchable, arranged in sections, and one entry's detail.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -16,8 +16,8 @@ namespace Keypaste.App.ViewModels;
 /// object's lifetime is bounded by an open vault.
 /// </para>
 /// <para>
-/// <b>The list is flat.</b> An item keeps the group the file holds it in, which the CLI, search and agents read, but
-/// this screen lists every item of the vault together and never moves one between groups. What must not be
+/// <b>The list moves nothing.</b> An item keeps the group the file holds it in, which the CLI, search and agents read; grouping
+/// by folder only shows it, and this screen never moves an item between groups. What must not be
 /// duplicated is a <em>rule</em> — where an entry lives, what a name may contain — and those stay in
 /// <see cref="EntryNameSanitizer"/> and the core's own addressing.
 /// </para>
@@ -111,7 +111,10 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 OnPropertyChanged(nameof(ListTitle));
                 OnPropertyChanged(nameof(ListEmptyNote));
                 OnPropertyChanged(nameof(ListEmptyOffersImport));
+                OnPropertyChanged(nameof(ShowsKindSwitch));
                 _pinned = null;
+                _kindShown = KindShown.All;
+                OnPropertyChanged(nameof(SelectedKindChoice));
                 Filter();
                 ClosePaneTheListHid();
             }
@@ -153,37 +156,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     private bool IsSelected(EntryRow row) => row.Is(_selection) && SameVault(row, _selectionVault);
 
-    /// <summary>The list as drawn: the rows, under a heading for each day range while it runs by when items changed.</summary>
-    internal IReadOnlyList<object> ListedRows
-    {
-        get
-        {
-            if (Table.Order?.Column != TableStates.Modified || Rows.Count == 0)
-            {
-                return [.. Rows];
-            }
-
-            var now = _session.Clock.GetLocalNow();
-            List<object> listed = [];
-            RowSection? last = null;
-
-            foreach (var row in Rows)
-            {
-                var section = RowSections.Of(row.Modified, now);
-
-                if (section != last)
-                {
-                    listed.Add(section);
-                    last = section;
-                }
-
-                listed.Add(row);
-            }
-
-            return listed;
-        }
-    }
-
     /// <summary>Each item's tags by its group and title, which its kind reads.</summary>
     internal static Dictionary<(string GroupPath, string Title), IReadOnlyList<string>> TagsByName(Vault vault)
     {
@@ -221,6 +193,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     internal string ListEmptyNote =>
         Search.Trim() is { Length: > 0 } query
             ? $"No items match “{DisplayTextSanitizer.Sanitize(query, 64).Text}”."
+            : _kindShown != KindShown.All && _all.Any(InPlace)
+                ? EmptyKindNote(_kindShown)
             : Place == ItemPlace.Favorites
                 ? Strings.NoFavoritesYet
             : Place == ItemPlace.Shared
@@ -237,9 +211,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     /// <summary>Hides any value on screen before the open item is read again; the shell's.</summary>
     internal Action? EndReveals { get; init; }
-
-    /// <summary>Security's check of a vault, whose findings the open item's pane shows; the shell's.</summary>
-    internal Func<AppVaultSession, RecommendationsViewModel>? SecurityChecks { get; init; }
 
     [RelayCommand]
     private void ClearSearch() => ClearSearchBox?.Invoke();
@@ -278,6 +249,12 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 _pinned = null;
                 ReturnToList();
                 Filter();
+
+                if (_search.Trim().Length == 0)
+                {
+                    ForgetReveals();
+                }
+
                 ChooseFirstMatchForHidden();
             }
         }
@@ -291,36 +268,14 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             return;
         }
 
-        if (!IsAdding && Rows.Count > 0)
+        if (!IsAdding && FirstDrawn() is { } first)
         {
-            MoveSelection(Rows[0].Name, SessionOf(Rows[0]));
+            MoveSelection(first.Name, SessionOf(first));
         }
         else
         {
             Select(null);
         }
-    }
-
-    /// <summary>Return in the search: the first match, unless the arrows or the query already chose one the list shows.</summary>
-    internal void ChooseFirstMatch()
-    {
-        if (Selected is null && Rows.Count > 0)
-        {
-            Selected = Rows[0];
-        }
-    }
-
-    /// <summary>↓ or ↑ in the search moves the choice through the matches, starting at the first, as Spotlight's highlight moves.</summary>
-    /// <param name="by">1 for the next match, -1 for the one before.</param>
-    internal void MoveChoice(int by)
-    {
-        if (Rows.Count == 0)
-        {
-            return;
-        }
-
-        var at = Selected is { } chosen ? Rows.ToList().IndexOf(chosen) : -1;
-        Selected = Rows[at < 0 ? 0 : Math.Clamp(at + by, 0, Rows.Count - 1)];
     }
 
     /// <summary>A search asks for the list, so a new item's form holding nothing to lose gives way to it; the shell has already asked about one that does.</summary>
@@ -666,6 +621,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         _matchedQuery = null;
 
         Filter();
+        ApplyAttention();
 
         SelectIfListed(wanted, wantedVault);
         TellPaneAboutItsName(Detail);
@@ -800,6 +756,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     {
         Rows = Listed();
         OnPropertyChanged(nameof(SortChoices));
+        OnPropertyChanged(nameof(OrderChoices));
     }
 
     /// <summary>
@@ -832,6 +789,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         Table.OrderChanged -= OnOrderChanged;
+        StopFollowingAttention();
 
         if (_activity is not null)
         {
@@ -932,12 +890,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
         List<EntryRow> rows = [];
 
-        foreach (var row in Sorted().Where(row => Place switch
-                 {
-                     ItemPlace.Favorites => row.IsFavorite,
-                     ItemPlace.Shared => row.IsShared,
-                     _ => ItemPlaces.Holds(Place, row.Kind),
-                 }))
+        foreach (var row in Sorted().Where(row => InPlace(row) && Shows(_kindShown, row.Kind)))
         {
             if (query.Length == 0)
             {
@@ -961,6 +914,13 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
         return rows;
     }
+
+    private bool InPlace(EntryRow row) => Place switch
+    {
+        ItemPlace.Favorites => row.IsFavorite,
+        ItemPlace.Shared => row.IsShared,
+        _ => ItemPlaces.Holds(Place, row.Kind),
+    };
 
     /// <summary>Every row under the order in force, sorted once per reload, order or change of a sorted last use rather than per keystroke.</summary>
     /// <remarks>The sort is stable and no key reads what a query's copy changes, so filtering this keeps the order sorting the filtered rows gives.</remarks>
@@ -1074,6 +1034,11 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         IsConfirmingDelete = false;
+
+        if (moved)
+        {
+            RevealSelected();
+        }
 
         OnPropertyChanged(nameof(Selected));
         OnPropertyChanged(nameof(ItemVaultTitle));

@@ -524,7 +524,7 @@ internal sealed class AppCommands
     private bool InField() => Focus() is TextBox or MaskedInput;
 
     // The search with nothing selected has nothing of its own to copy, so Copy there copies the chosen item's password, as outside a field.
-    private bool SearchHoldsNoSelection() => Focus() is TextBox { Name: EntriesView.SearchName } search && search.SelectionStart == search.SelectionEnd;
+    private bool SearchHoldsNoSelection() => Focus() is TextBox { Name: ShellView.SearchName } search && search.SelectionStart == search.SelectionEnd;
 
     private TextBox? TextToCopy() => SearchHoldsNoSelection() ? null : Text();
 

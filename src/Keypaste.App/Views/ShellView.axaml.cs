@@ -15,6 +15,9 @@ namespace Keypaste.App.Views;
 
 internal sealed partial class ShellView : UserControl
 {
+    /// <summary>The name of the title bar's search field, which Copy reads as outside a field while it has nothing selected.</summary>
+    internal const string SearchName = "TitleSearch";
+
     private static void OnToastPointerEntered(object? sender, PointerEventArgs e) => ((sender as Control)?.DataContext as Toast)?.Hold();
 
     private static void OnToastPointerExited(object? sender, PointerEventArgs e) => ((sender as Control)?.DataContext as Toast)?.Release();
@@ -39,6 +42,7 @@ internal sealed partial class ShellView : UserControl
         var rail = this.FindControl<ListBox>("RailNav")!;
         rail.AddHandler(TappedEvent, OnRailPlaceTapped);
         nav.AddHandler(PointerPressedEvent, OnHeadingPressed, RoutingStrategies.Tunnel);
+        this.FindControl<TextBox>(SearchName)!.AddHandler(KeyDownEvent, OnSearchKeyDown, RoutingStrategies.Tunnel);
 
         AddHandler(GotFocusEvent, (_, e) => _lastFocused = e.Source as Visual);
         AddHandler(ContextRequestedEvent, OnContextRequested, RoutingStrategies.Bubble);
@@ -97,7 +101,7 @@ internal sealed partial class ShellView : UserControl
         var title = this.FindControl<Grid>("TitleColumns")!;
         title.Margin = WindowChrome.CaptionInset(InterfaceZoom.Factor);
         title.ColumnDefinitions[0].Width = new GridLength(WindowChrome.LeadingInset(InterfaceZoom.Factor));
-        this.FindControl<Grid>("BodyColumns")!.ColumnDefinitions[1].Width = new GridLength(beside ? WindowChrome.SidebarWidth : 0);
+        this.FindControl<Grid>("PlaceColumns")!.ColumnDefinitions[0].Width = new GridLength(beside ? WindowChrome.SidebarWidth : 0);
         Grid.SetColumnSpan(this.FindControl<Border>("Sidebar")!, _shell is { SidebarOverlays: true } ? 2 : 1);
     }
 
@@ -455,14 +459,28 @@ internal sealed partial class ShellView : UserControl
             {
                 var back = _focusBeforeImport is { IsEffectivelyVisible: true } before && TopLevel.GetTopLevel(before) is not null
                     ? before
-                    : this.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => control.Name is "SidebarNew" or "Nav" or "RailNav" && control.IsEffectivelyVisible);
+                    : this.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => control.Name is "NewItemButton" or "Nav" or "RailNav" && control.IsEffectivelyVisible);
                 _focusBeforeImport = null;
                 back?.Focus();
             },
             DispatcherPriority.Loaded);
     }
 
-    /// <summary>Find from another place has only just asked for Items, so the field is there once it has been drawn.</summary>
+    /// <summary>The arrows and Return in the search choose among Items' matches, which its list knows how to show.</summary>
+    private void OnSearchKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Down or Key.Up or Key.Enter) || e.KeyModifiers != KeyModifiers.None)
+        {
+            return;
+        }
+
+        if (this.GetVisualDescendants().OfType<EntriesView>().FirstOrDefault() is { } items && items.ChooseFromSearch(e.Key, e.KeyModifiers))
+        {
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>Find from another place has only just asked for Items, so the list is there to show what it finds once it has been drawn.</summary>
     private void OnSearchFocusRequested(object? sender, EventArgs e)
     {
         this.GetVisualDescendants().OfType<EntriesView>().FirstOrDefault()?.MakeSearchReachable();
@@ -470,7 +488,7 @@ internal sealed partial class ShellView : UserControl
         Dispatcher.UIThread.Post(
             () =>
             {
-                if (this.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(box => box.Name == "ListSearch" && box.IsEffectivelyVisible) is { } search)
+                if (this.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(box => box.Name == SearchName && box.IsEffectivelyVisible) is { } search)
                 {
                     search.Focus();
                     search.SelectAll();

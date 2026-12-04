@@ -1043,7 +1043,7 @@ internal static class ScreenDrawing
 
         WindowInput.Drain();
         SaveMenu(window, "EntryMenu", output, "12-secrets-menu");
-        SaveMenu(window, "SidebarNew", output, "13i-items-add-menu");
+        SaveMenu(window, "NewItemButton", output, "13i-items-add-menu");
 
         // On Logins the "+" opens a login's form at once; its tooltip, "New login in acme", is ItemAddMenuTests', since a headless tooltip draws at the window's corner.
         entries.Place = ItemPlace.Logins;
@@ -1157,8 +1157,31 @@ internal static class ScreenDrawing
         shell.FocusSearch();
         WindowInput.Drain();
         DrawnFrame.Capture(window);
-        AccentElements.AssertOne(window, null, "a focused search beside New");
+        AccentElements.AssertOne(window, null, "a focused search in the title bar");
         Save(window, output, "17e-items-search-focused");
+
+        // The list's arrangements: by folder, a kind from the switch, a section folded, a same-site row unfolded, and the open item's Details.
+        entries.Selected = entries.Rows.First(row => row.Title == "github");
+        entries.GroupByCommand.Execute(ListGrouping.Folder);
+        Save(window, output, "17g-items-grouped-by-folder");
+        entries.GroupByCommand.Execute(ListGrouping.Date);
+        entries.SelectedKindChoice = EntriesViewModel.KindChoices.Single(choice => choice.Kind == KindShown.Logins);
+        Save(window, output, "17h-items-logins-only");
+        entries.SelectedKindChoice = EntriesViewModel.KindChoices[0];
+        if (entries.ListedRows.OfType<SiteRow>().FirstOrDefault() is { } site)
+        {
+            entries.ToggleSiteCommand.Execute(site);
+            Save(window, output, "17i-items-same-site-unfolded");
+            entries.ToggleSiteCommand.Execute(entries.ListedRows.OfType<SiteRow>().Single(row => row.Key == site.Key));
+        }
+
+        var older = entries.ListedRows.OfType<ListSection>().Last();
+        entries.ToggleSectionCommand.Execute(older);
+        Save(window, output, "17j-items-section-folded");
+        entries.ToggleSectionCommand.Execute(entries.ListedRows.OfType<ListSection>().Single(row => row.Key == older.Key));
+        entries.Selected = entries.Rows.First(row => row.Title == "github");
+        entries.Detail!.IsDetailsOpen = true;
+        Save(window, output, "17k-items-details-open");
         entries.Selected = entries.Rows.First(row => row.Title == "github");
         window.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == "Rows").ContainerFromIndex(0)!.Focus();
         WindowInput.Drain();
@@ -2745,7 +2768,7 @@ internal static class ScreenDrawing
     /// <param name="window">The window to draw.</param>
     /// <param name="output">The folder, which a walk for reach only names in its messages.</param>
     /// <param name="name">The file's name.</param>
-    /// <param name="sheet">Whether the frame is a sheet of components side by side rather than one view, which the accent rule does not apply to.</param>
+    /// <param name="sheet">Whether the frame is a sheet of components side by side rather than one view, which neither the accent rule nor the reach check applies to.</param>
     private static void Save(TopLevel window, string output, string name, bool sheet = false)
     {
         var walkingForReach = CutOff is not null;
@@ -2771,7 +2794,7 @@ internal static class ScreenDrawing
 
         if (!sheet)
         {
-            AccentElements.AssertAtMostOne(window, frame, $"{Path.GetFileName(output)}/{name}");
+            AccentElements.AssertOnePerForm(window, frame, $"{Path.GetFileName(output)}/{name}");
             CutOff?.AddRange(ReachableControls.Problems(window).Concat(LabelledFields.Problems(window)).Select(problem => $"{name}: {problem}"));
         }
     }

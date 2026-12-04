@@ -384,4 +384,22 @@ internal static class UseText
 
     /// <summary>Where the shell hook's line goes, and what it does.</summary>
     internal static string ShellHookNote(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ShellHookNoteValue, file);
+
+    /// <summary>What a screen reader says of a fold in Items' list: what it holds, how many, and whether it is folded.</summary>
+    internal static string Fold(bool folded, string title, string count) =>
+        string.Format(CultureInfo.CurrentCulture, folded ? Strings.FoldedSpoken : Strings.OpenSpoken, title, count);
+
+    /// <summary>"Show …" for a folded fold, "Hide …" for an open one.</summary>
+    internal static string ShowOrHide(bool folded, string what) =>
+        string.Format(CultureInfo.CurrentCulture, folded ? Strings.ShowValue : Strings.HideValue, what);
+
+    /// <summary>How many items a list section holds.</summary>
+    internal static string Items(string count) => string.Format(CultureInfo.CurrentCulture, Strings.ItemCount, count);
+
+    /// <summary>How many accounts a website's folded row holds.</summary>
+    internal static string Accounts(int count) => string.Format(CultureInfo.CurrentCulture, Strings.SiteAccounts, count);
+
+    /// <summary>What a screen reader says of a Group by choice, and whether it is the one chosen.</summary>
+    internal static string GroupBy(string way, bool chosen) =>
+        string.Format(CultureInfo.CurrentCulture, chosen ? Strings.GroupBySpokenChosen : Strings.GroupBySpoken, way);
 }

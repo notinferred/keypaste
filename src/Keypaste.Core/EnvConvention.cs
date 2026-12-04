@@ -27,6 +27,18 @@ public static class EnvConvention
         return RootGroup + "/" + project;
     }
 
+    /// <summary>The project whose own group a group path is, as <see cref="GroupPath"/> makes it, or null for any other group.</summary>
+    /// <param name="groupPath">A group path as <see cref="VaultEntry.GroupPath"/> spells it.</param>
+    /// <returns>The project's name, or null.</returns>
+    public static string? ProjectOf(string groupPath)
+    {
+        ArgumentNullException.ThrowIfNull(groupPath);
+
+        return groupPath.StartsWith(RootGroup + "/", StringComparison.Ordinal) && groupPath[(RootGroup.Length + 1)..] is var project && IsValidProject(project, out _)
+            ? project
+            : null;
+    }
+
     /// <summary>Whether a project name is one keypaste is willing to create.</summary>
     /// <param name="project">The project name to check.</param>
     /// <param name="error">A message naming the problem, or empty when the name is valid.</param>

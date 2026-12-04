@@ -7,7 +7,7 @@ using Avalonia.Media;
 namespace Keypaste.App.Controls;
 
 /// <summary>
-/// An item's tile: the mark of the service its website belongs to on the brand's colour, or an icon for what it is, or the first letter of
+/// An item's round tile: the mark of the service its website belongs to on the brand's colour, or an icon for what it is, or the first letter of
 /// its title, on one of seven hues its UUID picks, so the same item keeps its colour everywhere. A project's tile draws its two initials.
 /// </summary>
 /// <remarks>
@@ -17,7 +17,6 @@ namespace Keypaste.App.Controls;
 internal sealed class Monogram : Control
 {
     internal const int Hues = 7;
-    private const double _largeFrom = 40;
     private const double _grid = 24;
     private const double _markShare = 0.54;
     private const double _iconShare = 0.56;
@@ -115,18 +114,19 @@ internal sealed class Monogram : Control
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        var radius = (CornerRadius)this.FindResource(Size >= _largeFrom ? "KpRadiusLargeTile" : "KpRadiusTile")!;
+        // Round, as Outlook draws a sender, so a tile reads apart from the square-edged row it sits in.
+        var radius = Size / 2;
         var tile = new Rect((Bounds.Width - Size) / 2, (Bounds.Height - Size) / 2, Size, Size);
         var hue = this.FindResource("KpMonogram" + Hue(Id).ToString(CultureInfo.InvariantCulture)) as IBrush;
 
         if (Mark?.Service is { } service && this.TryFindResource("Service." + service, out var found) && found is Geometry glyph
             && this.TryFindResource("ServiceColor." + service, out var colour) && colour is Color brand)
         {
-            DrawService(context, tile, radius.TopLeft, glyph, brand);
+            DrawService(context, tile, radius, glyph, brand);
             return;
         }
 
-        context.DrawRectangle(hue, null, new RoundedRect(tile, radius.TopLeft));
+        context.DrawRectangle(hue, null, new RoundedRect(tile, radius));
 
         if (Mark?.Icon is { } icon && this.TryFindResource("Icon." + icon, out var outline) && outline is Geometry drawn)
         {

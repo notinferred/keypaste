@@ -247,7 +247,7 @@ public sealed class DrawnRevealWaysOutTests
                 shell.Toggle(shell.ToggleOf(shell.Named<RevealedValue>("CurrentPassword")));
                 break;
             case "menu" when shell.Shell.Content is EntriesViewModel:
-                shell.Tap(shell.Named<Button>("SidebarNew"));
+                shell.Tap(shell.Named<Button>("NewItemButton"));
                 break;
             case "menu" when shell.Shell.Content is ScopedTokensViewModel tokens:
                 // A right-click chooses the row, which an uncopied token would hold off.
@@ -269,7 +269,7 @@ public sealed class DrawnRevealWaysOutTests
     private static void OpenSidebarMenu(RenderedShell shell)
     {
         // The sidebar's New menu, there on every screen: a menu opening over a shown value takes it off the frame.
-        var (menu, _) = shell.OpenMenu("SidebarNew");
+        var (menu, _) = shell.OpenMenu("NewItemButton");
         RenderedShell.Drain();
         Assert.True(menu.IsOpen, "the sidebar's menu did not open");
         menu.Hide();

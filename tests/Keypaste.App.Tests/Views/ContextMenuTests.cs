@@ -277,7 +277,7 @@ public sealed class ContextMenuTests
 
     /// <summary>With nothing to warn about, the agents list starts where the items list does, with no empty notice band above it.</summary>
     [Fact]
-    public Task The_agents_list_starts_where_the_items_list_does() => HeadlessSession.On(async () =>
+    public Task The_agents_list_starts_where_the_items_list_does_under_Items_toolbar() => HeadlessSession.On(async () =>
     {
         await using var agents = await AgentsInShell.StartAsync();
         Assert.False(agents.Model.IsUnavailable || agents.Model.HasAuditRefusal || agents.Model.HasClientsProblem || agents.Model.HasWaiting);
@@ -289,7 +289,8 @@ public sealed class ContextMenuTests
         agents.Window.UpdateLayout();
         var itemsTop = TopOf(agents.Window, agents.Window.GetVisualDescendants().OfType<TextBlock>().Single(title => title.Name == "ListTitle"));
 
-        Assert.Equal(itemsTop, agentsTop, 0.5);
+        // Items' toolbar is its own, so Items' list sits that much lower and nothing else moves.
+        Assert.Equal(itemsTop, agentsTop + Keypaste.App.Views.WindowChrome.ToolbarHeight, 0.5);
     });
 
     private static double TopOf(Window window, Control control) => control.TranslatePoint(default, window)!.Value.Y;

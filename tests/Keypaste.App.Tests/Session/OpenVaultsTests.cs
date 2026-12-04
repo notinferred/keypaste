@@ -410,7 +410,8 @@ public sealed class OpenVaultsTests : IDisposable
 
         Assert.False(_acme.Session.IsUnlocked);
         Assert.False(shell.ShowsAccounts);
-        Assert.DoesNotContain(shell.SidebarRows, row => row is AccountRow or VaultRow or PlaceRow { IsTop: true, Place: ItemPlace.All });
+        Assert.DoesNotContain(shell.SidebarRows, row => row is AccountRow or PlaceRow { IsTop: true, Place: ItemPlace.All });
+        Assert.Equal(["test"], shell.SidebarRows.OfType<VaultRow>().Select(row => row.Title));
         Assert.Contains(shell.SidebarRows, row => row is PlaceRow { Vault.Title: "test", Place: ItemPlace.All });
         Assert.Equal([_fixture.Path_], LocalAccount.Vaults(_fixture.Home));
         Assert.True(File.Exists(AcmePath));

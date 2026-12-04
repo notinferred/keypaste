@@ -1,26 +1,28 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
+using Keypaste.App.Controls;
 using Keypaste.App.Navigation;
 using Keypaste.App.Resources;
 using Keypaste.App.Tests.Rendering;
 using Keypaste.App.ViewModels;
+using Keypaste.App.Views;
 using Xunit;
 
 namespace Keypaste.App.Tests.Views;
 
-/// <summary>The sidebar adds what belongs to the navigation: New at its top and Add vault… at its foot, each the menus' own command; Share is the open item's.</summary>
+/// <summary>Items' toolbar adds items, New item ▾ being the one add control, and acts on the open item; the sidebar adds vaults with Add vault… at its foot; each is the menus' own command.</summary>
 [Trait("Level", "UI")]
 public sealed class SidebarAddTests
 {
     [Fact]
-    public Task New_at_the_sidebars_top_opens_new_items_templates_from_any_place() => HeadlessSession.On(() =>
+    public Task New_item_in_the_toolbar_opens_new_items_templates() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-sidebar-new-");
-        shell.Show<TrashViewModel>(DestinationKind.Trash);
-        Assert.Equal(Strings.New, Avalonia.Automation.AutomationProperties.GetName(shell.Named<Button>("SidebarNew")));
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        Assert.Equal(Strings.NewItem, Avalonia.Automation.AutomationProperties.GetName(shell.Named<Button>("NewItemButton")));
 
-        var (menu, _) = shell.OpenMenu("SidebarNew");
+        var (menu, _) = shell.OpenMenu("NewItemButton");
         Menus.Choose(menu, Menus.Item(menu, "MoreTemplates"));
         RenderedShell.Drain();
 
@@ -28,17 +30,71 @@ public sealed class SidebarAddTests
     });
 
     [Fact]
-    public Task New_spans_the_sidebar_as_tall_as_the_search() => HeadlessSession.On(() =>
+    public Task The_toolbar_reads_as_Outlooks_over_Items_alone_and_acts_on_the_open_item() => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-sidebar-new-width-");
-        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        using var shell = new RenderedShell("keypaste-toolbar-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         shell.Frame();
-        var add = shell.Named<Button>("SidebarNew");
-        var room = add.GetVisualAncestors().OfType<DockPanel>().First().Bounds.Width;
 
-        Assert.Equal(room, add.Bounds.Width, 0.5);
-        Assert.Equal(shell.Named<TextBox>("ListSearch").Bounds.Height, add.Bounds.Height, 0.5);
+        string[] order = ["NewItemButton", "DeleteButton", "FavoriteButton", "ShareButton", "GenerateButton", "ToolbarLock", "ToolbarMore"];
+        var lefts = order.Select(name => shell.Named<Button>(name).TranslatePoint(default, shell.Window)!.Value.X).ToList();
+        Assert.Equal(lefts.Order(), lefts);
+        Assert.DoesNotContain(shell.Named<Border>("Sidebar").GetVisualDescendants().OfType<Button>(), button => button.Name == "NewItemButton");
+        Assert.All(order, name => Assert.DoesNotContain("primary", shell.Named<Button>(name).Classes));
+
+        // With nothing open, what acts on an item waits for one.
+        Assert.False(shell.Named<Button>("DeleteButton").IsEffectivelyEnabled);
+        Assert.False(shell.Named<Button>("FavoriteButton").IsEffectivelyEnabled);
+        Assert.False(shell.Named<Button>("ShareButton").IsEffectivelyEnabled);
+
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        RenderedShell.Drain();
+        Assert.True(shell.Named<Button>("DeleteButton").IsEffectivelyEnabled);
+        shell.Tap(shell.Named<Button>("FavoriteButton"));
+        RenderedShell.Drain();
+        Assert.True(entries.Detail!.IsFavorite);
+
+        shell.Show<AgentActivityViewModel>(DestinationKind.AgentActivity);
+        Assert.False(shell.Named<Border>("Toolbar").IsEffectivelyVisible);
+        shell.Show<TrashViewModel>(DestinationKind.Trash);
+        Assert.False(shell.Named<Border>("Toolbar").IsEffectivelyVisible);
     });
+
+    [Fact]
+    public Task A_toolbar_without_room_for_its_labels_drops_them_and_keeps_every_action_in_reach() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-toolbar-narrow-");
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var toolbar = shell.Named<ToolbarPanel>("ToolbarActions");
+
+        // Whatever the platform's fonts make of the labels, the narrowest window never cuts a button off.
+        shell.Window.Width = WindowChrome.MinimumWidth;
+        RenderedShell.Drain();
+        AssertEveryButtonInside(toolbar, "the narrowest window");
+
+        // Given ample width, it shows its labels.
+        shell.Window.Width = 1600;
+        RenderedShell.Drain();
+        Assert.DoesNotContain("icons-only", toolbar.Classes);
+
+        // A longer language wants more room than there is.
+        toolbar.MaxWidth = 320;
+        RenderedShell.Drain();
+        Assert.Contains("icons-only", toolbar.Classes);
+        AssertEveryButtonInside(toolbar, "320 wide");
+        Assert.All(toolbar.Children.OfType<Button>(), button => Assert.False(string.IsNullOrEmpty(Avalonia.Automation.AutomationProperties.GetName(button))));
+
+        toolbar.MaxWidth = double.PositiveInfinity;
+        RenderedShell.Drain();
+        Assert.DoesNotContain("icons-only", toolbar.Classes);
+    });
+
+    private static void AssertEveryButtonInside(ToolbarPanel toolbar, string at) =>
+        Assert.All(toolbar.Children.OfType<Button>(), button =>
+        {
+            var right = button.TranslatePoint(new Point(button.Bounds.Width, 0), toolbar)!.Value.X;
+            Assert.True(right <= toolbar.Bounds.Width + 0.5, $"{button.Name} ends at {right} of {toolbar.Bounds.Width} at {at}");
+        });
 
     [Fact]
     public Task A_press_on_the_accounts_heading_chooses_nothing() => HeadlessSession.On(() =>

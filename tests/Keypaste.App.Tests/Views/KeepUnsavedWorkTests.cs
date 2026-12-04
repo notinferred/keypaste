@@ -558,7 +558,7 @@ public sealed class KeepUnsavedWorkTests
         shell.Shell.ConfirmDiscardCommand.Press();
         Assert.Equal(DestinationKind.Entries, shell.Shell.Current.Kind);
         RenderedShell.Drain();
-        Assert.True(shell.Named<TextBox>("ListSearch").IsFocused);
+        Assert.True(shell.Named<TextBox>("TitleSearch").IsFocused);
     });
 
     [Fact]

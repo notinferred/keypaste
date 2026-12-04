@@ -79,7 +79,7 @@
   <!-- The tool call: what was asked, machine-readable, on the app ink. -->
   <Style Selector="Border.prompt-call">
     <Setter Property="Background" Value="{DynamicResource KpBgApp}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusButton}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSm}" />
   </Style>
   <Style Selector="Border.prompt-call TextBlock">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
@@ -94,7 +94,7 @@
   <Style Selector="Border.prompt-list">
     <Setter Property="BorderBrush" Value="{DynamicResource KpBorderDefault}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusButton}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSm}" />
     <Setter Property="ClipToBounds" Value="True" />
   </Style>
   <Style Selector="Border.prompt-list TextBlock">
@@ -124,7 +124,7 @@
   <Style Selector="Border.prompt-reason">
     <Setter Property="BorderBrush" Value="{DynamicResource KpBorderDefault}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusButton}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSm}" />
   </Style>
 
   <Style Selector="TextBlock.prompt-note">

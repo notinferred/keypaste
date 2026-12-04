@@ -73,6 +73,22 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
         }
     }
 
+    private bool _needsAttention;
+
+    /// <summary>Whether Security's last check found a problem with the item's password that nobody dismissed, which the row's dot shows.</summary>
+    internal bool NeedsAttention
+    {
+        get => _needsAttention;
+        set
+        {
+            if (_needsAttention != value)
+            {
+                _needsAttention = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(NeedsAttention)));
+            }
+        }
+    }
+
     /// <summary>When it was last used, for sorting: in use is the latest there is, and never answered has no time.</summary>
     internal long? LastUsedTicks { get; private set; }
 
@@ -165,7 +181,7 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// <summary>The row's name for a screen reader, which reads a list item by its content's text.</summary>
     /// <returns>The row's columns, as it draws them, which hold no secret.</returns>
     public override string ToString() =>
-        string.Join(", ", new[] { DisplayTitle, Why, DisplayUsername, DisplayUrl, KindLabel, VaultName, ChangedText, LastUsedText }.Where(column => !string.IsNullOrEmpty(column)));
+        string.Join(", ", new[] { DisplayTitle, Why, DisplayUsername, DisplayUrl, KindLabel, VaultName, ChangedText, LastUsedText, NeedsAttention ? Resources.Strings.NeedsReview : null }.Where(column => !string.IsNullOrEmpty(column)));
 
     /// <summary>The entry's username, as the vault holds it. Never drawn; see <see cref="DisplayUsername"/>.</summary>
     internal string Username { get; init; } = string.Empty;
@@ -194,6 +210,13 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
 
     /// <summary>Whether a project tag makes the item one of a project's variables.</summary>
     internal bool InProject { get; init; }
+
+    /// <summary>The registrable domain of the item's website, scrubbed for drawing, which folds accounts on one site together; empty without a website.</summary>
+    internal string Site => _site ??= Core.Browser.WebOrigin.TryReadItem(Url.Trim(), out var origin)
+        ? DisplayTextSanitizer.Sanitize(origin.Site ?? origin.Host, DisplayTextSanitizer.MaximumLength).Text
+        : string.Empty;
+
+    private string? _site;
 
     /// <summary>What the row's tile draws in place of the letter, from the item's website and kind.</summary>
     internal Controls.ItemMark Mark => _mark ??= Controls.ItemMarks.Of(Url, Kind, InProject);

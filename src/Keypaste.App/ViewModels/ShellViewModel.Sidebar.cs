@@ -64,8 +64,11 @@ internal sealed partial class ShellViewModel
     [NotifyPropertyChangedFor(nameof(ShowsAccounts))]
     internal partial AccountSection Account { get; private set; }
 
-    /// <summary>Whether the sidebar draws the account and a section for each vault: only once the account holds a second vault.</summary>
+    /// <summary>Whether the sidebar draws All Accounts and the local account over the vaults: only once the account holds a second vault.</summary>
     internal bool ShowsAccounts => Account.Vaults.Count > 1;
+
+    /// <summary>How Items' list is grouped and folded, kept while the app runs as the screen is rebuilt.</summary>
+    internal ListArrangement ItemArrangement { get; } = new();
 
     /// <summary>The vault whose places Items, Environments and Trash show.</summary>
     internal VaultSection VaultInView => _itemsVault;
@@ -87,6 +90,9 @@ internal sealed partial class ShellViewModel
 
     /// <summary>Whether Items, one of its vault places, is in view: the places the sidebar lists.</summary>
     internal bool ShowsItemsPlace => Destinations.PlaceOf(_current).Kind == DestinationKind.Entries;
+
+    /// <summary>Whether Items' toolbar is on the screen: over Items' list, whose items its actions act on.</summary>
+    internal bool ShowsToolbar => _current.Kind == DestinationKind.Entries;
 
     /// <summary>Whether the sidebar is on the screen: beside the content on Items unless hidden, or over it in a narrow window.</summary>
     internal bool ShowsSidebar => ShowsItemsPlace && (IsNarrow ? SidebarOpenedOver : !SidebarHidden);
@@ -164,8 +170,8 @@ internal sealed partial class ShellViewModel
     }
 
     /// <summary>
-    /// The sidebar in reading order: Favorites, Shared with me once it holds an item, then the one vault's places, or, with several vaults, All Accounts, the local account's
-    /// heading and each vault with its places; the projects under a vault's Environments while they are in view.
+    /// The sidebar in reading order: Favorites, Shared with me once it holds an item, then, with several vaults, All Accounts and the local account's
+    /// heading, and each vault's heading with its places under it.
     /// </summary>
     /// <remarks>One list, so the arrow keys walk the sidebar as a person reads it; Left and Right fold a vault.</remarks>
     [ObservableProperty]
@@ -709,14 +715,12 @@ internal sealed partial class ShellViewModel
             rows.Add(new AccountRow(Account.Title));
         }
 
+        // Each vault heads its places as a mail account heads its folders, folding them away, even while it is the only one.
         foreach (var vault in Account.Vaults)
         {
-            if (ShowsAccounts)
-            {
-                rows.Add(new VaultRow(vault, vault.IsExpanded, vault.IsLocked, SaveMarkOf(vault)));
-            }
+            rows.Add(new VaultRow(vault, vault.IsExpanded, vault.IsLocked, SaveMarkOf(vault)));
 
-            if (vault.IsLocked || (ShowsAccounts && !vault.IsExpanded))
+            if (vault.IsLocked || !vault.IsExpanded)
             {
                 continue;
             }

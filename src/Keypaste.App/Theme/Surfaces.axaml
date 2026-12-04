@@ -233,6 +233,12 @@
   <Style Selector="Border.dot.idle">
     <Setter Property="Background" Value="{DynamicResource KpIdle}" />
   </Style>
+  <!-- An item that needs attention, in the accent as Mail's unread dot is: a state mark, never a filled button. -->
+  <Style Selector="Border.dot.attention">
+    <Setter Property="Width" Value="8" />
+    <Setter Property="Height" Value="8" />
+    <Setter Property="Background" Value="{DynamicResource KpAccentText}" />
+  </Style>
   <Style Selector="Border.dot.waiting">
     <Setter Property="Background" Value="{DynamicResource KpAccentText}" />
     <Setter Property="BoxShadow" Value="{DynamicResource KpWaitingHalo}" />

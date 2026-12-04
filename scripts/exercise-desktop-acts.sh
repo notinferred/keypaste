@@ -1219,6 +1219,8 @@ act_restore() {
   # A revision: the newest the item's history keeps holds the value edit-rerun replaced.
   attempt items go RailEntries || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
+  # History sits in Details, closed at the foot of the item's pane.
+  attempt details drive check id:DetailsToggle on || return 1
   attempt history drive invoke id:HistoryToggle || return 1
   attempt revision drive select-nth id:Revisions 1 || return 1
   # That revision holds the item's project tags as they are, so Restore this writes it without asking first.

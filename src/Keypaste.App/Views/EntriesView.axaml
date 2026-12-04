@@ -18,6 +18,56 @@
       <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
     </Style>
 
+    <!-- The switch's segments, a little tighter than a segmented control's, so four sit in the list's width. -->
+    <Style Selector="ListBox#KindSwitch > ListBoxItem">
+      <Setter Property="Padding" Value="8,4" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+
+    <!-- Items' rows are square-edged and run edge to edge, split by hairlines, as Outlook lists mail. -->
+    <Style Selector="ListBox.items > ListBoxItem">
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpBorderSubtle}" />
+    </Style>
+    <Style Selector="ListBox.items > ListBoxItem.under-site">
+      <Setter Property="Padding" Value="32,6,12,6" />
+    </Style>
+    <Style Selector="ListBox.items > ListBoxItem.heading">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
+    </Style>
+    <Style Selector="ListBox.items > ListBoxItem.heading /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
+    </Style>
+    <Style Selector="ListBox.items > ListBoxItem.site">
+      <Setter Property="Padding" Value="0" />
+    </Style>
+
+    <!-- A section's heading and a same-site row are each one button the row's width, so a press folds them and chooses nothing. -->
+    <Style Selector="Button.section-fold, Button.site-fold">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="FontWeight" Value="Normal" />
+    </Style>
+    <Style Selector="Button.section-fold">
+      <Setter Property="MinHeight" Value="26" />
+      <Setter Property="Padding" Value="12,0" />
+    </Style>
+    <Style Selector="Button.site-fold">
+      <Setter Property="MinHeight" Value="44" />
+      <Setter Property="Padding" Value="10,6,12,6" />
+    </Style>
+    <Style Selector="Button.section-fold /template/ ContentPresenter#PART_ContentPresenter, Button.site-fold /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    </Style>
+    <Style Selector="Button.section-fold:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.site-fold:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
+    </Style>
+
     <Style Selector="ToggleButton.tree">
       <Setter Property="Width" Value="26" />
       <Setter Property="Height" Value="26" />
@@ -120,11 +170,11 @@
 
     <ctl:ListDetail x:Name="Split" ListWidth="280" DetailLeast="380" ShowsDetail="{Binding HasOpenPane}">
 
-      <!-- The list: its header with the title and sort, the search, then the two-line rows. Drawn above the detail so its menus can lie over it. -->
+      <!-- The list: its header with the title, the group and sort menu and the switch of kinds, then its sections of two-line rows. Drawn above the detail so its menus can lie over it. -->
       <Border x:Name="ListColumn" ZIndex="1" BorderBrush="{DynamicResource KpBorderSubtle}" BorderThickness="0,0,1,0">
         <DockPanel>
           <StackPanel DockPanel.Dock="Top" ZIndex="1" Margin="12,8,12,8" Spacing="8">
-            <!-- The place's title, how many items it lists and the vault it is in, muted, on one line with the sort, as Outlook names a folder and its account. -->
+            <!-- The place's title, how many items it lists and the vault it is in, muted, on one line with the menu that groups and sorts, as Outlook names a folder and its account. -->
             <Grid Height="28" Margin="4,0,0,0" ColumnDefinitions="Auto,Auto,Auto,*,Auto">
               <TextBlock x:Name="ListTitle"
                          Classes="list-title"
@@ -154,24 +204,26 @@
                          TextTrimming="CharacterEllipsis"
                          HorizontalAlignment="Left"
                          VerticalAlignment="Center" />
+              <!-- Group by, then Sort by, the ones in force marked (Interaction 14). -->
               <Button x:Name="SortMenu"
                       Grid.Column="4"
                       Classes="icon sm"
                       VerticalAlignment="Center"
-                      ToolTip.Tip="{x:Static res:Strings.SortThisList}"
-                      AutomationProperties.Name="{x:Static res:Strings.SortThisList}">
+                      ToolTip.Tip="{x:Static res:Strings.GroupAndSortThisList}"
+                      AutomationProperties.Name="{x:Static res:Strings.GroupAndSortThisList}">
                 <ctl:KpIcon Icon="list-filter" Size="16" />
                 <Button.Flyout>
-                  <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding SortChoices}">
+                  <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding OrderChoices}">
                     <ctl:ButtonMenu.ItemContainerTheme>
-                      <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:SortChoice">
+                      <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:ListOrderChoice">
                         <Setter Property="Header" Value="{Binding Name}" />
                         <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
-                        <Setter Property="Command" Value="{Binding $parent[views:EntriesView].((vm:EntriesViewModel)DataContext).SortByCommand}" />
-                        <Setter Property="CommandParameter" Value="{Binding Column}" />
+                        <Setter Property="Command" Value="{Binding Command}" />
+                        <Setter Property="CommandParameter" Value="{Binding Parameter}" />
+                        <Setter Property="IsEnabled" Value="{Binding IsChoice}" />
                         <Setter Property="Icon">
                           <Template>
-                            <ctl:KpIcon Icon="{Binding Arrow}" Size="14" />
+                            <ctl:KpIcon Icon="{Binding Mark}" Size="14" />
                           </Template>
                         </Setter>
                       </ControlTheme>
@@ -180,22 +232,25 @@
                 </Button.Flyout>
               </Button>
             </Grid>
-            <!-- The app's only search, over the place the list shows, with the chord that reaches it from anywhere at its end. -->
-            <TextBox x:Name="ListSearch"
-                     Classes="search"
-                     Text="{Binding $parent[views:ShellView].((vm:ShellViewModel)DataContext).Search, FallbackValue={x:Null}}"
-                     PlaceholderText="{x:Static res:Strings.Search}"
-                     ToolTip.Tip="{Binding Source={x:Static vm:ShellViewModel.SearchShortcut}, StringFormat='Search, {0}'}"
-                     AutomationProperties.Name="{x:Static res:Strings.Search}">
-              <TextBox.InnerLeftContent>
-                <ctl:KpIcon Icon="search" Size="14" Margin="2,0,6,0" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
-              </TextBox.InnerLeftContent>
-              <TextBox.InnerRightContent>
-                <Border x:Name="ListSearchShortcut" Classes="keycap" Margin="6,0,0,0" IsHitTestVisible="False">
-                  <TextBlock Text="{x:Static vm:ShellViewModel.SearchShortcut}" />
-                </Border>
-              </TextBox.InnerRightContent>
-            </TextBox>
+            <!-- The switch of kinds, in a place of every kind: one of several, so a segmented control, never the accent. Its segments share the list's width, so a long language trims a label rather than pushing one out of reach. -->
+            <ListBox x:Name="KindSwitch"
+                     Classes="segmented"
+                     HorizontalAlignment="Stretch"
+                     IsVisible="{Binding ShowsKindSwitch}"
+                     ItemsSource="{x:Static vm:EntriesViewModel.KindChoices}"
+                     SelectedItem="{Binding SelectedKindChoice}"
+                     AutomationProperties.Name="{x:Static res:Strings.KindsToShow}">
+              <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <UniformGrid Rows="1" />
+                </ItemsPanelTemplate>
+              </ListBox.ItemsPanel>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:KindChoice">
+                  <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" ToolTip.Tip="{Binding Label}" />
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
           </StackPanel>
 
           <Panel>
@@ -227,14 +282,47 @@
 
             <ListBox Name="Rows"
                      AutomationProperties.Name="{x:Static res:Strings.Items}"
-                     Classes="rows two-line monograms"
-                     Padding="6,0,6,6"
+                     Classes="rows two-line monograms items"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      ItemsSource="{Binding ListedRows}"
                      SelectedItem="{Binding Selected}">
               <ListBox.DataTemplates>
-                <DataTemplate DataType="vm:RowSection">
-                  <TextBlock Classes="row-section" Text="{Binding Title}" />
+                <!-- A section's heading folds its rows away: the whole heading is the button, so a press never chooses it. -->
+                <DataTemplate DataType="vm:ListSection">
+                  <Button Classes="section-fold"
+                          Command="{Binding $parent[views:EntriesView].((vm:EntriesViewModel)DataContext).ToggleSectionCommand, FallbackValue={x:Null}}"
+                          CommandParameter="{Binding}"
+                          ToolTip.Tip="{Binding FoldLabel}"
+                          AutomationProperties.Name="{Binding FoldLabel}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <ctl:KpIcon Icon="{Binding Chevron}" Size="14" VerticalAlignment="Center" />
+                      <TextBlock Classes="row-section" Text="{Binding Title}" VerticalAlignment="Center" />
+                      <TextBlock Classes="size-11 muted" Text="{Binding CountText}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+                <!-- Accounts on one website, folded into one row that unfolds to list each: its first account's tile, the site, how many, and their usernames. -->
+                <DataTemplate DataType="vm:SiteRow">
+                  <Button Classes="site-fold"
+                          Command="{Binding $parent[views:EntriesView].((vm:EntriesViewModel)DataContext).ToggleSiteCommand, FallbackValue={x:Null}}"
+                          CommandParameter="{Binding}"
+                          ToolTip.Tip="{Binding FoldLabel}"
+                          AutomationProperties.Name="{Binding}">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                      <ctl:Monogram Title="{Binding Site}" Id="{Binding First.Hue}" Mark="{Binding First.Mark}" Size="30" VerticalAlignment="Center" />
+                      <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <ctl:KpIcon Icon="{Binding Chevron}" Size="14" VerticalAlignment="Center" />
+                          <TextBlock Classes="row-title" Text="{Binding Site}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                          <Border Classes="chip" VerticalAlignment="Center">
+                            <TextBlock Classes="size-11" Text="{Binding CountText}" />
+                          </Border>
+                        </StackPanel>
+                        <TextBlock Classes="caption" Text="{Binding Accounts}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                      <Border Grid.Column="2" Classes="dot attention" VerticalAlignment="Top" Margin="0,4,0,0" IsVisible="{Binding NeedsAttention}" />
+                    </Grid>
+                  </Button>
                 </DataTemplate>
                 <DataTemplate DataType="vm:EntryRow">
                   <!-- When it last changed is the row's tooltip, and the pane's Modified line; the row draws no time. -->
@@ -253,9 +341,12 @@
                                  ToolTip.Tip="{Binding SecondLine}"
                                  TextTrimming="CharacterEllipsis" />
                     </StackPanel>
-                    <!-- A dot while an agent uses it. Not the accent: several rows can be in use at once. -->
+                    <!-- A dot while an agent uses it, not the accent, since several rows can be in use at once; and the accent's dot while Security found a problem with the password, as Mail marks unread. -->
                     <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Top" Margin="0,2,0,0">
-                      <Border Classes="dot info" HorizontalAlignment="Right" IsVisible="{Binding IsInUse}" ToolTip.Tip="{Binding LastUsedText}" />
+                      <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
+                        <Border Classes="dot info" IsVisible="{Binding IsInUse}" ToolTip.Tip="{Binding LastUsedText}" />
+                        <Border Name="AttentionDot" Classes="dot attention" IsVisible="{Binding NeedsAttention}" ToolTip.Tip="{x:Static res:Strings.NeedsReview}" />
+                      </StackPanel>
                       <!-- The item's vault, where the list holds several vaults' items. -->
                       <TextBlock Name="RowVault"
                                  Classes="size-11 muted"
@@ -303,8 +394,9 @@
         <ContentControl.DataTemplates>
           <DataTemplate DataType="vm:EntryDetailViewModel">
             <DockPanel>
-              <!-- The pane's toolbar: Favorite, Share, Edit and ⋯, quiet, so the view holds no filled accent; drawn above the rows so its menu can lie over them. -->
-              <StackPanel x:Name="ItemToolbar" DockPanel.Dock="Top" ZIndex="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="16,12,16,0">
+              <!-- The pane's toolbar, a bar of its own over the item: Favorite, Share, Edit and ⋯, quiet, so an open item holds no filled accent; drawn above the rows so its menu can lie over them. -->
+              <Border x:Name="ItemToolbarBar" DockPanel.Dock="Top" ZIndex="1" BorderBrush="{DynamicResource KpBorderSubtle}" BorderThickness="0,0,0,1">
+              <StackPanel x:Name="ItemToolbar" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="16,8">
                 <Button x:Name="FavoriteItem"
                         Classes="capsule icon"
                         Classes.favorite="{Binding IsFavorite}"
@@ -350,11 +442,12 @@
                   </Button.Flyout>
                 </Button>
               </StackPanel>
+              </Border>
 
             <ScrollViewer HorizontalScrollBarVisibility="Disabled"
                           ctl:FieldRow.LabelWidth="{Binding $parent[views:EntriesView].((vm:EntriesViewModel)DataContext).PaneLabels.Width, Mode=TwoWay, FallbackValue=130}">
               <!-- At most 640 wide, centred in the pane as Passwords centres its cards. -->
-              <StackPanel x:Name="ItemColumn" Spacing="16" Margin="24,4,24,24" MaxWidth="640">
+              <StackPanel x:Name="ItemColumn" Spacing="16" Margin="24,16,24,24" MaxWidth="640">
 
                   <!-- The item's tile and title, centred, and what it is and where, under them. -->
                   <StackPanel Spacing="10" HorizontalAlignment="Center">
@@ -560,9 +653,15 @@
                     </Border>
                   </StackPanel>
 
-                  <!-- What keypaste adds to the item: attachments, tags, agent access, environments, browser fill and history, calm rows with at most one quiet action each.
+                  <!-- The item's attachments and tags, calm rows with at most one quiet action each.
                        Attachments by name and size, never their content; nothing here opens or runs one. Names, never a value. -->
                   <Border Classes="group" x:Name="ItemExtras">
+                    <Border.IsVisible>
+                      <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                        <Binding Path="Attachments.HasRows" />
+                        <Binding Path="HasChipTags" />
+                      </MultiBinding>
+                    </Border.IsVisible>
                     <ctl:GroupedRows>
 
                     <ItemsControl x:Name="AttachmentRows" ItemsSource="{Binding Attachments.Rows}" IsVisible="{Binding Attachments.HasRows}">
@@ -607,6 +706,24 @@
                       </ItemsControl>
                     </ctl:FieldRow>
 
+                  </ctl:GroupedRows>
+                  </Border>
+
+                  <!-- Details, closed for each item opened: what is not a main field, agent access, projects, browser fill and history (DESIGN, Information 4). -->
+                  <StackPanel x:Name="ItemDetails" Spacing="6">
+                    <ToggleButton x:Name="DetailsToggle"
+                                  Classes="ghost sm"
+                                  HorizontalAlignment="Left"
+                                  IsChecked="{Binding IsDetailsOpen}"
+                                  AutomationProperties.Name="{x:Static res:Strings.Details}">
+                      <StackPanel Orientation="Horizontal" Spacing="4">
+                        <ctl:KpIcon Icon="chevron-right" Size="14" IsVisible="{Binding !IsDetailsOpen}" />
+                        <ctl:KpIcon Icon="chevron-down" Size="14" IsVisible="{Binding IsDetailsOpen}" />
+                        <TextBlock Text="{x:Static res:Strings.Details}" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </ToggleButton>
+                    <Border Classes="group" x:Name="DetailsRows" IsVisible="{Binding IsDetailsOpen}">
+                      <ctl:GroupedRows>
                     <!-- Agent access: who received this entry, when last and how often, never a value, shown only when agents can see the entry; Activity tells the rest. -->
                     <ctl:FieldRow x:Name="AgentAccessCard"
                                   Classes="item-field top-label"
@@ -675,8 +792,9 @@
                         <Button x:Name="HistoryToggle" Classes="ghost sm" Content="{Binding History.ToggleLabel}" Command="{Binding History.ToggleCommand}" AutomationProperties.Name="{Binding History.ToggleLabel}" />
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
-                  </ctl:GroupedRows>
-                  </Border>
+                      </ctl:GroupedRows>
+                    </Border>
+                  </StackPanel>
                   <!-- History, once somebody asked for it: under the row that opened it, its revisions as rows of when and what changed, newest first. -->
                   <StackPanel x:Name="HistoryForm" Spacing="16" IsVisible="{Binding History.IsOpen}">
                     <StackPanel Spacing="6">

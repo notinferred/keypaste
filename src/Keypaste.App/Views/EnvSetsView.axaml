@@ -70,7 +70,7 @@
     </Style>
 
     <Style Selector="Border.banner">
-      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusButton}" />
+      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSm}" />
       <Setter Property="Padding" Value="12,8" />
     </Style>
   </UserControl.Styles>

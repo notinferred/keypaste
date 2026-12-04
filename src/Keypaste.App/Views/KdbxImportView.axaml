@@ -240,7 +240,7 @@
         <TextBlock Classes="label" Text="{x:Static res:Strings.MapGroupsIntoThisVault}" />
         <Border BorderBrush="{DynamicResource KpBorderDefault}"
                 BorderThickness="1"
-                CornerRadius="{DynamicResource KpRadiusButton}"
+                CornerRadius="{DynamicResource KpRadiusSm}"
                 ClipToBounds="True">
           <ScrollViewer MaxHeight="232" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <ItemsControl ItemsSource="{Binding Rows}">

@@ -3,7 +3,7 @@
         xmlns:ctl="using:Keypaste.App.Controls">
 
   <!--
-    Lists. Every ListBoxItem is a row: radius 8, hover raises one step, selected takes the accent's
+    Lists. Every ListBoxItem is a row: square-edged, as Outlook draws its lists, hover raises one step, selected takes the accent's
     tint with no bar, focused from the keyboard draws a 2px accent ring inside its edge, and a KpIcon in a selected row takes the text's colour.
     Classes:
       ListBox.nav   the sidebar: 28px rows, selected takes the same tint
@@ -65,7 +65,6 @@
     <Setter Property="Height" Value="28" />
     <Setter Property="Padding" Value="8,0" />
     <Setter Property="Margin" Value="0" />
-    <Setter Property="CornerRadius" Value="7" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="FontSize" Value="13" />
     <Setter Property="FontWeight" Value="Normal" />
@@ -143,7 +142,7 @@
     <Setter Property="Padding" Value="12,4" />
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Margin" Value="0" />
-    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="CornerRadius" Value="12" />
     <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
   </Style>
   <Style Selector="ListBox.segmented > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">

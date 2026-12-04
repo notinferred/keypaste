@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -20,9 +21,6 @@ namespace Keypaste.App.Views;
 /// </remarks>
 internal sealed partial class EntriesView : UserControl
 {
-    /// <summary>The name of the list's search field, which Copy reads as outside a field while it has nothing selected.</summary>
-    internal const string SearchName = "ListSearch";
-
     private readonly ListDetail _split;
     private readonly ListBox _rows;
     private EntriesViewModel? _entries;
@@ -38,34 +36,35 @@ internal sealed partial class EntriesView : UserControl
 
         _rows = this.FindControl<ListBox>("Rows")!;
         _rows.ContainerPrepared += OnRowPrepared;
+        _rows.SelectionChanged += OnRowsSelectionChanged;
         _rows.AddHandler(KeyDownEvent, OnRowsKeyDown, RoutingStrategies.Tunnel);
 
-        this.FindControl<TextBox>(SearchName)!.AddHandler(KeyDownEvent, OnSearchKeyDown, RoutingStrategies.Tunnel);
     }
 
     /// <summary>
-    /// The arrows choose through the matches while the keyboard stays in the search, and Return chooses the first, as in Spotlight.
-    /// Where the detail would replace the list, only Return chooses, since a choice there hides the search.
+    /// The arrows in the title bar's search choose through the matches while the keyboard stays there, and Return chooses the first, as in Spotlight.
+    /// Where the detail would replace the list, only Return chooses, since a choice there hides the list.
     /// </summary>
-    private void OnSearchKeyDown(object? sender, KeyEventArgs e)
+    /// <returns>Whether the key chose something.</returns>
+    internal bool ChooseFromSearch(Key key, KeyModifiers modifiers)
     {
-        if (e.KeyModifiers != KeyModifiers.None || _entries is null)
+        if (modifiers != KeyModifiers.None || _entries is null)
         {
-            return;
+            return false;
         }
 
-        switch (e.Key)
+        switch (key)
         {
             case Key.Down or Key.Up when !_split.ListStandsAlone:
-                _entries.MoveChoice(e.Key == Key.Down ? 1 : -1);
+                _entries.MoveChoice(key == Key.Down ? 1 : -1);
                 ShowChosenRow();
-                e.Handled = true;
-                break;
+                return true;
             case Key.Enter:
                 _entries.ChooseFirstMatch();
                 ShowChosenRow();
-                e.Handled = true;
-                break;
+                return true;
+            default:
+                return false;
         }
     }
 
@@ -105,7 +104,7 @@ internal sealed partial class EntriesView : UserControl
             DispatcherPriority.Loaded);
     }
 
-    private void FocusRow(EntryRow? row)
+    private void FocusRow(object? row)
     {
         var index = row is null ? -1 : _rows.Items.IndexOf(row);
 
@@ -119,40 +118,92 @@ internal sealed partial class EntriesView : UserControl
         (_rows.ContainerFromIndex(index) ?? _rows).Focus(NavigationMethod.Tab);
     }
 
-    /// <summary>A day's heading names the rows under it and cannot be chosen.</summary>
-    private static void OnRowPrepared(object? sender, ContainerPreparedEventArgs e)
+    /// <summary>A section's heading and a same-site row fold rows and cannot be chosen; a row under a same-site row draws indented.</summary>
+    private void OnRowPrepared(object? sender, ContainerPreparedEventArgs e)
     {
-        var heading = e.Container.DataContext is RowSection;
-        e.Container.Focusable = !heading;
-        e.Container.IsEnabled = !heading;
-        e.Container.Classes.Set("heading", heading);
+        var item = e.Container.DataContext;
+        e.Container.Classes.Set("heading", item is ListSection);
+        e.Container.Classes.Set("site", item is SiteRow);
+        e.Container.Classes.Set("under-site", item is EntryRow row && _entries?.IsUnderSite(row) == true);
+
+        // A container is reused for another row, so a heading's spoken fold is set or cleared each time.
+        if (item is ListSection or SiteRow)
+        {
+            AutomationProperties.SetName(e.Container, item.ToString());
+        }
+        else
+        {
+            e.Container.ClearValue(AutomationProperties.NameProperty);
+        }
     }
 
-    /// <summary>Where the detail would replace the list, a choice would hide it, so the arrows only move the keyboard and Enter or Space opens the row.</summary>
+    /// <summary>Shift with an arrow and type-ahead select through the list's own keys, which know no headings, so a heading chosen that way gives the choice back.</summary>
+    private void OnRowsSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_rows.SelectedItem is not null and not EntryRow)
+        {
+            _rows.SelectedItem = _entries?.Selected;
+        }
+    }
+
+    /// <summary>
+    /// The arrows walk the rows as drawn, headings included, and choose an item as they reach it, or only move the keyboard where the detail would replace
+    /// the list; on a heading or a same-site row, Return, Space and Left or Right fold it.
+    /// </summary>
     private void OnRowsKeyDown(object? sender, KeyEventArgs e)
     {
-        if (!_split.ListStandsAlone || e.KeyModifiers != KeyModifiers.None || _entries is null)
+        // Shift with an arrow walks as the arrow does: the list chooses one row at a time.
+        if (e.KeyModifiers is not (KeyModifiers.None or KeyModifiers.Shift) || _entries is null)
         {
             return;
         }
 
         var focused = (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Visual)?.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault();
-        var rows = _entries.Rows;
-        var at = focused?.DataContext is EntryRow current ? rows.ToList().IndexOf(current) : -1;
+        var rows = _rows.Items.Cast<object>().ToList();
+        var at = focused?.DataContext is { } current ? rows.IndexOf(current) : -1;
         var last = rows.Count - 1;
 
         switch (e.Key)
         {
             case Key.Down or Key.Up or Key.Home or Key.End when last >= 0:
-                FocusRow(rows[Math.Clamp(e.Key switch { Key.Down => at + 1, Key.Up => at < 0 ? 0 : at - 1, Key.Home => 0, _ => last }, 0, last)]);
+                var next = rows[Math.Clamp(e.Key switch { Key.Down => at + 1, Key.Up => at < 0 ? 0 : at - 1, Key.Home => 0, _ => last }, 0, last)];
+                FocusRow(next);
+
+                if (next is EntryRow chosen && !_split.ListStandsAlone)
+                {
+                    _entries.Selected = chosen;
+                }
+
                 e.Handled = true;
                 break;
-            case Key.Enter or Key.Space when focused?.DataContext is EntryRow row:
+            case Key.Enter or Key.Space or Key.Left or Key.Right when focused?.DataContext is ListSection section && Folds(e.Key, !section.IsCollapsed):
+                _entries.ToggleSectionCommand.Execute(section);
+                FocusAfterFold(row => row is ListSection folded && folded.Key == section.Key);
+                e.Handled = true;
+                break;
+            case Key.Enter or Key.Space or Key.Left or Key.Right when focused?.DataContext is SiteRow site && Folds(e.Key, site.IsExpanded):
+                _entries.ToggleSiteCommand.Execute(site);
+                FocusAfterFold(row => row is SiteRow folded && folded.Key == site.Key);
+                e.Handled = true;
+                break;
+            case Key.Enter or Key.Space when _split.ListStandsAlone && focused?.DataContext is EntryRow row:
                 _entries.Selected = row;
                 e.Handled = true;
                 break;
         }
     }
+
+    // A fold lists the rows again, so the keyboard goes back to the heading once its new row is drawn.
+    private void FocusAfterFold(Func<object, bool> heading) =>
+        Dispatcher.UIThread.Post(() => FocusRow(_rows.Items.Cast<object>().FirstOrDefault(heading)), DispatcherPriority.Loaded);
+
+    // Left folds only what is open and Right opens only what is folded, as a tree's keys do; Return and Space flip it.
+    private static bool Folds(Key key, bool open) => key switch
+    {
+        Key.Left => open,
+        Key.Right => !open,
+        _ => true,
+    };
 
     /// <summary>Find asks for the search, so it comes into reach first; the shell focuses it after the next layout.</summary>
     internal void MakeSearchReachable() => _entries?.MakeSearchReachable(_split.ShowsBack);

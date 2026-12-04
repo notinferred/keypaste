@@ -302,7 +302,7 @@ public sealed class IconRailTests
         shell.Shell.OpenSidebarOverlay();
         shell.Frame();
         RenderedShell.Drain();
-        var field = shell.Window.GetVisualDescendants().OfType<TextBox>().First(box => box.IsEffectivelyVisible && box.Name != "ListSearch");
+        var field = shell.Window.GetVisualDescendants().OfType<TextBox>().First(box => box.IsEffectivelyVisible && box.Name != "TitleSearch");
 
         shell.Tap(field);
         RenderedShell.Drain();
@@ -329,7 +329,7 @@ public sealed class IconRailTests
         Assert.Equal("Show sidebar", hide.HeaderNow);
         Assert.True(rail.IsEffectivelyVisible);
         Assert.False(shell.Named<Border>("Sidebar").IsEffectivelyVisible);
-        Assert.Equal(0, shell.Named<Grid>("BodyColumns").ColumnDefinitions[1].Width.Value);
+        Assert.Equal(0, shell.Named<Grid>("PlaceColumns").ColumnDefinitions[0].Width.Value);
         Assert.True(ChosenRailPlace(shell).IsFocused, "the keyboard goes to the rail, the sidebar's way back");
 
         shell.Window.Width = 1200;
@@ -342,7 +342,7 @@ public sealed class IconRailTests
 
         Assert.True(shell.Named<Border>("Sidebar").IsEffectivelyVisible);
         Assert.False(shell.Shell.SidebarHidden);
-        Assert.Equal(WindowChrome.SidebarWidth, shell.Named<Grid>("BodyColumns").ColumnDefinitions[1].Width.Value);
+        Assert.Equal(WindowChrome.SidebarWidth, shell.Named<Grid>("PlaceColumns").ColumnDefinitions[0].Width.Value);
     });
 
     [Fact]
@@ -374,7 +374,7 @@ public sealed class IconRailTests
             shell.Shell.Current = Destinations.Of(kind);
             shell.Frame();
             Assert.False(shell.Named<Border>("Sidebar").IsEffectivelyVisible);
-            Assert.Equal(0, shell.Named<Grid>("BodyColumns").ColumnDefinitions[1].Width.Value);
+            Assert.Equal(0, shell.Named<Grid>("PlaceColumns").ColumnDefinitions[0].Width.Value);
             Assert.True(shell.Named<Border>("Rail").IsEffectivelyVisible);
         }
     });

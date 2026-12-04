@@ -48,7 +48,7 @@ public sealed class CopyByKeyTests
     {
         using var shell = new RenderedShell("keypaste-copy-search-", Seed);
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        var search = shell.Named<TextBox>("ListSearch");
+        var search = shell.Named<TextBox>("TitleSearch");
 
         SearchAndChoose(shell, "box");
         Assert.Equal("box", entries.Selected?.Title);

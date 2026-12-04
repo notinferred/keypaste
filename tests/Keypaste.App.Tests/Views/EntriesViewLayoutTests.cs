@@ -59,7 +59,7 @@ public sealed class EntriesViewLayoutTests
             shell.Frame();
             var at = $"{width}×{height}{(comparing ? ", comparing" : string.Empty)}";
 
-            // The search at the top of the list column is the only one.
+            // The title bar's search is the only one.
             Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBox>(), box => box.Name == "Search");
             // The toolbar stays put while the pane scrolls, as opened history scrolls it, so the title and the password are held only at rest.
             var controls = new Dictionary<string, Rect>
@@ -85,10 +85,10 @@ public sealed class EntriesViewLayoutTests
 
             // History opens beside the list, which stays.
             var list = Bounds(shell, rows);
-            var search = Bounds(shell, shell.Named<TextBox>("ListSearch"));
+            var search = Bounds(shell, shell.Named<TextBox>("TitleSearch"));
             panes["the list"] = list;
             controls["Search"] = search;
-            controls["New"] = Bounds(shell, shell.Named<Button>("SidebarNew"));
+            controls["New"] = Bounds(shell, shell.Named<Button>("NewItemButton"));
             Assert.True(search.Width >= _searchMinimum, $"the search box is {search.Width:0} px wide at {at}");
             Assert.Equal(shell.Named<ListDetail>("Split").ListWidth, shell.Named<Border>("ListColumn").Bounds.Width, 0.5);
             Assert.True(list.Height >= _listMinimum, $"the list is {list.Height:0} px tall at {at}");
@@ -160,6 +160,7 @@ public sealed class EntriesViewLayoutTests
                 vault.AddTag(new EntryName(string.Empty, "github"), "env:a-project-whose-name-runs-on-and-on:production"));
             var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
             entries.Selected = entries.Rows.Single(row => row.Title == "github");
+            entries.Detail!.IsDetailsOpen = true;
             RenderedShell.Drain();
             var lines = shell.Named<ItemsControl>("EnvironmentLines");
             lines.Width = width;

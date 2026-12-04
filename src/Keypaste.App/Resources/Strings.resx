@@ -252,7 +252,6 @@
   <data name="N90Days" xml:space="preserve"><value>90 days</value></data>
   <data name="NAMECapitals" xml:space="preserve"><value>NAME</value></data>
   <data name="Name" xml:space="preserve"><value>Name</value></data>
-  <data name="New" xml:space="preserve"><value>New</value></data>
   <data name="NewStage" xml:space="preserve"><value>New stage</value></data>
   <data name="NewItem" xml:space="preserve"><value>New item</value></data>
   <data name="NewItemByType" xml:space="preserve"><value>New item by type</value></data>
@@ -994,4 +993,29 @@
   <data name="Stage" xml:space="preserve"><value>Stage</value></data>
   <data name="RenameStageLabel" xml:space="preserve"><value>Rename stage…</value></data>
   <data name="Copied" xml:space="preserve"><value>Copied</value></data>
+  <data name="GroupBy" xml:space="preserve"><value>Group by</value></data>
+  <data name="SortBy" xml:space="preserve"><value>Sort by</value></data>
+  <data name="GroupByDate" xml:space="preserve"><value>Date</value></data>
+  <data name="GroupByKind" xml:space="preserve"><value>Kind</value></data>
+  <data name="GroupByNone" xml:space="preserve"><value>None</value></data>
+  <data name="NoFolder" xml:space="preserve"><value>No folder</value></data>
+  <data name="NoWebsite" xml:space="preserve"><value>No website</value></data>
+  <data name="Details" xml:space="preserve"><value>Details</value></data>
+  <data name="FavoriteLabel" xml:space="preserve"><value>Favorite</value></data>
+  <data name="GenerateLabel" xml:space="preserve"><value>Generate</value></data>
+  <data name="ItemActions" xml:space="preserve"><value>Item actions</value></data>
+  <data name="KindsToShow" xml:space="preserve"><value>Kinds to show</value></data>
+  <data name="GroupAndSortThisList" xml:space="preserve"><value>Group and sort this list</value></data>
+  <data name="SiteAccounts" xml:space="preserve"><value>{0} accounts</value></data>
+  <data name="HideValue" xml:space="preserve"><value>Hide {0}</value></data>
+  <data name="ShowValue" xml:space="preserve"><value>Show {0}</value></data>
+  <data name="KeysKind" xml:space="preserve"><value>Keys</value></data>
+  <data name="NoLoginsHere" xml:space="preserve"><value>No logins here.</value></data>
+  <data name="NoApiKeysHere" xml:space="preserve"><value>No API keys here.</value></data>
+  <data name="NoOtherItemsHere" xml:space="preserve"><value>No other items here.</value></data>
+  <data name="ItemCount" xml:space="preserve"><value>{0} items</value></data>
+  <data name="FoldedSpoken" xml:space="preserve"><value>{0}, {1}, folded</value></data>
+  <data name="OpenSpoken" xml:space="preserve"><value>{0}, {1}, open</value></data>
+  <data name="GroupBySpoken" xml:space="preserve"><value>Group by {0}</value></data>
+  <data name="GroupBySpokenChosen" xml:space="preserve"><value>Group by {0}, chosen</value></data>
 </root>

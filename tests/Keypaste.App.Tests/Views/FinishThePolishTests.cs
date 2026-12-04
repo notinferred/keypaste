@@ -114,7 +114,7 @@ public sealed class FinishThePolishTests
 
         Assert.Equal("And a second one under it.", Assert.Single(shell.Shell.Toasts.Shown).Message);
         Assert.True(toasts.Top >= WindowChrome.TitleBarHeight, $"toasts start at {toasts.Top}, in the titlebar");
-        Assert.False(toasts.Intersects(BoundsIn(root, shell.Named<TextBox>("ListSearch"))), "a toast covers the search");
+        Assert.False(toasts.Intersects(BoundsIn(root, shell.Named<TextBox>("TitleSearch"))), "a toast covers the search");
     });
 
     [Fact]

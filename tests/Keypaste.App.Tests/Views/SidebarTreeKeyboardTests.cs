@@ -46,15 +46,25 @@ public sealed class SidebarTreeKeyboardTests
         Assert.False(Assert.IsType<ListBoxItem>(nav.ContainerFromItem(heading)).Focusable);
     });
 
+    /// <summary>One vault heads its places too, as a mail account heads its folders, with no account around it, and Left folds them.</summary>
     [Fact]
-    public Task One_vault_shows_its_places_with_no_heading_to_pass() => HeadlessSession.On(() =>
+    public Task One_vault_heads_its_places_under_it_and_Left_folds_them() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-tree-one-vault-");
         var nav = shell.Named<ListBox>("Nav");
+        var heading = shell.Shell.SidebarRows.OfType<VaultRow>().Single();
 
-        Assert.DoesNotContain(shell.Shell.SidebarRows, row => row is AccountRow or VaultRow);
+        Assert.DoesNotContain(shell.Shell.SidebarRows, row => row is AccountRow);
         Assert.DoesNotContain("accounts", nav.Classes);
-        Assert.Equal(IconX(shell, nav, ItemPlace.Favorites), IconX(shell, nav, ItemPlace.All));
+        Assert.True(IconX(shell, nav, ItemPlace.All) > IconX(shell, nav, ItemPlace.Favorites), "a vault's places sit level with its heading");
+
+        shell.Shell.SelectedSidebarRow = heading;
+        RenderedShell.Drain();
+        Assert.IsType<ListBoxItem>(nav.ContainerFromItem(shell.Shell.SelectedSidebarRow!)).Focus(NavigationMethod.Tab);
+        RenderedShell.Drain();
+        Press(shell, PhysicalKey.ArrowLeft);
+
+        Assert.DoesNotContain(shell.Shell.SidebarRows, row => row is PlaceRow { IsTop: false });
     });
 
     private static double IconX(RenderedShell shell, ListBox nav, ItemPlace place)

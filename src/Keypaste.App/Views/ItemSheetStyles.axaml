@@ -10,7 +10,7 @@
   -->
   <Style Selector="Border.item-sheet ctl|FieldRow.item-field">
     <Setter Property="Margin" Value="6,0" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSm}" />
   </Style>
   <Style Selector="Border.item-sheet ctl|FieldRow.item-field /template/ Grid#Columns">
     <Setter Property="Margin" Value="8,6" />

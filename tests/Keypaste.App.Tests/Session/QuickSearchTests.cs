@@ -262,7 +262,7 @@ public sealed class QuickSearchTests
             running.Main.Close();
 
             running.System.Press();
-            await Until(() => running.Main.FocusManager?.GetFocusedElement() is TextBox { Name: EntriesView.SearchName });
+            await Until(() => running.Main.FocusManager?.GetFocusedElement() is TextBox { Name: ShellView.SearchName });
             Assert.Null(running.App.QuickSearch);
             Assert.True(running.Main.IsVisible);
         });

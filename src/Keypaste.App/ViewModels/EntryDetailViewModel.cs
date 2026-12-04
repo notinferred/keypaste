@@ -136,6 +136,15 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         NewTotp = new SecretField(clipboard);
         _restored = restored;
         History = new EntryHistoryViewModel(session, clipboard, this, Restored);
+
+        // History lives in Details, so asking for it from a menu opens Details, as a disclosure stays open while anything in it is set.
+        History.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(EntryHistoryViewModel.IsOpen) && History.IsOpen)
+            {
+                IsDetailsOpen = true;
+            }
+        };
         Attachments = new EntryAttachmentsViewModel(session, Name, picker, report, History.Refresh);
 
         ReadTimes();
@@ -244,13 +253,16 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The entry's own tags, never its group's.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasTags), nameof(TagsSummary), nameof(IsFavorite), nameof(FavoriteLabel), nameof(Mark), nameof(ChipTags))]
+    [NotifyPropertyChangedFor(nameof(HasTags), nameof(TagsSummary), nameof(IsFavorite), nameof(FavoriteLabel), nameof(Mark), nameof(ChipTags), nameof(HasChipTags))]
     internal partial IReadOnlyList<EntryTagChip> Tags { get; private set; } = [];
 
     internal bool HasTags => Tags.Count > 0;
 
     /// <summary>The tags the Tags row draws: all but a project's, which its Environments line names once.</summary>
     internal IReadOnlyList<EntryTagChip> ChipTags => [.. Tags.Where(chip => !Environments.Any(row => ReferenceEquals(row.Tag, chip)))];
+
+    /// <summary>Whether the tags row shows: a tag other than a project's.</summary>
+    internal bool HasChipTags => ChipTags.Count > 0;
 
     /// <summary>What leaving would lose: the first form here holding what was typed, or a tag being typed; null when none does.</summary>
     internal string? UnsavedDraft =>
@@ -338,7 +350,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The project environments the item's own tags put it in, for the Environments card.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsEnvironments), nameof(ChipTags))]
+    [NotifyPropertyChangedFor(nameof(ShowsEnvironments), nameof(ChipTags), nameof(HasChipTags))]
     internal partial IReadOnlyList<EnvironmentRow> Environments { get; private set; } = [];
 
     /// <summary>Whether the Environments card shows: the item's own tags put it in a project.</summary>
@@ -1006,6 +1018,10 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// reads nothing out of the vault until somebody asks for it.
     /// </remarks>
     internal EntryHistoryViewModel History { get; }
+
+    /// <summary>Whether Details, at the pane's foot, shows what is not a main field: agent access, projects, browser fill and history. Closed for each item opened.</summary>
+    [ObservableProperty]
+    internal partial bool IsDetailsOpen { get; set; }
 
     /// <summary>The item's attachments by name and size, and the way to add, replace, remove and save them.</summary>
     internal EntryAttachmentsViewModel Attachments { get; }

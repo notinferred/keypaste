@@ -50,7 +50,7 @@ public sealed class ShellViewModelTests : IDisposable
     }
 
     [Fact]
-    public void The_rail_holds_the_four_places_and_the_sidebar_the_vaults_places()
+    public void The_rail_holds_the_four_places_and_the_sidebar_the_vaults_places_under_its_heading()
     {
         using var shell = Shell();
 
@@ -58,7 +58,24 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.Equal([1, 2, 3, 4], Destinations.Places.Select(d => d.Shortcut));
         Assert.All(Destinations.All.Where(d => !d.IsPlace), d => Assert.Equal(0, d.Shortcut));
         Assert.False(shell.ShowsAccounts);
-        Assert.Equal(["Favorites", "All items 4", "Logins 2", "Environments 1", "Trash"], Titles(shell));
+        Assert.Equal(["Favorites", shell.VaultInView.Title, "All items 4", "Logins 2", "Environments 1", "Trash"], Titles(shell));
+    }
+
+    /// <summary>The one vault heads its places as a mail account heads its folders, and folds them away, with no account around it.</summary>
+    [Fact]
+    public void The_only_vaults_heading_folds_its_places()
+    {
+        using var shell = Shell();
+        var heading = shell.SidebarRows.OfType<VaultRow>().Single();
+
+        shell.Fold(heading, open: false);
+
+        Assert.Equal(["Favorites", shell.VaultInView.Title], Titles(shell));
+        Assert.DoesNotContain(shell.SidebarRows, row => row is AccountRow);
+
+        shell.Fold(shell.SidebarRows.OfType<VaultRow>().Single(), open: true);
+
+        Assert.Contains("All items 4", Titles(shell));
     }
 
     [Fact]
@@ -148,7 +165,7 @@ public sealed class ShellViewModelTests : IDisposable
         vault.AddEntry(new VaultEntry { Title = "wiki", Notes = "read me", GroupPath = "Work" });
         using var shell = Shell();
 
-        Assert.Equal(["Favorites", "All items 8", "Logins 2", "Environments 1", "Notes 1", "Other 3", "Trash"], Titles(shell));
+        Assert.Equal(["Favorites", shell.VaultInView.Title, "All items 8", "Logins 2", "Environments 1", "Notes 1", "Other 3", "Trash"], Titles(shell));
 
         shell.SelectedSidebarRow = shell.Place(ItemPlace.Other);
         var entries = Assert.IsType<EntriesViewModel>(shell.Content);

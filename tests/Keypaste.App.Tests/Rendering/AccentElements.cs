@@ -12,7 +12,7 @@ using Xunit;
 namespace Keypaste.App.Tests.Rendering;
 
 /// <summary>
-/// The filled accent buttons in a frame the app drew: which a view shows at most once.
+/// The filled accent buttons in a frame the app drew: which a form or dialog shows at most once.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -151,12 +151,38 @@ internal static class AccentElements
         Assert.True(bounds.Contains(found[0]), $"{at}: the accent element {found[0]} is not {expected.Name} at {bounds}");
     }
 
+    /// <summary>Each form or dialog that holds more than one filled accent button in the frame the window draws now, described; empty when the rule holds.</summary>
+    internal static IReadOnlyList<string> CrowdedForms(TopLevel window) => CrowdedForms(window, In(window));
+
+    /// <summary>Asserts no form or dialog in <paramref name="frame"/>, which the window has just drawn, holds more than one filled accent button (DESIGN, Colour); a frame with subpixel text is drawn again in grayscale.</summary>
+    internal static void AssertOnePerForm(TopLevel window, Bitmap frame, string at)
+    {
+        var crowded = CrowdedForms(window, DrawsTextInGrayscale(window) ? In(window, frame) : In(window));
+        Assert.True(crowded.Count == 0, $"{at}: a form or dialog holds more than one filled accent button: {string.Join("; ", crowded)}");
+    }
+
+    private static List<string> CrowdedForms(TopLevel window, IReadOnlyList<PixelRect> found) =>
+    [
+        .. found.GroupBy(box => FormOf(window, box))
+            .Where(form => form.Count() > 1)
+            .Select(form => $"{form.Key.Name ?? form.Key.GetType().Name}: {Describe(window, [.. form])}"),
+    ];
+
+    /// <summary>The form or dialog a filled button belongs to: the nearest dialog, form, or control holding a form's keys, else the window, which counts as one view.</summary>
+    private static Visual FormOf(TopLevel window, PixelRect box)
+    {
+        var scaling = window.RenderScaling;
+        var centre = new Point((box.X + (box.Width / 2d)) / scaling, (box.Y + (box.Height / 2d)) / scaling);
+
+        return window.GetVisualAt(centre)?.GetSelfAndVisualAncestors().FirstOrDefault(ancestor =>
+                ancestor is Border border && (border.Classes.Contains("dialog") || border.Classes.Contains("form"))
+                || ancestor is Control control && (FormKeys.GetConfirm(control) is not null || FormKeys.GetCancel(control) is not null)
+                || ancestor is TopLevel)
+            ?? window;
+    }
+
     /// <summary>Asserts the frame holds at most one accent element, for a frame whose one is not named.</summary>
     internal static void AssertAtMostOne(TopLevel window, string at) => AssertAtMostOne(window, In(window), at);
-
-    /// <summary>Asserts <paramref name="frame"/>, which the window has just drawn, holds at most one accent element; a frame with subpixel text is drawn again in grayscale.</summary>
-    internal static void AssertAtMostOne(TopLevel window, Bitmap frame, string at) =>
-        AssertAtMostOne(window, DrawsTextInGrayscale(window) ? In(window, frame) : In(window), at);
 
     private static void AssertAtMostOne(TopLevel window, IReadOnlyList<PixelRect> found, string at) =>
         Assert.True(found.Count <= 1, $"{at}: expected at most one accent element, found {Describe(window, found)}");

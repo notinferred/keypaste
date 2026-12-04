@@ -106,6 +106,8 @@ public sealed class HistoryReadsAsPasswordsTests
     {
         using var shell = new RenderedShell("keypaste-history-restore-");
         shell.Open("revision");
+        shell.Named<Button>("RestoreRevision").BringIntoView();
+        RenderedShell.Drain();
 
         shell.Tap(shell.Named<Button>("RestoreRevision"));
         RenderedShell.Drain();

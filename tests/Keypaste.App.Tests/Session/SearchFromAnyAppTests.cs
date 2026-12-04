@@ -67,7 +67,7 @@ public sealed class SearchFromAnyAppTests
 
                 press();
 
-                await Until(() => main.FocusManager?.GetFocusedElement() is TextBox { Name: "ListSearch" });
+                await Until(() => main.FocusManager?.GetFocusedElement() is TextBox { Name: "TitleSearch" });
                 Assert.True(main.IsVisible);
                 Assert.IsType<EntriesViewModel>(shell.Content);
                 Assert.Equal(string.Empty, shell.Search);

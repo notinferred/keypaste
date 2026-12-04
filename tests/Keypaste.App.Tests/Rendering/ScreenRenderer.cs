@@ -5,7 +5,7 @@ namespace Keypaste.App.Tests.Rendering;
 
 /// <summary>
 /// Every screen of the app drawn with a demo vault, checked rather than kept: each control within reach at each zoom
-/// and in a long and a right-to-left language, at most one accent element a frame, and the security prompts the same
+/// and in a long and a right-to-left language, and the security prompts the same
 /// under right to left. A row is one group of screens, so a failure names its screen. <see cref="ScreenExport"/>
 /// writes the same frames to files.
 /// </summary>
