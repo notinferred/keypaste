@@ -103,10 +103,92 @@ public sealed class AppClaimTests : IDisposable
                 },
                 _ => { });
 
-            // The start waits until the holder has its request, since on Windows a request whose start has gone first is never answered.
-            var asking = Task.Factory.StartNew(() => Ask(_wait), Token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            // The start waits until the holder has its request, so the answer it is denied is the busy holder's.
+            var heard = false;
+            var asking = Task.Factory.StartNew(
+                () =>
+                {
+                    var shown = AppClaim.AskToShow(_home, TimeSpan.FromSeconds(3), out var taken, out heard);
+                    Assert.Null(taken);
+                    return shown;
+                },
+                Token,
+                TaskCreationOptions.LongRunning,
+                TaskScheduler.Default);
             await reached.Task.WaitAsync(_wait, Token);
             Assert.False(await asking);
+            Assert.True(heard, "the start was not told the busy holder took its request");
+        }
+    }
+
+    /// <summary>
+    /// A start that gave up before a busy holder reached its knock still has the window shown, on every system: Windows once
+    /// dropped it, where macOS and Linux showed it.
+    /// </summary>
+    [Fact]
+    public async Task AStartThatGaveUpBeforeABusyHolderReachedIt_StillHasTheWindowShown()
+    {
+        Assert.True(AppClaim.TryAcquire(_home, out var claim));
+        using (claim)
+        {
+            var busy = new TaskCompletionSource();
+            var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var shown = new SemaphoreSlim(0);
+            var calls = 0;
+            using var listening = claim.Listen(
+                path =>
+                {
+                    if (Interlocked.Increment(ref calls) == 1)
+                    {
+                        reached.TrySetResult();
+                        return busy.Task;
+                    }
+
+                    Assert.Null(path);
+                    return Shown(shown);
+                },
+                _ => { });
+
+            await using var first = new NamedPipeClientStream(
+                ".", claim.Endpoint, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            await first.ConnectAsync(_wait, Token);
+            await reached.Task.WaitAsync(_wait, Token);
+
+            await using (var gaveUp = new NamedPipeClientStream(
+                ".", claim.Endpoint, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly))
+            {
+                await gaveUp.ConnectAsync(_wait, Token);
+            }
+
+            busy.SetResult();
+
+            Assert.True(await shown.WaitAsync(_wait, Token), "the start that gave up before the holder reached it was not shown the window");
+            Assert.Equal(2, claim.Requests);
+        }
+    }
+
+    /// <summary>Starts that gave up while a show for one of them is still under way are folded into it, so the window is shown once for them.</summary>
+    [Fact]
+    public void StartsThatGaveUp_WhileAShowIsUnderWay_AreFoldedIntoIt()
+    {
+        Assert.True(AppClaim.TryAcquire(_home, out var claim));
+        using (claim)
+        {
+            var showing = new TaskCompletionSource();
+            var shows = 0;
+            Task Show()
+            {
+                shows++;
+                return showing.Task;
+            }
+
+            claim.ShowUnanswered(Show);
+            claim.ShowUnanswered(Show);
+            Assert.Equal(1, shows);
+
+            showing.SetResult();
+            claim.ShowUnanswered(Show);
+            Assert.Equal((2, 3), (shows, claim.Requests));
         }
     }
 

@@ -38,6 +38,8 @@ public sealed class AppClaim : IDisposable
     private static readonly byte[] _shown = [1];
 
     private readonly FileStream? _held;
+    private readonly Lock _late = new();
+    private Task? _lateShow;
     private int _requests;
 
     private AppClaim(FileStream? held, string endpoint)
@@ -133,14 +135,14 @@ public sealed class AppClaim : IDisposable
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
     /// <remarks>
     /// A connection that sends nothing well formed within a second, as a start from an earlier version sends nothing,
-    /// is still a request to show the window.
+    /// is still a request to show the window, and so is a start that gave up before a busy app reached it, which names nothing.
     /// </remarks>
     public IDisposable Listen(Func<string?, Task> show, Action<string> unreachable)
     {
         ArgumentNullException.ThrowIfNull(show);
         ArgumentNullException.ThrowIfNull(unreachable);
 
-        return new KnockListener(Endpoint, (pipe, stop) => ShowThenSayAsync(pipe, show, stop), unreachable);
+        return new KnockListener(Endpoint, (pipe, stop) => ShowThenSayAsync(pipe, show, stop), unreachable, () => ShowUnanswered(() => show(null)));
     }
 
     /// <summary>
@@ -156,7 +158,17 @@ public sealed class AppClaim : IDisposable
     /// An endpoint the runtime refuses, which another user's pipe or socket file is, ends the wait at
     /// once. The pipe is opened at the identification level, so whoever made it cannot act as this user.
     /// </remarks>
-    public static bool AskToShow(string home, TimeSpan wait, out AppClaim? claim, string? path = null)
+    public static bool AskToShow(string home, TimeSpan wait, out AppClaim? claim, string? path = null) =>
+        AskToShow(home, wait, out claim, out _, path);
+
+    /// <summary>Asks the app holding <paramref name="home"/> to show its window, and says whether it heard the request though it did not answer in time.</summary>
+    /// <param name="home">keypaste's home directory.</param>
+    /// <param name="wait">How long to wait for an answer.</param>
+    /// <param name="claim">The home's claim, when the app holding it quit meanwhile.</param>
+    /// <param name="heard">Whether the app took the request and was still busy when the wait ended, so it shows its window once it is free.</param>
+    /// <param name="path">The file to offer on the unlock screen, or null to only show the window.</param>
+    /// <returns>Whether the running app showed its window.</returns>
+    public static bool AskToShow(string home, TimeSpan wait, out AppClaim? claim, out bool heard, string? path = null)
     {
         var endpoint = EndpointFor(home);
         var request = HandedFile.Request(path);
@@ -173,6 +185,7 @@ public sealed class AppClaim : IDisposable
             .Build()
             .Execute(AskThenTake);
 
+        heard = reply == Reply.Unanswered;
         return reply == Reply.Shown;
 
         (Reply, AppClaim?) AskThenTake()
@@ -184,6 +197,23 @@ public sealed class AppClaim : IDisposable
 
     /// <summary>Releases the home for another process.</summary>
     public void Dispose() => _held?.Dispose();
+
+    /// <summary>Shows the window for a start that gave up before its knock was reached, folding such starts into a show still under way.</summary>
+    /// <remarks>Windows reports such a start apart from one it answers; macOS and Linux still accept it, and the window is shown either way.</remarks>
+    internal void ShowUnanswered(Func<Task> show)
+    {
+        Interlocked.Increment(ref _requests);
+
+        lock (_late)
+        {
+            if (_lateShow is { IsCompleted: false })
+            {
+                return;
+            }
+
+            _lateShow = show();
+        }
+    }
 
     private async Task ShowThenSayAsync(NamedPipeServerStream pipe, Func<string?, Task> show, CancellationToken stop)
     {
@@ -272,7 +302,12 @@ public sealed class AppClaim : IDisposable
         {
             return pipe.ReadAsync(shown, answered.Token).AsTask().GetAwaiter().GetResult() == 1 ? Reply.Shown : Reply.NotYet;
         }
-        catch (Exception ex) when (ex is OperationCanceledException or IOException or SocketException)
+        catch (OperationCanceledException)
+        {
+            // The app took the request and is still busy, so it shows its window once it is free.
+            return Reply.Unanswered;
+        }
+        catch (Exception ex) when (ex is IOException or SocketException)
         {
             return Reply.NotYet;
         }
@@ -282,6 +317,7 @@ public sealed class AppClaim : IDisposable
     {
         Shown,
         NotYet,
+        Unanswered,
         Refused,
     }
 }

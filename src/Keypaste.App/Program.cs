@@ -140,14 +140,16 @@ internal static class Program
                     WindowsForeground.LetAnyProcessTakeIt();
                 }
 
-                if (AppClaim.AskToShow(home, wait, out claim, HandedFile.HandedBy(args, Environment.CurrentDirectory)))
+                if (AppClaim.AskToShow(home, wait, out claim, out var heard, HandedFile.HandedBy(args, Environment.CurrentDirectory)))
                 {
                     return 0;
                 }
 
                 if (claim is null)
                 {
-                    stderr.WriteLine("keypaste is already running and did not answer; open it from its menu bar or tray icon.");
+                    stderr.WriteLine(heard
+                        ? "keypaste is already running and busy; its window shows once it is free. If it doesn't offer the file you named, open the file from there."
+                        : "keypaste is already running and did not answer; open it from its menu bar or tray icon.");
                     return 1;
                 }
             }

@@ -58,6 +58,8 @@ The copy a save keeps of a KDBX 3 file it upgraded, or of data from another prog
 
 When old lines of the audit log can't be cleaned up because the vault whose key sealed the last cleanup isn't unlocked, Activity now says so and names that vault, where the log used to keep every line without a word.
 
+On Windows, starting keypaste while it is already running and busy now shows its window, as on macOS and Linux, where it used to show nothing if the second start gave up waiting first. On every system, a start that gives up on a busy keypaste now says its window shows once it is free, instead of that it did not answer.
+
 ## 1.0.0
 
 A value you click to copy, in an item or an environment, now says Copied with a check where it was for about a second, as Apple's Passwords does, and nothing on the screen moves; with Reduce motion on, the change is instant, and the clipboard's toast with its countdown shows as before. A copied secret now clears after 15 seconds instead of 20, in the app and `keypaste get`.

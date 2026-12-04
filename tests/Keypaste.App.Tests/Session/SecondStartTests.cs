@@ -136,7 +136,22 @@ public sealed class SecondStartTests
         using var stderr = new StringWriter();
 
         Assert.Equal(1, Program.Run([], home.Path, null, NoSecondApp, stderr, TimeSpan.FromMilliseconds(300)));
-        Assert.Contains("already running", stderr.ToString(), StringComparison.Ordinal);
+        Assert.Contains("already running and did not answer", stderr.ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>A holder that took the start's request but is too busy to answer in time shows its window once it is free, and the start says so rather than that it was not heard.</summary>
+    [Fact]
+    public void A_start_a_busy_holder_took_says_its_window_shows_once_it_is_free()
+    {
+        using var home = new TempHome();
+        using var claim = Claim(home);
+        var busy = new TaskCompletionSource();
+        using var listening = claim.Listen(() => busy.Task, _ => { });
+        using var stderr = new StringWriter();
+
+        Assert.Equal(1, Program.Run([], home.Path, null, NoSecondApp, stderr, TimeSpan.FromSeconds(2)));
+        Assert.Contains("already running and busy; its window shows once it is free", stderr.ToString(), StringComparison.Ordinal);
+        busy.SetResult();
     }
 
     [Fact]
