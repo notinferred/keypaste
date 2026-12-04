@@ -583,6 +583,18 @@ public sealed class TerminalEditsTests : IDisposable
         Assert.NotEmpty(error);
     }
 
+    [Theory]
+    [InlineData("KP2A_URL_1")]
+    [InlineData("URL_1")]
+    [InlineData("AndroidApp_1")]
+    public void Validation_refuses_a_field_that_would_add_a_site_browser_fill_offers_the_login_on(string field)
+    {
+        var edit = new SetFields(_stripe, [new FieldWrite(field, "https://evil.example")]);
+
+        Assert.False(edit.TryValidate(out var error));
+        Assert.Contains($"'{field}'", error, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Validation_refuses_a_field_given_twice()
     {

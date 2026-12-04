@@ -59,6 +59,7 @@ public sealed class CustomFieldReleaseTests : IDisposable
     [InlineData("Recovery codes")]
     [InlineData("otp")]
     [InlineData("KP2A_URL_1")]
+    [InlineData("URL_1")]
     [InlineData("KPEX_PASSKEY")]
     [InlineData("KPXC_BROWSER")]
     [InlineData("URL")]

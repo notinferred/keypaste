@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Keypaste.Core.Tests.Browser;
 
-/// <summary>Which matched items a page may fill and which KeePassXC's browser settings or an expiry keep out, and why.</summary>
+/// <summary>Which matched items a page may fill and which KeePassXC's or Strongbox's browser settings or an expiry keep out, and why.</summary>
 [Trait("Level", "Unit")]
 public sealed class LoginCandidatesTests
 {
@@ -26,11 +26,20 @@ public sealed class LoginCandidatesTests
         Assert.Single(LoginCandidates.Of(Lookup("https://github.com/"), [item], _now).Candidates);
     }
 
+    [Fact]
+    public void An_item_matching_by_a_keepassdx_url_field_is_a_candidate()
+    {
+        var item = Item("GitHub", "https://example.org") with { Addresses = [new("URL_1", "https://github.com")] };
+
+        Assert.Single(LoginCandidates.Of(Lookup("https://github.com/"), [item], _now).Candidates);
+    }
+
     [Theory]
     [InlineData(1, "KeePassXC hides it from browsers")]
+    [InlineData(8, "Strongbox keeps it out of AutoFill")]
     [InlineData(2, "KeePassXC offers it only to HTTP authentication")]
     [InlineData(4, "KeePassXC offers it only to one of its own browser connections")]
-    public void KeePassXCs_narrowing_settings_keep_a_matched_item_out_with_their_reason(int setting, string reason)
+    public void Another_apps_narrowing_settings_keep_a_matched_item_out_with_their_reason(int setting, string reason)
     {
         var narrowing = (BrowserNarrowing)setting;
         var (candidates, refused) = LoginCandidates.Of(Lookup("https://github.com/"), [Item("GitHub", "https://github.com") with { Narrowing = narrowing }], _now);

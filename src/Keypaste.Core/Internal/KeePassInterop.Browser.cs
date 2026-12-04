@@ -24,8 +24,8 @@ internal sealed partial class KeePassInterop
     /// <summary>keypaste's custom data marking a draft login a browser's sign-up kept, which KeePassXC keeps and ignores.</summary>
     private const string _browserDraft = "keypaste.browser-draft";
 
-    /// <summary>The prefix of the custom fields KeePassXC and Keepass2Android read as more of an entry's addresses.</summary>
-    private const string _moreAddresses = "KP2A_URL";
+    /// <summary>Strongbox's entry custom data keeping an entry out of its AutoFill suggestions, set when it reads as true.</summary>
+    private const string _strongboxNoAutoFill = "KPEX_DoNotSuggestForAutoFill";
 
     /// <summary>Every live entry outside keypaste's own groups that a page's request for logins may match, with no password, by the traversal <see cref="Collect"/> uses.</summary>
     internal IReadOnlyList<Browser.BrowserItem> ReadBrowserItems()
@@ -48,9 +48,17 @@ internal sealed partial class KeePassInterop
         {
             var narrowing = Browser.BrowserNarrowing.None;
 
-            if (settings.Hide == true || (settings.Hide is null && entry.CustomData.Get(_browserHideEntry) == "true"))
+            // Stricter than KeePassXC 2.7, which lets a group's false override the entry's own true: either one hides it here.
+            if (settings.Hide == true || entry.CustomData.Get(_browserHideEntry) == "true")
             {
                 narrowing |= Browser.BrowserNarrowing.Hidden;
+            }
+
+            // Strongbox reads the value as KeePass's XML reads a boolean: true in any case, or 1.
+            if (entry.CustomData.Get(_strongboxNoAutoFill) is { } noAutoFill
+                && (noAutoFill.Equals("true", StringComparison.OrdinalIgnoreCase) || noAutoFill == "1"))
+            {
+                narrowing |= Browser.BrowserNarrowing.NotSuggestedByStrongbox;
             }
 
             if (settings.OnlyHttpAuthentication == true || entry.CustomData.Get(_browserOnlyHttpAuthentication) == "true")
@@ -74,7 +82,7 @@ internal sealed partial class KeePassInterop
                 Addresses =
                 [
                     .. entry.Strings
-                        .Where(field => field.Key.StartsWith(_moreAddresses, StringComparison.Ordinal))
+                        .Where(field => Browser.LoginLookup.IsMoreAddressField(field.Key))
                         .Select(field => new KeyValuePair<string, string>(field.Key, field.Value.ReadString())),
                 ],
                 Narrowing = narrowing,
@@ -206,7 +214,7 @@ internal sealed partial class KeePassInterop
     }
 
     /// <summary>A group's KeePassXC browser settings as KeePassXC resolves them: its own where it has one, else its parent's.</summary>
-    /// <param name="Hide"><c>BrowserHideEntry</c>: true or false where a group up the tree sets it, null where none does.</param>
+    /// <param name="Hide"><c>BrowserHideEntry</c>: true or false where a group up the tree sets it, null where none does; an entry's own true hides it whatever this says.</param>
     /// <param name="OnlyHttpAuthentication"><c>BrowserOnlyHttpAuth</c>, likewise.</param>
     /// <param name="RestrictKey"><c>BrowserRestrictKey</c>, likewise.</param>
     private readonly record struct BrowserGroupSettings(bool? Hide, bool? OnlyHttpAuthentication, string? RestrictKey)

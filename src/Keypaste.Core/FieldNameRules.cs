@@ -6,13 +6,15 @@ namespace Keypaste.Core;
 /// under any name stays listed and readable. A standard name is refused because KeePass keeps one
 /// of each and they are written through <see cref="Vault.UpdateEntry(VaultEntry)"/>. KeePassXC's own attributes
 /// are refused because KeePassXC gives them a meaning — a TOTP seed, a command to run, browser
-/// settings — that a value written here would change behind the person's back.
+/// settings — that a value written here would change behind the person's back. KeePassDX's website and Android app
+/// fields are refused for the same reason: a <c>URL_1</c> written here would add a site browser fill offers the login on.
 /// </remarks>
 public static class FieldNameRules
 {
     private static readonly string[] _standard = ["Title", "UserName", "Password", "URL", "Notes"];
     private static readonly string[] _keePassXcNames = ["otp", "TOTP Seed", "TOTP Settings", "_EXEC_CMD"];
     private static readonly string[] _keePassXcPrefixes = ["KP2A_URL", "KPEX_", "KPXC_"];
+    private static readonly string[] _keePassDxNames = ["AndroidApp", "AndroidApp Signature"];
 
     /// <summary>Whether a name is one of KeePass's five standard fields, in any case.</summary>
     /// <param name="name">The name to check.</param>
@@ -36,6 +38,23 @@ public static class FieldNameRules
         return _keePassXcNames.Any(reserved => string.Equals(reserved, name, StringComparison.OrdinalIgnoreCase))
             || _keePassXcPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
     }
+
+    /// <summary>Whether a name is one KeePassDX numbers its further websites or Android apps under, in any case.</summary>
+    /// <param name="name">The name to check.</param>
+    /// <returns><see langword="true"/> for <c>URL_</c> and a number, and <c>AndroidApp</c> or <c>AndroidApp Signature</c>, alone or followed by <c>_</c> and a number.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="name"/> is null.</exception>
+    public static bool IsKeePassDxField(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        return IsNumbered(name, "URL_")
+            || _keePassDxNames.Any(reserved => string.Equals(reserved, name, StringComparison.OrdinalIgnoreCase) || IsNumbered(name, reserved + "_"));
+    }
+
+    private static bool IsNumbered(string name, string prefix) =>
+        name.Length > prefix.Length
+        && name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+        && !name.AsSpan(prefix.Length).ContainsAnyExceptInRange('0', '9');
 
     /// <summary>Whether keypaste will write a custom field with this name.</summary>
     /// <param name="name">The name to check.</param>
@@ -73,6 +92,12 @@ public static class FieldNameRules
         if (IsKeePassXcAttribute(name))
         {
             error = $"'{name}' is KeePassXC's own attribute, which keypaste leaves to KeePassXC";
+            return false;
+        }
+
+        if (IsKeePassDxField(name))
+        {
+            error = $"'{name}' is KeePassDX's own field, which keypaste leaves to KeePassDX";
             return false;
         }
 

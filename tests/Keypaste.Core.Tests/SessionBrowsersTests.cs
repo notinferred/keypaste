@@ -29,7 +29,7 @@ public sealed partial class SessionBrowsersTests : IDisposable
     private readonly ApproverFixture _fixture = new();
     private readonly OwnerLog _log;
     private readonly SessionLifetime _lifetime = new("session-one");
-    private readonly Vault _vault;
+    private Vault _vault;
     private readonly string _key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
     public SessionBrowsersTests()
@@ -523,6 +523,95 @@ public sealed partial class SessionBrowsersTests : IDisposable
         Assert.StartsWith("expired ", line.GetProperty("reason").GetString(), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("KeePassXC's hide on the item", "KeePassXC hides it from browsers")]
+    [InlineData("KeePassXC's hide on its group", "KeePassXC hides it from browsers")]
+    [InlineData("KeePassXC's hide on the item, its group saying false", "KeePassXC hides it from browsers")]
+    [InlineData("KeePassXC's hide on its group, the item saying false", "KeePassXC hides it from browsers")]
+    [InlineData("Strongbox's AutoFill exclusion", "Strongbox keeps it out of AutoFill")]
+    [InlineData("Strongbox's AutoFill exclusion as 1", "Strongbox keeps it out of AutoFill")]
+    public async Task An_item_another_app_hides_from_browsers_is_never_listed_and_a_pick_of_it_releases_nothing(string hiddenBy, string reason)
+    {
+        var hidden = AddLogin("web", "Hidden", "dana", "s3cret", "https://github.com");
+        EditElsewhere(database =>
+        {
+            var entry = database.RootGroup.GetEntries(true).Single(found => found.Strings.ReadSafe(KeePassLib.PwDefs.TitleField) == "Hidden");
+
+            switch (hiddenBy)
+            {
+                case "KeePassXC's hide on the item":
+                    entry.CustomData.Set("BrowserHideEntry", "true");
+                    break;
+                case "KeePassXC's hide on its group":
+                    entry.ParentGroup.CustomData.Set("BrowserHideEntry", "true");
+                    break;
+                case "KeePassXC's hide on the item, its group saying false":
+                    entry.CustomData.Set("BrowserHideEntry", "true");
+                    entry.ParentGroup.CustomData.Set("BrowserHideEntry", "false");
+                    break;
+                case "KeePassXC's hide on its group, the item saying false":
+                    entry.CustomData.Set("BrowserHideEntry", "false");
+                    entry.ParentGroup.CustomData.Set("BrowserHideEntry", "true");
+                    break;
+                case "Strongbox's AutoFill exclusion as 1":
+                    entry.CustomData.Set("KPEX_DoNotSuggestForAutoFill", "1");
+                    break;
+                default:
+                    entry.CustomData.Set("KPEX_DoNotSuggestForAutoFill", "True");
+                    break;
+            }
+        });
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        var before = _log.Lines().Count;
+
+        var listed = await link.ListAsync(List("https://github.com/"), Token);
+        var picked = await link.ReleaseAsync(Release("https://github.com/", hidden), Token);
+
+        Assert.Empty(listed!.Names);
+        Assert.Equal(BrowserOutcome.Refused, picked?.Outcome);
+        Assert.Empty(picked!.Logins);
+        var line = Assert.Single(_log.Lines().Skip(before));
+        Assert.Equal(hidden, line.GetProperty("args").GetProperty("item").GetString(), ignoreCase: true);
+        Assert.Equal(("denied", "blocked"), (line.GetProperty("decision").GetString(), line.GetProperty("method").GetString()));
+        Assert.StartsWith(reason, line.GetProperty("reason").GetString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("s3cret", _log.Text(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("false")]
+    [InlineData("0")]
+    public async Task Strongboxs_AutoFill_exclusion_set_false_keeps_nothing_out(string value)
+    {
+        var github = AddLogin(string.Empty, "GitHub", "dana", "s3cret", "https://github.com");
+        EditElsewhere(database => database.RootGroup.GetEntries(true).Single(found => found.Strings.ReadSafe(KeePassLib.PwDefs.TitleField) == "GitHub").CustomData.Set("KPEX_DoNotSuggestForAutoFill", value));
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        var listed = await link.ListAsync(List("https://github.com/"), Token);
+        var picked = await link.ReleaseAsync(Release("https://github.com/", github), Token);
+
+        Assert.Single(listed!.Names);
+        Assert.Equal("s3cret", Assert.Single(picked!.Logins).Password);
+    }
+
+    [Fact]
+    public async Task A_keepassdx_url_field_lists_the_login_on_its_site_and_a_pick_there_fills_at_once()
+    {
+        var github = AddLogin(string.Empty, "GitHub", "dana", "s3cret", "https://example.org");
+        EditElsewhere(database => database.RootGroup.GetEntries(true).Single(found => found.Strings.ReadSafe(KeePassLib.PwDefs.TitleField) == "GitHub").Strings.Set("URL_1", new KeePassLib.Security.ProtectedString(false, "https://github.com")));
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        var listed = await link.ListAsync(List("https://gist.github.com/login"), Token);
+        var picked = await link.ReleaseAsync(Release("https://gist.github.com/login", github), Token);
+        var lookalike = await link.ListAsync(List("https://github.com.evil.example/login"), Token);
+
+        Assert.Single(listed!.Names);
+        Assert.Equal("s3cret", Assert.Single(picked!.Logins).Password);
+        Assert.Empty(lookalike!.Names);
+    }
+
     [Fact]
     public async Task A_pick_of_an_item_on_a_page_it_does_not_match_releases_nothing()
     {
@@ -639,6 +728,15 @@ public sealed partial class SessionBrowsersTests : IDisposable
 
         _vault.Save();
         return Lower(_vault.ReadEntries().Last(entry => entry.Title == title && entry.Username == username).Uuid!);
+    }
+
+    /// <summary>Edits the file as another KeePass app saves it, then reloads the vault the owner serves from it.</summary>
+    private void EditElsewhere(Action<KeePassLib.PwDatabase> edit)
+    {
+        ForeignEdit.InFile(VaultPath, _master, edit);
+        var reloaded = _vault.Reload();
+        _vault.Dispose();
+        _vault = reloaded;
     }
 
     private string Uuid(string title) => Lower(_vault.ReadEntries().First(entry => entry.Title == title).Uuid!);

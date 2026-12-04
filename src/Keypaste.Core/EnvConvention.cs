@@ -54,7 +54,8 @@ public static class EnvConvention
 
     /// <summary>
     /// Whether a custom field is named as a project variable: <c>[A-Z][A-Z0-9_]{0,127}</c>, not
-    /// starting <c>KPEX_</c>, <c>KPXC_</c> or <c>KP2A_</c>, which KeePassXC and KeePass2Android keep.
+    /// starting <c>KPEX_</c>, <c>KPXC_</c> or <c>KP2A_</c>, which KeePassXC and KeePass2Android keep, and not
+    /// KeePassDX's <c>URL_</c> and a number (<see cref="FieldNameRules.IsKeePassDxField"/>), which holds a website.
     /// </summary>
     /// <param name="name">The field's name.</param>
     /// <returns><see langword="true"/> if a tagged entry's field of this name is one of its project's variables.</returns>
@@ -67,13 +68,14 @@ public static class EnvConvention
             && name.All(c => char.IsAsciiLetterUpper(c) || char.IsAsciiDigit(c) || c == '_')
             && !name.StartsWith("KPEX_", StringComparison.Ordinal)
             && !name.StartsWith("KPXC_", StringComparison.Ordinal)
-            && !name.StartsWith("KP2A_", StringComparison.Ordinal);
+            && !name.StartsWith("KP2A_", StringComparison.Ordinal)
+            && !FieldNameRules.IsKeePassDxField(name);
     }
 
     /// <summary>
     /// Whether a custom field of one of a project's own items is one of its variables: any name a shell can export,
-    /// <c>[A-Za-z_][A-Za-z0-9_]{0,127}</c>, lower case included, except the prefixes <see cref="IsEnvNamedField"/> leaves to
-    /// KeePassXC and KeePass2Android, in any case, and an item's standard field names.
+    /// <c>[A-Za-z_][A-Za-z0-9_]{0,127}</c>, lower case included, except the names <see cref="IsEnvNamedField"/> leaves to
+    /// KeePassXC, KeePass2Android and KeePassDX, in any case, and an item's standard field names.
     /// </summary>
     /// <param name="name">The field's name.</param>
     /// <returns><see langword="true"/> if such a field on a home item is a variable.</returns>
@@ -92,6 +94,7 @@ public static class EnvConvention
                 && !name.StartsWith("KPEX_", StringComparison.OrdinalIgnoreCase)
                 && !name.StartsWith("KPXC_", StringComparison.OrdinalIgnoreCase)
                 && !name.StartsWith("KP2A_", StringComparison.OrdinalIgnoreCase)
+                && !FieldNameRules.IsKeePassDxField(name)
                 && !FieldNameRules.IsStandard(name));
     }
 

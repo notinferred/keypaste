@@ -156,6 +156,51 @@ public sealed class WorkflowsTests
     }
 
     [Fact]
+    public void Keypaste_reads_other_KeePass_apps_website_hide_and_report_names_and_a_save_leaves_KeePassXC_every_one()
+    {
+        using var file = new KeePassXcVault();
+        var key = new KeePassXcKey(KeePassXcCli.Password, null);
+        var seed = Path.Combine(file.Directory_, "seed.xml");
+        File.WriteAllText(seed, OtherAppsNamesSeed());
+        Assert.Equal(0, KeePassXcCli.Try($"{key.Password}\n{key.Password}", ["import", "-q", "-p", seed, file.Path_]).Exit);
+        var before = OtherAppsNames(file.Current());
+        Assert.Subset(
+            before.ToHashSet(StringComparer.Ordinal),
+            new HashSet<string>(StringComparer.Ordinal)
+            {
+                "dx: URL_1=https://kp156a.example", "dx: AndroidApp=com.kp156a.app", "dx: AndroidApp Signature=AA:BB:CC",
+                "strongbox: KPEX_DoNotSuggestForAutoFill=true", "unrated: QualityCheck=False", "hidden: BrowserHideEntry=true",
+            });
+
+        using (var vault = Open(file, key))
+        {
+            Assert.Equal(SavedRead.Current, vault.ReadSavedBrowserItems(out var items));
+            var byTitle = items!.ToDictionary(item => item.Name.Title, StringComparer.Ordinal);
+            Assert.Equal([new KeyValuePair<string, string>("URL_1", "https://kp156a.example")], byTitle["dx"].Addresses);
+            Assert.Equal(Keypaste.Core.Browser.BrowserNarrowing.None, byTitle["dx"].Narrowing);
+            Assert.Equal(Keypaste.Core.Browser.BrowserNarrowing.NotSuggestedByStrongbox, byTitle["strongbox"].Narrowing);
+            Assert.Equal(Keypaste.Core.Browser.BrowserNarrowing.Hidden, byTitle["grouped"].Narrowing);
+
+            Assert.True(Keypaste.Core.Browser.LoginLookup.TryRead("https://kp156a.example/login", null, httpAuthentication: false, out var lookup, out _));
+            var (candidates, refused) = Keypaste.Core.Browser.LoginCandidates.Of(lookup, items!, DateTimeOffset.UtcNow);
+            Assert.Equal("dx", Assert.Single(candidates).Name.Title);
+            Assert.Equal(["grouped", "strongbox"], refused.Select(match => match.Item.Name.Title).Order(StringComparer.Ordinal));
+
+            var weak = Keypaste.Core.Recommendations.PasswordHealthCheck.Scan(vault, DateTimeOffset.UtcNow).Select(finding => finding.Entry.Title).ToList();
+            Assert.Contains("dx", weak);
+            Assert.DoesNotContain("unrated", weak);
+
+            var dxName = new EntryName("shown", "dx");
+            var dx = vault.Find(dxName)!;
+            Assert.True(vault.UpdateEntry(dxName, dx with { Notes = "kp156a notes" }));
+            vault.Save();
+        }
+
+        Assert.Equal(["kp156a notes"], KeePassXcCli.Run(key, "show", file.Path_, "shown/dx", "-a", "Notes").TrimEnd('\n').Split('\n'));
+        Assert.Equal(before, OtherAppsNames(file.Current()));
+    }
+
+    [Fact]
     public void KeePassXC_reads_each_template_keypaste_makes_whole_with_no_revision()
     {
         using var file = new KeePassXcVault();
@@ -423,6 +468,63 @@ public sealed class WorkflowsTests
           </Group></Root>
         </KeePassFile>
         """;
+
+    // KeePassDX's further websites and Android apps, Strongbox's AutoFill exclusion, KeePassXC's hide on a group and KDBX 4.1's
+    // QualityCheck, each as its own app writes it; every password but the excluded one's is weak, so the report's skip shows.
+    private static string OtherAppsNamesSeed() => $"""
+        <?xml version="1.0" encoding="utf-8" standalone="yes"?>
+        <KeePassFile>
+          <Meta><Generator>keypaste-tests</Generator><DatabaseName>kp156a</DatabaseName></Meta>
+          <Root><Group><UUID>{Uuid("root")}</UUID><Name>Root</Name>
+            <Group><UUID>{Uuid("shown")}</UUID><Name>shown</Name>
+              <Entry><UUID>{Uuid("dx")}</UUID>
+                <String><Key>Title</Key><Value>dx</Value></String>
+                <String><Key>Password</Key><Value ProtectInMemory="True">123456</Value></String>
+                <String><Key>URL</Key><Value>https://example.org</Value></String>
+                <String><Key>URL_1</Key><Value>https://kp156a.example</Value></String>
+                <String><Key>AndroidApp</Key><Value>com.kp156a.app</Value></String>
+                <String><Key>AndroidApp Signature</Key><Value ProtectInMemory="True">AA:BB:CC</Value></String>
+              </Entry>
+              <Entry><UUID>{Uuid("strongbox")}</UUID>
+                <String><Key>Title</Key><Value>strongbox</Value></String>
+                <String><Key>Password</Key><Value ProtectInMemory="True">123456</Value></String>
+                <String><Key>URL</Key><Value>https://kp156a.example</Value></String>
+                <CustomData><Item><Key>KPEX_DoNotSuggestForAutoFill</Key><Value>true</Value></Item></CustomData>
+              </Entry>
+              <Entry><UUID>{Uuid("unrated")}</UUID><QualityCheck>False</QualityCheck>
+                <String><Key>Title</Key><Value>unrated</Value></String>
+                <String><Key>Password</Key><Value ProtectInMemory="True">123456</Value></String>
+              </Entry>
+            </Group>
+            <Group><UUID>{Uuid("hidden")}</UUID><Name>hidden</Name>
+              <CustomData><Item><Key>BrowserHideEntry</Key><Value>true</Value></Item></CustomData>
+              <Entry><UUID>{Uuid("grouped")}</UUID>
+                <String><Key>Title</Key><Value>grouped</Value></String>
+                <String><Key>Password</Key><Value ProtectInMemory="True">123456</Value></String>
+                <String><Key>URL</Key><Value>https://kp156a.example</Value></String>
+              </Entry>
+            </Group>
+          </Group></Root>
+        </KeePassFile>
+        """;
+
+    /// <summary>Each of the seed's other-app names as KeePassXC exports it, by entry or group, sorted; KeePassXC's and keypaste's own stamps are left out.</summary>
+    private static string[] OtherAppsNames(XDocument export)
+    {
+        string[] strings = ["URL_1", "AndroidApp", "AndroidApp Signature"];
+        string[] customData = ["KPEX_DoNotSuggestForAutoFill", "BrowserHideEntry", "KnownBad"];
+        var entries = export.Descendants("Entry").SelectMany(entry =>
+        {
+            var title = KeePassXcVault.StringValue(entry, "Title");
+            return strings.Where(name => KeePassXcVault.StringValue(entry, name) is not null).Select(name => $"{title}: {name}={KeePassXcVault.StringValue(entry, name)}")
+                .Concat(entry.Elements("CustomData").Elements("Item").Where(item => customData.Contains((string?)item.Element("Key"))).Select(item => $"{title}: {(string?)item.Element("Key")}={(string?)item.Element("Value")}"))
+                .Concat(entry.Elements("QualityCheck").Select(check => $"{title}: QualityCheck={check.Value}"));
+        });
+        var groups = export.Descendants("Group").SelectMany(group =>
+            group.Elements("CustomData").Elements("Item").Where(item => customData.Contains((string?)item.Element("Key"))).Select(item => $"{(string?)group.Element("Name")}: {(string?)item.Element("Key")}={(string?)item.Element("Value")}"));
+
+        return [.. entries.Concat(groups).Order(StringComparer.Ordinal)];
+    }
 
     /// <summary>The imported vault and what KeePassXC read of it before keypaste wrote anything.</summary>
     private sealed class Fixture(KeePassXcVault file, KeePassXcKey key)

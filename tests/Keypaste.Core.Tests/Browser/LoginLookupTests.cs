@@ -151,6 +151,37 @@ public sealed class LoginLookupTests
     public void A_kp2a_url_field_is_honoured(string field, string value, bool matches) =>
         Assert.Equal(matches, Lookup("https://github.com/login").MatchesItem("https://gitlab.com", [new(field, value)]));
 
+    [Theory]
+    [InlineData("URL_1", "https://github.com", true)]
+    [InlineData("URL_2", "github.com", true)]
+    [InlineData("URL_10", "\"https://github.com/login\"", true)]
+    [InlineData("URL_1", "https://gitlab.com", false)]
+    [InlineData("URL_1", "https://github.com.evil.example", false)]
+    [InlineData("URL_1", "https://evil-github.com", false)]
+    [InlineData("URL_1", "http://github.com", false)]
+    [InlineData("URL_1", "https://*.github.com", false)]
+    [InlineData("URL_", "https://github.com", false)]
+    [InlineData("URL_a", "https://github.com", false)]
+    [InlineData("URL_1a", "https://github.com", false)]
+    [InlineData("url_1", "https://github.com", false)]
+    [InlineData("DATABASE_URL_1", "https://github.com", false)]
+    [InlineData("AndroidApp", "github.com", false)]
+    [InlineData("AndroidApp_1", "https://github.com", false)]
+    [InlineData("AndroidApp Signature", "https://github.com", false)]
+    public void A_keepassdx_url_field_matches_as_a_kp2a_url_field_does_and_an_android_app_never_does(string field, string value, bool matches) =>
+        Assert.Equal(matches, Lookup("https://github.com/login").MatchesItem("https://gitlab.com", [new(field, value)]));
+
+    [Fact]
+    public void A_keepassdx_url_field_matches_a_subdomain_of_its_site_and_widens_only_by_the_items_switch()
+    {
+        var lookup = Lookup("https://gist.github.com/login");
+
+        Assert.True(lookup.MatchesItem(string.Empty, [new("URL_1", "https://github.com")]));
+        Assert.False(Lookup("https://github.com/login").MatchesItem(string.Empty, [new("URL_1", "https://gist.github.com")]));
+        Assert.False(Lookup("https://github.com/login").MatchesItem(string.Empty, [new("URL_1", "https://gist.github.com")], anyPageOnDomain: false));
+        Assert.True(Lookup("https://github.com/login").MatchesItem(string.Empty, [new("URL_1", "https://gist.github.com")], anyPageOnDomain: true));
+    }
+
     [Fact]
     public void An_item_matches_by_its_url_with_or_without_fields() =>
         Assert.True(Lookup("https://github.com/login").MatchesItem("https://github.com", []));

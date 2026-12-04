@@ -7,7 +7,7 @@ namespace Keypaste.Core.Browser;
 /// <param name="Expires">When it expires, or null when it does not.</param>
 internal sealed record BrowserItem(EntryName Name, string Username, string Url, DateTimeOffset? Expires)
 {
-    /// <summary>Its custom fields whose name starts <c>KP2A_URL</c>, by name and value.</summary>
+    /// <summary>Its custom fields holding more web addresses, as <see cref="LoginLookup.IsMoreAddressField"/> names them, by name and value.</summary>
     public IReadOnlyList<KeyValuePair<string, string>> Addresses { get; init; } = [];
 
     /// <summary>What KeePassXC's browser settings on the item or its groups keep it from.</summary>
@@ -23,7 +23,7 @@ internal sealed record BrowserItem(EntryName Name, string Username, string Url, 
     public bool IsDraft { get; init; }
 }
 
-/// <summary>KeePassXC's browser settings that keep an item out of a page's logins, as KeePassXC 2.8.0's <c>BrowserService</c> reads them.</summary>
+/// <summary>Other KeePass apps' settings that keep an item out of a page's logins: KeePassXC's, as KeePassXC 2.8.0's <c>BrowserService</c> reads them, and Strongbox's.</summary>
 [Flags]
 internal enum BrowserNarrowing
 {
@@ -38,4 +38,7 @@ internal enum BrowserNarrowing
 
     /// <summary><c>BrowserRestrictKey</c> on a group above it: only for one KeePassXC connection, which a keypaste pairing never is.</summary>
     RestrictedToKey = 4,
+
+    /// <summary><c>KPEX_DoNotSuggestForAutoFill</c> on the item: Strongbox suggests it for no AutoFill.</summary>
+    NotSuggestedByStrongbox = 8,
 }

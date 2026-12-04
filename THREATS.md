@@ -714,11 +714,11 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Threat.** A page made to look like the item's site gets its login filled: a lookalike domain, another tenant of a shared host, a hostile subdomain, plain `http`, or a form posting elsewhere.
 
-**Mitigation.** The extension takes the address from the browser's tab and refuses login forms in cross-origin frames. An item matches only its own host or subdomains within one registrable domain, on the same scheme and port. On `http` pages, single-label hosts and forms posting to another site, keypaste's list warns before the pick. Unreleased: an item's own switch, off by default, widens it to any page on its registrable domain, and a library of sites that share one sign-in, reviewed before it ships, lists the login on the sites it groups (T-70); the list names the site either way.
+**Mitigation.** The extension takes the address from the browser's tab and refuses login forms in cross-origin frames. An item matches only its own host or subdomains within one registrable domain, on the same scheme and port, by its website or a further one in a `KP2A_URL` field; unreleased, a KeePassDX `URL_n` field lists the login on that site as a `KP2A_URL_n` field does. On `http` pages, single-label hosts and forms posting to another site, keypaste's list warns before the pick. Unreleased: an item's own switch, off by default, widens it to any page on its registrable domain, and a library of sites that share one sign-in, reviewed before it ships, lists the login on the sites it groups (T-70); the list names the site either way.
 
 **Limit.** A person can fill a lookalike they misread. Whoever controls a subdomain of the item's site gets its login when the person picks it there, and anyone on the network can answer for an `http` page. Unreleased: a widened match or a library group extends that to every page of the domain and every grouped site.
 
-**Status.** 1.0.0; the widened match and the library of shared sign-ins unreleased.
+**Status.** 1.0.0; the widened match, the library of shared sign-ins and KeePassDX's `URL_n` fields unreleased.
 
 ### T-59 — keypaste believes the extension about which page asks, and whether the person picked
 

@@ -123,6 +123,12 @@ public sealed class VaultFieldTests : IDisposable
     [InlineData("KP2A_URL_1")]
     [InlineData("KPEX_PASSKEY_USERNAME")]
     [InlineData("KPXC_DECRYPTED")]
+    [InlineData("URL_1")]
+    [InlineData("url_12")]
+    [InlineData("AndroidApp")]
+    [InlineData("androidapp_2")]
+    [InlineData("AndroidApp Signature")]
+    [InlineData("ANDROIDAPP SIGNATURE_1")]
     public void A_refused_name_changes_nothing(string name)
     {
         using var vault = Seeded(NewVaultPath());

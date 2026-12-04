@@ -18,7 +18,11 @@ namespace Keypaste.Core.Browser;
 /// </remarks>
 public sealed class LoginLookup
 {
-    private const string _moreAddresses = "KP2A_URL";
+    /// <summary>The prefix of the custom fields KeePassXC and Keepass2Android read as more of an item's web addresses.</summary>
+    private const string _keePass2AndroidAddresses = "KP2A_URL";
+
+    /// <summary>The prefix KeePassDX numbers more of an item's web addresses under, from <c>URL_1</c>.</summary>
+    private const string _keePassDxAddresses = "URL_";
 
     private readonly string _url;
 
@@ -81,7 +85,7 @@ public sealed class LoginLookup
     }
 
     /// <summary>Whether one of an item's web addresses matches the page.</summary>
-    /// <param name="address">The item's URL, or the value of one of its <c>KP2A_URL</c> fields.</param>
+    /// <param name="address">The item's URL, or the value of one of its fields <see cref="IsMoreAddressField"/> accepts.</param>
     /// <returns><see langword="true"/> when it does.</returns>
     public bool Matches(string? address)
     {
@@ -109,7 +113,7 @@ public sealed class LoginLookup
         return item.Host == Page.Host || (IsParentLabelOfPage(item.Host) && item.Site == Page.Site);
     }
 
-    /// <summary>Whether an item matches the page by its URL or by a field whose name starts <c>KP2A_URL</c>, as KeePassXC reads more addresses.</summary>
+    /// <summary>Whether an item matches the page by its URL or by a field <see cref="IsMoreAddressField"/> accepts.</summary>
     /// <param name="url">The item's URL.</param>
     /// <param name="fields">The item's custom fields, by name and value.</param>
     /// <returns><see langword="true"/> when one of them does.</returns>
@@ -118,7 +122,7 @@ public sealed class LoginLookup
         ArgumentNullException.ThrowIfNull(fields);
 
         return Matches(url)
-            || fields.Any(field => field.Key.StartsWith(_moreAddresses, StringComparison.Ordinal) && Matches(field.Value));
+            || fields.Any(field => IsMoreAddressField(field.Key) && Matches(field.Value));
     }
 
     /// <summary>
@@ -139,9 +143,22 @@ public sealed class LoginLookup
             return true;
         }
 
-        IEnumerable<string?> addresses = [url, .. fields.Where(field => field.Key.StartsWith(_moreAddresses, StringComparison.Ordinal)).Select(field => field.Value)];
+        IEnumerable<string?> addresses = [url, .. fields.Where(field => IsMoreAddressField(field.Key)).Select(field => field.Value)];
         return addresses.Any(address => MatchesWidened(address, anyPageOnDomain));
     }
+
+    /// <summary>
+    /// Whether a custom field holds more of an item's web addresses: a name starting <c>KP2A_URL</c>, as Keepass2Android writes and
+    /// KeePassXC reads, or <c>URL_</c> and a number, as KeePassDX writes. KeePassDX's <c>AndroidApp</c> fields name an Android app,
+    /// which no desktop page is, so none is one.
+    /// </summary>
+    /// <param name="name">The field's name, compared ordinally.</param>
+    /// <returns><see langword="true"/> when it is.</returns>
+    internal static bool IsMoreAddressField(string name) =>
+        name.StartsWith(_keePass2AndroidAddresses, StringComparison.Ordinal)
+        || (name.Length > _keePassDxAddresses.Length
+            && name.StartsWith(_keePassDxAddresses, StringComparison.Ordinal)
+            && !name.AsSpan(_keePassDxAddresses.Length).ContainsAnyExceptInRange('0', '9'));
 
     private bool MatchesWidened(string? address, bool anyPageOnDomain)
     {
