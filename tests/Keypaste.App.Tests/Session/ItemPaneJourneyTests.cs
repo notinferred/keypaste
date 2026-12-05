@@ -193,9 +193,7 @@ public sealed class ItemPaneJourneyTests
     /// <summary>Chooses the item's row in the table, as a person does.</summary>
     private static void Select(Window window, EntriesViewModel items, string title)
     {
-        var row = Named<ListBox>(window, "Rows").GetVisualDescendants().OfType<ListBoxItem>()
-            .Single(item => item.DataContext is EntryRow { Title: var shown } && shown == title);
-        Press(window, row);
+        JourneyDriver.PressRow(window, "Rows", row => row is EntryRow { Title: var shown } && shown == title);
         Assert.Equal(title, items.Selected?.Title);
     }
 

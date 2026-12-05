@@ -120,7 +120,7 @@ public sealed class OneHomeJourneyTests
             AccentElements.AssertOne(main, null, "Agents");
 
             DismissToasts(shell);
-            Press(main, AgentRowOf(main)!);
+            PressRow(main, "AgentRows", row => row is AgentRow { Label: _label });
             await Until(
                 () => main.GetVisualDescendants().OfType<AgentSettingsView>().Any(panel => panel is { IsEffectivelyVisible: true, DataContext: AgentSettingsViewModel { Agent: _label } }),
                 () => "the settings did not open");
