@@ -30,6 +30,9 @@ say() { echo "merge-queue: $*"; }
 readonly MAX_STEPS=20
 
 server() { echo "${GITHUB_SERVER_URL:-https://github.com}/$GITHUB_REPOSITORY"; }
+# What git's refusal says: the remote's own lines and the rejected ref, without git's closing summary.
+refusal() { sed -nE 's/^remote: +//p; s/^ *! \[(remote )?rejected\] +//p' <<< "$1" | grep -v -e '^ *$' -e '^Review all' | tr -s ' ' | paste -sd ' ' -; }
+
 this_run() { if [ -n "${GITHUB_RUN_ID:-}" ]; then echo "$(server)/actions/runs/$GITHUB_RUN_ID"; else echo 'a local run'; fi; }
 
 fetch() {
@@ -94,7 +97,7 @@ rebase_entry() {
       say "$branch moved while it was rebased; the next event takes it from there"
       return 0
     fi
-    fail_entry "$branch" "$tip" "pushing it rebased onto main was refused ($(tail -n 1 <<< "$error"))" "$(this_run)"
+    fail_entry "$branch" "$tip" "pushing it rebased onto main was refused ($(refusal "$error"))" "$(this_run)"
     return 1
   fi
   say "rebased $branch onto main as $(git rev-parse --short "$rebased")"
@@ -110,7 +113,7 @@ land_entry() {
       say "main moved while $branch landed; it is rebased next"
       return 1
     fi
-    fail_entry "$branch" "$tip" "pushing it to main was refused ($(tail -n 1 <<< "$error"))" "$(this_run)"
+    fail_entry "$branch" "$tip" "pushing it to main was refused ($(refusal "$error"))" "$(this_run)"
     return 1
   fi
   say "landed $branch on main at $(git rev-parse --short "$tip")"
@@ -295,6 +298,19 @@ GH
   queue push
   check '[ -z "$(remote_sha ready/0-early)" ] && [ "$(remote_sha failed/0-early)" = "$early" ] && grep -q "is not ready/<UTC" "$FAKE_GH_LOG"' \
     'a malformed name is taken out with its reason'
+  # A push to main the remote refuses takes the entry out with the remote's own reason.
+  printf '#!/usr/bin/env bash\nwhile read -r _ _ ref; do [ "$ref" != refs/heads/main ] || { echo "- Required status check is expected." >&2; exit 1; }; done\n' \
+    > "$work/origin.git/hooks/pre-receive"
+  chmod +x "$work/origin.git/hooks/pre-receive"
+  git -C "$work/origin.git" update-ref -d refs/heads/ready/20261205000006-later
+  entry 20261205000007-refused refused 7
+  refused="$(remote_sha ready/20261205000007-refused)"
+  runs "$refused" "$(run_of 9 completed success)"
+  queue workflow_run
+  check '[ "$(remote_sha failed/20261205000007-refused)" = "$refused" ] && grep -q "^issue create .*refused (- Required status check is expected\." "$FAKE_GH_LOG"' \
+    "a refused push to main takes the entry out with the remote's reason"
+  rm "$work/origin.git/hooks/pre-receive"
+
   check '[ -z "$(git -C "$work/origin.git" for-each-ref refs/heads/ | grep -v -e refs/heads/main -e refs/heads/ready/ -e refs/heads/failed/)" ]' \
     'the queue writes no branch outside main, ready/ and failed/'
 
