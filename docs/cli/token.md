@@ -1,6 +1,6 @@
 # keypaste token
 
-keypaste 1.0.1 removed scoped tokens and bundles. `keypaste token` and every subcommand it had, `keypaste run --token` and `keypaste run --bundle` now say they were removed, run nothing and exit 1. The names stay reserved, so no later command takes them and a script written against them can't run something else.
+keypaste 1.0.1 removed scoped tokens and bundles. `keypaste token` and every subcommand it had, `keypaste run --token` and `keypaste run --bundle` now say they were removed in 1.0.1 and point to Run in CI, run nothing and exit 1. The names stay reserved, so no later command takes them and a script written against them can't run something else.
 
 Nothing replaces them yet. In CI, pipe the master password of a vault that holds only what the pipeline needs to `keypaste run --no-session`, as [Run in CI](../run-in-ci.md) shows.
 

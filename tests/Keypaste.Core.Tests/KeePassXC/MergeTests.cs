@@ -184,6 +184,48 @@ public sealed class MergeTests
     }
 
     /// <summary>
+    /// A scoped token 1.0.0 revoked, a newer version of its record with no verifier, stays revoked when KeePassXC merges a copy still
+    /// holding the verifier, into the file or the file into it: a computer still on 1.0.0 verifies against the merged record (SECURITY law 14).
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_revoked_token_stays_revoked_when_KeePassXC_merges_a_copy_still_holding_it_either_way_round(bool intoTheFile)
+    {
+        using var file = new KeePassXcVault();
+        var older = Path.Combine(file.Directory_, "older.kdbx");
+        var record = new EntryName(ReservedGroups.Tokens, "t7d2e");
+        const string revokedNotes = """{"v":1,"scopes":["read:a/dev/*"],"expires":"2026-12-01T00:00:00Z","revoked":"2026-11-15T00:00:00Z"}""";
+        using (var vault = file.Create())
+        {
+            vault.AddEntry(new VaultEntry
+            {
+                GroupPath = record.GroupPath,
+                Title = record.Title,
+                Username = "ci",
+                Password = new string('v', 43),
+                Notes = """{"v":1,"scopes":["read:a/dev/*"],"expires":"2026-12-01T00:00:00Z"}""",
+            });
+            vault.Save();
+        }
+
+        Restamp(file, _anHourAgo);
+        File.Copy(file.Path_, older);
+        using (var vault = file.Open())
+        {
+            Assert.True(vault.UpdateEntry(vault.Find(record)! with { Password = string.Empty, Notes = revokedNotes }));
+            vault.Save();
+        }
+
+        var (target, source) = intoTheFile ? (file.Path_, older) : (older, file.Path_);
+        Assert.Equal(0, KeePassXcCli.Try(KeePassXcCli.Password, ["merge", "-q", "-s", target, source]).Exit);
+
+        using var merged = ClaimedVault.Open(target, KeePassXcCli.Password);
+        var token = merged.Find(record)!;
+        Assert.Equal((string.Empty, revokedNotes), (token.Password, token.Notes));
+    }
+
+    /// <summary>
     /// G9: <c>keypaste approve</c> narrows an agent, then a sync tool moves an older copy KeePassXC saved over the file, and its watch
     /// merges it: the narrowing holds, its count of rule changes current with the older record in history, and KeePassXC's edit kept.
     /// </summary>

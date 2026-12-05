@@ -1158,24 +1158,28 @@ public sealed class VaultMergeTests : IDisposable
     }
 
     /// <summary>
-    /// A tombstone wins over a pairing record an earlier version kept in the vault whatever the times or changes, as over a token's: one
-    /// copy retired the record and the other changed it afterwards, which would keep an ordinary item in the bin, or in place in a vault
-    /// that does not recycle.
+    /// A tombstone wins over a pairing's or a scoped token's record whatever the times or changes: one copy retired the record and the
+    /// other changed it afterwards, which would keep an ordinary item in the bin, or in place in a vault that does not recycle. A computer
+    /// still on 1.0.0 verifies the token records 1.0.1 leaves in place, so a revocation must not come back (SECURITY law 14).
     /// </summary>
     [Theory]
-    [InlineData(true, true)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(false, false)]
-    public void ATombstone_WinsOverAPairingsRecord_ThatTheOtherCopyChanged(bool removedHere, bool recycles)
+    [InlineData(ReservedGroups.Browsers, true, true)]
+    [InlineData(ReservedGroups.Browsers, true, false)]
+    [InlineData(ReservedGroups.Browsers, false, true)]
+    [InlineData(ReservedGroups.Browsers, false, false)]
+    [InlineData(ReservedGroups.Tokens, true, true)]
+    [InlineData(ReservedGroups.Tokens, true, false)]
+    [InlineData(ReservedGroups.Tokens, false, true)]
+    [InlineData(ReservedGroups.Tokens, false, false)]
+    public void ATombstone_WinsOverAPairingsOrATokensRecord_ThatTheOtherCopyChanged(string group, bool removedHere, bool recycles)
     {
         const string pairing = "Chrome on desk";
-        var record = new EntryName(ReservedGroups.Browsers, pairing);
+        var record = new EntryName(group, pairing);
         Seed("stripe");
         using (var vault = ClaimedVault.Open(VaultPath, _password))
         {
             vault.SetRecyclesDeletedEntries(recycles);
-            vault.AddEntry(new VaultEntry { GroupPath = ReservedGroups.Browsers, Title = pairing, Password = new string('a', 64) });
+            vault.AddEntry(new VaultEntry { GroupPath = group, Title = pairing, Password = new string('a', 64) });
             vault.Save();
         }
 
@@ -1204,6 +1208,87 @@ public sealed class VaultMergeTests : IDisposable
         Assert.Empty(merged.ReadRecycled());
         Assert.Empty(report.Kept);
         Assert.Equal(1, merged.TombstoneCount);
+    }
+
+    /// <summary>
+    /// The tombstone wins only in keypaste's own tokens group: in a root group named <c>.keypaste/tokens</c>, or in
+    /// <c>.KEYPASTE/tokens</c>, which keypaste never writes, the record is a person's own item, and one copy's later change keeps it as
+    /// it keeps any item (F.156b).
+    /// </summary>
+    [Theory]
+    [InlineData(ReservedGroups.Tokens, false)]
+    [InlineData("lookalike", true)]
+    [InlineData(".KEYPASTE/tokens", true)]
+    public void ATombstoneWinsOverATokensRecord_OnlyInTheTokensGroup(string place, bool kept)
+    {
+        const string id = "t7d2e";
+        SeedTokenRecord(id);
+        InFile(VaultPath, database =>
+        {
+            var entry = Entry(database, id);
+            if (place == "lookalike")
+            {
+                MoveTo(entry, AddGroup(database, ReservedGroups.Tokens), _seeded);
+            }
+            else if (place != ReservedGroups.Tokens)
+            {
+                Group(database, ReservedGroups.Root).Name = ".KEYPASTE";
+            }
+        });
+        File.Copy(VaultPath, FilePath, overwrite: true);
+
+        using var open = ClaimedVault.Open(VaultPath, _password);
+        var name = new EntryName(place == "lookalike" ? ReservedGroups.Tokens : place, id);
+        if (open.RemoveEntry(name, out var recycled) == DeletionOutcome.Recycled)
+        {
+            Assert.True(open.PurgeRecycled(recycled));
+        }
+
+        InFile(FilePath, database => Edit(database, id, _later, entry => entry.Strings.Set(PwDefs.UrlField, new ProtectedString(false, "https://ci.example"))));
+
+        Merge(open);
+
+        var held = false;
+        Read(FilePath, database => held = database.RootGroup.GetEntries(true).Any(entry => Title(entry) == id));
+        Assert.True(kept == held, $"Expected the record in {place} to be {(kept ? "kept" : "dropped")}, and it was {(held ? "kept" : "dropped")}.");
+    }
+
+    /// <summary>
+    /// A scoped token 1.0.0 revoked, a newer version of its record with no verifier, stays revoked when merged with a copy still holding
+    /// the verifier, whichever copy revoked it: a computer still on 1.0.0 verifies against the merged record (SECURITY law 14).
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ATokensRevocation_SurvivesAMergeWithACopyStillHoldingTheVerifier(bool revokedHere)
+    {
+        const string id = "t7d2e";
+        const string revokedNotes = """{"v":1,"scopes":["read:a/dev/*"],"expires":"2026-12-01T00:00:00Z","revoked":"2026-11-15T00:00:00Z"}""";
+        var record = new EntryName(ReservedGroups.Tokens, id);
+        SeedTokenRecord(id);
+        using var open = ClaimedVault.Open(VaultPath, _password);
+
+        if (revokedHere)
+        {
+            Assert.True(open.UpdateEntry(open.Find(record)! with { Password = string.Empty, Notes = revokedNotes }));
+        }
+        else
+        {
+            Update(open, "stripe", "mine");
+            InFile(FilePath, database => Edit(database, id, _later, entry =>
+            {
+                SetPassword(entry, string.Empty);
+                entry.Strings.Set(PwDefs.NotesField, new ProtectedString(false, revokedNotes));
+            }));
+        }
+
+        var report = Merge(open);
+
+        using var merged = ClaimedVault.Open(FilePath, _password);
+        var token = merged.Find(record)!;
+        Assert.Equal((string.Empty, revokedNotes), (token.Password, token.Notes));
+        Assert.Equal(revokedHere ? "stripe-0" : "mine", merged.Find(_stripe)!.Password);
+        Assert.True(report.TookFromOpenCopy);
     }
 
     [Fact]
@@ -1802,6 +1887,26 @@ public sealed class VaultMergeTests : IDisposable
         });
 
         File.Copy(VaultPath, FilePath);
+    }
+
+    /// <summary>Seeds stripe and a scoped token's record as 1.0.0 minted one, with a verifier and its scopes, in both copies.</summary>
+    private void SeedTokenRecord(string id)
+    {
+        Seed("stripe");
+        using (var vault = ClaimedVault.Open(VaultPath, _password))
+        {
+            vault.AddEntry(new VaultEntry
+            {
+                GroupPath = ReservedGroups.Tokens,
+                Title = id,
+                Username = "ci",
+                Password = new string('v', 43),
+                Notes = """{"v":1,"scopes":["read:a/dev/*"],"expires":"2026-12-01T00:00:00Z"}""",
+            });
+            vault.Save();
+        }
+
+        File.Copy(VaultPath, FilePath, overwrite: true);
     }
 
     /// <summary>Merges the open copy into a fresh open of the file the other program saved, which the caller disposes; nothing is saved.</summary>

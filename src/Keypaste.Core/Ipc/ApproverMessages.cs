@@ -26,6 +26,8 @@ public enum ApproverMessageKind
     Lock = 7,
     /// <summary>A request for one profile of a project's env set, or a subset of its keys, for <c>keypaste run --session</c>, subject to a human saying yes.</summary>
     EnvProfile = 8,
+    /// <summary>1.0.0's <c>keypaste run --token</c>, which 1.0.1 removed: answered only with a refusal saying so, its token never read.</summary>
+    TokenEnv = 9,
     /// <summary>An agent's command to start with approved secrets in its environment.</summary>
     Run = 10,
     /// <summary>Withdraws the request a connection is waiting on: the owner still sends its reply, then ends the connection.</summary>

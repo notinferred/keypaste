@@ -6,8 +6,8 @@ namespace Keypaste.Cli;
 /// </summary>
 internal static class ReservedNames
 {
-    /// <summary>What a job that used a scoped token or a bundle does instead, until machine identities replace them.</summary>
-    private const string _ciInstead = "in CI, pipe a vault's master password to keypaste run --no-session";
+    /// <summary>Where a job that used a scoped token or a bundle learns what to do instead, which changes when machine identities replace them.</summary>
+    private const string _ciInstead = "to run in CI, see Run in CI in keypaste's docs";
 
     /// <summary>
     /// Every removed spelling, refused with the one that replaced it and running nothing. A command's name is a permanent ID:
@@ -34,9 +34,9 @@ internal static class ReservedNames
         ReservedName.Renamed("keypaste attachment rm", "keypaste rm <item> --attachment <name>"),
         ReservedName.Renamed("keypaste attachment save", "keypaste get <item> --attachment <name> -o <file>"),
         ReservedName.Renamed("keypaste attachment", "keypaste show, set --attach, rm --attachment and get --attachment -o"),
-        ReservedName.Removed("keypaste token", _ciInstead),
-        new(["run"], $"keypaste run: --token was removed; {_ciInstead}") { Flag = "--token" },
-        new(["run"], $"keypaste run: --bundle was removed; {_ciInstead}") { Flag = "--bundle" },
+        new(["token"], $"keypaste token: removed in 1.0.1; {_ciInstead}"),
+        new(["run"], $"keypaste run: --token was removed in 1.0.1; {_ciInstead}") { Flag = "--token" },
+        new(["run"], $"keypaste run: --bundle was removed in 1.0.1; {_ciInstead}") { Flag = "--bundle" },
 
         // Held rather than removed: no release had it, and moving items may take it later.
         new(["mv"], "keypaste: keypaste mv is not a command; rename an item or a field in the keypaste app"),

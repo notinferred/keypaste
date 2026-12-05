@@ -78,7 +78,7 @@ While the desktop app holds the vault, commands that edit it send their change t
 |---|---|
 | `--vault <path>` | Which vault to use. Or set `KEYPASTE_VAULT`; with neither, the vault chosen with `keypaste use` or in the app. |
 | `--keyfile <path>` | The key file the vault needs too. Or set `KEYPASTE_KEYFILE`. |
-| `--json` | Machine-readable output, from `ls`, `show`, `env ls`, `log`, `doctor`, `token ls`, `share ls`, `clients` and `browser`. |
+| `--json` | Machine-readable output, from `ls`, `show`, `env ls`, `log`, `doctor`, `share ls`, `clients` and `browser`. |
 | `-h`, `--help` | Help for any command. |
 
 [Files and environment variables](../files.md) lists every variable keypaste reads.

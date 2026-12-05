@@ -144,6 +144,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - A rule covers the vault's current contents, so a new field or tag changes what an Allow releases [T-13].
 - Nobody reads the reason behind an unasked release, and timing reveals which categories are Allow [T-12] [T-17].
 - A run's command is the runner's claim, and a run can leak values its scrubber misses [T-30] [T-35].
+- A token bundle made before 1.0.1 still can't be revoked, and opens with its token in 1.0.0's CLI; rotate its values [T-32].
 - There is no prompt limit across items [T-11].
 - Nothing recalls a client's copies or revokes a credential at its issuer [T-12].
 
@@ -288,6 +289,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 [T-29]: THREATS.md#t-29--who-holds-a-vault
 [T-30]: THREATS.md#t-30--a-run-asks-the-session-for-a-whole-env-set
 [T-31]: THREATS.md#t-31--a-committed-reference-file-chooses-what-a-run-injects
+[T-32]: THREATS.md#t-32--a-scoped-token-is-a-bearer-credential
 [T-33]: THREATS.md#t-33--whoever-holds-a-share-link-can-open-it
 [T-62]: THREATS.md#t-62--a-share-token-is-a-bearer-for-making-links
 [T-66]: THREATS.md#t-66--copy-as-env-puts-a-whole-stage-on-the-clipboard

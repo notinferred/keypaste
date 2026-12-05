@@ -52,6 +52,9 @@ public sealed class ApproverListener : IDisposable
 
     private const string _connectionPrefixDefault = "conn-";
 
+    /// <summary>Why a token run is refused; 1.0.0 prints it as <c>keypaste run: …, so nothing was started</c>.</summary>
+    internal const string TokenRunsRemoved = "the keypaste holding this vault is 1.0.1 or later, which removed token runs";
+
     private static readonly TimeSpan _deliveryBound = TimeSpan.FromSeconds(1);
 
     private readonly string _pipeName;
@@ -367,6 +370,10 @@ public sealed class ApproverListener : IDisposable
             case ApproverMessageKind.Lock when ApproverProtocol.TryDecode(frame, out LockRequest? lockNow):
                 return ApproverProtocol.Encode(
                     await _handler.LockAsync(lockNow, connectionId, cancellationToken).ConfigureAwait(false));
+
+            // A 1.0.0 CLI still sends it, and prints this reason where a closed connection would read as an owner that did not answer.
+            case ApproverMessageKind.TokenEnv:
+                return ApproverProtocol.Encode(new EnvReply(EnvResolved.Refused(string.Empty, EnvOutcome.NoSession), TokenRunsRemoved));
 
             case ApproverMessageKind.Run when ApproverProtocol.TryDecode(frame, out RunRequest? run):
                 return ApproverProtocol.Encode(
