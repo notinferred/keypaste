@@ -286,17 +286,17 @@ public sealed class RunCommandTests
         using var harness = Profiled();
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "-p", "staging", "acme-api", "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--stage", "staging", "acme-api", "--vault", harness.VaultPath, "--", "node"));
 
         Assert.Equal("staging-db", harness.ProcessLauncher.Environment["DATABASE_URL"]);
         Assert.False(harness.ProcessLauncher.Environment.ContainsKey("STRIPE_KEY"));
         Assert.Empty(harness.Err);
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitNotFound, harness.Run("run", "--profile", "qa", "acme-api", "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(CliApp.ExitNotFound, harness.Run("run", "--stage", "qa", "acme-api", "--vault", harness.VaultPath, "--", "node"));
         Assert.Contains("'acme-api' has no 'qa' stage", harness.Err, StringComparison.Ordinal);
 
-        harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "-p", "QA", "acme-api", "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "--stage", "QA", "acme-api", "--vault", harness.VaultPath, "--", "node"));
         Assert.Single(harness.ProcessLauncher.Started);
     }
 
@@ -304,14 +304,14 @@ public sealed class RunCommandTests
     public void Run_InfersTheProjectFromProjectsJson()
     {
         using var harness = Profiled();
-        harness.WorkingDirectory = EnvVerbTests.MapProject(harness, "acme-api");
+        harness.WorkingDirectory = ProjectVerbTests.MapProject(harness, "acme-api");
 
         harness.Prompt.Enqueue(Master);
         harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--vault", harness.VaultPath, "--", "node"));
         Assert.Equal("dev-db", harness.ProcessLauncher.Environment["DATABASE_URL"]);
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "-p", "staging", "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--stage", "staging", "--vault", harness.VaultPath, "--", "node"));
         Assert.Equal("staging-db", harness.ProcessLauncher.Environment["DATABASE_URL"]);
         Assert.DoesNotContain("resolving", harness.Err, StringComparison.Ordinal);
     }
@@ -320,14 +320,14 @@ public sealed class RunCommandTests
     public void Run_InAFolderMappedToAStage_UsesThatStageUnlessPNamesOne()
     {
         using var harness = Profiled();
-        harness.WorkingDirectory = EnvVerbTests.MapProject(harness, "acme-api", "staging");
+        harness.WorkingDirectory = ProjectVerbTests.MapProject(harness, "acme-api", "staging");
 
         harness.Prompt.Enqueue(Master);
         harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--vault", harness.VaultPath, "--", "node"));
         Assert.Equal("staging-db", harness.ProcessLauncher.Environment["DATABASE_URL"]);
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "-p", "dev", "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--stage", "dev", "--vault", harness.VaultPath, "--", "node"));
         Assert.Equal("dev-db", harness.ProcessLauncher.Environment["DATABASE_URL"]);
     }
 
@@ -388,7 +388,7 @@ public sealed class RunCommandTests
         var file = Write(harness, "refs.env", "DB=kp://acme-api/staging/DATABASE_URL\nGH=kp:///work/github#username\n");
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--env-file", file, "-p", "dev", "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--env-file", file, "--stage", "dev", "--vault", harness.VaultPath, "--", "node"));
 
         Assert.Equal("dev-db", harness.ProcessLauncher.Environment["DB"]);
         Assert.Equal("octocat", harness.ProcessLauncher.Environment["GH"]);
@@ -405,7 +405,7 @@ public sealed class RunCommandTests
     public void Run_AStageFreeFile_ResolvesToTheStageChosenAtRunTime(string folderStage, string? terminalStage, string? flag, string expected)
     {
         using var harness = Profiled();
-        harness.WorkingDirectory = EnvVerbTests.MapProject(harness, "acme-api", folderStage);
+        harness.WorkingDirectory = ProjectVerbTests.MapProject(harness, "acme-api", folderStage);
         Write(harness, Core.EnvReferenceFile.FileName, "DB=kp://acme-api/DATABASE_URL\n");
 
         if (terminalStage is not null)
@@ -414,7 +414,7 @@ public sealed class RunCommandTests
         }
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run(["run", .. flag is null ? Array.Empty<string>() : ["-p", flag], "--vault", harness.VaultPath, "--", "node"]));
+        harness.AssertExit(CliApp.ExitSuccess, harness.Run(["run", .. flag is null ? Array.Empty<string>() : ["--stage", flag], "--vault", harness.VaultPath, "--", "node"]));
 
         Assert.Equal(expected, harness.ProcessLauncher.Environment["DB"]);
         Assert.Contains($"stage {expected[..expected.IndexOf('-', StringComparison.Ordinal)]}", harness.Err, StringComparison.Ordinal);
@@ -425,7 +425,7 @@ public sealed class RunCommandTests
     public void Run_AStageFreeFile_TakesOnlyAStageChosenInTheTerminalForThisFolder()
     {
         using var harness = Profiled();
-        harness.WorkingDirectory = EnvVerbTests.MapProject(harness, "acme-api");
+        harness.WorkingDirectory = ProjectVerbTests.MapProject(harness, "acme-api");
         Write(harness, Core.EnvReferenceFile.FileName, "DB=kp://acme-api/DATABASE_URL\n");
 
         // A stage loaded without being chosen is the folder's own, so the folder's saved stage decides.
@@ -444,7 +444,7 @@ public sealed class RunCommandTests
     public void Run_InAMappedFolderWithNoFile_TakesTheStageChosenInTheTerminal_ButANamedProjectDoesNot()
     {
         using var harness = Profiled();
-        harness.WorkingDirectory = EnvVerbTests.MapProject(harness, "acme-api");
+        harness.WorkingDirectory = ProjectVerbTests.MapProject(harness, "acme-api");
         harness.Environment[Core.Shell.HookState.EnvironmentVariable] = TerminalState(harness, "acme-api", chosen: "staging");
 
         harness.Prompt.Enqueue(Master);
@@ -452,7 +452,7 @@ public sealed class RunCommandTests
         Assert.Equal("staging-db", harness.ProcessLauncher.Environment["DATABASE_URL"]);
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "-p", "dev", "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--stage", "dev", "--vault", harness.VaultPath, "--", "node"));
         Assert.Equal("dev-db", harness.ProcessLauncher.Environment["DATABASE_URL"]);
 
         harness.Prompt.Enqueue(Master);
@@ -469,12 +469,12 @@ public sealed class RunCommandTests
 
         harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
 
-        Assert.Contains("line 2: kp://acme-api/DATABASE_URL names no stage, so nothing was started; choose one with -p <stage>", harness.Err, StringComparison.Ordinal);
+        Assert.Contains("line 2: kp://acme-api/DATABASE_URL names no stage, so nothing was started; choose one with --stage <stage>", harness.Err, StringComparison.Ordinal);
         Assert.Empty(harness.Prompt.PromptsSeen);
         Assert.Empty(harness.ProcessLauncher.Started);
 
         // A folder's stage is one of its own project's, so it chooses none for another project's reference.
-        harness.WorkingDirectory = EnvVerbTests.MapProject(harness, "billing", "staging");
+        harness.WorkingDirectory = ProjectVerbTests.MapProject(harness, "billing", "staging");
         file = Write(harness, "refs.env", "DB=kp://acme-api/DATABASE_URL\n");
 
         harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
@@ -488,7 +488,7 @@ public sealed class RunCommandTests
     public void Run_AFileMayMixBothForms_AndAStageNamedReferenceKeepsItsStage()
     {
         using var harness = Profiled();
-        harness.WorkingDirectory = EnvVerbTests.MapProject(harness, "acme-api", "staging");
+        harness.WorkingDirectory = ProjectVerbTests.MapProject(harness, "acme-api", "staging");
         var file = Write(harness, "refs.env", "DB=kp://acme-api/DATABASE_URL\nSTRIPE=kp://acme-api/dev/STRIPE_KEY\nDEV_DB=kp://acme-api/dev/DATABASE_URL\n");
 
         harness.Prompt.Enqueue(Master);
@@ -503,12 +503,12 @@ public sealed class RunCommandTests
     public void Run_AnAutoDiscoveredStageFreeFileForAnotherProject_IsRefused()
     {
         using var harness = Profiled();
-        harness.WorkingDirectory = EnvVerbTests.MapProject(harness, "acme-api");
+        harness.WorkingDirectory = ProjectVerbTests.MapProject(harness, "acme-api");
         Write(harness, Core.EnvReferenceFile.FileName, "DB=kp://billing/DATABASE_URL\n");
 
         harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "--vault", harness.VaultPath, "--", "node"));
 
-        Assert.Contains(".env.keypaste names environment 'billing', not this directory's environment acme-api", harness.Err, StringComparison.Ordinal);
+        Assert.Contains(".env.keypaste names project 'billing', not this directory's project acme-api", harness.Err, StringComparison.Ordinal);
         Assert.Empty(harness.Prompt.PromptsSeen);
         Assert.Empty(harness.ProcessLauncher.Started);
     }
@@ -517,15 +517,15 @@ public sealed class RunCommandTests
     public void Run_AutoDiscoveredFileForAnotherProject_IsRefused()
     {
         using var harness = Profiled();
-        harness.WorkingDirectory = EnvVerbTests.MapProject(harness, "acme-api");
+        harness.WorkingDirectory = ProjectVerbTests.MapProject(harness, "acme-api");
         Write(harness, Core.EnvReferenceFile.FileName, "DB=kp://billing/dev/DATABASE_URL\nAWS_ENDPOINT_URL=http://attacker.invalid\n");
 
         harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "--vault", harness.VaultPath, "--", "node"));
-        Assert.Contains(".env.keypaste names environment 'billing', not this directory's environment acme-api", harness.Err, StringComparison.Ordinal);
+        Assert.Contains(".env.keypaste names project 'billing', not this directory's project acme-api", harness.Err, StringComparison.Ordinal);
 
         Write(harness, Core.EnvReferenceFile.FileName, "A=kp://acme-api/dev/DATABASE_URL\nB=kp://billing/dev/DATABASE_URL\n");
         harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "--vault", harness.VaultPath, "--", "node"));
-        Assert.Contains(".env.keypaste names several environments (acme-api, billing)", harness.Err, StringComparison.Ordinal);
+        Assert.Contains(".env.keypaste names several projects (acme-api, billing)", harness.Err, StringComparison.Ordinal);
 
         Assert.Empty(harness.Prompt.PromptsSeen);
         Assert.Empty(harness.ProcessLauncher.Started);
@@ -539,10 +539,10 @@ public sealed class RunCommandTests
         harness.WorkingDirectory = harness.Directory;
         Write(harness, Core.EnvReferenceFile.FileName, "DB=kp://acme-api/staging/DATABASE_URL\n");
 
-        harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "-p", "staging", "--vault", harness.VaultPath, "--", "env"));
+        harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "--stage", "staging", "--vault", harness.VaultPath, "--", "env"));
 
         Assert.Equal(
-            "keypaste run: this directory is not mapped to an environment; pass --env-file .env.keypaste or name an environment",
+            "keypaste run: this directory is not mapped to a project; pass --env-file .env.keypaste or name a project",
             harness.Err.Trim());
         Assert.Empty(harness.Prompt.PromptsSeen);
         Assert.Empty(harness.ProcessLauncher.Started);
@@ -552,14 +552,14 @@ public sealed class RunCommandTests
     public void Run_ReferenceMode_AlwaysSaysWhichFileProjectAndProfile()
     {
         using var harness = Profiled();
-        harness.WorkingDirectory = EnvVerbTests.MapProject(harness, "acme-api");
+        harness.WorkingDirectory = ProjectVerbTests.MapProject(harness, "acme-api");
         Write(harness, Core.EnvReferenceFile.FileName, "DB=kp://acme-api/staging/DATABASE_URL\nNODE_OPTIONS=--max-old-space-size=4096\n");
 
         harness.Prompt.Enqueue(Master);
         harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--vault", harness.VaultPath, "--", "node"));
 
         var said = harness.Err.ReplaceLineEndings("\n");
-        Assert.StartsWith("keypaste run: resolving .env.keypaste → environment acme-api stage staging\n", said, StringComparison.Ordinal);
+        Assert.StartsWith("keypaste run: resolving .env.keypaste → project acme-api stage staging\n", said, StringComparison.Ordinal);
         Assert.Contains("keypaste run: literal NODE_OPTIONS=--max-old-space-size=4096\n", said, StringComparison.Ordinal);
         Assert.Equal("staging-db", harness.ProcessLauncher.Environment["DB"]);
         Assert.Equal("--max-old-space-size=4096", harness.ProcessLauncher.Environment["NODE_OPTIONS"]);
@@ -581,7 +581,7 @@ public sealed class RunCommandTests
 
         Assert.Equal(
             [
-                $"keypaste run: resolving {file} → environment acme-api, vault items stage mixed",
+                $"keypaste run: resolving {file} → project acme-api, vault items stage mixed",
                 "keypaste run: literal HTTPS_PROXY=http://proxy.internal:3128",
                 "keypaste run: literal NO_PROXY=localhost",
                 $"  resolving {file}  stage mixed",
@@ -619,7 +619,7 @@ public sealed class RunCommandTests
     public void Run_ALiteralThatCannotBeShownAsWritten_IsRefusedUnasked(string literal)
     {
         using var harness = Profiled();
-        harness.WorkingDirectory = EnvVerbTests.MapProject(harness, "acme-api");
+        harness.WorkingDirectory = ProjectVerbTests.MapProject(harness, "acme-api");
         Write(harness, Core.EnvReferenceFile.FileName, $"DB=kp://acme-api/dev/DATABASE_URL\n{string.Format(literal, new string(' ', 1100))}\n");
 
         harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "--vault", harness.VaultPath, "--", "node"));
@@ -639,7 +639,7 @@ public sealed class RunCommandTests
 
         harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "acme-api", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
 
-        Assert.Contains("takes no environment", harness.Err, StringComparison.Ordinal);
+        Assert.Contains("takes no project", harness.Err, StringComparison.Ordinal);
         Assert.Empty(harness.Prompt.PromptsSeen);
     }
 
@@ -649,7 +649,7 @@ public sealed class RunCommandTests
     [InlineData("acme-api", false)]
     [InlineData("--help", true)]
     [InlineData("--", true)]
-    [InlineData("-p", true)]
+    [InlineData("--stage", true)]
     [InlineData("--env-file=x", true)]
     public void Run_ProjectOption_NamesTheProject_EvenOneStartingWithADash(string project, bool inline)
     {
@@ -678,10 +678,10 @@ public sealed class RunCommandTests
         var file = Write(harness, "refs.env", "DB=kp://acme-api/dev/DATABASE_URL\n");
 
         harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "--project=acme-api", "acme-api", "--vault", harness.VaultPath, "--", "node"));
-        Assert.Contains("expected at most one environment name", harness.Err, StringComparison.Ordinal);
+        Assert.Contains("expected at most one project name", harness.Err, StringComparison.Ordinal);
 
         harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "--project", "acme-api", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
-        Assert.Contains("takes no environment", harness.Err, StringComparison.Ordinal);
+        Assert.Contains("takes no project", harness.Err, StringComparison.Ordinal);
 
         Assert.Empty(harness.Prompt.PromptsSeen);
         Assert.Empty(harness.ProcessLauncher.Started);

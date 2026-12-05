@@ -187,7 +187,7 @@ public sealed partial class ConnectClientTests
             Keypaste("set", Workspace.Master, _otherSecret, "env/other/TOKEN", "--vault", Vault);
             foreach (var project in new[] { "alpha", "beta" })
             {
-                using var set = RunningProcess.Start(Built.Keypaste, Environment(), "env", "set", project, $"{project.ToUpperInvariant()}_KEY={_otherSecret}", "--vault", Vault);
+                using var set = RunningProcess.Start(Built.Keypaste, Environment(), "project", "set", project, $"{project.ToUpperInvariant()}_KEY={_otherSecret}", "--vault", Vault);
                 set.Send(Workspace.Master);
                 set.CloseInput();
                 Assert.Equal(0, set.WaitForExit());

@@ -16,7 +16,7 @@ An Allow, or removing an Always block, is made in the app and confirmed there. `
 
 ## Some things are always asked
 
-A value from a protected stage such as `prod`, a command run with an environment's variables, a linked set of fields, and moving, expiring or deleting an item are asked every time, whatever the settings say.
+A value from a protected stage such as `prod`, a command run with a project's variables, a linked set of fields, and moving, expiring or deleting an item are asked every time, whatever the settings say.
 
 ## Everything is recorded
 

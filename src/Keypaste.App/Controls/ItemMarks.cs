@@ -147,7 +147,7 @@ internal static class ItemMarks
         var icon = kind switch
         {
             not (EntryKind.Login or EntryKind.None) => EntryKinds.Icon(kind),
-            _ when inProject => EntryKinds.Icon(EntryKind.Environment),
+            _ when inProject => EntryKinds.Icon(EntryKind.Project),
             _ => origin is null ? null : HostIcon(origin),
         };
 

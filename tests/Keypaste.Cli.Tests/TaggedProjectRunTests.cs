@@ -70,7 +70,7 @@ public sealed class TaggedProjectRunTests : IDisposable
         Assert.False(environment.ContainsKey("Region"));
         Assert.DoesNotContain("-c1b", _harness.Out + _harness.Err, StringComparison.Ordinal);
 
-        _harness.AssertExit(CliApp.ExitSuccess, Run("run", "billing", "-p", "staging", "--", "node"));
+        _harness.AssertExit(CliApp.ExitSuccess, Run("run", "billing", "--stage", "staging", "--", "node"));
         Assert.Equal("stripe-value-c1b", _harness.ProcessLauncher.Environment["STRIPE_SECRET_KEY"]);
         Assert.False(_harness.ProcessLauncher.Environment.ContainsKey("DATABASE_URL"));
     }
@@ -158,7 +158,7 @@ public sealed class TaggedProjectRunTests : IDisposable
     [Fact]
     public void Export_writes_a_reference_for_each_tagged_field_and_none_for_an_untagged_env_entry()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("env", "export", "billing", "--stdout"));
+        _harness.AssertExit(CliApp.ExitSuccess, Run("project", "export", "billing", "--stdout"));
 
         foreach (var key in new[] { "DATABASE_URL", "STRIPE_SECRET_KEY" })
         {
@@ -182,7 +182,7 @@ public sealed class TaggedProjectRunTests : IDisposable
     {
         Edit(vault => vault.SetFields(new EntryName("services", "Database"), [new FieldWrite("STRIPE_SECRET_KEY", "second-value-c1b")]));
 
-        _harness.AssertExit(CliApp.ExitInternalError, Run("env", "export", "billing", "--stdout"));
+        _harness.AssertExit(CliApp.ExitInternalError, Run("project", "export", "billing", "--stdout"));
 
         Assert.Contains("STRIPE_SECRET_KEY is on more than one item (services/Database, services/Stripe)", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_harness.Out);
@@ -195,11 +195,11 @@ public sealed class TaggedProjectRunTests : IDisposable
         var path = Path.Combine(Path.GetDirectoryName(_harness.VaultPath)!, "billing.env");
         const string said = "PASSWORD is a custom field named like a standard one, which keypaste never releases (services/Stripe); nothing was written.";
 
-        _harness.AssertExit(CliApp.ExitInternalError, Run("env", "export", "billing", "--dotenv", "--stdout"));
+        _harness.AssertExit(CliApp.ExitInternalError, Run("project", "export", "billing", "--dotenv", "--stdout"));
         Assert.Contains(said, _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_harness.Out);
 
-        _harness.AssertExit(CliApp.ExitInternalError, Run("env", "export", "billing", path, "--dotenv", "--yes"));
+        _harness.AssertExit(CliApp.ExitInternalError, Run("project", "export", "billing", path, "--dotenv", "--yes"));
         Assert.Contains(said, _harness.Err, StringComparison.Ordinal);
         Assert.False(File.Exists(path));
         Assert.DoesNotContain("-c1b", _harness.Out + _harness.Err, StringComparison.Ordinal);
@@ -208,7 +208,7 @@ public sealed class TaggedProjectRunTests : IDisposable
     [Fact]
     public void Diff_compares_the_tagged_environments_key_names()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("env", "diff", "billing", "dev", "staging"));
+        _harness.AssertExit(CliApp.ExitSuccess, Run("project", "diff", "billing", "dev", "staging"));
 
         Assert.Contains("DATABASE_URL", _harness.Out, StringComparison.Ordinal);
         Assert.Contains("missing in staging", _harness.Out, StringComparison.Ordinal);
@@ -219,7 +219,7 @@ public sealed class TaggedProjectRunTests : IDisposable
     [Fact]
     public void Ls_names_each_tagged_entry_with_its_variables()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("env", "ls", "billing"));
+        _harness.AssertExit(CliApp.ExitSuccess, Run("project", "show", "billing"));
 
         Assert.Equal(
             "  dev\n    services/Database\n      DATABASE_URL\n    services/Stripe\n      STRIPE_SECRET_KEY\n  staging\n    services/Stripe\n      STRIPE_SECRET_KEY\n",
@@ -229,16 +229,16 @@ public sealed class TaggedProjectRunTests : IDisposable
     [Fact]
     public void Ls_lists_the_profiles_and_one_environment_from_tags()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("env", "ls", "billing", "--profiles"));
+        _harness.AssertExit(CliApp.ExitSuccess, Run("project", "show", "billing", "--stages"));
         Assert.Equal("dev\nstaging\n", _harness.Out.ReplaceLineEndings("\n"));
 
-        _harness.AssertExit(CliApp.ExitSuccess, Run("env", "ls", "billing", "-p", "staging"));
+        _harness.AssertExit(CliApp.ExitSuccess, Run("project", "show", "billing", "--stage", "staging"));
         Assert.Equal("  staging\n    services/Stripe\n      STRIPE_SECRET_KEY\n", _harness.Out.ReplaceLineEndings("\n"));
 
-        _harness.AssertExit(CliApp.ExitSuccess, Run("env", "ls", "billing", "-p", "staging", "--json"));
+        _harness.AssertExit(CliApp.ExitSuccess, Run("project", "show", "billing", "--stage", "staging", "--json"));
         Assert.Contains("\"keys\":[\"STRIPE_SECRET_KEY\"]", _harness.Out.Replace(" ", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
 
-        _harness.AssertExit(CliApp.ExitNotFound, Run("env", "ls", "billing", "-p", "qa"));
+        _harness.AssertExit(CliApp.ExitNotFound, Run("project", "show", "billing", "--stage", "qa"));
     }
 
     [Fact]
@@ -252,7 +252,7 @@ public sealed class TaggedProjectRunTests : IDisposable
             vault.AddTag(home, "env:billing");
         });
 
-        _harness.AssertExit(CliApp.ExitSuccess, Run("env", "ls", "billing"));
+        _harness.AssertExit(CliApp.ExitSuccess, Run("project", "show", "billing"));
 
         var listed = _harness.Out.ReplaceLineEndings("\n");
         Assert.StartsWith("  dev\n    env/billing/.env\n      HOME_KEY\n", listed, StringComparison.Ordinal);

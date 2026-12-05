@@ -7,8 +7,8 @@ using Keypaste.Infrastructure;
 namespace Keypaste.Cli.Commands;
 
 /// <summary>
-/// Writes a profile out as <c>kp://</c> references, or with <c>--dotenv</c> as a plaintext
-/// <c>.env</c>: <c>keypaste env export [project] [file] [-p &lt;profile&gt;] [--dotenv]</c>.
+/// Writes a stage out as <c>kp://</c> references, or with <c>--dotenv</c> as a plaintext
+/// <c>.env</c>: <c>keypaste project export [project] [file] [--stage &lt;stage&gt;] [--dotenv]</c>.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -27,12 +27,12 @@ namespace Keypaste.Cli.Commands;
 /// cannot fill in refuses the whole export, as an item that has expired does.
 /// </para>
 /// </remarks>
-internal static class EnvExportCommand
+internal static class ProjectExportCommand
 {
     /// <summary>The file used when the command is given no path.</summary>
     internal const string DefaultFileName = ".env";
 
-    private static readonly Argument<string?> _project = Syntax.Optional("project", "the environment, or the one projects.json maps this directory to");
+    private static readonly Argument<string?> _project = Syntax.Optional("project", "the project, or the one projects.json maps this directory to");
     private static readonly Argument<string?> _file = Syntax.Optional("file", "where to write");
     private static readonly Option<bool> _dotenv = Syntax.Flag("--dotenv", $"write the values instead, as a .env file, ./{DefaultFileName} by default");
     private static readonly Option<bool> _stdout = Syntax.Flag("--stdout", "print the values rather than write them");
@@ -46,7 +46,7 @@ internal static class EnvExportCommand
             + "text, and asks first; prefer `keypaste run <project> -- <command>`, which needs no file at all.",
         Execute)
     {
-        _project, _file, CliOptions.Profile, _dotenv, _stdout, CliOptions.Yes, _force, CliOptions.Vault, CliOptions.Keyfile,
+        _project, _file, CliOptions.Stages, _dotenv, _stdout, CliOptions.Yes, _force, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     private static int Execute(ParseResult line, CliContext context)
@@ -57,12 +57,12 @@ internal static class EnvExportCommand
 
         if (dotenv && named is null)
         {
-            return Fail(context, "expected an environment and an optional path to write");
+            return Fail(context, "expected a project and an optional path to write");
         }
 
-        if (!EnvCommand.TryProfile(line, out var profile, out var profileError))
+        if (!ProjectCommand.TryStage(line, out var profile, out var stageError))
         {
-            return Fail(context, profileError);
+            return Fail(context, stageError);
         }
 
         var toStdout = line.GetValue(_stdout);
@@ -85,7 +85,7 @@ internal static class EnvExportCommand
 
         var assumeYes = line.GetValue(CliOptions.Yes);
 
-        // Same rule as `rm` and `env pull`. --stdout is exempt: naming that flag is the consent,
+        // Same rule as `rm` and `project import`. --stdout is exempt: naming that flag is the consent,
         // exactly as `get --reveal` is, and there is nothing left behind to answer for.
         if (dotenv && !toStdout && !assumeYes && !context.Prompt.IsInteractive)
         {
@@ -103,10 +103,10 @@ internal static class EnvExportCommand
         {
             project = named;
         }
-        else if (EnvCommand.TryInferProject(context, vaultPath, out var inferred, out var inferError))
+        else if (ProjectCommand.TryInferProject(context, vaultPath, out var inferred, out var inferError))
         {
             project = inferred.Project;
-            profile = EnvCommand.StageOf(line, profile, inferred);
+            profile = ProjectCommand.StageOf(line, profile, inferred);
         }
         else
         {
@@ -142,7 +142,7 @@ internal static class EnvExportCommand
             Export(vault, vaultPath, project, profile, targetPath, force, assumeYes, context));
     }
 
-    /// <summary>Writes a reference for every key of the profile, to a file or to stdout, and never a value.</summary>
+    /// <summary>Writes a reference for every key of the stage, to a file or to stdout, and never a value.</summary>
     private static int ExportReferences(
         ParseResult line, CliContext context, string vaultPath, string project, string profile, bool toStdout, bool force)
     {
@@ -165,15 +165,15 @@ internal static class EnvExportCommand
                         ?? CliApp.ExitNotFound;
 
                 case EnvReferenceExportOutcome.Refused:
-                    context.Stderr.WriteLine($"keypaste env export: {export.Problem}");
+                    context.Stderr.WriteLine($"keypaste project export: {export.Problem}");
                     context.Stderr.WriteLine("Nothing was written.");
                     return CliApp.ExitInternalError;
 
                 case EnvReferenceExportOutcome.OverVault:
-                    return VaultOverwriteGuard.Refuse("keypaste env export", vaultPath, targetPath!, export.Overwrite, "a .env", context);
+                    return VaultOverwriteGuard.Refuse("keypaste project export", vaultPath, targetPath!, export.Overwrite, "a .env", context);
 
                 case EnvReferenceExportOutcome.Unwritable:
-                    context.Stderr.WriteLine($"keypaste env export: could not write '{targetPath}': {export.Problem}");
+                    context.Stderr.WriteLine($"keypaste project export: could not write '{targetPath}': {export.Problem}");
                     return CliApp.ExitInternalError;
             }
 
@@ -192,17 +192,17 @@ internal static class EnvExportCommand
         });
     }
 
-    /// <summary>Says a project or its profile is not there, or null when both are.</summary>
+    /// <summary>Says a project or its stage is not there, or null when both are.</summary>
     private static int? Missing(EnvOutcome outcome, string project, string profile, CliContext context)
     {
         switch (outcome)
         {
             case EnvOutcome.NoProject:
-                context.Stderr.WriteLine($"keypaste env export: no env set for '{project}'");
+                context.Stderr.WriteLine($"keypaste project export: no project '{project}'");
                 return CliApp.ExitNotFound;
 
             case EnvOutcome.NoProfile:
-                context.Stderr.WriteLine($"keypaste env export: '{project}' has no '{profile}' stage");
+                context.Stderr.WriteLine($"keypaste project export: '{project}' has no '{profile}' stage");
                 return CliApp.ExitNotFound;
 
             default:
@@ -218,7 +218,7 @@ internal static class EnvExportCommand
             return null;
         }
 
-        context.Stderr.WriteLine($"keypaste env export: {repeated}; nothing was written.");
+        context.Stderr.WriteLine($"keypaste project export: {repeated}; nothing was written.");
         return CliApp.ExitInternalError;
     }
 
@@ -231,7 +231,7 @@ internal static class EnvExportCommand
         }
 
         context.Stderr.WriteLine(
-            $"keypaste env export: {EntryNameSanitizer.Sanitize(named.Key).Text} is a custom field named like a standard one, which keypaste never releases ({ApprovalPrompt.Shown(named.Entry)}); nothing was written.");
+            $"keypaste project export: {EntryNameSanitizer.Sanitize(named.Key).Text} is a custom field named like a standard one, which keypaste never releases ({ApprovalPrompt.Shown(named.Entry)}); nothing was written.");
         return CliApp.ExitInternalError;
     }
 
@@ -247,12 +247,12 @@ internal static class EnvExportCommand
         }
 
         var reasons = string.Join("; ", refused.Select(problem => $"{EntryNameSanitizer.Sanitize(problem.Key).Text} {problem.Reason}"));
-        context.Stderr.WriteLine($"keypaste env export: {reasons}; nothing was written.");
+        context.Stderr.WriteLine($"keypaste project export: {reasons}; nothing was written.");
         return CliApp.ExitInternalError;
     }
 
     private static bool TryRefuseTheVault(string vaultPath, string targetPath, CliContext context, out int exit) =>
-        VaultOverwriteGuard.TryRefuse("keypaste env export", vaultPath, targetPath, "a .env", context, out exit);
+        VaultOverwriteGuard.TryRefuse("keypaste project export", vaultPath, targetPath, "a .env", context, out exit);
 
     /// <summary>Checks the destination is writable, and refuses to clobber anything by default.</summary>
     private static bool TryClearTheWay(string targetPath, bool force, CliContext context, out int exit)
@@ -260,7 +260,7 @@ internal static class EnvExportCommand
         var directory = Path.GetDirectoryName(targetPath);
         if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
         {
-            context.Stderr.WriteLine($"keypaste env export: no directory '{directory}'");
+            context.Stderr.WriteLine($"keypaste project export: no directory '{directory}'");
             exit = CliApp.ExitNotFound;
             return false;
         }
@@ -302,7 +302,7 @@ internal static class EnvExportCommand
 
         if (!DotEnvWriter.TryFormat(variables, out var file, out var formatError))
         {
-            context.Stderr.WriteLine($"keypaste env export: '{setName}' {formatError}");
+            context.Stderr.WriteLine($"keypaste project export: '{setName}' {formatError}");
             context.Stderr.WriteLine("Nothing was written.");
             return CliApp.ExitInternalError;
         }
@@ -378,7 +378,7 @@ internal static class EnvExportCommand
 
         if (!DotEnvFile.TryWrite(targetPath, file.Utf8.Span, force, out var writeError))
         {
-            context.Stderr.WriteLine($"keypaste env export: could not write '{targetPath}': {writeError}");
+            context.Stderr.WriteLine($"keypaste project export: could not write '{targetPath}': {writeError}");
             return CliApp.ExitInternalError;
         }
 
@@ -413,7 +413,7 @@ internal static class EnvExportCommand
 
     private static int Fail(CliContext context, string message)
     {
-        context.Stderr.WriteLine($"keypaste env export: {message}");
+        context.Stderr.WriteLine($"keypaste project export: {message}");
         return CliApp.ExitUsageError;
     }
 }

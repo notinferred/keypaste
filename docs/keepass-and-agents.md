@@ -9,7 +9,7 @@ A coding agent that needs a credential often asks you to paste it into the chat,
 ## What stays the same
 
 - **Your file.** The vault is a KDBX file on your computer, with no account or network. KeePassXC opens it ([compatibility tests](FEATURES.md#keepassxc-compatibility)).
-- **Your items.** They stay ordinary KeePass entries ([what KeePassXC sees](cli/env.md#what-keepassxc-sees); [every field and key keypaste keeps](kdbx.md)).
+- **Your items.** They stay ordinary KeePass entries ([what KeePassXC sees](cli/project.md#what-keepassxc-sees); [every field and key keypaste keeps](kdbx.md)).
 - **Where it lives.** An existing file can stay where it is ([below](#using-your-keepass-file)).
 
 <a id="one-credential-one-question-one-line-in-a-log"></a>

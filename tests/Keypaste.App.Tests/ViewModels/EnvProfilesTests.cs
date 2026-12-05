@@ -148,7 +148,7 @@ public sealed class EnvProfilesTests : IDisposable
         EnvPasting.Fill(project, "url=value");
         Assert.Equal("URL", project.Paste.NewName);
         project.Paste.SaveNewCommand.Execute(null);
-        Assert.Equal("'URL' is named like one of an item's standard fields, which no environment releases as a variable.", project.Paste.NewProblem);
+        Assert.Equal("'URL' is named like one of an item's standard fields, which no project releases as a variable.", project.Paste.NewProblem);
         Assert.False(project.Paste.IsPreviewing);
         Assert.Equal("URL", project.Paste.NewName);
         Assert.Single(_session.Unlocked.Fields(home)!);
@@ -180,15 +180,15 @@ public sealed class EnvProfilesTests : IDisposable
 
     /// <summary>The copied command names the vault while it is not the chosen one, and names the selected environment.</summary>
     [Fact]
-    public void RunCommand_NamesTheProfile()
+    public void RunCommand_NamesTheStage()
     {
         using var screen = new EnvSetsViewModel(_session, _countdown);
         var project = Open(screen);
 
-        Assert.Equal($"keypaste run {NamedVault} -p dev acme-api -- npm start", project.Copy.RunCommand);
+        Assert.Equal($"keypaste run {NamedVault} --stage dev acme-api -- npm start", project.Copy.RunCommand);
 
         project.SelectedProfile = "prod";
-        Assert.Equal($"keypaste run {NamedVault} -p prod acme-api -- npm start", project.Copy.RunCommand);
+        Assert.Equal($"keypaste run {NamedVault} --stage prod acme-api -- npm start", project.Copy.RunCommand);
 
         var directory = Directory.CreateTempSubdirectory("keypaste-profiles-run-").FullName;
         try
@@ -198,7 +198,7 @@ public sealed class EnvProfilesTests : IDisposable
                 [new ProjectMapping(Path.GetFullPath(_fixture.Path_), "acme-api", directory, "dotnet run")]));
 
             screen.OpenCommand.Press("acme-api");
-            Assert.Equal($"keypaste run {NamedVault} -p dev acme-api -- dotnet run", screen.OpenProject!.Copy.RunCommand);
+            Assert.Equal($"keypaste run {NamedVault} --stage dev acme-api -- dotnet run", screen.OpenProject!.Copy.RunCommand);
         }
         finally
         {
@@ -217,13 +217,13 @@ public sealed class EnvProfilesTests : IDisposable
 
         using (var screen = new EnvSetsViewModel(_session, _countdown))
         {
-            Assert.Equal("keypaste run -p dev acme-api -- npm start", Open(screen).Copy.RunCommand);
+            Assert.Equal("keypaste run --stage dev acme-api -- npm start", Open(screen).Copy.RunCommand);
             Assert.Equal("keypaste run acme-api -- ", screen.RunCommandFor("acme-api"));
         }
 
         using var shared = new EnvSetsViewModel(_session, _countdown) { ProjectElsewhere = project => project == "acme-api" };
 
-        Assert.Equal($"keypaste run {NamedVault} -p dev acme-api -- npm start", Open(shared).Copy.RunCommand);
+        Assert.Equal($"keypaste run {NamedVault} --stage dev acme-api -- npm start", Open(shared).Copy.RunCommand);
         Assert.Equal($"keypaste run {NamedVault} acme-api -- ", shared.RunCommandFor("acme-api"));
         Assert.Equal("keypaste run billing -- ", shared.RunCommandFor("billing"));
     }
@@ -236,10 +236,10 @@ public sealed class EnvProfilesTests : IDisposable
         using var screen = new EnvSetsViewModel(_session, _countdown);
 
         screen.OpenCommand.Press("-web");
-        Assert.Equal($"keypaste run {NamedVault} -p dev --project=-web -- npm start", screen.OpenProject!.Copy.RunCommand);
+        Assert.Equal($"keypaste run {NamedVault} --stage dev --project=-web -- npm start", screen.OpenProject!.Copy.RunCommand);
 
         screen.OpenCommand.Press("acme-api");
-        Assert.Equal($"keypaste run {NamedVault} -p dev acme-api -- npm start", screen.OpenProject!.Copy.RunCommand);
+        Assert.Equal($"keypaste run {NamedVault} --stage dev acme-api -- npm start", screen.OpenProject!.Copy.RunCommand);
 
         Assert.Equal($"keypaste run {NamedVault} --project=--help -- ", screen.RunCommandFor("--help"));
         Assert.Equal($"keypaste run {NamedVault} acme-api -- ", screen.RunCommandFor("acme-api"));
@@ -280,15 +280,15 @@ public sealed class EnvProfilesTests : IDisposable
         const string windowsVault = @"C:\v\w.kdbx";
 
         Assert.True(CopiedRunCommand.IsCopyable(project, windows: false));
-        Assert.Equal($"keypaste run --vault '{posixVault}' -p dev {posix} -- npm start", CopiedRunCommand.For(posixVault, project, "dev", "npm start", windows: false));
-        Assert.Equal($"keypaste run --vault '{posixVault}' {posix} -- ", CopiedRunCommand.For(posixVault, project, environment: null, command: string.Empty, windows: false));
+        Assert.Equal($"keypaste run --vault '{posixVault}' --stage dev {posix} -- npm start", CopiedRunCommand.For(posixVault, project, "dev", "npm start", windows: false));
+        Assert.Equal($"keypaste run --vault '{posixVault}' {posix} -- ", CopiedRunCommand.For(posixVault, project, stage: null, command: string.Empty, windows: false));
 
-        Assert.Equal($"keypaste run -p dev {posix} -- npm start", CopiedRunCommand.For(vault: null, project, "dev", "npm start", windows: false));
+        Assert.Equal($"keypaste run --stage dev {posix} -- npm start", CopiedRunCommand.For(vault: null, project, "dev", "npm start", windows: false));
 
         Assert.Equal(windows is not null, CopiedRunCommand.IsCopyable(project, windows: true));
-        Assert.Equal(windows is null ? null : $"keypaste run -p dev {windows} -- npm start", CopiedRunCommand.For(vault: null, project, "dev", "npm start", windows: true));
-        Assert.Equal(windows is null ? null : $"keypaste run --vault \"{windowsVault}\" -p dev {windows} -- npm start", CopiedRunCommand.For(windowsVault, project, "dev", "npm start", windows: true));
-        Assert.Equal(windows is null ? null : $"keypaste run --vault \"{windowsVault}\" {windows} -- ", CopiedRunCommand.For(windowsVault, project, environment: null, command: string.Empty, windows: true));
+        Assert.Equal(windows is null ? null : $"keypaste run --stage dev {windows} -- npm start", CopiedRunCommand.For(vault: null, project, "dev", "npm start", windows: true));
+        Assert.Equal(windows is null ? null : $"keypaste run --vault \"{windowsVault}\" --stage dev {windows} -- npm start", CopiedRunCommand.For(windowsVault, project, "dev", "npm start", windows: true));
+        Assert.Equal(windows is null ? null : $"keypaste run --vault \"{windowsVault}\" {windows} -- ", CopiedRunCommand.For(windowsVault, project, stage: null, command: string.Empty, windows: true));
     }
 
     /// <summary>
@@ -319,7 +319,7 @@ public sealed class EnvProfilesTests : IDisposable
     public void ACopiedRunCommand_QuotesTheVaultForEachPlatformsShells_OrHasNone(string vault, bool windows, string? named)
     {
         Assert.Equal(named is not null, CopiedRunCommand.IsCopyableVault(vault, windows));
-        Assert.Equal(named is null ? null : $"keypaste run {named} -p dev acme-api -- npm start", CopiedRunCommand.For(vault, "acme-api", "dev", "npm start", windows));
+        Assert.Equal(named is null ? null : $"keypaste run {named} --stage dev acme-api -- npm start", CopiedRunCommand.For(vault, "acme-api", "dev", "npm start", windows));
     }
 
     /// <summary>
@@ -373,7 +373,7 @@ public sealed class EnvProfilesTests : IDisposable
         Assert.True(card.Copy.HasRunCommand);
         Assert.Empty(card.Copy.RunCommandNote);
         Assert.True(card.Copy.CopyRunCommandCommand.CanExecute(null));
-        Assert.Equal(["run", "--vault", _fixture.Path_, "-p", "dev", named, "--", "npm", "start"], Pasted(card.Copy.RunCommand!));
+        Assert.Equal(["run", "--vault", _fixture.Path_, "--stage", "dev", named, "--", "npm", "start"], Pasted(card.Copy.RunCommand!));
         Assert.Equal(["run", "--vault", _fixture.Path_, named, "--", "npm", "start"], Pasted(screen.RunCommandFor(project) + "npm start"));
     }
 
@@ -422,7 +422,7 @@ public sealed class EnvProfilesTests : IDisposable
 
         Assert.True(card.Copy.HasRunCommand);
         Assert.Empty(card.Copy.RunCommandNote);
-        Assert.Equal(["run", .. named, "-p", "dev", "acme-api", "--", "npm", "start"], Pasted(card.Copy.RunCommand!));
+        Assert.Equal(["run", .. named, "--stage", "dev", "acme-api", "--", "npm", "start"], Pasted(card.Copy.RunCommand!));
         Assert.Equal(["run", .. named, "acme-api", "--", "npm", "start"], Pasted(screen.RunCommandFor("acme-api") + "npm start"));
     }
 
@@ -725,7 +725,7 @@ public sealed class EnvProfilesTests : IDisposable
         Assert.Equal("Odd's tag Prod isn't a stage name.", cased.Sentence);
         Assert.Equal("Change to prod", cased.FixLabel);
         var broken = screen.MalformedTags.Single(problem => !problem.HasFix);
-        Assert.StartsWith("Odd has the tag env:acme-api:Bad_Stage, which puts it in no environment: ", broken.Sentence, StringComparison.Ordinal);
+        Assert.StartsWith("Odd has the tag env:acme-api:Bad_Stage, which puts it in no project: ", broken.Sentence, StringComparison.Ordinal);
         Assert.DoesNotContain("Odd", Open(screen).Environments.SelectMany(environment => environment.Members).Select(member => member.Display));
     }
 

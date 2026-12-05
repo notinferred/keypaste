@@ -109,7 +109,7 @@ public sealed class DotEnvDocument
 /// zeroed, which is the same limitation SECURITY.md already states for every value keypaste
 /// handles. What keypaste does promise is narrower and true: the parser touches no file at all, and
 /// no command writes plaintext of keypaste's own accord. The one command that writes plaintext at
-/// all is <c>env export</c>, which does so only because the user named the format, the destination
+/// all is <c>project export</c>, which does so only because the user named the format, the destination
 /// and then answered for it — see <see cref="DotEnvWriter"/>.
 /// </para>
 /// </remarks>

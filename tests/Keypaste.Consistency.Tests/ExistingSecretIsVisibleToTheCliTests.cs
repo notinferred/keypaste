@@ -171,7 +171,7 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
 
         // Written from the terminal before the app opens the file: the value being replaced came
         // from somewhere else, and the app's session would otherwise not know it was there.
-        Assert.Equal(CliApp.ExitSuccess, fixture.RunAnswering(["the-old-value"], "env", "set", "billing", "STRIPE_KEY"));
+        Assert.Equal(CliApp.ExitSuccess, fixture.RunAnswering(["the-old-value"], "project", "set", "billing", "STRIPE_KEY"));
 
         using var screen = EnvSets(fixture);
 
@@ -186,7 +186,7 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
 
         Assert.Null(screen.Model.Error);
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("env", "ls", "billing"));
+        Assert.Equal(CliApp.ExitSuccess, fixture.Run("project", "show", "billing"));
         Assert.Contains("STRIPE_KEY", fixture.Cli.Out, StringComparison.Ordinal);
 
         Assert.Equal(CliApp.ExitSuccess, fixture.Run("run", "billing", "--", "deploy"));

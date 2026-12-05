@@ -268,7 +268,7 @@ public static class SearchQuery
             User => new(SmartRule.UsernameContains, value),
             Site => new(SmartRule.WebsiteContains, value),
             Tag => new(SmartRule.TagIs, value),
-            Kind => new(SmartRule.KindIs, SmartGroups.Kinds.FirstOrDefault(kind => kind.Equals(value, StringComparison.OrdinalIgnoreCase)) ?? value),
+            Kind => new(SmartRule.KindIs, SmartGroups.Kinds.FirstOrDefault(kind => kind.Equals(SmartGroups.CurrentKindName(value), StringComparison.OrdinalIgnoreCase)) ?? value),
             Folder => new(SmartRule.FolderIs, GroupPathOf(value)),
             Changed when value.Equals(Today, StringComparison.OrdinalIgnoreCase) => new(SmartRule.ChangedWithin, "0"),
             Changed => new(SmartRule.ChangedWithin, DaysOf(value)?.ToString(CultureInfo.InvariantCulture) ?? value),

@@ -45,8 +45,8 @@ unset CLAUDECODE CODEX_SANDBOX CODEX_SANDBOX_NETWORK_DISABLED
 mkdir -p "$TMPDIR" "$KEYPASTE_HOME" "$HOME" "$work/acme/sub"
 
 printf '%s\n%s\n' "$MASTER" "$MASTER" | "$kp" init "$KEYPASTE_VAULT" >/dev/null || die "could not create the vault"
-printf '%s\n%s\n' "$MASTER" "$DEV" | "$kp" env set acme KP_SECRET >/dev/null || die "could not set dev"
-printf '%s\n%s\n' "$MASTER" "$STAGING" | "$kp" env set -p staging acme KP_SECRET >/dev/null || die "could not set staging"
+printf '%s\n%s\n' "$MASTER" "$DEV" | "$kp" project set acme KP_SECRET >/dev/null || die "could not set dev"
+printf '%s\n%s\n' "$MASTER" "$STAGING" | "$kp" project set --stage staging acme KP_SECRET >/dev/null || die "could not set staging"
 printf '{"projects":[{"vault":"%s","project":"acme","directory":"%s"}]}\n' "$KEYPASTE_VAULT" "$work/acme" >"$KEYPASTE_HOME/projects.json"
 
 # script(1)'s way of running one command line on a terminal of its own.

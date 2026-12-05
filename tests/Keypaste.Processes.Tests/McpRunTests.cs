@@ -100,7 +100,7 @@ public sealed class McpRunTests
 
     private static void EnvSet(Workspace workspace, string assignment)
     {
-        using var set = RunningProcess.Start(Built.Keypaste, workspace.Environment, "env", "set", "ci", assignment, "--vault", workspace.Vault);
+        using var set = RunningProcess.Start(Built.Keypaste, workspace.Environment, "project", "set", "ci", assignment, "--vault", workspace.Vault);
         set.Send(Workspace.Master);
         set.CloseInput();
         Assert.Equal(0, set.WaitForExit());

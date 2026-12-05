@@ -336,10 +336,12 @@ fixture() {
   printf '%s\n' "$MASTER" | "$KP" "$create" "$ENTRY" --username seeded --url https://example.test \
     --notes 'made by the CLI before the upgrade' --generate --vault "$VAULT_NATIVE" >/dev/null \
     || { echo "keypaste $create failed"; return 1; }
+  # A release before 1.0.1 sets a variable with env set; from 1.0.1 env only names project, its replacement.
+  if "$KP" project --help >/dev/null 2>&1; then group="project"; else group="env"; fi
   # Three values, so the project's home entry carries two history revisions the upgrade must not lose.
   for value in "${VALUES[@]}"; do
-    printf '%s\n%s\n' "$MASTER" "$value" | "$KP" env set "$PROJECT" "$VARIABLE" --vault "$VAULT_NATIVE" >/dev/null \
-      || { echo "keypaste env set $value failed"; return 1; }
+    printf '%s\n%s\n' "$MASTER" "$value" | "$KP" "$group" set "$PROJECT" "$VARIABLE" --vault "$VAULT_NATIVE" >/dev/null \
+      || { echo "keypaste $group set $value failed"; return 1; }
   done
 
   if [ "$MAKER" = current ]; then

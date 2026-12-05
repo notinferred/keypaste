@@ -4,7 +4,7 @@ using Keypaste.Core.Settings;
 namespace Keypaste.App.ViewModels;
 
 /// <summary>
-/// The run command the Environments screen copies, quoted so that every shell commonly used on the platform hands
+/// The run command the Projects screen copies, quoted so that every shell commonly used on the platform hands
 /// <c>keypaste</c> the vault and the project whole and runs no part of either, the project's name being vault text (T-1):
 /// Command Prompt, PowerShell and Git Bash on Windows, and <c>sh</c>, <c>bash</c>, <c>zsh</c>, <c>fish</c> and PowerShell
 /// elsewhere. A vault or a name one of them would run or change however it is quoted gets no command. The run asks the
@@ -15,7 +15,7 @@ internal static class CopiedRunCommand
 {
     /// <summary>What the card says in place of the command for a project whose name gets none.</summary>
     internal const string NoCommandNote =
-        "This environment's name holds characters a terminal could run, so keypaste offers no command to copy. Rename the environment to copy one.";
+        "This project's name holds characters a terminal could run, so keypaste offers no command to copy. Rename the project to copy one.";
 
     /// <summary>What the card says in place of the command when the vault's file path gets none.</summary>
     internal const string NoCommandForVaultNote =
@@ -24,14 +24,14 @@ internal static class CopiedRunCommand
     /// <summary>The line for this platform's shells, or null when the vault's path or the project's name gets none.</summary>
     /// <param name="vault">The vault's file when the line names it, or null when a terminal reaches it unnamed.</param>
     /// <param name="project">The project, as the vault holds it.</param>
-    /// <param name="environment">The environment it names with <c>-p</c>, or null for none.</param>
+    /// <param name="stage">The stage it names with <c>--stage</c>, or null for none.</param>
     /// <param name="command">What follows <c>--</c>, which may be empty for the person to finish.</param>
     /// <returns>The line, or null.</returns>
-    internal static string? For(string? vault, string project, string? environment, string command) =>
-        For(vault, project, environment, command, OperatingSystem.IsWindows());
+    internal static string? For(string? vault, string project, string? stage, string command) =>
+        For(vault, project, stage, command, OperatingSystem.IsWindows());
 
     /// <summary>The line for Windows' shells or for the others, or null when the vault's path or the project's name gets none.</summary>
-    internal static string? For(string? vault, string project, string? environment, string command, bool windows)
+    internal static string? For(string? vault, string project, string? stage, string command, bool windows)
     {
         if ((vault is not null && !IsCopyableVault(vault, windows)) || !IsCopyable(project, windows))
         {
@@ -39,8 +39,8 @@ internal static class CopiedRunCommand
         }
 
         var named = vault is null ? string.Empty : $"{VaultArgument(vault, windows)} ";
-        var profile = environment is null ? string.Empty : $"-p {environment} ";
-        return $"keypaste run {named}{profile}{ProjectArgument(project, windows)} -- {command}";
+        var staged = stage is null ? string.Empty : $"--stage {stage} ";
+        return $"keypaste run {named}{staged}{ProjectArgument(project, windows)} -- {command}";
     }
 
     /// <summary>

@@ -675,7 +675,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         if (stages.Count == 0)
         {
-            Message = Resources.Strings.NoProjectYetCreateOneInEnvironments;
+            Message = Resources.Strings.NoProjectYetCreateOneInProjects;
             return;
         }
 

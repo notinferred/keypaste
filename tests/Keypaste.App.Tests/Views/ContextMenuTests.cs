@@ -63,7 +63,7 @@ public sealed class ContextMenuTests
         var menu = RightClick(shell.Window, row);
         var kinds = Item(menu, "Change kind").Items.OfType<MenuItem>().ToList();
 
-        Assert.Equal(["Login", "API key", "Environment", "Card", "Note", "Identity", "SSH key", "Server", "Database", "Wi-Fi"], kinds.Select(item => item.Header as string));
+        Assert.Equal(["Login", "API key", "Project", "Card", "Note", "Identity", "SSH key", "Server", "Database", "Wi-Fi"], kinds.Select(item => item.Header as string));
         kinds.Single(item => item.Header as string == "API key").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         menu.Hide();
         RenderedShell.Drain();
@@ -290,13 +290,13 @@ public sealed class ContextMenuTests
 
         var menu = RightClick(shell.Window, Container(list, billing));
         Assert.Equal(
-            ["Add variable", "Paste .env", "Import .env…", "Add stage…", "Add item…", "-", "Copy as .env", "Copy references", "Copy run command", "Export .env.keypaste…", "-", "Change folder…", "-", "Rename environment…", "Delete environment…"],
+            ["Add variable", "Paste .env", "Import .env…", "Add stage…", "Add item…", "-", "Copy as .env", "Copy references", "Copy run command", "Export .env.keypaste…", "-", "Change folder…", "-", "Rename project…", "Delete project…"],
             Headers(menu));
-        Choose(menu, "Rename environment…");
+        Choose(menu, "Rename project…");
         Assert.True(screen.OpenProject!.IsRenaming);
         screen.OpenProject.CancelRenameCommand.Execute(null);
 
-        Choose(FromTheKeyboard(shell.Window, Container(list, billing), PhysicalKey.ContextMenu, RawInputModifiers.None), "Delete environment…");
+        Choose(FromTheKeyboard(shell.Window, Container(list, billing), PhysicalKey.ContextMenu, RawInputModifiers.None), "Delete project…");
         Assert.True(screen.OpenProject.IsConfirmingDelete);
         Assert.Contains("1 item moves to Trash: env/billing/.env.", screen.OpenProject.DeleteLines);
     });

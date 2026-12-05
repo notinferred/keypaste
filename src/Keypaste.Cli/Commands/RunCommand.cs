@@ -14,7 +14,7 @@ namespace Keypaste.Cli.Commands;
 
 /// <summary>
 /// Runs a command with a project's variables in its environment:
-/// <c>keypaste run [-p &lt;profile&gt;] [project] [--env-file &lt;file&gt;] -- &lt;command...&gt;</c>.
+/// <c>keypaste run [project] [--stage &lt;stage&gt;] [--env-file &lt;file&gt;] -- &lt;command...&gt;</c>.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -23,10 +23,10 @@ namespace Keypaste.Cli.Commands;
 /// <see cref="VaultSession.OpenThen{T}"/> for why that ordering is a function rather than a habit.
 /// </para>
 /// <para>
-/// The set is a project's profile, named or inferred from <c>projects.json</c>, or a reference file.
+/// The set is a project's stage, named or inferred from <c>projects.json</c>, or a reference file.
 /// A <c>.env.keypaste</c> found in the directory is used only when it names env
 /// references to the project <c>projects.json</c> maps the directory to, and reference mode always
-/// says which file, project and profile it resolved and lists every literal, because a cloned
+/// says which file, project and stage it resolved and lists every literal, because a cloned
 /// repository's file is not the person's (THREATS.md T-31).
 /// </para>
 /// <para>
@@ -47,7 +47,7 @@ namespace Keypaste.Cli.Commands;
 internal static class RunCommand
 {
     /// <summary>The project's name, even one starting with <c>-</c>, which an operand cannot carry.</summary>
-    internal static Option<string> Project { get; } = Syntax.Value("--project", "name", "the environment, even one whose name starts with -");
+    internal static Option<string> Project { get; } = Syntax.Value("--project", "name", "the project, even one whose name starts with -");
 
     internal static Option<string> EnvFile { get; } = Syntax.Value("--env-file", "file", "run with the variables a reference file names");
 
@@ -58,18 +58,18 @@ internal static class RunCommand
         Syntax.Flag("--no-session", "open the vault here with its master password, even while the app or `keypaste approve` holds it");
 
     /// <summary>Every operand, the child's command included, which <see cref="Projects"/> takes back out.</summary>
-    private static readonly Argument<string[]> _operands = Syntax.Operands("project", "the environment, or the one projects.json maps this directory to");
+    private static readonly Argument<string[]> _operands = Syntax.Operands("project", "the project, or the one projects.json maps this directory to");
 
     internal static CliVerb Command { get; } = new(
         "run",
         "run a command with a project's values in its environment\n\n"
-            + "nothing is written to disk, and the vault is closed before the command starts. with no environment, the one "
+            + "nothing is written to disk, and the vault is closed before the command starts. with no project, the one "
             + $"projects.json maps this directory to is used, and its {EnvReferenceFile.FileName} only when that file names "
-            + "nothing but that environment's variables. a stage-free reference, kp://<project>/<KEY>, takes -p's stage, else "
+            + "nothing but that project's variables. a stage-free reference, kp://<project>/<KEY>, takes --stage's stage, else "
             + "in its project's folder the stage chosen in this terminal with `keypaste stage`, else the folder's saved stage; with none, "
             + "nothing starts.\n\n"
             + "run from a terminal while the keypaste app or `keypaste approve` holds the vault unlocked, that process is asked "
-            + "instead and no password is typed here: it shows you the environment, its variable names, the command and this directory, "
+            + "instead and no password is typed here: it shows you the project, its variable names, the command and this directory, "
             + "and logs the run. with standard input piped, the vault is opened here with the password it reads from it. "
             + "--session asks only it, and --no-session always opens the vault here. everything after the -- "
             + "belongs to the command, and once it starts, its exit code is keypaste's: 127 means there is no such command "
@@ -77,7 +77,7 @@ internal static class RunCommand
         Execute,
         tail: "-- <command> [args...]")
     {
-        _operands, CliOptions.Profile, Project, EnvFile, Session, NoSession, CliOptions.Approver,
+        _operands, CliOptions.Stages, Project, EnvFile, Session, NoSession, CliOptions.Approver,
         CliOptions.Vault, CliOptions.Keyfile,
     };
 
@@ -105,19 +105,19 @@ internal static class RunCommand
 
         if (projects.Count > 1)
         {
-            return Fail(context, "expected at most one environment name");
+            return Fail(context, "expected at most one project name");
         }
 
         var envFile = line.GetValue(EnvFile);
 
         if (envFile is not null && projects.Count == 1)
         {
-            return Fail(context, $"{EnvFile.Name} names the variables to run with, so it takes no environment");
+            return Fail(context, $"{EnvFile.Name} names the variables to run with, so it takes no project");
         }
 
-        if (!EnvCommand.TryProfile(line, out var profile, out var profileError))
+        if (!ProjectCommand.TryStage(line, out var profile, out var stageError))
         {
-            return Fail(context, profileError);
+            return Fail(context, stageError);
         }
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
@@ -167,7 +167,7 @@ internal static class RunCommand
                     $"{OneLine(set.Label)} line {hidden.Line}: the value of {OneLine(hidden.Name)} is too long or holds characters that cannot be shown on one line");
             }
 
-            context.Stderr.WriteLine($"keypaste run: resolving {OneLine(set.Label)} {Arrow(context.Stderr)} environment {OneLine(set.Project)} stage {OneLine(set.Profile)}");
+            context.Stderr.WriteLine($"keypaste run: resolving {OneLine(set.Label)} {Arrow(context.Stderr)} project {OneLine(set.Project)} stage {OneLine(set.Profile)}");
 
             foreach (var literal in file.Lines.Where(fileLine => fileLine.Reference is null))
             {
@@ -204,12 +204,12 @@ internal static class RunCommand
 
     /// <summary>
     /// Decides what runs: the named project, else <c>--env-file</c>, else the project
-    /// <c>projects.json</c> maps this directory to, in the stage <c>-p</c> or <see cref="FolderStage"/> chooses, with its
+    /// <c>projects.json</c> maps this directory to, in the stage <c>--stage</c> or <see cref="FolderStage"/> chooses, with its
     /// <c>.env.keypaste</c> only when that file names nothing but env references to that project and literals.
     /// </summary>
     /// <remarks>
-    /// A stage-named reference keeps its stage unless <c>-p</c> is given, as before folders had a stage. A stage-free one
-    /// takes <c>-p</c>'s, else in its project's folder the terminal's or the folder's (<see cref="FolderStage"/>), else
+    /// A stage-named reference keeps its stage unless <c>--stage</c> is given, as before folders had a stage. A stage-free one
+    /// takes <c>--stage</c>'s, else in its project's folder the terminal's or the folder's (<see cref="FolderStage"/>), else
     /// nothing starts.
     /// </remarks>
     private static bool TryChoose(
@@ -217,7 +217,7 @@ internal static class RunCommand
     {
         set = null!;
         exit = CliApp.ExitSuccess;
-        var profileGiven = line.GetValue(CliOptions.Profile) is not null;
+        var profileGiven = ProjectCommand.NamedStage(line) is not null;
 
         if (projects.Count == 1)
         {
@@ -238,11 +238,11 @@ internal static class RunCommand
                 exit = Fail(
                     context,
                     $"{OneLine(envFile)} names no {KpReferences.Scheme} reference, so it looks like a plaintext .env; nothing was started and none of its values were shown. " +
-                    $"Import it with `keypaste env pull <project> {OneLine(envFile)}`, then run with the environment or an `env export` reference file");
+                    $"Import it with `keypaste project import <project> {OneLine(envFile)}`, then run with the project or a `project export` reference file");
                 return false;
             }
 
-            if (!profileGiven && EnvCommand.TryInferProject(context, vaultPath, out var here, out _))
+            if (!profileGiven && ProjectCommand.TryInferProject(context, vaultPath, out var here, out _))
             {
                 named = EnvReferenceFile.WithStage(named, here.Project, FolderStage(here, context));
             }
@@ -253,12 +253,12 @@ internal static class RunCommand
         var discovered = Path.Combine(context.WorkingDirectory, EnvReferenceFile.FileName);
         var hasFile = File.Exists(discovered);
 
-        if (!EnvCommand.TryInferProject(
+        if (!ProjectCommand.TryInferProject(
             context,
             vaultPath,
             out var mapping,
             out var inferError,
-            hasFile ? $"pass {EnvFile.Name} {EnvReferenceFile.FileName} or name an environment" : EnvCommand.NameAProject))
+            hasFile ? $"pass {EnvFile.Name} {EnvReferenceFile.FileName} or name a project" : ProjectCommand.NameAProject))
         {
             exit = Fail(context, inferError);
             return false;
@@ -281,7 +281,7 @@ internal static class RunCommand
         {
             exit = Fail(
                 context,
-                $"{EnvReferenceFile.FileName} names {Shown(what)}, not this directory's environment {project}; " +
+                $"{EnvReferenceFile.FileName} names {Shown(what)}, not this directory's project {project}; " +
                 $"pass {EnvFile.Name} {EnvReferenceFile.FileName} to use it");
             return false;
         }
@@ -294,10 +294,10 @@ internal static class RunCommand
             out exit);
     }
 
-    /// <summary>The stage a run in a mapped folder takes when <c>-p</c> names none: the one chosen in this terminal there, else the folder's saved stage.</summary>
+    /// <summary>The stage a run in a mapped folder takes when <c>--stage</c> names none: the one chosen in this terminal there, else the folder's saved stage.</summary>
     /// <remarks>
     /// Any environment can set the hook's state, not only the hook; it counts only when it names this folder, vault and
-    /// project, and it can choose only a stage <c>-p</c> could, which a protected stage still asks about.
+    /// project, and it can choose only a stage <c>--stage</c> could, which a protected stage still asks about.
     /// </remarks>
     private static string FolderStage(ProjectMapping mapping, CliContext context)
     {
@@ -318,7 +318,7 @@ internal static class RunCommand
         {
             exit = Fail(
                 context,
-                $"{OneLine(label)} line {unstaged.Line}: {unstaged.Reference} names no stage, so nothing was started; choose one with -p <stage>, " +
+                $"{OneLine(label)} line {unstaged.Line}: {unstaged.Reference} names no stage, so nothing was started; choose one with --stage <stage>, " +
                 "or run in its project's folder, which uses the stage chosen in this terminal with `keypaste stage`, else the folder's saved stage");
             return false;
         }
@@ -519,7 +519,7 @@ internal static class RunCommand
             : admitted;
     }
 
-    /// <summary>The request a set makes: a project's profile, or a reference file's keys and lines under one profile.</summary>
+    /// <summary>The request a set makes: a project's stage, or a reference file's keys and lines under one stage.</summary>
     /// <returns>False, with why the owner cannot be asked for the set, for one only the vault opened here resolves.</returns>
     private static bool TryRequest(
         RunSet set, IReadOnlyList<string> command, string vaultPath, string? launch, CliContext context, out EnvRequest request, out string unaskable)
@@ -537,13 +537,13 @@ internal static class RunCommand
 
         if (envs.Count != references.Count || envs.Select(env => env.Project).Distinct(StringComparer.Ordinal).Count() > 1)
         {
-            unaskable = "item references and several environments need the vault opened directly";
+            unaskable = "item references and several stages need the vault opened directly";
             return false;
         }
 
         if (envs.Count == 0 || envs.Select(env => env.Profile).Distinct(StringComparer.Ordinal).Count() > 1)
         {
-            unaskable = $"{OneLine(set.Label)} names {(envs.Count == 0 ? "no reference" : "several stages, and -p chooses one")}";
+            unaskable = $"{OneLine(set.Label)} names {(envs.Count == 0 ? "no reference" : "several stages, and --stage chooses one")}";
             return false;
         }
 
@@ -858,9 +858,9 @@ internal static class RunCommand
         return CliApp.ExitUsageError;
     }
 
-    /// <summary>What a run injects: one profile of a project, or a reference file.</summary>
+    /// <summary>What a run injects: one stage of a project, or a reference file.</summary>
     /// <param name="Project">The project, or what the file names instead.</param>
-    /// <param name="Profile">The profile, or <c>mixed</c> for a file naming several.</param>
+    /// <param name="Profile">The stage, or <c>mixed</c> for a file naming several.</param>
     /// <param name="File">The reference file, or null in project mode.</param>
     /// <param name="Label">How the output names the set: the project, or the file as given.</param>
     private sealed record RunSet(string Project, string Profile, EnvReferenceDocument? File, string Label)

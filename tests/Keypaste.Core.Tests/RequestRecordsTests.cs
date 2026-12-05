@@ -364,7 +364,7 @@ public sealed class RequestRecordsTests : IDisposable
 
         Assert.Equal((AuditDecision.Denied, "a person refused the set"), (worded.Decision, worded.Reason));
         Assert.Null(worded.Entries);
-        Assert.Equal("no env set for 'acme-api'", unworded.Reason);
+        Assert.Equal("no project 'acme-api'", unworded.Reason);
         Assert.Equal("env/acme-api/dev", unworded.Args.Entry);
     }
 

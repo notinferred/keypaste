@@ -75,7 +75,7 @@ public sealed class RestoredRevisionIsVisibleToTheCliTests
         {
             Assert.Equal(
                 CliApp.ExitSuccess,
-                fixture.RunAnswering([value], "env", "set", "billing", "ROTATED"));
+                fixture.RunAnswering([value], "project", "set", "billing", "ROTATED"));
         }
 
         using var screen = Entries(fixture);

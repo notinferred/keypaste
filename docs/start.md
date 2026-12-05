@@ -27,7 +27,7 @@ Nothing can recover a forgotten master password. In the desktop app, Create a va
 ## 2. Add a test value
 
 ```sh
-keypaste env set demo STRIPE_KEY
+keypaste project set demo STRIPE_KEY
 ```
 
 ```
@@ -70,7 +70,7 @@ keypaste: listening on keypaste-vault-9f3a1c02b7d54e60 for unlock 5d0c8e1a…, 4
 
 ## 5. Ask, and answer
 
-Start a new session in your AI tool and ask: "use keypaste to get STRIPE_KEY from the demo environment". keypaste asks you:
+Start a new session in your AI tool and ask: "use keypaste to get STRIPE_KEY from the demo project". keypaste asks you:
 
 ```
 keypaste: an agent is asking for a credential.

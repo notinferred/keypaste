@@ -4,7 +4,7 @@ namespace Keypaste.Core;
 /// <remarks>
 /// <para>
 /// One rule, in the core, because more than one surface asks the question and the answers have to
-/// agree: <c>env export</c> refuses to write plaintext over the vault it is reading from, the
+/// agree: <c>project export</c> refuses to write plaintext over the vault it is reading from, the
 /// desktop decides whether the vault you just picked is the one already remembered, and the recent
 /// list decides whether it has seen a file before. Three private answers to one
 /// question cost the last time.
@@ -17,7 +17,7 @@ namespace Keypaste.Core;
 /// Unicode normalisation and non-ASCII case folding a filesystem does for itself. Reaching those
 /// means asking the operating system for a file's identity, which is a P/Invoke on a path
 /// SECURITY.md law 9 keeps free of them. A caller that must fail closed needs a second check
-/// of its own; <see cref="KdbxHeader.IsVaultFile"/> is the one <c>env export</c> uses.
+/// of its own; <see cref="KdbxHeader.IsVaultFile"/> is the one <c>project export</c> uses.
 /// </para>
 /// </remarks>
 public static class PathIdentity

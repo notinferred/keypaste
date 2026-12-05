@@ -7,11 +7,11 @@ namespace Keypaste.Cli.Commands;
 
 /// <summary>
 /// The flags that shape a generated password or passphrase: <c>--generate</c> with them on the two verbs that store a
-/// secret, <c>set</c> and <c>env set</c>, and the same flags on <c>keypaste generate</c>, which prints one.
+/// secret, <c>set</c> and <c>project set</c>, and the same flags on <c>keypaste generate</c>, which prints one.
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>On <c>set</c> and <c>env set</c> they generate <i>into the vault</i>, and print only a count.</b>
+/// <b>On <c>set</c> and <c>project set</c> they generate <i>into the vault</i>, and print only a count.</b>
 /// <c>keypaste get</c> requires <c>--reveal</c> before it will put a password on stdout, because stdout is shell history,
 /// scrollback and CI logs, and generating where the value is already being stored needs no such exception: the password
 /// goes into the vault and the only thing printed is what kind and how much of it there was.
@@ -26,7 +26,7 @@ internal sealed class GenerateOption
 {
     private static readonly Option<bool> _generate = Syntax.Flag("--generate", "generate the value; `keypaste generate --help` shows how to shape it");
 
-    /// <summary>The shaping flags <c>set</c> and <c>env set</c> take, hidden from their help.</summary>
+    /// <summary>The shaping flags <c>set</c> and <c>project set</c> take, hidden from their help.</summary>
     private static readonly GenerateOption _stored = new(hidden: true);
 
     private readonly Option<string> _length;
@@ -79,7 +79,7 @@ internal sealed class GenerateOption
     /// <summary>The shaping flags <c>keypaste generate</c> takes, listed in its help.</summary>
     internal static GenerateOption Listed { get; } = new(hidden: false);
 
-    /// <summary><c>--generate</c> and the shaping flags, for <c>set</c>'s and <c>env set</c>'s initializer.</summary>
+    /// <summary><c>--generate</c> and the shaping flags, for <c>set</c>'s and <c>project set</c>'s initializer.</summary>
     internal static Option[] Options { get; } = [_generate, .. _stored.Shaping];
 
     /// <summary>The flags that shape the recipe, in the order help lists them.</summary>

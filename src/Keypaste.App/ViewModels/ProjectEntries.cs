@@ -63,7 +63,7 @@ internal sealed record EnvEntryCandidate(EntryName Entry, string Display)
     public override string ToString() => Display;
 }
 
-/// <summary>A tag that starts like a project tag and puts its entry in no project, as <c>keypaste env ls</c> warns of it, with the fix when only its case is wrong.</summary>
+/// <summary>A tag that starts like a project tag and puts its entry in no project, as <c>keypaste project ls</c> warns of it, with the fix when only its case is wrong.</summary>
 /// <param name="Problem">The tag, its entry and why it is ignored.</param>
 /// <param name="Open">Shows the item in Items.</param>
 /// <param name="Change">Asks to change the tag to <see cref="Fixed"/>.</param>
@@ -83,7 +83,7 @@ internal sealed record EnvTagProblemRow(ProjectTagProblem Problem, RelayCommand 
     internal string Sentence => HasFix
         ? UseText.TagIsNotAStage(Title, EntryNameSanitizer.Sanitize(Problem.Tag.Split(':')[^1]).Text)
         : EntryNameSanitizer.SanitizeProse(
-            $"{Title} has the tag {Problem.Tag}, which puts it in no environment: {Problem.Problem}."
+            $"{Title} has the tag {Problem.Tag}, which puts it in no project: {Problem.Problem}."
                 + (Problem.Protects ? " Every agent request for the item is still asked live." : string.Empty),
             1024).Text;
 }

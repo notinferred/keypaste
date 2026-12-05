@@ -47,7 +47,25 @@ public sealed class FinishThePolishTests
 
         shell.Shell.SelectedSidebarRow = shell.Shell.ProjectRowNamed("secret-project");
         shell.Frame();
-        Assert.Equal("Environments - keypaste", shell.Window.Title);
+        Assert.Equal("Projects - keypaste", shell.Window.Title);
+    });
+
+    /// <summary>The place keeping projects is called Projects wherever a person reads it, never Environments, as keypaste 1.0.0 called it.</summary>
+    [Fact]
+    public Task The_place_keeping_projects_is_called_Projects_in_the_sidebar_list_menu_and_title() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-projects-place-", vault => ProjectVariables.Set(vault, "billing", "dev", "KEY", "value"));
+
+        var place = Assert.Single(shell.Shell.SidebarRows.OfType<PlaceRow>(), row => row.Place == ItemPlace.Environments);
+        Assert.Equal("Projects", place.Title);
+
+        shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
+        Assert.Equal("Projects - keypaste", shell.Window.Title);
+        Assert.Equal("Projects", shell.Named<TextBlock>("EnvironmentsTitle").Text);
+        Assert.Equal("Projects", AutomationProperties.GetName(shell.Named<ListBox>("EnvironmentRows")));
+
+        var drawn = shell.Window.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text ?? string.Empty);
+        Assert.DoesNotContain(drawn, text => text.Contains("Environment", StringComparison.OrdinalIgnoreCase));
     });
 
     [Fact]
@@ -290,7 +308,7 @@ public sealed class FinishThePolishTests
             Assert.False(stages.Intersects(actionBounds), $"The stages at {stages} overlap {AutomationProperties.GetName(action)} at {actionBounds} at {width}");
         }
 
-        // The toolbar over Environments has its own More actions, so look only inside the screen's header row.
+        // The toolbar over Projects has its own More actions, so look only inside the screen's header row.
         Button Named(string name) => shell.Window.GetVisualDescendants().OfType<EnvSetsView>().Single().GetVisualDescendants().OfType<Button>()
             .Single(button => button.IsEffectivelyVisible && AutomationProperties.GetName(button) == name);
     });

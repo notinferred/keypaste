@@ -2,7 +2,7 @@ namespace Keypaste.Core;
 
 /// <summary>
 /// Imports a parsed <c>.env</c> into a project's environment, all or nothing, the same way from the
-/// CLI's <c>env pull</c> and the app's Env profiles screen.
+/// CLI's <c>project import</c> and the app's Env profiles screen.
 /// </summary>
 /// <remarks>
 /// Everything that could refuse a variable is checked by <see cref="Plan(EnvStore, string, string, DotEnvDocument, EntryName)"/>,

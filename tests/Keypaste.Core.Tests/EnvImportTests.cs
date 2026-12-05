@@ -99,7 +99,7 @@ public sealed class EnvImportTests : IDisposable
 
         var plan = EnvImport.Plan(store, "dev", Parsed("GOOD=1\nkpxc_note=2\n"));
 
-        Assert.StartsWith("'kpxc_note' cannot be an environment's variable", plan.Refusal, StringComparison.Ordinal);
+        Assert.StartsWith("'kpxc_note' cannot be a project's variable", plan.Refusal, StringComparison.Ordinal);
         Assert.False(plan.WritesAnything);
         Assert.Empty(vault.ReadEntries());
     }

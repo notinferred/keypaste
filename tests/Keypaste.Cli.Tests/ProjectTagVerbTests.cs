@@ -9,7 +9,7 @@ namespace Keypaste.Cli.Tests;
 /// Tags are checked through the core, and against KeePassXC by <c>Keypaste.Core.Tests.KeePassXC.ProjectsTests</c>.
 /// </summary>
 [Trait("Level", "Integration")]
-public sealed class EnvTagVerbTests : IDisposable
+public sealed class ProjectTagVerbTests : IDisposable
 {
     private const string _master = "env-tag-master";
 
@@ -17,7 +17,7 @@ public sealed class EnvTagVerbTests : IDisposable
 
     private readonly CliHarness _harness = new();
 
-    public EnvTagVerbTests()
+    public ProjectTagVerbTests()
     {
         _harness.SeedVault(_master, ("services/Stripe", "stripe-login"), ("services/Database", "database-password"), ("services/Odd", "odd"));
 
@@ -51,7 +51,7 @@ public sealed class EnvTagVerbTests : IDisposable
     [Fact]
     public void Tag_names_the_environment_and_the_env_named_fields_that_join_then_writes_the_tag()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("env", "tag", "billing", "services/Stripe", "-p", "prod", "--yes"));
+        _harness.AssertExit(CliApp.ExitSuccess, Run("project", "tag", "billing", "services/Stripe", "--stage", "prod", "--yes"));
 
         Assert.Equal(["env:billing:prod"], Tags(_stripe));
         Assert.Contains("tagged services/Stripe env:billing:prod", _harness.Err, StringComparison.Ordinal);
@@ -68,7 +68,7 @@ public sealed class EnvTagVerbTests : IDisposable
         _harness.Stderr.GetStringBuilder().Clear();
         _harness.Prompt.Enqueue(_master, "n");
 
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("env", "tag", "billing", "services/Stripe", "-p", "prod", "--vault", _harness.VaultPath));
+        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("project", "tag", "billing", "services/Stripe", "--stage", "prod", "--vault", _harness.VaultPath));
 
         var said = _harness.Err.ReplaceLineEndings("\n");
         Assert.Contains("env:billing:prod puts services/Stripe in billing/prod, a protected stage whose every release is asked live.", said, StringComparison.Ordinal);
@@ -78,7 +78,7 @@ public sealed class EnvTagVerbTests : IDisposable
         Assert.Equal(before, Bytes());
 
         _harness.Prompt.Enqueue(_master, "y");
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("env", "tag", "billing", "services/Stripe", "-p", "prod", "--vault", _harness.VaultPath));
+        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("project", "tag", "billing", "services/Stripe", "--stage", "prod", "--vault", _harness.VaultPath));
         Assert.Equal(["env:billing:prod"], Tags(_stripe));
     }
 
@@ -87,9 +87,9 @@ public sealed class EnvTagVerbTests : IDisposable
     {
         var before = Bytes();
 
-        _harness.AssertExit(CliApp.ExitUsageError, Run("env", "tag", "billing", "services/Stripe"));
+        _harness.AssertExit(CliApp.ExitUsageError, Run("project", "tag", "billing", "services/Stripe"));
         Assert.Contains("--yes is required when stdin is not a terminal", _harness.Err, StringComparison.Ordinal);
-        _harness.AssertExit(CliApp.ExitUsageError, Run("env", "untag", "billing", "services/Database", "-p", "prod"));
+        _harness.AssertExit(CliApp.ExitUsageError, Run("project", "untag", "billing", "services/Database", "--stage", "prod"));
 
         Assert.Equal(before, Bytes());
     }
@@ -97,7 +97,7 @@ public sealed class EnvTagVerbTests : IDisposable
     [Fact]
     public void Tag_without_an_environment_writes_the_bare_project_tag_for_dev()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("env", "tag", "billing", "services/Stripe", "--yes"));
+        _harness.AssertExit(CliApp.ExitSuccess, Run("project", "tag", "billing", "services/Stripe", "--yes"));
 
         Assert.Equal(["env:billing"], Tags(_stripe));
     }
@@ -120,7 +120,7 @@ public sealed class EnvTagVerbTests : IDisposable
         }
 
         var before = Revisions();
-        _harness.AssertExit(CliApp.ExitSuccess, Run("env", "untag", "billing", "services/Stripe", "--yes"));
+        _harness.AssertExit(CliApp.ExitSuccess, Run("project", "untag", "billing", "services/Stripe", "--yes"));
 
         Assert.Equal(["finance"], Tags(_stripe));
         Assert.Equal(before + 1, Revisions());
@@ -128,24 +128,24 @@ public sealed class EnvTagVerbTests : IDisposable
     }
 
     [Fact]
-    public void Ls_lists_projects_environments_protection_and_exactly_the_tagged_entries()
+    public void Ls_lists_projects_stages_protection_and_exactly_the_tagged_entries()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("env", "tag", "billing", "services/Stripe", "--yes"));
+        _harness.AssertExit(CliApp.ExitSuccess, Run("project", "tag", "billing", "services/Stripe", "--yes"));
 
-        _harness.AssertExit(CliApp.ExitSuccess, Run("env", "ls"));
+        _harness.AssertExit(CliApp.ExitSuccess, Run("project", "ls"));
 
         Assert.Equal("billing\n  dev\n    services/Stripe\n  prod  protected\n    services/Database\n", Out);
-        Assert.Contains("'services/Odd' has the tag 'env:billing:Prod', which puts it in no environment", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("'services/Odd' has the tag 'env:billing:Prod', which puts it in no project", _harness.Err, StringComparison.Ordinal);
         Assert.Contains("still asked about live", _harness.Err, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Ls_json_carries_each_environment_and_member()
+    public void Ls_json_carries_each_stage_and_member()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("env", "ls", "--json"));
+        _harness.AssertExit(CliApp.ExitSuccess, Run("project", "ls", "--json"));
 
         Assert.Equal(
-            """[{"project":"billing","environments":[{"name":"prod","protected":true,"members":[{"path":"services/Database","group":"services","title":"Database"}]}]}]""" + "\n",
+            """[{"project":"billing","stages":[{"name":"prod","protected":true,"members":[{"path":"services/Database","group":"services","title":"Database"}]}],"environments":[{"name":"prod","protected":true,"members":[{"path":"services/Database","group":"services","title":"Database"}]}]}]""" + "\n",
             Out);
     }
 }

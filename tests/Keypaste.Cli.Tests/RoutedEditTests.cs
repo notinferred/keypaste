@@ -77,10 +77,10 @@ public sealed class RoutedEditTests : IDisposable
             "set --generate" => (["set", "Work/github", "--generate", .. vault], []),
             "rm" => (["rm", "Work/github", "--yes", .. vault], []),
             "rm --field" => (["rm", "Work/github", "--field", "KEY", .. vault], []),
-            "env set" => (["env", "set", "ci", "DEPLOY_KEY", .. vault], ["deploy-after"]),
-            "env rm" => (["env", "rm", "ci", "DEPLOY_KEY", "--yes", .. vault], []),
-            "env pull" => (["env", "pull", "ci", DotEnv("PULLED_KEY=pulled\n"), "--yes", "--keep", .. vault], []),
-            "env tag" => (["env", "tag", "ci", "Work/github", "--yes", .. vault], []),
+            "env set" => (["project", "set", "ci", "DEPLOY_KEY", .. vault], ["deploy-after"]),
+            "env rm" => (["project", "rm", "ci", "DEPLOY_KEY", "--yes", .. vault], []),
+            "env pull" => (["project", "import", "ci", DotEnv("PULLED_KEY=pulled\n"), "--yes", "--keep", .. vault], []),
+            "env tag" => (["project", "tag", "ci", "Work/github", "--yes", .. vault], []),
             _ => throw new ArgumentOutOfRangeException(nameof(verb), verb, null),
         };
     }
@@ -444,7 +444,7 @@ public sealed class RoutedEditTests : IDisposable
         {
             _harness.AssertExit(
                 CliApp.ExitInternalError,
-                _harness.Run("env", "pull", "ci", DotEnv(lines), "--yes", "--keep", "--vault", _harness.VaultPath));
+                _harness.Run("project", "import", "ci", DotEnv(lines), "--yes", "--keep", "--vault", _harness.VaultPath));
         }
 
         Assert.Contains("is too large to hand to", _harness.Err, StringComparison.Ordinal);

@@ -107,7 +107,7 @@ public static class AccessIndex
 
         if (query.IsEmpty)
         {
-            throw new ArgumentException("a search names text, a host, a kind, a related item or an environment", nameof(query));
+            throw new ArgumentException("a search names text, a host, a kind, a related item or a project", nameof(query));
         }
 
         var text = string.IsNullOrWhiteSpace(query.Text) ? null : SearchText.OfWords(query.Text);

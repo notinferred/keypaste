@@ -50,7 +50,7 @@ public static class EnvConvention
     /// deeper than the project listing looks, with the same result: a silent write to nowhere.
     /// </remarks>
     public static bool IsValidProject(string project, out string error) =>
-        VaultNameRules.IsValidName(project, "environment name", out error);
+        VaultNameRules.IsValidName(project, "project name", out error);
 
     /// <summary>
     /// Whether a custom field is named as a project variable: <c>[A-Z][A-Z0-9_]{0,127}</c>, not

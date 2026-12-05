@@ -63,7 +63,7 @@ public sealed class ItemMarksTests
     [InlineData(nameof(EntryKind.Identity), false, "id-card")]
     [InlineData(nameof(EntryKind.SshKey), false, "key-square")]
     [InlineData(nameof(EntryKind.Wifi), false, "wifi")]
-    [InlineData(nameof(EntryKind.Environment), false, "braces")]
+    [InlineData(nameof(EntryKind.Project), false, "braces")]
     [InlineData(nameof(EntryKind.None), true, "braces")]
     [InlineData(nameof(EntryKind.ApiKey), true, "key")]
     public void An_item_with_no_service_draws_its_kinds_icon(string kind, bool inProject, string icon) =>

@@ -54,11 +54,11 @@ public sealed class KeyfileOptionTests
             verbs.Add(["rm", "env/demo/TOKEN", "--field", "KEY", _vault, _keyfile]);
             verbs.Add(["set", "env/demo/NEW", _vault, _keyfile]);
             verbs.Add(["rm", "env/demo/TOKEN", "--yes", _vault, _keyfile]);
-            verbs.Add(["env", "ls", _vault, _keyfile]);
-            verbs.Add(["env", "tag", "demo", "env/demo/TOKEN", "--yes", _vault, _keyfile]);
-            verbs.Add(["env", "set", "demo", "KEY=value", _vault, _keyfile]);
-            verbs.Add(["env", "rm", "demo", "TOKEN", "--yes", _vault, _keyfile]);
-            verbs.Add(["env", "export", "demo", "--dotenv", "--stdout", "--yes", _vault, _keyfile]);
+            verbs.Add(["project", "ls", _vault, _keyfile]);
+            verbs.Add(["project", "tag", "demo", "env/demo/TOKEN", "--yes", _vault, _keyfile]);
+            verbs.Add(["project", "set", "demo", "KEY=value", _vault, _keyfile]);
+            verbs.Add(["project", "rm", "demo", "TOKEN", "--yes", _vault, _keyfile]);
+            verbs.Add(["project", "export", "demo", "--dotenv", "--stdout", "--yes", _vault, _keyfile]);
             verbs.Add(["run", "demo", _vault, _keyfile, "--", "true"]);
             verbs.Add(["approve", _vault, _keyfile]);
             verbs.Add(["access", "--password", _vault, _keyfile]);

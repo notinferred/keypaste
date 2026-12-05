@@ -161,7 +161,26 @@ public sealed class FindAccessToolTests
         Assert.DoesNotContain("infra", TextOf(result), StringComparison.Ordinal);
         var project = Assert.Single(result.StructuredContent!.Value.GetProperty("projects").EnumerateArray());
         Assert.Equal(("billing", 3), (project.GetProperty("name").GetString(), project.GetProperty("items").GetInt32()));
+        Assert.Equal(["dev", "prod"], project.GetProperty("stages").EnumerateArray().Select(stage => stage.GetString()));
+        Assert.Equal(["dev", "prod"], project.GetProperty("environments").EnumerateArray().Select(stage => stage.GetString()));
         Assert.Equal("billing", Assert.Single(harness.Approver.SearchesReceived).Project);
+    }
+
+    /// <summary>A project's items are of kind <c>project</c>, and an agent asking by 1.0.0's <c>environment</c> still gets them.</summary>
+    [Theory]
+    [InlineData("project")]
+    [InlineData("environment")]
+    public async Task AProjectsItems_AreOfKindProject_AskedByEitherName(string asked)
+    {
+        await using var harness = new McpHarness();
+        harness.Approver.Found = Unlocked(Item(_stripe, ["env:billing"]));
+        harness.Approver.Start();
+        var client = await harness.StartAsync();
+
+        await FindAsync(client, new() { ["kind"] = asked });
+
+        Assert.Equal(ItemKind.Project, Assert.Single(harness.Approver.SearchesReceived).Kind);
+        Assert.Equal("project", ItemKinds.Name(ItemKind.Project));
     }
 
     /// <summary>A same account or a reference is believed only where this bridge reaches whole each item it was read from.</summary>

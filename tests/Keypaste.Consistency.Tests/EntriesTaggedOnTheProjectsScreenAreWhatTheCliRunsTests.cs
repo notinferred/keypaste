@@ -9,7 +9,7 @@ using Xunit;
 namespace Keypaste.Consistency.Tests;
 
 /// <summary>
-/// An entry the app's Environments adds to a stage is in the next <c>keypaste run</c>, and
+/// An entry the app's Projects adds to a stage is in the next <c>keypaste run</c>, and
 /// one it takes out is not.
 /// </summary>
 /// <remarks>
@@ -45,7 +45,7 @@ public sealed class EntriesTaggedOnTheProjectsScreenAreWhatTheCliRunsTests
         project.ConfirmTagChangeCommand.Execute(null);
         Assert.Null(screen.Error);
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("env", "ls", "billing"));
+        Assert.Equal(CliApp.ExitSuccess, fixture.Run("project", "show", "billing"));
         Assert.Equal(["dev", "services/Queue", "QUEUE_KEY"], fixture.Cli.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
         Assert.Equal(CliApp.ExitSuccess, fixture.Run("run", "billing", "--", "deploy"));

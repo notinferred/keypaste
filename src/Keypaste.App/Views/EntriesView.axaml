@@ -1178,7 +1178,7 @@
                     </ctl:FieldRow>
 
                     <!-- Each project environment the item's own tags put it in, and where an agent gets it only once a person answers. Names, never a value; Edit takes a tag off. -->
-                    <ctl:FieldRow x:Name="EnvironmentsCard" Classes="item-field top-label" ActionsFirst="True" Label="{x:Static res:Strings.Environments}" IsVisible="{Binding ShowsEnvironments}">
+                    <ctl:FieldRow x:Name="EnvironmentsCard" Classes="item-field top-label" ActionsFirst="True" Label="{x:Static res:Strings.Projects}" IsVisible="{Binding ShowsEnvironments}">
                       <ItemsControl x:Name="EnvironmentLines" ItemsSource="{Binding Environments}" HorizontalAlignment="Right">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:EnvironmentRow">

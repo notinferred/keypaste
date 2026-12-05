@@ -91,11 +91,11 @@ A `request_item_change` asks to move an item to Trash, mark it expired, or delet
 
 ### Runs
 
-`keypaste run <project> -- <command>` in a terminal asks the approver for the project's env set while it holds the vault, and `--session` asks only it; with its input piped, it opens the vault itself with the master password it reads there ([keypaste run](cli/run.md#where-the-values-come-from)). An agent's `run` tool asks the same way once you turn run on ([agent settings](policy.md#running-commands)).
+`keypaste run <project> -- <command>` in a terminal asks the approver for the project's variables while it holds the vault, and `--session` asks only it; with its input piped, it opens the vault itself with the master password it reads there ([keypaste run](cli/run.md#where-the-values-come-from)). An agent's `run` tool asks the same way once you turn run on ([agent settings](policy.md#running-commands)).
 
 The prompt names the project, variable names, source items, command, directory and, for an agent, its reason, never a value. A run from a terminal or an agent is asked every time, with Deny and Allow once only. Refusing it refuses the same run for a minute. Approve only a run you started or a command you understand ([THREATS](../THREATS.md) T-30, T-34, T-35).
 
-The desktop app starts no run itself; its Environments screen copies the `keypaste run` line for a terminal ([desktop guide](desktop.md#run-a-program-with-an-environments-variables)).
+The desktop app starts no run itself; its Projects screen copies the `keypaste run` line for a terminal ([desktop guide](desktop.md#run-a-program-with-a-projects-variables)).
 
 <a id="shell-loads"></a>
 

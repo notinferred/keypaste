@@ -18,7 +18,7 @@ Use a disposable vault and a fake value: Claude can keep a released credential i
 ```sh
 keypaste init ~/keypaste-demo.kdbx
 export KEYPASTE_VAULT=~/keypaste-demo.kdbx
-keypaste env set demo STRIPE_KEY
+keypaste project set demo STRIPE_KEY
 ```
 
 ```
@@ -36,7 +36,7 @@ At the value prompt, paste this fake key:
 sk_test_EXAMPLE_ONLY_not_a_real_key_0000
 ```
 
-The key is now a variable of the environment `demo`, which an agent with no settings of its own can see.
+The key is now a variable of the project `demo`, which an agent with no settings of its own can see.
 
 ## 2. Connect Claude Code
 
@@ -48,7 +48,7 @@ claude mcp add --transport stdio --scope local keypaste \
 ```
 
 - `--client-label claude-code` is the name the log records and the agent's [settings](policy.md) follow.
-- With no `--expose`, the bridge reaches only environment variables, where `env set` put the key.
+- With no `--expose`, the bridge reaches only environment variables, where `project set` put the key.
 - The master password goes into the approver, never into client configuration ([Connect an AI tool](mcp-setup.md)).
 
 <a id="000--start-the-approver"></a>
@@ -189,7 +189,7 @@ For a minute, the same request is refused without asking you.
 |---|---|
 | `DENIED. Nobody can approve this right now` | Start the approver on the same vault, with the same `--approver` if you set one. Lock the vault in the desktop app first if it holds it. |
 | Claude asks you to paste the key | Say `use the keypaste MCP server to read STRIPE_KEY from env/demo/.env`. |
-| `DENIED. That item is outside what this agent can see` | The request named another item, or the key was not stored with `env set`. |
+| `DENIED. That item is outside what this agent can see` | The request named another item, or the key was not stored with `project set`. |
 | No dialog appears | It appears in the terminal running `keypaste approve`. |
 | The server fails to start | Check the absolute path to `keypaste` and that `~/.keypaste` is writable. |
 

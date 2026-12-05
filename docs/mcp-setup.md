@@ -17,7 +17,7 @@ keypaste setup --dry-run
 ```
 keypaste mcp   /home/you/.local/bin/keypaste
 vault          /home/you/vault.kdbx
-can see        ** (each agent sees what its settings allow: every environment's variables until you change them)
+can see        ** (each agent sees what its settings allow: every project's variables until you change them)
 run            offered; each agent runs nothing until you turn run on in its settings
 
   claude-code      claude mcp add --scope user --transport stdio keypaste -- /home/you/.local/bin/keypaste mcp …

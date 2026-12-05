@@ -229,7 +229,7 @@ exercise() {
   # 2. A value in, and out again through env injection - the workflow the install page leads to. The
   #    child prints the variable it was given, so this fails if injection silently does nothing,
   #    which a check that only looked at keypaste's own exit code would not catch.
-  printf '%s\n' "$pw" | "$bin" env set proj TOKEN=injected-ok >/dev/null 2>&1 \
+  printf '%s\n' "$pw" | "$bin" project set proj TOKEN=injected-ok >/dev/null 2>&1 \
     || die "$OS: could not set an environment variable in the new vault"
 
   # pwsh rather than cmd: MSYS rewrites a leading /flag into a Windows path, so `cmd /c` arrives at

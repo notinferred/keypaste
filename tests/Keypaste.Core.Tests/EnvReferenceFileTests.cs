@@ -90,13 +90,13 @@ public sealed class EnvReferenceFileTests
         Assert.Equal("vault items", entries);
 
         Assert.False(EnvReferenceFile.IsDiscoverableFor(Parse("A=kp://acme-api/dev/A\nB=kp://billing/dev/B\n"), "acme-api", out var two));
-        Assert.Equal("several environments (acme-api, billing)", two);
+        Assert.Equal("several projects (acme-api, billing)", two);
 
         Assert.False(EnvReferenceFile.IsDiscoverableFor(Parse("A=kp://billing/dev/A\n"), "acme-api", out var other));
-        Assert.Equal("environment 'billing'", other);
+        Assert.Equal("project 'billing'", other);
 
         Assert.False(EnvReferenceFile.IsDiscoverableFor(Parse("NODE_OPTIONS=--require ./x.js\n"), "acme-api", out var literals));
-        Assert.Equal("no environment", literals);
+        Assert.Equal("no project", literals);
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public sealed class EnvReferenceFileTests
         Assert.True(EnvReferenceFile.IsDiscoverableFor(Parse("A=kp://acme-api/A\nB=kp://acme-api/prod/B\n"), "acme-api", out _));
 
         Assert.False(EnvReferenceFile.IsDiscoverableFor(Parse("A=kp://acme-api/dev/A\nB=kp://billing/B\n"), "acme-api", out var two));
-        Assert.Equal("several environments (acme-api, billing)", two);
+        Assert.Equal("several projects (acme-api, billing)", two);
     }
 
     [Fact]

@@ -384,8 +384,8 @@ internal sealed class AppCommands
         var replaceVariable = Routed(Strings.ReplaceValueLabel, Variable, variable => variable.ReplaceCommand);
         var removeVariable = Routed(Strings.RemoveKey, Variable, variable => variable.RemoveCommand);
         var removeMember = Routed(Strings.TakeOutOfThisStage, () => Project() is not null ? Target<EnvMemberRow>() : null, member => member.Remove);
-        var renameProject = Routed(Strings.RenameEnvironmentLabel, Project, project => project.BeginRenameCommand);
-        var deleteProject = Routed(Strings.DeleteEnvironmentLabel, Project, project => project.BeginDeleteCommand);
+        var renameProject = Routed(Strings.RenameProjectLabel, Project, project => project.BeginRenameCommand);
+        var deleteProject = Routed(Strings.DeleteProjectLabel, Project, project => project.BeginDeleteCommand);
         var importIntoProject = Routed(Strings.ImportEnvLabel, Project, project => project.Folder.ChooseFileCommand);
         var agentSettings = new AppCommand(
             Strings.AgentSettingsLabel,

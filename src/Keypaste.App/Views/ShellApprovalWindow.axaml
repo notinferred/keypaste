@@ -6,7 +6,7 @@
                     x:Class="Keypaste.App.Views.ShellApprovalWindow"
                     x:DataType="vm:ShellApprovalViewModel"
                     Icon="avares://keypaste-app/Assets/keypaste.ico"
-                    Title="keypaste: a terminal is asking for an environment"
+                    Title="keypaste: a terminal is asking for a project's values"
                     Width="508"
                     SizeToContent="Height"
                     CanResize="False"

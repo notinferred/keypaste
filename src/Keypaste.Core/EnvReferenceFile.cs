@@ -130,9 +130,9 @@ public static class EnvReferenceFile
             .ToList();
 
         reason = document.Lines.Any(line => line.Reference is EntryReference) ? "vault items"
-            : projects.Count > 1 ? $"several environments ({string.Join(", ", projects)})"
-            : projects.Count == 0 ? "no environment"
-            : !string.Equals(projects[0], inferredProject, StringComparison.Ordinal) ? $"environment '{projects[0]}'"
+            : projects.Count > 1 ? $"several projects ({string.Join(", ", projects)})"
+            : projects.Count == 0 ? "no project"
+            : !string.Equals(projects[0], inferredProject, StringComparison.Ordinal) ? $"project '{projects[0]}'"
             : string.Empty;
 
         return reason.Length == 0;

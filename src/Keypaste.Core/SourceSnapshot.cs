@@ -27,7 +27,7 @@ public enum SourceCleanup
 /// </summary>
 /// <remarks>
 /// <para>
-/// <c>keypaste env pull</c> reads a <c>.env</c>, imports it, and then offers to delete it. Between
+/// <c>keypaste project import</c> reads a <c>.env</c>, imports it, and then offers to delete it. Between
 /// those two things sit a master-password prompt, a key derivation, an import confirmation and a
 /// deletion confirmation — four windows in which a person can add a variable in another window, an
 /// editor can save, or a <c>git checkout</c> can replace the file. Deleting whatever is at that
@@ -40,8 +40,8 @@ public enum SourceCleanup
 /// it — and the digest answers whether that file still holds the same bytes. Neither is enough
 /// alone: a file swapped for a different one of the same content passes the digest, and a file
 /// rewritten in place passes the path rule. <c>PathIdentity</c>'s own remarks say a caller that
-/// must fail closed needs a second check; this is <c>env pull</c>'s, in the role
-/// <see cref="KdbxHeader.IsVaultFile"/> plays for <c>env export</c>.
+/// must fail closed needs a second check; this is <c>project import</c>'s, in the role
+/// <see cref="KdbxHeader.IsVaultFile"/> plays for <c>project export</c>.
 /// </para>
 /// </remarks>
 public sealed class SourceSnapshot

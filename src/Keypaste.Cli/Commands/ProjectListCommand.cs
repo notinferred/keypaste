@@ -1,11 +1,15 @@
 using System.CommandLine;
+using System.Text.Json;
 using Keypaste.Cli.Output;
 using Keypaste.Core;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
 
-/// <summary>Lists projects and env sets: <c>keypaste env ls [project] [-p &lt;profile&gt;] [--profiles] [--json]</c>.</summary>
+/// <summary>
+/// Lists projects, <c>keypaste project ls [--json]</c>, and shows one,
+/// <c>keypaste project show [project] [--stage &lt;stage&gt;] [--stages] [--json]</c>.
+/// </summary>
 /// <remarks>
 /// <para>
 /// Names only, never values — exactly like <c>keypaste ls</c>. Reading a value is already a verb:
@@ -13,63 +17,87 @@ namespace Keypaste.Cli.Commands;
 /// secret would widen the surface that has to stay honest for no new capability.
 /// </para>
 /// <para>
-/// Without a project it lists every project (<see cref="ProjectCatalog"/>): its environments, the
-/// protected ones marked, and the entries tagged into each. A tag that starts like a project tag
-/// and breaks the grammar is a warning. With a project it lists its environments, or one with
-/// <c>-p</c>, their entries and each entry's variables.
+/// <c>ls</c> lists every project (<see cref="ProjectCatalog"/>): its stages, the protected ones marked, and the entries tagged into
+/// each. A tag that starts like a project tag and breaks the grammar is a warning. <c>show</c> lists one project's stages, or one
+/// with <c>--stage</c>, their entries and each entry's variables; the project is the one <c>projects.json</c> maps the working
+/// directory to when none is named.
+/// </para>
+/// <para>
+/// Their <c>--json</c> keeps 1.0.0's keys, <c>environments</c> and <c>profile</c>, beside <c>stages</c> and <c>stage</c>, so a script
+/// written against either reads it.
 /// </para>
 /// </remarks>
-internal static class EnvListCommand
+internal static class ProjectListCommand
 {
     /// <summary>The longest name drawn. Generous: this is a listing of the reader's own vault.</summary>
     private const int _displayLength = 512;
 
-    private static readonly Argument<string?> _project = Syntax.Optional("project", "one environment's stages, items and variables");
-    private static readonly Option<bool> _profiles = Syntax.Flag("--profiles", "the environment's stages only");
+    private static readonly Argument<string?> _project = Syntax.Optional("project", "the project, or the one projects.json maps this directory to");
 
-    internal static CliVerb Command { get; } = new("ls", "list environments and tagged items, or variables", Execute)
+    internal static Option<bool> StagesOnly { get; } = Syntax.Flag("--stages", "the project's stages only");
+
+    /// <summary><see cref="StagesOnly"/>'s name before 1.0.1, still taken through 1.x with a notice.</summary>
+    internal static Option<bool> FormerProfiles { get; } = new("--profiles") { Arity = ArgumentArity.Zero, Hidden = true };
+
+    internal static CliVerb List { get; } = new("ls", "list projects, their stages and tagged items", ExecuteList)
     {
-        _project, CliOptions.Profile, _profiles, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
+        CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
     };
 
-    private static int Execute(ParseResult line, CliContext context)
+    internal static CliVerb Show { get; } = new("show", "show a project's stages, items and variables", ExecuteShow)
     {
-        if (!EnvCommand.TryProfile(line, out _, out var profileError))
+        _project, CliOptions.Stages, StagesOnly, FormerProfiles, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
+    };
+
+    private static int ExecuteList(ParseResult line, CliContext context)
+    {
+        if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
         {
-            return Fail(context, profileError);
+            return Fail(context, "ls", locateError);
         }
 
-        var project = line.GetValue(_project);
-        var profiles = line.GetValue(_profiles);
         var json = line.GetValue(CliOptions.Json);
 
-        if (project is null && (profiles || line.GetValue(CliOptions.Profile) is not null))
+        return VaultSession.Open(path, line, context, vault =>
         {
-            return Fail(context, "-p and --profiles are about one environment; name it");
+            var catalog = ProjectCatalog.Read(vault);
+            Warn(catalog.Problems, context);
+            return json ? ProjectsAsJson(catalog.Projects, context) : Projects(catalog.Projects, context);
+        });
+    }
+
+    private static int ExecuteShow(ParseResult line, CliContext context)
+    {
+        if (!ProjectCommand.TryStage(line, out var named, out var stageError))
+        {
+            return Fail(context, "show", stageError);
         }
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
         {
-            return Fail(context, locateError);
+            return Fail(context, "show", locateError);
         }
+
+        if (!ProjectCommand.TryProject(context, path, line.GetValue(_project), out var project, out var mapping, out var projectError))
+        {
+            return Fail(context, "show", projectError);
+        }
+
+        var stage = ProjectCommand.NamedStage(line) is null ? null : named;
+        var stagesOnly = line.GetValue(StagesOnly) || line.GetValue(FormerProfiles);
+        var json = line.GetValue(CliOptions.Json);
 
         return VaultSession.Open(path, line, context, vault =>
         {
             var catalog = ProjectCatalog.Read(vault);
 
-            if (project is null)
-            {
-                Warn(catalog.Problems, context);
-                return json ? ProjectsAsJson(catalog.Projects, context) : Projects(catalog.Projects, context);
-            }
-
             if (catalog.Projects.FirstOrDefault(listed => string.Equals(listed.Name, project, StringComparison.Ordinal)) is not { } listing)
             {
-                context.Stderr.WriteLine($"keypaste env ls: no env set for '{project}'");
+                context.Stderr.WriteLine($"keypaste project show: no project '{project}'" + (mapping is null ? string.Empty : ", which projects.json maps this directory to"));
                 return CliApp.ExitNotFound;
             }
 
-            return Project(listing, Keys(vault, listing), line.GetValue(CliOptions.Profile), profiles, json, context);
+            return Project(listing, Keys(vault, listing), stage, stagesOnly, json, context);
         });
     }
 
@@ -89,25 +117,26 @@ internal static class EnvListCommand
         return CliApp.ExitSuccess;
     }
 
-    /// <summary>One project: its environments, their entries and each entry's variables, or one environment's with <c>-p</c>.</summary>
-    private static int Project(ProjectListing listing, ILookup<(string, EntryName), string> keys, string? profile, bool profiles, bool json, CliContext context)
+    /// <summary>One project: its stages, their entries and each entry's variables, or one stage's with <c>--stage</c>.</summary>
+    private static int Project(ProjectListing listing, ILookup<(string, EntryName), string> keys, string? stage, bool stagesOnly, bool json, CliContext context)
     {
         var environments = listing.Environments
-            .Where(environment => profile is null || string.Equals(environment.Name, profile, StringComparison.Ordinal))
+            .Where(environment => stage is null || string.Equals(environment.Name, stage, StringComparison.Ordinal))
             .ToList();
 
         if (environments.Count == 0)
         {
-            context.Stderr.WriteLine($"keypaste env ls: '{listing.Name}' has no '{profile}' stage");
+            context.Stderr.WriteLine($"keypaste project show: '{listing.Name}' has no '{stage}' stage");
             return CliApp.ExitNotFound;
         }
 
-        if (profiles)
+        if (stagesOnly)
         {
             if (json)
             {
                 CliJson.WriteArray(context.Stdout, environments, (writer, environment) =>
                 {
+                    writer.WriteString("stage", environment.Name);
                     writer.WriteString("profile", environment.Name);
                     writer.WriteBoolean("protected", environment.IsProtected);
                 });
@@ -132,14 +161,14 @@ internal static class EnvListCommand
         return CliApp.ExitSuccess;
     }
 
-    /// <summary>The variable fields each tagged entry gives each environment of a project, by environment and entry; names only.</summary>
+    /// <summary>The variable fields each tagged entry gives each stage of a project, by stage and entry; names only.</summary>
     private static ILookup<(string, EntryName), string> Keys(Vault vault, ProjectListing listing) =>
         listing.Environments
             .SelectMany(environment => EnvResolution.List(vault, listing.Name, environment.Name).Sources
                 .Select(source => (Place: (environment.Name, source.Entry), Name: source.Key)))
             .ToLookup(pair => pair.Place, pair => pair.Name);
 
-    /// <summary>Writes each environment, indented, with its tagged entries beneath it and, when given, each entry's variables beneath that.</summary>
+    /// <summary>Writes each stage, indented, with its tagged entries beneath it and, when given, each entry's variables beneath that.</summary>
     /// <returns>Whether any drawn name is not what the vault holds.</returns>
     private static bool Environments(IEnumerable<ProjectEnvironment> environments, CliContext context, ILookup<(string, EntryName), string>? keys = null)
     {
@@ -172,45 +201,52 @@ internal static class EnvListCommand
         CliJson.WriteArray(context.Stdout, projects, (json, project) =>
         {
             json.WriteString("project", project.Name);
-            json.WriteStartArray("environments");
+            StagesAsJson(json, "stages", project.Environments, keys);
+            StagesAsJson(json, "environments", project.Environments, keys);
+        });
 
-            foreach (var environment in project.Environments)
+        return CliApp.ExitSuccess;
+    }
+
+    /// <summary>A project's stages as one JSON array, under <c>stages</c> and again under 1.0.0's <c>environments</c>.</summary>
+    private static void StagesAsJson(Utf8JsonWriter json, string name, IReadOnlyList<ProjectEnvironment> stages, ILookup<(string, EntryName), string>? keys)
+    {
+        json.WriteStartArray(name);
+
+        foreach (var environment in stages)
+        {
+            json.WriteStartObject();
+            json.WriteString("name", environment.Name);
+            json.WriteBoolean("protected", environment.IsProtected);
+            json.WriteStartArray("members");
+
+            foreach (var member in environment.Members)
             {
                 json.WriteStartObject();
-                json.WriteString("name", environment.Name);
-                json.WriteBoolean("protected", environment.IsProtected);
-                json.WriteStartArray("members");
+                json.WriteString("path", Path(member));
+                json.WriteString("group", member.GroupPath);
+                json.WriteString("title", member.Title);
 
-                foreach (var member in environment.Members)
+                if (keys is not null)
                 {
-                    json.WriteStartObject();
-                    json.WriteString("path", Path(member));
-                    json.WriteString("group", member.GroupPath);
-                    json.WriteString("title", member.Title);
+                    json.WriteStartArray("keys");
 
-                    if (keys is not null)
+                    foreach (var key in keys[(environment.Name, member)])
                     {
-                        json.WriteStartArray("keys");
-
-                        foreach (var key in keys[(environment.Name, member)])
-                        {
-                            json.WriteStringValue(key);
-                        }
-
-                        json.WriteEndArray();
+                        json.WriteStringValue(key);
                     }
 
-                    json.WriteEndObject();
+                    json.WriteEndArray();
                 }
 
-                json.WriteEndArray();
                 json.WriteEndObject();
             }
 
             json.WriteEndArray();
-        });
+            json.WriteEndObject();
+        }
 
-        return CliApp.ExitSuccess;
+        json.WriteEndArray();
     }
 
     /// <summary>Names each tag that starts like a project tag and is ignored, and whether it still protects its entry.</summary>
@@ -218,7 +254,7 @@ internal static class EnvListCommand
     {
         foreach (var problem in problems)
         {
-            var sentence = $"'{Path(problem.Entry)}' has the tag '{problem.Tag}', which puts it in no environment: {problem.Problem}"
+            var sentence = $"'{Path(problem.Entry)}' has the tag '{problem.Tag}', which puts it in no project: {problem.Problem}"
                 + (problem.Protects ? "; every release of the item is still asked about live" : string.Empty);
             context.Stderr.WriteLine($"warning: {EntryNameSanitizer.SanitizeProse(sentence, _displayLength).Text}");
         }
@@ -240,9 +276,9 @@ internal static class EnvListCommand
         }
     }
 
-    private static int Fail(CliContext context, string message)
+    private static int Fail(CliContext context, string verb, string message)
     {
-        context.Stderr.WriteLine($"keypaste env ls: {message}");
+        context.Stderr.WriteLine($"keypaste project {verb}: {message}");
         return CliApp.ExitUsageError;
     }
 }

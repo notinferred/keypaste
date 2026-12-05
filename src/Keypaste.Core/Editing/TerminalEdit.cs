@@ -21,19 +21,19 @@ public enum EditAction
     /// <summary><c>keypaste rm --field</c>.</summary>
     RemoveField = 5,
 
-    /// <summary><c>keypaste env set</c>.</summary>
+    /// <summary><c>keypaste project set</c>.</summary>
     EnvSet = 6,
 
-    /// <summary><c>keypaste env rm</c>.</summary>
+    /// <summary><c>keypaste project rm</c>.</summary>
     EnvRemove = 7,
 
-    /// <summary><c>keypaste env pull</c>.</summary>
+    /// <summary><c>keypaste project import</c>.</summary>
     EnvPull = 8,
 
-    /// <summary><c>keypaste env tag</c>.</summary>
+    /// <summary><c>keypaste project tag</c>.</summary>
     EnvTag = 9,
 
-    /// <summary><c>keypaste env untag</c>.</summary>
+    /// <summary><c>keypaste project untag</c>.</summary>
     EnvUntag = 10,
 
     /// <summary><c>keypaste set --username</c>, <c>--url</c> or <c>--notes</c>.</summary>
@@ -107,18 +107,18 @@ public abstract record TerminalEdit
 
     /// <summary>The verb for one action.</summary>
     /// <param name="action">The action.</param>
-    /// <returns>Such as <c>set</c> or <c>env pull</c>.</returns>
+    /// <returns>Such as <c>set</c> or <c>project import</c>.</returns>
     public static string VerbOf(EditAction action) => action switch
     {
         EditAction.Add or EditAction.Set or EditAction.SetFields or EditAction.SetDetails => "set",
         EditAction.Remove => "rm",
         EditAction.Rotate => "rotate",
         EditAction.RemoveField => "rm --field",
-        EditAction.EnvSet => "env set",
-        EditAction.EnvRemove => "env rm",
-        EditAction.EnvPull => "env pull",
-        EditAction.EnvTag => "env tag",
-        EditAction.EnvUntag => "env untag",
+        EditAction.EnvSet => "project set",
+        EditAction.EnvRemove => "project rm",
+        EditAction.EnvPull => "project import",
+        EditAction.EnvTag => "project tag",
+        EditAction.EnvUntag => "project untag",
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
 
@@ -363,7 +363,7 @@ public sealed record RemoveField(string Item, string Field) : TerminalEdit
     public override bool TryValidate(out string reason) => FieldNameRules.IsWritable(Field, out reason);
 }
 
-/// <summary><c>keypaste env set</c>: one variable of a project's environment.</summary>
+/// <summary><c>keypaste project set</c>: one variable of a project's environment.</summary>
 /// <param name="Project">The project.</param>
 /// <param name="Environment">The environment.</param>
 /// <param name="Key">The variable's name.</param>
@@ -390,7 +390,7 @@ public sealed record EnvSetKey(string Project, string Environment, string Key, s
     }
 }
 
-/// <summary><c>keypaste env rm</c>: one variable, whose value stays in its item's history.</summary>
+/// <summary><c>keypaste project rm</c>: one variable, whose value stays in its item's history.</summary>
 /// <param name="Project">The project.</param>
 /// <param name="Environment">The environment.</param>
 /// <param name="Key">The variable's name.</param>
@@ -407,7 +407,7 @@ public sealed record EnvRemoveKey(string Project, string Environment, string Key
     public override bool TryValidate(out string reason) => TryProfile(Environment, out reason);
 }
 
-/// <summary><c>keypaste env pull</c>: a <c>.env</c> file's variables, all or none.</summary>
+/// <summary><c>keypaste project import</c>: a <c>.env</c> file's variables, all or none.</summary>
 /// <param name="Project">The project.</param>
 /// <param name="Environment">The environment.</param>
 /// <param name="Entry">The path <c>--entry</c> names, or null.</param>
@@ -438,7 +438,7 @@ public sealed record EnvPullFile(string Project, string Environment, string? Ent
     }
 }
 
-/// <summary><c>keypaste env tag</c> and <c>untag</c>: an item into or out of an environment by its own tag.</summary>
+/// <summary><c>keypaste project tag</c> and <c>untag</c>: an item into or out of an environment by its own tag.</summary>
 /// <param name="Project">The project.</param>
 /// <param name="Environment">The environment.</param>
 /// <param name="Item">The item's path, as typed.</param>

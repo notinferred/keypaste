@@ -2699,10 +2699,10 @@ internal static class ScreenDrawing
             Row(
                 new Border { Classes = { "card" }, Width = 260, Child = Text("card: hairline, no fill", "") },
                 new Border { Classes = { "card", "filled" }, Width = 260, Child = Text("card filled", "") },
-                new Border { Classes = { "terminal" }, Width = 300, Padding = new Thickness(12, 10), Child = Text("› keypaste run -p dev -- npm start", "") },
+                new Border { Classes = { "terminal" }, Width = 300, Padding = new Thickness(12, 10), Child = Text("› keypaste run --stage dev -- npm start", "") },
                 new Border { Classes = { "field" }, Width = 300, Child = Text("kp://acme-api/dev/STRIPE_SECRET_KEY", "mono secondary") }),
             Row(
-                new Border { Classes = { "dialog" }, Width = 360, Child = new StackPanel { Spacing = 8, Children = { Text("claude-code wants 2 secrets", "dialog-title"), Text("via MCP · ~/acme/api · environment dev", "subtitle") } } },
+                new Border { Classes = { "dialog" }, Width = 360, Child = new StackPanel { Spacing = 8, Children = { Text("claude-code wants 2 secrets", "dialog-title"), Text("via MCP · ~/acme/api · stage dev", "subtitle") } } },
                 new Border { Classes = { "toast" }, Child = Row(new KpIcon { Icon = "circle-check", Size = 15, Foreground = (IBrush)Application.Current.FindResource(Application.Current.ActualThemeVariant, "KpOk")! }, Text("Allowed claude-code for 1 hour", "")) }),
             icons,
         ]);

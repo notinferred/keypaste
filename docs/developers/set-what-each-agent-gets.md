@@ -1,6 +1,6 @@
 # Set what each agent gets
 
-You'll have an agent that never gets your notes, may ask to run commands, and gets your environments' variables without asking.
+You'll have an agent that never gets your notes, may ask to run commands, and gets your projects' variables without asking.
 
 ## Prerequisites
 

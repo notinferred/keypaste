@@ -7,8 +7,8 @@
   <data name="AddToFavorites" xml:space="preserve"><value>Add to Favorites</value></data>
   <data name="AllAccounts" xml:space="preserve"><value>All Accounts</value></data>
   <data name="ApiKeys" xml:space="preserve"><value>API keys</value></data>
-  <data name="AProjectIsTheItemsInYourX4fbb7f" xml:space="preserve"><value>An environment is the items in your vault tagged with its name, such as env:billing-api, with a value per stage. Tag an item in Items, run keypaste env set billing-api STRIPE_KEY, or choose New environment.</value></data>
-  <data name="AProjectIsTheItemsInYourX9f49b8" xml:space="preserve"><value>An environment keeps its variables by stage, such as dev and prod. Its first variable saves it in the vault.</value></data>
+  <data name="AProjectIsTheItemsInYourX4fbb7f" xml:space="preserve"><value>A project is the items in your vault tagged with its name, such as env:billing-api, with a value per stage. Tag an item in Items, run keypaste project set billing-api STRIPE_KEY, or choose New project.</value></data>
+  <data name="AProjectIsTheItemsInYourX9f49b8" xml:space="preserve"><value>A project keeps its variables by stage, such as dev and prod. Its first variable saves it in the vault.</value></data>
   <data name="AboutKeypaste" xml:space="preserve"><value>About keypaste…</value></data>
   <data name="Activity" xml:space="preserve"><value>Activity</value></data>
   <data name="ActualSize" xml:space="preserve"><value>Actual size</value></data>
@@ -47,7 +47,7 @@
   <data name="ChooseAnItemToSeeItHere" xml:space="preserve"><value>Choose an item to see it here.</value></data>
   <data name="ChooseAnotherFile" xml:space="preserve"><value>Choose another file…</value></data>
   <data name="ChooseKeyFile" xml:space="preserve"><value>Choose key file…</value></data>
-  <data name="ChooseTheProjectsDirectory" xml:space="preserve"><value>Choose the environment's folder</value></data>
+  <data name="ChooseTheProjectsDirectory" xml:space="preserve"><value>Choose the project's folder</value></data>
   <data name="ClearMenu" xml:space="preserve"><value>Clear menu</value></data>
   <data name="ClearNow" xml:space="preserve"><value>Clear now</value></data>
   <data name="ClearSearch" xml:space="preserve"><value>Clear search</value></data>
@@ -149,7 +149,7 @@
   <data name="EndToEndEncryptedTheKeyLivesX3e20ff" xml:space="preserve"><value>End-to-end encrypted: the key is in the link, never on keypaste's servers.</value></data>
   <data name="EnterFullScreen" xml:space="preserve"><value>Enter full screen</value></data>
   <data name="StageName" xml:space="preserve"><value>Stage name</value></data>
-  <data name="Environments" xml:space="preserve"><value>Environments</value></data>
+  <data name="Projects" xml:space="preserve"><value>Projects</value></data>
   <data name="Expires" xml:space="preserve"><value>Expires</value></data>
   <data name="ExpiryReminderFourteenDays" xml:space="preserve"><value>14 days</value></data>
   <data name="ExpiryReminderOff" xml:space="preserve"><value>Off</value></data>
@@ -201,7 +201,7 @@
   <data name="KeypasteOpensOnlyWebAddressesStartingHttpX58cb44" xml:space="preserve"><value>keypaste opens only URLs starting http or https, so this one is text. Copy it to use it.</value></data>
   <data name="KeypasteWasAskedToOpenThisFileX50ed11" xml:space="preserve"><value>keypaste was asked to open this file. Nothing changes unless you say so.</value></data>
   <data name="KeysLeftInNotes" xml:space="preserve"><value>Keys left in notes</value></data>
-  <data name="KeysLeftInNotesPasswordsThatAreXc4a5b0" xml:space="preserve"><value>Keys left in notes, passwords that are weak, reused or past their expiry date, items about to expire or marked as needing an update, and environment tags another app dropped, checked on this machine when you unlock and after each save. Nothing changes until you choose.</value></data>
+  <data name="KeysLeftInNotesPasswordsThatAreXc4a5b0" xml:space="preserve"><value>Keys left in notes, passwords that are weak, reused or past their expiry date, items about to expire or marked as needing an update, and project tags another app dropped, checked on this machine when you unlock and after each save. Nothing changes until you choose.</value></data>
   <data name="LastUsed" xml:space="preserve"><value>Last used</value></data>
   <data name="Length" xml:space="preserve"><value>Length</value></data>
   <data name="Link" xml:space="preserve"><value>Link</value></data>
@@ -249,13 +249,13 @@
   <data name="ChangeKind" xml:space="preserve"><value>Change kind</value></data>
   <data name="NewMasterPassword" xml:space="preserve"><value>New master password</value></data>
   <data name="NewPassword" xml:space="preserve"><value>New password</value></data>
-  <data name="NewProject" xml:space="preserve"><value>New environment</value></data>
+  <data name="NewProject" xml:space="preserve"><value>New project</value></data>
   <data name="NewValue" xml:space="preserve"><value>New value</value></data>
   <data name="NewVault" xml:space="preserve"><value>New vault</value></data>
   <data name="NoActivityYet" xml:space="preserve"><value>No activity yet</value></data>
   <data name="NoKeyFile" xml:space="preserve"><value>No key file</value></data>
-  <data name="NoKeysFoundInNotesNoWeakX50d3ee" xml:space="preserve"><value>No keys found in notes, no weak, reused or expired passwords, no items about to expire or needing an update, and no environment tags dropped.</value></data>
-  <data name="NoProjectsYet" xml:space="preserve"><value>No environments yet</value></data>
+  <data name="NoKeysFoundInNotesNoWeakX50d3ee" xml:space="preserve"><value>No keys found in notes, no weak, reused or expired passwords, no items about to expire or needing an update, and no project tags dropped.</value></data>
+  <data name="NoProjectsYet" xml:space="preserve"><value>No projects yet</value></data>
   <data name="NoYubiKey" xml:space="preserve"><value>No YubiKey</value></data>
   <data name="None" xml:space="preserve"><value>(none)</value></data>
   <data name="NotEncrypted" xml:space="preserve"><value>Not encrypted</value></data>
@@ -279,9 +279,9 @@
   <data name="Places" xml:space="preserve"><value>Places</value></data>
   <data name="PlugInAYubiKeyWhoseSlotIsX754e43" xml:space="preserve"><value>Plug in a YubiKey whose slot is programmed for HMAC-SHA1 challenge-response, as KeePassXC uses it. It is asked once, when the change is saved.</value></data>
   <data name="PlugInAYubiKeyWhoseSlotIsX7a5557" xml:space="preserve"><value>Plug in a YubiKey whose slot is programmed for HMAC-SHA1 challenge-response; Create vault asks it once. If it is lost or broken the vault can't be opened, unless a second YubiKey holds the same secret in the same slot.</value></data>
-  <data name="Project" xml:space="preserve"><value>Environment</value></data>
-  <data name="ProjectName" xml:space="preserve"><value>Environment name</value></data>
-  <data name="ProjectTagsDropped" xml:space="preserve"><value>Environment tags another app dropped</value></data>
+  <data name="Project" xml:space="preserve"><value>Project</value></data>
+  <data name="ProjectName" xml:space="preserve"><value>Project name</value></data>
+  <data name="ProjectTagsDropped" xml:space="preserve"><value>Project tags another app dropped</value></data>
   <data name="QuitKeypaste" xml:space="preserve"><value>Quit keypaste</value></data>
   <data name="ReadTheLogAgain" xml:space="preserve"><value>Read the log again</value></data>
   <data name="RecentVaults" xml:space="preserve"><value>Recent vaults</value></data>
@@ -379,7 +379,7 @@
   <data name="SourceCode" xml:space="preserve"><value>Source code</value></data>
   <data name="Agree" xml:space="preserve"><value>Agree</value></data>
   <data name="TheCheckAsksTheYubiKeyTheUnlockX4a39c1" xml:space="preserve"><value>The check asks the YubiKey the unlock screen chose.</value></data>
-  <data name="TheNameAProjectReadsItUnderX9a2ebe" xml:space="preserve"><value>The name an environment reads it under. It is kept as a protected field, and an environment tag puts it in that environment's stage.</value></data>
+  <data name="TheNameAProjectReadsItUnderX9a2ebe" xml:space="preserve"><value>The name a project reads it under. It is kept as a protected field, and a project tag puts it in that project's stage.</value></data>
   <data name="ThePassword" xml:space="preserve"><value>The password</value></data>
   <data name="ThePasswordAsAnObject" xml:space="preserve"><value>the password</value></data>
   <data name="ThePassphraseAsAnObject" xml:space="preserve"><value>the passphrase</value></data>
@@ -427,7 +427,7 @@
   <data name="ZoomIn" xml:space="preserve"><value>Zoom in</value></data>
   <data name="ZoomOut" xml:space="preserve"><value>Zoom out</value></data>
   <data name="NewItemLabel" xml:space="preserve"><value>New item…</value></data>
-  <data name="NewProjectLabel" xml:space="preserve"><value>New environment…</value></data>
+  <data name="NewProjectLabel" xml:space="preserve"><value>New project…</value></data>
   <data name="EditFieldsLabel" xml:space="preserve"><value>Edit fields…</value></data>
   <data name="SharedNameNothingTells" xml:space="preserve"><value>Another item has this title</value></data>
   <data name="SharedNameActivity" xml:space="preserve"><value>Another item has this title, so this shows only what keypaste recorded for this item. When an agent asks for the title, you pick which item it gets.</value></data>
@@ -567,7 +567,7 @@
   <data name="ExpiredValue" xml:space="preserve"><value>Expired {0}</value></data>
   <data name="ExpiresValue" xml:space="preserve"><value>Expires {0}</value></data>
   <data name="MarkedValue" xml:space="preserve"><value>Marked {0}</value></data>
-  <data name="NoProjectYetCreateOneInEnvironments" xml:space="preserve"><value>There's no environment to move into yet. Make one in Environments, then try again.</value></data>
+  <data name="NoProjectYetCreateOneInProjects" xml:space="preserve"><value>There's no project to move into yet. Make one in Projects, then try again.</value></data>
   <data name="ValueJoinsValueWithValue" xml:space="preserve"><value>{0} joins {1} with {2}.</value></data>
   <data name="AgentsAreAskedEveryTimeForAProtectedStage" xml:space="preserve"><value>It's a protected stage, so agents are asked every time.</value></data>
   <data name="MovedValueIntoValue" xml:space="preserve"><value>Moved {0} from the notes of {1} into {2}. The notes as they were stay in its history.</value></data>
@@ -575,7 +575,7 @@
   <data name="ShowEachKeyInValue" xml:space="preserve"><value>Show each key in {0}</value></data>
   <data name="StageLabel" xml:space="preserve"><value>Stage</value></data>
   <data name="ChangeTag" xml:space="preserve"><value>Change tag</value></data>
-  <data name="LearnMoreAboutProjects" xml:space="preserve"><value>Learn more about environments</value></data>
+  <data name="LearnMoreAboutProjects" xml:space="preserve"><value>Learn more about projects</value></data>
   <data name="ApprovalRequired" xml:space="preserve"><value>Approval required</value></data>
   <data name="FromValue" xml:space="preserve"><value>From {0}</value></data>
   <data name="ValueHasNoVariablesToAddToValue" xml:space="preserve"><value>{0} has no variables to add to {1}.</value></data>
@@ -845,7 +845,7 @@
   <data name="ChangeLabel" xml:space="preserve"><value>Change…</value></data>
   <data name="ChangeFolderLabel" xml:space="preserve"><value>Change folder…</value></data>
   <data name="ChooseFolderLabel" xml:space="preserve"><value>Choose folder…</value></data>
-  <data name="ProjectFolder" xml:space="preserve"><value>Environment's folder</value></data>
+  <data name="ProjectFolder" xml:space="preserve"><value>Project's folder</value></data>
   <data name="Folder" xml:space="preserve"><value>Folder</value></data>
   <data name="StageInThisFolder" xml:space="preserve"><value>Stage in this folder</value></data>
   <data name="KeypasteRunAndYourShellUseThisStageHere" xml:space="preserve"><value>keypaste run and your shell use this stage in this folder.</value></data>
@@ -883,7 +883,7 @@
   <data name="Reference" xml:space="preserve"><value>Reference</value></data>
   <data name="ValueAndValue" xml:space="preserve"><value>{0} and {1}</value></data>
   <data name="NoFolderOnThisComputer" xml:space="preserve"><value>No folder on this computer</value></data>
-  <data name="ChooseTheFolderThisProjectLivesIn" xml:space="preserve"><value>Choose the folder this environment lives in, so keypaste run and your shell know which stage to use there.</value></data>
+  <data name="ChooseTheFolderThisProjectLivesIn" xml:space="preserve"><value>Choose the folder this project lives in, so keypaste run and your shell know which stage to use there.</value></data>
   <data name="FoundDotEnvWithOneValue" xml:space="preserve"><value>Found a .env in this folder with 1 variable that isn't in {0} yet.</value></data>
   <data name="FoundDotEnvWithValue" xml:space="preserve"><value>Found a .env in this folder with {0} variables that aren't in {1} yet.</value></data>
   <data name="FolderUsesStageValue" xml:space="preserve"><value>keypaste run and your shell use {0} in this folder.</value></data>
@@ -897,7 +897,7 @@
   <data name="CopyProtectedValues" xml:space="preserve"><value>Copy {0}'s {1} values? {0} is protected, so agents are asked every time.</value></data>
   <data name="ShellHook" xml:space="preserve"><value>Shell hook</value></data>
   <data name="LinkKeypasteBeforeTheShellHook" xml:space="preserve"><value>A terminal can't run keypaste yet, so the hook's line would fail. Link the keypaste command first; the line shows here once it's linked.</value></data>
-  <data name="ShellHookNoteValue" xml:space="preserve"><value>Add this line to {0}. Then entering an environment's folder loads its stage into that terminal while keypaste is unlocked, after you allow it once per terminal. A protected stage never loads on its own.</value></data>
+  <data name="ShellHookNoteValue" xml:space="preserve"><value>Add this line to {0}. Then entering a project's folder loads its stage into that terminal while keypaste is unlocked, after you allow it once per terminal. A protected stage never loads on its own.</value></data>
   <data name="CopyTheShellHookLine" xml:space="preserve"><value>Copy the shell hook line</value></data>
   <data name="AddVariable" xml:space="preserve"><value>Add variable</value></data>
   <data name="PasteReservedPrefix" xml:space="preserve"><value>KPEX_, KPXC_ and KP2A_ are KeePass's own</value></data>
@@ -931,22 +931,22 @@
   <data name="OneStage" xml:space="preserve"><value>1 stage</value></data>
   <data name="StagesValue" xml:space="preserve"><value>{0} stages</value></data>
   <data name="ImportedKeepingFileValue" xml:space="preserve"><value>Imported {0}. The file is as it was.</value></data>
-  <data name="DeleteEnvironmentValue" xml:space="preserve"><value>Delete {0}?</value></data>
-  <data name="DeletedEnvironmentValue" xml:space="preserve"><value>Deleted {0}.</value></data>
-  <data name="RenamedEnvironmentValue" xml:space="preserve"><value>Renamed {0} to {1}.</value></data>
+  <data name="DeleteProjectValue" xml:space="preserve"><value>Delete {0}?</value></data>
+  <data name="DeletedProjectValue" xml:space="preserve"><value>Deleted {0}.</value></data>
+  <data name="RenamedProjectValue" xml:space="preserve"><value>Renamed {0} to {1}.</value></data>
   <data name="UpdateOneReferenceValue" xml:space="preserve"><value>Update the reference in {0}</value></data>
   <data name="UpdateReferencesValue" xml:space="preserve"><value>Update {0} references in {1}</value></data>
   <data name="NothingIsSavedInItYet" xml:space="preserve"><value>Nothing is saved in it yet, so nothing in the vault changes.</value></data>
   <data name="ImportAndKeepTheFile" xml:space="preserve"><value>Import and keep the file</value></data>
-  <data name="RenameEnvironmentLabel" xml:space="preserve"><value>Rename environment…</value></data>
-  <data name="DeleteEnvironmentLabel" xml:space="preserve"><value>Delete environment…</value></data>
-  <data name="RenameEnvironment" xml:space="preserve"><value>Rename environment</value></data>
+  <data name="RenameProjectLabel" xml:space="preserve"><value>Rename project…</value></data>
+  <data name="DeleteProjectLabel" xml:space="preserve"><value>Delete project…</value></data>
+  <data name="RenameProject" xml:space="preserve"><value>Rename project</value></data>
   <data name="NewName" xml:space="preserve"><value>New name</value></data>
   <data name="Rename" xml:space="preserve"><value>Rename</value></data>
-  <data name="DeleteEnvironment" xml:space="preserve"><value>Delete environment</value></data>
-  <data name="SearchEnvironments" xml:space="preserve"><value>Search environments</value></data>
-  <data name="NoEnvironmentMatches" xml:space="preserve"><value>No environment matches.</value></data>
-  <data name="EnvironmentsList" xml:space="preserve"><value>Environments</value></data>
+  <data name="DeleteProject" xml:space="preserve"><value>Delete project</value></data>
+  <data name="SearchProjects" xml:space="preserve"><value>Search projects</value></data>
+  <data name="NoProjectMatches" xml:space="preserve"><value>No project matches.</value></data>
+  <data name="ProjectsList" xml:space="preserve"><value>Projects</value></data>
   <data name="Generate" xml:space="preserve"><value>Generate…</value></data>
   <data name="GeneratePassword" xml:space="preserve"><value>Generate password</value></data>
   <data name="Group" xml:space="preserve"><value>Group</value></data>
@@ -1024,7 +1024,7 @@
   <data name="HasField" xml:space="preserve"><value>Has field</value></data>
   <data name="ExpiresWithinDays" xml:space="preserve"><value>Expires within (days)</value></data>
   <data name="ItemsMeetEveryCondition" xml:space="preserve"><value>Lists the items that meet every condition. Kept in the vault file, so it goes wherever the vault goes; KeePassXC keeps it and ignores it.</value></data>
-  <data name="ProjectSection" xml:space="preserve"><value>{0} (environment)</value></data>
+  <data name="ProjectSection" xml:space="preserve"><value>{0} (project)</value></data>
   <data name="Selection" xml:space="preserve"><value>Selection</value></data>
   <data name="FieldTypeText" xml:space="preserve"><value>Text</value></data>
   <data name="FieldTypeHidden" xml:space="preserve"><value>Hidden</value></data>

@@ -5,17 +5,17 @@ using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
 
-/// <summary>Compares environments by name: <c>keypaste env diff [project] [&lt;environmentA&gt; &lt;environmentB&gt;]</c>.</summary>
+/// <summary>Compares stages by name: <c>keypaste project diff [project] [&lt;stageA&gt; &lt;stageB&gt;]</c>.</summary>
 /// <remarks>
 /// Values are compared inside <see cref="EnvMatrix"/> and never printed: a key is missing from one
 /// environment, unusable in one, or holds the value another environment holds. Two environments
 /// holding different values is what environments are for, so it is not a difference.
 /// </remarks>
-internal static class EnvDiffCommand
+internal static class ProjectDiffCommand
 {
     private const int _keyColumn = 18;
 
-    private static readonly Argument<string?> _first = Syntax.Optional("project", "the environment, or the one projects.json maps this directory to");
+    private static readonly Argument<string?> _first = Syntax.Optional("project", "the project, or the one projects.json maps this directory to");
     private static readonly Argument<string?> _second = Syntax.Optional("stage", "a stage to compare");
     private static readonly Argument<string?> _third = Syntax.Optional("other", "the stage to compare it with");
 
@@ -52,7 +52,7 @@ internal static class EnvDiffCommand
         {
             project = named;
         }
-        else if (EnvCommand.TryInferProject(context, path, out var inferred, out var inferError))
+        else if (ProjectCommand.TryInferProject(context, path, out var inferred, out var inferError))
         {
             project = inferred.Project;
         }
@@ -67,7 +67,7 @@ internal static class EnvDiffCommand
 
             if (matrix.Profiles.Count == 0)
             {
-                context.Stderr.WriteLine($"keypaste env diff: no env set for '{project}'");
+                context.Stderr.WriteLine($"keypaste project diff: no project '{project}'");
                 return CliApp.ExitNotFound;
             }
 
@@ -77,7 +77,7 @@ internal static class EnvDiffCommand
             {
                 if (new[] { asked.A, asked.B }.FirstOrDefault(profile => !names.Contains(profile, StringComparer.Ordinal)) is { } absent)
                 {
-                    context.Stderr.WriteLine($"keypaste env diff: '{project}' has no '{absent}' stage");
+                    context.Stderr.WriteLine($"keypaste project diff: '{project}' has no '{absent}' stage");
                     return CliApp.ExitNotFound;
                 }
 
@@ -138,7 +138,7 @@ internal static class EnvDiffCommand
 
     private static int Fail(CliContext context, string message)
     {
-        context.Stderr.WriteLine($"keypaste env diff: {message}");
+        context.Stderr.WriteLine($"keypaste project diff: {message}");
         return CliApp.ExitUsageError;
     }
 }

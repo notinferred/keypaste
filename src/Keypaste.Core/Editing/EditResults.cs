@@ -105,10 +105,10 @@ public sealed record EditPreview(EditAction Action, string Item, IReadOnlyList<s
     /// <summary>The item a variable is on.</summary>
     public EntryName? Entry { get; init; }
 
-    /// <summary>The variables an <c>env set</c> or <c>env pull</c> writes; it holds values and never leaves the process.</summary>
+    /// <summary>The variables an <c>project set</c> or <c>project import</c> writes; it holds values and never leaves the process.</summary>
     public EnvWritePlan? Plan { get; init; }
 
-    /// <summary>The tags an <c>env tag</c> or <c>untag</c> changes.</summary>
+    /// <summary>The tags an <c>project tag</c> or <c>untag</c> changes.</summary>
     public IReadOnlyList<string> Tags { get; init; } = [];
 
     /// <summary>The tag change's own sentences, in the order the CLI prints them.</summary>

@@ -58,7 +58,7 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.Equal([1, 2, 3, 4], Destinations.Places.Select(d => d.Shortcut));
         Assert.All(Destinations.All.Where(d => !d.IsPlace), d => Assert.Equal(0, d.Shortcut));
         Assert.False(shell.ShowsAccounts);
-        Assert.Equal(["Favorites", shell.VaultInView.Title, "All items 4", "Logins 2", "Environments 1", "Work 1", "Trash", "Smart groups"], Titles(shell));
+        Assert.Equal(["Favorites", shell.VaultInView.Title, "All items 4", "Logins 2", "Projects 1", "Work 1", "Trash", "Smart groups"], Titles(shell));
     }
 
     /// <summary>The one vault heads its places as a mail account heads its folders, and folds them away, with no account around it.</summary>
@@ -88,7 +88,7 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.Equal("Logins", entries.ListTitle);
         Assert.Equal("test", entries.ListSubtitle);
         Assert.Equal(2, entries.Rows.Count);
-        Assert.DoesNotContain(entries.Rows, row => row.Kind == EntryKind.Environment);
+        Assert.DoesNotContain(entries.Rows, row => row.Kind == EntryKind.Project);
         Assert.Equal(shell.Place(ItemPlace.Logins), shell.SelectedSidebarRow);
 
         shell.SelectedSidebarRow = shell.Place(ItemPlace.Trash);
@@ -207,7 +207,7 @@ public sealed class ShellViewModelTests : IDisposable
         vault.AddEntry(new VaultEntry { Title = "wiki", Notes = "read me", GroupPath = "Work" });
         using var shell = Shell();
 
-        Assert.Equal(["Favorites", shell.VaultInView.Title, "All items 8", "Logins 2", "Environments 1", "Notes 1", "Other 3", "Work 5", "Trash", "Smart groups"], Titles(shell));
+        Assert.Equal(["Favorites", shell.VaultInView.Title, "All items 8", "Logins 2", "Projects 1", "Notes 1", "Other 3", "Work 5", "Trash", "Smart groups"], Titles(shell));
 
         shell.SelectedSidebarRow = shell.Place(ItemPlace.Other);
         var entries = Assert.IsType<EntriesViewModel>(shell.Content);
@@ -446,7 +446,7 @@ public sealed class ShellViewModelTests : IDisposable
         using var shell = Shell();
         shell.SelectedSidebarRow = shell.ProjectRowNamed("billing");
 
-        shell.NewItemOfKindCommand.Press(ItemTemplate.Environment);
+        shell.NewItemOfKindCommand.Press(ItemTemplate.Project);
 
         var env = Assert.IsType<EnvSetsViewModel>(shell.Content);
         Assert.True(env.IsAdding);
@@ -454,7 +454,7 @@ public sealed class ShellViewModelTests : IDisposable
         shell.GoTo(1);
         var entries = Assert.IsType<EntriesViewModel>(shell.Content);
         entries.ChooseTemplateCommand.Press();
-        entries.NewItem!.ChooseTemplateCommand.Press(ItemTemplate.Environment);
+        entries.NewItem!.ChooseTemplateCommand.Press(ItemTemplate.Project);
         Assert.True(Assert.IsType<EnvSetsViewModel>(shell.Content).IsAdding);
     }
 
@@ -464,7 +464,7 @@ public sealed class ShellViewModelTests : IDisposable
     {
         using var shell = Shell();
         shell.SelectedSidebarRow = shell.ProjectRowNamed("billing");
-        shell.NewItemOfKindCommand.Press(ItemTemplate.Environment);
+        shell.NewItemOfKindCommand.Press(ItemTemplate.Project);
         var env = Assert.IsType<EnvSetsViewModel>(shell.Content);
         env.NewProject = "second";
         env.ConfirmAddCommand.Press();

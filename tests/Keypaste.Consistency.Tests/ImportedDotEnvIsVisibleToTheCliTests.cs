@@ -30,7 +30,7 @@ public sealed class ImportedDotEnvIsVisibleToTheCliTests : IDisposable
     public void A_dotenv_imported_in_the_app_is_what_keypaste_run_injects()
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
-        Assert.Equal(CliApp.ExitSuccess, fixture.RunAnswering(["the-old-value"], "env", "set", "billing", "STRIPE_KEY"));
+        Assert.Equal(CliApp.ExitSuccess, fixture.RunAnswering(["the-old-value"], "project", "set", "billing", "STRIPE_KEY"));
         Assert.Equal(UnlockOutcome.Opened, fixture.Unlock());
 
         var file = Path.Combine(_directory, ".env");
@@ -47,7 +47,7 @@ public sealed class ImportedDotEnvIsVisibleToTheCliTests : IDisposable
         Assert.Null(screen.Error);
         Assert.True(File.Exists(file));
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("env", "ls", "billing"));
+        Assert.Equal(CliApp.ExitSuccess, fixture.Run("project", "show", "billing"));
         Assert.Equal(["dev", "env/billing/.env", "DATABASE_URL", "STRIPE_KEY"], fixture.Cli.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
         Assert.Equal(CliApp.ExitSuccess, fixture.Run("run", "billing", "--", "deploy"));

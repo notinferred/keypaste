@@ -50,9 +50,9 @@ An item's kind, such as login or card, is kept in the entry's custom data as `ke
 | `server` | Server | 3, NetworkServer | `custom-fields` |
 | `database` | Database | 26, Disk | `custom-fields` |
 | `wifi` | Wi-Fi network | 12, IRCommunication | `wifi` |
-| `environment` | A project's variables | 30, Console | `custom-fields` |
+| `project` | A project's variables | 30, Console | `custom-fields` |
 
-The values are the names keypaste's agent tools already use for kinds, so a vault and an agent never need a translation. The icon numbers are KeePass's standard icon indices; an entry with a custom icon keeps it. A blank item has no kind and no `keypaste.kind`. A value of `none`, or one not in the table, is read as if the key were absent, and keypaste leaves it as it is.
+The values are the names keypaste's agent tools already use for kinds, so a vault and an agent never need a translation. The icon numbers are KeePass's standard icon indices; an entry with a custom icon keeps it. A blank item has no kind and no `keypaste.kind`. A value of `none`, or one not in the table, is read as if the key were absent, and keypaste leaves it as it is. `environment`, which keypaste 1.0.0 wrote for a project's items, is read as `project`, and keypaste's next save rewrites it as `project` without changing the entry's modification time or adding a history version, as it keeps an inferred kind below.
 
 Why a hidden key and not the icon or a tag: a person changes an item's icon for looks, and KeePass apps let them; a tag is the person's own word and shows on every screen. The kind decides what keypaste shows, which fields its form offers and which category an agent's request falls under, so it needs a place no cosmetic change moves. The icon is still written, so other apps draw the kind as keypaste does.
 
@@ -62,7 +62,7 @@ Why a hidden key and not the icon or a tag: a person changes an item's icon for 
 2. A standard icon from the table above gives that kind; a custom icon, or any other standard icon, gives none.
 3. A user name or URL makes it a login.
 4. Notes with no password make it a note.
-5. Any other entry tagged into a project ([below](#projects)) is `environment`, with or without a password.
+5. Any other entry tagged into a project ([below](#projects)) is `project`, with or without a password.
 6. Otherwise it has no kind.
 
 keypaste's next save writes the kind it read into `keypaste.kind`, for every entry outside its [own records](#keypastes-own-records) that has no `keypaste.kind` at all, without changing the entry's modification time or adding a history version, so other devices do not see every item as changed. A copy that lost the key is read the same way again.

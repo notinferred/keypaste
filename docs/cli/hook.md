@@ -1,6 +1,6 @@
 # keypaste hook
 
-`keypaste hook` puts an environment's variables into your terminal when you `cd` into its folder, and takes them out when you leave or keypaste locks. It is keypaste's answer to direnv, with the values coming from your vault instead of a file.
+`keypaste hook` puts a project's variables into your terminal when you `cd` into its folder, and takes them out when you leave or keypaste locks. It is keypaste's answer to direnv, with the values coming from your vault instead of a file.
 
 ## Install
 
@@ -21,7 +21,7 @@ Open a new terminal. The line runs `keypaste hook init`, which prints the hook w
 
 ## What happens
 
-The hook runs at each prompt. It acts only in a folder `projects.json` maps to an environment, which you set in the app's Environments screen with the folder line under the environment's name, and only while the app or `keypaste approve` holds the vault unlocked.
+The hook runs at each prompt. It acts only in a folder `projects.json` maps to a project, which you set in the app's Projects screen with the folder line under the project's name, and only while the app or `keypaste approve` holds the vault unlocked.
 
 - **Entering the folder or a folder inside it** loads the folder's stage, `dev` unless you chose another. The first time in each terminal, keypaste asks you in its window: Deny, or Allow in this terminal. While it waits, the terminal shows `allow in the keypaste window, Ctrl+C to skip`, for up to 45 seconds.
 - **After you allow,** that terminal reloads the stage without asking each time it comes back to the folder, until keypaste locks.
@@ -29,7 +29,7 @@ The hook runs at each prompt. It acts only in a folder `projects.json` maps to a
 - **Another question open in keypaste,** or a refusal of the same load a moment ago, loads nothing yet, and the terminal asks again at a later prompt.
 - **Leaving the folder** unloads the variables and puts back any value a name had before.
 - **Locking keypaste,** or quitting it, unloads them at the terminal's next prompt. While it is locked, the hook loads nothing and says so in one dim line.
-- **A protected stage** such as `prod` never loads into a terminal. Use `keypaste run -p prod -- <command>` for one command.
+- **A protected stage** such as `prod` never loads into a terminal. Use `keypaste run --stage prod -- <command>` for one command.
 - **A folder saved without autoload** loads only a stage you choose with `keypaste stage`.
 
 Every load is recorded in the audit log, as `prompt` when you were asked and `shell-grant` when it reloaded under your allow. The hook itself never opens the vault or asks for the master password.
@@ -40,7 +40,7 @@ Every load is recorded in the audit log, as `prompt` when you were asked and `sh
 keypaste stage staging
 ```
 
-This asks for that stage in this terminal, as entering the folder asks for the folder's own, and unloads the stage loaded before. The folder's saved stage doesn't change; the app's folder line sets it for new terminals. The choice lasts until the terminal leaves the folder. A `keypaste run` typed in that terminal there uses the chosen stage, for the environment and for a stage-free reference such as `kp://acme-api/DATABASE_URL` ([kp:// references](../references.md)).
+This asks for that stage in this terminal, as entering the folder asks for the folder's own, and unloads the stage loaded before. The folder's saved stage doesn't change; the app's folder line sets it for new terminals. The choice lasts until the terminal leaves the folder. A `keypaste run` typed in that terminal there uses the chosen stage, for the project and for a stage-free reference such as `kp://acme-api/DATABASE_URL` ([kp:// references](../references.md)).
 
 ## AI agents' tools
 

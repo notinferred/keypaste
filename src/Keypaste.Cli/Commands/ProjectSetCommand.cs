@@ -6,11 +6,11 @@ using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
 
-/// <summary>Sets one variable: <c>keypaste env set &lt;project&gt; &lt;KEY&gt;[=value] [-p &lt;profile&gt;] [--entry &lt;entry&gt;]</c>.</summary>
+/// <summary>Sets one variable: <c>keypaste project set [project] &lt;KEY&gt;[=value] [--stage &lt;stage&gt;] [--entry &lt;entry&gt;]</c>.</summary>
 /// <remarks>
 /// <para>
 /// An existing key is written where it lives; a new one becomes a protected field of the entry
-/// <c>--entry</c> names or of the environment's home entry, which is created tagged on first use.
+/// <c>--entry</c> names or of the stage's home entry, which is created tagged on first use.
 /// </para>
 /// <para>
 /// With a bare <c>KEY</c> the value is read the way every other secret is — hidden, or one line of
@@ -23,32 +23,40 @@ namespace Keypaste.Cli.Commands;
 /// The value is never echoed back, on either form.
 /// </para>
 /// </remarks>
-internal static class EnvSetCommand
+internal static class ProjectSetCommand
 {
-    private static readonly Argument<string> _project = Syntax.Operand("project", "the environment");
-    private static readonly Argument<string> _assignment = Syntax.Operand("KEY[=value]", "the variable, and its value unless you are asked for it");
+    private static readonly Argument<string?> _project = Syntax.Optional("project", "the project, or the one projects.json maps this directory to");
+    private static readonly Argument<string?> _assignment = Syntax.Optional("KEY[=value]", "the variable, and its value unless you are asked for it");
 
     internal static CliVerb Command { get; } = new("set", "set a variable, prompting for the value", Execute)
     {
-        _project, _assignment, CliOptions.Profile, CliOptions.Entry, GenerateOption.Options, CliOptions.Vault, CliOptions.Keyfile,
+        _project, _assignment, CliOptions.Stages, CliOptions.Entry, GenerateOption.Options, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     private static int Execute(ParseResult line, CliContext context)
     {
         if (!GenerateOption.TryRead(line, out var recipe, out var recipeError))
         {
-            context.Stderr.WriteLine($"keypaste env set: {recipeError}");
+            context.Stderr.WriteLine($"keypaste project set: {recipeError}");
             return CliApp.ExitUsageError;
         }
 
-        if (!EnvCommand.TryProfile(line, out var profile, out var profileError))
+        if (!ProjectCommand.TryStage(line, out var named, out var stageError))
         {
-            context.Stderr.WriteLine($"keypaste env set: {profileError}");
+            context.Stderr.WriteLine($"keypaste project set: {stageError}");
             return CliApp.ExitUsageError;
         }
 
-        var project = line.GetValue(_project)!;
-        var assignment = line.GetValue(_assignment)!;
+        // The project is the first operand only when both are given.
+        var (namedProject, assignment) = line.GetValue(_assignment) is { } second
+            ? (line.GetValue(_project), second)
+            : (null, line.GetValue(_project));
+
+        if (assignment is null)
+        {
+            context.Stderr.WriteLine("keypaste project set: expected KEY[=value]");
+            return CliApp.ExitUsageError;
+        }
 
         // Split on the first '=' only, so a value containing one survives intact.
         var equals = assignment.IndexOf('=');
@@ -57,22 +65,30 @@ internal static class EnvSetCommand
 
         if (key.Length == 0)
         {
-            context.Stderr.WriteLine("keypaste env set: the variable name cannot be empty");
+            context.Stderr.WriteLine("keypaste project set: the variable name cannot be empty");
             return CliApp.ExitUsageError;
         }
 
         if (recipe is not null && inlineValue is not null)
         {
             context.Stderr.WriteLine(
-                "keypaste env set: give a value or --generate, not both");
+                "keypaste project set: give a value or --generate, not both");
             return CliApp.ExitUsageError;
         }
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
         {
-            context.Stderr.WriteLine($"keypaste env set: {locateError}");
+            context.Stderr.WriteLine($"keypaste project set: {locateError}");
             return CliApp.ExitUsageError;
         }
+
+        if (!ProjectCommand.TryProject(context, path, namedProject, out var project, out var mapping, out var projectError))
+        {
+            context.Stderr.WriteLine($"keypaste project set: {projectError}");
+            return CliApp.ExitUsageError;
+        }
+
+        var profile = ProjectCommand.StageOf(line, named, mapping);
 
         var edit = new EnvSetKey(project, profile, key, line.GetValue(CliOptions.Entry), null);
 
@@ -97,21 +113,22 @@ internal static class EnvSetCommand
 
             if (secret is null)
             {
-                asked.Stderr.WriteLine("keypaste env set: no value given");
+                asked.Stderr.WriteLine("keypaste project set: no value given");
                 return null;
             }
 
             return edit with { Value = NewSecret.Of(new string(secret.Value)) };
         }
 
-        var route = new OwnerRoute("env set", Read, (done, asked) => Done(done, project, profile, recipe, asked));
+        var folder = ProjectCommand.FolderDetail(context, mapping, project, profile);
+        var route = new OwnerRoute("project set", Read, (done, asked) => Done(done, project, profile, recipe, folder, asked));
 
         return VaultSession.OpenHeld(path, line, context, route, vault =>
         {
             var check = TerminalEdits.Check(vault, edit, EditLines.Scene(context));
             if (check.Refusal is { } refused)
             {
-                return EditLines.Refuse(context, "env set", refused);
+                return EditLines.Refuse(context, "project set", refused);
             }
 
             if (Read(context) is not { } full)
@@ -122,7 +139,7 @@ internal static class EnvSetCommand
             var result = TerminalEdits.Apply(vault, TerminalEdits.Generate(full), EditLines.Scene(context), shown: null);
             if (result.Refusal is { } late)
             {
-                return EditLines.Refuse(context, "env set", late);
+                return EditLines.Refuse(context, "project set", late);
             }
 
             if (result.Done!.Outcome != EditOutcome.Unchanged)
@@ -130,12 +147,12 @@ internal static class EnvSetCommand
                 vault.Save();
             }
 
-            return Done(result.Done, project, profile, recipe, context);
+            return Done(result.Done, project, profile, recipe, folder, context);
         });
     }
 
     /// <summary>Says which item the variable is on, and whether that item was created, never the value.</summary>
-    internal static int Done(EditDone done, string project, string profile, SecretRecipe? recipe, CliContext context)
+    internal static int Done(EditDone done, string project, string profile, SecretRecipe? recipe, string folder, CliContext context)
     {
         var written = done.Keys[0];
         var where = ApprovalPrompt.Shown(written.Entry);
@@ -149,7 +166,7 @@ internal static class EnvSetCommand
             EnvWriteChange.New when done.CreatesHome => $"Set {written.Key} on {where}, created and tagged {ProjectTagFor(project, profile)}{generated}",
             EnvWriteChange.New => $"Set {written.Key} on {where}{generated}",
             _ => $"Updated {written.Key} on {where} (previous value kept in item history){generated}",
-        });
+        } + folder);
 
         return CliApp.ExitSuccess;
     }

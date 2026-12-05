@@ -64,7 +64,7 @@ internal static class ItemPlaces
     {
         ItemPlace.Logins => Strings.Logins,
         ItemPlace.ApiKeys => Strings.ApiKeys,
-        ItemPlace.Environments => Strings.Environments,
+        ItemPlace.Environments => Strings.Projects,
         ItemPlace.Cards => Strings.Cards,
         ItemPlace.Notes => Strings.Notes,
         ItemPlace.Servers => Strings.ServerPlace,

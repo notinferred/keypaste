@@ -158,8 +158,8 @@ for form in xml raw32 hex64 any; do
     | grep -E '^(Cipher|KDF):') || die "KeePassXC cannot report on the $form vault it just made"
 
   step "the shipped keypaste writes into the $form vault, with --keyfile"
-  # 2>&1: `env set` reports what it did on stderr, keeping stdout for a command's result.
-  out=$(printf '%s\n' "$pw" | "$kp" env set "$project" "TOKEN=v-$form" --vault "$vault" --keyfile "$kf" 2>&1) \
+  # 2>&1: `project set` reports what it did on stderr, keeping stdout for a command's result.
+  out=$(printf '%s\n' "$pw" | "$kp" project set "$project" "TOKEN=v-$form" --vault "$vault" --keyfile "$kf" 2>&1) \
     || die "keypaste could not write the $form vault"
   grep -Eq '^(Set|Updated) TOKEN on env/' <<<"$out" || die "keypaste did not report writing the $form vault. It said: ${out}"
 
@@ -204,7 +204,7 @@ step "KeePassXC creates a vault protected by a keyfile ALONE"
   || die "KeePassXC could not create the keyfile-only vault"
 
 step "keypaste opens it with an empty line where the password goes"
-printf '\n' | "$kp" env set "$project" "TOKEN=v-only" --vault "$only" --keyfile "$only_kf" >/dev/null 2>&1 \
+printf '\n' | "$kp" project set "$project" "TOKEN=v-only" --vault "$only" --keyfile "$only_kf" >/dev/null 2>&1 \
   || die "keypaste could not write the keyfile-only vault. An empty password is not no password: see KeePassInterop.BuildKey."
 
 got=$(kpxc_only show -q --no-password -a TOKEN --key-file "$(native "$only_kf")" "$(native "$only")" "env/$project/.env") \
@@ -296,7 +296,7 @@ opens_in_kpxc() { kpxc_as "$1" db-info "${@:2}" >/dev/null 2>&1; }
 step "KeePassXC creates a password-only vault for keypaste to change"
 printf '%s\n%s\n' "$pw" "$pw" | "$cli" db-create -q -p "$(native "$acc")" \
   || die "KeePassXC could not create the access vault"
-printf '%s\n' "$pw" | "$kp" env set "$project" "TOKEN=v-access" --vault "$acc" >/dev/null 2>&1 \
+printf '%s\n' "$pw" | "$kp" project set "$project" "TOKEN=v-access" --vault "$acc" >/dev/null 2>&1 \
   || die "keypaste could not write the access vault"
 container_before=$(kpxc db-info "$(native "$acc")" | grep -E '^(Cipher|KDF):') \
   || die "KeePassXC cannot report on the access vault"

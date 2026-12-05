@@ -29,7 +29,7 @@ Each kind is Ask, Allow or Block for every agent. Ask is the default.
 | Kind | What it holds |
 |---|---|
 | Passwords | An item's password |
-| Custom fields | A custom field of an item in no environment, other than a card's or identity's protected field |
+| Custom fields | A custom field of an item in no project, other than a card's or identity's protected field |
 | Environment variables | A custom field of an item tagged `env:<project>` or `env:<project>:<stage>` |
 | Card values | A protected custom field of a card |
 | Identity values | A protected custom field of an identity |
@@ -70,7 +70,7 @@ Each vault's settings are kept in `~/.keypaste/agents/` on this computer, never 
 ## Limits
 
 - Nobody reads the agent's reason for a release under Allow or Always allow, and the agent keeps what it got ([THREATS](../THREATS.md) T-12).
-- An Allow covers values added later, such as an item tagged into an environment afterwards (T-13).
+- An Allow covers values added later, such as an item tagged into a project afterwards (T-13).
 - Another program running as you that starts a bridge gets whatever is allowed, for every agent or for the label it uses (T-14).
 
 `scripts/verify-policy-e2e.sh` runs the shipped `keypaste approve`, a bridge and `keypaste clients`: an agent with no rules is asked, a hand-edited Allow releases nothing, `keypaste clients` turns run on only through the process holding the vault, and an old `policy.toml` grants nothing.

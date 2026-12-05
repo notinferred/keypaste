@@ -33,7 +33,7 @@ A key file goes to the approver (`--keyfile <path>` or `KEYPASTE_KEYFILE`), neve
 
 With `--expose '**'`, as `setup` and Connect register, the agent sees every item's title, group, tags and URL, and its username unless Agents see usernames is off. Each value it asks for is decided by its [agent settings](policy.md), which by default ask you.
 
-With no `--expose`, the bridge sees only `tag:env:*`: the variables of items tagged into an environment. Any `--expose` replaces that default, so name it again when you add a group:
+With no `--expose`, the bridge sees only `tag:env:*`: the variables of items tagged into a project. Any `--expose` replaces that default, so name it again when you add a group:
 
 ```json
 "args": [
@@ -44,15 +44,15 @@ With no `--expose`, the bridge sees only `tag:env:*`: the variables of items tag
 ```
 
 - `*` stays inside one group and `**` spans any number.
-- `tag:env:<project>[:<stage>]` reaches only that environment's variables, never an item's password.
+- `tag:env:<project>[:<stage>]` reaches only that project's or stage's variables, never an item's password.
 - Every pattern discloses the names it matches.
 
 ## The tools
 
 | Tool | Does |
 |---|---|
-| `list_entry_names` | Lists the items the agent can see, with their fields and environments. Never a value. |
-| `find_access` | Searches by text, host, kind, environment or a related item. Each word of the text is found separately in a title, host, username, group, project, a project's stage such as `prod` in `env:web:prod`, or field name, best first. Never a value ([THREATS](../THREATS.md) T-55). |
+| `list_entry_names` | Lists the items the agent can see, with their fields and project tags. Never a value. |
+| `find_access` | Searches by text, host, kind, project or a related item. Each word of the text is found separately in a title, host, username, group, project, a project's stage such as `prod` in `env:web:prod`, or field name, best first. Never a value ([THREATS](../THREATS.md) T-55). |
 | `request_credential` | Asks for one field, or an item's current TOTP code. |
 | `request_linked_set` | Asks for two to four related fields at once: all or none ([Approvals](approvals.md#linked-sets), T-56). |
 | `request_attachment` | Asks for one attachment, up to 5 MiB. |
@@ -68,4 +68,4 @@ Item names are data: anyone who can edit the vault can use them for prompt injec
 
 With `--allow-run` the bridge offers `run`. An agent runs nothing until you turn run on for it, in Agents or with `keypaste clients <agent> --run on`, and every run is asked ([Approvals](approvals.md#runs)).
 
-`run` takes a `command` (never through a shell), an absolute `directory`, a `project` (an environment's name) or `kp://` references in `env`, a `reason`, and an optional `timeout_seconds` (default 120, at most 600). It returns the exit code and the end of each stream, with each value replaced by `[keypaste:NAME]`. That replacement is not a boundary: a command can reveal a value another way ([THREATS](../THREATS.md) T-35).
+`run` takes a `command` (never through a shell), an absolute `directory`, a `project` (a project's name, with `profile` naming its stage) or `kp://` references in `env`, a `reason`, and an optional `timeout_seconds` (default 120, at most 600). It returns the exit code and the end of each stream, with each value replaced by `[keypaste:NAME]`. That replacement is not a boundary: a command can reveal a value another way ([THREATS](../THREATS.md) T-35).

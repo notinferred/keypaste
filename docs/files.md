@@ -19,7 +19,7 @@ Where keypaste keeps things on your computer, and the environment variables that
 | `agents/` | Each vault's [agent settings](policy.md#where-they-are-kept), sealed with a key the vault holds. |
 | `app.toml` | App settings, your answer on crash reports, and the date of the terms of use you agreed to, shared by the app and the CLI. |
 | `recent.toml` | Recent vaults, their key file paths and YubiKey slots. |
-| `projects.json` | Each environment's folder for a vault, its stage there (`dev` unless set) and whether the [shell hook](cli/hook.md) loads it, which `keypaste run` and the hook use when you name no environment. |
+| `projects.json` | Each project's folder for a vault, its stage there (`dev` unless set) and whether the [shell hook](cli/hook.md) loads it, which `keypaste run` and the hook use when you name no project. |
 | `recommendations.json` | Security findings you dismissed on this computer. A weak password you dismiss is kept in the vault instead, as the item left out of Security's checks. |
 | `save-counts/` | Each vault's last seen save count, so an older copy is noticed. |
 | `crash-reports/` | Reports waiting to be sent, only while Send crash reports is on. |

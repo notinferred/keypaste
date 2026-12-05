@@ -119,13 +119,28 @@ public static class SmartGroups
 
     /// <summary>The kinds a kind condition names, as the app names each item's kind, and <see cref="NoKind"/>.</summary>
     public static IReadOnlyList<string> Kinds { get; } =
-        ["Login", "Note", "ApiKey", "Database", "Server", "Card", "Identity", "SshKey", "Wifi", "Environment", NoKind];
+        ["Login", "Note", "ApiKey", "Database", "Server", "Card", "Identity", "SshKey", "Wifi", "Project", NoKind];
 
     /// <summary>The kind condition's value for an item with no kind, which a condition naming <c>Password</c>, no kind, is read as.</summary>
     public const string NoKind = "None";
 
     // What a kind condition named an item with no kind before keypaste kept kinds in the file; a group naming it lists the same items as NoKind.
     private const string _formerNoKind = "Password";
+
+    // What a kind condition named a project's items before 1.0.1; a group or search naming it lists the same items as Project.
+    private const string _formerProject = "Environment";
+
+    /// <summary>The kind a condition's value names, reading the names keypaste used before for no kind and for a project's items as today's.</summary>
+    /// <param name="value">The condition's value.</param>
+    /// <returns>Today's name, or the value as it was.</returns>
+    public static string CurrentKindName(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        return string.Equals(value.Trim(), _formerNoKind, StringComparison.OrdinalIgnoreCase) ? NoKind
+            : string.Equals(value.Trim(), _formerProject, StringComparison.OrdinalIgnoreCase) ? KindName(ItemKind.Project)
+            : value;
+    }
 
     /// <summary>A kind as a kind condition names it.</summary>
     /// <param name="kind">The item's kind, by <see cref="ItemKinds"/>' rule.</param>
@@ -371,7 +386,7 @@ public static class SmartGroups
                 return null;
             }
 
-            read.Add(new SmartCondition(rule, rule == SmartRule.KindIs && string.Equals(value.Trim(), _formerNoKind, StringComparison.OrdinalIgnoreCase) ? NoKind : value));
+            read.Add(new SmartCondition(rule, rule == SmartRule.KindIs ? CurrentKindName(value) : value));
         }
 
         return new SmartGroup(id, name, read)

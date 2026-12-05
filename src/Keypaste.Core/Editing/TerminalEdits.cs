@@ -36,7 +36,7 @@ public static class TerminalEdits
 
     /// <summary>Decides what <paramref name="edit"/> would do to <paramref name="vault"/>, changing nothing.</summary>
     /// <param name="vault">The open vault.</param>
-    /// <param name="edit">The edit, validated; its values may still be missing, except an <c>env set</c>'s, which its plan needs.</param>
+    /// <param name="edit">The edit, validated; its values may still be missing, except an <c>project set</c>'s, which its plan needs.</param>
     /// <param name="scene">This computer's settings and the time.</param>
     /// <returns>A refusal, a preview, or what the vault already holds.</returns>
     /// <exception cref="VaultException">More than one item answers to a path the edit names.</exception>
@@ -510,7 +510,7 @@ public static class TerminalEdits
         if (listing.Outcome != EnvOutcome.Resolved)
         {
             return Refused(EditRefusalKind.NotFound, listing.Outcome == EnvOutcome.NoProject
-                ? $"no env set for '{remove.Project}'"
+                ? $"no project '{remove.Project}'"
                 : $"'{remove.Project}' has no '{remove.Environment}' stage");
         }
 
@@ -606,7 +606,7 @@ public static class TerminalEdits
 
         if (ReservedGroups.IsReserved(name.GroupPath))
         {
-            return Refused(EditRefusalKind.Invalid, $"{Shown(entry.Path)} is in keypaste's own group; it belongs to no environment");
+            return Refused(EditRefusalKind.Invalid, $"{Shown(entry.Path)} is in keypaste's own group; it belongs to no project");
         }
 
         var matching = (vault.Tags(name) ?? [])

@@ -13,7 +13,7 @@ using Xunit;
 
 namespace Keypaste.App.Tests.Views;
 
-/// <summary>Items' toolbar adds items, New item ▾ being the one add control, and acts on the open item; over Environments its New starts a project; the sidebar adds vaults with Add vault… at its foot; each is the menus' own command.</summary>
+/// <summary>Items' toolbar adds items, New item ▾ being the one add control, and acts on the open item; over Projects its New starts a project; the sidebar adds vaults with Add vault… at its foot; each is the menus' own command.</summary>
 [Trait("Level", "UI")]
 public sealed class SidebarAddTests
 {
@@ -71,26 +71,26 @@ public sealed class SidebarAddTests
         var projects = shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
         var face = shell.Named<Button>("NewItemButton");
 
-        Assert.True(shell.Named<Border>("Toolbar").IsEffectivelyVisible, "the toolbar should show over Environments");
+        Assert.True(shell.Named<Border>("Toolbar").IsEffectivelyVisible, "the toolbar should show over Projects");
         Assert.Equal(Strings.NewProject, Avalonia.Automation.AutomationProperties.GetName(face));
         Assert.Contains(face.GetVisualDescendants().OfType<TextBlock>(), label => label.Text == Strings.NewProject);
         Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<Button>(), button => button.Name == "NewEnvironmentMenu");
 
         // No item list is in view, so what acts on an item waits, off.
-        Assert.All(["DeleteButton", "MoveToFolderButton", "FavoriteButton", "ShareButton"], name => Assert.False(shell.Named<Button>(name).IsEffectivelyEnabled, $"{name} should be off over Environments"));
+        Assert.All(["DeleteButton", "MoveToFolderButton", "FavoriteButton", "ShareButton"], name => Assert.False(shell.Named<Button>(name).IsEffectivelyEnabled, $"{name} should be off over Projects"));
 
         var (menu, _) = shell.OpenMenu("NewItemMenuButton");
         var rows = menu.Items.OfType<MenuItem>().Where(row => row.IsVisible).ToList();
         Assert.Equal([shell.Shell.NewItemHeading, Strings.ImportEnvLabel], rows.Select(row => row.Header));
         Menus.Choose(menu, Menus.Item(menu, "ImportEnv"));
         RenderedShell.Drain();
-        Assert.True(projects.IsAdding, "Import .env… should open the new environment's form, which imports once it is created");
+        Assert.True(projects.IsAdding, "Import .env… should open the new project's form, which imports once it is created");
         projects.CancelAddCommand.Execute(null);
         RenderedShell.Drain();
 
         shell.Tap(face);
         RenderedShell.Drain();
-        Assert.True(projects.IsAdding, "New environment should open the new environment's form");
+        Assert.True(projects.IsAdding, "New project should open the new project's form");
         projects.CancelAddCommand.Execute(null);
         RenderedShell.Drain();
 
@@ -99,7 +99,7 @@ public sealed class SidebarAddTests
         shell.Window.KeyReleaseQwerty(PhysicalKey.N, command);
         RenderedShell.Drain();
         Assert.Equal(DestinationKind.EnvSets, shell.Shell.Current.Kind);
-        Assert.True(Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).IsAdding, "⌘N over Environments should open the new environment's form");
+        Assert.True(Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).IsAdding, "⌘N over Projects should open the new project's form");
         Assert.Same(projects, shell.Shell.Content);
         projects.CancelAddCommand.Execute(null);
         RenderedShell.Drain();

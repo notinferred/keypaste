@@ -365,7 +365,7 @@ public sealed class HealthCheckTests : IDisposable
             new HealthFinding(HealthArea.Settings, "projects.json", HealthStatus.Fix, "could not be read")
             {
                 Where = KeypasteHome.ProjectsPath(home),
-                Fix = "fix or delete it; deleting forgets which folder each environment runs in",
+                Fix = "fix or delete it; deleting forgets which folder each project runs in",
             },
             Of("projects.json"));
         Assert.Equal(

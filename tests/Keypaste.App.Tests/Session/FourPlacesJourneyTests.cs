@@ -105,7 +105,7 @@ public sealed class FourPlacesJourneyTests
             var sidebar = Names(Named<ListBox>(main, "Nav"));
             Assert.Equal(["Favorites", shell.VaultInView.Title, "All items"], sidebar[..3]);
             Assert.DoesNotContain(AccountSection.LocalTitle, sidebar);
-            Assert.Contains("Environments", sidebar);
+            Assert.Contains("Projects", sidebar);
             Assert.Equal(["Trash", "Smart groups"], sidebar[^2..]);
             Assert.DoesNotContain("Groups", sidebar);
             Assert.DoesNotContain(main.GetVisualDescendants().OfType<Control>(), control => control.Name is "Search" or "McpCard");

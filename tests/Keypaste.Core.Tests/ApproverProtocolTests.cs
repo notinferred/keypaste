@@ -1240,7 +1240,7 @@ public sealed class ApproverProtocolTests
     [Fact]
     public void ARefusedSearchKeepsItsMethod()
     {
-        var reply = new FindReply(false, [], "a search names text, a host, a kind, a related item or an environment", true) { Refusal = AuditMethod.InvalidRequest };
+        var reply = new FindReply(false, [], "a search names text, a host, a kind, a related item or a project", true) { Refusal = AuditMethod.InvalidRequest };
 
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(reply), out FindReply? decoded));
         Assert.Equal(AuditMethod.InvalidRequest, decoded.Refusal);

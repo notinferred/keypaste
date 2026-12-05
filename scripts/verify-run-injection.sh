@@ -42,8 +42,8 @@ sentinel='sk_live_9f3c_INJECTED_c08e'
 kp_run() { printf '%s\n' "$pw" | "$kp" "$@" | tr -d '\r'; }
 
 printf '%s\n%s\n' "$pw" "$pw" | "$kp" init "$db" >/dev/null
-printf '%s\n%s\n' "$pw" "$sentinel" | "$kp" env set gate SENTINEL --vault "$db" >/dev/null
-printf '%s\n%s\n' "$pw" '' | "$kp" env set gate EMPTY_ONE --vault "$db" >/dev/null
+printf '%s\n%s\n' "$pw" "$sentinel" | "$kp" project set gate SENTINEL --vault "$db" >/dev/null
+printf '%s\n%s\n' "$pw" '' | "$kp" project set gate EMPTY_ONE --vault "$db" >/dev/null
 
 echo "--- (i) the child receives the value, and nothing else lands on stdout"
 

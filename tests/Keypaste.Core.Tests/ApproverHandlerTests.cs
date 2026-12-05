@@ -438,7 +438,7 @@ public sealed class ApproverHandlerTests
         Assert.False(reply.VaultUnlocked);
         Assert.Empty(reply.Found);
         Assert.Equal(AuditMethod.InvalidRequest, reply.Refusal);
-        Assert.Equal("a search names text, a host, a kind, a related item or an environment", reply.Reason);
+        Assert.Equal("a search names text, a host, a kind, a related item or a project", reply.Reason);
     }
 
     [Fact]

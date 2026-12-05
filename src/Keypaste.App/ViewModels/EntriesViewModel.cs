@@ -1140,7 +1140,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     private void BeginAddOfKind(ItemTemplate kind)
     {
-        if (kind == ItemTemplate.Environment && StartProject is { } start)
+        if (kind == ItemTemplate.Project && StartProject is { } start)
         {
             start();
             return;
@@ -1401,9 +1401,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         var tags = string.Join(", ", dropped.Select(tag => EntryNameSanitizer.Sanitize(tag).Text));
-        var which = dropped.Count == 1 ? $"the environment tag {tags}" : $"the environment tags {tags}";
+        var which = dropped.Count == 1 ? $"the project tag {tags}" : $"the project tags {tags}";
 
-        return $"{made} The copy leaves out {which}, because an environment takes one item for each variable. Tag the copy to put it in another environment.";
+        return $"{made} The copy leaves out {which}, because a project takes one item for each variable. Tag the copy to put it in another project.";
     }
 
     /// <summary>

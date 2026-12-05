@@ -436,15 +436,15 @@ public sealed class EnvStore(Vault vault)
 
         if (FieldNameRules.IsStandard(key))
         {
-            error = $"'{key}' is named like one of an item's standard fields, which no environment releases as a variable";
+            error = $"'{key}' is named like one of an item's standard fields, which no project releases as a variable";
             return false;
         }
 
         if (onHome ? !EnvConvention.IsHomeVariableName(key) : !EnvConvention.IsEnvNamedField(key))
         {
             error = onHome
-                ? $"'{key}' cannot be an environment's variable: a variable is named with letters, digits and '_', starting with a letter or '_' and not with KPEX_, KPXC_ or KP2A_"
-                : $"'{key}' cannot be a variable on this item: outside the environment's own items, a variable is a field named with capital letters, digits and '_', starting with a letter and not with KPEX_, KPXC_ or KP2A_";
+                ? $"'{key}' cannot be a project's variable: a variable is named with letters, digits and '_', starting with a letter or '_' and not with KPEX_, KPXC_ or KP2A_"
+                : $"'{key}' cannot be a variable on this item: outside the project's own items, a variable is a field named with capital letters, digits and '_', starting with a letter and not with KPEX_, KPXC_ or KP2A_";
             return false;
         }
 

@@ -573,7 +573,7 @@ internal sealed partial class ShellViewModel
     private void NewItemOfKind(ItemTemplate kind)
     {
         // An environment is a project's stage, which Environments creates; an item of that kind alone is in no project.
-        if (kind == ItemTemplate.Environment)
+        if (kind == ItemTemplate.Project)
         {
             NewProject();
             return;

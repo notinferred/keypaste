@@ -86,11 +86,11 @@
         <StackPanel DockPanel.Dock="Top" Margin="12,8,12,8" Spacing="8">
           <!-- The toolbar's New over the screen adds an environment, so the list's heading holds none of its own. -->
           <Grid Height="28" Margin="4,0,0,0" ColumnDefinitions="Auto,Auto">
-            <TextBlock x:Name="EnvironmentsTitle" Classes="list-title" Text="{x:Static res:Strings.EnvironmentsList}" VerticalAlignment="Center" />
+            <TextBlock x:Name="EnvironmentsTitle" Classes="list-title" Text="{x:Static res:Strings.ProjectsList}" VerticalAlignment="Center" />
             <TextBlock Grid.Column="1" Classes="size-11 muted" Margin="6,0,0,0" Text="{Binding ListCount}" VerticalAlignment="Center" />
           </Grid>
           <TextBox x:Name="EnvironmentSearch" Classes="search" Text="{Binding ListSearch}" PlaceholderText="{x:Static res:Strings.Search}"
-                   AutomationProperties.Name="{x:Static res:Strings.SearchEnvironments}">
+                   AutomationProperties.Name="{x:Static res:Strings.SearchProjects}">
             <TextBox.InnerLeftContent>
               <ctl:KpIcon Icon="search" Size="14" Margin="2,0,6,0" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
             </TextBox.InnerLeftContent>
@@ -98,9 +98,9 @@
         </StackPanel>
 
         <Panel>
-          <TextBlock Classes="caption" Margin="16,8" TextWrapping="Wrap" IsVisible="{Binding ShowsNoMatch}" Text="{x:Static res:Strings.NoEnvironmentMatches}" />
+          <TextBlock Classes="caption" Margin="16,8" TextWrapping="Wrap" IsVisible="{Binding ShowsNoMatch}" Text="{x:Static res:Strings.NoProjectMatches}" />
           <ListBox Name="EnvironmentRows"
-                   AutomationProperties.Name="{x:Static res:Strings.EnvironmentsList}"
+                   AutomationProperties.Name="{x:Static res:Strings.ProjectsList}"
                    Classes="rows two-line monograms"
                    Padding="6,0,6,6"
                    ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -125,10 +125,10 @@
     <DockPanel>
       <Border DockPanel.Dock="Top" IsVisible="{Binding #Split.ShowsBack}">
         <Button x:Name="BackToEnvironments" Classes="ghost sm" HorizontalAlignment="Left" Margin="24,12,0,0" Command="{Binding CloseCommand}"
-                AutomationProperties.Name="{Binding Source={x:Static res:Strings.EnvironmentsList}, StringFormat={x:Static res:Strings.BackToValue}}">
+                AutomationProperties.Name="{Binding Source={x:Static res:Strings.ProjectsList}, StringFormat={x:Static res:Strings.BackToValue}}">
           <StackPanel Orientation="Horizontal" Spacing="4">
             <ctl:KpIcon Icon="chevron-left" Size="14" />
-            <TextBlock Text="{x:Static res:Strings.EnvironmentsList}" VerticalAlignment="Center" />
+            <TextBlock Text="{x:Static res:Strings.ProjectsList}" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
       </Border>
@@ -224,7 +224,7 @@
             <Button Classes="link" HorizontalAlignment="Center" Content="{x:Static res:Strings.LearnMore}" AutomationProperties.Name="{x:Static res:Strings.LearnMoreAboutProjects}">
               <Button.Flyout>
                 <Flyout Placement="Bottom">
-                  <TextBlock MaxWidth="320" Classes="size-13" TextWrapping="Wrap" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words="keypaste env set billing-api STRIPE_KEY" Text="{x:Static res:Strings.AProjectIsTheItemsInYourX4fbb7f}" />
+                  <TextBlock MaxWidth="320" Classes="size-13" TextWrapping="Wrap" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words="keypaste project set billing-api STRIPE_KEY" Text="{x:Static res:Strings.AProjectIsTheItemsInYourX4fbb7f}" />
                 </Flyout>
               </Button.Flyout>
             </Button>
@@ -461,8 +461,8 @@
                           <MenuItem Name="ProjectRenameStage" Header="{x:Static res:Strings.RenameStageLabel}" Command="{Binding BeginRenameSelectedStageCommand}" />
                           <MenuItem Name="ProjectFolder" Header="{x:Static res:Strings.ChangeFolderLabel}" Command="{Binding Folder.SetUpCommand}" />
                           <Separator />
-                          <MenuItem Name="ProjectRename" Header="{x:Static res:Strings.RenameEnvironmentLabel}" Command="{Binding BeginRenameCommand}" />
-                          <MenuItem Name="ProjectDelete" Header="{x:Static res:Strings.DeleteEnvironmentLabel}" Command="{Binding BeginDeleteCommand}" />
+                          <MenuItem Name="ProjectRename" Header="{x:Static res:Strings.RenameProjectLabel}" Command="{Binding BeginRenameCommand}" />
+                          <MenuItem Name="ProjectDelete" Header="{x:Static res:Strings.DeleteProjectLabel}" Command="{Binding BeginDeleteCommand}" />
                         </ctl:ButtonMenu>
                       </Button.Flyout>
                     </Button>
@@ -504,7 +504,7 @@
                 <!-- Rename…: the new name, what it changes, and the folder's references, written only on Rename. -->
                 <Border Name="RenameForm" Classes="card filled" IsVisible="{Binding IsRenaming}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmRenameCommand}" ctl:FormKeys.Cancel="{Binding CancelRenameCommand}">
                   <StackPanel Spacing="8">
-                    <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.RenameEnvironment}" />
+                    <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.RenameProject}" />
                     <TextBlock Classes="label" Text="{x:Static res:Strings.NewName}" />
                     <TextBox Name="RenameTo" Classes="mono" Text="{Binding RenameTo}" MaxWidth="320" HorizontalAlignment="Left" MinWidth="240"
                              ctl:FocusOn.Requests="{Binding RenameFocusRequests}" AutomationProperties.Name="{x:Static res:Strings.NewName}" />
@@ -538,7 +538,7 @@
                     </ItemsControl>
                     <StackPanel Orientation="Horizontal" Spacing="8">
                       <Button Name="CancelDelete" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelDeleteCommand}" />
-                      <Button Name="ConfirmDelete" Classes="danger" Content="{x:Static res:Strings.DeleteEnvironment}" Command="{Binding ConfirmDeleteCommand}" />
+                      <Button Name="ConfirmDelete" Classes="danger" Content="{x:Static res:Strings.DeleteProject}" Command="{Binding ConfirmDeleteCommand}" />
                     </StackPanel>
                   </StackPanel>
                 </Border>

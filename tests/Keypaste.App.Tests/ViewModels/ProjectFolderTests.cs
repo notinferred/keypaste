@@ -76,7 +76,7 @@ public sealed class ProjectFolderTests : IDisposable
         Assert.True(ProjectMappings.Save(MappingsPath, [new ProjectMapping(Path.GetFullPath(_fixture.Path_), "acme-api", _fixture.Home, "npm start")]));
         using var screen = new EnvSetsViewModel(_session, _countdown, _picker);
         var project = Open(screen);
-        Assert.EndsWith("-p dev acme-api -- npm start", project.Copy.RunCommand, StringComparison.Ordinal);
+        Assert.EndsWith("--stage dev acme-api -- npm start", project.Copy.RunCommand, StringComparison.Ordinal);
 
         project.Folder.SetUpCommand.Press();
         project.Folder.Directory = _folder;

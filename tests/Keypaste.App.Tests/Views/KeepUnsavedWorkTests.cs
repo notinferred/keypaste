@@ -431,7 +431,7 @@ public sealed class KeepUnsavedWorkTests
 
         project.Folder.SetUpCommand.Press();
         project.Folder.Directory = "/somewhere/else";
-        Assert.Equal("this environment's folder", project.UnsavedDraft);
+        Assert.Equal("this project's folder", project.UnsavedDraft);
 
         var settings = Destinations.All.First(place => place.Shortcut > 0 && place.Kind == DestinationKind.Settings);
         Assert.True(shell.Shell.GoTo(settings.Shortcut));
@@ -468,7 +468,7 @@ public sealed class KeepUnsavedWorkTests
         shell.Shell.OpenProjectCommand.Press("shop");
         RenderedShell.Drain();
 
-        Assert.Equal("Discard this environment's folder?", shell.Shell.DiscardPrompt);
+        Assert.Equal("Discard this project's folder?", shell.Shell.DiscardPrompt);
         Assert.Same(project, Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject);
 
         shell.Shell.KeepDraftCommand.Press();
@@ -531,7 +531,7 @@ public sealed class KeepUnsavedWorkTests
         projects.NewProject = "half-typed";
 
         shell.Shell.FocusSearch();
-        Assert.Equal("Discard this new environment?", shell.Shell.DiscardPrompt);
+        Assert.Equal("Discard this new project?", shell.Shell.DiscardPrompt);
         shell.Shell.KeepDraftCommand.Press();
         Assert.Same(projects, shell.Shell.Content);
         Assert.Equal("half-typed", projects.NewProject);
@@ -579,7 +579,7 @@ public sealed class KeepUnsavedWorkTests
 
     [Theory]
     [InlineData("NewItemTitleProblem", "That is not a name")]
-    [InlineData("NewItemKeyNameProblem", "Name the key as an environment reads it")]
+    [InlineData("NewItemKeyNameProblem", "Name the key as a project reads it")]
     [InlineData("NewItemTagProblem", "")]
     [InlineData("TitleProblem", "That is not a name")]
     public Task An_error_appears_under_its_field_as_it_is_typed(string error, string says) => HeadlessSession.On(() =>

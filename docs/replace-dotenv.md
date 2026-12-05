@@ -12,7 +12,7 @@ Your project's variables move from `.env` into the vault. The repository keeps o
 From the project's folder:
 
 ```sh
-keypaste env pull shop
+keypaste project import shop
 ```
 
 ```
@@ -28,12 +28,12 @@ backups, the old contents can outlive the file. If these values may have leaked,
 Delete '/repo/shop/.env'? [y/N] y
 ```
 
-`shop` names the environment, the vault's set of this project's variables, and `dev` is its stage. keypaste lists names, never values, and writes nothing if a line is malformed. Deleting doesn't remove the file from git history either: if `git log -- .env` prints anything, treat those values as leaked.
+`shop` names the project, the vault's set of this codebase's variables, and `dev` is its stage. keypaste lists names, never values, and writes nothing if a line is malformed. Deleting doesn't remove the file from git history either: if `git log -- .env` prints anything, treat those values as leaked.
 
 ## 2. Write the reference file
 
 ```sh
-keypaste env export shop > .env.keypaste
+keypaste project export shop > .env.keypaste
 cat .env.keypaste
 ```
 
@@ -55,7 +55,7 @@ keypaste run --env-file .env.keypaste -- npm start
 ```
 
 ```
-keypaste run: resolving .env.keypaste → environment shop stage dev
+keypaste run: resolving .env.keypaste → project shop stage dev
 ```
 
 Everything after `--` is your command. It gets the variables in its environment, and no file holds them. While the desktop app or `keypaste approve` holds the vault, it asks there instead of for your master password, every time.
@@ -63,7 +63,7 @@ Everything after `--` is your command. It gets the variables in its environment,
 ## 4. Add a variable
 
 ```sh
-keypaste env set shop SENTRY_DSN
+keypaste project set shop SENTRY_DSN
 ```
 
 ```
@@ -77,15 +77,15 @@ In the app, the stage's last row adds one: a Name and a Value. The Name turns in
 
 ## From the desktop app
 
-Environments does steps 1 and 2 in one. The toolbar's New environment ▾ › Import .env… brings a `.env` from any folder into a new environment, and an environment's ⋯ › Import .env… into that one, with a Stage menu. Then **Import and keep the file** saves the values and leaves the file as it is, or **Import and convert to references** saves them, writes `.env.keypaste`, adds `.env` to `.gitignore` and removes `.env` if it hasn't changed since keypaste read it. Undo import, on the toast or the environment's ⋯ menu for 7 days, puts the folder back as it was, after showing what it will do ([desktop guide](desktop.md#the-environments-folder)).
+Projects does steps 1 and 2 in one. The toolbar's New project ▾ › Import .env… brings a `.env` from any folder into a new project, and a project's ⋯ › Import .env… into that one, with a Stage menu. Then **Import and keep the file** saves the values and leaves the file as it is, or **Import and convert to references** saves them, writes `.env.keypaste`, adds `.env` to `.gitignore` and removes `.env` if it hasn't changed since keypaste read it. Undo import, on the toast or the project's ⋯ menu for 7 days, puts the folder back as it was, after showing what it will do ([desktop guide](desktop.md#the-projects-folder)).
 
 ## Load them in every terminal
 
-Instead of `keypaste run` for each command, the shell hook loads the stage into your terminal when you `cd` into the folder and unloads it when you leave. Choose the environment's folder in the app, add the line `keypaste hook zsh` (or `bash`, `fish`, `pwsh`) prints to your shell's startup file, and allow each terminal once ([keypaste hook](cli/hook.md)).
+Instead of `keypaste run` for each command, the shell hook loads the stage into your terminal when you `cd` into the folder and unloads it when you leave. Choose the project's folder in the app, add the line `keypaste hook zsh` (or `bash`, `fish`, `pwsh`) prints to your shell's startup file, and allow each terminal once ([keypaste hook](cli/hook.md)).
 
 ## Next steps
 
 - [Run in CI](run-in-ci.md)
 - [keypaste hook](cli/hook.md): every shell, what it never loads, and switching stages
-- [keypaste env](cli/env.md): stages, comparing them, exporting a plain `.env`, and how keypaste reads one
+- [keypaste project](cli/project.md): stages, comparing them, exporting a plain `.env`, and how keypaste reads one
 - [keypaste run](cli/run.md) and [kp:// references](references.md)

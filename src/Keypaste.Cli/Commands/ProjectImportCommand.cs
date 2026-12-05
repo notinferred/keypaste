@@ -6,7 +6,7 @@ using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
 
-/// <summary>Imports a <c>.env</c> file: <c>keypaste env pull &lt;project&gt; [file]</c>.</summary>
+/// <summary>Imports a <c>.env</c> file: <c>keypaste project import [project] [file]</c>.</summary>
 /// <remarks>
 /// <para>
 /// <b>All or nothing.</b> The file is read, decoded and checked completely before the vault is
@@ -18,25 +18,25 @@ namespace Keypaste.Cli.Commands;
 /// Variable names are printed; values never are, on any path, including diagnostics.
 /// </para>
 /// </remarks>
-internal static class EnvPullCommand
+internal static class ProjectImportCommand
 {
     /// <summary>The file used when the command is given no path.</summary>
     internal const string DefaultFileName = ".env";
 
-    private static readonly Argument<string> _project = Syntax.Operand("project", "the environment");
+    private static readonly Argument<string?> _project = Syntax.Optional("project", "the project, or the one projects.json maps this directory to; given alone, a name with / or \\ or starting with . is the file");
     private static readonly Argument<string?> _file = Syntax.Optional("file", $"the .env file, ./{DefaultFileName} by default");
     private static readonly Option<bool> _deleteSource = Syntax.Flag("--delete-source", "delete the file afterwards without asking");
     private static readonly Option<bool> _keep = Syntax.Flag("--keep", "keep the file without asking");
 
     internal static CliVerb Command { get; } = new(
-        "pull",
+        "import",
         "import a .env file, then offer to delete it\n\n"
-            + "a key the environment has is updated where it lives; a new one becomes a protected field of --entry, or of the "
+            + "a key the stage has is updated where it lives; a new one becomes a protected field of --entry, or of the "
             + "stage's home item env/<project>/.env, created tagged. if any line is malformed, every problem is "
             + "reported and nothing is imported. values are stored exactly as written: ${VAR} is not expanded.",
         Execute)
     {
-        _project, _file, CliOptions.Profile, CliOptions.Entry, CliOptions.Yes, _deleteSource, _keep, CliOptions.Vault, CliOptions.Keyfile,
+        _project, _file, CliOptions.Stages, CliOptions.Entry, CliOptions.Yes, _deleteSource, _keep, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     private static int Execute(ParseResult line, CliContext context)
@@ -48,15 +48,15 @@ internal static class EnvPullCommand
             return Fail(context, "--delete-source and --keep contradict each other");
         }
 
-        var project = line.GetValue(_project)!;
-        if (!EnvConvention.IsValidProject(project, out var projectError))
+        var (namedProject, file) = Operands(line);
+        if (namedProject is not null && !EnvConvention.IsValidProject(namedProject, out var namedError))
         {
-            return Fail(context, projectError);
+            return Fail(context, namedError);
         }
 
-        if (!EnvCommand.TryProfile(line, out var profile, out var profileError))
+        if (!ProjectCommand.TryStage(line, out var named, out var stageError))
         {
-            return Fail(context, profileError);
+            return Fail(context, stageError);
         }
 
         var assumeYes = line.GetValue(CliOptions.Yes);
@@ -73,7 +73,13 @@ internal static class EnvPullCommand
             return Fail(context, locateError);
         }
 
-        var sourcePath = Path.GetFullPath(line.GetValue(_file) ?? DefaultFileName);
+        if (!ProjectCommand.TryProject(context, vaultPath, namedProject, out var project, out var mapping, out var projectError))
+        {
+            return Fail(context, projectError);
+        }
+
+        var profile = ProjectCommand.StageOf(line, named, mapping);
+        var sourcePath = Path.GetFullPath(file ?? DefaultFileName, context.WorkingDirectory);
 
         // Everything about the file is settled before the master password is asked for: a typo in
         // the path should not cost a password entry and a key derivation to discover.
@@ -88,7 +94,7 @@ internal static class EnvPullCommand
         }
 
         var edit = new EnvPullFile(project, profile, line.GetValue(CliOptions.Entry), text);
-        var route = new OwnerRoute("env pull", _ => edit, Done);
+        var route = new OwnerRoute("project import", _ => edit, Done);
         var exit = VaultSession.OpenHeld(vaultPath, line, context, route, vault => Import(vault, edit, assumeYes, context));
 
         if (exit != CliApp.ExitSuccess)
@@ -98,6 +104,22 @@ internal static class EnvPullCommand
 
         return Cleanup(sourcePath, source, deleteSource, keep, context);
     }
+
+    /// <summary>
+    /// The project and file a command line names: two operands are the project then the file. One operand is the file when it
+    /// has a path separator or starts with <c>.</c>, and otherwise the project, so its meaning never depends on what the folder holds.
+    /// </summary>
+    private static (string? Project, string? File) Operands(ParseResult line)
+    {
+        var (first, second) = (line.GetValue(_project), line.GetValue(_file));
+
+        return second is null && first is not null && IsFileOperand(first)
+            ? (null, first)
+            : (first, second);
+    }
+
+    private static bool IsFileOperand(string operand) =>
+        operand.StartsWith('.') || operand.Contains('/', StringComparison.Ordinal) || operand.Contains('\\', StringComparison.Ordinal);
 
     /// <summary>Reads and checks the file, reporting everything wrong with it at once.</summary>
     private static bool TryReadFile(
@@ -117,7 +139,7 @@ internal static class EnvPullCommand
             switch (failure)
             {
                 case DotEnvFileFailure.Missing:
-                    context.Stderr.WriteLine($"keypaste env pull: no file at '{sourcePath}'");
+                    context.Stderr.WriteLine($"keypaste project import: no file at '{sourcePath}'");
                     exit = CliApp.ExitNotFound;
                     break;
 
@@ -126,7 +148,7 @@ internal static class EnvPullCommand
                     break;
 
                 default:
-                    context.Stderr.WriteLine($"keypaste env pull: could not read '{sourcePath}': {readError}");
+                    context.Stderr.WriteLine($"keypaste project import: could not read '{sourcePath}': {readError}");
                     exit = CliApp.ExitInternalError;
                     break;
             }
@@ -142,7 +164,7 @@ internal static class EnvPullCommand
 
         if (!DotEnv.TryParse(text, out document))
         {
-            context.Stderr.WriteLine($"keypaste env pull: '{sourcePath}' has {Count(document.Problems.Count, "problem")}:");
+            context.Stderr.WriteLine($"keypaste project import: '{sourcePath}' has {Count(document.Problems.Count, "problem")}:");
             exit = ReportProblems(document.Problems, context);
             return false;
         }
@@ -207,7 +229,7 @@ internal static class EnvPullCommand
         var check = TerminalEdits.Check(vault, edit, EditLines.Scene(context));
         if (check.Refusal is { } refused)
         {
-            return EditLines.Refuse(context, "env pull", refused);
+            return EditLines.Refuse(context, "project import", refused);
         }
 
         var where = $"{edit.Project}/{edit.Environment}";
@@ -245,7 +267,7 @@ internal static class EnvPullCommand
         var result = TerminalEdits.Apply(vault, edit, EditLines.Scene(context), shown: null);
         if (result.Refusal is { } late)
         {
-            return EditLines.Refuse(context, "env pull", late);
+            return EditLines.Refuse(context, "project import", late);
         }
 
         vault.Save();
@@ -288,7 +310,7 @@ internal static class EnvPullCommand
     /// The offer is bound to what was imported, not to the path it came from. Between the read and
     /// this point sit a master-password prompt, a key derivation and two confirmations, and a
     /// person answering them is a person with an editor open — so the file is checked twice, the
-    /// same shape <c>env export</c>'s vault guard has: once here, so nobody is asked
+    /// same shape <c>project export</c>'s vault guard has: once here, so nobody is asked
     /// whether to delete bytes keypaste never imported, and once inside
     /// <see cref="SourceSnapshot.DeleteIfUnchanged"/>, where the answer cannot go stale between the
     /// check and the removal.
@@ -366,7 +388,7 @@ internal static class EnvPullCommand
                 // It is the user's plaintext either way, so it is named rather than dropped, and
                 // whatever is at the original path is left alone.
                 context.Stderr.WriteLine(
-                    $"keypaste env pull: imported, but '{sourcePath}' could not be removed.");
+                    $"keypaste project import: imported, but '{sourcePath}' could not be removed.");
                 context.Stderr.WriteLine(
                     $"The file keypaste read is now at '{detail}'; delete it yourself when you are ready.");
                 context.Stderr.WriteLine("The file still contains the values.");
@@ -376,14 +398,14 @@ internal static class EnvPullCommand
                 // The import is already committed, so this is a partial success, and the half that
                 // failed is the half that left plaintext on disk. A script should be able to see that.
                 context.Stderr.WriteLine(
-                    $"keypaste env pull: imported, but '{sourcePath}' could not be established as" +
+                    $"keypaste project import: imported, but '{sourcePath}' could not be established as" +
                     $" unchanged ({detail}), so it was not deleted.");
                 context.Stderr.WriteLine("The file still contains the values.");
                 return CliApp.ExitInternalError;
 
             default:
                 context.Stderr.WriteLine(
-                    $"keypaste env pull: imported, but '{sourcePath}' changed while keypaste was asking,");
+                    $"keypaste project import: imported, but '{sourcePath}' changed while keypaste was asking,");
                 context.Stderr.WriteLine("so it was not deleted and what it holds now was not imported.");
                 context.Stderr.WriteLine("The file still contains the values.");
                 return CliApp.ExitInternalError;
@@ -414,12 +436,12 @@ internal static class EnvPullCommand
             context.Stderr.WriteLine(
                 $"note: '{sourcePath}' changed after keypaste read it, so what it holds now was");
             context.Stderr.WriteLine(
-                "      not imported. Leaving it in place; run keypaste env pull again to import it.");
+                "      not imported. Leaving it in place; run keypaste project import again to import it.");
             return CliApp.ExitSuccess;
         }
 
         context.Stderr.WriteLine(
-            $"keypaste env pull: imported, but '{sourcePath}' changed after keypaste read it, so what");
+            $"keypaste project import: imported, but '{sourcePath}' changed after keypaste read it, so what");
         context.Stderr.WriteLine("it holds now was not imported and it was not deleted.");
         context.Stderr.WriteLine("The file still contains the values.");
         return CliApp.ExitInternalError;
@@ -448,7 +470,7 @@ internal static class EnvPullCommand
 
     private static int Fail(CliContext context, string message, int exit = CliApp.ExitUsageError)
     {
-        context.Stderr.WriteLine($"keypaste env pull: {message}");
+        context.Stderr.WriteLine($"keypaste project import: {message}");
         return exit;
     }
 }

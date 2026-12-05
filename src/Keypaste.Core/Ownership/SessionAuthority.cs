@@ -946,7 +946,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         {
             return (
                 AuditMethod.NoSession,
-                Refused(request.Project, request.Profile, EnvOutcome.NoSession, "the keypaste process holding this vault does not release env sets"),
+                Refused(request.Project, request.Profile, EnvOutcome.NoSession, "the keypaste process holding this vault does not release a project's variables"),
                 null);
         }
 

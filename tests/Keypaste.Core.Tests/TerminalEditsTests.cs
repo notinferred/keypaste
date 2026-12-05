@@ -338,7 +338,7 @@ public sealed class TerminalEditsTests : IDisposable
     [Fact]
     public void Env_remove_refuses_a_project_or_key_that_is_not_there()
     {
-        Assert.Equal("no env set for 'billing'", Check(new EnvRemoveKey("billing", "dev", "API_KEY", null)).Refusal!.Reason);
+        Assert.Equal("no project 'billing'", Check(new EnvRemoveKey("billing", "dev", "API_KEY", null)).Refusal!.Reason);
 
         Apply(new EnvSetKey("billing", "dev", "API_KEY", null, NewSecret.Of("v")));
 

@@ -56,7 +56,7 @@ internal static class ToolSchemas
             },
             "kind": {
               "type": "string",
-              "enum": ["none", "login", "api_key", "database", "server", "secure_note", "card", "identity", "ssh_key", "wifi", "environment"],
+              "enum": ["none", "login", "api_key", "database", "server", "secure_note", "card", "identity", "ssh_key", "wifi", "project"],
               "description": "The kind of item, as the app shows it; none is an item with no kind, such as a password on its own."
             },
             "related_to": {
@@ -109,10 +109,11 @@ internal static class ToolSchemas
                 "properties": {
                   "name": { "type": "string" },
                   "vault": { "type": "string" },
-                  "environments": { "type": "array", "items": { "type": "string" } },
+                  "stages": { "type": "array", "items": { "type": "string" } },
+                  "environments": { "type": "array", "items": { "type": "string" }, "description": "The same as stages, as keypaste 1.0.0 named them." },
                   "items": { "type": "integer" }
                 },
-                "required": ["name", "environments", "items"]
+                "required": ["name", "stages", "environments", "items"]
               }
             },
             "items": {
@@ -286,7 +287,7 @@ internal static class ToolSchemas
               "type": "string",
               "minLength": 1,
               "maxLength": 128,
-              "description": "A project, for a variable of one of its stages. Give it with environment and key instead of item and field."
+              "description": "A project, for a variable of one of its stages. Give it with environment, its stage, and key instead of item and field."
             },
             "environment": {
               "type": "string",
@@ -417,7 +418,7 @@ internal static class ToolSchemas
               "type": "string",
               "minLength": 1,
               "maxLength": 128,
-              "description": "The env project whose set to inject. Give this or env."
+              "description": "The project whose stage's variables to inject. Give this or env."
             },
             "profile": {
               "type": "string",
@@ -430,7 +431,7 @@ internal static class ToolSchemas
               "minItems": 1,
               "maxItems": 32,
               "uniqueItems": true,
-              "description": "Only these keys of the set. Omit for the whole set."
+              "description": "Only these keys of the stage. Omit for all of them."
             },
             "env": {
               "type": "object",

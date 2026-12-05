@@ -21,13 +21,13 @@ public static class SaveRequestRules
 
         if (item == project)
         {
-            return new CredentialRequestProblem("item", "names an item and a field, or an environment, a stage and a key, and not both");
+            return new CredentialRequestProblem("item", "names an item and a field, or a project, a stage and a key, and not both");
         }
 
         if (project)
         {
             return request.Project.Length == 0 || request.Environment.Length == 0 || request.Key.Length == 0
-                ? new CredentialRequestProblem("project", "goes with an environment and a key")
+                ? new CredentialRequestProblem("project", "goes with a stage and a key")
                 : CredentialRequestRules.Check("project", "password", request.Reason) is { } reason ? reason : null;
         }
 

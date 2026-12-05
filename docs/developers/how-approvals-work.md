@@ -31,7 +31,7 @@ No answer within 45 seconds is a Deny, but the agent may ask again.
 
 Some requests are asked every time, with no Always allow, even when a setting would allow them:
 
-- running a command with an environment's variables, and the first load of a stage into each terminal
+- running a command with a project's variables, and the first load of a stage into each terminal
 - a value from a protected stage such as `prod`
 - a linked set of fields from several items
 - moving, expiring or deleting an item

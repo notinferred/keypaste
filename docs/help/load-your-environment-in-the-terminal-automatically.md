@@ -1,15 +1,15 @@
-# Load your environment in the terminal automatically
+# Load your project in the terminal automatically
 
-Have your terminal pick up an environment's variables, the keys and settings your code reads such as `DATABASE_URL`, when you go into its folder, and drop them when you leave.
+Have your terminal pick up a project's variables, the keys and settings your code reads such as `DATABASE_URL`, when you go into its folder, and drop them when you leave.
 
 **Before you start:**
 
-- An environment in keypaste holding your variables, under **Environments** in the sidebar.
+- A project in keypaste holding your variables, under **Projects** in the sidebar.
 - zsh, bash or fish on a Mac or Linux, or PowerShell on Windows.
 
 ## Tell keypaste where the code lives
 
-1. In **Environments**, choose your environment.
+1. In **Projects**, choose your project.
 2. Under its name, click **Choose folder…** and pick your code's folder. If a folder is already shown, **Change…** picks another folder or stage.
 
 The folder uses the `dev` stage unless you choose another.
@@ -25,7 +25,7 @@ The folder uses the `dev` stage unless you choose another.
 
 1. Keep keypaste open with your vault unlocked.
 2. In the terminal, go into the folder, such as `cd ~/code/shop`.
-3. The first time in each terminal window, keypaste asks, naming the environment, the stage, the variables and the folder. Click **Allow in this terminal**.
+3. The first time in each terminal window, keypaste asks, naming the project, the stage, the variables and the folder. Click **Allow in this terminal**.
 
 Everything you start in that terminal now gets the variables, and leaving the folder removes them. The terminal loads them again without asking each time it comes back, until keypaste locks or quits, which removes them too.
 
@@ -35,7 +35,7 @@ To use another stage in this terminal, type `keypaste stage staging`.
 
 - **Nothing loads.** Check that keypaste is unlocked and that you opened a new terminal after adding the line.
 - **You clicked Deny.** That terminal doesn't ask again until it leaves the folder. Go out and back in.
-- **`prod` doesn't load.** A protected stage never loads on its own. Run one command with it instead: `keypaste run -p prod -- npm start`.
+- **`prod` doesn't load.** A protected stage never loads on its own. Run one command with it instead: `keypaste run --stage prod -- npm start`.
 - **An AI tool started there doesn't get the variables.** That's on purpose: keypaste holds them back from `claude`, `codex`, `cursor-agent` and `aider` started in that terminal.
 
 ## Related

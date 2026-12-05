@@ -469,7 +469,7 @@ internal static class SetupCommand
         }
 
         context.Stdout.WriteLine(registration.Expose is [McpServerRegistration.WideExposure]
-            ? $"can see        {McpServerRegistration.WideExposure} (each agent sees what its settings allow: every environment's variables until you change them)"
+            ? $"can see        {McpServerRegistration.WideExposure} (each agent sees what its settings allow: every project's variables until you change them)"
             : $"can see        {string.Join(", ", registration.Expose)} (no agent these tools start sees beyond these, whatever its settings)");
         context.Stdout.WriteLine("run            offered; each agent runs nothing until you turn run on in its settings");
 

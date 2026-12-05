@@ -74,7 +74,7 @@ internal static class Destinations
         new(DestinationKind.AgentActivity, () => Strings.Agents, "bot", OwnsHeader: true),
         new(DestinationKind.Recommendations, () => Strings.Security, "shield", OwnsHeader: true),
         new(DestinationKind.Settings, () => Strings.Settings, "settings", OwnsHeader: true),
-        new(DestinationKind.EnvSets, () => Strings.Environments, "braces", OwnsHeader: true, Parent: DestinationKind.Entries, InSidebar: true),
+        new(DestinationKind.EnvSets, () => Strings.Projects, "braces", OwnsHeader: true, Parent: DestinationKind.Entries, InSidebar: true),
         new(DestinationKind.Trash, () => Strings.Trash, "trash", OwnsHeader: true, Parent: DestinationKind.Entries, InSidebar: true),
         new(DestinationKind.Log, () => Strings.Activity, "activity", OwnsHeader: true, Parent: DestinationKind.AgentActivity),
         new(DestinationKind.Sharing, () => Strings.ShareLinks, "link", OwnsHeader: true, Parent: DestinationKind.Settings, InSidebar: true),

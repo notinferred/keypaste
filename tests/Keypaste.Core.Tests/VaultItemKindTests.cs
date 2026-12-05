@@ -45,6 +45,45 @@ public sealed class VaultItemKindTests : IDisposable
         Assert.Equal(before, Stamps(path));
     }
 
+    /// <summary>
+    /// A vault keypaste 1.0.0 saved keeps a project's items as <c>environment</c>: they read as projects at once, and the next save
+    /// renames the kept kind to <c>project</c> with no new time or history, so other devices see nothing changed.
+    /// </summary>
+    [Fact]
+    public void A_kept_environment_kind_reads_as_a_project_and_the_next_save_renames_it_with_no_new_time_or_history()
+    {
+        var path = NewVaultPath();
+
+        using (var vault = ClaimedVault.Create(path, _master))
+        {
+            vault.AddEntry(new VaultEntry { Title = _github.Title, GroupPath = _github.GroupPath, Password = "pw", Kind = ItemKind.Project });
+            vault.Save();
+        }
+
+        ForeignEdit.InFile(path, _master, database =>
+            database.RootGroup.GetEntries(true).Single().CustomData.Set(ItemKinds.CustomDataKey, ItemKinds.FormerProjectName));
+        var before = Stamps(path);
+
+        using (var vault = ClaimedVault.Open(path, _master))
+        {
+            Assert.Equal(ItemKind.Project, vault.ReadEntries().Single().Kind);
+            vault.Save();
+        }
+
+        Assert.Equal(("project", PwIcon.Console), Raw(path));
+        Assert.Equal(before, Stamps(path));
+    }
+
+    [Theory]
+    [InlineData("project", ItemKind.Project)]
+    [InlineData("environment", ItemKind.Project)]
+    [InlineData("login", ItemKind.Login)]
+    public void A_kind_name_reads_as_its_kind_the_former_project_name_included(string name, ItemKind kind)
+    {
+        Assert.True(ItemKinds.TryParse(name, out var read), $"'{name}' did not read as a kind");
+        Assert.Equal(kind, read);
+    }
+
     /// <summary>An item in the recycle bin keeps its inferred kind too, and an item with its own icon keeps that icon.</summary>
     [Fact]
     public void A_save_keeps_the_inferred_kind_of_a_recycled_item_and_of_one_with_its_own_icon()
@@ -135,7 +174,7 @@ public sealed class VaultItemKindTests : IDisposable
     [InlineData(ItemKind.Identity, "identity", PwIcon.Identity)]
     [InlineData(ItemKind.SshKey, "ssh_key", PwIcon.TerminalEncrypted)]
     [InlineData(ItemKind.Wifi, "wifi", PwIcon.IRCommunication)]
-    [InlineData(ItemKind.Environment, "environment", PwIcon.Console)]
+    [InlineData(ItemKind.Project, "project", PwIcon.Console)]
     public void Adding_an_entry_keeps_its_kind_in_the_file_and_draws_its_icon(ItemKind kind, string kept, PwIcon icon)
     {
         var path = NewVaultPath();
@@ -196,7 +235,7 @@ public sealed class VaultItemKindTests : IDisposable
     [InlineData(ItemKind.Identity)]
     [InlineData(ItemKind.SshKey)]
     [InlineData(ItemKind.Wifi)]
-    [InlineData(ItemKind.Environment)]
+    [InlineData(ItemKind.Project)]
     public void A_kind_given_at_creation_is_read_back_after_a_save(ItemKind kind)
     {
         var path = NewVaultPath();

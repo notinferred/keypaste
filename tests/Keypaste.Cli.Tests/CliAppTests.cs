@@ -114,6 +114,15 @@ public sealed class CliAppTests
         ["attachment save"] = "keypaste get <item> --attachment",
         ["attachment"] = "keypaste show",
         ["mv"] = "the keypaste app",
+        ["env pull"] = "keypaste project import",
+        ["env ls"] = "keypaste project ls, or project show <project>",
+        ["env set"] = "keypaste project set",
+        ["env rm"] = "keypaste project rm",
+        ["env export"] = "keypaste project export",
+        ["env diff"] = "keypaste project diff",
+        ["env tag"] = "keypaste project tag",
+        ["env untag"] = "keypaste project untag",
+        ["env"] = "keypaste project",
         ["token"] = "removed in 1.0.1; to run in CI, see Run in CI in keypaste's docs",
         ["run --token"] = "was removed in 1.0.1; to run in CI, see Run in CI in keypaste's docs",
         ["run --bundle"] = "was removed in 1.0.1; to run in CI, see Run in CI in keypaste's docs",
@@ -235,7 +244,7 @@ public sealed class CliAppTests
     }
 
     /// <summary>
-    /// An argument starting with <c>@</c> names no response file and one like <c>-pdev</c> is no bundle, so neither adds
+    /// An argument starting with <c>@</c> names no response file and one like <c>-sdev</c> is no bundle, so neither adds
     /// an option the person did not type, such as a <c>--reveal</c>.
     /// </summary>
     [Fact]
@@ -250,9 +259,9 @@ public sealed class CliAppTests
         Assert.Empty(harness.Out);
         Assert.Contains("only totp may follow", harness.Err, StringComparison.Ordinal);
 
-        var bundled = CliApp.Parse(["run", "-pdev", "--", "true"]);
-        Assert.Equal(["-pdev"], Commands.RunCommand.Projects(bundled));
-        Assert.Null(bundled.GetValue(CliOptions.Profile));
+        var bundled = CliApp.Parse(["run", "-sdev", "--", "true"]);
+        Assert.Equal(["-sdev"], Commands.RunCommand.Projects(bundled));
+        Assert.Null(bundled.GetValue(CliOptions.Stage));
     }
 
     /// <summary>
@@ -306,7 +315,7 @@ public sealed class CliAppTests
             "",
             "PROJECTS",
             "  run       run a command with a project's values in its environment",
-            "  env       list, set, import, export and compare a project's variables",
+            "  project   list, show, set, import, export and compare a project's variables",
             "  hook      load a folder's project values into your terminal",
             "  stage     switch the stage loaded in this terminal",
             "",
@@ -329,8 +338,8 @@ public sealed class CliAppTests
             "FLAGS",
             $"  --vault <path>    which vault to use, or set {VaultLocator.EnvironmentVariable}",
             $"  --keyfile <path>  the key file it needs too, or set {VaultLocator.KeyfileEnvironmentVariable}",
-            "  --json            machine-readable output from ls, show, env ls, log, doctor,",
-            "                    share ls, clients, browser",
+            "  --json            machine-readable output from ls, show, project ls and show,",
+            "                    log, doctor, share ls, clients, browser",
             "  -h, --help        help for any command",
             "",
             "  version prints the version.",

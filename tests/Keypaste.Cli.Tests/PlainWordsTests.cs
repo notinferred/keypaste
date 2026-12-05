@@ -17,7 +17,7 @@ public sealed partial class PlainWordsTests
 {
     private static readonly string[][] _subcommands =
     [
-        ["env", "ls"], ["env", "set"], ["env", "rm"], ["env", "pull"], ["env", "export"], ["env", "diff"], ["env", "tag"], ["env", "untag"],
+        ["project", "ls"], ["project", "set"], ["project", "rm"], ["project", "import"], ["project", "export"], ["project", "diff"], ["project", "tag"], ["project", "untag"],
         ["log", "verify"],
         ["share", "ls"], ["share", "revoke"],
         ["browser", "on"], ["browser", "off"],

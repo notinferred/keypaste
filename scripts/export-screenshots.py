@@ -10,7 +10,7 @@ Runs Keypaste.App.Tests.Rendering.ScreenExport and writes:
   docs/help/images/<name>.png and <name>-dark.png  the part of a screen each Help page shows, light and dark
 
 With --site, it also writes the same images into a keypaste-site checkout's public/app/, as prompt-*.png,
-items-*.png and share-receive-*.png, the Environments screen and Activity's browser fills as env-*.png and
+items-*.png and share-receive-*.png, the Projects screen and Activity's browser fills as env-*.png and
 browser-fill-*.png, and the frames its promotional images show into brand/promo/frames/. --frames reuses a folder the
 renderer already wrote instead of running it again. Items stays at 100%: the renderer's 200% frames zoom the
 interface inside the same 1280 x 800 window, so they show less of the app, not the same view sharper. Needs Pillow.

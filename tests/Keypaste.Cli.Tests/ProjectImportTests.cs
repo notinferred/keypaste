@@ -5,12 +5,12 @@ using Xunit;
 namespace Keypaste.Cli.Tests;
 
 /// <summary>
-/// <c>keypaste env pull</c> at the command level. Every test here opens a vault, which costs a
+/// <c>keypaste project import</c> at the command level. Every test here opens a vault, which costs a
 /// key derivation, so the grammar itself is covered in <c>DotEnvTests</c> and these assert only
 /// what the command adds: the plan, the confirmation, fail-closed, and the deletion.
 /// </summary>
 [Trait("Level", "Integration")]
-public sealed class EnvPullTests
+public sealed class ProjectImportTests
 {
     internal const string Master = "pull-master-pw";
 
@@ -47,7 +47,7 @@ public sealed class EnvPullTests
             "# comment\nexport API_KEY=sk_live_secret\nPORT=8080\nMESSAGE=\"a\\nb\"\n");
 
         harness.Prompt.Enqueue(Master);
-        var exit = harness.Run("env", "pull", "billing", path, "--yes", "--keep", "--vault", harness.VaultPath);
+        var exit = harness.Run("project", "import", "billing", path, "--yes", "--keep", "--vault", harness.VaultPath);
 
         harness.AssertExit(CliApp.ExitSuccess, exit);
 
@@ -73,7 +73,7 @@ public sealed class EnvPullTests
         var path = WriteEnvFile(harness, "GOOD=1\nFOO-BAR=2\nnoequals\n=3\n");
 
         harness.Prompt.Enqueue(Master);
-        var exit = harness.Run("env", "pull", "billing", path, "--yes", "--keep", "--vault", harness.VaultPath);
+        var exit = harness.Run("project", "import", "billing", path, "--yes", "--keep", "--vault", harness.VaultPath);
 
         Assert.Equal(CliApp.ExitUsageError, exit);
         Assert.Contains("3 problems", harness.Err, StringComparison.Ordinal);
@@ -98,15 +98,15 @@ public sealed class EnvPullTests
         using var harness = Seeded();
 
         harness.Prompt.Enqueue(Master, "keep-me");
-        harness.Run("env", "set", "billing", "SAME", "--vault", harness.VaultPath);
+        harness.Run("project", "set", "billing", "SAME", "--vault", harness.VaultPath);
         harness.Prompt.Enqueue(Master, "old");
-        harness.Run("env", "set", "billing", "CHANGED", "--vault", harness.VaultPath);
+        harness.Run("project", "set", "billing", "CHANGED", "--vault", harness.VaultPath);
         harness.Stderr.GetStringBuilder().Clear();
 
         var path = WriteEnvFile(harness, "SAME=keep-me\nCHANGED=new\nFRESH=1\n");
 
         harness.Prompt.Enqueue(Master);
-        var exit = harness.Run("env", "pull", "billing", path, "--yes", "--keep", "--vault", harness.VaultPath);
+        var exit = harness.Run("project", "import", "billing", path, "--yes", "--keep", "--vault", harness.VaultPath);
 
         harness.AssertExit(CliApp.ExitSuccess, exit);
         Assert.Contains("1 new, 1 updated, 1 unchanged", harness.Err, StringComparison.Ordinal);
@@ -131,7 +131,7 @@ public sealed class EnvPullTests
 
         harness.Prompt.Interactive = true;
         harness.Prompt.Enqueue(Master, "n");
-        var exit = harness.Run("env", "pull", "billing", path, "--vault", harness.VaultPath);
+        var exit = harness.Run("project", "import", "billing", path, "--vault", harness.VaultPath);
 
         Assert.Equal(CliApp.ExitUsageError, exit);
         Assert.Contains("Cancelled.", harness.Err, StringComparison.Ordinal);
@@ -147,7 +147,7 @@ public sealed class EnvPullTests
         using var harness = Seeded();
         var path = WriteEnvFile(harness, "A=1\n");
 
-        var exit = harness.Run("env", "pull", "billing", path, "--vault", harness.VaultPath);
+        var exit = harness.Run("project", "import", "billing", path, "--vault", harness.VaultPath);
 
         Assert.Equal(CliApp.ExitUsageError, exit);
         Assert.Contains("--yes is required", harness.Err, StringComparison.Ordinal);
@@ -161,7 +161,7 @@ public sealed class EnvPullTests
         var path = WriteEnvFile(harness, "A=1\n");
 
         harness.Prompt.Enqueue(Master);
-        var exit = harness.Run("env", "pull", "billing", path, "--yes", "--delete-source", "--vault", harness.VaultPath);
+        var exit = harness.Run("project", "import", "billing", path, "--yes", "--delete-source", "--vault", harness.VaultPath);
 
         harness.AssertExit(CliApp.ExitSuccess, exit);
         Assert.False(File.Exists(path));
@@ -181,7 +181,7 @@ public sealed class EnvPullTests
         var path = WriteEnvFile(harness, "A=1\n");
 
         harness.Prompt.Enqueue(Master);
-        var exit = harness.Run("env", "pull", "billing", path, "--yes", "--vault", harness.VaultPath);
+        var exit = harness.Run("project", "import", "billing", path, "--yes", "--vault", harness.VaultPath);
 
         harness.AssertExit(CliApp.ExitSuccess, exit);
         Assert.True(File.Exists(path));
@@ -214,7 +214,7 @@ public sealed class EnvPullTests
         File.WriteAllText(path, "A=1\n");
 
         harness.Prompt.Enqueue(Master);
-        var exit = harness.Run("env", "pull", "billing", path, "--yes", "--keep", "--vault", harness.VaultPath);
+        var exit = harness.Run("project", "import", "billing", path, "--yes", "--keep", "--vault", harness.VaultPath);
 
         harness.AssertExit(CliApp.ExitSuccess, exit);
         Assert.Contains("git history", harness.Err, StringComparison.Ordinal);
@@ -231,7 +231,7 @@ public sealed class EnvPullTests
         using var harness = Seeded();
 
         var exit = harness.Run(
-            "env", "pull", "billing", Path.Combine(harness.Directory, "absent.env"),
+            "project", "import", "billing", Path.Combine(harness.Directory, "absent.env"),
             "--yes", "--vault", harness.VaultPath);
 
         Assert.Equal(CliApp.ExitNotFound, exit);
@@ -255,7 +255,7 @@ public sealed class EnvPullTests
 
         try
         {
-            var exit = harness.Run("env", "pull", "billing", path, "--yes", "--keep", "--vault", harness.VaultPath);
+            var exit = harness.Run("project", "import", "billing", path, "--yes", "--keep", "--vault", harness.VaultPath);
 
             Assert.Equal(CliApp.ExitUsageError, exit);
             Assert.Contains("is larger than 1024 KiB, which is not a .env file", harness.Err, StringComparison.Ordinal);
@@ -275,7 +275,7 @@ public sealed class EnvPullTests
         // No .env exists in the test host's working directory, and the message has to name what
         // it looked for. Asserting this way avoids Directory.SetCurrentDirectory, which is
         // process-global and unsafe while other tests run in parallel.
-        var exit = harness.Run("env", "pull", "billing", "--yes", "--vault", harness.VaultPath);
+        var exit = harness.Run("project", "import", "billing", "--yes", "--vault", harness.VaultPath);
 
         Assert.Equal(CliApp.ExitNotFound, exit);
         Assert.Contains(".env", harness.Err, StringComparison.Ordinal);
@@ -287,12 +287,12 @@ public sealed class EnvPullTests
         using var harness = Seeded();
 
         harness.Prompt.Enqueue(Master, "v");
-        harness.Run("env", "set", "billing", "A", "--vault", harness.VaultPath);
+        harness.Run("project", "set", "billing", "A", "--vault", harness.VaultPath);
         harness.Stderr.GetStringBuilder().Clear();
 
         var path = WriteEnvFile(harness, "A=v\n");
         harness.Prompt.Enqueue(Master);
-        var exit = harness.Run("env", "pull", "billing", path, "--yes", "--keep", "--vault", harness.VaultPath);
+        var exit = harness.Run("project", "import", "billing", path, "--yes", "--keep", "--vault", harness.VaultPath);
 
         harness.AssertExit(CliApp.ExitSuccess, exit);
         Assert.Contains("already matches", harness.Err, StringComparison.Ordinal);
@@ -320,7 +320,7 @@ public sealed class EnvPullTests
         harness.Prompt.OnPrompt = ChangeTheFile(harness, path, atPrompt, "A=1\nB=2\n");
         harness.Prompt.Enqueue(Master, "y", "y");
 
-        var exit = harness.Run("env", "pull", "billing", path, "--vault", harness.VaultPath);
+        var exit = harness.Run("project", "import", "billing", path, "--vault", harness.VaultPath);
 
         harness.AssertExit(CliApp.ExitSuccess, exit);
 
@@ -347,7 +347,7 @@ public sealed class EnvPullTests
         harness.Prompt.OnPrompt = ChangeTheFile(harness, path, "Delete '", "A=1\nB=2\n");
         harness.Prompt.Enqueue(Master, "y", "y");
 
-        var exit = harness.Run("env", "pull", "billing", path, "--vault", harness.VaultPath);
+        var exit = harness.Run("project", "import", "billing", path, "--vault", harness.VaultPath);
 
         Assert.Equal(CliApp.ExitInternalError, exit);
         Assert.Equal("A=1\nB=2\n", File.ReadAllText(path));
@@ -375,7 +375,7 @@ public sealed class EnvPullTests
         harness.Prompt.Enqueue(Master);
 
         var exit = harness.Run(
-            "env", "pull", "billing", path, "--yes", "--delete-source", "--vault", harness.VaultPath);
+            "project", "import", "billing", path, "--yes", "--delete-source", "--vault", harness.VaultPath);
 
         harness.AssertExit(CliApp.ExitSuccess, exit);
         Assert.DoesNotContain("Deleted ", harness.Err, StringComparison.Ordinal);
@@ -395,7 +395,7 @@ public sealed class EnvPullTests
         harness.Prompt.OnPrompt = ChangeTheFile(harness, path, "Master password", "A=1\nB=2\n");
         harness.Prompt.Enqueue(Master);
 
-        var exit = harness.Run("env", "pull", "billing", path, "--yes", "--keep", "--vault", harness.VaultPath);
+        var exit = harness.Run("project", "import", "billing", path, "--yes", "--keep", "--vault", harness.VaultPath);
 
         harness.AssertExit(CliApp.ExitSuccess, exit);
         Assert.Equal("A=1\nB=2\n", File.ReadAllText(path));
@@ -429,7 +429,7 @@ public sealed class EnvPullTests
         };
         harness.Prompt.Enqueue(Master, "y", "y");
 
-        var exit = harness.Run("env", "pull", "billing", path, "--delete-source", "--vault", harness.VaultPath);
+        var exit = harness.Run("project", "import", "billing", path, "--delete-source", "--vault", harness.VaultPath);
 
         Assert.NotEqual(CliApp.ExitSuccess, exit);
         Assert.True(File.Exists(path));

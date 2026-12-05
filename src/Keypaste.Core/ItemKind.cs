@@ -39,7 +39,7 @@ public enum ItemKind
     Wifi,
 
     /// <summary>A project's .env variables, drawn as KeePass's console icon.</summary>
-    Environment,
+    Project,
 }
 
 /// <summary>
@@ -51,17 +51,26 @@ public static class ItemKinds
     /// <summary>The entry's custom-data key holding its kind, by <see cref="Name"/>.</summary>
     public const string CustomDataKey = "keypaste.kind";
 
+    /// <summary>What keypaste 1.0.0 kept and agents received for <see cref="ItemKind.Project"/>, still read as it.</summary>
+    public const string FormerProjectName = "environment";
+
     /// <summary>A kind as the file keeps it and agents read it: <c>login</c>, <c>api_key</c>, <c>secure_note</c> and so on, and <c>none</c>.</summary>
     /// <param name="kind">The kind.</param>
     /// <returns>Its name in snake case.</returns>
     public static string Name(ItemKind kind) => JsonNamingPolicy.SnakeCaseLower.ConvertName(kind.ToString());
 
-    /// <summary>The kind a name gives, exactly as <see cref="Name"/> spells it.</summary>
+    /// <summary>The kind a name gives, exactly as <see cref="Name"/> spells it, or <see cref="FormerProjectName"/> for a project.</summary>
     /// <param name="name">The name.</param>
     /// <param name="kind">The kind, or <see cref="ItemKind.None"/> when the name gives none.</param>
-    /// <returns>Whether the name is one <see cref="Name"/> spells, <c>none</c> included.</returns>
+    /// <returns>Whether the name is one <see cref="Name"/> spells, <c>none</c> included, or the former name.</returns>
     public static bool TryParse(string? name, out ItemKind kind)
     {
+        if (string.Equals(name, FormerProjectName, StringComparison.Ordinal))
+        {
+            kind = ItemKind.Project;
+            return true;
+        }
+
         kind = Enum.GetValues<ItemKind>().FirstOrDefault(each => string.Equals(Name(each), name, StringComparison.Ordinal));
         return name is not null && string.Equals(Name(kind), name, StringComparison.Ordinal);
     }
@@ -76,7 +85,7 @@ public static class ItemKinds
     /// <returns>
     /// A kept kind <see cref="TryParse"/> reads, other than <c>none</c>, which is no kind to keep. Without one: a <see cref="FieldCategories.CardTag"/> tag makes a card and an
     /// <see cref="FieldCategories.IdentityTag"/> tag an identity, in any case; then the icon's kind; then a username or URL makes a login, notes with no
-    /// password a note, and anything else tagged into a project its environment; otherwise none. A kept <c>none</c>, or a name this rule does not know, is read as if absent.
+    /// password a note, and anything else tagged into a project a project item; otherwise none. A kept <c>none</c>, or a name this rule does not know, is read as if absent.
     /// </returns>
     internal static ItemKind Of(string? kept, IEnumerable<string> tags, ItemKind drawn, bool hasUsernameOrUrl, bool hasPassword, bool hasNotes)
     {
@@ -94,7 +103,7 @@ public static class ItemKinds
             : drawn != ItemKind.None ? drawn
             : hasUsernameOrUrl ? ItemKind.Login
             : hasNotes && !hasPassword ? ItemKind.SecureNote
-            : held.Any(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member) ? ItemKind.Environment
+            : held.Any(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member) ? ItemKind.Project
             : ItemKind.None;
     }
 

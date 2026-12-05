@@ -425,9 +425,9 @@ internal sealed class TerminalApprovalChannel : IApprovalChannel
         [
             string.Empty,
             rule,
-            "keypaste: a terminal is asking to load an environment's variables.",
+            "keypaste: a terminal is asking to load a project's variables.",
             string.Empty,
-            $"  environment  {request.Project}",
+            $"  project      {request.Project}",
             $"  stage        {request.Stage}",
             $"  variables    {(request.Keys.Count == 0 ? "(none)" : string.Join(' ', request.Keys))}",
         ];
@@ -658,9 +658,9 @@ internal sealed class TerminalApprovalChannel : IApprovalChannel
         [
             string.Empty,
             rule,
-            "keypaste: `keypaste run --session` is asking for an environment's variables.",
+            "keypaste: `keypaste run --session` is asking for a project's variables.",
             string.Empty,
-            $"  environment  {request.Project}",
+            $"  project      {request.Project}",
             $"  stage        {request.Profile}",
         ];
 
@@ -895,7 +895,7 @@ internal sealed class TerminalApprovalChannel : IApprovalChannel
             $"  runs         {request.Program}",
             $"  command      {request.Command}",
             $"  in           {request.Directory}",
-            $"  environment  {request.Project}",
+            $"  project      {request.Project}",
             $"  stage        {request.Profile}",
         ];
 

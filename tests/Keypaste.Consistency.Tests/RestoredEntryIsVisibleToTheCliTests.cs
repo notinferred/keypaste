@@ -110,7 +110,7 @@ public sealed class RestoredEntryIsVisibleToTheCliTests
         using var fixture = new VaultFixture(("seed", "seed-password"), ("services/Stripe", "stripe-login"));
 
         Assert.Equal(CliApp.ExitSuccess, fixture.RunAnswering(["sk-live"], "set", "services/Stripe", "--field", "STRIPE_KEY"));
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("env", "tag", "billing", "services/Stripe", "--yes"));
+        Assert.Equal(CliApp.ExitSuccess, fixture.Run("project", "tag", "billing", "services/Stripe", "--yes"));
 
         using (var screen = Entries(fixture))
         {

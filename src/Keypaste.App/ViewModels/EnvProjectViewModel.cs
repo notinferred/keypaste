@@ -267,7 +267,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     internal partial EnvMatrix? Matrix { get; private set; }
 
     /// <summary>The profile the table shows and every add, replace, remove, import and launch goes to.</summary>
-    /// <remarks>A profile that does not exist yet may be chosen: the first variable added to it creates it, as <c>env set -p</c> does.</remarks>
+    /// <remarks>A profile that does not exist yet may be chosen: the first variable added to it creates it, as <c>project set --stage</c> does.</remarks>
     internal string SelectedProfile
     {
         get => _selectedProfile;

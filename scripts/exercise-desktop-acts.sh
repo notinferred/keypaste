@@ -59,7 +59,7 @@ readonly PROJECT='acts'
 readonly TOOL='Claude Code'
 # A prompt's title names the vault that asked.
 readonly PROMPT="keypaste: an agent is asking for a credential, in ${VAULT_NAME%.kdbx}"
-readonly RUN_PROMPT="keypaste: a run is asking for an environment, in ${VAULT_NAME%.kdbx}"
+readonly RUN_PROMPT="keypaste: a run is asking for a project's values, in ${VAULT_NAME%.kdbx}"
 readonly CR=$'\r'
 readonly TAB=$'\t'
 
@@ -544,7 +544,7 @@ unlock_with() { drive focus id:Password && drive type "$1" && drive key Return &
 # The vault the app chose for agents and the CLI: app.toml's vault, whose line ends in a comment and whose value holds
 # no quote or backslash (TomlWriter).
 chosen_vault() { sed -n 's/^vault = "\([^"]*\)".*$/\1/p' "$HOME_DIR/app.toml" 2> /dev/null | head -n 1; }
-# The project's page: Environments opens the vault's first project, its only one here.
+# The project's page: Projects opens the vault's first project, its only one here.
 open_project() { go PlaceEnvironments && drive wait id:ProjectTitle 30; }
 
 # --- the vault through the CLI --------------------------------------------------------------------

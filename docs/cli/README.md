@@ -23,7 +23,7 @@ keypaste <command> [flags]
 | Command | Does | More |
 |---|---|---|
 | `run` | Runs a command with a project's values in its environment. | [keypaste run](run.md) |
-| `env` | Lists, sets, imports, exports and compares a project's variables by stage: `ls`, `set`, `rm`, `pull`, `export`, `diff`, `tag` and `untag`. | [keypaste env](env.md) |
+| `project` | Lists, shows, sets, imports, exports and compares a project's variables by stage: `ls`, `show`, `set`, `rm`, `import`, `export`, `diff`, `tag` and `untag`. `env`, its 1.0.0 name, names it and runs nothing. | [keypaste project](project.md) |
 | `hook` | Prints the line that loads a folder's project values into your terminal as you enter it. | [keypaste hook](hook.md) |
 | `stage` | Switches the stage the hook loads in this terminal. | [keypaste hook](hook.md#switch-the-stage) |
 
@@ -78,7 +78,7 @@ While the desktop app holds the vault, commands that edit it send their change t
 |---|---|
 | `--vault <path>` | Which vault to use. Or set `KEYPASTE_VAULT`; with neither, the vault chosen with `keypaste use` or in the app. |
 | `--keyfile <path>` | The key file the vault needs too. Or set `KEYPASTE_KEYFILE`. |
-| `--json` | Machine-readable output, from `ls`, `show`, `env ls`, `log`, `doctor`, `share ls`, `clients` and `browser`. |
+| `--json` | Machine-readable output, from `ls`, `show`, `project ls`, `project show`, `log`, `doctor`, `share ls`, `clients` and `browser`. |
 | `-h`, `--help` | Help for any command. |
 
 [Files and environment variables](../files.md) lists every variable keypaste reads.

@@ -551,7 +551,7 @@ public sealed class EnvStoreTests : IDisposable
 
         var onLogin = store.Plan("billing", "dev", [new("token", "t")], _stripe);
         Assert.Equal(
-            "'token' cannot be a variable on this item: outside the environment's own items, a variable is a field named with capital letters, digits and '_', starting with a letter and not with KPEX_, KPXC_ or KP2A_",
+            "'token' cannot be a variable on this item: outside the project's own items, a variable is a field named with capital letters, digits and '_', starting with a letter and not with KPEX_, KPXC_ or KP2A_",
             onLogin.Refusal);
         Assert.Null(vault.ReadField(_stripe, "token"));
 

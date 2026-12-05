@@ -136,13 +136,13 @@ public sealed class HostileNameRenderingTests : IDisposable
 
         _cli.Prompt.Enqueue(_master);
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("env", "ls", "--vault", _cli.VaultPath));
+        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("project", "ls", "--vault", _cli.VaultPath));
 
         AssertRenderedSafely(_cli.Out);
     }
 
     [Fact]
-    public void EnvLsProject_DoesNotRenderAMemberEntryThatCanMisrepresentItself()
+    public void ProjectShow_DoesNotRenderAMemberEntryThatCanMisrepresentItself()
     {
         const string project = "demo";
         _cli.SeedVault(_master);
@@ -157,7 +157,7 @@ public sealed class HostileNameRenderingTests : IDisposable
 
         _cli.Prompt.Enqueue(_master);
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("env", "ls", project, "--vault", _cli.VaultPath));
+        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("project", "show", project, "--vault", _cli.VaultPath));
 
         AssertRenderedSafely(_cli.Out);
         AssertRenderedSafely(_cli.Out + _cli.Err);
@@ -174,7 +174,7 @@ public sealed class HostileNameRenderingTests : IDisposable
         _cli.SeedVault(_master);
         _cli.Prompt.Enqueue(_master);
 
-        _cli.Run("env", "pull", "demo", dotenv, "--yes", "--vault", _cli.VaultPath);
+        _cli.Run("project", "import", "demo", dotenv, "--yes", "--vault", _cli.VaultPath);
 
         Assert.DoesNotContain(_esc, _cli.Err, StringComparison.Ordinal);
         Assert.DoesNotContain(_esc, _cli.Out, StringComparison.Ordinal);

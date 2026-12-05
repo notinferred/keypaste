@@ -30,7 +30,7 @@ public sealed record EnvCell(string Profile, EnvCellState State, string? Problem
 public sealed record EnvMatrixRow(string Key, IReadOnlyList<EnvCell> Cells);
 
 /// <summary>
-/// A project's keys against its profiles, for the Env profiles screen and <c>keypaste env diff</c>.
+/// A project's keys against its profiles, for the Env profiles screen and <c>keypaste project diff</c>.
 /// </summary>
 /// <remarks>
 /// Values are compared as they leave keypaste, their placeholders filled in, while it is built and

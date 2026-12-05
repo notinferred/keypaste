@@ -133,7 +133,7 @@ public sealed class GenerateFlagTests
 
         Assert.Equal(
             CliApp.ExitUsageError,
-            harness.Run("env", "set", "billing", "STRIPE_KEY=literal", "--generate", "--vault", harness.VaultPath));
+            harness.Run("project", "set", "billing", "STRIPE_KEY=literal", "--generate", "--vault", harness.VaultPath));
     }
 
     /// <summary>A recipe mistake on <c>set</c> is its usage error, named; <c>GenerateCommandTests</c> covers each mistake.</summary>
@@ -195,7 +195,7 @@ public sealed class GenerateFlagTests
         harness.Prompt.Enqueue(Master);
         Assert.Equal(
             CliApp.ExitSuccess,
-            harness.Run("env", "set", "billing", "STRIPE_KEY", "--generate", "--words", "6", "--vault", harness.VaultPath));
+            harness.Run("project", "set", "billing", "STRIPE_KEY", "--generate", "--words", "6", "--vault", harness.VaultPath));
 
         Assert.Equal(
             6,
@@ -209,7 +209,7 @@ public sealed class GenerateFlagTests
     /// </summary>
     [Theory]
     [InlineData("set")]
-    [InlineData("env", "set")]
+    [InlineData("project", "set")]
     public void Help_ListsGenerate_AndPointsToGenerateForTheShapingFlags(params string[] verb)
     {
         using var harness = new CliHarness();

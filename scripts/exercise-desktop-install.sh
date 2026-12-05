@@ -265,8 +265,8 @@ fixture() {
   printf '%s\n%s\n' "$MASTER" "$MASTER" | "$KP" init "$VAULT_NATIVE" >/dev/null || { echo 'keypaste init failed'; return 1; }
   printf '%s\n' "$MASTER" | "$KP" set "$ENTRY_GROUP/$ENTRY_TITLE" --username seeded --url https://example.test --notes 'made by the CLI' \
     --generate --vault "$VAULT_NATIVE" >/dev/null || { echo 'keypaste set failed'; return 1; }
-  printf '%s\n%s\n' "$MASTER" seeded-value | "$KP" env set "$PROJECT" SEEDED --vault "$VAULT_NATIVE" >/dev/null \
-    || { echo 'keypaste env set failed'; return 1; }
+  printf '%s\n%s\n' "$MASTER" seeded-value | "$KP" project set "$PROJECT" SEEDED --vault "$VAULT_NATIVE" >/dev/null \
+    || { echo 'keypaste project set failed'; return 1; }
 
   printf '[[vault]]\npath = "%s"\nopened_at = "%s"\n' "$VAULT_NATIVE" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$HOME_DIR/recent.toml"
   printf '[[settings]]\nidle_timeout_seconds = 28800\n' > "$HOME_DIR/app.toml"
@@ -367,7 +367,7 @@ first_session() {
     || return 0
   if wait_for_change "$before"; then fact vault_changed_by_edit true; else fact vault_changed_by_edit false; return 0; fi
 
-  # Environments opens the vault's first project, its only one here, whose row then holds the sidebar's selection.
+  # Projects opens the vault's first project, its only one here, whose row then holds the sidebar's selection.
   # Its variables' last row takes a Name and a masked Value, each typed into its own field; a new name on the stage's
   # home item saves at once.
   VARIABLE_VALUE="app-added-$RANDOM$RANDOM"
@@ -385,7 +385,7 @@ first_session() {
 
 env_run() {
   local child="${BASH:-/bin/bash}"
-  fact env_list "$(cli env ls "$PROJECT" 2>&1 || true)"
+  fact env_list "$(cli project show "$PROJECT" 2>&1 || true)"
   # The app adds a new key as a field of the project's home entry.
   fact get_output "$(cli get "env/$PROJECT/.env" --field "$VARIABLE" --reveal 2>/dev/null || true)"
   fact run_output "$(printf '%s\n' "$MASTER" | "$KP" run "$PROJECT" --vault "$VAULT_NATIVE" -- "$child" -c "printf %s \"\$$VARIABLE\"" 2>/dev/null | tr -d '\r' || true)"

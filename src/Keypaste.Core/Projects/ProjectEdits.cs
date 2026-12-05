@@ -198,7 +198,7 @@ public sealed class ProjectRename
         }
         else if (ProjectCatalog.Read(vault).Projects.Any(listing => string.Equals(listing.Name, renamed, StringComparison.Ordinal)))
         {
-            refusal = $"'{EntryNameSanitizer.Sanitize(renamed).Text}' is already an environment; choose another name";
+            refusal = $"'{EntryNameSanitizer.Sanitize(renamed).Text}' is already a project; choose another name";
         }
         else if (movesGroup && vault.ReadGroupPaths().Contains(EnvConvention.GroupPath(renamed), StringComparer.Ordinal))
         {
@@ -341,7 +341,7 @@ public sealed class StageRename
 
         if (string.Equals(stage, EnvProfileNames.Default, StringComparison.Ordinal))
         {
-            refusal = "dev can't be renamed: it is the stage a command uses when it names none, and items tagged env:<environment> are in it";
+            refusal = "dev can't be renamed: it is the stage a command uses when it names none, and items tagged env:<project> are in it";
         }
         else if (!EnvProfileNames.IsValid(renamed, out var invalid))
         {

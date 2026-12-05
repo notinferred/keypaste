@@ -584,7 +584,7 @@ public sealed class AuditLog : IDisposable
     /// </summary>
     /// <remarks>
     /// <see cref="FileStreamOptions.UnixCreateMode"/> applies only when the file is created, so a
-    /// log that already existed keeps whatever mode it had. <c>env export</c> solves the same
+    /// log that already existed keeps whatever mode it had. <c>project export</c> solves the same
     /// problem by deleting and recreating, which is not available to an append-only file.
     /// </remarks>
     private static bool Tighten(string path)

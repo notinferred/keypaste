@@ -37,7 +37,7 @@ internal enum EntryKind
     Wifi = 9,
 
     /// <summary>A project's .env variables.</summary>
-    Environment = 10,
+    Project = 10,
 }
 
 /// <summary>Names an entry's kind, which Core's one rule (<see cref="ItemKinds"/>) gives it, as the app shows it.</summary>
@@ -58,7 +58,7 @@ internal static class EntryKinds
             ItemKind.Identity => EntryKind.Identity,
             ItemKind.SshKey => EntryKind.SshKey,
             ItemKind.Wifi => EntryKind.Wifi,
-            ItemKind.Environment => EntryKind.Environment,
+            ItemKind.Project => EntryKind.Project,
             _ => EntryKind.None,
         };
     }
@@ -77,7 +77,7 @@ internal static class EntryKinds
         EntryKind.Identity => "Identity",
         EntryKind.SshKey => "SSH key",
         EntryKind.Wifi => "Wi-Fi",
-        EntryKind.Environment => "Environment",
+        EntryKind.Project => "Project",
         _ => Strings.Password,
     };
 
@@ -93,7 +93,7 @@ internal static class EntryKinds
         EntryKind.Identity => "id-card",
         EntryKind.SshKey => "key-square",
         EntryKind.Wifi => "wifi",
-        EntryKind.Environment => "braces",
+        EntryKind.Project => "braces",
         _ => "lock",
     };
 }

@@ -147,7 +147,7 @@ public sealed class RunSessionTests : IDisposable
         _harness.AssertExit(CliApp.ExitNotFound, Run("missing"));
         _harness.AssertExit(CliApp.ExitInternalError, Run("broken"));
 
-        Assert.Contains("no env set for 'missing'", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("no project 'missing'", _harness.Err, StringComparison.Ordinal);
         Assert.Contains("BROKEN_KEY expired", _harness.Err, StringComparison.Ordinal);
         Assert.Contains("services/Broken", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_harness.ProcessLauncher.Started);
@@ -263,7 +263,7 @@ public sealed class RunSessionTests : IDisposable
         }
 
         var file = WriteFile("API_TOKEN=kp://dev/TOKEN\n");
-        string[] run = ["run", "--session", "-p", "prod", "--env-file", file, "--vault", _harness.VaultPath, "--", "deploy"];
+        string[] run = ["run", "--session", "--stage", "prod", "--env-file", file, "--vault", _harness.VaultPath, "--", "deploy"];
 
         await using (var declined = Owner(ApprovalAnswer.Denied))
         {
@@ -330,7 +330,7 @@ public sealed class RunSessionTests : IDisposable
 
         _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("run", "--session", "--env-file", file, "--vault", _harness.VaultPath, "--", "deploy"));
 
-        Assert.Contains("item references and several environments need the vault opened directly; run without --session", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("item references and several stages need the vault opened directly; run without --session", _harness.Err, StringComparison.Ordinal);
         Assert.Null(owner.Channel.Last);
         Assert.Empty(_harness.ProcessLauncher.Started);
         Assert.Empty(_harness.Prompt.PromptsSeen);
@@ -541,7 +541,7 @@ public sealed class RunSessionTests : IDisposable
     }
 
     private int RunProfile(string profile, string project) =>
-        _harness.Run(["run", "--session", "-p", profile, "--vault", _harness.VaultPath, project, "--", "deploy"]);
+        _harness.Run(["run", "--session", "--stage", profile, "--vault", _harness.VaultPath, project, "--", "deploy"]);
 
     private void AddStaging(params (string Key, string Value)[] variables)
     {

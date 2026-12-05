@@ -177,7 +177,7 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
         : string.Empty;
 
     internal string Holds => Validated is { } summary
-        ? $"It holds {Count(summary.Entries, "item", "items")} and {Count(summary.EnvProjects, "environment", "environments")}."
+        ? $"It holds {Count(summary.Entries, "item", "items")} and {Count(summary.EnvProjects, "project", "projects")}."
         : string.Empty;
 
     internal string Replaces => Validated switch

@@ -1,6 +1,6 @@
 # Run in CI
 
-Your CI job will start its command with an environment's variables from a vault that holds only what the pipeline needs.
+Your CI job will start its command with a project's variables from a vault that holds only what the pipeline needs.
 
 ## Prerequisites
 
@@ -13,7 +13,7 @@ On your own computer:
 
 ```sh
 keypaste init ci.kdbx
-KEYPASTE_VAULT=ci.kdbx keypaste env set ci DATABASE_URL
+KEYPASTE_VAULT=ci.kdbx keypaste project set ci DATABASE_URL
 ```
 
 ```
@@ -46,7 +46,7 @@ steps:
 
 `keypaste run` reads one line of standard input as the master password and leaves the rest to your command. The job's log shows only your command's output, and its exit code is the step's.
 
-Without a terminal, commands that ask before acting, such as `env pull` and `env rm`, need `--yes`.
+Without a terminal, commands that ask before acting, such as `project import` and `project rm`, need `--yes`.
 
 ## Scoped tokens were removed
 

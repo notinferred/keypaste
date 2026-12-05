@@ -73,7 +73,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** Anyone who can write the vault puts instructions in item titles, field names or tags for the model or the person to read.
 
-**Mitigation.** Every displayed title, field name and tag is sanitized: control, format and markup characters become spaces, titles are capped at 128 characters, and altered text is marked. Listings carry no values, wrap titles in data banners, and drop whole items past 64 KiB, saying so. keypaste never executes item text, and `env pull` imports only env-named keys.
+**Mitigation.** Every displayed title, field name and tag is sanitized: control, format and markup characters become spaces, titles are capped at 128 characters, and altered text is marked. Listings carry no values, wrap titles in data banners, and drop whole items past 64 KiB, saying so. keypaste never executes item text, and `project import` imports only env-named keys.
 
 **Limit.** Plain-language instructions survive, and there is no phrase blocklist, because paraphrases bypass it. One large title can crowd others out of a listing; `keypaste ls` still works.
 
@@ -381,7 +381,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** Another process queries AT-SPI or Windows UI Automation for secrets typed into the desktop app.
 
-**Mitigation.** Every field that takes a secret is a `MaskedInput`, which exposes only a fixed name and the mask length. Environments' add row has a Name, a text box that shows only a variable's name, and a Value, which is a `MaskedInput`; typing `=` in the Name moves to the Value. A paste into the Name never enters the box: it is read into a buffer, and lines with `=` are previewed by name only, a lone name in capitals becomes the name, and anything else goes into the Value. A pasted `.env` anywhere in the list is shown only by name. The app has no webview.
+**Mitigation.** Every field that takes a secret is a `MaskedInput`, which exposes only a fixed name and the mask length. Projects' add row has a Name, a text box that shows only a variable's name, and a Value, which is a `MaskedInput`; typing `=` in the Name moves to the Value. A paste into the Name never enters the box: it is read into a buffer, and lines with `=` are previewed by name only, a lone name in capitals becomes the name, and anything else goes into the Value. A pasted `.env` anywhere in the list is shown only by name. The app has no webview.
 
 **Limit.** Keystrokes and pastes arrive as strings that cannot be wiped, and keyloggers are outside this control (T-18). A secret typed into the Name, rather than pasted, shows there in capitals and is published as the box's text.
 
@@ -389,9 +389,9 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 ### T-66 — Copy as .env puts a whole stage on the clipboard
 
-**Threat.** Environments' Copy as .env puts every value of a stage on the clipboard at once, where another process, a clipboard manager, history or a remote session can read them all, and a process driving the window could press it.
+**Threat.** Projects' Copy as .env puts every value of a stage on the clipboard at once, where another process, a clipboard manager, history or a remote session can read them all, and a process driving the window could press it.
 
-**Mitigation.** It is the person's own copy, through the clipboard that clears itself, on lock and on quit, with the secret markers (T-19). A protected stage, by name or by an item's tag, asks first in the window, with Cancel first. The stage is copied whole or not at all, as `env export --dotenv` writes it, so a copy missing a variable is never mistaken for the stage. Copy references and Copy run command hold no value.
+**Mitigation.** It is the person's own copy, through the clipboard that clears itself, on lock and on quit, with the secret markers (T-19). A protected stage, by name or by an item's tag, asks first in the window, with Cancel first. The stage is copied whole or not at all, as `project export --dotenv` writes it, so a copy missing a variable is never mistaken for the stage. Copy references and Copy run command hold no value.
 
 **Limit.** Everything T-19 says of one value holds for the whole stage at once. A same-user process driving the window through UI Automation, AT-SPI or macOS accessibility can press Copy as .env, and confirm a protected stage's question, then read the clipboard (assumption 1).
 
@@ -554,9 +554,9 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 ## Runs, tokens and share links
 
-### T-30 — A run asks the session for a whole env set
+### T-30 — A run asks the session for a whole stage's values
 
-**Threat.** Anything running as the user that can start `keypaste run`, an agent with a shell included, asks for a project's whole env set while the app or `keypaste approve` holds the vault.
+**Threat.** Anything running as the user that can start `keypaste run`, an agent with a shell included, asks for all of a project stage's values while the app or `keypaste approve` holds the vault.
 
 **Mitigation.** A run from a terminal or an agent is released only after the person allows it, Allow once only (T-34); no agent setting releases it. A terminal's `keypaste run` asks the app or `keypaste approve` whenever one holds the vault unlocked, so it is recorded by that holder like an agent's, where opening the vault itself left no record; `--session` asks only the holder. The prompt shows the project, variables, items, command and directory, never a value. The desktop app starts no run of its own. Every run is recorded before its set is released (T-6), and the values go only to the child's environment.
 
@@ -570,7 +570,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Mitigation.** `run` uses `./.env.keypaste` on its own only when `projects.json` maps the directory to the one project it names; anything else needs `--env-file`. It lists every literal before opening the vault. The shell hook reads no file in the folder: it loads only the stage `projects.json` maps the folder to, and refuses `NODE_OPTIONS` and the other names that change how the shell runs (T-65).
 
-**Limit.** A file the person names can still add literals, which the person must read. A stage-free reference, `kp://<project>/<KEY>`, resolves against whatever stage the person chooses: `-p`, the stage chosen in the terminal with `keypaste stage` in that project's folder, or the folder's saved stage, and with none it resolves nothing. A cloned file can therefore reach a stage its author never named, so a protected stage such as `prod` is released only as it always is: asked about live in the app or `keypaste approve`, never under an earlier approval, or with the master password typed for that run. An agent's `run` and `keypaste share` take only the stage-named form. A reference that lost its stage by mistake resolves against the chosen stage instead of being refused; the run names the stage it resolved.
+**Limit.** A file the person names can still add literals, which the person must read. A stage-free reference, `kp://<project>/<KEY>`, resolves against whatever stage the person chooses: `--stage`, the stage chosen in the terminal with `keypaste stage` in that project's folder, or the folder's saved stage, and with none it resolves nothing. A cloned file can therefore reach a stage its author never named, so a protected stage such as `prod` is released only as it always is: asked about live in the app or `keypaste approve`, never under an earlier approval, or with the master password typed for that run. An agent's `run` and `keypaste share` take only the stage-named form. A reference that lost its stage by mistake resolves against the chosen stage instead of being refused; the run names the stage it resolved.
 
 **Status.** 1.0.0; stage-free references unreleased.
 
@@ -592,7 +592,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 ### T-34 — A run's request is the runner's claim
 
-**Threat.** A same-user process repeats a command a person once allowed, to have an env set released again.
+**Threat.** A same-user process repeats a command a person once allowed, to have a stage's values released again.
 
 **Mitigation.** Every `keypaste run` that asks the vault's holder without the app's launch pass is a new request offered only Deny and Allow once, and no rule or remembered answer releases it. The shell hook's Allow in this terminal is the one remembered answer, and it releases only to the shell it was given, until the lock (T-65).
 
@@ -616,7 +616,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Mitigation.** A shell load is asked the first time in each shell, Deny or Allow in this terminal, naming the project, stage, variable names, folder, the shell and the app it runs in. The allow is held only in the approver's memory, for that shell's process id, start time and, on Linux and macOS, terminal as the system reads them, and only until the vault locks; a reused id has another start time and is asked again. The asking `keypaste` must be the shell's child, or reached only through subshells of the same shell program, so Node, an agent's CLI or any other program in between is refused unasked, and on Linux and macOS a shell with no terminal is refused. A reload under the allow is released only for the same names, items and protection the person saw. A protected stage never loads into a shell. In VS Code's and Cursor's terminals Return does not allow. A refusal, or a question nobody answered, holds that shell back for a minute (T-11), and another shell is asked on its own. Every load, each reload included, is recorded before it is released, as `prompt` or `shell-grant` (T-6, T-16), and asking whether an allow still stands releases and records nothing.
 
-On the terminal's side, `keypaste hook export` never opens the vault, answers only with a terminal on its standard input and standard error, and loads nothing where `CLAUDECODE` or `CODEX_SANDBOX` says an agent runs the shell. The folder is the mapping `projects.json` holds, never a file in it (T-31). The hook runs only from the prompt of an interactive shell, so `-c` shells and scripts never load. Each value is quoted for its shell (single quotes for zsh and bash, fish's own, JSON for PowerShell, which sets each value with `[Environment]::SetEnvironmentVariable` and runs none of it), a value holding NUL is refused, and a name that changes how the shell runs or finds programs, such as `PATH`, a prompt, `IFS` or a loader variable, is never loaded and is named on the terminal. Nothing is written to disk: no here-document, tracing off while the hook runs, nothing in history, and the shell's state between prompts holds names only. The hook's `keypaste` function also hands that state to a `keypaste run` typed in the shell, in `KEYPASTE_HOOK_STATE`, which the run passes to no command it starts. A run trusts that variable from any environment, such as an npm script, a Makefile or an `.envrc`: it counts only when it names the run's folder, vault and project, and it can only choose a stage `-p` could, so a protected stage is still asked about. Deny or Ctrl+C holds for that terminal until it leaves the folder; leaving or a lock unloads at the next prompt and puts back each earlier value. Just before `claude`, `codex`, `cursor-agent` or `aider` starts, zsh, bash and fish stop exporting the loaded names, and export them again at the next prompt.
+On the terminal's side, `keypaste hook export` never opens the vault, answers only with a terminal on its standard input and standard error, and loads nothing where `CLAUDECODE` or `CODEX_SANDBOX` says an agent runs the shell. The folder is the mapping `projects.json` holds, never a file in it (T-31). The hook runs only from the prompt of an interactive shell, so `-c` shells and scripts never load. Each value is quoted for its shell (single quotes for zsh and bash, fish's own, JSON for PowerShell, which sets each value with `[Environment]::SetEnvironmentVariable` and runs none of it), a value holding NUL is refused, and a name that changes how the shell runs or finds programs, such as `PATH`, a prompt, `IFS` or a loader variable, is never loaded and is named on the terminal. Nothing is written to disk: no here-document, tracing off while the hook runs, nothing in history, and the shell's state between prompts holds names only. The hook's `keypaste` function also hands that state to a `keypaste run` typed in the shell, in `KEYPASTE_HOOK_STATE`, which the run passes to no command it starts. A run trusts that variable from any environment, such as an npm script, a Makefile or an `.envrc`: it counts only when it names the run's folder, vault and project, and it can only choose a stage `--stage` could, so a protected stage is still asked about. Deny or Ctrl+C holds for that terminal until it leaves the folder; leaving or a lock unloads at the next prompt and puts back each earlier value. Just before `claude`, `codex`, `cursor-agent` or `aider` starts, zsh, bash and fish stop exporting the loaded names, and export them again at the next prompt.
 
 **Limit.** Whatever the shell starts inherits the loaded values, and keeps them after a lock. Stripping them from agent CLIs reads the command as typed, so a tool started through a script, `npx`, another name or another program still inherits them, and PowerShell never strips. A shell started inside a loaded one inherits the values and never unloads them. The folder is the hook's claim. A same-user process can read the shell's environment, type into the terminal, or start a real interactive shell under a program it controls (assumption 1); the agent markers are advisory, since an agent can unset them. Which app a shell runs in is read from its parent processes, so Deny is the default only where that names VS Code or Cursor. Windows reads no terminal, so there the binding is the process id and start time alone. Values already loaded stay in the shell after a lock until its next prompt.
 
@@ -624,7 +624,7 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 ### T-42 — A launch pass is a bearer for one run
 
-**Threat.** A same-user process reads the launch request or the run's environment and presents the launch pass first, receiving the env set a macOS Run started.
+**Threat.** A same-user process reads the launch request or the run's environment and presents the launch pass first, receiving the values a macOS Run started with.
 
 **Mitigation.** On macOS the app hands Terminal no value, only a 32-byte pass in an owner-only file. A pass works once, for two minutes, within its unlock, for the exact request and set the app resolved, and never appears on a command line. A press alone earns no pass for a protected set.
 
@@ -646,7 +646,7 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Threat.** Import and convert to references reads a plain `.env`, the folder's or one chosen from anywhere, puts its values in the vault and replaces the file with `.env.keypaste`. A save landing while it runs, a step failing halfway or a `.env.keypaste` already there could delete values that never reached the vault, overwrite someone's reference file, or leave a `.env` that git still commits. Asking git about a repository could start a program its configuration names.
 
-**Mitigation.** Everything is checked before anything is written, and one name the stage refuses stops the whole move. The values reach the vault first; `.env.keypaste` is only ever created, never written over a different one; `.env` is added to the folder's `.gitignore`; and the old file is removed last, only while it holds the bytes that were read, and kept, saying so, when it changed, by the rename-then-check `env pull` uses. A failed step stops the rest and says how far the move got. keypaste passes git only file names, with `core.fsmonitor` off, and warns when git tracks `.env` or would ignore `.env.keypaste`.
+**Mitigation.** Everything is checked before anything is written, and one name the stage refuses stops the whole move. The values reach the vault first; `.env.keypaste` is only ever created, never written over a different one; `.env` is added to the folder's `.gitignore`; and the old file is removed last, only while it holds the bytes that were read, and kept, saying so, when it changed, by the rename-then-check `project import` uses. A failed step stops the rest and says how far the move got. keypaste passes git only file names, with `core.fsmonitor` off, and warns when git tracks `.env` or would ignore `.env.keypaste`.
 
 **Limit.** Deleting `.env` removes neither a copy in git history, in every clone, nor one in a backup. Without git installed, whether `.env` is tracked or `.env.keypaste` ignored is not checked, and the move says so. The values exist as ordinary strings while the move runs, as in every `.env` read.
 

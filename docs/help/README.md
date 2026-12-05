@@ -10,9 +10,9 @@ Using the keypaste app, one task per page. These pages are also published at [ke
 - [Connect an AI tool](connect-an-ai-tool.md): let Claude Code, Codex or Cursor ask for a key, and answer each request.
 - [Keep keypaste up to date](keep-keypaste-up-to-date.md): let keypaste check for new versions, and install one when you choose.
 
-## Environments
+## Projects
 
-- [Load your environment in the terminal automatically](load-your-environment-in-the-terminal-automatically.md): have your terminal pick up an environment's variables when you go into its folder.
+- [Load your project in the terminal automatically](load-your-environment-in-the-terminal-automatically.md): have your terminal pick up a project's variables when you go into its folder.
 
 ## Browser fill
 

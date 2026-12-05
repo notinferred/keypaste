@@ -156,7 +156,7 @@ public sealed class EnvResolved
     public string Refusal => _refusal ?? Outcome switch
     {
         EnvOutcome.Resolved => string.Empty,
-        EnvOutcome.NoProject => $"no env set for '{Project}'",
+        EnvOutcome.NoProject => $"no project '{Project}'",
         EnvOutcome.NoProfile => $"'{Project}' has no '{Profile}' stage",
         EnvOutcome.Unusable => $"'{Project}/{Profile}' cannot be used: " +
             string.Join("; ", Problems.Select(problem => $"{problem.Key} {problem.Reason}")),

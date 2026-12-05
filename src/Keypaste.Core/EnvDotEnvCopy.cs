@@ -51,7 +51,7 @@ public sealed class EnvDotEnvCopy : IDisposable
 
     /// <summary>
     /// Formats every variable of a stage as a <c>.env</c>, each value filled in as it leaves keypaste, all or nothing, as
-    /// <c>env export --dotenv</c> writes it.
+    /// <c>project export --dotenv</c> writes it.
     /// </summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="project">The project.</param>
@@ -75,7 +75,7 @@ public sealed class EnvDotEnvCopy : IDisposable
 
         if (listing.Outcome != EnvOutcome.Resolved)
         {
-            return Refused(listing.Outcome, listing.Outcome == EnvOutcome.NoProject ? $"there is no environment '{project}'" : $"'{project}' has no '{stage}' stage");
+            return Refused(listing.Outcome, listing.Outcome == EnvOutcome.NoProject ? $"there is no project '{project}'" : $"'{project}' has no '{stage}' stage");
         }
 
         if (EnvReferenceExport.RepeatedKey(listing) is { } repeated)

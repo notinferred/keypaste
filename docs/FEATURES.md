@@ -36,6 +36,11 @@ A removed name runs nothing: it exits 1 and names its replacement, or says it wa
 | `keypaste attachment add` and `attachment replace` | `keypaste set <item> --attach <file>` |
 | `keypaste attachment rm` | `keypaste rm <item> --attachment <name>` |
 | `keypaste attachment save` | `keypaste get <item> --attachment <name> -o <file>` |
+| `keypaste env ls`, `env ls <project>` and `env pull` | `keypaste project ls`, `project show <project>` and `project import` |
+| `keypaste env set`, `rm`, `export`, `diff`, `tag` and `untag` | The same verb under `keypaste project` |
+| `-p`, `--profile` and `--profiles` on `run` and the project commands | `-s`, `--stage` and `--stages`; the old flags still work through 1.x and print a one-line notice |
+| The app's Environments and its Environment template | Projects and the Project template |
+| The item kind `environment`, kept in the file and given to agents | `project`; `environment` is still read, and keypaste's next save rewrites it |
 | `keypaste token`, `run --token` and `run --bundle` | Removed, with no replacement yet: in CI, pipe the master password of a vault that holds only what the pipeline needs to `keypaste run --no-session` ([Run in CI](run-in-ci.md)) |
 
 ## CLI
@@ -54,11 +59,12 @@ A removed name runs nothing: it exits 1 and names its replacement, or says it wa
 | A site's rules: `generate --rules '<passwordrules>'`, and `--site <domain>` from Apple's password-manager-resources rules, bundled and never fetched | 1.0.1 | A site allowing fewer than 8 characters is refused, since keypaste generates no shorter password |
 | Core: an item's remembered generator settings and a generator history of 100 values in the vault, out of lists, search, agents and browsers; a strength estimate of a value from KeePass's estimator | 1.0.1 | `set --generate` keeps each value there and remembers its recipe on the item; another KeePass app shows the history as entries under `.keypaste/generated` ([T-71]) |
 | App: the generator popover at any password or hidden field and Generate ▾, with a visible preview, length slider, four character switches, Advanced, passphrase options and a strength meter on the value; Use keeps the value in the generator history and Save remembers the settings on the item; Details' Generated passwords and Generate ▾ › History… | 1.0.1 | A site's rules don't preset the popover yet; a value used in New item is kept for no item until Save moves it to the new item ([T-71]) |
-| Projects: `env pull`, `set`, `ls`, `rm`, `export --dotenv`, and `run <project> -- <command>` | `v0.3.0` | `--dotenv` writes plaintext ([plaintext limits](../SECURITY.md#plaintext-and-file-limits)) |
-| Projects by tag: `env:<project>` or `env:<project>:<stage>`, `env tag`, `env untag`, `-p`, `env diff`, protected `prod` and `production` | 1.0.0 | A `v0.3.0`-layout item is no longer a variable |
-| References: `kp://` in `env export`, `run --env-file`, `.env.keypaste` | 1.0.0 | [T-31] |
-| A mapped folder's stage: `run` and `env export` use it when `-p` names none | 1.0.0 | A `.env.keypaste` found there keeps the stage it names |
-| Stage-free references, `kp://<project>/<KEY>`: `run` gives them `-p`'s stage, else in that project's folder the stage chosen in the terminal or the folder's saved stage | 1.0.1 | With no stage chosen nothing starts; an agent's `run`, `share` and the exports take only the stage-named form ([T-31]) |
+| Projects: `project import`, `set`, `ls`, `rm`, `export --dotenv`, and `run <project> -- <command>` | `v0.3.0` | `--dotenv` writes plaintext ([plaintext limits](../SECURITY.md#plaintext-and-file-limits)) |
+| Projects by tag: `env:<project>` or `env:<project>:<stage>`, `project tag`, `project untag`, `--stage`, `project diff`, protected `prod` and `production` | 1.0.0 | A `v0.3.0`-layout item is no longer a variable |
+| References: `kp://` in `project export`, `run --env-file`, `.env.keypaste` | 1.0.0 | [T-31] |
+| Every project command takes the project as an optional first operand, read from the folder the app saved otherwise, as `run`, `export` and `diff` already did; `project show` replaces `env ls <project>` | 1.0.1 | |
+| A mapped folder's stage: `run` and `project export` use it when `--stage` names none | 1.0.0 | A `.env.keypaste` found there keeps the stage it names |
+| Stage-free references, `kp://<project>/<KEY>`: `run` gives them `--stage`'s stage, else in that project's folder the stage chosen in the terminal or the folder's saved stage | 1.0.1 | With no stage chosen nothing starts; an agent's `run`, `share` and the exports take only the stage-named form ([T-31]) |
 | `run` from a terminal asks the app or `keypaste approve` while one holds the vault, with no password typed; `--session` only asks, `--no-session` and a piped password never do | 1.0.0 | [T-30] |
 | Scoped tokens: `token create` and `run --token` for CI, and bundles | 1.0.0; removed in 1.0.1 | Each name says it was removed and runs nothing; a vault's tokens are left as they are ([T-32]) |
 | Edits while the vault is held go to its holder, which asks you | 1.0.0 | At most 64 KiB per request ([T-43]) |
@@ -115,8 +121,8 @@ Every row is 1.0.0 unless its note names 1.0.1. [The desktop guide](desktop.md) 
 | Restore a backup from the unlock screen; export an encrypted copy | Nothing recovers a forgotten password or lost key file ([T-26], [T-37]) |
 | Lock: manual, idle (30 minutes by default), optionally on minimize; closing the window keeps vaults unlocked | Delivered values stay delivered ([T-23]) |
 | Security: secrets in notes, dropped project tags, weak, reused or expiring passwords, weak key derivation, sync conflicts; an item left out of the checks, or hidden from browser fill, from its ⋯ menu, as marks in the vault KeePassXC reads | 1.0.1 for the item's two marks. YAML-style or multi-line values in notes are not found; other findings are dismissed on one computer only |
-| Environments: a list of environments with search, rename and delete with a preview, stages with rename in place, variables as an item's rows, Name and Value to add one, paste `NAME=value` lines or a whole `.env` with a preview, lower-case names on a project's own items, Copy as .env, references or the run command, the project's folder and stage, import a `.env` from anywhere into a chosen stage, hidden files shown on a Mac, keeping it or converting it to references, export | Copy as .env puts the whole stage on the clipboard ([T-66]); deleting `.env` leaves git history and backups ([T-64]) |
-| Environments: Undo import for 7 days after Import and convert to references, with a preview: `.env` back byte for byte, `.env.keypaste` and the `.gitignore` line removed, and the variables it added if chosen, each only while unchanged since | The original `.env` is kept protected in the vault under `.keypaste/imports` until undone or replaced; backups and synced copies keep it until they roll over ([T-74]) |
+| Projects: a list of projects with search, rename and delete with a preview, stages with rename in place, variables as an item's rows, Name and Value to add one, paste `NAME=value` lines or a whole `.env` with a preview, lower-case names on a project's own items, Copy as .env, references or the run command, the project's folder and stage, import a `.env` from anywhere into a chosen stage, hidden files shown on a Mac, keeping it or converting it to references, export | Copy as .env puts the whole stage on the clipboard ([T-66]); deleting `.env` leaves git history and backups ([T-64]) |
+| Projects: Undo import for 7 days after Import and convert to references, with a preview: `.env` back byte for byte, `.env.keypaste` and the `.gitignore` line removed, and the variables it added if chosen, each only while unchanged since | The original `.env` is kept protected in the vault under `.keypaste/imports` until undone or replaced; backups and synced copies keep it until they roll over ([T-74]) |
 | Agents: Connect an AI tool…, settings, kept answers, the waiting request, Activity | |
 | Prompt window, naming the agent as it names itself and the app keypaste read that in | keypaste can't check an agent's name; 1.0.1 removed the Verified mark ([T-3]) |
 | Share links | Links on keypaste.com need a keypaste account, signed in from Share… or Settings › Account |
@@ -151,8 +157,8 @@ These tests run against source; `v0.3.0` passed its own release's gate. This is 
 | Workflow | CLI | Desktop |
 |---|---|---|
 | Open | `ls` | Unlock with a password, a key file or both |
-| Edit and fields | `env set`, `set --field`, `rm --field` | Change the password, notes and URL; add, replace, type, reorder, protect and remove fields, in place |
-| Tags | `env tag`, `env untag` | Add and remove a tag |
+| Edit and fields | `project set`, `set --field`, `rm --field` | Change the password, notes and URL; add, replace, type, reorder, protect and remove fields, in place |
+| Tags | `project tag`, `project untag` | Add and remove a tag |
 | Notes review and dropped tags | | Security |
 | History, organize, delete and recover | `rm` | Restore a revision; rename in Edit; Trash |
 | Backup, restore, change access, create | `init`, `access` | Restore panel, export, Settings, Create |
@@ -176,7 +182,7 @@ These tests run against source; `v0.3.0` passed its own release's gate. This is 
 [T-26]: ../THREATS.md#t-26--restoring-a-backup-while-the-app-is-locked
 [T-28]: ../THREATS.md#t-28--a-keyfile-that-is-any-file-at-all-is-one-edit-from-losing-the-vault
 [T-29]: ../THREATS.md#t-29--who-holds-a-vault
-[T-30]: ../THREATS.md#t-30--a-run-asks-the-session-for-a-whole-env-set
+[T-30]: ../THREATS.md#t-30--a-run-asks-the-session-for-a-whole-stages-values
 [T-31]: ../THREATS.md#t-31--a-committed-reference-file-chooses-what-a-run-injects
 [T-32]: ../THREATS.md#t-32--a-scoped-token-is-a-bearer-credential
 [T-33]: ../THREATS.md#t-33--whoever-holds-a-share-link-can-open-it

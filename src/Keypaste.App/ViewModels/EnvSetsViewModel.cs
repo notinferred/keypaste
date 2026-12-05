@@ -16,7 +16,7 @@ namespace Keypaste.App.ViewModels;
 /// A project is the entries whose own tags name it, and a variable is an env-named field of one of
 /// them, read through <see cref="ProjectCatalog"/> and <see cref="EnvResolution"/> and
 /// written through <see cref="EnvStore"/>. Nothing about where a variable lives is decided here,
-/// which is what lets <c>keypaste env ls</c> and <c>keypaste run</c> see what this screen writes the
+/// which is what lets <c>keypaste project ls</c> and <c>keypaste run</c> see what this screen writes the
 /// moment it is written.
 /// </para>
 /// <para>
@@ -71,7 +71,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     /// <inheritdoc/>
     public string? UnsavedDraft => NewProjectDraft() ?? OpenProject?.UnsavedDraft;
 
-    internal Func<string?> NewProjectDraft => () => IsAdding && NewProject.Trim().Length > 0 ? "this new environment" : null;
+    internal Func<string?> NewProjectDraft => () => IsAdding && NewProject.Trim().Length > 0 ? "this new project" : null;
 
     /// <summary>Every environment in the vault, by name.</summary>
     [ObservableProperty]
@@ -169,7 +169,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
 
     internal bool HasProjects => Projects.Count > 0;
 
-    /// <summary>Every tag in the vault that starts like a project tag and puts its entry in no project, as <c>keypaste env ls</c> warns of them.</summary>
+    /// <summary>Every tag in the vault that starts like a project tag and puts its entry in no project, as <c>keypaste project ls</c> warns of them.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMalformedTags))]
     internal partial IReadOnlyList<EnvTagProblemRow> MalformedTags { get; private set; } = [];
@@ -380,7 +380,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     /// <summary>The command that injects a project of this vault, for the card's copy helper, for the person to finish, or null when the vault's path or the name gets none.</summary>
     internal string? RunCommandFor(string project) =>
         _session.VaultPath is { } vault
-            ? CopiedRunCommand.For(CopiedRunCommand.NamesVault(vault, _session.Home, ProjectElsewhere(project)) ? vault : null, project, environment: null, command: string.Empty)
+            ? CopiedRunCommand.For(CopiedRunCommand.NamesVault(vault, _session.Home, ProjectElsewhere(project)) ? vault : null, project, stage: null, command: string.Empty)
             : null;
 
     /// <summary>Copies a project's run command, plainly and with no countdown, when it has one.</summary>
@@ -545,7 +545,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
 
         var project = NewProject.Trim();
 
-        // Core's rule, so this screen and `keypaste env set` refuse the same names and cannot drift.
+        // Core's rule, so this screen and `keypaste project set` refuse the same names and cannot drift.
         if (!EnvConvention.IsValidProject(project, out var invalid))
         {
             RefuseNewProject(invalid);
@@ -560,7 +560,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
 
         // A project is its tagged entries, and its first key creates the tagged home entry. There is
         // nothing to write yet, so the card appears the moment its first variable does — which is
-        // also true of `keypaste env set`, and saying otherwise would be a second convention.
+        // also true of `keypaste project set`, and saying otherwise would be a second convention.
         IsAdding = false;
         Error = null;
         Open(project);

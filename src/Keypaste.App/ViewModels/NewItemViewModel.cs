@@ -16,7 +16,7 @@ internal enum ItemTemplate
 {
     Login,
     ApiKey,
-    Environment,
+    Project,
     Card,
     Note,
     Identity,
@@ -50,7 +50,7 @@ internal sealed record TemplateChoice(ItemTemplate Template, string Label, strin
     [
         new(ItemTemplate.Login, "Login", "globe"),
         new(ItemTemplate.ApiKey, "API key", "key"),
-        new(ItemTemplate.Environment, "Environment", "braces"),
+        new(ItemTemplate.Project, "Project", "braces"),
         new(ItemTemplate.Card, "Card", "credit-card"),
         new(ItemTemplate.Note, "Note", "file-text"),
         new(ItemTemplate.Identity, "Identity", "id-card"),
@@ -74,7 +74,7 @@ internal sealed record TemplateChoice(ItemTemplate Template, string Label, strin
     {
         ItemTemplate.Login => ItemKind.Login,
         ItemTemplate.ApiKey => ItemKind.ApiKey,
-        ItemTemplate.Environment => ItemKind.Environment,
+        ItemTemplate.Project => ItemKind.Project,
         ItemTemplate.Card => ItemKind.Card,
         ItemTemplate.Note => ItemKind.SecureNote,
         ItemTemplate.Identity => ItemKind.Identity,
@@ -90,7 +90,7 @@ internal sealed record TemplateChoice(ItemTemplate Template, string Label, strin
     {
         ItemTemplate.Login => [NewItemField.Username, NewItemField.Password, NewItemField.Url, NewItemField.OneTimeCode],
         ItemTemplate.ApiKey => [NewItemField.Url],
-        ItemTemplate.Environment => [NewItemField.Tags],
+        ItemTemplate.Project => [NewItemField.Tags],
         ItemTemplate.Note => [NewItemField.Notes],
         ItemTemplate.Server or ItemTemplate.Database => [NewItemField.Username, NewItemField.Password],
         ItemTemplate.Wifi => [NewItemField.Password],
@@ -153,7 +153,7 @@ internal sealed record TemplateChoice(ItemTemplate Template, string Label, strin
     {
         EntryKind.Login => ItemTemplate.Login,
         EntryKind.ApiKey => ItemTemplate.ApiKey,
-        EntryKind.Environment => ItemTemplate.Environment,
+        EntryKind.Project => ItemTemplate.Project,
         EntryKind.Card => ItemTemplate.Card,
         EntryKind.Note => ItemTemplate.Note,
         EntryKind.Identity => ItemTemplate.Identity,
@@ -419,7 +419,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     /// <summary>The plain field a database user's item says what the user is for in.</summary>
     internal const string AccessField = KindFieldNames.Access;
 
-    private const string _keyNameRule = "Name the key as an environment reads it: capitals, digits and _, such as OPENAI_API_KEY.";
+    private const string _keyNameRule = "Name the key as a project reads it: capitals, digits and _, such as OPENAI_API_KEY.";
 
     private IReadOnlyList<string> _vaultTags = [];
     private ItemTemplate? _template;
@@ -534,7 +534,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(UsernameFilter));
     }
 
-    /// <summary>What the grid's Environment tile does instead of a form: starts a project in Environments; null opens the form.</summary>
+    /// <summary>What the grid's Project tile does instead of a form: starts a project in Projects; null opens the form.</summary>
     internal Action? StartProject { get; init; }
 
     /// <summary>Whether the grid of templates shows, before a template's form.</summary>
@@ -550,7 +550,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (template == ItemTemplate.Environment && StartProject is { } start)
+        if (template == ItemTemplate.Project && StartProject is { } start)
         {
             start();
             return;
@@ -635,7 +635,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         new(NewItemField.Url, "Website", "link"),
         new(NewItemField.OneTimeCode, "One-time code", "clock"),
         new(NewItemField.Notes, "Notes", "file-text"),
-        new(NewItemField.Tags, "Tags and environment", "tag"),
+        new(NewItemField.Tags, "Tags and project", "tag"),
         new(NewItemField.CustomField, "Custom field", "plus"),
         new(NewItemField.ProtectedField, "Protected field", "shield-check"),
     ];

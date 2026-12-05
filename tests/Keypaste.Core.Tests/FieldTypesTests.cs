@@ -63,7 +63,7 @@ public sealed class FieldTypesTests
         Assert.Equal(FieldType.Text, FieldTypes.ShownAs(new EntryField("Brand", IsProtected: false, IsReadOnly: false), ItemKind.Card));
         Assert.Equal(FieldType.Hidden, FieldTypes.ShownAs(new EntryField("Brand", IsProtected: false, IsReadOnly: false), ItemKind.Login));
         Assert.Equal(FieldType.Text, FieldTypes.ShownAs(new EntryField("Company", IsProtected: false, IsReadOnly: false), ItemKind.Identity));
-        Assert.Equal(FieldType.Hidden, FieldTypes.ShownAs(new EntryField("Company", IsProtected: false, IsReadOnly: false), ItemKind.Environment));
+        Assert.Equal(FieldType.Hidden, FieldTypes.ShownAs(new EntryField("Company", IsProtected: false, IsReadOnly: false), ItemKind.Project));
     }
 
     [Fact]

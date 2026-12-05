@@ -67,7 +67,7 @@ project_var "$kp" "$db" "$pw" "$project" "$key" v1-initial
 # that its own compatibility promise says must open, and does not.
 # ---------------------------------------------------------------------------------------
 step "A: keypaste rewrites the value (writes entry history)"
-printf '%s\n%s\n' "$pw" 'v2-rewritten-by-keypaste' | "$kp" env set "$project" "$key" --vault "$db"
+printf '%s\n%s\n' "$pw" 'v2-rewritten-by-keypaste' | "$kp" project set "$project" "$key" --vault "$db"
 
 # The container is re-checked AFTER a keypaste modify-save, not only after a create. A format
 # or KDF shift on the update path would round-trip through keypaste perfectly and be invisible
@@ -133,14 +133,14 @@ added=$(kpxc show -a Password "$db" "env/${project}/ADDED_BY_KPXC") || die "keep
 [ "$(kp_run get "env/${project}/ADDED_BY_KPXC" --reveal --vault "$db")" = "$added" ] \
   || die "keypaste does not read the entry KeePassXC added"
 
-keys=$(kp_run env ls "$project" --vault "$db") || die "keypaste env ls failed"
+keys=$(kp_run project show "$project" --vault "$db") || die "keypaste project show failed"
 printf '%s\n' "$keys"
 diff -u <(printf '%s\n' '  dev' "    ${home}" "      ${key}") <(printf '%s\n' "$keys") \
-  || die "keypaste env ls lists something other than the project's one variable"
+  || die "keypaste project show lists something other than the project's one variable"
 
-projects=$(kp_run env ls --vault "$db") || die "keypaste env ls (projects) failed"
+projects=$(kp_run project ls --vault "$db") || die "keypaste project ls failed"
 diff -u <(printf '%s\n' "$project" '  dev' "    ${home}") <(printf '%s\n' "$projects") \
-  || die "keypaste env ls does not report the project as its tag makes it"
+  || die "keypaste project ls does not report the project as its tag makes it"
 
 # ---------------------------------------------------------------------------------------
 # D. KeePassXC titles an entry with a separator in it; keypaste must not confuse it with a

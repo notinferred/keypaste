@@ -31,8 +31,14 @@ internal static class CliOptions
     internal static Option<string> Approver { get; } =
         Syntax.Value("--approver", "name", $"the approver to reach, or set {ApproverEndpoint.EnvironmentVariable}");
 
-    internal static Option<string> Profile { get; } =
-        Syntax.Value("--profile", "stage", $"the stage, {EnvProfileNames.Default} by default", "-p");
+    internal static Option<string> Stage { get; } =
+        Syntax.Value("--stage", "stage", $"the stage, {EnvProfileNames.Default} by default", "-s");
+
+    /// <summary><see cref="Stage"/>'s name before 1.0.1, still taken through 1.x with a notice, and left out of help.</summary>
+    internal static Option<string> FormerProfile { get; } = new("--profile", "-p") { HelpName = "stage", Hidden = true };
+
+    /// <summary>The stage options a verb takes: <see cref="Stage"/>, and its former name.</summary>
+    internal static Option[] Stages { get; } = [Stage, FormerProfile];
 
     internal static Option<bool> Yes { get; } = Syntax.Flag("--yes", "go ahead without asking, which a piped run must say");
 

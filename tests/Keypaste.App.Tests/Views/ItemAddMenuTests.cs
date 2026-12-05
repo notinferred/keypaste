@@ -307,7 +307,7 @@ public sealed class ItemAddMenuTests
             Menus.Choose(menu, menu.Items.OfType<MenuItem>().First(entry => Equals(entry.CommandParameter, kind.Template)));
 
             // An environment is a project's stage: Environment… names a new project, not an item no project holds.
-            if (kind.Template == ItemTemplate.Environment)
+            if (kind.Template == ItemTemplate.Project)
             {
                 Assert.True(Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).IsAdding);
                 Assert.False(menu.IsOpen);
@@ -341,7 +341,7 @@ public sealed class ItemAddMenuTests
             command.Run();
             RenderedShell.Drain();
 
-            if (kind.Template == ItemTemplate.Environment)
+            if (kind.Template == ItemTemplate.Project)
             {
                 Assert.True(Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).IsAdding);
                 items = shell.Show<EntriesViewModel>(DestinationKind.Entries);

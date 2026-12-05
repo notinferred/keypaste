@@ -1,0 +1,101 @@
+using System.CommandLine;
+using Keypaste.Core.Approval;
+using Keypaste.Core.Editing;
+using Keypaste.Infrastructure;
+
+namespace Keypaste.Cli.Commands;
+
+/// <summary>Removes one variable: <c>keypaste project rm [project] &lt;KEY&gt; [--stage &lt;stage&gt;] [--entry &lt;entry&gt;]</c>.</summary>
+/// <remarks>The field leaves the entry tagged into the stage, whose history keeps the value; no entry is deleted.</remarks>
+internal static class ProjectRemoveCommand
+{
+    private static readonly Argument<string?> _project = Syntax.Optional("project", "the project, or the one projects.json maps this directory to");
+    private static readonly Argument<string?> _key = Syntax.Optional("KEY", "the variable");
+
+    internal static CliVerb Command { get; } = new("rm", "remove a variable", Execute)
+    {
+        _project, _key, CliOptions.Stages, CliOptions.Entry, CliOptions.Yes, CliOptions.Vault, CliOptions.Keyfile,
+    };
+
+    private static int Execute(ParseResult line, CliContext context)
+    {
+        if (!ProjectCommand.TryStage(line, out var named, out var stageError))
+        {
+            context.Stderr.WriteLine($"keypaste project rm: {stageError}");
+            return CliApp.ExitUsageError;
+        }
+
+        // The project is the first operand only when both are given.
+        var (namedProject, key) = line.GetValue(_key) is { } second
+            ? (line.GetValue(_project), second)
+            : (null, line.GetValue(_project));
+
+        if (key is null)
+        {
+            context.Stderr.WriteLine("keypaste project rm: expected KEY");
+            return CliApp.ExitUsageError;
+        }
+        var assumeYes = line.GetValue(CliOptions.Yes);
+
+        // Same rule as `keypaste rm`: a piped run must ask for the deletion explicitly rather than
+        // have a confirmation answered by whatever the next line of stdin happens to be.
+        if (!assumeYes && !context.Prompt.IsInteractive)
+        {
+            context.Stderr.WriteLine("keypaste project rm: --yes is required when stdin is not a terminal");
+            return CliApp.ExitUsageError;
+        }
+
+        if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
+        {
+            context.Stderr.WriteLine($"keypaste project rm: {locateError}");
+            return CliApp.ExitUsageError;
+        }
+
+        if (!ProjectCommand.TryProject(context, path, namedProject, out var project, out var mapping, out var projectError))
+        {
+            context.Stderr.WriteLine($"keypaste project rm: {projectError}");
+            return CliApp.ExitUsageError;
+        }
+
+        var profile = ProjectCommand.StageOf(line, named, mapping);
+
+        var edit = new EnvRemoveKey(project, profile, key, line.GetValue(CliOptions.Entry));
+        var folder = ProjectCommand.FolderDetail(context, mapping, project, profile);
+        var route = new OwnerRoute("project rm", _ => edit, (done, asked) => Done(done, folder, asked));
+
+        return VaultSession.OpenHeld(path, line, context, route, vault =>
+        {
+            var check = TerminalEdits.Check(vault, edit, EditLines.Scene(context));
+            if (check.Refusal is { } refused)
+            {
+                return EditLines.Refuse(context, "project rm", refused);
+            }
+
+            if (!assumeYes)
+            {
+                var answer = context.Prompt.ReadLine($"Remove {key} from {check.Preview!.Item}? Its value stays in the item's history. [y/N] ");
+                if (!EditLines.Confirmed(answer))
+                {
+                    context.Stderr.WriteLine("Cancelled.");
+                    return CliApp.ExitUsageError;
+                }
+            }
+
+            var result = TerminalEdits.Apply(vault, edit, EditLines.Scene(context), shown: null);
+            if (result.Refusal is { } late)
+            {
+                return EditLines.Refuse(context, "project rm", late);
+            }
+
+            vault.Save();
+            return Done(result.Done!, folder, context);
+        });
+    }
+
+    /// <summary>Says which item the variable left, and that its value stays in that item's history.</summary>
+    internal static int Done(EditDone done, string folder, CliContext context)
+    {
+        context.Stderr.WriteLine($"Removed {done.Names[0]} from {ApprovalPrompt.Shown(done.Entry!)} (its value stays in the item's history){folder}");
+        return CliApp.ExitSuccess;
+    }
+}

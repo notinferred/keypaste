@@ -126,7 +126,7 @@ public static class ProjectMappings
 
         if (!Path.IsPathFullyQualified(directory))
         {
-            error = "Choose the environment's directory as a full path.";
+            error = "Choose the project's folder as a full path.";
             return false;
         }
 

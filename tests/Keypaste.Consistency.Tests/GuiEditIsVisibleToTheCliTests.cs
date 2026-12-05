@@ -27,7 +27,7 @@ namespace Keypaste.Consistency.Tests;
 /// <item>Dropping a <c>vault.Save()</c> from an edit command, so the GUI mutates its in-memory tree
 /// and defers the write. The likeliest real bug, and why the CLI is asked before the session ends.</item>
 /// <item>Writing a variable on an entry not tagged <c>env:&lt;project&gt;</c>. This round-trips
-/// through <c>Vault.Open</c> perfectly and only <c>keypaste env ls</c> comes back empty — the
+/// through <c>Vault.Open</c> perfectly and only <c>keypaste project show</c> comes back empty — the
 /// mutation that justifies this project existing.</item>
 /// <item>Letting the GUI create a variable name <c>EnvConvention</c> rejects, so the app makes
 /// variables <c>keypaste run</c> cannot inject.</item>
@@ -174,7 +174,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
     }
 
     /// <summary>
-    /// A variable set in the GUI is listed by <c>keypaste env ls</c> under its project.
+    /// A variable set in the GUI is listed by <c>keypaste project show</c> under its project.
     /// </summary>
     /// <remarks>
     /// The test the whole project exists for. A GUI writing the variable on an entry it does not tag
@@ -198,10 +198,10 @@ public sealed class GuiEditIsVisibleToTheCliTests
 
         Assert.Null(screen.Model.Error);
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("env", "ls"));
+        Assert.Equal(CliApp.ExitSuccess, fixture.Run("project", "ls"));
         Assert.Contains("billing", fixture.Cli.Out, StringComparison.Ordinal);
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("env", "ls", "billing"));
+        Assert.Equal(CliApp.ExitSuccess, fixture.Run("project", "show", "billing"));
         Assert.Contains("STRIPE_KEY", fixture.Cli.Out, StringComparison.Ordinal);
     }
 
@@ -246,7 +246,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
 
         await EnvPasting.SaveAsync(project, "STRIPE_KEY=sk_gui_consistency_4a1d");
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("env", "ls", "billing"));
+        Assert.Equal(CliApp.ExitSuccess, fixture.Run("project", "show", "billing"));
         Assert.Contains("STRIPE_KEY", fixture.Cli.Out, StringComparison.Ordinal);
 
         project.BeginRemove(project.Variables.Single());
@@ -254,7 +254,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
 
         Assert.Null(screen.Model.Error);
 
-        fixture.Run("env", "ls", "billing");
+        fixture.Run("project", "show", "billing");
         Assert.DoesNotContain("STRIPE_KEY", fixture.Cli.Out, StringComparison.Ordinal);
     }
 
@@ -292,7 +292,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
 
         var guiRefused = !project.Paste.CanSave;
 
-        var cliExit = fixture.RunAnswering(["value-for-" + key], "env", "set", "billing", key);
+        var cliExit = fixture.RunAnswering(["value-for-" + key], "project", "set", "billing", key);
 
         Assert.True(
             guiRefused == (cliExit != CliApp.ExitSuccess),
@@ -333,7 +333,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
 
     /// <summary>
     /// A custom field added in the entry pane is the value <c>keypaste get --field</c> returns, and a
-    /// tag it adds puts the entry in the project <c>keypaste env ls</c> lists.
+    /// tag it adds puts the entry in the project <c>keypaste project show</c> lists.
     /// </summary>
     [Fact]
     public void A_field_and_a_tag_added_in_the_gui_are_what_the_cli_reads()
@@ -364,7 +364,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
         Assert.Equal(CliApp.ExitSuccess, fixture.Run("get", "github", "--field", "API_TOKEN", "--reveal"));
         Assert.Equal("token-from-the-app", fixture.Cli.Out.Trim());
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("env", "ls"));
+        Assert.Equal(CliApp.ExitSuccess, fixture.Run("project", "ls"));
         Assert.Equal("billing\n  prod  protected\n    github", fixture.Cli.Out.ReplaceLineEndings("\n").Trim());
     }
 

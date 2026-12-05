@@ -7,7 +7,7 @@ namespace Keypaste.Core;
 /// <remarks>
 /// <para>
 /// Deliberately not enforced by <see cref="EnvResolution.List"/>. Reading stays permissive so that
-/// <c>env ls</c> and <c>env rm</c> can still show and clear whatever KeePassXC put in the file
+/// <c>project show</c> and <c>project rm</c> can still show and clear whatever KeePassXC put in the file
 /// (SECURITY.md law 14); it is the moment a name becomes a real environment variable, or a line in a
 /// <c>.env</c>, that a wrong answer turns into a program running with the wrong credentials.
 /// </para>

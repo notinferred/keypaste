@@ -1477,6 +1477,7 @@ public sealed class VaultMergeTests : IDisposable
     /// <summary>
     /// Two copies of an entry, at one time and differing only in the kind they keep, keep one kind whichever copy merges into which: a kept
     /// kind over none, and of two the one the entry's tags, icon and fields give, else the ordinally first. Neither counts as a change.
+    /// 1.0.0's <c>environment</c> against <c>project</c> is one kind, and the save keeps it as <c>project</c>.
     /// </summary>
     [Theory]
     [InlineData("card", null, "card")]
@@ -1485,6 +1486,8 @@ public sealed class VaultMergeTests : IDisposable
     [InlineData("login", "card", "login")]
     [InlineData("card", "wifi", "card")]
     [InlineData("wifi", "card", "card")]
+    [InlineData("environment", "project", "project")]
+    [InlineData("project", "environment", "project")]
     public void TwoCopiesDifferingOnlyInTheirKind_KeepOneKindByTheRule_AndNeitherChanges(string? mine, string? theirs, string kept)
     {
         Seed(database => SetKind(Entry(database, "stripe"), mine), "stripe");

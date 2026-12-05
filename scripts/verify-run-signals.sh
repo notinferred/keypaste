@@ -39,7 +39,7 @@ pw='signal-gate-master-pw'
 log="$work/child.log"
 
 printf '%s\n%s\n' "$pw" "$pw" | "$kp" init "$db" >/dev/null
-printf '%s\n%s\n' "$pw" 'v' | "$kp" env set gate MARKER --vault "$db" >/dev/null
+printf '%s\n%s\n' "$pw" 'v' | "$kp" project set gate MARKER --vault "$db" >/dev/null
 
 echo "--- SIGTERM sent to keypaste must reach the child, and its status must come back"
 

@@ -347,7 +347,7 @@ public sealed class KeePassPlaceholdersTests
     {
         KeyValuePair<string, string>[] plain = [KeyValuePair.Create("Company", "Acme"), KeyValuePair.Create("Host", "db.example")];
 
-        var project = PlaceholderFields.Of(new VaultEntry { Title = "billing", Kind = ItemKind.Environment }, [], ["Company", "Host"], plain);
+        var project = PlaceholderFields.Of(new VaultEntry { Title = "billing", Kind = ItemKind.Project }, [], ["Company", "Host"], plain);
         var identity = PlaceholderFields.Of(new VaultEntry { Title = "Me", Kind = ItemKind.Identity }, [], ["Company", "Host"], plain);
 
         Assert.Equal((false, true), (project.IsPlain("Company"), project.IsPlain("Host")));

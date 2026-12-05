@@ -113,7 +113,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     /// <summary>What leaving would lose: a folder or stage the form changed, or null.</summary>
     internal string? UnsavedDraft =>
         IsSettingUp && (Directory.Trim() != (Mapping?.Directory ?? string.Empty) || Stage != (Mapping?.Stage ?? EnvProfileNames.Default))
-            ? "this environment's folder"
+            ? "this project's folder"
             : null;
 
     /// <summary>The saved mapping, or null until a folder is chosen.</summary>

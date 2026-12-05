@@ -9,7 +9,7 @@ namespace Keypaste.Core.Tests;
 /// <remarks>
 /// The cases that matter are the ones a path comparison alone gets wrong — a file rewritten where
 /// it stands — and the ones a digest alone gets wrong — a different file of identical content put
-/// in its place. Everything <c>keypaste env pull</c> does with the answer rests on both.
+/// in its place. Everything <c>keypaste project import</c> does with the answer rests on both.
 /// </remarks>
 [Trait("Level", "Integration")]
 public sealed class SourceSnapshotTests : IDisposable

@@ -61,7 +61,7 @@ Both solutions write into `artifacts/`.
 - While locked, `App/Session/LockedNotice.cs` tells the person when a bridge finds the vault locked.
 - All vaults lock together on idle, `Ctrl/Cmd+L`, the tray's Lock (`App/AppTray.cs`) and quitting. Closing the window into the tray hides it and locks none, so agents are still answered. One locks alone for `keypaste lock`, an access change or a refused reload.
 - A person's copy counts as use through `AppVaultSession.CountUse` into `Vault.CountUse`, from the item pane's copies (`EntryDetailViewModel.CopyCountedAsync`, which its field rows, one-time code and the search use) and a project's variables (`EnvProjectViewModel.CopyCountedAsync`). Selection copies reach them through `ICountsCopies`, the data context of the text copied. A lock with uses pending ends the lifetime at once and saves them on a thread of its own (`SavingUses`) before it drops the key and the claim; an unlock or a quit waits at most `UsesSaveWait` for it, a reload and an unlock replacing the vault save them first.
-- Environments (`Views/EnvSetsView.axaml`): `ViewModels/EnvProjectViewModel.cs` holds a project's stages and rows; `EnvPasteViewModel.cs` its add row, Name and Value (`EnvNameTyping.cs`, `Controls/EnvNameInput.cs`), and its paste and preview through `Core/EnvImport.cs`'s `PlanText`; `EnvCopyMenu.cs` Copy ▾, Copy as .env through `Core/EnvDotEnvCopy.cs`; `ProjectFolderViewModel.cs` its folder and stage in `projects.json`, and Move into keypaste through `Core/Projects/FolderAdoption.cs`, undone through `ImportUndo.cs`. The app starts no program: `keypaste run` and the shell hook do.
+- Projects (`Views/EnvSetsView.axaml`): `ViewModels/EnvProjectViewModel.cs` holds a project's stages and rows; `EnvPasteViewModel.cs` its add row, Name and Value (`EnvNameTyping.cs`, `Controls/EnvNameInput.cs`), and its paste and preview through `Core/EnvImport.cs`'s `PlanText`; `EnvCopyMenu.cs` Copy ▾, Copy as .env through `Core/EnvDotEnvCopy.cs`; `ProjectFolderViewModel.cs` its folder and stage in `projects.json`, and Move into keypaste through `Core/Projects/FolderAdoption.cs`, undone through `ImportUndo.cs`. The app starts no program: `keypaste run` and the shell hook do.
 - Quick unlock: `Session/QuickUnlockCopies.cs`, with `Session/WindowsHello.cs` and `Session/TouchId.cs` as `MachineQuickUnlock.cs` picks them.
 - The search shortcut: `GlobalShortcuts/SearchShortcut.cs` keeps `app.toml`'s chord registered through `IGlobalShortcut`, which `PlatformShortcut.cs` picks: Carbon's hot keys, Windows's `RegisterHotKey` or X11's `XGrabKey`. A press runs `App.SearchAtPersonsAct`, as Search… in the tray and Dock does: a waiting prompt first, then the window with the title bar's search focused, handing back after a copy when pressed from another app. The search bar (`Views/SearchBarView.axaml`, `ViewModels/SearchBarViewModel.cs`) asks the shell, its `ISearchBarHost` (`ViewModels/ShellViewModel.Search.cs`), for suggestions from an `EntriesViewModel` over the scope's vaults, which matches through `Vault.Search`, and copies through that list's pane commands and the shell's `ClipboardCountdown`. Return fills Items' list (`EntriesViewModel.Search.cs`: scope, filter as smart group conditions, Top and All results); Save search writes a `SmartRule.SearchFinds` group through Core. With every vault locked it shows the unlock screen, which asks quick unlock at once, and searches once a vault opens; any lock ends it.
 - A browser's Unlock… and New login… come through `SessionBrowsers.ShowAsync` to `App.ShowAsked`. Once the vault Unlock… named opens, or the new login, started from `Core/Browser/NewLoginPage.cs`, is saved or cancelled, `App.HandBackToBrowser` hides keypaste so the browser is in front.
@@ -102,7 +102,7 @@ It refuses to start without its audit log. It then holds the unlocked vault and 
 
 ### keypaste run
 
-It opens the vault, reads an env set, closes the vault and starts the child through `Core/Launch/EnvLaunch.cs`. It takes no claim. While the vault's claim names the app or `keypaste approve` and that owner attaches with the vault unlocked, it opens nothing and sends an env request to the owner, which asks the person and records it, as `--session` does.
+It opens the vault, reads a stage's variables, closes the vault and starts the child through `Core/Launch/EnvLaunch.cs`. It takes no claim. While the vault's claim names the app or `keypaste approve` and that owner attaches with the vault unlocked, it opens nothing and sends a request for them to the owner, which asks the person and records it, as `--session` does.
 
 | Flag | What it does instead |
 |---|---|
@@ -166,7 +166,7 @@ Paths are in `src/Keypaste.Core/`.
 | Key derivation | `Internal/NativeArgon2.cs`, `KdbxFormat.cs`, `VaultKeyDerivation.cs` |
 | Env sets and dotenv: which fields are variables (`EnvConvention.IsVariableField`: any shell name on a project's own items, capitals on any other), where a new key goes (`EnvStore.HomeFor`), a paste's preview (`EnvPastePlan.cs`), Copy as .env (`EnvDotEnvCopy.cs`) | `EnvConvention.cs`, `EnvStore.cs`, `EnvResolution.cs`, `EnvImport.cs`, `DotEnv.cs`, `DotEnvWriter.cs` |
 | Project tags, `env:<project>[:<stage>]` | `TagRules.cs`, `ProjectTag.cs`, `ProjectCatalog.cs` |
-| Profiles, matrix, diffs | `EnvProfileNames.cs`, `EnvMatrix.cs`, `EnvDiff.cs` |
+| Stages, matrix, diffs | `EnvProfileNames.cs`, `EnvMatrix.cs`, `EnvDiff.cs` |
 | `kp://` references | `KpReference.cs`, `EnvReferenceFile.cs`, `EnvReferenceResolution.cs` |
 | KeePass placeholders such as `{PASSWORD}` | `KeePassPlaceholders.cs`, `PlaceholderFill.cs` |
 | Auto-Type planning (nothing here types) | `AutoType/` |
@@ -178,7 +178,7 @@ Paths are in `src/Keypaste.Core/`.
 | Crash reports: scrubber, outbox, sender | `CrashReports/` |
 | The terms of use for keypaste's online services and their one agreement in `app.toml`, which the app and the CLI both ask for | `Terms/` |
 | Import | `Import/`, `Internal/KeePassInterop.Import.cs` |
-| Starting a program with an env set | `Launch/` |
+| Starting a program with a stage's variables | `Launch/` |
 | The shell hook: each shell's script and install line, quoting a value for each shell, refused names, and the names-only state a shell keeps | `Shell/ShellScripts.cs`, `Shell/ShellExport.cs`, `Shell/HookState.cs` |
 | A project's folder and stage (`projects.json`), its `.env` against the stage (`FolderEnvScan.cs`), Move into keypaste (`FolderAdoption.cs`), its record in the vault and undoing it (`ImportRecord.cs`, `ImportUndo.cs`), `.gitignore` (`GitIgnore.cs`) | `Projects/` |
 | Password and passphrase generation | `PasswordGenerator.cs`, `PassphraseRecipe.cs`, `WordList.cs` |

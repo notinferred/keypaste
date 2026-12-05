@@ -249,7 +249,7 @@ public sealed partial class ApproverHandler
         if (query.IsEmpty)
         {
             return ValueTask.FromResult(
-                new FindReply(false, [], "a search names text, a host, a kind, a related item or an environment", true) { Refusal = AuditMethod.InvalidRequest });
+                new FindReply(false, [], "a search names text, a host, a kind, a related item or a project", true) { Refusal = AuditMethod.InvalidRequest });
         }
 
         if (!_lister.TryIndex(exposure, rules.ShowsUsername, rules.ShowsLinkedHosts, out var index, out var failure))

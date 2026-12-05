@@ -35,7 +35,7 @@ public sealed class AccessibleDriveTests
 
         Assert.Equal("edited-by-name", shell.Session.Unlocked!.Find(new EntryName(string.Empty, "github"))!.Username);
 
-        Select(shell, "Environments");
+        Select(shell, "Projects");
         Select(shell, "billing");
 
         // The add row's Name takes its value by name; its Value publishes none, so it takes keystrokes as a screen reader's user types them, and Save by name.

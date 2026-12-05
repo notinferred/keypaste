@@ -5,13 +5,13 @@ using Xunit;
 namespace Keypaste.Cli.Tests;
 
 /// <summary>
-/// <c>keypaste env export</c> at the command level. The grammar of what gets written is covered in
+/// <c>keypaste project export</c> at the command level. The grammar of what gets written is covered in
 /// <c>DotEnvWriterTests</c>, which opens no vault; these assert only what the command adds — the
 /// destination rules, the warning, the confirmation, and the permissions on the file it leaves
 /// behind.
 /// </summary>
 [Trait("Level", "Integration")]
-public sealed class EnvExportTests
+public sealed class ProjectExportTests
 {
     internal const string Master = "export-master-pw";
 
@@ -60,11 +60,11 @@ public sealed class EnvExportTests
 
         harness.Prompt.Enqueue(Master);
         harness.AssertExit(CliApp.ExitSuccess, harness.Run(
-            "env", "export", "billing", path, "--dotenv", "--yes", "--vault", harness.VaultPath));
+            "project", "export", "billing", path, "--dotenv", "--yes", "--vault", harness.VaultPath));
 
         harness.Prompt.Enqueue(Master);
         harness.AssertExit(CliApp.ExitSuccess, harness.Run(
-            "env", "pull", "roundtrip", path, "--yes", "--keep", "--vault", harness.VaultPath));
+            "project", "import", "roundtrip", path, "--yes", "--keep", "--vault", harness.VaultPath));
 
         using var vault = ClaimedVault.Open(harness.VaultPath, Master);
 
@@ -78,7 +78,7 @@ public sealed class EnvExportTests
         var path = Target(harness);
 
         harness.Prompt.Enqueue(Master);
-        harness.Run("env", "export", "billing", path, "--dotenv", "--yes", "--vault", harness.VaultPath);
+        harness.Run("project", "export", "billing", path, "--dotenv", "--yes", "--vault", harness.VaultPath);
 
         var alarm = Assert.Single(harness.ConsoleStyle.Alarms);
         Assert.Contains("plaintext", alarm, StringComparison.Ordinal);
@@ -106,7 +106,7 @@ public sealed class EnvExportTests
 
         var path = Target(harness);
         harness.Prompt.Enqueue(Master);
-        var exit = harness.Run("env", "export", "empty", path, "--dotenv", "--yes", "--vault", harness.VaultPath);
+        var exit = harness.Run("project", "export", "empty", path, "--dotenv", "--yes", "--vault", harness.VaultPath);
 
         harness.AssertExit(CliApp.ExitSuccess, exit);
         Assert.Empty(harness.ConsoleStyle.Alarms);
@@ -126,7 +126,7 @@ public sealed class EnvExportTests
         var path = Target(harness);
         File.WriteAllText(path, "PRECIOUS=keep me\n");
 
-        var exit = harness.Run("env", "export", "billing", path, "--dotenv", "--yes", "--vault", harness.VaultPath);
+        var exit = harness.Run("project", "export", "billing", path, "--dotenv", "--yes", "--vault", harness.VaultPath);
 
         Assert.Equal(CliApp.ExitUsageError, exit);
         Assert.Contains("--force", harness.Err, StringComparison.Ordinal);
@@ -146,7 +146,7 @@ public sealed class EnvExportTests
 
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run(
-            "env", "export", "billing", path, "--dotenv", "--yes", "--force", "--vault", harness.VaultPath);
+            "project", "export", "billing", path, "--dotenv", "--yes", "--force", "--vault", harness.VaultPath);
 
         harness.AssertExit(CliApp.ExitSuccess, exit);
         Assert.DoesNotContain("STALE", File.ReadAllText(path), StringComparison.Ordinal);
@@ -158,7 +158,7 @@ public sealed class EnvExportTests
         using var harness = SeededWithTwo();
         var path = Path.Combine(harness.Directory, "nope", "out.env");
 
-        var exit = harness.Run("env", "export", "billing", path, "--dotenv", "--yes", "--vault", harness.VaultPath);
+        var exit = harness.Run("project", "export", "billing", path, "--dotenv", "--yes", "--vault", harness.VaultPath);
 
         Assert.Equal(CliApp.ExitNotFound, exit);
         Assert.Empty(harness.Prompt.PromptsSeen);
@@ -172,7 +172,7 @@ public sealed class EnvExportTests
         var path = Target(harness);
 
         harness.Prompt.Enqueue(Master);
-        harness.Run("env", "export", "billing", path, "--dotenv", "--yes", "--vault", harness.VaultPath);
+        harness.Run("project", "export", "billing", path, "--dotenv", "--yes", "--vault", harness.VaultPath);
 
         Assert.Contains("git repository", harness.Err, StringComparison.Ordinal);
         Assert.Contains(".gitignore", harness.Err, StringComparison.Ordinal);
@@ -196,7 +196,7 @@ public sealed class EnvExportTests
 
         harness.Prompt.Enqueue(Master);
         harness.AssertExit(CliApp.ExitSuccess, harness.Run(
-            "env", "export", "billing", path, "--dotenv", "--yes", "--vault", harness.VaultPath));
+            "project", "export", "billing", path, "--dotenv", "--yes", "--vault", harness.VaultPath));
 
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(path));
     }
@@ -219,7 +219,7 @@ public sealed class EnvExportTests
 
         harness.Prompt.Enqueue(Master);
         harness.AssertExit(CliApp.ExitSuccess, harness.Run(
-            "env", "export", "billing", path, "--dotenv", "--yes", "--force", "--vault", harness.VaultPath));
+            "project", "export", "billing", path, "--dotenv", "--yes", "--force", "--vault", harness.VaultPath));
 
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(path));
     }
@@ -232,7 +232,7 @@ public sealed class EnvExportTests
         using var harness = SeededWithTwo();
 
         harness.Prompt.Enqueue(Master);
-        var exit = harness.Run("env", "export", "billing", "--dotenv", "--stdout", "--vault", harness.VaultPath);
+        var exit = harness.Run("project", "export", "billing", "--dotenv", "--stdout", "--vault", harness.VaultPath);
 
         harness.AssertExit(CliApp.ExitSuccess, exit);
         Assert.Contains("API_KEY=sk_live_secret", harness.Out, StringComparison.Ordinal);
@@ -256,7 +256,7 @@ public sealed class EnvExportTests
         harness.Prompt.Interactive = false;
 
         harness.Prompt.Enqueue(Master);
-        var exit = harness.Run("env", "export", "billing", "--dotenv", "--stdout", "--vault", harness.VaultPath);
+        var exit = harness.Run("project", "export", "billing", "--dotenv", "--stdout", "--vault", harness.VaultPath);
 
         harness.AssertExit(CliApp.ExitSuccess, exit);
     }
@@ -271,7 +271,7 @@ public sealed class EnvExportTests
         var path = Target(harness);
 
         harness.Prompt.Enqueue(Master, "n");
-        var exit = harness.Run("env", "export", "billing", path, "--dotenv", "--vault", harness.VaultPath);
+        var exit = harness.Run("project", "export", "billing", path, "--dotenv", "--vault", harness.VaultPath);
 
         Assert.Equal(CliApp.ExitUsageError, exit);
         Assert.Contains("Cancelled.", harness.Err, StringComparison.Ordinal);
@@ -287,7 +287,7 @@ public sealed class EnvExportTests
 
         harness.Prompt.Enqueue(Master, "y");
         harness.AssertExit(CliApp.ExitSuccess, harness.Run(
-            "env", "export", "billing", path, "--dotenv", "--vault", harness.VaultPath));
+            "project", "export", "billing", path, "--dotenv", "--vault", harness.VaultPath));
 
         Assert.True(File.Exists(path));
     }
@@ -299,7 +299,7 @@ public sealed class EnvExportTests
         harness.Prompt.Interactive = false;
 
         var exit = harness.Run(
-            "env", "export", "billing", Target(harness), "--dotenv", "--vault", harness.VaultPath);
+            "project", "export", "billing", Target(harness), "--dotenv", "--vault", harness.VaultPath);
 
         Assert.Equal(CliApp.ExitUsageError, exit);
         Assert.Contains("--yes is required", harness.Err, StringComparison.Ordinal);
@@ -315,7 +315,7 @@ public sealed class EnvExportTests
 
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run(
-            "env", "export", "nosuch", Target(harness), "--dotenv", "--yes", "--vault", harness.VaultPath);
+            "project", "export", "nosuch", Target(harness), "--dotenv", "--yes", "--vault", harness.VaultPath);
 
         Assert.Equal(CliApp.ExitNotFound, exit);
         Assert.False(File.Exists(Target(harness)));
@@ -328,7 +328,7 @@ public sealed class EnvExportTests
 
         harness.Prompt.Enqueue("not-the-password");
         var exit = harness.Run(
-            "env", "export", "billing", Target(harness), "--dotenv", "--yes", "--vault", harness.VaultPath);
+            "project", "export", "billing", Target(harness), "--dotenv", "--yes", "--vault", harness.VaultPath);
 
         Assert.Equal(CliApp.ExitAuthFailed, exit);
         Assert.False(File.Exists(Target(harness)));
@@ -342,7 +342,7 @@ public sealed class EnvExportTests
         using var harness = Seeded(("APOSTROPHE", "it's a secret"), ("PLAIN", "fine"));
 
         harness.Prompt.Enqueue(Master);
-        harness.Run("env", "export", "billing", Target(harness), "--dotenv", "--yes", "--vault", harness.VaultPath);
+        harness.Run("project", "export", "billing", Target(harness), "--dotenv", "--yes", "--vault", harness.VaultPath);
 
         Assert.Contains("APOSTROPHE", harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain("it's a secret", harness.Err, StringComparison.Ordinal);
@@ -363,7 +363,7 @@ public sealed class EnvExportTests
         var before = File.ReadAllBytes(harness.VaultPath);
 
         var exit = harness.Run(
-            "env", "export", "billing", harness.VaultPath, "--dotenv", "--yes", "--force", "--vault", harness.VaultPath);
+            "project", "export", "billing", harness.VaultPath, "--dotenv", "--yes", "--force", "--vault", harness.VaultPath);
 
         Assert.Equal(CliApp.ExitUsageError, exit);
         Assert.Contains("is the vault", harness.Err, StringComparison.Ordinal);
@@ -388,7 +388,7 @@ public sealed class EnvExportTests
 
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run(
-            "env", "export", "billing", target, "--dotenv", "--yes", "--force", "--vault", harness.VaultPath);
+            "project", "export", "billing", target, "--dotenv", "--yes", "--force", "--vault", harness.VaultPath);
 
         Assert.Equal(CliApp.ExitUsageError, exit);
         Assert.Equal(File.ReadAllBytes(harness.VaultPath), File.ReadAllBytes(target));
@@ -400,7 +400,7 @@ public sealed class EnvExportTests
         using var harness = SeededWithTwo();
 
         harness.Prompt.Enqueue(Master);
-        var exit = harness.Run("env", "export", "billing", "--vault", harness.VaultPath);
+        var exit = harness.Run("project", "export", "billing", "--vault", harness.VaultPath);
 
         harness.AssertExit(CliApp.ExitSuccess, exit);
         Assert.Equal(
@@ -419,7 +419,7 @@ public sealed class EnvExportTests
         var target = Target(harness, EnvReferenceFile.FileName);
         File.WriteAllText(target, "keep me\n");
 
-        var refused = harness.Run("env", "export", "billing", target, "--vault", harness.VaultPath);
+        var refused = harness.Run("project", "export", "billing", target, "--vault", harness.VaultPath);
 
         harness.AssertExit(CliApp.ExitUsageError, refused);
         Assert.Contains("pass --force", harness.Err, StringComparison.Ordinal);
@@ -427,14 +427,14 @@ public sealed class EnvExportTests
         Assert.Equal("keep me\n", File.ReadAllText(target));
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("env", "export", "billing", target, "--force", "--vault", harness.VaultPath));
+        harness.AssertExit(CliApp.ExitSuccess, harness.Run("project", "export", "billing", target, "--force", "--vault", harness.VaultPath));
 
         var written = File.ReadAllText(target);
         Assert.Contains("API_KEY=kp://billing/dev/API_KEY", written, StringComparison.Ordinal);
         Assert.DoesNotContain("sk_live_secret", written, StringComparison.Ordinal);
         Assert.Empty(harness.Out);
 
-        Assert.Equal(CliApp.ExitUsageError, harness.Run("env", "export", "billing", harness.VaultPath, "--force", "--vault", harness.VaultPath));
+        Assert.Equal(CliApp.ExitUsageError, harness.Run("project", "export", "billing", harness.VaultPath, "--force", "--vault", harness.VaultPath));
     }
 
     [Fact]
@@ -444,7 +444,7 @@ public sealed class EnvExportTests
         var target = Target(harness, "refs.env");
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("env", "export", "billing", target, "--vault", harness.VaultPath));
+        harness.AssertExit(CliApp.ExitSuccess, harness.Run("project", "export", "billing", target, "--vault", harness.VaultPath));
 
         var written = File.ReadAllText(target);
         Assert.Contains("# `keypaste run --env-file refs.env -- <command>` resolves them.", written, StringComparison.Ordinal);
@@ -457,7 +457,7 @@ public sealed class EnvExportTests
         using var harness = SeededWithTwo();
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("env", "export", "billing", "--dotenv", "--stdout", "--vault", harness.VaultPath));
+        harness.AssertExit(CliApp.ExitSuccess, harness.Run("project", "export", "billing", "--dotenv", "--stdout", "--vault", harness.VaultPath));
 
         Assert.Contains("API_KEY=sk_live_secret", harness.Out, StringComparison.Ordinal);
         Assert.Single(harness.ConsoleStyle.Alarms);
@@ -471,7 +471,7 @@ public sealed class EnvExportTests
         var path = Target(harness);
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("env", "export", "billing", path, "--dotenv", "--yes", "--vault", harness.VaultPath));
+        harness.AssertExit(CliApp.ExitSuccess, harness.Run("project", "export", "billing", path, "--dotenv", "--yes", "--vault", harness.VaultPath));
 
         Assert.True(DotEnv.TryDecode(File.ReadAllBytes(path), out var text, out var decodeError), decodeError);
         Assert.True(DotEnv.TryParse(text, out var document));
@@ -489,16 +489,16 @@ public sealed class EnvExportTests
     {
         using var harness = Seeded(("API_KEY", "sk_live_secret"), ("OTP_URL", "otpauth://{TOTP}"));
         var path = Target(harness);
-        var said = $"keypaste env export: OTP_URL {new PlaceholderRefusal("{TOTP}", "keypaste does not fill in").Reason} (env/billing/.env); nothing was written.";
+        var said = $"keypaste project export: OTP_URL {new PlaceholderRefusal("{TOTP}", "keypaste does not fill in").Reason} (env/billing/.env); nothing was written.";
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitInternalError, harness.Run("env", "export", "billing", "--dotenv", "--stdout", "--vault", harness.VaultPath));
+        harness.AssertExit(CliApp.ExitInternalError, harness.Run("project", "export", "billing", "--dotenv", "--stdout", "--vault", harness.VaultPath));
         Assert.Contains(said, harness.Err, StringComparison.Ordinal);
         Assert.Empty(harness.Out);
         Assert.Empty(harness.ConsoleStyle.Alarms);
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitInternalError, harness.Run("env", "export", "billing", path, "--dotenv", "--yes", "--vault", harness.VaultPath));
+        harness.AssertExit(CliApp.ExitInternalError, harness.Run("project", "export", "billing", path, "--dotenv", "--yes", "--vault", harness.VaultPath));
         Assert.Contains(said, harness.Err, StringComparison.Ordinal);
         Assert.False(File.Exists(path));
         Assert.DoesNotContain("sk_live_secret", harness.Out + harness.Err, StringComparison.Ordinal);
@@ -521,15 +521,15 @@ public sealed class EnvExportTests
         }
 
         var path = Target(harness);
-        const string said = "keypaste env export: OLD_TOKEN expired 2020-01-02 03:04:05Z (services/Old); nothing was written.";
+        const string said = "keypaste project export: OLD_TOKEN expired 2020-01-02 03:04:05Z (services/Old); nothing was written.";
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitInternalError, harness.Run("env", "export", "billing", path, "--dotenv", "--yes", "--vault", harness.VaultPath));
+        harness.AssertExit(CliApp.ExitInternalError, harness.Run("project", "export", "billing", path, "--dotenv", "--yes", "--vault", harness.VaultPath));
         Assert.Contains(said, harness.Err, StringComparison.Ordinal);
         Assert.False(File.Exists(path));
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitInternalError, harness.Run("env", "export", "billing", "--dotenv", "--stdout", "--vault", harness.VaultPath));
+        harness.AssertExit(CliApp.ExitInternalError, harness.Run("project", "export", "billing", "--dotenv", "--stdout", "--vault", harness.VaultPath));
         Assert.Contains(said, harness.Err, StringComparison.Ordinal);
         Assert.Empty(harness.Out);
         Assert.Empty(harness.ConsoleStyle.Alarms);
@@ -551,7 +551,7 @@ public sealed class EnvExportTests
         }
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("env", "export", "billing", "-p", "staging", "--dotenv", "--stdout", "--vault", harness.VaultPath));
+        harness.AssertExit(CliApp.ExitSuccess, harness.Run("project", "export", "billing", "--stage", "staging", "--dotenv", "--stdout", "--vault", harness.VaultPath));
 
         Assert.Contains("API_KEY=sk_staging_secret", harness.Out, StringComparison.Ordinal);
         Assert.DoesNotContain("sk_live_secret", harness.Out, StringComparison.Ordinal);
@@ -559,11 +559,11 @@ public sealed class EnvExportTests
 
         harness.Stdout.GetStringBuilder().Clear();
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("env", "export", "billing", "-p", "staging", "--vault", harness.VaultPath));
+        harness.AssertExit(CliApp.ExitSuccess, harness.Run("project", "export", "billing", "--stage", "staging", "--vault", harness.VaultPath));
         Assert.EndsWith("API_KEY=kp://billing/staging/API_KEY\n", harness.Out, StringComparison.Ordinal);
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitNotFound, harness.Run("env", "export", "billing", "-p", "qa", "--vault", harness.VaultPath));
+        harness.AssertExit(CliApp.ExitNotFound, harness.Run("project", "export", "billing", "--stage", "qa", "--vault", harness.VaultPath));
         Assert.Contains("'billing' has no 'qa' stage", harness.Err, StringComparison.Ordinal);
     }
 }

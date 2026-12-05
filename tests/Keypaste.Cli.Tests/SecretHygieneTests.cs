@@ -35,17 +35,17 @@ public sealed class SecretHygieneTests
     [InlineData(CliApp.ExitSuccess, "ls", "--flat")]
     [InlineData(CliApp.ExitSuccess, "get", "secrets/target")]
     [InlineData(CliApp.ExitSuccess, "rm", "secrets/target", "--yes")]
-    [InlineData(CliApp.ExitSuccess, "env", "ls")]
-    [InlineData(CliApp.ExitSuccess, "env", "ls", "hygiene")]
-    [InlineData(CliApp.ExitSuccess, "env", "rm", "hygiene", "API_KEY", "--yes")]
-    [InlineData(CliApp.ExitSuccess, "env", "ls", "--json")]
-    [InlineData(CliApp.ExitSuccess, "env", "ls", "hygiene", "--json")]
-    [InlineData(CliApp.ExitSuccess, "env", "ls", "hygiene", "--profiles")]
-    [InlineData(CliApp.ExitSuccess, "env", "export", "hygiene")]
-    [InlineData(CliApp.ExitSuccess, "env", "diff", "hygiene")]
+    [InlineData(CliApp.ExitSuccess, "project", "ls")]
+    [InlineData(CliApp.ExitSuccess, "project", "show", "hygiene")]
+    [InlineData(CliApp.ExitSuccess, "project", "rm", "hygiene", "API_KEY", "--yes")]
+    [InlineData(CliApp.ExitSuccess, "project", "ls", "--json")]
+    [InlineData(CliApp.ExitSuccess, "project", "show", "hygiene", "--json")]
+    [InlineData(CliApp.ExitSuccess, "project", "show", "hygiene", "--stages")]
+    [InlineData(CliApp.ExitSuccess, "project", "export", "hygiene")]
+    [InlineData(CliApp.ExitSuccess, "project", "diff", "hygiene")]
     [InlineData(CliApp.ExitSuccess, "ls", "--json")]
-    [InlineData(CliApp.ExitSuccess, "env", "tag", "hygiene", "secrets/target", "-p", "prod", "--yes")]
-    [InlineData(CliApp.ExitSuccess, "env", "untag", "hygiene", "secrets/target", "--yes")]
+    [InlineData(CliApp.ExitSuccess, "project", "tag", "hygiene", "secrets/target", "--stage", "prod", "--yes")]
+    [InlineData(CliApp.ExitSuccess, "project", "untag", "hygiene", "secrets/target", "--yes")]
     [InlineData(CliApp.ExitSuccess, "ls", "target")]
     [InlineData(CliApp.ExitSuccess, "ls", "target", "--json")]
     [InlineData(CliApp.ExitSuccess, "ls", "target", "--flat")]
@@ -168,7 +168,7 @@ public sealed class SecretHygieneTests
         }
 
         var exit = harness.Run(
-            "env", "set", "hygiene",
+            "project", "set", "hygiene",
             inlineValue ? "FRESH_KEY=" + SentinelPassword : "FRESH_KEY",
             "--vault", harness.VaultPath);
 
@@ -204,7 +204,7 @@ public sealed class SecretHygieneTests
         harness.Prompt.Enqueue(Master);
         harness.AssertExit(
             wellFormed ? CliApp.ExitSuccess : CliApp.ExitUsageError,
-            harness.Run("env", "pull", "hygiene", path, "--yes", "--keep", "--vault", harness.VaultPath));
+            harness.Run("project", "import", "hygiene", path, "--yes", "--keep", "--vault", harness.VaultPath));
 
         foreach (var sentinel in _everySentinel)
         {
@@ -222,7 +222,7 @@ public sealed class SecretHygieneTests
     /// <c>--vault</c> and cannot carry a per-harness output path; and <c>--stdout</c> is the second
     /// documented exception after <c>get --reveal</c> — there the secret on stdout <em>is</em> the
     /// command, so sweeping it would assert the opposite of what it promises. What is asserted for
-    /// that form instead, in <c>EnvExportTests</c>, is that nothing leaks onto stderr, which is
+    /// that form instead, in <c>ProjectExportTests</c>, is that nothing leaks onto stderr, which is
     /// what keeps the pipe usable.
     /// </remarks>
     [Fact]
@@ -235,7 +235,7 @@ public sealed class SecretHygieneTests
 
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run(
-            "env", "export", "hygiene", path, "--dotenv", "--yes", "--vault", harness.VaultPath);
+            "project", "export", "hygiene", path, "--dotenv", "--yes", "--vault", harness.VaultPath);
 
         Assert.Equal(CliApp.ExitSuccess, exit);
 
@@ -271,7 +271,7 @@ public sealed class SecretHygieneTests
         harness.Prompt.Enqueue(Master);
         var exit = entry
             ? harness.Run([.. new[] { "set", target }, .. shape, .. new[] { "--vault", harness.VaultPath }])
-            : harness.Run([.. new[] { "env", "set", "hygiene", "GENERATED" }, .. shape, .. new[] { "--vault", harness.VaultPath }]);
+            : harness.Run([.. new[] { "project", "set", "hygiene", "GENERATED" }, .. shape, .. new[] { "--vault", harness.VaultPath }]);
 
         Assert.Equal(CliApp.ExitSuccess, exit);
 
@@ -428,7 +428,7 @@ public sealed class SecretHygieneTests
         // An env variable whose value is the same sentinel, so `env ls` and `env rm` are swept
         // against a real secret rather than an empty project.
         harness.Prompt.Enqueue(Master, SentinelPassword);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("env", "set", "hygiene", "API_KEY", "--vault", harness.VaultPath));
+        harness.AssertExit(CliApp.ExitSuccess, harness.Run("project", "set", "hygiene", "API_KEY", "--vault", harness.VaultPath));
 
         // Custom fields, one protected and one plain, so the sweep covers what `show` names.
         harness.Prompt.Enqueue(Master, SentinelField);
@@ -448,9 +448,9 @@ public sealed class SecretHygieneTests
         var path = Path.Combine(harness.Directory, ".env.keypaste");
 
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("env", "export", "hygiene", "--vault", harness.VaultPath));
+        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "export", "hygiene", "--vault", harness.VaultPath));
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("env", "export", "hygiene", path, "--vault", harness.VaultPath));
+        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "export", "hygiene", path, "--vault", harness.VaultPath));
 
         Assert.Contains("kp://hygiene/dev/API_KEY", harness.Out + File.ReadAllText(path), StringComparison.Ordinal);
         Assert.DoesNotContain(SentinelPassword, harness.Out + harness.Err + File.ReadAllText(path), StringComparison.Ordinal);
@@ -470,7 +470,7 @@ public sealed class SecretHygieneTests
         }
 
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("env", "diff", "hygiene", "--vault", harness.VaultPath));
+        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "diff", "hygiene", "--vault", harness.VaultPath));
 
         Assert.Contains("same value in dev and prod", harness.Out, StringComparison.Ordinal);
         Assert.Contains("OTHER", harness.Out, StringComparison.Ordinal);

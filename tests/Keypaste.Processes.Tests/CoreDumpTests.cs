@@ -13,7 +13,7 @@ public sealed class CoreDumpTests
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no core dump limit.");
 
         using var workspace = new Workspace();
-        using (var set = RunningProcess.Start(Built.Keypaste, workspace.Environment, "env", "set", "ci", "KEY=value", "--vault", workspace.Vault))
+        using (var set = RunningProcess.Start(Built.Keypaste, workspace.Environment, "project", "set", "ci", "KEY=value", "--vault", workspace.Vault))
         {
             set.Send(Workspace.Master);
             set.CloseInput();

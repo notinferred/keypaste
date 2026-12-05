@@ -91,7 +91,7 @@ public sealed class RunSessionTests
 
         using (var run = Run(workspace, "ci", "agent-yes"))
         {
-            approve.WaitForError("is asking for an environment's variables");
+            approve.WaitForError("is asking for a project's variables");
             approve.WaitForError("variables    DB_URL DEPLOY_KEY");
             approve.WaitForError("^  command      .*agent-yes");
             approve.Send("o");
@@ -100,7 +100,7 @@ public sealed class RunSessionTests
 
         using (var run = Run(workspace, "ci", "agent-no"))
         {
-            approve.WaitForError("is asking for an environment's variables", 2);
+            approve.WaitForError("is asking for a project's variables", 2);
             approve.Send("n");
             AssertRefused(run, "said no");
         }
@@ -129,7 +129,7 @@ public sealed class RunSessionTests
         workspace.Keypaste("set", Workspace.Master, _deploy, "services/Deploy", "--field", "DEPLOY_KEY", "--vault", workspace.Vault);
         foreach (var environmentName in new[] { "dev", "prod" })
         {
-            using var tag = RunningProcess.Start(Built.Keypaste, workspace.Environment, "env", "tag", "tagged", "services/Deploy", "-p", environmentName, "--yes", "--vault", workspace.Vault);
+            using var tag = RunningProcess.Start(Built.Keypaste, workspace.Environment, "project", "tag", "tagged", "services/Deploy", "--stage", environmentName, "--yes", "--vault", workspace.Vault);
             tag.Send(Workspace.Master);
             tag.CloseInput();
             Assert.Equal(0, tag.WaitForExit());
@@ -139,7 +139,7 @@ public sealed class RunSessionTests
     }
 
     private static void EnvSet(Workspace workspace, string project, string key, string value) =>
-        workspace.Keypaste("env", Workspace.Master, value, "set", project, key, "-p", "dev", "--vault", workspace.Vault);
+        workspace.Keypaste("project", Workspace.Master, value, "set", project, key, "--stage", "dev", "--vault", workspace.Vault);
 
     /// <summary>Starts <c>keypaste run --session</c> from the project's directory, with the master password a script would pipe it.</summary>
     private static RunningProcess Run(Workspace workspace, string project, string marker = "case-run")

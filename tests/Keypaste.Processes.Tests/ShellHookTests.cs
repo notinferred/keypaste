@@ -34,8 +34,8 @@ public sealed class ShellHookTests : IDisposable
         Directory.CreateDirectory(Path.Combine(_folder, "sub"));
         _temporary = Directory.CreateDirectory(Path.Combine(_root, "t")).FullName;
 
-        _workspace.Keypaste("env", Workspace.Master, _dev, "set", "acme", "KP_SECRET", "--vault", _workspace.Vault);
-        _workspace.Keypaste("env", Workspace.Master, _staging, "set", "-p", "staging", "acme", "KP_SECRET", "--vault", _workspace.Vault);
+        _workspace.Keypaste("project", Workspace.Master, _dev, "set", "acme", "KP_SECRET", "--vault", _workspace.Vault);
+        _workspace.Keypaste("project", Workspace.Master, _staging, "set", "--stage", "staging", "acme", "KP_SECRET", "--vault", _workspace.Vault);
 
         File.WriteAllText(
             Path.Combine(_workspace.Home, "projects.json"),
@@ -80,7 +80,7 @@ public sealed class ShellHookTests : IDisposable
         // what the approver then asks is RunSessionTests'.
         File.WriteAllText(Path.Combine(_folder, ".env.keypaste"), "RUN_SECRET=kp://acme/KP_SECRET\n");
         session.Run("keypaste run -- true");
-        session.Saw("keypaste run: resolving .env.keypaste .+ environment acme stage staging");
+        session.Saw("keypaste run: resolving .env.keypaste .+ project acme stage staging");
 
         held.Act("lock");
         session.Run("true");

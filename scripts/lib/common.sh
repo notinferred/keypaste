@@ -140,15 +140,15 @@ resolve() {
 keypaste_bin() { resolve KEYPASTE_BIN artifacts/bin/Keypaste.Cli/release/keypaste; }
 app_driver() { resolve KEYPASTE_APP_DRIVER artifacts/bin/Keypaste.AppDriver/release/Keypaste.AppDriver; }
 
-# A project variable as `env set` writes it: a protected field of the environment's home entry,
-# env/<project>/.env or .env.<environment>, created tagged.
-#   project_var <keypaste> <vault> <master> <project>[/<environment>] <KEY> <value> [keypaste options...]
+# A project variable as `project set` writes it: a protected field of the stage's home entry,
+# env/<project>/.env or .env.<stage>, created tagged.
+#   project_var <keypaste> <vault> <master> <project>[/<stage>] <KEY> <value> [keypaste options...]
 project_var() {
-  local cli=$1 vault=$2 master=$3 project=${4%%/*} key=$5 value=$6 environment=dev
-  case "$4" in */*) environment=${4#*/} ;; esac
+  local cli=$1 vault=$2 master=$3 project=${4%%/*} key=$5 value=$6 stage=dev
+  case "$4" in */*) stage=${4#*/} ;; esac
   shift 6
   local said
-  said=$(printf '%s\n%s\n' "$master" "$value" | "$cli" env set "$project" "$key" -p "$environment" --vault "$vault" "$@" 2>&1 >/dev/null) \
+  said=$(printf '%s\n%s\n' "$master" "$value" | "$cli" project set "$project" "$key" --stage "$stage" --vault "$vault" "$@" 2>&1 >/dev/null) \
     || { printf '%s\n' "$said" >&2; return 1; }
 }
 

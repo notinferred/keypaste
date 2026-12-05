@@ -11,10 +11,10 @@ public sealed class EntryKindTests
     [Fact]
     public void A_projects_environment_is_listed_by_its_project_and_not_as_a_login()
     {
-        var kind = EntryKinds.Of(new VaultEntry { Title = ".env", Password = "x", Kind = ItemKind.Environment });
+        var kind = EntryKinds.Of(new VaultEntry { Title = ".env", Password = "x", Kind = ItemKind.Project });
 
-        Assert.Equal(EntryKind.Environment, kind);
-        Assert.Equal("Environment", EntryKinds.Label(kind));
+        Assert.Equal(EntryKind.Project, kind);
+        Assert.Equal("Project", EntryKinds.Label(kind));
         Assert.False(ItemPlaces.Holds(ItemPlace.Logins, kind));
         Assert.True(ItemPlaces.Holds(ItemPlace.All, kind));
     }
@@ -23,12 +23,12 @@ public sealed class EntryKindTests
     [Fact]
     public void Each_kind_but_an_environment_is_in_one_place_besides_All_items()
     {
-        foreach (var kind in Enum.GetValues<EntryKind>().Where(kind => kind != EntryKind.Environment))
+        foreach (var kind in Enum.GetValues<EntryKind>().Where(kind => kind != EntryKind.Project))
         {
             Assert.Single(ItemPlaces.InOrder, place => place != ItemPlace.All && ItemPlaces.Holds(place, kind));
         }
 
-        Assert.DoesNotContain(ItemPlaces.InOrder, place => place != ItemPlace.All && ItemPlaces.Holds(place, EntryKind.Environment));
+        Assert.DoesNotContain(ItemPlaces.InOrder, place => place != ItemPlace.All && ItemPlaces.Holds(place, EntryKind.Project));
     }
 
     /// <summary>Each of Core's kinds has the app's kind of the same name, which smart groups' kind is names, and no kind is listed with logins.</summary>

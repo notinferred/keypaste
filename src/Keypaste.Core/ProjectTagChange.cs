@@ -170,7 +170,7 @@ public sealed record ProjectTagChange(EntryName Entry, IReadOnlyList<string> Tag
 
             return
             [
-                $"{tags} puts {entry} in no environment: {problem}.",
+                $"{tags} puts {entry} in no project: {problem}.",
                 Read.Protects
                     ? Adding
                         ? "While the item carries it, every agent request for the item is asked live."

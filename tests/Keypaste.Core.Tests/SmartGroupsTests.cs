@@ -267,6 +267,24 @@ public sealed class SmartGroupsTests : IDisposable
         Assert.Contains("\"value\":\"None\"", SmartGroups.Write([moved]), StringComparison.Ordinal);
     }
 
+    /// <summary>A group saved before 1.0.1 naming the <c>Environment</c> kind is read as naming <c>Project</c> and lists a project's items.</summary>
+    [Fact]
+    public void A_saved_Environment_group_moves_to_the_project_kind_and_lists_a_projects_items()
+    {
+        using var vault = ClaimedVault.Create(Path.Combine(_directory, "projects.kdbx"), _master);
+        vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "acme .env", Password = "p" });
+        vault.AddTag(new EntryName("Work", "acme .env"), "env:acme");
+        vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "github", Username = "maya", Password = "p" });
+        const string saved = """{"version":1,"groups":[{"id":"a1","name":"Env","conditions":[{"rule":"kind-is","value":"Environment"}]}]}""";
+
+        var moved = Assert.Single(SmartGroups.Read(saved));
+        var listed = SmartGroups.ItemsOf(vault).Where(item => SmartGroups.Matches(moved, item, _now, TimeZoneInfo.Utc)).Select(item => item.Name.Title);
+
+        Assert.Equal([new SmartCondition(SmartRule.KindIs, "Project")], moved.Conditions);
+        Assert.Equal(["acme .env"], listed);
+        Assert.DoesNotContain("Environment", SmartGroups.Kinds);
+    }
+
     /// <summary>Two items sharing a group and title, as KeePassXC allows, are read each with its own tags, by UUID.</summary>
     [Fact]
     public void Two_items_of_one_name_are_read_each_with_its_own_tags()

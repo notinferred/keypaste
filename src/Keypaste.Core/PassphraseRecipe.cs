@@ -181,7 +181,7 @@ public readonly record struct SecretRecipe
     /// <returns>A phrase such as <c>20-character password</c> or <c>6-word passphrase</c>.</returns>
     /// <remarks>
     /// The noun is a parameter because the two verbs store different things: <c>keypaste set</c>
-    /// stores a password and <c>keypaste env set</c> stores a variable's value, and calling an
+    /// stores a password and <c>keypaste project set</c> stores a variable's value, and calling an
     /// environment variable a password would be wrong. A passphrase is a passphrase either way.
     /// </remarks>
     public string Describe(string characterNoun) => Kind switch

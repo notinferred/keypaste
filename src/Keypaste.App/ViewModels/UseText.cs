@@ -390,13 +390,13 @@ internal static class UseText
     internal static string UndidImport(string file) => string.Format(CultureInfo.CurrentCulture, Strings.UndidImportValue, file);
 
     /// <summary>"Delete acme-api?"</summary>
-    internal static string DeleteEnvironment(string name) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteEnvironmentValue, name);
+    internal static string DeleteEnvironment(string name) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteProjectValue, name);
 
     /// <summary>"Deleted acme-api."</summary>
-    internal static string DeletedEnvironment(string name) => string.Format(CultureInfo.CurrentCulture, Strings.DeletedEnvironmentValue, name);
+    internal static string DeletedEnvironment(string name) => string.Format(CultureInfo.CurrentCulture, Strings.DeletedProjectValue, name);
 
     /// <summary>"Renamed acme-api to billing."</summary>
-    internal static string RenamedEnvironment(string from, string to) => string.Format(CultureInfo.CurrentCulture, Strings.RenamedEnvironmentValue, from, to);
+    internal static string RenamedEnvironment(string from, string to) => string.Format(CultureInfo.CurrentCulture, Strings.RenamedProjectValue, from, to);
 
     /// <summary>"Update 3 references in ~/code/acme-api/.env.keypaste".</summary>
     internal static string UpdateReferences(int count, string path) => count == 1

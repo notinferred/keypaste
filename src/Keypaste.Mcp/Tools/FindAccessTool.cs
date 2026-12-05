@@ -344,6 +344,7 @@ internal sealed class FindAccessTool(
                 writer.WriteStartObject();
                 writer.WriteString("name", project.Name);
                 writer.WriteString("vault", project.Vault);
+                WriteStrings(writer, "stages", project.Environments);
                 WriteStrings(writer, "environments", project.Environments);
                 writer.WriteNumber("items", project.Items);
                 writer.WriteEndObject();

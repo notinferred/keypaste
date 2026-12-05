@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.CommandLine.Parsing;
 using Keypaste.Cli.Commands;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
@@ -90,7 +91,7 @@ internal static class CliApp
                 WriteUsage(context.Stdout, context.ConsoleStyle);
                 return ExitSuccess;
 
-            // `keypaste env help` asks for a group's help, as `keypaste help` asks for the top level's.
+            // `keypaste project help` asks for a group's help, as `keypaste help` asks for the top level's.
             case [var group, "help"] when _root.Subcommands.Any(verb => verb.Name == group && verb.Subcommands.Count > 0):
                 WriteHelp(context.Stdout, Parse([group]), context.ConsoleStyle);
                 return ExitSuccess;
@@ -130,7 +131,31 @@ internal static class CliApp
             return ExitUsageError;
         }
 
+        NoteRenamedFlags(line, context);
         return verb.Run(line, context);
+    }
+
+    /// <summary>
+    /// Each renamed flag and the one that replaced it. A renamed flag keeps working through 1.x, saying its new name once on standard
+    /// error, so a script written against it keeps running while its author learns the new one.
+    /// </summary>
+    private static readonly (Option Former, Option Now)[] _renamedFlags =
+    [
+        (CliOptions.FormerProfile, CliOptions.Stage),
+        (ProjectListCommand.FormerProfiles, ProjectListCommand.StagesOnly),
+    ];
+
+    /// <summary>Says on standard error, once each, which renamed flags the line used and what they are called now, in the spelling used.</summary>
+    private static void NoteRenamedFlags(ParseResult line, CliContext context)
+    {
+        foreach (var (former, now) in _renamedFlags)
+        {
+            if (line.GetResult(former) is OptionResult { Implicit: false, IdentifierToken.Value: var used })
+            {
+                var replacement = used == former.Name ? now.Name : now.Aliases.FirstOrDefault() ?? now.Name;
+                context.Stderr.WriteLine($"{Syntax.Path(line)}: {used} is now {replacement}");
+            }
+        }
     }
 
     /// <summary>Parses a whole command line, its verb first, without running anything.</summary>
@@ -152,7 +177,7 @@ internal static class CliApp
             GetCommand.Command, ShowCommand.Command, SetCommand.Command, RemoveCommand.Command, ListCommand.Command,
             GenerateCommand.Command, ShareCommand.Command,
         ]),
-        ("PROJECTS", [RunCommand.Command, EnvCommand.Command, HookCommand.Command, HookCommand.Stage]),
+        ("PROJECTS", [RunCommand.Command, ProjectCommand.Command, HookCommand.Command, HookCommand.Stage]),
         ("AGENTS",
         [
             SetupCommand.Command, ApproveCommand.Command, ClientsCommand.Command, DoctorCommand.Command, LogCommand.Command,
@@ -208,8 +233,8 @@ internal static class CliApp
         writer.WriteLine(Muted("FLAGS"));
         writer.WriteLine($"  --vault <path>    which vault to use, or set {VaultLocator.EnvironmentVariable}");
         writer.WriteLine($"  --keyfile <path>  the key file it needs too, or set {VaultLocator.KeyfileEnvironmentVariable}");
-        writer.WriteLine("  --json            machine-readable output from ls, show, env ls, log, doctor,");
-        writer.WriteLine("                    share ls, clients, browser");
+        writer.WriteLine("  --json            machine-readable output from ls, show, project ls and show,");
+        writer.WriteLine("                    log, doctor, share ls, clients, browser");
         writer.WriteLine("  -h, --help        help for any command");
         writer.WriteLine();
         writer.WriteLine("  version prints the version.");

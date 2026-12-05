@@ -18,7 +18,7 @@ namespace Keypaste.App.ViewModels;
 /// </para>
 /// <para>
 /// <b>Planning and writing are core's.</b> A new name goes on the stage's home item (<see cref="EnvStore.PlanAtHome"/>),
-/// so no item is asked for and <c>keypaste env set</c> agrees, and is saved at once. Anything else, a value replaced, an
+/// so no item is asked for and <c>keypaste project set</c> agrees, and is saved at once. Anything else, a value replaced, an
 /// item other stages read or a paste, is previewed first; saving plans again against the vault as it is then and writes
 /// only when that plan says what the preview showed.
 /// </para>

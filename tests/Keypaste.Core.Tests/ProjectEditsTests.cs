@@ -93,10 +93,10 @@ public sealed class ProjectEditsTests : IDisposable
     }
 
     [Theory]
-    [InlineData("other", "already an environment")]
+    [InlineData("other", "already a project")]
     [InlineData("acme", "the one it has")]
-    [InlineData("a/b", "environment name")]
-    public void A_rename_to_a_name_no_environment_can_take_is_refused_and_writes_nothing(string renamed, string reason)
+    [InlineData("a/b", "project name")]
+    public void A_rename_to_a_name_no_project_can_take_is_refused_and_writes_nothing(string renamed, string reason)
     {
         var rename = ProjectRename.Preview(_vault, "acme", renamed);
 
