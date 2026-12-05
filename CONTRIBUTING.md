@@ -128,7 +128,7 @@ Finished work lands on `main` through the merge queue, so nobody waits for ci to
 - An entry whose own commit passed ci is pushed to `main` as a fast-forward, its branch is deleted, and ci runs on `main`.
 - An entry whose ci failed, or whose rebase conflicts, moves to `failed/<same name>`, and the issue titled `merge queue: <same name>` gets the reason and a link. Fix it and push it again as a new `ready/` branch.
 
-The queue wakes on a push to `main` or `ready/**`, on the end of each ci run on a `ready/` branch, on a dispatch, and every 10 minutes. Its own pushes start no workflow, so it dispatches ci itself; `main`'s run after a landing is that dispatch. Because a pushed workflow change needs a permission its token lacks, an entry that changes `.github/workflows/` may be refused when it needs a rebase; it then moves to `failed/` with the refusal, and lands once it is pushed again on top of `main`, or by hand. Landing by hand stays possible: push the exact commit whose ci passed to `main` as a fast-forward.
+The queue wakes on a push to `main` or `ready/**`, on the end of each ci run on a `ready/` branch, on a dispatch, and every 10 minutes. It pushes with a write deploy key held as the secret `MERGE_QUEUE_DEPLOY_KEY`, so its pushes run ci like anyone's, workflow changes included; the 10-minute schedule is a fallback that dispatches ci for an entry whose push started no run. Landing by hand stays possible: push the exact commit whose ci passed to `main` as a fast-forward.
 
 ## CI
 

@@ -1,8 +1,8 @@
 name: merge queue
 
 # Lands each ready/<UTC yyyymmddHHMMSS>-<name> branch on main in name order once ci passes at it (scripts/merge-queue.sh).
-# Its own pushes, made with the workflow token, start no workflow, so it dispatches ci itself and is woken by that run's
-# completion. The schedule dispatches ci for an entry whose push never started a run.
+# It pushes over SSH with a write deploy key, so its pushes start ci like anyone's and that run's end wakes it again.
+# The schedule is a fallback: it dispatches ci for an entry whose push never started a run.
 on:
   push:
     branches: [main, 'ready/**']
@@ -27,16 +27,18 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      contents: write
+      contents: read
       actions: write
       issues: write
     steps:
-      # main's script, whichever branch woke the queue; the token stays for the pushes.
+      # main's script, whichever branch woke the queue. origin is reached over SSH with the deploy key, because pushes
+      # made with the workflow token start no workflow; the token serves only gh.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: main
           fetch-depth: 0
           filter: blob:none
+          ssh-key: ${{ secrets.MERGE_QUEUE_DEPLOY_KEY }}
 
       - name: Advance the queue
         shell: bash

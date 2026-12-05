@@ -7,20 +7,21 @@
 #
 # An entry is a branch ready/<UTC yyyymmddHHMMSS>-<name>, and the entries' sort order is the queue's. Only the head, the
 # lowest, moves:
-#   - not on top of main: rebased onto main with keypaste as committer and its author kept, pushed back with a lease,
-#     and ci dispatched on it, since a push with the workflow token starts no run. The queue stops there.
+#   - not on top of main: rebased onto main with keypaste as committer and its author kept, and pushed back with a
+#     lease; that push starts its ci run. The queue stops there.
 #   - a ci run at its tip still going: the queue stops.
-#   - no ci run at its tip: a schedule or manual start dispatches one; any other event waits, since the push's own run
-#     may not be registered yet.
+#   - no ci run at its tip: a schedule or manual start dispatches one, as a fallback for a push whose run never
+#     started; any other event waits, since the push's own run may not be registered yet.
 #   - ci's latest run at its tip succeeded: main is pushed to that commit, which refuses anything but a fast-forward,
-#     the entry is deleted, ci is dispatched on main, and the next head is taken.
+#     the entry is deleted, main's push starts its own ci run, and the next head is taken.
 #   - that run failed, the rebase conflicts or a push is refused: the entry is kept as failed/<same name> and leaves
 #     ready/, the open issue titled "merge queue: <same name>" gets the reason and a link, or is opened with them, and
 #     the next head is taken.
 # It writes no branch but main, ready/ and failed/, never forces main and never makes a merge commit.
 #
-# Environment: GITHUB_REPOSITORY (owner/name) and GH_TOKEN with contents, actions and issues write; GITHUB_SERVER_URL
-# and GITHUB_RUN_ID name this run in an issue. It runs in a clone whose origin it may push to.
+# Environment: GITHUB_REPOSITORY (owner/name) and GH_TOKEN with actions and issues write; GITHUB_SERVER_URL and
+# GITHUB_RUN_ID name this run in an issue. It runs in a clone whose origin it may push to with a credential whose pushes
+# start workflows, such as a deploy key; the workflow token's pushes start none.
 set -euo pipefail
 
 die() { echo "merge-queue: $*" >&2; exit 1; }
@@ -101,7 +102,6 @@ rebase_entry() {
     return 1
   fi
   say "rebased $branch onto main as $(git rev-parse --short "$rebased")"
-  dispatch_ci "$branch"
 }
 
 # Fast-forwards main to entry $1 at $2. Returns 1 when the queue should look at its head again.
@@ -118,7 +118,6 @@ land_entry() {
   fi
   say "landed $branch on main at $(git rev-parse --short "$tip")"
   delete_branch "$branch" "$tip" || say "$branch was pushed to after it passed, so it stays in the queue"
-  dispatch_ci main
 }
 
 # Advances the queue for event $1 until it must wait for ci or holds nothing.
@@ -219,7 +218,7 @@ GH
   queue push
   check 'grep -q "the queue is empty" "$work/out"' 'an empty queue does nothing'
 
-  # Two entries on top of main whose ci passed land in their names' order, each deleted, with ci dispatched on main.
+  # Two entries on top of main whose ci passed land in their names' order, each deleted; the pushes start ci themselves.
   entry 20261205000002-second second 2
   entry 20261205000001-first first 1
   first="$(remote_sha ready/20261205000001-first)" second="$(remote_sha ready/20261205000002-second)"
@@ -228,7 +227,7 @@ GH
   queue workflow_run
   check '[ "$(remote_sha main)" = "$first" ] && [ -z "$(remote_sha ready/20261205000001-first)" ]' \
     'the lower name lands first and its branch is deleted'
-  check 'grep -qxF "workflow run ci.yml -R o/r --ref main" "$FAKE_GH_LOG"' 'landing dispatches ci on main'
+  check '! grep -q "^workflow run" "$FAKE_GH_LOG"' 'landing and rebasing dispatch no ci, since their pushes start it'
   check 'grep -q "rebased ready/20261205000002-second" "$work/out" && ! grep -q "landed ready/20261205000002-second" "$work/out"' \
     'the next entry, no longer on top of main, is rebased rather than landed'
   rebased="$(remote_sha ready/20261205000002-second)"
@@ -236,7 +235,6 @@ GH
     'the rebased entry is pushed back on top of main'
   check '[ "$(git -C "$work/origin.git" log -1 --format="%an <%ae>|%cn <%ce>" "$rebased")" = "someone <someone@example.com>|keypaste <contact@keypaste.com>" ]' \
     'a rebase keeps the author and commits as keypaste'
-  check 'grep -qxF "workflow run ci.yml -R o/r --ref ready/20261205000002-second" "$FAKE_GH_LOG"' 'a rebase dispatches ci on the entry'
 
   runs "$rebased" "$(run_of 3 completed success), $(run_of 4 in_progress null)"
   queue workflow_run
@@ -278,8 +276,8 @@ GH
   check 'grep -q "^issue comment 12 -R o/r --body it conflicts with main .* when rebased: https://github.com/o/r/actions/runs/9\." "$FAKE_GH_LOG" && ! grep -q "^issue create" "$FAKE_GH_LOG"' \
     'a failure comments on the open issue with the same title, never a second'
   check '[ -z "$(git -C "$work/queue" status --porcelain)" ]' 'an aborted rebase leaves the clone clean'
-  check '[ "$(remote_sha ready/20261205000006-later)" != "$later" ] && grep -qxF "workflow run ci.yml -R o/r --ref ready/20261205000006-later" "$FAKE_GH_LOG"' \
-    'the entry after a conflict is rebased and checked'
+  check '[ "$(remote_sha ready/20261205000006-later)" != "$later" ] && ! grep -q "^workflow run" "$FAKE_GH_LOG"' \
+    'the entry after a conflict is rebased, with no dispatch'
   echo '[]' > "$FAKE_ISSUES"
 
   # With no ci run at the tip, a push waits for its own run and a schedule dispatches one.
