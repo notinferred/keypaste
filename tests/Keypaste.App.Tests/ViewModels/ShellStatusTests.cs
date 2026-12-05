@@ -830,6 +830,44 @@ public sealed class ShellStatusTests
         Assert.Null(entries.Detail);
     }
 
+    /// <summary>
+    /// The list read over and over while merges on their own thread replace the open copy, as the window opening or any
+    /// screen reading does when another program saves, reads each merged copy and never the one a merge closed under it.
+    /// </summary>
+    [Fact]
+    public async Task TheList_ReadWhileMergesReplaceTheOpenCopy_ShowsTheMergedCopy()
+    {
+        const int saves = 20;
+        using var fixture = new TempVault();
+        var clock = new ManualClock(AppClock.Start);
+        using var authority = Opened(fixture, clock);
+        var session = authority.Session;
+        using var countdown = new ClipboardCountdown(new FakeClipboard(), clock);
+        using var entries = new EntriesViewModel(session, countdown);
+
+        var merging = Task.Factory.StartNew(
+            () =>
+            {
+                for (var save = 0; save < saves; save++)
+                {
+                    SaveElsewhere(fixture, $"ELSEWHERE{save}");
+                    Assert.True(session.Merge()?.Merged);
+                }
+            },
+            Token,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default);
+
+        while (!merging.IsCompleted)
+        {
+            entries.Reload();
+        }
+
+        await merging;
+        entries.Reload();
+        Assert.Contains(entries.Rows, row => row.Title == $"ELSEWHERE{saves - 1}");
+    }
+
     /// <summary>An edit opened before a merge writes only what the person changed, so the field another device changed stays as it made it.</summary>
     [Fact]
     public async Task AnEditSavedAcrossAMerge_KeepsTheFieldItDidNotTouch()

@@ -703,10 +703,10 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             favorites = [.. tags.Where(tagged => Favorites.AreFavorite(tagged.Value)).Select(tagged => tagged.Key)];
             shared = [.. tags.Where(tagged => tagged.Value.Contains(Core.Sharing.ShareReceipt.SharedTag, StringComparer.Ordinal)).Select(tagged => tagged.Key)];
         }
-        catch (ObjectDisposedException) when (!ReferenceEquals(session, _session))
+        catch (ObjectDisposedException) when (!ReferenceEquals(session.Unlocked, vault))
         {
-            // Another listed vault locked as it was read; its rows go with it.
-            return [];
+            // Locked, or replaced by a merge or a reload on another thread, as it was read: the rows are those of what replaced it.
+            return session.Unlocked is { } replacing ? RowsOf(session, replacing) : [];
         }
 
         var tells = SameNameTells.Of(entries);
