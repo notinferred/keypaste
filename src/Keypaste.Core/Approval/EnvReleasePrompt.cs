@@ -51,7 +51,7 @@ public sealed record EnvReleasePrompt
     /// <summary>The profile the set belongs to, sanitized.</summary>
     public string Profile { get; init; } = EnvProfileNames.Default;
 
-    /// <summary>Who is asking when it is not a person's own <c>keypaste run --session</c>, such as a scoped token; null otherwise.</summary>
+    /// <summary>Who is asking when it is not a person's own <c>keypaste run --session</c>; null otherwise.</summary>
     public string? Requester { get; init; }
 
     /// <summary>What the requester line calls a person's own run.</summary>

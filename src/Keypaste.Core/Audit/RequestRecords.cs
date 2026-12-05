@@ -2,7 +2,6 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Ipc;
-using Keypaste.Core.Tokens;
 
 namespace Keypaste.Core.Audit;
 
@@ -15,10 +14,10 @@ public static class AuditTools
     /// <summary>A request for one field of one entry.</summary>
     public const string Credential = "request_credential";
 
-    /// <summary>A command run with released values in its environment: an agent's, or <c>keypaste run --session</c>'s or <c>--token</c>'s.</summary>
+    /// <summary>A command run with released values in its environment: an agent's, or <c>keypaste run --session</c>'s.</summary>
     public const string Run = "run";
 
-    /// <summary>A scoped token's bundle made by <c>keypaste token bundle</c>, naming the sets it holds.</summary>
+    /// <summary>A scoped token's bundle made by 1.0.0's <c>keypaste token bundle</c>, naming the sets it holds; read in old lines, written no more.</summary>
     public const string TokenBundle = "token bundle";
 
     /// <summary>A change to an agent's settings, from whichever surface asked for it.</summary>
@@ -918,31 +917,6 @@ public static class RequestRecords
             method,
             reply,
             said => into is null ? said : $"{said}, {into}",
-            session,
-            vault);
-
-    /// <summary>The line for a <c>keypaste run --token</c> request.</summary>
-    /// <param name="project">The project asked for.</param>
-    /// <param name="profile">The profile asked for.</param>
-    /// <param name="token">The token the request verified as, or null when it did not verify.</param>
-    /// <param name="reply">The owner's answer; a released set gives the line its entries and its count.</param>
-    /// <param name="session">The session the request named.</param>
-    /// <param name="vault">The vault's identity key.</param>
-    /// <returns>The record to append, its reason naming the token as <see cref="TokenAuditReason"/> words it.</returns>
-    public static AuditRecord TokenRun(
-        string project,
-        string profile,
-        TokenInfo? token,
-        EnvReply reply,
-        string? session,
-        string? vault) =>
-        SetRun(
-            new AuditClient("keypaste run --token", CoreInfo.Version, null),
-            project,
-            profile,
-            AuditMethod.Token,
-            reply,
-            said => token is null ? said : TokenAuditReason.Format(token.Id, EntryNameSanitizer.Sanitize(token.Name).Text, said),
             session,
             vault);
 

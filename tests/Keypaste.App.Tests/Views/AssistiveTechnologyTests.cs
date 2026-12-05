@@ -26,7 +26,6 @@ public sealed class AssistiveTechnologyTests
         (int)DestinationKind.Log,
         (int)DestinationKind.Settings,
         (int)DestinationKind.Trash,
-        (int)DestinationKind.Tokens,
         (int)DestinationKind.Sharing,
     };
 

@@ -99,7 +99,7 @@ public sealed partial class PlainWordsTests
         RenderedShell.Drain();
         said.AddRange(Shown(shell.Window, "an item's history"));
 
-        foreach (var kind in new[] { DestinationKind.Trash, DestinationKind.Settings, DestinationKind.Log, DestinationKind.Sharing, DestinationKind.Tokens, DestinationKind.Diagnostics })
+        foreach (var kind in new[] { DestinationKind.Trash, DestinationKind.Settings, DestinationKind.Log, DestinationKind.Sharing, DestinationKind.Diagnostics })
         {
             shell.Shell.Current = Destinations.Of(kind);
             RenderedShell.Drain();

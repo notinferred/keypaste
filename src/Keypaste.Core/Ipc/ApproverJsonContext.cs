@@ -34,7 +34,6 @@ namespace Keypaste.Core.Ipc;
 [JsonSerializable(typeof(SaveReplyFrame))]
 [JsonSerializable(typeof(ItemChangeRequestFrame))]
 [JsonSerializable(typeof(ItemChangeReplyFrame))]
-[JsonSerializable(typeof(TokenEnvRequestFrame))]
 [JsonSerializable(typeof(RunRequestFrame))]
 [JsonSerializable(typeof(RunReplyFrame))]
 [JsonSerializable(typeof(WithdrawFrame))]
@@ -363,19 +362,6 @@ internal sealed class LockReplyFrame(LockReply reply)
     public string Kind { get; } = ApproverProtocol.LockKind;
     public bool Locked => reply.Locked;
     public string Reason => reply.Reason;
-}
-
-internal sealed class TokenEnvRequestFrame(TokenEnvRequest request)
-{
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.TokenEnvKind;
-    public string Vault => request.Vault;
-    public string Session => request.Session;
-    public string Token => request.Token;
-    public string Project => request.Project;
-    public string Profile => request.Profile;
-    public IReadOnlyList<string> Command => request.Command;
-    public string Directory => request.Directory;
 }
 
 internal sealed class RunRequestFrame(RunRequest request)

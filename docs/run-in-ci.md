@@ -48,20 +48,14 @@ steps:
 
 Without a terminal, commands that ask before acting, such as `env pull` and `env rm`, need `--yes`.
 
-## Instead of a password: a scoped token
+## Scoped tokens were removed
 
-A scoped token releases one environment's stage, without the master password, through the process holding the vault. Making one changes the vault, so lock it in the app or stop `keypaste approve` first, then:
-
-```sh
-keypaste token create ci-staging --scope 'read:acme-api/staging/*'
-```
-
-Store the printed token as a CI secret, pass it as `KEYPASTE_TOKEN`, and run `keypaste run --token env -p staging acme-api -- npm test`. It works for 30 days unless `--ttl` says otherwise. For a job that can't reach the computer holding the vault, `keypaste token bundle` seals a file that `keypaste run --bundle` opens with the token alone.
+keypaste 1.0.1 removed scoped tokens and bundles: `keypaste token`, `run --token` and `run --bundle` now say they were removed and run nothing. Nothing replaces them yet; a pipeline vault and its master password, as above, give a job only what that vault holds. A token or bundle made with 1.0.0 still works wherever 1.0.0 runs until it expires, so rotate the values it covered once your job has moved.
 
 The values are in your command's environment, so it, its child processes and its logs can read them. Rotate a value that reached a log.
 
 ## Next steps
 
-- [keypaste token](cli/token.md) and [keypaste run](cli/run.md): scopes, bundles, protected stages and every option
+- [keypaste run](cli/run.md): every option
 - [kp:// references](references.md)
 - [Use your vault's env in a project](replace-dotenv.md)

@@ -111,7 +111,7 @@
                       SelectedItem="{Binding ShownVault}" />
           </StackPanel>
 
-          <!-- Agents › Activity, the one place for the log: what agents and tokens asked for. -->
+          <!-- Agents › Activity, the one place for the log: what agents asked for. -->
           <Button DockPanel.Dock="Bottom" Name="OpenActivity" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                   Margin="8" IsVisible="{Binding OffersActivity}"
                   Command="{Binding OpenActivityCommand}"

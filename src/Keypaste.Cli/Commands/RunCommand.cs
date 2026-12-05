@@ -71,14 +71,13 @@ internal static class RunCommand
             + "run from a terminal while the keypaste app or `keypaste approve` holds the vault unlocked, that process is asked "
             + "instead and no password is typed here: it shows you the environment, its variable names, the command and this directory, "
             + "and logs the run. with standard input piped, the vault is opened here with the password it reads from it. "
-            + "--session asks only it, --no-session always opens the vault here, and a token releases only what its scope "
-            + "covers. everything after the -- "
+            + "--session asks only it, and --no-session always opens the vault here. everything after the -- "
             + "belongs to the command, and once it starts, its exit code is keypaste's: 127 means there is no such command "
             + "and 126 that it is not executable, as in a shell.",
         Execute,
         tail: "-- <command> [args...]")
     {
-        _operands, CliOptions.Profile, Project, EnvFile, Session, NoSession, CliOptions.Approver, RunWithToken.Token, RunWithToken.Bundle,
+        _operands, CliOptions.Profile, Project, EnvFile, Session, NoSession, CliOptions.Approver,
         CliOptions.Vault, CliOptions.Keyfile,
     };
 
@@ -100,11 +99,6 @@ internal static class RunCommand
         if (command.Length == 0)
         {
             return Fail(context, "no command given after --");
-        }
-
-        if (line.GetValue(RunWithToken.Token) is not null || line.GetValue(RunWithToken.Bundle) is not null)
-        {
-            return RunWithToken.Execute(line, command, context);
         }
 
         var projects = Projects(line);

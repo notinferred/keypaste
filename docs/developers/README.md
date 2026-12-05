@@ -12,7 +12,7 @@ Connecting AI tools, using your vault's variables in projects, and the reference
 ## Environments
 
 - [Use your vault's env in a project](../replace-dotenv.md): move a project's `.env` into the vault and run your app from references.
-- [Run in CI](../run-in-ci.md): give a CI job an environment's variables, with a vault password or a scoped token.
+- [Run in CI](../run-in-ci.md): give a CI job an environment's variables, with a vault password.
 
 ## Agents
 
@@ -28,7 +28,6 @@ Connecting AI tools, using your vault's variables in projects, and the reference
 - [keypaste setup](../cli/setup.md): connect AI tools, each tool's entry, and troubleshooting.
 - [keypaste approve](../cli/approve.md): hold a vault unlocked in a terminal and answer agents.
 - [keypaste share](../cli/share.md): make, list, revoke and open share links.
-- [keypaste token](../cli/token.md): scoped tokens and bundles for CI.
 - [Agent settings](../policy.md): `keypaste clients`, each kind of value, and protected stages.
 - [The bridge and its tools](../mcp.md): what `keypaste mcp` reaches and the tools an agent calls.
 - [kp:// references](../references.md): name a value in a file you can commit.

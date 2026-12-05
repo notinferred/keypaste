@@ -52,7 +52,7 @@ One vault has one approver at a time: while `keypaste approve` holds it in a ter
 
 Add vault…, at the foot of the sidebar or in the File menu, opens or creates another vault. Each vault has its own connection and settings for agents.
 
-Search covers every unlocked vault. Settings, Agents and Security act on the vault you pick at their top, and so do Settings' Share links and Scoped tokens. An item's Share… shares from the item's own vault, and closes if that vault locks. A vault's heading menu locks or closes just that vault; Lock locks them all. Closing a vault forgets it: the recent list no longer offers it, keypaste no longer lists it after an unlock, and if it was the vault chosen for agents and the terminal, the vault you opened most recently that is still there is chosen instead. Its file stays where it is.
+Search covers every unlocked vault. Settings, Agents and Security act on the vault you pick at their top, and so does Settings' Share links. An item's Share… shares from the item's own vault, and closes if that vault locks. A vault's heading menu locks or closes just that vault; Lock locks them all. Closing a vault forgets it: the recent list no longer offers it, keypaste no longer lists it after an unlock, and if it was the vault chosen for agents and the terminal, the vault you opened most recently that is still there is chosen instead. Its file stays where it is.
 
 When an agent asks for a locked vault, keypaste shows one notice. You see another after a vault opens, or after every vault locks again once that notice is gone. With another vault unlocked, Open keypaste on the notice only brings the window forward; unlock the asked vault from its own unlock form.
 

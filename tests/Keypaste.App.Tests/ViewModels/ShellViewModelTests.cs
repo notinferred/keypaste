@@ -282,8 +282,8 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.IsType<SharingViewModel>(shell.Content);
         Assert.Equal("Share links", shell.CurrentTitle);
 
-        shell.OpenSettings(SettingsSectionChoice.ScopedTokens);
-        Assert.IsType<ScopedTokensViewModel>(shell.Content);
+        shell.OpenSettings(SettingsSectionChoice.Diagnostics);
+        Assert.IsType<DiagnosticsViewModel>(shell.Content);
         Assert.Equal("Settings", shell.SelectedRailPlace?.Title);
         Assert.False(shell.HasBack);
         Assert.Equal(0, shell.Current.Shortcut);

@@ -1,43 +1,7 @@
 # keypaste token
 
-Creates, lists and revokes scoped tokens, which only feed `keypaste run --token` or `--bundle`: a token injects an environment's stage into a command and never prints a value.
+keypaste 1.0.1 removed scoped tokens and bundles. `keypaste token` and every subcommand it had, `keypaste run --token` and `keypaste run --bundle` now say they were removed, run nothing and exit 1. The names stay reserved, so no later command takes them and a script written against them can't run something else.
 
-## Synopsis
+Nothing replaces them yet. In CI, pipe the master password of a vault that holds only what the pipeline needs to `keypaste run --no-session`, as [Run in CI](../run-in-ci.md) shows.
 
-```sh
-keypaste token create <name> --scope <scopes> [--ttl <n(m|h|d)>] [--allow-prod] [--json]
-keypaste token ls [--json]
-keypaste token revoke <name|id>
-keypaste token bundle <name> -o <file> [--force] [--token <token|-|env>]
-```
-
-Every verb also takes `--vault <path>` and `--keyfile <path>`. `create` and `revoke` change the vault, so lock it in the app or stop `keypaste approve` first.
-
-## Options
-
-| Option | Verbs | Effect |
-|---|---|---|
-| `--scope <scopes>` | `create` | Required. What it may inject: `read:<project>/<stage>/<KEY or *>`, several separated by commas. |
-| `--ttl <n(m\|h\|d)>` | `create` | How long it works, `30d` by default. |
-| `--allow-prod` | `create` | Lets it reach a protected stage, which then asks you live every time. |
-| `--json` | `create`, `ls` | Machine-readable output. |
-| `-o`, `--output <file>` | `bundle` | Required. Where to write the bundle. |
-| `--force` | `bundle` | Replace a file that is there. |
-| `--token <token\|-\|env>` | `bundle` | The token, which the process holding the vault checks. `-` reads it from standard input, `env` from `KEYPASTE_TOKEN`. |
-
-## Behaviour
-
-- `create` prints the token once and never stores it.
-- `ls` lists each token's name, prefix, scope and expiry, never a secret. The app's Settings › Scoped tokens lists and revokes them too.
-- `keypaste run --token` asks the desktop app or `keypaste approve` holding the vault, so the job must reach that process.
-- `bundle` seals the token's sets into a file that `keypaste run --bundle` opens with the token alone, with no vault. It never holds a protected stage. A bundle can't be revoked, and its expiry is checked against the job's own clock, so rotate its values once it is retired or may have leaked.
-
-## Examples
-
-```sh
-keypaste token create ci-staging --scope 'read:acme-api/staging/*'
-KEYPASTE_TOKEN=… keypaste run --token env -p staging acme-api -- npm test
-keypaste token bundle ci-staging -o staging.bundle --token env
-keypaste run --bundle staging.bundle --token env -- npm test
-keypaste token revoke ci-staging
-```
+Tokens already in a vault stay in its `.keypaste/tokens` group untouched, and the vault opens and saves as before. A token still works through a vault held by keypaste 1.0.0 until it expires, and a bundle, which can't be revoked, still opens with its token in 1.0.0's CLI, so rotate the values one covered once your job has moved ([T-32](../../THREATS.md#t-32--a-scoped-token-is-a-bearer-credential)).

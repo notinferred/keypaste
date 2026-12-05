@@ -88,7 +88,7 @@ The next record starts a new file. At the next unlock keypaste says records are 
 | `vault-changed` / `merged` | Another program saved the vault |
 | `timed-out` / `cancelled` / `busy` / `cooldown` | No answer, withdrawn, queue full, refused a moment ago |
 | `undeliverable` / `unfillable` / `unchanged` | Too large, a placeholder unfilled, nothing to write |
-| `token`, `share-created`, `share-revoked` | A scoped token's release, a share link made or revoked |
+| `token`, `share-created`, `share-revoked` | A scoped token's release, which only 1.0.0 writes; a share link made or revoked |
 | `not-armed`, `not-paired`, `removed` | Browser pairing refusals and removal |
 | `invalid-request` / `failed` / `not-initialized` | Bad arguments, an error, a call before the handshake |
 

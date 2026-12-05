@@ -21,13 +21,11 @@ internal sealed class SettingsSectionChoice(Func<string> name, DestinationKind s
 
     public static SettingsSectionChoice ShareLinks { get; } = new(() => Strings.ShareLinks, DestinationKind.Sharing, "SectionShareLinks");
 
-    public static SettingsSectionChoice ScopedTokens { get; } = new(() => Strings.ScopedTokens, DestinationKind.Tokens, "SectionScopedTokens");
-
     public static SettingsSectionChoice Diagnostics { get; } = new(() => Strings.Diagnostics, DestinationKind.Diagnostics, "SectionDiagnostics");
 
     /// <summary>Every section, in the order the list reads.</summary>
     public static IReadOnlyList<SettingsSectionChoice> All { get; } =
-        [General, ThisVault, Browser, Agents, Account, ShareLinks, ScopedTokens, Diagnostics];
+        [General, ThisVault, Browser, Agents, Account, ShareLinks, Diagnostics];
 
     internal DestinationKind Screen => screen;
 

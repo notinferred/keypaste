@@ -9,7 +9,6 @@
   <data name="ApiKeys" xml:space="preserve"><value>API keys</value></data>
   <data name="AProjectIsTheItemsInYourX4fbb7f" xml:space="preserve"><value>An environment is the items in your vault tagged with its name, such as env:billing-api, with a value per stage. Tag an item in Items, run keypaste env set billing-api STRIPE_KEY, or choose New environment.</value></data>
   <data name="AProjectIsTheItemsInYourX9f49b8" xml:space="preserve"><value>An environment keeps its variables by stage, such as dev and prod. Its first variable saves it in the vault.</value></data>
-  <data name="ATokenLetsAScriptOrCIX41bca7" xml:space="preserve"><value>A token lets a script or CI job run with a scoped set, without you or the vault's password. It only feeds keypaste run and never prints a value.</value></data>
   <data name="AboutKeypaste" xml:space="preserve"><value>About keypaste…</value></data>
   <data name="Activity" xml:space="preserve"><value>Activity</value></data>
   <data name="ActualSize" xml:space="preserve"><value>Actual size</value></data>
@@ -104,7 +103,6 @@
   <data name="CopyTheTOTPCode" xml:space="preserve"><value>Copy the one-time code</value></data>
   <data name="CopyTheValueTheClipboardClearsItself" xml:space="preserve"><value>Copy the value; the clipboard clears itself</value></data>
   <data name="CopyThisGroup" xml:space="preserve"><value>Copy this group</value></data>
-  <data name="CopyToken" xml:space="preserve"><value>Copy token</value></data>
   <data name="CopyUsername" xml:space="preserve"><value>Copy username</value></data>
   <data name="CopyValue" xml:space="preserve"><value>Copy {0}</value></data>
   <data name="DeleteThisReportItWontBeSent" xml:space="preserve"><value>Delete this report? It won't be sent.</value></data>
@@ -114,7 +112,6 @@
   <data name="CreateAVault" xml:space="preserve"><value>Create a vault…</value></data>
   <data name="CreateAndCopyLink" xml:space="preserve"><value>Create and copy link</value></data>
   <data name="CreateKeyFile" xml:space="preserve"><value>Create key file…</value></data>
-  <data name="CreateToken" xml:space="preserve"><value>Create token</value></data>
   <data name="CreateVault" xml:space="preserve"><value>Create vault</value></data>
   <data name="Created" xml:space="preserve"><value>Created</value></data>
   <data name="CreatingLink" xml:space="preserve"><value>Creating link…</value></data>
@@ -144,7 +141,6 @@
   <data name="DismissValue" xml:space="preserve"><value>Dismiss {0}</value></data>
   <data name="Done" xml:space="preserve"><value>Done</value></data>
   <data name="Duplicate" xml:space="preserve"><value>Duplicate</value></data>
-  <data name="EXPIRESCapitals" xml:space="preserve"><value>EXPIRES</value></data>
   <data name="EachValueBecomesAProtectedFieldNamedX966a34" xml:space="preserve"><value>Each value becomes a protected field named by its key, and its line leaves the notes, in one change to each item. The notes as they were stay in the item's history.</value></data>
   <data name="EarlierVersions" xml:space="preserve"><value>Earlier versions</value></data>
   <data name="EditFields" xml:space="preserve"><value>Edit fields</value></data>
@@ -240,10 +236,6 @@
   <data name="MoreActions" xml:space="preserve"><value>More actions</value></data>
   <data name="Move" xml:space="preserve"><value>Move</value></data>
   <data name="MoveSelected" xml:space="preserve"><value>Move selected</value></data>
-  <data name="N30Days" xml:space="preserve"><value>30 days</value></data>
-  <data name="N7Days" xml:space="preserve"><value>7 days</value></data>
-  <data name="N90Days" xml:space="preserve"><value>90 days</value></data>
-  <data name="NAMECapitals" xml:space="preserve"><value>NAME</value></data>
   <data name="Name" xml:space="preserve"><value>Name</value></data>
   <data name="NewStage" xml:space="preserve"><value>New stage</value></data>
   <data name="NewItem" xml:space="preserve"><value>New item</value></data>
@@ -258,14 +250,12 @@
   <data name="NewMasterPassword" xml:space="preserve"><value>New master password</value></data>
   <data name="NewPassword" xml:space="preserve"><value>New password</value></data>
   <data name="NewProject" xml:space="preserve"><value>New environment</value></data>
-  <data name="NewToken" xml:space="preserve"><value>New token</value></data>
   <data name="NewValue" xml:space="preserve"><value>New value</value></data>
   <data name="NewVault" xml:space="preserve"><value>New vault</value></data>
   <data name="NoActivityYet" xml:space="preserve"><value>No activity yet</value></data>
   <data name="NoKeyFile" xml:space="preserve"><value>No key file</value></data>
   <data name="NoKeysFoundInNotesNoWeakX50d3ee" xml:space="preserve"><value>No keys found in notes, no weak, reused or expired passwords, no items about to expire or needing an update, and no environment tags dropped.</value></data>
   <data name="NoProjectsYet" xml:space="preserve"><value>No environments yet</value></data>
-  <data name="NoTokensYet" xml:space="preserve"><value>No tokens yet.</value></data>
   <data name="NoYubiKey" xml:space="preserve"><value>No YubiKey</value></data>
   <data name="None" xml:space="preserve"><value>(none)</value></data>
   <data name="NotEncrypted" xml:space="preserve"><value>Not encrypted</value></data>
@@ -293,7 +283,6 @@
   <data name="ProjectName" xml:space="preserve"><value>Environment name</value></data>
   <data name="ProjectTagsDropped" xml:space="preserve"><value>Environment tags another app dropped</value></data>
   <data name="QuitKeypaste" xml:space="preserve"><value>Quit keypaste</value></data>
-  <data name="ReadProjectStageKeyOrStarForTheWholeSet" xml:space="preserve"><value>read:environment/stage/KEY, or * for the whole set; separate several with commas.</value></data>
   <data name="ReadTheLogAgain" xml:space="preserve"><value>Read the log again</value></data>
   <data name="RecentVaults" xml:space="preserve"><value>Recent vaults</value></data>
   <data name="Recipient" xml:space="preserve"><value>Recipient</value></data>
@@ -326,13 +315,10 @@
   <data name="RevokeValue" xml:space="preserve"><value>Revoke {0}</value></data>
   <data name="Rotate" xml:space="preserve"><value>Rotate</value></data>
   <data name="Rotated" xml:space="preserve"><value>Rotated</value></data>
-  <data name="SCOPECapitals" xml:space="preserve"><value>SCOPE</value></data>
   <data name="Save" xml:space="preserve"><value>Save</value></data>
   <data name="SaveACopyOfTheAttachment" xml:space="preserve"><value>Save a copy of the attachment</value></data>
   <data name="SaveACopyToAFile" xml:space="preserve"><value>Save a copy to a file</value></data>
   <data name="SaveANewKeyFile" xml:space="preserve"><value>Save a new key file</value></data>
-  <data name="Scope" xml:space="preserve"><value>Scope</value></data>
-  <data name="ScopedTokens" xml:space="preserve"><value>Scoped tokens</value></data>
   <data name="Search" xml:space="preserve"><value>Search</value></data>
   <data name="SecondsUntilTheNextCode" xml:space="preserve"><value>Seconds until the next code</value></data>
   <data name="SelectAll" xml:space="preserve"><value>Select all</value></data>
@@ -372,7 +358,6 @@
   <data name="Symbols" xml:space="preserve"><value>Symbols</value></data>
   <data name="ThisWeek" xml:space="preserve"><value>This week</value></data>
   <data name="Today" xml:space="preserve"><value>Today</value></data>
-  <data name="TOKEN" xml:space="preserve"><value>TOKEN</value></data>
   <data name="TOTP" xml:space="preserve"><value>One-time code</value></data>
   <data name="TagAnItemFromYourVaultIntoX85a64e" xml:space="preserve"><value>Tag an item from your vault into this stage</value></data>
   <data name="Tags" xml:space="preserve"><value>Tags</value></data>
@@ -399,10 +384,9 @@
   <data name="ThePasswordAsAnObject" xml:space="preserve"><value>the password</value></data>
   <data name="ThePassphraseAsAnObject" xml:space="preserve"><value>the passphrase</value></data>
   <data name="TheTOTPCode" xml:space="preserve"><value>The one-time code</value></data>
-  <data name="TheTokenAsAnObject" xml:space="preserve"><value>the token</value></data>
   <data name="TheVaultIsSavedOnceTheKeyX6aa2e0" xml:space="preserve"><value>The vault is saved once the key answers. Cancel leaves the change unsaved.</value></data>
   <data name="Theme" xml:space="preserve"><value>Theme</value></data>
-  <data name="ThroughAnAgentOrATokenAXbc5a7a" xml:space="preserve"><value>Through an agent or a token, a prod stage is asked about live every time, whatever is always allowed.</value></data>
+  <data name="ThroughAnAgentAProdStageIsAskedAboutLive" xml:space="preserve"><value>Through an agent, a prod stage is asked about live every time, whatever is always allowed.</value></data>
   <data name="TimeDaysAgoShort" xml:space="preserve"><value>{0}d ago</value></data>
   <data name="TimeHoursAgoShort" xml:space="preserve"><value>{0}h ago</value></data>
   <data name="TimeInUse" xml:space="preserve"><value>in use</value></data>
@@ -410,8 +394,6 @@
   <data name="TimeMinutesAgoShort" xml:space="preserve"><value>{0}m ago</value></data>
   <data name="TimeNever" xml:space="preserve"><value>never</value></data>
   <data name="Title" xml:space="preserve"><value>Title</value></data>
-  <data name="TokenName" xml:space="preserve"><value>Token name</value></data>
-  <data name="TokenScope" xml:space="preserve"><value>Token scope</value></data>
   <data name="TouchYourYubiKey" xml:space="preserve"><value>Touch your YubiKey</value></data>
   <data name="Trash" xml:space="preserve"><value>Trash</value></data>
   <data name="TryAgain" xml:space="preserve"><value>Try again</value></data>
@@ -445,7 +427,6 @@
   <data name="ZoomOut" xml:space="preserve"><value>Zoom out</value></data>
   <data name="NewItemLabel" xml:space="preserve"><value>New item…</value></data>
   <data name="NewProjectLabel" xml:space="preserve"><value>New environment…</value></data>
-  <data name="NewTokenLabel" xml:space="preserve"><value>New token…</value></data>
   <data name="EditFieldsLabel" xml:space="preserve"><value>Edit fields…</value></data>
   <data name="SharedNameNothingTells" xml:space="preserve"><value>Another item has this title</value></data>
   <data name="SharedNameActivity" xml:space="preserve"><value>Another item has this title, so this shows only what keypaste recorded for this item. When an agent asks for the title, you pick which item it gets.</value></data>
@@ -454,14 +435,8 @@
   <data name="ExportEnvKeypasteLabel" xml:space="preserve"><value>Export .env.keypaste…</value></data>
   <data name="RestoreABackupLabel" xml:space="preserve"><value>Restore a backup…</value></data>
   <data name="LearnMore" xml:space="preserve"><value>Learn more</value></data>
-  <data name="LearnMoreAboutTokenScopes" xml:space="preserve"><value>Learn more about token scopes</value></data>
   <data name="ShowTheMenu" xml:space="preserve"><value>Show the menu</value></data>
-  <data name="ScopeOfAWholeSet" xml:space="preserve"><value>Every key of billing's staging stage.</value></data>
-  <data name="ScopeOfOneKey" xml:space="preserve"><value>Only that key.</value></data>
-  <data name="ScopeNamesNoProtectedStageHere" xml:space="preserve"><value>A token made here cannot name a protected stage such as prod.</value></data>
   <data name="ThisDesktopReportsNoLightOrDark" xml:space="preserve"><value>This desktop does not report light or dark, so choose here. System draws light.</value></data>
-  <data name="ScopeOfAWholeSetExample" xml:space="preserve"><value>read:billing/staging/*</value></data>
-  <data name="ScopeOfOneKeyExample" xml:space="preserve"><value>read:billing/staging/STRIPE_KEY</value></data>
   <data name="CheckingThisBackup" xml:space="preserve"><value>Checking this backup…</value></data>
   <data name="Passphrase" xml:space="preserve"><value>Passphrase</value></data>
   <data name="CopyGroupValue" xml:space="preserve"><value>Copy {0}</value></data>
@@ -500,7 +475,6 @@
   <data name="TakeOutOfThisStage" xml:space="preserve"><value>Take out of this stage</value></data>
   <data name="ViewMenu" xml:space="preserve"><value>View</value></data>
   <data name="WindowMenu" xml:space="preserve"><value>Window</value></data>
-  <data name="RevokeToken" xml:space="preserve"><value>Revoke token</value></data>
   <data name="ExampleProjectDirectory" xml:space="preserve"><value>~/code/acme-api</value></data>
   <data name="ExampleUsername" xml:space="preserve"><value>user</value></data>
   <data name="ExampleWebAddress" xml:space="preserve"><value>https://example.com</value></data>
@@ -642,9 +616,6 @@
   <data name="View" xml:space="preserve"><value>View</value></data>
   <data name="SendsWhatFailedNeverAnythingFromYourVault" xml:space="preserve"><value>Sends what failed in keypaste&apos;s code, never anything from your vault, a path or who you are</value></data>
   <data name="ViewTheReportValue" xml:space="preserve"><value>View the report {0}</value></data>
-  <data name="EnterAName" xml:space="preserve"><value>Enter a name</value></data>
-  <data name="EnterAScope" xml:space="preserve"><value>Enter a scope</value></data>
-  <data name="CopyThisTokenNowKeypasteCantShowItAgain" xml:space="preserve"><value>Copy this token now. keypaste can&apos;t show it again.</value></data>
   <data name="RevokeEllipsis" xml:space="preserve"><value>Revoke…</value></data>
   <data name="NotCheckedYet" xml:space="preserve"><value>Not checked yet</value></data>
   <data name="NoLinksYet" xml:space="preserve"><value>No links yet</value></data>

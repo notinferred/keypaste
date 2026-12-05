@@ -132,12 +132,12 @@ internal sealed partial class LogViewModel : ObservableObject
     /// <summary>How the table's columns are sized; the screen never sorts it.</summary>
     internal TableState Table { get; }
 
-    public static string Subtitle => "Every agent request, token run and share. Kept on this machine, each line tied to the one before it, so an edit shows.";
+    public static string Subtitle => "Every agent request, run and share. Kept on this machine, each line tied to the one before it, so an edit shows.";
 
     internal IReadOnlyList<LogFilterOption> Filters { get; } =
     [
         new(LogFilter.All, string.Empty),
-        new(LogFilter.Agents, "agent and token requests only"),
+        new(LogFilter.Agents, "agent requests only"),
         new(LogFilter.Browser, "your browser only"),
         new(LogFilter.You, "your own actions only"),
         new(LogFilter.Denied, "refused calls only"),

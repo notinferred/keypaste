@@ -25,9 +25,6 @@ internal enum DestinationKind
     /// <summary>The share links made from this vault, a section of Settings.</summary>
     Sharing = 6,
 
-    /// <summary>The vault's scoped tokens, minting and revoking one, a section of Settings.</summary>
-    Tokens = 8,
-
     /// <summary>The paths and version this app uses, a section of Settings.</summary>
     Diagnostics = 9,
 
@@ -81,7 +78,6 @@ internal static class Destinations
         new(DestinationKind.Trash, () => Strings.Trash, "trash", OwnsHeader: true, Parent: DestinationKind.Entries, InSidebar: true),
         new(DestinationKind.Log, () => Strings.Activity, "activity", OwnsHeader: true, Parent: DestinationKind.AgentActivity),
         new(DestinationKind.Sharing, () => Strings.ShareLinks, "link", OwnsHeader: true, Parent: DestinationKind.Settings, InSidebar: true),
-        new(DestinationKind.Tokens, () => Strings.ScopedTokens, "ticket", OwnsHeader: true, Parent: DestinationKind.Settings, InSidebar: true),
         new(DestinationKind.Diagnostics, () => Strings.Diagnostics, "bug", OwnsHeader: true, Parent: DestinationKind.Settings, InSidebar: true),
     ];
 

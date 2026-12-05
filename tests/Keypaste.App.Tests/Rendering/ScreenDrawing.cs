@@ -554,25 +554,6 @@ internal static class ScreenDrawing
         shell.Current = Destinations.Of(DestinationKind.Settings);
         Save(window, output, "53-settings-with-the-theme");
 
-        shell.Current = Destinations.Of(DestinationKind.Tokens);
-        var tokens = Assert.IsType<ScopedTokensViewModel>(shell.Content);
-        tokens.OpenFormCommand.Execute(null);
-        WindowInput.Drain();
-        Save(window, output, "54-token-form");
-        tokens.CreateCommand.Execute(null);
-        WindowInput.Drain();
-        Save(window, output, "54c-token-form-problems");
-        var tokenFormWidth = window.Width;
-        window.Width = 720 * InterfaceZoom.Factor;
-        Save(window, output, "54d-token-form-720");
-        window.Width = tokenFormWidth;
-        tokens.CancelFormCommand.Execute(null);
-        tokens.OpenFormCommand.Execute(null);
-        WindowInput.Drain();
-        window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "LearnMoreScopes").Flyout!.ShowAt(window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "LearnMoreScopes"));
-        WindowInput.Drain();
-        Save(window, output, "54b-learn-more-scopes");
-
         foreach (var (make, name) in new (Func<PromptWindow>, string)[]
         {
             (() => new ApprovalWindow(new ApprovalViewModel(ApprovalPrompt.For("claude-code", new EntryName("env/ci", "DEPLOY_KEY"), "password", "deploying", "work laptop"))), "55-approval-inactive"),
@@ -825,9 +806,8 @@ internal static class ScreenDrawing
     /// <summary>
     /// Agents with what a working session holds: two agents attached over the app's own endpoint whose
     /// requests a person allowed for an hour, a request still waiting at the prompt, the AI tools found on a
-    /// computer of the test's own, settings and two tokens; then the page in a wide and a narrow window, a row's
-    /// Settings open, a tool's Connect pane while a request waits and while none does, the token form, a minted
-    /// token and a token revoke being confirmed.
+    /// computer of the test's own and settings; then the page in a wide and a narrow window, a row's
+    /// Settings open, and a tool's Connect pane while a request waits and while none does.
     /// </summary>
     internal static async Task DrawAgents(string output)
     {
@@ -935,28 +915,7 @@ internal static class ScreenDrawing
         agents.Refresh();
         Save(window, output, "28-agents-quiet");
 
-        // Scoped tokens, under Settings › Advanced.
         window.Height = _height;
-        shell.Current = Destinations.Of(DestinationKind.Tokens);
-        var tokens = Assert.IsType<ScopedTokensViewModel>(shell.Content);
-        Assert.True(tokens.Create("ci-github-actions", "read:acme-api/staging/*", TimeSpan.FromDays(30), false).Ok);
-        Assert.True(tokens.Create("local-evals", "read:acme-api/dev/OPENAI_API_KEY", TimeSpan.FromDays(7), false).Ok);
-        Save(window, output, "22-settings-tokens");
-
-        tokens.OpenFormCommand.Press();
-        tokens.Name = "deploy-preview";
-        tokens.Scope = "read:acme-web/preview/*";
-        tokens.Expiry = "7d";
-        Save(window, output, "22b-settings-tokens-new");
-
-        tokens.CreateCommand.Press();
-        Save(window, output, "23-settings-tokens-minted");
-        DrawRevealed(window, output, "MintedToken", "23b-settings-tokens-minted-revealed");
-
-        tokens.DoneMintedCommand.Press();
-        tokens.AskRevokeCommand.Press(tokens.Rows[0]);
-        Save(window, output, "26-settings-tokens-revoke");
-
         TestAccount.SignIn(demo.Home);
         shell.Current = Destinations.Of(DestinationKind.Settings);
         var settingsScreen = Assert.IsType<SettingsViewModel>(shell.Content);
@@ -3219,16 +3178,6 @@ internal static class ScreenDrawing
                 });
                 Write(TimeSpan.FromMinutes(2), Credential(claude, "env/acme-api/.env", "DATABASE_URL", AuditDecision.Granted, AuditMethod.AlwaysAllowed, "released without asking: a person always allowed this item for claude-code", asked: "Print the connection string so I can check it."));
                 Write(TimeSpan.FromMinutes(2), Credential(cursor, "Work/aws-console", "password", AuditDecision.Denied, AuditMethod.Prompt, "the person denied it"));
-                Write(TimeSpan.FromMinutes(18), new AuditRecord
-                {
-                    Tool = "run",
-                    Client = new AuditClient("keypaste run --token", "1.0.0", null),
-                    Args = new AuditArgs { Entry = "env/acme-api" },
-                    Decision = AuditDecision.Granted,
-                    Method = AuditMethod.Token,
-                    Reason = Core.Tokens.TokenAuditReason.Format("t7d2e", "ci-github-actions", "6 variable(s)"),
-                    Entries = ["env/acme-api/.env"],
-                });
                 Write(TimeSpan.FromMinutes(11), new AuditRecord
                 {
                     Tool = "share",

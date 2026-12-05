@@ -101,7 +101,7 @@ public interface ICredentialSource
         out CredentialFailure failure,
         out string unfilled);
 
-    /// <summary>Whether the entry is in a protected environment, which no scoped token may release.</summary>
+    /// <summary>Whether the entry is in a protected environment, whose every release is asked about live.</summary>
     /// <param name="name">The entry, as returned by <see cref="TryResolve"/>.</param>
     /// <returns><see langword="true"/> for an entry in a protected environment.</returns>
     /// <remarks>The entry's own tags decide; its path never does.</remarks>

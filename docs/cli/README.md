@@ -35,7 +35,6 @@ keypaste <command> [flags]
 | `approve` | Holds the vault unlocked in this terminal and asks you about each agent's request. | [keypaste approve](approve.md) |
 | `clients` | Lists agents, their rules and what is always allowed, and changes them. | [Agent settings](../policy.md) |
 | `doctor` | Checks the vault, the AI tools and the app, and says what to fix. | |
-| `token` | Creates, lists and revokes scoped tokens that only feed `keypaste run`, and seals bundles. | [keypaste token](token.md) |
 | `log` | Shows the audit log; `log verify` checks its hash chain. | [The audit log](../audit-log.md) |
 
 ## Vault
@@ -52,7 +51,7 @@ keypaste <command> [flags]
 
 ## Removed commands
 
-A removed command runs nothing. It exits 1 and names the command that replaced it.
+A removed command runs nothing. It exits 1 and names the command that replaced it, or says it was removed.
 
 | Removed | Use instead |
 |---|---|
@@ -69,8 +68,9 @@ A removed command runs nothing. It exits 1 and names the command that replaced i
 | `mcp setup` | `setup` |
 | `mcp policy` | `clients` |
 | `get --show` | `get --reveal` |
+| `token`, `run --token`, `run --bundle` | Removed in 1.0.1, with no replacement yet; see [keypaste token](token.md) |
 
-While the desktop app holds the vault, commands that edit it send their change to the app, which saves it once you allow it. `access`, `import`, `token` and `share` are refused instead: make the change in the app, or run `keypaste lock` first.
+While the desktop app holds the vault, commands that edit it send their change to the app, which saves it once you allow it. `access`, `import` and `share` are refused instead: make the change in the app, or run `keypaste lock` first.
 
 ## Flags every command takes
 

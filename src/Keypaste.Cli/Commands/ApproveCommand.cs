@@ -37,8 +37,7 @@ namespace Keypaste.Cli.Commands;
 /// </para>
 /// <para>
 /// <b>It writes the audit line of every request it answers</b>, in its own home's log, before it
-/// replies: an agent's listing, credential and run, and a <c>keypaste run --session</c> or
-/// <c>--token</c>, because the side that asked is the side that could skip it or point it elsewhere.
+/// replies: an agent's listing, credential and run, and a <c>keypaste run --session</c>, because the side that asked is the side that could skip it or point it elsewhere.
 /// A log that cannot be opened stops it before the password is asked for, since it could only refuse.
 /// What this process prints is for the person watching it, not the record.
 /// </para>

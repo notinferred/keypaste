@@ -39,7 +39,7 @@ internal sealed class EnvApprovalViewModel : PromptViewModel
     /// <summary>The stage the set belongs to, such as dev or prod.</summary>
     internal string Profile { get; }
 
-    /// <summary>Who asks when it is not the person's own run, such as a scoped token; empty otherwise.</summary>
+    /// <summary>Who asks when it is not the person's own run; empty otherwise.</summary>
     internal string AskedBy { get; }
 
     internal IReadOnlyList<EnvApprovalKey> Keys { get; }

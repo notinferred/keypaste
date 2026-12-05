@@ -140,7 +140,6 @@ internal sealed class AppCommands
     private readonly IReadOnlyList<AppMenuEntry> _attachmentMenu;
     private readonly IReadOnlyList<AppMenuEntry> _variableMenu;
     private readonly IReadOnlyList<AppMenuEntry> _memberMenu;
-    private readonly IReadOnlyList<AppMenuEntry> _tokenMenu;
     private readonly IReadOnlyList<AppMenuEntry> _linkMenu;
     private readonly IReadOnlyList<AppMenuEntry> _reportMenu;
     private readonly IReadOnlyList<AppMenuEntry> _tagMenu;
@@ -398,8 +397,6 @@ internal sealed class AppCommands
         var disconnect = Routed(Strings.DisconnectLabel, Agents, agents => agents.DisconnectCommand, _ => AgentWithoutPane());
         var showPrompt = Routed(Strings.ShowThePrompt, () => Agents() is { HasWaiting: true } agents ? agents : null, agents => agents.ShowPromptCommand, agents => agents.Waiting[0]);
         var openActivity = Routed(Strings.Activity, Agents, agents => agents.OpenActivityCommand);
-        var newToken = new AppCommand(Strings.NewTokenLabel, [], () => Unmodal() is not null, NewToken);
-        var revokeToken = Routed(Strings.RevokeToken, Tokens, tokens => tokens.AskRevokeCommand, _ => Target<ScopedTokenRow>());
         var checkLog = Routed(Strings.CheckLogIntegrity, Log, log => log.VerifyCommand);
         var refreshLog = Routed(Strings.Refresh, Log, log => log.RefreshCommand);
         var copyHash = Routed(Strings.CopyLatestHash, Log, log => log.CopyHashCommand);
@@ -455,7 +452,6 @@ internal sealed class AppCommands
         _attachmentMenu = [saveAttachment, replaceAttachment, _line, removeAttachment];
         _variableMenu = [copyVariable, copyVariableReference, replaceVariable, _line, removeVariable];
         _memberMenu = [removeMember];
-        _tokenMenu = [newToken, _line, revokeToken];
         _linkMenu = [checkLinks, _line, revokeLink];
         _reportMenu = [deleteReport];
         var tagSmartGroup = new AppCommand(
@@ -505,7 +501,6 @@ internal sealed class AppCommands
             connectAnAITool, copySetupPrompt, _line,
             showPrompt, _line,
             openActivity, checkLog, copyHash, refreshLog, showWholeLog, _line,
-            newToken, revokeToken, _line,
             deleteReport,
         ]);
 
@@ -608,12 +603,6 @@ internal sealed class AppCommands
         }
 
         OnItems(items => items.BeginAddCommand.Press());
-    }
-
-    private void NewToken()
-    {
-        Go(DestinationKind.Tokens);
-        Tokens()?.OpenFormCommand.Press();
     }
 
     private void Export()
@@ -779,7 +768,7 @@ internal sealed class AppCommands
     /// <summary>Whether <paramref name="row"/> is a kind of row that has a context menu.</summary>
     internal static bool HasContextMenu(object? row) =>
         row is EntryRow or EntryDetailViewModel or TrashRow or EntryRevisionRow or EnvListRow or EnvProfileColumn or VaultRow or FolderRow or SmartGroupRow or AgentRow or EntryFieldRow or EntryAttachmentRow
-            or EnvKeyRow or EnvVariableRow or EnvMemberRow or ScopedTokenRow or SharingRow or CrashReportRow
+            or EnvKeyRow or EnvVariableRow or EnvMemberRow or SharingRow or CrashReportRow
             or EntryTagChip or RecommendationRow or LostTagRow or PasswordRow or ReminderRow or PairingItem or BrowserHostRow;
 
     /// <summary>
@@ -846,8 +835,6 @@ internal sealed class AppCommands
                 return Bound(_variableMenu, row);
             case EnvMemberRow when Project() is not null:
                 return Bound(_memberMenu, row);
-            case ScopedTokenRow when Tokens() is not null:
-                return Bound(_tokenMenu, row);
             case SharingRow when Links() is not null:
                 return Bound(_linkMenu, row);
             case CrashReportRow:
@@ -905,8 +892,6 @@ internal sealed class AppCommands
     private AgentRow? AgentWithoutPane() => Agents() is { HasSheet: false } ? Target<AgentRow>() : null;
 
     private SettingsViewModel? Settings() => Unmodal()?.Content as SettingsViewModel;
-
-    private ScopedTokensViewModel? Tokens() => Unmodal()?.Content as ScopedTokensViewModel;
 
     private LogViewModel? Log() => Unmodal()?.Content as LogViewModel;
 

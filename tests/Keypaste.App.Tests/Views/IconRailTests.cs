@@ -112,7 +112,7 @@ public sealed class IconRailTests
         Assert.Equal(DestinationKind.Entries, shell.Shell.Current.Kind);
 
         // A screen under a place keeps the place selected, and so do Environments and Trash on Items.
-        shell.Show<ScopedTokensViewModel>(DestinationKind.Tokens);
+        shell.Show<SharingViewModel>(DestinationKind.Sharing);
         RenderedShell.Drain();
         Assert.True(Row(shell, DestinationKind.Settings).IsSelected);
 

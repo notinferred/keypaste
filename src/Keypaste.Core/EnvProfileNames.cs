@@ -37,7 +37,7 @@ public static class EnvProfileNames
         return true;
     }
 
-    /// <summary>Whether every release of this profile through a session is asked about live, the protection a scoped token is held to.</summary>
+    /// <summary>Whether every release of this profile through a session is asked about live.</summary>
     public static bool IsProtected(string profile)
     {
         ArgumentNullException.ThrowIfNull(profile);

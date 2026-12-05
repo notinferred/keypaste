@@ -275,27 +275,6 @@ public sealed class SayWhatIsHappeningTests
         Assert.False(model.FilterEmpty);
     }
 
-    [Fact]
-    public Task No_tokens_offers_New_token() => HeadlessSession.On(() =>
-    {
-        using var fixture = new TempVault();
-        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: fixture.Home);
-        using (var master = TempVault.Secret(TempVault.Password))
-        {
-            Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(fixture.Path_, master.Value));
-        }
-
-        using var model = new ScopedTokensViewModel(session);
-        var window = new Window { Content = new ScopedTokensView { DataContext = model } };
-        window.Show();
-        WindowInput.Drain();
-
-        var offer = window.GetVisualDescendants().OfType<Button>().Single(button => button is { Name: "NewTokenFromEmpty", IsEffectivelyVisible: true });
-        offer.Command!.Execute(null);
-
-        Assert.False(model.CanOpenForm);
-    });
-
     private static void Type(UnlockViewModel model, string password)
     {
         foreach (var c in password)

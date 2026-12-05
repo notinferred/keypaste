@@ -23,7 +23,7 @@ The guides use 1.0.1's names. This table maps `v0.3.0`'s to 1.0.0's, and the [ne
 
 ## Command names changed in 1.0.1
 
-A removed name runs nothing: it exits 1 and names its replacement.
+A removed name runs nothing: it exits 1 and names its replacement, or says it was removed.
 
 | 1.0.0 | 1.0.1 |
 |---|---|
@@ -36,6 +36,7 @@ A removed name runs nothing: it exits 1 and names its replacement.
 | `keypaste attachment add` and `attachment replace` | `keypaste set <item> --attach <file>` |
 | `keypaste attachment rm` | `keypaste rm <item> --attachment <name>` |
 | `keypaste attachment save` | `keypaste get <item> --attachment <name> -o <file>` |
+| `keypaste token`, `run --token` and `run --bundle` | Removed, with no replacement yet: in CI, pipe the master password of a vault that holds only what the pipeline needs to `keypaste run --no-session` ([Run in CI](run-in-ci.md)) |
 
 ## CLI
 
@@ -59,7 +60,7 @@ A removed name runs nothing: it exits 1 and names its replacement.
 | A mapped folder's stage: `run` and `env export` use it when `-p` names none | 1.0.0 | A `.env.keypaste` found there keeps the stage it names |
 | Stage-free references, `kp://<project>/<KEY>`: `run` gives them `-p`'s stage, else in that project's folder the stage chosen in the terminal or the folder's saved stage | 1.0.1 | With no stage chosen nothing starts; an agent's `run`, `share` and the exports take only the stage-named form ([T-31]) |
 | `run` from a terminal asks the app or `keypaste approve` while one holds the vault, with no password typed; `--session` only asks, `--no-session` and a piped password never do | 1.0.0 | [T-30] |
-| Scoped tokens: `token create` and `run --token` for CI | 1.0.0 | Asks nobody except for a protected stage ([T-32]) |
+| Scoped tokens: `token create` and `run --token` for CI, and bundles | 1.0.0; removed in 1.0.1 | Each name says it was removed and runs nothing; a vault's tokens are left as they are ([T-32]) |
 | Edits while the vault is held go to its holder, which asks you | 1.0.0 | At most 64 KiB per request ([T-43]) |
 | `keypaste import` of a KDBX file or another manager's export | 1.0.0 | Not a YubiKey vault; the desktop's import can |
 | Share links: `keypaste share` uploads only ciphertext, of one field or the whole item (`--field item`), always under the item's title; links expire, count opens and can be revoked, and Settings › Share links says who opened each, as keypaste.com recorded it | 1.0.0 | Links on keypaste.com need a keypaste account; `--endpoint` needs none ([T-33]) |
@@ -118,7 +119,7 @@ Every row is 1.0.0 unless its note names 1.0.1. [The desktop guide](desktop.md) 
 | Environments: Undo import for 7 days after Import and convert to references, with a preview: `.env` back byte for byte, `.env.keypaste` and the `.gitignore` line removed, and the variables it added if chosen, each only while unchanged since | The original `.env` is kept protected in the vault under `.keypaste/imports` until undone or replaced; backups and synced copies keep it until they roll over ([T-74]) |
 | Agents: Connect an AI tool…, settings, kept answers, the waiting request, Activity | |
 | Prompt window, naming the agent as it names itself and the app keypaste read that in | keypaste can't check an agent's name; 1.0.1 removed the Verified mark ([T-3]) |
-| Share links and scoped tokens | Links on keypaste.com need a keypaste account, signed in from Share… or Settings › Account |
+| Share links | Links on keypaste.com need a keypaste account, signed in from Share… or Settings › Account |
 | Settings › Account: signed in as, sign out, sign out of every computer, delete account | The service's account routes are not deployed yet |
 | Import from KeePass and other managers, with an editable plan | Not observed in an installed app |
 | System notifications while in the background | No person has seen one ([T-51]) |

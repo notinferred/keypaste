@@ -53,7 +53,7 @@ An agent sees each item its bridge's `--expose` reaches ([what it can see](mcp.m
 
 ## Protected stages
 
-A stage named `prod`, `production`, `prod-…` or `production-…`, such as `env:billing:prod`, is protected. Its values and runs are asked every time, even under Allow, with no Always allow. A scoped token's run is refused them. Block still refuses without asking.
+A stage named `prod`, `production`, `prod-…` or `production-…`, such as `env:billing:prod`, is protected. Its values and runs are asked every time, even under Allow, with no Always allow. Block still refuses without asking.
 
 ## One agent's own rules
 

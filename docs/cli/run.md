@@ -31,8 +31,6 @@ The desktop app starts no program itself: its Copy ▾ › Copy run command give
 | `--session` | Only ask the desktop app or `keypaste approve` holding the vault, and never open it here. |
 | `--no-session` | Open the vault here with its master password, even while the app or `keypaste approve` holds it. |
 | `--approver <name>` | Which approver to ask, when you run more than one. |
-| `--token <token\|-\|env>` | Release what a scoped token's scope covers, through the process holding the vault. `-` reads the token from standard input, `env` from `KEYPASTE_TOKEN`. |
-| `--bundle <file>` | Open a token bundle, which needs no vault. |
 
 ## The `--`
 
@@ -73,6 +71,6 @@ Ctrl+C, `docker stop` and `timeout` reach the command, and keypaste waits for it
 ## Read more
 
 - [keypaste env](env.md): importing a `.env` and writing a reference file
-- [keypaste token](token.md): scoped tokens and bundles
+- [Run in CI](../run-in-ci.md): `--token` and `--bundle` were removed in 1.0.1
 - [kp:// references](../references.md)
 - [How approvals work](../developers/how-approvals-work.md), for the prompt a run shows

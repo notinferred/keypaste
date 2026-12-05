@@ -123,7 +123,6 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - Copy as .env in the app puts a stage's values on the clipboard, all or none, through the countdown that clears it and with the secret markers; a protected stage asks first (1.0.0) [T-19] [T-66].
 - The shell hook loads a mapped folder's stage into an interactive terminal only through the app or `keypaste approve`, after you allow that terminal, and reloads it there unasked only until the vault locks. A protected stage never loads, a terminal an AI agent's markers name gets nothing, and every load is logged before it is released (1.0.0) [T-65].
 - An Always allow releases that field to that agent unasked only until the vault locks, by default: it is held in memory only, never on disk, and ends at that vault's lock, at quit and at any change to that agent's rules, never by a clock. Settings › Agents can make a new one last until you remove it, and one kept before keeps lasting until removed. It is offered only to a bridge with a label and never for a protected item, a protected stage, a linked set or a run; a Block still wins, and each release under it and each end is logged. The setting is kept in the vault, for each computer, never in a file another program can write. Any 1.0.0 session (the app or `keypaste approve`) keeps every Always allow it is given until removed (Unreleased) [T-3] [T-14] [T-73].
-- A scoped token releases its sets to `keypaste run --token` with no prompt, except protected sets (1.0.0) [T-32].
 - Agents see an item's title, group, tags and website unasked, and its username unless Settings hides it (1.0.0) [T-4].
 - An agent sees only what its bridge's `--expose` reaches (v0.3.0) [T-4].
 - A search names at most 25 items it reaches, with their origins, the usernames Settings shows and the links among them, never a value (1.0.0) [T-55].
@@ -145,7 +144,6 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - A rule covers the vault's current contents, so a new field or tag changes what an Allow releases [T-13].
 - Nobody reads the reason behind an unasked release, and timing reveals which categories are Allow [T-12] [T-17].
 - A run's command is the runner's claim, and a run can leak values its scrubber misses [T-30] [T-35].
-- A token bundle can't be revoked; rotate its values [T-32].
 - There is no prompt limit across items [T-11].
 - Nothing recalls a client's copies or revokes a credential at its issuer [T-12].
 
@@ -290,7 +288,6 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 [T-29]: THREATS.md#t-29--who-holds-a-vault
 [T-30]: THREATS.md#t-30--a-run-asks-the-session-for-a-whole-env-set
 [T-31]: THREATS.md#t-31--a-committed-reference-file-chooses-what-a-run-injects
-[T-32]: THREATS.md#t-32--a-scoped-token-is-a-bearer-credential
 [T-33]: THREATS.md#t-33--whoever-holds-a-share-link-can-open-it
 [T-62]: THREATS.md#t-62--a-share-token-is-a-bearer-for-making-links
 [T-66]: THREATS.md#t-66--copy-as-env-puts-a-whole-stage-on-the-clipboard

@@ -899,7 +899,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             },
             DestinationKind.Trash => new TrashViewModel(_itemsVault.Session, Tables.Trash),
             DestinationKind.Sharing => Sharing(SettingsVault().Session),
-            DestinationKind.Tokens => new ScopedTokensViewModel(SettingsVault().Session, Clipboard, ShowDone),
             DestinationKind.Diagnostics => new DiagnosticsViewModel(_session, Home, _crashes, Authority, Clipboard),
             DestinationKind.Recommendations => SecurityInView,
             _ => null,
@@ -930,7 +929,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 return shown.Vaults;
             case EnvSetsViewModel or TrashViewModel:
                 return [_itemsVault.Session];
-            case SettingsViewModel or SharingViewModel or ScopedTokensViewModel:
+            case SettingsViewModel or SharingViewModel:
                 return [_settingsVault?.Session ?? _session];
             case AgentActivityViewModel:
                 return [_agentsVault?.Session ?? _session];
@@ -1891,10 +1890,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
                 case EntriesViewModel entries:
                     entries.ShowChangeFromElsewhere();
-                    break;
-
-                case ScopedTokensViewModel tokens:
-                    tokens.ShowChangeFromElsewhere();
                     break;
 
                 case IHoldsDraft { UnsavedDraft: not null }:

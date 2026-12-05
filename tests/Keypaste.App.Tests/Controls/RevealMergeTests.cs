@@ -2,7 +2,6 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.App.Controls;
-using Keypaste.App.Navigation;
 using Keypaste.App.Session;
 using Keypaste.App.Tests.Clipboard;
 using Keypaste.App.Tests.Rendering;
@@ -73,12 +72,11 @@ public sealed class RevealMergeTests
         window.Close();
     });
 
-    /// <summary>A merge ends a reveal wherever it stands, which reaches a code, a generated value and a minted token alike.</summary>
+    /// <summary>A merge ends a reveal wherever it stands, which reaches a code and a generated value alike.</summary>
     [Theory]
     [InlineData("totp")]
     [InlineData("generated")]
-    [InlineData("token")]
-    public Task A_merge_takes_a_code_a_generated_value_and_a_minted_token_off_the_frame(string surface) => HeadlessSession.On(async () =>
+    public Task A_merge_takes_a_code_and_a_generated_value_off_the_frame(string surface) => HeadlessSession.On(async () =>
     {
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
@@ -123,18 +121,9 @@ public sealed class RevealMergeTests
             case "totp":
                 return ("CurrentTotp", entries.Detail!.Totp!.Reveal()!);
 
-            case "generated":
+            default:
                 shell.OpenGeneratorCommand.Press();
                 return ("GeneratedValue", shell.GeneratorPopover!.Reveal()!);
-
-            default:
-                shell.Current = Destinations.Of(DestinationKind.Tokens);
-                var tokens = Assert.IsType<ScopedTokensViewModel>(shell.Content);
-                tokens.OpenFormCommand.Press();
-                tokens.Name = "ci-staging";
-                tokens.Scope = "read:billing/dev/*";
-                tokens.CreateCommand.Press();
-                return ("MintedToken", tokens.Minted!.Reveal()!);
         }
     }
 

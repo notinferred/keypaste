@@ -8,7 +8,6 @@ using Keypaste.Core.Clients;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Launch;
-using Keypaste.Core.Tokens;
 
 namespace Keypaste.Core.Ownership;
 
@@ -53,7 +52,7 @@ namespace Keypaste.Core.Ownership;
 /// <c>keypaste lock</c>'s; the others are decided by the <see cref="IBrowserRequests"/> this owner was given, and refused without one.
 /// </para>
 /// <para>
-/// Every listing, credential, run and token request it reads is recorded in this
+/// Every listing, credential and run request it reads is recorded in this
 /// owner's own log before it is answered, a request refused at admission, withdrawn or failed while
 /// deciding included, and a release whose line cannot be written is refused (THREATS.md T-6). While
 /// that log will not open, every request is refused before anybody is asked. Nothing the asker sends
@@ -1433,7 +1432,7 @@ public sealed partial class SessionAuthority : IApproverHandler
     private static List<string> EntriesOf(EnvResolved set) =>
         [.. set.Entries.Select(ApprovalPrompt.Shown)];
 
-    /// <summary>The most bytes a <c>keypaste run --session</c> or <c>--token</c> line's <c>entries</c> may take: the record cap less the 2 KiB the rest of the line keeps, so the line fits after the person has answered.</summary>
+    /// <summary>The most bytes a <c>keypaste run --session</c> line's <c>entries</c> may take: the record cap less the 2 KiB the rest of the line keeps, so the line fits after the person has answered.</summary>
     public const int MaximumAuditedEntriesBytes = AuditLog.MaximumRecordBytes - 2048;
 
     /// <summary>The most bytes an agent's run line's <c>entries</c> may take, because its reply carries them back to the bridge in one ordinary frame.</summary>
@@ -1500,183 +1499,6 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             ledger.Ledger.Record(entries, client, how, _clock.GetUtcNow(), item);
         }
-    }
-
-    /// <inheritdoc/>
-    /// <remarks>
-    /// <para>
-    /// The order is the security property. The token is verified against the vault as its file holds
-    /// it, never echoed and never distinguished between unknown and revoked; its scope must cover the
-    /// set; a protected profile needs the token to allow it and then a live answer every time.
-    /// Nobody is asked otherwise.
-    /// </para>
-    /// <para>
-    /// This owner, not the runner, writes the audit line of every request it reads before it replies,
-    /// one refused at admission or as invalid included: a runner is the untrusted side that could skip
-    /// it. A set naming more items than that line can is refused before anybody is asked, and a release
-    /// whose line cannot be written is refused and nothing is sent (T-6).
-    /// </para>
-    /// </remarks>
-    public async ValueTask<EnvReply> ReleaseTokenEnvAsync(TokenEnvRequest request, string connectionId, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        if (!TryAdmit(request.Vault, request.Session, connectionId, out var admitted, out var refusal))
-        {
-            var unadmitted = Refused(request.Project, request.Profile, refusal);
-            return _recorder.Recorded(
-                unadmitted,
-                RequestRecords.TokenRun(request.Project, request.Profile, null, unadmitted, session: null, VaultNamed(request.Vault)));
-        }
-
-        var (decided, verified) = await Decided(
-            token => DecideTokenAsync(request, admitted, token),
-            admitted,
-            (method, reason) => (Refused(request.Project, request.Profile, OutcomeOf(method), reason), (TokenInfo?)null),
-            CancellationToken.None,
-            cancellationToken).ConfigureAwait(false);
-
-        var answered = _recorder.Recorded(
-            decided,
-            RequestRecords.TokenRun(request.Project, request.Profile, verified, decided, request.Session, _vault.Key));
-
-        if (answered.Set.Outcome == EnvOutcome.Resolved && verified is not null)
-        {
-            Record(admitted, EntriesOf(answered.Set), $"token '{EntryNameSanitizer.Sanitize(verified.Name).Text}'", "token");
-        }
-
-        return answered;
-    }
-
-    private async ValueTask<(EnvReply Reply, TokenInfo? Verified)> DecideTokenAsync(
-        TokenEnvRequest request,
-        SessionLifetime admitted,
-        CancellationToken cancellationToken)
-    {
-        if (_environments is not { } environments)
-        {
-            return (Refused(request.Project, request.Profile, EnvOutcome.NoSession, "the keypaste process holding this vault does not release env sets"), null);
-        }
-
-        if ((EnvReleasePrompt.Problem(request.Project, request.Command, request.Directory)
-            ?? (EnvProfileNames.IsValid(request.Profile, out var invalidProfile) ? null : invalidProfile)) is { } problem)
-        {
-            return (Refused(request.Project, request.Profile, EnvOutcome.Invalid, problem), null);
-        }
-
-        if (environments.VaultFor(admitted) is not { } vault)
-        {
-            return (Refused(request.Project, request.Profile, EnvOutcome.Locked, _lockedReason), null);
-        }
-
-        TokenCheck check;
-        TokenInfo? info;
-
-        try
-        {
-            check = new TokenStore(vault).Verify(request.Token, environments.Clock.GetUtcNow(), out info);
-        }
-        catch (ObjectDisposedException)
-        {
-            // The lock disposed the vault between handing it over and reading it.
-            return (Refused(request.Project, request.Profile, EnvOutcome.Locked, _lockedReason), null);
-        }
-
-        var reply = check switch
-        {
-            TokenCheck.Valid => await ReleaseUnderTokenAsync(request, info!, admitted, environments, cancellationToken).ConfigureAwait(false),
-            TokenCheck.Unsaved => Refused(request.Project, request.Profile, EnvOutcome.Unsaved),
-            TokenCheck.ChangedOnDisk => Refused(request.Project, request.Profile, EnvOutcome.ChangedOnDisk),
-            TokenCheck.Unreadable => Refused(request.Project, request.Profile, EnvOutcome.Unreadable),
-            TokenCheck.Expired => Refused(request.Project, request.Profile, EnvOutcome.Unauthorized, "the token has expired"),
-            _ => Refused(request.Project, request.Profile, EnvOutcome.Unauthorized, "the token is not valid for this vault"),
-        };
-
-        return (Deliverable(reply), info);
-    }
-
-    private async ValueTask<EnvReply> ReleaseUnderTokenAsync(
-        TokenEnvRequest request,
-        TokenInfo info,
-        SessionLifetime admitted,
-        SessionEnvironments environments,
-        CancellationToken cancellationToken)
-    {
-        if (!info.Covers(request.Project, request.Profile) || (EnvProfileNames.IsProtected(request.Profile) && !info.AllowProd))
-        {
-            return Refused(
-                request.Project,
-                request.Profile,
-                EnvOutcome.Unauthorized,
-                $"the token's scope does not cover {request.Project}/{request.Profile}");
-        }
-
-        // Every run is a new connection, so the cooldown names the token and the request (T-11).
-        var cooldownKey = string.Join('\0', ["token", info.Id, request.Project, request.Profile, request.Directory, .. request.Command]);
-        var answer = ApprovalAnswer.NoChannel;
-
-        var resolver = new SessionEnvResolver(
-            () => ReferenceEquals(Live(), admitted) ? admitted : null,
-            environments.VaultFor,
-            environments.Clock);
-
-        var needsProd = false;
-        string? unrecordable = null;
-
-        // A set holding a member of a protected environment, by tag, needs the token to allow it and then a live answer.
-        async ValueTask<bool> AskLive(EnvPreview preview, CancellationToken withdrawn)
-        {
-            if (preview.RequiresLiveApproval && !info.AllowProd)
-            {
-                needsProd = true;
-                return false;
-            }
-
-            // Checked before anybody is asked, so a person never approves a set its audit line cannot record.
-            if (Unrecordable(preview) is { } refusal)
-            {
-                unrecordable = refusal;
-                return false;
-            }
-
-            if (!preview.RequiresLiveApproval)
-            {
-                return true;
-            }
-
-            var prompt = EnvReleasePrompt.For(preview, request.Command, request.Directory) with
-            {
-                Requester = $"token '{EntryNameSanitizer.Sanitize(info.Name).Text}' ({info.Prefix})",
-            };
-            answer = await environments.Gate.AskAsync(cooldownKey, prompt, withdrawn).ConfigureAwait(false);
-
-            // A withdrawn question is not a refusal: the resolver tells a lock from a hang-up.
-            withdrawn.ThrowIfCancellationRequested();
-            return answer.Releases();
-        }
-
-        var resolved = await resolver.ResolveAsync(
-            request.Project,
-            request.Profile,
-            info.KeysFor(request.Project, request.Profile),
-            AskLive,
-            cancellationToken).ConfigureAwait(false);
-
-        if (needsProd)
-        {
-            return Refused(
-                request.Project,
-                request.Profile,
-                EnvOutcome.Unauthorized,
-                $"the token's scope does not cover {request.Project}/{request.Profile}: it holds an item of a protected stage");
-        }
-
-        if (unrecordable is not null)
-        {
-            return Refused(request.Project, request.Profile, EnvOutcome.Invalid, unrecordable);
-        }
-
-        return new EnvReply(resolved, resolved.Outcome == EnvOutcome.Declined ? Declined(answer) : resolved.Refusal);
     }
 
     /// <inheritdoc/>

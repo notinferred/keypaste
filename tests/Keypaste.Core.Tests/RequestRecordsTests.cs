@@ -4,7 +4,6 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Ipc;
-using Keypaste.Core.Tokens;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -369,24 +368,6 @@ public sealed class RequestRecordsTests : IDisposable
         Assert.Equal("env/acme-api/dev", unworded.Args.Entry);
     }
 
-    [Fact]
-    public void ATokenRun_NamesTheTokenInItsReason_OnceTheTokenVerified()
-    {
-        var token = new TokenInfo("t7d2e", "ci\u202estaging", [], DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddDays(1), AllowProd: false);
-
-        var verified = RequestRecords.TokenRun("acme-api", "staging", token, Released(), _session, _vault);
-        var unknown = RequestRecords.TokenRun(
-            "acme-api", "staging", null,
-            new EnvReply(EnvResolved.Refused("acme-api", EnvOutcome.Unauthorized, profile: "staging"), "the token is not valid for this vault"), _session, _vault);
-
-        Assert.Equal(new AuditClient("keypaste run --token", CoreInfo.Version, null), verified.Client);
-        Assert.Equal((AuditDecision.Granted, AuditMethod.Token), (verified.Decision, verified.Method));
-        Assert.Equal(TokenAuditReason.Format("t7d2e", EntryNameSanitizer.Sanitize(token.Name).Text, "2 variable(s)"), verified.Reason);
-        Assert.DoesNotContain('\u202e', verified.Reason);
-        Assert.Equal(["env/acme-api/DATABASE_URL", "services/Stripe"], verified.Entries!);
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Token, "the token is not valid for this vault"), (unknown.Decision, unknown.Method, unknown.Reason));
-    }
-
     /// <summary>A set's line says whether it created the item, for a password alone as for details, which the edit's values cannot say.</summary>
     [Fact]
     public void ASetThatCreatesTheItem_SaysSo_AndOneOfAnItemThereSetsIt()
@@ -409,14 +390,11 @@ public sealed class RequestRecordsTests : IDisposable
     [Fact]
     public void NoLine_CarriesAReleasedValue()
     {
-        var token = new TokenInfo("t7d2e", "ci", [], DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddDays(1), AllowProd: false);
-
         using (var log = Open())
         {
             AuditRecord[] lines =
             [
                 RequestRecords.EnvRun("acme-api", "staging", AuditMethod.Prompt, Released(), _session, _vault),
-                RequestRecords.TokenRun("acme-api", "staging", token, Released(), _session, _vault),
                 RequestRecords.Listed(_client, 2, _exposure, _session, _vault),
                 RequestRecords.Credential(
                     _client, "env/dev/STRIPE_KEY", "password", "deploy billing",
@@ -430,7 +408,7 @@ public sealed class RequestRecordsTests : IDisposable
             }
         }
 
-        Assert.Equal(5, Lines().Length);
+        Assert.Equal(4, Lines().Length);
         Assert.DoesNotContain(_value, File.ReadAllText(LogPath), StringComparison.Ordinal);
     }
 }

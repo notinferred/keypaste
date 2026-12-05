@@ -193,7 +193,7 @@ public sealed class LogRowTests
     }
 
     [Fact]
-    public void A_token_run_is_named_by_its_token_and_lists_what_it_injected()
+    public void A_token_run_1_0_0_logged_is_named_by_its_token_and_lists_what_it_injected()
     {
         var row = Row(Entry("run", "granted", "token") with
         {

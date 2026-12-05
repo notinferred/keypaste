@@ -141,7 +141,6 @@ internal sealed class CrashReporting : IDisposable
         DestinationKind.Recommendations => "recommendations",
         DestinationKind.Trash => "trash",
         DestinationKind.Sharing => "share-links",
-        DestinationKind.Tokens => "scoped-tokens",
         DestinationKind.Diagnostics => "diagnostics",
         _ => "other",
     };

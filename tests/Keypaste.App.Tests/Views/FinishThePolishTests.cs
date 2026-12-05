@@ -3,7 +3,6 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.App.Globalization;
@@ -67,7 +66,6 @@ public sealed class FinishThePolishTests
 
     [Theory]
     [InlineData(nameof(DestinationKind.Settings))]
-    [InlineData(nameof(DestinationKind.Tokens))]
     [InlineData(nameof(DestinationKind.AgentActivity))]
     public Task The_pointing_hand_stays_on_links(string kind) => HeadlessSession.On(() =>
     {
@@ -371,28 +369,6 @@ public sealed class FinishThePolishTests
         shell.Current = Destinations.Of(Enum.Parse<DestinationKind>(kind));
 
         Assert.Equal(asks ? 1 : 0, told);
-    });
-
-    [Fact]
-    public Task Learn_more_says_what_a_scope_is_where_it_is_typed() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-learn-more-");
-        shell.Show<ScopedTokensViewModel>(DestinationKind.Tokens).OpenFormCommand.Execute(null);
-        shell.Frame();
-
-        var learnMore = shell.Named<Button>("LearnMoreScopes");
-        Assert.True(learnMore.IsEffectivelyVisible);
-        Assert.Equal("Learn more about token scopes", AutomationProperties.GetName(learnMore));
-        Assert.Contains("link", learnMore.Classes);
-        Assert.NotNull(learnMore.Flyout);
-        AssertItsExamplesAreSetAsCode(learnMore);
-
-        static void AssertItsExamplesAreSetAsCode(Button link)
-        {
-            var content = Assert.IsType<StackPanel>(Assert.IsType<Flyout>(link.Flyout).Content);
-            var examples = content.GetLogicalDescendants().OfType<TextBlock>().Where(block => block.Classes.Contains("mono")).ToList();
-            Assert.Equal(2, examples.Count);
-        }
     });
 
     /// <summary>The system's scroll bar setting, as a test sets it, restored at the end, since the app outlives the test.</summary>

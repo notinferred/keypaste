@@ -703,7 +703,7 @@
                     <TextBlock Classes="caption" Margin="14,4,14,0" TextWrapping="Wrap" IsVisible="{Binding !HasRows}" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words=".env"
                                Text="{Binding SelectedProfile, StringFormat={x:Static res:Strings.NoVariablesInValueYet}}" />
                     <TextBlock Classes="caption" Margin="14,4,14,0" TextWrapping="Wrap" IsVisible="{Binding SelectedIsProtected}"
-                               Text="{x:Static res:Strings.ThroughAnAgentOrATokenAXbc5a7a}" />
+                               Text="{x:Static res:Strings.ThroughAnAgentAProdStageIsAskedAboutLive}" />
                   </StackPanel>
 
                   <!-- What saving a paste does, a line for each name and never a value; written only on its button. -->

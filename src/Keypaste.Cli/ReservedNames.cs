@@ -6,6 +6,9 @@ namespace Keypaste.Cli;
 /// </summary>
 internal static class ReservedNames
 {
+    /// <summary>What a job that used a scoped token or a bundle does instead, until machine identities replace them.</summary>
+    private const string _ciInstead = "in CI, pipe a vault's master password to keypaste run --no-session";
+
     /// <summary>
     /// Every removed spelling, refused with the one that replaced it and running nothing. A command's name is a permanent ID:
     /// a removed one redirects here for good and is never given to another command.
@@ -31,6 +34,9 @@ internal static class ReservedNames
         ReservedName.Renamed("keypaste attachment rm", "keypaste rm <item> --attachment <name>"),
         ReservedName.Renamed("keypaste attachment save", "keypaste get <item> --attachment <name> -o <file>"),
         ReservedName.Renamed("keypaste attachment", "keypaste show, set --attach, rm --attachment and get --attachment -o"),
+        ReservedName.Removed("keypaste token", _ciInstead),
+        new(["run"], $"keypaste run: --token was removed; {_ciInstead}") { Flag = "--token" },
+        new(["run"], $"keypaste run: --bundle was removed; {_ciInstead}") { Flag = "--bundle" },
 
         // Held rather than removed: no release had it, and moving items may take it later.
         new(["mv"], "keypaste: keypaste mv is not a command; rename an item or a field in the keypaste app"),
@@ -45,7 +51,10 @@ internal static class ReservedNames
 /// <param name="Said">The one line printed instead of running it.</param>
 internal sealed record ReservedName(string[] Words, string Said)
 {
-    /// <summary>A flag the verb no longer takes, anywhere before the line's first <c>--</c>, or null when the words alone are removed.</summary>
+    /// <summary>
+    /// A flag the verb no longer takes, alone or as <c>flag=value</c>, anywhere before the line's first <c>--</c>, or null when the words
+    /// alone are removed.
+    /// </summary>
     internal string? Flag { get; init; }
 
     /// <summary>A removed command, naming the one that replaced it.</summary>
@@ -64,5 +73,5 @@ internal sealed record ReservedName(string[] Words, string Said)
     internal bool Matches(string[] args) =>
         args.Length >= Words.Length
         && Words.SequenceEqual(args.Take(Words.Length), StringComparer.Ordinal)
-        && (Flag is null || args.TakeWhile(arg => arg != "--").Contains(Flag, StringComparer.Ordinal));
+        && (Flag is null || args.TakeWhile(arg => arg != "--").Any(arg => arg == Flag || arg.StartsWith(Flag + "=", StringComparison.Ordinal)));
 }

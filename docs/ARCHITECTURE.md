@@ -108,8 +108,6 @@ It opens the vault, reads an env set, closes the vault and starts the child thro
 |---|---|
 | `--session` | Only asks the owner, and opens nothing even when none answers |
 | `--no-session` | Always opens the vault with the master password, asking no owner |
-| `--token` | Sends a token env request the owner verifies against `Core/Tokens/` |
-| `--bundle` | Opens a token bundle with no vault or pipe |
 
 The app's Run on macOS carries a launch pass in `KEYPASTE_LAUNCH`, which the owner takes in place of asking and no child inherits.
 
@@ -174,7 +172,6 @@ Paths are in `src/Keypaste.Core/`.
 | Auto-Type planning (nothing here types) | `AutoType/` |
 | keypaste's hidden groups | `ReservedGroups.cs` |
 | One-time codes | `Totp/` |
-| Scoped tokens and bundles | `Tokens/` |
 | Share links: making them, and opening one received (`ShareOpening.cs`) | `Sharing/` |
 | The keypaste account links on keypaste.com need: `account.json`, its client, signing in and the sign-ins waiting on their link (`PendingSignIns.cs`) | `Account/` |
 | Browser fill: manifests, pairings, login matching | `Browser/` |

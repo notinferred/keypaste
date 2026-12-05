@@ -529,7 +529,7 @@ public sealed class LogViewModelTests : IDisposable
         Assert.Equal(2, model.Rows.Count);
 
         model.ShowAgents = true;
-        Assert.Equal("Log intact · 1 of 4 records · agent and token requests only", model.Status);
+        Assert.Equal("Log intact · 1 of 4 records · agent requests only", model.Status);
     }
 
     /// <summary>A day of the browser's lookups folded into one line is the browser's and a lookup: listed under Your browser alone.</summary>

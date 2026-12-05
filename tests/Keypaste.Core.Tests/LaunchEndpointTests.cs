@@ -122,14 +122,13 @@ public sealed class LaunchEndpointTests : IDisposable
     /// <summary>
     /// An agent that finds the endpoint gets nothing: a bridge's attachment is answered but not shown
     /// as connected, and every request an agent, <c>keypaste lock</c>,
-    /// <c>keypaste clients</c> or a token run makes ends the connection unanswered, asking nobody and
+    /// or <c>keypaste clients</c> makes ends the connection unanswered, asking nobody and
     /// recording nothing.
     /// </summary>
     [Theory]
     [InlineData("names")]
     [InlineData("credential")]
     [InlineData("run")]
-    [InlineData("token")]
     [InlineData("lock")]
     [InlineData("edit")]
     public async Task Every_other_request_ends_its_connection_unanswered(string kind)
@@ -148,9 +147,6 @@ public sealed class LaunchEndpointTests : IDisposable
             "names" => await client.ListAsync(new NamesRequest(["**"]) { Vault = VaultPath, Session = "session-one" }, Token),
             "credential" => await client.RequestAsync(Credential(), Token),
             "run" => await client.ReleaseRunAsync(Run(), Token),
-            "token" => await client.ReleaseTokenEnvAsync(
-                new TokenEnvRequest("kpt_launch_endpoint", "dev", EnvProfileNames.Default, ["deploy"], WorkDirectory) { Vault = VaultPath, Session = "session-one" },
-                Token),
             "edit" => await client.EditAsync(
                 new EditRequest(new Editing.RemoveItem("env/dev/STRIPE_KEY")) { Vault = VaultPath, Session = "session-one" },
                 Token),

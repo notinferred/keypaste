@@ -34,7 +34,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 | Agent settings | T-3, T-15, T-36, T-41 |
 | The vault's contents and its newest state | T-26, T-29, T-43, T-54, T-57 |
 | Logins released to or saved from a browser, and browser pairings | T-48 to T-50, T-58 to T-60, T-68 to T-70 |
-| Scoped tokens, share links, launch passes and the keypaste account | T-32 to T-34, T-42, T-62 |
+| Share links, launch passes and the keypaste account, and the withdrawn scoped tokens | T-32 to T-34, T-42, T-62 |
 | That a download is its tagged source, and an update the developer's | T-9, T-21, T-67 |
 
 ## Adversaries
@@ -576,13 +576,9 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 ### T-32 — A scoped token is a bearer credential
 
-**Threat.** Anyone who copies a scoped token from a CI log or process list, or holds a token bundle and its token, reads the env sets it covers.
+**Status.** Withdrawn in 1.0.1, which removed scoped tokens and bundles: `keypaste token`, `run --token` and `run --bundle` run nothing and say they were removed, and the app no longer has Scoped tokens. A later release's machine identity, never called a token, is to give CI its own access. Until then a CI job can pipe the master password of a vault that holds only what the pipeline needs to `keypaste run --no-session` ([Run in CI](docs/run-in-ci.md)), so the secret it holds is that vault's password and reaches only that vault.
 
-**Mitigation.** Tokens are inject-only, scoped to project, stage and keys, always expire, and are recorded on every request. `KEYPASTE_TOKEN` is stripped from the child, a protected set is asked about live, and a revocation survives merges.
-
-**Limit.** A bundle cannot be revoked and its expiry is a check against the local clock, so rotate its values once it is retired or may have leaked. A copy whose token record was edited after the revocation makes the token work again until expiry.
-
-**Status.** 1.0.0.
+**What remains.** Tokens already in a vault stay in its `.keypaste/tokens` group untouched, so the vault opens and saves as before, and 1.0.1 verifies none of them. A token still works through a vault held by keypaste 1.0.0 until it expires, and a bundle, which can't be revoked, still opens with its token in 1.0.0's CLI. A person who used either rotates the values it covered once the job has moved.
 
 ### T-33 — Whoever holds a share link can open it
 

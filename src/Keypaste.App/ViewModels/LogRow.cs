@@ -4,7 +4,6 @@ using Keypaste.App.Resources;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Sharing;
-using Keypaste.Core.Tokens;
 
 namespace Keypaste.App.ViewModels;
 

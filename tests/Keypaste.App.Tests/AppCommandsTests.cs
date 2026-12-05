@@ -145,14 +145,14 @@ public sealed class AppCommandsTests : IDisposable
         foreach (var header in new[]
         {
             "Rotate", "Show history", "Copy reference", "Add field…", "New environment…", "Export .env.keypaste…", "Copy as .env", "Empty Trash",
-            "New token…", "Revoke token", "Revoke link", "Activity", "Copy the one-time code", "Check log integrity", "Check status", "Clear the clipboard now", "Remove field", "Save attachment…", "Remove key",
+            "Revoke link", "Activity", "Copy the one-time code", "Check log integrity", "Check status", "Clear the clipboard now", "Remove field", "Save attachment…", "Remove key",
             "Add one-time code…", "Replace the one-time code…", "Remove the one-time code",
         })
         {
             Assert.NotNull(Find(commands, header));
         }
 
-        foreach (var header in new[] { "Rotate", "Add field…", "Empty Trash", "Revoke token", "Revoke link", "Copy the one-time code", "Check log integrity", "Check status", "Clear the clipboard now", "Copy as .env", "Add one-time code…", "Replace the one-time code…", "Remove the one-time code" })
+        foreach (var header in new[] { "Rotate", "Add field…", "Empty Trash", "Revoke link", "Copy the one-time code", "Check log integrity", "Check status", "Clear the clipboard now", "Copy as .env", "Add one-time code…", "Replace the one-time code…", "Remove the one-time code" })
         {
             Assert.False(Find(commands, header).CanRun(), $"{header} is on with nothing to act on");
         }

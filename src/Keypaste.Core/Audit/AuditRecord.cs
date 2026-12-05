@@ -103,7 +103,8 @@ public enum AuditMethod
     /// </remarks>
     VaultChanged = 18,
 
-    /// <summary>Released or refused under a scoped token rather than a prompt or a mode.</summary>
+    /// <summary>Released or refused under a scoped token rather than a prompt or a mode. Written by 1.0.0, whose tokens 1.0.1 removed; kept
+    /// because the log is append-only and old lines still mean what they meant when written.</summary>
     Token = 19,
 
     /// <summary>A share link was created.</summary>

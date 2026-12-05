@@ -74,7 +74,7 @@ public sealed class CliAppTests
 
         Assert.Equal(GroupedHelp, redirected.ToString());
         Assert.DoesNotContain(ConsoleStyleTests.Escape, redirected.ToString(), StringComparison.Ordinal);
-        Assert.Contains("  \u001b[38;5;214mtoken" + Styling.SystemConsoleStyle.Reset + "     create scoped", terminal.ToString(), StringComparison.Ordinal);
+        Assert.Contains("  \u001b[38;5;214mlog" + Styling.SystemConsoleStyle.Reset + "       show the audit log", terminal.ToString(), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -114,6 +114,9 @@ public sealed class CliAppTests
         ["attachment save"] = "keypaste get <item> --attachment",
         ["attachment"] = "keypaste show",
         ["mv"] = "the keypaste app",
+        ["token"] = "was removed; in CI, pipe a vault's master password to keypaste run",
+        ["run --token"] = "was removed; in CI, pipe a vault's master password to keypaste run",
+        ["run --bundle"] = "was removed; in CI, pipe a vault's master password to keypaste run",
     };
 
     private static string Spelling(ReservedName reserved) =>
@@ -161,6 +164,39 @@ public sealed class CliAppTests
         Assert.Empty(harness.ProcessRunner.Calls);
         Assert.Empty(harness.ProcessLauncher.Started);
         Assert.False(Directory.Exists(KeypasteHome.AgentsDirectory(harness.Environment[KeypasteHome.EnvironmentVariable])));
+    }
+
+    /// <summary>
+    /// Scoped tokens and bundles were removed in 1.0.1: every <c>token</c> subcommand, and <c>run</c> given a token or a bundle
+    /// in any spelling, answers that it was removed and starts nothing, never echoing the token it was given.
+    /// </summary>
+    [Theory]
+    [InlineData("keypaste token was removed", "token", "create", "ci", "--scope", "read:acme/dev/*")]
+    [InlineData("keypaste token was removed", "token", "ls", "--json")]
+    [InlineData("keypaste token was removed", "token", "bundle", "ci", "-o", "ci.kpb")]
+    [InlineData("--token was removed", "run", "--token=kpt_abcd_SECRETISH", "acme", "--", "deploy")]
+    [InlineData("--token was removed", "run", "acme", "--token", "env", "--", "deploy")]
+    [InlineData("--bundle was removed", "run", "--bundle=ci.kpb", "--", "deploy")]
+    public void ScopedTokensAndBundles_AnswerThatTheyWereRemoved_AndRunNothing(string said, params string[] args)
+    {
+        using var harness = new CliHarness();
+        harness.SeedVault("removed-token-master", ("solo", "solo-secret"));
+        var asked = harness.Prompt.PromptsSeen.Count;
+
+        harness.AssertExit(CliApp.ExitUsageError, harness.Run([.. args, "--vault", harness.VaultPath]));
+
+        Assert.Contains(said, Assert.Single(harness.Err.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)), StringComparison.Ordinal);
+        Assert.DoesNotContain("SECRETISH", harness.Out + harness.Err, StringComparison.Ordinal);
+        Assert.Equal(asked, harness.Prompt.PromptsSeen.Count);
+        Assert.Empty(harness.ProcessLauncher.Started);
+    }
+
+    /// <summary>A command the child runs may take <c>--token</c> itself: after the <c>--</c>, it is the child's, and <c>run</c> starts it.</summary>
+    [Fact]
+    public void ATokenFlagAfterTheDoubleDash_IsTheCommandsOwn()
+    {
+        Assert.Null(ReservedNames.Of(["run", "acme", "--", "gh", "auth", "--token", "x"]));
+        Assert.Null(ReservedNames.Of(["run", "acme", "--", "deploy", "--bundle=b"]));
     }
 
     /// <summary>
@@ -234,7 +270,7 @@ public sealed class CliAppTests
             .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0])
             .ToList();
 
-        Assert.Equal(24, verbs.Count);
+        Assert.Equal(23, verbs.Count);
         Assert.DoesNotContain("mcp", verbs);
         Assert.True(Program.StartsBridge(["mcp"]));
         Assert.True(Program.StartsBridge(["mcp", "--help"]));
@@ -279,7 +315,6 @@ public sealed class CliAppTests
             "  approve   approve agents' requests in this terminal",
             "  clients   list agents, their rules and what is always allowed, and change them",
             "  doctor    check the vault, the AI tools and the app, and say what to fix",
-            "  token     create scoped, inject-only tokens",
             "  log       show the audit log",
             "",
             "VAULT",
@@ -295,7 +330,7 @@ public sealed class CliAppTests
             $"  --vault <path>    which vault to use, or set {VaultLocator.EnvironmentVariable}",
             $"  --keyfile <path>  the key file it needs too, or set {VaultLocator.KeyfileEnvironmentVariable}",
             "  --json            machine-readable output from ls, show, env ls, log, doctor,",
-            "                    token ls, share ls, clients, browser",
+            "                    share ls, clients, browser",
             "  -h, --help        help for any command",
             "",
             "  version prints the version.",

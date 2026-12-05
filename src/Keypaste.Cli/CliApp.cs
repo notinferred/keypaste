@@ -155,8 +155,7 @@ internal static class CliApp
         ("PROJECTS", [RunCommand.Command, EnvCommand.Command, HookCommand.Command, HookCommand.Stage]),
         ("AGENTS",
         [
-            SetupCommand.Command, ApproveCommand.Command, ClientsCommand.Command, DoctorCommand.Command, TokenCommand.Command,
-            LogCommand.Command,
+            SetupCommand.Command, ApproveCommand.Command, ClientsCommand.Command, DoctorCommand.Command, LogCommand.Command,
         ]),
         ("VAULT",
         [
@@ -210,7 +209,7 @@ internal static class CliApp
         writer.WriteLine($"  --vault <path>    which vault to use, or set {VaultLocator.EnvironmentVariable}");
         writer.WriteLine($"  --keyfile <path>  the key file it needs too, or set {VaultLocator.KeyfileEnvironmentVariable}");
         writer.WriteLine("  --json            machine-readable output from ls, show, env ls, log, doctor,");
-        writer.WriteLine("                    token ls, share ls, clients, browser");
+        writer.WriteLine("                    share ls, clients, browser");
         writer.WriteLine("  -h, --help        help for any command");
         writer.WriteLine();
         writer.WriteLine("  version prints the version.");

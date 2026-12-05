@@ -51,7 +51,6 @@ public static partial class ApproverProtocol
     internal const string LockKind = "lock";
     internal const string RulesKind = "rules-change";
     internal const string EnvProfileKind = "env-profile";
-    internal const string TokenEnvKind = "token-env";
     internal const string RunKind = "run";
     internal const string WithdrawKind = "withdraw";
     internal const string EditKind = "edit";
@@ -365,7 +364,7 @@ public static partial class ApproverProtocol
     private static byte[] WriteCredential(CredentialReply reply) =>
         JsonSerializer.SerializeToUtf8Bytes(new CredentialReplyFrame(reply), Wire.CredentialReplyFrame);
 
-    /// <summary>The largest frame carrying a set to <c>keypaste run --session</c> or <c>--token</c>, the one reply over <see cref="MessageFramer.MaximumFrameBytes"/>.</summary>
+    /// <summary>The largest frame carrying a set to <c>keypaste run --session</c>, the one reply over <see cref="MessageFramer.MaximumFrameBytes"/>.</summary>
     /// <remarks>
     /// <para>
     /// Only the runner reads one, and every frame the owner reads stays at
@@ -457,7 +456,6 @@ public static partial class ApproverProtocol
                 LockKind => ApproverMessageKind.Lock,
                 RulesKind => ApproverMessageKind.RulesChange,
                 EnvProfileKind => ApproverMessageKind.EnvProfile,
-                TokenEnvKind => ApproverMessageKind.TokenEnv,
                 RunKind => ApproverMessageKind.Run,
                 WithdrawKind => ApproverMessageKind.Withdraw,
                 EditKind => ApproverMessageKind.Edit,
@@ -1631,52 +1629,6 @@ public static partial class ApproverProtocol
 
         value = element.GetBoolean();
         return true;
-    }
-
-    /// <summary>Encodes a request for a set authorized by a scoped token.</summary>
-    /// <param name="request">What to ask for.</param>
-    /// <returns>The frame's bytes, without a delimiter.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
-    /// <remarks>The reply is an ordinary env reply.</remarks>
-    public static byte[] Encode(TokenEnvRequest request)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        return JsonSerializer.SerializeToUtf8Bytes(new TokenEnvRequestFrame(request), Wire.TokenEnvRequestFrame);
-    }
-
-    /// <summary>Decodes a request for a set authorized by a scoped token.</summary>
-    /// <param name="frame">The frame's bytes.</param>
-    /// <param name="request">The decoded request.</param>
-    /// <returns><see langword="true"/> when the frame was a well-formed token env request.</returns>
-    public static bool TryDecode(ReadOnlySpan<byte> frame, [NotNullWhen(true)] out TokenEnvRequest? request)
-    {
-        request = null;
-
-        if (!TryParse(frame, out var document))
-        {
-            return false;
-        }
-
-        using (document)
-        {
-            var root = document.RootElement;
-
-            if (!IsKind(root, TokenEnvKind)
-                || !TryString(root, "vault", out var vault)
-                || !TryString(root, "session", out var session)
-                || !TryString(root, "token", out var token)
-                || !TryString(root, "project", out var project)
-                || !TryString(root, "profile", out var profile)
-                || !TryStrings(root, "command", out var command)
-                || !TryString(root, "directory", out var directory))
-            {
-                return false;
-            }
-
-            request = new TokenEnvRequest(token, project, profile, command, directory) { Vault = vault, Session = session };
-            return true;
-        }
     }
 
     /// <summary>The most globs a run request carries.</summary>

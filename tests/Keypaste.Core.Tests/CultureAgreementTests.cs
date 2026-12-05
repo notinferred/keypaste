@@ -4,7 +4,6 @@ using System.Text;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Settings;
-using Keypaste.Core.Tokens;
 using Keypaste.Infrastructure;
 using Xunit;
 using static System.FormattableString;
@@ -264,25 +263,21 @@ public sealed class CultureAgreementTests : IDisposable
     [InlineData("ar-SA", "de-DE")]
     [InlineData("de-DE", "th-TH")]
     [InlineData("th-TH", "tr-TR")]
-    public void A_vault_and_a_token_written_under_one_culture_read_back_under_another(string writer, string reader)
+    public void A_vault_written_under_one_culture_reads_back_under_another(string writer, string reader)
     {
         Assert.SkipUnless(HasIcu, "needs ICU");
 
         var path = Path.Combine(_directory, "vault.kdbx");
-        var now = new DateTimeOffset(2026, 7, 26, 14, 3, 11, TimeSpan.Zero);
         var expires = new DateTimeOffset(2027, 1, 2, 3, 4, 5, TimeSpan.Zero);
         var name = new EntryName("INFRA", "TITLE");
 
-        var token = Under(writer, () =>
+        Under(writer, () =>
         {
             using var vault = ClaimedVault.Create(path, EnvStoreTests.MasterPassword);
             vault.AddEntry(new VaultEntry { GroupPath = name.GroupPath, Title = name.Title, Password = "s3cret", Username = "İI" });
             vault.SetExpiryUnchecked(name, expires);
-
-            Assert.True(TokenScope.TryParse("read:acme-api/staging/*", out var scope, out _));
-            Assert.True(new TokenStore(vault).TryCreate("ci", [scope], TimeSpan.FromDays(30), allowProd: false, now, out _, out var created, out var error), error);
             vault.Save();
-            return created;
+            return true;
         });
 
         Under(reader, () =>
@@ -293,7 +288,6 @@ public sealed class CultureAgreementTests : IDisposable
             Assert.Equal("s3cret", entry.Password, StringComparer.Ordinal);
             Assert.Equal("İI", entry.Username, StringComparer.Ordinal);
             Assert.Equal(expires, entry.Expires);
-            Assert.Equal(TokenCheck.Valid, new TokenStore(vault).Verify(token, now.AddDays(29), out _));
             return true;
         });
     }

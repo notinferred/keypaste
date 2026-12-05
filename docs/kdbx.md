@@ -179,7 +179,7 @@ keypaste keeps its own records in a group `.keypaste` directly under the root gr
 |---|---|
 | `.keypaste/keys` | Key keypaste keeps for this vault: `agent-rules`, which seals each computer's agent rules, `browser-pairings`, which seals its browser pairings, and `audit-checkpoints` |
 | `.keypaste/audit` | Computer that saved the vault, holding where its audit log stood at the save, so a log cut short or rewritten is noticed |
-| `.keypaste/tokens` | Scoped token, holding a verifier, never the token |
+| `.keypaste/tokens` | Scoped token from 1.0.0, holding a verifier, never the token; 1.0.1 writes and verifies none and leaves them as they are |
 | `.keypaste/shares` | Share link, holding its revoke token, never its key |
 | `.keypaste/generated` | Generated password, kept so none is lost; the password is protected |
 | `.keypaste/imports` | `.env` file converted to references, its original bytes protected, kept for a week so the conversion can be undone |

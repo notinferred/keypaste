@@ -15,12 +15,12 @@ using Xunit;
 namespace Keypaste.App.Tests.Rendering;
 
 /// <summary>
-/// A TOTP code, a generated password and a minted token, each through every way a reveal of it ends, read from the
+/// A TOTP code and a generated password, each through every way a reveal of it ends, read from the
 /// frames Skia drew and from what the control and its view model still hold afterwards.
 /// </summary>
 /// <remarks>
 /// Each row is a way the surface truly has. The generator is a modal dialog with one cell and has no other place or
-/// other value to reach; a minted token is alone on its screen and never changes.
+/// other value to reach.
 /// </remarks>
 [Trait("Level", "UI")]
 public sealed class DrawnRevealWaysOutTests
@@ -33,7 +33,6 @@ public sealed class DrawnRevealWaysOutTests
     {
         ["totp"] = ["hide", "window focus", "minimize", "window hidden", "lock", "another item", "search", "another place", "edit form", "saved change", "another value", "menu"],
         ["generated"] = ["hide", "window focus", "minimize", "window hidden", "lock", "cancel", "escape"],
-        ["token"] = ["hide", "window focus", "minimize", "window hidden", "lock", "done", "another place", "menu"],
     };
 
     public static TheoryData<string, string> WaysOut()
@@ -223,25 +222,6 @@ public sealed class DrawnRevealWaysOutTests
                     }
                 });
 
-            case "token":
-                var tokens = shell.Show<ScopedTokensViewModel>(DestinationKind.Tokens);
-                tokens.OpenFormCommand.Press();
-                tokens.Name = "ci-staging";
-                tokens.Scope = "read:billing/dev/*";
-                tokens.CreateCommand.Press();
-                RenderedShell.Drain();
-                var minted = tokens.Minted!;
-                var token = minted.Reveal()!;
-
-                // A whole token is wider than its cell at this window's width and is cut with an ellipsis; its first 40 characters, past the id and into the secret, fit.
-                return new Opened(shell.Named<RevealedValue>("MintedToken"), token, token[..40], way =>
-                {
-                    if (way is "done" or "another place" or "lock")
-                    {
-                        Assert.Null(minted.Reveal());
-                    }
-                });
-
             default:
                 throw new ArgumentOutOfRangeException(nameof(surface));
         }
@@ -278,13 +258,6 @@ public sealed class DrawnRevealWaysOutTests
                 shell.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
                 shell.Window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
                 break;
-            case "done":
-                shell.Tap(shell.Named<Button>("DoneToken"));
-                break;
-            case "another place" when shell.Shell.Content is ScopedTokensViewModel:
-                shell.Shell.Current = Destinations.All.Single(d => d.Kind == DestinationKind.Settings);
-                shell.Shell.ConfirmDiscardCommand.Press();
-                break;
             case "another place":
                 shell.Show<SettingsViewModel>(DestinationKind.Settings);
                 break;
@@ -305,13 +278,6 @@ public sealed class DrawnRevealWaysOutTests
                 break;
             case "menu" when shell.Shell.Content is EntriesViewModel:
                 shell.Tap(shell.Named<Button>("NewItemMenuButton"));
-                break;
-            case "menu" when shell.Shell.Content is ScopedTokensViewModel tokens:
-                // A right-click chooses the row, which an uncopied token would hold off.
-                shell.Tap(shell.Named<Button>("CopyToken"));
-                RenderedShell.Drain();
-                Assert.Null(tokens.UnsavedDraft);
-                OpenSidebarMenu(shell);
                 break;
             case "menu":
                 OpenSidebarMenu(shell);

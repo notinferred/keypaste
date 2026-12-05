@@ -68,7 +68,7 @@ public sealed class AccessibleDriveTests
             menu.Hide();
         }
 
-        foreach (var kind in new[] { DestinationKind.AgentActivity, DestinationKind.Trash, DestinationKind.Settings, DestinationKind.Log, DestinationKind.Sharing, DestinationKind.Tokens, DestinationKind.Diagnostics })
+        foreach (var kind in new[] { DestinationKind.AgentActivity, DestinationKind.Trash, DestinationKind.Settings, DestinationKind.Log, DestinationKind.Sharing, DestinationKind.Diagnostics })
         {
             shell.Shell.Current = Destinations.Of(kind);
             AssertNamedByText(shell, kind.ToString());

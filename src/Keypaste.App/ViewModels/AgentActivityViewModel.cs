@@ -314,7 +314,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     [ObservableProperty]
     internal partial string ClientsProblemDetail { get; private set; } = string.Empty;
 
-    /// <summary>Agents › Activity: what agents and tokens asked for, and what came of it.</summary>
+    /// <summary>Agents › Activity: what agents asked for, and what came of it.</summary>
     internal RelayCommand OpenActivityCommand { get; }
 
     internal bool OffersActivity { get; }

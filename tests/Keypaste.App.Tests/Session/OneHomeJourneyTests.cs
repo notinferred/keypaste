@@ -1,4 +1,3 @@
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
@@ -12,15 +11,14 @@ using Keypaste.App.Views;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Tests;
-using Keypaste.Core.Tokens;
 using Xunit;
 using static Keypaste.App.Tests.Session.JourneyDriver;
 
 namespace Keypaste.App.Tests.Session;
 
 /// <summary>
-/// Through the app as launch composes it, each advanced feature is reached from its one home: scoped
-/// tokens and diagnostics from their Settings sections, the log's hash check from Activity, and an
+/// Through the app as launch composes it, each advanced feature is reached from its one home:
+/// diagnostics from its Settings section, the log's hash check from Activity, and an
 /// agent's settings from its row on Agents; none of them is left on Agents or on Settings' own sections.
 /// </summary>
 /// <remarks>
@@ -32,11 +30,10 @@ public sealed class OneHomeJourneyTests
 {
     private const string _client = "one-home-journey";
     private const string _label = "one-home";
-    private const string _token = "one-home-ci";
 
     /// <summary>What only the moved controls and facts are called; none may be named where they no longer live.</summary>
     private static readonly string[] _moved =
-        ["New token", "Token name", "Token scope", "Create token", "Copy token", "Check log integrity", "Copy latest hash", "KEYPASTE_HOME", "keypaste home"];
+        ["Check log integrity", "Copy latest hash", "KEYPASTE_HOME", "keypaste home"];
 
     [Fact]
     public Task Every_advanced_feature_is_reached_from_its_one_home() =>
@@ -80,28 +77,6 @@ public sealed class OneHomeJourneyTests
             AssertNamesNone(main, "Settings");
             AccentElements.AssertOne(main, null, "Settings");
 
-            // A scoped token minted, copied and revoked, from Settings › Scoped tokens.
-            OpenSection(main, SettingsSectionChoice.ScopedTokens);
-            var tokens = Assert.IsType<ScopedTokensViewModel>(shell.Content);
-            AccentElements.AssertOne(main, Named<Button>(main, "NewTokenFromEmpty"), "Scoped tokens");
-            Press(main, Named<Button>(main, "NewTokenFromEmpty"));
-            Fill(main, "Token name", _token);
-            Fill(main, "Token scope", "read:billing/dev/*");
-            AccentElements.AssertOne(main, Named<Button>(main, "CreateToken"), "a new token's form");
-            Press(main, Named<Button>(main, "CreateToken"));
-            Assert.True(tokens.HasMinted, tokens.FormError);
-            AccentElements.AssertOne(main, Named<Button>(main, "CopyToken"), "a minted token");
-            Press(main, Named<Button>(main, "CopyToken"));
-            await Until(() => shell.Clipboard.IsCounting, () => shell.Clipboard.Failure ?? "not counting");
-            Assert.Equal(_token, shell.Clipboard.Label);
-            Assert.Contains(new TokenStore(app.Authority!.Session.Unlocked!).List(), token => token.Name == _token);
-            Press(main, Named<Button>(main, "DoneToken"));
-            Press(main, VisibleButton(main, "Revoke…"));
-            Press(main, VisibleButton(main, "Revoke token"));
-            Assert.DoesNotContain(new TokenStore(app.Authority.Session.Unlocked!).List(), token => token.Name == _token);
-            DismissToasts(shell);
-            AccentElements.AssertOne(main, Named<Button>(main, "NewTokenFromEmpty"), "Scoped tokens, the token revoked");
-
             // The facts a support question needs, from Settings › Diagnostics.
             OpenSection(main, SettingsSectionChoice.Diagnostics);
             var diagnostics = Assert.IsType<DiagnosticsViewModel>(shell.Content);
@@ -112,7 +87,7 @@ public sealed class OneHomeJourneyTests
             AccentElements.AssertOne(main, null, "Diagnostics");
 
             // An agent's settings, opened by choosing its row on Agents, which carries no dropdown until they are.
-            await using var bridge = await ConnectAsync(app.Authority, vault);
+            await using var bridge = await ConnectAsync(app.Authority!, vault);
             Chord(main, PhysicalKey.Digit2);
             await Until(() => AgentRowOf(main) is not null, () => "no row for the bridge");
             AssertNamesNone(main, "Agents");
@@ -163,22 +138,12 @@ public sealed class OneHomeJourneyTests
         Assert.True(left.Count == 0, $"{where} still carries {string.Join(", ", left)}");
     }
 
-    private static void Fill(Window window, string field, string text)
-    {
-        var box = window.GetVisualDescendants().OfType<TextBox>().Single(box => AutomationProperties.GetName(box) == field && box.IsEffectivelyVisible);
-        WindowInput.Click(window, box);
-        WindowInput.Type(window, text);
-    }
-
     /// <summary>Chooses a section in the Settings section list in view, as a press on its row does.</summary>
     private static void OpenSection(Window window, SettingsSectionChoice section)
     {
         window.GetVisualDescendants().OfType<ListBox>().Single(list => list is { Name: "SettingsSections", IsEffectivelyVisible: true }).SelectedItem = section;
         Dispatcher.UIThread.RunJobs();
     }
-
-    private static Button VisibleButton(Window window, string content) =>
-        window.GetVisualDescendants().OfType<Button>().First(button => button.IsEffectivelyVisible && button.Content as string == content);
 
     /// <summary>This journey's agent's row in the Agents list, once the screen lists it.</summary>
     private static ListBoxItem? AgentRowOf(Window window) =>

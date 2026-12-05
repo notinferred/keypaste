@@ -193,22 +193,6 @@ public sealed class ContextMenuTests
     });
 
     [Fact]
-    public Task A_tokens_menu_asks_before_it_revokes() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-context-token-");
-        var tokens = shell.Show<ScopedTokensViewModel>(DestinationKind.Tokens);
-        Assert.True(tokens.Create("ci", "read:acme-api/staging/*", TimeSpan.FromDays(7), allowProd: false).Ok);
-        WindowInput.Drain();
-        var row = tokens.Rows.Single();
-        var drawn = shell.Window.GetVisualDescendants().OfType<Control>().First(control => Equals(control.DataContext, row));
-
-        Choose(RightClick(shell.Window, drawn), "Revoke token");
-
-        Assert.True(Assert.Single(tokens.Rows).IsConfirming);
-        Assert.Contains("ghost", Assert.IsType<Button>(shell.Window.FocusManager!.GetFocusedElement()).Classes);
-    });
-
-    [Fact]
     public Task A_recommendations_rows_menu_dismisses_it_and_reviews_it_again() => HeadlessSession.On(async () =>
     {
         using var shell = new RenderedShell(

@@ -11,7 +11,6 @@ using Keypaste.Core.Ipc;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Sharing;
 using Keypaste.Core.Tests;
-using Keypaste.Core.Tokens;
 using Xunit;
 
 namespace Keypaste.App.Tests.Session;
@@ -652,9 +651,9 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.Equal(string.Empty, acmeOnly.VaultHeading);
     }
 
-    /// <summary>A copy of a vault holds its items' UUIDs, so an item's Share reads the vault it is listed under, and Share links and Scoped tokens act on Settings' vault.</summary>
+    /// <summary>A copy of a vault holds its items' UUIDs, so an item's Share reads the vault it is listed under, and Share links act on Settings' vault.</summary>
     [Fact]
-    public async Task Share_reads_the_items_own_vault_and_share_links_and_tokens_follow_the_vault_Settings_chose()
+    public async Task Share_reads_the_items_own_vault_and_share_links_follow_the_vault_Settings_chose()
     {
         var example = new EntryName(string.Empty, "example");
         string uuid;
@@ -702,12 +701,6 @@ public sealed class OpenVaultsTests : IDisposable
         var personalLinks = Assert.IsType<SharingViewModel>(shell.Content);
         await personalLinks.RefreshCommand.PressAsync();
         Assert.Empty(personalLinks.Rows);
-
-        shell.OpenSettings(SettingsSectionChoice.ScopedTokens);
-        var (made, _, message) = Assert.IsType<ScopedTokensViewModel>(shell.Content).Create("ci", "read:acme-api/staging/*", TimeSpan.FromDays(30), false);
-        Assert.True(made, message);
-        Assert.Single(new TokenStore(_personal.Session.Unlocked!).List());
-        Assert.Empty(new TokenStore(_acme.Session.Unlocked!).List());
 
         // The share dialog and Share links go with their vault's lock, though the window's own vault stays open.
         shell.SelectedSidebarRow = shell.SidebarRows.OfType<PlaceRow>().Single(row => row.Vault?.Title == "acme" && row.Place == ItemPlace.All);

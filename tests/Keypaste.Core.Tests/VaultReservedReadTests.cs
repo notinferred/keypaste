@@ -37,6 +37,43 @@ public sealed class VaultReservedReadTests : IDisposable
         Assert.Equal(2, vault.Search("record", includeReserved: true).Count);
     }
 
+    /// <summary>
+    /// 1.0.1 removed scoped tokens, but a vault 1.0.0 minted one in still opens and saves with the record whole, since a computer
+    /// still on 1.0.0 may verify it (SECURITY law 14): nothing reads it any more, and nothing drops it.
+    /// </summary>
+    [Fact]
+    public void A_scoped_token_record_from_1_0_0_stays_whole_through_open_edit_and_save()
+    {
+        var path = Path.Combine(_directory, "token.kdbx");
+        var record = new VaultEntry
+        {
+            GroupPath = ReservedGroups.Tokens,
+            Title = "t7d2e",
+            Username = "ci-staging",
+            Password = "verifier-bytes-in-base64",
+            Notes = """{"v":1,"scopes":["read:acme-api/staging/*"],"created":"2026-11-01T00:00:00Z","expires":"2026-12-01T00:00:00Z","allowProd":false}""",
+        };
+        using (var vault = ClaimedVault.Create(path, _master))
+        {
+            vault.AddEntry(new VaultEntry { Title = "github", GroupPath = "Work", Password = "pw" });
+            vault.AddEntry(record);
+            vault.Save();
+        }
+
+        using (var vault = ClaimedVault.Open(path, _master))
+        {
+            vault.UpdateEntry(new VaultEntry { Title = "github", GroupPath = "Work", Password = "changed" });
+            vault.Save();
+        }
+
+        using var reopened = ClaimedVault.Open(path, _master);
+        var kept = Assert.Single(reopened.ReadEntries(includeReserved: true), entry => entry.GroupPath == ReservedGroups.Tokens);
+        Assert.Equal(
+            (record.Title, record.Username, record.Password, record.Notes),
+            (kept.Title, kept.Username, kept.Password, kept.Notes));
+        Assert.Equal("changed", reopened.Find(new EntryName("Work", "github"))!.Password);
+    }
+
     private Vault Seeded()
     {
         var vault = ClaimedVault.Create(Path.Combine(_directory, "reserved.kdbx"), _master);

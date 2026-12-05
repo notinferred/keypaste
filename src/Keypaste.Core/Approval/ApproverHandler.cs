@@ -46,7 +46,7 @@ public sealed partial class ApproverHandler
     /// <param name="rules">The rules every agent's request is decided by; <see cref="IAgentRules.Defaults"/> asks about every value.</param>
     /// <param name="narrate">Optional: a line of running commentary for the operator's terminal.</param>
     /// <param name="requiresLiveApproval">
-    /// Which entries are asked about every time and a scoped token may never release, a protected environment's; null means the
+    /// Which entries are asked about every time, a protected environment's; null means the
     /// source's own answer (<see cref="ICredentialSource.RequiresLiveApproval"/>).
     /// </param>
     /// <exception cref="ArgumentNullException">Any of the four seams is null.</exception>
@@ -77,9 +77,9 @@ public sealed partial class ApproverHandler
     /// <summary>Whether this computer's prompts have said the lasting answer now lasts until the vault locks.</summary>
     public ILastsNotice LastsNotice { get; init; } = new MemoryLastsNotice();
 
-    /// <summary>Whether a release of this entry is asked about live every time, by the rule a scoped token is held to.</summary>
+    /// <summary>Whether a release of this entry is asked about live every time, as a protected environment's is.</summary>
     /// <param name="name">The entry.</param>
-    /// <returns><see langword="true"/> when no token may release it.</returns>
+    /// <returns><see langword="true"/> when every release of it is asked about.</returns>
     public bool RequiresLiveApproval(EntryName name) => _requiresLiveApproval(name);
 
     /// <summary>An entry's UUID as hex, which a line names it by.</summary>

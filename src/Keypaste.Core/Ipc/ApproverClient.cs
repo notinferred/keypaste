@@ -353,21 +353,6 @@ public sealed class ApproverClient : IAsyncDisposable
         return ApproverProtocol.Decoded<ItemExistsReply>(frame, ApproverProtocol.TryDecode);
     }
 
-    /// <summary>Asks for a set under a scoped token.</summary>
-    /// <param name="request">The token, the set, the command and directory.</param>
-    /// <param name="cancellationToken">Cancels the exchange, which withdraws any question.</param>
-    /// <returns>The reply, or null when the owner could not be reached or understood.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
-    public async ValueTask<EnvReply?> ReleaseTokenEnvAsync(TokenEnvRequest request, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        var frame = await ExchangeAsync(
-            ApproverProtocol.Encode(request), cancellationToken, replyFrameBytes: ApproverProtocol.MaximumEnvReplyFrameBytes).ConfigureAwait(false);
-
-        return ApproverProtocol.Decoded<EnvReply>(frame, ApproverProtocol.TryDecode);
-    }
-
     /// <summary>Asks for the secrets an agent's run would inject.</summary>
     /// <param name="request">The program, command, directory, variables and reason.</param>
     /// <param name="cancellationToken">Withdraws the request once it was sent; its reply is still returned.</param>

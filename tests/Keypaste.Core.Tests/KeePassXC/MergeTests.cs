@@ -4,7 +4,6 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Tokens;
 using Xunit;
 
 namespace Keypaste.Core.Tests.KeePassXC;
@@ -182,38 +181,6 @@ public sealed class MergeTests
 
         Assert.DoesNotContain(merged.Report!.Conflicts, conflict => conflict.Item == _github);
         Assert.Equal(historyBefore, HistoryValues(file, "github").Count);
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void A_revoked_token_stays_revoked_when_KeePassXC_merges_a_copy_still_holding_it_either_way_round(bool intoTheFile)
-    {
-        using var file = new KeePassXcVault();
-        var older = Path.Combine(file.Directory_, "older.kdbx");
-        var now = DateTimeOffset.UtcNow;
-        string? token;
-        using (var vault = file.Create())
-        {
-            Assert.True(TokenScope.TryParseList("read:a/dev/*", out var scopes, out var error), error);
-            Assert.True(new TokenStore(vault).TryCreate("ci", scopes, TimeSpan.FromDays(30), false, now, out _, out token, out error), error);
-            vault.Save();
-        }
-
-        Restamp(file, _anHourAgo);
-        File.Copy(file.Path_, older);
-        using (var vault = file.Open())
-        {
-            Assert.True(new TokenStore(vault).Revoke("ci", now));
-            vault.Save();
-        }
-
-        var (target, source) = intoTheFile ? (file.Path_, older) : (older, file.Path_);
-        Assert.Equal(0, KeePassXcCli.Try(KeePassXcCli.Password, ["merge", "-q", "-s", target, source]).Exit);
-
-        using var merged = ClaimedVault.Open(target, KeePassXcCli.Password);
-        Assert.Equal(TokenCheck.Unknown, new TokenStore(merged).Verify(token!, now, out _));
-        Assert.Empty(new TokenStore(merged).List());
     }
 
     /// <summary>

@@ -43,7 +43,6 @@ Item names and agents' reasons are in the audit log, so treat the folder as sens
 | `KEYPASTE_KEYFILE` | The vault's key file, in place of `--keyfile`. |
 | `KEYPASTE_HOME` | keypaste's home folder, in place of `~/.keypaste`. The approver writes the audit log in its own home. |
 | `KEYPASTE_APPROVER` | Which approver's pipe to use, in place of `--approver`; needed only when you run more than one. |
-| `KEYPASTE_TOKEN` | A scoped token, read by `--token env` ([Run in CI](run-in-ci.md)). |
 | `KEYPASTE_SHARE_URL` | The share service, in place of `--endpoint` ([Share links](share-links.md)). |
 
 An AI tool started from your desktop, such as Claude Desktop, does not see your shell's variables, so set the vault in its configuration or with `keypaste setup`.

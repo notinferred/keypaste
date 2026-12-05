@@ -25,12 +25,12 @@ public sealed class KeepUnsavedWorkTests
     public static TheoryData<string> ConfirmingForms =>
     [
         "new item", "rotate", "add field",
-        "edit", "new project", "new environment", "paste preview", "replace key", "new token", "tag change",
+        "edit", "new project", "new environment", "paste preview", "replace key", "tag change",
         "restore revision", "import env",
     ];
 
     public static TheoryData<string> DangerForms =>
-        ["delete item", "remove field", "remove key", "remove attachment", "revoke token", "change access", "delete for good", "empty trash"];
+        ["delete item", "remove field", "remove key", "remove attachment", "change access", "delete for good", "empty trash"];
 
     private static void Seed(Vault vault)
     {
@@ -112,13 +112,6 @@ public sealed class KeepUnsavedWorkTests
                 importing.Folder.ReviewFile(file);
                 return new Form(() => importing.Folder.IsReviewingMove, () => { });
 
-            case "revoke token":
-                var revoking = shell.Show<ScopedTokensViewModel>(DestinationKind.Tokens);
-                Assert.True(revoking.Create("ci", "read:billing/default/*", TimeSpan.FromDays(30), false).Ok);
-                RenderedShell.Drain();
-                revoking.AskRevokeCommand.Press(revoking.Rows.Single());
-                return new Form(() => revoking.Rows.Single().IsConfirming, () => { }, IsDanger: true);
-
             case "change access":
                 var accessScreen = shell.Show<SettingsViewModel>(DestinationKind.Settings);
                 accessScreen.Section = SettingsSectionChoice.ThisVault;
@@ -136,16 +129,6 @@ public sealed class KeepUnsavedWorkTests
                 Assert.True(access.IsConfirming);
                 return new Form(() => access.IsConfirming, () => { }, IsDanger: true);
 
-            case "new token":
-                var tokens = shell.Show<ScopedTokensViewModel>(DestinationKind.Tokens);
-                tokens.OpenFormCommand.Press();
-                return new Form(
-                    () => tokens.IsFormOpen,
-                    () =>
-                    {
-                        tokens.Name = "ci";
-                        tokens.Scope = "read:billing/default/*";
-                    });
         }
 
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -285,7 +268,6 @@ public sealed class KeepUnsavedWorkTests
     [InlineData("edit")]
     [InlineData("new project")]
     [InlineData("new environment")]
-    [InlineData("new token")]
     public Task Escape_on_a_form_holding_a_draft_asks_first(string name) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell(seed: Seed);
@@ -544,15 +526,15 @@ public sealed class KeepUnsavedWorkTests
     public Task Find_elsewhere_asks_and_Cancel_stays_where_the_draft_is() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
-        var tokens = shell.Show<ScopedTokensViewModel>(DestinationKind.Tokens);
-        tokens.OpenFormCommand.Press();
-        tokens.Name = "half-typed";
+        var projects = shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
+        projects.BeginAddCommand.Press();
+        projects.NewProject = "half-typed";
 
         shell.Shell.FocusSearch();
-        Assert.Equal("Discard this new token?", shell.Shell.DiscardPrompt);
+        Assert.Equal("Discard this new environment?", shell.Shell.DiscardPrompt);
         shell.Shell.KeepDraftCommand.Press();
-        Assert.Same(tokens, shell.Shell.Content);
-        Assert.Equal("half-typed", tokens.Name);
+        Assert.Same(projects, shell.Shell.Content);
+        Assert.Equal("half-typed", projects.NewProject);
 
         shell.Shell.FocusSearch();
         shell.Shell.ConfirmDiscardCommand.Press();

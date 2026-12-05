@@ -7,7 +7,10 @@ public static class ReservedGroups
     /// <summary>The root of every reserved group.</summary>
     public const string Root = ".keypaste";
 
-    /// <summary>Scoped tokens: one entry per token, holding a verifier and never the token.</summary>
+    /// <summary>
+    /// Scoped tokens: one entry per token, holding a verifier and never the token. 1.0.1 removed tokens and writes none, but keeps the
+    /// group reserved and its records as they are, since a computer still on 1.0.0 may verify them (SECURITY law 14).
+    /// </summary>
     public const string Tokens = Root + "/tokens";
 
     /// <summary>Share links: one entry per link, holding its revoke token and never its key.</summary>
