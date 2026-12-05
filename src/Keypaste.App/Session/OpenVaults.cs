@@ -353,14 +353,14 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
         {
             try
             {
-                if (other.Session.Identity is { } identity && AuditCheckpointKey.Read(other.Session.Unlocked, identity) is { } key)
+                if (other.Session.Identity is { } identity && other.Session.Read(vault => AuditCheckpointKey.Read(vault, identity), null) is { } key)
                 {
                     keys.Add(key);
                 }
             }
             catch (ObjectDisposedException)
             {
-                // That vault locked as it was read.
+                // That vault's copy was let go of and closed as it was still being read.
             }
         }
 

@@ -76,6 +76,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     private Core.Audit.AuditAnchor? _auditAnchorAtUnlock;
 
     private Vault? _vault;
+    private VaultReads? _reads;
     private HardwareKey? _hardwareKey;
     private HardwareKey? _waitingKey;
     private VaultClaim? _claim;
@@ -213,7 +214,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <remarks>Answered through <see cref="Lifetime"/>, so resolving is not activity and a passed idle deadline refuses.</remarks>
     internal SessionEnvResolver Environments { get; }
 
-    /// <summary>Raised after the vault has been disposed, never before.</summary>
+    /// <summary>Raised once the vault is closed to new reads, after it has been disposed unless a read borrowed it, then within <see cref="VaultReads.FinishWithin"/>.</summary>
     internal event EventHandler<VaultLockReason>? Locked;
 
     /// <summary>Raised after a vault has been opened or created, with its session in place.</summary>
@@ -518,7 +519,8 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <summary>Raised once per idle period, <see cref="WarningWindow"/> before locking.</summary>
     internal event EventHandler<TimeSpan>? LockingSoon;
 
-    /// <summary>The open vault, or <see langword="null"/> when locked.</summary>
+    /// <summary>The open vault, or <see langword="null"/> when locked, to test or hand on; reading it takes <see cref="Read"/>.</summary>
+    /// <remarks>A lock or a merge on another thread can close it at any moment.</remarks>
     internal Vault? Unlocked
     {
         get
@@ -528,6 +530,35 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                 return _vault;
             }
         }
+    }
+
+    /// <summary>Borrows the open vault for one read, which keeps that copy open until it is disposed.</summary>
+    /// <returns>The read, whose <see cref="VaultRead.Vault"/> is null when locked.</returns>
+    /// <remarks>
+    /// A lock or a merge refuses new reads of the copy at once, new reads borrowing the merged copy, and closes it when the
+    /// reads already under way are disposed, or after <see cref="VaultReads.FinishWithin"/>, when a read still going sees it
+    /// closed. Neither waits for a read, so a read may call back into the session, lock it or write through it.
+    /// </remarks>
+    internal VaultRead Read()
+    {
+        lock (_gate)
+        {
+            return _reads?.Borrow() ?? VaultRead.Locked;
+        }
+    }
+
+    /// <summary>Reads the open vault once, borrowing it as <see cref="Read()"/> does.</summary>
+    /// <typeparam name="T">What the read answers.</typeparam>
+    /// <param name="read">The read, whose answer must not keep the vault or read it later.</param>
+    /// <param name="locked">The answer while locked.</param>
+    /// <returns>What <paramref name="read"/> answered, or <paramref name="locked"/>.</returns>
+    internal T Read<T>(Func<Vault, T> read, T locked)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+
+        using var borrowed = Read();
+
+        return borrowed.Vault is { } vault ? read(vault) : locked;
     }
 
     /// <summary>The file the open vault came from, or <see langword="null"/> when locked.</summary>
@@ -1172,6 +1203,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         VaultLockReason? replaced = null;
         SessionLifetime? ended = null;
         Vault? previous = null;
+        VaultReads? previousReads = null;
         HardwareKey? previousKey = null;
         var adopted = false;
 
@@ -1194,6 +1226,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                 {
                     ended = _lifetime;
                     previous = _vault;
+                    previousReads = _reads;
                     replaced = VaultLockReason.Replaced;
                     ForgetQuickUnlock(_claim?.Vault);
                 }
@@ -1214,6 +1247,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                 opened.Edited += OnVaultEdited;
                 opened.Saved += OnVaultSaved;
                 _vault = opened;
+                _reads = new VaultReads(opened);
                 previousKey = _hardwareKey;
                 _hardwareKey = hardwareKey;
                 _claim = claim;
@@ -1232,7 +1266,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             return UnlockOutcome.Failed;
         }
 
-        Retire(ended, previous, previousKey);
+        Retire(ended, previousReads, previousKey);
 
         if (replaced is { } reason)
         {
@@ -1907,11 +1941,12 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         internal static Merging None => default;
     }
 
-    /// <summary>Puts <paramref name="reopened"/> in the place of <paramref name="expected"/>, keeping the idle countdown.</summary>
+    /// <summary>Puts <paramref name="reopened"/> in the place of <paramref name="expected"/>, keeping the idle countdown, and closes <paramref name="expected"/> once the reads under way finish.</summary>
     /// <returns>False, having disposed <paramref name="reopened"/>, when the session locked or moved on meanwhile.</returns>
     private bool Swap(Vault expected, Vault reopened, HardwareKey? hardwareKey)
     {
         HardwareKey? replaced;
+        VaultReads? letGo;
 
         lock (_gate)
         {
@@ -1923,15 +1958,19 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
             _vault.Edited -= OnVaultEdited;
             _vault.Saved -= OnVaultSaved;
-            _vault.Dispose();
             ForgetUnsaved();
             ForgetRefusal();
             reopened.Edited += OnVaultEdited;
             reopened.Saved += OnVaultSaved;
             _vault = reopened;
+            letGo = _reads;
+            _reads = new VaultReads(reopened);
             replaced = _hardwareKey;
             _hardwareKey = hardwareKey;
         }
+
+        // Outside the gate: the last read to return closes the replaced copy, so new reads borrow the merged one at once.
+        letGo?.LetGo(_clock);
 
         if (!ReferenceEquals(replaced, hardwareKey))
         {
@@ -2064,6 +2103,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
     /// <summary>Closes the vault. Doing it twice is not an error.</summary>
     /// <remarks>
+    /// New reads are refused at once; one under way keeps its copy until it finishes, for at most <see cref="VaultReads.FinishWithin"/>, and nothing here waits for it.
     /// With uses pending, requests are refused and values hidden at once as always; the uses are then saved on a thread of their own,
     /// or before this returns when quitting, and only then is the key dropped and the claim given back (<see cref="SavingUses"/>).
     /// A vault whose save would ask a hardware key's touch drops them instead, as a save that would need a merge does.
@@ -2073,6 +2113,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         bool locked;
         SessionLifetime? ended;
         Vault? vault;
+        VaultReads? reads;
         HardwareKey? hardwareKey;
         VaultClaim? savesUsesUnder = null;
 
@@ -2088,6 +2129,8 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             ForgetRefusal();
             vault = _vault;
             _vault = null;
+            reads = _reads;
+            _reads = null;
             hardwareKey = _hardwareKey;
             _hardwareKey = null;
 
@@ -2127,12 +2170,12 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         if (savesUsesUnder is null)
         {
-            Retire(ended, vault, hardwareKey);
+            Retire(ended, reads, hardwareKey);
         }
         else
         {
             Retire(ended, null, hardwareKey);
-            var saving = vault!;
+            var saving = reads!;
             var cancel = new CancellationTokenSource();
 
             lock (_gate)
@@ -2157,17 +2200,17 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
     }
 
-    /// <summary>Saves a locked vault's pending uses, reading the file back as every save does, then drops its key and gives back its claim, unless an unlock took it meanwhile.</summary>
+    /// <summary>Saves a locked vault's pending uses, reading the file back as every save does, then lets go of it, so its key is dropped once the reads under way finish, and gives back its claim, unless an unlock took it meanwhile.</summary>
     /// <remarks>No one is there to answer at a lock, so any refusal drops the uses (<see cref="TrySaveUses"/>).</remarks>
-    private void SaveUsesThenClose(Vault vault, VaultClaim claim, CancellationToken cancellationToken)
+    private void SaveUsesThenClose(VaultReads reads, VaultClaim claim, CancellationToken cancellationToken)
     {
         try
         {
-            TrySaveUses(vault, cancellationToken);
+            TrySaveUses(reads.Vault, cancellationToken);
         }
         finally
         {
-            vault.Dispose();
+            reads.LetGo(_clock);
 
             lock (_gate)
             {
@@ -2206,7 +2249,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         return done.Task;
     }
 
-    /// <summary>Ends a lifetime, then disposes the vault it was answered from and the hardware key's last answer.</summary>
+    /// <summary>Ends a lifetime, then lets go of the vault it was answered from, closed once the reads under way finish, and disposes the hardware key's last answer.</summary>
     /// <remarks>
     /// <para>
     /// In that order, so nothing waiting on the lifetime can be released from the vault as it goes.
@@ -2217,10 +2260,10 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// already detached, so nothing reaches them through the session meanwhile.
     /// </para>
     /// </remarks>
-    private static void Retire(SessionLifetime? lifetime, Vault? vault, HardwareKey? hardwareKey)
+    private void Retire(SessionLifetime? lifetime, VaultReads? reads, HardwareKey? hardwareKey)
     {
         lifetime?.Dispose();
-        vault?.Dispose();
+        reads?.LetGo(_clock);
         hardwareKey?.Dispose();
     }
 

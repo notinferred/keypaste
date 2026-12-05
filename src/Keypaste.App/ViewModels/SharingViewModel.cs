@@ -487,7 +487,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     {
         Error = null;
 
-        if (_session.Unlocked is not { } vault)
+        if (_session.Unlocked is null)
         {
             Error = "The vault is locked. Unlock it, then try again.";
             return;
@@ -508,6 +508,15 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         // A link on keypaste.com is one of keypaste's online services; one made elsewhere is not keypaste's to ask terms for.
         if (_terms is not null && !await _terms.AgreedFirstAsync(Strings.AgreeingMakesTheShareLink).ConfigureAwait(true))
         {
+            return;
+        }
+
+        // Borrowed after the terms are answered, so the link is made from the copy open then.
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
+        {
+            Error = "The vault is locked. Unlock it, then try again.";
             return;
         }
 
@@ -575,7 +584,9 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     private async Task<bool> RevokeMadeAsync(string id)
     {
         Error = null;
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             Error = "The vault is locked. Unlock it, then try again.";
             return false;
@@ -617,7 +628,9 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             Error = "The vault is locked. Unlock it, then try again.";
             return;
@@ -640,7 +653,9 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 
     private async Task LoadAsync(bool online)
     {
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             Rows = [];
             Candidates = [];
@@ -649,8 +664,8 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 
         Dictionary<string, EntryName> entries = new(StringComparer.Ordinal);
         HashSet<string> ambiguous = new(StringComparer.Ordinal);
-        var read = vault.ReadEntries();
-        foreach (var entry in read)
+        var held = vault.ReadEntries();
+        foreach (var entry in held)
         {
             if (!entries.TryAdd(entry.Path, EntryName.Of(entry)))
             {
@@ -659,7 +674,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         }
 
         // The dialog's one line has to say which of two items it shares.
-        var tells = SameNameTells.Of(read);
+        var tells = SameNameTells.Of(held);
         if (_item is { } item && tells.Of(item) is { } tell)
         {
             SelectedWhat = tell.Length > 0

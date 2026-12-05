@@ -68,9 +68,9 @@ internal sealed partial class GeneratorHistoryViewModel : ObservableObject
 
     private void Refresh()
     {
-        var vault = _session.Unlocked;
+        using var read = _session.Read();
 
-        if (vault is null)
+        if (read.Vault is not { } vault)
         {
             Rows = [];
             return;

@@ -1028,7 +1028,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
 
             if (outcome == UnlockOutcome.Opened)
             {
-                var keyfile = _session.Unlocked?.KeyfilePath;
+                var keyfile = _session.Read(vault => vault.KeyfilePath, null);
                 Remember(path, keyfile, _session.HardwareKeySlot);
                 ResetPassword();
                 Notice = OlderCopy();

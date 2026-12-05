@@ -155,7 +155,9 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
     /// <summary>Reads the entry's history again.</summary>
     internal void Load()
     {
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             Forget();
             return;
@@ -185,7 +187,7 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
         _countAtRead = revisions.Count;
         _read = true;
         Selected = null;
-        var password = _session.Unlocked?.Find(_owner.Name)?.Password;
+        var password = vault.Find(_owner.Name)?.Password;
         Rows = [.. revisions.Select(revision => new EntryRevisionRow(this, revision, !string.Equals(revision.Fields.Password, password, StringComparison.Ordinal)))];
     }
 
@@ -221,7 +223,9 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
     {
         ArgumentNullException.ThrowIfNull(row);
 
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             _owner.Report("That password could not be read. The vault may have locked: unlock it, then try again.");
             return;
@@ -381,7 +385,9 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
     /// <summary>Reads one revision's password out of the open vault, for a reveal.</summary>
     private string? Read(EntryRevisionRow row)
     {
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             return null;
         }

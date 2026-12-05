@@ -92,7 +92,7 @@ internal sealed partial class ShellViewModel
 
         var going = VaultFolders.Beneath(folder.Vault.Folders, folder.GroupPath);
         var items = going.Sum(beneath => beneath.Count);
-        var recycles = folder.Vault.Session.Unlocked?.RecyclesDeletedEntries == true;
+        var recycles = folder.Vault.Session.Read(vault => vault.RecyclesDeletedEntries, false);
         var others = going.Where(beneath => beneath.GroupPath != folder.GroupPath).Select(beneath => beneath.Name).ToList();
         var holds = items == 1 ? "1 item" : $"{items.ToString(CultureInfo.CurrentCulture)} items";
         var with = others.Count == 0 ? string.Empty : $", with the {(others.Count == 1 ? "folder" : "folders")} {string.Join(", ", others)} inside it";
@@ -190,7 +190,9 @@ internal sealed partial class ShellViewModel
     /// </summary>
     private string? RenameSightNote(VaultSection vault, string groupPath, string name)
     {
-        if (!ReferenceEquals(vault.Session, _session) || EntryActivity?.Current is not { } picture || vault.Session.Unlocked is not { } open)
+        using var read = vault.Session.Read();
+
+        if (!ReferenceEquals(vault.Session, _session) || EntryActivity?.Current is not { } picture || read.Vault is not { } open)
         {
             return null;
         }
@@ -225,7 +227,9 @@ internal sealed partial class ShellViewModel
     {
         ArgumentNullException.ThrowIfNull(vault);
 
-        if (_disposed || vault.Session.Unlocked is not { } open)
+        using var read = vault.Session.Read();
+
+        if (_disposed || read.Vault is not { } open)
         {
             return;
         }
@@ -296,7 +300,9 @@ internal sealed partial class ShellViewModel
 
         var vault = SectionOf(session);
 
-        if (session.Unlocked is not { } open)
+        using var read = session.Read();
+
+        if (read.Vault is not { } open)
         {
             return;
         }

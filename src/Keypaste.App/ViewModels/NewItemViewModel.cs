@@ -522,9 +522,12 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     /// <summary>Reads the chosen vault's tags and usernames, which the form offers.</summary>
     private void ReadVault()
     {
-        var vault = _saveIn.Session.Unlocked;
-        _vaultTags = vault is null ? [] : TagsInUse.Of(vault);
-        _usernames = new UsernameSuggestions(vault);
+        using (var read = _saveIn.Session.Read())
+        {
+            _vaultTags = read.Vault is { } vault ? TagsInUse.Of(vault) : [];
+            _usernames = new UsernameSuggestions(read.Vault);
+        }
+
         OnPropertyChanged(nameof(TagSuggestions));
         OnPropertyChanged(nameof(UsedUsernames));
         OnPropertyChanged(nameof(SuggestedUsernames));

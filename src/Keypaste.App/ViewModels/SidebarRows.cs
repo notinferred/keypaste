@@ -191,7 +191,9 @@ internal sealed class VaultSection
         Folders = [];
         SmartGroups = [];
 
-        if (Session.Unlocked is not { } vault)
+        using var read = Session.Read();
+
+        if (read.Vault is not { } vault)
         {
             return;
         }

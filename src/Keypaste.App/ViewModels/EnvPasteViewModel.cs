@@ -223,7 +223,9 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
 
     private void SaveNew()
     {
-        if (!CanSaveNew || _session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (!CanSaveNew || read.Vault is not { } vault)
         {
             return;
         }
@@ -337,7 +339,9 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
     {
         Cancel();
 
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             text.Dispose();
             _report("The vault is locked. Unlock it, then try again.");

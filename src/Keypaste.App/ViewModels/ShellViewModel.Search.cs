@@ -131,7 +131,7 @@ internal sealed partial class ShellViewModel : ISearchBarHost
     IReadOnlyList<(string Tag, int Count)> ISearchBarHost.Tags(SearchScope scope) =>
     [
         .. VaultsIn(scope)
-            .SelectMany(vault => vault.Session.Unlocked is { } open ? open.ReadTags().Where(item => !ReservedGroups.IsReserved(item.Name.GroupPath)) : [])
+            .SelectMany(vault => vault.Session.Read(open => open.ReadTags(), []).Where(item => !ReservedGroups.IsReserved(item.Name.GroupPath)))
             .SelectMany(item => item.Tags.Distinct(StringComparer.OrdinalIgnoreCase))
             .Where(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.None)
             .GroupBy(tag => tag, StringComparer.OrdinalIgnoreCase)
@@ -139,7 +139,7 @@ internal sealed partial class ShellViewModel : ISearchBarHost
     ];
 
     IReadOnlyList<string> ISearchBarHost.FieldNames(SearchScope scope) =>
-        [.. VaultsIn(scope).SelectMany(vault => vault.Session.Unlocked is { } open ? SmartGroups.ItemsOf(open).SelectMany(item => item.Fields) : []).Where(name => !_standardFields.Contains(name)).Distinct(StringComparer.OrdinalIgnoreCase)];
+        [.. VaultsIn(scope).SelectMany(vault => vault.Session.Read(open => SmartGroups.ItemsOf(open), []).SelectMany(item => item.Fields)).Where(name => !_standardFields.Contains(name)).Distinct(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     /// Items' list over a scope's vaults for the dropdown, kept while the scope and the unlocked vaults stay: it matches as Items does,

@@ -329,7 +329,8 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         Scan = Mapping is { } mapping && System.IO.Directory.Exists(mapping.Directory) && _session.IsUnlocked
             ? FolderEnvScan.Scan(mapping.Directory, _keysOf(mapping.Stage))
             : null;
-        UndoRecord = _session.Unlocked is { } vault ? ImportRecords.Latest(vault, _project, Clock.GetUtcNow(), HomeId) : null;
+        using var read = _session.Read();
+        UndoRecord = read.Vault is { } vault ? ImportRecords.Latest(vault, _project, Clock.GetUtcNow(), HomeId) : null;
     }
 
     /// <summary>Forgets what the folder's file held and what a review read, as a lock does.</summary>
@@ -608,7 +609,9 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
     private void Prepare(string stage)
     {
-        if (_session.Unlocked is not { } vault || _reviewed is null)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault || _reviewed is null)
         {
             return;
         }
@@ -744,7 +747,9 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
     private void BeginUndo()
     {
-        if (_session.Unlocked is not { } vault || UndoRecord is not { } record)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault || UndoRecord is not { } record)
         {
             return;
         }

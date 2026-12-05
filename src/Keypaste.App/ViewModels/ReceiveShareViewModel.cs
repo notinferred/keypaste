@@ -375,7 +375,11 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
 
     partial void OnSaveInChanged(SaveInChoice? value)
     {
-        Title = value?.Session.Unlocked is { } vault && _payload is { } payload ? ShareReceipt.FreeTitle(vault, payload.Title) : Title;
+        using (var read = value?.Session.Read() ?? VaultRead.Locked)
+        {
+            Title = read.Vault is { } vault && _payload is { } payload ? ShareReceipt.FreeTitle(vault, payload.Title) : Title;
+        }
+
         Items = ListItems(value);
         TargetItem = null;
     }
@@ -402,10 +406,17 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     internal partial ReceivedFieldRow? TargetField { get; set; }
 
     /// <summary>What adding the field to the item replaces, or empty.</summary>
-    internal string ReplaceNote =>
-        TargetField?.Field is { } shared && Target() is { } item && SaveIn?.Session.Unlocked is { } vault && ShareReceipt.Replaces(vault, item, shared)
-            ? UseText.ShareReplaces(TargetField.Spoken)
-            : string.Empty;
+    internal string ReplaceNote
+    {
+        get
+        {
+            using var read = SaveIn?.Session.Read() ?? VaultRead.Locked;
+
+            return TargetField?.Field is { } shared && Target() is { } item && read.Vault is { } vault && ShareReceipt.Replaces(vault, item, shared)
+                ? UseText.ShareReplaces(TargetField.Spoken)
+                : string.Empty;
+        }
+    }
 
     /// <summary>A calm sentence when an add did not work, or null.</summary>
     [ObservableProperty]
@@ -825,7 +836,9 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
 
     private EntryName? Target()
     {
-        if (TargetItem is not { } path || SaveIn?.Session.Unlocked is not { } vault)
+        using var read = SaveIn?.Session.Read() ?? VaultRead.Locked;
+
+        if (TargetItem is not { } path || read.Vault is not { } vault)
         {
             return null;
         }
@@ -841,8 +854,12 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         }
     }
 
-    private static List<string> ListItems(SaveInChoice? place) =>
-        place?.Session.Unlocked is { } vault
+    private static List<string> ListItems(SaveInChoice? place)
+    {
+        using var read = place?.Session.Read() ?? VaultRead.Locked;
+
+        return read.Vault is { } vault
             ? [.. vault.ReadEntries().Select(entry => entry.Path).Distinct(StringComparer.Ordinal).Order(StringComparer.OrdinalIgnoreCase)]
             : [];
+    }
 }

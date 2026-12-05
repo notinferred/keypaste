@@ -402,10 +402,22 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     }
 
     // A replaced variable's value is kept on the item that holds it, under the variable's field; a new variable has no item yet.
-    private string? KeepGenerated(SecretField field, SecretField value) =>
-        ReferenceEquals(field, ReplacementValue) && Replacing is { } row
-            ? GeneratorHistoryViewModel.Keep(_session, value, _session.Unlocked?.EntryUuid(row.Source.Entry), row.Source.Field)
-            : GeneratorHistoryViewModel.Keep(_session, value, null);
+    private string? KeepGenerated(SecretField field, SecretField value)
+    {
+        if (!ReferenceEquals(field, ReplacementValue) || Replacing is not { } row)
+        {
+            return GeneratorHistoryViewModel.Keep(_session, value, null);
+        }
+
+        string? uuid;
+
+        using (var read = _session.Read())
+        {
+            uuid = read.Vault?.EntryUuid(row.Source.Entry);
+        }
+
+        return GeneratorHistoryViewModel.Keep(_session, value, uuid, row.Source.Field);
+    }
 
     private void UseGenerated(SecretField field, SecretField value)
     {
@@ -618,7 +630,9 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>Reads the project again.</summary>
     internal void Reload()
     {
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             Variables = [];
             _catalog = null;
@@ -837,10 +851,14 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     }
 
     /// <summary>The names a stage holds, which the folder's <c>.env</c> is set against; no value is kept.</summary>
-    private IReadOnlyList<string> KeysOf(string stage) =>
-        _session.Unlocked is { } vault
+    private IReadOnlyList<string> KeysOf(string stage)
+    {
+        using var read = _session.Read();
+
+        return read.Vault is { } vault
             ? [.. EnvResolution.List(vault, Name, stage).Variables.Select(variable => variable.Key).Distinct(StringComparer.Ordinal)]
             : [];
+    }
 
     private void OnFolderChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -1003,7 +1021,9 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     {
         var renamed = StageRenameTo;
 
-        if (RenamingStage is not { } stage || _session.Unlocked is not { } vault || renamed.Length == 0 || string.Equals(renamed, stage, StringComparison.Ordinal))
+        using var read = _session.Read();
+
+        if (RenamingStage is not { } stage || read.Vault is not { } vault || renamed.Length == 0 || string.Equals(renamed, stage, StringComparison.Ordinal))
         {
             _stageRename = null;
             StageRenameLines = [];
@@ -1117,7 +1137,9 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     {
         var renamed = RenameTo.Trim();
 
-        if (!IsRenaming || _session.Unlocked is not { } vault || renamed.Length == 0 || string.Equals(renamed, Name, StringComparison.Ordinal))
+        using var read = _session.Read();
+
+        if (!IsRenaming || read.Vault is not { } vault || renamed.Length == 0 || string.Equals(renamed, Name, StringComparison.Ordinal))
         {
             _rename = null;
             RenameLines = [];
@@ -1180,7 +1202,9 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     private void BeginDelete()
     {
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             _report("The vault is locked. Unlock it, then try again.");
             return;
@@ -1245,7 +1269,9 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     {
         ArgumentNullException.ThrowIfNull(row);
 
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             return null;
         }
@@ -1277,7 +1303,8 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         PlaceholderFill? fill;
         try
         {
-            fill = _session.Unlocked?.FillPlaceholders(row.Source.Entry, value);
+            using var read = _session.Read();
+            fill = read.Vault?.FillPlaceholders(row.Source.Entry, value);
         }
         catch (VaultException e)
         {
@@ -1349,7 +1376,9 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        if (_session.Unlocked is not { } open)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } open)
         {
             _report("The vault is locked. Unlock it, then try again.");
             return;
@@ -1401,7 +1430,10 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         // back out of the vault to recompute lengths it already knows.
         row.Resize(value.Length);
 
-        if (_session.Unlocked is { } current)
+        // Borrowed again, since a write that merged put another copy in place.
+        using var written = _session.Read();
+
+        if (written.Vault is { } current)
         {
             Matrix = EnvMatrix.Build(current, Name, _session.Clock);
             Layout();
@@ -1452,7 +1484,9 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>Opens the form that tags another entry into an environment.</summary>
     private void BeginAddEntry(string environment)
     {
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             _report("The vault is locked. Unlock it, then try again.");
             return;
@@ -1531,7 +1565,9 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>Says what tagging the chosen entry into the environment does; nothing is written until it is confirmed.</summary>
     private void PreviewAdd(EnvEntryCandidate? chosen)
     {
-        if (chosen is null || AddingEntryTo is not { } environment || _session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (chosen is null || AddingEntryTo is not { } environment || read.Vault is not { } vault)
         {
             PendingTagChange = null;
             return;
@@ -1550,7 +1586,9 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>Asks to take an entry out of an environment by every tag of its own that puts it there; the entry and its fields stay.</summary>
     private void BeginRemoveEntry(EntryName entry, string environment)
     {
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             _report("The vault is locked. Unlock it, then try again.");
             return;

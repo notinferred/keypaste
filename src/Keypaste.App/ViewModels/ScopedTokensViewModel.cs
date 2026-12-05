@@ -211,7 +211,9 @@ internal sealed partial class ScopedTokensViewModel : ObservableObject, IDisposa
     /// <summary>Reads the vault's tokens again.</summary>
     internal void Refresh()
     {
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             Rows = [];
             return;

@@ -156,7 +156,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     {
         _smartMatches = new(StringComparer.Ordinal);
 
-        if (_smartGroup is not { } group || _session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (_smartGroup is not { } group || read.Vault is not { } vault)
         {
             return;
         }
@@ -649,7 +651,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>Reads the vault again, keeping the selection if it survived.</summary>
     internal void Reload()
     {
-        if (_session.Unlocked is not { } vault)
+        if (_session.Unlocked is null)
         {
             _all = [];
             _sorted = null;
@@ -666,7 +668,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         var wanted = _selection;
         var wantedVault = _selectionVault;
 
-        _all = [.. RowsOf(_session, vault), .. _alsoListed.SelectMany(other => other.Unlocked is { } open ? RowsOf(other, open) : [])];
+        _all = [.. RowsOf(_session), .. _alsoListed.SelectMany(RowsOf)];
         _sorted = null;
         OnPropertyChanged(nameof(TotalCount));
         OnPropertyChanged(nameof(ListEmptyOffersImport));
@@ -685,8 +687,15 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     }
 
     /// <summary>One vault's items as the list's rows, naming the vault where the list holds several; names and times, never a value.</summary>
-    private List<EntryRow> RowsOf(AppVaultSession session, Vault vault)
+    private List<EntryRow> RowsOf(AppVaultSession session)
     {
+        using var read = session.Read();
+
+        if (read.Vault is not { } vault)
+        {
+            return [];
+        }
+
         IReadOnlyList<VaultEntry> entries;
         IReadOnlyDictionary<string, DateTimeOffset> modified;
         IReadOnlyDictionary<string, PersonUse> used;
@@ -705,8 +714,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
         catch (ObjectDisposedException) when (!ReferenceEquals(session.Unlocked, vault))
         {
-            // Locked, or replaced by a merge or a reload on another thread, as it was read: the rows are those of what replaced it.
-            return session.Unlocked is { } replacing ? RowsOf(session, replacing) : [];
+            // Still reading past the read's grace after a lock or a merge let go of the copy: the rows are those of what replaced it.
+            return RowsOf(session);
         }
 
         var tells = SameNameTells.Of(entries);
@@ -874,7 +883,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         {
             // By the row's item, not its path or its title: two rows can share either, and building
             // the pane from the wrong one is what made its copy button serve a secret nobody selected.
-            found = session.Unlocked?.Find(name);
+            using var read = session.Read();
+            found = read.Vault?.Find(name);
         }
         catch (VaultException e)
         {
@@ -1043,7 +1053,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             return;
         }
 
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             _matchedQuery = null;
             _matches = [];
@@ -1063,14 +1075,16 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         {
             try
             {
-                foreach (var match in other.Unlocked?.Search(query) ?? [])
+                using var otherRead = other.Read();
+
+                foreach (var match in otherRead.Vault?.Search(query) ?? [])
                 {
                     _matches[(other, match.Uuid, match.Name)] = match;
                 }
             }
             catch (ObjectDisposedException)
             {
-                // That vault locked as it was searched.
+                // That vault's copy was let go of and closed as it was still being searched.
             }
         }
     }
@@ -1219,7 +1233,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     private void DeleteOrAsk()
     {
-        if (Selected is { } row && SessionOf(row).Unlocked?.RecyclesDeletedEntries == true)
+        if (Selected is { } row && SessionOf(row).Read(vault => vault.RecyclesDeletedEntries, false))
         {
             Delete();
         }

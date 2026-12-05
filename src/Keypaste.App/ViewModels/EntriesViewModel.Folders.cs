@@ -39,7 +39,9 @@ internal sealed partial class EntriesViewModel
     {
         get
         {
-            if (ChosenVault?.Unlocked is not { } vault)
+            using var read = ChosenVault?.Read() ?? VaultRead.Locked;
+
+            if (read.Vault is not { } vault)
             {
                 return [new(Strings.MoveToFolder, Strings.MoveToFolder, null, null, null)];
             }
@@ -111,7 +113,9 @@ internal sealed partial class EntriesViewModel
     /// </summary>
     private string? SightNote(List<EntryRow> moving, string groupPath)
     {
-        if (_activity?.Current is not { } picture || _session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (_activity?.Current is not { } picture || read.Vault is not { } vault)
         {
             return null;
         }

@@ -145,7 +145,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Whether this vault recycles a deleted entry at all.</summary>
-    internal bool RecyclesDeletedEntries => _session.Unlocked?.RecyclesDeletedEntries == true;
+    internal bool RecyclesDeletedEntries => _session.Read(vault => vault.RecyclesDeletedEntries, false);
 
     /// <summary>What the screen says about this vault's bin, above the list.</summary>
     internal string Note => RecyclesDeletedEntries ? RecycledNote : NoBinNote;
@@ -247,7 +247,9 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     /// <summary>Reads the bin again, keeping the selection if its entry is still in there.</summary>
     internal void Load()
     {
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             Rows = [];
             Selected = null;

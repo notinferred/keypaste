@@ -79,7 +79,7 @@ internal sealed partial class GeneratedPasswordRow : ObservableObject, IRevealSo
     public int MaskedLength => _maskLength;
 
     /// <summary>Reads the value from the open vault into a buffer the caller disposes, or null when it is gone or the vault locked.</summary>
-    internal SecretBuffer? Read() => _session.Unlocked?.ReadGenerated(Id);
+    internal SecretBuffer? Read() => _session.Read(vault => vault.ReadGenerated(Id), null);
 
     /// <inheritdoc/>
     public string? Reveal()

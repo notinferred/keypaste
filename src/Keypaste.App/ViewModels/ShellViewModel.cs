@@ -613,9 +613,15 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     /// <summary>Whether an unlocked vault other than <paramref name="vault"/> has a project of this name.</summary>
     private bool HasProjectElsewhere(AppVaultSession vault, string project) =>
-        UnlockedSections.Any(other => !ReferenceEquals(other.Session, vault)
-            && other.Session.Unlocked is { } open
-            && ProjectCatalog.Read(open).Projects.Any(listing => string.Equals(listing.Name, project, StringComparison.Ordinal)));
+        UnlockedSections.Any(other => !ReferenceEquals(other.Session, vault) && HasProject(other.Session, project));
+
+    private static bool HasProject(AppVaultSession session, string project)
+    {
+        using var read = session.Read();
+
+        return read.Vault is { } open
+            && ProjectCatalog.Read(open).Projects.Any(listing => string.Equals(listing.Name, project, StringComparison.Ordinal));
+    }
 
     internal void ShowToast(string message, ToastTone tone) => ShowToast(message, tone, null);
 
@@ -821,8 +827,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>The names <see cref="CleanupWaitsOn"/> found, by sealing vault; read and written on the screen's thread.</summary>
     private readonly Dictionary<string, Task<string?>> _sealerNames = new(StringComparer.Ordinal);
 
-    private Core.Audit.AuditCheckpointKey? CheckpointKey() =>
-        _session.Unlocked is { } vault && _session.Identity is { } identity ? Core.Audit.AuditCheckpointKey.Read(vault, identity) : null;
+    private Core.Audit.AuditCheckpointKey? CheckpointKey()
+    {
+        using var read = _session.Read();
+
+        return read.Vault is { } vault && _session.Identity is { } identity ? Core.Audit.AuditCheckpointKey.Read(vault, identity) : null;
+    }
 
     /// <summary>The file name of the vault that sealed the audit log, when none unlocked here is it; empty when no vault known here is it.</summary>
     /// <param name="sealedBy">The sealing vault, as <see cref="VaultIdentity.Key"/> names it.</param>
@@ -1710,7 +1720,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             _reloadFailure = null;
         }
 
-        if (session.Unlocked is not { } vault || VaultName.Length == 0)
+        using var read = session.Read();
+
+        if (read.Vault is not { } vault || VaultName.Length == 0)
         {
             VaultSaveWords = string.Empty;
             VaultStatusDetail = string.Empty;

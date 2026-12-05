@@ -588,7 +588,9 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, ISecretSin
     /// <summary>Lays every row out as the default plan puts it, under <paramref name="into"/> or the file's name.</summary>
     private void Lay(string? into)
     {
-        if (Source is null || _session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (Source is null || read.Vault is not { } vault)
         {
             return;
         }
@@ -611,7 +613,9 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, ISecretSin
     /// <summary>Checks the rows as they stand and says what blocks.</summary>
     private void Check()
     {
-        if (Source is not null && _session.Unlocked is { } vault)
+        using var read = _session.Read();
+
+        if (Source is not null && read.Vault is { } vault)
         {
             var problems = Source.Check(vault, Plan());
 

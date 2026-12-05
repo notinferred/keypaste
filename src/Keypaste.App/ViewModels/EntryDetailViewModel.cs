@@ -139,7 +139,10 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         Kind = EntryKinds.Of(entry);
 
         // A reference names a path, and one two items answer to resolves to neither.
-        Reference = session.Unlocked?.NameIsShared(Name) == true ? null : KpReferences.ForEntry(Name);
+        using (var read = session.Read())
+        {
+            Reference = read.Vault?.NameIsShared(Name) == true ? null : KpReferences.ForEntry(Name);
+        }
 
         NewPassword = new SecretField(clipboard);
         NewPassword.PropertyChanged += (_, _) => OnPropertyChanged(nameof(PasswordChanged));
@@ -514,7 +517,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     {
         try
         {
-            return _session.Unlocked?.ReadField(Name, field);
+            using var read = _session.Read();
+            return read.Vault?.ReadField(Name, field);
         }
         catch (VaultException e)
         {
@@ -530,7 +534,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         try
         {
             string? refusal = null;
-            using var spec = _session.Unlocked?.ReadTotp(Name, out refusal);
+            using var read = _session.Read();
+            using var spec = read.Vault?.ReadTotp(Name, out refusal);
 
             if (spec is null)
             {
@@ -558,7 +563,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         try
         {
             string? refusal = null;
-            using var spec = _session.Unlocked?.ReadFieldTotp(Name, row.Name, out refusal);
+            using var read = _session.Read();
+            using var spec = read.Vault?.ReadFieldTotp(Name, row.Name, out refusal);
 
             if (spec is null)
             {
@@ -604,7 +610,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         PlaceholderFill? filled;
         try
         {
-            filled = _session.Unlocked is { } vault ? fill(vault) : null;
+            using var read = _session.Read();
+            filled = read.Vault is { } vault ? fill(vault) : null;
         }
         catch (VaultException e)
         {
@@ -726,7 +733,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         CloseGenerator();
 
         // The item's generator starts where it was last used, until a Use in this edit moves it on.
-        if (!_usedInEdit && _session.Unlocked?.ReadGeneratorSettings(Name) is { } remembered)
+        if (!_usedInEdit && ReadGeneratorSettings() is { } remembered)
         {
             _generatedInto = null;
             Generator.TakeRecipe(remembered);
@@ -766,6 +773,12 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         var panel = GeneratorPopover;
         GeneratorPopover = null;
         panel?.Dispose();
+    }
+
+    private SecretRecipe? ReadGeneratorSettings()
+    {
+        using var read = _session.Read();
+        return read.Vault?.ReadGeneratorSettings(Name);
     }
 
     partial void OnIsEditingChanged(bool value)
@@ -1194,7 +1207,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             return;
         }
 
-        GeneratedPasswords = [.. GeneratorHistoryViewModel.For(_session.Unlocked, uuid)
+        using var read = _session.Read();
+        GeneratedPasswords = [.. GeneratorHistoryViewModel.For(read.Vault, uuid)
             .Select(kept => new GeneratedPasswordRow(_session, _clipboard, kept, Title, use: kept.Field is null ? UseAsPassword : null))];
     }
 
@@ -1274,7 +1288,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         VaultEntry? found;
         try
         {
-            found = _session.Unlocked?.Find(Name);
+            using var read = _session.Read();
+            found = read.Vault?.Find(Name);
         }
         catch (VaultException e)
         {
@@ -1314,7 +1329,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     {
         try
         {
-            return _session.Unlocked?.Find(Name)?.Password;
+            using var read = _session.Read();
+            return read.Vault?.Find(Name)?.Password;
         }
         catch (VaultException e)
         {
@@ -1453,7 +1469,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         string? found;
         try
         {
-            found = _session.Unlocked?.Find(Name)?.Password;
+            using var read = _session.Read();
+            found = read.Vault?.Find(Name)?.Password;
         }
         catch (VaultException e)
         {
@@ -1542,7 +1559,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     private void ReadTimes()
     {
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             return;
         }
@@ -1592,7 +1611,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     private void ReadFieldsAndTags()
     {
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             return;
         }
@@ -1777,7 +1798,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>Changes the item's kind, first holding it for the person to confirm when it moves fields to a category agents' rules release more freely.</summary>
     private void ChangeKind(TemplateChoice? choice)
     {
-        if (choice is null || _session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (choice is null || read.Vault is not { } vault)
         {
             return;
         }
@@ -1891,7 +1914,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <returns>Whether the tag reaches a project and is now waiting; false for a tag to write at once.</returns>
     private bool Ask(string tag, bool adding)
     {
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             return false;
         }
@@ -1947,7 +1972,11 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         _editOpenedWith = (Title, Username, Url, Notes);
         _editOpenedTags = [.. Tags.Select(chip => chip.Tag)];
-        _usernames = new UsernameSuggestions(_session.Unlocked);
+        using (var read = _session.Read())
+        {
+            _usernames = new UsernameSuggestions(read.Vault);
+        }
+
         OnPropertyChanged(nameof(UsedUsernames));
         DraftTitle = Title;
         DraftUsername = Username;
@@ -2191,7 +2220,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>What the edit reaches beyond the item, in sentences: each project tag change, and what each field's new name breaks.</summary>
     private List<string> EditReaches(ItemEdit edit)
     {
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             return [];
         }

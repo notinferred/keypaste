@@ -153,7 +153,9 @@ internal sealed partial class EnvCopyMenu : ObservableObject
         ArgumentNullException.ThrowIfNull(path);
         written = false;
 
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             return "The vault is locked. Unlock it, then try again.";
         }
@@ -211,7 +213,9 @@ internal sealed partial class EnvCopyMenu : ObservableObject
 
     private async Task CopyDotEnvAsync()
     {
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             _report("The vault is locked. Unlock it, then try again.");
             return;
@@ -234,7 +238,9 @@ internal sealed partial class EnvCopyMenu : ObservableObject
 
     private async Task CopyValuesAsync()
     {
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             _report("The vault is locked. Unlock it, then try again.");
             return;

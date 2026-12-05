@@ -370,7 +370,8 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         {
             try
             {
-                return _session.Unlocked is { } vault ? (vault.HasPassword, vault.KeyfilePath, vault.HardwareKey?.Slot) : null;
+                using var read = _session.Read();
+                return read.Vault is { } vault ? (vault.HasPassword, vault.KeyfilePath, vault.HardwareKey?.Slot) : null;
             }
             catch (ObjectDisposedException)
             {
@@ -564,7 +565,9 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
     /// <summary>Points the recent list at the keyfile and YubiKey slot the vault now needs, so the next unlock offers them.</summary>
     private void RememberKeyfile()
     {
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             return;
         }

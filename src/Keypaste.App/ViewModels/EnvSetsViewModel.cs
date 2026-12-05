@@ -291,7 +291,9 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     /// <summary>Reads the project list again, keeping the open card if it survived.</summary>
     internal void Reload()
     {
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             Projects = [];
             MalformedTags = [];
@@ -326,7 +328,9 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     /// </remarks>
     internal void RefreshProjects()
     {
-        if (_session.Unlocked is { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is { } vault)
         {
             ReadCatalog(vault);
         }
@@ -356,7 +360,9 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     /// </remarks>
     internal int CountIn(string project)
     {
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             return 0;
         }
@@ -445,7 +451,9 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
 
     private void AskFix(EnvTagProblemRow row)
     {
-        if (_session.Unlocked is not { } vault || row.Fixed is not { } tag)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault || row.Fixed is not { } tag)
         {
             return;
         }
@@ -527,7 +535,9 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
 
     private void ConfirmAdd()
     {
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             Error = "The vault is locked. Unlock it, then try again.";
             return;

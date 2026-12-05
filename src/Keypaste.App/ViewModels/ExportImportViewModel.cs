@@ -292,7 +292,9 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
     /// <summary>Plans where every item lands under <paramref name="into"/>, or the file's name, and shows it.</summary>
     private void Lay(string? into)
     {
-        if (_source is not { } source || _session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (_source is not { } source || read.Vault is not { } vault)
         {
             return;
         }

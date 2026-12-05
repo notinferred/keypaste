@@ -85,7 +85,9 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
     /// <summary>Reads the item's attachments again, by name and size, closing a confirmation for one no longer there.</summary>
     internal void Read()
     {
-        if (_disposed || _session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (_disposed || read.Vault is not { } vault)
         {
             return;
         }
@@ -139,7 +141,9 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
             return;
         }
 
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             _report("The vault is locked. Unlock it, then try again.");
             return;

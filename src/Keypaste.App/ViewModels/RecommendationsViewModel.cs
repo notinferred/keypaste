@@ -250,9 +250,12 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
                 Message = $"{Message} {Vault.UnflushedText}";
             }
 
-            if (_session.Unlocked is { } vault)
+            using (var read = _session.Read())
             {
-                await Task.Run(() => _session.ConflictedCopies.Look(vault)).ConfigureAwait(true);
+                if (read.Vault is { } vault)
+                {
+                    await Task.Run(() => _session.ConflictedCopies.Look(vault)).ConfigureAwait(true);
+                }
             }
 
             ShowConflictedCopies();
@@ -261,7 +264,9 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
     private async Task<VaultMergeSave?> RunMerge(ConflictedCopyRow row, bool save)
     {
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             return null;
         }
@@ -331,9 +336,17 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     internal string KeyDerivationDetails => WeakKeyDerivation is { } derivation ? UseText.KeyDerivationNowAndAfter(derivation, _session.KeyDerivation.Strengthened(derivation)) : string.Empty;
 
     /// <summary>What strengthening does to the file and who can still open it, and the touch it asks of a hardware key.</summary>
-    internal string StrengthenConfirmation => _session.Unlocked?.HardwareKey is null
-        ? Resources.Strings.StrengtheningSavesTheVaultWithKeypastesSettings
-        : Resources.Strings.StrengtheningSavesTheVaultWithKeypastesSettings + " " + Resources.Strings.YourHardwareKeyAsksForATouchWhenItSaves;
+    internal string StrengthenConfirmation
+    {
+        get
+        {
+            using var read = _session.Read();
+
+            return read.Vault?.HardwareKey is null
+                ? Resources.Strings.StrengtheningSavesTheVaultWithKeypastesSettings
+                : Resources.Strings.StrengtheningSavesTheVaultWithKeypastesSettings + " " + Resources.Strings.YourHardwareKeyAsksForATouchWhenItSaves;
+        }
+    }
 
     /// <summary>The one line that sums up what is listed; whatever was dismissed stays reachable from it.</summary>
     internal string Line
@@ -410,7 +423,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         // With no UI thread to come back to, a finished scan would be shown on a pool thread while its owner goes on.
         if (_post is null && SynchronizationContext.Current is null)
         {
-            Show(generation, vault, Task.FromResult(Scan(_check, vault, _session.Clock.GetUtcNow(), _expiryDays)));
+            Show(generation, vault, Task.FromResult(Scan(_check, _session, vault, _session.Clock.GetUtcNow(), _expiryDays)));
             Checking = Task.CompletedTask;
             return;
         }
@@ -421,7 +434,8 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     private async Task CheckAsync(int generation, Vault vault, DateTimeOffset now, int expiryDays)
     {
         var check = _check;
-        var scan = Task.Run(() => Scan(check, vault, now, expiryDays));
+        var session = _session;
+        var scan = Task.Run(() => Scan(check, session, vault, now, expiryDays));
         await ((Task)scan).ConfigureAwait(_post is null
             ? ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing
             : ConfigureAwaitOptions.SuppressThrowing);
@@ -436,9 +450,16 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         }
     }
 
-    /// <summary>Every finding, or null when a lock disposed the vault, or <see cref="Dispose"/> the check, mid-scan.</summary>
-    private static Findings? Scan(NoteKeyCheck check, Vault vault, DateTimeOffset now, int expiryDays)
+    /// <summary>Every finding in <paramref name="vault"/>, or null once another copy, or none, is open, or <see cref="Dispose"/> stopped the check, mid-scan.</summary>
+    private static Findings? Scan(NoteKeyCheck check, AppVaultSession session, Vault vault, DateTimeOffset now, int expiryDays)
     {
+        using var read = session.Read();
+
+        if (!ReferenceEquals(read.Vault, vault))
+        {
+            return null;
+        }
+
         try
         {
             var entries = vault.ReadEntries();
@@ -506,7 +527,18 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     /// <summary>Shows the last check's findings, each dismissed or not, without reading the vault again.</summary>
     private void Show()
     {
-        if (_disposed || _session.Unlocked is null)
+        byte[]? key;
+        string? keyfile;
+        VaultKeyDerivation? derivation;
+
+        using (var read = _session.Read())
+        {
+            key = RecommendationDismissals.KeyOf(read.Vault);
+            keyfile = read.Vault?.KeyfilePath;
+            derivation = read.Vault?.KeyDerivation;
+        }
+
+        if (_disposed || derivation is null)
         {
             Rows = [];
             LostTags = [];
@@ -521,11 +553,9 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         }
 
         var vaultKey = VaultKey();
-        var key = RecommendationDismissals.KeyOf(_session.Unlocked);
-        var keyfile = _session.Unlocked?.KeyfilePath;
         FragileKeyFile = keyfile is not null && VaultKeyfile.Inspect(keyfile).IsFragile ? Path.GetFileName(keyfile) : null;
         FragileKeyFileDismissed = FragileKeyFile is not null && _dismissals.IsDismissed(FragileKeyFileDismissal(vaultKey), key);
-        WeakKeyDerivation = _session.Unlocked?.KeyDerivation is { } derivation && _session.KeyDerivation.IsWeak(derivation) ? derivation : null;
+        WeakKeyDerivation = _session.KeyDerivation.IsWeak(derivation) ? derivation : null;
         KeyDerivationDismissed = WeakKeyDerivation is not null && _dismissals.IsDismissed(KeyDerivationDismissal(vaultKey), key);
 
         if (WeakKeyDerivation is null || KeyDerivationDismissed)
@@ -577,7 +607,9 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     /// <summary>Shows what putting a lost tag back does, before it is written.</summary>
     internal void AskRestore(LostTagRow row)
     {
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             Message = "The vault is locked. Unlock it, then try again.";
             return;
@@ -630,7 +662,9 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     /// <summary>Opens the choice of a project stage for an item's ticked keys, every stage of every project listed.</summary>
     internal void AskMoveToStage(RecommendationRow row)
     {
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             Message = "The vault is locked. Unlock it, then try again.";
             return;
@@ -653,7 +687,9 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     /// <summary>What moving an item's ticked keys into its chosen stage does: the stage it joins and every variable it brings, the item's own included.</summary>
     internal string StagePreview(RecommendationRow row)
     {
-        if (row.ChosenStage is not { } stage || _session.Unlocked is not { } vault || !row.HasIncludedKeys)
+        using var read = _session.Read();
+
+        if (row.ChosenStage is not { } stage || read.Vault is not { } vault || !row.HasIncludedKeys)
         {
             return string.Empty;
         }
@@ -765,7 +801,9 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     /// <summary>The item by its UUID, so a rename since the check still finds it, or null with the reason said.</summary>
     private EntryName? Find(string entryUuid, string shown)
     {
-        if (_session.Unlocked is not { } vault)
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
         {
             Message = "The vault is locked. Unlock it, then try again.";
             return null;
@@ -827,7 +865,9 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             else if (write.Outcome == WriteOutcome.Saved)
             {
                 // A save another program made meanwhile is merged into a copy of the file, which keeps the file's key derivation.
-                Message = _session.Unlocked?.KeyDerivation is { } now && _session.KeyDerivation.IsWeak(now)
+                using var read = _session.Read();
+
+                Message = read.Vault?.KeyDerivation is { } now && _session.KeyDerivation.IsWeak(now)
                     ? Resources.Strings.AnotherProgramSavedThisVaultSoItWasntStrengthened
                     : Resources.Strings.StrengthenedThisVaultsPasswordProtection;
             }
@@ -906,7 +946,9 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     {
         var vaultKey = VaultKey();
 
-        if (!_dismissalsReadable || _session.Unlocked is not { } vault
+        using var read = _session.Read();
+
+        if (!_dismissalsReadable || read.Vault is not { } vault
             || _dismissals.WeakPasswordDismissals(items, vaultKey, RecommendationDismissals.KeyOf(vault)) is not { Count: > 0 } moving)
         {
             return;
@@ -979,7 +1021,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
     private void ReviewAgain(params IReadOnlyList<Dismissal> dismissals)
     {
-        _dismissals.ReviewAgain(dismissals, RecommendationDismissals.KeyOf(_session.Unlocked));
+        _dismissals.ReviewAgain(dismissals, KeyNow());
         Message = Remember();
         Show();
     }
@@ -987,13 +1029,13 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     /// <summary>The vault's key for dismissals, saved in the vault first when it holds none, or null with <see cref="Message"/> saying why.</summary>
     private byte[]? DismissalKey()
     {
-        if (RecommendationDismissals.KeyOf(_session.Unlocked) is { } key)
+        if (KeyNow() is { } key)
         {
             return key;
         }
 
         var write = _session.Write(RecommendationDismissals.WriteKey, made => made);
-        key = write.Outcome is WriteOutcome.Saved or WriteOutcome.NothingToSave ? RecommendationDismissals.KeyOf(_session.Unlocked) : null;
+        key = write.Outcome is WriteOutcome.Saved or WriteOutcome.NothingToSave ? KeyNow() : null;
 
         if (key is null)
         {
@@ -1049,6 +1091,14 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     }
 
     private string VaultKey() => _session.Identity?.Key ?? string.Empty;
+
+    /// <summary>The open vault's key for dismissals, or null when it holds none or is locked.</summary>
+    private byte[]? KeyNow()
+    {
+        using var read = _session.Read();
+
+        return RecommendationDismissals.KeyOf(read.Vault);
+    }
 
     private string Moved(int keys, IReadOnlyList<EntryName> entries, ProjectMembership? stage)
     {
