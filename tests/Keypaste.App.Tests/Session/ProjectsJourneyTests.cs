@@ -103,8 +103,8 @@ public sealed class ProjectsJourneyTests
                 DrawnFrame.Capture(main);
 
                 // Both projects under the vault's Environments, each value's entry, the entry two stages share and the ignored tag.
-                Press(main, Row(main, "Nav", row => row is PlaceRow { Place: ItemPlace.Environments }));
-                Press(main, Row(main, "EnvironmentRows", row => row is EnvListRow { Name: "billing" }));
+                PressRow(main, "Nav", row => row is PlaceRow { Place: ItemPlace.Environments });
+                PressRow(main, "EnvironmentRows", row => row is EnvListRow { Name: "billing" });
                 var screen = Assert.IsType<EnvSetsViewModel>(shell.Content);
                 var names = AutomationNames(main);
                 Assert.Contains("web", names);
@@ -122,11 +122,11 @@ public sealed class ProjectsJourneyTests
                 Press(main, ByName<Button>(main, "Add an item to staging"));
                 AccentElements.AssertOne(main, null, "the add-entry form, which has no action until an item is chosen");
                 Fill(main, "Find an item", "Queue");
-                Press(main, Row(main, "EntryCandidates", candidate => candidate is EnvEntryCandidate { Display: "Queue" }));
+                PressRow(main, "EntryCandidates", candidate => candidate is EnvEntryCandidate { Display: "Queue" });
                 Assert.Contains("Queue adds QUEUE_KEY to staging.", AutomationNames(main));
                 AssertOneRevealed(main, Named<Button>(main, "ConfirmTagChange"), "adding an entry, asked");
                 Unchanged(vault, () => Press(main, Named<Button>(main, "CancelTagChange")));
-                Press(main, Row(main, "EntryCandidates", candidate => candidate is EnvEntryCandidate { Display: "Queue" }));
+                PressRow(main, "EntryCandidates", candidate => candidate is EnvEntryCandidate { Display: "Queue" });
                 Press(main, Named<Button>(main, "ConfirmTagChange"));
                 Assert.Null(screen.Error);
                 Assert.Contains("env:billing:staging", Saved(vault, queue));

@@ -44,6 +44,19 @@ internal static class JourneyDriver
     internal static ListBoxItem Row(Window window, string list, Func<object?, bool> which) =>
         Named<ListBox>(window, list).GetVisualDescendants().OfType<ListBoxItem>().Single(item => which(item.DataContext));
 
+    /// <summary>
+    /// Presses the row of <paramref name="list"/> that <paramref name="which"/> picks, found again at each step, because queued work,
+    /// such as a finished Security check marking rows, can make the list's rows again and take a row found earlier out of the window.
+    /// </summary>
+    internal static void PressRow(Window window, string list, Func<object?, bool> which)
+    {
+        WindowInput.Drain();
+        WindowInput.Reveal(window, Row(window, list, which));
+        WindowInput.Press(window, () => Row(window, list, which));
+        WindowInput.Release(window, Row(window, list, which));
+        WindowInput.Drain();
+    }
+
     internal static void Press(Window window, Control control)
     {
         WindowInput.Reveal(window, control);

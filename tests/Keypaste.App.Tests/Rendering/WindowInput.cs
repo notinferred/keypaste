@@ -36,10 +36,13 @@ internal static class WindowInput
     /// </summary>
     internal static void Rest(TopLevel window, Visual control) => window.MouseMove(Centre(window, control));
 
-    internal static void Press(TopLevel window, Visual control)
+    internal static void Press(TopLevel window, Visual control) => Press(window, () => control);
+
+    /// <summary>Presses what <paramref name="find"/> returns once the window has drawn, so queued work that replaced the control while it drew cannot leave the press where the old one was.</summary>
+    internal static void Press(TopLevel window, Func<Visual> find)
     {
         DrawnFrame.Capture(window);
-        window.MouseDown(Centre(window, control), MouseButton.Left);
+        window.MouseDown(Centre(window, find()), MouseButton.Left);
         Drain();
     }
 

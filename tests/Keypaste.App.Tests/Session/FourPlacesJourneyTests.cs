@@ -119,19 +119,19 @@ public sealed class FourPlacesJourneyTests
             main.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             WindowInput.Drain();
             var items = Assert.IsType<EntriesViewModel>(shell.Content);
-            Press(main, Row(main, "Rows", row => row is EntryRow { Title: "github" }));
+            PressRow(main, "Rows", row => row is EntryRow { Title: "github" });
             Assert.Equal("github", items.Selected?.Title);
             AccentElements.AssertOne(main, null, "Items, an item open");
 
             // A project's variables, from its row under the vault's Environments; the vault's All items returns to Items.
-            Press(main, Row(main, "Nav", row => row is PlaceRow { Place: ItemPlace.Environments }));
-            Press(main, Row(main, "EnvironmentRows", row => row is EnvListRow { Name: "billing" }));
+            PressRow(main, "Nav", row => row is PlaceRow { Place: ItemPlace.Environments });
+            PressRow(main, "EnvironmentRows", row => row is EnvListRow { Name: "billing" });
             var env = Assert.IsType<EnvSetsViewModel>(shell.Content);
             Assert.Equal(["STRIPE_KEY"], env.OpenProject!.Variables.Select(row => row.Key));
             Assert.True(Named<Button>(main, "CopyMenu").IsEffectivelyEnabled);
             AccentElements.AssertOne(main, null, "a project's variables, which have no primary action while nothing is open");
             Assert.False(shell.HasBack);
-            Press(main, Row(main, "Nav", row => row is PlaceRow { Place: ItemPlace.All, IsTop: false }));
+            PressRow(main, "Nav", row => row is PlaceRow { Place: ItemPlace.All, IsTop: false });
             Assert.IsType<EntriesViewModel>(shell.Content);
 
             // A KDBX import, from the File menu's Import.
@@ -151,7 +151,7 @@ public sealed class FourPlacesJourneyTests
             // Share…, from the item's toolbar.
             Chord(main, PhysicalKey.Digit1);
             items = Assert.IsType<EntriesViewModel>(shell.Content);
-            Press(main, Row(main, "Rows", row => row is EntryRow { Title: "github" }));
+            PressRow(main, "Rows", row => row is EntryRow { Title: "github" });
             Press(main, Named<Button>(main, "ShareItem"));
             Assert.True(shell.HasShare);
 
@@ -232,7 +232,7 @@ public sealed class FourPlacesJourneyTests
             Chord(main, PhysicalKey.Digit3);
             Assert.IsType<RecommendationsViewModel>(shell.Content);
             Chord(main, PhysicalKey.Digit1);
-            Press(main, Row(main, "Nav", row => row is PlaceRow { Place: ItemPlace.Trash }));
+            PressRow(main, "Nav", row => row is PlaceRow { Place: ItemPlace.Trash });
             Assert.IsType<TrashViewModel>(shell.Content);
             AccentElements.AssertOne(main, null, "Trash");
             Chord(main, PhysicalKey.L);
