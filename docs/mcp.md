@@ -52,7 +52,7 @@ With no `--expose`, the bridge sees only `tag:env:*`: the variables of items tag
 | Tool | Does |
 |---|---|
 | `list_entry_names` | Lists the items the agent can see, with their fields and environments. Never a value. |
-| `find_access` | Searches by text, host, kind, environment or a related item. Never a value ([THREATS](../THREATS.md) T-55). |
+| `find_access` | Searches by text, host, kind, environment or a related item. Each word of the text is found separately in a title, host, username, group, project or field name, best first. Never a value ([THREATS](../THREATS.md) T-55). |
 | `request_credential` | Asks for one field, or an item's current TOTP code. |
 | `request_linked_set` | Asks for two to four related fields at once: all or none ([Approvals](approvals.md#linked-sets), T-56). |
 | `request_attachment` | Asks for one attachment, up to 5 MiB. |

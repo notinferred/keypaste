@@ -1,8 +1,8 @@
 namespace Keypaste.Core;
 
 /// <summary>
-/// How a search's text reads: <c>tag:</c> and a name asks for that whole tag, in any case; anything else is found in an item's
-/// title, folder, username, website or one of its tags. Only names are read, never a value.
+/// How a search's text reads: <c>tag:</c> and a name asks for that whole tag, in any case; anything else is words, each found by
+/// <see cref="SearchMatcher"/> in an item's title, folder, username, website or one of its tags. Only names are read, never a value.
 /// </summary>
 public static class SearchQuery
 {
@@ -20,6 +20,16 @@ public static class SearchQuery
         return trimmed.StartsWith(TagPrefix, StringComparison.OrdinalIgnoreCase) ? trimmed[TagPrefix.Length..].Trim() : null;
     }
 
+    /// <summary>What a query asks for: the whole tag after <c>tag:</c>, or else its words.</summary>
+    /// <param name="query">The query as typed.</param>
+    /// <returns>The query read; <see cref="SearchText.IsBlank"/> when it is empty or whitespace.</returns>
+    public static SearchText Parse(string query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        return TagOf(query) is { } tag ? new SearchText { Tag = tag } : SearchText.OfWords(query);
+    }
+
     /// <summary>Whether a query finds an item by its names, as <see cref="Vault.Search"/> finds it.</summary>
     /// <param name="query">The query as typed.</param>
     /// <param name="item">The item, as a smart group's conditions read it.</param>
@@ -29,14 +39,8 @@ public static class SearchQuery
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(item);
 
-        if (TagOf(query) is { } tag)
-        {
-            return tag.Length > 0 && item.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase);
-        }
+        var text = Parse(query);
 
-        var text = query.Trim();
-
-        return text.Length > 0
-            && new[] { item.Name.Title, item.Name.GroupPath, item.Username, item.Url }.Concat(item.Tags).Any(name => name.Contains(text, StringComparison.OrdinalIgnoreCase));
+        return !text.IsBlank && SearchMatcher.Match(text, SearchMatcher.PeopleNames(item.Name, item.Username, item.Url, item.Tags)) is not null;
     }
 }

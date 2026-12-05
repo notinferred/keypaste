@@ -96,8 +96,7 @@ internal sealed partial class EntriesViewModel
     /// <summary>Search results' two sections: its best few, then the rest.</summary>
     private IEnumerable<(string Key, string Title, IReadOnlyList<EntryRow> Rows)> ResultSections()
     {
-        var query = SearchQuery.TagOf(Search) ?? Search.Trim();
-        List<EntryRow> ranked = [.. SearchBarViewModel.Ranked(Rows, query)];
+        List<EntryRow> ranked = [.. SearchBarViewModel.Ranked(Rows)];
 
         if (ranked.Count <= TopResultCount)
         {

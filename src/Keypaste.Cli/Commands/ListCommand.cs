@@ -9,8 +9,8 @@ namespace Keypaste.Cli.Commands;
 /// <summary>Lists the vault, or finds items in it: <c>keypaste ls [text]</c>.</summary>
 /// <remarks>
 /// <para>
-/// With text, Core matches titles, group paths, usernames, URLs and an item's own tags and reads no password, note or
-/// protected field. A row names which of the username and URL matched, in the app's fixed words, and never the value it
+/// With text, Core finds each word separately in titles, group paths, usernames, URLs and an item's own tags and reads no
+/// password, note or protected field. Items are listed by path, never by how well they matched, so a script's order is stable. A row names which of the username and URL matched, in the app's fixed words, and never the value it
 /// matched in, and names each tag that matched, since a tag is a label; nothing echoes the text back.
 /// </para>
 /// <para>
@@ -159,7 +159,7 @@ internal static class ListCommand
         });
     }
 
-    /// <summary>The items that match the text, sorted by path, each with why it matched.</summary>
+    /// <summary>The items that match the text, sorted by path rather than score so scripts get a stable order, each with why it matched.</summary>
     private static int Find(CliContext context, Vault vault, string query, bool flat, bool json)
     {
         var matches = vault.Search(query)

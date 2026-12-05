@@ -131,6 +131,37 @@ public sealed class VaultSearchTests : IDisposable
         Assert.All(vault.Search(string.Empty), every => Assert.Empty(every.Tags));
     }
 
+    /// <summary>Words are found separately, each in any field, so a title word and a group word together find the item.</summary>
+    [Fact]
+    public void EachWordIsFoundSeparately_AndAllMustBe()
+    {
+        using var vault = Seeded();
+
+        var match = Assert.Single(vault.Search("servers prod"));
+
+        Assert.Equal(new EntryName("servers", "PROD_DB"), match.Name);
+        Assert.Equal(MatchedFields.Title | MatchedFields.GroupPath, match.Fields);
+        Assert.Empty(vault.Search("servers billing"));
+    }
+
+    /// <summary>A match's score orders a title above a group, and its marks say where each word lies, the website's host within the whole address.</summary>
+    [Fact]
+    public void AMatchCarriesItsScoreAndWhereItsWordsLie()
+    {
+        using var vault = Seeded();
+        vault.AddEntry(new VaultEntry { Title = "Billing", Password = "p", GroupPath = "token" });
+
+        var matches = vault.Search("token");
+        var title = Assert.Single(matches, match => match.Name.Title == "TOKEN");
+        var group = Assert.Single(matches, match => match.Name.Title == "Billing");
+        Assert.True(title.Score > group.Score);
+        Assert.Equal([new TextSpan(0, 5)], Assert.Single(title.Marks).Spans);
+
+        var url = Assert.Single(Assert.Single(vault.Search("example admin")).Marks, mark => mark.Field == MatchedFields.Url);
+        Assert.Equal([new TextSpan(11, 7), new TextSpan(24, 5)], url.Spans);
+        Assert.All(vault.Search(string.Empty), every => Assert.Equal((0, 0), (every.Score, every.Marks.Count)));
+    }
+
     /// <summary>
     /// The load-bearing negative. The value is in the vault, and nothing finds it.
     /// </summary>
@@ -143,6 +174,7 @@ public sealed class VaultSearchTests : IDisposable
         Assert.NotEmpty(vault.Search("PROD_DB"));
 
         Assert.Empty(vault.Search("hunter2-secret-value"));
+        Assert.Empty(vault.Search("PROD_DB hunter2-secret-value"));
     }
 
     /// <summary>
@@ -156,6 +188,7 @@ public sealed class VaultSearchTests : IDisposable
         Assert.NotEmpty(vault.Search("PROD_DB"));
 
         Assert.Empty(vault.Search("recovery-code-in-the-notes"));
+        Assert.Empty(vault.Search("servers recovery-code-in-the-notes"));
     }
 
     [Fact]

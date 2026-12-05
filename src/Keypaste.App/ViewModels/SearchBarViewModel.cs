@@ -559,7 +559,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         else
         {
             var bare = SearchQuery.TagOf(typed) is { } tagged ? tagged : typed;
-            group.AddRange(Ranked(_host.Find(typed, Scope), bare).Take(_itemsTyping).Select(item => ItemSuggestion(item, bare)));
+            group.AddRange(Ranked(_host.Find(typed, Scope)).Take(_itemsTyping).Select(item => ItemSuggestion(item, bare)));
             Close(Strings.Items);
 
             foreach (var place in _host.Places(Scope))
@@ -619,9 +619,9 @@ internal sealed partial class SearchBarViewModel : ObservableObject
             .ThenByDescending(item => item.IsFavorite)
             .Take(_topItems);
 
-    /// <summary>A title starting with the typed text first, then one holding it, then the rest; each by the person's last copy from it.</summary>
-    internal static IEnumerable<EntryRow> Ranked(IEnumerable<EntryRow> items, string typed) =>
-        items.OrderBy(item => item.DisplayTitle.StartsWith(typed, StringComparison.OrdinalIgnoreCase) ? 0 : item.DisplayTitle.Contains(typed, StringComparison.OrdinalIgnoreCase) ? 1 : 2)
+    /// <summary>The best match by Core's search score first, then by the person's last copy from it.</summary>
+    internal static IEnumerable<EntryRow> Ranked(IEnumerable<EntryRow> items) =>
+        items.OrderByDescending(item => item.SearchScore)
             .ThenByDescending(item => item.CopiedTicks ?? long.MinValue)
             .ThenByDescending(item => item.CopyCount);
 

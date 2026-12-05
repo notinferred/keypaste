@@ -2577,14 +2577,14 @@ public sealed class Vault : IDisposable
     }
 
     /// <summary>
-    /// Every entry whose title, group path, username, URL or one of whose own tags contains <paramref name="query"/>, or, for
-    /// <c>tag:</c> and a name, that carries the whole tag (<see cref="SearchQuery"/>).
+    /// Every entry in whose title, group path, username, URL or own tags each word of <paramref name="query"/> is found, or, for
+    /// <c>tag:</c> and a name, that carries the whole tag (<see cref="SearchQuery"/>), matched and scored by <see cref="SearchMatcher"/>.
     /// </summary>
     /// <param name="query">
-    /// What to look for, compared case-insensitively as a substring. An empty or whitespace query
-    /// matches every entry and reports <see cref="MatchedFields.None"/> for each.
+    /// What to look for: words split at whitespace, each compared case-insensitively. An empty or whitespace query
+    /// matches every entry and reports <see cref="MatchedFields.None"/> and a score of zero for each.
     /// </param>
-    /// <returns>Each entry found, with every field the query was in.</returns>
+    /// <returns>Each entry found in the vault's order, with every field the query was in, its score and where its words lie.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="query"/> is null.</exception>
     /// <remarks>
     /// <para>
@@ -2614,23 +2614,11 @@ public sealed class Vault : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            var matches = SearchQuery.TagOf(query) is { } tag ? TaggedWith(tag) : _interop.Search(query.Trim());
+            var matches = _interop.Search(SearchQuery.Parse(query));
 
             return includeReserved ? matches : [.. matches.Where(match => !ReservedGroups.IsReserved(match.Name.GroupPath))];
         }
     }
-
-    /// <summary>Every entry carrying the whole tag in any case, named as a search names a tag match; none for a blank tag.</summary>
-    private List<EntryMatch> TaggedWith(string tag) =>
-        tag.Length == 0
-            ? []
-            : [.. _interop.ReadTags()
-                .Where(tagged => tagged.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase))
-                .Select(tagged => new EntryMatch(tagged.Name with { Uuid = null }, MatchedFields.Tag)
-                {
-                    Uuid = tagged.Name.Uuid!,
-                    Tags = [.. tagged.Tags.Where(own => string.Equals(own, tag, StringComparison.OrdinalIgnoreCase))],
-                })];
 
     /// <summary>Finds the one entry with this group path and title, or <see langword="null"/>.</summary>
     /// <remarks>
@@ -3323,7 +3311,7 @@ public sealed class Vault : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            shared = _interop.Search(string.Empty)
+            shared = _interop.Search(SearchText.Blank)
                 .CountBy(match => match.Name)
                 .Where(pair => pair.Value > 1)
                 .Select(pair => pair.Key)

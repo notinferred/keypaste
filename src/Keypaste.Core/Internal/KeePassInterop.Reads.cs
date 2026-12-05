@@ -58,7 +58,7 @@ internal sealed partial class KeePassInterop
         return entries;
     }
 
-    /// <summary>Every entry whose title, group path, username, URL or one of whose own tags contains the query.</summary>
+    /// <summary>Every entry whose title, group path, username, URL and own tags meet the text, as <see cref="SearchMatcher"/> matches them; every entry for blank text.</summary>
     /// <remarks>
     /// The same traversal as <see cref="Collect"/>, so a result can never name a path a listing
     /// would not report, and the recycle bin is skipped for the reason <see cref="Bin"/> gives.
@@ -66,7 +66,7 @@ internal sealed partial class KeePassInterop
     /// <see cref="PwDefs.NotesField"/> are never touched here, which is what makes
     /// <see cref="MatchedFields"/>'s claim about them structural rather than a filter.
     /// </remarks>
-    internal IReadOnlyList<EntryMatch> Search(string query)
+    internal IReadOnlyList<EntryMatch> Search(SearchText query)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -437,24 +437,27 @@ internal sealed partial class KeePassInterop
     private static void CollectMatches(
         PwGroup group,
         string groupPath,
-        string query,
+        SearchText query,
         List<EntryMatch> matches,
         PwGroup? bin)
     {
         foreach (PwEntry entry in group.Entries)
         {
-            string title = ReadField(entry, PwDefs.TitleField);
-            MatchedFields fields = Matched(title, groupPath, entry, query);
-            List<string> tags = query.Length == 0 ? [] : [.. TagsOf(entry).Where(tag => Contains(tag, query))];
+            var name = new EntryName(groupPath, ReadField(entry, PwDefs.TitleField));
+            var uuid = entry.Uuid.ToHexString();
 
-            if (tags.Count > 0)
+            if (query.IsBlank)
             {
-                fields |= MatchedFields.Tag;
+                matches.Add(new EntryMatch(name, MatchedFields.None) { Uuid = uuid });
+                continue;
             }
 
-            if (query.Length == 0 || fields != MatchedFields.None)
+            var url = ReadField(entry, PwDefs.UrlField);
+            var names = SearchMatcher.PeopleNames(name, ReadField(entry, PwDefs.UserNameField), url, TagsOf(entry));
+
+            if (EntryMatch.Of(name, uuid, SearchMatcher.Match(query, names), url) is { } match)
             {
-                matches.Add(new EntryMatch(new EntryName(groupPath, title), fields) { Uuid = entry.Uuid.ToHexString(), Tags = tags });
+                matches.Add(match);
             }
         }
 
@@ -468,48 +471,6 @@ internal sealed partial class KeePassInterop
             CollectMatches(child, ChildPath(groupPath, child.Name), query, matches, bin);
         }
     }
-
-    /// <summary>Which of the four readable fields contain the query.</summary>
-    /// <remarks>
-    /// Every field is compared, rather than stopping at the first hit, because a caller is told
-    /// which ones matched and "the first one in this method's order" is not an answer about the
-    /// entry. The comparison is culture-insensitive: a search that changed its results with the
-    /// machine's locale would make two people disagree about the contents of one vault.
-    /// </remarks>
-    private static MatchedFields Matched(string title, string groupPath, PwEntry entry, string query)
-    {
-        if (query.Length == 0)
-        {
-            return MatchedFields.None;
-        }
-
-        MatchedFields fields = MatchedFields.None;
-
-        if (Contains(title, query))
-        {
-            fields |= MatchedFields.Title;
-        }
-
-        if (Contains(groupPath, query))
-        {
-            fields |= MatchedFields.GroupPath;
-        }
-
-        if (Contains(ReadField(entry, PwDefs.UserNameField), query))
-        {
-            fields |= MatchedFields.Username;
-        }
-
-        if (Contains(ReadField(entry, PwDefs.UrlField), query))
-        {
-            fields |= MatchedFields.Url;
-        }
-
-        return fields;
-    }
-
-    private static bool Contains(string value, string query) =>
-        value.Contains(query, StringComparison.OrdinalIgnoreCase);
 
     private static void CollectGroups(PwGroup group, string groupPath, List<string> paths, PwGroup? bin)
     {

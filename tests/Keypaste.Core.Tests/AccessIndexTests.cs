@@ -43,6 +43,48 @@ public sealed class AccessIndexTests : IDisposable
     }
 
     [Fact]
+    public void Text_words_are_found_separately_each_in_any_name_an_agent_sees()
+    {
+        IndexedEntry[] work = [Item("Work/Prod", "GitHub"), Item("Work/Staging", "GitHub"), Item("Work/Prod", "GitLab")];
+
+        Assert.Equal([new EntryName("Work/Prod", "GitHub")], Names(Find(work, new AccessQuery(Text: "github prod"))));
+        Assert.Equal([_database], Names(Find(Everything(), new AccessQuery(Text: "ops web"))));
+        Assert.Empty(Find(Everything(), new AccessQuery(Text: "github billing")));
+    }
+
+    [Fact]
+    public void An_exact_title_or_host_keeps_its_place_first()
+    {
+        IndexedEntry[] entries =
+        [
+            Item("Work", "AWS Console prod"),
+            Item("Work", "AWS Console"),
+            Item("AWS Console", "Billing"),
+        ];
+
+        Assert.Equal(["AWS Console", "AWS Console prod", "Billing"], Find(entries, new AccessQuery(Text: "aws console")).Select(found => found.Entry.Listing.Name.Title));
+        Assert.Equal([_github, _token, _gist], Names(Find(Everything(), new AccessQuery(Text: "github", Host: "github.com"))));
+    }
+
+    /// <summary>An agent's text reaches only what it is shown: never an ordinary tag, a website's path, a hidden username or a value.</summary>
+    [Fact]
+    public void Text_never_matches_what_an_agent_is_not_shown()
+    {
+        (VaultEntry, string[]) mail = (new VaultEntry { Title = "Mail", GroupPath = "Work", Url = "https://mail.example.com/secret-inbox", Username = "dan@mail", Password = "hunter2", Notes = "recovery-words" }, ["finance", "env:web"]);
+        var entries = Index(mail);
+        var hidden = Index(showsUsername: false, mail);
+
+        Assert.Single(Find(entries, new AccessQuery(Text: "mail")));
+        Assert.Single(Find(entries, new AccessQuery(Text: "web")));
+        Assert.Single(Find(entries, new AccessQuery(Text: "password")));
+        Assert.Single(Find(entries, new AccessQuery(Text: "dan")));
+        Assert.Empty(Find(hidden, new AccessQuery(Text: "dan")));
+        Assert.All(
+            new[] { "finance", "secret-inbox", "hunter2", "recovery-words", "mail finance" },
+            text => Assert.Empty(Find(entries, new AccessQuery(Text: text))));
+    }
+
+    [Fact]
     public void Every_part_of_a_query_must_match()
     {
         Assert.Equal([_token], Names(Find(Everything(), new AccessQuery(Text: "github", Kind: ItemKind.ApiKey))));
@@ -221,7 +263,9 @@ public sealed class AccessIndexTests : IDisposable
         (new VaultEntry { Title = _stripe.Title, GroupPath = _stripe.GroupPath, Url = "https://example.com", Password = "pw" }, ["env:billing"]),
         (new VaultEntry { Title = _bank.Title, GroupPath = _bank.GroupPath, Url = "https://bank.co.uk", Password = "pw" }, []));
 
-    private IReadOnlyList<IndexedEntry> Index(params (VaultEntry Entry, string[] Tags)[] entries)
+    private IReadOnlyList<IndexedEntry> Index(params (VaultEntry Entry, string[] Tags)[] entries) => Index(showsUsername: true, entries);
+
+    private IReadOnlyList<IndexedEntry> Index(bool showsUsername, params (VaultEntry Entry, string[] Tags)[] entries)
     {
         using var vault = ClaimedVault.Create(Path.Combine(_directory, Guid.NewGuid().ToString("N") + ".kdbx"), _master);
 
@@ -241,7 +285,7 @@ public sealed class AccessIndexTests : IDisposable
         }
 
         vault.Save();
-        Assert.Equal(SavedRead.Current, vault.ReadSavedIndex(showsUsername: true, showsLinkedHosts: false, out var index));
+        Assert.Equal(SavedRead.Current, vault.ReadSavedIndex(showsUsername, showsLinkedHosts: false, out var index));
         return index!;
     }
 }

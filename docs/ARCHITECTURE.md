@@ -156,7 +156,7 @@ Paths are in `src/Keypaste.Core/`.
 |---|---|
 | Open, save, items, fields, history, Trash; a whole item's edit as one revision | `Vault.cs`, `VaultEntry.cs`, `EntryField.cs`, `ItemEdit.cs`, `FieldNameRules.cs`, `EntryName.cs`, `EntryHandle.cs`, `EntryRevision.cs`, `RecycledEntry.cs` |
 | A field's type, how it shows and what a new one starts as, and the item's field order, kept in the entry's CustomData as `keypaste.fields` | `FieldType.cs`, `Internal/KeePassInterop.FieldLayout.cs` |
-| Organize, search, an agent's search, linked items | `VaultOrganization.cs`, `VaultNameRules.cs`, `VaultSearch.cs`, `AccessIndex.cs`, `IndexedEntry.cs`, `FieldReferences.cs` |
+| Organize, search, an agent's search, linked items | `VaultOrganization.cs`, `VaultNameRules.cs`, `VaultSearch.cs`, `SearchMatcher.cs`, `AccessIndex.cs`, `IndexedEntry.cs`, `FieldReferences.cs` |
 | Attachments (5 MiB cap) | `EntryAttachment.cs`, `Internal/KeePassInterop.Attachments.cs` |
 | A terminal's edit to items | `Editing/TerminalEdit.cs`, `Editing/TerminalEdits.cs`, `Ownership/SessionEditor.cs`, `VaultCheckpoint.cs` |
 | An agent's save or item change | `Editing/`, `Approval/SaveRequestRules.cs`, `Approval/ItemChangeRules.cs`, `Ownership/SessionSaver.cs`, `Ownership/SessionItemChanger.cs` |

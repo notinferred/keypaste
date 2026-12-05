@@ -46,7 +46,7 @@ internal static class ToolSchemas
               "type": "string",
               "minLength": 1,
               "maxLength": 256,
-              "description": "Text found, ignoring case, in an item's title, group, host, username, field names or projects."
+              "description": "Words, each found ignoring case in an item's title, host, username, group, projects or field names; every word must be found, and titles rank first."
             },
             "host": {
               "type": "string",

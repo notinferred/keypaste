@@ -126,6 +126,7 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
         && Kind == other.Kind
         && string.Equals(SharedNameTell, other.SharedNameTell, StringComparison.Ordinal)
         && Fields == other.Fields
+        && SearchScore == other.SearchScore
         && Tags.SequenceEqual(other.Tags, StringComparer.Ordinal);
 
     /// <inheritdoc/>
@@ -246,6 +247,9 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
 
     /// <summary>The text the search found, which the row marks in its title and username; empty outside a search.</summary>
     internal string Highlight { get; init; } = string.Empty;
+
+    /// <summary>How well the current query matched, as Core scores it: higher ranks first; zero outside a search.</summary>
+    internal int SearchScore { get; init; }
 
     /// <summary>The entry's own tags the current query was in, or none when there is no query or it matched no tag.</summary>
     internal IReadOnlyList<string> Tags { get; init; } = [];

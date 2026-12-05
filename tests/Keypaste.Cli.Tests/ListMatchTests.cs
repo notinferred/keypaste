@@ -6,7 +6,7 @@ using Xunit;
 namespace Keypaste.Cli.Tests;
 
 /// <summary>
-/// <c>keypaste ls &lt;text&gt;</c>: items found by title, group, username, URL or tag, named by path, the
+/// <c>keypaste ls &lt;text&gt;</c>: items found by each word in title, group, username, URL or tag, named by path, the
 /// fields that matched and the tags that matched, never by a value.
 /// </summary>
 [Trait("Level", "Integration")]
@@ -73,6 +73,23 @@ public sealed class ListMatchTests : IDisposable
         _harness.Stdout.GetStringBuilder().Clear();
         _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "example"));
         Assert.Equal(["Bank  URL", "work/GitHub  URL"], Lines());
+    }
+
+    /// <summary>Words are found separately, each in any field, and the items found stay in path order rather than by how well they matched.</summary>
+    [Fact]
+    public void Words_are_found_separately_and_listed_by_path()
+    {
+        _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "router admin"));
+        Assert.Equal(["home/router/admin"], Lines());
+
+        _harness.Stdout.GetStringBuilder().Clear();
+        _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "admin", "--flat"));
+        Assert.Equal(["acme/acme portal", "home/router/admin"], Lines());
+        Assert.DoesNotContain("needle", _harness.Out, StringComparison.Ordinal);
+
+        _harness.Stdout.GetStringBuilder().Clear();
+        _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "github needle-in-password", "--json"));
+        Assert.Equal("[]" + Environment.NewLine, _harness.Out);
     }
 
     [Fact]

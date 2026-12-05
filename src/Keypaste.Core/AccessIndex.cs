@@ -4,7 +4,7 @@ using Keypaste.Core.Browser;
 namespace Keypaste.Core;
 
 /// <summary>What an agent searches for: any of text, a host, a kind, an item it is related to and a project, all of which must match.</summary>
-/// <param name="Text">Text found, ignoring case, in a title, group, host, username, field name or project.</param>
+/// <param name="Text">Words, each found ignoring case in a title, host, username, group, project or field name, as <see cref="SearchMatcher"/> matches them.</param>
 /// <param name="Host">A host or URL, matched by its registrable domain, its own host ranked first.</param>
 /// <param name="Kind">The kind of item.</param>
 /// <param name="RelatedTo">An entry's handle as <see cref="EntryHandle.For"/> makes it, matching the items linked to that one.</param>
@@ -92,8 +92,9 @@ public static class AccessIndex
     /// <param name="query">What to match; every part given must match.</param>
     /// <param name="limit">The most items returned.</param>
     /// <returns>
-    /// The matches ranked by host (its own host above its site), then text (title exact, prefix, anywhere, then host or username,
-    /// then group, project or field name), then how much each shares with the related item, then group, title and UUID ordinally.
+    /// The matches ranked by host (its own host above its site), then the text's score (<see cref="SearchMatcher"/>: title, host,
+    /// username, group, project then field name, each whole first, then from its start, a word's start and inside a word), then how
+    /// much each shares with the related item, then group, title and UUID ordinally.
     /// A host that does not parse, or a handle no entry has, matches nothing; a project matches its members in any environment.
     /// </returns>
     /// <exception cref="ArgumentException">The query is empty.</exception>
@@ -109,7 +110,7 @@ public static class AccessIndex
             throw new ArgumentException("a search names text, a host, a kind, a related item or an environment", nameof(query));
         }
 
-        var text = string.IsNullOrWhiteSpace(query.Text) ? null : query.Text.Trim();
+        var text = string.IsNullOrWhiteSpace(query.Text) ? null : SearchText.OfWords(query.Text);
         var handle = string.IsNullOrWhiteSpace(query.RelatedTo) ? null : query.RelatedTo.Trim();
         var project = string.IsNullOrWhiteSpace(query.Project) ? null : query.Project.Trim();
         WebOrigin? host = null;
@@ -195,17 +196,29 @@ public static class AccessIndex
         : host.Site is not null && origin.Site == host.Site ? 1
         : 0;
 
-    private static int TextRank(IndexedEntry entry, string text)
+    private static int TextRank(IndexedEntry entry, SearchText text) => SearchMatcher.Match(text, AgentNames(entry))?.Score ?? 0;
+
+    /// <summary>The names an agent's text is compared with: only what the entry, narrowed to its reach, shows an agent.</summary>
+    /// <remarks>Its ordinary tags and its website's path are not here: neither is part of what an agent is shown (THREATS.md T-4, T-55).</remarks>
+    private static List<SearchName> AgentNames(IndexedEntry entry)
     {
         var name = entry.Listing.Name;
-        bool Holds(string? value) => value is not null && value.Contains(text, StringComparison.OrdinalIgnoreCase);
+        List<SearchName> names = [new(SearchField.Title, name.Title)];
 
-        return name.Title.Equals(text, StringComparison.OrdinalIgnoreCase) ? 5
-            : name.Title.StartsWith(text, StringComparison.OrdinalIgnoreCase) ? 4
-            : Holds(name.Title) ? 3
-            : Holds(entry.Origin?.Host) || Holds(entry.Username) ? 2
-            : Holds(name.GroupPath) || entry.Projects.Any(Holds) || entry.Listing.Fields.Any(Holds) ? 1
-            : 0;
+        if (entry.Origin is { } origin)
+        {
+            names.Add(new(SearchField.Host, origin.Host));
+        }
+
+        if (entry.Username is { } username)
+        {
+            names.Add(new(SearchField.Username, username));
+        }
+
+        names.Add(new(SearchField.Group, name.GroupPath));
+        names.AddRange(entry.Projects.Select(project => new SearchName(SearchField.Tag, project)));
+        names.AddRange(entry.Listing.Fields.Select(field => new SearchName(SearchField.FieldName, field)));
+        return names;
     }
 
     /// <summary>The items one entry is linked to among <paramref name="entries"/>, exactly as a search that found it names them.</summary>

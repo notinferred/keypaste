@@ -41,7 +41,7 @@ public enum MatchedFields
     Tag = 16,
 }
 
-/// <summary>One entry a query found, and which of its fields the query was in.</summary>
+/// <summary>One entry a query found, which of its fields the query was in, and how well it matched.</summary>
 /// <param name="Name">What addresses the entry: its group and its title.</param>
 /// <param name="Fields">Every field that matched, or <see cref="MatchedFields.None"/>.</param>
 /// <remarks>
@@ -56,4 +56,69 @@ public sealed record EntryMatch(EntryName Name, MatchedFields Fields)
 
     /// <summary>The entry's own tags the query was in, in the entry's order; empty unless <see cref="Fields"/> holds <see cref="MatchedFields.Tag"/>.</summary>
     public IReadOnlyList<string> Tags { get; init; } = [];
+
+    /// <summary>How well it matched, as <see cref="SearchMatcher"/> scores it: higher ranks first; zero for a blank query.</summary>
+    public int Score { get; init; }
+
+    /// <summary>Where the query's words lie in each field that matched, so a front end can mark them; positions only, never the text.</summary>
+    public IReadOnlyList<MatchMarks> Marks { get; init; } = [];
+
+    /// <summary>The match a search hit makes, or null for no hit.</summary>
+    /// <param name="name">The entry's group and title, without its UUID.</param>
+    /// <param name="uuid">Its UUID as hex.</param>
+    /// <param name="hit">How its names met the query, from <see cref="SearchMatcher.PeopleNames"/>.</param>
+    /// <param name="url">Its website as written, which a host's marks are moved into.</param>
+    internal static EntryMatch? Of(EntryName name, string uuid, SearchHit? hit, string url)
+    {
+        if (hit is null)
+        {
+            return null;
+        }
+
+        var host = SearchMatcher.HostIn(url)?.Start ?? 0;
+        List<MatchMarks> marks = [];
+
+        foreach (var found in hit.Names)
+        {
+            var field = FieldOf(found.Name.Field);
+            IEnumerable<TextSpan> spans = found.Name.Field == SearchField.Host ? found.Spans.Select(span => span with { Start = span.Start + host }) : found.Spans;
+            var tag = field == MatchedFields.Tag ? found.Name.Text : null;
+
+            if (marks.FindIndex(mark => mark.Field == field && mark.Tag == tag) is var at and >= 0)
+            {
+                marks[at] = marks[at] with { Spans = SearchMatcher.Merged(marks[at].Spans.Concat(spans)) };
+            }
+            else
+            {
+                marks.Add(new MatchMarks(field, [.. spans]) { Tag = tag });
+            }
+        }
+
+        return new EntryMatch(name, marks.Aggregate(MatchedFields.None, (fields, mark) => fields | mark.Field))
+        {
+            Uuid = uuid,
+            Tags = [.. marks.Select(mark => mark.Tag).OfType<string>()],
+            Score = hit.Score,
+            Marks = marks,
+        };
+    }
+
+    private static MatchedFields FieldOf(SearchField field) => field switch
+    {
+        SearchField.Title => MatchedFields.Title,
+        SearchField.Group => MatchedFields.GroupPath,
+        SearchField.Username => MatchedFields.Username,
+        SearchField.Host or SearchField.Url => MatchedFields.Url,
+        SearchField.Tag => MatchedFields.Tag,
+        _ => throw new ArgumentOutOfRangeException(nameof(field), field, "people's search compares no field name"),
+    };
+}
+
+/// <summary>Where a query's words lie in one field of an entry it found.</summary>
+/// <param name="Field">The field: its title, group path, username, website address or one of its tags.</param>
+/// <param name="Spans">The positions in the field as the vault holds it, in order; for the website, in the whole address.</param>
+public sealed record MatchMarks(MatchedFields Field, IReadOnlyList<TextSpan> Spans)
+{
+    /// <summary>The tag, when <see cref="Field"/> is <see cref="MatchedFields.Tag"/>: a label, never a value.</summary>
+    public string? Tag { get; init; }
 }

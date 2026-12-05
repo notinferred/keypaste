@@ -972,7 +972,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             }
             else if (_matches.TryGetValue((SessionOf(row), row.Uuid, row.Name), out var match))
             {
-                rows.Add(row with { Fields = match.Fields, Tags = match.Tags, Highlight = HighlightOf(query) });
+                rows.Add(row with { Fields = match.Fields, Tags = match.Tags, SearchScore = match.Score, Highlight = HighlightOf(query) });
             }
         }
 
