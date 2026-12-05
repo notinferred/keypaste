@@ -49,13 +49,13 @@ public sealed class LockVerbTests : IDisposable
 
         _harness.AssertExit(CliApp.ExitSuccess, Lock());
 
-        Assert.Equal($"  nothing to lock: no keypaste process holds {_harness.VaultPath} unlocked" + Environment.NewLine, _harness.Err);
+        Assert.Equal($"  nothing to lock: the keypaste app does not have {_harness.VaultPath} unlocked" + Environment.NewLine, _harness.Err);
         Assert.Empty(_harness.Prompt.PromptsSeen);
     }
 
     /// <summary>
     /// The owner's reply is the confirmation, so an owner whose connection neither answers nor ends after
-    /// it replies, as <c>keypaste approve</c>'s closing one did on Windows for three seconds, is
+    /// it replies, as an owner's closing one did on Windows for three seconds, is
     /// reported locked at once and asked nothing more.
     /// </summary>
     [Fact]
@@ -81,7 +81,7 @@ public sealed class LockVerbTests : IDisposable
 
         _harness.AssertExit(CliApp.ExitInternalError, Lock());
 
-        Assert.Contains("keypaste lock: the keypaste process holding this vault cannot be locked from outside", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("keypaste lock: the keypaste app with this vault open cannot be locked from outside", _harness.Err, StringComparison.Ordinal);
         Assert.True(owner.Lifetime.IsLive);
     }
 

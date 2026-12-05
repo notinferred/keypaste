@@ -10,7 +10,7 @@ using Xunit;
 namespace Keypaste.Cli.Tests;
 
 /// <summary>
-/// A plain <c>keypaste run</c> from a terminal asks the app or <c>keypaste approve</c> while its claim holds the vault and
+/// A plain <c>keypaste run</c> from a terminal asks the app while its claim holds the vault and
 /// it answers unlocked, exactly as <c>--session</c> does, and that owner records it; with nothing answering it opens the
 /// vault with the master password as before, and <c>--no-session</c> always does. With its standard input piped, as a
 /// script's is, it opens the vault with the password it reads there, so that line never reaches the child.
@@ -47,7 +47,7 @@ public sealed class RunAsksTheHolderTests : IDisposable
 
     private UnlockedOwner Owner(ApprovalAnswer answer) => UnlockedOwner.Start(_harness, _pipe, _master, answer);
 
-    /// <summary>The vault's claim, taken as the app or <c>keypaste approve</c> takes it when it unlocks.</summary>
+    /// <summary>The vault's claim, taken as the app takes it when it unlocks.</summary>
     private VaultClaim Hold(OwnerKind holder)
     {
         var home = KeypasteHome.Resolve(_harness.Environment[KeypasteHome.EnvironmentVariable]);
@@ -57,7 +57,6 @@ public sealed class RunAsksTheHolderTests : IDisposable
 
     [Theory]
     [InlineData(OwnerKind.DesktopApp)]
-    [InlineData(OwnerKind.TerminalAgent)]
     public async Task A_plain_run_asks_the_holder_types_no_password_and_is_logged_by_it(OwnerKind holder)
     {
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
@@ -79,7 +78,6 @@ public sealed class RunAsksTheHolderTests : IDisposable
 
     [Theory]
     [InlineData(OwnerKind.DesktopApp)]
-    [InlineData(OwnerKind.TerminalAgent)]
     public async Task A_plain_run_with_its_input_piped_reads_the_password_there_and_asks_no_holder(OwnerKind holder)
     {
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
@@ -205,7 +203,7 @@ public sealed class RunAsksTheHolderTests : IDisposable
             _harness.AssertExit(0, _harness.Run("run", "--env-file", file, "--vault", _harness.VaultPath, "--", "deploy"));
         }
 
-        Assert.Contains("can't be asked for this run, so it is opened here: item references", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("can't be asked for this run, so the vault is opened here: item references", _harness.Err, StringComparison.Ordinal);
         Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
         Assert.Equal("gh-token", _harness.ProcessLauncher.Environment["GH"]);
         Assert.Null(owner.Channel.Last);

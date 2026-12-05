@@ -51,8 +51,8 @@ internal sealed record ServerOptions
     private static readonly Option<string> _auditLog = Syntax.Value(
         "--audit-log",
         "path",
-        "where this bridge records a call it refuses itself or that nothing holding the vault answered, or set KEYPASTE_HOME; "
-            + "the app or `keypaste approve` records the calls it answers in its own log");
+        "where this bridge records a call it refuses itself or that no app answered, or set KEYPASTE_HOME; "
+            + "the app records the calls it answers in its own log");
 
     private static readonly Option<string> _approver =
         Syntax.Value("--approver", "name", "which pipe to ask instead of the vault's own, or set KEYPASTE_APPROVER");
@@ -68,9 +68,8 @@ internal sealed record ServerOptions
                 + "it lets an AI agent ask for one credential, with your approval and a full audit trail. an AI tool starts it; "
                 + "you do not run it yourself, and `keypaste setup` connects this computer's AI tools to your vault.\n\n"
                 + "nothing is released unless a person says yes to that specific request, or allowed that kind of value for "
-                + "agents on this computer. requests go to whichever keypaste process holds the vault unlocked, the desktop app or "
-                + "`keypaste approve` in the person's own terminal, so no agent can cause a master password prompt to appear. with "
-                + "nothing holding the vault, every request is denied. `keypaste agents` lists agents and turns run on or off.")
+                + "agents on this computer. requests go to the keypaste app while it has the vault unlocked, so no agent can cause "
+                + "a master password prompt to appear. with the vault not open in the app, every request is denied. `keypaste agents` lists agents and turns run on or off.")
         {
             _help, _vault, _allVaults, _expose, _clientLabel, _allowRun, _auditLog, _approver,
         },
@@ -273,7 +272,7 @@ internal sealed record ServerOptions
 
         if (vaults.Select(vault => ApproverEndpoint.SocketPathProblem(vault.PipeName)).FirstOrDefault(problem => problem is not null) is { } unreachable)
         {
-            error = $"keypaste can't reach the process holding the vault: {unreachable}";
+            error = $"keypaste can't reach the keypaste app: {unreachable}";
             return false;
         }
 

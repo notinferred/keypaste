@@ -100,7 +100,7 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
 
     /// <summary>
     /// A program that speaks the owner's pipe itself, with no bridge in front of it to write a line, is
-    /// recorded by the owner composed as the app and <c>keypaste approve</c> compose it, under the client
+    /// recorded by the owner composed as the app composes it, under the client
     /// it claims (T-14).
     /// </summary>
     [Fact]
@@ -196,7 +196,7 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
     }
 
     /// <summary>
-    /// A search reaches the vault through the owner both the app and <c>keypaste approve</c> compose, and its line
+    /// A search reaches the vault through the owner the app composes, and its line
     /// is written before its reply is read, with what was searched for and how many items it named (T-6).
     /// </summary>
     [Fact]

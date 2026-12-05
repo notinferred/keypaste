@@ -155,16 +155,77 @@ project_var() {
 # A path as a Windows program must be given it from Git Bash; unchanged elsewhere.
 native() { if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else printf '%s' "$1"; fi; }
 
-# Turns run on, or off, for agents in this computer's rules the way a person does it with nothing else holding the
-# vault: a short-lived `keypaste approve` with a home of its own makes and seals each change, answering y as the
-# person would to each run turned on, since a change that gives an agent more is put to them, and the sealed
-# rules and the home identity they are bound to are then put in $KEYPASTE_HOME, so the gate's own log holds
-# only what the gate itself does. Every agent sees URLs, and usernames unless Settings hides them, so a change naming only what an
-# agent may see does nothing; one naming a removed setting fails.
+# Holds a vault unlocked and served as the keypaste app does, through tests/Keypaste.AppDriver's hold, until hold_stop.
+# What it prints goes to <out>, and each line hold_send appends to <out>.in reaches its standard input through a pipe,
+# not a FIFO, which a native Windows program cannot open. KEYPASTE_HOME and KEYPASTE_APPROVER, when set, are the app's.
+# Sets HOLD_PID and HOLD_SESSION, the unlock's session; 1, printing what it said, if it never served the vault.
+#   hold_start <password> <vault> <out> [hold options...]
+HOLD_PID='' HOLD_IN='' HOLD_OUT='' HOLD_SESSION=''
+hold_start() {
+  local password=$1 vault=$2 driver
+  HOLD_OUT=$3
+  shift 3
+  driver=$(app_driver)
+  HOLD_IN="$HOLD_OUT.in"
+  : >"$HOLD_IN"
+  # The diagnostics channel off, as the app runs (THREATS T-18), so the driver leaves no debugger pipes in TMPDIR.
+  hold_feed "$HOLD_IN" | DOTNET_EnableDiagnostics=0 KEYPASTE_DRIVER_PASSWORD="$password" "$driver" hold "$vault" "$@" >"$HOLD_OUT" 2>"$HOLD_OUT.err" &
+  HOLD_PID=$!
+  for _ in $(seq 1 300); do
+    grep -q '^holding session' "$HOLD_OUT" 2>/dev/null && break
+    kill -0 "$HOLD_PID" 2>/dev/null || break
+    sleep 0.2
+  done
+  HOLD_SESSION=$(tr -d '\r' <"$HOLD_OUT" | sed -nE 's/^holding session ([0-9a-f]+) as process .* on .*/\1/p' | head -1)
+  [ -n "$HOLD_SESSION" ] && return 0
+  echo "the app driver never served $vault:" >&2
+  cat "$HOLD_OUT" "$HOLD_OUT.err" >&2
+  return 1
+}
+
+# Writes the lines appended to file $1 to standard output as they arrive, until one says quit.
+hold_feed() {
+  local sent=0 line
+  while [ -f "$1" ]; do
+    while IFS= read -r line; do
+      sent=$((sent + 1))
+      [ "$line" != quit ] || return 0
+      printf '%s\n' "$line"
+    done < <(tail -n +"$((sent + 1))" "$1")
+    sleep 0.2
+  done
+}
+
+# Sends one of hold's commands, such as once, deny, lock or status.
+hold_send() { printf '%s\n' "$*" >>"$HOLD_IN"; }
+
+# hold_answer <pattern> <count> <answer>: waits until the app has printed <count> lines matching <pattern>, such as its
+# count-th prompt, then answers it as a person clicks.
+hold_answer() {
+  wait_for "$1" "$HOLD_OUT" "$2"
+  hold_send "$3"
+}
+
+# Quits the app as a person does, by closing what drives it; ended after 15 seconds if it has not gone.
+hold_stop() {
+  [ -n "$HOLD_PID" ] || return 0
+  hold_send quit
+  for _ in $(seq 1 75); do kill -0 "$HOLD_PID" 2>/dev/null || break; sleep 0.2; done
+  if kill -0 "$HOLD_PID" 2>/dev/null; then end_tree "$HOLD_PID"; fi
+  wait "$HOLD_PID" 2>/dev/null || true
+  HOLD_PID=''
+}
+
+# Turns run on, or off, for agents in this computer's rules the way a person does it: the app, held by the driver with
+# a home of its own and a person allowing what it asks, a run turned on included since a change that gives an agent
+# more is put to them, takes each `keypaste agents set` and seals the change, and the
+# sealed rules and the home identity they are bound to are then put in $KEYPASTE_HOME, so the gate's own log holds
+# only what the gate itself does. Every agent sees URLs, and usernames unless Settings hides them, so a change naming
+# only what an agent may see does nothing; one naming a removed setting fails. Leaves HOLD_PID unset.
 #   agent_settings <keypaste> <vault> <master> '<agent> [--run on|off] [--see <selector>]...'...
 agent_settings() {
-  local cli=$1 vault=$2 master=$3 home pipe err pid change status=0 word agent run
-  local -a words run_changes=() answers=()
+  local cli=$1 vault=$2 master=$3 home pipe err change status=0 word agent run
+  local -a words run_changes=()
   shift 3
   for change in "$@"; do
     read -r -a words <<<"$change"
@@ -179,22 +240,13 @@ agent_settings() {
       shift
     done
     [ -z "$run" ] || run_changes+=("$agent --run $run")
-    [ "$run" != on ] || answers+=(y)
   done
   [ "${#run_changes[@]}" -gt 0 ] || return 0
   [ -n "${KEYPASTE_HOME:-}" ] || { printf 'agent_settings: set KEYPASTE_HOME to the home the rules are for\n' >&2; return 1; }
   home=$(mktemp -d)
   pipe="keypaste-settings-$$-${RANDOM}"
-  err="$home/agent-stderr.txt"
-  printf '%s\n' "$master" ${answers[@]+"${answers[@]}"} \
-    | KEYPASTE_HOME="$(native "$home")" "$cli" approve --vault "$vault" --approver "$pipe" >/dev/null 2>"$err" &
-  pid=$!
-  for _ in $(seq 1 100); do
-    grep -q 'listening on' "$err" 2>/dev/null && break
-    kill -0 "$pid" 2>/dev/null || break
-    sleep 0.2
-  done
-  if grep -q 'listening on' "$err" 2>/dev/null; then
+  err="$home/agents-stderr.txt"
+  if KEYPASTE_HOME="$(native "$home")" KEYPASTE_APPROVER="$pipe" hold_start "$master" "$vault" "$home/hold.out" --approving-prompt 2>"$err"; then
     for change in "${run_changes[@]}"; do
       read -r -a words <<<"$change"
       KEYPASTE_HOME="$(native "$home")" "$cli" agents set "${words[@]}" --vault "$vault" --approver "$pipe" >/dev/null 2>>"$err" \
@@ -203,14 +255,13 @@ agent_settings() {
   else
     status=1
   fi
-  kill "$pid" 2>/dev/null || true
-  wait "$pid" 2>/dev/null || true
+  hold_stop
   if [ "$status" -eq 0 ]; then
     word="$(cygpath -u "$KEYPASTE_HOME" 2>/dev/null || printf '%s' "$KEYPASTE_HOME")"
     # Each vault's file is named for its home, so the rules go in as the home's shared file, which the vault's owner takes as its own.
     mkdir -p "$word" && rm -rf "$word/agents" && cp "$home/agents/"*.toml "$word/agents.toml" && cp "$home/agents.id" "$word/" || status=1
   fi
-  [ "$status" -eq 0 ] || cat "$err" >&2
+  [ "$status" -eq 0 ] || cat "$err" "$home/hold.out" >&2 2>/dev/null
   rm -rf "$home" 2>/dev/null || true
   return "$status"
 }
@@ -222,6 +273,8 @@ bytes() { od -An -v -tx1 "$1" | tr -d ' \n'; }
 # it exists, and lines_after prints the lines it gained after it held $2.
 lines_in() { if [ -f "$1" ]; then wc -l <"$1" | tr -d ' '; else echo 0; fi; }
 lines_after() { tail -n +"$(($2 + 1))" "$1"; }
+# lines_matching <pattern> <file>: how many lines of the file match, 0 before it exists.
+lines_matching() { if [ -f "$2" ]; then grep -c -- "$1" "$2" || true; else echo 0; fi; }
 
 # The processes under $1, deepest first.
 descendants() {

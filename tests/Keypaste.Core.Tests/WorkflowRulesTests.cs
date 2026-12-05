@@ -305,7 +305,7 @@ public sealed class WorkflowRulesTests
             CompiledSources(["src/App/App.csproj"], project => XDocument.Parse(projects[project])));
     }
 
-    // The compat gate, in the backend jobs, builds AppDriver beside the solution.
+    // The compat and aot gates, in the backend jobs, build AppDriver beside the solution.
     [Fact]
     public void EveryFileTheBackendBuildsPlansTheBackend() =>
         AssertPlanned("backend", [.. SolutionProjects("keypaste.slnx"), "tests/Keypaste.AppDriver/Keypaste.AppDriver.csproj"], []);

@@ -168,7 +168,7 @@ internal sealed class RequestLinkedSetTool(ServerOptions options, BridgeVaults v
                 ApproverOutcome.Failed => new Verdict(AuditMethod.Failed, "the approver could not be asked"),
                 _ => new Verdict(
                     AuditMethod.NoApprover,
-                    "no keypaste process holds the vault unlocked",
+                    "the keypaste app does not have the vault unlocked",
                     Refusal: outcome == ApproverOutcome.Unreachable && await LockedApp.TellAsync(route.Vault, cancellationToken).ConfigureAwait(false)
                         ? ToolText.AppLocked
                         : null),

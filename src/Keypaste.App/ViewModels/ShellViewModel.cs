@@ -1581,7 +1581,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         AgentsRefusing = false;
         AgentsDetail = status switch
         {
-            AuthorityStatus.HeldBy => "another keypaste holds this vault",
+            AuthorityStatus.HeldBy => "another keypaste has this vault open",
             AuthorityStatus.NotServing => "agents cannot reach this vault",
             _ => string.Empty,
         };

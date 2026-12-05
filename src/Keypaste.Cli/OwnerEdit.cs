@@ -24,7 +24,7 @@ internal sealed record OwnerRoute(string Verb, Func<CliContext, TerminalEdit?> R
 internal sealed record NewItemRead(EntryName Item, Func<CliContext, TerminalEdit?> Read);
 
 /// <summary>
-/// Sends a verb's edit to the app or <c>keypaste approve</c> holding the vault, which asks the person and
+/// Sends a verb's edit to the app with the vault open, which asks the person and
 /// saves it under its own claim, instead of refusing it.
 /// </summary>
 /// <remarks>
@@ -52,7 +52,7 @@ internal static class OwnerEdit
     /// <param name="vaultPath">The vault.</param>
     /// <param name="line">The command line, for <c>--approver</c>.</param>
     /// <param name="context">Where prompts and output go.</param>
-    /// <param name="holder">The app or <c>keypaste approve</c> holding the vault.</param>
+    /// <param name="holder">The app with the vault open.</param>
     /// <param name="route">How the verb reads its values and says what was done.</param>
     /// <param name="refusal">What the verb says when nothing answers on the pipe.</param>
     /// <returns>The verb's exit code.</returns>
@@ -81,7 +81,7 @@ internal static class OwnerEdit
             return CliApp.ExitInternalError;
         }
 
-        context.Stderr.WriteLine($"keypaste {verb}: {who} holds this vault; it will ask you to allow this change, and no master password is needed.");
+        context.Stderr.WriteLine($"keypaste {verb}: {who} has this vault open; it will ask you to allow this change, and no master password is needed.");
 
         TerminalEdit? edit;
 
@@ -198,7 +198,7 @@ internal static class OwnerEdit
             return null;
         }
 
-        context.Stderr.WriteLine($"asking {who} now; answer in its {(holder.Kind == OwnerKind.DesktopApp ? "prompt window" : "terminal")}");
+        context.Stderr.WriteLine($"asking {who} now; answer in its prompt window");
 
         using var answering = new CancellationTokenSource(AnswerBound);
         var reply = await client.EditAsync(request, answering.Token);

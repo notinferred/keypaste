@@ -14,7 +14,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 
 ## Terms
 
-- **Approver**: the process holding a vault unlocked and answering agents: the desktop app or `keypaste approve` (`keypaste agent` in `v0.3.0`). The code calls it the owner. A vault has one at a time (T-29).
+- **Approver**: the keypaste app, answering agents for each vault it has unlocked; `keypaste approve` (`keypaste agent` in `v0.3.0`) answered too until 1.0.1 removed it. The code calls it the owner. A vault is open in one app at a time (T-29).
 - **Bridge**: `keypaste mcp`, which an AI tool starts. It holds no vault and forwards requests to the approver.
 - **Agent settings**: this computer's rules for each vault, in `~/.keypaste/agents/<vault>.toml`. For each category of value (password, custom field, project variable, card value, identity value, one-time code, notes, attachment) they say Ask, Allow or Block, for every agent and per agent, and whether each agent may run commands. `v0.3.0` uses a user-written `policy.toml` instead.
 - **Unasked release**: a value released under an Allow, with no prompt.
@@ -105,7 +105,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Mitigation.** An agent sees only what its bridge's `--expose` reaches (`**` as `keypaste setup` and Connect register it, otherwise `tag:env:*`; `setup` takes no narrower `--expose` from 1.0.1, and one an earlier `setup` wrote holds until `setup` is run again): titles, groups, tags, Website and, unless Every agent hides it, the username. Every other value is decided by its category, no listing or search argument widens the view, and the approver re-checks every request. With several vaults open, a bridge reaches only the vaults its `--vault` names, or with `--all-vaults` those of the local account (T-63).
 
-**Limit.** A wide view with a category set to Allow releases every such value unasked; `--expose "**"` reaches every item whole. A variable naming another field by placeholder carries that field out (T-8). An agent with a shell can test whether a guessed path names an item, beyond its `--expose`, by asking the holder from a terminal (T-43).
+**Limit.** A wide view with a category set to Allow releases every such value unasked; `--expose "**"` reaches every item whole. A variable naming another field by placeholder carries that field out (T-8). An agent with a shell can test whether a guessed path names an item, beyond its `--expose`, by asking the app from a terminal (T-43).
 
 **Status.** `v0.3.0` for place patterns; tag selectors, setup's `**` and the visibility switches 1.0.0; the terminal's item lookup (T-43) and setup without `--expose` unreleased.
 
@@ -143,7 +143,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** An agent uses `request_save` to have a value saved where it names, so the vault holds a credential the person would not keep, or a working value is replaced.
 
-**Mitigation.** The person enters the value and saves with Save, a click once the prompt has had focus for 0.3 seconds or Return after a second, or with `y` at `keypaste approve`, and a replace needs confirmation. The agent learns only whether and where it was saved, and the line never holds the value. A place outside the bridge's view is refused unasked (T-4).
+**Mitigation.** The person enters the value and saves with Save, a click once the prompt has had focus for 0.3 seconds or Return after a second, and a replace needs confirmation. The agent learns only whether and where it was saved, and the line never holds the value. A place outside the bridge's view is refused unasked (T-4).
 
 **Limit.** A persuaded person has stored the value, and the agent's later request for it meets its category's setting. A crash between the line and the save records a value the vault does not hold.
 
@@ -207,7 +207,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Mitigation.** Keep categories at Ask, and Block what agents never need. An Always allow covers one field for one label, every run is asked (T-35), and the approver records each unasked release in its own log. A new Always allow lasts until the vault locks by default: held in the approver's memory only, it ends at that vault's lock, at quit and at any change to that agent's rules, whichever comes first, and never by a clock. Agents › Every agent can make new ones last until removed, as every one kept before did; those stay in the rules file until removed.
 
-**Limit.** Such a process obtains every Allowed value except a protected stage's, and under another agent's label that agent's Allows and answers too, those lasting until the vault locks while the vault stays unlocked (T-73). Any 1.0.0 session (the app or `keypaste approve`) keeps every Always allow it is given until removed. The pipe admits only the account without authenticating the peer.
+**Limit.** Such a process obtains every Allowed value except a protected stage's, and under another agent's label that agent's Allows and answers too, those lasting until the vault locks while the vault stays unlocked (T-73). Any 1.0.0 session (the app or 1.0.0's `keypaste approve`) keeps every Always allow it is given until removed. The pipe admits only the account without authenticating the peer.
 
 **Status.** 1.0.0; `v0.3.0` has the same exposure over `policy.toml`; Always allow until the vault locks unreleased.
 
@@ -287,7 +287,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** Anyone able to edit the audit file edits, removes or inserts lines, so the log no longer shows every access.
 
-**Mitigation.** Every line carries the previous line's hash, so `keypaste log verify` detects an edit, removal or insertion the chain was not recomputed for. Everything up to the vault's anchor is protected: each save keeps the log's latest line in the vault, one record per keypaste home, and since each line's hash covers all its bytes, signature and vault included, any edit, removal, reordering, signature taken off or cut before that line no longer reaches it. A save moves the anchor only while the log still reaches the last one with its chain intact; the app checks at unlock and says so in a notice, after a failed check the anchor stays until the person chooses Keep this log or runs `log verify --checkpoints --accept`, and `log verify --checkpoints` checks it without the app. Each line written while the vault it names is unlocked, by the app, `keypaste approve` or a command that unlocked it, also carries an HMAC from that vault's audit key over its bytes and its link, which shows which lines its owner wrote; a line naming no vault or a locked one, the bridge's own line when the app did not answer, and a 1.0.0 writer's line are unsigned by design, since none of those writers holds the key, and a line that cannot be signed is refused. The owner signs a line at each unlock and lock, so lines after a stop without locking are shown as such. A compaction signs only its own vault's folded lines, and a line the anchor names that another vault's compaction folded away reads as sealed elsewhere until that vault's key checks the seal. `--expect <hash>` checks an anchor the person kept. 1.0.0's checkpoints, signed with the same key, still verify. Only the approver compacts the log, under a signed record, and only a log that verifies.
+**Mitigation.** Every line carries the previous line's hash, so `keypaste log verify` detects an edit, removal or insertion the chain was not recomputed for. Everything up to the vault's anchor is protected: each save keeps the log's latest line in the vault, one record per keypaste home, and since each line's hash covers all its bytes, signature and vault included, any edit, removal, reordering, signature taken off or cut before that line no longer reaches it. A save moves the anchor only while the log still reaches the last one with its chain intact; the app checks at unlock and says so in a notice, after a failed check the anchor stays until the person chooses Keep this log or runs `log verify --checkpoints --accept`, and `log verify --checkpoints` checks it without the app. Each line written while the vault it names is unlocked, by the app or a command that unlocked it, also carries an HMAC from that vault's audit key over its bytes and its link, which shows which lines its owner wrote; a line naming no vault or a locked one, the bridge's own line when the app did not answer, and a 1.0.0 writer's line are unsigned by design, since none of those writers holds the key, and a line that cannot be signed is refused. The owner signs a line at each unlock and lock, so lines after a stop without locking are shown as such. A compaction signs only its own vault's folded lines, and a line the anchor names that another vault's compaction folded away reads as sealed elsewhere until that vault's key checks the seal. `--expect <hash>` checks an anchor the person kept. 1.0.0's checkpoints, signed with the same key, still verify. Only the approver compacts the log, under a signed record, and only a log that verifies.
 
 **Limit.** The log is tamper-evident up to the vault's last save and no further: lines written since can be rewritten, stripped of their signatures or cut by anyone who can write the file, and whoever holds the unlocked vault can sign anything. Archiving the log or starting a new one warns until the person keeps the new log, since a new log looks like a deleted one. Checking the anchor at each save reads the whole log. On Windows the log has no append-only protection. `v0.3.0` stops appending after a line longer than 4 KiB, which fails closed.
 
@@ -297,7 +297,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** A full disk, lost permissions or an error lets an access go unrecorded, breaking security laws 3 and 7.
 
-**Mitigation.** The bridge and `keypaste approve` refuse to start on a log they cannot write. The approver records every request before replying, the bridge records every call no approver recorded, and a failed append refuses the response.
+**Mitigation.** The bridge refuses to start on a log it cannot write, and the app refuses agents while it cannot write its log. The approver records every request before replying, the bridge records every call no approver recorded, and a failed append refuses the response.
 
 **Limit.** A crash or lost reply after the append records an access that never reached the client. A settings change sealed when no line could record it still holds, and the person is told.
 
@@ -319,11 +319,11 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** An agent or MCP client tries to collect the master password or make a password prompt appear.
 
-**Mitigation.** The password is typed only into the desktop app or the terminal running `keypaste approve`. No request can make a password prompt appear: a request to a locked vault is refused, and the app's notice opens the unlock screen only at the person's press.
+**Mitigation.** The password is typed only into the desktop app, or into the terminal of a command the person ran, such as `keypaste run` with the vault open in no app. No request can make a password prompt appear: a request to a locked vault is refused, and the app's notice opens the unlock screen only at the person's press.
 
-**Limit.** `keypaste approve` has no idle lock. A same-user process can bring the app's unlock screen forward (T-29). On a Mac, it can also make Touch ID ask where Touch ID can reopen the vault, because a Dock click and a reopen request from another program arrive alike. A process that can type keys, as any same-user program can on Windows and X11 and one with the Accessibility permission on a Mac, can press the search shortcut, which asks Windows Hello or Touch ID the same way, on the unlock screen. Unreleased: a paired browser's request to a locked vault opens the app's unlock, so whoever holds a pairing's key can too (T-69).
+**Limit.** A same-user process can bring the app's unlock screen forward (T-29). On a Mac, it can also make Touch ID ask where Touch ID can reopen the vault, because a Dock click and a reopen request from another program arrive alike. A process that can type keys, as any same-user program can on Windows and X11 and one with the Accessibility permission on a Mac, can press the search shortcut, which asks Windows Hello or Touch ID the same way, on the unlock screen. Unreleased: a paired browser's request to a locked vault opens the app's unlock, so whoever holds a pairing's key can too (T-69).
 
-**Status.** `v0.3.0` for the terminal approver; the locked-app notice 1.0.0; a browser's unlock (T-69) unreleased.
+**Status.** `v0.3.0` for the terminal approver, removed in 1.0.1; the locked-app notice 1.0.0; a browser's unlock (T-69) unreleased.
 
 ### T-10 — The approver channel
 
@@ -349,17 +349,17 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** Another process, a clipboard manager or history, or a remote session reads a value copied with `keypaste get` or the desktop.
 
-**Mitigation.** The bridge and `keypaste approve` never touch the clipboard. The CLI and the desktop clear a copied value after 15 seconds, and the desktop also on lock and quit. Copies opt out of Windows Clipboard History, and the desktop's carry secret markers for macOS and KDE managers.
+**Mitigation.** The bridge never touches the clipboard. The CLI and the desktop clear a copied value after 15 seconds, and the desktop also on lock and quit. Copies opt out of Windows Clipboard History, and the desktop's carry secret markers for macOS and KDE managers.
 
 **Limit.** Managers may ignore the markers, nothing stops a process reading the clipboard, and remote sessions can copy it elsewhere. A crash, forced quit or power loss skips the clear. A process that can type keys, as any same-user program can on Windows and X11, can press the search shortcut, type a title and press Return in the search the shortcut opens, as it could anywhere in the window, and so put a password on the clipboard it then reads.
 
 **Status.** `v0.3.0` for `keypaste get`; desktop clearing and markers 1.0.0; the title bar's search in place of quick search unreleased.
 
-### T-29 — Who holds a vault
+### T-29 — Which app has a vault open
 
 **Threat.** A second approver, a second app start, a path handed to the app, a CLI save behind the approver, or another user taking the app's pipe name splits which snapshot and lock agents meet.
 
-**Mitigation.** The desktop and `keypaste approve` take an exclusive claim on the vault, and a second approver is refused, naming the holder. The app runs once per user, and a path handed to it only selects what the unlock screen offers, shown in full. Under a held vault, writing verbs are refused or sent to the holder (T-43).
+**Mitigation.** The app takes an exclusive claim on the vault it unlocks, and a second claim is refused, naming the process that has the vault open. The app runs once per user, and a path handed to it only selects what the unlock screen offers, shown in full. While the app has the vault open, writing verbs are refused or sent to the app (T-43).
 
 **Limit.** A same-user process can put a file named like the person's vault on the unlock screen; the full path is the only protection. KeePassXC takes no claim, so its save in the milliseconds before keypaste's rename is overwritten; other saves are detected and merged.
 
@@ -369,9 +369,9 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** A same-user program, an agent's shell included, asks the approver to change the vault without the master password, such as planting `{PASSWORD}` in a variable (T-8) or tagging an item into a project (T-13).
 
-**Mitigation.** While a vault is held, the CLI's edits go to the holder, which changes nothing until the person allows it, with Deny focused. The prompt names the command, item and change, never a password, notes or field value, says any program could have typed it, and names any placeholder. A website or username change is shown old → new, because the website moves where browser fill offers the login (T-58). Every edit is recorded before it is saved, or taken back (T-6).
+**Mitigation.** While the app has a vault open, the CLI's edits go to the app, which changes nothing until the person allows it, with Deny focused. The prompt names the command, item and change, never a password, notes or field value, says any program could have typed it, and names any placeholder. A website or username change is shown old → new, because the website moves where browser fill offers the login (T-58). Every edit is recorded before it is saved, or taken back (T-6).
 
-**Limit.** A person who allows without reading gets the change. A crash between the line and the save records an edit the vault does not hold. The holder says, without asking anyone, whether a path a terminal typed names an item, as an edit's refusal already does, so a same-user program, an agent's shell included, can test guessed paths beyond any bridge's `--expose` (T-4); each test is recorded in the audit log.
+**Limit.** A person who allows without reading gets the change. A crash between the line and the save records an edit the vault does not hold. The app says, without asking anyone, whether a path a terminal typed names an item, as an edit's refusal already does, so a same-user program, an agent's shell included, can test guessed paths beyond any bridge's `--expose` (T-4); each test is recorded in the audit log.
 
 **Status.** 1.0.0; the item lookup and the old → new website and username unreleased.
 
@@ -403,7 +403,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Mitigation.** The desktop locks after 30 minutes idle by default, settable up to 8 hours but never off, on `Ctrl/Cmd+L`, on Lock in the menu bar or tray, on quit, and optionally on minimize. A lock locks every open vault, clears the copy and denies waiting requests, and agent requests never count as activity. Closing the window into the menu bar or tray is not a lock: the vaults stay unlocked and answering agents until one of these locks, and the idle lock counts from the last key or click as before.
 
-**Limit.** A closed window is not a locked vault: until the idle lock, anyone at the computer can open the window again from the Dock, the menu bar or the tray, and agents' requests keep reaching the prompt. Windows Hello, PIN included, and Touch ID can undo these locks (T-44). Locking cannot erase copies (T-18), and `keypaste approve` has no idle lock.
+**Limit.** A closed window is not a locked vault: until the idle lock, anyone at the computer can open the window again from the Dock, the menu bar or the tray, and agents' requests keep reaching the prompt. Windows Hello, PIN included, and Touch ID can undo these locks (T-44). Locking cannot erase copies (T-18).
 
 **Status.** 1.0.0.
 
@@ -556,9 +556,9 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 ### T-30 — A run asks the session for a whole stage's values
 
-**Threat.** Anything running as the user that can start `keypaste run`, an agent with a shell included, asks for all of a project stage's values while the app or `keypaste approve` holds the vault.
+**Threat.** Anything running as the user that can start `keypaste run`, an agent with a shell included, asks for all of a project stage's values while the app has the vault open.
 
-**Mitigation.** A run from a terminal or an agent is released only after the person allows it, Allow once only (T-34); no agent setting releases it. A terminal's `keypaste run` asks the app or `keypaste approve` whenever one holds the vault unlocked, so it is recorded by that holder like an agent's, where opening the vault itself left no record; `--session` asks only the holder. The prompt shows the project, variables, items, command and directory, never a value. The desktop app starts no run of its own. Every run is recorded before its set is released (T-6), and the values go only to the child's environment.
+**Mitigation.** A run from a terminal or an agent is released only after the person allows it, Allow once only (T-34); no agent setting releases it. A terminal's `keypaste run` asks the app whenever it has the vault unlocked, so it is recorded by the app like an agent's, where opening the vault itself left no record; `--session` asks only the app. The prompt shows the project, variables, items, command and directory, never a value. The desktop app starts no run of its own. Every run is recorded before its set is released (T-6), and the values go only to the child's environment.
 
 **Limit.** The command and directory are the runner's claim, so allow only a run you started. A terminal's shell hook asks for a whole set too, under its own per-terminal allow (T-65). The child keeps its values after a lock. A `keypaste run` with nothing holding the vault unlocked, with its standard input piped, or with `--no-session`, opens the vault itself with the master password and is not audited; piped, it reads the password from that input, so the line is never left for the child.
 
@@ -570,7 +570,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Mitigation.** `run` uses `./.env.keypaste` on its own only when `projects.json` maps the directory to the one project it names; anything else needs `--env-file`. It lists every literal before opening the vault. The shell hook reads no file in the folder: it loads only the stage `projects.json` maps the folder to, and refuses `NODE_OPTIONS` and the other names that change how the shell runs (T-65).
 
-**Limit.** A file the person names can still add literals, which the person must read. A stage-free reference, `kp://<project>/<KEY>`, resolves against whatever stage the person chooses: `--stage`, the stage chosen in the terminal with `keypaste stage` in that project's folder, or the folder's saved stage, and with none it resolves nothing. A cloned file can therefore reach a stage its author never named, so a protected stage such as `prod` is released only as it always is: asked about live in the app or `keypaste approve`, never under an earlier approval, or with the master password typed for that run. An agent's `run` and `keypaste share` take only the stage-named form. A reference that lost its stage by mistake resolves against the chosen stage instead of being refused; the run names the stage it resolved.
+**Limit.** A file the person names can still add literals, which the person must read. A stage-free reference, `kp://<project>/<KEY>`, resolves against whatever stage the person chooses: `--stage`, the stage chosen in the terminal with `keypaste stage` in that project's folder, or the folder's saved stage, and with none it resolves nothing. A cloned file can therefore reach a stage its author never named, so a protected stage such as `prod` is released only as it always is: asked about live in the app, never under an earlier approval, or with the master password typed for that run. An agent's `run` and `keypaste share` take only the stage-named form. A reference that lost its stage by mistake resolves against the chosen stage instead of being refused; the run names the stage it resolved.
 
 **Status.** 1.0.0; stage-free references unreleased.
 
@@ -578,7 +578,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Status.** Withdrawn in 1.0.1, which removed scoped tokens and bundles: `keypaste token`, `run --token` and `run --bundle` run nothing and say they were removed, and the app no longer has Scoped tokens. A later release's machine identity, never called a token, is to give CI its own access. Until then a CI job can pipe the master password of a vault that holds only what the pipeline needs to `keypaste run --no-session` ([Run in CI](docs/run-in-ci.md)), so the secret it holds is that vault's password and reaches only that vault.
 
-**What remains.** Tokens already in a vault stay in its `.keypaste/tokens` group untouched, so the vault opens and saves as before, and 1.0.1 verifies none of them. A token still works through a vault held by keypaste 1.0.0 until it expires, and a bundle, which can't be revoked, still opens with its token in 1.0.0's CLI. A person who used either rotates the values it covered once the job has moved.
+**What remains.** Tokens already in a vault stay in its `.keypaste/tokens` group untouched, so the vault opens and saves as before, and 1.0.1 verifies none of them. A token still works through a vault open in keypaste 1.0.0 until it expires, and a bundle, which can't be revoked, still opens with its token in 1.0.0's CLI. A person who used either rotates the values it covered once the job has moved.
 
 ### T-33 — Whoever holds a share link can open it
 
@@ -594,7 +594,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** A same-user process repeats a command a person once allowed, to have a stage's values released again.
 
-**Mitigation.** Every `keypaste run` that asks the vault's holder without the app's launch pass is a new request offered only Deny and Allow once, and no rule or remembered answer releases it. The shell hook's Allow in this terminal is the one remembered answer, and it releases only to the shell it was given, until the lock (T-65).
+**Mitigation.** Every `keypaste run` that asks the app without its launch pass is a new request offered only Deny and Allow once, and no rule or remembered answer releases it. The shell hook's Allow in this terminal is the one remembered answer, and it releases only to the shell it was given, until the lock (T-65).
 
 **Limit.** What a run says it will start is its claim (T-30).
 

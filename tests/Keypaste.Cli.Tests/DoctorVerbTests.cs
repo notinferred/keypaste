@@ -30,7 +30,7 @@ public sealed class DoctorVerbTests : IDisposable
 {
     private const string _signIn = "SENTINEL-CLAUDE-SIGN-IN-3f1e";
 
-    private const string _restart = "quit the keypaste app or stop `keypaste approve`, and start it again";
+    private const string _restart = "quit the keypaste app and open it again";
 
     private static readonly TimeSpan _ownerWait = TimeSpan.FromSeconds(30);
 
@@ -111,8 +111,8 @@ public sealed class DoctorVerbTests : IDisposable
                 $"                     {_harness.VaultPath}",
                 $"  ✓ cursor           starts keypaste {CoreInfo.Version} from a place upgrades keep",
                 $"                     {This}",
-                "  · owner            nothing holds the vault unlocked; agents are refused",
-                "                     › unlock it in the keypaste app, or run `keypaste approve`",
+                "  · owner            no keypaste app has the vault open; agents are refused",
+                "                     › open the keypaste app and unlock it",
                 "  ✓ settings         app.toml parses",
                 "  ✓ account          signed in as sam@acme.dev",
                 "  ✓ PATH             a terminal runs this keypaste",
@@ -164,7 +164,7 @@ public sealed class DoctorVerbTests : IDisposable
         Assert.Equal(new Finding("vault", "vault", "ok", "the chosen vault is a KeePass database", _harness.VaultPath, Fix: null), found[2]);
         Assert.Equal(new Finding("tool", "AI tools", "note", "no AI tool keypaste connects is installed here", Where: null, Fix: null), found[3]);
         Assert.Equal(
-            new Finding("owner", "owner", "note", "nothing holds the vault unlocked; agents are refused", Where: null, "unlock it in the keypaste app, or run `keypaste approve`"),
+            new Finding("owner", "owner", "note", "no keypaste app has the vault open; agents are refused", Where: null, "open the keypaste app and unlock it"),
             found[4]);
     }
 
@@ -177,9 +177,9 @@ public sealed class DoctorVerbTests : IDisposable
         var (exit, found) = Doctor();
 
         _harness.AssertExit(CliApp.ExitSuccess, exit);
-        Assert.Equal(new Finding("owner", "owner", "ok", "a keypaste process holds the vault and answers", Where: null, Fix: null), Owner(found));
+        Assert.Equal(new Finding("owner", "owner", "ok", "a keypaste process has the vault unlocked and answers", Where: null, Fix: null), Owner(found));
         Assert.Equal(
-            new Finding("versions", "versions", "ok", $"{CoreInfo.Version} here and in the keypaste process holding the vault", Where: null, Fix: null),
+            new Finding("versions", "versions", "ok", $"{CoreInfo.Version} here and in the keypaste process with the vault open", Where: null, Fix: null),
             Assert.Single(found, finding => finding.Area == "versions"));
         Assert.Empty(owner.Authority.Clients);
     }
@@ -195,7 +195,7 @@ public sealed class DoctorVerbTests : IDisposable
 
         _harness.AssertExit(CliApp.ExitSuccess, exit);
         Assert.Equal(
-            new Finding("owner", "owner", "note", "a keypaste process holds the vault locked; agents are refused", Where: null, "unlock it in the keypaste app"),
+            new Finding("owner", "owner", "note", "a keypaste process has the vault open, locked; agents are refused", Where: null, "unlock it in the keypaste app"),
             Owner(found));
     }
 
@@ -214,8 +214,8 @@ public sealed class DoctorVerbTests : IDisposable
 
         _harness.AssertExit(CliApp.ExitNeedsFixing, exit);
         var says = givesVersion
-            ? $"the keypaste process holding the vault is 0.0.1, this is {CoreInfo.Version}"
-            : "the keypaste process holding the vault is older than this keypaste";
+            ? $"the keypaste process with the vault open is 0.0.1, this is {CoreInfo.Version}"
+            : "the keypaste process with the vault open is older than this keypaste";
         Assert.Equal(new Finding("versions", "versions", "fix", says, Where: null, _restart), Assert.Single(found, finding => finding.Area == "versions"));
         Assert.Equal("ok", Owner(found).Status);
     }
@@ -235,9 +235,9 @@ public sealed class DoctorVerbTests : IDisposable
                 "owner",
                 "owner",
                 "fix",
-                "the keypaste process that answered holds a different vault",
+                "the keypaste process that answered has a different vault open",
                 Where: null,
-                $"unset KEYPASTE_APPROVER, or point it at the process holding {other}"),
+                $"unset KEYPASTE_APPROVER, or point it at the keypaste app with {other} open"),
             Owner(found));
     }
 
@@ -254,7 +254,7 @@ public sealed class DoctorVerbTests : IDisposable
 
         _harness.AssertExit(CliApp.ExitNeedsFixing, exit);
         Assert.Equal(
-            new Finding("owner", "owner", "fix", "the keypaste process holding the vault did not answer; it may be older than this keypaste", Where: null, _restart),
+            new Finding("owner", "owner", "fix", "the keypaste process with the vault open did not answer; it may be older than this keypaste", Where: null, _restart),
             Owner(found));
     }
 
@@ -270,7 +270,7 @@ public sealed class DoctorVerbTests : IDisposable
         var owner = Owner(found);
         Assert.Equal("fix", owner.Status);
         Assert.StartsWith("KEYPASTE_APPROVER is not a pipe name keypaste accepts: ", owner.Says, StringComparison.Ordinal);
-        Assert.Equal($"unset KEYPASTE_APPROVER, or point it at the process holding {_harness.VaultPath}", owner.Fix);
+        Assert.Equal($"unset KEYPASTE_APPROVER, or point it at the keypaste app with {_harness.VaultPath} open", owner.Fix);
     }
 
     [Fact]
@@ -292,7 +292,7 @@ public sealed class DoctorVerbTests : IDisposable
                 "fix",
                 "KEYPASTE_APPROVER is not a pipe name keypaste accepts: an approver name cannot start with keypaste-locked-, which names a locked keypaste app's pipe",
                 Where: null,
-                $"unset KEYPASTE_APPROVER, or point it at the process holding {_harness.VaultPath}"),
+                $"unset KEYPASTE_APPROVER, or point it at the keypaste app with {_harness.VaultPath} open"),
             Owner(found));
         Assert.Equal(0, Volatile.Read(ref asked));
     }
@@ -380,7 +380,7 @@ public sealed class DoctorVerbTests : IDisposable
         _harness.AssertExit(CliApp.ExitNeedsFixing, exit);
         Assert.Equal([$"{old} --version"], _harness.ProcessRunner.Calls);
         Assert.Equal(
-            new Finding("tool", "cursor", "fix", "could not be started: cannot execute binary file", old, "run `keypaste setup --client cursor`"),
+            new Finding("tool", "cursor", "fix", "could not be started: cannot execute binary file", old, "run `keypaste setup --tool cursor`"),
             Tool(found));
     }
 

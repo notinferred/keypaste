@@ -13,7 +13,7 @@ keypaste agents forget <agent> <key>
 keypaste agents rm <agent>
 ```
 
-Every verb also takes `--vault <path>`, and `set`, `forget` and `rm` take `--approver <name>`, the process holding the vault to reach, or `KEYPASTE_APPROVER`. `<agent>` is the agent's name as the list shows it, which `setup` and the app's Connect give each AI tool.
+Every verb also takes `--vault <path>`, and `set`, `forget` and `rm` take `--approver <name>`, the pipe to reach the app on, or `KEYPASTE_APPROVER`. `<agent>` is the agent's name as the list shows it, which `setup` and the app's Connect give each AI tool.
 
 ## Options
 
@@ -32,7 +32,7 @@ Every verb also takes `--vault <path>`, and `set`, `forget` and `rm` take `--app
 - A `set` that would give an agent more goes to the app holding the vault, which lists what loosens and asks you to confirm it with Deny focused: turning a run on, one agent's or Every agent's, or a rule made less strict than the one that decides it now, such as `notes=ask` over its own or Every agent's Block. A refusal changes nothing, and both answers are logged. A `set` that gives less or changes nothing is made at once.
 - `rm` forgets the agent, its own rules and its kept answers; it then follows Every agent. When that would give it more, because one of its own rules is stricter than Every agent's, it has an Always block, or its run is off while Every agent's is on, the app lists what loosens and asks you first, as for a `set` that loosens. A removal that loosens nothing is made at once.
 - A terminal proves no person agreed, so neither `set` nor `forget` ever makes an Allow. Make an Allow, remove an Always block, or set Every agent's rule for a kind of value in the app's Agents › Every agent.
-- With nothing holding the vault, turning run on, or any change that loosens, is refused. A change that gives less is written unsealed, so every agent gets the defaults, every value asked and no runs, until the rules are set again where the vault is unlocked.
+- With the vault open in no app, turning run on, or any change that loosens, is refused. A change that gives less is written unsealed, so every agent gets the defaults, every value asked and no runs, until the rules are set again where the vault is unlocked.
 - Each change made is a `rules-changed` line in the [audit log](../audit-log.md), or a `prompt` line once you allowed it in the app; one refused is logged saying why.
 
 `keypaste clients`, its name before 1.0.1, runs nothing: it exits 1 and says `keypaste clients is now keypaste agents`.

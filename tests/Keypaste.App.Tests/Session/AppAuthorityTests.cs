@@ -126,16 +126,16 @@ public sealed class AppAuthorityTests
     }
 
     [Fact]
-    public async Task A_vault_keypaste_approve_holds_is_refused_and_the_status_names_it()
+    public async Task A_vault_a_keypaste_command_has_open_is_refused_and_the_status_names_it()
     {
         using var fixture = new TempVault();
         using var authority = Launch(fixture);
-        var approver = $"keypaste approve (process {Environment.ProcessId})";
+        var command = $"a keypaste command (process {Environment.ProcessId})";
         var unlocked = 0;
         using var model = new UnlockViewModel(authority.Session, fixture.Home, new FakeVaultFilePicker(), () => unlocked++);
         Assert.True(model.Offer(fixture.Path_));
 
-        Assert.True(VaultClaim.TryAcquire(fixture.Home, fixture.Path_, OwnerKind.TerminalAgent, out var claim, out _));
+        Assert.True(VaultClaim.TryAcquire(fixture.Home, fixture.Path_, OwnerKind.CommandLine, out var claim, out _));
 
         using (claim)
         {
@@ -143,12 +143,12 @@ public sealed class AppAuthorityTests
             await model.UnlockAsync();
 
             Assert.Equal(0, unlocked);
-            Assert.Contains(approver, model.Message, StringComparison.Ordinal);
-            Assert.Equal($"Keypaste approve (process {Environment.ProcessId}) holds this vault.", model.Owner);
+            Assert.Contains(command, model.Message, StringComparison.Ordinal);
+            Assert.Equal($"A keypaste command (process {Environment.ProcessId}) has this vault open.", model.Owner);
 
             var held = Assert.IsType<AuthorityStatus.HeldBy>(authority.Status);
-            Assert.Equal(OwnerKind.TerminalAgent, held.Owner.Kind);
-            Assert.Equal($"Keypaste approve (process {Environment.ProcessId}) holds this vault, and agents reach it there.", AgentActivityViewModel.Describe(held));
+            Assert.Equal(OwnerKind.CommandLine, held.Owner.Kind);
+            Assert.Equal($"A keypaste command (process {Environment.ProcessId}) has this vault open, so agents can't reach it here.", AgentActivityViewModel.Describe(held));
 
             Type(model, "x");
             Assert.False(model.HasMessage);
@@ -174,14 +174,14 @@ public sealed class AppAuthorityTests
         using var model = new UnlockViewModel(authority.Session, fixture.Home, new FakeVaultFilePicker(), () => { });
         Assert.True(model.Offer(fixture.Path_));
 
-        Assert.True(VaultClaim.TryAcquire(fixture.Home, fixture.Path_, OwnerKind.TerminalAgent, out var claim, out _));
+        Assert.True(VaultClaim.TryAcquire(fixture.Home, fixture.Path_, OwnerKind.CommandLine, out var claim, out _));
 
         using (claim)
         {
             Type(model, TempVault.Password);
             await model.UnlockAsync();
             Assert.True(model.HasOwner);
-            Assert.Contains("keypaste approve", model.Message, StringComparison.Ordinal);
+            Assert.Contains("a keypaste command", model.Message, StringComparison.Ordinal);
 
             clock.Advance(AppVaultSession.HolderCheck);
 
@@ -271,7 +271,7 @@ public sealed class AppAuthorityTests
 
     private static void AssertNobodyHolds(TempVault fixture)
     {
-        Assert.True(VaultClaim.TryAcquire(fixture.Home, fixture.Path_, OwnerKind.TerminalAgent, out var claim, out var refusal), refusal);
+        Assert.True(VaultClaim.TryAcquire(fixture.Home, fixture.Path_, OwnerKind.CommandLine, out var claim, out var refusal), refusal);
         claim.Dispose();
     }
 

@@ -73,7 +73,7 @@ public sealed class AgentsVerbTests : IDisposable
         Assert.Equal(("claude-code", "keypaste agents set --run on"), (asked.Item, asked.Command));
         Assert.Equal(["run commands: Every agent's off becomes its own on, each run still asked"], asked.Changes);
         Assert.True(owner.Settings.Rules.Runs("claude-code"));
-        Assert.Contains("run on; each run is still asked; sealed by the process holding the vault", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("run on; each run is still asked; sealed by the keypaste app", _harness.Err, StringComparison.Ordinal);
 
         _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("agents", "set", "claude-code", "--run", "off", "--vault", _harness.VaultPath));
         Assert.Single(owner.Asked.Changes);
@@ -176,7 +176,7 @@ public sealed class AgentsVerbTests : IDisposable
     {
         _harness.AssertExit(CliApp.ExitInternalError, _harness.Run("agents", "set", "--every", "--run", "on"));
 
-        Assert.Contains("only the process holding it can seal", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("only the app can seal", _harness.Err, StringComparison.Ordinal);
         Assert.False(File.Exists(Rules.Path));
     }
 
@@ -210,7 +210,7 @@ public sealed class AgentsVerbTests : IDisposable
     public void With_nothing_holding_the_vault_only_less_is_written_and_unsealed()
     {
         _harness.AssertExit(CliApp.ExitInternalError, _harness.Run("agents", "set", "claude-code", "--run", "on"));
-        Assert.Contains("only the process holding it can seal", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("only the app can seal", _harness.Err, StringComparison.Ordinal);
         Assert.False(File.Exists(Rules.Path));
 
         _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("agents", "set", "claude-code", "--run", "off"));
@@ -258,7 +258,7 @@ public sealed class AgentsVerbTests : IDisposable
 
         Assert.Equal(CategoryRule.Block, owner.Settings.Rules.RuleFor("claude-code", FieldCategory.Totp));
         Assert.Empty(owner.Settings.Rules.Answers);
-        Assert.Contains("sealed by the process holding the vault", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("sealed by the keypaste app", _harness.Err, StringComparison.Ordinal);
     }
 
     [Theory]

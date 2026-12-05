@@ -54,7 +54,7 @@ internal sealed class ServedOwner : IAsyncDisposable
         return new ServedOwner(name, new ApproverListener(name, answering ?? authority), authority);
     }
 
-    /// <summary>Serves an owner composed as the desktop and <c>keypaste approve</c> compose one, through <see cref="SessionServer.Listen"/>.</summary>
+    /// <summary>Serves an owner composed as the desktop composes one, through <see cref="SessionServer.Listen"/>.</summary>
     internal static ServedOwner Listen(SessionServerOptions options, string? pipeName = null)
     {
         var name = pipeName ?? NewPipeName();

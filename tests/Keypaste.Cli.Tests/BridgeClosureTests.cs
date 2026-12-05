@@ -8,7 +8,7 @@ namespace Keypaste.Cli.Tests;
 
 /// <summary>
 /// No package the bridge brings into <c>keypaste</c> has a module initializer, so none of its code runs in
-/// a process that does not start the bridge, such as <c>keypaste approve</c> holding the unlocked vault
+/// a process that does not start the bridge, such as <c>keypaste run</c> opening the vault
 /// (SECURITY.md law 9).
 /// </summary>
 /// <remarks>

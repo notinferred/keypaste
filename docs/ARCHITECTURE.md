@@ -39,19 +39,18 @@ Both solutions write into `artifacts/`.
 | Process | Started by | Vault | Entry |
 |---|---|---|---|
 | Desktop app | The person, or the login entry with `--background` | Holds several unlocked, as their approver | `App/Program.cs` |
-| `keypaste approve` | The person, in a terminal | Holds one unlocked, as its approver | `Cli/Commands/ApproveCommand.cs` |
 | `keypaste mcp`, the bridge | The AI tool | Never opens one ([law 11](../SECURITY.md#security-laws)) | `Mcp/BridgeEntry.cs` |
 | Browser relay | The browser, for keypaste's extension | Never opens one | `Browser/BrowserEntry.cs` |
-| `keypaste run` | The person | Opens, reads and closes it, or asks the approver | `Cli/Commands/RunCommand.cs`, `Core/Launch/EnvLaunch.cs` |
-| `keypaste hook export` | An interactive shell's prompt, through the hook `keypaste hook init` prints | Never opens one; asks the approver, or loads nothing | `Cli/Commands/HookCommand.cs`, `Core/Shell/` |
+| `keypaste run` | The person | Opens, reads and closes it, or asks the app | `Cli/Commands/RunCommand.cs`, `Core/Launch/EnvLaunch.cs` |
+| `keypaste hook export` | An interactive shell's prompt, through the hook `keypaste hook init` prints | Never opens one; asks the app, or loads nothing | `Cli/Commands/HookCommand.cs`, `Core/Shell/` |
 | Other verbs | The person | Saving verbs take the vault's claim | `Cli/CliApp.cs` |
 
 ### Ownership
 
-- One vault has one approver, which the code calls its owner. It takes the vault's claim (`Core/Ownership/VaultClaim.cs`) before reading the password, then serves the vault on a per-user, per-vault pipe (`Core/Ipc/ApproverEndpoint.cs`).
+- One vault is open in one app, which the code calls its owner and which alone answers agents; `keypaste approve`, which answered them in a terminal, was removed in 1.0.1. The app takes the vault's claim (`Core/Ownership/VaultClaim.cs`) before reading the password, then serves the vault on a per-user, per-vault pipe (`Core/Ipc/ApproverEndpoint.cs`).
 - `Core/Ownership/SessionAuthority.cs` records every request in the audit log before replying, and refuses a release it cannot record ([law 3](../SECURITY.md#security-laws)).
 - Each unlock is a `SessionLifetime.cs`; a lock ends it, withdrawing what agents have waiting.
-- Only a claim's holder writes. `Vault.OpenReadOnly` never saves.
+- Only the process with a vault's claim writes it. `Vault.OpenReadOnly` never saves.
 
 ### Desktop app
 
@@ -69,10 +68,6 @@ Both solutions write into `artifacts/`.
 - Agents › Connect registers an AI tool through `Core/Clients/`. `App/Terms/TermsGate.cs` asks for the terms of use the first time the person signs in, makes a share link on keypaste.com or turns crash reports on, and `App/CrashReporting.cs` sends crash reports only under the terms the person accepted.
 
 The [desktop guide](desktop.md) describes what the person sees.
-
-### keypaste approve
-
-It refuses to start without its audit log. It then holds the unlocked vault and asks the person through `Cli/Approval/TerminalApprovalChannel.cs`, under the vault's `agents/<vault>.toml`. Ctrl+C, SIGTERM and SIGHUP end its lifetime as a lock does.
 
 ### The bridge
 
@@ -95,14 +90,14 @@ It refuses to start without its audit log. It then holds the unlocked vault and 
 ### The browser relay
 
 - `Relay.cs` speaks the extension's protocol; `NativeMessages.cs` frames messages and `NonceLedger.cs` keeps nonces. It sends the owner only typed requests over `Core/Ipc/BrowserLink.cs` and writes no audit line.
-- `RelayOptions.cs` finds the owners it may reach again at each attach, as a browser keeps one relay running: the vaults whose claims the app or `keypaste approve` holds, then the chosen vault and `app.toml`'s local account.
+- `RelayOptions.cs` finds the owners it may reach again at each attach, as a browser keeps one relay running: the vaults the app has open, then the chosen vault and `app.toml`'s local account.
 - The NaCl box is `Sodium.cs` alone, over libsodium, which [build-libsodium.sh](../scripts/build-libsodium.sh) builds from its signed release. `KnownAnswers.cs` holds the vectors `keypaste --selftest` checks.
 - On the owner's side, `Core/Ownership/SessionBrowsers.cs` handles pairing, list, release, show, a one-time code, a generated password (recipe from `Core/PagePasswordRules.cs`) and a login's save, update, draft, discard and undo; several matching logins are put to the person in `App/Views/LoginChoiceWindow` through the gate's `LoginChoicePrompt`. `Core/Browser/BrowserPairings.cs` keeps pairings in `browsers.json`, sealed under each unlocked vault's key. `Core/Browser/SharedSignIns.cs` reads Apple's bundled list of sites that share a sign-in, which `LoginLookup` matches with.
 - With every vault locked, a request that may unlock is held: the relay asks the app on `Core/Ownership/BrowserUnlockEndpoint.cs`, where `Core/Browser/BrowserUnlocks.cs` holds one request at a time and `App/Session/LockedNotice.cs` puts the vault's unlock up through `App.AskUnlockForBrowser`; the relay waits for an owner to attach and then finishes the request.
 
 ### keypaste run
 
-It opens the vault, reads a stage's variables, closes the vault and starts the child through `Core/Launch/EnvLaunch.cs`. It takes no claim. While the vault's claim names the app or `keypaste approve` and that owner attaches with the vault unlocked, it opens nothing and sends a request for them to the owner, which asks the person and records it, as `--session` does.
+It opens the vault, reads a stage's variables, closes the vault and starts the child through `Core/Launch/EnvLaunch.cs`. It takes no claim. While the vault's claim names the app and it attaches with the vault unlocked, it opens nothing and sends a request for them to the owner, which asks the person and records it, as `--session` does.
 
 | Flag | What it does instead |
 |---|---|
@@ -115,7 +110,7 @@ A shell hook's load (`Core/Ipc/ShellMessages.cs`, `ApproverProtocol.Shell.cs`) i
 
 ### The shell hook
 
-`keypaste hook init <shell>` prints `Core/Shell/ShellScripts.cs`'s script for that shell, naming this `keypaste` by its absolute path. At each prompt the script runs `keypaste hook export` (`Cli/Commands/HookCommand.cs`), which finds the directory's mapping in `projects.json`, attaches to the approver as `keypaste lock` does (`Cli/SessionPipe.cs`), and asks whether the shell's allow still stands or for the stage. `Core/Shell/ShellExport.cs` prints what the shell applies, and `HookState.cs` the names-only state the shell keeps between prompts. It never opens the vault.
+`keypaste hook init <shell>` prints `Core/Shell/ShellScripts.cs`'s script for that shell, naming this `keypaste` by its absolute path. At each prompt the script runs `keypaste hook export` (`Cli/Commands/HookCommand.cs`), which finds the directory's mapping in `projects.json`, attaches to the app as `keypaste lock` does (`Cli/SessionPipe.cs`), and asks whether the shell's allow still stands or for the stage. `Core/Shell/ShellExport.cs` prints what the shell applies, and `HookState.cs` the names-only state the shell keeps between prompts. It never opens the vault.
 
 ### Other verbs
 
@@ -186,7 +181,7 @@ Paths are in `src/Keypaste.Core/`.
 | What an agent may name | `EntryExposure.cs` |
 | Approval and release | `Approval/` |
 | The pipe protocol and caller identity | `Ipc/`, `Approval/RequesterIdentity.cs` |
-| Who holds a vault, sessions, owner endpoints | `Ownership/` |
+| Which app has a vault open, sessions, owner endpoints | `Ownership/` |
 | Agent rules (`agents/<vault>.toml`): Every agent's and each agent's own | `Agents/` |
 | Audit log and every write under `~/.keypaste` | `Audit/`, `Ownership/AuditSigning.cs`, `HomeFiles.cs` |
 | `recent.toml`, `app.toml`, the local account | `Recent/`, `Settings/` |

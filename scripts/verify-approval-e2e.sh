@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Proves the shipped approval flow works end to end, across two real processes.
 #
-# Everything else in the suite runs the approver and the bridge inside one test host. This is the
-# only place a real `keypaste approve` unlocks a real vault in one process, a real `keypaste mcp`
-# asks it over a real named pipe from another, and a person's yes or no decides what comes back.
+# Everything else in the suite runs the approver and the bridge inside one test host. Here the app's
+# own authority, held by tests/Keypaste.AppDriver as the app composes it, unlocks a real vault in one
+# process, a real `keypaste mcp` asks it over a real named pipe from another, and a person's click on
+# the app's own prompt window, drawn on a headless display, decides what comes back.
 # "The credential crosses a process boundary" is the premise of the entire architecture, and a
 # premise nothing exercises is a premise nobody is checking.
 #
@@ -26,7 +27,7 @@ readonly DENIAL='keypaste: DENIED. The "field" argument must be password, userna
 
 # shellcheck source=scripts/lib/common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
-DIE_FILES='AGENT_ERR OUT ERR'
+DIE_FILES='HOLD_OUT OUT ERR'
 require jq
 
 CLI="$(keypaste_bin)"
@@ -38,17 +39,15 @@ export KEYPASTE_HOME
 readonly VAULT="$WORK/vault.kdbx"
 # The log in the owner's home, where the bridges here write too.
 readonly AUDIT="$WORK/home/audit.jsonl"
-readonly AGENT_ERR="$WORK/agent-stderr.txt"
 PIPE="keypaste-e2e-$$-$(date +%s)"
 readonly PIPE
+export KEYPASTE_APPROVER="$PIPE"
 
-AGENT_PID=""
+ANSWERER_PID=""
 cleanup() {
-  # The agent's home is in $WORK, which Windows will not remove while the agent still holds it.
-  if [ -n "$AGENT_PID" ]; then
-    kill "$AGENT_PID" 2>/dev/null || true
-    wait "$AGENT_PID" 2>/dev/null || true
-  fi
+  # The app's home is in $WORK, which Windows will not remove while the app still holds it.
+  if [ -n "$ANSWERER_PID" ]; then kill "$ANSWERER_PID" 2>/dev/null || true; fi
+  hold_stop
   rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -66,8 +65,8 @@ printf '%s\n%s\n%s\n' "$MASTER" "$API_KEY" "$RECOVERY" \
   | "$CLI" set "$API_ENTRY" --field OPENAI_API_KEY --field 'Recovery codes' --vault "$VAULT" >/dev/null \
   || die "could not set the entry's custom fields"
 
-# ci-probe sees every entry and may run commands, each still asked about, as a person confirmed at
-# keypaste approve's terminal; without them it would see only what is tagged into a project and run nothing.
+# ci-probe sees every entry and may run commands, each still asked about, as a person confirmed in
+# the app; without them it would see only what is tagged into a project and run nothing.
 agent_settings "$CLI" "$VAULT" "$MASTER" 'ci-probe --see ** --run on' || die "could not save ci-probe's settings in the vault"
 
 # ------------------------------------------------------------- a reference names one custom field
@@ -106,25 +105,23 @@ ERR="$WORK/no-agent-stderr.txt"
 jq -e 'select(.id == 2) | .result.isError == true' <"$OUT" >/dev/null \
   || die "with no agent running, the request was not refused"
 
-grep -q 'keypaste approve' "$OUT" || die "the no-agent refusal does not name the command that fixes it"
+grep -q 'open keypaste to answer' "$OUT" || die "the no-agent refusal does not say to open keypaste"
 grep -q "$SECRET" "$OUT" && die "a credential was returned with no agent running"
 
-# --------------------------------------------------------------------------- start the approver
-# The master password first, then one answer per request: o, then d. The second request comes from
-# a new bridge, so a new connection, and is asked again. ConsoleSecretPrompt reads redirected input
-# one byte at a time precisely so this works.
-printf '%s\no\nd\no\nd\n' "$MASTER" \
-  | "$CLI" approve --vault "$VAULT" --approver "$PIPE" --approval-timeout 30 >/dev/null 2>"$AGENT_ERR" &
-AGENT_PID=$!
-
-for _ in $(seq 1 100); do
-  grep -q 'listening on' "$AGENT_ERR" && break
-  kill -0 "$AGENT_PID" 2>/dev/null || die "keypaste approve exited before it started listening"
-  sleep 0.2
-done
-grep -q 'listening on' "$AGENT_ERR" || die "keypaste approve never started listening"
-SESSION="$(grep 'listening on' "$AGENT_ERR" | head -1 | sed -E 's/.* for unlock ([^,]+),.*/\1/')"
-[ -n "$SESSION" ] || die "keypaste approve named no unlock on its listening line"
+# ------------------------------------------------------------------------------- the app holds it
+# The app's authority unlocks with the master password, then a person answers each prompt window as it
+# appears: Allow once, then Deny, then Allow once for the custom field, then Deny for the run. The second
+# request comes from a new bridge, so a new connection, and is asked again.
+hold_start "$MASTER" "$VAULT" "$WORK/app.txt" || die "the app driver did not hold the vault"
+SESSION="$HOLD_SESSION"
+(
+  WAIT_SECONDS=90
+  hold_answer '^prompt client' 1 once
+  hold_answer '^prompt client' 2 deny
+  hold_answer '^prompt client' 3 once
+  hold_answer '^run-prompt' 1 deny
+) &
+ANSWERER_PID=$!
 
 ask() {
   local id="$1" out="$2" err="$3"
@@ -133,7 +130,7 @@ ask() {
     printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci-probe","version":"1.0.0"}}}'
     printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
     printf '%s\n' "{\"jsonrpc\":\"2.0\",\"id\":$id,\"method\":\"tools/call\",\"params\":{\"name\":\"request_credential\",\"arguments\":{\"entry\":\"$ENTRY\",\"field\":\"password\",\"reason\":\"ci approval probe\"}}}"
-    await_replies 8 "$out" "$id" || true
+    await_replies 30 "$out" "$id" || true
   } | "$CLI" mcp --vault "$VAULT" --expose 'env/**' --audit-log "$AUDIT" --approver "$PIPE" --client-label ci-probe \
         >"$out" 2>"$err" || die "keypaste mcp exited non-zero"
 }
@@ -150,6 +147,8 @@ grep -q "$SECRET" "$OUT" || die "an approved request did not return the credenti
 
 jq -e --arg s "$SECRET" 'select(.id == 2) | .result.structuredContent.value == $s' <"$OUT" >/dev/null \
   || die "the structured result does not carry the released value"
+jq -e 'select(.id == 2) | .result.structuredContent.expires_in_seconds == 0' <"$OUT" >/dev/null \
+  || die "a request allowed once reported a lifetime nobody granted"
 
 # -------------------------------------------------------------------------------- the no path
 # A second bridge, so a second connection: the first one's process has
@@ -181,7 +180,7 @@ ask_field() {
 
 OUT="$WORK/field-stdout.txt"
 ERR="$WORK/field-stderr.txt"
-ask_field 4 OPENAI_API_KEY "$OUT" "$ERR" 8
+ask_field 4 OPENAI_API_KEY "$OUT" "$ERR" 30
 
 jq -e --arg s "$API_KEY" 'select(.id == 4) | .result.isError == false and .result.structuredContent.value == $s and .result.structuredContent.field == "OPENAI_API_KEY"' \
   <"$OUT" >/dev/null || die "an approved OPENAI_API_KEY request did not return exactly its value"
@@ -202,10 +201,10 @@ for field in otp TimeOtp-Secret TimeOtp-Secret-Base32 URL; do
   id=$((id + 1))
 done
 
-[ "$(grep -c '^  field    ' "$AGENT_ERR")" = 3 ] || die "the agent was not asked exactly three times: a refused field reached a person"
-grep -q '^  field    OPENAI_API_KEY' "$AGENT_ERR" || die "the agent's prompt did not name the custom field"
+[ "$(grep -c '^prompt client' "$HOLD_OUT")" = 3 ] || die "the person was not asked exactly three times: a refused field reached a person"
+grep -q '^prompt client.* field=OPENAI_API_KEY ' "$HOLD_OUT" || die "the app's prompt did not name the custom field"
 
-# The run tool names the field beside its entry on the prompt, which the agent's fourth answer denies.
+# The run tool names the field beside its entry on the prompt, which the person's fourth answer denies.
 native() {
   case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) cygpath -w "$1" ;;
@@ -222,12 +221,15 @@ ERR="$WORK/run-stderr.txt"
   printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
   jq -cn --arg dir "$RUN_DIR" \
     '{jsonrpc:"2.0",id:9,method:"tools/call",params:{name:"run",arguments:{command:["sh","-c","printf %s \"$OPENAI_API_KEY\""],directory:$dir,env:{OPENAI_API_KEY:"kp:///api/OpenAI#OPENAI_API_KEY"},reason:"ci custom field run probe"}}}'
-  await_replies 8 "$OUT" 9 || true
+  await_replies 30 "$OUT" 9 || true
 } | "$CLI" mcp --vault "$VAULT" --audit-log "$AUDIT" --approver "$PIPE" --client-label ci-probe --expose 'api/**' --allow-run \
       >"$OUT" 2>"$ERR" || die "keypaste mcp exited non-zero"
 
 jq -e 'select(.id == 9) | .result.isError == true' <"$OUT" >/dev/null || die "a denied run was not refused"
-LC_ALL=C grep -Eq 'api/OpenAI .{1,3} OPENAI_API_KEY' "$AGENT_ERR" || die "the run's prompt did not name the entry and its custom field"
+LC_ALL=C grep -Eq '^run-prompt .*sources=OPENAI_API_KEY from api/OpenAI .{1,3} OPENAI_API_KEY' "$HOLD_OUT" \
+  || die "the run's prompt did not name the entry and its custom field"
+wait "$ANSWERER_PID" || die "the person could not answer every prompt"
+ANSWERER_PID=""
 for value in "$API_PASSWORD" "$API_KEY" "$RECOVERY"; do
   grep -q "$value" "$OUT" && die "a denied run returned a value"
 done
@@ -253,18 +255,18 @@ jq -e -s --arg s "$SESSION" \
    and (.[4:8] | all(.args.field == "invalid" and .method == "invalid-request" and .decision == "denied"))
    and .[8].tool == "run" and .[8].decision == "denied" and .[8].method == "prompt")' \
   <"$AUDIT" >/dev/null \
-  || die "the audit lines do not show a sessionless denial, the unlock marker and prompts of keypaste approve's session $SESSION, the custom field, four invalid fields and a denied run"
+  || die "the audit lines do not show a sessionless denial, the unlock marker and prompts of the app's session $SESSION, the custom field, four invalid fields and a denied run"
 
 # The one thing the log must never contain, on the one path where a credential existed to leak.
 grep -q "$SECRET" "$AUDIT" && die "the audit log contains the released credential"
 for value in "$API_PASSWORD" "$API_KEY" "$RECOVERY"; do
   grep -q "$value" "$AUDIT" && die "the audit log contains a custom-field entry's value"
-  grep -q "$value" "$AGENT_ERR" && die "the agent's terminal shows a custom-field entry's value"
+  grep -q "$value" "$HOLD_OUT" && die "the app's prompt shows a custom-field entry's value"
 done
 
 # And the person really was shown who was asking and why, rather than being asked to approve a
 # blank. This is the display half of THREATS.md T-2.
-grep -q 'ci approval probe' "$AGENT_ERR" || die "the agent's stated reason was not shown to the human"
-grep -q "$ENTRY"            "$AGENT_ERR" || die "the entry was not shown to the human"
+grep -q '^prompt client.* reason=.*ci approval probe' "$HOLD_OUT" || die "the agent's stated reason was not shown to the human"
+grep -q "^prompt client.* entry=$ENTRY " "$HOLD_OUT"              || die "the entry was not shown to the human"
 
 echo "ok: a person approved one request and refused another, across two real processes, and only the approved one released anything"

@@ -20,7 +20,7 @@ internal static class VaultSession
     /// <summary>What a refused open adds when the missing factor may be a hardware key, which only the app asks.</summary>
     internal const string HardwareKeyRefusal =
         "keypaste: a vault that also needs a YubiKey opens only in the desktop app; the CLI cannot ask a hardware key. "
-        + "While the app holds the vault, `keypaste run` and edits such as `keypaste set` reach it there.";
+        + "While the app has the vault open, `keypaste run` and edits such as `keypaste set` reach it there.";
 
     /// <summary>Opens the vault at <paramref name="path"/> to read, and runs <paramref name="body"/>, which cannot save it.</summary>
     /// <param name="path">The vault, already resolved by <see cref="VaultLocator.TryResolve"/>.</param>
@@ -117,7 +117,7 @@ internal static class VaultSession
     /// Takes the vault's claim, then opens it and runs <paramref name="body"/>, for a verb that saves.
     /// </summary>
     /// <remarks>
-    /// The claim is taken before the password is read, as <c>keypaste approve</c> takes it, so a
+    /// The claim is taken before the password is read, as the app takes it, so a
     /// command never saves under a running owner and leaves that owner's copy changed on disk.
     /// </remarks>
     /// <param name="path">The vault, already resolved by <see cref="VaultLocator.TryResolve"/>.</param>
@@ -131,7 +131,7 @@ internal static class VaultSession
 
     /// <summary>
     /// Takes the vault's claim, then opens the vault and runs <paramref name="body"/>, for a verb that edits
-    /// items; while the app or <c>keypaste approve</c> holds the vault, sends the edit to it instead.
+    /// items; while the app has the vault open, sends the edit to it instead.
     /// </summary>
     /// <remarks>
     /// The holder asks the person and saves the edit under its own claim, so no master password is read
@@ -163,34 +163,6 @@ internal static class VaultSession
         Held(path, context, claim => first(value => OpenUnder(path, line, context, claim, vault => body(value, vault))));
 
     /// <summary>
-    /// Takes the vault's claim as an owner of <paramref name="kind"/>, then opens it and runs
-    /// <paramref name="body"/> with both, for <c>keypaste approve</c>, which serves the vault and saves
-    /// the agent settings a person confirms in it.
-    /// </summary>
-    /// <remarks>A vault something holds is refused with the claim's own sentence, before the password is read.</remarks>
-    /// <param name="path">The vault, already resolved by <see cref="VaultLocator.TryResolve"/>.</param>
-    /// <param name="line">The parsed command line, for <c>--keyfile</c>.</param>
-    /// <param name="context">Where prompts and errors go.</param>
-    /// <param name="kind">What kind of owner takes the claim.</param>
-    /// <param name="body">What to do with the claim and the open vault.</param>
-    internal static int OpenHeld(
-        string path, ParseResult line, CliContext context, OwnerKind kind, Func<VaultClaim, Vault, int> body)
-    {
-        var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
-
-        if (!VaultClaim.TryAcquire(home, path, kind, out var claim, out var refusal))
-        {
-            context.Stderr.WriteLine($"keypaste: {refusal}");
-            return CliApp.ExitInternalError;
-        }
-
-        using (claim)
-        {
-            return OpenUnder(path, line, context, claim, vault => body(claim, vault));
-        }
-    }
-
-    /// <summary>
     /// Why a verb that saves is refused a vault something holds, naming the holder and what to do next.
     /// </summary>
     /// <param name="refusal">The claim's own sentence, kept when nothing is known of the holder.</param>
@@ -199,8 +171,6 @@ internal static class VaultSession
     {
         OwnerKind.DesktopApp =>
             $"this vault is already unlocked in {holder.Describe()}. Make the change there, or run `keypaste lock` and try again.",
-        OwnerKind.TerminalAgent =>
-            $"this vault is already unlocked in {holder.Describe()}. Run `keypaste lock` and try again.",
         OwnerKind.CommandLine =>
             $"this vault is in use by {holder.Describe()}. Try again when it finishes.",
         _ => refusal,
@@ -210,7 +180,7 @@ internal static class VaultSession
     /// <param name="path">The vault, which need not exist yet.</param>
     /// <param name="context">Where the refusal goes.</param>
     /// <param name="body">What to do under the claim.</param>
-    /// <param name="routed">What to do instead while the app or <c>keypaste approve</c> holds the vault, or null to refuse.</param>
+    /// <param name="routed">What to do instead while the app has the vault open, or null to refuse.</param>
     internal static int Held(string path, CliContext context, Func<VaultClaim, int> body, Func<VaultOwner, string, int>? routed = null)
     {
         var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
@@ -219,7 +189,7 @@ internal static class VaultSession
         {
             var said = HeldRefusal(refusal, holder);
 
-            if (routed is not null && holder is { Kind: OwnerKind.DesktopApp or OwnerKind.TerminalAgent })
+            if (routed is not null && holder is { Kind: OwnerKind.DesktopApp })
             {
                 return routed(holder, said);
             }

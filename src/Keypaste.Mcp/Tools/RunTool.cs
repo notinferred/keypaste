@@ -228,7 +228,7 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
                 ApproverOutcome.Failed => Verdict.Denied(AuditMethod.Failed, "the owner did not answer a run request", ToolText.RunUnanswered),
                 _ => Verdict.Denied(
                     AuditMethod.NoApprover,
-                    "no keypaste process holds the vault unlocked",
+                    "the keypaste app does not have the vault unlocked",
                     outcome == ApproverOutcome.Unreachable && await LockedApp.TellAsync(route.Vault, cancellationToken).ConfigureAwait(false)
                         ? ToolText.AppLocked
                         : null),

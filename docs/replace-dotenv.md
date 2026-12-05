@@ -58,7 +58,7 @@ keypaste run --env-file .env.keypaste -- npm start
 keypaste run: resolving .env.keypaste → project shop stage dev
 ```
 
-Everything after `--` is your command. It gets the variables in its environment, and no file holds them. While the desktop app or `keypaste approve` holds the vault, it asks there instead of for your master password, every time.
+Everything after `--` is your command. It gets the variables in its environment, and no file holds them. While the desktop app has the vault open, it asks there instead of for your master password, every time.
 
 ## 4. Add a variable
 

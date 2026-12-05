@@ -5,7 +5,7 @@
 # . _ - / and *. A submodule's pinned commit changes as its bare path, so a submodule takes two lines.
 #
 #   docs       nothing reads it but ci's checks job, which runs on every push
-#   backend    keypaste.slnx, what its gates build (the compat gate's AppDriver) and every repository file its tests read
+#   backend    keypaste.slnx, what its gates build (the compat and aot gates' AppDriver) and every repository file its tests read
 #              at run time, all of src/ among them: ci's test, macOS, aot, aot-keepassxc and format jobs.
 #              WorkflowRulesTests, which also reads the workflows, the solutions, the project files and the scripts the
 #              workflows run, runs alone in ci's rules job for any change beyond documents that plans no backend.
@@ -146,7 +146,7 @@ tests/vectors/*                                   backend
 # The browser host gate and Processes.Tests start the fake browser.
 tests/Keypaste.FakeBrowser/*                      backend,desktop
 tests/Keypaste.EnvReporter/*                      backend,desktop
-# The compat gate and the extension's scripts build AppDriver.
+# The compat and aot gates and the extension's scripts build AppDriver.
 tests/Keypaste.AppDriver/*                        backend,desktop,extension
 tests/Keypaste.App.Tests/*                        desktop
 tests/Keypaste.App.Windows.Tests/*                desktop
@@ -167,12 +167,9 @@ scripts/aot-trim-baseline.txt                     backend
 scripts/verify-aot-trim.sh                        backend
 scripts/verify-run-injection.sh                   backend
 scripts/verify-run-signals.sh                     backend
-scripts/verify-shell-hook.sh                      backend
 scripts/verify-shell-hook.ps1                     backend
 scripts/verify.ps1                                backend
 scripts/verify-mcp-stdio.sh                       backend
-scripts/verify-approval-e2e.sh                    backend
-scripts/verify-policy-e2e.sh                      backend
 scripts/verify-log-chain.sh                       backend
 scripts/verify-demo.sh                            backend
 scripts/demo/deploy.sh                            backend
@@ -181,7 +178,10 @@ scripts/verify-keepassxc-*.sh                     backend
 scripts/lib/kpxc.sh                               backend,scripts
 scripts/install-keepassxc.sh                      backend,scripts,setup
 
-# The desktop's gates.
+# The desktop's gates; the app gates, which need the app driver to hold the vault, also run in aot on the shipped binary.
+scripts/verify-shell-hook.sh                      backend,desktop
+scripts/verify-approval-e2e.sh                    backend,desktop
+scripts/verify-policy-e2e.sh                      backend,desktop
 scripts/verify-clipboard-markers.sh               desktop,scripts
 scripts/verify-no-icu.sh                          desktop,packaging
 scripts/exercise-desktop-install.sh               desktop,scripts

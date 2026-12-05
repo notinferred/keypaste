@@ -31,7 +31,7 @@ keypaste run --env-file .env.keypaste -- npm start
 ```
 
 - Every reference resolves, or nothing starts.
-- A stage-free reference takes the stage `--stage` names. Without `--stage`, in its project's folder it takes the stage chosen in that terminal with `keypaste stage`, which needs keypaste's shell hook, or else the folder's saved stage. With no stage chosen, nothing starts and keypaste says how to choose one. So one committed file serves every stage. A protected stage such as `prod` is still asked about in the app or `keypaste approve` before anything is released, as when the file names it.
+- A stage-free reference takes the stage `--stage` names. Without `--stage`, in its project's folder it takes the stage chosen in that terminal with `keypaste stage`, which needs keypaste's shell hook, or else the folder's saved stage. With no stage chosen, nothing starts and keypaste says how to choose one. So one committed file serves every stage. A protected stage such as `prod` is still asked about in the app before anything is released, as when the file names it.
 - A stage-named reference that lost its stage by mistake, such as `kp://acme-api/DATABASE_URL` written for `kp://acme-api/staging/DATABASE_URL`, is a valid stage-free reference: it resolves against the chosen stage rather than being refused. The line `keypaste run` prints names the stage it resolved.
 - One file may hold both forms. A stage-named reference keeps its stage, unless `--stage` moves every reference to its stage.
 - A line whose value is not a reference passes through as written. Those literal values are listed before the vault opens, because a cloned repository's file can set a value such as `HTTPS_PROXY`.

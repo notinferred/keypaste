@@ -27,21 +27,21 @@ Each line holds its predecessor's hash, so `keypaste log verify` finds an edited
 
 The app checks the log against the anchor at unlock and says so in a notice, and Activity names what failed. `--checkpoints` asks for the master password and checks the anchor, each line's signature and 1.0.0's checkpoints without the app. A save moves the anchor only while the log still reaches the last one with its chain intact. If another vault's compaction folded the anchored line away, it reads as sealed elsewhere until that vault is unlocked to check the seal.
 
-Each line written while the vault it names is unlocked, by the app, `keypaste approve` or a command that unlocked it, carries a signature from a key the vault holds. Some lines are unsigned by design, because their writer doesn't hold that key: a line naming no vault, one written while its vault was locked such as a refusal, the bridge's own line when the app did not answer, and a line keypaste 1.0.0 writes. Activity marks them unsigned. The owner writes a signed `audit_unlocked` line when the vault unlocks and `audit_locked` when it locks, so unsigned lines written after keypaste stopped without locking are marked as written after an unclean stop. When several vaults write to one log, each signs the lines that name it, and each checks its own and counts the others' as signed by another vault; a compaction signs only its own vault's folded lines.
+Each line written while the vault it names is unlocked, by the app or a command that unlocked it, carries a signature from a key the vault holds. Some lines are unsigned by design, because their writer doesn't hold that key: a line naming no vault, one written while its vault was locked such as a refusal, the bridge's own line when the app did not answer, and a line keypaste 1.0.0 writes. Activity marks them unsigned. The owner writes a signed `audit_unlocked` line when the vault unlocks and `audit_locked` when it locks, so unsigned lines written after keypaste stopped without locking are marked as written after an unclean stop. When several vaults write to one log, each signs the lines that name it, and each checks its own and counts the others' as signed by another vault; a compaction signs only its own vault's folded lines.
 
-After a failed check, no save moves the vault's anchor until you say so. If you didn't archive the log or start a new one, treat what happened since the vault's last save as unknown: keep the file, move it aside as below, and check it with `keypaste log verify --audit-log <file> --checkpoints`. Then choose Keep this log in Activity, or with the app and `keypaste approve` stopped run `keypaste log verify --checkpoints --accept`. Neither keeps a log whose chain is broken.
+After a failed check, no save moves the vault's anchor until you say so. If you didn't archive the log or start a new one, treat what happened since the vault's last save as unknown: keep the file, move it aside as below, and check it with `keypaste log verify --audit-log <file> --checkpoints`. Then choose Keep this log in Activity, or with the app quit run `keypaste log verify --checkpoints --accept`. Neither keeps a log whose chain is broken.
 
 ## How long lines stay
 
 Requests for values, runs, saves and changes, and your browser's fills, keep their own lines. An agent's lookups and your browser's are folded after 30 days into one `log_summary` line per agent or browser pairing per day. Settings › Keep activity for sets how long anything is kept: 90 days, 1 year (default), 2 years or forever. While `app.toml` can't be read, nothing is removed.
 
-Cleanup runs while a vault is unlocked in the app or `keypaste approve`, once a day and at unlock. It rewrites the log and seals what it kept with that vault's key, so `keypaste log verify` can tell a cleanup from an edit. The next cleanup accepts that seal only when it can check it, which needs the vault that sealed it unlocked in the same app or approver: accepting a seal it can't check would let anyone who can write the file pass off deleted lines as a cleanup. Until then old lines stay, and Activity names the vault to unlock. A vault that was never saved holds no key yet, so it cleans nothing up until its first save.
+Cleanup runs while a vault is unlocked in the app, once a day and at unlock. It rewrites the log and seals what it kept with that vault's key, so `keypaste log verify` can tell a cleanup from an edit. The next cleanup accepts that seal only when it can check it, which needs the vault that sealed it unlocked in the same app or approver: accepting a seal it can't check would let anyone who can write the file pass off deleted lines as a cleanup. Until then old lines stay, and Activity names the vault to unlock. A vault that was never saved holds no key yet, so it cleans nothing up until its first save.
 
 <a id="archiving-it"></a>
 
 ## Archive it
 
-1. Quit the app, `keypaste approve` and every AI tool running the bridge.
+1. Quit the app and every AI tool running the bridge.
 2. Run `keypaste log verify --checkpoints` and keep the `Latest` hash off this computer.
 3. Move the file aside:
 
@@ -61,7 +61,7 @@ The next record starts a new file. At the next unlock keypaste says records are 
 |---|---|
 | `ts`, `seq`, `pid` | When, its place in the log, the process |
 | `client` | The agent's name, version, label and transport |
-| `caller` | On a line written while answering a connection to the app or `keypaste approve`, the program on it as the system named it: its `pid`, executable `path`, code `signature` (`valid`, `invalid`, `adhoc`, `unsigned` or `unknown`; absent on Linux) and `signer`. Advice that refuses nothing, since a process running as you can pose as another ([T-10](../THREATS.md#t-10--the-approver-channel)) |
+| `caller` | On a line written while answering a connection to the app, the program on it as the system named it: its `pid`, executable `path`, code `signature` (`valid`, `invalid`, `adhoc`, `unsigned` or `unknown`; absent on Linux) and `signer`. Advice that refuses nothing, since a process running as you can pose as another ([T-10](../THREATS.md#t-10--the-approver-channel)) |
 | `tool`, `args` | The tool and the item, field and the agent's reason; a run's `command` and `command_sha256` |
 | `vault`, `entries` | The vault that answered and the items used |
 | `decision` | `granted` or `denied` |
@@ -84,7 +84,7 @@ The next record starts a new file. At the next unlock keypaste says records are 
 | `out-of-scope` | Out of reach or absent, one answer for both |
 | `run-off` | A run from an agent with run off |
 | `rules-changed` / `narrowing` | A settings change nobody was asked about, on an `access_change` line; one from `keypaste agents` that you allowed in the app is `prompt` |
-| `no-approver` / `no-session` / `vault-locked` | Nothing held the vault, or not this unlock |
+| `no-approver` / `no-session` / `vault-locked` | No app had the vault open, or not this unlock |
 | `vault-changed` / `merged` | Another program saved the vault |
 | `timed-out` / `cancelled` / `busy` / `cooldown` | No answer, withdrawn, queue full, refused a moment ago |
 | `undeliverable` / `unfillable` / `unchanged` | Too large, a placeholder unfilled, nothing to write |

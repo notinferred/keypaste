@@ -189,7 +189,7 @@ internal static class CliApp
         ("PROJECTS", [RunCommand.Command, ProjectCommand.Command, HookCommand.Command, HookCommand.Stage]),
         ("AGENTS",
         [
-            SetupCommand.Command, ApproveCommand.Command, AgentsCommand.Command, DoctorCommand.Command, LogCommand.Command,
+            SetupCommand.Command, AgentsCommand.Command, DoctorCommand.Command, LogCommand.Command,
         ]),
         ("VAULT",
         [

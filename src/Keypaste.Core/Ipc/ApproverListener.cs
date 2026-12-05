@@ -53,7 +53,7 @@ public sealed class ApproverListener : IDisposable
     private const string _connectionPrefixDefault = "conn-";
 
     /// <summary>Why a token run is refused; 1.0.0 prints it as <c>keypaste run: …, so nothing was started</c>.</summary>
-    internal const string TokenRunsRemoved = "the keypaste holding this vault is 1.0.1 or later, which removed token runs";
+    internal const string TokenRunsRemoved = "the keypaste app with this vault open is 1.0.1 or later, which removed token runs";
 
     private static readonly TimeSpan _deliveryBound = TimeSpan.FromSeconds(1);
 
@@ -74,7 +74,7 @@ public sealed class ApproverListener : IDisposable
     /// <exception cref="IOException">The name is already taken.</exception>
     /// <remarks>
     /// Binding in the constructor rather than in <see cref="RunAsync"/> is deliberate twice over:
-    /// <c>keypaste approve</c> fails at startup on a name somebody else holds, rather than appearing
+    /// An owner fails at startup on a name somebody else holds, rather than appearing
     /// to work and never accepting anything; and a bridge started in the same breath cannot lose a
     /// race against a pipe that does not exist yet.
     /// </remarks>

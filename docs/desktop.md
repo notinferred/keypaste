@@ -42,11 +42,11 @@ Drag a `.kdbx` onto the window, choose Open a vault…, or pick it from the rece
 
 - **A vault that moved.** A recent vault whose file is gone is listed as Missing. Choosing it offers Locate…, which lists the file you pick in its place, with its key file, and Remove from list, which forgets it as [closing a vault](#use-several-vaults) does.
 - **Key file.** Choose it with Use key file… under Unlock.
-- **YubiKey.** Choose YubiKey… (slot 2 by default), programmed for HMAC-SHA1 challenge-response, and touch the key when asked. Every save asks again. The CLI reaches such a vault only through the app while the app holds it. No physical YubiKey has been tested.
+- **YubiKey.** Choose YubiKey… (slot 2 by default), programmed for HMAC-SHA1 challenge-response, and touch the key when asked. Every save asks again. The CLI reaches such a vault only through the app while the app has it open. No physical YubiKey has been tested.
 - **Windows Hello and Touch ID.** After an idle lock or a lock you made, the fingerprint button at the end of the password field, Unlock with Windows Hello or on a Mac Unlock with Touch ID, reopens the vault; on a Mac that can't read a fingerprint now, such as with its lid closed, the button is Unlock with your Mac password and asks for the Mac's login password instead. Return does the same while nothing is typed and no key file or YubiKey is chosen. Quitting, `keypaste lock` and a changed password or key file need the master password, and on a Mac so may an added or removed fingerprint. Bringing keypaste forward yourself, from the Dock, the menu bar or tray icon, the [search shortcut](#search-from-any-app), your browser's Unlock… or the notification that an agent asked for a locked vault, asks Windows Hello or Touch ID at once where they can reopen it, unless another vault is unlocked. If you cancel it, the button stays; once you start typing the password, keypaste no longer asks it at once. An agent's request alone never asks.
 - **From your browser.** When every vault is locked, a request from your paired browser, such as filling a login, brings keypaste forward on that vault's unlock, drawn as a small card that says which browser asks to do what on which site, such as Chrome asks keypaste to fill your login on github.com, with Not now beside Unlock to refuse it, and asks Windows Hello or Touch ID at once. Once you unlock, keypaste finishes that request and hides again; the request waits two minutes, and one is held at a time. Unlock… in keypaste's list on a page brings keypaste forward on that vault's unlock. Once that vault opens, keypaste hides again so the browser is in front, and the key icon lists its logins: on a Mac as Hide keypaste does, and on Windows and Linux into the tray, as closing the window does. With Keep in tray off on Windows or Linux, or an agent's request waiting, the window stays in front. A vault you unlock after bringing keypaste forward yourself keeps it in front.
 
-One vault has one approver at a time: while `keypaste approve` holds it in a terminal, the app cannot, and the other way round.
+One vault is open in one app at a time, and only the app answers agents: `keypaste approve`, which answered them in a terminal, was removed in 1.0.1.
 
 ### Use several vaults
 
@@ -224,7 +224,7 @@ A conversion can be undone: Undo import on its toast, or ⋯ › Undo import… 
 
 ### Run a program with a project's variables
 
-The app doesn't start programs. In a terminal, `keypaste run <project> -- <command>` starts one with the stage's variables; while the app holds the vault, it asks the app instead of opening the vault, so you type no password, and Activity lists the run. With its input piped, as in a script, it opens the vault itself and reads the master password from the pipe. The app asks before releasing the variables to a command run in a terminal, every time.
+The app doesn't start programs. In a terminal, `keypaste run <project> -- <command>` starts one with the stage's variables; while the app has the vault open, it asks the app instead of opening the vault, so you type no password, and Activity lists the run. With its input piped, as in a script, it opens the vault itself and reads the master password from the pipe. The app asks before releasing the variables to a command run in a terminal, every time.
 
 Settings › General shows the shell hook's line for your shell, such as `eval "$(keypaste hook init zsh)"`, with Copy; on a Mac or Linux, until a terminal can run `keypaste`, it says so and offers Link first, and shows the line once the command is linked. Add it to your shell's file once; keypaste never edits it. Then entering a project's folder in a terminal loads its stage into that terminal while keypaste is unlocked, after you allow it once for that terminal. A protected stage never loads on its own.
 
@@ -272,7 +272,7 @@ Each finding offers its fix, and keypaste changes nothing unasked. Change passwo
 
 The app and the CLI write through the same core, so a fresh `keypaste` command reads the app's saved change. A form open in the app saves only the fields you changed, so the last save of a field wins and the other stays in history.
 
-While the app holds the vault, CLI commands that edit it send their change to the app, which saves it once you allow it. `keypaste access`, `import` and `share` are refused instead: make the change in the app, or run `keypaste lock` first.
+While the app has the vault open, CLI commands that edit it send their change to the app, which saves it once you allow it. `keypaste access`, `import` and `share` are refused instead: make the change in the app, or run `keypaste lock` first.
 
 When another program such as KeePassXC or a sync tool saves the vault, the app merges that save within a minute. Where both changed the same field, the newer version wins and the other goes to history. If the other program changed the password or key file, the app locks and you unlock with the new ones.
 

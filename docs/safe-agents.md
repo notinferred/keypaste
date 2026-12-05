@@ -15,7 +15,7 @@ The agent's commands must not write these paths:
 | The vault and its `<vault>.backups` folder | Your items and how you get them back |
 | The `keypaste` the tools start: the path `keypaste setup` prints, `/Applications/keypaste.app`, the AppImage, `%LOCALAPPDATA%\Programs\keypaste`, `~/.local/bin/keypaste` | Whatever is there is the bridge every tool starts |
 
-The bridge itself must write `audit.jsonl` and reach the approver's pipe (T-6, T-10). Claude Code and Codex start MCP servers outside the agent's sandbox, so the settings below leave the bridge working. Do not run a whole tool inside a sandbox that keeps these paths from it, such as the standalone `srt`: its bridge would not start.
+The bridge itself must write `audit.jsonl` and reach the app's pipe (T-6, T-10). Claude Code and Codex start MCP servers outside the agent's sandbox, so the settings below leave the bridge working. Do not run a whole tool inside a sandbox that keeps these paths from it, such as the standalone `srt`: its bridge would not start.
 
 ## For every tool
 
@@ -69,7 +69,7 @@ The sandbox is off by default and runs on macOS, Linux and WSL2. It never lets c
 
 - **macOS.** Seatbelt, no setup. Keep keypaste's socket off `allowUnixSockets` and `allowAllUnixSockets` off. Process visibility: undocumented.
 - **Linux and WSL2.** Install `bubblewrap` and `socat`, and on Ubuntu 24.04+ the AppArmor profile from Claude Code's sandboxing page. Without the optional seccomp filter (`/sandbox` lists it), commands can reach keypaste's pipe. Leave `enableWeakerNestedSandbox` off outside a container; it exposes other processes.
-- **Windows.** No native sandbox; only permission rules, which judge a command by its text. A WSL2 setup needs `keypaste approve` inside WSL2, untested.
+- **Windows.** No native sandbox; only permission rules, which judge a command by its text. A WSL2 setup needs the keypaste app inside WSL2, untested.
 
 ## Codex
 
@@ -136,7 +136,7 @@ Process, socket and MCP server confinement: undocumented. If your team sandboxes
 
 Everything outside the sandbox still runs as you ([THREATS](../THREATS.md)):
 
-- Anything that reaches the approver through a bridge gets what you allowed ([agent settings](policy.md#limits), T-14).
+- Anything that reaches the app through a bridge gets what you allowed ([agent settings](policy.md#limits), T-14).
 - A command run through keypaste's `run` tool receives the values, and the agent often wrote it (T-35).
 - An agent's settings bind only the bridge that names them (T-36).
 - A process outside the sandbox can read memory, files and keystrokes and reach keypaste's pipe (T-10, T-18).

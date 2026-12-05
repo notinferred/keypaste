@@ -47,7 +47,7 @@ public static class KeypasteHome
     public static string AuditPath(string? fromEnvironment) =>
         Path.Combine(Resolve(fromEnvironment), AuditFileName);
 
-    /// <summary>Resolves where the retired policy file was kept, so <c>keypaste approve</c> can say it no longer reads one there.</summary>
+    /// <summary>Resolves where the retired policy file was kept, so doctor can say it is no longer read.</summary>
     /// <remarks>Agents' rules are kept in <see cref="AgentsDirectory"/> now.</remarks>
     public static string PolicyPath(string? fromEnvironment) =>
         Path.Combine(Resolve(fromEnvironment), PolicyFileName);
@@ -99,7 +99,7 @@ public static class KeypasteHome
     public const string AgentsDirectoryName = "agents";
 
     /// <summary>Resolves a vault's agent rules: what every agent's request to that vault is decided by, and each known agent's run switch. The file is not created.</summary>
-    /// <remarks>Not <c>app.toml</c>, which holds the desktop's preferences: <c>keypaste approve</c> decides by the same file.</remarks>
+    /// <remarks>Not <c>app.toml</c>, which holds the desktop's preferences.</remarks>
     public static string AgentsPath(string? fromEnvironment, Ownership.VaultIdentity vault)
     {
         ArgumentNullException.ThrowIfNull(vault);

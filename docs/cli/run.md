@@ -28,9 +28,9 @@ The desktop app starts no program itself: its Copy ▾ › Copy run command give
 | `--project <name>` | The project, even one whose name starts with `-`. |
 | `--env-file <file>` | Run with the variables a file of `kp://` references names, such as `.env.keypaste`, instead of a project. Every reference resolves, or nothing starts. A stage-free reference such as `kp://acme-api/DATABASE_URL` takes the stage `--stage` names, else in its project's folder the stage chosen in that terminal with `keypaste stage` or the folder's saved stage; with none, nothing starts ([kp:// references](../references.md)). |
 | `--keyfile <path>` | The vault's key file. Or set `KEYPASTE_KEYFILE`. |
-| `--session` | Only ask the desktop app or `keypaste approve` holding the vault, and never open it here. |
-| `--no-session` | Open the vault here with its master password, even while the app or `keypaste approve` holds it. |
-| `--approver <name>` | Which approver to ask, when you run more than one. |
+| `--session` | Only ask the desktop app, and never open the vault here. |
+| `--no-session` | Open the vault here with its master password, even while the app has it open. |
+| `--approver <name>` | Which pipe to ask the app on, when it is not the one keypaste derives for the vault. |
 
 ## The `--`
 
@@ -38,9 +38,9 @@ The `--` is required. Without it, `keypaste run dev npm start` cannot be told ap
 
 ## Where the values come from
 
-With nothing holding the vault, `keypaste run` asks for the master password, reads the variables and closes the vault before the command starts, so a long-running server does not keep the vault unlocked. With its standard input piped, it reads exactly one line there as the master password and leaves the rest to the command.
+With the vault open in no app, `keypaste run` asks for the master password, reads the variables and closes the vault before the command starts, so a long-running server does not keep the vault unlocked. With its standard input piped, it reads exactly one line there as the master password and leaves the rest to the command.
 
-While the desktop app or `keypaste approve` holds the vault unlocked, `keypaste run` from a terminal asks that process instead, and you type no password. The prompt names the project, the variable names, the command and the directory, never a value, and the run is logged. It is asked every time, and a refusal starts nothing. With its standard input piped, it still opens the vault itself.
+While the desktop app has the vault unlocked, `keypaste run` from a terminal asks the app instead, and you type no password. The prompt names the project, the variable names, the command and the directory, never a value, and the run is logged. It is asked every time, and a refusal starts nothing. With its standard input piped, it still opens the vault itself.
 
 ## What the command receives
 

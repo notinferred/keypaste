@@ -170,7 +170,7 @@ public sealed partial class SessionAuthority : IApproverHandler
     }
 
     /// <summary>Told of an exception no rule expected, which the request it ended is refused for; it must not throw.</summary>
-    /// <remarks>The desktop app reports it as a crash report's catch site; <c>keypaste approve</c> sets none.</remarks>
+    /// <remarks>The desktop app reports it as a crash report's catch site; an owner without crash reports sets none.</remarks>
     public Action<Exception>? Unexpected { get; init; }
 
     /// <summary>The session a request attaching now would be answered under, or null while the vault is locked.</summary>
@@ -1042,7 +1042,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         {
             return (
                 AuditMethod.NoSession,
-                Refused(request.Project, request.Profile, EnvOutcome.NoSession, "the keypaste process holding this vault does not release a project's variables"),
+                Refused(request.Project, request.Profile, EnvOutcome.NoSession, "the keypaste app with this vault open does not release a project's variables"),
                 null);
         }
 
@@ -1240,7 +1240,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         if (_environments is not { } environments)
         {
-            return Refuse(EnvOutcome.NoSession, AuditMethod.NoSession, "the keypaste process holding this vault does not run commands for agents");
+            return Refuse(EnvOutcome.NoSession, AuditMethod.NoSession, "the keypaste app with this vault open does not run commands for agents");
         }
 
         if ((RunRequestRules.Check(arguments) ?? RunRequestRules.CheckProgram(request.Program, request.Command)) is { } problem)
@@ -1927,7 +1927,7 @@ public sealed partial class SessionAuthority : IApproverHandler
     {
         if (_lockNow is not { } lockNow)
         {
-            return (false, "the keypaste process holding this vault cannot be locked from outside");
+            return (false, "the keypaste app with this vault open cannot be locked from outside");
         }
 
         _ = Task.Run(lockNow, CancellationToken.None);

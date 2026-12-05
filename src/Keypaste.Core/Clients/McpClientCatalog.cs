@@ -48,7 +48,7 @@ public enum McpClientPlatforms
 }
 
 /// <summary>One MCP client keypaste knows how to wire itself into.</summary>
-/// <param name="Id">What the user types after <c>--client</c>, and the audit log's client label.</param>
+/// <param name="Id">What the user types after <c>--tool</c>, and the audit log's client label.</param>
 /// <param name="DisplayName">What the user reads.</param>
 /// <param name="Wiring">Whether keypaste calls the tool's command or edits its file.</param>
 /// <param name="Executable">

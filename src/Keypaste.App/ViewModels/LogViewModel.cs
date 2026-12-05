@@ -419,8 +419,8 @@ internal sealed partial class LogViewModel : ObservableObject
         }
 
         _message = vault.Length == 0
-            ? "Old lines aren't being cleaned up. The log was last cleaned up by a vault keypaste doesn't list here, and only that vault's key can vouch for what it removed. Unlock that vault in the keypaste app or keypaste approve to clean the log up."
-            : $"Old lines aren't being cleaned up. The log was last cleaned up by {vault}, and only its key can vouch for what it removed. Unlock {vault} in the keypaste app or keypaste approve to clean the log up.";
+            ? "Old lines aren't being cleaned up. The log was last cleaned up by a vault keypaste doesn't list here, and only that vault's key can vouch for what it removed. Unlock that vault in the keypaste app to clean the log up."
+            : $"Old lines aren't being cleaned up. The log was last cleaned up by {vault}, and only its key can vouch for what it removed. Unlock {vault} in the keypaste app to clean the log up.";
         OnPropertyChanged(nameof(Message));
         OnPropertyChanged(nameof(HasMessage));
         OnPropertyChanged(nameof(HasNotice));

@@ -42,21 +42,20 @@ public sealed class SessionAuthorityTests
     }
 
     [Fact]
-    public void While_the_app_holds_the_vault_keypaste_approve_and_a_second_app_are_refused_by_name_before_any_password()
+    public void While_the_app_has_the_vault_open_a_saving_command_and_a_second_app_are_refused_by_name_before_any_password()
     {
         using var workspace = new Workspace();
         using var app = HeldApp.Hold(workspace);
         var holder = $"already unlocked in the keypaste desktop app (process {app.Process})";
 
-        using (var approve = RunningProcess.Start(Built.Keypaste, workspace.Environment, "approve", "--vault", workspace.Vault))
+        using (var access = RunningProcess.Start(Built.Keypaste, workspace.Environment, "access", "--password", "--vault", workspace.Vault))
         {
-            approve.Send(Workspace.Master);
-            approve.CloseInput();
-            Assert.NotEqual(0, approve.WaitForExit());
-            var said = string.Join('\n', approve.Error);
+            access.Send(Workspace.Master);
+            access.CloseInput();
+            Assert.NotEqual(0, access.WaitForExit());
+            var said = string.Join('\n', access.Error);
             Assert.Contains(holder, said, StringComparison.Ordinal);
             Assert.DoesNotContain("Master password", said, StringComparison.Ordinal);
-            Assert.DoesNotContain("listening on", said, StringComparison.Ordinal);
         }
 
         var environment = workspace.Environment;

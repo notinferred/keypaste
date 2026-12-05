@@ -352,23 +352,22 @@ internal static class ToolText
         was changed. This call was recorded in the audit log.
         """;
 
-    /// <summary>Why a call was refused when no approver is running.</summary>
+    /// <summary>Why a call was refused when the app does not have the vault open.</summary>
     /// <remarks>
-    /// It names the command, because this is the one refusal a person can fix in five seconds and the
-    /// agent is the only party who can tell them. No "do not retry": retrying is right once somebody
-    /// has started one.
+    /// It says what to do, because this is the one refusal a person can fix in five seconds and the
+    /// agent is the only party who can tell them. No "do not retry": retrying is right once the app is open.
     /// </remarks>
     internal const string NoApprover = """
-        keypaste: DENIED. Nobody can approve this right now: nothing holds this vault unlocked, neither
-        the keypaste desktop app nor keypaste approve, and keypaste releases nothing until one does,
-        whatever this agent's settings say.
+        keypaste: DENIED. Nobody can approve this right now: the keypaste app does not have this vault
+        open, and only the app answers agents, so keypaste releases nothing, whatever this agent's
+        settings say.
 
-        Ask the person you are working with to unlock this vault in the keypaste desktop app, or to
-        run `keypaste approve --vault <their vault>` in a terminal, and then try again. Until then,
-        every request will be refused. This call was recorded in the audit log as denied.
+        Ask the person you are working with to open keypaste to answer, with this vault unlocked, and
+        then try again. Until then, every request will be refused. This call was recorded in the audit
+        log as denied.
         """;
 
-    /// <summary>Why a call was refused when no approver is running and the app is open and locked on the vault.</summary>
+    /// <summary>Why a call was refused when the app is open and locked on the vault.</summary>
     internal const string AppLocked = """
         keypaste: DENIED. Nobody can approve this right now: the keypaste app is open on this computer,
         but this vault is locked in it, and keypaste releases nothing until it is unlocked, whatever
@@ -379,17 +378,16 @@ internal static class ToolText
         denied.
         """;
 
-    /// <summary>Why a listing was refused when nothing holds the vault.</summary>
+    /// <summary>Why a listing was refused when the app does not have the vault open.</summary>
     internal const string NoApproverForListing = """
-        keypaste: nothing holds this vault unlocked, so there are no item names to read. No item
-        names were read.
+        keypaste: the keypaste app does not have this vault open, so there are no item names to read.
+        No item names were read.
 
-        Ask the person you are working with to unlock it in the keypaste desktop app, or to run
-        `keypaste approve --vault <their vault>` in a terminal, and then try again. This call was
-        recorded in the audit log as denied.
+        Ask the person you are working with to open keypaste to answer, with this vault unlocked, and
+        then try again. This call was recorded in the audit log as denied.
         """;
 
-    /// <summary>Why a listing was refused when nothing holds the vault and the app is open and locked on it.</summary>
+    /// <summary>Why a listing was refused when the app is open and locked on the vault.</summary>
     internal const string AppLockedForListing = """
         keypaste: the keypaste app is open on this computer, but this vault is locked in it, so there
         are no item names to read. No item names were read.
@@ -419,16 +417,15 @@ internal static class ToolText
 
     /// <summary>Why a call was refused because the owner's copy of the vault no longer matches its file.</summary>
     internal const string VaultChanged = """
-        keypaste: DENIED. The keypaste process holding this vault has a copy that no longer matches
-        the vault file: another program changed the file, a change made in keypaste was still being
+        keypaste: DENIED. The keypaste app has a copy of this vault that no longer matches the
+        vault file: another program changed the file, a change made in keypaste was still being
         saved, or the vault was reloaded or merged with another program's save while this call
         waited. Nothing was read or released.
 
-        Try once more in a moment: the keypaste desktop app and `keypaste approve` merge another
-        program's save by themselves. If you are refused again, ask the person you are working with to
-        read why keypaste could not merge it, in the desktop app's notice, which offers Reload, or in
-        the terminal running `keypaste approve`, and then try again. This call was recorded in the
-        audit log as denied.
+        Try once more in a moment: the keypaste app merges another program's save by itself. If you
+        are refused again, ask the person you are working with to read why keypaste could not merge
+        it, in the app's notice, which offers Reload, and then try again. This call was recorded in
+        the audit log as denied.
         """;
 
     /// <summary>Why a call was refused when this server names no vault.</summary>

@@ -307,8 +307,8 @@ jobs:
     if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'true' }}
     # NativeAOT inherits the build machine's glibc floor, which must match release.yml.
     runs-on: ubuntu-22.04
-    # Twice its slowest green, 5.9 minutes over 40 runs to 2026-12-04, KeePassXC's install and gates included.
-    timeout-minutes: 12
+    # Twice its slowest green, 5.9 minutes over 40 runs to 2026-12-04, plus the app driver's build and the app gates it serves.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -319,7 +319,8 @@ jobs:
         with:
           native-libraries: save
 
-      - name: Install the native toolchain
+      # zsh for the shell hook's gate, which otherwise checks bash alone.
+      - name: Install the native toolchain and zsh
         run: bash scripts/apt-install.sh --no-install-recommends clang zlib1g-dev zsh
 
       - name: Publish the CLI with NativeAOT and verify the binary
@@ -436,7 +437,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Install zsh for the shell hook's tests
+      - name: Install zsh for the shell hook's tests and gate
         if: runner.os == 'Linux'
         run: bash scripts/apt-install.sh --no-install-recommends zsh
 

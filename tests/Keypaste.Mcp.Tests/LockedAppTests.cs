@@ -18,7 +18,7 @@ namespace Keypaste.Mcp.Tests;
 [Trait("Level", "Integration")]
 public sealed class LockedAppTests
 {
-    private const string _nobody = "no keypaste process holds the vault unlocked";
+    private const string _nobody = "the keypaste app does not have the vault unlocked";
 
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
 

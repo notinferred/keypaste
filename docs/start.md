@@ -4,7 +4,7 @@ You'll have an AI tool connected to a vault, and one request for a value answere
 
 ## Prerequisites
 
-- The `keypaste` command: the desktop app puts it on your `PATH` from Settings › keypaste in a terminal, or [install the CLI](install.md) alone.
+- The keypaste app, which answers agents, and the `keypaste` command, which the app puts on your `PATH` from Settings › keypaste in a terminal. The [CLI alone](install.md) does everything here but answer the agent.
 - An AI tool such as Claude Code, Codex or Cursor.
 
 ## 1. Make a vault
@@ -54,36 +54,15 @@ Connect keypaste to these 2 tools? [y/N] y
 
 No master password goes into a tool's configuration. In the desktop app, Agents › + does the same ([Connect an AI tool](mcp-setup.md)).
 
-## 4. Hold the vault unlocked
+## 4. Open the vault in the app
 
-Unlock the vault in the desktop app, or leave this running in a terminal of its own:
-
-```sh
-keypaste approve
-```
-
-```
-Master password:
-keypaste: watching /home/you/vault.kdbx
-keypaste: listening on keypaste-vault-9f3a1c02b7d54e60 for unlock 5d0c8e1a…, 45 seconds to answer.
-```
+Open the keypaste app and unlock the vault. The app answers agents; with it closed, an agent is told to ask you to open keypaste.
 
 ## 5. Ask, and answer
 
-Start a new session in your AI tool and ask: "use keypaste to get STRIPE_KEY from the demo project". keypaste asks you:
+Start a new session in your AI tool and ask: "use keypaste to get STRIPE_KEY from the demo project". The app asks you, naming the agent, the item `env/demo/.env` and the field `STRIPE_KEY`, with Deny, Allow once and Allow until locked.
 
-```
-keypaste: an agent is asking for a credential.
-
-  agent    claude-code (claude-code)
-  item     .env
-  group    env/demo
-  field    STRIPE_KEY
-
-[d] deny  [o] once  [a] always  45s ›
-```
-
-Press `o` to allow this one request. The app shows the same question with Deny, Allow once and Allow until locked.
+Press Allow once to allow this one request.
 
 ## 6. Read the log
 

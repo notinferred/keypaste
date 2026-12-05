@@ -11,7 +11,7 @@ using Xunit;
 namespace Keypaste.Cli.Tests;
 
 /// <summary>
-/// While the app or <c>keypaste approve</c> holds the vault, a verb that edits items sends its change to
+/// While the app has the vault open, a verb that edits items sends its change to
 /// the holder, which asks the person and saves it: no master password is asked for or sent, a
 /// refusal keeps the verb's exit code, an old script's leading master password sends nothing, and
 /// <c>access</c> and <c>import</c> stay refused.
@@ -49,7 +49,6 @@ public sealed class RoutedEditTests : IDisposable
         foreach (var verb in new[] { "set", "set --field", "set --username", "set --username --password", "set --generate", "rm", "rm --field", "env set", "env rm", "env pull", "env tag" })
         {
             data.Add(verb, OwnerKind.DesktopApp);
-            data.Add(verb, OwnerKind.TerminalAgent);
         }
 
         return data;
@@ -108,7 +107,7 @@ public sealed class RoutedEditTests : IDisposable
 
         Assert.DoesNotContain(CliHarness.MasterPasswordPrompt, _harness.Prompt.PromptsSeen);
         Assert.Equal(1, owner.Channel.EditsAsked);
-        Assert.Contains("holds this vault; it will ask you to allow this change", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("has this vault open; it will ask you to allow this change", _harness.Err, StringComparison.Ordinal);
         Assert.NotEqual(before, File.ReadAllBytes(_harness.VaultPath));
         Assert.Contains(owner.AuditLines(), line => line.Contains("\"terminal_edit\"", StringComparison.Ordinal) && line.Contains("\"granted\"", StringComparison.Ordinal));
     }
@@ -425,7 +424,7 @@ public sealed class RoutedEditTests : IDisposable
     {
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
 
-        using (Hold(OwnerKind.TerminalAgent))
+        using (Hold(OwnerKind.DesktopApp))
         {
             _harness.AssertExit(CliApp.ExitNotFound, _harness.Run("rm", "Work/absent", "--field", "KEY", "--vault", _harness.VaultPath));
         }

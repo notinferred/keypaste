@@ -146,7 +146,7 @@ internal sealed class RequestItemChangeTool(ServerOptions options, BridgeVaults 
                 _ => new Verdict(
                     AuditDecision.Denied,
                     AuditMethod.NoApprover,
-                    "no keypaste process holds the vault unlocked",
+                    "the keypaste app does not have the vault unlocked",
                     outcome == ApproverOutcome.Unreachable && await LockedApp.TellAsync(route.Vault, cancellationToken).ConfigureAwait(false) ? ToolText.AppLocked : null),
             };
         }

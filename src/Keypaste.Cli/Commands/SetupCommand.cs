@@ -27,7 +27,7 @@ namespace Keypaste.Cli.Commands;
 /// <para>
 /// Nothing here touches a vault or a secret. <c>setup</c> writes a path into a configuration file, with run offered
 /// and every item in reach, each agent named after its tool, because what that path can release is decided by the rules
-/// Every agent follows and each agent's exceptions, which the app or <c>keypaste approve</c> holding the vault applies, and a
+/// Every agent follows and each agent's exceptions, which the app with the vault open applies, and a
 /// person's answer. A kind of value an agent should never see is Blocked there, which is why <c>--expose</c> is no longer offered.
 /// </para>
 /// </remarks>
@@ -157,7 +157,7 @@ internal static class SetupCommand
 
         if (!removing)
         {
-            WriteNextStep(context, registrations[clients[0].Id]);
+            WriteNextStep(context);
         }
 
         return CliApp.ExitSuccess;
@@ -289,7 +289,7 @@ internal static class SetupCommand
             return CliApp.ExitClientsRefused;
         }
 
-        WriteNextStep(context, registrations[linked[0].Id]);
+        WriteNextStep(context);
         return CliApp.ExitSuccess;
     }
 
@@ -494,13 +494,11 @@ internal static class SetupCommand
         context.Stdout.WriteLine();
     }
 
-    private static void WriteNextStep(CliContext context, McpServerRegistration registration)
+    private static void WriteNextStep(CliContext context)
     {
         context.Stdout.WriteLine();
         context.Stdout.WriteLine("Nothing is allowed yet. keypaste mcp holds no vault and decides nothing.");
-        context.Stdout.WriteLine("Unlock the vault in the keypaste app, or start the process that decides in a terminal:");
-        context.Stdout.WriteLine();
-        context.Stdout.WriteLine(registration.VaultPaths is [var pinned] ? $"  keypaste approve --vault {pinned}" : "  keypaste approve");
+        context.Stdout.WriteLine("Open keypaste and unlock the vault there: the app answers every agent's request.");
     }
 
     private static void Line(CliContext context, string id, string text) => context.Stdout.WriteLine(Formatted(id, text));

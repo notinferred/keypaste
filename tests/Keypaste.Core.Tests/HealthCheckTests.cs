@@ -23,7 +23,7 @@ public sealed class HealthCheckTests : IDisposable
 {
     private const string _here = "0.5.1";
 
-    private const string _setup = "run `keypaste setup --client cursor`";
+    private const string _setup = "run `keypaste setup --tool cursor`";
 
     private readonly string _root = Directory.CreateTempSubdirectory("keypaste-health-").FullName;
 
@@ -36,9 +36,9 @@ public sealed class HealthCheckTests : IDisposable
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
     [Theory]
-    [InlineData(McpClientPlatform.MacOS, "AppTranslocation/0A1B2C/d/keypaste", "starts keypaste from a disk image, gone once it is ejected", "move keypaste to Applications, then run `keypaste setup --client cursor`")]
-    [InlineData(McpClientPlatform.Linux, ".mount_keypaA1b2C3/usr/bin/keypaste", "starts keypaste inside an AppImage, which an upgrade replaces", "run `keypaste setup --client cursor`, which registers ~/.local/bin/keypaste")]
-    [InlineData(McpClientPlatform.Linux, "keypaste-0.5.1-x86_64.AppImage", "starts keypaste inside an AppImage, which an upgrade replaces", "run `keypaste setup --client cursor`, which registers ~/.local/bin/keypaste")]
+    [InlineData(McpClientPlatform.MacOS, "AppTranslocation/0A1B2C/d/keypaste", "starts keypaste from a disk image, gone once it is ejected", "move keypaste to Applications, then run `keypaste setup --tool cursor`")]
+    [InlineData(McpClientPlatform.Linux, ".mount_keypaA1b2C3/usr/bin/keypaste", "starts keypaste inside an AppImage, which an upgrade replaces", "run `keypaste setup --tool cursor`, which registers ~/.local/bin/keypaste")]
+    [InlineData(McpClientPlatform.Linux, "keypaste-0.5.1-x86_64.AppImage", "starts keypaste inside an AppImage, which an upgrade replaces", "run `keypaste setup --tool cursor`, which registers ~/.local/bin/keypaste")]
     public void A_registration_an_eject_or_an_upgrade_removes_is_a_fix_and_is_never_started(McpClientPlatform platform, string program, string says, string fix)
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "macOS and Linux paths start with a slash");
@@ -241,14 +241,14 @@ public sealed class HealthCheckTests : IDisposable
     }
 
     [Theory]
-    [InlineData(OwnerKind.DesktopApp, "0.5.0", "0.5.1", "0.5.1", "the keypaste app holding the vault is 0.5.0, this is 0.5.1", "quit the keypaste app and open it again")]
-    [InlineData(OwnerKind.TerminalAgent, "0.5.0", "0.5.1", "0.5.1", "keypaste approve holding the vault is 0.5.0, this is 0.5.1", "stop keypaste approve and start it again")]
-    [InlineData(OwnerKind.DesktopApp, null, "0.5.1", "0.5.1", "the keypaste app holding the vault is older than this keypaste", "quit the keypaste app and open it again")]
-    [InlineData(OwnerKind.DesktopApp, "zero", "0.5.1", "0.5.1", "the keypaste app holding the vault gives a version keypaste cannot read", "quit the keypaste app and open it again")]
-    [InlineData(OwnerKind.DesktopApp, "0.5.2", "0.5.1", "0.5.1", "the keypaste app holding the vault is 0.5.2, this is 0.5.1", "update this keypaste, or run the one the app installed")]
-    [InlineData(OwnerKind.DesktopApp, "0.5.1", "0.5.0", "0.5.1", "Codex starts keypaste 0.5.0, this is 0.5.1", "run `keypaste setup --client codex` from the keypaste you keep")]
-    [InlineData(OwnerKind.DesktopApp, "0.5.1", "0.5.1-rc.1", "0.5.1", "Codex starts keypaste 0.5.1-rc.1, this is 0.5.1", "run `keypaste setup --client codex` from the keypaste you keep")]
-    [InlineData(OwnerKind.DesktopApp, "0.5.1", "keypaste 0.5.1", "0.5.1", "Codex starts a keypaste whose version keypaste cannot read", "run `keypaste setup --client codex` from the keypaste you keep")]
+    [InlineData(OwnerKind.DesktopApp, "0.5.0", "0.5.1", "0.5.1", "the keypaste app with the vault open is 0.5.0, this is 0.5.1", "quit the keypaste app and open it again")]
+    [InlineData(OwnerKind.CommandLine, "0.5.0", "0.5.1", "0.5.1", "the keypaste process with the vault open is 0.5.0, this is 0.5.1", "quit the keypaste app and open it again")]
+    [InlineData(OwnerKind.DesktopApp, null, "0.5.1", "0.5.1", "the keypaste app with the vault open is older than this keypaste", "quit the keypaste app and open it again")]
+    [InlineData(OwnerKind.DesktopApp, "zero", "0.5.1", "0.5.1", "the keypaste app with the vault open gives a version keypaste cannot read", "quit the keypaste app and open it again")]
+    [InlineData(OwnerKind.DesktopApp, "0.5.2", "0.5.1", "0.5.1", "the keypaste app with the vault open is 0.5.2, this is 0.5.1", "update this keypaste, or run the one the app installed")]
+    [InlineData(OwnerKind.DesktopApp, "0.5.1", "0.5.0", "0.5.1", "Codex starts keypaste 0.5.0, this is 0.5.1", "run `keypaste setup --tool codex` from the keypaste you keep")]
+    [InlineData(OwnerKind.DesktopApp, "0.5.1", "0.5.1-rc.1", "0.5.1", "Codex starts keypaste 0.5.1-rc.1, this is 0.5.1", "run `keypaste setup --tool codex` from the keypaste you keep")]
+    [InlineData(OwnerKind.DesktopApp, "0.5.1", "keypaste 0.5.1", "0.5.1", "Codex starts a keypaste whose version keypaste cannot read", "run `keypaste setup --tool codex` from the keypaste you keep")]
     [InlineData(OwnerKind.DesktopApp, "0.5.1", "0.6.0", "0.5.1", "Codex starts keypaste 0.6.0, this is 0.5.1", "update this keypaste, or run the one the app installed")]
     [InlineData(OwnerKind.DesktopApp, "0.5.1", "0.5.1", "0.4.0", "a terminal runs keypaste 0.4.0, this is 0.5.1", "a terminal runs that one: update or remove it")]
     [InlineData(OwnerKind.DesktopApp, "0.5.1", "0.5.1", "0.6.0", "a terminal runs keypaste 0.6.0, this is 0.5.1", "update this keypaste, or run the one the app installed")]
@@ -312,10 +312,10 @@ public sealed class HealthCheckTests : IDisposable
             Owner(OwnerKind.DesktopApp, version: null, OwnerAnswer.NothingListening),
             [Registered("cursor", version: null)],
             OnPath(_here, thisCopy: true));
-        var approver = HealthCheck.Versions(_here, Owner(OwnerKind.TerminalAgent, _here, OwnerAnswer.Locked), [], OnPath(version: null));
+        var app = HealthCheck.Versions(_here, Owner(OwnerKind.DesktopApp, _here, OwnerAnswer.Locked), [], OnPath(version: null));
 
         Assert.Equal("0.5.1 here", Assert.Single(nothing).Says);
-        Assert.Equal("0.5.1 here and in keypaste approve", Assert.Single(approver).Says);
+        Assert.Equal("0.5.1 here and in the keypaste app", Assert.Single(app).Says);
     }
 
     [Fact]

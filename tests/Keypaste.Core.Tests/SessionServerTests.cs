@@ -8,7 +8,7 @@ using Xunit;
 
 namespace Keypaste.Core.Tests;
 
-/// <summary>One owner's server for one unlock, built the same way for the desktop and <c>keypaste approve</c>.</summary>
+/// <summary>One owner's server for one unlock, built the one way every owner builds it.</summary>
 [Trait("Level", "Integration")]
 public sealed class SessionServerTests : IDisposable
 {

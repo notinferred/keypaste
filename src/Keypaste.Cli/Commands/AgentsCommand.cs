@@ -26,7 +26,7 @@ namespace Keypaste.Cli.Commands;
 internal static class AgentsCommand
 {
     private const string _verb = "keypaste agents";
-    private const string _noAnswer = "the keypaste process holding the vault did not answer; it may be older than this keypaste";
+    private const string _noAnswer = "the keypaste app did not answer; it may be older than this keypaste";
 
     private static readonly TimeSpan _changeBound = TimeSpan.FromSeconds(10);
 
@@ -160,7 +160,7 @@ internal static class AgentsCommand
         if (kind is RulesChangeKind.RunOn or RulesChangeKind.EveryRunOn)
         {
             context.Stderr.WriteLine(
-                $"{verb}: nothing holds the vault unlocked, and only the process holding it can seal a change that lets agents run commands. "
+                $"{verb}: the keypaste app does not have the vault unlocked, and only the app can seal a change that lets agents run commands. "
                 + "Unlock the vault in the keypaste app, then run this again.");
             return CliApp.ExitInternalError;
         }
@@ -169,7 +169,7 @@ internal static class AgentsCommand
         {
             context.Stderr.WriteLine(
                 $"{verb}: this would give {shown} more than it gets now, which holds only once you allow it in the keypaste app, "
-                + "and nothing holds the vault unlocked to ask you. Unlock the vault in the keypaste app, then run this again.");
+                + "and the keypaste app does not have the vault unlocked to ask you. Unlock the vault in the keypaste app, then run this again.");
             return CliApp.ExitInternalError;
         }
 
@@ -199,7 +199,7 @@ internal static class AgentsCommand
             return CliApp.ExitInternalError;
         }
 
-        const string unsealed = "written unsealed, since nothing holds the vault, so every agent gets the defaults, every value asked and no runs, until the rules are set again where the vault is unlocked";
+        const string unsealed = "written unsealed, since the keypaste app does not have the vault open, so every agent gets the defaults, every value asked and no runs, until the rules are set again where the vault is unlocked";
         Record(context, verb, every ? Core.Ownership.SessionAuthority.EveryAgent : agent, $"{what}; {unsealed}");
         Done(context, shown, $"{what}; {unsealed}");
         return CliApp.ExitSuccess;
@@ -231,7 +231,7 @@ internal static class AgentsCommand
 
         if (loosens)
         {
-            context.Stderr.WriteLine($"{verb}: the process holding this vault will ask you to allow this change, and nothing changes unless you do.");
+            context.Stderr.WriteLine($"{verb}: the keypaste app will ask you to allow this change, and nothing changes unless you do.");
         }
 
         var reply = await client.ChangeRulesAsync(change with { Vault = vault, Session = session }, bound.Token);
@@ -248,7 +248,7 @@ internal static class AgentsCommand
             return CliApp.ExitInternalError;
         }
 
-        Done(context, shown, $"{what}; sealed by the process holding the vault");
+        Done(context, shown, $"{what}; sealed by the keypaste app");
         return CliApp.ExitSuccess;
     }
 

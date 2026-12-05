@@ -5,12 +5,12 @@ using Xunit;
 namespace Keypaste.Processes.Tests;
 
 /// <summary>
-/// A built keypaste verb that saves while the app or keypaste approve holds the vault: access and import are refused naming
-/// the holder before any password, and every verb that edits items sends its edit to the holder, which asks and saves it.
+/// A built keypaste verb that saves while the app has the vault open: access and import are refused naming
+/// the app before any password, and every verb that edits items sends its edit to the app, which asks and saves it.
 /// </summary>
 /// <remarks>
 /// The CLI's <c>HeldVaultRefusalTests</c> is the fast regression, against a claim the test process itself holds; this is the evidence
-/// against the app and keypaste approve themselves.
+/// against the app's own authority and prompt windows.
 /// </remarks>
 [Trait("Level", "Process")]
 public sealed class HeldSavesTests
@@ -35,7 +35,7 @@ public sealed class HeldSavesTests
             var before = held.Digest();
             var (exit, error) = held.Run(verb, "app", Held.Values(verb, "app"));
             Assert.True(exit == 0, $"{verb} under the app exited {exit}: {error}");
-            Assert.Contains("holds this vault; it will ask you to allow this change", error, StringComparison.Ordinal);
+            Assert.Contains("has this vault open; it will ask you to allow this change", error, StringComparison.Ordinal);
             app.WaitFor("^edit-asking command=keypaste ", ++asked);
             Assert.NotEqual(before, held.Digest());
         }
@@ -46,24 +46,20 @@ public sealed class HeldSavesTests
     }
 
     [Fact]
-    public void Under_keypaste_approve_access_and_import_are_refused_and_each_edit_is_answered_at_its_terminal_the_denied_one_changing_nothing()
+    public void Under_the_apps_own_prompt_each_edit_is_answered_in_its_window_the_denied_one_changing_nothing()
     {
         using var held = new Held();
-        using var approve = RunningProcess.Start(Built.Keypaste, held.Workspace.Environment, "approve", "--vault", held.Workspace.Vault);
-        approve.Send(Workspace.Master);
-        approve.WaitForError("listening on");
+        using var app = HeldApp.Hold(held.Workspace);
 
-        held.AssertRefusesAll(approve.Id, "Run `keypaste lock` and try again.");
-        held.AssertOldStyleRefused("set", "agent");
+        held.AssertOldStyleRefused("set", "drawn");
         for (var i = 0; i < _edits.Length; i++)
         {
             var verb = _edits[i];
             var before = held.Digest();
-            using var edit = held.Start(verb, "agent", Held.Values(verb, "agent"));
-            approve.WaitForError("keypaste: a terminal asks to change this vault", i + 1);
-            Assert.Contains(approve.Error, line => line.Contains("  command  keypaste ", StringComparison.Ordinal));
+            using var edit = held.Start(verb, "drawn", Held.Values(verb, "drawn"));
+            app.WaitFor("^edit-prompt command=keypaste ", i + 1);
             var denied = i == _edits.Length - 1;
-            approve.Send(denied ? "d" : "y");
+            app.Send(denied ? "deny" : "allow");
             var exit = edit.WaitForExit();
             if (denied)
             {
@@ -72,21 +68,21 @@ public sealed class HeldSavesTests
             }
             else
             {
-                Assert.True(exit == 0, $"{verb} under keypaste approve exited {exit}: {string.Join('\n', edit.Error)}");
+                Assert.True(exit == 0, $"{verb} under the app's prompt exited {exit}: {string.Join('\n', edit.Error)}");
                 Assert.NotEqual(before, held.Digest());
             }
         }
 
-        using (var bridge = McpBridge.Start(held.Workspace, label: "ci-held-agent"))
+        using (var bridge = McpBridge.Start(held.Workspace, label: "ci-held-drawn"))
         {
             var asked = bridge.Send("request_credential", Held.Request());
-            approve.WaitForError("an agent is asking for a credential");
-            approve.Send("o");
+            app.WaitFor("^prompt client");
+            app.Send("once");
             held.AssertReleased(bridge.Reply(asked));
         }
 
         Assert.Equal(0, held.Run(["lock"], []).Exit);
-        approve.WaitForError("keypaste approve has stopped");
+        app.WaitFor("^locked");
     }
 
     [Fact]

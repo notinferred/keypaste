@@ -242,7 +242,7 @@ public sealed class HookCommandTests : IAsyncLifetime
         _owner.Releases(("API_TOKEN", _value));
 
         _harness.AssertExit(0, Export());
-        Assert.Contains("keypaste run -p prod", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("keypaste run -s prod", _harness.Err, StringComparison.Ordinal);
         var noted = StateAfter();
 
         Clear();

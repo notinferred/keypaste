@@ -8,7 +8,7 @@ using Xunit;
 namespace Keypaste.Cli.Tests;
 
 /// <summary>
-/// The CLI cannot ask a YubiKey, so a verb or <c>keypaste approve</c> refused a vault the app last opened
+/// The CLI cannot ask a YubiKey, so a verb refused a vault the app last opened
 /// with one names the app and what reaches the vault through it, and a wrong password elsewhere says nothing of keys.
 /// </summary>
 [Trait("Level", "Integration")]
@@ -35,19 +35,6 @@ public sealed class HardwareKeyVaultRefusalTests : IDisposable
         Assert.Contains("keypaste: wrong master password", _harness.Err, StringComparison.Ordinal);
         Assert.Contains(VaultSession.HardwareKeyRefusal, _harness.Err, StringComparison.Ordinal);
         Assert.Contains("opens only in the desktop app", _harness.Err, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Approve_refused_a_vault_the_app_opened_with_a_YubiKey_names_the_app()
-    {
-        HardwareKeyVault();
-        Remember(_harness.VaultPath, hardwareKeySlot: 1);
-        _harness.Prompt.Enqueue(_master);
-
-        var exit = _harness.Run("approve", "--vault", _harness.VaultPath);
-
-        _harness.AssertExit(CliApp.ExitAuthFailed, exit);
-        Assert.Contains(VaultSession.HardwareKeyRefusal, _harness.Err, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -26,7 +26,7 @@ namespace Keypaste.Cli.Commands;
 /// </para>
 /// <para>
 /// <c>--attach</c> adds a file to an item that already exists, or replaces the attachment of that name. It is not one of
-/// the edits sent to the app or <c>keypaste approve</c>, whose request holds 64 KiB, so it is refused while either holds
+/// the edits sent to the app, whose request holds 64 KiB, so it is refused while the app has
 /// the vault; every other write is sent to it to allow.
 /// </para>
 /// </remarks>

@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
@@ -226,28 +225,28 @@ public sealed class MergeTests
     }
 
     /// <summary>
-    /// G9: <c>keypaste approve</c> narrows an agent, then a sync tool moves an older copy KeePassXC saved over the file, and its watch
+    /// G9: the app narrows an agent, then a sync tool moves an older copy KeePassXC saved over the file, and the app's watch
     /// merges it: the narrowing holds, its count of rule changes current with the older record in history, and KeePassXC's edit kept.
     /// </summary>
     [Fact]
-    public async Task An_older_KeePassXC_copy_moved_over_the_file_keeps_an_agent_keypaste_approve_narrowed_narrowed()
+    public async Task An_older_KeePassXC_copy_moved_over_the_file_keeps_an_agent_the_app_narrowed_narrowed()
     {
         using var file = Seeded();
         var older = Path.Combine(file.Directory_, "older.kdbx");
-        await using var approver = HeldApprover.Start(file);
+        await using var app = HeldByTheApp.Start(file);
 
-        Assert.True(approver.Narrow(FieldCategory.CustomField, CategoryRule.Ask, out var said), said);
+        Assert.True(app.Narrow(FieldCategory.CustomField, CategoryRule.Ask, out var said), said);
         File.Copy(file.Path_, older);
         Edit(older, "work/github", "-u", "kpxc-user");
-        Assert.True(approver.Narrow(FieldCategory.Password, CategoryRule.Block, out said), said);
+        Assert.True(app.Narrow(FieldCategory.Password, CategoryRule.Block, out said), said);
 
         File.Move(older, file.Path_, overwrite: true);
-        var merged = await approver.MergeAsync();
+        var merged = app.Merge();
 
         Assert.Equal(VaultMergeSaveOutcome.Saved, merged.Outcome);
-        Assert.True(approver.Rules.TryRead(out var rules, out var problem), problem);
+        Assert.True(app.Rules.TryRead(out var rules, out var problem), problem);
         Assert.Equal(CategoryRule.Block, rules.RuleFor(ApproverFixture.Agent, FieldCategory.Password));
-        var blocked = await approver.RequestAsync(_stripe);
+        var blocked = await app.RequestAsync(_stripe);
         Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked), (blocked!.Decision, blocked.Method));
 
         file.AssertKdbx4();
@@ -260,28 +259,28 @@ public sealed class MergeTests
     }
 
     /// <summary>
-    /// G10: KeePassXC saves while <c>keypaste approve</c> serves a bridge: the next request is refused as <c>vault-changed</c>, and once its
+    /// G10: KeePassXC saves while the app serves an agent: the next request is refused as <c>vault-changed</c>, and once the app's
     /// watch merges the save the one after is served from the merged copy, asked again, in the same session.
     /// </summary>
     [Fact]
-    public async Task KeePassXCs_save_while_keypaste_approve_serves_is_refused_then_served_merged_in_the_same_session()
+    public async Task KeePassXCs_save_while_the_app_serves_is_refused_then_served_merged_in_the_same_session()
     {
         using var file = Seeded();
-        await using var approver = HeldApprover.Start(file);
-        Assert.Equal("stripe-0", (await approver.RequestAsync(_stripe))!.Value);
+        await using var app = HeldByTheApp.Start(file);
+        Assert.Equal("stripe-0", (await app.RequestAsync(_stripe))!.Value);
 
         EditPassword(file, "work/stripe", "kpxc-value");
-        var refused = await approver.RequestAsync(_stripe);
-        var merged = await approver.MergeAsync();
-        var served = await approver.RequestAsync(_stripe);
+        var refused = await app.RequestAsync(_stripe);
+        var merged = app.Merge();
+        var served = await app.RequestAsync(_stripe);
 
         Assert.Equal((AuditDecision.Denied, AuditMethod.VaultChanged), (refused!.Decision, refused.Method));
         Assert.Null(refused.Value);
         Assert.Equal(VaultMergeSaveOutcome.Updated, merged.Outcome);
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt), (served!.Decision, served.Method));
         Assert.Equal("kpxc-value", served.Value);
-        Assert.Equal(HeldApprover.Session, served.Session);
-        Assert.Equal(2, approver.Asked);
+        Assert.Equal(HeldByTheApp.Session, served.Session);
+        Assert.Equal(2, app.Asked);
     }
 
     private static KeePassXcVault Seeded(DateTime? stamped = null)
@@ -369,78 +368,67 @@ public sealed class MergeTests
         var entry = KeePassXcCli.Export(file.Path_).Descendants("Entry").First(e => KeePassXcVault.StringValue(e, "Title") == title);
         return entry.Element("History")?.Descendants("Value").Select(v => v.Value).ToHashSet() ?? [];
     }
+
     /// <summary>
-    /// <c>keypaste approve</c>'s owner as it composes one: the vault it holds, its sealed agent settings, its server on a pipe of its
-    /// own and its file watch, on a clock the test moves so the watch merges when the test says.
+    /// The app's unlock as it serves agents: the vault it holds, its sealed agent rules, its owner on a pipe of its own, and
+    /// another program's save merged through that owner's <see cref="SessionAuthority.Merge(Vault, Func{Vault, bool}, string)"/>
+    /// when the test says, as the app's file watch does.
     /// </summary>
-    private sealed class HeldApprover : IAsyncDisposable
+    private sealed class HeldByTheApp : IAsyncDisposable
     {
         internal const string Session = "session-one";
 
         private static readonly TimeSpan _wait = TimeSpan.FromSeconds(30);
 
         private readonly SessionLifetime _lifetime = new(Session);
-        private readonly ManualClock _clock = new();
         private readonly FakeChannel _channel = new() { Answer = ApprovalAnswer.ApprovedOnce };
-        private readonly CancellationTokenSource _stop = new();
         private readonly OwnerLog _log;
-        private readonly HeldVault _held;
-        private readonly SessionServer _server;
-        private readonly VaultFileWatch _watch;
-        private readonly Task _running;
-        private readonly string _pipe = "keypaste-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
+        private readonly ServedOwner _owner;
         private readonly string _vault;
+        private Vault _open;
         private ApproverClient? _client;
 
-        private HeldApprover(KeePassXcVault file)
+        private HeldByTheApp(KeePassXcVault file)
         {
             _vault = file.Path_;
             _log = new OwnerLog(file.Directory_);
-            // The held vault owns the copy it is given and disposes whichever copy it ends with.
-#pragma warning disable CA2000
-            _held = new HeldVault(file.Open(), _lifetime, _clock);
-#pragma warning restore CA2000
+            _open = file.Open();
             var identity = VaultIdentity.Of(file.Directory_, file.Path_);
-            Rules = new SealedAgentRules(AgentRulesFile.For(file.Directory_, identity), () => _held.Open, _held.Save);
-            _server = SessionServer.Listen(_pipe, new SessionServerOptions
+            Rules = new SealedAgentRules(AgentRulesFile.For(file.Directory_, identity), () => _open, Save);
+            _owner = ServedOwner.Listen(new SessionServerOptions
             {
                 Vault = identity,
                 Lifetime = _lifetime,
                 CurrentLifetime = () => _lifetime,
-                UnlockedFor = _held.UnlockedFor,
+                UnlockedFor = asked => ReferenceEquals(asked, _lifetime) ? _open : null,
                 Channel = _channel,
                 Rules = Rules,
                 Audit = () => _log.Log,
             });
-            _held.MergeThrough(_server.Authority, "keypaste approve");
-            _watch = new VaultFileWatch(_held);
-            _running = _server.RunAsync(_stop.Token);
         }
 
         internal SealedAgentRules Rules { get; }
 
         internal int Asked => _channel.Asked;
 
-        internal static HeldApprover Start(KeePassXcVault file) => new(file);
+        internal static HeldByTheApp Start(KeePassXcVault file) => new(file);
 
-        /// <summary>Narrows the agent's rule for a category, as <c>keypaste agents</c> asks the approver to.</summary>
+        /// <summary>Narrows the agent's rule for a category, as <c>keypaste agents set</c> asks the app to.</summary>
         internal bool Narrow(FieldCategory category, CategoryRule rule, out string said) =>
-            _server.Authority.ChangeRules(ApproverFixture.Agent, rules => rules.Narrowing(ApproverFixture.Agent, category, rule), RequestRecords.RulesClient, out said).Changed;
+            _owner.Authority.ChangeRules(ApproverFixture.Agent, rules => rules.Narrowing(ApproverFixture.Agent, category, rule), RequestRecords.RulesClient, out said).Changed;
 
-        /// <summary>Moves the clock past the watch's poll and waits for the merge it starts.</summary>
-        internal async Task<VaultMergeSave> MergeAsync()
+        /// <summary>Merges the file another program saved, as the app's watch does once it sees the file changed.</summary>
+        internal VaultMergeSave Merge()
         {
-            var merged = new TaskCompletionSource<VaultMergeSave>(TaskCreationOptions.RunContinuationsAsynchronously);
-            _held.Merged += (_, result) => merged.TrySetResult(result);
-            _clock.Advance(VaultFileWatch.Poll);
-            return await merged.Task.WaitAsync(_wait, Token);
+            Assert.Equal(VaultSaveStatus.ChangedOnDisk, _open.SaveState().Status);
+            return _owner.Authority.Merge(_open, Swap, "keypaste app");
         }
 
         internal async Task<CredentialReply?> RequestAsync(EntryName entry)
         {
             if (_client is null)
             {
-                _client = await ApproverClient.TryConnectAsync(_pipe, _wait, Token);
+                _client = await ApproverClient.TryConnectAsync(_owner.PipeName, _wait, Token);
                 Assert.NotNull(_client);
                 Assert.True((await _client.AttachAsync(new AttachRequest(_vault), Token))?.Attached);
             }
@@ -459,6 +447,26 @@ public sealed class MergeTests
 
         private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+        private AgentSave Save(Func<Vault, bool> edit)
+        {
+            if (!edit(_open))
+            {
+                return AgentSave.Unchanged;
+            }
+
+            _open.Save();
+            return AgentSave.Saved;
+        }
+
+        // The app's swap: the merged copy replaces the open one in the same unlock.
+        private bool Swap(Vault merged)
+        {
+            var replaced = _open;
+            _open = merged;
+            replaced.Dispose();
+            return true;
+        }
+
         public async ValueTask DisposeAsync()
         {
             if (_client is not null)
@@ -467,23 +475,10 @@ public sealed class MergeTests
             }
 
             _lifetime.End();
-            await _stop.CancelAsync();
-
-            try
-            {
-                await _running;
-            }
-            catch (Exception ex) when (ex is OperationCanceledException or IOException or ObjectDisposedException)
-            {
-                // Tearing the listener down is how it stops.
-            }
-
-            _watch.Dispose();
-            _server.Dispose();
-            _held.Dispose();
+            await _owner.DisposeAsync();
+            _open.Dispose();
             _log.Dispose();
             _lifetime.Dispose();
-            _stop.Dispose();
         }
     }
 }

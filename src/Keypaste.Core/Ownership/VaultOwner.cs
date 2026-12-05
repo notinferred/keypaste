@@ -8,8 +8,7 @@ public enum OwnerKind
     /// <summary>The desktop app.</summary>
     DesktopApp = 0,
 
-    /// <summary><c>keypaste approve</c> in a terminal.</summary>
-    TerminalAgent = 1,
+    // 1 was keypaste approve, removed in 1.0.1; a claim naming it reads as another keypaste process.
 
     /// <summary>A keypaste command that saves the vault, held only while it runs.</summary>
     CommandLine = 2,
@@ -40,7 +39,6 @@ public sealed record VaultOwner(OwnerKind Kind, int ProcessId, string VaultPath)
     private static string Name(OwnerKind kind) => kind switch
     {
         OwnerKind.DesktopApp => "the keypaste desktop app",
-        OwnerKind.TerminalAgent => "keypaste approve",
         OwnerKind.CommandLine => "a keypaste command",
         _ => "a keypaste process",
     };

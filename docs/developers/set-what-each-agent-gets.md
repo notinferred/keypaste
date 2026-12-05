@@ -5,7 +5,7 @@ You'll have an agent that never gets your notes, may ask to run commands, and ge
 ## Prerequisites
 
 - An AI tool [connected](../mcp-setup.md), such as Claude Code, whose agent is named `claude-code`.
-- The vault unlocked in the desktop app or `keypaste approve`. With nothing holding the vault, turning run on is refused, and a change that gives less leaves every agent at the defaults until you set the rules again where the vault is unlocked.
+- The vault unlocked in the keypaste app. With the vault open in no app, turning run on is refused, and a change that gives less leaves every agent at the defaults until you set the rules again where the vault is unlocked.
 
 ## 1. See the current rules
 
@@ -37,7 +37,7 @@ keypaste agents set claude-code notes=block
 ```
 
 ```
-  ✓ claude-code · notes=block set; sealed by the process holding the vault
+  ✓ claude-code · notes=block set; sealed by the keypaste app
 ```
 
 The kinds are `password`, `custom`, `variable`, `totp`, `notes` and `attachment`, each `ask`, `block` or `every` to follow Every agent.
@@ -51,7 +51,7 @@ keypaste agents set claude-code --run on
 The app asks you to confirm it, since it gives the agent more.
 
 ```
-  ✓ claude-code · run on; each run is still asked; sealed by the process holding the vault
+  ✓ claude-code · run on; each run is still asked; sealed by the keypaste app
 ```
 
 To let every agent ask to run commands, turn on May run commands in Agents › Every agent, or run `keypaste agents set --every --run on`, which the app asks you to confirm.

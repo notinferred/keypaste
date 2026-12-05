@@ -3,9 +3,8 @@ using Xunit;
 namespace Keypaste.Processes.Tests;
 
 /// <summary>
-/// <c>keypaste run --session</c> takes a project's set from the process holding the vault, across real processes: the built keypaste,
-/// tests/Keypaste.AppDriver holding the vault with its prompt drawn and clicked, or keypaste approve answering in its terminal, and a child
-/// that prints the set from its own environment.
+/// <c>keypaste run --session</c> takes a project's set from the app with the vault open, across real processes: the built keypaste,
+/// tests/Keypaste.AppDriver holding the vault with its prompt drawn and clicked, and a child that prints the set from its own environment.
 /// </summary>
 /// <remarks>The timeout, and what each refusal says in full, are the tests' of the session's env requests in Core.Tests and App.Tests.</remarks>
 [Trait("Level", "Process")]
@@ -16,11 +15,11 @@ public sealed class RunSessionTests
     private static readonly string _set = $"deploy={_deploy} database={_database}";
 
     [Fact]
-    public void With_nothing_holding_the_vault_the_run_says_so_and_starts_nothing()
+    public void With_the_vault_not_open_in_the_app_the_run_says_so_and_starts_nothing()
     {
         using var workspace = Seeded();
         using var run = Run(workspace, "ci");
-        AssertRefused(run, "nothing holds");
+        AssertRefused(run, "the keypaste app does not have");
     }
 
     [Fact]
@@ -79,33 +78,6 @@ public sealed class RunSessionTests
             app.WaitFor("^locked");
             AssertRefused(run, "locked");
         }
-    }
-
-    [Fact]
-    public void With_keypaste_approve_holding_the_vault_o_releases_once_and_n_refuses()
-    {
-        using var workspace = Seeded();
-        using var approve = RunningProcess.Start(Built.Keypaste, workspace.Environment, "approve", "--vault", workspace.Vault);
-        approve.Send(Workspace.Master);
-        approve.WaitForError("listening on");
-
-        using (var run = Run(workspace, "ci", "agent-yes"))
-        {
-            approve.WaitForError("is asking for a project's variables");
-            approve.WaitForError("variables    DB_URL DEPLOY_KEY");
-            approve.WaitForError("^  command      .*agent-yes");
-            approve.Send("o");
-            AssertReleased(run);
-        }
-
-        using (var run = Run(workspace, "ci", "agent-no"))
-        {
-            approve.WaitForError("is asking for a project's variables", 2);
-            approve.Send("n");
-            AssertRefused(run, "said no");
-        }
-
-        Assert.DoesNotContain(approve.Error, line => line.Contains(_deploy, StringComparison.Ordinal) || line.Contains(_database, StringComparison.Ordinal));
     }
 
     private static Workspace Seeded()

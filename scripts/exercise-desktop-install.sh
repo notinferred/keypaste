@@ -5,8 +5,8 @@
 # The app carries no automation hook. It is driven through the platform accessibility tree and real
 # keystrokes: UI Automation on Windows (drive-desktop-windows.ps1), AT-SPI and xdotool on Linux
 # (drive-desktop-linux.py), the accessibility API and System Events on macOS (drive-desktop-macos.js). The vault
-# is made by the CLI. The approval is a person's answer at the terminal agent, which holds the vault, so
-# the app's unlock is refused and its unlock screen names that agent. A new terminal must then run the keypaste
+# is made by the CLI. The approval is the installed app's own answer: launched again and unlocked, it releases
+# to a bridge the username agents see unasked. A new terminal must then run the keypaste
 # the install carries: on Windows the MSI puts its folder on the user PATH, and on Linux and macOS the person
 # links it from Settings, which the first session does.
 #
@@ -42,7 +42,6 @@ readonly ENTRY_GROUP='web'
 readonly ENTRY_TITLE='install-check'
 readonly PROJECT='install'
 readonly VARIABLE='APP_ADDED'
-readonly AGENT_STATUS='Keypaste approve (process '
 readonly CR=$'\r'
 readonly TAB=$'\t'
 
@@ -166,11 +165,11 @@ classify() {
 
   blocked=''
   [ "$installed" = pass ] || blocked=install
-  if judge agent-activity && judge request; then
+  if judge second-unlocked && judge request; then
     if [ "$(fact_of "$dir" mcp_error)" != false ]; then result=contradiction; why='keypaste mcp reported the approved request as an error'
     elif [ "$(fact_of "$dir" audit_decision)" != granted ]; then result=contradiction; why="the audit records $(fact_of "$dir" audit_decision), not granted"
     elif [ "$(fact_of "$dir" audit_method)" != allowed ]; then result=contradiction; why="the audit records method $(fact_of "$dir" audit_method), not a username agents see unasked"
-    else result=pass; why="the terminal agent released the username agents see unasked; the app showed: $(fact_of "$dir" agent_activity)"
+    else result=pass; why="the installed app, unlocked again, released the username agents see unasked"
     fi
   fi
   emit approval
@@ -392,22 +391,13 @@ env_run() {
 }
 
 approval() {
-  local pipe="keypaste-install-check-$$-$RANDOM" agent_pid response audit="$HOME_DIR/audit.jsonl"
+  local pipe="keypaste-install-check-$$-$RANDOM" response audit="$HOME_DIR/audit.jsonl"
   # Agents see an item's username unasked, so the request reads back the app's edit with nobody asked.
-  printf '%s\n' "$MASTER" | "$KP" approve --vault "$VAULT_NATIVE" --approver "$pipe" --approval-timeout 55 \
-    > /dev/null 2> "$OUT/agent-stderr.txt" &
-  agent_pid=$!
-  for _ in $(seq 1 150); do
-    grep -q 'listening on' "$OUT/agent-stderr.txt" 2>/dev/null && break
-    kill -0 "$agent_pid" 2>/dev/null || break
-    sleep 0.2
-  done
-  act agent-listening grep 'listening on' "$OUT/agent-stderr.txt" || { kill "$agent_pid" 2>/dev/null || true; return 0; }
-
   KEYPASTE_APPROVER="$pipe" app_start "$APP" "$OUT/app-second" || true
-  if act second-window drive window 120 && act second-unlock drive type "$MASTER" && act second-unlock-enter drive key Return \
-    && act agent-activity says id:Owner "$AGENT_STATUS"; then
-    fact agent_activity "$(step "$OUT" agent-activity | cut -f2)"
+  if ! { act second-window drive window 120 && act second-unlock drive type "$MASTER" && act second-unlock-enter drive key Return \
+    && act second-unlocked drive find id:LockButton; }; then
+    app_stop
+    return 0
   fi
 
   response="$OUT/mcp-response.jsonl"
@@ -426,8 +416,6 @@ approval() {
   fact audit_method "$(jq -rs '[.[] | select(.decision != null)] | last | .method // empty' "$audit" 2>/dev/null | tr -d '\r')"
 
   app_stop
-  kill "$agent_pid" 2>/dev/null || true
-  wait "$agent_pid" 2>/dev/null || true
 }
 
 # shellcheck disable=SC2016 # PowerShell expands its own variables, not bash.
@@ -528,7 +516,7 @@ selftest() {
       '{"action":"entry-listed","status":"ok","detail":"found install-check"}' \
       '{"action":"save-entry","status":"ok","detail":"invoked Save"}' \
       '{"action":"add-variable","status":"ok","detail":"invoked Add"}' \
-      '{"action":"agent-activity","status":"ok","detail":"Keypaste approve (process 4242) holds this vault, and agents reach it there."}' \
+      '{"action":"second-unlocked","status":"ok","detail":"found id:LockButton"}' \
       '{"action":"request","status":"ok","detail":"{}"}' \
       '{"action":"terminal-shell","status":"ok","detail":"C:\\Users\\runner\\AppData\\Local\\Programs\\keypaste\\keypaste.exe"}' > "$dir/driver.jsonl"
     printf '%s\n' \
@@ -542,7 +530,6 @@ selftest() {
       '{"fact":"get_output","value":"generated"}' \
       '{"fact":"run_output","value":"generated"}' \
       '{"fact":"variable_value","value":"generated"}' \
-      '{"fact":"agent_activity","value":"Keypaste approve (process 4242) holds this vault, and agents reach it there."}' \
       '{"fact":"mcp_error","value":"false"}' \
       '{"fact":"username_readback","value":"edited-in-app-1"}' \
       '{"fact":"audit_decision","value":"granted"}' \
@@ -639,7 +626,7 @@ selftest() {
   set_fact denied audit_decision denied
   set_fact denied mcp_error true
   passing no-agent-screen
-  refuse_action no-agent-screen agent-activity "nothing starting 'Keypaste approve (process ' appeared"
+  refuse_action no-agent-screen second-unlocked "nothing named 'Lock now' appeared"
   passing unfinished
   jq -c 'select(.fact != "finished")' "$work/unfinished/facts.jsonl" > "$work/t" && mv "$work/t" "$work/unfinished/facts.jsonl"
   passing terminal-other-version

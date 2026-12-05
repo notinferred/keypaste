@@ -1,6 +1,6 @@
 # The bridge and its tools
 
-`keypaste mcp` is the bridge an AI tool starts. It holds no vault: it passes each request to the approver, the desktop app or `keypaste approve`, which answers it ([How approvals work](approvals.md)). This page is what the bridge reaches and the tools it offers an agent. [Connect an AI tool](mcp-setup.md) sets it up.
+`keypaste mcp` is the bridge an AI tool starts. It holds no vault: it passes each request to the keypaste app, which answers it ([How approvals work](approvals.md)). This page is what the bridge reaches and the tools it offers an agent. [Connect an AI tool](mcp-setup.md) sets it up.
 
 ## Flags
 
@@ -13,8 +13,8 @@ An AI tool's configuration passes these; you do not run the bridge yourself.
 | `--expose <glob>` | What this agent can see at most ([below](#what-the-agent-can-see)). `tag:env:*` by default. `setup` and Connect write `**`; a narrower glob a bridge was registered with is honoured until `setup` runs again. |
 | `--client-label <name>` | The agent's name, which `setup` and Connect write as the tool's id: its [agent settings](policy.md) follow it, and the audit log uses it. Only a bridge with a name is offered Always allow, which lasts until the vault locks unless Agents › Every agent says until removed, and may run commands. |
 | `--allow-run` | Offers the `run` tool ([below](#running-a-command-with-secrets---allow-run)). |
-| `--audit-log <path>` | Where the bridge records a call it refuses itself or that no approver answered. The approver records the calls it answers in its own log. |
-| `--approver <name>` | Which approver's pipe to ask instead of the vault's own. Or `KEYPASTE_APPROVER`. |
+| `--audit-log <path>` | Where the bridge records a call it refuses itself or that the app didn't answer. The app records the calls it answers in its own log. |
+| `--approver <name>` | Which pipe to ask the app on instead of the vault's own. Or `KEYPASTE_APPROVER`. 1.0.0's `setup` wrote it, and the bridge keeps accepting it. |
 
 The bridge takes every flag keypaste 1.0.0's `setup` wrote, so a tool connected then keeps working after an update and reaches nothing more.
 
@@ -25,9 +25,9 @@ The bridge takes every flag keypaste 1.0.0's `setup` wrote, so a tool connected 
 - Otherwise, the vault chosen in the app's Settings or with `keypaste use <path>`. A running bridge keeps its vaults until its tool restarts it.
 - With none, the bridge is refused.
 
-`--all-vaults` finds the account and each vault's approver under keypaste's usual home, `~/.keypaste`. A tool may start the bridge without `KEYPASTE_HOME` or `KEYPASTE_APPROVER`, so with either set in the app, Connect offers Only these alone and says why. In the app, a connected tool's Vaults › Change… switches between All vaults and Only these and rewrites the tool's configuration.
+`--all-vaults` finds the account and each vault's pipe under keypaste's usual home, `~/.keypaste`. A tool may start the bridge without `KEYPASTE_HOME` or `KEYPASTE_APPROVER`, so with either set in the app, Connect offers Only these alone and says why. In the app, a connected tool's Vaults › Change… switches between All vaults and Only these and rewrites the tool's configuration.
 
-A key file goes to the approver (`--keyfile <path>` or `KEYPASTE_KEYFILE`), never to the bridge.
+A key file goes to the app, never to the bridge.
 
 <a id="what-the-agent-may-see"></a>
 

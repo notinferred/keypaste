@@ -38,7 +38,7 @@ Every verb also takes `--vault <path>` and `--keyfile <path>`. `<item>` can be a
 - The item is encrypted on this computer and only ciphertext goes to keypaste.com. The key is in the link, so whoever holds the link can open it until its views or time run out.
 - A link carries the title, username, password, website, notes and custom fields. Its one-time code and attachments stay behind, and a link holds 16 KB at most.
 - `share open` spends one view.
-- While the desktop app holds the vault, make or revoke links in the app, or run `keypaste lock` first.
+- While the desktop app has the vault open, make or revoke links in the app, or run `keypaste lock` first.
 - The first link made on keypaste.com asks you to agree to keypaste's terms of use. `--endpoint` and opening a link ask nothing.
 
 ## Examples

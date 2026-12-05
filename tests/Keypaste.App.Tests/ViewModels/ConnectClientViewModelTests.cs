@@ -608,7 +608,7 @@ public sealed class ConnectClientViewModelTests : IDisposable
         await model.CopySetupPromptCommand.PressAsync();
 
         Assert.True(model.OffersSetupPrompt);
-        Assert.Contains("`keypaste setup --client claude-code --dry-run`", model.SetupPrompt, StringComparison.Ordinal);
+        Assert.Contains("`keypaste setup --tool claude-code --dry-run`", model.SetupPrompt, StringComparison.Ordinal);
         Assert.DoesNotContain("`keypaste setup`", model.SetupPrompt, StringComparison.Ordinal);
         Assert.DoesNotContain("--yes", model.SetupPrompt, StringComparison.Ordinal);
         Assert.Equal(model.SetupPrompt, clipboard.Content);

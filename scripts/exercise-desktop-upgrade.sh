@@ -77,6 +77,8 @@ readonly CR=$'\r'
 readonly TAB=$'\t'
 # Who made the data: current, or policy-file for a release whose agents' rules were a hand-written policy.toml.
 MAKER=current
+# The verb that lists and changes agents' rules: agents from 1.0.1, clients before it.
+AGENTS=agents
 ENV_TITLE='.env'
 
 # shellcheck source=scripts/lib/desktop-drive.sh
@@ -325,8 +327,11 @@ fixture() {
   chmod +x "$KP" 2>/dev/null || true
   "$KP" --version | tr -d "$CR" | grep -qF "$CLI_VERSION" || { echo "the CLI is not $CLI_VERSION: $("$KP" --version)"; return 1; }
   # A release from before `keypaste clients`, such as 0.3.0, kept each variable as its own item and agents' rules in a
-  # policy.toml the person writes, and its bridge is keypaste-mcp beside it.
-  if "$KP" clients --help >/dev/null 2>&1; then MAKER=current; ENV_TITLE="$HOME_ENTRY"; else MAKER=policy-file; ENV_TITLE="$VARIABLE"; fi
+  # policy.toml the person writes, and its bridge is keypaste-mcp beside it. 1.0.1 renamed clients to agents.
+  if "$KP" agents --help >/dev/null 2>&1; then MAKER=current AGENTS=agents ENV_TITLE="$HOME_ENTRY"
+  elif "$KP" clients --help >/dev/null 2>&1; then MAKER=current AGENTS=clients ENV_TITLE="$HOME_ENTRY"
+  else MAKER=policy-file ENV_TITLE="$VARIABLE"
+  fi
   fact fixture_maker "$MAKER"
 
   mkdir -p "$(dirname "$VAULT")" "$HOME_DIR"
@@ -346,10 +351,11 @@ fixture() {
 
   if [ "$MAKER" = current ]; then
     # The agent's run off in this vault's rules, made before any recent vault names one to hold it.
-    "$KP" clients upgrade-check --run off --vault "$VAULT_NATIVE" >/dev/null 2>&1 || { echo 'keypaste clients did not write the agent rules'; return 1; }
-    "$KP" clients --json --vault "$VAULT_NATIVE" 2>/dev/null \
+    if [ "$AGENTS" = agents ]; then set -- set upgrade-check; else set -- upgrade-check; fi
+    "$KP" "$AGENTS" "$@" --run off --vault "$VAULT_NATIVE" >/dev/null 2>&1 || { echo "keypaste $AGENTS did not write the agent rules"; return 1; }
+    "$KP" "$AGENTS" --json --vault "$VAULT_NATIVE" 2>/dev/null \
       | jq -e 'any(.[]; .kind == "agent" and .name == "upgrade-check" and .run == "off")' >/dev/null \
-      || { echo 'keypaste clients --json does not read the agent rules back'; return 1; }
+      || { echo "keypaste $AGENTS --json does not read the agent rules back"; return 1; }
   else
     # The rule releasing the project's variable to this agent unasked, written as that release's guide has a person write it.
     printf '[[allow]]\nclient = "upgrade-check"\nentries = ["env/%s/**"]\nfields = ["password"]\nmax_ttl_seconds = 300\n' "$PROJECT" > "$HOME_DIR/policy.toml"
@@ -362,7 +368,7 @@ fixture() {
   echo "vault $VAULT_NATIVE with $ENTRY and env/$PROJECT, made by $("$KP" --version | tr -d "$CR")"
 }
 
-# One approved request, so ~/.keypaste holds an audit chain the transitions must not break, then the hashes
+# One recorded request, so ~/.keypaste holds an audit chain the transitions must not break, then the hashes
 # every transition is compared with.
 baseline() {
   audit_record || { echo 'no audit record was written'; return 1; }
@@ -374,17 +380,21 @@ baseline() {
   echo "vault $VAULT_NATIVE, $(wc -l < "$OUT/hashes-baseline.txt" | tr -d ' ') files, made by $("$KP" --version | tr -d "$CR")"
 }
 
+# A release before 1.0.1 answers it in its terminal approver, keypaste agent or keypaste approve, which writes the
+# record; from 1.0.1 only the app answers agents, and the bridge records its refusal itself, which starts the chain too.
 audit_record() {
-  local pipe="keypaste-upgrade-check-$$-$RANDOM" agent_pid
-  if [ "$MAKER" = current ]; then
-    printf '%s\no\n' "$MASTER" | "$KP" approve --vault "$VAULT_NATIVE" --approver "$pipe" --approval-timeout 55 \
-      > /dev/null 2> "$OUT/agent-stderr.txt" &
-  else
+  local pipe="keypaste-upgrade-check-$$-$RANDOM" agent_pid=''
+  if [ "$MAKER" != current ]; then
     printf '%s\n' "$MASTER" | "$KP" agent --vault "$VAULT_NATIVE" --approver "$pipe" --approval-timeout 55 \
       > /dev/null 2> "$OUT/agent-stderr.txt" &
+    agent_pid=$!
+  elif "$KP" approve --help >/dev/null 2>&1; then
+    printf '%s\no\n' "$MASTER" | "$KP" approve --vault "$VAULT_NATIVE" --approver "$pipe" --approval-timeout 55 \
+      > /dev/null 2> "$OUT/agent-stderr.txt" &
+    agent_pid=$!
   fi
-  agent_pid=$!
   for _ in $(seq 1 150); do
+    [ -n "$agent_pid" ] || break
     grep -q 'listening on' "$OUT/agent-stderr.txt" 2>/dev/null && break
     kill -0 "$agent_pid" 2>/dev/null || break
     sleep 0.2
@@ -403,8 +413,10 @@ audit_record() {
     sleep 5
   } | "${server[@]}" --vault "$VAULT_NATIVE" --expose 'env/**' --approver "$pipe" --client-label upgrade-check \
       > "$OUT/mcp-response.jsonl" 2> "$OUT/mcp-stderr.txt" || true
-  kill "$agent_pid" 2>/dev/null || true
-  wait "$agent_pid" 2>/dev/null || true
+  if [ -n "$agent_pid" ]; then
+    kill "$agent_pid" 2>/dev/null || true
+    wait "$agent_pid" 2>/dev/null || true
+  fi
   fact audit_decision "$(jq -rs '[.[] | select(.decision != null)] | last | .decision // empty' "$HOME_DIR/audit.jsonl" 2>/dev/null | tr -d "$CR")"
   [ -s "$HOME_DIR/audit.jsonl" ]
 }
@@ -425,7 +437,7 @@ read_after() { # read_after <when>
   fi
   fact "keepassxc_after_$1" "$(keepassxc)"
   if [ "$MAKER" = current ]; then
-    "$KP" clients --json --vault "$VAULT_NATIVE" > "$OUT/rules-$1.json" 2>&1 || true
+    "$KP" "$AGENTS" --json --vault "$VAULT_NATIVE" > "$OUT/rules-$1.json" 2>&1 || true
   else
     old_rules "$1"
   fi

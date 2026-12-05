@@ -5,7 +5,8 @@ using Xunit;
 namespace Keypaste.Processes.Tests;
 
 /// <summary>
-/// The built run tool end to end, across real processes: keypaste approve holds the vault and asks a person, and
+/// The built run tool end to end, across real processes: tests/Keypaste.AppDriver holds the vault as the app does and draws its
+/// prompt windows, which a person answers, and
 /// keypaste mcp --allow-run starts the command with the approved value in its environment and returns its output scrubbed. An agent's
 /// commands are off until keypaste agents set turns them on through the owner, once the person allows it there, which seals the change, and every run is then asked.
 /// </summary>
@@ -28,13 +29,10 @@ public sealed class McpRunTests
         EnvSet(workspace, "DATABASE_URL=pre-{S:DEPLOY_KEY}-post");
         var pipe = $"keypaste-run-e2e-{Environment.ProcessId}-{Guid.NewGuid():n}"[..40];
 
-        using var approve = RunningProcess.Start(Built.Keypaste, workspace.Environment, "approve", "--vault", workspace.Vault, "--approver", pipe, "--approval-timeout", "30");
-        foreach (var line in new[] { Workspace.Master, "y", "o", "o", "o", "d" })
-        {
-            approve.Send(line);
-        }
-
-        var session = System.Text.RegularExpressions.Regex.Match(approve.WaitForError("listening on"), " for unlock ([^,]+),").Groups[1].Value;
+        var environment = workspace.Environment;
+        environment["KEYPASTE_APPROVER"] = pipe;
+        using var app = HeldApp.Hold(workspace.Vault, environment);
+        var session = app.Session;
         var offMarker = Path.Combine(project, "run-off-ran");
         var deniedMarker = Path.Combine(project, "denied-run-ran");
 
@@ -45,35 +43,36 @@ public sealed class McpRunTests
         }
 
         Assert.False(File.Exists(offMarker), "a run started while the agent's commands are off");
-        Assert.Equal(0, Prompts(approve));
+        Assert.Equal(0, Prompts(app));
 
-        using (var clients = RunningProcess.Start(Built.Keypaste, workspace.Environment, "agents", "set", "ci-probe", "--run", "on", "--vault", workspace.Vault, "--approver", pipe))
+        using (var agents = RunningProcess.Start(Built.Keypaste, workspace.Environment, "agents", "set", "ci-probe", "--run", "on", "--vault", workspace.Vault, "--approver", pipe))
         {
-            clients.CloseInput();
-            Assert.Equal(0, clients.WaitForExit());
-            Assert.Contains(clients.Error, line => line.Contains("sealed by the process holding the vault", StringComparison.Ordinal));
+            agents.CloseInput();
+            app.WaitFor("^edit-prompt command=");
+            app.Send("allow");
+            Assert.Equal(0, agents.WaitForExit());
+            Assert.Contains(agents.Error, line => line.Contains("sealed by the keypaste app", StringComparison.Ordinal));
         }
 
         JsonElement printed, again, spliced, denied;
         using (var bridge = Bridge(workspace, pipe))
         {
             string[] prints = ["sh", "-c", "printf %s \"$DEPLOY_KEY\"; printf %s \"$DEPLOY_KEY\" >&2; exit 3"];
-            printed = Result(bridge.Call("run", Run(project, prints)));
-            again = Result(bridge.Call("run", Run(project, prints)));
-            spliced = Result(bridge.Call("run", Run(project, ["sh", "-c", "v=${DATABASE_URL#pre-}; v=${v%-post}; printf %s \"$v\"; printf %s \"$v\" >&2"], keys: ["DATABASE_URL"])));
-            denied = bridge.Call("run", Run(project, ["sh", "-c", $"printf ran > \"{deniedMarker}\""]));
+            printed = Result(Answered(app, bridge, Run(project, prints), "once", 1));
+            again = Result(Answered(app, bridge, Run(project, prints), "once", 2));
+            spliced = Result(Answered(app, bridge, Run(project, ["sh", "-c", "v=${DATABASE_URL#pre-}; v=${v%-post}; printf %s \"$v\"; printf %s \"$v\" >&2"], keys: ["DATABASE_URL"]), "once", 3));
+            denied = Answered(app, bridge, Run(project, ["sh", "-c", $"printf ran > \"{deniedMarker}\""]), "deny", 4);
             Assert.DoesNotContain(_core, string.Join('\n', bridge.Process.Output.Concat(bridge.Process.Error)), StringComparison.Ordinal);
             Assert.Equal(0, bridge.Close());
         }
 
         Assert.Equal((3, "[keypaste:DEPLOY_KEY]", "[keypaste:DEPLOY_KEY]"), Streams(printed));
         Assert.Equal(3, again.GetProperty("exit_code").GetInt32());
-        Assert.Equal(4, Prompts(approve));
+        Assert.Equal(4, Prompts(app));
         Assert.Equal(["DATABASE_URL"], spliced.GetProperty("injected").EnumerateArray().Select(key => key.GetString()));
         Assert.Equal(("[keypaste:DATABASE_URL]", "[keypaste:DATABASE_URL]"), (spliced.GetProperty("stdout").GetString(), spliced.GetProperty("stderr").GetString()));
         Assert.True(McpBridge.IsError(denied));
         Assert.False(File.Exists(deniedMarker), "the denied run started its command");
-        Assert.Contains(approve.Error, line => line.Contains("ci run probe", StringComparison.Ordinal));
 
         Assert.DoesNotContain(_core, Workspace.Text(workspace.BridgeLog), StringComparison.Ordinal);
         Assert.DoesNotContain(_core, Workspace.Text(workspace.OwnerLog), StringComparison.Ordinal);
@@ -135,5 +134,14 @@ public sealed class McpRunTests
     private static (int, string?, string?) Streams(JsonElement result) =>
         (result.GetProperty("exit_code").GetInt32(), result.GetProperty("stdout").GetString(), result.GetProperty("stderr").GetString());
 
-    private static int Prompts(RunningProcess approve) => approve.Error.Count(line => line.Contains("tool         keypaste.run", StringComparison.Ordinal));
+    private static int Prompts(HeldApp app) => app.Driver.Output.Count(line => line.StartsWith("run-prompt ", StringComparison.Ordinal));
+
+    /// <summary>Sends a run, answers the <paramref name="nth"/> run prompt the app draws for it, and returns the bridge's reply.</summary>
+    private static JsonElement Answered(HeldApp app, McpBridge bridge, JsonObject run, string answer, int nth)
+    {
+        var asked = bridge.Send("run", run);
+        app.WaitFor("^run-prompt ", nth);
+        app.Send(answer);
+        return bridge.Reply(asked);
+    }
 }

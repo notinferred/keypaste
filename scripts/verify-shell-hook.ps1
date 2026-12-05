@@ -2,7 +2,7 @@
 # keypaste refuses a hook export without one (THREATS.md T-65). PowerShell 5.1 and 7 both run it.
 #
 # A hosted runner gives PowerShell no console, so the load itself is not exercised here: ShellExportTests sets every
-# adversarial value from keypaste's JSON as the hook does, and verify-shell-hook.sh loads through a real approver.
+# adversarial value from keypaste's JSON as the hook does, and verify-shell-hook.sh loads through the app's own authority.
 #
 # NEGATIVE CONTROL: this fails if the install line errors, if a prompt without a console asks anything or sets a
 # variable, or if hook export answers a redirected console with anything but an unload.

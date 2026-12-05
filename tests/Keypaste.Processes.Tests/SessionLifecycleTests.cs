@@ -87,23 +87,24 @@ public sealed partial class SessionLifecycleTests
     }
 
     [Fact]
-    public void With_keypaste_approve_holding_the_vault_the_apps_unlock_is_refused_naming_it_and_the_agent_keeps_answering()
+    public void With_a_keypaste_command_holding_the_vault_the_apps_unlock_is_refused_naming_it()
     {
         using var workspace = Seeded();
-        using var approve = RunningProcess.Start(Built.Keypaste, workspace.Environment, "approve", "--vault", workspace.Vault);
-        approve.Send(Workspace.Master);
-        var session = UnlockRegex().Match(approve.WaitForError("listening on")).Groups[1].Value;
+        using var access = RunningProcess.Start(Built.Keypaste, workspace.Environment, "access", "--password", "--vault", workspace.Vault);
+        var holder = $"a keypaste command (process {access.Id})";
+        Assert.True(
+            SpinWait.SpinUntil(() => Keypaste.Core.Ownership.VaultClaim.HolderOf(workspace.Home, workspace.Vault)?.ProcessId == access.Id, RunningProcess.Wait),
+            "keypaste access never took the vault's claim");
 
         using var app = Hold(workspace);
         app.CloseInput();
         Assert.Equal(1, app.WaitForExit());
-        var holder = $"keypaste approve (process {approve.Id})";
         Assert.Contains(app.Output, line => line.StartsWith("refused: ", StringComparison.Ordinal) && line.Contains(holder, StringComparison.Ordinal));
-        Assert.Contains($"owner: Keypaste approve (process {approve.Id}) holds this vault", string.Join('\n', app.Output), StringComparison.Ordinal);
+        Assert.Contains($"owner: A keypaste command (process {access.Id}) has this vault open", string.Join('\n', app.Output), StringComparison.Ordinal);
         Assert.Equal($"status held by {holder}", app.Output.Last(line => line.StartsWith("status ", StringComparison.Ordinal)));
         Assert.DoesNotContain(app.Output, line => line.StartsWith("status serving", StringComparison.Ordinal));
-
-        AssertListedBy(workspace, session);
+        access.CloseInput();
+        access.WaitForExit();
     }
 
     [Fact]
@@ -134,7 +135,7 @@ public sealed partial class SessionLifecycleTests
     [Fact]
     public void Agents_asking_the_locked_app_are_told_it_is_locked_on_their_vault_and_one_notice_names_it_with_no_window()
     {
-        const string before = "nothing holds this vault unlocked";
+        const string before = "the keypaste app does not have this vault open";
         const string locked = "keypaste app is open on this computer";
         using var workspace = Seeded();
         File.WriteAllText(Path.Combine(workspace.Home, "app.toml"), "[[settings]]\nstay_in_tray = 1\nsend_crash_reports = 0\n");
@@ -283,6 +284,4 @@ public sealed partial class SessionLifecycleTests
     [GeneratedRegex("^status serving ([0-9a-f]+) as process [0-9]+ on (.*)$")]
     private static partial Regex ServingRegex();
 
-    [GeneratedRegex(" for unlock ([0-9a-f]+),")]
-    private static partial Regex UnlockRegex();
 }

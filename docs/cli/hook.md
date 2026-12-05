@@ -21,7 +21,7 @@ Open a new terminal. The line runs `keypaste hook init`, which prints the hook w
 
 ## What happens
 
-The hook runs at each prompt. It acts only in a folder `projects.json` maps to a project, which you set in the app's Projects screen with the folder line under the project's name, and only while the app or `keypaste approve` holds the vault unlocked.
+The hook runs at each prompt. It acts only in a folder `projects.json` maps to a project, which you set in the app's Projects screen with the folder line under the project's name, and only while the app has the vault unlocked.
 
 - **Entering the folder or a folder inside it** loads the folder's stage, `dev` unless you chose another. The first time in each terminal, keypaste asks you in its window: Deny, or Allow in this terminal. While it waits, the terminal shows `allow in the keypaste window, Ctrl+C to skip`, for up to 45 seconds.
 - **After you allow,** that terminal reloads the stage without asking each time it comes back to the folder, until keypaste locks.

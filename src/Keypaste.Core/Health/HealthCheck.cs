@@ -35,7 +35,7 @@ public enum HealthArea
     /// <summary>Whether an AI tool's registration starts keypaste and survives upgrades.</summary>
     Tool,
 
-    /// <summary>Whether the keypaste app or <c>keypaste approve</c> holds the vault and answers.</summary>
+    /// <summary>Whether the keypaste app has the vault open and answers.</summary>
     Owner,
 
     /// <summary>Whether keypaste's settings files parse.</summary>
@@ -181,16 +181,15 @@ public static class HealthCheck
         if (owner.Answer is OwnerAnswer.Unlocked or OwnerAnswer.Locked)
         {
             var holding = OwnerReading.Holding(owner.Kind);
-            var restart = OwnerReading.Restart(owner.Kind);
+            var restart = OwnerReading.Restart;
 
             switch (Order(owner.Version, mine))
             {
                 case 0:
                     matched.Add(owner.Kind switch
                     {
-                        OwnerKind.TerminalAgent => "in keypaste approve",
                         OwnerKind.DesktopApp => "in the keypaste app",
-                        _ => "in the keypaste process holding the vault",
+                        _ => "in the keypaste process with the vault open",
                     });
                     break;
                 case > 0:
@@ -211,7 +210,7 @@ public static class HealthCheck
         foreach (var tool in tools.Where(reading => reading.Version is not null))
         {
             var name = tool.Tool.DisplayName;
-            var kept = $"run `keypaste setup --client {tool.Tool.Id}` from the keypaste you keep";
+            var kept = $"run `keypaste setup --tool {tool.Tool.Id}` from the keypaste you keep";
 
             switch (Order(tool.Version, mine))
             {

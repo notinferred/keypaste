@@ -14,7 +14,7 @@ namespace Keypaste.Cli.Commands;
 /// <summary>
 /// <c>keypaste hook &lt;shell&gt;</c> prints the line that installs the shell hook, <c>hook init</c> prints the hook, and
 /// <c>hook export</c> is what the hook runs at each prompt: it loads the stage of the folder <c>projects.json</c> maps the
-/// shell's directory to, through the app or <c>keypaste approve</c>, and unloads it when the shell leaves or keypaste locks.
+/// shell's directory to, through the app, and unloads it when the shell leaves or keypaste locks.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -49,8 +49,8 @@ internal static class HookCommand
         "hook",
         "load a folder's project values into your terminal\n\n"
             + "prints the line to add to your shell's startup file; keypaste never edits it. once added, entering a folder "
-            + "projects.json maps to a project loads its stage into that terminal while the keypaste app or `keypaste approve` "
-            + "holds the vault unlocked: the first time, it asks you there, and then that terminal keeps its answer until the vault locks. "
+            + "projects.json maps to a project loads its stage into that terminal while the keypaste app "
+            + "has the vault unlocked: the first time, it asks you there, and then that terminal keeps its answer until the vault locks. "
             + "leaving the folder or locking unloads it and puts back any earlier values. a protected stage such as prod never "
             + "loads on its own. shells: zsh, bash (Git Bash too), fish and pwsh (PowerShell 5.1 and 7).",
         PrintLine)
@@ -204,7 +204,7 @@ internal static class HookCommand
             if (!turn.State.Noted || chosen is not null)
             {
                 context.Stderr.WriteLine(Muted(
-                    context, $"keypaste: {stage} is protected and never loads into a terminal; `keypaste run -p {stage} -- <command>` runs one command with it"));
+                    context, $"keypaste: {stage} is protected and never loads into a terminal; `keypaste run -s {stage} -- <command>` runs one command with it"));
             }
 
             turn.State = turn.State with { Noted = true, Stage = stage };

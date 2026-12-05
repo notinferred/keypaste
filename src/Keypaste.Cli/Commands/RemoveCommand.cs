@@ -12,8 +12,8 @@ namespace Keypaste.Cli.Commands;
 /// item's history, as KeePassXC's own edit keeps it, so nothing is asked.
 /// </para>
 /// <para>
-/// Removing an attachment is not one of the edits sent to the app or <c>keypaste approve</c>, so it is refused while
-/// either holds the vault; removing an item or a field is sent to it to allow.
+/// Removing an attachment is not one of the edits sent to the app, so it is refused while
+/// the app holds the vault; removing an item or a field is sent to it to allow.
 /// </para>
 /// </remarks>
 internal static class RemoveCommand

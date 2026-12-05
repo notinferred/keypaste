@@ -178,8 +178,13 @@ for form in help -h; do
   [ "$other" = "$help" ] || die "keypaste mcp $form and keypaste mcp --help print different help"
 done
 
-for renamed in serve=approve setup=setup policy=agents; do
-  word="${renamed%%=*}"
+# Each removed spelling answers with what replaced it; mcp serve's job is the app's now.
+for word in serve setup policy; do
+  case "$word" in
+    serve) said='keypaste: keypaste mcp serve was removed; the keypaste app answers agents; open it' ;;
+    setup) said='keypaste: keypaste mcp setup is now keypaste setup' ;;
+    policy) said='keypaste: keypaste mcp policy is now keypaste agents' ;;
+  esac
   for extra in '' --help; do
     set +e
     # shellcheck disable=SC2086 # an empty $extra adds no argument
@@ -188,8 +193,8 @@ for renamed in serve=approve setup=setup policy=agents; do
     set -e
     [ "$status" -eq 1 ] || die "keypaste mcp $word $extra exited $status, not 1"
     [ ! -s "$WORK/renamed-out.txt" ] || die "keypaste mcp $word $extra wrote to stdout: $(cat "$WORK/renamed-out.txt")"
-    [ "$(tr -d '\r' <"$WORK/renamed-err.txt")" = "keypaste: keypaste mcp $word is now keypaste ${renamed#*=}" ] \
-      || die "keypaste mcp $word $extra did not name keypaste ${renamed#*=}: $(cat "$WORK/renamed-err.txt")"
+    [ "$(tr -d '\r' <"$WORK/renamed-err.txt")" = "$said" ] \
+      || die "keypaste mcp $word $extra did not say '$said': $(cat "$WORK/renamed-err.txt")"
   done
 done
 
@@ -205,4 +210,4 @@ cat "$HOME_DIR/agents/"*.toml | grep -q '^\[\[seal\]\]' && die "a change made wi
 
 echo "ok: keypaste mcp speaks MCP over stdio, exposes seven tools, denies every call, audits them,"
 echo "    refuses a tool call that arrives before the initialize handshake, adds run only with --allow-run,"
-echo "    prints one help for every help form, and refuses mcp serve, setup and policy naming their replacements"
+echo "    prints one help for every help form, and refuses mcp serve, setup and policy saying what replaced them"

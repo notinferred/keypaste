@@ -9,6 +9,9 @@ internal static class ReservedNames
     /// <summary>Where a job that used a scoped token or a bundle learns what to do instead, which changes when machine identities replace them.</summary>
     private const string _ciInstead = "to run in CI, see Run in CI in keypaste's docs";
 
+    /// <summary>Where agents' requests are answered since <c>keypaste approve</c> left: only the app, which a terminal cannot stand in for.</summary>
+    private const string _appAnswers = "the keypaste app answers agents; open it";
+
     /// <summary>
     /// Every removed spelling, refused with the one that replaced it and running nothing. A command's name is a permanent ID:
     /// a removed one redirects here for good and is never given to another command.
@@ -16,8 +19,9 @@ internal static class ReservedNames
     /// <remarks>A subcommand comes before its bare noun, so the noun's line catches only what none of them names.</remarks>
     internal static ReservedName[] All { get; } =
     [
-        ReservedName.Renamed("keypaste agent", "keypaste approve"),
-        ReservedName.Renamed("keypaste mcp serve", "keypaste approve"),
+        ReservedName.Removed("keypaste approve", _appAnswers),
+        ReservedName.Removed("keypaste agent", _appAnswers),
+        ReservedName.Removed("keypaste mcp serve", _appAnswers),
         ReservedName.Renamed("keypaste mcp setup", "keypaste setup"),
         ReservedName.Renamed("keypaste mcp policy", "keypaste agents"),
         ReservedName.Renamed("keypaste clients", "keypaste agents"),

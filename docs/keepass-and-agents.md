@@ -16,28 +16,13 @@ A coding agent that needs a credential often asks you to paste it into the chat,
 
 ## What changes
 
-**Agents can ask.** Your AI tool starts `keypaste mcp`, a bridge that holds no vault. You unlock the vault where you approve: in `keypaste approve` or the desktop app. An agent cannot make keypaste ask for the master password.
+**Agents can ask.** Your AI tool starts `keypaste mcp`, a bridge that holds no vault. You unlock the vault where you approve: in the keypaste app. An agent cannot make keypaste ask for the master password.
 
 **An agent sees names, not values.** It sees each item's title, group, tags and URL, and cannot name an item outside that.
 
 **You decide each value.** The agent's [settings](policy.md) set each kind of value to Ask, Allow or Block, and Ask is the default. Silence for 45 seconds denies ([Approvals](approvals.md)).
 
-```
-────────────────────────────────────────────────────────────
-keypaste: an agent is asking for a credential.
-
-  agent    claude-code (claude-code)
-  item     .env
-  group    env/demo
-  field    STRIPE_KEY
-
-  the agent says it needs this because:
-    deploy the billing service to staging
-
-  That sentence was written by the agent, not by keypaste. Treat it as a claim.
-
-[d] deny  [o] once  [a] always  45s ›
-```
+The app asks in a window of its own: it names the agent, the item, its group and the field, and shows the agent's reason as the agent's claim, not keypaste's. You choose Deny, Allow once or Always allow.
 
 **Every call is logged.** Each goes to a local, hash-chained audit log before the answer, without the value. If the log cannot be written, the call is refused.
 

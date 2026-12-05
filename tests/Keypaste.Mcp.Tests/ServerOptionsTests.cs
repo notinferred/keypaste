@@ -302,11 +302,11 @@ public sealed class ServerOptionsTests
     [Fact]
     public void TheUsage_KeepsTheOptionNamesTheDemoChecks_AndNamesTheVerbsThatReplacedItsOwn()
     {
-        foreach (var name in new[] { "--vault", "--client-label", "--expose", "--allow-run", "`keypaste setup`", "`keypaste approve`", "`keypaste agents`" })
+        foreach (var name in new[] { "--vault", "--client-label", "--expose", "--allow-run", "`keypaste setup`", "`keypaste agents`" })
         {
             Assert.Contains(name, ServerOptions.Usage, StringComparison.Ordinal);
         }
 
-        Assert.DoesNotMatch(@"\b(?:serve|policy)\b|mcp setup", ServerOptions.Usage);
+        Assert.DoesNotMatch(@"\b(?:serve|policy)\b|mcp setup|keypaste approve", ServerOptions.Usage);
     }
 }

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Proves the shipped shell hook loads a mapped folder's stage into a real interactive shell, on a real terminal, from a
-# real `keypaste approve`, and keeps the values out of every place a shell writes: its trace, its history and the
-# temporary directory (THREATS.md T-65, SECURITY.md law 4).
+# Proves the shell hook loads a mapped folder's stage into a real interactive shell, on a real terminal, from the app's
+# own authority, and keeps the values out of every place a shell writes: its trace, its history and the temporary
+# directory (THREATS.md T-65, SECURITY.md law 4).
 #
 # Each shell runs under script(1), which gives it the terminal an interactive shell has; the hook refuses anything else.
-# The person's answers reach `keypaste approve` on its standard input, `t` allowing a load in that terminal.
+# tests/Keypaste.AppDriver holds the vault as the app composes it, with a person allowing every load it is asked.
 #
 # NEGATIVE CONTROL: this fails if entering the folder loads nothing or the wrong value, if `keypaste stage` does not
 # switch it, if a lock leaves it loaded or loses the earlier value, if a `-c` shell loads anything, or if a value shows
@@ -12,7 +12,8 @@
 # CI installs it. These checks must never be skipped or soft-passed.
 #
 # Usage:  scripts/verify-shell-hook.sh
-# Env:    KEYPASTE_BIN  path to the keypaste binary  (default: the Release build)
+# Env:    KEYPASTE_BIN         path to the keypaste binary   (default: the Release build)
+#         KEYPASTE_APP_DRIVER  path to the app driver        (default: the Release build)
 
 set -euo pipefail
 
@@ -23,18 +24,20 @@ DIE_PREFIX='verify-shell-hook: FAILED - '
 require script
 kp=$(keypaste_bin)
 kp=$(cd "$(dirname "$kp")" && pwd -P)/$(basename "$kp")
+driver=$(app_driver)
+KEYPASTE_APP_DRIVER=$(cd "$(dirname "$driver")" && pwd -P)/$(basename "$driver")
+export KEYPASTE_APP_DRIVER
 
 readonly MASTER='shell-hook-gate-master-pw'
 readonly DEV="sk_dev_'quoted' \"double\" \$(touch pwned) \`id\` 100%"
 readonly STAGING='sk_staging_gate_5d02'
 readonly EARLIER='earlier-gate-value'
 
-# A short physical path: the approver's socket lives in TMPDIR, at most 104 characters on macOS, and the shell reports
+# A short physical path: the app's socket lives in TMPDIR, at most 104 characters on macOS, and the shell reports
 # its directory with every link resolved.
 work=$(cd "$(mktemp -d /tmp/kph.XXXXXX)" && pwd -P)
-APPROVER_PID=""
 cleanup() {
-  if [ -n "$APPROVER_PID" ]; then kill "$APPROVER_PID" 2>/dev/null || true; wait "$APPROVER_PID" 2>/dev/null || true; fi
+  hold_stop
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -72,23 +75,9 @@ type_slowly() {
   sleep 3
 }
 
-# The person allows each load the gate expects, in order; anything more would read the end of the input and deny.
-start_approver() {
-  mkfifo "$work/answers"
-  "$kp" approve --approval-timeout 30 <"$work/answers" >/dev/null 2>"$work/approver.err" &
-  APPROVER_PID=$!
-  exec 7>"$work/answers"
-  printf '%s\n' "$MASTER" >&7
-  for _ in $(seq 1 100); do grep -q 'listening on' "$work/approver.err" && return 0; sleep 0.2; done
-  die "keypaste approve never started listening: $(cat "$work/approver.err")"
-}
-
-stop_approver() {
-  exec 7>&-
-  kill "$APPROVER_PID" 2>/dev/null || true
-  wait "$APPROVER_PID" 2>/dev/null || true
-  APPROVER_PID=""
-  rm -f "$work/answers"
+# The app holds the vault, a person allowing every load: the checks below count what reached it in the audit log.
+start_app() {
+  hold_start "$MASTER" "$KEYPASTE_VAULT" "$work/app.txt" --approving-prompt || die "the app driver did not hold the vault"
 }
 
 check_shell() {
@@ -113,7 +102,7 @@ check_shell() {
       ;;
   esac
 
-  start_approver
+  start_app
   local before
   # shellcheck disable=SC2012 # the names are only compared and shown, never used as paths
   before=$(ls -A "$TMPDIR" | sort)
@@ -121,9 +110,8 @@ check_shell() {
   # A -c shell reads the same startup file and never reaches a prompt, so nothing loads and nobody is asked.
   on_terminal "$program" "${rc_args[@]}" -c "cd '$work/acme'; printf 'C<%s>\n' \"\${KP_SECRET-}\"" >"$work/$shell-c.out" </dev/null || true
   [ "$(grep -ao 'C<[^>]*>' "$work/$shell-c.out")" = 'C<>' ] || die "$shell -c loaded something: $(cat "$work/$shell-c.out")"
-  [ "$(grep -c "\"keypaste hook $shell\"" "$KEYPASTE_HOME/audit.jsonl" 2>/dev/null || true)" -eq 0 ] || die "$shell -c asked the approver"
+  [ "$(lines_matching "\"keypaste hook $shell\"" "$KEYPASTE_HOME/audit.jsonl")" -eq 0 ] || die "$shell -c asked the app"
 
-  printf 't\nt\n' >&7
   printf '%s\n' \
     "export KP_SECRET=$EARLIER" \
     "cd '$work/acme/sub'" \
@@ -148,13 +136,13 @@ check_shell() {
     die "$shell: a value showed outside the lines that print it"
   fi
   if grep -rlF -e 'sk_dev_' -e "$STAGING" "$HOME" "$TMPDIR" 2>/dev/null; then die "$shell: a value was written to a file"; fi
-  # Nothing new: the approver's own sockets and pipes there come and go with it.
+  # Nothing new: the app's own sockets and pipes there come and go with it.
   local added
   # shellcheck disable=SC2012 # the names are only compared and shown, never used as paths
   added=$(comm -13 <(printf '%s\n' "$before") <(ls -A "$TMPDIR" | sort))
   [ -z "$added" ] || die "$shell: the temporary directory gained $added"
 
-  stop_approver
+  hold_stop
   grep -F -e 'sk_dev_' -e "$STAGING" "$KEYPASTE_HOME/audit.jsonl" && die "$shell: a value reached the audit log"
   [ "$(grep -c "\"keypaste hook $shell\"" "$KEYPASTE_HOME/audit.jsonl" || true)" -ge 2 ] \
     || die "$shell: the loads were not recorded in the audit log"

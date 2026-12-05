@@ -46,7 +46,7 @@ public sealed class StatusTests : IDisposable
             Lines(
                 $"keypaste {CoreInfo.Version}",
                 "  vault     none chosen",
-                "  held by   nothing, as no vault is chosen",
+                "  open in   nothing, as no vault is chosen",
                 "  AI tools  none installed",
                 "› run `keypaste use <path>` to choose your vault"),
             _harness.Out);
@@ -54,7 +54,7 @@ public sealed class StatusTests : IDisposable
     }
 
     [Fact]
-    public void The_chosen_vault_with_a_tool_connected_and_nothing_holding_it_says_to_open_the_app()
+    public void The_chosen_vault_with_a_tool_connected_and_not_open_in_the_app_says_to_open_the_app()
     {
         Healthy();
         Register(McpConfigLocation.Cursor, This, "mcp");
@@ -65,9 +65,9 @@ public sealed class StatusTests : IDisposable
         Assert.Equal(2, vault.Count);
         AssertShows(_harness.VaultPath, vault[0]);
         Assert.Equal("chosen in the app or with keypaste use", vault[1]);
-        Assert.Equal("nothing holds it unlocked", Said("held by"));
+        Assert.Equal("nothing", Said("open in"));
         Assert.Equal("Cursor connected", Said("AI tools"));
-        Assert.Equal("› open the keypaste app, or run `keypaste approve`", Step());
+        Assert.Equal("› open the keypaste app and unlock your vault", Step());
         Assert.Empty(_harness.Err);
     }
 
@@ -141,9 +141,8 @@ public sealed class StatusTests : IDisposable
 
     [Theory]
     [InlineData(OwnerKind.DesktopApp, "the keypaste app, unlocked")]
-    [InlineData(OwnerKind.TerminalAgent, "keypaste approve")]
     [InlineData(OwnerKind.CommandLine, "a keypaste process, unlocked")]
-    public async Task Who_holds_the_vault_unlocked_is_named_and_with_nothing_to_fix_it_points_at_the_help(OwnerKind kind, string held)
+    public async Task Who_has_the_vault_unlocked_is_named_and_with_nothing_to_fix_it_points_at_the_help(OwnerKind kind, string openIn)
     {
         Healthy();
         Register(McpConfigLocation.Cursor, This, "mcp");
@@ -155,13 +154,13 @@ public sealed class StatusTests : IDisposable
             _harness.AssertExit(CliApp.ExitSuccess, _harness.Run());
         }
 
-        Assert.Equal(held, Said("held by"));
+        Assert.Equal(openIn, Said("open in"));
         Assert.Equal("› `keypaste --help` lists every command", Step());
         Assert.Empty(owner.Authority.Clients);
     }
 
     [Fact]
-    public async Task A_vault_held_locked_says_to_unlock_it_in_the_app()
+    public async Task A_vault_open_locked_says_to_unlock_it_in_the_app()
     {
         Healthy();
         Register(McpConfigLocation.Cursor, This, "mcp");
@@ -170,7 +169,7 @@ public sealed class StatusTests : IDisposable
 
         _harness.AssertExit(CliApp.ExitSuccess, _harness.Run());
 
-        Assert.Equal("a keypaste process, locked", Said("held by"));
+        Assert.Equal("a keypaste process, locked", Said("open in"));
         Assert.Equal("› unlock your vault in the keypaste app", Step());
     }
 
@@ -184,7 +183,7 @@ public sealed class StatusTests : IDisposable
         _harness.AssertExit(CliApp.ExitSuccess, _harness.Run());
 
         Assert.Equal("Cursor connected", Said("AI tools"));
-        Assert.Equal("a keypaste process, unlocked", Said("held by"));
+        Assert.Equal("a keypaste process, unlocked", Said("open in"));
         Assert.Equal("› run `keypaste doctor` to see what to fix", Step());
     }
 

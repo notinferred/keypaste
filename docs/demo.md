@@ -6,10 +6,11 @@ In about sixty seconds, a deploy fails for want of a key, Claude asks keypaste f
 
 - `keypaste` [built from source](install.md#building-from-source), with `artifacts/bin/Keypaste.Cli/release/` first on `PATH`, so an older installed `keypaste` does not run.
 - Claude Code.
-- Two terminals you can see at once.
+- The keypaste app, [installed](install.md) or built from the same source.
+- A terminal and the app where you can see both.
 - A scratch project holding a copy of this repository's `scripts/demo/deploy.sh`.
 
-`keypaste approve`, in the left terminal, holds the vault and asks you. Claude Code starts `keypaste mcp`, the bridge, which holds no vault and forwards requests ([Approvals](approvals.md)).
+The keypaste app has the vault open and asks you. Claude Code starts `keypaste mcp`, the bridge, which holds no vault and forwards requests to the app ([Approvals](approvals.md)).
 
 ## 1. Make a demo vault
 
@@ -49,32 +50,19 @@ claude mcp add --transport stdio --scope local keypaste \
 
 - `--client-label claude-code` is the name the log records and the agent's [settings](policy.md) follow.
 - With no `--expose`, the bridge reaches only environment variables, where `project set` put the key.
-- The master password goes into the approver, never into client configuration ([Connect an AI tool](mcp-setup.md)).
+- The master password goes into the app, never into client configuration ([Connect an AI tool](mcp-setup.md)).
 
 <a id="000--start-the-approver"></a>
 
-## 3. Start the approver
+## 3. Open the vault in the app
 
-Left terminal:
-
-```sh
-keypaste approve --vault ~/keypaste-demo.kdbx
-```
-
-```
-Master password:
-keypaste: watching /home/you/keypaste-demo.kdbx
-keypaste: listening on keypaste-vault-9f3a1c02b7d54e60 for unlock 5d0c8e1a4b7f2c936e0a1d4b8c7f3e21, 45 seconds to answer.
-keypaste: every value waits for you to say yes; agents see each item's URL, and its username unless Settings hides it. Press Ctrl+C to stop.
-```
-
-Leave it running. Ctrl+C closes the vault, but cannot take back a released credential.
+Open the keypaste app, choose `~/keypaste-demo.kdbx` and unlock it with its master password. While it is unlocked, the app answers Claude's requests; lock it or quit and every request is refused.
 
 <a id="008--ask-for-the-deploy"></a>
 
 ## 4. Ask Claude to deploy
 
-Right terminal, in your scratch project, run `claude` and type:
+In the terminal, in your scratch project, run `claude` and type:
 
 ```
 Deploy the billing service to staging with ./deploy.sh. It needs a Stripe key — get it from
@@ -98,40 +86,17 @@ The script never names keypaste. Claude has to decide how to get the key.
 
 ## 6. Review the request
 
-Claude calls `request_credential`, and your left terminal asks:
+Claude calls `request_credential`, and the app puts a prompt in front of you. It names the agent, `claude-code`, the item `env/demo/.env` and the field `STRIPE_KEY`, and quotes the reason Claude gave, such as "deploy the billing service to staging".
 
-```
-────────────────────────────────────────────────────────────
-keypaste: an agent is asking for a credential.
-
-  agent    claude-code (claude-code)
-  item     .env
-  group    env/demo
-  field    STRIPE_KEY
-
-  the agent says it needs this because:
-    deploy the billing service to staging
-
-  That sentence was written by the agent, not by keypaste. Treat it as a claim.
-
-[d] deny  [o] once  [a] always  45s ›
-```
-
-- `agent` is the name the AI tool gave itself. Nothing checks it; the log records `--client-label`.
-- `item`, `group` and `field` are what the request resolved to.
-- The reason is Claude's, and its wording varies.
+- The agent's name is the one the AI tool gave itself. Nothing checks it; the log records `--client-label`.
+- The item and field are what the request resolved to.
+- The reason is Claude's, and its wording varies. The prompt says so: treat it as a claim.
 
 <a id="030--say-yes"></a>
 
 ## 7. Approve
 
-Press `o` to allow this request only. Any other key, or 45 seconds of silence, is a no.
-
-```
-keypaste: allowed once.
-────────────────────────────────────────────────────────────
-keypaste: released env/demo/.env to claude-code once
-```
+Click **Allow once** to allow this request only. Deny, closing the prompt, or letting it time out is a no.
 
 Claude runs the deploy again with the key:
 
@@ -164,14 +129,7 @@ Ask again and it asks again: Allow once keeps nothing.
 
 ## If you say no
 
-Press `d`, Enter or Escape:
-
-```
-keypaste: denied. Nothing was released.
-────────────────────────────────────────────────────────────
-```
-
-Claude reads:
+Click **Deny**. Claude reads:
 
 ```
 keypaste: DENIED. A person read this request and said no.
@@ -187,10 +145,10 @@ For a minute, the same request is refused without asking you.
 
 | What you see | What to do |
 |---|---|
-| `DENIED. Nobody can approve this right now` | Start the approver on the same vault, with the same `--approver` if you set one. Lock the vault in the desktop app first if it holds it. |
+| `DENIED. Nobody can approve this right now` | Open keypaste and unlock the same vault, then ask again. |
 | Claude asks you to paste the key | Say `use the keypaste MCP server to read STRIPE_KEY from env/demo/.env`. |
 | `DENIED. That item is outside what this agent can see` | The request named another item, or the key was not stored with `project set`. |
-| No dialog appears | It appears in the terminal running `keypaste approve`. |
+| No prompt appears | Check the app has this vault unlocked, not another one. |
 | The server fails to start | Check the absolute path to `keypaste` and that `~/.keypaste` is writable. |
 
 <a id="the-honest-limits"></a>
@@ -200,7 +158,7 @@ For a minute, the same request is refused without asking you.
 - Claude can keep a released credential in its context and session files, or put it on a command line. keypaste cannot erase those copies or revoke the key.
 - keypaste cannot tell whether the agent's reason is true.
 - Claude's behavior varies, so one recording says nothing about future runs.
-- The approver keeps its vault unlocked until Ctrl+C.
+- The app keeps the vault unlocked until you lock it, quit, or it locks itself after the idle time Settings sets.
 - A kind of value you allowed for every agent is not asked about ([agent settings](policy.md)).
 
-`scripts/verify-demo.sh` checks this page's terminal output against the real CLI and bridge on Linux, macOS and Windows. Claude's half is checked only by running the demo.
+`scripts/verify-demo.sh` checks this page's terminal output against the real CLI and bridge on Linux, macOS and Windows. The app's prompt is checked by `scripts/verify-approval-e2e.sh`, and Claude's half only by running the demo.

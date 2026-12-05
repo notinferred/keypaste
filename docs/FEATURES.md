@@ -14,7 +14,7 @@ The guides use 1.0.1's names. This table maps `v0.3.0`'s to 1.0.0's, and the [ne
 
 | `v0.3.0` | 1.0.0 |
 |---|---|
-| `keypaste agent` | `keypaste approve` |
+| `keypaste agent` | `keypaste approve` (removed in 1.0.1) |
 | `keypaste-mcp`, a second binary | `keypaste mcp` |
 | `keypaste get <entry> --show` | `keypaste get <entry> --reveal` |
 | `~/.keypaste/policy.toml` and `keypaste policy ls` | Agent settings for each vault in `~/.keypaste/agents/`, `keypaste clients` (`keypaste agents` in 1.0.1) and the desktop's Agents |
@@ -44,6 +44,8 @@ A removed name runs nothing: it exits 1 and names its replacement, or says it wa
 | `keypaste clients [<agent>] [--set …] [--run …] [--forget …] [--remove]` | `keypaste agents [ls]`, `agents set <agent> <value>=ask\|block\|every` or `--run on\|off`, `agents forget <agent> <key>`, `agents rm <agent>` ([keypaste agents](cli/agents.md)) |
 | `keypaste setup --client <a,b>` and `keypaste log --client <text>` | `setup --tool` and `log --agent`; the old flag keeps working with a notice until 2.0 |
 | `keypaste setup --label` and `--expose` | Removed: `setup` names each agent after its tool, and a kind of value is blocked in the app's Agents |
+| `keypaste approve` | Removed: the keypaste app answers agents, so open it; `approve`, `agent` and `mcp serve` say so and run nothing |
+| `keypaste` alone's "held by" row | "open in", naming the app that has the vault open |
 | `keypaste token`, `run --token` and `run --bundle` | Removed, with no replacement yet: in CI, pipe the master password of a vault that holds only what the pipeline needs to `keypaste run --no-session` ([Run in CI](run-in-ci.md)) |
 
 ## CLI
@@ -68,9 +70,9 @@ A removed name runs nothing: it exits 1 and names its replacement, or says it wa
 | Every project command takes the project as an optional first operand, read from the folder the app saved otherwise, as `run`, `export` and `diff` already did; `project show` replaces `env ls <project>` | 1.0.1 | |
 | A mapped folder's stage: `run` and `project export` use it when `--stage` names none | 1.0.0 | A `.env.keypaste` found there keeps the stage it names |
 | Stage-free references, `kp://<project>/<KEY>`: `run` gives them `--stage`'s stage, else in that project's folder the stage chosen in the terminal or the folder's saved stage | 1.0.1 | With no stage chosen nothing starts; an agent's `run`, `share` and the exports take only the stage-named form ([T-31]) |
-| `run` from a terminal asks the app or `keypaste approve` while one holds the vault, with no password typed; `--session` only asks, `--no-session` and a piped password never do | 1.0.0 | [T-30] |
+| `run` from a terminal asks the app while it has the vault open, with no password typed; `--session` only asks, `--no-session` and a piped password never do | 1.0.0 | [T-30] |
 | Scoped tokens: `token create` and `run --token` for CI, and bundles | 1.0.0; removed in 1.0.1 | Each name says it was removed and runs nothing; a vault's tokens are left as they are ([T-32]) |
-| Edits while the vault is held go to its holder, which asks you | 1.0.0 | At most 64 KiB per request ([T-43]) |
+| Edits while the app has the vault open go to the app, which asks you | 1.0.0 | At most 64 KiB per request ([T-43]) |
 | `keypaste import` of a KDBX file or another manager's export | 1.0.0 | Not a YubiKey vault; the desktop's import can |
 | Share links: `keypaste share` uploads only ciphertext, of one field or the whole item (`--field item`), always under the item's title; links expire, count opens and can be revoked, and Settings › Share links says who opened each, as keypaste.com recorded it | 1.0.0 | Links on keypaste.com need a keypaste account; `--endpoint` needs none ([T-33]) |
 | Opening a share link in keypaste: the app's sheet, which says how often the link opens and what opening tells the sender before a view is spent, then asks for a passphrase and names the sender once it opened, and asks before closing one that won't open again, or `keypaste share open <link> --reveal` / `--add`; an item added from a link is tagged `shared`, says who shared it in its notes and is listed under Shared with me; share.keypaste.com never shows a value | 1.0.0 | Needs the service's hand-off page; a host other than keypaste.com is fetched from only once agreed to; who sent and who opened a link is keypaste.com's word, not signed by the apps ([T-33]) |
@@ -85,8 +87,8 @@ A removed name runs nothing: it exits 1 and names its replacement, or says it wa
 | Bridge, holding no vault and never asking for a master password | `v0.3.0` | `keypaste mcp` in 1.0.0; `doctor` flags a client still on `keypaste-mcp` |
 | Tools: `list_entry_names` and `request_credential`, one field of one item | `v0.3.0` | |
 | Tools: `request_attachment`, `request_save`, and `run` with `--allow-run` | 1.0.0 | [T-35], [T-54] |
-| Terminal approver `keypaste agent`, with time-limited grants and `policy.toml` rules | `v0.3.0` | |
-| Approvals: Deny, Allow once, and Always allow for a named agent's field, in `keypaste approve` or the desktop | 1.0.0 | Up to three waiting per agent, 45 seconds each ([T-36]) |
+| Terminal approver `keypaste agent`, with time-limited grants and `policy.toml` rules | `v0.3.0`; as `keypaste approve` 1.0.0; removed in 1.0.1 | The keypaste app alone answers agents; with it closed, an agent is told to ask the person to open keypaste |
+| Approvals: Deny, Allow once, and Always allow for a named agent's field, in the desktop app | 1.0.0 | Up to three waiting per agent, 45 seconds each ([T-36]) |
 | Always allow lasts until the vault locks by default, in memory only, or until removed as Agents › Every agent chooses | Unreleased | Ends at that vault's lock, at quit and at any change to that agent's rules ([T-73]) |
 | Runs and terminal edits asked each time | 1.0.0 | No standing answer |
 | Shell loads: a mapped folder's stage into an interactive terminal, Deny or Allow in this terminal, then reloaded unasked in that shell until the lock; protected stages never | 1.0.0 | Bound to the shell's process, start time and terminal; every load logged ([T-65]) |
@@ -97,7 +99,7 @@ A removed name runs nothing: it exits 1 and names its replacement, or says it wa
 | Vault reach: `--all-vaults`, every vault of the local account read at each bridge start, Connect's default; Only these pins vaults with `--vault`; an agent's Vaults row and Change… | 1.0.0 | Reaches vaults added later; under another `KEYPASTE_HOME` or with `KEYPASTE_APPROVER`, Only these alone ([T-63]) |
 | Client setup: `keypaste setup` for Claude Code and Codex, printed configuration for Cursor and Claude Desktop | `v0.3.0` | |
 | Client setup for Gemini CLI, Devin, VS Code, Cursor and Claude Desktop; the desktop's Connect an AI tool… | 1.0.0 | On Windows, pnpm or yarn installs are refused; the macOS app opened from Finder misses Node version manager installs ([T-40]) |
-| One vault, one holder: a second desktop or `keypaste approve` is refused | 1.0.0 | `keypaste approve` has no idle lock; a KeePassXC save behind the holder stops agents until it merges ([T-29]) |
+| One vault open in one app: a second desktop is refused | 1.0.0 | A KeePassXC save behind the app stops agents until it merges ([T-29]) |
 | Audit log: every call in `~/.keypaste/audit.jsonl`, hash-chained, without the released value | `v0.3.0` | 1.0.0 summarizes lookups older than 30 days ([T-5]) |
 
 ## Desktop app
@@ -185,7 +187,7 @@ These tests run against source; `v0.3.0` passed its own release's gate. This is 
 [T-25]: ../THREATS.md#t-25--a-value-on-screen-because-somebody-asked-to-see-it
 [T-26]: ../THREATS.md#t-26--restoring-a-backup-while-the-app-is-locked
 [T-28]: ../THREATS.md#t-28--a-keyfile-that-is-any-file-at-all-is-one-edit-from-losing-the-vault
-[T-29]: ../THREATS.md#t-29--who-holds-a-vault
+[T-29]: ../THREATS.md#t-29--which-app-has-a-vault-open
 [T-30]: ../THREATS.md#t-30--a-run-asks-the-session-for-a-whole-stages-values
 [T-31]: ../THREATS.md#t-31--a-committed-reference-file-chooses-what-a-run-injects
 [T-32]: ../THREATS.md#t-32--a-scoped-token-is-a-bearer-credential

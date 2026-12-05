@@ -8,7 +8,7 @@ The bridge an AI tool starts lists item titles, groups, tags and websites, and u
 
 ## Each value passes the approver
 
-Every value goes through the process holding the vault unlocked: the desktop app or `keypaste approve`. It asks you, or applies the agent's settings. An agent can't make keypaste ask for the master password, so a password window an agent caused is never keypaste's ([How approvals work](how-approvals-work.md)).
+Every value goes through the keypaste app, with the vault unlocked. It asks you, or applies the agent's settings. An agent can't make keypaste ask for the master password, so a password window an agent caused is never keypaste's ([How approvals work](how-approvals-work.md)).
 
 ## Only a person loosens a setting
 

@@ -282,7 +282,7 @@ public sealed class LogViewModelTests : IDisposable
         Assert.Equal(sealer, asked);
         Assert.True(model.HasNotice);
         Assert.Equal(
-            "Old lines aren't being cleaned up. The log was last cleaned up by work.kdbx, and only its key can vouch for what it removed. Unlock work.kdbx in the keypaste app or keypaste approve to clean the log up.",
+            "Old lines aren't being cleaned up. The log was last cleaned up by work.kdbx, and only its key can vouch for what it removed. Unlock work.kdbx in the keypaste app to clean the log up.",
             model.Message);
     }
 

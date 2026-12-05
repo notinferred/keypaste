@@ -18,8 +18,7 @@ namespace Keypaste.App;
 /// <remarks>
 /// <para>
 /// <b>This process owns the vault it unlocks</b> and serves it to <c>keypaste mcp</c> on that
-/// vault's endpoint while it is unlocked; <c>keypaste approve</c> on the same vault is refused by
-/// name.
+/// vault's endpoint while it is unlocked; a second app on the same vault is refused by name.
 /// </para>
 /// </remarks>
 internal static class Program

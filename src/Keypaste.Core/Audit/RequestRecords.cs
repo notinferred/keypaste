@@ -666,7 +666,7 @@ public static class RequestRecords
     }
 
     /// <summary>The line for a merge of another program's save that the vault's holder saved.</summary>
-    /// <param name="client">The holder that merged, as <c>keypaste app</c> or <c>keypaste approve</c>.</param>
+    /// <param name="client">The owner that merged, as <c>keypaste app</c>.</param>
     /// <param name="report">What the merge did, by name and never by value.</param>
     /// <param name="session">The unlocked session the merged copy serves.</param>
     /// <param name="vault">The vault's identity key.</param>

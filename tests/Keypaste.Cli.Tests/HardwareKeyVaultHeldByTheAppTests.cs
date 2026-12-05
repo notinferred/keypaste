@@ -75,7 +75,7 @@ public sealed class HardwareKeyVaultHeldByTheAppTests : IDisposable
         }
 
         Assert.DoesNotContain(CliHarness.MasterPasswordPrompt, _harness.Prompt.PromptsSeen);
-        Assert.Contains("holds this vault; it will ask you to allow this change", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("has this vault open; it will ask you to allow this change", _harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain(VaultSession.HardwareKeyRefusal, _harness.Err, StringComparison.Ordinal);
 
         Assert.Throws<InvalidMasterPasswordException>(() => ClaimedVault.Open(_harness.VaultPath, _master));

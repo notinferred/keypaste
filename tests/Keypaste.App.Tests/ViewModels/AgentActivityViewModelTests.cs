@@ -252,7 +252,7 @@ public sealed class AgentActivityViewModelTests
     {
         var prompt = ConnectSheetViewModel.SetupPrompt;
 
-        Assert.Contains("`keypaste setup --client <id> --dry-run`", prompt, StringComparison.Ordinal);
+        Assert.Contains("`keypaste setup --tool <id> --dry-run`", prompt, StringComparison.Ordinal);
         Assert.Contains("`keypaste setup --help`", prompt, StringComparison.Ordinal);
         Assert.DoesNotContain("`keypaste setup`", prompt, StringComparison.Ordinal);
         Assert.DoesNotContain("--yes", prompt, StringComparison.Ordinal);

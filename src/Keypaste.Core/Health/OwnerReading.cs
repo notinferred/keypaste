@@ -29,7 +29,7 @@ public enum OwnerAnswer
     NoAnswer,
 }
 
-/// <summary>Whether the keypaste app or <c>keypaste approve</c> holds the vault and answers, and its version.</summary>
+/// <summary>Whether the keypaste app has the vault open and answers, and its version.</summary>
 /// <param name="Answer">What the pipe found.</param>
 /// <param name="Kind">Who holds the vault, as its claim names it, for display only; null when none is named.</param>
 /// <param name="Version">The version the owner gave, or null when it gave none or nothing answered.</param>
@@ -64,7 +64,7 @@ public sealed record OwnerReading(OwnerAnswer Answer, OwnerKind? Kind, string? V
         var home = KeypasteHome.Resolve(scope.Home);
         var kind = VaultClaim.HolderOf(home, vault)?.Kind;
         var named = scope.Environment(ApproverEndpoint.EnvironmentVariable);
-        var elsewhere = $"unset {ApproverEndpoint.EnvironmentVariable}, or point it at the process holding {vault}";
+        var elsewhere = $"unset {ApproverEndpoint.EnvironmentVariable}, or point it at the keypaste app with {vault} open";
 
         if (named is { Length: > 0 } && !ApproverEndpoint.IsValidName(named, out var error))
         {
@@ -77,13 +77,13 @@ public sealed record OwnerReading(OwnerAnswer Answer, OwnerKind? Kind, string? V
         if (client is null && ApproverEndpoint.SocketPathProblem(pipe) is { } problem)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return Found(OwnerAnswer.NothingListening, version: null, HealthStatus.Fix, $"keypaste can't reach the process holding the vault: {problem}", fix: null);
+            return Found(OwnerAnswer.NothingListening, version: null, HealthStatus.Fix, $"keypaste can't reach the keypaste app with the vault open: {problem}", fix: null);
         }
 
         if (client is null)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return Found(OwnerAnswer.NothingListening, version: null, HealthStatus.Note, "nothing holds the vault unlocked; agents are refused", "unlock it in the keypaste app, or run `keypaste approve`");
+            return Found(OwnerAnswer.NothingListening, version: null, HealthStatus.Note, "no keypaste app has the vault open; agents are refused", "open the keypaste app and unlock it");
         }
 
         using var bounded = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -94,38 +94,31 @@ public sealed record OwnerReading(OwnerAnswer Answer, OwnerKind? Kind, string? V
 
         return reply switch
         {
-            { Attached: true } => Found(OwnerAnswer.Unlocked, reply.OwnerVersion, HealthStatus.Ok, $"{Holder(kind)} holds the vault and answers", fix: null),
-            { Refusal: AuditMethod.VaultLocked } => Found(OwnerAnswer.Locked, reply.OwnerVersion, HealthStatus.Note, $"{Holder(kind)} holds the vault locked; agents are refused", "unlock it in the keypaste app"),
-            { Refusal: AuditMethod.NoSession } => Found(OwnerAnswer.OtherVault, reply.OwnerVersion, HealthStatus.Fix, "the keypaste process that answered holds a different vault", elsewhere),
-            _ => Found(OwnerAnswer.NoAnswer, version: null, HealthStatus.Fix, $"{Holding(kind)} did not answer; it may be older than this keypaste", Restart(kind)),
+            { Attached: true } => Found(OwnerAnswer.Unlocked, reply.OwnerVersion, HealthStatus.Ok, $"{Holder(kind)} has the vault unlocked and answers", fix: null),
+            { Refusal: AuditMethod.VaultLocked } => Found(OwnerAnswer.Locked, reply.OwnerVersion, HealthStatus.Note, $"{Holder(kind)} has the vault open, locked; agents are refused", "unlock it in the keypaste app"),
+            { Refusal: AuditMethod.NoSession } => Found(OwnerAnswer.OtherVault, reply.OwnerVersion, HealthStatus.Fix, "the keypaste process that answered has a different vault open", elsewhere),
+            _ => Found(OwnerAnswer.NoAnswer, version: null, HealthStatus.Fix, $"{Holding(kind)} did not answer; it may be older than this keypaste", Restart),
         };
 
         OwnerReading Found(OwnerAnswer answer, string? version, HealthStatus status, string says, string? fix) =>
             new(answer, kind, version, Said(status, says, fix));
     }
 
-    /// <summary>The process holding the vault, as a sentence names it.</summary>
+    /// <summary>The process with the vault open, as a sentence names it.</summary>
     internal static string Holding(OwnerKind? kind) => kind switch
     {
-        OwnerKind.DesktopApp => "the keypaste app holding the vault",
-        OwnerKind.TerminalAgent => "keypaste approve holding the vault",
-        _ => "the keypaste process holding the vault",
+        OwnerKind.DesktopApp => "the keypaste app with the vault open",
+        _ => "the keypaste process with the vault open",
     };
 
-    /// <summary>How to start the process holding the vault again.</summary>
-    internal static string Restart(OwnerKind? kind) => kind switch
-    {
-        OwnerKind.DesktopApp => "quit the keypaste app and open it again",
-        OwnerKind.TerminalAgent => "stop keypaste approve and start it again",
-        _ => "quit the keypaste app or stop `keypaste approve`, and start it again",
-    };
+    /// <summary>How to start the process with the vault open again.</summary>
+    internal const string Restart = "quit the keypaste app and open it again";
 
-    /// <summary>Who holds the vault, as a short name: the keypaste app, keypaste approve or a keypaste process.</summary>
-    /// <param name="kind">Who holds it, as its claim names it, or null when none is named.</param>
+    /// <summary>Who has the vault open, as a short name: the keypaste app or a keypaste process.</summary>
+    /// <param name="kind">Who has it open, as its claim names it, or null when none is named.</param>
     /// <returns>The name.</returns>
     public static string Holder(OwnerKind? kind) => kind switch
     {
-        OwnerKind.TerminalAgent => "keypaste approve",
         OwnerKind.DesktopApp => "the keypaste app",
         _ => "a keypaste process",
     };

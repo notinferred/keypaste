@@ -47,7 +47,7 @@ An agent may run a command with values in its environment only once run is on fo
 
 ## Where they are kept
 
-Each vault's settings are kept in `~/.keypaste/agents/` on this computer, never in the vault, so a synced or edited vault gives an agent nothing more. The approver seals each change with a key the vault holds. A file edited outside keypaste, copied or restored is ignored: every kind is asked and no agent may run commands until you set the rules again.
+Each vault's settings are kept in `~/.keypaste/agents/` on this computer, never in the vault, so a synced or edited vault gives an agent nothing more. The app seals each change with a key the vault holds. A file edited outside keypaste, copied or restored is ignored: every kind is asked and no agent may run commands until you set the rules again.
 
 A file keypaste 1.0.0 wrote keeps its seal and is read as the same rules: an agent whose run was on keeps its own On, and any other follows Every agent, whose run is off, so no agent gains anything. The first unlock rewrites it once in the new form, with one `rules-changed` line in the log.
 
@@ -57,4 +57,4 @@ A file keypaste 1.0.0 wrote keeps its seal and is read as the same rules: an age
 - An Allow covers values added later, such as an item tagged into a project afterwards (T-13).
 - Another program running as you that starts a bridge gets whatever is allowed, for every agent or for the agent's name it uses (T-14).
 
-`scripts/verify-policy-e2e.sh` runs the shipped `keypaste approve`, a bridge and `keypaste agents`: an agent with no rules is asked, a hand-edited Allow releases nothing, `keypaste agents` turns run on only through the process holding the vault, and an old `policy.toml` grants nothing.
+`scripts/verify-policy-e2e.sh` runs the app's approval code, a bridge and `keypaste agents`: an agent with no rules is asked, a hand-edited Allow releases nothing, `keypaste agents` turns run on only through the app with the vault open, and an old `policy.toml` grants nothing.

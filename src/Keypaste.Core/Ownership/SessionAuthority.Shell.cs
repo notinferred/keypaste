@@ -10,7 +10,7 @@ namespace Keypaste.Core.Ownership;
 public sealed partial class SessionAuthority
 {
     private const string _protectedStage = "a protected stage never loads into a shell by itself; start what needs it with keypaste run";
-    private const string _noShells = "the keypaste process holding this vault does not load shells";
+    private const string _noShells = "the keypaste app with this vault open does not load shells";
 
     private readonly ShellGrants _shellGrants = new();
 

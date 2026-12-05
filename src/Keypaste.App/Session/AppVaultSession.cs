@@ -968,7 +968,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         if (!TryClaim(validated.VaultPath, out var claim))
 #pragma warning restore CA2000
         {
-            var refusal = HeldElsewhere ?? "another keypaste process holds this vault.";
+            var refusal = HeldElsewhere ?? "another keypaste process has this vault open.";
             throw new VaultRestoreException(char.ToUpperInvariant(refusal[0]) + refusal[1..]);
         }
 

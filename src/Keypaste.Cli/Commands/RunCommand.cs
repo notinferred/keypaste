@@ -35,7 +35,7 @@ namespace Keypaste.Cli.Commands;
 /// what keypaste can promise about them (SECURITY.md).
 /// </para>
 /// <para>
-/// While the app or <c>keypaste approve</c> holds the vault unlocked, the first phase is a question
+/// While the app has the vault unlocked, the first phase is a question
 /// instead: the set comes from that process, over its endpoint, after the person there approves this
 /// command, and that process records it; nothing here opens the vault or reads a password. Only when
 /// nothing answers for the vault, when standard input is not a terminal, or with <c>--no-session</c>,
@@ -52,10 +52,10 @@ internal static class RunCommand
     internal static Option<string> EnvFile { get; } = Syntax.Value("--env-file", "file", "run with the variables a reference file names");
 
     internal static Option<bool> Session { get; } =
-        Syntax.Flag("--session", "only ask the keypaste app or `keypaste approve`, and never open the vault here");
+        Syntax.Flag("--session", "only ask the keypaste app, and never open the vault here");
 
     internal static Option<bool> NoSession { get; } =
-        Syntax.Flag("--no-session", "open the vault here with its master password, even while the app or `keypaste approve` holds it");
+        Syntax.Flag("--no-session", "open the vault here with its master password, even while the app has it open");
 
     /// <summary>Every operand, the child's command included, which <see cref="Projects"/> takes back out.</summary>
     private static readonly Argument<string[]> _operands = Syntax.Operands("project", "the project, or the one projects.json maps this directory to");
@@ -68,7 +68,7 @@ internal static class RunCommand
             + "nothing but that project's variables. a stage-free reference, kp://<project>/<KEY>, takes --stage's stage, else "
             + "in its project's folder the stage chosen in this terminal with `keypaste stage`, else the folder's saved stage; with none, "
             + "nothing starts.\n\n"
-            + "run from a terminal while the keypaste app or `keypaste approve` holds the vault unlocked, that process is asked "
+            + "run from a terminal while the keypaste app has the vault unlocked, the app is asked "
             + "instead and no password is typed here: it shows you the project, its variable names, the command and this directory, "
             + "and logs the run. with standard input piped, the vault is opened here with the password it reads from it. "
             + "--session asks only it, and --no-session always opens the vault here. everything after the -- "
@@ -135,7 +135,7 @@ internal static class RunCommand
 
         if (session && line.GetValue(CliOptions.Keyfile) is not null)
         {
-            return Fail(context, "--session uses the vault another keypaste process has unlocked, so it takes no --keyfile");
+            return Fail(context, "--session uses the vault the keypaste app has unlocked, so it takes no --keyfile");
         }
 
         if (!session && line.GetValue(CliOptions.Approver) is not null)
@@ -441,7 +441,7 @@ internal static class RunCommand
     }
 
     /// <summary>
-    /// Asks the app or <c>keypaste approve</c> when its claim says it holds the vault and it answers for it unlocked, as
+    /// Asks the app when its claim says it has the vault open and it answers for it unlocked, as
     /// <c>--session</c> asks, and starts the child only with what it released.
     /// </summary>
     /// <returns>The exit code, or null when nothing answers for the vault unlocked or the set is one only the vault opened here resolves.</returns>
@@ -453,7 +453,7 @@ internal static class RunCommand
     {
         var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
 
-        if (VaultClaim.HolderOf(home, vaultPath)?.Kind is not (OwnerKind.DesktopApp or OwnerKind.TerminalAgent))
+        if (VaultClaim.HolderOf(home, vaultPath)?.Kind is not (OwnerKind.DesktopApp))
         {
             return null;
         }
@@ -471,7 +471,7 @@ internal static class RunCommand
 
         if (!TryRequest(set, command, vaultPath, launch: null, context, out var request, out var unaskable))
         {
-            context.Stderr.WriteLine($"keypaste run: the process holding the vault can't be asked for this run, so it is opened here: {unaskable}");
+            context.Stderr.WriteLine($"keypaste run: the keypaste app can't be asked for this run, so the vault is opened here: {unaskable}");
             return null;
         }
 
@@ -501,7 +501,7 @@ internal static class RunCommand
             && !string.Equals(reply.Set.Profile, request.Profile, StringComparison.Ordinal))
         {
             context.Stderr.WriteLine(
-                $"keypaste run: the keypaste process holding {vaultPath} released the '{Shown(reply.Set.Profile)}' stage " +
+                $"keypaste run: the keypaste app with {vaultPath} open released the '{Shown(reply.Set.Profile)}' stage " +
                 $"when '{request.Profile}' was asked for, so nothing was started");
             return (CliApp.ExitInternalError, null);
         }
@@ -576,7 +576,7 @@ internal static class RunCommand
     /// <returns>The reply, or null with the reason and what follows from it ready to print.</returns>
     /// <remarks>
     /// Only the app listens where a run carrying a pass asks, and that pass belongs to the unlock that issued it, so a run
-    /// finding nothing there is told to press Run again rather than to unlock or start <c>keypaste approve</c>.
+    /// finding nothing there is told to press Run again rather than to open the app and unlock.
     /// </remarks>
     private static async Task<(EnvReply? Reply, string Refusal)> AskAsync(
         string pipe,
@@ -590,13 +590,13 @@ internal static class RunCommand
 
         if (client is null && ApproverEndpoint.SocketPathProblem(pipe) is { } problem)
         {
-            return (null, NotStarted($"keypaste can't reach the process holding the vault: {problem}"));
+            return (null, NotStarted($"keypaste can't reach the keypaste app: {problem}"));
         }
 
         if (client is null)
         {
             return (null, request.Launch is null
-                ? NotStarted($"nothing holds {OneLine(vaultPath)} unlocked; unlock it in the keypaste app or start `keypaste approve`")
+                ? NotStarted($"the keypaste app does not have {OneLine(vaultPath)} unlocked; open keypaste and unlock it")
                 : "the keypaste app locked or quit before this window could start, so nothing was started. Press Run in the app again.");
         }
 
@@ -604,7 +604,7 @@ internal static class RunCommand
 
         if (attached is not { Attached: true, Session: { } session })
         {
-            return (null, NotStarted(attached?.Reason is { } reason ? Shown(reason) : "the keypaste process holding the vault did not answer"));
+            return (null, NotStarted(attached?.Reason is { } reason ? Shown(reason) : "the keypaste app did not answer"));
         }
 
         return await ReleaseAsync(client, session, vaultPath, request, context, bound);
@@ -648,14 +648,14 @@ internal static class RunCommand
         if (request.Launch is null)
         {
             context.Stderr.WriteLine(profiled
-                ? $"keypaste run: asking the keypaste process holding {vaultPath} to release '{request.Project}' stage '{request.Profile}'; answer in its prompt"
-                : $"keypaste run: asking the keypaste process holding {vaultPath} to release '{request.Project}'; answer in its prompt");
+                ? $"keypaste run: asking the keypaste app with {vaultPath} open to release '{request.Project}' stage '{request.Profile}'; answer in its prompt"
+                : $"keypaste run: asking the keypaste app with {vaultPath} open to release '{request.Project}'; answer in its prompt");
             context.Stderr.Flush();
         }
 
         var reply = await client.ReleaseEnvAsync(request with { Session = session }, bound.Token);
 
-        return (reply, NotStarted(bound.IsCancellationRequested ? "no answer came in time" : "the keypaste process holding the vault did not answer"));
+        return (reply, NotStarted(bound.IsCancellationRequested ? "no answer came in time" : "the keypaste app did not answer"));
     }
 
     /// <summary>What a resolved set comes to: the set to start with, or the exit code and a reason on stderr.</summary>

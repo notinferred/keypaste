@@ -537,7 +537,7 @@ public sealed class ShareVerbTests : IDisposable
     [Fact]
     public void Share_WhileTheVaultIsHeld_IsRefused()
     {
-        Assert.True(VaultClaim.TryAcquire(Home, _cli.VaultPath, OwnerKind.TerminalAgent, out var claim, out var refusal), refusal);
+        Assert.True(VaultClaim.TryAcquire(Home, _cli.VaultPath, OwnerKind.DesktopApp, out var claim, out var refusal), refusal);
         using (claim)
         {
             Assert.Equal(CliApp.ExitInternalError, Share("env/acme-api/STRIPE_KEY"));

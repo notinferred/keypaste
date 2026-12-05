@@ -28,7 +28,9 @@ format         dotnet format over both solutions and the consistency project; no
 backend        Locked restore, Release build and backend tests, and Core's again under Turkish, German and Arabic with ICU.
 integration    Prepare the backend and exercise real CLI/MCP processes and the demo pages.
 desktop        Prepare the desktop solution and the consistency project, and run their tests.
-desktop-gates  Prepare as desktop does, and drive the app, the CLI and an agent as real processes; on Linux and macOS,
+desktop-gates  Prepare as desktop does, and drive the app, the CLI and an agent as real processes: Processes.Tests, and
+               the gates that need the app's own authority to answer, held by the app driver: approval, policy and,
+               but on Windows, the shell hook. On Linux and macOS,
                on a GitHub runner or with KEYPASTE_CLIPBOARD_MARKERS=1, also read the markers the platform clipboard
                offers after the app copies a secret: on Linux in an Xvfb of its own with xclip, which a runner installs
                here, and on macOS on the person's own pasteboard.
@@ -56,9 +58,10 @@ tools          Prepare the backend, and connect keypaste to the real AI tools in
                scripts/install-real-tools.sh. Never run without being named.
 aot            Publish the CLI with NativeAOT for this machine, after the libargon2 and libsodium it carries and links,
                hold the publish to the trim baseline, prove the binary is native, and run the shipped binary's own
-               gates: run injection and signals, the shell hook, MCP over stdio, approval, policy, the log chain, the demo
-               pages and what KeePassXC reads of what it writes. KEYPASTE_RELEASE_VERSION, which release.yml sets,
-               publishes that version and requires the binary to report it; KEYPASTE_RID, when set, must name this
+               gates: run injection and signals, MCP over stdio, the log chain, the demo pages, what KeePassXC reads of
+               what it writes, and, with the app driver it builds holding the vault, approval, policy and the shell hook
+               (PowerShell's on Windows).
+               KEYPASTE_RELEASE_VERSION, which release.yml sets, publishes that version and requires the binary to report it; KEYPASTE_RID, when set, must name this
                machine. --prepare-only publishes and runs every gate but KeePassXC's; --test-only runs KeePassXC's
                on the binary a prepare left in artifacts/release/<rid>, so Linux builds on Ubuntu 22.04 and is read
                by Ubuntu 24.04's KeePassXC 2.7. Needs a C toolchain to publish and keepassxc-cli (or KPXC_CLI) to
@@ -422,7 +425,20 @@ check_desktop_gates() {
   [ "$code" = 0 ] || return "$code"
   # A machine with no ICU is a Linux machine; .NET on Windows and macOS uses the system's own.
   if [ "$(uname -s)" = Linux ]; then integration_script scripts/verify-no-icu.sh --unlock-and-save; fi
+  check_app_gates
   check_clipboard_markers
+}
+
+# The gates that need the app to answer agents, run against the Release CLI in desktop-gates and the shipped binary in aot,
+# with the app driver holding the vault as the app does; shell hooks load in a POSIX shell, so Windows has PowerShell's
+# hook gate in aot and ci's test job.
+check_app_gates() {
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*) ;;
+    *) limited_script 300 scripts/verify-shell-hook.sh ;;
+  esac
+  limited_script 300 scripts/verify-approval-e2e.sh
+  limited_script 600 scripts/verify-policy-e2e.sh
 }
 
 # What the platform clipboard offers after the app copies a secret, after its clear and after a plain copy: the
@@ -1031,16 +1047,14 @@ publish_and_check_aot() {
       # Windows loads PowerShell's hook, and has no POSIX signals to forward.
       timed verify-shell-hook.ps1 run powershell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Unrestricted -File scripts/verify-shell-hook.ps1
       ;;
-    *)
-      timed verify-shell-hook run bash scripts/verify-shell-hook.sh
-      timed verify-run-signals run bash scripts/verify-run-signals.sh
-      ;;
+    *) timed verify-run-signals run bash scripts/verify-run-signals.sh ;;
   esac
   timed verify-mcp-stdio run bash scripts/verify-mcp-stdio.sh
-  timed verify-approval-e2e run bash scripts/verify-approval-e2e.sh
-  limited_script 600 scripts/verify-policy-e2e.sh
   timed verify-log-chain run bash scripts/verify-log-chain.sh
   limited_script 480 scripts/verify-demo.sh
+  # Built after prove_aot empties artifacts/bin; it builds the App and Core, never a JIT keypaste a gate could fall back to.
+  prepare tests/Keypaste.AppDriver/Keypaste.AppDriver.csproj
+  KEYPASTE_APP_DRIVER=artifacts/bin/Keypaste.AppDriver/release/Keypaste.AppDriver check_app_gates
 }
 
 # Every built target must pass the real KeePassXC compatibility gate (SECURITY.md law 14).

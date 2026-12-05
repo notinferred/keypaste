@@ -47,7 +47,7 @@ internal static class SessionPipe
         if (client is null)
         {
             return ApproverEndpoint.SocketPathProblem(pipe) is { } problem
-                ? new SessionAttachment(null, null, $"keypaste can't reach the process holding the vault: {problem}")
+                ? new SessionAttachment(null, null, $"keypaste can't reach the keypaste app: {problem}")
                 : SessionAttachment.Nobody;
         }
 
@@ -62,7 +62,7 @@ internal static class SessionPipe
 
         return attached?.Refusal == AuditMethod.VaultLocked
             ? SessionAttachment.Nobody
-            : new SessionAttachment(null, null, attached?.Reason ?? "the keypaste process holding the vault did not answer");
+            : new SessionAttachment(null, null, attached?.Reason ?? "the keypaste app did not answer");
     }
 }
 

@@ -18,7 +18,7 @@ internal static class LockCommand
     internal static CliVerb Command { get; } = new(
         "lock",
         "lock now and pause all agents\n\n"
-            + "asks the keypaste app or `keypaste approve` holding the vault unlocked to lock it now. what waits is refused "
+            + "asks the keypaste app to lock the vault now. what waits is refused "
             + "and every agent is refused until somebody unlocks it again.",
         Execute)
     {
@@ -58,7 +58,7 @@ internal static class LockCommand
                 return CliApp.ExitInternalError;
             }
 
-            context.Stderr.WriteLine($"  nothing to lock: no keypaste process holds {vault} unlocked");
+            context.Stderr.WriteLine($"  nothing to lock: the keypaste app does not have {vault} unlocked");
             return CliApp.ExitSuccess;
         }
 
@@ -67,7 +67,7 @@ internal static class LockCommand
         if (reply is not { Locked: true })
         {
             context.Stderr.WriteLine(reply is null
-                ? "keypaste lock: the keypaste process holding the vault did not answer; it may be older than this keypaste"
+                ? "keypaste lock: the keypaste app did not answer; it may be older than this keypaste"
                 : $"keypaste lock: {Shown(reply.Reason)}");
             return CliApp.ExitInternalError;
         }

@@ -155,7 +155,8 @@ internal sealed class PromptScreen : IDisposable
             RunApprovalWindow =>
                 $"run-prompt title={Text(window, "TitleText")} program={Text(window, "ProgramText")} " +
                 $"command={Text(window, "CommandText")} directory={Text(window, "DirectoryText")} " +
-                $"always={window.FindControl<Button>("AlwaysAllow")?.IsVisible == true}",
+                $"always={window.FindControl<Button>("AlwaysAllow")?.IsVisible == true} sources={Text(window, "SourcesText")} " +
+                $"reason={Text(window, "ReasonText")}",
             TerminalEditWindow =>
                 $"edit-prompt command={Text(window, "CommandText")} title={Text(window, "TitleText")} " +
                 $"warning={Text(window, "WarningText")} changes={string.Join("; ", Changes(window))}",
@@ -163,7 +164,8 @@ internal sealed class PromptScreen : IDisposable
                 $"pair-prompt identity={Text(window, "IdentityText")} code={Text(window, "CodeText")} name={window.FindControl<TextBox>("NameBox")?.Text}",
             _ =>
                 $"prompt client={Text(window, "ClientText")} label={Text(window, "LabelText")} " +
-                $"entry={Text(window, "EntryText")} field={Text(window, "FieldText")} for=once always=none",
+                $"entry={Text(window, "EntryText")} field={Text(window, "FieldText")} for=once always=none " +
+                $"reason={Text(window, "ReasonText")}",
         });
 
         var withdrawn = window switch

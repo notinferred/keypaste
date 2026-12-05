@@ -26,7 +26,6 @@ Connecting AI tools, using your vault's variables in projects, and the reference
 - [keypaste run](../cli/run.md): run a command with a project's variables.
 - [keypaste hook](../cli/hook.md): load a project's variables into your terminal when you enter its folder.
 - [keypaste setup](../cli/setup.md): connect AI tools, each tool's entry, and troubleshooting.
-- [keypaste approve](../cli/approve.md): hold a vault unlocked in a terminal and answer agents.
 - [keypaste share](../cli/share.md): make, list, revoke and open share links.
 - [keypaste agents](../cli/agents.md): list and change the rules agents follow.
 - [Agent settings](../policy.md): Every agent, each kind of value, and protected stages.

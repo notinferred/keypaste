@@ -19,7 +19,7 @@ public sealed class VaultClaimTests : IDisposable
 
         using (first)
         {
-            Assert.False(VaultClaim.TryAcquire(_home, Vault(), OwnerKind.TerminalAgent, out var second, out var refusal));
+            Assert.False(VaultClaim.TryAcquire(_home, Vault(), OwnerKind.CommandLine, out var second, out var refusal));
 
             Assert.Null(second);
             second?.Dispose();
@@ -31,20 +31,39 @@ public sealed class VaultClaimTests : IDisposable
     }
 
     /// <summary>
-    /// <c>keypaste approve</c> names itself on disk by the kind every keypaste reads, and a
-    /// refusal names it by its command.
+    /// A keypaste command names itself on disk by the kind every keypaste reads, and a refusal names it by what it is.
     /// </summary>
     [Fact]
-    public void KeypasteApproveHoldingTheVault_KeepsItsKindOnDisk_AndIsNamedByItsCommand()
+    public void AKeypasteCommandHoldingTheVault_KeepsItsKindOnDisk_AndIsNamedByWhatItIs()
     {
-        Assert.True(VaultClaim.TryAcquire(_home, Vault(), OwnerKind.TerminalAgent, out var first, out _));
+        Assert.True(VaultClaim.TryAcquire(_home, Vault(), OwnerKind.CommandLine, out var first, out _));
 
         using (first)
         {
-            Assert.Contains("kind=TerminalAgent", File.ReadAllLines(Path.Combine(_home, VaultClaim.DirectoryName, first.Vault.Key + ".owner")));
+            Assert.Contains("kind=CommandLine", File.ReadAllLines(Path.Combine(_home, VaultClaim.DirectoryName, first.Vault.Key + ".owner")));
             Assert.False(VaultClaim.TryAcquire(_home, Vault(), OwnerKind.DesktopApp, out _, out var refusal, out var holder));
-            Assert.Contains("keypaste approve (process", refusal, StringComparison.Ordinal);
-            Assert.Equal(new VaultOwner(OwnerKind.TerminalAgent, Environment.ProcessId, first.Vault.Path), holder);
+            Assert.Contains("a keypaste command (process", refusal, StringComparison.Ordinal);
+            Assert.Equal(new VaultOwner(OwnerKind.CommandLine, Environment.ProcessId, first.Vault.Path), holder);
+        }
+    }
+
+    /// <summary>
+    /// The claim 1.0.0's <c>keypaste approve</c> wrote names a kind this keypaste no longer has: it names nobody, so nothing
+    /// routes to it, and the lock it holds still keeps every other claim out.
+    /// </summary>
+    [Fact]
+    public void A_claim_naming_the_removed_keypaste_approve_names_nobody()
+    {
+        Assert.True(VaultClaim.TryAcquire(_home, Vault(), OwnerKind.CommandLine, out var held, out _));
+
+        using (held)
+        {
+            var owner = Path.Combine(_home, VaultClaim.DirectoryName, held.Vault.Key + ".owner");
+            File.WriteAllText(owner, $"kind=TerminalAgent\npid={Environment.ProcessId}\nvault={held.Vault.Path}\n");
+
+            Assert.Null(VaultClaim.HolderOf(_home, Vault()));
+            Assert.False(VaultClaim.TryAcquire(_home, Vault(), OwnerKind.DesktopApp, out _, out var refusal));
+            Assert.Contains(VaultOwner.Unknown, refusal, StringComparison.Ordinal);
         }
     }
 
@@ -63,7 +82,7 @@ public sealed class VaultClaimTests : IDisposable
         Assert.True(VaultClaim.TryAcquire(_home, Vault(), OwnerKind.DesktopApp, out var first, out _));
         first.Dispose();
 
-        Assert.True(VaultClaim.TryAcquire(_home, Vault(), OwnerKind.TerminalAgent, out var second, out _));
+        Assert.True(VaultClaim.TryAcquire(_home, Vault(), OwnerKind.CommandLine, out var second, out _));
         second.Dispose();
     }
 
@@ -87,7 +106,7 @@ public sealed class VaultClaimTests : IDisposable
 
         using (first)
         {
-            Assert.False(VaultClaim.TryAcquire(_home, respelled, OwnerKind.TerminalAgent, out _, out _));
+            Assert.False(VaultClaim.TryAcquire(_home, respelled, OwnerKind.CommandLine, out _, out _));
         }
     }
 
@@ -107,11 +126,11 @@ public sealed class VaultClaimTests : IDisposable
         Assert.Null(VaultClaim.HolderOf(_home, Vault()));
         Assert.False(Directory.Exists(Path.Combine(_home, VaultClaim.DirectoryName)));
 
-        Assert.True(VaultClaim.TryAcquire(_home, Vault(), OwnerKind.TerminalAgent, out var held, out _));
+        Assert.True(VaultClaim.TryAcquire(_home, Vault(), OwnerKind.CommandLine, out var held, out _));
 
         using (held)
         {
-            Assert.Equal(new VaultOwner(OwnerKind.TerminalAgent, Environment.ProcessId, held.Vault.Path), VaultClaim.HolderOf(_home, Vault()));
+            Assert.Equal(new VaultOwner(OwnerKind.CommandLine, Environment.ProcessId, held.Vault.Path), VaultClaim.HolderOf(_home, Vault()));
             Assert.Null(VaultClaim.HolderOf(_home, Vault("other.kdbx")));
             Assert.False(VaultClaim.TryAcquire(_home, Vault(), OwnerKind.DesktopApp, out _, out _));
         }
@@ -131,7 +150,7 @@ public sealed class VaultClaimTests : IDisposable
         Assert.Empty(VaultClaim.Holders(_home));
 
         Assert.True(VaultClaim.TryAcquire(_home, Vault("a.kdbx"), OwnerKind.DesktopApp, out var a, out _));
-        Assert.True(VaultClaim.TryAcquire(_home, Vault("b.kdbx"), OwnerKind.TerminalAgent, out var b, out _));
+        Assert.True(VaultClaim.TryAcquire(_home, Vault("b.kdbx"), OwnerKind.CommandLine, out var b, out _));
 
         using (a)
         {

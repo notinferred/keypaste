@@ -33,13 +33,13 @@ public sealed class VaultSessionTests : IDisposable
         _harness.Prompt.Enqueue(_master);
         var exit = VaultSession.OpenHeld(_harness.VaultPath, Line(), _harness.NewContext(), vault =>
         {
-            Assert.False(VaultClaim.TryAcquire(Home, _harness.VaultPath, OwnerKind.TerminalAgent, out var second, out heldAs));
+            Assert.False(VaultClaim.TryAcquire(Home, _harness.VaultPath, OwnerKind.DesktopApp, out var second, out heldAs));
             return CliApp.ExitSuccess;
         });
 
         _harness.AssertExit(CliApp.ExitSuccess, exit);
         Assert.Contains("a keypaste command", heldAs, StringComparison.Ordinal);
-        Assert.True(VaultClaim.TryAcquire(Home, _harness.VaultPath, OwnerKind.TerminalAgent, out var after, out var refusal), refusal);
+        Assert.True(VaultClaim.TryAcquire(Home, _harness.VaultPath, OwnerKind.DesktopApp, out var after, out var refusal), refusal);
         after.Dispose();
     }
 

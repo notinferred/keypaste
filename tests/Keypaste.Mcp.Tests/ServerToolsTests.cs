@@ -364,7 +364,7 @@ public sealed class ServerToolsTests
     /// retrying is exactly right once somebody has started one.
     /// </summary>
     [Fact]
-    public async Task WithNoApproverRunning_TheRefusalNamesTheCommandThatFixesIt()
+    public async Task WithNoAppAnswering_TheRefusalSaysToOpenKeypaste()
     {
         await using var harness = new McpHarness();
         var client = await harness.StartAsync();
@@ -374,7 +374,7 @@ public sealed class ServerToolsTests
 
         Assert.True(result.IsError);
         Assert.Contains("DENIED", text, StringComparison.Ordinal);
-        Assert.Contains("keypaste approve", text, StringComparison.Ordinal);
+        Assert.Contains("open keypaste to answer", text, StringComparison.Ordinal);
         Assert.DoesNotContain("Do not retry", text, StringComparison.Ordinal);
     }
 

@@ -41,15 +41,9 @@ Connect keypaste to these 2 tools? [y/N] y
 
 Restart any tool the output names. Running `setup` again is safe.
 
-## 3. Hold the vault unlocked
+## 3. Open the vault in the app
 
-Unlock the vault in the desktop app, or run the approver in a terminal of its own:
-
-```sh
-keypaste approve
-```
-
-With nothing holding the vault, every request is refused with the command that fixes it.
+Open the keypaste app and unlock the vault. The app is what answers agents: with the vault open in no app, every request is refused, and the agent is told to ask you to open keypaste to answer.
 
 ## 4. Check it
 
@@ -60,7 +54,7 @@ keypaste doctor
 ```
   ✓ vault            the chosen vault is a KeePass database
   ✓ claude-code      starts keypaste 1.0.0 from a place upgrades keep
-  ✓ owner            keypaste approve holds the vault and answers
+  ✓ owner            the keypaste app has the vault unlocked and answers
 ```
 
 Each line that needs you ends with the command or step that fixes it.

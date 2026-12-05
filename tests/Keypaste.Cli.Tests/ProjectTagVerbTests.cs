@@ -5,7 +5,7 @@ using Xunit;
 namespace Keypaste.Cli.Tests;
 
 /// <summary>
-/// <c>env tag</c>, <c>env untag</c> and the project listing <c>env ls</c> builds from tags alone.
+/// <c>project tag</c>, <c>project untag</c> and the project listing <c>project ls</c> builds from tags alone.
 /// Tags are checked through the core, and against KeePassXC by <c>Keypaste.Core.Tests.KeePassXC.ProjectsTests</c>.
 /// </summary>
 [Trait("Level", "Integration")]

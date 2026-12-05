@@ -29,7 +29,7 @@ internal sealed record RelayVault(string Path, string PipeName, string LockedApp
 internal sealed record RelayOptions(BrowserIdentity Identity, Func<IReadOnlyList<RelayVault>> Vaults)
 {
     /// <summary>
-    /// Finds, at each attach, the vaults the app or <c>keypaste approve</c> holds unlocked now, then the vault from
+    /// Finds, at each attach, the vaults the app has unlocked now, then the vault from
     /// <c>KEYPASTE_VAULT</c> or chosen in <c>app.toml</c>, then the local account's others, and their pipes; a browser passes
     /// no flags. A set <c>KEYPASTE_APPROVER</c> names one owner's pipe, so it is the chosen vault's alone.
     /// </summary>
@@ -83,7 +83,7 @@ internal sealed record RelayOptions(BrowserIdentity Identity, Func<IReadOnlyList
 
         if (anyOwner)
         {
-            foreach (var holder in VaultClaim.Holders(resolvedHome).Where(holder => holder.Kind is OwnerKind.DesktopApp or OwnerKind.TerminalAgent))
+            foreach (var holder in VaultClaim.Holders(resolvedHome).Where(holder => holder.Kind is OwnerKind.DesktopApp))
             {
                 Add(holder.VaultPath);
             }

@@ -52,7 +52,7 @@ public sealed record ToolReading(McpClient Tool, McpEntryReading Reading, string
 
     private static ToolReading Read(McpClient tool, McpEntryReading reading, HealthScope scope, IProcessRunner? runner, Dictionary<string, ProcessResult> versions)
     {
-        var setup = $"run `keypaste setup --client {tool.Id}`";
+        var setup = $"run `keypaste setup --tool {tool.Id}`";
 
         if (reading.Presence == McpEntryPresence.Unknown)
         {

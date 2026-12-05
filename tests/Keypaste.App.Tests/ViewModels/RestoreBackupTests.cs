@@ -415,7 +415,7 @@ public sealed class RestoreBackupTests : IDisposable
         await restore.CheckAsync();
         Assert.True(restore.IsConfirming);
 
-        Assert.True(VaultClaim.TryAcquire(_home, _vaultPath, OwnerKind.TerminalAgent, out var holder, out _));
+        Assert.True(VaultClaim.TryAcquire(_home, _vaultPath, OwnerKind.CommandLine, out var holder, out _));
 
         using (holder)
         {
@@ -424,7 +424,7 @@ public sealed class RestoreBackupTests : IDisposable
 
         Assert.Equal(0, landed);
         Assert.False(session.IsUnlocked);
-        Assert.Contains("keypaste approve", restore.Message, StringComparison.Ordinal);
+        Assert.Contains("a keypaste command", restore.Message, StringComparison.Ordinal);
         Assert.Contains("Nothing was replaced", restore.Message, StringComparison.Ordinal);
         Assert.Equal(0, restore.MaskedLength);
         Assert.Equal(digest, Digest(_vaultPath));

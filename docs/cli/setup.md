@@ -96,13 +96,13 @@ Claude Desktop doesn't see your shell's variables, so with `KEYPASTE_HOME` set, 
 
 ## Troubleshooting
 
-Start with `keypaste doctor`, which reports the vault, the process holding it and each tool's registration.
+Start with `keypaste doctor`, which reports the vault, the app that has it open and each tool's registration.
 
 | What you see | What to do |
 |---|---|
 | The server fails to start | Check the path is absolute and executable, and `~/.keypaste` is writable. |
-| "Nothing holds this vault unlocked." | Unlock the vault in the app, or start `keypaste approve --vault <path>`, with the same `--approver` as the bridge. |
-| Nothing in the audit log | Check `KEYPASTE_HOME`: the approver writes in its own home. |
+| The agent is told to ask you to open keypaste | Open the keypaste app and unlock the vault; a bridge given `--approver` reaches only an app on that pipe. |
+| Nothing in the audit log | Check `KEYPASTE_HOME`: the app writes in its own home. |
 | Protocol errors | Remove wrappers or shell profiles that print to stdout. |
 | An old command is refused | It names its replacement. |
 

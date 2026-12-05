@@ -28,7 +28,7 @@ public sealed partial class ConnectClientTests
         var session = app.Session;
 
         Assert.True(ToolHome.SameFile(home.Keypaste("use").Trim(), home.Vault), "the first unlock did not choose the vault it unlocked");
-        Assert.DoesNotContain("nothing holds", home.Keypaste("agents"), StringComparison.Ordinal);
+        Assert.DoesNotContain("does not have the vault", home.Keypaste("agents"), StringComparison.Ordinal);
         Assert.Equal("connect", ToolHome.State(app, _claude));
 
         var plan = ToolHome.Say(app, "^preview end", $"connect {_claude}").Preview();
@@ -65,7 +65,7 @@ public sealed partial class ConnectClientTests
             Assert.Contains($"keypaste {home.Keypaste("--version").Trim()}", status);
             Assert.Contains(status, line => Regex.IsMatch(line, @"^  vault     .*vault\.kdbx"));
             Assert.Contains(status, line => line.Contains("chosen in the app or with keypaste use", StringComparison.Ordinal));
-            Assert.Contains("  held by   the keypaste app, unlocked", status);
+            Assert.Contains("  open in   the keypaste app, unlocked", status);
             Assert.Contains(status, line => line.StartsWith("  AI tools  Claude Code connected", StringComparison.Ordinal));
             Assert.Contains(status, line => Regex.IsMatch(line, "^(›|>) `keypaste --help` lists every command$"));
             Assert.Equal(logged, Workspace.Count(home.Audit));
@@ -153,7 +153,7 @@ public sealed partial class ConnectClientTests
 
         var doctor = home.Doctor("--vault", home.Vault);
         Assert.Equal(0, doctor.Exit);
-        Assert.True(Says(doctor.Json, "owner", "note"), $"keypaste doctor does not note that nothing holds the vault: {doctor.Json}");
+        Assert.True(Says(doctor.Json, "owner", "note"), $"keypaste doctor does not note that no app has the vault open: {doctor.Json}");
     }
 
     private static bool Says(string json, string subject, string status)

@@ -77,15 +77,13 @@ public sealed class CliAppTests
         Assert.Contains("  \u001b[38;5;214mlog" + Styling.SystemConsoleStyle.Reset + "       show the audit log", terminal.ToString(), StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData("approve", "approve agents' requests in this terminal")]
-    [InlineData("agents", "list the rules agents follow, and change them")]
-    public void ApproveAndAgents_AreVerbsOfTheirOwn(string verb, string usage)
+    [Fact]
+    public void Agents_IsAVerbOfItsOwn()
     {
         using var harness = new CliHarness();
 
-        Assert.Equal(CliApp.ExitSuccess, harness.Run(verb, "--help"));
-        Assert.StartsWith(usage, harness.Out, StringComparison.Ordinal);
+        Assert.Equal(CliApp.ExitSuccess, harness.Run("agents", "--help"));
+        Assert.StartsWith("list the rules agents follow, and change them", harness.Out, StringComparison.Ordinal);
         Assert.Empty(harness.Err);
     }
 
@@ -95,8 +93,9 @@ public sealed class CliAppTests
     /// </summary>
     private static readonly Dictionary<string, string> _redirectTargets = new(StringComparer.Ordinal)
     {
-        ["agent"] = "keypaste approve",
-        ["mcp serve"] = "keypaste approve",
+        ["approve"] = "was removed; the keypaste app answers agents; open it",
+        ["agent"] = "was removed; the keypaste app answers agents; open it",
+        ["mcp serve"] = "was removed; the keypaste app answers agents; open it",
         ["mcp setup"] = "keypaste setup",
         ["mcp policy"] = "keypaste agents",
         ["clients"] = "keypaste agents",
@@ -282,7 +281,7 @@ public sealed class CliAppTests
             .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0])
             .ToList();
 
-        Assert.Equal(23, verbs.Count);
+        Assert.Equal(22, verbs.Count);
         Assert.DoesNotContain("mcp", verbs);
         Assert.True(Program.StartsBridge(["mcp"]));
         Assert.True(Program.StartsBridge(["mcp", "--help"]));
@@ -324,7 +323,6 @@ public sealed class CliAppTests
             "",
             "AGENTS",
             "  setup     connect AI tools by registering the bridge, `keypaste mcp`, for them",
-            "  approve   approve agents' requests in this terminal",
             "  agents    list the rules agents follow, and change them",
             "  doctor    check the vault, the AI tools and the app, and say what to fix",
             "  log       show the audit log",

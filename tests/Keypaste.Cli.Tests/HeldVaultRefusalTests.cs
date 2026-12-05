@@ -7,7 +7,7 @@ using Xunit;
 namespace Keypaste.Cli.Tests;
 
 /// <summary>
-/// A verb that saves is refused, before any password is read, while the desktop app or <c>keypaste approve</c>
+/// A verb that saves is refused, before any password is read, while the desktop app
 /// holds the vault and nothing answers on its pipe, and the refusal names the holder and what to do next;
 /// with the holder answering, a verb that edits items sends it the edit instead.
 /// </summary>
@@ -34,7 +34,6 @@ public sealed class HeldVaultRefusalTests : IDisposable
         foreach (var verb in new[] { "set", "set --username", "set --generate", "rm", "rm --field", "set --attach", "set --attach --name", "rm --attachment", "access", "env set", "env rm", "env pull", "env tag", "import" })
         {
             data.Add(verb, OwnerKind.DesktopApp);
-            data.Add(verb, OwnerKind.TerminalAgent);
         }
 
         return data;

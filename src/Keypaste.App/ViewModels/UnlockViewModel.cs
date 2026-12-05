@@ -1532,7 +1532,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
 
     private string HeldElsewhere()
     {
-        var reason = _session.HeldElsewhere ?? "another keypaste process holds this vault.";
+        var reason = _session.HeldElsewhere ?? "another keypaste process has this vault open.";
         return _heldMessage = char.ToUpperInvariant(reason[0]) + reason[1..];
     }
 
