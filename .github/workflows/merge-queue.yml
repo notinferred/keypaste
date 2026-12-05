@@ -1,0 +1,46 @@
+name: merge queue
+
+# Lands each ready/<UTC yyyymmddHHMMSS>-<name> branch on main in name order once ci passes at it (scripts/merge-queue.sh).
+# Its own pushes, made with the workflow token, start no workflow, so it dispatches ci itself and is woken by that run's
+# completion. The schedule dispatches ci for an entry whose push never started a run.
+on:
+  push:
+    branches: [main, 'ready/**']
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: ['ready/**']
+  workflow_dispatch:
+  schedule:
+    - cron: '*/10 * * * *'
+
+permissions: {}
+
+# One queue run at a time, and none cancelled: each reads origin afresh, so a pending run replaced by a newer one loses
+# nothing.
+concurrency:
+  group: merge-queue
+  cancel-in-progress: false
+
+jobs:
+  queue:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
+      issues: write
+    steps:
+      # main's script, whichever branch woke the queue; the token stays for the pushes.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Advance the queue
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: bash scripts/merge-queue.sh "$EVENT"

@@ -230,6 +230,7 @@ scripts/ci-advisory.sh                            scripts
 scripts/ci-verdict.sh                             scripts
 scripts/container/*                               scripts
 scripts/dev.sh                                    scripts
+scripts/merge-queue.sh                            scripts
 scripts/drive-desktop-*                           packaging,scripts
 scripts/exercise-desktop-acts.sh                  packaging,scripts
 scripts/publish-release.sh                        scripts
