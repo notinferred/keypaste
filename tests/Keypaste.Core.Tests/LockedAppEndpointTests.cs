@@ -95,20 +95,19 @@ public sealed class LockedAppEndpointTests : IDisposable
         // Each bridge hangs up as soon as it connects, which can be before the app waits again; on Windows that
         // connection reaches the app already gone, about 1 in 200 times when measured.
         const int bridges = 300;
+        // macOS queues 128 connections the app has not yet accepted and refuses the next, so a burst past that fails whenever the app stalls; each bridge is promised to be heard, not any pace.
+        const int unaccepted = 64;
         var heard = 0;
         string? unreachable = null;
         using var endpoint = LockedAppEndpoint.Listen(_name, () => Interlocked.Increment(ref heard), why => unreachable = why);
 
         for (var i = 0; i < bridges; i++)
         {
-            Assert.True(await LockedAppEndpoint.TellAsync(_name, Token), $"bridge {i} did not reach the app; the app stopped listening: {unreachable ?? "no"}");
+            await Eventually.HoldsAsync(() => i - Volatile.Read(ref heard) < unaccepted, _wait, $"the app stayed {unaccepted} bridges behind at bridge {i} for {_wait.TotalSeconds} s");
+            Assert.True(await LockedAppEndpoint.TellAsync(_name, Token), $"bridge {i} did not reach the app, which had heard {Volatile.Read(ref heard)}; the app stopped listening: {unreachable ?? "no"}");
         }
 
-        var started = Stopwatch.GetTimestamp();
-        while (Volatile.Read(ref heard) < bridges && Stopwatch.GetElapsedTime(started) < _wait)
-        {
-            await Task.Delay(20, Token);
-        }
+        await Eventually.HoldsAsync(() => Volatile.Read(ref heard) >= bridges, _wait, $"the app did not hear all {bridges} bridges that reached it within {_wait.TotalSeconds} s");
 
         Assert.Equal(bridges, Volatile.Read(ref heard));
         Assert.Equal(bridges, endpoint.Requests);
@@ -168,13 +167,10 @@ public sealed class LockedAppEndpointTests : IDisposable
     }
 
     [Fact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public async Task ASocketFileTheRuntimeRefuses_EndsATellAtOnce()
     {
-        if (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess)
-        {
-            Assert.Skip("Windows has no socket file, and root may connect to any");
-            return;
-        }
+        Assert.SkipWhen(OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess, "Windows has no socket file, and root may connect to any");
 
         var path = SocketPath(_name);
         using var squatter = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
