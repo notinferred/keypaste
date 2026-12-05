@@ -219,7 +219,9 @@ public sealed class ConnectClientViewModelTests : IDisposable
         using var model = Model(accountVaults: [_fixture.Path_, Path.Combine(_fixture.Home, "Acme.kdbx")]);
         await model.PreviewAsync();
 
+        // Off the UI thread an earlier choice's plan can land after a later one's, so each is composed before the next.
         model.ReachesOnlyThese = true;
+        await model.Choosing;
         model.Vaults[0].IsChosen = false;
         await model.Choosing;
 
