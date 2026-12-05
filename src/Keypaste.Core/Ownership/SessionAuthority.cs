@@ -1083,7 +1083,8 @@ public sealed partial class SessionAuthority : IApproverHandler
         var cooldownKey = string.Join('\0', [
             "env", request.Project, request.Profile, request.Directory, .. request.Command,
             "\u0001", .. (request.Keys ?? []).Order(StringComparer.Ordinal),
-            "\u0002", .. request.FileLines ?? []]);
+            "\u0002", .. request.FileLines ?? [],
+            "\u0003", .. (request.Ids ?? []).Select(id => id ?? string.Empty)]);
         var fileLines = (request.FileLines ?? []).Select(ShownLine).ToList();
         var answer = ApprovalAnswer.NoChannel;
         string? refused = null;
@@ -1094,41 +1095,41 @@ public sealed partial class SessionAuthority : IApproverHandler
             environments.VaultFor,
             environments.Clock);
 
-        var resolved = await resolver.ResolveAsync(
-            request.Project,
-            request.Profile,
-            request.Keys,
-            async (preview, withdrawn) =>
+        async ValueTask<bool> Confirm(EnvPreview preview, CancellationToken withdrawn)
+        {
+            // Checked before anybody is asked, so a person never approves a set its audit line cannot record.
+            if (Unrecordable(preview) is { } unrecordable)
             {
-                // Checked before anybody is asked, so a person never approves a set its audit line cannot record.
-                if (Unrecordable(preview) is { } unrecordable)
+                refused = unrecordable;
+                return false;
+            }
+
+            // The person pressed Run on, or answered the app's card about, exactly these names, items and protection, and nothing else.
+            if (launch is not null)
+            {
+                if (preview.SameAs(launch.Preview))
                 {
-                    refused = unrecordable;
-                    return false;
+                    return true;
                 }
 
-                // The person pressed Run on, or answered the app's card about, exactly these names, items and protection, and nothing else.
-                if (launch is not null)
-                {
-                    if (preview.SameAs(launch.Preview))
-                    {
-                        return true;
-                    }
+                (refused, refusedOutcome) = (ChangedSince(launch), EnvOutcome.ChangedWhileAsked);
+                return false;
+            }
 
-                    (refused, refusedOutcome) = (ChangedSince(launch), EnvOutcome.ChangedWhileAsked);
-                    return false;
-                }
+            var prompt = EnvReleasePrompt.For(preview, request.Command, request.Directory) with { FileLines = fileLines };
 
-                var prompt = EnvReleasePrompt.For(preview, request.Command, request.Directory) with { FileLines = fileLines };
+            answer = await environments.Gate.AskAsync(cooldownKey, prompt, withdrawn).ConfigureAwait(false);
 
-                answer = await environments.Gate.AskAsync(cooldownKey, prompt, withdrawn).ConfigureAwait(false);
+            // A withdrawn question is not a refusal: the resolver tells a lock from a hang-up.
+            withdrawn.ThrowIfCancellationRequested();
 
-                // A withdrawn question is not a refusal: the resolver tells a lock from a hang-up.
-                withdrawn.ThrowIfCancellationRequested();
+            return answer.Releases();
+        }
 
-                return answer.Releases();
-            },
-            cancellationToken).ConfigureAwait(false);
+        // A runner that sends its keys' IDs has them resolved as its own vault would, ID first within the project.
+        var resolved = References(request) is { } document
+            ? await resolver.ResolveReferencesAsync(document, Confirm, cancellationToken).ConfigureAwait(false)
+            : await resolver.ResolveAsync(request.Project, request.Profile, request.Keys, Confirm, cancellationToken).ConfigureAwait(false);
 
         var reason = resolved.Outcome switch
         {
@@ -1513,6 +1514,14 @@ public sealed partial class SessionAuthority : IApproverHandler
     };
 
     /// <summary>Whether a request asks for exactly what a Run confirmation named: no other project, environment, directory, command or subset.</summary>
+    /// <summary>A request's keys as references named by its project and profile, each line under its key's name, or null when it sent no IDs.</summary>
+    private static EnvReferenceDocument? References(EnvRequest request) =>
+        request is { Keys: { } keys, Ids: { } ids }
+            ? new EnvReferenceDocument(
+                [.. keys.Zip(ids).Select((pair, index) => new ReferenceLine(pair.First, new EnvReference(request.Project, request.Profile, pair.First, pair.Second), null, index + 1))],
+                [])
+            : null;
+
     private static bool Claims(LaunchClaim claim, EnvRequest request) =>
         string.Equals(claim.Project, request.Project, StringComparison.Ordinal)
         && string.Equals(claim.Profile, request.Profile, StringComparison.Ordinal)

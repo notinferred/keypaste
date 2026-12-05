@@ -2,6 +2,7 @@ using System.CommandLine;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Projects;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
@@ -154,8 +155,14 @@ internal static class ProjectExportCommand
             return exit;
         }
 
-        return VaultSession.Open(vaultPath, line, context, vault =>
+        return VaultSession.OpenHeldOrRead(vaultPath, line, context, (vault, canSave) =>
         {
+            // The project's record gives each reference its variable's ID, made and saved the first time it is needed.
+            if (canSave && ProjectRecords.Ensure(vault, project).Changed)
+            {
+                vault.Save();
+            }
+
             var export = EnvReferenceExport.Run(vault, project, profile, targetPath, force);
 
             switch (export.Outcome)
@@ -187,6 +194,13 @@ internal static class ProjectExportCommand
             context.Stderr.WriteLine(
                 $"  {style.Paint(context.Stderr, Tone.Ok, style.Glyph(context.Stderr, Mark.Done))} wrote " +
                 $"{Count(export.Count, "reference")} {dot} 0 values {dot} safe to commit");
+
+            if (!canSave && export.Count - export.Identified is > 0 and var unidentified)
+            {
+                context.Stderr.WriteLine(
+                    $"  {Count(unidentified, "reference")} carr{(unidentified == 1 ? "ies" : "y")} no variable ID, since another keypaste has the vault open; " +
+                    "export from it, or again once it is locked, for references that keep working after a rename.");
+            }
 
             return CliApp.ExitSuccess;
         });

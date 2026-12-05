@@ -32,10 +32,17 @@ public enum EnvReferenceExportOutcome
 /// <param name="Overwrite">The vault the path is, on <see cref="EnvReferenceExportOutcome.OverVault"/>.</param>
 public sealed record EnvReferenceExport(EnvReferenceExportOutcome Outcome, int Count, string Text, string Problem, VaultOverwrite Overwrite)
 {
+    /// <summary>How many of the references carry their variable's ID.</summary>
+    public int Identified { get; init; }
+
     /// <summary>
     /// Writes a <c>kp://</c> reference for every key of a profile, and never a value: refused when a key is on
     /// two entries or the names collide, and never written over a vault (<see cref="VaultOverwriteRule"/>).
     /// </summary>
+    /// <remarks>
+    /// Each reference carries the ID its project's record gives the variable; a caller that can save calls
+    /// <see cref="Projects.ProjectRecords.Ensure"/> first, so every variable has one.
+    /// </remarks>
     /// <param name="vault">The open vault.</param>
     /// <param name="project">The project.</param>
     /// <param name="profile">The profile.</param>
@@ -72,11 +79,13 @@ public sealed record EnvReferenceExport(EnvReferenceExportOutcome Outcome, int C
             return Failed(EnvReferenceExportOutcome.Refused, $"'{project}/{profile}' {names}");
         }
 
+        var ids = Projects.ProjectRecords.IdsOf(vault, project, listing.Sources);
         var text = EnvReferenceFile.Format(
             project,
             profile,
             [.. variables.Select(variable => variable.Key)],
-            targetPath is null ? EnvReferenceFile.FileName : Path.GetFileName(targetPath));
+            targetPath is null ? EnvReferenceFile.FileName : Path.GetFileName(targetPath),
+            ids);
 
         if (targetPath is not null)
         {
@@ -91,7 +100,10 @@ public sealed record EnvReferenceExport(EnvReferenceExportOutcome Outcome, int C
             }
         }
 
-        return new(EnvReferenceExportOutcome.Written, variables.Count, text, string.Empty, VaultOverwrite.None);
+        return new(EnvReferenceExportOutcome.Written, variables.Count, text, string.Empty, VaultOverwrite.None)
+        {
+            Identified = variables.Count(variable => ids.ContainsKey(variable.Key)),
+        };
     }
 
     /// <summary>A key two entries of the set hold, named with those entries, or null when every key has one.</summary>

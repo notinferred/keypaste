@@ -52,8 +52,9 @@ public static class EnvReferenceFile
     /// <param name="profile">The profile.</param>
     /// <param name="keys">The variable names, in the order written.</param>
     /// <param name="fileName">The name the file is saved under, for its header.</param>
+    /// <param name="ids">Each key's variable ID, written as <c>?id=</c> so the reference finds it after a rename; a key without one is referenced by name.</param>
     /// <returns>The file's text.</returns>
-    public static string Format(string project, string profile, IReadOnlyList<string> keys, string fileName = FileName)
+    public static string Format(string project, string profile, IReadOnlyList<string> keys, string fileName = FileName, IReadOnlyDictionary<string, string>? ids = null)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(profile);
@@ -63,7 +64,7 @@ public static class EnvReferenceFile
 
         foreach (var key in keys)
         {
-            text.Append(key).Append('=').Append(Quoted(KpReferences.For(project, profile, key))).Append('\n');
+            text.Append(key).Append('=').Append(Quoted(KpReferences.WithId(KpReferences.For(project, profile, key), ids?.GetValueOrDefault(key)))).Append('\n');
         }
 
         return text.ToString();

@@ -139,7 +139,7 @@ public sealed class EnvCopyTests : IDisposable
         Assert.Equal(copy.RunCommand, _clipboard.Content);
     }
 
-    /// <summary>A variable's Copy reference copies the line a run resolves to that variable's own field, plainly, and never its value.</summary>
+    /// <summary>A variable's Copy reference copies the line a run resolves to that variable's own field, with its ID, plainly, and never its value.</summary>
     [Fact]
     public async Task A_variables_Copy_reference_copies_the_reference_a_run_resolves_to_its_field_and_no_value()
     {
@@ -151,7 +151,10 @@ public sealed class EnvCopyTests : IDisposable
         await variable.CopyReferenceCommand.ExecuteAsync(null);
         await _countdown.SettledAsync();
 
-        Assert.Equal("kp://acme-api/prod/DATABASE_URL", _clipboard.Content);
+        // The first copy gives the project its record and saves it, so the reference carries the variable's ID.
+        Assert.Equal(SavedRead.Current, _session.Unlocked!.ReadSaved(out _));
+        var id = Core.Projects.ProjectRecords.IdsOf(_session.Unlocked, "acme-api", [variable.Source])["DATABASE_URL"];
+        Assert.Equal($"kp://acme-api/prod/DATABASE_URL?id={id}", _clipboard.Content);
         Assert.False(_clipboard.ContentWasSetAsASecret);
         Assert.DoesNotContain(_prodValue, _clipboard.Content, StringComparison.Ordinal);
         Assert.DoesNotContain(_devValue, _clipboard.Content, StringComparison.Ordinal);

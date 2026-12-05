@@ -21,7 +21,7 @@ internal sealed class EnvVariableRow : ObservableObject, IRevealSource, ICountsC
     private bool _isConfirmingRemove;
     private bool _isEditing;
 
-    internal EnvVariableRow(EnvProjectViewModel owner, EnvSource source, int length, string stage)
+    internal EnvVariableRow(EnvProjectViewModel owner, EnvSource source, int length, string stage, string? id = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(source);
@@ -29,8 +29,9 @@ internal sealed class EnvVariableRow : ObservableObject, IRevealSource, ICountsC
 
         _owner = owner;
         Source = source;
+        Stage = stage;
         _maskedLength = length;
-        Reference = KpReferences.For(owner.Name, stage, source.Key);
+        Reference = KpReferences.WithId(KpReferences.For(owner.Name, stage, source.Key), id);
 
         CopyValueCommand = new AsyncRelayCommand(CopyAsync);
         CopyReferenceCommand = new AsyncRelayCommand(CopyReferenceAsync);
@@ -53,10 +54,16 @@ internal sealed class EnvVariableRow : ObservableObject, IRevealSource, ICountsC
     /// <summary>Copies the value, with the auto-clearing countdown.</summary>
     internal AsyncRelayCommand CopyValueCommand { get; }
 
-    /// <summary>The <c>kp://</c> reference a run resolves to this variable's field in its stage, which holds no value.</summary>
+    /// <summary>The stage the row lists the variable in.</summary>
+    internal string Stage { get; }
+
+    /// <summary>
+    /// The <c>kp://</c> reference a run resolves to this variable's field in its stage, which holds no value, with the variable's ID
+    /// once its project's record gives it one.
+    /// </summary>
     internal string Reference { get; }
 
-    /// <summary>Copies <see cref="Reference"/> plainly, since it holds no value.</summary>
+    /// <summary>Copies the reference plainly, since it holds no value, after giving the variable its ID where it has none.</summary>
     internal AsyncRelayCommand CopyReferenceCommand { get; }
 
     /// <summary>Asks to remove this variable.</summary>
@@ -127,7 +134,7 @@ internal sealed class EnvVariableRow : ObservableObject, IRevealSource, ICountsC
         }
     }
 
-    private Task CopyReferenceAsync() => _owner.Clipboard.CopyPlainAsync(Reference, Resources.Strings.Reference);
+    private Task CopyReferenceAsync() => _owner.Clipboard.CopyPlainAsync(_owner.ReferenceWithId(this), Resources.Strings.Reference);
 
     /// <inheritdoc/>
     public Task CopyCountedAsync(ClipboardCountdown clipboard, Func<Task> copy) => _owner.CopyCountedAsync(Source.Entry, clipboard, copy);

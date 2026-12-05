@@ -393,6 +393,12 @@ public sealed record EnvRequest(string Project, IReadOnlyList<string> Command, s
     /// <summary>The keys the runner will inject, or null for the whole set.</summary>
     public IReadOnlyList<string>? Keys { get; init; }
 
+    /// <summary>
+    /// Each of <see cref="Keys"/>' variable IDs in the same order, null for a key its file names without one; null from a runner
+    /// that sends none, whose keys resolve by name alone.
+    /// </summary>
+    public IReadOnlyList<string?>? Ids { get; init; }
+
     /// <summary>What a reference file makes of the set, as the runner claims it: <c>NAME ← KEY</c> and literal <c>NAME=value</c> lines; null outside reference-file mode.</summary>
     public IReadOnlyList<string>? FileLines { get; init; }
 

@@ -139,7 +139,7 @@ public static class EnvImport
                 continue;
             }
 
-            rows.Add(new EnvPasteRow(variable.Key, variable.Line, Pasted(key.Change), string.Empty) { AlsoIn = key.AlsoIn, Entry = key.Entry });
+            rows.Add(new EnvPasteRow(variable.Key, variable.Line, Pasted(key.Change), string.Empty) { AlsoIn = key.AlsoIn, Entry = key.Entry, IsOwnItem = key.IsOwnItem });
         }
 
         return new EnvPastePlan(rows, document.Notes, write, write.Refusal);

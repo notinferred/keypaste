@@ -1,6 +1,7 @@
 using Keypaste.App.Clipboard;
 using Keypaste.App.Session;
 using Keypaste.Core;
+using Keypaste.Core.Projects;
 
 namespace Keypaste.App.ViewModels;
 
@@ -25,6 +26,7 @@ internal sealed partial class EnvCopyMenu : ObservableObject
     private readonly Func<string?> _command;
 
     private IReadOnlyList<string> _referenceKeys = [];
+    private IReadOnlyDictionary<string, string> _referenceIds = new Dictionary<string, string>(StringComparer.Ordinal);
 
     /// <param name="session">The vault the project is in.</param>
     /// <param name="clipboard">The clipboard copies go through.</param>
@@ -116,15 +118,16 @@ internal sealed partial class EnvCopyMenu : ObservableObject
         : CopiedRunCommand.NoCommandNote;
 
     /// <summary>The <c>.env.keypaste</c> the selected stage exports: references only, safe to commit.</summary>
-    internal string ReferencePreview => EnvReferenceFile.Format(Project, _stage(), _referenceKeys);
+    internal string ReferencePreview => EnvReferenceFile.Format(Project, _stage(), _referenceKeys, ids: _referenceIds);
 
     /// <summary>Asks where to save <see cref="ReferencePreview"/> and writes it there.</summary>
     internal AsyncRelayCommand ExportReferencesCommand { get; }
 
-    /// <summary>Takes the selected stage's keys, after the project reads them again.</summary>
-    internal void Refresh(IReadOnlyList<string> referenceKeys)
+    /// <summary>Takes the selected stage's keys, and the IDs its project's record gives them, after the project reads them again.</summary>
+    internal void Refresh(IReadOnlyList<string> referenceKeys, IReadOnlyDictionary<string, string>? ids = null)
     {
         _referenceKeys = referenceKeys;
+        _referenceIds = ids ?? new Dictionary<string, string>(StringComparer.Ordinal);
         IsConfirmingCopy = false;
         OnPropertyChanged(nameof(ReferencePreview));
         OnPropertyChanged(nameof(HasVariables));
@@ -152,6 +155,7 @@ internal sealed partial class EnvCopyMenu : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(path);
         written = false;
+        GiveIds();
 
         using var read = _session.Read();
 
@@ -272,7 +276,27 @@ internal sealed partial class EnvCopyMenu : ObservableObject
     private async Task CopyReferencesAsync()
     {
         _report(null);
+        GiveIds();
         await _clipboard.CopyPlainAsync(ReferencePreview, EnvReferenceFile.FileName).ConfigureAwait(true);
+    }
+
+    /// <summary>
+    /// Gives the project and its variables their IDs where its record has none, saved before a reference leaves, so the reference
+    /// still finds its variable after a rename. A save that fails leaves the IDs in the open vault, which the next save writes.
+    /// </summary>
+    private void GiveIds()
+    {
+        _session.Write(vault => ProjectRecords.Ensure(vault, Project), update => update.Changed);
+
+        using (var read = _session.Read())
+        {
+            if (read.Vault is { } vault)
+            {
+                _referenceIds = ProjectRecords.IdsOf(vault, Project, EnvResolution.List(vault, Project, _stage()).Sources);
+            }
+        }
+
+        OnPropertyChanged(nameof(ReferencePreview));
     }
 
     [RelayCommand(CanExecute = nameof(HasRunCommand))]

@@ -331,6 +331,56 @@ public sealed class RunCommandTests
         Assert.Equal("dev-db", harness.ProcessLauncher.Environment["DATABASE_URL"]);
     }
 
+    /// <summary>A reference's ID finds its variable after a rename; the run starts and says how to write the reference now.</summary>
+    [Fact]
+    public void Run_EnvFile_ResolvesARenamedVariableByItsId_AndWarnsWithTheReferenceToWrite()
+    {
+        using var harness = Profiled();
+        string id;
+
+        using (var vault = ClaimedVault.Open(harness.VaultPath, Master))
+        {
+            id = Core.Projects.ProjectRecords.Ensure(vault, "acme-api").Record!.Variables.Single(variable => variable.Field == "STRIPE_KEY").Id;
+            vault.EditItem(ProjectVariables.Home("acme-api"), new Core.ItemEdit { Fields = [new Core.FieldEdit("STRIPE_KEY", "STRIPE_SECRET")] });
+            vault.Save();
+        }
+
+        var file = Write(harness, "refs.env", $"STRIPE=kp://acme-api/dev/STRIPE_KEY?id={id}\n");
+
+        harness.Prompt.Enqueue(Master);
+        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
+
+        Assert.Equal("sk_dev", harness.ProcessLauncher.Environment["STRIPE"]);
+        Assert.Contains($"warning: STRIPE (kp://acme-api/dev/STRIPE_KEY?id={id}): its variable is now acme-api/STRIPE_SECRET", harness.Err, StringComparison.Ordinal);
+        Assert.Contains($"write STRIPE=kp://acme-api/dev/STRIPE_SECRET?id={id}", harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("sk_dev", harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>An ID that names another project's variable never redirects a file to it: the run is refused and nothing starts.</summary>
+    [Fact]
+    public void Run_EnvFile_RefusesAnIdNamingAnotherProjectsVariable_AndStartsNothing()
+    {
+        using var harness = Profiled();
+        string id;
+
+        using (var vault = ClaimedVault.Open(harness.VaultPath, Master))
+        {
+            ProjectVariables.Set(vault, "billing", "BILLING_KEY", "billing-sentinel");
+            id = Core.Projects.ProjectRecords.Ensure(vault, "billing").Record!.Variables.Single().Id;
+            vault.Save();
+        }
+
+        var file = Write(harness, "refs.env", $"STRIPE=kp://acme-api/dev/STRIPE_KEY?id={id}\n");
+
+        harness.Prompt.Enqueue(Master);
+        Assert.NotEqual(CliApp.ExitSuccess, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
+
+        Assert.Empty(harness.ProcessLauncher.Started);
+        Assert.Contains("billing/BILLING_KEY, a variable of another project", harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("billing-sentinel", harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("sk_dev", harness.Err, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Run_EnvFile_ResolvesReferences()
     {

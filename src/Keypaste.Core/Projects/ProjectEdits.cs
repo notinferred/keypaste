@@ -133,7 +133,7 @@ public sealed class ProjectDeletion
 /// <summary>
 /// What renaming an environment does, read before anything is written: every <c>env:&lt;old&gt;[:stage]</c> tag becomes
 /// <c>env:&lt;new&gt;[:stage]</c>, and its own group <c>env/&lt;old&gt;</c> becomes <c>env/&lt;new&gt;</c>, so its own items
-/// stay its own.
+/// stay its own; its record (<see cref="ProjectRecords"/>) takes the new name and keeps its IDs.
 /// </summary>
 public sealed class ProjectRename
 {
@@ -272,6 +272,8 @@ public sealed class ProjectRename
             }
         }
 
+        ProjectRecords.Rename(vault, Project, Renamed);
+
         problem = string.Empty;
         return true;
     }
@@ -279,7 +281,8 @@ public sealed class ProjectRename
 
 /// <summary>
 /// What renaming one stage of an environment does, read before anything is written: every <c>env:&lt;environment&gt;:&lt;old&gt;</c>
-/// tag becomes <c>env:&lt;environment&gt;:&lt;new&gt;</c>, and the stage's home item <c>.env.&lt;old&gt;</c> is retitled.
+/// tag becomes <c>env:&lt;environment&gt;:&lt;new&gt;</c>, and the stage's home item <c>.env.&lt;old&gt;</c> is retitled; the project's
+/// record keeps the stage's ID under the new name.
 /// </summary>
 /// <remarks>
 /// <c>dev</c> is refused either way: it is the stage a command uses when it names none, and its tag is <c>env:&lt;environment&gt;</c>
@@ -419,6 +422,8 @@ public sealed class StageRename
             vault.RemoveTags(tagged.Entry, tagged.Tags);
             vault.AddTag(tagged.Entry, tag);
         }
+
+        ProjectRecords.RenameStage(vault, Project, Stage, Renamed);
 
         if (Home is { } home && vault.RenameEntry(home, EnvStore.HomeEntry(Project, Renamed).Title, out _) != OrganizeOutcome.Renamed)
         {

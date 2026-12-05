@@ -220,6 +220,166 @@ public sealed class EnvReferenceResolutionTests : IDisposable
         _vault.Save();
     }
 
+    [Fact]
+    public void A_reference_with_an_id_resolves_by_it_with_no_warning_while_its_name_still_matches()
+    {
+        var id = StripeId();
+
+        var resolved = Resolve($"STRIPE=kp://acme-api/staging/STRIPE_KEY?id={id}\n");
+
+        Assert.Equal(EnvOutcome.Resolved, resolved.Outcome);
+        Assert.Equal("sk_staging_sentinel", Assert.Single(resolved.Variables).Value);
+        Assert.Empty(resolved.Warnings);
+    }
+
+    [Fact]
+    public void A_reference_whose_variable_was_renamed_resolves_by_its_id_and_offers_the_reference_as_it_reads_now()
+    {
+        var id = StripeId();
+        _vault.EditItem(ProjectVariables.Home("acme-api", "staging"), new ItemEdit { Fields = [new FieldEdit("STRIPE_KEY", "STRIPE_SECRET")] });
+        _vault.Save();
+
+        var resolved = Resolve($"STRIPE=kp://acme-api/staging/STRIPE_KEY?id={id}\n");
+
+        Assert.Equal(EnvOutcome.Resolved, resolved.Outcome);
+        Assert.Equal(new EnvVariable("STRIPE", "sk_staging_sentinel"), Assert.Single(resolved.Variables));
+        var warning = Assert.Single(resolved.Warnings);
+        Assert.Equal("STRIPE", warning.Name);
+        Assert.Equal($"kp://acme-api/staging/STRIPE_KEY?id={id}", warning.Reference);
+        Assert.Equal($"kp://acme-api/staging/STRIPE_SECRET?id={id}", warning.Rewrite);
+        Assert.DoesNotContain("sk_staging_sentinel", warning.Reason + warning.Rewrite, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_stage_free_reference_with_an_id_follows_the_rename_in_the_stage_chosen()
+    {
+        var id = StripeId();
+        _vault.EditItem(ProjectVariables.Home("acme-api", "staging"), new ItemEdit { Fields = [new FieldEdit("STRIPE_KEY", "STRIPE_SECRET")] });
+        _vault.Save();
+
+        var document = EnvReferenceFile.WithStage(Document($"STRIPE=kp://acme-api/STRIPE_KEY?id={id}\n"), "acme-api", "staging");
+        var resolved = EnvReferenceResolution.Resolve(_vault, document, _clock);
+
+        Assert.Equal("sk_staging_sentinel", Assert.Single(resolved.Variables).Value);
+        Assert.Equal($"kp://acme-api/staging/STRIPE_SECRET?id={id}", Assert.Single(resolved.Warnings).Rewrite);
+    }
+
+    [Fact]
+    public void A_reference_whose_id_names_nothing_resolves_by_name_and_offers_the_id_its_record_gives_now()
+    {
+        var id = StripeId();
+
+        var resolved = Resolve("STRIPE=kp://acme-api/staging/STRIPE_KEY?id=zzzzzzzz\n");
+
+        Assert.Equal("sk_staging_sentinel", Assert.Single(resolved.Variables).Value);
+        var warning = Assert.Single(resolved.Warnings);
+        Assert.Contains("zzzzzzzz", warning.Reason, StringComparison.Ordinal);
+        Assert.Equal($"kp://acme-api/staging/STRIPE_KEY?id={id}", warning.Rewrite);
+    }
+
+    [Fact]
+    public void A_reference_without_an_id_resolves_by_name_with_no_warning()
+    {
+        StripeId();
+
+        var resolved = Resolve("STRIPE=kp://acme-api/staging/STRIPE_KEY\n");
+
+        Assert.Equal("sk_staging_sentinel", Assert.Single(resolved.Variables).Value);
+        Assert.Empty(resolved.Warnings);
+    }
+
+    [Fact]
+    public void A_reference_whose_id_names_another_projects_variable_is_refused_and_releases_nothing()
+    {
+        StripeId();
+        ProjectVariables.Set(_vault, "billing", "staging", "BILLING_KEY", "billing-sentinel");
+        var billing = Projects.ProjectRecords.Ensure(_vault, "billing").Record!.Variables.Single().Id;
+        _vault.Save();
+
+        var resolved = Resolve($"STRIPE=kp://acme-api/staging/STRIPE_KEY?id={billing}\nDB=kp://acme-api/staging/DATABASE_URL\n");
+
+        Assert.Equal(EnvOutcome.Unusable, resolved.Outcome);
+        Assert.Empty(resolved.Variables);
+        var problem = Assert.Single(resolved.Problems);
+        Assert.Equal("STRIPE", problem.Key);
+        Assert.Contains("billing/BILLING_KEY, a variable of another project", problem.Reason, StringComparison.Ordinal);
+        Assert.Equal("acme-api", resolved.Project);
+        Assert.DoesNotContain("sentinel", problem.Reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_reference_whose_variable_was_removed_is_refused_though_a_new_variable_has_its_name()
+    {
+        var id = StripeId();
+        var staging = ProjectVariables.Home("acme-api", "staging");
+        Assert.True(_vault.RemoveField(staging, "STRIPE_KEY"));
+        ProjectVariables.Set(_vault, "acme-api", "staging", "STRIPE_KEY", "sk_new_sentinel");
+        Projects.ProjectRecords.Ensure(_vault, "acme-api");
+        _vault.Save();
+
+        var resolved = Resolve($"STRIPE=kp://acme-api/staging/STRIPE_KEY?id={id}\n");
+
+        Assert.Equal(EnvOutcome.Unusable, resolved.Outcome);
+        Assert.Empty(resolved.Variables);
+        Assert.Contains("was removed", Assert.Single(resolved.Problems).Reason, StringComparison.Ordinal);
+        Assert.Equal("sk_new_sentinel", Assert.Single(Resolve("STRIPE=kp://acme-api/staging/STRIPE_KEY\n").Variables).Value);
+    }
+
+    [Fact]
+    public void A_reference_whose_variables_item_was_deleted_is_refused_rather_than_resolved_by_name()
+    {
+        var id = StripeId();
+        var staging = ProjectVariables.Home("acme-api", "staging");
+        _vault.RemoveEntry(staging, out _);
+        ProjectVariables.Set(_vault, "acme-api", "staging", "STRIPE_KEY", "sk_other_sentinel");
+        _vault.Save();
+
+        var resolved = Resolve($"STRIPE=kp://acme-api/staging/STRIPE_KEY?id={id}\n");
+
+        Assert.Equal(EnvOutcome.Unusable, resolved.Outcome);
+        Assert.Empty(resolved.Variables);
+        Assert.Contains("whose item is no longer in this vault", Assert.Single(resolved.Problems).Reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_reference_whose_variables_item_moved_to_another_project_is_refused()
+    {
+        var id = StripeId();
+        var staging = ProjectVariables.Home("acme-api", "staging");
+        var tags = _vault.ReadEnvSnapshot().Entries.Single(entry => entry.Name == staging).Tags;
+        _vault.EditItem(staging, new ItemEdit { RemovedTags = tags, AddedTags = ["env:billing:staging"] });
+        _vault.Save();
+
+        var resolved = Resolve($"STRIPE=kp://acme-api/staging/STRIPE_KEY?id={id}\n");
+
+        Assert.Equal(EnvOutcome.Unusable, resolved.Outcome);
+        Assert.Contains("whose item is no longer in acme-api", Assert.Single(resolved.Problems).Reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_reference_naming_the_projects_old_name_follows_its_id_after_a_rename_and_is_labelled_by_the_new_one()
+    {
+        var id = StripeId();
+        Assert.True(Projects.ProjectRename.Preview(_vault, "acme-api", "acme-web").TryApply(_vault, out var renamed), renamed);
+        _vault.Save();
+
+        var resolved = Resolve($"STRIPE=kp://acme-api/staging/STRIPE_KEY?id={id}\n");
+
+        Assert.Equal(EnvOutcome.Resolved, resolved.Outcome);
+        Assert.Equal("sk_staging_sentinel", Assert.Single(resolved.Variables).Value);
+        Assert.Equal("acme-web", resolved.Project);
+        Assert.Equal("acme-web", resolved.Preview.Project);
+        Assert.Equal($"kp://acme-web/staging/STRIPE_KEY?id={id}", Assert.Single(resolved.Warnings).Rewrite);
+    }
+
+    /// <summary>Gives the project its record, saved, and answers the ID it gives the staging STRIPE_KEY.</summary>
+    private string StripeId()
+    {
+        var record = Projects.ProjectRecords.Ensure(_vault, "acme-api").Record!;
+        _vault.Save();
+        return record.Variables.Single(variable => variable.Field == "STRIPE_KEY").Id;
+    }
+
     private EnvResolved Resolve(string text) => EnvReferenceResolution.Resolve(_vault, Document(text), _clock);
 
     private static EnvReferenceDocument Document(string text)

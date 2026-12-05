@@ -141,6 +141,13 @@ public sealed class EnvResolved
     /// </summary>
     public IReadOnlyList<EnvVariable> Fills { get; }
 
+    /// <summary>Each reference of a file that resolved by its ID to a name it no longer spells, whose ID named nothing, or that reached what its project's record could not match back; empty for any other set.</summary>
+    public IReadOnlyList<EnvReferenceWarning> Warnings { get; private init; } = [];
+
+    /// <summary>This set, with the warnings its file's references gave.</summary>
+    internal EnvResolved WithWarnings(IReadOnlyList<EnvReferenceWarning> warnings) =>
+        warnings.Count == 0 ? this : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = warnings };
+
     /// <summary>The source entries, each once, in the order their first variable comes out.</summary>
     public IReadOnlyList<EntryName> Entries => [.. Sources.Select(source => source.Entry).Distinct()];
 

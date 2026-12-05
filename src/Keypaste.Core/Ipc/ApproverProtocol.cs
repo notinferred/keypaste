@@ -823,9 +823,11 @@ public static partial class ApproverProtocol
             if (!TryString(root, "profile", out var profile)
                 || !EnvProfileNames.IsValid(profile, out _)
                 || !TryOptionalStrings(root, "keys", out var keys)
+                || !TryOptionalStrings(root, "ids", out var ids)
                 || !TryOptionalStrings(root, "file_lines", out var lines)
                 || keys?.Count > MaximumEnvListLength
                 || keys?.Any(key => !EnvConvention.IsValidKey(key, out _)) == true
+                || (ids is not null && (ids.Count != keys?.Count || ids.Any(id => id.Length > 0 && !Projects.ProjectIds.IsValid(id))))
                 || lines?.Count > MaximumEnvListLength
                 || lines?.Any(line => line.Length > MaximumFileLineLength) == true
                 || !TryOptionalPass(root, out var launch))
@@ -834,9 +836,53 @@ public static partial class ApproverProtocol
                 return false;
             }
 
-            request = request with { Profile = profile, Keys = keys, FileLines = lines, Launch = launch };
+            request = request with
+            {
+                Profile = profile,
+                Keys = keys,
+                Ids = ids?.Select(id => id.Length > 0 ? id : null).ToList(),
+                FileLines = lines,
+                Launch = launch,
+            };
             return true;
         }
+    }
+
+    /// <summary>Reads an env reply's warnings, absent from an owner that sends none.</summary>
+    private static bool TryWarnings(JsonElement root, out IReadOnlyList<EnvReferenceWarning> warnings)
+    {
+        warnings = [];
+
+        if (!root.TryGetProperty("warnings", out var element))
+        {
+            return true;
+        }
+
+        if (element.ValueKind != JsonValueKind.Array)
+        {
+            return false;
+        }
+
+        List<EnvReferenceWarning> decoded = [];
+
+        foreach (var item in element.EnumerateArray())
+        {
+            string? rewrite = null;
+
+            if (item.ValueKind != JsonValueKind.Object
+                || !TryString(item, "name", out var name)
+                || !TryString(item, "reference", out var reference)
+                || !TryString(item, "reason", out var reason)
+                || (item.TryGetProperty("rewrite", out _) && !TryString(item, "rewrite", out rewrite)))
+            {
+                return false;
+            }
+
+            decoded.Add(new EnvReferenceWarning(name, reference, reason, rewrite));
+        }
+
+        warnings = decoded;
+        return true;
     }
 
     private static bool TryOptionalStrings(JsonElement root, string name, out IReadOnlyList<string>? values)
@@ -877,7 +923,8 @@ public static partial class ApproverProtocol
                 || !TryInteger(root, "outcome", out var number)
                 || !Enum.IsDefined((EnvOutcome)number)
                 || !TryString(root, "reason", out var reason)
-                || !TryPairs(root, "problems", "reason", out var problems))
+                || !TryPairs(root, "problems", "reason", out var problems)
+                || !TryWarnings(root, out var warnings))
             {
                 return false;
             }
@@ -904,7 +951,7 @@ public static partial class ApproverProtocol
                 }
 
                 reply = new EnvReply(
-                    EnvResolved.Released(project, [.. variables.Select(pair => new EnvVariable(pair.Key, pair.Value))], profile),
+                    EnvResolved.Released(project, [.. variables.Select(pair => new EnvVariable(pair.Key, pair.Value))], profile).WithWarnings(warnings),
                     reason);
                 return true;
             }
@@ -915,7 +962,7 @@ public static partial class ApproverProtocol
             }
 
             reply = new EnvReply(
-                EnvResolved.Refused(project, outcome, [.. problems.Select(pair => new EnvProblem(pair.Key, pair.Value))], profile),
+                EnvResolved.Refused(project, outcome, [.. problems.Select(pair => new EnvProblem(pair.Key, pair.Value))], profile).WithWarnings(warnings),
                 reason)
             {
                 Refusal = TryInteger(root, "method", out var method)

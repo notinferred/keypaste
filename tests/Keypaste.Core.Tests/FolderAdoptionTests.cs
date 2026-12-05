@@ -32,6 +32,14 @@ public sealed class FolderAdoptionTests : IDisposable
 
     private static string References => EnvReferenceFile.Format("acme", "dev", ["DATABASE_URL", "API_KEY"]);
 
+    /// <summary>The reference file a move writes: each reference carrying the ID the project's record gave its variable in the move's save.</summary>
+    private string WrittenReferences()
+    {
+        var ids = ProjectRecords.IdsOf(_vault, "acme", EnvResolution.List(_vault, "acme", "dev").Sources);
+        Assert.Equal(2, ids.Count);
+        return EnvReferenceFile.Format("acme", "dev", ["DATABASE_URL", "API_KEY"], ids: ids);
+    }
+
     [Fact]
     public void Every_step_runs_in_a_git_work_tree_and_the_folder_ends_with_references_only()
     {
@@ -57,7 +65,7 @@ public sealed class FolderAdoptionTests : IDisposable
             result.Done);
         Assert.Equal(SourceCleanup.Deleted, result.Cleanup);
         Assert.False(File.Exists(_folder.File_(".env")));
-        Assert.Equal(References, File.ReadAllText(_folder.File_(".env.keypaste")));
+        Assert.Equal(WrittenReferences(), File.ReadAllText(_folder.File_(".env.keypaste")));
         Assert.Equal("/.env\n", File.ReadAllText(_folder.File_(".gitignore")));
         Assert.Equal("postgres://db-secret", _vault.ReadField(_home, "DATABASE_URL"), StringComparer.Ordinal);
         Assert.Equal("api-secret", _vault.ReadField(_home, "API_KEY"), StringComparer.Ordinal);
@@ -271,7 +279,7 @@ public sealed class FolderAdoptionTests : IDisposable
 
         Assert.True(result.Succeeded, result.Problem);
         Assert.False(File.Exists(file));
-        Assert.Equal(References, File.ReadAllText(_folder.File_(".env.keypaste")));
+        Assert.Equal(WrittenReferences(), File.ReadAllText(_folder.File_(".env.keypaste")));
         Assert.Equal("/local.env\n", File.ReadAllText(_folder.File_(".gitignore")));
     }
 

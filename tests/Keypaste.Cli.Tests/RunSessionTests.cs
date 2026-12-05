@@ -357,6 +357,47 @@ public sealed class RunSessionTests : IDisposable
         Assert.False(_harness.ProcessLauncher.Environment.ContainsKey("UNUSED"));
     }
 
+    /// <summary>The app follows a reference's ID through a variable and a project renamed since, as a run opening the vault itself does, and the run says what to write.</summary>
+    [Fact]
+    public async Task RunSession_AReferenceByID_FollowsRenamesInTheApp_AndSaysWhatToWrite()
+    {
+        AddStaging(("STAGING_KEY", "staging-token"));
+        string id;
+
+        using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
+        {
+            id = Core.Projects.ProjectRecords.Ensure(vault, "dev").Record!.Variables.Single(variable => variable.Field == "STAGING_KEY").Id;
+            vault.EditItem(ProjectVariables.Home("dev", "staging"), new ItemEdit { Fields = [new FieldEdit("STAGING_KEY", "API_TOKEN")] });
+            Assert.True(Core.Projects.ProjectRename.Preview(vault, "dev", "dev-web").TryApply(vault, out var renamed), renamed);
+            vault.Save();
+        }
+
+        var file = WriteFile($"APP=kp://dev/staging/STAGING_KEY?id={id}\n");
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+
+        _harness.AssertExit(0, _harness.Run("run", "--session", "--env-file", file, "--vault", _harness.VaultPath, "--", "deploy"));
+
+        Assert.Equal("staging-token", _harness.ProcessLauncher.Environment["APP"]);
+        Assert.Equal("dev-web", Assert.IsType<EnvReleasePrompt>(owner.Channel.Last).Project);
+        Assert.Contains($"warning: APP (kp://dev/staging/STAGING_KEY?id={id}): its variable is now dev-web/API_TOKEN", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains($"write APP=kp://dev-web/staging/API_TOKEN?id={id}", _harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>One variable spelled with two IDs could reach two variables, which only the vault opened here resolves line by line.</summary>
+    [Fact]
+    public async Task RunSession_AVariableSpelledWithTwoIDs_IsNotAsked()
+    {
+        AddStaging(("TOKEN", "staging-token"));
+        var file = WriteFile("A=kp://dev/staging/TOKEN?id=abcdefgh\nB=kp://dev/staging/TOKEN\n");
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+
+        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("run", "--session", "--env-file", file, "--vault", _harness.VaultPath, "--", "deploy"));
+
+        Assert.Contains("names one variable with different IDs; run without --session", _harness.Err, StringComparison.Ordinal);
+        Assert.Null(owner.Channel.Last);
+        Assert.Empty(_harness.ProcessLauncher.Started);
+    }
+
     /// <summary>The run Terminal starts for the app's Run confirmation: the owner releases it unasked, and nothing the child starts inherits the pass.</summary>
     [Fact]
     public async Task A_run_confirmed_in_the_app_is_released_unasked_and_its_child_gets_no_pass()

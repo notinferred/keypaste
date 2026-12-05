@@ -512,10 +512,11 @@ internal static class RunCommand
                 $"keypaste run: starting with {OneLine(request.Project)} ({OneLine(request.Profile)}) as you started it in the keypaste app");
         }
 
-        var admitted = Admit(reply.Set, set with { File = null }, reply.Reason, context);
+        var answered = set.File is { } named ? EnvReferenceResolution.Named(named, reply.Set) : reply.Set;
+        var admitted = Admit(answered, set with { File = null }, reply.Reason, context);
 
         return set.File is { } file && admitted.Loaded is { } resolved
-            ? Admit(EnvReferenceResolution.Apply(file, resolved), set, refusal: null, context)
+            ? Admit(EnvReferenceResolution.Apply(file, resolved, request.Project), set, refusal: null, context)
             : admitted;
     }
 
@@ -547,6 +548,15 @@ internal static class RunCommand
             return false;
         }
 
+        // The owner resolves each key once, so a key the file spells with two IDs, or with and without one, could reach two variables.
+        var keys = envs.GroupBy(env => env.Key, StringComparer.Ordinal).ToList();
+
+        if (keys.Any(key => key.Select(env => env.Id).Distinct(StringComparer.Ordinal).Count() > 1))
+        {
+            unaskable = $"{OneLine(set.Label)} names one variable with different IDs";
+            return false;
+        }
+
         var lines = file.Lines
             .Select(fileLine => fileLine.Reference is EnvReference env ? $"{fileLine.Name} ← {env.Key}" : Written(fileLine))
             .ToList();
@@ -555,7 +565,8 @@ internal static class RunCommand
         {
             Vault = vaultPath,
             Profile = envs[0].Profile,
-            Keys = [.. envs.Select(env => env.Key).Distinct(StringComparer.Ordinal)],
+            Keys = [.. keys.Select(key => key.Key)],
+            Ids = [.. keys.Select(key => key.First().Id)],
             FileLines = lines,
             Launch = launch,
         };
@@ -669,6 +680,15 @@ internal static class RunCommand
         string? refusal,
         CliContext context)
     {
+        // Said whether or not the run starts, since the file keeps naming the old name until someone rewrites it.
+        foreach (var warning in resolved.Warnings)
+        {
+            context.Stderr.WriteLine(EntryNameSanitizer.SanitizeProse(
+                $"keypaste run: warning: {warning.Name} ({warning.Reference}): {warning.Reason}" +
+                (warning.Rewrite is { } rewrite ? $"; write {warning.Name}={rewrite} to name it as it is now" : string.Empty),
+                1024).Text);
+        }
+
         switch (resolved.Outcome)
         {
             case EnvOutcome.Resolved:

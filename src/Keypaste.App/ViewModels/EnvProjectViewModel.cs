@@ -213,6 +213,16 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         init => Copy.RunCommandCopied = value;
     }
 
+    /// <summary>
+    /// What the project's record could not match back after an edit in another app, with what to do, or null; a reference carrying
+    /// such a variable's ID is refused until it is settled.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRecordNotice))]
+    internal partial string? RecordNotice { get; private set; }
+
+    internal bool HasRecordNotice => RecordNotice is not null;
+
     /// <summary>The project's profiles: <c>dev</c> first, protected ones last.</summary>
     [ObservableProperty]
     internal partial IReadOnlyList<EnvProfileInfo> Profiles { get; private set; } = [];
@@ -643,6 +653,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             Matrix = null;
             Columns = [];
             Rows = [];
+            RecordNotice = null;
 
             // A half-entered value is as much a secret as a stored one, and the screen is about to
             // be disposed anyway. Clearing here means the lock holds on whichever path runs.
@@ -659,6 +670,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
         var listing = EnvResolution.List(vault, Name, SelectedProfile);
         IReadOnlyList<string> referenceKeys = [.. listing.Variables.Select(variable => variable.Key).Distinct(StringComparer.Ordinal)];
+        var ids = ProjectRecords.IdsOf(vault, Name, listing.Sources);
 
         // A key two entries hold has no one value to copy, replace or remove; its cell says so,
         // and the entry pane edits each copy.
@@ -672,15 +684,43 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             .. listing.Variables
                 .Zip(listing.Sources)
                 .Where(pair => single.Contains(pair.Second.Key))
-                .Select(pair => new EnvVariableRow(this, pair.Second, pair.First.Value.Length, SelectedProfile)),
+                .Select(pair => new EnvVariableRow(this, pair.Second, pair.First.Value.Length, SelectedProfile, ids.GetValueOrDefault(pair.Second.Key))),
         ];
 
         _catalog = ProjectCatalog.Read(vault);
+        RecordNotice = Unmatched(vault);
 
         Layout();
         ListEnvironments(vault);
         Folder.Refresh([.. Columns.Select(column => column.Name)]);
-        Copy.Refresh(referenceKeys);
+        Copy.Refresh(referenceKeys, ids);
+    }
+
+    /// <summary>Each finding of this project's record, then what settles it; null when there is none.</summary>
+    private string? Unmatched(Vault vault)
+    {
+        var findings = ProjectRecords.Findings(vault).Where(finding => string.Equals(finding.Project, Name, StringComparison.Ordinal)).ToList();
+
+        return findings.Count == 0
+            ? null
+            : string.Join(" ", findings.Select(finding => finding.Text)) + " " + Strings.ProjectRecordUnmatchedFix;
+    }
+
+    /// <summary>
+    /// What Copy reference copies: the row's reference with its variable's ID, which the project's record is given and saved the first
+    /// time; a save that fails leaves the ID in the open vault, which the next save writes.
+    /// </summary>
+    internal string ReferenceWithId(EnvVariableRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
+        _session.Write(vault => ProjectRecords.Ensure(vault, Name), update => update.Changed);
+
+        using var read = _session.Read();
+
+        return read.Vault is { } vault && ProjectRecords.IdsOf(vault, Name, [row.Source]).GetValueOrDefault(row.Key) is { } id
+            ? KpReferences.WithId(KpReferences.For(Name, row.Stage, row.Key), id)
+            : row.Reference;
     }
 
     /// <summary>Reads the project again, and the screen's project list, since a write may have made this project or emptied it.</summary>
