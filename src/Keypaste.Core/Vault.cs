@@ -2729,6 +2729,54 @@ public sealed class Vault : IDisposable
         });
     }
 
+    /// <summary>One of keypaste's values in the database's own custom data, or null.</summary>
+    internal string? ReadDatabaseData(string key)
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadDatabaseData(key);
+        }
+    }
+
+    /// <summary>Sets one of keypaste's values in the database's own custom data, or removes it for null. Call <see cref="Save"/> to persist it.</summary>
+    internal void WriteDatabaseData(string key, string? value) =>
+        Change(() => _interop.WriteDatabaseData(key, value));
+
+    /// <summary>One of keypaste's values in the root group's custom data, or null.</summary>
+    internal string? ReadRootData(string key)
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadRootData(key);
+        }
+    }
+
+    /// <summary>Sets one of keypaste's values in the root group's custom data, or removes it for null. Call <see cref="Save"/> to persist it.</summary>
+    internal void WriteRootData(string key, string? value) =>
+        Change(() => _interop.WriteRootData(key, value));
+
+    /// <summary>One of keypaste's values in the custom data of the item called <paramref name="name"/>, or null.</summary>
+    /// <exception cref="VaultException">More than one item answers to that name.</exception>
+    internal string? ReadEntryData(EntryName name, string key)
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadEntryData(name, key);
+        }
+    }
+
+    /// <summary>Sets one of keypaste's values in the item's custom data, or removes it for null, keeping a revision. Call <see cref="Save"/> to persist it.</summary>
+    /// <returns>Whether the item exists and changed.</returns>
+    /// <exception cref="VaultException">More than one item answers to that name.</exception>
+    internal bool WriteEntryData(EntryName name, string key, string? value) =>
+        Change(() => _interop.WriteEntryData(name, key, value) == 1, changed => changed ? VaultEdit.Of(name) : null);
+
     /// <summary>Every group path in the vault except the root and keypaste's own groups, slash-separated.</summary>
     /// <param name="includeReserved">Whether <see cref="ReservedGroups"/> are read too.</param>
     /// <remarks>
