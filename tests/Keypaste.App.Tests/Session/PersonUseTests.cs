@@ -159,18 +159,24 @@ public sealed class PersonUseTests
         vault.WhileWriting = _ =>
         {
             writing.Set();
-            release.Wait(_wait);
+            release.Wait(Token);
         };
 
-        var locking = app.Session.LockAsync(VaultLockReason.Idle);
-        Assert.True(writing.Wait(_wait, Token), "the lock never saved the uses");
-        await locking.WaitAsync(_wait, Token);
+        try
+        {
+            var locking = app.Session.LockAsync(VaultLockReason.Idle);
+            Assert.True(writing.Wait(_wait, Token), "the lock never saved the uses");
+            await locking.WaitAsync(_wait, Token);
 
-        Assert.False(app.Session.IsUnlocked);
-        Assert.False(app.Session.SavingUses.IsCompleted);
-        Assert.Null((await app.TryRequestAsync())?.Value);
+            Assert.False(app.Session.IsUnlocked);
+            Assert.False(app.Session.SavingUses.IsCompleted);
+            Assert.Null((await app.TryRequestAsync())?.Value);
+        }
+        finally
+        {
+            release.Set();
+        }
 
-        release.Set();
         await app.Session.SavingUses.WaitAsync(_wait, Token);
         Assert.Equal(1UL, Saved(app).Use!.Count);
         Assert.Throws<ObjectDisposedException>(() => vault.ReadUses());
@@ -182,26 +188,39 @@ public sealed class PersonUseTests
     {
         await using var app = await App.StartAsync(usesSaveWait: TimeSpan.FromMilliseconds(200));
         Assert.True(app.Session.CountUse(_example));
+        using var writing = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
-        app.Session.Unlocked!.WhileWriting = _ => release.Wait(_wait);
-
-        await app.Session.LockAsync(VaultLockReason.Manual);
-        var unlocking = Task.Run(app.Unlock, Token);
-
-        Assert.Equal(UnlockOutcome.Opened, await unlocking.WaitAsync(_wait, Token));
-        Assert.False(app.Session.SavingUses.IsCompleted);
-        Assert.True(app.Session.TakeUsesNotSaved());
-        Assert.False(app.Session.TakeUsesNotSaved());
-
-        // A second stall, at quit.
-        Assert.True(app.Session.CountUse(_example));
         using var again = new ManualResetEventSlim();
-        app.Session.Unlocked!.WhileWriting = _ => again.Wait(_wait);
-        var quitting = Task.Run(app.Session.Dispose, Token);
-        await quitting.WaitAsync(_wait / 2, Token);
+        app.Session.Unlocked!.WhileWriting = _ =>
+        {
+            writing.Set();
+            release.Wait(Token);
+        };
 
-        release.Set();
-        again.Set();
+        try
+        {
+            await app.Session.LockAsync(VaultLockReason.Manual);
+
+            // Past the point where the unlock's cancel would drop the save unwritten, so the unlock meets one still writing.
+            Assert.True(writing.Wait(_wait, Token), "the lock never saved the uses");
+            var unlocking = Task.Run(app.Unlock, Token);
+
+            Assert.Equal(UnlockOutcome.Opened, await unlocking.WaitAsync(_wait, Token));
+            Assert.False(app.Session.SavingUses.IsCompleted);
+            Assert.True(app.Session.TakeUsesNotSaved());
+            Assert.False(app.Session.TakeUsesNotSaved());
+
+            // A second stall, at quit.
+            Assert.True(app.Session.CountUse(_example));
+            app.Session.Unlocked!.WhileWriting = _ => again.Wait(Token);
+            var quitting = Task.Run(app.Session.Dispose, Token);
+            await quitting.WaitAsync(_wait / 2, Token);
+        }
+        finally
+        {
+            release.Set();
+            again.Set();
+        }
     }
 
     /// <summary>A reload discards the open copy, so its uses are saved first while the file is still the one it read.</summary>
