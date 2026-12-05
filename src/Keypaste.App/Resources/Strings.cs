@@ -112,7 +112,6 @@ public static class Strings
     public static string CanSeeUsernamesOnRequest => Manager.GetString("CanSeeUsernamesOnRequest", CultureInfo.CurrentUICulture)!;
     public static string Cancel => Manager.GetString("Cancel", CultureInfo.CurrentUICulture)!;
     public static string CannotSaveEveryVaultsSearch => Manager.GetString("CannotSaveEveryVaultsSearch", CultureInfo.CurrentUICulture)!;
-    public static string CannotSaveSeveralKindsSearch => Manager.GetString("CannotSaveSeveralKindsSearch", CultureInfo.CurrentUICulture)!;
     public static string CantRead => Manager.GetString("CantRead", CultureInfo.CurrentUICulture)!;
     public static string Capitalise => Manager.GetString("Capitalise", CultureInfo.CurrentUICulture)!;
     public static string Cards => Manager.GetString("Cards", CultureInfo.CurrentUICulture)!;
@@ -202,7 +201,6 @@ public static class Strings
     public static string CopyOneProtectedValue => Manager.GetString("CopyOneProtectedValue", CultureInfo.CurrentUICulture)!;
     public static string CopyPassphrase => Manager.GetString("CopyPassphrase", CultureInfo.CurrentUICulture)!;
     public static string CopyPassword => Manager.GetString("CopyPassword", CultureInfo.CurrentUICulture)!;
-    public static string CopyPasswordWithKeysValue => Manager.GetString("CopyPasswordWithKeysValue", CultureInfo.CurrentUICulture)!;
     public static string CopyProtectedValues => Manager.GetString("CopyProtectedValues", CultureInfo.CurrentUICulture)!;
     public static string CopyReference => Manager.GetString("CopyReference", CultureInfo.CurrentUICulture)!;
     public static string CopyReferences => Manager.GetString("CopyReferences", CultureInfo.CurrentUICulture)!;
@@ -223,6 +221,7 @@ public static class Strings
     public static string CopyValue => Manager.GetString("CopyValue", CultureInfo.CurrentUICulture)!;
     public static string CopyValueMenu => Manager.GetString("CopyValueMenu", CultureInfo.CurrentUICulture)!;
     public static string CopyValues => Manager.GetString("CopyValues", CultureInfo.CurrentUICulture)!;
+    public static string CopyWithKeysValue => Manager.GetString("CopyWithKeysValue", CultureInfo.CurrentUICulture)!;
     public static string CrashReports => Manager.GetString("CrashReports", CultureInfo.CurrentUICulture)!;
     public static string Create => Manager.GetString("Create", CultureInfo.CurrentUICulture)!;
     public static string CreateAKeypasteVault => Manager.GetString("CreateAKeypasteVault", CultureInfo.CurrentUICulture)!;
@@ -236,7 +235,6 @@ public static class Strings
     public static string Created => Manager.GetString("Created", CultureInfo.CurrentUICulture)!;
     public static string CreatingLink => Manager.GetString("CreatingLink", CultureInfo.CurrentUICulture)!;
     public static string CreatingVault => Manager.GetString("CreatingVault", CultureInfo.CurrentUICulture)!;
-    public static string CurrentFolder => Manager.GetString("CurrentFolder", CultureInfo.CurrentUICulture)!;
     public static string CurrentMasterPassword => Manager.GetString("CurrentMasterPassword", CultureInfo.CurrentUICulture)!;
     public static string CustomFields => Manager.GetString("CustomFields", CultureInfo.CurrentUICulture)!;
     public static string Cut => Manager.GetString("Cut", CultureInfo.CurrentUICulture)!;
@@ -438,6 +436,7 @@ public static class Strings
     public static string ImportFromFolderLabel => Manager.GetString("ImportFromFolderLabel", CultureInfo.CurrentUICulture)!;
     public static string Imported => Manager.GetString("Imported", CultureInfo.CurrentUICulture)!;
     public static string ImportedKeepingFileValue => Manager.GetString("ImportedKeepingFileValue", CultureInfo.CurrentUICulture)!;
+    public static string InFolderValue => Manager.GetString("InFolderValue", CultureInfo.CurrentUICulture)!;
     public static string InTheNotesOfValue => Manager.GetString("InTheNotesOfValue", CultureInfo.CurrentUICulture)!;
     public static string IncludeInSecurityChecks => Manager.GetString("IncludeInSecurityChecks", CultureInfo.CurrentUICulture)!;
     public static string IncludingVaultsYouAddLater => Manager.GetString("IncludingVaultsYouAddLater", CultureInfo.CurrentUICulture)!;
@@ -980,6 +979,7 @@ public static class Strings
     public static string ThisComputer => Manager.GetString("ThisComputer", CultureInfo.CurrentUICulture)!;
     public static string ThisCopyCannotUpdateItself => Manager.GetString("ThisCopyCannotUpdateItself", CultureInfo.CurrentUICulture)!;
     public static string ThisDesktopReportsNoLightOrDark => Manager.GetString("ThisDesktopReportsNoLightOrDark", CultureInfo.CurrentUICulture)!;
+    public static string ThisFolder => Manager.GetString("ThisFolder", CultureInfo.CurrentUICulture)!;
     public static string ThisItemHasNoOneTimeCode => Manager.GetString("ThisItemHasNoOneTimeCode", CultureInfo.CurrentUICulture)!;
     public static string ThisItemHasNoPasswordToCopy => Manager.GetString("ThisItemHasNoPasswordToCopy", CultureInfo.CurrentUICulture)!;
     public static string ThisItemHasNoUsernameToCopy => Manager.GetString("ThisItemHasNoUsernameToCopy", CultureInfo.CurrentUICulture)!;

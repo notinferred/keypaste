@@ -85,6 +85,35 @@ public sealed class AccessIndexTests : IDisposable
     }
 
     [Fact]
+    public void Text_finds_a_project_tags_stage_with_the_weight_of_its_project()
+    {
+        Assert.Equal([_database, _gist], Names(Find(Everything(), new AccessQuery(Text: "prod"))).OrderBy(name => name.Title, StringComparer.Ordinal));
+        Assert.Equal([_database, _gist], Names(Find(Everything(), new AccessQuery(Text: "web prod"))).OrderBy(name => name.Title, StringComparer.Ordinal));
+
+        // env:web names no stage, so the default stage it stands for is not a name the agent was shown.
+        Assert.Empty(Find(Everything(), new AccessQuery(Text: "dev")));
+
+        var prod = Item("Ops", "Deploy");
+        IndexedEntry[] entries = [Item("Work", "prod"), prod with { Listing = prod.Listing with { Tags = ["env:web:prod"] } }];
+        Assert.Equal(["prod", "Deploy"], Find(entries, new AccessQuery(Text: "prod")).Select(found => found.Entry.Listing.Name.Title));
+    }
+
+    /// <summary>A stage is read only from a project tag an agent is shown, of an item its exposure admits; an ordinary tag stays unread.</summary>
+    [Fact]
+    public void A_stage_finds_nothing_an_agent_cannot_see()
+    {
+        var entries = Index(
+            (new VaultEntry { Title = "Mail", GroupPath = "Work", Password = "pw" }, ["staging", "env:web:prod"]),
+            (new VaultEntry { Title = "Vault root", GroupPath = "Personal", Password = "pw" }, ["env:infra:prod"]));
+        Assert.True(EntryExposure.TryCreate(["Work/**"], out var work, out var error), error);
+        var admitted = AccessIndex.Admitted(entries, work);
+
+        Assert.Empty(Find(entries, new AccessQuery(Text: "staging")));
+        Assert.Equal([new EntryName("Work", "Mail")], Names(Find(admitted, new AccessQuery(Text: "prod"))));
+        Assert.Empty(Find(admitted, new AccessQuery(Text: "infra")));
+    }
+
+    [Fact]
     public void Every_part_of_a_query_must_match()
     {
         Assert.Equal([_token], Names(Find(Everything(), new AccessQuery(Text: "github", Kind: ItemKind.ApiKey))));

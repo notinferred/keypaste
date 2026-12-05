@@ -45,7 +45,7 @@
         </Transitions>
       </Setter>
     </Style>
-    <!-- The ring shows only for focus reached by keyboard: a click's focus shows by the bar growing and darkening and its dropdown. -->
+    <!-- The ring shows only for focus reached by Tab: a click's, Find's and the search shortcut's focus shows by the bar growing and darkening and its dropdown. -->
     <Style Selector="Panel#Bar.keyboard Border#Ring">
       <Setter Property="Opacity" Value="1" />
     </Style>
@@ -94,6 +94,14 @@
     </Style>
     <Style Selector="Button#Scope:pointerover /template/ ContentPresenter, Button#Scope:pressed /template/ ContentPresenter, Button#Scope:flyout-open /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource KpAccentHover}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpOnAccent}" />
+    </Style>
+    <!-- With This vault the only scope, the pill only names it: no chevron and no menu, drawn as it is when it offers one. -->
+    <Style Selector="Button#Scope:disabled">
+      <Setter Property="Padding" Value="12,0" />
+    </Style>
+    <Style Selector="Button#Scope:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource KpAccent}" />
       <Setter Property="Foreground" Value="{DynamicResource KpOnAccent}" />
     </Style>
 
@@ -223,11 +231,12 @@
 
           <Button Name="Scope"
                   Grid.Column="0"
+                  IsEnabled="{Binding HasScopeChoice}"
                   AutomationProperties.Name="{Binding ScopeName}"
                   ToolTip.Tip="{Binding ScopeName}">
             <StackPanel Orientation="Horizontal" Spacing="4">
               <TextBlock Name="ScopeLabel" Classes="size-12 medium" Text="{Binding ScopeLabel}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-              <ctl:KpIcon Icon="chevron-down" Size="14" StrokeThickness="2" VerticalAlignment="Center" />
+              <ctl:KpIcon Icon="chevron-down" Size="14" StrokeThickness="2" VerticalAlignment="Center" IsVisible="{Binding HasScopeChoice}" />
             </StackPanel>
             <Button.Flyout>
               <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding ScopeChoices}">
@@ -309,7 +318,7 @@
             <StackPanel>
               <Grid Classes="form-row" ColumnDefinitions="Auto,*" ColumnSpacing="16">
                 <TextBlock Classes="label form-label" Width="120" Text="{x:Static res:Strings.SearchIn}" />
-                <ComboBox Grid.Column="1" Name="FormScope" Classes="bare" ItemsSource="{x:Static vm:SearchBarViewModel.FormScopes}" SelectedItem="{Binding FormScope}" AutomationProperties.Name="{x:Static res:Strings.SearchIn}" />
+                <ComboBox Grid.Column="1" Name="FormScope" Classes="bare" ItemsSource="{Binding FormScopes}" SelectedItem="{Binding FormScope}" AutomationProperties.Name="{x:Static res:Strings.SearchIn}" />
               </Grid>
               <Grid Classes="form-row" ColumnDefinitions="Auto,*" ColumnSpacing="16">
                 <TextBlock Classes="label form-label" Width="120" Text="{x:Static res:Strings.Title}" />

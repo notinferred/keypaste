@@ -135,7 +135,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
             if (e.PropertyName is nameof(SearchPlaceholder) or nameof(SelectedSidebarRow))
             {
-                SearchBar.NamesChanged();
+                SearchBar.ScopesChanged();
             }
         };
         BackCommand = new RelayCommand(() => Current = Destinations.UpOf(Current), () => HasBack);

@@ -2614,7 +2614,7 @@ public sealed class Vault : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            var matches = _interop.Search(SearchQuery.Parse(query), SearchQuery.Filters(query), Clock.GetUtcNow());
+            var matches = _interop.Search(SearchQuery.Parse(query), SearchQuery.Filters(query), Clock.GetLocalNow());
 
             return includeReserved ? matches : [.. matches.Where(match => !ReservedGroups.IsReserved(match.Name.GroupPath))];
         }

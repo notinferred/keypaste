@@ -544,6 +544,27 @@ public sealed class OpenVaultsTests : IDisposable
     }
 
     [Fact]
+    public void All_vaults_is_offered_only_while_several_vaults_are_unlocked_and_falls_back_to_This_vault_when_the_others_lock()
+    {
+        UnlockBoth();
+        using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
+        shell.SelectedSidebarRow = shell.SidebarRows.OfType<PlaceRow>().Single(row => row.Vault?.Title == "test" && row.Place == ItemPlace.All);
+        var bar = shell.SearchBar;
+
+        Assert.Equal([SearchScope.ThisVault, SearchScope.AllVaults], bar.ScopeChoices.Select(choice => choice.Scope));
+        bar.ScopeChoices.Single(choice => choice.Scope == SearchScope.AllVaults).Command.Execute(SearchScope.AllVaults);
+        Assert.Equal(SearchScope.AllVaults, bar.Scope);
+
+        // A lock of acme alone reaches the shell at the next status tick.
+        _vaults.LockAlone(_acme);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(SearchScope.ThisVault, bar.Scope);
+        Assert.Equal([SearchScope.ThisVault], bar.ScopeChoices.Select(choice => choice.Scope));
+        Assert.False(bar.HasScopeChoice);
+    }
+
+    [Fact]
     public void All_Accounts_lists_and_searches_every_unlocked_vault_and_acts_on_each_items_own_vault()
     {
         UnlockBoth();

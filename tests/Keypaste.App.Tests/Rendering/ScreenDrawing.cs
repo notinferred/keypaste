@@ -232,9 +232,9 @@ internal static class ScreenDrawing
         Save(window, output, "18c-search-focused-empty");
 
         LetTheSearchRest(window);
-        shell.FocusSearch();
+        field.Focus(NavigationMethod.Tab);
         WaitOutTheDropdown(window);
-        Assert.True(field.IsFocused && bar.IsDropdownOpen, "18i: Find does not give the search the keyboard with its dropdown open");
+        Assert.True(field.IsFocused && bar.IsDropdownOpen, "18i: Tab does not give the search the keyboard with its dropdown open");
         Save(window, output, "18i-search-keyboard-focused");
 
         WindowInput.Type(window, "wor");
@@ -254,14 +254,22 @@ internal static class ScreenDrawing
         Save(window, output, "18f-search-no-results");
 
         bar.Clear();
+
+        // With one vault unlocked, the pill offers a choice only while a folder is in view: This folder or This vault.
+        var place = shell.SelectedSidebarRow;
+        shell.SelectedSidebarRow = shell.SidebarRows.OfType<FolderRow>().First();
+        WindowInput.Drain();
         var (menu, drawn) = Menus.Open(window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "Scope"));
         WaitOutTheDropdown(window);
         Assert.False(bar.IsDropdownOpen, "18g: the dropdown stayed open under the scope menu");
+        Assert.Equal([SearchScope.ThisFolder, SearchScope.ThisVault], bar.ScopeChoices.Select(choice => choice.Scope));
         Save(window, output, "18g-search-scope-menu");
         Save(drawn, output, "18g-search-scope-menu-popup");
         menu.Hide();
         WindowInput.Drain();
         Menus.WaitOutTheExit(menu);
+        shell.SelectedSidebarRow = place;
+        WindowInput.Drain();
 
         bar.Run("tag:work");
         WaitOutTheDropdown(window);

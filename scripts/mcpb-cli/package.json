@@ -7,6 +7,7 @@
     "@anthropic-ai/mcpb": "2.1.2"
   },
   "overrides": {
+    "node-forge": "1.4.4",
     "tmp": "0.2.7",
     "zod": "4.6.7"
   }

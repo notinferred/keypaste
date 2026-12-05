@@ -122,6 +122,22 @@ public sealed class SearchQueryTests
         Assert.False(SearchQuery.Finds("tag:", item, now));
     }
 
+    [Fact]
+    public void Changed_today_finds_a_change_since_local_midnight_and_none_before_it()
+    {
+        // 01:30 in New York is still yesterday in UTC, so a UTC midnight would take in the evening before.
+        var newYork = TimeZoneInfo.CreateCustomTimeZone("Test/New_York", TimeSpan.FromHours(-5), "New York", "New York");
+        var clock = new ManualClock(new DateTimeOffset(2026, 12, 5, 6, 30, 0, TimeSpan.Zero)) { Zone = newYork };
+        var now = clock.GetLocalNow();
+        var localMidnight = new DateTimeOffset(2026, 12, 5, 0, 0, 0, TimeSpan.FromHours(-5));
+        SmartItem Changed(DateTimeOffset at) => new(new EntryName("Work", "AWS root"), "Login", [], string.Empty, [], null) { Modified = at };
+
+        Assert.Equal(new SmartCondition(SmartRule.ChangedWithin, "0"), SearchQuery.ConditionOf(new SearchTerm(SearchQuery.Changed, "today")));
+        Assert.True(SearchQuery.Finds("changed:today", Changed(localMidnight.AddMinutes(1)), now), "a change at 00:01 local is not today");
+        Assert.False(SearchQuery.Finds("changed:today", Changed(localMidnight.AddMinutes(-1)), now), "a change at 23:59 local the day before is today");
+        Assert.True(SearchQuery.Finds("changed:7d", Changed(localMidnight.AddDays(-6)), now), "changed:7d stopped counting seven days back");
+    }
+
     private sealed class PartsComparer : IEqualityComparer<SearchParts>
     {
         public bool Equals(SearchParts? x, SearchParts? y) => x!.Terms.SequenceEqual(y!.Terms) && x.Words.SequenceEqual(y.Words);

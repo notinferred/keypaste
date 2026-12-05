@@ -197,7 +197,7 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// <summary>The row's name for a screen reader, which reads a list item by its content's text.</summary>
     /// <returns>The row's columns, as it draws them, which hold no secret.</returns>
     public override string ToString() =>
-        string.Join(", ", new[] { DisplayTitle, Why, DisplayUsername, DisplayUrl, KindLabel, VaultName, ChangedText, LastUsedText, NeedsAttention ? Resources.Strings.NeedsReview : null }.Where(column => !string.IsNullOrEmpty(column)));
+        string.Join(", ", new[] { DisplayTitle, Why, FolderReason, DisplayUsername, DisplayUrl, KindLabel, VaultName, ChangedText, LastUsedText, NeedsAttention ? Resources.Strings.NeedsReview : null }.Where(column => !string.IsNullOrEmpty(column)));
 
     /// <summary>The entry's username, as the vault holds it. Never drawn; see <see cref="DisplayUsername"/>.</summary>
     internal string Username { get; init; } = string.Empty;
@@ -211,12 +211,40 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// <summary>The URL column, scrubbed as the item's preview scrubs it.</summary>
     internal string DisplayUrl => DisplayTextSanitizer.Sanitize(Url, DisplayTextSanitizer.MaximumLength).Text;
 
-    /// <summary>The row's second line: why it is in a result, what tells it from another of its title, its username, or its kind; never a password or a field's value.</summary>
-    internal string SecondLine =>
-        Why.Length > 0 ? Why
-        : SharedNameTell is { Length: > 0 } tell ? tell
+    /// <summary>
+    /// The row's second line: why it is in a result, what tells it from another of its title, its username, or its kind, followed by its
+    /// folder when only the folder matched, such as "maya@acme.dev · in Work"; never a password or a field's value.
+    /// </summary>
+    internal string SecondLine => Why.Length > 0 ? Why
+        : FolderReason.Length > 0 ? Telling + UseText.DetailSeparator + FolderReason
+        : Telling;
+
+    private string Telling =>
+        SharedNameTell is { Length: > 0 } tell ? tell
         : DisplayUsername.Length > 0 ? DisplayUsername
         : KindLabel;
+
+    /// <summary>The folder a search found the item by when nothing else matched, such as "in Work / AWS"; empty otherwise.</summary>
+    internal string FolderReason => Fields == MatchedFields.GroupPath && VaultFolders.IsFolder(GroupPath) ? UseText.InFolder(VaultFolders.NameOf(GroupPath)) : string.Empty;
+
+    /// <summary>Where the search found its words in <see cref="FolderReason"/>; none where scrubbing changed a name the folder draws.</summary>
+    internal IReadOnlyList<TextSpan> FolderReasonMarks
+    {
+        get
+        {
+            var name = VaultFolders.NameOf(GroupPath);
+
+            if (FolderReason.Length == 0 || !string.Equals(name, GroupPath.Replace("/", VaultFolders.Separator, StringComparison.Ordinal), StringComparison.Ordinal))
+            {
+                return [];
+            }
+
+            // Each '/' of the path is drawn as " / ", so a mark moves on by the separator's extra width for every '/' before it.
+            var at = FolderReason.LastIndexOf(name, StringComparison.Ordinal);
+            int Drawn(int index) => at + index + ((VaultFolders.Separator.Length - 1) * GroupPath.AsSpan(0, index).Count('/'));
+            return [.. SpansIn(MatchedFields.GroupPath).Select(span => new TextSpan(Drawn(span.Start), Drawn(span.Start + span.Length) - Drawn(span.Start)))];
+        }
+    }
 
     /// <summary>Whether the item carries the favorite tag, which lists it in Favorites.</summary>
     internal bool IsFavorite { get; init; }
@@ -263,9 +291,10 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// <summary>Where the search found its words in the username the row draws; none where scrubbing changed what it draws.</summary>
     internal IReadOnlyList<TextSpan> UsernameMarks => string.Equals(DisplayUsername, Username, StringComparison.Ordinal) ? SpansIn(MatchedFields.Username) : [];
 
-    /// <summary>Where the search found its words in the second line: its username, or the tags its reason names.</summary>
+    /// <summary>Where the search found its words in the second line: its username, the tags its reason names, or the folder it was found by.</summary>
     internal IReadOnlyList<TextSpan> SecondLineMarks =>
         Why.Length > 0 && string.Equals(SecondLine, Why, StringComparison.Ordinal) ? TagMarksIn(Why)
+        : FolderReason.Length > 0 ? [.. FolderReasonMarks.Select(span => span with { Start = span.Start + SecondLine.Length - FolderReason.Length })]
         : string.Equals(SecondLine, DisplayUsername, StringComparison.Ordinal) ? UsernameMarks
         : [];
 

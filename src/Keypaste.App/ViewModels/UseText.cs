@@ -476,8 +476,9 @@ internal static class UseText
     /// <summary>The search bar's words with what they name.</summary>
     internal static string SmartGroupAdded(string name) => string.Format(CultureInfo.CurrentCulture, Strings.SmartGroupValueAdded, name);
 
-    /// <summary>The search bar's words with what they name.</summary>
-    internal static string CopyPasswordWithKeys(string keys) => string.Format(CultureInfo.CurrentCulture, Strings.CopyPasswordWithKeysValue, keys);
+    /// <summary>An item suggestion's copy button: the keys that copy its password, username and one-time code.</summary>
+    internal static string CopyWithKeys(string password, string username, string oneTimeCode) =>
+        string.Format(CultureInfo.CurrentCulture, Strings.CopyWithKeysValue, password, username, oneTimeCode);
 
     /// <summary>The search bar's words with what they name.</summary>
     internal static string SearchScope(string scope) => string.Format(CultureInfo.CurrentCulture, Strings.SearchScopeValue, scope);
@@ -488,6 +489,9 @@ internal static class UseText
     /// <summary>A folder's, tag's or website's suggestion's second line: the term it writes and how many items it holds.</summary>
     internal static string TermWithCount(string term, string count) =>
         string.Format(CultureInfo.CurrentCulture, count == "1" ? Strings.TermWithOneValue : Strings.TermWithCountValue, term, count);
+
+    /// <summary>The folder a search found an item by, such as "in Work".</summary>
+    internal static string InFolder(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.InFolderValue, folder);
 
     /// <summary>The tags a search found an item by, such as "tag work" or "tags work, aws".</summary>
     internal static string MatchedTags(IEnumerable<string> tags)

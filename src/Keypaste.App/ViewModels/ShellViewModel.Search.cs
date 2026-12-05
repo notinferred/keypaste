@@ -66,30 +66,10 @@ internal sealed partial class ShellViewModel : ISearchBarHost
     /// <summary>Any vault's lock forgets every vault's recent searches.</summary>
     private void ForgetRecentSearches(object? sender, VaultLockReason reason) => _recentSearches.Clear();
 
-    /// <summary>
-    /// Why Save search cannot keep exactly what the list shows, or null: a smart group belongs to one vault and names one kind, so a search of
-    /// every vault, or within a place of several kinds, cannot be one.
-    /// </summary>
-    internal string? SaveSearchProblem =>
-        SearchBar.Scope == SearchScope.AllVaults || _allAccounts ? Strings.CannotSaveEveryVaultsSearch
-        : SearchBar.Scope == SearchScope.CurrentFolder && _place is ItemPlace.Logins or ItemPlace.Other ? Strings.CannotSaveSeveralKindsSearch
-        : null;
+    /// <summary>Why Save search cannot keep exactly what the list shows, or null: a smart group belongs to one vault, so a search of every vault cannot be one.</summary>
+    internal string? SaveSearchProblem => SearchBar.Scope == SearchScope.AllVaults || _allAccounts ? Strings.CannotSaveEveryVaultsSearch : null;
 
     private bool CanSaveSearch() => SaveSearchProblem is null;
-
-    /// <summary>The condition a place adds to a search within it, or null for a place of every item.</summary>
-    private SmartCondition? PlaceCondition() => _place switch
-    {
-        ItemPlace.Folder when _folder is { } folder => new SmartCondition(SmartRule.FolderIs, folder),
-        ItemPlace.Favorites => new SmartCondition(SmartRule.TagIs, Favorites.Tag),
-        ItemPlace.Shared => new SmartCondition(SmartRule.TagIs, Core.Sharing.ShareReceipt.SharedTag),
-        ItemPlace.ApiKeys => new SmartCondition(SmartRule.KindIs, nameof(EntryKind.ApiKey)),
-        ItemPlace.Cards => new SmartCondition(SmartRule.KindIs, nameof(EntryKind.Card)),
-        ItemPlace.Notes => new SmartCondition(SmartRule.KindIs, nameof(EntryKind.Note)),
-        ItemPlace.Servers => new SmartCondition(SmartRule.KindIs, nameof(EntryKind.Server)),
-        ItemPlace.Databases => new SmartCondition(SmartRule.KindIs, nameof(EntryKind.Database)),
-        _ => null,
-    };
 
     /// <summary>Save search's name, which starts as the query.</summary>
     [ObservableProperty]
@@ -99,6 +79,10 @@ internal sealed partial class ShellViewModel : ISearchBarHost
     internal string SaveSearchNote => SaveSearchProblem ?? UseText.SaveSearchNote(SearchBar.Query);
 
     (string Place, string Vault) ISearchBarHost.ScopeNames => (_allAccounts ? Strings.AllAccounts : PlaceName(), _itemsVault.IsLocked ? string.Empty : _itemsVault.Title);
+
+    bool ISearchBarHost.FolderInView => !_allAccounts && _place is ItemPlace.Folder or ItemPlace.Smart;
+
+    bool ISearchBarHost.SeveralVaultsUnlocked => UnlockedSections.Count > 1;
 
     private string PlaceName() => _place switch
     {
@@ -172,9 +156,9 @@ internal sealed partial class ShellViewModel : ISearchBarHost
         _finder = new EntriesViewModel(home.Session, Clipboard, ReferenceEquals(home.Session, _session) ? EntryActivity : null, post: _post, table: Tables.Items, alsoListed: others, titleOf: session => SectionOf(session).Title)
         {
             VaultTitle = home.Title,
-            Place = scope == SearchScope.CurrentFolder ? _place : ItemPlace.All,
-            Folder = scope == SearchScope.CurrentFolder ? _folder : null,
-            SmartGroup = scope == SearchScope.CurrentFolder ? _smartGroup : null,
+            Place = scope == SearchScope.ThisFolder ? _place : ItemPlace.All,
+            Folder = scope == SearchScope.ThisFolder ? _folder : null,
+            SmartGroup = scope == SearchScope.ThisFolder ? _smartGroup : null,
         };
 
         return _finder;
@@ -300,15 +284,15 @@ internal sealed partial class ShellViewModel : ISearchBarHost
 
         List<SmartCondition> conditions = [.. SearchQuery.Conditions(SearchBar.Query)];
 
-        if (SearchBar.Scope == SearchScope.CurrentFolder)
+        if (SearchBar.Scope == SearchScope.ThisFolder)
         {
             if (_place == ItemPlace.Smart && _smartGroup is { } group)
             {
                 conditions.AddRange(group.Conditions);
             }
-            else if (PlaceCondition() is { } place)
+            else if (_place == ItemPlace.Folder && _folder is { } folder)
             {
-                conditions.Add(place);
+                conditions.Add(new SmartCondition(SmartRule.FolderIs, folder));
             }
         }
 

@@ -220,7 +220,7 @@ internal sealed class VaultSection
             Projects = projects;
             Folders = VaultFolders.Read(vault);
             var items = Core.SmartGroups.ItemsOf(vault);
-            var now = Session.Clock.GetUtcNow();
+            var now = Session.Clock.GetLocalNow();
             SmartGroups = [.. vault.ReadSmartGroups().Select(group => (group, items.Count(item => Core.SmartGroups.Matches(group, item, now))))];
             _counted = new WeakReference<Vault>(vault);
         }

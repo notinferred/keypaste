@@ -4,7 +4,7 @@ using Keypaste.Core.Browser;
 namespace Keypaste.Core;
 
 /// <summary>What an agent searches for: any of text, a host, a kind, an item it is related to and a project, all of which must match.</summary>
-/// <param name="Text">Words, each found ignoring case in a title, host, username, group, project or field name, as <see cref="SearchMatcher"/> matches them.</param>
+/// <param name="Text">Words, each found ignoring case in a title, host, username, group, project, stage or field name, as <see cref="SearchMatcher"/> matches them.</param>
 /// <param name="Host">A host or URL, matched by its registrable domain, its own host ranked first.</param>
 /// <param name="Kind">The kind of item.</param>
 /// <param name="RelatedTo">An entry's handle as <see cref="EntryHandle.For"/> makes it, matching the items linked to that one.</param>
@@ -93,7 +93,7 @@ public static class AccessIndex
     /// <param name="limit">The most items returned.</param>
     /// <returns>
     /// The matches ranked by host (its own host above its site), then the text's score (<see cref="SearchMatcher"/>: title, host,
-    /// username, group, project then field name, each whole first, then from its start, a word's start and inside a word), then how
+    /// username, group, project or stage then field name, each whole first, then from its start, a word's start and inside a word), then how
     /// much each shares with the related item, then group, title and UUID ordinally.
     /// A host that does not parse, or a handle no entry has, matches nothing; a project matches its members in any environment.
     /// </returns>
@@ -216,7 +216,7 @@ public static class AccessIndex
         }
 
         names.Add(new(SearchField.Group, name.GroupPath));
-        names.AddRange(entry.Projects.Select(project => new SearchName(SearchField.Tag, project)));
+        names.AddRange(entry.Projects.Concat(entry.Listing.Stages).Select(projectPart => new SearchName(SearchField.Tag, projectPart)));
         names.AddRange(entry.Listing.Fields.Select(field => new SearchName(SearchField.FieldName, field)));
         return names;
     }

@@ -471,8 +471,11 @@ public sealed class GeneratorPopoverTests : IDisposable
         var popover = detail.NewPasswordGenerator!;
 
         Assert.Equal(PasswordStrength.EstimateBits(popover.Reveal()), popover.StrengthBits);
-        Assert.Equal("Strong", popover.Strength);
-        Assert.True(popover.IsStrong);
+
+        // A random draw is usually Strong, but KeePass's estimate puts one with repeated characters at Good, so the level is the value's own.
+        var level = PasswordStrength.LevelOf(popover.StrengthBits!.Value);
+        Assert.NotEqual(PasswordStrengthLevel.Weak, level);
+        Assert.Equal((level == PasswordStrengthLevel.Strong, level == PasswordStrengthLevel.Good), (popover.IsStrong, popover.IsGood));
         Assert.Equal($"About {popover.StrengthBits} bits on this value", popover.StrengthTip);
 
         var raised = new List<string?>();

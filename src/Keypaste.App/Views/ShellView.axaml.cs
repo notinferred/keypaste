@@ -564,8 +564,7 @@ internal sealed partial class ShellView : UserControl
             {
                 if (this.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(box => box.Name == SearchName && box.IsEffectivelyVisible) is { } search)
                 {
-                    // Find and the search shortcut are keys, so the bar shows the keyboard's focus ring.
-                    search.Focus(NavigationMethod.Directional);
+                    search.Focus(NavigationMethod.Unspecified);
                     search.SelectAll();
                 }
             },

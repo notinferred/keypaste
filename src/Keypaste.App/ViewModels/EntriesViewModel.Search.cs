@@ -9,7 +9,7 @@ internal sealed partial class EntriesViewModel
     /// <summary>How many of a search's best matches Top results holds; All results holds the rest, so no item is listed twice.</summary>
     internal const int TopResultCount = 3;
 
-    private SearchScope _scope = SearchScope.CurrentFolder;
+    private SearchScope _scope = SearchScope.ThisFolder;
 
     /// <summary>Where a search looks: the place in view, the vault in view or every vault listed.</summary>
     internal SearchScope Scope
@@ -31,8 +31,8 @@ internal sealed partial class EntriesViewModel
     /// <summary>Whether a row is within the search's scope while a search runs, a folder's taking in the folders inside it, or in the place shown otherwise.</summary>
     private bool InScope(EntryRow row) => !IsSearching ? InPlace(row) : _scope switch
     {
-        SearchScope.CurrentFolder when Place == ItemPlace.Folder => IsHome(row) && VaultFolders.Holds(_folder ?? string.Empty, row.GroupPath, StringComparison.Ordinal),
-        SearchScope.CurrentFolder => InPlace(row),
+        SearchScope.ThisFolder when Place == ItemPlace.Folder => IsHome(row) && VaultFolders.Holds(_folder ?? string.Empty, row.GroupPath, StringComparison.Ordinal),
+        SearchScope.ThisFolder => InPlace(row),
         SearchScope.ThisVault => IsHome(row) || ListsSeveralVaults,
         _ => true,
     };

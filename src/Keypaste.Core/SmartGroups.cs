@@ -203,7 +203,7 @@ public static class SmartGroups
     /// <summary>Whether an item meets every condition of a group.</summary>
     /// <param name="group">The group.</param>
     /// <param name="item">The item.</param>
-    /// <param name="now">The time an expiry condition counts from.</param>
+    /// <param name="now">The time an expiry or change condition counts from, at the person's local offset, which a change today takes midnight in.</param>
     /// <returns><see langword="true"/> when it meets them all; a group with none matches nothing.</returns>
     public static bool Matches(SmartGroup group, SmartItem item, DateTimeOffset now)
     {
@@ -229,12 +229,15 @@ public static class SmartGroups
             SmartRule.FolderIs => VaultFolders.Holds(value, item.Name.GroupPath, StringComparison.OrdinalIgnoreCase),
             SmartRule.TitleContains => item.Name.Title.Contains(value, StringComparison.OrdinalIgnoreCase),
             SmartRule.UsernameContains => item.Username.Contains(value, StringComparison.OrdinalIgnoreCase),
-            SmartRule.ChangedWithin => DaysOf(value) is { } days && item.Modified is { } modified && modified >= now.AddDays(-days),
+            SmartRule.ChangedWithin => DaysOf(value) is { } days && item.Modified is { } modified && modified >= ChangedSince(days, now),
             SmartRule.HasOneTimeCode => item.HasOneTimeCode,
             SmartRule.HasAttachment => item.HasAttachment,
             _ => false,
         };
     }
+
+    /// <summary>When a change within so many days starts: 0 days is today, from midnight at <paramref name="now"/>'s offset, as the list's Today section counts.</summary>
+    private static DateTimeOffset ChangedSince(int days, DateTimeOffset now) => days == 0 ? new DateTimeOffset(now.Date, now.Offset) : now.AddDays(-days);
 
     /// <summary>Every item of an open vault as the conditions read it, keypaste's own and the recycle bin's left out; no value is read.</summary>
     /// <param name="vault">The vault.</param>

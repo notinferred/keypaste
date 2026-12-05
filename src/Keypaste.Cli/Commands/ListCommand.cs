@@ -61,27 +61,19 @@ internal static class ListCommand
     /// <summary>The longest path drawn: generous, because this lists the reader's own vault and cutting a real name is the worse failure.</summary>
     private const int _displayLength = 512;
 
-    private static readonly Argument<string?> _text = Syntax.Optional("text", "find items by title, group, username, website or tag; quote words that go together");
-
-    /// <summary>The words after the first, which only a missing pair of quotes puts there.</summary>
-    private static readonly Argument<string[]> _unquoted = new("unquoted") { Arity = ArgumentArity.ZeroOrMore, Hidden = true };
+    /// <summary>The text, as one argument or several words, which read as the same text joined by spaces.</summary>
+    private static readonly Argument<string[]> _text = Syntax.Operands("text", "find items by title, group, username, website or tag");
 
     private static readonly Option<bool> _flat = Syntax.Flag("--flat", "one path per line, without the tree");
 
     internal static CliVerb Command { get; } = new("ls", "list groups and items, or find items with text", Execute)
     {
-        _text, _unquoted, _flat, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
+        _text, _flat, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     private static int Execute(ParseResult line, CliContext context)
     {
-        if (line.GetValue(_unquoted) is { Length: > 0 })
-        {
-            context.Stderr.WriteLine("keypaste ls: expected one text to look for; quote words that go together");
-            return CliApp.ExitUsageError;
-        }
-
-        var query = line.GetValue(_text);
+        var query = line.GetValue(_text) is { Length: > 0 } words ? string.Join(' ', words) : null;
         if (query is not null && string.IsNullOrWhiteSpace(query))
         {
             context.Stderr.WriteLine("keypaste ls: the text cannot be empty; ls with no text lists every item");

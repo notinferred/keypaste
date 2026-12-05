@@ -172,12 +172,17 @@ public sealed class ListMatchTests : IDisposable
     }
 
     [Fact]
-    public void Two_words_unquoted_are_a_usage_error()
+    public void Several_bare_words_find_what_the_same_words_quoted_find()
     {
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("ls", "git", "hub", "--vault", _harness.VaultPath));
+        _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "router admin"));
+        var quoted = Lines();
 
-        Assert.Contains("keypaste ls: expected one text to look for; quote words that go together", _harness.Err, StringComparison.Ordinal);
-        Assert.Empty(_harness.Prompt.PromptsSeen);
+        _harness.Stdout.GetStringBuilder().Clear();
+        _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "router", "admin"));
+
+        Assert.Equal(["home/router/admin"], quoted);
+        Assert.Equal(quoted, Lines());
+        Assert.Empty(_harness.Err);
     }
 
     [Fact]

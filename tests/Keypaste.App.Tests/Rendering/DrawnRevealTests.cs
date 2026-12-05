@@ -97,7 +97,7 @@ public sealed class DrawnRevealTests
     {
         WindowInput.Leave(shell.Window);
         shell.Window.GetVisualDescendants().OfType<Button>()
-            .First(button => button.IsEffectivelyVisible && button.FindAncestorOfType<CopyableValue>() is null && button.FindAncestorOfType<FieldRow>() is null)
+            .First(button => button.IsEffectivelyVisible && button.IsEffectivelyEnabled && button.FindAncestorOfType<CopyableValue>() is null && button.FindAncestorOfType<FieldRow>() is null)
             .Focus();
         RenderedShell.Drain();
     }

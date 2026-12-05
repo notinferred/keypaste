@@ -75,7 +75,13 @@ internal sealed partial class SearchBarView : UserControl
         _field.LostFocus += (_, _) => SetFocused(false);
         AddHandler(GotFocusEvent, (_, e) =>
         {
-            _byKeyboard = e.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional;
+            // Only Tab rings the bar: a click, Find and the search shortcut show their focus by the bar growing, and a move inside the bar keeps what it had.
+            _byKeyboard = e.NavigationMethod switch
+            {
+                NavigationMethod.Tab => true,
+                NavigationMethod.Pointer => false,
+                _ => _byKeyboard,
+            };
             ShowState();
         }, RoutingStrategies.Bubble, handledEventsToo: true);
         SizeChanged += (_, _) => FitTo();
@@ -246,7 +252,7 @@ internal sealed partial class SearchBarView : UserControl
     }
 
     /// <summary>
-    /// The bar in use, holding the keyboard or with its menu or filter open, is darker, and ringed when the keyboard brought it there; it is
+    /// The bar in use, holding the keyboard or with its menu or filter open, is darker, and ringed when Tab brought it there; it is
     /// full width while in use, while a search shows and while it holds typed text, and rests narrower otherwise.
     /// </summary>
     private void ShowState()

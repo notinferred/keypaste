@@ -15,7 +15,7 @@ public sealed record SearchParts(IReadOnlyList<SearchTerm> Terms, IReadOnlyList<
 /// <summary>
 /// How a search's text reads. <c>title:</c>, <c>user:</c> and <c>site:</c> ask for text inside the title, the username or the website;
 /// <c>tag:</c> for a whole tag; <c>kind:</c> for a kind; <c>folder:</c> for a folder and the folders inside it; <c>changed:</c> and
-/// <c>expires:</c> for a number of days, such as <c>7d</c>; <c>field:</c> for a field by name; <c>has:otp</c> and <c>has:attachment</c>
+/// <c>expires:</c> for a number of days, such as <c>7d</c>, and <c>changed:today</c> for a change since local midnight; <c>field:</c> for a field by name; <c>has:otp</c> and <c>has:attachment</c>
 /// for a one-time code or an attachment. A value holding a space is quoted, such as <c>folder:"Work / AWS"</c>. Each term narrows the
 /// search, and the rest is words, each found by <see cref="SearchMatcher"/> in an item's title, folder, username, website or tags; a
 /// name before a colon that is none of these, such as <c>foo:bar</c>, is a word. Only names are read, never a value.
@@ -40,8 +40,11 @@ public static class SearchQuery
     /// <summary>The term asking for a folder, as the app names it, or a folder inside it.</summary>
     public const string Folder = "folder";
 
-    /// <summary>The term asking for a change within a number of days.</summary>
+    /// <summary>The term asking for a change within a number of days, or today.</summary>
     public const string Changed = "changed";
+
+    /// <summary>The <c>changed:</c> value asking for a change since local midnight.</summary>
+    public const string Today = "today";
 
     /// <summary>The term asking for an expiry within a number of days.</summary>
     public const string Expires = "expires";
@@ -252,7 +255,7 @@ public static class SearchQuery
 
     /// <summary>The smart group condition a term asks for.</summary>
     /// <param name="term">The term.</param>
-    /// <returns>The condition; a kind in the case <see cref="SmartGroups.Kinds"/> spells it, a folder as its group path, days as a number.</returns>
+    /// <returns>The condition; a kind in the case <see cref="SmartGroups.Kinds"/> spells it, a folder as its group path, days as a number, today as 0 days.</returns>
     public static SmartCondition ConditionOf(SearchTerm term)
     {
         ArgumentNullException.ThrowIfNull(term);
@@ -267,6 +270,7 @@ public static class SearchQuery
             Tag => new(SmartRule.TagIs, value),
             Kind => new(SmartRule.KindIs, SmartGroups.Kinds.FirstOrDefault(kind => kind.Equals(value, StringComparison.OrdinalIgnoreCase)) ?? value),
             Folder => new(SmartRule.FolderIs, GroupPathOf(value)),
+            Changed when value.Equals(Today, StringComparison.OrdinalIgnoreCase) => new(SmartRule.ChangedWithin, "0"),
             Changed => new(SmartRule.ChangedWithin, DaysOf(value)?.ToString(CultureInfo.InvariantCulture) ?? value),
             Expires => new(SmartRule.ExpiresWithin, DaysOf(value)?.ToString(CultureInfo.InvariantCulture) ?? value),
             Field => new(SmartRule.HasField, value),
@@ -279,7 +283,7 @@ public static class SearchQuery
     /// <summary>Whether a query finds an item, as <see cref="Vault.Search"/> finds it: the matcher by its names, and its other terms by the item's smart group conditions.</summary>
     /// <param name="query">The query as typed.</param>
     /// <param name="item">The item, as a smart group's conditions read it.</param>
-    /// <param name="now">The time <c>changed:</c> and <c>expires:</c> count from.</param>
+    /// <param name="now">The time <c>changed:</c> and <c>expires:</c> count from, at the person's local offset, which <c>changed:today</c> takes midnight in.</param>
     /// <returns><see langword="true"/> when the query asks something and the item meets all of it.</returns>
     public static bool Finds(string query, SmartItem item, DateTimeOffset now)
     {

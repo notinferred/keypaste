@@ -7,13 +7,13 @@ namespace Keypaste.App.ViewModels;
 /// <summary>Where the search bar looks, from its scope pill.</summary>
 internal enum SearchScope
 {
-    /// <summary>The place Items shows: a kind, a folder or a smart group.</summary>
-    CurrentFolder = 0,
+    /// <summary>The folder or smart group Items shows, offered only while one is in view.</summary>
+    ThisFolder = 0,
 
     /// <summary>Every item of the vault in view.</summary>
     ThisVault = 1,
 
-    /// <summary>Every unlocked vault.</summary>
+    /// <summary>Every unlocked vault, offered only while more than one is unlocked.</summary>
     AllVaults = 2,
 }
 
@@ -54,6 +54,12 @@ internal interface ISearchBarHost
 
     /// <summary>The names the scopes give the place in view and the vault in view.</summary>
     (string Place, string Vault) ScopeNames { get; }
+
+    /// <summary>Whether a folder or smart group is in view, rather than a place of the whole vault, so This folder differs from This vault.</summary>
+    bool FolderInView { get; }
+
+    /// <summary>Whether more than one vault is unlocked, so All vaults differs from This vault.</summary>
+    bool SeveralVaultsUnlocked { get; }
 
     /// <summary>Runs a search in the list, and says how many items it found.</summary>
     int Run(string query, SearchScope scope);
@@ -138,7 +144,7 @@ internal sealed partial class SearchSuggestion : ObservableObject
 
     internal string ActionLabel => Kind == SuggestionKind.Recent
         ? Strings.RemoveFromRecentSearches
-        : UseText.CopyPasswordWithKeys(OperatingSystem.IsMacOS() ? "⌘↩" : "Ctrl+Enter");
+        : UseText.CopyWithKeys(OperatingSystem.IsMacOS() ? "↩" : "Enter", ShortcutText.ShiftChord("C"), ShortcutText.Chord("T"));
 
     /// <summary>The search it writes into the bar: a tag's or website's term, or a whole query; none for an item or a place, which open.</summary>
     internal string? Writes { get; }
@@ -262,21 +268,30 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     /// <summary>The field's accessible name, which says the scope, since the pill is hidden while the bar rests.</summary>
     internal string FieldName => UseText.SearchWithScope(ScopeLabel);
 
-    internal IReadOnlyList<SearchScopeChoice> ScopeChoices =>
+    /// <summary>The scopes that differ from This vault now: This folder while a folder or smart group is in view, and All vaults while several are unlocked.</summary>
+    internal IReadOnlyList<SearchScope> OfferedScopes =>
     [
-        .. new[] { (SearchScope.CurrentFolder, _host.ScopeNames.Place), (SearchScope.ThisVault, _host.ScopeNames.Vault), (SearchScope.AllVaults, string.Empty) }
-            .Select(choice => new SearchScopeChoice(choice.Item1, Label(choice.Item1), choice.Item2, choice.Item1 == Scope, ChooseScopeCommand)),
+        .. _host.FolderInView ? [SearchScope.ThisFolder] : Array.Empty<SearchScope>(),
+        SearchScope.ThisVault,
+        .. _host.SeveralVaultsUnlocked ? [SearchScope.AllVaults] : Array.Empty<SearchScope>(),
     ];
 
-    /// <summary>The form's Search in: the scope pill's three choices.</summary>
-    public static IReadOnlyList<FilterChoice> FormScopes =>
-        [.. new[] { SearchScope.CurrentFolder, SearchScope.ThisVault, SearchScope.AllVaults }.Select(scope => new FilterChoice(Label(scope), scope.ToString()))];
+    /// <summary>Whether the pill has a choice to offer; with This vault alone it only names the scope, and its menu does not open.</summary>
+    internal bool HasScopeChoice => OfferedScopes.Count > 1;
+
+    internal IReadOnlyList<SearchScopeChoice> ScopeChoices =>
+    [
+        .. OfferedScopes.Select(scope => new SearchScopeChoice(scope, Label(scope), ScopeDetail(scope), scope == Scope, ChooseScopeCommand)),
+    ];
+
+    /// <summary>The form's Search in: the scope pill's choices.</summary>
+    internal IReadOnlyList<FilterChoice> FormScopes => [.. OfferedScopes.Select(FormScopeOf)];
 
     /// <summary>The form's Changed: Any, or within a day, a week, a month or a year.</summary>
     public static IReadOnlyList<FilterChoice> ChangedChoices =>
     [
         new(Strings.Any, string.Empty),
-        new(Strings.Today, SearchQuery.DaysValue(1)),
+        new(Strings.Today, SearchQuery.Today),
         new(Strings.PastSevenDays, SearchQuery.DaysValue(7)),
         new(Strings.PastThirtyDays, SearchQuery.DaysValue(30)),
         new(Strings.PastYear, SearchQuery.DaysValue(365)),
@@ -306,7 +321,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     internal partial IReadOnlyList<FilterChoice> FieldChoices { get; private set; } = [new(Strings.Any, string.Empty)];
 
     [ObservableProperty]
-    internal partial FilterChoice FormScope { get; set; } = FormScopes[1];
+    internal partial FilterChoice FormScope { get; set; } = FormScopeOf(SearchScope.ThisVault);
 
     [ObservableProperty]
     internal partial string FormTitle { get; set; } = string.Empty;
@@ -350,7 +365,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     internal partial FilterChoice FormExpires { get; set; } = ExpiresChoices[0];
 
     // A menu's list replaced under it clears its choice for a moment; the form reads that as Any rather than nothing.
-    partial void OnFormScopeChanged(FilterChoice value) => FormScope = value ?? FormScopes[1];
+    partial void OnFormScopeChanged(FilterChoice value) => FormScope = value ?? FormScopeOf(SearchScope.ThisVault);
 
     partial void OnFormChangedChanged(FilterChoice value) => FormChanged = value ?? ChangedChoices[0];
 
@@ -386,7 +401,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         }
 
         var any = new FilterChoice(Strings.Any, string.Empty);
-        FormScope = FormScopes.First(choice => choice.Value == Scope.ToString());
+        FormScope = FormScopeOf(Scope);
         FormTitle = Take(SearchQuery.Title) ?? string.Empty;
         FormUsername = Take(SearchQuery.User) ?? string.Empty;
         FormWebsite = Take(SearchQuery.Site) ?? string.Empty;
@@ -457,7 +472,8 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     private void ApplyFilter()
     {
         var text = FormText();
-        Scope = Enum.Parse<SearchScope>(FormScope.Value);
+        var chosen = Enum.Parse<SearchScope>(FormScope.Value);
+        Scope = OfferedScopes.Contains(chosen) ? chosen : SearchScope.ThisVault;
         IsFilterOpen = false;
 
         if (text.Length > 0)
@@ -483,9 +499,18 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
     private SearchSuggestion? Active => Suggestions.FirstOrDefault(row => row.IsActive);
 
+    private static FilterChoice FormScopeOf(SearchScope scope) => new(Label(scope), scope.ToString());
+
+    private string ScopeDetail(SearchScope scope) => scope switch
+    {
+        SearchScope.ThisFolder => _host.ScopeNames.Place,
+        SearchScope.ThisVault => _host.ScopeNames.Vault,
+        _ => string.Empty,
+    };
+
     private static string Label(SearchScope scope) => scope switch
     {
-        SearchScope.CurrentFolder => Strings.CurrentFolder,
+        SearchScope.ThisFolder => Strings.ThisFolder,
         SearchScope.AllVaults => Strings.AllVaults,
         _ => Strings.ThisVault,
     };
@@ -505,8 +530,21 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         SetText(Query);
     }
 
-    /// <summary>The names the scopes give changed, as the place or vault in view did.</summary>
-    internal void NamesChanged() => OnPropertyChanged(nameof(ScopeChoices));
+    /// <summary>
+    /// The place in view or the vaults unlocked changed, so the scopes offered and the names they give may have; a scope no longer offered
+    /// falls back to This vault.
+    /// </summary>
+    internal void ScopesChanged()
+    {
+        OnPropertyChanged(nameof(ScopeChoices));
+        OnPropertyChanged(nameof(FormScopes));
+        OnPropertyChanged(nameof(HasScopeChoice));
+
+        if (!OfferedScopes.Contains(Scope))
+        {
+            ChooseScope(SearchScope.ThisVault);
+        }
+    }
 
     partial void OnTextChanged(string value)
     {
@@ -644,7 +682,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         };
     }
 
-    /// <summary>An item's second line: its username, then the tags and website a search found it by, such as "maya@acme.dev · tag work", with what matched in them.</summary>
+    /// <summary>An item's second line: its username, then the tags, website or folder a search found it by, such as "maya@acme.dev · tag work", with what matched in them.</summary>
     private static (string Detail, IReadOnlyList<TextSpan> Marks) WhyMatched(EntryRow item)
     {
         List<string> parts = [];
@@ -677,6 +715,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
             Add(item.Site, []);
         }
 
+        Add(item.FolderReason, item.FolderReasonMarks);
         return (string.Join(UseText.DetailSeparator, parts), marks);
     }
 
@@ -851,7 +890,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     [RelayCommand]
     private void ChooseScope(SearchScope scope)
     {
-        if (scope == Scope)
+        if (scope == Scope || !OfferedScopes.Contains(scope))
         {
             return;
         }

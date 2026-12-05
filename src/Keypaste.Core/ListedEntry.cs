@@ -17,12 +17,16 @@ public sealed record ListedEntry(EntryName Name, IReadOnlyList<string> Fields, I
         {
             field = value;
             Projects = ProjectsOf(value);
+            Stages = StagesOf(value);
         }
     } = Tags;
 
     /// <summary>The projects its own tags make it a member of, ordinally and each once.</summary>
     /// <remarks>Read once from <see cref="Tags"/> and again whenever they are set, since a search reads it for every pair of entries.</remarks>
     internal IReadOnlyList<string> Projects { get; private init; } = ProjectsOf(Tags);
+
+    /// <summary>The stages its own project tags name, such as <c>prod</c> in <c>env:web:prod</c>, ordinally and each once; a tag naming none adds none.</summary>
+    internal IReadOnlyList<string> Stages { get; private init; } = StagesOf(Tags);
 
     /// <summary>This entry as a reach shows it: the fields the reach covers.</summary>
     /// <param name="reach">How much of the entry an exposure reaches.</param>
@@ -44,4 +48,14 @@ public sealed record ListedEntry(EntryName Name, IReadOnlyList<string> Fields, I
 
     private static IReadOnlyList<string> ProjectsOf(IReadOnlyList<string> tags) =>
         [.. tags.Select(ProjectTag.Read).Select(tag => tag.Project).OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+
+    private static IReadOnlyList<string> StagesOf(IReadOnlyList<string> tags) =>
+        [
+            .. tags.Select(ProjectTag.Read)
+                .Where(tag => tag.Kind == ProjectTagKind.Member && tag.Tag.AsSpan(ProjectTag.Prefix.Length).Contains(':'))
+                .Select(tag => tag.Environment)
+                .OfType<string>()
+                .Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal),
+        ];
 }

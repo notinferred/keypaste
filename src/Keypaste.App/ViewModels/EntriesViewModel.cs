@@ -163,7 +163,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             return;
         }
 
-        var now = _session.Clock.GetUtcNow();
+        var now = _session.Clock.GetLocalNow();
         _smartMatches.UnionWith(SmartGroups.ItemsOf(vault).Where(item => SmartGroups.Matches(group, item, now)).Select(item => item.Name.Uuid!));
     }
 
