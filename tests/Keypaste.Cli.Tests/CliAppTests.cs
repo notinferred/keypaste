@@ -114,9 +114,9 @@ public sealed class CliAppTests
         ["attachment save"] = "keypaste get <item> --attachment",
         ["attachment"] = "keypaste show",
         ["mv"] = "the keypaste app",
-        ["token"] = "was removed; in CI, pipe a vault's master password to keypaste run",
-        ["run --token"] = "was removed; in CI, pipe a vault's master password to keypaste run",
-        ["run --bundle"] = "was removed; in CI, pipe a vault's master password to keypaste run",
+        ["token"] = "removed in 1.0.1; to run in CI, see Run in CI in keypaste's docs",
+        ["run --token"] = "was removed in 1.0.1; to run in CI, see Run in CI in keypaste's docs",
+        ["run --bundle"] = "was removed in 1.0.1; to run in CI, see Run in CI in keypaste's docs",
     };
 
     private static string Spelling(ReservedName reserved) =>
@@ -171,12 +171,12 @@ public sealed class CliAppTests
     /// in any spelling, answers that it was removed and starts nothing, never echoing the token it was given.
     /// </summary>
     [Theory]
-    [InlineData("keypaste token was removed", "token", "create", "ci", "--scope", "read:acme/dev/*")]
-    [InlineData("keypaste token was removed", "token", "ls", "--json")]
-    [InlineData("keypaste token was removed", "token", "bundle", "ci", "-o", "ci.kpb")]
-    [InlineData("--token was removed", "run", "--token=kpt_abcd_SECRETISH", "acme", "--", "deploy")]
-    [InlineData("--token was removed", "run", "acme", "--token", "env", "--", "deploy")]
-    [InlineData("--bundle was removed", "run", "--bundle=ci.kpb", "--", "deploy")]
+    [InlineData("keypaste token: removed in 1.0.1", "token", "create", "ci", "--scope", "read:acme/dev/*")]
+    [InlineData("keypaste token: removed in 1.0.1", "token", "ls", "--json")]
+    [InlineData("keypaste token: removed in 1.0.1", "token", "bundle", "ci", "-o", "ci.kpb")]
+    [InlineData("keypaste run: --token was removed in 1.0.1", "run", "--token=kpt_abcd_SECRETISH", "acme", "--", "deploy")]
+    [InlineData("keypaste run: --token was removed in 1.0.1", "run", "acme", "--token", "env", "--", "deploy")]
+    [InlineData("keypaste run: --bundle was removed in 1.0.1", "run", "--bundle=ci.kpb", "--", "deploy")]
     public void ScopedTokensAndBundles_AnswerThatTheyWereRemoved_AndRunNothing(string said, params string[] args)
     {
         using var harness = new CliHarness();

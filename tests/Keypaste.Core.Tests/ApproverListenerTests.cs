@@ -651,6 +651,39 @@ public sealed class ApproverListenerTests
         Assert.Contains("does not lock", locked.Reason, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// 1.0.0's <c>keypaste run --token</c> sends a token-env request, which 1.0.1 removed: it is answered with an env refusal 1.0.0
+    /// prints, saying token runs were removed, rather than a closed connection it would print as an owner that did not answer. The
+    /// handler is never asked, and the connection lives.
+    /// </summary>
+    [Fact]
+    public async Task ATokenRunFrom1_0_0_IsRefusedSayingTokenRunsWereRemoved_AndTheConnectionSurvives()
+    {
+        var handler = new RecordingHandler();
+        await using var host = Host.Start(handler);
+        await using var pipe = new NamedPipeClientStream(
+            ".", host.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        await pipe.ConnectAsync(Token);
+        using var framer = new MessageFramer(pipe, ownsStream: false);
+        var tokenRun = ApproverFrame.Versioned(
+            """{"kind":"token-env","vault":"/v.kdbx","session":"s1","token":"kpt_abcd_SECRETISH","project":"acme-api","profile":"staging","command":["deploy"],"directory":"/home/me/acme"}""");
+
+        await framer.WriteAsync(tokenRun, Token);
+        var frame = await framer.ReadAsync(Token);
+
+        Assert.NotNull(frame);
+        Assert.True(ApproverProtocol.TryDecode(frame, out EnvReply? reply), $"Expected an env reply, got: {Encoding.UTF8.GetString(frame)}");
+        Assert.Equal(EnvOutcome.NoSession, reply.Set.Outcome);
+        Assert.Equal(ApproverListener.TokenRunsRemoved, reply.Reason);
+        Assert.DoesNotContain("SECRETISH", Encoding.UTF8.GetString(frame), StringComparison.Ordinal);
+        Assert.Empty(handler.Envs);
+        Assert.Empty(handler.Credentials);
+
+        await framer.WriteAsync(ApproverProtocol.Encode(Request()), Token);
+        Assert.NotNull(await framer.ReadAsync(Token));
+        Assert.Empty(handler.Disconnections);
+    }
+
     /// <summary>A listener running on its own pipe, torn down with the test.</summary>
     private sealed class Host : IAsyncDisposable
     {

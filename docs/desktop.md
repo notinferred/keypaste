@@ -270,7 +270,7 @@ Each finding offers its fix, and keypaste changes nothing unasked. Change passwo
 
 The app and the CLI write through the same core, so a fresh `keypaste` command reads the app's saved change. A form open in the app saves only the fields you changed, so the last save of a field wins and the other stays in history.
 
-While the app holds the vault, CLI commands that edit it send their change to the app, which saves it once you allow it. `keypaste access`, `import`, `token` and `share` are refused instead: make the change in the app, or run `keypaste lock` first.
+While the app holds the vault, CLI commands that edit it send their change to the app, which saves it once you allow it. `keypaste access`, `import` and `share` are refused instead: make the change in the app, or run `keypaste lock` first.
 
 When another program such as KeePassXC or a sync tool saves the vault, the app merges that save within a minute. Where both changed the same field, the newer version wins and the other goes to history. If the other program changed the password or key file, the app locks and you unlock with the new ones.
 

@@ -51,6 +51,7 @@ public static partial class ApproverProtocol
     internal const string LockKind = "lock";
     internal const string RulesKind = "rules-change";
     internal const string EnvProfileKind = "env-profile";
+    internal const string TokenEnvKind = "token-env";
     internal const string RunKind = "run";
     internal const string WithdrawKind = "withdraw";
     internal const string EditKind = "edit";
@@ -456,6 +457,7 @@ public static partial class ApproverProtocol
                 LockKind => ApproverMessageKind.Lock,
                 RulesKind => ApproverMessageKind.RulesChange,
                 EnvProfileKind => ApproverMessageKind.EnvProfile,
+                TokenEnvKind => ApproverMessageKind.TokenEnv,
                 RunKind => ApproverMessageKind.Run,
                 WithdrawKind => ApproverMessageKind.Withdraw,
                 EditKind => ApproverMessageKind.Edit,
