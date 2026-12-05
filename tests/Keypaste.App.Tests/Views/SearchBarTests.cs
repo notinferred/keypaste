@@ -14,10 +14,11 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>
-/// The title bar's search: one element centred on the window, its scope pill its left end, with one ring round all of it drawn inside its
-/// own bounds; a dropdown of at most three recent searches and three top items, used last then favorites, then of mixed suggestions with
-/// the typed part bold; Return fills the list with Search results, Top then All, the match marked; Escape clears, then leaves; the scope
-/// pill, the filter's panel in the dropdown's place, and Save search, which makes a smart group in the vault through Core.
+/// The title bar's search: one surface centred on the window, narrower at rest and full width in use, its scope pill its left end, ringed
+/// inside its own bounds only for focus reached by keyboard; a dropdown hanging from where typed text starts, of at most three recent
+/// searches and three top items, used last then favorites, then of mixed suggestions in one list with the typed part bold, each search
+/// once; Return fills the list with Search results, Top then All, the match marked; Escape clears, then leaves; the scope pill, the
+/// filter's panel in the dropdown's place, and Save search, which makes a smart group in the vault through Core.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class SearchBarTests
@@ -68,7 +69,49 @@ public sealed class SearchBarTests
     }
 
     [Fact]
-    public Task The_bar_is_one_element_centred_on_the_window_and_focused_draws_one_ring_inside_its_own_bounds() => HeadlessSession.On(() =>
+    public Task At_rest_the_bar_is_a_pills_width_narrower_on_each_side_and_shows_only_the_icon_and_Search() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-rest-", Seed);
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Window.Width = 1440;
+        RenderedShell.Drain();
+        var pill = shell.Named<Button>("Scope").Bounds.Width;
+
+        var drawn = Bounds(shell, shell.Named<Border>("Box"));
+        Assert.Equal(shell.Window.Bounds.Width / 2, drawn.Center.X, 1);
+        Assert.Equal(880 - (2 * pill), drawn.Width, 1);
+        Assert.Equal(1, shell.Named<StackPanel>("RestFace").Opacity);
+
+        // One surface: the field draws no fill of its own over the bar's, at rest or in use.
+        var fill = shell.Named<TextBox>("TitleSearch").GetVisualDescendants().OfType<Border>().First(part => part.Name == "PART_BorderElement");
+        Assert.True(fill.Background is null || fill.Background is Avalonia.Media.ISolidColorBrush { Color.A: 0 }, $"the field draws a fill of its own at rest: {fill.Background}");
+        Assert.All(new Control[] { shell.Named<Button>("Scope"), shell.Named<Button>("FilterButton"), shell.Named<Button>("Go"), shell.Named<TextBox>("TitleSearch") }, control => Assert.Equal(0, control.Opacity));
+        Assert.All(new Control[] { shell.Named<Button>("Scope"), shell.Named<Button>("FilterButton"), shell.Named<Button>("Go") }, control => Assert.False(control.IsHitTestVisible, $"{control.Name} takes a press while hidden at rest"));
+
+        // A click anywhere on it gives the field the keyboard, and the bar grows to its full width, darker, with no ring.
+        shell.Tap(shell.Named<Border>("Box"));
+        Assert.True(shell.Named<TextBox>("TitleSearch").IsFocused, "a click on the bar at rest left the field without the keyboard");
+        var focused = Bounds(shell, shell.Named<Border>("Box"));
+        Assert.Equal(880, focused.Width, 1);
+        Assert.Equal(drawn.Left - pill, focused.Left, 1);
+        Assert.Contains("focused", shell.Named<Panel>("Bar").Classes);
+        Assert.DoesNotContain("keyboard", shell.Named<Panel>("Bar").Classes);
+        Assert.Equal(0, shell.Named<Border>("Ring").Opacity);
+
+        // The full bar stays while a search shows, after the field lets go.
+        shell.Shell.SearchBar.Run("wor");
+        shell.Window.FocusManager!.Focus(null);
+        RenderedShell.Drain();
+        Assert.Equal(880, Bounds(shell, shell.Named<Border>("Box")).Width, 1);
+        Assert.DoesNotContain("focused", shell.Named<Panel>("Bar").Classes);
+
+        shell.Shell.SearchBar.Clear();
+        RenderedShell.Drain();
+        Assert.Equal(880 - (2 * pill), Bounds(shell, shell.Named<Border>("Box")).Width, 1);
+    });
+
+    [Fact]
+    public Task Focus_reached_by_keyboard_draws_one_ring_round_the_full_bar_inside_its_own_bounds() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-bar-ring-", Seed);
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -80,6 +123,7 @@ public sealed class SearchBarTests
         var field = shell.Named<TextBox>("TitleSearch");
         var scope = shell.Named<Button>("Scope");
 
+        Find(shell);
         var drawn = Bounds(shell, box);
         Assert.Equal(shell.Window.Bounds.Width / 2, drawn.Center.X, 1);
         Assert.Equal(880, drawn.Width, 1);
@@ -96,9 +140,8 @@ public sealed class SearchBarTests
         Assert.True(drawn.Contains(filter) && drawn.Contains(go), "the filter or → runs out of the bar");
         Assert.True(filter.Right <= go.Left && drawn.Right - go.Right <= 4, $"the filter ({filter}) and → ({go}) are not side by side at the bar's end ({drawn})");
 
-        Find(shell);
         Assert.True(field.IsFocused);
-        Assert.Contains("focused", shell.Named<Panel>("Bar").Classes);
+        Assert.Contains("keyboard", shell.Named<Panel>("Bar").Classes);
         UntilRingShows(ring);
 
         // One ring, a 2px gap and 2px of accent round the whole bar, inside the control so nothing clips it.
@@ -108,8 +151,8 @@ public sealed class SearchBarTests
         Assert.True(Bounds(shell, shell.Named<Border>("TitleBar")).Contains(Bounds(shell, ring)), "the ring runs out of the title bar");
         Assert.Null(field.FocusAdorner);
 
-        // The box draws no line of its own focused, and the field no border, fill or glow, so the ring is the only outline.
-        Assert.Equal(default, box.BorderThickness);
+        // The bar is one surface with a 1px edge, and the field draws no border, fill or glow of its own.
+        Assert.Equal(new Thickness(1), box.BorderThickness);
         var border = field.GetVisualDescendants().OfType<Border>().First(part => part.Name == "PART_BorderElement");
         Assert.Equal(default, border.BorderThickness);
         Assert.True(border.Background is null || border.Background is Avalonia.Media.ISolidColorBrush { Color.A: 0 }, $"the field draws a fill of its own: {border.Background}");
@@ -230,7 +273,8 @@ public sealed class SearchBarTests
         var rows = bar.Suggestions.OfType<SearchSuggestion>().ToList();
         Assert.Equal(["netflix", "gitlab"], rows.Where(row => row.Kind == SuggestionKind.Recent).Select(row => row.Text));
         Assert.Contains(rows, row => row.Kind == SuggestionKind.Item);
-        Assert.Equal(["Recent searches", "Top items"], bar.Suggestions.OfType<SuggestionHeading>().Select(heading => heading.Title));
+        // One list, recent searches then top items, with no heading between them.
+        Assert.Equal([.. rows.Where(row => row.Kind == SuggestionKind.Recent), .. rows.Where(row => row.Kind == SuggestionKind.Item)], rows);
 
         bar.ActCommand.Execute(rows.First(row => row.Text == "netflix"));
         Assert.Equal(["gitlab"], shell.Shell.RecentSearches);
@@ -352,8 +396,14 @@ public sealed class SearchBarTests
         Assert.Contains(ShellViewModel.SearchShortcut, Assert.IsType<string>(ToolTip.GetTip(shell.Named<TextBox>("TitleSearch"))), StringComparison.Ordinal);
     });
 
+    /// <summary>The filter button shows once the bar is in use, so a click on the bar comes first where it rests.</summary>
     private static Popup OpenFilterPanel(RenderedShell shell)
     {
+        if (!shell.Named<Button>("FilterButton").IsHitTestVisible)
+        {
+            shell.Tap(shell.Named<Border>("Box"));
+        }
+
         shell.Tap(shell.Named<Button>("FilterButton"));
         RenderedShell.Drain();
         var panel = shell.Named<Popup>("FilterPopup");
@@ -383,9 +433,9 @@ public sealed class SearchBarTests
         shell.Frame();
         var box = Bounds(shell, shell.Named<Border>("Box"));
         var drawn = Bounds(shell, shell.Named<Border>("FilterPanel"));
-        Assert.Equal(box.Width, drawn.Width, 1);
         Assert.Equal(box.Left, drawn.Left, 1);
-        Assert.True(drawn.Top >= box.Bottom && drawn.Top - box.Bottom <= 8, $"the panel ({drawn}) is not attached under the bar ({box})");
+        Assert.Equal(box.Right, drawn.Right, 1);
+        Assert.True(Math.Abs(drawn.Top - box.Bottom) <= 1, $"the panel ({drawn}) does not hang from the bar's lower edge ({box})");
 
         // Kind, tag, folder, website, field and expiry, each with its label at the left; Save search, Clear and Search below.
         var labels = shell.Named<Grid>("FilterRows").Children.OfType<TextBlock>().Select(label => label.Text).ToList();
@@ -536,10 +586,16 @@ public sealed class SearchBarTests
         Assert.Equal(entries.Rows.Count, sections.Sum(section => section.Count));
         Assert.Equal(entries.Rows.Count, entries.ListedRows.OfType<EntryRow>().Distinct().Count());
 
+        // The mark is padded round its letters, so it reads in both themes, and a screen reader hears the line unmarked.
         var marked = shell.Window.GetVisualDescendants().OfType<MatchText>().First(text => text.Whole == "workday");
         var run = Assert.IsType<Avalonia.Controls.Documents.Run>(marked.Inlines![1]);
-        Assert.Equal("w", run.Text);
+        Assert.Equal(MatchText.Pad + "w" + MatchText.Pad, run.Text);
         Assert.Contains(Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(run.Background).Color.ToString(), new[] { "#ffffe066", "#ffe8c547" });
+        Assert.Equal("workday", marked.ToString());
+
+        // Each result names its folder in an outlined badge.
+        Assert.All(entries.Rows.Where(row => row.GroupPath == "Work"), row => Assert.Equal("Work", row.Trail));
+        Assert.Contains(shell.Window.GetVisualDescendants().OfType<Border>(), badge => badge.Name == "RowTrail" && badge.IsEffectivelyVisible && badge.BorderThickness == new Thickness(1));
 
         Assert.True(shell.Shell.ShowsSaveSearch);
         Assert.True(shell.Named<Button>("SaveSearch").IsEffectivelyVisible);
@@ -567,7 +623,8 @@ public sealed class SearchBarTests
         shell.Shell.SelectedSidebarRow = shell.Shell.SidebarRows.OfType<FolderRow>().Single(row => row.Name == "Work");
         RenderedShell.Drain();
         bar.ScopeChoices.Single(choice => choice.Scope == SearchScope.CurrentFolder).Command.Execute(SearchScope.CurrentFolder);
-        Assert.Equal("Search Work", bar.Placeholder);
+        Assert.Equal("Search", shell.Named<TextBox>("TitleSearch").PlaceholderText);
+        Assert.Equal("Search, Current folder", shell.Named<TextBox>("TitleSearch").GetValue(Avalonia.Automation.AutomationProperties.NameProperty));
         bar.Run("n");
         Assert.DoesNotContain(Assert.IsType<EntriesViewModel>(shell.Shell.Content).Rows, row => row.Title == "netflix");
 
@@ -590,5 +647,74 @@ public sealed class SearchBarTests
         bar.ClearFilterCommand.Execute(null);
         Assert.False(bar.IsFiltered);
         _ = entries;
+    });
+
+    [Fact]
+    public Task Each_search_is_suggested_once_and_Return_with_nothing_chosen_searches_what_is_typed() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-once-", Seed);
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var bar = shell.Shell.SearchBar;
+        bar.Run("tag:work");
+        bar.Clear();
+
+        Find(shell);
+        WindowInput.Type(shell.Window, "wor");
+        RenderedShell.Drain();
+
+        // The tag suggestion writes tag:work, so the recent search tag:work is not listed again beside it.
+        Assert.Single(bar.Suggestions, row => string.Equals(row.Writes, "tag:work", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(bar.Suggestions, row => row.IsActive);
+
+        Key(shell, PhysicalKey.Enter);
+        Assert.Equal("wor", shell.Shell.Search);
+    });
+
+    [Fact]
+    public Task The_scope_menu_marks_the_chosen_scope_with_one_check_and_closes_the_dropdown_while_it_is_open() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-scope-menu-", Seed);
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var bar = shell.Shell.SearchBar;
+        var field = shell.Named<TextBox>("TitleSearch");
+        var scope = shell.Named<Button>("Scope");
+
+        shell.Tap(shell.Named<Border>("Box"));
+        Assert.True(bar.IsDropdownOpen);
+
+        shell.Tap(scope);
+        var menu = (MenuFlyout)scope.Flyout!;
+        Assert.True(menu.IsOpen, "a press on the pill opened no menu");
+        Assert.False(bar.IsDropdownOpen, "the dropdown stayed open under the scope menu");
+
+        var rows = Menus.Rows(menu).ToList();
+        Assert.Equal(3, rows.Count);
+        Assert.All(rows, row => Assert.Equal(MenuItemToggleType.None, row.ToggleType));
+        Assert.Equal(["This vault"], bar.ScopeChoices.Where(choice => choice.Mark == "check").Select(choice => choice.Label));
+
+        Menus.Choose(menu, rows.Single(row => Equals(row.Header, "All vaults")));
+        RenderedShell.Drain();
+        Assert.Equal(SearchScope.AllVaults, bar.Scope);
+        Assert.True(field.IsFocused && bar.IsDropdownOpen, "the dropdown did not come back as the scope menu closed");
+    });
+
+    [Fact]
+    public Task Current_folder_looks_in_the_folder_and_every_folder_inside_it() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-subfolders-", vault =>
+        {
+            Seed(vault);
+            vault.AddEntry(new VaultEntry { GroupPath = "Work/AWS", Title = "aws console", Username = "dan", Password = "a-secret" });
+            vault.AddEntry(new VaultEntry { GroupPath = "Workshop", Title = "aws workshop", Username = "dan", Password = "s-secret" });
+        });
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var bar = shell.Shell.SearchBar;
+
+        shell.Shell.SelectedSidebarRow = shell.Shell.SidebarRows.OfType<FolderRow>().Single(row => row.Name == "Work");
+        RenderedShell.Drain();
+        bar.ScopeChoices.Single(choice => choice.Scope == SearchScope.CurrentFolder).Command.Execute(SearchScope.CurrentFolder);
+        bar.Run("aws");
+
+        Assert.Equal(["aws console"], Assert.IsType<EntriesViewModel>(shell.Shell.Content).Rows.Select(row => row.Title));
     });
 }

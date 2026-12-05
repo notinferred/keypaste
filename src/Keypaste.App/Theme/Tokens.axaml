@@ -36,8 +36,11 @@
       <SolidColorBrush x:Key="KpBgSidebarVibrant" Color="#B3252528" />
       <SolidColorBrush x:Key="KpBgRailVibrant" Color="#CC1C1C1F" />
       <SolidColorBrush x:Key="KpBgTitleBar" Color="#262628" />
-      <SolidColorBrush x:Key="KpBgSearch" Color="#3A3A3D" />
-      <SolidColorBrush x:Key="KpBgSearchHover" Color="#424246" />
+      <!-- The title bar's search: one fill and an edge at rest, a step darker while it holds the keyboard. -->
+      <SolidColorBrush x:Key="KpBgSearch" Color="#2A2A2C" />
+      <SolidColorBrush x:Key="KpBgSearchHover" Color="#2E2E30" />
+      <SolidColorBrush x:Key="KpBgSearchFocused" Color="#19191B" />
+      <SolidColorBrush x:Key="KpBorderSearch" Color="#3C3C42" />
       <SolidColorBrush x:Key="KpBgPopover" Color="#2C2C2E" />
       <SolidColorBrush x:Key="KpKeycap" Color="#1AFFFFFF" />
       <SolidColorBrush x:Key="KpKeycapText" Color="#B4B4BA" />
@@ -89,8 +92,10 @@
       <SolidColorBrush x:Key="KpBgSidebarVibrant" Color="#B8EEEEF1" />
       <SolidColorBrush x:Key="KpBgRailVibrant" Color="#C7E6E6EA" />
       <SolidColorBrush x:Key="KpBgTitleBar" Color="#F6F6F8" />
-      <SolidColorBrush x:Key="KpBgSearch" Color="#E4E4E8" />
-      <SolidColorBrush x:Key="KpBgSearchHover" Color="#DCDCE1" />
+      <SolidColorBrush x:Key="KpBgSearch" Color="#ECECEF" />
+      <SolidColorBrush x:Key="KpBgSearchHover" Color="#E6E6EA" />
+      <SolidColorBrush x:Key="KpBgSearchFocused" Color="#E1E1E5" />
+      <SolidColorBrush x:Key="KpBorderSearch" Color="#D4D4DA" />
       <SolidColorBrush x:Key="KpBgPopover" Color="#FFFFFF" />
       <SolidColorBrush x:Key="KpKeycap" Color="#0F000000" />
       <SolidColorBrush x:Key="KpKeycapText" Color="#6B6B70" />
@@ -133,6 +138,7 @@
       <SolidColorBrush x:Key="KpBorderSubtle" Color="#8E8E93" />
       <SolidColorBrush x:Key="KpBorderDefault" Color="#A1A1A6" />
       <SolidColorBrush x:Key="KpBorderStrong" Color="#C7C7CC" />
+      <SolidColorBrush x:Key="KpBorderSearch" Color="#A1A1A6" />
       <SolidColorBrush x:Key="KpBorderControl" Color="#C7C7CC" />
       <SolidColorBrush x:Key="KpTextPrimary" Color="#FFFFFF" />
       <SolidColorBrush x:Key="KpTextSecondary" Color="#F5F5F7" />
@@ -151,6 +157,7 @@
       <SolidColorBrush x:Key="KpBorderSubtle" Color="#6E6E73" />
       <SolidColorBrush x:Key="KpBorderDefault" Color="#545458" />
       <SolidColorBrush x:Key="KpBorderStrong" Color="#3A3A3C" />
+      <SolidColorBrush x:Key="KpBorderSearch" Color="#545458" />
       <SolidColorBrush x:Key="KpBorderControl" Color="#3A3A3C" />
       <SolidColorBrush x:Key="KpTextPrimary" Color="#000000" />
       <SolidColorBrush x:Key="KpTextSecondary" Color="#1D1D1F" />

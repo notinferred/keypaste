@@ -15,7 +15,10 @@ using Keypaste.App.ViewModels;
 
 namespace Keypaste.App.Views;
 
-/// <summary>The title bar's search: the keys its field answers, its dropdown coming and going, and the filter's panel in the dropdown's place.</summary>
+/// <summary>
+/// The title bar's search: narrower at rest and growing to its full width in use, the keys its field answers, its dropdown coming and
+/// going, and the filter's panel in the dropdown's place.
+/// </summary>
 internal sealed partial class SearchBarView : UserControl
 {
     // DESIGN's motion: things enter in 150 ms on 0,0,0,1 and leave in 100 ms on 0.3,0,1,1, sliding 4px unless motion is reduced.
@@ -24,17 +27,33 @@ internal sealed partial class SearchBarView : UserControl
     private static readonly SplineEasing _entering = new(0, 0, 0, 1);
     private static readonly SplineEasing _leaving = new(0.3, 0, 1, 1);
 
+    // DESIGN's search: the bar grows in 160 ms on 0.2,0.8,0.2,1, its pill and end buttons fading in over the last 100 ms, and runs back in 120 ms.
+    private static readonly TimeSpan _grow = TimeSpan.FromMilliseconds(160);
+    private static readonly TimeSpan _shrink = TimeSpan.FromMilliseconds(120);
+    private static readonly SplineEasing _growing = new(0.2, 0.8, 0.2, 1);
+
     /// <summary>The least width the bar is centred at; narrower, it fills the room it has rather than shrink further.</summary>
     internal const double LeastCentredWidth = 360;
+
+    /// <summary>How far the bar is drawn inside this control on every side, the room its focus ring takes.</summary>
+    private const double _ringRoom = 4;
 
     private readonly TextBox _field;
     private readonly Popup _popup;
     private readonly Popup _filterPopup;
-    private readonly Border _box;
+    private readonly Panel _barPanel;
+    private readonly Panel _frame;
+    private readonly Button _scope;
     private readonly Border _dropdown;
     private readonly TranslateTransform _slide;
+    private readonly Control[] _ends;
+    private readonly Control[] _fieldParts;
+    private readonly Control _restFace;
     private SearchBarViewModel? _bar;
     private int _closing;
+    private bool? _full;
+    private bool _byKeyboard;
+    private bool _menuFromField;
 
     public SearchBarView()
     {
@@ -42,19 +61,47 @@ internal sealed partial class SearchBarView : UserControl
         _field = this.FindControl<TextBox>(ShellView.SearchName)!;
         _popup = this.FindControl<Popup>("DropdownPopup")!;
         _filterPopup = this.FindControl<Popup>("FilterPopup")!;
-        _box = this.FindControl<Border>("Box")!;
+        _barPanel = this.FindControl<Panel>("Bar")!;
+        _frame = this.FindControl<Panel>("Frame")!;
+        _scope = this.FindControl<Button>("Scope")!;
         _dropdown = this.FindControl<Border>("Dropdown")!;
         _slide = (TranslateTransform)_dropdown.RenderTransform!;
+        _ends = [_scope, this.FindControl<Button>("FilterButton")!, this.FindControl<Button>("Go")!];
+        _fieldParts = [this.FindControl<Control>("FieldIcon")!, _field];
+        _restFace = this.FindControl<Control>("RestFace")!;
 
         _field.AddHandler(KeyDownEvent, OnFieldKeyDown, RoutingStrategies.Tunnel);
         _field.GotFocus += (_, _) => SetFocused(true);
         _field.LostFocus += (_, _) => SetFocused(false);
-        _box.SizeChanged += (_, e) => FitTo(e.NewSize.Width);
+        AddHandler(GotFocusEvent, (_, e) =>
+        {
+            _byKeyboard = e.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional;
+            ShowState();
+        }, RoutingStrategies.Bubble, handledEventsToo: true);
+        SizeChanged += (_, _) => FitTo();
+        _scope.SizeChanged += (_, _) => FitTo();
+        this.FindControl<Border>("Box")!.PointerPressed += (_, _) => _field.Focus(NavigationMethod.Pointer);
+        AddHandler(PointerPressedEvent, (_, _) =>
+        {
+            _byKeyboard = false;
+            ShowState();
+        }, RoutingStrategies.Tunnel, handledEventsToo: true);
         this.FindControl<ItemsControl>("SuggestionRows")!.AddHandler(TappedEvent, OnSuggestionTapped);
         this.FindControl<Button>("FilterButton")!.Click += (_, _) => OpenFilter();
         this.FindControl<Border>("FilterPanel")!.AddHandler(KeyDownEvent, OnFilterKeyDown);
         AddHandler(KeyDownEvent, OnFilterKeyDown);
+
+        _scope.AddHandler(PointerPressedEvent, (_, _) => _menuFromField = _field.IsFocused, RoutingStrategies.Tunnel, handledEventsToo: true);
+        var menu = (FlyoutBase)_scope.Flyout!;
+        menu.Opened += (_, _) => SetScopeMenuOpen(true);
+        menu.Closed += (_, _) => SetScopeMenuOpen(false);
     }
+
+    /// <summary>The scope pill's width, which the bar at rest is narrower by on each side, so its left edge is where typed text starts.</summary>
+    private double PillWidth => _scope.Bounds.Width;
+
+    /// <summary>The bar's full width, in use.</summary>
+    private double FullWidth => Math.Max(0, Bounds.Width - (2 * _ringRoom));
 
     /// <summary>
     /// A press anywhere in the window outside the bar and what it opened ends the search's hold on the keyboard, so its dropdown closes
@@ -70,13 +117,27 @@ internal sealed partial class SearchBarView : UserControl
 
     /// <summary>
     /// Keeps the bar's controls inside it at any width, as a long language or a narrow window leaves it: the scope's name takes at most a
-    /// third of the bar, trimming, its full name still its tooltip and accessible name. The dropdown and the filter's panel take its width.
+    /// third of the bar, trimming, its full name still its tooltip and accessible name. The dropdown and the filter's panel hang from where
+    /// typed text starts to the bar's right end, the filter's panel under the whole bar, and the bar at rest is the pill's width narrower on each side.
     /// </summary>
-    private void FitTo(double width)
+    private void FitTo()
     {
-        _popup.Width = width;
-        _filterPopup.Width = width;
-        this.FindControl<TextBlock>("ScopeLabel")!.MaxWidth = Math.Max(24, (width / 3) - 30);
+        this.FindControl<TextBlock>("ScopeLabel")!.MaxWidth = Math.Max(24, (FullWidth / 3) - 30);
+
+        foreach (var popup in new[] { _popup, _filterPopup })
+        {
+            popup.HorizontalOffset = -_ringRoom;
+            popup.VerticalOffset = -_ringRoom;
+        }
+
+        // The filter's rows need the bar's whole width in a long language at a large zoom, until their form is reworked (D.20c).
+        _popup.Width = Math.Max(0, FullWidth - PillWidth);
+        _filterPopup.Width = FullWidth;
+
+        if (_full is { } full)
+        {
+            Grow(full, animate: false);
+        }
     }
 
     /// <summary>The filter button opens its panel in the dropdown's place, the keyboard on its first kind.</summary>
@@ -87,7 +148,6 @@ internal sealed partial class SearchBarView : UserControl
             return;
         }
 
-        _filterPopup.Width = _box.Bounds.Width;
         _bar.IsFilterOpen = true;
         Dispatcher.UIThread.Post(
             () => this.FindControl<Border>("FilterPanel")!.GetVisualDescendants().OfType<ToggleButton>().FirstOrDefault()?.Focus(NavigationMethod.Directional),
@@ -102,6 +162,36 @@ internal sealed partial class SearchBarView : UserControl
             e.Handled = true;
             bar.IsFilterOpen = false;
             _field.Focus(NavigationMethod.Directional);
+        }
+    }
+
+    /// <summary>The scope menu gives the dropdown way while open; as a menu opened from the field closes, the field takes the keyboard back, so the dropdown returns.</summary>
+    private void SetScopeMenuOpen(bool open)
+    {
+        if (_bar is null)
+        {
+            return;
+        }
+
+        _bar.IsScopeMenuOpen = open;
+
+        if (!open && _menuFromField)
+        {
+            _menuFromField = false;
+            _field.Focus(NavigationMethod.Pointer);
+        }
+
+        ShowState();
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        if (change.Property == IsKeyboardFocusWithinProperty)
+        {
+            _byKeyboard &= IsKeyboardFocusWithin;
+            ShowState();
         }
     }
 
@@ -121,6 +211,8 @@ internal sealed partial class SearchBarView : UserControl
             _bar.PropertyChanged += OnBarChanged;
             _bar.IsFocused = _field.IsFocused;
         }
+
+        ShowState();
     }
 
     private void SetFocused(bool focused)
@@ -137,6 +229,64 @@ internal sealed partial class SearchBarView : UserControl
         {
             ShowDropdown(_bar?.IsDropdownOpen == true);
         }
+
+        if (e.PropertyName is nameof(SearchBarViewModel.IsDropdownOpen) or nameof(SearchBarViewModel.IsFilterOpen) or nameof(SearchBarViewModel.IsSearching) or nameof(SearchBarViewModel.Text))
+        {
+            ShowState();
+        }
+    }
+
+    /// <summary>
+    /// The bar in use, holding the keyboard or with its menu or filter open, is darker, and ringed when the keyboard brought it there; it is
+    /// full width while in use, while a search shows and while it holds typed text, and rests narrower otherwise.
+    /// </summary>
+    private void ShowState()
+    {
+        if (_bar is not { } bar)
+        {
+            return;
+        }
+
+        var inUse = IsKeyboardFocusWithin || bar.IsScopeMenuOpen || bar.IsFilterOpen;
+        _barPanel.Classes.Set("focused", inUse);
+        _barPanel.Classes.Set("keyboard", inUse && _byKeyboard);
+        _barPanel.Classes.Set("dropped", bar.IsDropdownOpen || bar.IsFilterOpen);
+
+        var full = inUse || bar.IsSearching || bar.Text.Trim().Length > 0;
+
+        if (full != _full)
+        {
+            Grow(full, animate: _full is not null);
+        }
+    }
+
+    /// <summary>Grows the bar to its full width with its pill and end buttons, or runs it back to rest; at once where motion is reduced.</summary>
+    private void Grow(bool full, bool animate)
+    {
+        _full = full;
+        var moves = animate && !ReducedMotion.IsAsked;
+        var fadeIn = new DoubleTransition { Property = OpacityProperty, Duration = _leave, Delay = _grow - _leave };
+        var fadeOut = new DoubleTransition { Property = OpacityProperty, Duration = _leave };
+
+        _frame.Transitions = moves ? [new ThicknessTransition { Property = MarginProperty, Duration = full ? _grow : _shrink, Easing = full ? _growing : _leaving }] : null;
+        _frame.Margin = full ? default : new Thickness(PillWidth, 0, PillWidth, 0);
+
+        foreach (var end in _ends)
+        {
+            end.Transitions = moves ? [full ? fadeIn : fadeOut] : null;
+            end.Opacity = full ? 1 : 0;
+            end.IsHitTestVisible = full;
+            KeyboardNavigation.SetIsTabStop(end, full);
+        }
+
+        foreach (var part in _fieldParts)
+        {
+            part.Transitions = moves ? [full ? fadeIn : fadeOut] : null;
+            part.Opacity = full ? 1 : 0;
+        }
+
+        _restFace.Transitions = moves ? [fadeOut] : null;
+        _restFace.Opacity = full ? 0 : 1;
     }
 
     private void ShowDropdown(bool open)
@@ -145,20 +295,24 @@ internal sealed partial class SearchBarView : UserControl
 
         if (open)
         {
+            _dropdown.IsHitTestVisible = true;
+
             if (_popup.IsOpen && _dropdown.Opacity > 0)
             {
                 _dropdown.Opacity = 1;
                 return;
             }
 
-            _popup.Width = _box.Bounds.Width;
+            // It enters once the bar has grown, so it hangs from the bar's full width.
+            var growing = !ReducedMotion.IsAsked && _frame.Margin != default;
             _dropdown.Transitions = null;
             _slide.Transitions = null;
             _dropdown.Opacity = 0;
             _slide.Y = ReducedMotion.IsAsked ? 0 : -4;
             _popup.IsOpen = true;
-            _dropdown.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = _enter, Easing = _entering }];
-            _slide.Transitions = [new DoubleTransition { Property = TranslateTransform.YProperty, Duration = _enter, Easing = _entering }];
+            var delay = growing ? _grow : TimeSpan.Zero;
+            _dropdown.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = _enter, Delay = delay, Easing = _entering }];
+            _slide.Transitions = [new DoubleTransition { Property = TranslateTransform.YProperty, Duration = _enter, Delay = delay, Easing = _entering }];
             Dispatcher.UIThread.Post(
                 () =>
                 {
@@ -174,6 +328,8 @@ internal sealed partial class SearchBarView : UserControl
             return;
         }
 
+        // Fading out, it takes no press, so a click meant for what lies under it lands there.
+        _dropdown.IsHitTestVisible = false;
         var closing = _closing;
         _dropdown.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = _leave, Easing = _leaving }];
         _dropdown.Opacity = 0;

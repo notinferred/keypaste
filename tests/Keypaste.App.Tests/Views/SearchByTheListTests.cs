@@ -49,8 +49,8 @@ public sealed class SearchByTheListTests
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         var search = shell.Named<TextBox>("TitleSearch");
 
-        Assert.Equal("Search vault", search.PlaceholderText);
-        Assert.Equal("Search", AutomationProperties.GetName(search));
+        Assert.Equal("Search", search.PlaceholderText);
+        Assert.Equal("Search, This vault", AutomationProperties.GetName(search));
         Assert.Contains(search, shell.Named<Border>("TitleBar").GetVisualDescendants());
         Assert.DoesNotContain(shell.Named<Border>("ListColumn").GetVisualDescendants(), control => control is TextBox);
         Assert.True(Bounds(shell, search).Bottom <= Bounds(shell, shell.Named<TextBlock>("ListTitle")).Top);
@@ -358,12 +358,14 @@ public sealed class SearchByTheListTests
         shell.Frame();
         Assert.DoesNotContain("primary", add.Classes);
         AccentElements.AssertOne(shell.Window, null, "Items at rest");
-        var fieldAtRest = Bounds(shell, shell.Named<TextBox>("TitleSearch"));
+        var barAtRest = Bounds(shell, shell.Named<Border>("Box"));
 
         Find(shell);
         shell.Frame();
         AccentElements.AssertOne(shell.Window, null, "the search focused");
-        Assert.Equal(fieldAtRest, Bounds(shell, shell.Named<TextBox>("TitleSearch")));
+
+        // The bar at rest begins where the pill, in the accent once it is in use, ends.
+        Assert.Equal(barAtRest.Left, Bounds(shell, shell.Named<Button>("Scope")).Right, 1);
 
         entries.Selected = entries.Rows.Single(row => row.Title == "box");
         RenderedShell.Drain();

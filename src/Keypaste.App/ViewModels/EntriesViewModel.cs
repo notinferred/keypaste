@@ -171,7 +171,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>The title of the open item's vault, which the pane's kind line names.</summary>
     internal string ItemVaultTitle => ListsSeveralVaults && _selectionVault is { } vault ? _titleOf(vault) : VaultTitle;
 
-    /// <summary>What the list's header says under its title, muted: the vault, or All Accounts.</summary>
+    /// <summary>What the list's header says under its title, muted: the vault, or All vaults.</summary>
     [ObservableProperty]
     internal partial string ListSubtitle { get; set; } = string.Empty;
 
@@ -968,11 +968,11 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         {
             if (query.Length == 0)
             {
-                rows.Add(row);
+                rows.Add(IsSearching ? row with { IsResult = true } : row);
             }
             else if (_matches.TryGetValue((SessionOf(row), row.Uuid, row.Name), out var match))
             {
-                rows.Add(row with { Fields = match.Fields, Tags = match.Tags, SearchScore = match.Score, Highlight = HighlightOf(query) });
+                rows.Add(row with { Fields = match.Fields, Tags = match.Tags, SearchScore = match.Score, Highlight = HighlightOf(query), IsResult = true });
             }
         }
 

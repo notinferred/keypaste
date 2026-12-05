@@ -528,6 +528,22 @@ public sealed class OpenVaultsTests : IDisposable
     }
 
     [Fact]
+    public void A_search_of_all_vaults_says_All_vaults_in_the_lists_header_and_its_vault_again_once_cleared()
+    {
+        UnlockBoth();
+        using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
+        shell.SelectedSidebarRow = shell.SidebarRows.OfType<PlaceRow>().Single(row => row.Vault?.Title == "acme" && row.Place == ItemPlace.All);
+        var bar = shell.SearchBar;
+
+        bar.ScopeChoices.Single(choice => choice.Scope == SearchScope.AllVaults).Command.Execute(SearchScope.AllVaults);
+        bar.Run("example");
+        Assert.Equal("All vaults", Assert.IsType<EntriesViewModel>(shell.Content).ListSubtitle);
+
+        bar.Clear();
+        Assert.Equal("acme", Assert.IsType<EntriesViewModel>(shell.Content).ListSubtitle);
+    }
+
+    [Fact]
     public void All_Accounts_lists_and_searches_every_unlocked_vault_and_acts_on_each_items_own_vault()
     {
         UnlockBoth();
@@ -539,7 +555,7 @@ public sealed class OpenVaultsTests : IDisposable
         var items = Assert.IsType<EntriesViewModel>(shell.Content);
         Assert.Equal("3", shell.SidebarRows.OfType<PlaceRow>().Single(row => row is { IsTop: true, Place: ItemPlace.All }).Count);
         Assert.Equal(["example · acme", "example · test", "github · acme"], items.Rows.Select(row => $"{row.Title} · {row.VaultName}").Order(StringComparer.Ordinal));
-        Assert.Equal("All Accounts", items.ListSubtitle);
+        Assert.Equal("All vaults", items.ListSubtitle);
 
         shell.Search = "maya";
         Assert.Equal(["github"], items.Rows.Select(row => row.Title));

@@ -4,7 +4,7 @@ using Avalonia.Controls.Documents;
 
 namespace Keypaste.App.Controls;
 
-/// <summary>A line of text with the first place a search found in it marked in yellow, dark text on it in both themes.</summary>
+/// <summary>A line of text with the first place a search found in it marked in yellow and padded, dark text on it in both themes.</summary>
 internal sealed class MatchText : TextBlock
 {
     internal static readonly StyledProperty<string?> WholeProperty =
@@ -18,6 +18,9 @@ internal sealed class MatchText : TextBlock
         WholeProperty.Changed.AddClassHandler<MatchText>((text, _) => text.Compose());
         MatchProperty.Changed.AddClassHandler<MatchText>((text, _) => text.Compose());
     }
+
+    /// <summary>What pads the mark at each side: a thin space, drawn on the mark's yellow.</summary>
+    internal const string Pad = "\u2009";
 
     protected override Type StyleKeyOverride => typeof(TextBlock);
 
@@ -49,7 +52,8 @@ internal sealed class MatchText : TextBlock
         }
 
         Text = null;
-        var marked = new Run(whole.Substring(at, match.Length));
+        // A thin space each side pads the mark, so it reads as a mark round its letters rather than a sliver over them; a run can hold no padding of its own.
+        var marked = new Run(string.Concat(Pad, whole.AsSpan(at, match.Length), Pad));
         marked.Bind(TextElement.BackgroundProperty, this.GetResourceObservable("KpMatch"));
         marked.Bind(TextElement.ForegroundProperty, this.GetResourceObservable("KpOnMatch"));
         Inlines ??= [];

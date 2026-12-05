@@ -199,7 +199,7 @@ public sealed class LightDismissTests
         shell.Tap(field);
         Assert.True(field.IsFocused && bar.IsDropdownOpen, "a click on the field closed its dropdown");
 
-        shell.Tap(shell.Named<ItemsControl>("KeyHints"));
+        shell.Tap(shell.Named<Border>("Dropdown"));
         Assert.True(field.IsFocused && bar.IsDropdownOpen, "a click inside the dropdown closed it");
 
         shell.Tap(shell.Named<Button>("FilterButton"));

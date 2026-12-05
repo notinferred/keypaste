@@ -1114,20 +1114,12 @@
   <data name="RemoveFromRecentSearches" xml:space="preserve"><value>Remove from recent searches</value></data>
   <data name="CopyPasswordWithKeysValue" xml:space="preserve"><value>Copy password ({0})</value></data>
   <data name="SearchScopeValue" xml:space="preserve"><value>Search scope: {0}</value></data>
-  <data name="SearchAllVaults" xml:space="preserve"><value>Search all vaults</value></data>
   <data name="NoSuggestionsValue" xml:space="preserve"><value>No suggestions. Press {0} to search for “{1}”.</value></data>
-  <data name="BackToTheApp" xml:space="preserve"><value>Back to the app</value></data>
-  <data name="OpenItemOrSearch" xml:space="preserve"><value>Open item or search</value></data>
   <data name="CurrentFolder" xml:space="preserve"><value>Current folder</value></data>
-  <data name="RecentSearches" xml:space="preserve"><value>Recent searches</value></data>
-  <data name="TopItems" xml:space="preserve"><value>Top items</value></data>
   <data name="FolderWithCountValue" xml:space="preserve"><value>Folder · {0} items</value></data>
   <data name="SmartGroup" xml:space="preserve"><value>Smart group</value></data>
   <data name="Tag" xml:space="preserve"><value>Tag</value></data>
   <data name="Website" xml:space="preserve"><value>Website</value></data>
-  <data name="Websites" xml:space="preserve"><value>Websites</value></data>
-  <data name="FoldersSmartGroupsAndTags" xml:space="preserve"><value>Folders, smart groups and tags</value></data>
-  <data name="SearchSuggestions" xml:space="preserve"><value>Search suggestions</value></data>
   <data name="Any" xml:space="preserve"><value>Any</value></data>
   <data name="InValue" xml:space="preserve"><value>in {0}</value></data>
   <data name="ExpiresWithinValueDays" xml:space="preserve"><value>expires within {0} days</value></data>
@@ -1155,7 +1147,7 @@
   <data name="FolderIs" xml:space="preserve"><value>Folder is</value></data>
   <data name="SearchFinds" xml:space="preserve"><value>Search finds</value></data>
   <data name="SearchWithKeysValue" xml:space="preserve"><value>Search, {0}</value></data>
-  <data name="SearchInValue" xml:space="preserve"><value>Search {0}</value></data>
+  <data name="SearchWithScopeValue" xml:space="preserve"><value>Search, {0}</value></data>
   <data name="NoResults" xml:space="preserve"><value>No results</value></data>
   <data name="OneResult" xml:space="preserve"><value>1 result</value></data>
   <data name="ValueResults" xml:space="preserve"><value>{0} results</value></data>

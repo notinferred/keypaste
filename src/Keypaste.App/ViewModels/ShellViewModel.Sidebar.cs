@@ -640,8 +640,9 @@ internal sealed partial class ShellViewModel
         _ => null,
     };
 
-    /// <summary>What the list's header says under its title: the vault in view, or All Accounts.</summary>
-    private string ListSubtitle() => _allAccounts ? Strings.AllAccounts : _itemsVault.Title;
+    /// <summary>What the list's header says under its title: the vault in view, or All vaults while the list spans several.</summary>
+    private string ListSubtitle() =>
+        _allAccounts || (SearchBar.IsSearching && SearchBar.Scope == SearchScope.AllVaults && UnlockedSections.Count > 1) ? Strings.AllVaults : _itemsVault.Title;
 
     private PlaceRow? PlaceRowOf(VaultSection vault, ItemPlace place) =>
         SidebarRows.OfType<PlaceRow>().FirstOrDefault(row => row.Vault == vault && row.Place == place);

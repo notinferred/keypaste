@@ -79,15 +79,6 @@ internal interface ISearchBarHost
     void ForgetSearch(string query);
 }
 
-/// <summary>A separator between kinds of suggestion, named for a screen reader.</summary>
-internal sealed record SuggestionHeading(string Title, bool IsFirst)
-{
-    public override string ToString() => Title;
-}
-
-/// <summary>One key and what it does, drawn as a keycap at the dropdown's foot.</summary>
-internal sealed record KeyHint(string Keys, string Does);
-
 /// <summary>One suggestion under the search bar: its icon or tile, its words with the typed part bold, and a trailing action.</summary>
 internal sealed partial class SearchSuggestion : ObservableObject
 {
@@ -121,6 +112,7 @@ internal sealed partial class SearchSuggestion : ObservableObject
     /// <summary>Its second line: an item's username, what a place is; empty for a query.</summary>
     internal string Detail { get; }
 
+    /// <summary>Whether it takes two lines, its second the detail, so its row is 48 tall rather than 32.</summary>
     internal bool HasDetail => Detail.Length > 0;
 
     /// <summary>What sits at its end: an item's folder or vault.</summary>
@@ -151,6 +143,9 @@ internal sealed partial class SearchSuggestion : ObservableObject
     internal string ActionLabel => Kind == SuggestionKind.Recent
         ? Strings.RemoveFromRecentSearches
         : UseText.CopyPasswordWithKeys(OperatingSystem.IsMacOS() ? "⌘↩" : "Ctrl+Enter");
+
+    /// <summary>The search it writes into the bar, which no other suggestion of the list writes again; none for an item or a place, which open.</summary>
+    internal string? Writes => Kind is SuggestionKind.Item or SuggestionKind.Folder or SuggestionKind.SmartGroup ? null : Text;
 
     /// <summary>The one the arrows rest on, which Return chooses.</summary>
     [ObservableProperty]
@@ -185,7 +180,8 @@ internal sealed record SearchScopeChoice(SearchScope Scope, string Label, string
 
 /// <summary>
 /// The title bar's search, the app's one: a scope pill, the field, a filter and a go button; a dropdown of recent
-/// searches and top items while it is empty, and of mixed suggestions with the typed part bold as it is typed; Return searches,
+/// searches and top items while it is empty, and of mixed suggestions in one list with the typed part bold as it is typed, each search
+/// suggested once; nothing is chosen until ↓ or ↑, so Return searches what is typed,
 /// filling Items' list with the results. The filter opens a panel in the dropdown's place, never beside it. The search shortcut
 /// opens it handing back: a copy then hides keypaste.
 /// </summary>
@@ -213,7 +209,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
     /// <summary>What is typed, which suggests as it changes and searches on Return.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(GoClears), nameof(GoIcon), nameof(GoLabel), nameof(Keys))]
+    [NotifyPropertyChangedFor(nameof(GoClears), nameof(GoIcon), nameof(GoLabel))]
     [NotifyCanExecuteChangedFor(nameof(GoCommand))]
     internal partial string Text { get; set; } = string.Empty;
 
@@ -234,18 +230,21 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     [ObservableProperty]
     internal partial bool IsFilterOpen { get; set; }
 
-    /// <summary>The dropdown's rows: separators between kinds, and suggestions.</summary>
+    /// <summary>Whether the scope pill's menu is open, which the dropdown gives way to until it closes.</summary>
+    [ObservableProperty]
+    internal partial bool IsScopeMenuOpen { get; set; }
+
+    /// <summary>The dropdown's rows, one list with no headings.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsNoSuggestion), nameof(NoSuggestion))]
-    internal partial IReadOnlyList<object> Suggestions { get; private set; } = [];
+    internal partial IReadOnlyList<SearchSuggestion> Suggestions { get; private set; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ScopeLabel), nameof(ScopeName), nameof(Placeholder), nameof(ScopeChoices))]
+    [NotifyPropertyChangedFor(nameof(ScopeLabel), nameof(ScopeName), nameof(FieldName), nameof(ScopeChoices))]
     internal partial SearchScope Scope { get; private set; } = SearchScope.ThisVault;
 
     /// <summary>Whether a copy hides keypaste, as after the search shortcut from another app.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Keys))]
     internal partial bool HandsBack { get; private set; }
 
     /// <summary>What a screen reader is told: the suggestion Return would choose or copy, or how many items a search found.</summary>
@@ -270,14 +269,11 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     /// <summary>The scope pill's name, which says what it chooses.</summary>
     internal string ScopeName => UseText.SearchScope(ScopeLabel);
 
-    /// <summary>The field's placeholder, which names where it looks.</summary>
-    internal string Placeholder => Scope switch
-    {
-        SearchScope.AllVaults => Strings.SearchAllVaults,
-        SearchScope.CurrentFolder when _host.ScopeNames.Place.Length > 0 => UseText.SearchIn(_host.ScopeNames.Place),
-        _ when _host.ScopeNames.Vault.Length > 0 => UseText.SearchIn(_host.ScopeNames.Vault),
-        _ => Strings.Search,
-    };
+    /// <summary>The field's placeholder; the pill names the scope.</summary>
+    public static string Placeholder => Strings.Search;
+
+    /// <summary>The field's accessible name, which says the scope, since the pill is hidden while the bar rests.</summary>
+    internal string FieldName => UseText.SearchWithScope(ScopeLabel);
 
     internal IReadOnlyList<SearchScopeChoice> ScopeChoices =>
     [
@@ -304,17 +300,9 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
     internal bool IsFiltered => _filter.Count > 0;
 
-    internal bool ShowsNoSuggestion => Text.Trim().Length > 0 && !Suggestions.OfType<SearchSuggestion>().Any();
+    internal bool ShowsNoSuggestion => Text.Trim().Length > 0 && Suggestions.Count == 0;
 
     internal string NoSuggestion => UseText.NoSuggestions(OperatingSystem.IsMacOS() ? "↩" : "Enter", Text.Trim());
-
-    /// <summary>The keys the dropdown's foot names, for what the field is doing.</summary>
-    internal IReadOnlyList<KeyHint> Keys =>
-        HandsBack
-            ? [new(OperatingSystem.IsMacOS() ? "↩" : "Enter", Strings.CopyPassword), new(ShortcutText.ShiftChord("C"), Strings.Username), new(ShortcutText.Chord("T"), Strings.OneTimeCode), new("esc", Strings.BackToTheApp)]
-            : Text.Length > 0
-                ? [new("↑↓", Strings.Move), new(OperatingSystem.IsMacOS() ? "↩" : "Enter", Strings.OpenItemOrSearch), new(OperatingSystem.IsMacOS() ? "⌘↩" : "Ctrl+Enter", Strings.CopyPassword), new("esc", Strings.ClearSearch)]
-                : [new("↑↓", Strings.Move), new(OperatingSystem.IsMacOS() ? "↩" : "Enter", Strings.Search), new("esc", Strings.Close)];
 
     /// <summary>The filter's kinds, Any first.</summary>
     internal IReadOnlyList<FilterKindChip> FilterKinds => _filterKinds ??=
@@ -469,7 +457,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         }
     }
 
-    private SearchSuggestion? Active => Suggestions.OfType<SearchSuggestion>().FirstOrDefault(row => row.IsActive);
+    private SearchSuggestion? Active => Suggestions.FirstOrDefault(row => row.IsActive);
 
     private static string Label(SearchScope scope) => scope switch
     {
@@ -494,11 +482,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     }
 
     /// <summary>The names the scopes give changed, as the place or vault in view did.</summary>
-    internal void NamesChanged()
-    {
-        OnPropertyChanged(nameof(Placeholder));
-        OnPropertyChanged(nameof(ScopeChoices));
-    }
+    internal void NamesChanged() => OnPropertyChanged(nameof(ScopeChoices));
 
     partial void OnTextChanged(string value)
     {
@@ -507,6 +491,9 @@ internal sealed partial class SearchBarViewModel : ObservableObject
             Refresh();
         }
     }
+
+    /// <summary>The scope menu closes the dropdown while it is open, and the dropdown comes back as it closes while the field holds the keyboard.</summary>
+    partial void OnIsScopeMenuOpenChanged(bool value) => IsDropdownOpen = IsFocused && !IsFilterOpen && !value;
 
     partial void OnIsFocusedChanged(bool value)
     {
@@ -534,73 +521,47 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     private void Refresh()
     {
         var typed = Text.Trim();
-        List<object> rows = [];
-        List<SearchSuggestion> group = [];
-
-        void Close(string title)
-        {
-            if (group.Count > 0)
-            {
-                rows.Add(new SuggestionHeading(title, rows.Count == 0));
-                rows.AddRange(group);
-                group = [];
-            }
-        }
-
+        List<SearchSuggestion> rows = [];
         var recent = _host.RecentSearches;
 
         if (typed.Length == 0)
         {
-            group.AddRange(recent.Take(_recentSearches).Select(query => new SearchSuggestion(SuggestionKind.Recent, query, string.Empty)));
-            Close(Strings.RecentSearches);
-            group.AddRange(TopItems().Select(item => ItemSuggestion(item, string.Empty)));
-            Close(Strings.TopItems);
+            rows.AddRange(recent.Take(_recentSearches).Select(query => new SearchSuggestion(SuggestionKind.Recent, query, string.Empty)));
+            rows.AddRange(TopItems().Select(item => ItemSuggestion(item, string.Empty)));
         }
         else
         {
             var bare = SearchQuery.TagOf(typed) is { } tagged ? tagged : typed;
-            group.AddRange(Ranked(_host.Find(typed, Scope)).Take(_itemsTyping).Select(item => ItemSuggestion(item, bare)));
-            Close(Strings.Items);
+            rows.AddRange(Ranked(_host.Find(typed, Scope)).Take(_itemsTyping).Select(item => ItemSuggestion(item, bare)));
 
             foreach (var place in _host.Places(Scope))
             {
-                if (place is FolderRow folder && folder.Name.Contains(typed, StringComparison.OrdinalIgnoreCase) && group.Count(row => row.Kind == SuggestionKind.Folder) < _placesTyping)
+                if (place is FolderRow folder && folder.Name.Contains(typed, StringComparison.OrdinalIgnoreCase) && rows.Count(row => row.Kind == SuggestionKind.Folder) < _placesTyping)
                 {
-                    group.Add(new SearchSuggestion(SuggestionKind.Folder, folder.Name, typed, UseText.FolderWithCount(folder.Count), place: folder));
+                    rows.Add(new SearchSuggestion(SuggestionKind.Folder, folder.Name, typed, UseText.FolderWithCount(folder.Count), place: folder));
                 }
-                else if (place is SmartGroupRow smart && smart.Title.Contains(typed, StringComparison.OrdinalIgnoreCase) && group.Count(row => row.Kind == SuggestionKind.SmartGroup) < _placesTyping)
+                else if (place is SmartGroupRow smart && smart.Title.Contains(typed, StringComparison.OrdinalIgnoreCase) && rows.Count(row => row.Kind == SuggestionKind.SmartGroup) < _placesTyping)
                 {
-                    group.Add(new SearchSuggestion(SuggestionKind.SmartGroup, smart.Title, typed, Strings.SmartGroup, place: smart));
+                    rows.Add(new SearchSuggestion(SuggestionKind.SmartGroup, smart.Title, typed, Strings.SmartGroup, place: smart));
                 }
             }
 
-            foreach (var tag in _host.Tags(Scope).Where(tag => tag.StartsWith(bare, StringComparison.OrdinalIgnoreCase)).Take(_placesTyping))
-            {
-                group.Add(new SearchSuggestion(SuggestionKind.Tag, SearchQuery.TagPrefix + tag, typed, Strings.Tag));
-            }
-
-            Close(Strings.FoldersSmartGroupsAndTags);
-
-            foreach (var site in _host.Find(typed, Scope).Where(item => item.DisplayUrl.Contains(typed, StringComparison.OrdinalIgnoreCase)).Select(item => item.Site).Where(site => site.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Take(_placesTyping))
-            {
-                group.Add(new SearchSuggestion(SuggestionKind.Website, site, typed, Strings.Website));
-            }
-
-            Close(Strings.Websites);
-            group.AddRange(recent.Where(query => query.Contains(typed, StringComparison.OrdinalIgnoreCase) && !string.Equals(query, typed, StringComparison.OrdinalIgnoreCase)).Take(3).Select(query => new SearchSuggestion(SuggestionKind.Search, query, typed)));
-            Close(Strings.SearchSuggestions);
+            rows.AddRange(_host.Tags(Scope).Where(tag => tag.StartsWith(bare, StringComparison.OrdinalIgnoreCase)).Take(_placesTyping).Select(tag => new SearchSuggestion(SuggestionKind.Tag, SearchQuery.TagPrefix + tag, typed, Strings.Tag)));
+            rows.AddRange(_host.Find(typed, Scope).Where(item => item.DisplayUrl.Contains(typed, StringComparison.OrdinalIgnoreCase)).Select(item => item.Site).Where(site => site.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Take(_placesTyping).Select(site => new SearchSuggestion(SuggestionKind.Website, site, typed, Strings.Website)));
+            rows.AddRange(recent.Where(query => query.Contains(typed, StringComparison.OrdinalIgnoreCase) && !string.Equals(query, typed, StringComparison.OrdinalIgnoreCase)).Take(3).Select(query => new SearchSuggestion(SuggestionKind.Search, query, typed)));
         }
 
-        Suggestions = rows;
+        HashSet<string> written = new(StringComparer.OrdinalIgnoreCase);
+        Suggestions = [.. rows.Where(row => row.Writes is not { } search || written.Add(search))];
 
         // Handing back, the first item is chosen, so Return copies at once; otherwise nothing is until ↓, so Return searches what is typed.
-        if (HandsBack && rows.OfType<SearchSuggestion>().FirstOrDefault(row => row.Kind == SuggestionKind.Item) is { } first)
+        if (HandsBack && Suggestions.FirstOrDefault(row => row.Kind == SuggestionKind.Item) is { } first)
         {
             first.IsActive = true;
             Announcement = first.ToString();
         }
 
-        IsDropdownOpen = IsFocused && !IsFilterOpen;
+        IsDropdownOpen = IsFocused && !IsFilterOpen && !IsScopeMenuOpen;
         OnPropertyChanged(nameof(ShowsNoSuggestion));
         OnPropertyChanged(nameof(NoSuggestion));
     }
@@ -628,7 +589,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     /// <summary>↓ or ↑: the next or previous suggestion, round from the last to the first.</summary>
     internal void MoveActive(int by)
     {
-        List<SearchSuggestion> rows = [.. Suggestions.OfType<SearchSuggestion>()];
+        var rows = Suggestions.ToList();
 
         if (rows.Count == 0)
         {
@@ -655,7 +616,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
         if (HandsBack || command)
         {
-            if ((active ?? Suggestions.OfType<SearchSuggestion>().FirstOrDefault(row => row.Kind == SuggestionKind.Item)) is { Item: { } item })
+            if ((active ?? Suggestions.FirstOrDefault(row => row.Kind == SuggestionKind.Item)) is { Item: { } item })
             {
                 await CopyAsync(item, SearchCopy.Password).ConfigureAwait(true);
                 return;
@@ -680,7 +641,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     /// <summary>⇧⌘C or ⌘T while handing back: the chosen item's username or one-time code.</summary>
     internal async Task<bool> CopyChosenAsync(SearchCopy what)
     {
-        if (!HandsBack || (Active ?? Suggestions.OfType<SearchSuggestion>().FirstOrDefault(row => row.Kind == SuggestionKind.Item)) is not { Item: { } item })
+        if (!HandsBack || (Active ?? Suggestions.FirstOrDefault(row => row.Kind == SuggestionKind.Item)) is not { Item: { } item })
         {
             return false;
         }

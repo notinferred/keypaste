@@ -503,8 +503,8 @@ internal static class UseText
     /// <summary>The search field's tooltip, with the chord that reaches it.</summary>
     internal static string SearchWithKeys(string keys) => string.Format(CultureInfo.CurrentCulture, Strings.SearchWithKeysValue, keys);
 
-    /// <summary>The search field's placeholder, naming where it looks.</summary>
-    internal static string SearchIn(string place) => string.Format(CultureInfo.CurrentCulture, Strings.SearchInValue, place);
+    /// <summary>The search field's accessible name, with the scope the hidden pill would name.</summary>
+    internal static string SearchWithScope(string scope) => string.Format(CultureInfo.CurrentCulture, Strings.SearchWithScopeValue, scope);
 
     /// <summary>How many items a search found, as a screen reader is told.</summary>
     internal static string Results(int count) => count switch

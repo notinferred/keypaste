@@ -96,7 +96,7 @@ internal sealed partial class ShellViewModel : ISearchBarHost
     internal partial string SaveSearchName { get; set; } = string.Empty;
 
     /// <summary>What Save search keeps and where, said in its popover.</summary>
-    internal string SaveSearchNote => SaveSearchProblem ?? UseText.SaveSearchNote(SearchBar.Query.Length > 0 ? SearchBar.Query : SearchBar.Placeholder);
+    internal string SaveSearchNote => SaveSearchProblem ?? UseText.SaveSearchNote(SearchBar.Query.Length > 0 ? SearchBar.Query : string.Join(" ", SearchBar.FilterChips));
 
     (string Place, string Vault) ISearchBarHost.ScopeNames => (_allAccounts ? Strings.AllAccounts : PlaceName(), _itemsVault.IsLocked ? string.Empty : _itemsVault.Title);
 

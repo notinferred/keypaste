@@ -9,6 +9,13 @@
              x:DataType="vm:EntriesViewModel">
 
   <UserControl.Styles>
+    <!-- A row's trail, an outlined badge in the muted text's colour, so it reads as where the item is rather than as its words. -->
+    <Style Selector="Border.trail">
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpTextMuted}" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="4,0" />
+    </Style>
     <StyleInclude Source="avares://keypaste-app/Views/ItemSheetStyles.axaml" />
     <!-- A template's row keeps the room of Generate and a ×, so the inputs' ends line up; a × shows only while its row is pointed at or holds the keyboard. -->
     <Style Selector="Border.item-sheet ctl|FieldRow.template-row /template/ ContentPresenter#Actions">
@@ -526,14 +533,14 @@
                         <Border Classes="dot info" IsVisible="{Binding IsInUse}" ToolTip.Tip="{Binding LastUsedText}" />
                         <Border Name="AttentionDot" Classes="dot attention" IsVisible="{Binding NeedsAttention}" ToolTip.Tip="{x:Static res:Strings.NeedsReview}" />
                       </StackPanel>
-                      <!-- The item's vault, where the list holds several vaults' items. -->
-                      <TextBlock Name="RowVault"
-                                 Classes="size-11 muted"
-                                 HorizontalAlignment="Right"
-                                 MaxWidth="90"
-                                 TextTrimming="CharacterEllipsis"
-                                 Text="{Binding VaultName}"
-                                 IsVisible="{Binding ShowsVaultName}" />
+                      <!-- Where the item is, in an outlined badge: a result's folder, and its vault where the list holds several vaults' items. -->
+                      <Border Name="RowTrail"
+                              Classes="trail"
+                              HorizontalAlignment="Right"
+                              MaxWidth="90"
+                              IsVisible="{Binding HasTrail}">
+                        <TextBlock Classes="size-11 muted" TextTrimming="CharacterEllipsis" Text="{Binding Trail}" />
+                      </Border>
                     </StackPanel>
                   </Grid>
                 </DataTemplate>

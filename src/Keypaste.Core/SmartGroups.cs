@@ -24,7 +24,7 @@ public enum SmartRule
     /// <summary>The search bar finds the item by the text, as <see cref="Vault.Search"/> does: a saved search.</summary>
     SearchFinds = 5,
 
-    /// <summary>The item is in the folder, its group's path, in any case.</summary>
+    /// <summary>The item is in the folder, its group's path, or a folder inside it, in any case.</summary>
     FolderIs = 6,
 }
 
@@ -195,7 +195,7 @@ public static class SmartGroups
             SmartRule.HasField => item.Fields.Contains(value, StringComparer.OrdinalIgnoreCase),
             SmartRule.ExpiresWithin => DaysOf(value) is { } days && item.Expires is { } expires && expires <= now.AddDays(days),
             SmartRule.SearchFinds => SearchQuery.Finds(value, item),
-            SmartRule.FolderIs => string.Equals(item.Name.GroupPath, value, StringComparison.OrdinalIgnoreCase),
+            SmartRule.FolderIs => VaultFolders.Holds(value, item.Name.GroupPath, StringComparison.OrdinalIgnoreCase),
             _ => false,
         };
     }

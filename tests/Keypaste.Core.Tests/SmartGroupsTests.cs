@@ -59,6 +59,21 @@ public sealed class SmartGroupsTests : IDisposable
     }
 
     [Fact]
+    public void Folder_is_takes_in_the_folders_inside_it_but_not_a_folder_whose_name_only_starts_the_same()
+    {
+        static SmartItem In(string groupPath) => Item() with { Name = new EntryName(groupPath, "github") };
+        var work = Group(new SmartCondition(SmartRule.FolderIs, "Work"));
+
+        Assert.True(SmartGroups.Matches(work, In("Work"), _now));
+        Assert.True(SmartGroups.Matches(work, In("Work/AWS"), _now));
+        Assert.True(SmartGroups.Matches(work, In("work/aws/prod"), _now));
+        Assert.False(SmartGroups.Matches(work, In("Workshop"), _now));
+        Assert.False(SmartGroups.Matches(work, In(string.Empty), _now));
+        Assert.False(SmartGroups.Matches(work, In("Personal/Work"), _now));
+        Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.FolderIs, "Work/AWS")), In("Work"), _now));
+    }
+
+    [Fact]
     public void An_item_already_expired_is_within_any_number_of_days()
     {
         Assert.True(SmartGroups.Matches(Group(new SmartCondition(SmartRule.ExpiresWithin, "0")), Item(expires: _now.AddDays(-5)), _now));

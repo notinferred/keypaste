@@ -208,47 +208,110 @@ internal static class ScreenDrawing
     }
 
     /// <summary>
-    /// The title bar's search in each of its states: at rest, pointed at, focused with its one ring round the whole bar and recent searches
-    /// and top items, typing with mixed suggestions, a search's results, none found, the scope pill's menu and the filter's panel in the
-    /// dropdown's place; the palettes and the zoom draw each again.
+    /// The title bar's search in each of its states: at rest, pointed at, focused by a click with recent searches and top items, focused by
+    /// keyboard with its ring, typing with mixed suggestions, a search's results, none found, the scope pill's menu, the filter's panel in the
+    /// dropdown's place, and focused and typing in a 720-wide window; the palettes and the zoom draw each again.
     /// </summary>
     private static void DrawSearchBar(Window window, ShellViewModel shell, string output)
     {
         var bar = shell.SearchBar;
         var field = window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == ShellView.SearchName);
-        window.Focus();
+        var box = window.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "Box");
+        LetTheSearchRest(window);
+        Assert.False(field.IsKeyboardFocusWithin || bar.IsDropdownOpen, "18a: the search is not at rest");
         Save(window, output, "18a-search-rest");
 
-        WindowInput.Hover(window, field);
+        WindowInput.Hover(window, box);
         Save(window, output, "18b-search-hover");
         WindowInput.Leave(window);
 
-        shell.FocusSearch();
-        WindowInput.Drain();
-        Assert.True(field.IsFocused && bar.IsDropdownOpen, "18c: the search does not hold the keyboard with its dropdown open");
+        WindowInput.Tap(window, field);
+        WindowInput.Leave(window);
+        WaitOutTheDropdown(window);
+        Assert.True(field.IsFocused && bar.IsDropdownOpen, "18c: a click does not give the search the keyboard with its dropdown open");
         Save(window, output, "18c-search-focused-empty");
 
+        LetTheSearchRest(window);
+        shell.FocusSearch();
+        WaitOutTheDropdown(window);
+        Assert.True(field.IsFocused && bar.IsDropdownOpen, "18i: Find does not give the search the keyboard with its dropdown open");
+        Save(window, output, "18i-search-keyboard-focused");
+
         WindowInput.Type(window, "wor");
+        WaitOutTheDropdown(window);
         Save(window, output, "18d-search-typing");
 
         bar.Run("wor");
-        WindowInput.Drain();
+        WaitOutTheDropdown(window);
         Save(window, output, "18e-search-results");
 
         bar.Run("no-such-item");
+        WaitOutTheDropdown(window);
         Save(window, output, "18f-search-no-results");
 
         bar.Clear();
-        SaveMenu(window, "Scope", output, "18g-search-scope-menu");
+        var (menu, drawn) = Menus.Open(window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "Scope"));
+        WaitOutTheDropdown(window);
+        Assert.False(bar.IsDropdownOpen, "18g: the dropdown stayed open under the scope menu");
+        Save(window, output, "18g-search-scope-menu");
+        Save(drawn, output, "18g-search-scope-menu-popup");
+        menu.Hide();
+        WindowInput.Drain();
+        Menus.WaitOutTheExit(menu);
 
         bar.Run("git");
+        WaitOutTheDropdown(window);
         WindowInput.Tap(window, window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "FilterButton"));
         Assert.True(bar.IsFilterOpen && !bar.IsDropdownOpen, "18h: the filter's panel is not open in the dropdown's place");
         Save(window, output, "18h-search-filter");
         bar.IsFilterOpen = false;
         bar.Clear();
-        window.Focus();
+
+        var width = window.Width;
+        window.Width = 720 * InterfaceZoom.Factor;
+        LetTheSearchRest(window);
+        WindowInput.Tap(window, field);
+        WindowInput.Leave(window);
+        WaitOutTheDropdown(window);
+        Save(window, output, "18j-search-720-focused");
+        WindowInput.Type(window, "wor");
+        WaitOutTheDropdown(window);
+        Save(window, output, "18k-search-720-typing");
+        bar.Clear();
+        window.Width = width;
+        LetTheSearchRest(window);
+    }
+
+    /// <summary>Takes the keyboard from the search, so it rests as it does once a person has clicked elsewhere, its dropdown gone.</summary>
+    private static void LetTheSearchRest(Window window)
+    {
+        window.FocusManager?.Focus(null);
         WindowInput.Drain();
+        WaitOutTheDropdown(window);
+    }
+
+    /// <summary>Lets the dropdown finish coming or going: its fade and the close after it run on the clock's real time, which forced ticks barely move.</summary>
+    private static void WaitOutTheDropdown(Window window)
+    {
+        WindowInput.Drain();
+        var view = window.GetVisualDescendants().OfType<SearchBarView>().Single();
+        var bar = Assert.IsType<SearchBarViewModel>(view.DataContext);
+        var dropdown = view.GetVisualDescendants().OfType<Popup>().Single(popup => popup.Name == "DropdownPopup");
+        var panel = Assert.IsType<Border>(dropdown.Child);
+        bool Settled() => dropdown.IsOpen == bar.IsDropdownOpen && (!bar.IsDropdownOpen || panel.Opacity >= 1);
+
+        for (var tick = 0; tick < 40 && !Settled(); tick++)
+        {
+            // Idle in the dispatcher's own loop rather than sleeping, since only that loop runs the timer that closes the dropdown.
+            var dispatcher = Avalonia.Threading.Dispatcher.UIThread;
+            var frame = new Avalonia.Threading.DispatcherFrame();
+            _ = Task.Delay(25).ContinueWith(_ => dispatcher.Post(() => frame.Continue = false), TaskScheduler.Default);
+            dispatcher.PushFrame(frame);
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            WindowInput.Drain();
+        }
+
+        Assert.True(Settled(), $"the search's dropdown did not settle: open {dropdown.IsOpen} while asked {bar.IsDropdownOpen}, at opacity {panel.Opacity}");
     }
 
     /// <summary>A vault with nothing in it, as a new person's first look at each place finds it.</summary>

@@ -46,7 +46,7 @@ internal sealed partial class EntriesViewModel
     /// <summary>Whether the list shows a search's results rather than its place.</summary>
     internal bool IsSearching => Search.Trim().Length > 0 || _searchFilter.Count > 0;
 
-    /// <summary>Whether a row is within the search's scope while a search runs, or in the place shown otherwise.</summary>
+    /// <summary>Whether a row is within the search's scope while a search runs, a folder's taking in the folders inside it, or in the place shown otherwise.</summary>
     private bool InScope(EntryRow row)
     {
         if (!IsSearching)
@@ -56,6 +56,7 @@ internal sealed partial class EntriesViewModel
 
         var inScope = _scope switch
         {
+            SearchScope.CurrentFolder when Place == ItemPlace.Folder => IsHome(row) && VaultFolders.Holds(_folder ?? string.Empty, row.GroupPath, StringComparison.Ordinal),
             SearchScope.CurrentFolder => InPlace(row),
             SearchScope.ThisVault => IsHome(row) || ListsSeveralVaults,
             _ => true,

@@ -40,6 +40,21 @@ public static class VaultFolders
             : string.Join(Separator, groupPath.Split('/').Select(part => EntryNameSanitizer.Sanitize(part).Text));
     }
 
+    /// <summary>Whether a folder holds a group: the folder itself or any folder inside it, so <c>Work</c> holds <c>Work/AWS</c> but not <c>Workshop</c>.</summary>
+    /// <param name="folder">The folder's group path, such as <c>Work</c>.</param>
+    /// <param name="groupPath">An item's group path as <see cref="VaultEntry.GroupPath"/> spells it.</param>
+    /// <param name="comparison">How the names compare.</param>
+    /// <returns><see langword="true"/> when the group is the folder or under it.</returns>
+    public static bool Holds(string folder, string groupPath, StringComparison comparison)
+    {
+        ArgumentNullException.ThrowIfNull(folder);
+        ArgumentNullException.ThrowIfNull(groupPath);
+
+        return folder.Length > 0
+            && groupPath.StartsWith(folder, comparison)
+            && (groupPath.Length == folder.Length || groupPath[folder.Length] == '/');
+    }
+
     /// <summary>The group's own name, the last of its path, which a rename replaces.</summary>
     /// <param name="groupPath">A group path as <see cref="VaultEntry.GroupPath"/> spells it.</param>
     /// <returns>The last name, unscrubbed.</returns>
