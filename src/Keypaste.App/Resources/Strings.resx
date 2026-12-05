@@ -404,6 +404,7 @@
   <data name="UnlockWithAYubiKeyToo" xml:space="preserve"><value>Unlock with a YubiKey too</value></data>
   <data name="UnlockWithTouchId" xml:space="preserve"><value>Unlock with Touch ID</value></data>
   <data name="UnlockWithWindowsHello" xml:space="preserve"><value>Unlock with Windows Hello</value></data>
+  <data name="UnlockWithYourMacPassword" xml:space="preserve"><value>Unlock with your Mac password</value></data>
   <data name="UnlockWithoutAKeyFile" xml:space="preserve"><value>Unlock without a key file</value></data>
   <data name="UnlockWithoutAYubiKey" xml:space="preserve"><value>Unlock without a YubiKey</value></data>
   <data name="Unlocking" xml:space="preserve"><value>Unlocking…</value></data>

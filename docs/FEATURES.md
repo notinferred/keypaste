@@ -96,7 +96,7 @@ Every row is 1.0.0 unless its note names 1.0.1. [The desktop guide](desktop.md) 
 
 | Capability | Note |
 |---|---|
-| Open and create with a password, key file, both or a YubiKey; Windows Hello or Touch ID after a lock | Not run against a physical YubiKey ([T-37], [T-44]) |
+| Open and create with a password, key file, both or a YubiKey; Windows Hello, or Touch ID or the Mac's password, after a lock | Not run against a physical YubiKey; the Mac's password not run on a real Mac ([T-37], [T-44]) |
 | Change access in Settings: password, key file and YubiKey | [T-28] |
 | Items: templates, New item's split button and the kinds made last in each vault, custom fields, tags, URLs, one-time codes, attachments, duplicate, undo; Edit changes the whole item, its title among it, as one revision; an item's rows and Edit follow its kind; database users grouped by server, with a `DATABASE_URL` built from the item's fields | 1.0.1 adds New item's split button and recent kinds, rows and Edit following the kind, and database users grouped by server with a built `DATABASE_URL`. No auto-type editor |
 | Find over titles, groups, usernames, URLs and tags | Never reads a password, note or protected field |

@@ -33,6 +33,10 @@ internal interface IQuickUnlockKeys
     /// <summary>Whether it can be asked now, asking the person nothing.</summary>
     bool IsAvailable();
 
+    /// <summary>Whether it would ask for the computer's login password now in place of a fingerprint, asking the person nothing.</summary>
+    /// <remarks>Only Touch ID with no fingerprint to read, such as with the lid closed, answers true.</remarks>
+    bool AsksPasswordNow() => false;
+
     /// <summary>Asks the person, then makes the key for a new copy's <paramref name="challenge"/>.</summary>
     /// <param name="challenge">The new copy's challenge.</param>
     /// <param name="key">The key, which the caller zeroes, when it is released; otherwise null.</param>

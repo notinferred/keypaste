@@ -7,8 +7,8 @@ namespace Keypaste.App.Session;
 
 /// <summary>
 /// Touch ID through the data protection keychain, as KeePassXC's quick unlock reaches it on macOS: each copy's key is
-/// 32 random bytes in a keychain item that only a fingerprint enrolled when it was made releases, kept on this Mac
-/// alone and never synced.
+/// 32 random bytes in a keychain item that a fingerprint enrolled when it was made, or the Mac's login password, releases,
+/// kept on this Mac alone and never synced.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -55,12 +55,21 @@ internal sealed class TouchId : IQuickUnlockKeys
     private const string _objc = "/usr/lib/libobjc.A.dylib";
     private const string _servicePrefix = "com.keypaste.app.quick-unlock.";
     private const string _probeAccount = "probe";
-    private const string _makeReason = "let Touch ID unlock this vault after a lock";
+    private const string _makeReason = "unlock this vault after a lock without its master password";
     private const string _answerReason = "unlock your vault";
     private const int _keyLength = 32;
     private const nint _biometricsPolicy = 1;
+    private const nint _ownerPolicy = 2;
     private const nuint _biometryCurrentSet = 1 << 3;
+    private const nuint _devicePasscode = 1 << 4;
+    private const nuint _or = 1 << 14;
     private const uint _utf8 = 0x08000100;
+
+    /// <summary>The keychain item's access: a fingerprint enrolled when it was made, or the Mac's login password.</summary>
+    internal const nuint FingerprintOrPassword = _biometryCurrentSet | _or | _devicePasscode;
+
+    /// <summary>The keychain item's access on a Mac whose keychain refuses a fingerprint: the Mac's login password alone.</summary>
+    internal const nuint PasswordOnly = _devicePasscode;
 
     private readonly string _service;
     private readonly Action<Exception, string>? _unexpected;
@@ -107,8 +116,11 @@ internal sealed class TouchId : IQuickUnlockKeys
         },
         fallback: MissingEntitlement);
 
-    // Touch ID set up on this Mac, and a keychain that admits this build.
-    public bool IsAvailable() => Call(CanEvaluateBiometrics, fallback: false) && _admitted.Value;
+    // Touch ID, an Apple Watch or the Mac's login password, so a closed lid still asks; and a keychain that admits this build.
+    public bool IsAvailable() => Call(() => CanEvaluate(_ownerPolicy), fallback: false) && _admitted.Value;
+
+    // Only the button's label depends on whether a fingerprint can be read now.
+    public bool AsksPasswordNow() => !Call(() => CanEvaluate(_biometricsPolicy), fallback: false);
 
     public KeyOutcome Make(byte[] challenge, out byte[]? key)
     {
@@ -119,12 +131,12 @@ internal sealed class TouchId : IQuickUnlockKeys
 
         try
         {
-            var added = Call(() => Add(account, made), fallback: NotAvailable);
+            var added = AddReplacing(account, made, FingerprintOrPassword);
 
-            if (added == DuplicateItem)
+            // As KeePassXC does: a Mac with no Touch ID to enroll refuses the fingerprint flag, yet its password still opens the item.
+            if (added != Succeeded)
             {
-                Call(() => Delete(account));
-                added = Call(() => Add(account, made), fallback: NotAvailable);
+                added = AddReplacing(account, made, PasswordOnly);
             }
 
             if (added != Succeeded)
@@ -221,13 +233,13 @@ internal sealed class TouchId : IQuickUnlockKeys
 
     private static string Account(byte[] challenge) => Convert.ToHexStringLower(SHA256.HashData(challenge));
 
-    private static bool CanEvaluateBiometrics()
+    private static bool CanEvaluate(nint policy)
     {
         var context = NewContext(reason: null);
 
         try
         {
-            return SendForBool(context, Sel("canEvaluatePolicy:error:"), _biometricsPolicy, 0) != 0;
+            return SendForBool(context, Sel("canEvaluatePolicy:error:"), policy, 0) != 0;
         }
         finally
         {
@@ -235,9 +247,22 @@ internal sealed class TouchId : IQuickUnlockKeys
         }
     }
 
-    private int Add(string account, byte[] key)
+    private int AddReplacing(string account, byte[] key, nuint access)
     {
-        var access = SecAccessControlCreateWithFlags(0, Constant(_security, "kSecAttrAccessibleWhenUnlockedThisDeviceOnly"), _biometryCurrentSet, out var error);
+        var added = Call(() => Add(account, key, access), fallback: NotAvailable);
+
+        if (added == DuplicateItem)
+        {
+            Call(() => Delete(account));
+            added = Call(() => Add(account, key, access), fallback: NotAvailable);
+        }
+
+        return added;
+    }
+
+    private int Add(string account, byte[] key, nuint flags)
+    {
+        var access = SecAccessControlCreateWithFlags(0, Constant(_security, "kSecAttrAccessibleWhenUnlockedThisDeviceOnly"), flags, out var error);
 
         if (access == 0)
         {

@@ -63,6 +63,9 @@ internal sealed class QuickUnlockCopies : IDisposable
     /// <summary>What the person knows the keys as, such as "Windows Hello".</summary>
     internal string Name => _keys.Name;
 
+    /// <summary>Whether the keys would ask for the computer's login password now in place of a fingerprint.</summary>
+    internal bool AsksPasswordNow() => _keys.AsksPasswordNow();
+
     /// <summary>How many vaults have a copy kept.</summary>
     internal int Count
     {

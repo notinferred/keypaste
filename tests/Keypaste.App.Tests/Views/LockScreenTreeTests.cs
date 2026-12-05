@@ -87,16 +87,21 @@ public sealed class LockScreenTreeTests
         Assert.Contains("Unlock without a YubiKey", names);
     });
 
-    /// <summary>A vault Windows Hello or Touch ID can open again offers it by its own name at the end of the master password's field, and Unlock stays the one filled action.</summary>
+    /// <summary>
+    /// A vault Windows Hello or Touch ID can open again offers it by its own name at the end of the master password's field,
+    /// or on a Mac with no fingerprint to read the Mac's password, and Unlock stays the one filled action.
+    /// </summary>
     [Theory]
-    [InlineData("Windows Hello", "Unlock with Windows Hello")]
-    [InlineData("Touch ID", "Unlock with Touch ID")]
-    public Task A_vault_its_quick_unlock_can_resume_offers_it_in_the_password_field_with_Unlock_the_one_filled_action(string keys, string label) => HeadlessSession.On(() =>
+    [InlineData("Windows Hello", false, "Unlock with Windows Hello")]
+    [InlineData("Touch ID", false, "Unlock with Touch ID")]
+    [InlineData("Touch ID", true, "Unlock with your Mac password")]
+    public Task A_vault_its_quick_unlock_can_resume_offers_it_in_the_password_field_with_Unlock_the_one_filled_action(string keys, bool asksPassword, string label) => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
 
-        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home, quickUnlock: new FakeQuickUnlockKeys(keys));
+        using var session = new AppVaultSession(
+            CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home, quickUnlock: new FakeQuickUnlockKeys(keys) { AsksPassword = asksPassword });
         using (var master = TempVault.Secret(TempVault.Password))
         {
             Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(fixture.Path_, master.Value));

@@ -59,6 +59,16 @@ public sealed class TouchIdTests : IDisposable
         Assert.StartsWith("com.keypaste.app.quick-unlock.", TouchId.ServiceFor(_fixture.Home), StringComparison.Ordinal);
     }
 
+    /// <summary>Apple's SecAccessControlCreateFlags: biometryCurrentSet is 1 &lt;&lt; 3, devicePasscode 1 &lt;&lt; 4 and or 1 &lt;&lt; 14.</summary>
+    [Fact]
+    public void The_item_opens_with_an_enrolled_fingerprint_or_the_Mac_password()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "Touch ID is macOS's.");
+
+        Assert.Equal((nuint)0x4018, TouchId.FingerprintOrPassword);
+        Assert.Equal((nuint)0x10, TouchId.PasswordOnly);
+    }
+
     [Fact]
     public void The_app_on_macOS_asks_Touch_ID()
     {

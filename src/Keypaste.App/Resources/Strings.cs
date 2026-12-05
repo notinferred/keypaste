@@ -1010,6 +1010,7 @@ public static class Strings
     public static string UnlockWithAYubiKeyToo => Manager.GetString("UnlockWithAYubiKeyToo", CultureInfo.CurrentUICulture)!;
     public static string UnlockWithTouchId => Manager.GetString("UnlockWithTouchId", CultureInfo.CurrentUICulture)!;
     public static string UnlockWithWindowsHello => Manager.GetString("UnlockWithWindowsHello", CultureInfo.CurrentUICulture)!;
+    public static string UnlockWithYourMacPassword => Manager.GetString("UnlockWithYourMacPassword", CultureInfo.CurrentUICulture)!;
     public static string UnlockWithoutAKeyFile => Manager.GetString("UnlockWithoutAKeyFile", CultureInfo.CurrentUICulture)!;
     public static string UnlockWithoutAYubiKey => Manager.GetString("UnlockWithoutAYubiKey", CultureInfo.CurrentUICulture)!;
     public static string Unlocking => Manager.GetString("Unlocking", CultureInfo.CurrentUICulture)!;

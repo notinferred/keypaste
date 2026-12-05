@@ -188,7 +188,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - A copied vault can be guessed offline without limit [T-20].
 - After a password or key file change, older copies and backups still open with the old credentials; delete them.
 - A lost key file or YubiKey can't be recovered [T-27] [T-37].
-- Whoever passes Windows Hello as you, PIN included, or whose fingerprint is enrolled in Touch ID, can reopen the vault while the app runs [T-44].
+- Whoever passes Windows Hello as you, PIN included, whose fingerprint is enrolled in Touch ID, or who knows your Mac's login password can reopen the vault while the app runs [T-44].
 
 ### The desktop app (1.0.0)
 

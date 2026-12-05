@@ -157,10 +157,12 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
     internal string QuickUnlockName => _session.QuickUnlock?.Name ?? string.Empty;
 
     /// <summary>The quick unlock button's label, one of the screen's literal labels.</summary>
-    internal string QuickUnlockLabel => QuickUnlockName == MachineQuickUnlock.TouchIdName ? Strings.UnlockWithTouchId : Strings.UnlockWithWindowsHello;
+    internal string QuickUnlockLabel => QuickUnlockName != MachineQuickUnlock.TouchIdName
+        ? Strings.UnlockWithWindowsHello
+        : _session.QuickUnlock!.AsksPasswordNow() ? Strings.UnlockWithYourMacPassword : Strings.UnlockWithTouchId;
 
     /// <summary>What the screen says while Windows Hello or Touch ID asks, after a password unlock, to keep this unlock for a quick one.</summary>
-    internal string KeepingNote => $"Confirm with {QuickUnlockName} so it can unlock this vault after a lock.";
+    internal string KeepingNote => $"Confirm with {(_session.QuickUnlock?.AsksPasswordNow() == true ? "your Mac password" : QuickUnlockName)} so it can unlock this vault after a lock.";
 
     /// <summary>Whether the selected vault has a quick unlock copy, so the screen offers to unlock it without its password.</summary>
     [ObservableProperty]

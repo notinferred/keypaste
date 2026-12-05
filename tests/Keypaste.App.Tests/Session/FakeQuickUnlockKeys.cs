@@ -52,7 +52,12 @@ internal sealed class FakeQuickUnlockKeys(string name = "Windows Hello") : IQuic
         }
     }
 
+    /// <summary>Whether it would ask for the computer's login password now, as Touch ID does with no fingerprint to read.</summary>
+    internal bool AsksPassword { get; set; }
+
     public bool IsAvailable() => Available;
+
+    public bool AsksPasswordNow() => AsksPassword;
 
     public KeyOutcome Make(byte[] challenge, out byte[]? key)
     {

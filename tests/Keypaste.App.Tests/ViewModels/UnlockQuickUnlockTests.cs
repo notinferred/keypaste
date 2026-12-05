@@ -79,6 +79,28 @@ public sealed class UnlockQuickUnlockTests : IDisposable
     }
 
     [Fact]
+    public async Task On_a_Mac_with_no_fingerprint_to_read_the_button_offers_the_Mac_password_and_it_opens_the_vault()
+    {
+        var touchId = new FakeQuickUnlockKeys(MachineQuickUnlock.TouchIdName) { AsksPassword = true };
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _fixture.Home, quickUnlock: touchId);
+        using (var model = new UnlockViewModel(session, _fixture.Home, _picker, () => _landed++))
+        {
+            Type(model, TempVault.Password);
+            await model.UnlockAsync();
+        }
+
+        session.Lock(VaultLockReason.Manual);
+        using var locked = new UnlockViewModel(session, _fixture.Home, _picker, () => _landed++, lockedBy: VaultLockReason.Manual);
+
+        Assert.Equal("Touch ID", locked.QuickUnlockName);
+        Assert.Equal("Unlock with your Mac password", locked.QuickUnlockLabel);
+        Assert.Equal("Confirm with your Mac password so it can unlock this vault after a lock.", locked.KeepingNote);
+        Assert.True(locked.OffersQuickUnlock);
+        await locked.ResumeAsync();
+        Assert.True(session.IsUnlocked);
+    }
+
+    [Fact]
     public async Task After_an_idle_lock_the_screen_leads_with_Windows_Hello_beside_the_password_and_it_opens_the_vault()
     {
         await UnlockAndLockAsync(VaultLockReason.Idle);
