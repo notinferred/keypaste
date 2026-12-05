@@ -43,7 +43,7 @@ public enum ApproverMessageKind
     /// <summary>A browser's request to lock now, made only on a browser's attachment.</summary>
     BrowserLock = 18,
 
-    /// <summary>A change to this computer's agent rules from <c>keypaste clients</c>, which the owner makes and seals.</summary>
+    /// <summary>A change to this computer's agent rules from <c>keypaste agents</c>, which the owner makes and seals.</summary>
     RulesChange = 19,
 
     /// <summary>An agent's request that the person save a value it never sees.</summary>
@@ -433,7 +433,7 @@ public sealed record LockRequest
 /// <param name="Reason">keypaste's own words for a refusal, or empty.</param>
 public sealed record LockReply(bool Locked, string Reason);
 
-/// <summary>What a change to this computer's agent rules does to one agent.</summary>
+/// <summary>What a change to this computer's agent rules does to one agent, or to Every agent.</summary>
 public enum RulesChangeKind
 {
     /// <summary>Lets it ask to run commands, each run still asked.</summary>
@@ -450,10 +450,16 @@ public enum RulesChangeKind
 
     /// <summary>Forgets one of its Always allow answers or picks; the target is the answer's key.</summary>
     Forget = 4,
+
+    /// <summary>Lets every agent without a run switch of its own ask to run commands, once the person at the owner confirms it; names no agent.</summary>
+    EveryRunOn = 5,
+
+    /// <summary>Stops every agent without a run switch of its own running commands; names no agent.</summary>
+    EveryRunOff = 6,
 }
 
-/// <summary>Asks the owner to change one agent in this computer's rules, which only the owner can seal.</summary>
-/// <param name="Agent">The agent's name, its bridge's <c>--client-label</c>.</param>
+/// <summary>Asks the owner to change one agent, or Every agent, in this computer's rules, which only the owner can seal.</summary>
+/// <param name="Agent">The agent's name, its bridge's <c>--client-label</c>; empty for a change to Every agent.</param>
 /// <param name="Change">What changes.</param>
 public sealed record RulesChangeRequest(string Agent, RulesChangeKind Change)
 {
@@ -465,6 +471,9 @@ public sealed record RulesChangeRequest(string Agent, RulesChangeKind Change)
 
     /// <summary>The session this connection attached to.</summary>
     public string Session { get; init; } = string.Empty;
+
+    /// <summary>Whether the change is to Every agent, naming no agent.</summary>
+    public bool IsEveryAgent => Change is RulesChangeKind.EveryRunOn or RulesChangeKind.EveryRunOff;
 }
 
 /// <summary>What became of a change to this computer's agent rules.</summary>

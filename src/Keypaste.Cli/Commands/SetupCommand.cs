@@ -26,18 +26,17 @@ namespace Keypaste.Cli.Commands;
 /// </para>
 /// <para>
 /// Nothing here touches a vault or a secret. <c>setup</c> writes a path into a configuration file, with run offered
-/// and every item in reach unless <c>--expose</c> narrows it, because what that path can release is decided by each
-/// agent's settings, which the app or <c>keypaste approve</c> holding the vault applies, and a person's answer or a mode
-/// they set.
+/// and every item in reach, each agent named after its tool, because what that path can release is decided by the rules
+/// Every agent follows and each agent's exceptions, which the app or <c>keypaste approve</c> holding the vault applies, and a
+/// person's answer. A kind of value an agent should never see is Blocked there, which is why <c>--expose</c> is no longer offered.
 /// </para>
 /// </remarks>
 internal static class SetupCommand
 {
-    private static readonly Option<string> _client =
-        Syntax.Value("--client", "a,b", "only these, from: " + KnownClientIds(McpClientMachine.CurrentPlatform));
+    private const string _verb = "keypaste setup";
 
-    private static readonly Option<string> _label = Syntax.Value("--label", "name", "what the audit log calls the agent, its id by default");
-    private static readonly Option<string> _expose = Syntax.Value("--expose", "globs", "narrow what agents may see through these tools; by default their settings decide");
+    private static readonly RenamedFlag _tool = new(
+        Syntax.Value("--tool", "a,b", "only these, from: " + KnownClientIds(McpClientMachine.CurrentPlatform)), "--client");
     private static readonly Option<bool> _dryRun = Syntax.Flag("--dry-run", "print every step and change nothing");
     private static readonly Option<bool> _remove = Syntax.Flag("--remove", "take keypaste out again, leaving everything else alone");
     private static readonly Option<bool> _link = Syntax.Flag("--link", "print links that have Cursor and VS Code add keypaste");
@@ -51,14 +50,16 @@ internal static class SetupCommand
             + "file and keeps the first original beside it.",
         Execute)
     {
-        CliOptions.Vault, _client, _label, _expose, _dryRun, _remove, CliOptions.Yes, _link,
+        CliOptions.Vault, _tool.Now, _tool.Old, _dryRun, _remove, CliOptions.Yes, _link,
     };
 
     private static int Execute(ParseResult line, CliContext context)
     {
         var platform = McpClientMachine.CurrentPlatform;
 
-        if (!TrySelectClients(line.GetValue(_client), platform, out var clients, out var unknown))
+        var named = _tool.Value(line, _verb, context.Stderr);
+
+        if (!TrySelectClients(named, platform, out var clients, out var unknown))
         {
             context.Stderr.WriteLine($"keypaste: no AI tool called '{unknown}'.");
             context.Stderr.WriteLine("keypaste: known AI tools: " + KnownClientIds(platform));
@@ -67,7 +68,7 @@ internal static class SetupCommand
 
         if (line.GetValue(_link))
         {
-            return WriteLinks(line, context, clients, platform);
+            return WriteLinks(line, context, clients, platform, named);
         }
 
         var removing = line.GetValue(_remove);
@@ -190,14 +191,10 @@ internal static class SetupCommand
             return false;
         }
 
-        // The label is filled in per client; a single run wires several, and the audit log exists to tell them apart.
-        IReadOnlyList<string> expose = line.GetValue(_expose) is { Length: > 0 } globs
-            ? globs.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            : [];
-
+        // Each agent is named after its tool, which its rules are kept under; a single run wires several, and the audit log tells them apart.
         foreach (var client in clients)
         {
-            if (!McpServerRegistration.TryCreate(target.Server, pins, Label(line, client), expose, out var registration, out var invalid))
+            if (!McpServerRegistration.TryCreate(target.Server, pins, client.Id, [], out var registration, out var invalid))
             {
                 context.Stderr.WriteLine($"keypaste: {invalid}");
                 return false;
@@ -233,12 +230,12 @@ internal static class SetupCommand
         }
 
         return McpClientSetup.TryConnect(client, detection, registration, link: null, out var plan, out var refusal)
-            ? new Tool(client, Installed: true, plan, Skipped: null, offered)
+            ? new Tool(client, Installed: true, plan, Skipped: null, offered) { Narrower = McpClientSetup.NarrowerExposure(McpClientConfig.Read(client, machine).Launch) }
             : new Tool(client, Installed: true, Plan: null, refusal, offered);
     }
 
     /// <summary>Prints each selected tool's install link, composed from the registration a run would write, and changes nothing.</summary>
-    private static int WriteLinks(ParseResult line, CliContext context, IReadOnlyList<McpClient> clients, McpClientPlatform platform)
+    private static int WriteLinks(ParseResult line, CliContext context, IReadOnlyList<McpClient> clients, McpClientPlatform platform, string? named)
     {
         if (line.GetValue(_remove))
         {
@@ -246,7 +243,7 @@ internal static class SetupCommand
             return CliApp.ExitUsageError;
         }
 
-        if (line.GetValue(_client) is { Length: > 0 } && clients.FirstOrDefault(client => !TakesLink(client)) is { } unlinked)
+        if (named is { Length: > 0 } && clients.FirstOrDefault(client => !TakesLink(client)) is { } unlinked)
         {
             context.Stderr.WriteLine($"keypaste: {unlinked.Id} takes no install link; {LinkedClientIds(platform)} do");
             return CliApp.ExitUsageError;
@@ -337,6 +334,11 @@ internal static class SetupCommand
             }
 
             context.Stdout.WriteLine(string.Join('\n', tool.Plan!.Display.Split('\n').Select(step => Formatted(tool.Client.Id, step))));
+
+            if (tool.Narrower is { } narrower)
+            {
+                Line(context, tool.Client.Id, McpClientSetup.ExposureReplaced(narrower));
+            }
 
             if (dryRun)
             {
@@ -468,10 +470,8 @@ internal static class SetupCommand
             context.Stdout.WriteLine($"approver       {approver}");
         }
 
-        context.Stdout.WriteLine(registration.Expose is [McpServerRegistration.WideExposure]
-            ? $"can see        {McpServerRegistration.WideExposure} (each agent sees what its settings allow: every project's variables until you change them)"
-            : $"can see        {string.Join(", ", registration.Expose)} (no agent these tools start sees beyond these, whatever its settings)");
-        context.Stdout.WriteLine("run            offered; each agent runs nothing until you turn run on in its settings");
+        context.Stdout.WriteLine("can see        what Every agent's rules and its own page allow, in the keypaste app's Agents or `keypaste agents`");
+        context.Stdout.WriteLine("run            offered; no agent runs anything until you turn run on for every agent or on its page");
 
         if (note is not null)
         {
@@ -507,13 +507,14 @@ internal static class SetupCommand
 
     private static string Formatted(string id, string text) => $"  {id,-16} {text}";
 
-    /// <summary>What the audit log will call this client: <c>--label</c>, else the client's own id.</summary>
-    private static string Label(ParseResult line, McpClient client) =>
-        line.GetValue(_label) is { Length: > 0 } explicitLabel ? explicitLabel : client.Id;
-
+    /// <summary>The ids of the AI tools setup knows on a platform, as <c>--tool</c> takes them.</summary>
     private static string KnownClientIds(McpClientPlatform platform) =>
         string.Join(", ", McpClientCatalog.For(platform).Select(client => client.Id));
 
     /// <summary>One selected client: whether it is installed, the plan for it or why it is skipped, and the link that has it add keypaste itself.</summary>
-    private sealed record Tool(McpClient Client, bool Installed, McpSetupPlan? Plan, string? Skipped, string? InstallLink = null);
+    private sealed record Tool(McpClient Client, bool Installed, McpSetupPlan? Plan, string? Skipped, string? InstallLink = null)
+    {
+        /// <summary>The narrower <c>--expose</c> its registration holds now, which the plan replaces, or null.</summary>
+        public string? Narrower { get; init; }
+    }
 }

@@ -484,7 +484,7 @@ internal sealed class TerminalApprovalChannel : IApprovalChannel
 
         if (always is { SaysLastsChanged: true })
         {
-            _console.WriteLine("  [a] now lasts until the vault locks; answers kept before stay. Settings \u203a Agents in the keypaste app sets how long it lasts.");
+            _console.WriteLine("  [a] now lasts until the vault locks; answers kept before stay. Agents \u203a Every agent in the keypaste app sets how long it lasts.");
         }
 
         try
@@ -504,7 +504,7 @@ internal sealed class TerminalApprovalChannel : IApprovalChannel
                         Environment.NewLine,
                         string.Empty,
                         $"  From now on keypaste gives {always.Agent} {always.What} without asking you.",
-                        $"  To be asked again, forget it with `keypaste clients {agent} --forget <key>`, the key that `keypaste clients {agent}` lists,",
+                        $"  To be asked again, forget it with `keypaste agents forget {agent} <key>`, the key that `keypaste agents` lists,",
                         "  or remove it on the agent's page in the keypaste app."));
 
                 return Said(ApprovalAnswer.AlwaysAllowed, always.UntilLocked);

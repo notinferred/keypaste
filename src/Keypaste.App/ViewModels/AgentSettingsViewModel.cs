@@ -7,7 +7,7 @@ namespace Keypaste.App.ViewModels;
 
 /// <summary>One choice a setting offers on an agent's settings; the one that holds is raised.</summary>
 /// <param name="Setting">What it sets: <c>run</c>.</param>
-/// <param name="Word">Its word as <c>keypaste clients</c> spells it.</param>
+/// <param name="Word">Its word as <c>keypaste agents set</c> spells it.</param>
 /// <param name="Words">What the segment says.</param>
 /// <param name="IsChosen">Whether it holds now.</param>
 internal sealed record SettingChoice(string Setting, string Word, string Words, bool IsChosen);
@@ -16,7 +16,7 @@ internal sealed record SettingChoice(string Setting, string Word, string Words, 
 internal sealed partial class RuleChoice : ObservableObject
 {
     /// <param name="kind">The kind it sets, or null for every kind at once.</param>
-    /// <param name="rule">The agent's own rule, or null for the default Settings › Agents sets.</param>
+    /// <param name="rule">The agent's own rule, or null for the default Every agent sets.</param>
     internal RuleChoice(FieldCategory? kind, CategoryRule? rule)
     {
         Kind = kind;
@@ -67,7 +67,7 @@ internal sealed record RememberedRow(string Text, Func<AgentRules, AgentRules>? 
 
 /// <summary>
 /// One agent's rules in its detail on Agents: one menu for what it gets when it asks, with each kind's own menu under
-/// Per kind…, whether it may ask to run commands, and the answers a person told keypaste to remember for it, each with Remove.
+/// Per kind…, whether it may ask to run commands, its own or as Every agent says, and the answers a person told keypaste to remember for it, each with Remove.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -84,6 +84,9 @@ internal sealed record RememberedRow(string Text, Func<AgentRules, AgentRules>? 
 internal sealed partial class AgentSettingsViewModel : ObservableObject, IDisposable
 {
     private const string _run = "run";
+
+    // The run choice that follows Every agent's switch rather than one of its own.
+    private const string _every = "every";
 
     private readonly Session.AppAuthority _authority;
     private readonly Action? _changed;
@@ -280,9 +283,14 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
         }
 
         Problem = string.Empty;
-        var runs = rules.Runs(Agent);
-        List<SettingChoice> choices = [new SettingChoice(_run, "off", Strings.Off, !runs), new SettingChoice(_run, "on", Strings.On, runs)];
-        RunSummary = runs ? Strings.On : Strings.Off;
+        var own = rules.RunFor(Agent);
+        List<SettingChoice> choices =
+        [
+            new SettingChoice(_run, _every, UseText.Default(rules.EveryAgentRuns ? Strings.On : Strings.Off), own is null),
+            new SettingChoice(_run, "off", Strings.Off, own == false),
+            new SettingChoice(_run, "on", Strings.On, own == true),
+        ];
+        RunSummary = rules.Runs(Agent) ? Strings.On : Strings.Off;
 
         // Each kept when unchanged, so a refresh rebuilds no segment and the keyboard stays where it was.
         if (!choices.SequenceEqual(RunChoices))
@@ -384,7 +392,15 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
     {
         if (!choice.IsChosen)
         {
-            Change(rules => rules.WithRun(Agent, choice.Word == "on"), choice.Word == "on" ? "Run is on. Each run is still asked." : "Run is off.");
+            bool? run = choice.Word == _every ? null : choice.Word == "on";
+            Change(
+                rules => rules.WithRun(Agent, run),
+                run switch
+                {
+                    true => "Run is on. Each run is still asked.",
+                    false => "Run is off.",
+                    null => $"{Shown} follows Every agent's run.",
+                });
         }
         else
         {
@@ -431,7 +447,7 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
 
         var released = FieldCategories.Ruled.Where(category => ReleasesMore(rules, category)).ToList();
         Func<AgentRules, AgentRules> toDefaults = held => FieldCategories.Ruled.Aggregate(held, (each, category) => each.With(Agent, category, null));
-        var made = $"{Shown} follows the defaults Settings › Agents sets.";
+        var made = $"{Shown} follows Every agent.";
 
         if (released.Count == 0)
         {

@@ -48,14 +48,14 @@ One prompt shows at a time. Up to three requests per agent wait their turn; a fo
 
 `keypaste approve` shows the request with the choice line `[d] deny  [o] once  [a] always` and a countdown. [The demo](demo.md#review-the-request) shows it exactly.
 
-- `agent` is the name the program gave itself, which nothing checks, then in brackets its bridge's `--client-label`. Settings follow the label, never the name.
+- `agent` is the name the program gave itself, which nothing checks, then in brackets the agent's name its bridge was registered with. Rules follow that name, never the one the program gave itself.
 - `item`, `group` and `field` say what is asked for. A `/` in a title shows as a space, so a title cannot pass for another group path.
 - The reason is the agent's own text, stripped of control and invisible characters and cut to 400 characters ([THREATS](../THREATS.md) T-2).
 
 | Key | Answer |
 |---|---|
 | `o` | Allow once and keep nothing. |
-| `a` | Always allow for that agent and that item's field, at once. By default it lasts until the vault locks, shown as `[a] until locked`, is held in memory only, and also ends when keypaste quits or a rule for that agent changes. Where Settings › Agents makes it last until removed, shown as `[a] always`, it is kept ([agent settings](policy.md#one-agents-own-rules)) and keypaste shows the `keypaste clients <agent> --forget <key>` command that undoes it. Not offered without a label, past 128 answers, or in a [protected stage](policy.md#protected-stages). |
+| `a` | Always allow for that agent and that item's field, at once. By default it lasts until the vault locks, shown as `[a] until locked`, is held in memory only, and also ends when keypaste quits or a rule for that agent changes. Where Agents › Every agent makes it last until removed, shown as `[a] always`, it is kept ([agent settings](policy.md#one-agents-own-rules)) and keypaste shows the `keypaste agents forget <agent> <key>` command that undoes it. Not offered to an agent with no name, past 128 answers, or in a [protected stage](policy.md#protected-stages). |
 | Anything else | No, Enter included. So is the countdown ending. |
 
 An allow counts only after the choices have been on screen for a second, so a key meant for the last prompt cannot answer this one.
@@ -64,7 +64,7 @@ An allow counts only after the choices have been on screen for a second, so a ke
 
 ### In the desktop app
 
-A card opens over whatever you are doing, such as "Give claude-code STRIPE_SECRET_KEY?", with the item, its vault and the agent's own words. Deny and Allow once sit at its bottom right. For a labelled agent, the lasting answer sits apart at the bottom left and keeps that answer at once: Allow until locked by default, or Always allow where Settings › Agents makes it last until you remove it. Protected stages, commands and linked sets offer no Always allow. To block a kind of value, use the agent's page in Agents.
+A card opens over whatever you are doing, such as "Give claude-code STRIPE_SECRET_KEY?", with the item, its vault and the agent's own words. Deny and Allow once sit at its bottom right. For an agent with a name, the lasting answer sits apart at the bottom left and keeps that answer at once: Allow until locked by default, or Always allow where Agents › Every agent makes it last until you remove it. Protected stages, commands and linked sets offer no Always allow. To block a kind of value, use the agent's page in Agents.
 
 - The card names the agent as it names itself, and the app keypaste read that name in. keypaste can't check an agent's name, and the card says so when you point at it; any program you run can claim one ([THREATS](../THREATS.md) T-3).
 - Focus starts on Deny. A click on an allow works once the card has had focus for 0.3 seconds; Return and Space wait a second.
@@ -113,7 +113,7 @@ keypaste's shell hook loads a mapped folder's stage into an interactive terminal
 
 A refusal tells the agent not to retry, and that field is refused for a minute without asking. Changing that kind in agent settings ends the wait. A timeout allows a retry.
 
-To stop an agent that keeps asking, block the kind of value, or turn its commands off with `keypaste clients <agent> --run off`.
+To stop an agent that keeps asking, block the kind of value, or turn its commands off with `keypaste agents set <agent> --run off`.
 
 ## Requests that don't reach you
 

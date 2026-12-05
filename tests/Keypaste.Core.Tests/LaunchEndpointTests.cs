@@ -122,7 +122,7 @@ public sealed class LaunchEndpointTests : IDisposable
     /// <summary>
     /// An agent that finds the endpoint gets nothing: a bridge's attachment is answered but not shown
     /// as connected, and every request an agent, <c>keypaste lock</c>,
-    /// or <c>keypaste clients</c> makes ends the connection unanswered, asking nobody and
+    /// or <c>keypaste agents</c> makes ends the connection unanswered, asking nobody and
     /// recording nothing.
     /// </summary>
     [Theory]

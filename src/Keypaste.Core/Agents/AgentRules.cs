@@ -1,11 +1,13 @@
+using Keypaste.Core.Ipc;
+
 namespace Keypaste.Core.Agents;
 
-/// <summary>One agent this computer knows by its bridge's <c>--client-label</c>, and whether it may run commands.</summary>
-/// <param name="Name">The label.</param>
-/// <param name="Run">Whether its <c>run</c> tool may ask to start a command, each run still asked.</param>
-public sealed record KnownAgent(string Name, bool Run);
+/// <summary>One agent this computer knows by the name <c>setup</c> or Connect gave its bridge, and its own run switch, if any.</summary>
+/// <param name="Name">The name, the bridge's <c>--client-label</c>.</param>
+/// <param name="Run">Whether its <c>run</c> tool may ask to start a command, each run still asked; null while it follows Every agent.</param>
+public sealed record KnownAgent(string Name, bool? Run);
 
-/// <summary>One agent's own rule for a category, in place of the one Settings sets for every agent.</summary>
+/// <summary>One agent's own rule for a category, in place of the one Every agent sets.</summary>
 /// <param name="Agent">The agent's name.</param>
 /// <param name="Category">One of <see cref="FieldCategories.Ruled"/>.</param>
 /// <param name="Rule">Its rule for that agent.</param>
@@ -38,7 +40,7 @@ public enum AlwaysAllowLasts
 /// <summary>Which answer decided a request, from the most specific.</summary>
 public enum RuleLevel
 {
-    /// <summary>What Settings sets for every agent, or a category's fixed rule.</summary>
+    /// <summary>What Every agent sets, or a category's fixed rule.</summary>
     Settings = 0,
 
     /// <summary>The agent's own rule for the category.</summary>
@@ -54,14 +56,14 @@ public enum RuleLevel
 public readonly record struct DecidedRule(CategoryRule Rule, RuleLevel Level);
 
 /// <summary>
-/// What agents get on this computer: whether usernames, and hosts and references, are shown, each category's rule for every agent, each agent's own
-/// rules, and the answers a person told keypaste to remember, kept in <c>agents.toml</c> under the keypaste home and never
-/// in a vault, so a synced or edited vault releases nothing more.
+/// What agents get on this computer: Every agent's rules, which are whether usernames, and hosts and references, are shown, each category's
+/// rule and whether agents may run commands; each agent's own exceptions to them; and the answers a person told keypaste to remember, kept in
+/// <c>agents.toml</c> under the keypaste home and never in a vault, so a synced or edited vault releases nothing more.
 /// </summary>
 /// <remarks>
 /// Every category is Ask until the person sets it. An Allow, for every agent or for one, and every remembered answer are
-/// taken only with the person's confirmation. A passkey's fields are Blocked whatever is set. The most specific answer
-/// decides: an item's field, then the agent's category, then Settings.
+/// taken only with the person's confirmation, as is letting every agent run commands. A passkey's fields are Blocked whatever is set.
+/// The most specific answer decides: an item's field, then the agent's own rule, then Every agent.
 /// </remarks>
 public sealed record AgentRules
 {
@@ -79,6 +81,9 @@ public sealed record AgentRules
 
     /// <summary>Whether agents see each item's username without asking; its title, group, tags and URL they always see.</summary>
     public bool ShowsUsername { get; init; } = true;
+
+    /// <summary>Whether every agent may ask to run commands, each run still asked, unless its own switch says otherwise; an unnamed bridge never may.</summary>
+    public bool EveryAgentRuns { get; init; }
 
     /// <summary>
     /// Whether a search shows agents the host an item's <see cref="IndexedEntry.HostField"/> names when its URL names none, and links
@@ -122,7 +127,7 @@ public sealed record AgentRules
     /// <summary>Whether another answer or pick can be remembered.</summary>
     public bool HasRoom => Answers.Count + Picks.Count < MaximumRemembered;
 
-    /// <summary>The rule Settings gives every agent for a category.</summary>
+    /// <summary>The rule Every agent sets for a category.</summary>
     /// <param name="category">The category.</param>
     /// <returns>Block for a passkey, Allow for a URL, the username by <see cref="ShowsUsername"/>, otherwise what is set, Ask by default.</returns>
     public CategoryRule RuleFor(FieldCategory category) => category switch
@@ -133,7 +138,7 @@ public sealed record AgentRules
         _ => Rules.TryGetValue(category, out var rule) ? rule : CategoryRule.Ask,
     };
 
-    /// <summary>An agent's own rule for a category, or null when Settings decides it.</summary>
+    /// <summary>An agent's own rule for a category, or null when Every agent decides it.</summary>
     /// <param name="agent">The agent's name.</param>
     /// <param name="category">The category.</param>
     /// <returns>The rule, or null.</returns>
@@ -141,11 +146,11 @@ public sealed record AgentRules
         AgentCategories.FirstOrDefault(own => Same(own.Agent, agent) && own.Category == category)?.Rule;
 
     /// <summary>The rule one request is decided by, from the most specific answer that holds.</summary>
-    /// <param name="agent">The bridge's raw label, or null; an unnamed agent is decided by Settings alone.</param>
+    /// <param name="agent">The bridge's raw label, or null; an unnamed agent is decided by Every agent alone.</param>
     /// <param name="item">The item's UUID as hex, or null when it cannot be read.</param>
     /// <param name="field">What the request names within the item, as <see cref="RememberedAnswer.Field"/>.</param>
     /// <param name="category">The field's category.</param>
-    /// <returns>Block for a passkey; otherwise the item's remembered answer, then the agent's rule, then Settings'.</returns>
+    /// <returns>Block for a passkey; otherwise the item's remembered answer, then the agent's rule, then Every agent's.</returns>
     public DecidedRule Decide(string? agent, string? item, string field, FieldCategory category)
     {
         ArgumentNullException.ThrowIfNull(field);
@@ -167,7 +172,7 @@ public sealed record AgentRules
 
     /// <summary>
     /// The rule a remembered pick's item is released under: Allow, as the pick answers the question an Ask would put, unless what decides
-    /// the item's field now blocks it: a passkey, the item's own answer, the agent's rule or Settings.
+    /// the item's field now blocks it: a passkey, the item's own answer, the agent's rule or Every agent.
     /// </summary>
     /// <param name="agent">The agent's name.</param>
     /// <param name="item">The picked item's UUID as hex.</param>
@@ -235,16 +240,19 @@ public sealed record AgentRules
     /// <returns>The new rules, or these when it was not confirmed.</returns>
     public AgentRules Allowing(FieldCategory category, bool confirmed) => confirmed ? Set(category, CategoryRule.Allow) : this;
 
+    /// <summary>What the person confirms before every agent may ask to run commands.</summary>
+    public const string RunConfirmation = "Every agent will be able to ask to run commands with a project's values in their environment. Each run is still asked.";
+
     /// <summary>What the person confirms before a category is set to Allow for every agent.</summary>
     /// <param name="category">The category.</param>
     /// <returns>The sentence.</returns>
     public static string AllowConfirmation(FieldCategory category) =>
         $"Every agent will receive every {FieldCategories.One(category)} value without asking.";
 
-    /// <summary>These rules with an agent's own rule for a category set to Ask or Block, or removed so Settings decides it.</summary>
+    /// <summary>These rules with an agent's own rule for a category set to Ask or Block, or removed so Every agent decides it.</summary>
     /// <param name="agent">A named agent's label, added if it is new.</param>
     /// <param name="category">One of <see cref="FieldCategories.Ruled"/>.</param>
-    /// <param name="rule">Ask, Block, or null for what Settings sets; Allow needs <see cref="Allowing(string, FieldCategory, bool)"/>.</param>
+    /// <param name="rule">Ask, Block, or null for what Every agent sets; Allow needs <see cref="Allowing(string, FieldCategory, bool)"/>.</param>
     /// <returns>The new rules.</returns>
     /// <exception cref="ArgumentException">The name is not one agent's.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The category is not ruled, or the rule is Allow.</exception>
@@ -363,11 +371,11 @@ public sealed record AgentRules
 
     /// <summary>
     /// These rules with an agent's own rule for a category changed from a terminal, which proves no person agreed, so only to
-    /// what releases nothing more unasked: Ask, Block, or what Settings sets unless that is an Allow the agent did not have.
+    /// what releases nothing more unasked: Ask, Block, or what Every agent sets unless that is an Allow the agent did not have.
     /// </summary>
     /// <param name="agent">A named agent's label, added if it is new.</param>
     /// <param name="category">One of <see cref="FieldCategories.Ruled"/>.</param>
-    /// <param name="rule">Ask, Block, or null for what Settings sets.</param>
+    /// <param name="rule">Ask, Block, or null for what Every agent sets.</param>
     /// <returns>The new rules.</returns>
     /// <exception cref="ArgumentException">The change would release more without asking, or the name is not one agent's.</exception>
     public AgentRules Narrowing(string agent, FieldCategory category, CategoryRule? rule)
@@ -410,16 +418,21 @@ public sealed record AgentRules
 
     /// <summary>Whether an agent may ask to run commands.</summary>
     /// <param name="label">The bridge's raw label, or null.</param>
-    /// <returns>Whether a named agent this computer knows has run turned on.</returns>
+    /// <returns>For a named agent, its own run switch, else Every agent's; never for an unnamed bridge, which has no page to make an exception on.</returns>
     public bool Runs(string? label) =>
-        AgentNames.IsNamed(label) && _agents.Any(agent => agent.Run && Same(agent.Name, label));
+        AgentNames.IsNamed(label) && (_agents.FirstOrDefault(agent => Same(agent.Name, label))?.Run ?? EveryAgentRuns);
 
-    /// <summary>These rules with an agent's run turned on or off, adding the agent if it is new.</summary>
+    /// <summary>An agent's own run switch, or null while it follows Every agent.</summary>
+    /// <param name="name">The agent's name.</param>
+    /// <returns>Its own switch, or null.</returns>
+    public bool? RunFor(string name) => _agents.FirstOrDefault(agent => Same(agent.Name, name))?.Run;
+
+    /// <summary>These rules with an agent's own run switch on or off, or removed so it follows Every agent, adding the agent if it is new.</summary>
     /// <param name="name">A named agent's label.</param>
-    /// <param name="run">Whether it may ask to run commands.</param>
+    /// <param name="run">Whether it may ask to run commands, or null to follow Every agent.</param>
     /// <returns>The new rules.</returns>
     /// <exception cref="ArgumentException">The name is not one agent's, or a new one would pass <see cref="MaximumAgents"/>.</exception>
-    public AgentRules WithRun(string name, bool run)
+    public AgentRules WithRun(string name, bool? run)
     {
         var known = Known(name);
         return known with { Agents = [.. known._agents.Select(agent => Same(agent.Name, name) ? agent with { Run = run } : agent)] };
@@ -436,11 +449,92 @@ public sealed record AgentRules
         Picks = [.. Picks.Where(pick => !Same(pick.Agent, name))],
     };
 
+    /// <summary>
+    /// What removing an agent would loosen, in keypaste's words: each of its own rules stricter than Every agent's, each Always block
+    /// kept for it, and its own run off while Every agent's is on. Empty when removing it gives it nothing more.
+    /// </summary>
+    /// <param name="name">Its label.</param>
+    /// <returns>One line per loosening, holding no secret value.</returns>
+    public IReadOnlyList<string> LoosenedWithout(string name)
+    {
+        var categories = AgentCategories
+            .Where(own => Same(own.Agent, name) && Strictness(own.Rule) > Strictness(RuleFor(own.Category)))
+            .Select(own => $"{FieldCategories.Shown(own.Category)}: its own {Word(own.Rule)} becomes Every agent's {Word(RuleFor(own.Category))}");
+        var blocks = Answers
+            .Where(answer => Same(answer.Agent, name) && answer.Rule == CategoryRule.Block)
+            .Select(answer => $"its Always block on {EntryNameSanitizer.Sanitize(answer.Field).Text} of item {answer.Item} is forgotten");
+        var run = RunFor(name) == false && EveryAgentRuns ? ["run commands: its own off becomes Every agent's on, each run still asked"] : Array.Empty<string>();
+
+        return [.. categories, .. blocks, .. run];
+    }
+
+    /// <summary>
+    /// What a change from <c>keypaste agents</c> would loosen, in keypaste's words: a run turned on, a rule for a kind of value made
+    /// less strict than the one that decides it now, or an agent removed as <see cref="LoosenedWithout"/> says. Empty when the change
+    /// narrows or leaves what agents get as it is, and for a change the rules refuse anyway, which gives nothing.
+    /// </summary>
+    /// <param name="change">What changes.</param>
+    /// <param name="agent">The agent's name, or empty for Every agent.</param>
+    /// <param name="target">A set's <c>category=rule</c>, otherwise ignored.</param>
+    /// <returns>One line per loosening, holding no secret value.</returns>
+    public IReadOnlyList<string> LoosenedBy(RulesChangeKind change, string agent, string target)
+    {
+        ArgumentNullException.ThrowIfNull(agent);
+        ArgumentNullException.ThrowIfNull(target);
+
+        return change switch
+        {
+            RulesChangeKind.EveryRunOn when !EveryAgentRuns => ["may run commands: on, for every agent without a switch of its own", "each run is still asked"],
+            RulesChangeKind.RunOn => RunFor(agent) switch
+            {
+                true => [],
+                false => ["run commands: its own off becomes on, each run still asked"],
+                null when EveryAgentRuns => ["run commands: its own on, which holds even if Every agent's goes off, each run still asked"],
+                null => ["run commands: Every agent's off becomes its own on, each run still asked"],
+            },
+            RulesChangeKind.Set when AgentRuleTarget.TryParse(target, out var category, out var rule) => LoosenedBySetting(agent, category, rule),
+            RulesChangeKind.Remove => LoosenedWithout(agent),
+            _ => [],
+        };
+    }
+
+    private IReadOnlyList<string> LoosenedBySetting(string agent, FieldCategory category, CategoryRule? rule)
+    {
+        var own = RuleFor(agent, category);
+        var before = own ?? RuleFor(category);
+        var after = rule ?? RuleFor(category);
+
+        // An Allow reached from a terminal is either the rule already deciding it or refused by Narrowing, so it loosens nothing here.
+        if (after == CategoryRule.Allow || Strictness(after) >= Strictness(before))
+        {
+            return [];
+        }
+
+        var was = own is null ? $"Every agent's {Word(before)}" : $"its own {Word(before)}";
+        var becomes = rule is null ? $"Every agent's {Word(after)}" : $"its own {Word(after)}";
+        return [$"{FieldCategories.Shown(category)}: {was} becomes {becomes}"];
+    }
+
+    private static int Strictness(CategoryRule rule) => rule switch
+    {
+        CategoryRule.Allow => 0,
+        CategoryRule.Ask => 1,
+        _ => 2,
+    };
+
+    private static string Word(CategoryRule rule) => rule switch
+    {
+        CategoryRule.Allow => "Allow",
+        CategoryRule.Block => "Block",
+        _ => "Ask",
+    };
+
     /// <inheritdoc/>
     public bool Equals(AgentRules? other) =>
         other is not null
         && ShowsUsername == other.ShowsUsername
         && ShowsLinkedHosts == other.ShowsLinkedHosts
+        && EveryAgentRuns == other.EveryAgentRuns
         && AlwaysAllowLasts == other.AlwaysAllowLasts
         && FieldCategories.Ruled.All(category => RuleFor(category) == other.RuleFor(category))
         && _agents.SequenceEqual(other._agents)
@@ -449,7 +543,7 @@ public sealed record AgentRules
         && Picks.SequenceEqual(other.Picks);
 
     /// <inheritdoc/>
-    public override int GetHashCode() => HashCode.Combine(ShowsUsername, ShowsLinkedHosts, AlwaysAllowLasts, _agents.Count, Answers.Count, Picks.Count);
+    public override int GetHashCode() => HashCode.Combine(ShowsUsername, ShowsLinkedHosts, EveryAgentRuns, AlwaysAllowLasts, _agents.Count, Answers.Count, Picks.Count);
 
     /// <summary>These rules as a file holds them, its sections read in turn, nothing confirmed by a person.</summary>
     internal AgentRules Read(IReadOnlyList<AgentCategoryRule> agentCategories, IReadOnlyList<RememberedAnswer> answers, IReadOnlyList<RememberedPick> picks) =>
@@ -474,7 +568,7 @@ public sealed record AgentRules
     {
         if (!FieldCategories.Ruled.Contains(category))
         {
-            throw new ArgumentOutOfRangeException(nameof(category), category, "Settings sets no rule for this category");
+            throw new ArgumentOutOfRangeException(nameof(category), category, "Every agent sets no rule for this category");
         }
     }
 
@@ -486,15 +580,15 @@ public sealed record AgentRules
         }
     }
 
-    /// <summary>These rules knowing an agent, added with run off if it is new.</summary>
+    /// <summary>These rules knowing an agent, added following Every agent's run if it is new.</summary>
     private AgentRules Known(string name)
     {
         if (!AgentNames.IsNamed(name))
         {
-            throw new ArgumentException("an agent's name is its bridge's --client-label", nameof(name));
+            throw new ArgumentException("an agent's name is the one setup or Connect gave its bridge", nameof(name));
         }
 
-        return _agents.Any(agent => Same(agent.Name, name)) ? this : this with { Agents = [.. _agents, new KnownAgent(name, Run: false)] };
+        return _agents.Any(agent => Same(agent.Name, name)) ? this : this with { Agents = [.. _agents, new KnownAgent(name, Run: null)] };
     }
 
     private AgentRules Set(FieldCategory category, CategoryRule rule)

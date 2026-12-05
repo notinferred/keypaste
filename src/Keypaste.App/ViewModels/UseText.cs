@@ -44,7 +44,7 @@ internal static class UseText
     /// <summary>A sentence of the app's updates naming a version, such as Update to 1.0.1.</summary>
     internal static string Version(string label, string version) => string.Format(CultureInfo.CurrentCulture, label, version);
 
-    /// <summary>A menu entry marked as the default Settings › Agents sets.</summary>
+    /// <summary>A menu entry marked as the default Agents › Every agent sets.</summary>
     internal static string Default(string entry) => string.Format(CultureInfo.CurrentCulture, Strings.ValueDefault, entry);
 
     /// <summary>A copy icon's name: Copy and the field's label.</summary>

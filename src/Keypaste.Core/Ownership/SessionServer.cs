@@ -201,7 +201,7 @@ public sealed class SessionServer : IDisposable
                 browsers.Removed += (_, pairing) => authority.Unbind(pairing);
             }
 
-            DropRetiredFills(options, signing.Watched, lifetime.Id);
+            RewriteEarlierForm(options, signing.Watched, lifetime.Id);
 
             var compactions = new AuditCompactions(options.AuditPath, () => options.UnlockedFor(lifetime), options.Vault, lifetime.Id, options.KeepLogDays, options.Clock, options.OtherCheckpointKeys);
             compactions.Start();
@@ -215,13 +215,13 @@ public sealed class SessionServer : IDisposable
         }
     }
 
-    /// <summary>Rewrites, once, a sealed settings file that still names the sites a browser filled a login on, recording it on its own line.</summary>
+    /// <summary>Rewrites, once, a sealed rules file an earlier keypaste wrote in its own form, recording it on its own line.</summary>
     /// <remarks>The log is opened only for a file that needs it, and nothing is rewritten unless it opens, so the rewrite is never left unrecorded.</remarks>
-    private static void DropRetiredFills(SessionServerOptions options, Func<AuditLog?> audit, string session)
+    private static void RewriteEarlierForm(SessionServerOptions options, Func<AuditLog?> audit, string session)
     {
         var recorder = new RequestRecorder(audit);
 
-        if (!options.Rules.TryDropRetiredFills(() => recorder.Opens, out _))
+        if (!options.Rules.TryRewriteEarlierForm(() => recorder.Opens, out _))
         {
             return;
         }
@@ -231,13 +231,15 @@ public sealed class SessionServer : IDisposable
             string.Empty,
             AuditDecision.Granted,
             AuditMethod.RulesChanged,
-            DroppedFillsReason,
+            RewroteEarlierFormReason,
             session,
             options.Vault.Key));
     }
 
-    /// <summary>What the line for rewriting a settings file without the sites a browser filled a login on says.</summary>
-    internal const string DroppedFillsReason = "keypaste removed the sites where a browser filled a login, which it no longer keeps; nothing any agent gets changed";
+    /// <summary>What the line for rewriting a rules file an earlier keypaste wrote says.</summary>
+    internal const string RewroteEarlierFormReason =
+        "keypaste wrote this computer's agent rules again in its own form: without the sites where a browser filled a login, which it no longer keeps, "
+        + "and with each agent's run that was off following Every agent, whose run is off; nothing any agent gets changed";
 
     /// <summary>Builds what answers agents for one unlock and binds its endpoint.</summary>
     /// <param name="pipeName">The vault's endpoint, as <see cref="ApproverEndpoint"/> names it.</param>

@@ -443,7 +443,7 @@ old_rules() {
   now="$(terminal_expected)"
   [ "$PLATFORM" != windows ] || now="$(cygpath -u "$now")"
   if [ -x "$now" ]; then
-    fact "rules_read_by_installed_after_$1" "$("$now" clients --json --vault "$VAULT_NATIVE" 2>&1 | tr -d "$CR" | tr '\n' ' ')"
+    fact "rules_read_by_installed_after_$1" "$("$now" agents --json --vault "$VAULT_NATIVE" 2>&1 | tr -d "$CR" | tr '\n' ' ')"
     fact "doctor_on_policy_file_after_$1" "$("$now" doctor 2>&1 | tr -d "$CR" | grep -i 'policy.toml' | tr '\n' ' ')"
   else
     fact "rules_read_by_installed_after_$1" "no keypaste at $now"

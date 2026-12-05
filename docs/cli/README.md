@@ -33,7 +33,7 @@ keypaste <command> [flags]
 |---|---|---|
 | `setup` | Connects AI tools by registering the bridge, `keypaste mcp`, for them to start, or takes keypaste out with `--remove`. You never run `keypaste mcp` yourself, so the help leaves it out; `keypaste mcp --help` explains it. | [keypaste setup](setup.md), [The bridge and its tools](../mcp.md) |
 | `approve` | Holds the vault unlocked in this terminal and asks you about each agent's request. | [keypaste approve](approve.md) |
-| `clients` | Lists agents, their rules and what is always allowed, and changes them. | [Agent settings](../policy.md) |
+| `agents` | Lists the rules Every agent and each agent follow, and what is always allowed, and changes them. | [keypaste agents](agents.md), [Agent settings](../policy.md) |
 | `doctor` | Checks the vault, the AI tools and the app, and says what to fix. | |
 | `log` | Shows the audit log; `log verify` checks its hash chain. | [The audit log](../audit-log.md) |
 
@@ -66,7 +66,7 @@ A removed command runs nothing. It exits 1 and names the command that replaced i
 | `attachment save` | `get <item> --attachment <name> -o <file>` |
 | `agent`, `mcp serve` | `approve` |
 | `mcp setup` | `setup` |
-| `mcp policy` | `clients` |
+| `mcp policy`, `clients` | `agents` |
 | `get --show` | `get --reveal` |
 | `token`, `run --token`, `run --bundle` | Removed in 1.0.1, with no replacement yet; see [keypaste token](token.md) |
 
@@ -78,7 +78,7 @@ While the desktop app holds the vault, commands that edit it send their change t
 |---|---|
 | `--vault <path>` | Which vault to use. Or set `KEYPASTE_VAULT`; with neither, the vault chosen with `keypaste use` or in the app. |
 | `--keyfile <path>` | The key file the vault needs too. Or set `KEYPASTE_KEYFILE`. |
-| `--json` | Machine-readable output, from `ls`, `show`, `project ls`, `project show`, `log`, `doctor`, `share ls`, `clients` and `browser`. |
+| `--json` | Machine-readable output, from `ls`, `show`, `project ls`, `project show`, `log`, `doctor`, `share ls`, `agents` and `browser`. |
 | `-h`, `--help` | Help for any command. |
 
 [Files and environment variables](../files.md) lists every variable keypaste reads.

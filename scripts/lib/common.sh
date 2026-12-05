@@ -156,14 +156,15 @@ project_var() {
 native() { if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else printf '%s' "$1"; fi; }
 
 # Turns run on, or off, for agents in this computer's rules the way a person does it with nothing else holding the
-# vault: a short-lived `keypaste approve` with a home of its own makes and seals each change, and the sealed
+# vault: a short-lived `keypaste approve` with a home of its own makes and seals each change, answering y as the
+# person would to each run turned on, since a change that gives an agent more is put to them, and the sealed
 # rules and the home identity they are bound to are then put in $KEYPASTE_HOME, so the gate's own log holds
 # only what the gate itself does. Every agent sees URLs, and usernames unless Settings hides them, so a change naming only what an
 # agent may see does nothing; one naming a removed setting fails.
 #   agent_settings <keypaste> <vault> <master> '<agent> [--run on|off] [--see <selector>]...'...
 agent_settings() {
   local cli=$1 vault=$2 master=$3 home pipe err pid change status=0 word agent run
-  local -a words run_changes=()
+  local -a words run_changes=() answers=()
   shift 3
   for change in "$@"; do
     read -r -a words <<<"$change"
@@ -178,13 +179,14 @@ agent_settings() {
       shift
     done
     [ -z "$run" ] || run_changes+=("$agent --run $run")
+    [ "$run" != on ] || answers+=(y)
   done
   [ "${#run_changes[@]}" -gt 0 ] || return 0
   [ -n "${KEYPASTE_HOME:-}" ] || { printf 'agent_settings: set KEYPASTE_HOME to the home the rules are for\n' >&2; return 1; }
   home=$(mktemp -d)
   pipe="keypaste-settings-$$-${RANDOM}"
   err="$home/agent-stderr.txt"
-  printf '%s\n' "$master" \
+  printf '%s\n' "$master" ${answers[@]+"${answers[@]}"} \
     | KEYPASTE_HOME="$(native "$home")" "$cli" approve --vault "$vault" --approver "$pipe" >/dev/null 2>"$err" &
   pid=$!
   for _ in $(seq 1 100); do
@@ -195,7 +197,7 @@ agent_settings() {
   if grep -q 'listening on' "$err" 2>/dev/null; then
     for change in "${run_changes[@]}"; do
       read -r -a words <<<"$change"
-      KEYPASTE_HOME="$(native "$home")" "$cli" clients "${words[@]}" --vault "$vault" --approver "$pipe" >/dev/null 2>>"$err" \
+      KEYPASTE_HOME="$(native "$home")" "$cli" agents set "${words[@]}" --vault "$vault" --approver "$pipe" >/dev/null 2>>"$err" \
         || { status=1; break; }
     done
   else

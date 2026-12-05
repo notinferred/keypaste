@@ -122,10 +122,11 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - `keypaste run` from a terminal, while the app or `keypaste approve` holds the vault unlocked, and the `run` tool get a whole stage's values for a child process, asked every time and logged by that holder. With nothing holding the vault, with its standard input piped, or with `--no-session`, `keypaste run` opens the vault itself with the master password, unlogged as in v0.3.0, so a password piped to it is read and never left for the child (1.0.0) [T-30] [T-35].
 - Copy as .env in the app puts a stage's values on the clipboard, all or none, through the countdown that clears it and with the secret markers; a protected stage asks first (1.0.0) [T-19] [T-66].
 - The shell hook loads a mapped folder's stage into an interactive terminal only through the app or `keypaste approve`, after you allow that terminal, and reloads it there unasked only until the vault locks. A protected stage never loads, a terminal an AI agent's markers name gets nothing, and every load is logged before it is released (1.0.0) [T-65].
-- An Always allow releases that field to that agent unasked only until the vault locks, by default: it is held in memory only, never on disk, and ends at that vault's lock, at quit and at any change to that agent's rules, never by a clock. Settings › Agents can make a new one last until you remove it, and one kept before keeps lasting until removed. It is offered only to a bridge with a label and never for a protected item, a protected stage, a linked set or a run; a Block still wins, and each release under it and each end is logged. The setting is kept in the vault, for each computer, never in a file another program can write. Any 1.0.0 session (the app or `keypaste approve`) keeps every Always allow it is given until removed (Unreleased) [T-3] [T-14] [T-73].
-- Agents see an item's title, group, tags and website unasked, and its username unless Settings hides it (1.0.0) [T-4].
-- An agent sees only what its bridge's `--expose` reaches (v0.3.0) [T-4].
-- A search names at most 25 items it reaches, with their origins, the usernames Settings shows and the links among them, never a value (1.0.0) [T-55].
+- An Always allow releases that field to that agent unasked only until the vault locks, by default: it is held in memory only, never on disk, and ends at that vault's lock, at quit and at any change to that agent's rules, never by a clock. Agents › Every agent can make a new one last until you remove it, and one kept before keeps lasting until removed. It is offered only to a bridge with a name (`--client-label`) and never for a protected item, a protected stage, a linked set or a run; a Block still wins, and each release under it and each end is logged. The setting is kept in the vault, for each computer, never in a file another program can write. Any 1.0.0 session (the app or `keypaste approve`) keeps every Always allow it is given until removed (Unreleased) [T-3] [T-14] [T-73].
+- Agents see an item's title, group, tags and website unasked, and its username unless Every agent hides it (1.0.0) [T-4].
+- An agent sees only what its bridge's `--expose` reaches (v0.3.0) [T-4]. `setup` no longer takes `--expose`, so a kind of value is kept from agents by Block; a narrower `--expose` an earlier `setup` wrote holds until `setup` is run again (Unreleased) [T-4].
+- An agent may ask to run commands only while its own page, or else Every agent, turns run on, and a bridge without a name never may; a change from a terminal that would give an agent more, such as a run turned on, a Block made Ask, or an agent removed whose own rules are stricter, holds only once you allow it in the app, and each run is still asked (Unreleased) [T-3] [T-41].
+- A search names at most 25 items it reaches, with their origins, the usernames Every agent shows and the links among them, never a value (1.0.0) [T-55].
 - An agent may ask you to save a value at a place it names, and never receives that value (1.0.0) [T-54].
 - An agent may ask you to move an item it sees whole to Trash or mark it expired, and to delete for good only an item it created through an approved save. Each is asked every time and made only once you allow it. It may add or remove the item's `needs-update` tag without asking. Each change's line is written before the vault is saved, and a change whose line can't be written isn't made (1.0.0) [T-57].
 - Every answered request is logged before the reply, and a release that can't be logged is refused (v0.3.0) [T-6].
@@ -135,12 +136,12 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - The bridge holds no vault and makes no network request (v0.3.0) [T-9].
 - The local pipe admits only the current user (v0.3.0) [T-10].
 - Each vault has one approver; CLI edits go to it and wait for you (1.0.0) [T-29] [T-43].
-- Agent settings hold only while sealed, each vault's apart under its own key; otherwise every value is asked (1.0.0) [T-15].
+- Agent rules hold only while sealed, each vault's apart under its own key; otherwise every value is asked (1.0.0) [T-15].
 - A tool Connect sets up reaches the vaults chosen for it: All vaults, the local account's as the bridge reads them at each start, by default, or only those ticked, through one bridge that asks each vault's own approver (1.0.0) [T-4] [T-63].
 
 **Limits**
 
-- Client labels are unauthenticated, so whoever starts a bridge gets what an Allow gives, even under another agent's label. The prompt names the agent as it names itself, which keypaste can't check [T-3] [T-14] [T-36].
+- Agent names are unauthenticated, so whoever starts a bridge gets what an Allow gives, even under another agent's name. The prompt names the agent as it names itself, which keypaste can't check [T-3] [T-14] [T-36].
 - A rule covers the vault's current contents, so a new field or tag changes what an Allow releases [T-13].
 - Nobody reads the reason behind an unasked release, and timing reveals which categories are Allow [T-12] [T-17].
 - A run's command is the runner's claim, and a run can leak values its scrubber misses [T-30] [T-35].
@@ -296,6 +297,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 [T-35]: THREATS.md#t-35--a-run-keeps-values-out-of-the-result-not-out-of-the-agents-reach
 [T-36]: THREATS.md#t-36--an-agents-settings-bind-only-the-bridge-that-names-them
 [T-37]: THREATS.md#t-37--a-yubikey-protects-a-copied-vault-not-an-unlocked-one-and-a-lost-key-locks-it
+[T-41]: THREATS.md#t-41--an-agent-asks-for-more-access
 [T-43]: THREATS.md#t-43--a-terminal-asks-the-owner-to-change-the-vault
 [T-44]: THREATS.md#t-44--quick-unlock-stands-in-for-the-master-password-after-a-lock
 [T-48]: THREATS.md#t-48--the-browser-relay-holds-released-passwords-in-plaintext-and-anything-can-start-it-or-ask-to-pair

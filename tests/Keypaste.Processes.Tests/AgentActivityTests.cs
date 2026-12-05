@@ -88,7 +88,7 @@ public sealed class AgentActivityTests
 
         // Agents lists an agent that has asked, so this one asks once first.
         Allowed();
-        Assert.Contains($"agent={_label} run=off", Settings(), StringComparison.Ordinal);
+        Assert.Contains($"agent={_label} run=every", Settings(), StringComparison.Ordinal);
         Change("run on");
         Assert.Contains("[[seal]]", File.ReadAllText(Directory.GetFiles(Path.Combine(workspace.Home, "agents"), "*.toml").Single()), StringComparison.Ordinal);
         Assert.Contains("run=on", Settings(), StringComparison.Ordinal);

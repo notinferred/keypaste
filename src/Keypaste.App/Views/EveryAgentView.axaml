@@ -3,10 +3,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Keypaste.App.ViewModels"
              xmlns:ctl="using:Keypaste.App.Controls"
-             x:Class="Keypaste.App.Views.AgentDefaultsView"
+             x:Class="Keypaste.App.Views.EveryAgentView"
              x:DataType="vm:AgentRulesViewModel">
 
-  <!-- Settings › Agents: what every agent can see and gets when it asks, unless its own rule in Agents says otherwise. No amber:
+  <!-- Agents › Every agent: what every agent can see, gets when it asks and may run, unless its own page says otherwise. No amber:
        the confirmation's button, for an Allow or a switch turned on, is a secondary one, so the screen keeps its one. -->
   <StackPanel Name="AgentRulesCard" Classes="sections">
     <Border Name="AgentRulesIgnored" Classes="group padded" IsVisible="{Binding IsIgnored}">
@@ -108,6 +108,22 @@
       </Border>
       <TextBlock Classes="caption" TextWrapping="Wrap"
                  Text="{x:Static res:Strings.HowLongANewAlwaysAllowLasts}" />
+    </StackPanel>
+
+    <StackPanel Classes="section" IsVisible="{Binding !HasProblem}">
+      <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Commands}" />
+      <Border Classes="group">
+        <ctl:GroupedRows>
+          <ctl:FieldRow Label="{x:Static res:Strings.MayRunCommands}">
+            <ToggleSwitch Name="RunCommands"
+                          HorizontalAlignment="Left"
+                          AutomationProperties.Name="{x:Static res:Strings.MayRunCommands}"
+                          AutomationProperties.HelpText="{x:Static res:Strings.EachRunIsStillAskedAnAgentsPageCanChangeIt}"
+                          IsChecked="{Binding RunsCommands}" />
+          </ctl:FieldRow>
+        </ctl:GroupedRows>
+      </Border>
+      <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.EachRunIsStillAskedAnAgentsPageCanChangeIt}" />
 
       <Border Name="GrantConfirmation" Classes="form" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True"
               ctl:FormKeys.Cancel="{Binding CancelGrantCommand}">

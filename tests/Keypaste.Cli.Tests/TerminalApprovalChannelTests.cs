@@ -458,7 +458,7 @@ public sealed class TerminalApprovalChannelTests
 
         await rig.Channel.AskAsync(Offering(AlwaysAllowLasts.UntilLocked) with { SaysLastsChanged = true }, Token);
 
-        Assert.Contains("  [a] now lasts until the vault locks; answers kept before stay. Settings › Agents in the keypaste app sets how long it lasts.", rig.Stderr.ToString(), StringComparison.Ordinal);
+        Assert.Contains("  [a] now lasts until the vault locks; answers kept before stay. Agents › Every agent in the keypaste app sets how long it lasts.", rig.Stderr.ToString(), StringComparison.Ordinal);
     }
 
     /// <summary>An offered always takes effect on <c>a</c> alone, asks nothing more, and says what keypaste keeps and where to undo it.</summary>
@@ -471,7 +471,7 @@ public sealed class TerminalApprovalChannelTests
         Assert.Contains("[d] deny  [o] once  [a] always  ", Assert.Single(rig.Prompt.PromptsSeen), StringComparison.Ordinal);
         Assert.DoesNotContain("block", rig.Prompt.PromptsSeen[0], StringComparison.Ordinal);
         Assert.Contains("  From now on keypaste gives claude-code this item's password without asking you.", rig.Stderr.ToString(), StringComparison.Ordinal);
-        Assert.Contains("  To be asked again, forget it with `keypaste clients claude-code --forget <key>`, the key that `keypaste clients claude-code` lists,", rig.Stderr.ToString(), StringComparison.Ordinal);
+        Assert.Contains("  To be asked again, forget it with `keypaste agents forget claude-code <key>`, the key that `keypaste agents` lists,", rig.Stderr.ToString(), StringComparison.Ordinal);
         Assert.Contains("  or remove it on the agent's page in the keypaste app.", rig.Stderr.ToString(), StringComparison.Ordinal);
         Assert.Contains("keypaste: allowed, and always from now on.", rig.Stderr.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("[y]", rig.Stderr.ToString(), StringComparison.Ordinal);
@@ -479,9 +479,9 @@ public sealed class TerminalApprovalChannelTests
 
     /// <summary>The undo hint names the agent so the command it shows runs as printed, or leaves a placeholder where no quoting is safe in every shell.</summary>
     [Theory]
-    [InlineData("claude code", "`keypaste clients \"claude code\" --forget <key>`")]
-    [InlineData("deploy$bot", "`keypaste clients <agent> --forget <key>`")]
-    [InlineData("-x", "`keypaste clients <agent> --forget <key>`")]
+    [InlineData("claude code", "`keypaste agents forget \"claude code\" <key>`")]
+    [InlineData("deploy$bot", "`keypaste agents forget <agent> <key>`")]
+    [InlineData("-x", "`keypaste agents forget <agent> <key>`")]
     public async Task The_undo_hint_quotes_an_agent_label_or_leaves_a_placeholder(string label, string command)
     {
         var rig = Build("a");

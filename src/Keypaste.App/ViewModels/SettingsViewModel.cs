@@ -45,7 +45,7 @@ internal sealed record SearchShortcutChoice(string Text, string Label)
 }
 
 /// <summary>
-/// Settings' sections that are not screens of their own: General, This vault, Browser, Agents and Account.
+/// Settings' sections that are not screens of their own: General, This vault, Browser and Account.
 /// </summary>
 /// <remarks>
 /// Every change is written immediately and applied immediately — there is no Save button and no way
@@ -183,7 +183,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
 
     /// <summary>The part of this screen in view.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsGeneral), nameof(ShowsThisVault), nameof(ShowsBrowser), nameof(ShowsAgents), nameof(ShowsAccount))]
+    [NotifyPropertyChangedFor(nameof(ShowsGeneral), nameof(ShowsThisVault), nameof(ShowsBrowser), nameof(ShowsAccount))]
     internal partial SettingsSectionChoice Section { get; set; } = SettingsSectionChoice.General;
 
     partial void OnSectionChanged(SettingsSectionChoice value) => SectionIsOpen = true;
@@ -198,7 +198,6 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
 
     internal bool ShowsBrowser => Section == SettingsSectionChoice.Browser;
 
-    internal bool ShowsAgents => Section == SettingsSectionChoice.Agents;
 
     internal bool ShowsAccount => Section == SettingsSectionChoice.Account;
 
@@ -384,9 +383,6 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
 
     /// <summary>Browser fill's browsers, each turned on and off as keypaste's host; null where the shell lists none.</summary>
     internal BrowserHostsViewModel? BrowserHosts { get; init; }
-
-    /// <summary>What every agent can see and gets when it asks, for Settings › Agents; null where the vault serves no agents.</summary>
-    internal AgentRulesViewModel? AgentDefaults { get; init; }
 
     internal bool HasBrowserHosts => BrowserHosts is not null;
 
@@ -746,7 +742,6 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     {
         Access.Dispose();
         BrowserFill?.Dispose();
-        AgentDefaults?.Dispose();
         Account?.Dispose();
     }
 

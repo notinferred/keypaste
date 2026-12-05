@@ -166,6 +166,54 @@ public static class McpClientSetup
 
     private const string _applications = "Applications";
 
+    private const string _exposeOption = "--expose";
+
+    /// <summary>What a bridge started with no <c>--expose</c> reaches.</summary>
+    private const string _defaultExposure = "tag:env:*";
+
+    /// <summary>
+    /// The narrower <c>--expose</c> a tool's registration holds now, which connecting it again replaces with
+    /// <see cref="McpServerRegistration.WideExposure"/>; null when it reaches every item or its launch was not read.
+    /// </summary>
+    /// <param name="launch">What the tool's keypaste entry starts now, or null.</param>
+    /// <returns>Its globs as a person types them, or the bridge's default for a <c>keypaste mcp</c> started with none.</returns>
+    public static string? NarrowerExposure(McpEntryLaunch? launch)
+    {
+        if (launch is null)
+        {
+            return null;
+        }
+
+        var arguments = launch.Arguments;
+        List<string> globs = [];
+
+        for (var i = 0; i < arguments.Count; i++)
+        {
+            if (arguments[i].StartsWith(_exposeOption + "=", StringComparison.Ordinal))
+            {
+                globs.Add(arguments[i][(_exposeOption.Length + 1)..]);
+            }
+            else if (string.Equals(arguments[i], _exposeOption, StringComparison.Ordinal) && i + 1 < arguments.Count)
+            {
+                globs.Add(arguments[++i]);
+            }
+        }
+
+        if (globs.Count == 0)
+        {
+            return arguments.Contains("mcp", StringComparer.Ordinal) ? _defaultExposure : null;
+        }
+
+        return globs.Contains(McpServerRegistration.WideExposure, StringComparer.Ordinal) ? null : string.Join(' ', globs);
+    }
+
+    /// <summary>What connecting a tool again tells the person when its registration's <c>--expose</c> is narrower than every item.</summary>
+    /// <param name="narrower">From <see cref="NarrowerExposure"/>.</param>
+    /// <returns>One sentence, keypaste's words, without a full stop.</returns>
+    public static string ExposureReplaced(string narrower) =>
+        $"this tool's narrower --expose {narrower} is replaced with {McpServerRegistration.WideExposure}, so its agent will see every item's title, group, tags and website; "
+        + "use Block on Every agent to keep kinds of values from it";
+
     /// <summary>Whether <paramref name="client"/> is installed on <paramref name="machine"/>, and how to reach it.</summary>
     /// <remarks>
     /// A client with a command of its own is installed when <see cref="McpClientProgram.TryLocate"/> finds it and its

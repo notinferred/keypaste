@@ -11,7 +11,7 @@ The agent's commands must not write these paths:
 | Path | Why |
 |---|---|
 | `~/.keypaste` (`%USERPROFILE%\.keypaste`, or the folder `KEYPASTE_HOME` names) | [Agent settings](policy.md#where-they-are-kept), the vault bridges ask for, the [audit log](audit-log.md), and which process holds a vault |
-| Each tool's MCP configuration: `~/.claude.json` and `.mcp.json`; `~/.codex/config.toml` (or `$CODEX_HOME/config.toml`) and `.codex/config.toml`; `~/.cursor/mcp.json` and `.cursor/mcp.json` | It names the program the tool starts as keypaste, with its label, vault and reach (T-36) |
+| Each tool's MCP configuration: `~/.claude.json` and `.mcp.json`; `~/.codex/config.toml` (or `$CODEX_HOME/config.toml`) and `.codex/config.toml`; `~/.cursor/mcp.json` and `.cursor/mcp.json` | It names the program the tool starts as keypaste, with the agent's name, vault and reach (T-36) |
 | The vault and its `<vault>.backups` folder | Your items and how you get them back |
 | The `keypaste` the tools start: the path `keypaste setup` prints, `/Applications/keypaste.app`, the AppImage, `%LOCALAPPDATA%\Programs\keypaste`, `~/.local/bin/keypaste` | Whatever is there is the bridge every tool starts |
 

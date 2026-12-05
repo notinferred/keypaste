@@ -3,14 +3,15 @@
 #
 # The vault's agent rules say what every agent gets without asking, and any program the person runs can write it, so the
 # owner follows it only while the seal it wrote with the vault's key for this home holds. This gate drives the
-# shipped processes: `keypaste approve` holding the vault, a bridge asking for a value, and `keypaste clients`
-# turning an agent's run on, which only the owner can seal. Every absence of a prompt is paired with a presence:
-# the agent's stdin holds the master password and two answers, both d, and is at EOF afterwards, so a prompt
-# that did appear is a denial and a release nobody should have made fails the "nothing came back" checks too.
+# shipped processes: `keypaste approve` holding the vault, a bridge asking for a value, and `keypaste agents set`
+# turning an agent's run on, which only the owner can seal and only once the person allows it. Every absence of a
+# prompt is paired with a presence: the agent's stdin holds the master password and three answers, d, y to allow
+# phase B's change, and d, and is at EOF afterwards, so a prompt that did appear is a denial and a release nobody
+# should have made fails the "nothing came back" checks too.
 #
 # NEGATIVE CONTROL: this script fails if an agent with no rules is released anything unasked, if a hand-edited
-# Allow in the vault's rules, sealed before the edit or not, releases anything unasked, if `keypaste clients` cannot
-# turn run on through the owner or its change is left unsealed or unrecorded, if `keypaste clients` with nothing
+# Allow in the vault's rules, sealed before the edit or not, releases anything unasked, if `keypaste agents set` cannot
+# turn run on through the owner, unasked or not, or its change is left unsealed or unrecorded, if `keypaste agents set` with nothing
 # holding the vault turns run on or leaves the file looking sealed, if the old policy.toml still grants, or if
 # the secret reaches the audit log. These checks must never be skipped or soft-passed.
 set -euo pipefail
@@ -69,9 +70,10 @@ max_ttl_seconds = 3600
 EOF
 
 # ------------------------------------------------------------------------- starting the approver
-# The master password, then d to phase A's request and d to phase C's. Everything after them reads EOF, which
-# ConsoleSecretPrompt reports as no answer and the gate turns into a denial: the second guard described at the top.
-printf '%s\nd\nd\n' "$MASTER" \
+# The master password, then d to phase A's request, y to allow phase B's run turned on, and d to phase C's. Everything
+# after them reads EOF, which ConsoleSecretPrompt reports as no answer and the gate turns into a denial: the second
+# guard described at the top.
+printf '%s\nd\ny\nd\n' "$MASTER" \
   | "$CLI" approve --vault "$VAULT" --approver "$PIPE" --approval-timeout 10 >/dev/null 2>"$AGENT_ERR" &
 AGENT_PID=$!
 
@@ -88,7 +90,7 @@ grep -q "policy.toml is no longer read" "$AGENT_ERR" || die "keypaste approve di
 # field phase A does not. TerminalApprovalChannel writes these lines to stderr before it reads an answer, so a
 # prompt that was drawn is on disk whatever happened next; `|| true` because grep -c exits 1 on zero matches.
 prompts_drawn() { grep -c 'an agent is asking for a credential' "$AGENT_ERR" 2>/dev/null || true; }
-changes_drawn() { grep -c 'a change would give an agent more' "$AGENT_ERR" 2>/dev/null || true; }
+changes_drawn() { grep -c 'a terminal asks to change this vault' "$AGENT_ERR" 2>/dev/null || true; }
 
 # A bridge here is labelled ci-probe and exposed to env/**, unless the call says otherwise.
 ask() {
@@ -116,7 +118,7 @@ released() { jq -e --argjson id "$1" --arg v "$2" 'select(.id == $id) | .result.
 says() { jq -se --argjson id "$1" --arg text "$3" 'any(.[]; .id == $id and (.result.content[0].text | contains($text)))' <"$2" >/dev/null; }
 refused() { jq -se --argjson id "$1" 'any(.[]; .id == $id and .result.isError == true)' <"$2" >/dev/null; }
 
-clients() { "$CLI" clients "$@" --vault "$VAULT" --approver "$PIPE"; }
+agents_set() { "$CLI" agents set "$@" --vault "$VAULT" --approver "$PIPE"; }
 
 # ================================================ A: an agent with no rules is asked about a value
 before="$(prompts_drawn)"
@@ -126,14 +128,16 @@ ask 2 DEPLOY_KEY "$OUT"
 [ "$(prompts_drawn)" -eq $((before + 1)) ] || die "an agent with no rules was not asked about a request"
 grep -q "$SECRET" "$OUT" && die "the answer d still released the credential, or the old policy.toml granted it"
 
-# ================================ B: `keypaste clients` turns run on through the owner, which seals it
+# ================ B: `keypaste agents set` turns run on through the owner, once the person allows it, and it seals it
 ERR="$WORK/run-on.txt"
-clients "$LABEL" --run on 2>"$ERR" || die "keypaste clients could not turn run on through the owner: $(cat "$ERR")"
+before="$(changes_drawn)"
+agents_set "$LABEL" --run on 2>"$ERR" || die "keypaste agents set could not turn run on through the owner: $(cat "$ERR")"
+[ "$(changes_drawn)" -eq $((before + 1)) ] || die "turning an agent's run on from a terminal was not put to the person"
 grep -q 'sealed by the process holding the vault' "$ERR" || die "turning run on did not say the owner sealed it"
 RULES="$(vault_rules)" || die "the owner wrote no rules for the vault"
 grep -q '^\[\[seal\]\]' "$RULES" || die "the owner wrote the vault's rules without their seal"
-jq -se --arg name "$LABEL" 'any(.[]; .tool == "access_change" and .method == "rules-changed" and .client.label == $name)' <"$AUDIT" >/dev/null \
-  || die "the owner did not record the rules change"
+jq -se --arg name "$LABEL" 'any(.[]; .tool == "access_change" and .method == "prompt" and .client.label == $name)' <"$AUDIT" >/dev/null \
+  || die "the owner did not record the rules change as the person's answer"
 
 # ===================================== C: a hand-edited Allow is ignored, though the old seal stays
 sed 's/^variable = "ask"$/variable = "allow"/' "$RULES" >"$RULES.edited" && mv "$RULES.edited" "$RULES"
@@ -154,11 +158,11 @@ wait "$AGENT_PID" 2>/dev/null || true
 AGENT_PID=""
 
 ERR="$WORK/no-owner-on.txt"
-if clients "$LABEL" --run on 2>"$ERR"; then die "keypaste clients turned run on with nothing holding the vault"; fi
+if agents_set "$LABEL" --run on 2>"$ERR"; then die "keypaste agents set turned run on with nothing holding the vault"; fi
 grep -q 'only the process holding it can seal' "$ERR" || die "turning run on with nothing holding the vault did not say why it was refused"
 
 ERR="$WORK/no-owner-off.txt"
-clients "$LABEL" --run off 2>"$ERR" || die "keypaste clients could not turn run off with nothing holding the vault"
+agents_set "$LABEL" --run off 2>"$ERR" || die "keypaste agents set could not turn run off with nothing holding the vault"
 grep -q 'written unsealed' "$ERR" || die "the change made with nothing holding the vault did not say it was written unsealed"
 grep -q '^\[\[seal\]\]' "$RULES" && die "a change made with nothing holding the vault left the vault's rules looking sealed"
 

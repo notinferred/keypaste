@@ -132,7 +132,7 @@ public sealed class LogVerbTests : IDisposable
     {
         Seed();
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "--client", "DESKTOP"));
+        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "--agent", "DESKTOP"));
 
         Assert.Contains("env/dev/DB_URL", _cli.Out, StringComparison.Ordinal);
         Assert.DoesNotContain("STRIPE_KEY", _cli.Out, StringComparison.Ordinal);
@@ -185,12 +185,25 @@ public sealed class LogVerbTests : IDisposable
         Assert.Contains("is not a moment", _cli.Err, StringComparison.Ordinal);
     }
 
+    /// <summary><c>--client</c>, the 1.0.0 spelling of <c>--agent</c>, still filters through 1.x, saying once what replaced it.</summary>
+    [Fact]
+    public void TheOldClientSpelling_StillFilters_WithANotice()
+    {
+        Seed();
+
+        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "--client", "DESKTOP"));
+
+        Assert.Contains("env/dev/DB_URL", _cli.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain("STRIPE_KEY", _cli.Out, StringComparison.Ordinal);
+        Assert.Contains("keypaste log: --client is now --agent; --client keeps working until keypaste 2.0", _cli.Err, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void AFilterThatMatchesNothing_SaysSoRatherThanPrintingNothing()
     {
         Seed();
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "--client", "nobody"));
+        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "--agent", "nobody"));
         Assert.Contains("No records matched", _cli.Out, StringComparison.Ordinal);
     }
 
@@ -532,7 +545,7 @@ public sealed class LogVerbTests : IDisposable
         Assert.True(record.GetProperty("verified").GetBoolean());
 
         _cli.Stdout.GetStringBuilder().Clear();
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "--client", "nobody-like-this", "--json"));
+        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "--agent", "nobody-like-this", "--json"));
         Assert.Equal("[]" + Environment.NewLine, _cli.Out);
     }
 

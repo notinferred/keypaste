@@ -14,18 +14,18 @@ An AI agent never holds your vault. It asks for one value at a time, and you, or
 
 - **The bridge.** Your AI tool starts `keypaste mcp`. It lists the item names it may see and passes each request on. It never opens the vault and never asks for the master password.
 - **The approver.** The desktop app while the vault is unlocked, or `keypaste approve` in a terminal. A vault has one approver at a time. With none, every request is refused, and no request can make a password prompt appear.
-- **Your settings.** Each kind of value is Ask, Allow or Block for each agent ([agent settings](../policy.md)). Ask is the default and puts the request to you.
+- **Your settings.** Each kind of value is Ask, Allow or Block for every agent, and an agent's page can set it differently ([agent settings](../policy.md)). Ask is the default and puts the request to you.
 
 ## The prompt
 
-The prompt names the agent by its label, the item and field, the vault, and the reason the agent gave. The reason is the agent's own words, shown as a claim.
+The prompt names the agent by its name, the item and field, the vault, and the reason the agent gave. The reason is the agent's own words, shown as a claim.
 
 | Answer | What it does |
 |---|---|
 | Deny | Sends nothing. The same field is then refused for a minute without asking. |
 | Allow once | Sends this one value and keeps nothing. |
 | Allow until locked | Keeps sending that field to that agent without asking until the vault locks, keypaste quits or a rule for that agent changes. The default. |
-| Always allow | Where Settings › Agents makes it last until removed: keeps sending that field to that agent without asking, until you remove it in Agents or with `keypaste clients`. |
+| Always allow | Where Agents › Every agent makes it last until removed: keeps sending that field to that agent without asking, until you remove it in Agents or with `keypaste agents forget`. |
 
 No answer within 45 seconds is a Deny, but the agent may ask again.
 

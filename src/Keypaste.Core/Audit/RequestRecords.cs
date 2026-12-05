@@ -121,7 +121,7 @@ public static class RequestRecords
     public const string SessionRunner = "keypaste run --session";
 
     /// <summary>Who a change to this computer's agent rules from a terminal is recorded as made by.</summary>
-    public const string RulesClient = "keypaste clients";
+    public const string RulesClient = "keypaste agents";
 
     /// <summary>The line for a listing of entry names.</summary>
     /// <param name="client">Who asked.</param>

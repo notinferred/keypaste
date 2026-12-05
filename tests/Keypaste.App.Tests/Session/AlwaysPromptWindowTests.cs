@@ -37,7 +37,7 @@ public sealed class AlwaysPromptWindowTests
             var asking = screen.Ask(Offering());
             var window = await screen.ShownAsync();
 
-            Assert.Equal("Don't ask again for Claude Code and this key until the vault locks. Settings › Agents sets how long this lasts.", ToolTip.GetTip(window.FindControl<Button>("AlwaysAllow")!));
+            Assert.Equal("Don't ask again for Claude Code and this key until the vault locks. Agents › Every agent sets how long this lasts.", ToolTip.GetTip(window.FindControl<Button>("AlwaysAllow")!));
             Assert.Equal("Give Claude Code the password for github?", Drawn(window, "TitleText"));
             Assert.False(IsArmed(window));
             Click(window, "AlwaysAllow");

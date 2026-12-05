@@ -93,21 +93,21 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** A local process starts the bridge claiming to be another client, such as `claude-code`, to be credited as that agent and get its settings.
 
-**Mitigation.** The client's own name authorizes nothing; the operator's `--client-label` selects the agent's settings, and a bridge with no label gets only the every-agent settings, no Always allow of either length, until the vault locks or until removed, and no run; an Always allow answered on a prompt that offered none is a refusal. No tool lets an agent change its settings. The prompt names the agent as it names itself, and the app keypaste read that name in.
+**Mitigation.** The client's own name authorizes nothing; the `--client-label` that `setup` or Connect writes selects the agent's rules, and a bridge with no label gets only Every agent's rules, no Always allow of either length, until the vault locks or until removed, and no run, even while Every agent's run is on; an Always allow answered on a prompt that offered none is a refusal. No tool lets an agent change its rules. The prompt names the agent as it names itself, and the app keypaste read that name in.
 
 **Limit.** Whoever starts the bridge chooses the label, exposure and vault, so a label is no authentication (T-14, T-36). keypaste can't check an agent's name: a same-user process can start the real tool with its own configuration or run its installed script. 1.0.0's desktop prompt marked a caller Verified when the system showed keypaste's bridge started by the AI tool the label names; no real AI tool's request was seen to earn it, so 1.0.1 removed the mark.
 
-**Status.** `v0.3.0` (the label selects `policy.toml` rules); per-agent settings, Always allow and run 1.0.0; the Verified mark's removal and Always allow until the vault locks unreleased.
+**Status.** `v0.3.0` (the label selects `policy.toml` rules); per-agent settings, Always allow and run 1.0.0; the Verified mark's removal, Always allow until the vault locks and Every agent's run unreleased.
 
 ### T-4 — Over-exposure of the listing surface
 
 **Threat.** A connected agent tries to see or reach more items than intended: titles can reveal banks, employers and recovery accounts, and a wider view brings more values into an Allow's reach.
 
-**Mitigation.** An agent sees only what its bridge's `--expose` reaches (`**` as `keypaste setup` and Connect register it, otherwise `tag:env:*`): titles, groups, tags, Website and, unless Settings hides it, the username. Every other value is decided by its category, no listing or search argument widens the view, and the approver re-checks every request. With several vaults open, a bridge reaches only the vaults its `--vault` names, or with `--all-vaults` those of the local account (T-63).
+**Mitigation.** An agent sees only what its bridge's `--expose` reaches (`**` as `keypaste setup` and Connect register it, otherwise `tag:env:*`; `setup` takes no narrower `--expose` from 1.0.1, and one an earlier `setup` wrote holds until `setup` is run again): titles, groups, tags, Website and, unless Every agent hides it, the username. Every other value is decided by its category, no listing or search argument widens the view, and the approver re-checks every request. With several vaults open, a bridge reaches only the vaults its `--vault` names, or with `--all-vaults` those of the local account (T-63).
 
 **Limit.** A wide view with a category set to Allow releases every such value unasked; `--expose "**"` reaches every item whole. A variable naming another field by placeholder carries that field out (T-8). An agent with a shell can test whether a guessed path names an item, beyond its `--expose`, by asking the holder from a terminal (T-43).
 
-**Status.** `v0.3.0` for place patterns; tag selectors, setup's `**` and the visibility switches 1.0.0; the terminal's item lookup (T-43) unreleased.
+**Status.** `v0.3.0` for place patterns; tag selectors, setup's `**` and the visibility switches 1.0.0; the terminal's item lookup (T-43) and setup without `--expose` unreleased.
 
 ### T-8 — Only the requested field leaves, and only on one path
 
@@ -205,7 +205,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** A same-user process starts `keypaste mcp --expose "**"` under any label or none, or speaks the pipe itself, to collect every value released unasked.
 
-**Mitigation.** Keep categories at Ask, and Block what agents never need. An Always allow covers one field for one label, every run is asked (T-35), and the approver records each unasked release in its own log. A new Always allow lasts until the vault locks by default: held in the approver's memory only, it ends at that vault's lock, at quit and at any change to that agent's rules, whichever comes first, and never by a clock. Settings › Agents can make new ones last until removed, as every one kept before did; those stay in the rules file until removed.
+**Mitigation.** Keep categories at Ask, and Block what agents never need. An Always allow covers one field for one label, every run is asked (T-35), and the approver records each unasked release in its own log. A new Always allow lasts until the vault locks by default: held in the approver's memory only, it ends at that vault's lock, at quit and at any change to that agent's rules, whichever comes first, and never by a clock. Agents › Every agent can make new ones last until removed, as every one kept before did; those stay in the rules file until removed.
 
 **Limit.** Such a process obtains every Allowed value except a protected stage's, and under another agent's label that agent's Allows and answers too, those lasting until the vault locks while the vault stays unlocked (T-73). Any 1.0.0 session (the app or `keypaste approve`) keeps every Always allow it is given until removed. The pipe admits only the account without authenticating the peer.
 
@@ -223,13 +223,13 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 ### T-15 — Agent rules are a file any program of the person's can write
 
-**Threat.** A same-user program writes a vault's file in `~/.keypaste/agents/`, or a synced or edited vault carries agent records, to change the agent settings.
+**Threat.** A same-user program writes a vault's file in `~/.keypaste/agents/`, or a synced or edited vault carries agent records, to change the agent rules.
 
-**Mitigation.** The approver follows the file only while its seal holds: an HMAC under a key the vault keeps, which an older or copied file fails. Anything unsealed reads as the defaults (every category Ask, run off) and the app says so; an unreadable file refuses every request. Agent records inside a vault are ignored.
+**Mitigation.** The approver follows the file only while its seal holds: an HMAC under a key the vault keeps, which an older or copied file fails. Anything unsealed reads as the defaults (every category Ask, run off) and the app says so; an unreadable file refuses every request. Agent records inside a vault are ignored. A file 1.0.0 sealed keeps its seal and is written once in the current form at the next unlock, each agent's run that was off then following Every agent's, which is off, so no agent gets more.
 
 **Limit.** The seal authenticates the process holding the unlocked vault, not the person, so a same-user process holding it or reading its memory can seal any settings. The seal does not name its vault, so a copy of the vault unlocked first could take the file.
 
-**Status.** 1.0.0; `v0.3.0` reads an unsealed `policy.toml`, with no permission check on Windows.
+**Status.** 1.0.0; `v0.3.0` reads an unsealed `policy.toml`, with no permission check on Windows; the 1.0.0 file's move unreleased.
 
 ### T-17 — A timing oracle over Allow
 
@@ -243,9 +243,9 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 ### T-36 — An agent's settings bind only the bridge that names them
 
-**Threat.** An agent that can edit its client's configuration (`.mcp.json`), or a same-user process running `keypaste use` or `keypaste clients`, takes or changes an agent's settings.
+**Threat.** An agent that can edit its client's configuration (`.mcp.json`), or a same-user process running `keypaste use` or `keypaste agents`, takes or changes an agent's settings.
 
-**Mitigation.** A label gives only what the person confirmed for it, an unlabelled bridge runs nothing, and every run is asked (T-35). The Agents screen says settings follow the name the connection was given, and `keypaste clients` lists them.
+**Mitigation.** A label gives only what the person confirmed for it or for every agent, an unlabelled bridge runs nothing, and every run is asked (T-35). The Agents screen says rules follow the name the connection was given, and `keypaste agents` lists them.
 
 **Limit.** Such an agent can take another agent's label, with its run, Allows and answers, or change its `--vault` or `--expose`. No setting covers `keypaste run` from an agent's own shell.
 
@@ -273,9 +273,9 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 ### T-41 — An agent asks for more access
 
-**Threat.** An agent with a shell runs `keypaste clients`, or wears the person down with requests, to widen its settings.
+**Threat.** An agent with a shell runs `keypaste agents`, or wears the person down with requests, to widen its settings.
 
-**Mitigation.** No tool changes what an agent gets, `keypaste clients` can only narrow (T-15), and an Allow takes the person's confirmation in the app. Every settings change, made or refused, is an `access_change` line.
+**Mitigation.** No tool changes what an agent gets, and `keypaste agents` can only narrow unasked (T-15): a change from it that would loosen what an agent gets, such as turning a run on, a Block to Ask, or removing an agent whose own rules are stricter, holds only once the person allows it in the app, and an Allow takes the person's confirmation in the app. Every rules change is an `access_change` line: one made unasked has the method `rules-changed`, one the person allowed `prompt`, as T-16 says, and one refused says why.
 
 **Limit.** A person who confirms an Allow gives every agent every value of that category.
 
@@ -307,7 +307,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** A line or agent-facing text presents an unasked release as a person's approval.
 
-**Mitigation.** Each authority has its own method in the log: `prompt` for a person's answer, `picked` for a login filled at the person's pick in the page, `pressed` for a run the app's own Run started, in logs written while it had one, `allowed` for an Allow, `blocked` for a Block and `rules-changed` for a settings change. Agent-facing text uses the same words.
+**Mitigation.** Each authority has its own method in the log: `prompt` for a person's answer, `picked` for a login filled at the person's pick in the page, `pressed` for a run the app's own Run started, in logs written while it had one, `allowed` for an Allow, `blocked` for a Block and `rules-changed` for a settings change nobody was asked about. Agent-facing text uses the same words.
 
 **Limit.** Editing the vocabulary later breaks the chain unless the attacker repairs it too (T-5).
 

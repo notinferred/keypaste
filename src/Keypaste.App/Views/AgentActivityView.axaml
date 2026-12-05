@@ -111,6 +111,17 @@
                       SelectedItem="{Binding ShownVault}" />
           </StackPanel>
 
+          <!-- Agents › Every agent: the rules every agent follows until its own page adds an exception. -->
+          <Button DockPanel.Dock="Top" Name="OpenEveryAgent" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                  Margin="8,0,8,4" IsVisible="{Binding OffersEveryAgent}"
+                  Command="{Binding OpenEveryAgentCommand}"
+                  AutomationProperties.Name="{x:Static res:Strings.EveryAgent}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <ctl:KpIcon Icon="users" Size="14" />
+              <TextBlock Text="{x:Static res:Strings.EveryAgent}" />
+            </StackPanel>
+          </Button>
+
           <!-- Agents › Activity, the one place for the log: what agents asked for. -->
           <Button DockPanel.Dock="Bottom" Name="OpenActivity" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                   Margin="8" IsVisible="{Binding OffersActivity}"
@@ -181,20 +192,28 @@
         </Border>
 
         <Panel>
-          <ctl:EmptyState Name="NoAgents" Icon="bot" Text="{x:Static res:Strings.NoAIToolsConnected}" IsVisible="{Binding IsEmpty}">
+          <ctl:EmptyState Name="NoAgents" Icon="bot" Text="{x:Static res:Strings.NoAIToolsConnected}" IsVisible="{Binding ShowsEmpty}">
             <StackPanel Orientation="Horizontal" Spacing="12">
               <Button Name="ConnectFromEmpty" Classes="sm" Content="{x:Static res:Strings.ConnectLabel}" Command="{Binding StartConnectCommand}" />
               <Button Name="OtherToolFromEmpty" Classes="link" Content="{x:Static res:Strings.OtherAITool}" VerticalAlignment="Center" Command="{Binding StartConnectCommand}" />
             </StackPanel>
           </ctl:EmptyState>
 
-          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" IsVisible="{Binding !IsEmpty}">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" IsVisible="{Binding !ShowsEmpty}">
             <Grid Margin="24,0,24,24">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" MaxWidth="756" />
               </Grid.ColumnDefinitions>
 
-              <Panel IsVisible="{Binding HasSelected}">
+              <StackPanel Name="EveryAgentPage" Classes="sections" IsVisible="{Binding ShowsEveryAgent}">
+                <StackPanel Spacing="4">
+                  <TextBlock Classes="list-title" Text="{x:Static res:Strings.EveryAgent}" />
+                  <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.EveryAgentFollowsTheseRules}" />
+                </StackPanel>
+                <views:EveryAgentView DataContext="{Binding EveryAgent}" />
+              </StackPanel>
+
+              <Panel IsVisible="{Binding ShowsAgent}">
               <StackPanel Classes="sections" DataContext="{Binding Selected}" x:DataType="vm:AgentRow">
 
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
@@ -262,7 +281,7 @@
                   </ctl:GroupedRows>
                 </Border>
 
-                <!-- Its rules; the defaults every agent gets live in Settings › Agents. -->
+                <!-- Its rules; what every agent gets lives in Agents › Every agent. -->
                 <StackPanel Classes="section">
                   <StackPanel Orientation="Horizontal" Spacing="4">
                     <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Rules}" />
@@ -286,8 +305,8 @@
                         <TextBlock Name="CanSeeText" Classes="size-13" TextWrapping="Wrap"
                                    Text="{Binding $parent[UserControl].((vm:AgentActivityViewModel)DataContext).CanSee}" />
                         <ctl:FieldRow.Actions>
-                          <Button Name="ChangeCanSee" Classes="link" Content="{x:Static res:Strings.ChangeDefaults}"
-                                  Command="{Binding $parent[UserControl].((vm:AgentActivityViewModel)DataContext).ShowDefaultsCommand}" />
+                          <Button Name="ChangeCanSee" Classes="link" Content="{x:Static res:Strings.ChangeForEveryAgent}"
+                                  Command="{Binding $parent[UserControl].((vm:AgentActivityViewModel)DataContext).OpenEveryAgentCommand}" />
                         </ctl:FieldRow.Actions>
                       </ctl:FieldRow>
                       <!-- One menu for every kind under its label, which names the agent in full; each kind's own under Per kind…, which opens on kinds that differ; a change that releases a kind unasked is confirmed below. -->
@@ -298,8 +317,8 @@
                                       IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
                             <Button Name="AgentAsks" MinWidth="200" HorizontalAlignment="Left" HorizontalContentAlignment="Stretch" IsEnabled="{Binding HasRules}"
                                     AutomationProperties.Name="{Binding AsksLabel}"
-                                    AutomationProperties.HelpText="{x:Static res:Strings.DefaultFollowsSettingsAgents}"
-                                    ToolTip.Tip="{x:Static res:Strings.DefaultFollowsSettingsAgents}">
+                                    AutomationProperties.HelpText="{x:Static res:Strings.DefaultFollowsEveryAgent}"
+                                    ToolTip.Tip="{x:Static res:Strings.DefaultFollowsEveryAgent}">
                               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                 <TextBlock Text="{Binding AsksHeld}" VerticalAlignment="Center" />
                                 <ctl:KpIcon Grid.Column="1" Icon="chevron-down" Size="14" />

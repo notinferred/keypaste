@@ -34,11 +34,14 @@ public interface IAgentRules
         return false;
     }
 
-    /// <summary>Writes, sealed and without them, a file whose seal holds and that still names the sites a browser filled a login on.</summary>
+    /// <summary>
+    /// Writes again, sealed and in this keypaste's form, a file whose seal holds and that an earlier keypaste wrote in its own: one still
+    /// naming the sites a browser filled a login on, or keeping a run switch for each agent where Every agent now holds the one most follow.
+    /// </summary>
     /// <param name="mayWrite">Asked only once there is something to write, and nothing is written unless it says yes.</param>
     /// <param name="problem">Why it was not written when it needed to be, otherwise empty.</param>
     /// <returns>Whether it was written.</returns>
-    bool TryDropRetiredFills(Func<bool> mayWrite, out string problem)
+    bool TryRewriteEarlierForm(Func<bool> mayWrite, out string problem)
     {
         problem = string.Empty;
         return false;
@@ -61,21 +64,31 @@ public interface IAgentRules
 /// <param name="Present">Whether there is a file at all.</param>
 public sealed record RulesFileRead(AgentRules Rules, string? Seal, bool Present)
 {
-    /// <summary>The text the seal covers: the rules' sections, then any <c>[[fill]]</c> sections an earlier keypaste wrote.</summary>
+    /// <summary>The text the seal covers, as the keypaste that wrote the file rendered it: the rules' sections, then any <c>[[fill]]</c> sections an earlier keypaste wrote.</summary>
     public string Covered { get; init; } = AgentRulesFile.Canonical(Rules);
 
-    /// <summary>Whether the file still holds <c>[[fill]]</c> sections an earlier keypaste wrote, which nothing reads.</summary>
-    public bool HoldsRetiredFills => !string.Equals(Covered, AgentRulesFile.Canonical(Rules), StringComparison.Ordinal);
+    /// <summary>
+    /// Whether an earlier keypaste wrote the file in a form this one writes differently: with <c>[[fill]]</c> sections, which nothing reads,
+    /// or with each agent's run as a number, which this keypaste reads as the same rules.
+    /// </summary>
+    public bool HoldsEarlierForm => !string.Equals(Covered, AgentRulesFile.Canonical(Rules), StringComparison.Ordinal);
 }
 
 /// <summary>
-/// One vault's agent rules under the keypaste home, <c>agents/&lt;vault&gt;.toml</c>: whether usernames, and hosts and references, are shown,
-/// each category's rule and each known agent's run switch, and the seal its owner wrote, which <see cref="SealedAgentRules"/> checks; and
+/// One vault's agent rules under the keypaste home, <c>agents/&lt;vault&gt;.toml</c>: Every agent's rules in <c>[[rules]]</c>, each known
+/// agent's exceptions in its <c>[[agent]]</c>, and the seal its owner wrote, which <see cref="SealedAgentRules"/> checks; and
 /// <c>agents.id</c>, this home's random identity, which the seal covers so a file copied from another home is not valid here.
 /// </summary>
 /// <remarks>
+/// <para>
 /// A file that cannot be read or parsed refuses every agent request and is never rewritten, so a rule a person wrote is
 /// not silently lost or lifted.
+/// </para>
+/// <para>
+/// keypaste 1.0.0 kept no run for every agent and wrote each agent's run as the number 0 or 1. Such a file is read as the same rules:
+/// 1 as that agent's own On, 0 as following Every agent, whose run such a file leaves off, so no agent may run more than it could. Its
+/// seal is checked over the text as 1.0.0 rendered it, and the owner writes it again in this form once (<see cref="IAgentRules.TryRewriteEarlierForm"/>).
+/// </para>
 /// </remarks>
 /// <param name="path">The rules, from <see cref="Audit.KeypasteHome.AgentsPath"/>.</param>
 /// <param name="homeIdPath">This home's identity, from <see cref="Audit.KeypasteHome.HomeIdPath"/>.</param>
@@ -89,6 +102,8 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     private const string _linkedHostsKey = "hosts_and_references";
     private const string _nameKey = "name";
     private const string _runKey = "run";
+    private const string _on = "on";
+    private const string _off = "off";
     private const string _alwaysTable = "always";
     private const string _pickTable = "pick";
     private const string _agentKey = "agent";
@@ -108,7 +123,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     private static readonly TomlLimits _limits = TomlLimits.Policy with
     {
         Tables = AgentRules.MaximumAgents + AgentRules.MaximumRemembered + _retiredFills + 2,
-        Pairs = FieldCategories.Ruled.Count + 2,
+        Pairs = FieldCategories.Ruled.Count + 3,
         Lines = 2048 + (_retiredFills * 6),
         Bytes = 256 * 1024,
         LineLength = 1024,
@@ -134,7 +149,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     public static AgentRulesFile Shared(string? home) =>
         new(Audit.KeypasteHome.SharedAgentsPath(home), Audit.KeypasteHome.HomeIdPath(home));
 
-    /// <summary>The rules the file says, unverified: what <c>keypaste clients</c> lists.</summary>
+    /// <summary>The rules the file says, unverified: what <c>keypaste agents</c> lists.</summary>
     /// <param name="rules">The rules, when the file could be read.</param>
     /// <param name="problem">Why not, otherwise empty.</param>
     /// <returns>False when the file holds what keypaste cannot read.</returns>
@@ -234,7 +249,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     {
         ArgumentNullException.ThrowIfNull(rules);
 
-        return Render(new TomlWriter(_limits), rules).ToString();
+        return Render(new TomlWriter(_limits), rules, numberedRuns: false).ToString();
     }
 
     /// <summary>Writes the rules in place of what the file holds, in one rename.</summary>
@@ -268,7 +283,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         var writer = new TomlWriter(_limits)
             .Comment(" What every AI agent gets on this computer. keypaste writes this file and seals it with a key the vault holds;")
             .Comment(" a change made anywhere else is ignored, and every value is asked about, until it is set again in keypaste.");
-        Render(writer, rules);
+        Render(writer, rules, numberedRuns: false);
 
         if (seal is not null)
         {
@@ -289,7 +304,11 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         return true;
     }
 
-    private static TomlWriter Render(TomlWriter writer, AgentRules rules)
+    /// <summary>The rules' sections.</summary>
+    /// <param name="writer">Where they go.</param>
+    /// <param name="rules">The rules.</param>
+    /// <param name="numberedRuns">Whether to render them as keypaste 1.0.0 did, every agent's run a number, to check a seal it wrote.</param>
+    private static TomlWriter Render(TomlWriter writer, AgentRules rules, bool numberedRuns)
     {
         writer.Table(_rulesTable).Text(_usernameKey, rules.ShowsUsername ? "shown" : "hidden");
 
@@ -299,6 +318,12 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             writer.Text(_linkedHostsKey, "shown");
         }
 
+        // Written only while on, for the same reason.
+        if (rules.EveryAgentRuns)
+        {
+            writer.Text(_runKey, _on);
+        }
+
         foreach (var category in FieldCategories.Ruled)
         {
             writer.Text(FieldCategories.Key(category), Word(rules.RuleFor(category)));
@@ -306,7 +331,16 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
         foreach (var agent in rules.Agents)
         {
-            writer.BlankLine().Table(_agentTable).Text(_nameKey, agent.Name).Number(_runKey, agent.Run ? 1 : 0, "1 lets it ask to run commands, each run asked");
+            writer.BlankLine().Table(_agentTable).Text(_nameKey, agent.Name);
+
+            if (numberedRuns)
+            {
+                writer.Number(_runKey, agent.Run == true ? 1 : 0, "1 lets it ask to run commands, each run asked");
+            }
+            else if (agent.Run is { } run)
+            {
+                writer.Text(_runKey, run ? _on : _off);
+            }
 
             foreach (var category in FieldCategories.Ruled)
             {
@@ -331,9 +365,9 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     }
 
     /// <summary>What the seal covers in a file an earlier keypaste wrote: the rules, then its <c>[[fill]]</c> sections as it rendered them.</summary>
-    private static string Covered(AgentRules rules, IReadOnlyList<(string SiteKey, string[] Texts)> fills)
+    private static string Covered(AgentRules rules, bool numberedRuns, IReadOnlyList<(string SiteKey, string[] Texts)> fills)
     {
-        var writer = Render(new TomlWriter(_limits), rules);
+        var writer = Render(new TomlWriter(_limits), rules, numberedRuns);
 
         foreach (var (siteKey, texts) in fills)
         {
@@ -357,6 +391,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         List<RememberedPick> picks = [];
         List<(string SiteKey, string[] Texts)> fills = [];
         var sawRules = false;
+        var numberedRuns = false;
 
         foreach (var table in document.Tables)
         {
@@ -387,10 +422,12 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
                     break;
                 case _agentTable:
-                    if (!TryAgent(table, out var agent, agentCategories, out error))
+                    if (!TryAgent(table, out var agent, out var numbered, agentCategories, out error))
                     {
                         return false;
                     }
+
+                    numberedRuns |= numbered;
 
                     agents.Add(agent);
                     break;
@@ -424,6 +461,13 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             }
         }
 
+        // keypaste 1.0.0 had no run for every agent, so a file with numbered runs and one is no file it wrote.
+        if (numberedRuns && parsed.EveryAgentRuns)
+        {
+            error = "an [[agent]] run that is a number goes with no run in [[rules]]";
+            return false;
+        }
+
         if (agents.Select(agent => agent.Name).Distinct(StringComparer.Ordinal).Count() != agents.Count)
         {
             error = "two [[agent]] sections name the same agent";
@@ -444,7 +488,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         }
 
         rules = (parsed with { Agents = agents }).Read(agentCategories, answers, picks);
-        covered = Covered(rules, fills);
+        covered = Covered(rules, numberedRuns, fills);
         error = string.Empty;
         return true;
     }
@@ -475,6 +519,18 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
                         error = $"{At(pair.Line)}: {_usernameKey} is \"shown\" or \"hidden\"";
                         return false;
                 }
+            }
+
+            if (string.Equals(pair.Key, _runKey, StringComparison.Ordinal))
+            {
+                if (!TryOnOff(pair.Value.Text, out var everyRuns))
+                {
+                    error = $"{At(pair.Line)}: {_runKey} is \"{_on}\" or \"{_off}\"";
+                    return false;
+                }
+
+                rules = rules with { EveryAgentRuns = everyRuns };
+                continue;
             }
 
             if (string.Equals(pair.Key, _linkedHostsKey, StringComparison.Ordinal))
@@ -509,9 +565,16 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         return true;
     }
 
-    private static bool TryAgent(TomlTable table, [NotNullWhen(true)] out KnownAgent? agent, List<AgentCategoryRule> agentCategories, out string error)
+    /// <summary>An <c>[[agent]]</c> section: its name, its run, and its own rules.</summary>
+    /// <param name="table">The section.</param>
+    /// <param name="agent">The agent, when the section reads.</param>
+    /// <param name="numbered">Whether its run is a number, as keypaste 1.0.0 wrote it: 1 its own On, 0 following Every agent, which was off.</param>
+    /// <param name="agentCategories">Where its own rules are added.</param>
+    /// <param name="error">Why it does not read, otherwise empty.</param>
+    private static bool TryAgent(TomlTable table, [NotNullWhen(true)] out KnownAgent? agent, out bool numbered, List<AgentCategoryRule> agentCategories, out string error)
     {
         agent = null;
+        numbered = false;
 
         if (!table.TryGet(_nameKey, out var name) || name.Value.Kind != TomlValueKind.Text || !AgentNames.IsNamed(name.Value.Text))
         {
@@ -519,17 +582,23 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             return false;
         }
 
-        var run = false;
+        bool? run = null;
 
         if (table.TryGet(_runKey, out var runs))
         {
-            if (runs.Value is not { Kind: TomlValueKind.Number, Number: 0 or 1 })
+            switch (runs.Value)
             {
-                error = $"{At(runs.Line)}: run is 0 or 1";
-                return false;
+                case { Kind: TomlValueKind.Number, Number: 0 or 1 }:
+                    numbered = true;
+                    run = runs.Value.Number == 1 ? true : null;
+                    break;
+                case { Kind: TomlValueKind.Text } when TryOnOff(runs.Value.Text, out var own):
+                    run = own;
+                    break;
+                default:
+                    error = $"{At(runs.Line)}: run is \"{_on}\" or \"{_off}\"";
+                    return false;
             }
-
-            run = runs.Value.Number == 1;
         }
 
         foreach (var pair in table.Pairs.Where(pair => pair.Key is not (_nameKey or _runKey)))
@@ -631,6 +700,12 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     }
 
     private static string At(int line) => string.Create(CultureInfo.InvariantCulture, $"line {line}");
+
+    private static bool TryOnOff(string word, out bool on)
+    {
+        on = word == _on;
+        return on || word == _off;
+    }
 
     private static string Word(CategoryRule rule) => rule switch
     {

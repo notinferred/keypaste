@@ -36,7 +36,7 @@ public sealed class AgentsFirstLevelTests
 
     private static readonly string[] _kinds =
     [
-        "Button/AddAnAgent", "ListBox/AgentRows", "Button/OpenActivity", "Button/ShowPrompt", "Button/BackToList",
+        "Button/AddAnAgent", "ListBox/AgentRows", "Button/OpenEveryAgent", "Button/OpenActivity", "Button/ShowPrompt", "Button/BackToList",
         "Button/ConnectTool", "Button/RepairTool", "Button/DisconnectTool", "Button/GiveItAName", "Button/ChangeCanSee",
         "Button/AgentAsks", "Expander/PerKind", "Button/ChangeRun", "Button/ChangeAnswers",
         "Button/ConnectFromEmpty", "Button/OtherToolFromEmpty",

@@ -21,7 +21,7 @@ namespace Keypaste.App.ViewModels;
 /// </para>
 /// <para>
 /// Where a prompt offers it, the lasting answer answers at once, as Allow once does, and keypaste keeps it for as long as
-/// Settings › Agents says, which names its button: Allow until locked, or Always allow.
+/// Agents › Every agent says, which names its button: Allow until locked, or Always allow.
 /// </para>
 /// <para>
 /// A claim card answers Return with its primary, Allow once, only once the prompt is armed, and Escape with Deny. A
@@ -53,7 +53,7 @@ internal abstract partial class PromptViewModel : ObservableObject
     }
 
     /// <summary>The lasting answer's button, named for how long it lasts.</summary>
-    /// <param name="lasts">What Settings › Agents says.</param>
+    /// <param name="lasts">What Agents › Every agent says.</param>
     /// <returns>Allow until locked, or Always allow.</returns>
     internal static string AlwaysLabelFor(Keypaste.Core.Agents.AlwaysAllowLasts lasts) =>
         lasts == Keypaste.Core.Agents.AlwaysAllowLasts.UntilLocked ? "Allow until locked" : "Always allow";
@@ -126,10 +126,10 @@ internal abstract partial class PromptViewModel : ObservableObject
     /// <summary>The card's line about the lasting answer now ending at the lock.</summary>
     internal string LastsChanged => SaysLastsChanged ? LastsChangedText : string.Empty;
 
-    /// <summary>Opens Settings › Agents, where how long the lasting answer lasts is set, or null where nothing can.</summary>
+    /// <summary>Opens Agents › Every agent, where how long the lasting answer lasts is set, or null where nothing can.</summary>
     internal Action? OpenLastsSetting { get; set; }
 
-    /// <summary>Opens Settings › Agents from the card's line about the lasting answer.</summary>
+    /// <summary>Opens Agents › Every agent from the card's line about the lasting answer.</summary>
     internal RelayCommand OpenLastsSettingCommand { get; }
 
     /// <summary>What pointing at Always allow says.</summary>

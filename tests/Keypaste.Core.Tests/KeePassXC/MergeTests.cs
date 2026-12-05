@@ -423,7 +423,7 @@ public sealed class MergeTests
 
         internal static HeldApprover Start(KeePassXcVault file) => new(file);
 
-        /// <summary>Narrows the agent's rule for a category, as <c>keypaste clients</c> asks the approver to.</summary>
+        /// <summary>Narrows the agent's rule for a category, as <c>keypaste agents</c> asks the approver to.</summary>
         internal bool Narrow(FieldCategory category, CategoryRule rule, out string said) =>
             _server.Authority.ChangeRules(ApproverFixture.Agent, rules => rules.Narrowing(ApproverFixture.Agent, category, rule), RequestRecords.RulesClient, out said).Changed;
 

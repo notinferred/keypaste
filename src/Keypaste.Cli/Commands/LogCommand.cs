@@ -30,7 +30,7 @@ namespace Keypaste.Cli.Commands;
 internal static class LogCommand
 {
     private static readonly Option<bool> _denied = Syntax.Flag("--denied", "only the calls that were refused");
-    private static readonly Option<string> _client = Syntax.Value("--client", "text", "only agents whose label or name contains this");
+    private static readonly RenamedFlag _agent = new(Syntax.Value("--agent", "text", "only agents whose name contains this"), "--client");
     private static readonly Option<string> _since = Syntax.Value("--since", "when", AuditSince.Expected);
 
     internal static CliVerb Command { get; } = new(
@@ -42,7 +42,7 @@ internal static class LogCommand
             + $"a broken chain exits {CliApp.ExitTamperDetected}.",
         List)
     {
-        LogVerifyCommand.Command, _denied, _client, _since, CliOptions.Json, CliOptions.AuditLog,
+        LogVerifyCommand.Command, _denied, _agent.Now, _agent.Old, _since, CliOptions.Json, CliOptions.AuditLog,
     };
 
     /// <summary>Which log to read: the option if given, otherwise the one keypaste writes.</summary>
@@ -228,7 +228,7 @@ internal static class LogCommand
     {
         var described = new List<string>();
         var denied = line.GetValue(_denied);
-        var client = line.GetValue(_client);
+        var client = _agent.Value(line, "keypaste log", context.Stderr);
         DateTimeOffset? since = null;
 
         if (denied)

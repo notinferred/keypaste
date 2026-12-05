@@ -523,10 +523,6 @@
               </StackPanel>
             </StackPanel>
 
-            <Panel IsVisible="{Binding ShowsAgents}">
-              <views:AgentDefaultsView DataContext="{Binding AgentDefaults}" />
-            </Panel>
-
           </Panel>
         </views:SettingsFrame.Page>
       </views:SettingsFrame>

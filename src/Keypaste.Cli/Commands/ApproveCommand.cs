@@ -65,7 +65,7 @@ internal static class ApproveCommand
             + "unlocks your vault and waits. when an AI agent asks keypaste mcp for a credential, the request appears here "
             + "and nothing is released until you say yes; Ctrl+C locks the vault again. each agent's settings for this vault, "
             + "kept on this computer and sealed with the vault's key, decide what it can see and how it is asked, and every "
-            + "release is recorded; `keypaste clients` shows and changes them. your master password is typed here, never in "
+            + "release is recorded; `keypaste agents` shows and changes them. your master password is typed here, never in "
             + "a window an agent caused to appear.",
         Execute)
     {
@@ -378,7 +378,7 @@ internal static class ApproveCommand
         if (retiredPolicy is not null)
         {
             console.WriteLine(
-                $"keypaste: {retiredPolicy} is no longer read: agents' rules are kept on this computer. `keypaste clients` shows them.");
+                $"keypaste: {retiredPolicy} is no longer read: agents' rules are kept on this computer. `keypaste agents` shows them.");
         }
 
         if (allowed.Count > 0)

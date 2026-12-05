@@ -74,7 +74,7 @@ internal sealed class ApprovalViewModel : PromptViewModel
     /// <summary>What pointing at the lasting answer says, for how long it lasts.</summary>
     internal static string AlwaysTipFor(Keypaste.Core.Agents.AlwaysAllowLasts lasts, string agent) =>
         lasts == Keypaste.Core.Agents.AlwaysAllowLasts.UntilLocked
-            ? $"Don't ask again for {agent} and this key until the vault locks. Settings \u203a Agents sets how long this lasts."
+            ? $"Don't ask again for {agent} and this key until the vault locks. Agents \u203a Every agent sets how long this lasts."
             : $"Don't ask again for {agent} and this key. Change it in Agents \u203a {agent}.";
 
     /// <inheritdoc/>

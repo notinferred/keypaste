@@ -587,34 +587,120 @@ public sealed partial class SessionAuthority : IApproverHandler
 
     /// <inheritdoc/>
     /// <remarks>
-    /// Recorded under <c>keypaste clients</c>, naming the agent. Turning run on releases nothing unasked, since every run
-    /// is asked, so the owner makes it without a confirmation; a set or a forget is refused unless it releases nothing more
-    /// unasked, since a terminal proves no person agreed. What it writes is sealed with the vault's key.
+    /// Recorded under <c>keypaste agents</c>, naming the agent, or Every agent. A terminal proves no person agreed, so a change that
+    /// would loosen what an agent gets (<see cref="AgentRules.LoosenedBy"/>), such as a run turned on, a Block made Ask, or removing an
+    /// agent whose own rules are stricter than Every agent's, is put to the person first, listing what loosens, as a terminal's edit
+    /// is; a refusal changes nothing and is recorded. One that narrows or changes nothing is made unasked, and a set or a forget that
+    /// would release more unasked is refused. What it writes is sealed with the vault's key.
     /// </remarks>
-    public ValueTask<RulesChangeReply> ChangeRulesAsync(RulesChangeRequest request, string connectionId, CancellationToken cancellationToken)
+    public async ValueTask<RulesChangeReply> ChangeRulesAsync(RulesChangeRequest request, string connectionId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(connectionId);
 
-        if (!TryAdmit(request.Vault, request.Session, connectionId, out _, out var refusal))
+        if (!TryAdmit(request.Vault, request.Session, connectionId, out var lifetime, out var refusal))
         {
-            return ValueTask.FromResult(new RulesChangeReply(false, refusal.Reason));
+            return new RulesChangeReply(false, refusal.Reason);
         }
 
-        var made = ChangeRules(
-            request.Agent,
-            request.Change switch
-            {
-                RulesChangeKind.RunOn => rules => rules.WithRun(request.Agent, run: true),
-                RulesChangeKind.RunOff => rules => rules.WithRun(request.Agent, run: false),
-                RulesChangeKind.Set => rules => AgentRuleTarget.Apply(rules, request.Agent, request.Target),
-                RulesChangeKind.Forget => rules => rules.ForgettingKey(request.Agent, request.Target),
-                _ => rules => rules.Without(request.Agent),
-            },
-            RequestRecords.RulesClient,
-            out _);
+        var agent = request.IsEveryAgent ? EveryAgent : request.Agent;
+        IReadOnlyList<string> Loosened(AgentRules rules) => rules.LoosenedBy(request.Change, request.Agent, request.Target);
+        IReadOnlyList<string> loosened = _inner.TryRules(out var held, out _) ? Loosened(held) : [];
 
-        return ValueTask.FromResult(made);
+        var prompt = loosened.Count == 0
+            ? null
+            : new TerminalEditPrompt
+            {
+                Command = request.Change switch
+                {
+                    RulesChangeKind.EveryRunOn => $"{RequestRecords.RulesClient} set --every --run on",
+                    RulesChangeKind.RunOn => $"{RequestRecords.RulesClient} set --run on",
+                    RulesChangeKind.Set => $"{RequestRecords.RulesClient} set {request.Target}",
+                    _ => $"{RequestRecords.RulesClient} rm",
+                },
+                Item = request.IsEveryAgent ? "Every agent" : EntryNameSanitizer.Sanitize(request.Agent, AgentNames.MaximumLength).Text,
+                Changes = request.Change == RulesChangeKind.Remove ? [.. loosened, "it follows Every agent's rules again"] : loosened,
+            };
+
+        if (prompt is not null && await ConfirmAsync(prompt, lifetime, cancellationToken).ConfigureAwait(false) is { } refused)
+        {
+            return RulesRefused(agent, refused.Method, refused.Reason, lifetime);
+        }
+
+        Func<AgentRules, AgentRules> change = request.Change switch
+        {
+            RulesChangeKind.RunOn => rules => rules.WithRun(request.Agent, run: true),
+            RulesChangeKind.RunOff => rules => rules.WithRun(request.Agent, run: false),
+            RulesChangeKind.EveryRunOn => rules => rules with { EveryAgentRuns = true },
+            RulesChangeKind.EveryRunOff => rules => rules with { EveryAgentRuns = false },
+            RulesChangeKind.Set => rules => AgentRuleTarget.Apply(rules, request.Agent, request.Target),
+            RulesChangeKind.Forget => rules => rules.ForgettingKey(request.Agent, request.Target),
+            _ => rules => rules.Without(request.Agent),
+        };
+
+        return ChangeRules(
+            agent,
+            rules => Loosened(rules).SequenceEqual(loosened, StringComparer.Ordinal)
+                ? change(rules)
+                : throw new ArgumentException("the rules changed while this was waiting, so it would loosen something other than what was shown; run this again"),
+            RequestRecords.RulesClient,
+            prompt is null ? AuditMethod.RulesChanged : AuditMethod.Prompt,
+            out _);
+    }
+
+    /// <summary>What a change to Every agent's rules is recorded as being about, as the app records it.</summary>
+    public const string EveryAgent = "every agent";
+
+    /// <summary>Asks the person to allow a terminal's change to the rules that gives agents more, as a terminal's edit is asked; null once they allowed it, else why not.</summary>
+    private async ValueTask<(AuditMethod Method, string Reason)?> ConfirmAsync(TerminalEditPrompt prompt, SessionLifetime lifetime, CancellationToken cancellationToken)
+    {
+        if (_editor is null)
+        {
+            return (AuditMethod.NoSession, IApproverHandler.TakesNoTerminalEdits);
+        }
+
+        if (!_recorder.Opens)
+        {
+            return (AuditMethod.Failed, RequestRecorder.Unopened);
+        }
+
+        var waiting = lifetime.Waiting;
+        using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waiting);
+        Withdrawals.AddOwner(waiting);
+
+        (bool Allowed, AuditMethod Method, string Reason) answer;
+
+        try
+        {
+            answer = await _editor.ConfirmAsync(prompt, withdrawn.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            answer = (false, AuditMethod.Cancelled, "the request was withdrawn before it was answered");
+        }
+
+        if (!lifetime.IsLive || waiting.IsCancellationRequested)
+        {
+            return WithdrawnBy(lifetime, "this was answered");
+        }
+
+        return answer.Allowed ? null : (answer.Method, answer.Reason);
+    }
+
+    /// <summary>Records a change to the agent rules that was not made, and says so.</summary>
+    private RulesChangeReply RulesRefused(string agent, AuditMethod method, string reason, SessionLifetime lifetime)
+    {
+        var said = $"not changed: {reason}";
+        var recorded = _recorder.Recorded(RequestRecords.AccessChange(
+            AuditClient.Of(RequestRecords.RulesClient, CoreInfo.Version, agent),
+            string.Empty,
+            AuditDecision.Denied,
+            method,
+            said,
+            lifetime.Id,
+            _vault.Key));
+
+        return new RulesChangeReply(false, said) { Recorded = recorded };
     }
 
     /// <summary>Changes this computer's agent rules for the person at this owner, sealing them, and records it on its own line.</summary>
@@ -623,7 +709,17 @@ public sealed partial class SessionAuthority : IApproverHandler
     /// <param name="surface">What the line records the change as made by.</param>
     /// <param name="said">What became of it, in keypaste's words.</param>
     /// <returns>The reply, saying whether it was recorded.</returns>
-    public RulesChangeReply ChangeRules(string agent, Func<AgentRules, AgentRules> change, string surface, out string said)
+    public RulesChangeReply ChangeRules(string agent, Func<AgentRules, AgentRules> change, string surface, out string said) =>
+        ChangeRules(agent, change, surface, AuditMethod.RulesChanged, out said);
+
+    /// <summary>Changes the rules as <see cref="ChangeRules(string, Func{AgentRules, AgentRules}, string, out string)"/> does, recording a change made with the method given.</summary>
+    /// <param name="agent">The agent the change is about, for its line.</param>
+    /// <param name="change">The new rules from those that hold now.</param>
+    /// <param name="surface">What the line records the change as made by.</param>
+    /// <param name="granted"><see cref="AuditMethod.Prompt"/> once the person allowed it here, else <see cref="AuditMethod.RulesChanged"/>.</param>
+    /// <param name="said">What became of it, in keypaste's words.</param>
+    /// <returns>The reply, saying whether it was recorded.</returns>
+    private RulesChangeReply ChangeRules(string agent, Func<AgentRules, AgentRules> change, string surface, AuditMethod granted, out string said)
     {
         ArgumentNullException.ThrowIfNull(agent);
         ArgumentNullException.ThrowIfNull(change);
@@ -653,7 +749,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             AuditClient.Of(surface, CoreInfo.Version, agent),
             string.Empty,
             changed ? AuditDecision.Granted : AuditDecision.Denied,
-            changed ? AuditMethod.RulesChanged : lifetime is null ? AuditMethod.VaultLocked : AuditMethod.Failed,
+            changed ? granted : lifetime is null ? AuditMethod.VaultLocked : AuditMethod.Failed,
             said,
             lifetime?.Id,
             _vault.Key));
@@ -1167,7 +1263,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         if (!rules.Runs(request.ClientLabel))
         {
             environments.Narrate?.Invoke($"refused a run for {ConnectedClient.Named(request.ClientLabel, request.ClientName)}: run is off for it on this computer");
-            return Refuse(EnvOutcome.Unauthorized, AuditMethod.RunOff, "run is off for this agent; a person turns it on with keypaste clients or in the app");
+            return Refuse(EnvOutcome.Unauthorized, AuditMethod.RunOff, "run is off for this agent; a person turns it on in the app's Agents, or with keypaste agents set");
         }
 
         EnvReferenceDocument? document = null;

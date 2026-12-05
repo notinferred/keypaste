@@ -638,8 +638,8 @@
   <data name="UnknownWhileAgentsCantReachTheVault" xml:space="preserve"><value>Unknown while agents can't reach the vault</value></data>
   <data name="AgentsCantReachThisVaultSoItsConnectionsCantChange" xml:space="preserve"><value>Agents can't reach this vault, so its connections can't be changed here.</value></data>
   <data name="KeypasteCantChangeAIToolsConnectionsHere" xml:space="preserve"><value>keypaste can't change AI tools' connections here.</value></data>
-  <data name="KeypasteIgnoresItsAgentSettings" xml:space="preserve"><value>keypaste ignores its agent settings, so it asks about every value and no agent runs commands.</value></data>
-  <data name="KeypasteCantReadItsAgentSettings" xml:space="preserve"><value>keypaste can't read its agent settings, so it refuses every agent.</value></data>
+  <data name="KeypasteIgnoresItsAgentSettings" xml:space="preserve"><value>keypaste ignores its agent rules, so it asks about every value and no agent runs commands.</value></data>
+  <data name="KeypasteCantReadItsAgentSettings" xml:space="preserve"><value>keypaste can't read its agent rules, so it refuses every agent.</value></data>
   <data name="Connected" xml:space="preserve"><value>Connected</value></data>
   <data name="FoundOnThisComputer" xml:space="preserve"><value>Found on this computer</value></data>
   <data name="Disconnect" xml:space="preserve"><value>Disconnect</value></data>
@@ -654,15 +654,20 @@
   <data name="NoAIToolsConnected" xml:space="preserve"><value>No AI tools connected</value></data>
   <data name="OtherAITool" xml:space="preserve"><value>Other AI tool</value></data>
   <data name="Rules" xml:space="preserve"><value>Rules</value></data>
-  <data name="RulesPrecedence" xml:space="preserve"><value>An answer you told keypaste to remember for one item decides first, then this agent's own rule, then the default in Settings › Agents.</value></data>
+  <data name="RulesPrecedence" xml:space="preserve"><value>An answer you told keypaste to remember for one item decides first, then this agent's own rule, then Every agent.</value></data>
   <data name="RunningIn" xml:space="preserve"><value>Running in</value></data>
   <data name="TheseRulesApplyToEachOne" xml:space="preserve"><value>These rules apply to each one.</value></data>
   <data name="NoNameSoItUsesTheDefaults" xml:space="preserve"><value>No name, so it uses the defaults.</value></data>
   <data name="GiveItAName" xml:space="preserve"><value>Give it a name…</value></data>
   <data name="WantsValue" xml:space="preserve"><value>{0} wants {1}</value></data>
   <data name="ShowPrompt" xml:space="preserve"><value>Show prompt</value></data>
-  <data name="DefaultFollowsSettingsAgents" xml:space="preserve"><value>Default follows Settings › Agents.</value></data>
-  <data name="ChangeDefaults" xml:space="preserve"><value>Change defaults</value></data>
+  <data name="DefaultFollowsEveryAgent" xml:space="preserve"><value>Default follows Every agent.</value></data>
+  <data name="ChangeForEveryAgent" xml:space="preserve"><value>Change for every agent</value></data>
+  <data name="EveryAgent" xml:space="preserve"><value>Every agent</value></data>
+  <data name="EveryAgentFollowsTheseRules" xml:space="preserve"><value>Every agent follows these rules on this computer until you add an exception on its page.</value></data>
+  <data name="Commands" xml:space="preserve"><value>Commands</value></data>
+  <data name="LetAgentsRunCommands" xml:space="preserve"><value>Let agents run commands</value></data>
+  <data name="EachRunIsStillAskedAnAgentsPageCanChangeIt" xml:space="preserve"><value>Each run is still asked. An agent's page can turn run on or off for it alone.</value></data>
   <data name="ChangeValue" xml:space="preserve"><value>Change {0}</value></data>
   <data name="RepairLabel" xml:space="preserve"><value>Repair…</value></data>
   <data name="WhenValueAsks" xml:space="preserve"><value>When {0} asks</value></data>

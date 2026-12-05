@@ -88,7 +88,7 @@ internal sealed partial class ItemPickViewModel : PromptViewModel
 
     /// <inheritdoc/>
     internal override string AlwaysTip => _lasts == Keypaste.Core.Agents.AlwaysAllowLasts.UntilLocked
-        ? $"Don't ask again for {Agent} and this key until the vault locks: it gets the item you pick whenever it asks for {_itemTitle}. Settings \u203a Agents sets how long this lasts."
+        ? $"Don't ask again for {Agent} and this key until the vault locks: it gets the item you pick whenever it asks for {_itemTitle}. Agents \u203a Every agent sets how long this lasts."
         : $"Don't ask again for {Agent} and this key: it gets the item you pick whenever it asks for {_itemTitle}. Change it in Agents \u203a {Agent}.";
 
     /// <inheritdoc/>

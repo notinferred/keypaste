@@ -151,7 +151,7 @@ public static class FieldCategories
         _ => "passkey",
     };
 
-    /// <summary>The ruled category a key names, as <c>agents.toml</c> and <c>keypaste clients --set</c> spell it.</summary>
+    /// <summary>The ruled category a key names, as <c>agents.toml</c> and <c>keypaste agents set</c> spell it.</summary>
     /// <param name="key">The key: <c>password</c>, <c>custom</c>, <c>variable</c>, <c>totp</c>, <c>notes</c> or <c>attachment</c>.</param>
     /// <param name="category">The category, when the key names one.</param>
     /// <returns>Whether it does.</returns>

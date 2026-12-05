@@ -966,7 +966,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             SearchShortcut = GlobalSearch,
             BrowserFill = Authority is null ? null : new BrowserFillViewModel(Authority, _post),
             BrowserHosts = Authority is null || BrowserHosts is not { } hosts ? null : new BrowserHostsViewModel(hosts.Hosts, hosts.Unavailable),
-            AgentDefaults = AuthorityOf(vault.Session) is { } authority ? new AgentRulesViewModel(authority) : null,
             Account = new AccountViewModel(AccountSignIn(), _clock, Terms),
             Updates = Updates,
             VaultChoices = VaultChoices(withAll: false),
@@ -1128,7 +1127,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         return new(authority, Home, _clock, _post, authority is null ? null : Tools(), ShowToast, () => Current = Destinations.Of(DestinationKind.Log), Clipboard, _web)
         {
-            OpenDefaults = () => OpenSettings(SettingsSectionChoice.Agents),
             OpenSettingsScreen = () => OpenSettings(SettingsSectionChoice.General),
             TerminalRunsKeypaste = () => TerminalRunsThisKeypaste(CliLink),
             VaultChoices = authority is null ? [] : VaultChoices(withAll: false),

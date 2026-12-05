@@ -114,6 +114,9 @@ public sealed class AgentRulesFileTests : IDisposable
     [InlineData("[[rules]]\nhosts_and_references = \"allow\"\n", "line 2")]
     [InlineData("[[client]]\nlabel = \"claude-code\"\n", "line 1")]
     [InlineData("[[agent]]\nname = \"claude-code\"\nrun = 2\n", "line 3")]
+    [InlineData("[[agent]]\nname = \"claude-code\"\nrun = \"maybe\"\n", "line 3")]
+    [InlineData("[[rules]]\nrun = \"yes\"\n", "line 2")]
+    [InlineData("[[rules]]\nrun = \"on\"\n\n[[agent]]\nname = \"a\"\nrun = 0\n", "goes with no run in [[rules]]")]
     [InlineData("[[agent]]\nname = \"a\"\n[[agent]]\nname = \"a\"\n", "same agent")]
     [InlineData("[[fill]]\npairing = \"laptop\"\npaired = \"2026-11-16T10:00:00Z\"\nsite = \"AAAA\"\norigin = \"https://github.com:443\"\nitem = \"0123456789abcdef0123456789abcdef\"\n", "line 1")]
     public void A_file_keypaste_cannot_read_refuses_and_is_left_as_it_is(string text, string said)
@@ -129,6 +132,61 @@ public sealed class AgentRulesFileTests : IDisposable
         Assert.Equal(text, System.IO.File.ReadAllText(path));
     }
 
+    /// <summary>
+    /// Every agent's run is written only while on, and an agent's own run only while it has one, so a file with neither renders as
+    /// before the switch existed; an agent without its own follows Every agent's, and an unnamed bridge never runs.
+    /// </summary>
+    [Fact]
+    public void Every_agents_run_and_each_agents_own_read_back_and_an_agent_without_its_own_follows_every_agent()
+    {
+        var written = (AgentRules.Defaults with { EveryAgentRuns = true })
+            .WithRun("claude-code", run: null)
+            .WithRun("cursor", run: false)
+            .WithRun("codex", run: true);
+
+        Assert.True(File.TryWrite(written, seal: null, out var problem), problem);
+        Assert.True(File.TryRead(out var read, out problem), problem);
+        var text = System.IO.File.ReadAllText(File.Path);
+
+        Assert.Equal(written, read);
+        Assert.Equal((true, false, true, true), (read.Runs("claude-code"), read.Runs("cursor"), read.Runs("codex"), read.Runs("gemini-cli")));
+        Assert.Equal((null, false, true), (read.RunFor("claude-code"), read.RunFor("cursor"), read.RunFor("codex")));
+        Assert.False(read.Runs(null));
+        Assert.Contains("[[rules]]\nusername = \"shown\"\nrun = \"on\"\n", text, StringComparison.Ordinal);
+        Assert.Contains("name = \"claude-code\"\n\n", text, StringComparison.Ordinal);
+        Assert.Contains("name = \"cursor\"\nrun = \"off\"\n", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("run = \"", AgentRulesFile.Canonical(AgentRules.Defaults.WithRun("claude-code", run: null)), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A file keypaste 1.0.0 wrote, each agent's run a number, reads as the same rules: 1 as the agent's own On, 0 as following Every
+    /// agent, whose run is off, so no agent may run more than it could; the seal covers the text as 1.0.0 wrote it, and this keypaste
+    /// would write it in its own form.
+    /// </summary>
+    [Fact]
+    public void A_file_keypaste_100_wrote_reads_as_the_same_rules_and_is_covered_as_it_was_written()
+    {
+        var categories = string.Concat(FieldCategories.Ruled.Select(category =>
+            $"{FieldCategories.Key(category)} = \"{(category == FieldCategory.Notes ? "block" : "ask")}\"\n"));
+        var written = "[[rules]]\nusername = \"hidden\"\n" + categories
+            + "\n[[agent]]\nname = \"claude-code\"\nrun = 1  # 1 lets it ask to run commands, each run asked\n"
+            + "\n[[agent]]\nname = \"cursor\"\nrun = 0  # 1 lets it ask to run commands, each run asked\npassword = \"block\"\n";
+        System.IO.File.WriteAllText(File.Path, written);
+
+        Assert.True(File.TryReadFile(out var read, out var problem), problem);
+
+        Assert.Equal(written, read.Covered);
+        Assert.True(read.HoldsEarlierForm);
+        Assert.False(read.Rules.EveryAgentRuns);
+        Assert.Equal((true, (bool?)null), (read.Rules.RunFor("claude-code"), read.Rules.RunFor("cursor")));
+        Assert.Equal((true, false, false), (read.Rules.Runs("claude-code"), read.Rules.Runs("cursor"), read.Rules.Runs("gemini-cli")));
+        Assert.Equal(CategoryRule.Block, read.Rules.RuleFor("cursor", FieldCategory.Password));
+        Assert.Equal(CategoryRule.Block, read.Rules.RuleFor(FieldCategory.Notes));
+        Assert.False(read.Rules.ShowsUsername);
+        Assert.DoesNotContain("run = 0", AgentRulesFile.Canonical(read.Rules), StringComparison.Ordinal);
+        Assert.Contains("run = \"on\"", AgentRulesFile.Canonical(read.Rules), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_home_has_one_random_identity_made_once()
     {
@@ -142,11 +200,12 @@ public sealed class AgentRulesFileTests : IDisposable
     }
 
     [Fact]
-    public void Removing_an_agent_turns_its_run_off()
+    public void Removing_an_agent_leaves_it_following_every_agents_run()
     {
         var rules = AgentRules.Defaults.WithRun("claude-code", run: true).Without("claude-code");
 
         Assert.False(rules.Runs("claude-code"));
+        Assert.True((rules with { EveryAgentRuns = true }).Runs("claude-code"));
         Assert.Empty(rules.Agents);
         Assert.Throws<ArgumentException>(() => AgentRules.Defaults.WithRun("*", run: true));
     }

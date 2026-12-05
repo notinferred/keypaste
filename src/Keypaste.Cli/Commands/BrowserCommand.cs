@@ -50,7 +50,7 @@ internal static class BrowserCommand
             return CliApp.ExitSuccess;
         }
 
-        ClientsCommand.Table(
+        AgentsCommand.Table(
             context.Stdout,
             context.ConsoleStyle,
             ["BROWSER", "EXTENSION", "ANSWERED BY"],

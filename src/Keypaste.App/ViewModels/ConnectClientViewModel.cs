@@ -42,6 +42,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     private readonly CancellationTokenSource _closing = new();
     private readonly bool _offersSetupPrompt;
     private readonly Action<string>? _saved;
+    private readonly string? _narrower;
 
     private McpServerRegistration? _pendingRegistration;
     private McpConnectionCheck? _check;
@@ -61,6 +62,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     /// <param name="current">What the tool's registration reaches now, which the choice starts from; null for a tool not connected.</param>
     /// <param name="changesReach">Whether it only changes which vaults a connected tool reaches, behind Save.</param>
     /// <param name="saved">Called with what Save did, once it has.</param>
+    /// <param name="narrower">The narrower <c>--expose</c> the tool's registration holds now, which connecting replaces; null for none.</param>
     internal ConnectClientViewModel(
         AppVaultSession session,
         ClientConnector connector,
@@ -73,7 +75,8 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         bool offersSetupPrompt = false,
         McpVaultReach? current = null,
         bool changesReach = false,
-        Action<string>? saved = null)
+        Action<string>? saved = null,
+        string? narrower = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(connector);
@@ -86,6 +89,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         _web = web;
         _offersSetupPrompt = offersSetupPrompt;
         _saved = saved;
+        _narrower = removes ? null : narrower;
         Client = client;
         Removes = removes;
         ChangesReach = changesReach && !removes;
@@ -633,6 +637,13 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         {
             ConfigPlace = string.Empty;
             ActionNote = $"{verb} runs {Client.DisplayName}'s own command.";
+        }
+
+        if (_narrower is { } narrower)
+        {
+            var replaced = Sentence(McpClientSetup.ExposureReplaced(narrower));
+            ActionNote = $"{ActionNote} {replaced}";
+            notes.Add(replaced);
         }
 
         Preview = plan.Display;

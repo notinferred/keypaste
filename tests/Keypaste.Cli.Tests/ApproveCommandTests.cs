@@ -75,7 +75,7 @@ public sealed class ApproveCommandTests : IDisposable
         var text = Announced("/home/you/.keypaste/policy.toml");
 
         Assert.Single(text.Split(Environment.NewLine), line => line.Contains("policy.toml", StringComparison.Ordinal));
-        Assert.Contains("keypaste: /home/you/.keypaste/policy.toml is no longer read: agents' rules are kept on this computer. `keypaste clients` shows them.", text, StringComparison.Ordinal);
+        Assert.Contains("keypaste: /home/you/.keypaste/policy.toml is no longer read: agents' rules are kept on this computer. `keypaste agents` shows them.", text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public sealed class ApproveCommandTests : IDisposable
         using var help = new CliHarness();
         help.Run("approve", "--help");
         Assert.DoesNotContain("--policy", help.Out, StringComparison.Ordinal);
-        Assert.Contains("keypaste clients", help.Out, StringComparison.Ordinal);
+        Assert.Contains("keypaste agents", help.Out, StringComparison.Ordinal);
     }
 
     /// <summary>Nothing arms pairing any more: a browser's Connect brings the confirmation, so the option is gone.</summary>

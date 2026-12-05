@@ -10,11 +10,13 @@ An AI tool's configuration passes these; you do not run the bridge yourself.
 |---|---|
 | `--vault <path>` | A vault to ask, once for each vault this agent may reach. Or `KEYPASTE_VAULT` ([below](#which-vault-the-bridge-reaches)). |
 | `--all-vaults` | Every vault of this computer's local account, in place of `--vault`; the app's Connect registers it by default. |
-| `--expose <glob>` | What this agent can see at most ([below](#what-the-agent-can-see)). `tag:env:*` by default. |
-| `--client-label <name>` | The agent's name: its [agent settings](policy.md) follow it, and the audit log uses it. Only a labelled bridge is offered Always allow, which lasts until the vault locks unless Settings › Agents says until removed. |
+| `--expose <glob>` | What this agent can see at most ([below](#what-the-agent-can-see)). `tag:env:*` by default. `setup` and Connect write `**`; a narrower glob a bridge was registered with is honoured until `setup` runs again. |
+| `--client-label <name>` | The agent's name, which `setup` and Connect write as the tool's id: its [agent settings](policy.md) follow it, and the audit log uses it. Only a bridge with a name is offered Always allow, which lasts until the vault locks unless Agents › Every agent says until removed, and may run commands. |
 | `--allow-run` | Offers the `run` tool ([below](#running-a-command-with-secrets---allow-run)). |
 | `--audit-log <path>` | Where the bridge records a call it refuses itself or that no approver answered. The approver records the calls it answers in its own log. |
 | `--approver <name>` | Which approver's pipe to ask instead of the vault's own. Or `KEYPASTE_APPROVER`. |
+
+The bridge takes every flag keypaste 1.0.0's `setup` wrote, so a tool connected then keeps working after an update and reaches nothing more.
 
 ## Which vault the bridge reaches
 
@@ -31,7 +33,7 @@ A key file goes to the approver (`--keyfile <path>` or `KEYPASTE_KEYFILE`), neve
 
 ## What the agent can see
 
-With `--expose '**'`, as `setup` and Connect register, the agent sees every item's title, group, tags and URL, and its username unless Agents see usernames is off. Each value it asks for is decided by its [agent settings](policy.md), which by default ask you.
+With `--expose '**'`, as `setup` and Connect register, the agent sees every item's title, group, tags and URL, and its username unless Every agent's Agents see usernames is off. Each value it asks for is decided by its [agent settings](policy.md), which by default ask you.
 
 With no `--expose`, the bridge sees only `tag:env:*`: the variables of items tagged into a project. Any `--expose` replaces that default, so name it again when you add a group:
 
@@ -66,6 +68,6 @@ Item names are data: anyone who can edit the vault can use them for prompt injec
 
 ## Running a command with secrets (`--allow-run`)
 
-With `--allow-run` the bridge offers `run`. An agent runs nothing until you turn run on for it, in Agents or with `keypaste clients <agent> --run on`, and every run is asked ([Approvals](approvals.md#runs)).
+With `--allow-run` the bridge offers `run`. An agent runs nothing until run is on for it, on its page or Every agent's in Agents, or with `keypaste agents set <agent> --run on`, and every run is asked ([Approvals](approvals.md#runs)).
 
 `run` takes a `command` (never through a shell), an absolute `directory`, a `project` (a project's name, with `profile` naming its stage) or `kp://` references in `env`, a `reason`, and an optional `timeout_seconds` (default 120, at most 600). It returns the exit code and the end of each stream, with each value replaced by `[keypaste:NAME]`. That replacement is not a boundary: a command can reveal a value another way ([THREATS](../THREATS.md) T-35).

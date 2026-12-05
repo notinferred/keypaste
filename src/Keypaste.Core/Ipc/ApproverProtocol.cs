@@ -1023,14 +1023,14 @@ public static partial class ApproverProtocol
     /// <summary>Decodes a change to the agent rules.</summary>
     /// <param name="frame">The frame's bytes.</param>
     /// <param name="request">The decoded request.</param>
-    /// <returns><see langword="true"/> when the frame was a well-formed change naming a valid agent.</returns>
+    /// <returns><see langword="true"/> when the frame was a well-formed change naming a valid agent, or none for a change to Every agent.</returns>
     public static bool TryDecode(ReadOnlySpan<byte> frame, [NotNullWhen(true)] out RulesChangeRequest? request)
     {
         request = TryAttached(frame, RulesKind, out var vault, out var session, out var root)
             && TryString(root, "agent", out var agent)
-            && Agents.AgentNames.IsNamed(agent)
             && TryString(root, "change", out var word)
             && TryChange(word, out var change)
+            && (new RulesChangeRequest(agent, change).IsEveryAgent ? agent.Length == 0 : Agents.AgentNames.IsNamed(agent))
             && TryTarget(root, change, out var target)
                 ? new RulesChangeRequest(agent, change) { Vault = vault, Session = session, Target = target }
                 : null;
@@ -1074,6 +1074,8 @@ public static partial class ApproverProtocol
         RulesChangeKind.RunOff => "run-off",
         RulesChangeKind.Set => "set",
         RulesChangeKind.Forget => "forget",
+        RulesChangeKind.EveryRunOn => "every-run-on",
+        RulesChangeKind.EveryRunOff => "every-run-off",
         _ => "remove",
     };
 
@@ -1108,6 +1110,8 @@ public static partial class ApproverProtocol
             "remove" => (true, RulesChangeKind.Remove),
             "set" => (true, RulesChangeKind.Set),
             "forget" => (true, RulesChangeKind.Forget),
+            "every-run-on" => (true, RulesChangeKind.EveryRunOn),
+            "every-run-off" => (true, RulesChangeKind.EveryRunOff),
             _ => (false, RulesChangeKind.RunOff),
         };
 

@@ -163,7 +163,7 @@ public enum AuditMethod
     /// <summary>Refused without asking because the field's category is Blocked for agents, as a passkey's always is.</summary>
     Blocked = 34,
 
-    /// <summary>This computer's agent rules changed where it was asked, as <c>keypaste clients</c> does, with nobody shown a confirmation.</summary>
+    /// <summary>This computer's agent rules changed where it was asked, as <c>keypaste agents</c> does, with nobody shown a confirmation.</summary>
     /// <remarks>Released nothing; any program the person runs can run that verb, so the line never claims a person acted.</remarks>
     RulesChanged = 35,
 

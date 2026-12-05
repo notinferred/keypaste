@@ -185,6 +185,21 @@ public sealed class ApproverProtocolTests
         }
     }
 
+    /// <summary>A change to Every agent's run names no agent; one that names an agent, or a change to one agent that names none, is not read.</summary>
+    [Theory]
+    [InlineData(RulesChangeKind.EveryRunOn)]
+    [InlineData(RulesChangeKind.EveryRunOff)]
+    public void AChangeToEveryAgentNamesNoAgent(RulesChangeKind change)
+    {
+        var request = new RulesChangeRequest(string.Empty, change) { Vault = "/v.kdbx", Session = "s" };
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(request), out RulesChangeRequest? decoded));
+        Assert.Equal(request, decoded);
+        Assert.True(decoded.IsEveryAgent);
+        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(request with { Agent = "claude-code" }), out RulesChangeRequest? _));
+        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new RulesChangeRequest(string.Empty, RulesChangeKind.RunOn) { Vault = "/v.kdbx", Session = "s" }), out RulesChangeRequest? _));
+    }
+
     [Fact]
     public void ANamesRequestSurvivesTheRoundTrip()
     {

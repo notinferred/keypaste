@@ -3,7 +3,7 @@ using Keypaste.Core.Agents;
 
 namespace Keypaste.App.ViewModels;
 
-/// <summary>One of a category's three rules on Settings › Agents; the one that holds is raised.</summary>
+/// <summary>One of a category's three rules on Agents › Every agent; the one that holds is raised.</summary>
 /// <param name="Category">The category it sets.</param>
 /// <param name="Rule">The rule.</param>
 /// <param name="Words">What the segment says.</param>
@@ -22,38 +22,46 @@ internal sealed record CategoryRow(FieldCategory Category, string Name, IReadOnl
 /// <param name="IsChosen">Whether it holds now.</param>
 internal sealed record LastsChoice(AlwaysAllowLasts Lasts, string Words, bool IsChosen);
 
-/// <summary>Settings › Agents: the defaults every agent gets on this computer, how long a new Always allow lasts, the username and the hosts and references switches, and each category's rule.</summary>
+/// <summary>
+/// Agents › Every agent: the rules every agent follows on this computer until the person adds an exception on its page: the username and
+/// the hosts and references switches, each category's rule, whether agents may run commands, and how long a new Always allow lasts.
+/// </summary>
 /// <remarks>
 /// Each change goes through the authority that answers agents, which seals it with the vault's key and records it. Allow and
-/// turning a switch on take the person's confirmation first, since they give agents what nobody is asked about; Ask, Block and
-/// turning a switch off take effect at once.
+/// turning a switch on take the person's confirmation first, since they give agents what nobody is asked about, or let them ask
+/// to run commands; Ask, Block and turning a switch off take effect at once.
 /// </remarks>
 internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposable
 {
-    private const string _everyAgent = "every agent";
+    private const string _everyAgent = Keypaste.Core.Ownership.SessionAuthority.EveryAgent;
 
     private readonly Session.AppAuthority _authority;
+    private readonly Action<Action> _post;
     private IReadOnlyList<CategoryRow> _rows = [];
     private IReadOnlyList<LastsChoice> _lastsChoices = [];
     private bool _showsUsername = true;
     private bool _showsLinkedHosts;
+    private bool _runsCommands;
     private Confirmation? _confirming;
+    private string? _drawnOn;
 
     /// <param name="authority">The authority that answers agents, which reads and seals the rules.</param>
-    internal AgentRulesViewModel(Session.AppAuthority authority)
+    /// <param name="post">Runs a switch's redraw on the UI thread once the binding that turned it has finished.</param>
+    internal AgentRulesViewModel(Session.AppAuthority authority, Action<Action>? post = null)
     {
         ArgumentNullException.ThrowIfNull(authority);
 
         _authority = authority;
+        _post = post ?? (run => run());
         ChooseCommand = new RelayCommand<CategoryChoice>(choice => Choose(choice!), choice => choice is not null && !HasProblem);
         ChooseLastsCommand = new RelayCommand<LastsChoice>(choice => ChooseLasts(choice!), choice => choice is not null && !HasProblem);
         ConfirmGrantCommand = new RelayCommand(Confirm);
-        CancelGrantCommand = new RelayCommand(() => Confirming = null);
+        CancelGrantCommand = new RelayCommand(Cancel);
 
         Read();
     }
 
-    /// <summary>Each ruled category's row, in the order Settings lists them.</summary>
+    /// <summary>Each ruled category's row, in the order Every agent lists them.</summary>
     internal IReadOnlyList<CategoryRow> Rows
     {
         get => _rows;
@@ -72,7 +80,7 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
     /// <summary>Whether agents see an item's username without asking; turning it off hides the username alone.</summary>
     internal bool ShowsUsername
     {
-        get => _showsUsername;
+        get => _showsUsername || _drawnOn == nameof(ShowsUsername);
         set
         {
             if (value == _showsUsername)
@@ -96,7 +104,7 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
     /// <summary>Whether a search shows agents the host in an item's Host field and which items its fields reference.</summary>
     internal bool ShowsLinkedHosts
     {
-        get => _showsLinkedHosts;
+        get => _showsLinkedHosts || _drawnOn == nameof(ShowsLinkedHosts);
         set
         {
             if (value == _showsLinkedHosts)
@@ -114,6 +122,30 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
 
             Confirming = null;
             Change(rules => rules with { ShowsLinkedHosts = false }, "Agents' searches no longer show hosts or references.");
+        }
+    }
+
+    /// <summary>Whether every agent without a switch of its own may ask to run commands, each run still asked.</summary>
+    internal bool RunsCommands
+    {
+        get => _runsCommands || _drawnOn == nameof(RunsCommands);
+        set
+        {
+            if (value == _runsCommands)
+            {
+                return;
+            }
+
+            if (value)
+            {
+                Ask(
+                    nameof(RunsCommands),
+                    new Confirmation(AgentRules.RunConfirmation, Strings.LetAgentsRunCommands, Strings.TurnTheSwitchOffHereToStopIt, rules => rules with { EveryAgentRuns = true }, "Agents may ask to run commands. Each run is still asked."));
+                return;
+            }
+
+            Confirming = null;
+            Change(rules => rules with { EveryAgentRuns = false }, "Agents can't run commands, except one whose page turns run on.");
         }
     }
 
@@ -183,7 +215,7 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
     {
         if (!_authority.TryRules(out var rules, out var ignored))
         {
-            Problem = "These rules can't be read or changed while the vault is locked or its agent rules can't be read. Correct that, then open Settings again.";
+            Problem = "These rules can't be read or changed while the vault is locked or its agent rules can't be read. Correct that, then open Every agent again.";
             Ignored = string.Empty;
             Rows = [];
             LastsChoices = [];
@@ -196,6 +228,7 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
         Ignored = ignored is null ? string.Empty : $"{char.ToUpperInvariant(ignored[0])}{ignored[1..]}. Until then every value is asked about and no agent may run commands.";
         SetProperty(ref _showsUsername, rules.ShowsUsername, nameof(ShowsUsername));
         SetProperty(ref _showsLinkedHosts, rules.ShowsLinkedHosts, nameof(ShowsLinkedHosts));
+        SetProperty(ref _runsCommands, rules.EveryAgentRuns, nameof(RunsCommands));
 
         List<CategoryRow> rows = [.. FieldCategories.Ruled.Select(category => Row(category, rules.RuleFor(category)))];
 
@@ -279,10 +312,34 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
     }
 
     /// <summary>Puts a switch's turning on to the person, leaving the switch drawn off until they confirm it.</summary>
+    /// <remarks>The redraw is posted, since one raised inside the binding's own update may be ignored and leave the switch drawn on.</remarks>
     private void Ask(string property, Confirmation confirmation)
     {
         Message = string.Empty;
-        Confirming = confirmation;
+        Confirming = confirmation with { Switch = property };
+        _post(() => Redraw(property));
+    }
+
+    /// <summary>Drops the confirmation and draws its switch as the stored rules hold it.</summary>
+    private void Cancel()
+    {
+        var waiting = Confirming?.Switch;
+        Confirming = null;
+        Read();
+
+        if (waiting is not null)
+        {
+            Redraw(waiting);
+        }
+    }
+
+    /// <summary>Draws a switch as the rules hold it, though the person's click turned it on.</summary>
+    /// <remarks>Read as on and then as held, since a binding ignores a value equal to the last one it read, and the click never changed that.</remarks>
+    private void Redraw(string property)
+    {
+        _drawnOn = property;
+        OnPropertyChanged(property);
+        _drawnOn = null;
         OnPropertyChanged(property);
     }
 
@@ -310,5 +367,9 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
     /// <param name="Caption">Where the person undoes it.</param>
     /// <param name="Change">The change once confirmed.</param>
     /// <param name="Made">What the message says once it holds.</param>
-    private sealed record Confirmation(string Text, string Action, string Caption, Func<AgentRules, AgentRules> Change, string Made);
+    private sealed record Confirmation(string Text, string Action, string Caption, Func<AgentRules, AgentRules> Change, string Made)
+    {
+        /// <summary>The switch the person turned on, which stays drawn off while this waits; null for a category's Allow.</summary>
+        public string? Switch { get; init; }
+    }
 }

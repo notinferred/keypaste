@@ -317,7 +317,7 @@ grep -q "$SECRET" "$OUT" && die "keypaste log printed the credential"
 for opt in --vault --approver --approval-timeout; do
   grep -q -- "$opt" "$WORK/approve-help.txt" || die "keypaste approve no longer offers $opt, which $DOC tells you to type"
 done
-for opt in --since --denied --client; do
+for opt in --since --denied --agent; do
   grep -q -- "$opt" "$WORK/log-help.txt" || die "keypaste log no longer offers $opt, which $DOC mentions"
 done
 for opt in --vault --client-label --expose; do

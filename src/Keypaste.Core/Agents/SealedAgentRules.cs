@@ -152,14 +152,14 @@ public sealed class SealedAgentRules(AgentRulesFile file, Func<Vault?> vault, Fu
 
     /// <inheritdoc/>
     /// <remarks>A file whose seal does not hold is left as it is, so it still says the defaults hold.</remarks>
-    public bool TryDropRetiredFills(Func<bool> mayWrite, out string problem)
+    public bool TryRewriteEarlierForm(Func<bool> mayWrite, out string problem)
     {
         ArgumentNullException.ThrowIfNull(mayWrite);
 
         problem = string.Empty;
         var open = _vault();
 
-        if (!_file.TryReadFile(out var read, out _) || !read.HoldsRetiredFills || !Sealed(read, open, KeyOf(open)) || !mayWrite())
+        if (!_file.TryReadFile(out var read, out _) || !read.HoldsEarlierForm || !Sealed(read, open, KeyOf(open)) || !mayWrite())
         {
             return false;
         }

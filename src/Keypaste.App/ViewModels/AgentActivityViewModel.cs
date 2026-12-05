@@ -102,6 +102,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
         ChangeReachCommand = new RelayCommand<AgentRow>(row => Open(row, removes: false, changesReach: true), row => row is { ShowsReach: true } && CanConnect);
         _chosenVault = ChosenVault.Read(home);
         CloseSheetCommand = new RelayCommand(CloseSheet, () => Connection is not { IsBusy: true });
+        EveryAgent = authority is null ? null : new AgentRulesViewModel(authority, _post);
 
         Refresh();
         Look();
@@ -133,10 +134,26 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
 
     /// <summary>The agent whose detail is drawn, or null while the list is empty.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelected))]
+    [NotifyPropertyChangedFor(nameof(HasSelected), nameof(ShowsAgent))]
     internal partial AgentRow? Selected { get; set; }
 
     internal bool HasSelected => Selected is not null;
+
+    /// <summary>Agents › Every agent: the rules every agent follows until the person adds an exception on its page; null where nothing here answers agents.</summary>
+    internal AgentRulesViewModel? EveryAgent { get; }
+
+    internal bool OffersEveryAgent => EveryAgent is not null;
+
+    /// <summary>Whether the detail shows Every agent rather than the chosen agent.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsAgent), nameof(ShowsEmpty))]
+    internal partial bool ShowsEveryAgent { get; private set; }
+
+    /// <summary>Whether the detail shows the chosen agent.</summary>
+    internal bool ShowsAgent => HasSelected && !ShowsEveryAgent;
+
+    /// <summary>Whether the detail says no agent is connected, which Every agent replaces while it is open.</summary>
+    internal bool ShowsEmpty => IsEmpty && !ShowsEveryAgent;
 
     /// <summary>Whether the person chose something to read, so a width that holds only one pane shows the detail rather than the list.</summary>
     [ObservableProperty]
@@ -154,6 +171,11 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
         if (value is not null)
         {
             value.IsOpen = true;
+
+            if (!_choosing)
+            {
+                ShowsEveryAgent = false;
+            }
         }
 
         if (!_choosing)
@@ -163,12 +185,27 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     }
 
     /// <summary>Shows one agent's detail, as pressing its row does.</summary>
-    internal void Choose(AgentRow row) => Selected = row;
+    internal void Choose(AgentRow row)
+    {
+        Selected = row;
+        ShowsEveryAgent = false;
+    }
 
     /// <summary>Pressing a row opens its detail over the list, also when it is the row already chosen.</summary>
     internal void Open(AgentRow row)
     {
         Selected = row;
+        ShowsEveryAgent = false;
+        IsOpened = true;
+    }
+
+    /// <summary>Opens Every agent in the detail, over the list where a width holds only one of them.</summary>
+    [RelayCommand(CanExecute = nameof(OffersEveryAgent))]
+    internal void OpenEveryAgent()
+    {
+        CloseSheet();
+        EveryAgent?.Refresh();
+        ShowsEveryAgent = true;
         IsOpened = true;
     }
 
@@ -241,18 +278,8 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
         }
     }
 
-    /// <summary>The settings for every agent, in Settings › Agents, set by the shell.</summary>
-    internal Action? OpenDefaults { get; init; }
-
     /// <summary>Settings, where the <c>keypaste</c> command is linked onto the PATH, set by the shell.</summary>
     internal Action? OpenSettingsScreen { get; init; }
-
-    [RelayCommand]
-    private void ShowDefaults()
-    {
-        CloseSheet();
-        OpenDefaults?.Invoke();
-    }
 
     [RelayCommand]
     private void ShowSettings()
@@ -266,7 +293,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
 
     /// <summary>Whether the tools on this computer are being looked for.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(ShowsEmpty))]
     internal partial bool IsLooking { get; private set; }
 
     /// <summary>The look in progress or the last one, finished once what it found is posted.</summary>
@@ -384,7 +411,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     /// <inheritdoc/>
     public string? UnsavedDraft => null;
 
-    /// <summary>Shows the named agent's detail, listing it first when no row shows it yet; <c>*</c> opens the defaults in Settings.</summary>
+    /// <summary>Shows the named agent's detail, listing it first when no row shows it yet; <c>*</c> opens Every agent.</summary>
     /// <param name="agent">The agent's name, or <c>*</c>.</param>
     internal void OpenSettings(string agent)
     {
@@ -392,7 +419,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
 
         if (string.Equals(agent, AgentNames.Any, StringComparison.Ordinal))
         {
-            OpenDefaults?.Invoke();
+            OpenEveryAgent();
             return;
         }
 
@@ -552,6 +579,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
         Place(listed);
         Section();
         OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(ShowsEmpty));
 
         foreach (var (key, row) in _byKey.Where(pair => !listed.Contains(pair.Value)).ToList())
         {
@@ -848,7 +876,8 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
             offersSetupPrompt: OffersSetupPrompt,
             current: row.Launch is { } launch ? McpVaultReach.Of(launch.Arguments, ChosenVault.Read(_authority.Session.Home)) : null,
             changesReach: changesReach,
-            saved: Saved);
+            saved: Saved,
+            narrower: McpClientSetup.NarrowerExposure(row.Launch));
         pane.PropertyChanged += OnConnectionChanged;
         Connection = pane;
         RaiseConnectCommands();
@@ -915,6 +944,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
         }
 
         _disposed = true;
+        EveryAgent?.Dispose();
         CloseSheet();
         _closing.Cancel();
         _closing.Dispose();

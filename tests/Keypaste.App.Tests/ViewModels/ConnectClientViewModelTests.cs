@@ -84,6 +84,7 @@ public sealed class ConnectClientViewModelTests : IDisposable
         McpVaultReach? current = null,
         bool changesReach = false,
         Action<string>? saved = null,
+        string? narrower = null,
         params string[] listed) =>
         new(
             Unlocked(home ?? DefaultHome),
@@ -107,7 +108,8 @@ public sealed class ConnectClientViewModelTests : IDisposable
             offersSetupPrompt,
             current,
             changesReach,
-            saved);
+            saved,
+            narrower);
 
     private static Func<McpBridgeTargetResult> Serving(McpServerCommand server) =>
         () => new McpBridgeTargetResult(new McpBridgeTarget(server, Link: null, Note: null), Error: null);
@@ -182,6 +184,30 @@ public sealed class ConnectClientViewModelTests : IDisposable
         Assert.DoesNotContain(_runner.Changes, change => change.Contains("--vault", StringComparison.Ordinal));
         Assert.True(model.Registered!.AllVaults);
         Assert.StartsWith("Connected Claude Code to all your vaults.", model.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Connecting a tool whose registration an earlier setup narrowed with --expose says, beside the action, that it becomes every item; disconnecting says nothing of it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Connect_says_a_narrower_expose_is_replaced_and_disconnect_does_not(bool removes)
+    {
+        var narrower = McpClientSetup.NarrowerExposure(new McpEntryLaunch("keypaste", ["mcp", "--client-label", "claude-code", "--expose", "work/**"]));
+        using var model = Model(removes: removes, narrower: narrower);
+
+        await model.PreviewAsync();
+
+        Assert.Equal("work/**", narrower);
+        const string Replaced = "This tool's narrower --expose work/** is replaced with **, so its agent will see every item's title, group, tags and website; use Block on Every agent to keep kinds of values from it.";
+
+        if (removes)
+        {
+            Assert.DoesNotContain("--expose", model.ActionNote, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.EndsWith(Replaced, model.ActionNote, StringComparison.Ordinal);
+        }
     }
 
     /// <summary>All vaults leads; Only these offers the vault in view, chosen, and each other vault the account holds, and each chosen is pinned.</summary>

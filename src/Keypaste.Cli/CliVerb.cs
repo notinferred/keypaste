@@ -51,3 +51,38 @@ internal static class CliOptions
     internal static Option<string> Entry { get; } =
         Syntax.Value("--entry", "item", "the item to write on, rather than the stage's home item");
 }
+
+/// <summary>A flag that was renamed: the old spelling stays hidden and keeps working through 1.x, saying once on stderr what replaced it, so a script written against it does not break.</summary>
+/// <param name="Now">The flag as it is spelled now.</param>
+/// <param name="Old">The old spelling, hidden from help.</param>
+internal sealed record RenamedFlag(Option<string> Now, Option<string> Old)
+{
+    /// <summary>A renamed flag.</summary>
+    /// <param name="now">The flag as it is spelled now.</param>
+    /// <param name="old">The old spelling, such as <c>--client</c>.</param>
+    internal RenamedFlag(Option<string> now, string old)
+        : this(now, new Option<string>(old) { Hidden = true })
+    {
+    }
+
+    /// <summary>The value given under either spelling, the new one winning, with the notice when only the old one was used.</summary>
+    /// <param name="line">The parsed line.</param>
+    /// <param name="verb">The command, as <c>keypaste setup</c>.</param>
+    /// <param name="stderr">Where the notice goes.</param>
+    /// <returns>The value, or null when neither was given.</returns>
+    internal string? Value(ParseResult line, string verb, TextWriter stderr)
+    {
+        if (line.GetValue(Now) is { } value)
+        {
+            return value;
+        }
+
+        if (line.GetValue(Old) is not { } old)
+        {
+            return null;
+        }
+
+        stderr.WriteLine($"{verb}: {Old.Name} is now {Now.Name}; {Old.Name} keeps working until keypaste 2.0");
+        return old;
+    }
+}

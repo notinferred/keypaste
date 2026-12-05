@@ -188,6 +188,33 @@ public sealed class SessionEditor
         return new EditReply(AuditDecision.Granted, AuditMethod.Prompt, allowed) { Done = done, Recorded = true };
     }
 
+    /// <summary>Puts a terminal's change that gives agents more to the person, under the same slot and cooldown as an edit, and says why when it was not allowed.</summary>
+    /// <param name="prompt">What changes, as an edit's prompt says it.</param>
+    /// <param name="cancellationToken">Withdraws the question when the terminal stops waiting or the vault is locked.</param>
+    /// <returns>Whether the person allowed it, and keypaste's words for why not.</returns>
+    internal async ValueTask<(bool Allowed, AuditMethod Method, string Reason)> ConfirmAsync(TerminalEditPrompt prompt, CancellationToken cancellationToken)
+    {
+        var answer = await _gate.AskAsync([ApprovalGate.AskedForMore], prompt, cancellationToken).ConfigureAwait(false);
+
+        if (answer.Releases())
+        {
+            return (true, AuditMethod.Prompt, "a person allowed it");
+        }
+
+        var why = answer switch
+        {
+            ApprovalAnswer.Denied => "a person refused this change",
+            ApprovalAnswer.Cooldown => _gate.CoolingDown("make the change in the keypaste app"),
+            ApprovalAnswer.TimedOut => "nobody answered inside the window",
+            ApprovalAnswer.Busy => "another prompt is waiting for an answer; try again once it is answered",
+            ApprovalAnswer.Cancelled => "the request was withdrawn before anybody answered",
+            _ => "the prompt could not be shown, so nobody was asked",
+        };
+
+        _narrate?.Invoke($"did not change {prompt.Item}: {why}");
+        return (false, answer.ToAuditMethod(), why);
+    }
+
     /// <summary>Says whether the open vault holds an item at a path a terminal named, asking nobody.</summary>
     /// <param name="name">The item, as the terminal typed it.</param>
     /// <param name="lifetime">The unlock it was asked under.</param>

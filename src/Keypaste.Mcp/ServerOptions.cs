@@ -70,7 +70,7 @@ internal sealed record ServerOptions
                 + "nothing is released unless a person says yes to that specific request, or allowed that kind of value for "
                 + "agents on this computer. requests go to whichever keypaste process holds the vault unlocked, the desktop app or "
                 + "`keypaste approve` in the person's own terminal, so no agent can cause a master password prompt to appear. with "
-                + "nothing holding the vault, every request is denied. `keypaste clients` lists agents and turns run on or off.")
+                + "nothing holding the vault, every request is denied. `keypaste agents` lists agents and turns run on or off.")
         {
             _help, _vault, _allVaults, _expose, _clientLabel, _allowRun, _auditLog, _approver,
         },

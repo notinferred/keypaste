@@ -33,7 +33,7 @@ namespace Keypaste.App.Session;
 /// <param name="clipboard">Where a save prompt's value is pasted from, or null for none.</param>
 /// <param name="screen">What this channel shares with the other open vaults' channels, or null for a screen of its own.</param>
 /// <param name="vault">The vault's name each prompt shows, or null while it need not name one.</param>
-/// <param name="openLastsSetting">Opens Settings › Agents from a card's line about the lasting answer, or null where nothing can.</param>
+/// <param name="openLastsSetting">Opens Agents › Every agent from a card's line about the lasting answer, or null where nothing can.</param>
 internal sealed class WindowApprovalChannel(
     TimeProvider clock,
     TimeSpan answerWindow,

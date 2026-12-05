@@ -5,12 +5,12 @@ You'll have an agent that never gets your notes, may ask to run commands, and ge
 ## Prerequisites
 
 - An AI tool [connected](../mcp-setup.md), such as Claude Code, whose agent is named `claude-code`.
-- The vault unlocked in the desktop app or `keypaste approve`. A change made while nothing holds the vault is ignored until you set it again where the vault is unlocked.
+- The vault unlocked in the desktop app or `keypaste approve`. With nothing holding the vault, turning run on is refused, and a change that gives less leaves every agent at the defaults until you set the rules again where the vault is unlocked.
 
 ## 1. See the current rules
 
 ```sh
-keypaste clients
+keypaste agents
 ```
 
 ```
@@ -22,34 +22,39 @@ keypaste clients
   notes                  ask
   attachments            ask
   passkeys               block
+  run commands           off
 
   AGENT        RUN
-  claude-code  off
+  claude-code  off, as every agent
 ```
 
-Every kind is Ask until you change it.
+Every agent's rules come first, and an agent follows them until it has its own. Every kind is Ask until you change it.
 
 ## 2. Block a kind for one agent
 
 ```sh
-keypaste clients claude-code --set notes=block
+keypaste agents set claude-code notes=block
 ```
 
 ```
   ✓ claude-code · notes=block set; sealed by the process holding the vault
 ```
 
-The kinds are `password`, `custom`, `variable`, `totp`, `notes` and `attachment`, each `ask`, `block` or `settings` to follow the general rule.
+The kinds are `password`, `custom`, `variable`, `totp`, `notes` and `attachment`, each `ask`, `block` or `every` to follow Every agent.
 
 ## 3. Let it ask to run commands
 
 ```sh
-keypaste clients claude-code --run on
+keypaste agents set claude-code --run on
 ```
+
+The app asks you to confirm it, since it gives the agent more.
 
 ```
   ✓ claude-code · run on; each run is still asked; sealed by the process holding the vault
 ```
+
+To let every agent ask to run commands, turn on May run commands in Agents › Every agent, or run `keypaste agents set --every --run on`, which the app asks you to confirm.
 
 ## 4. Allow a kind without asking
 
@@ -63,10 +68,10 @@ A protected stage such as `prod` is still asked every time.
 
 ## 5. Undo an Always allow
 
-`keypaste clients` lists each Always allow an agent has kept, with a key:
+`keypaste agents` lists each Always allow an agent has kept, with a key:
 
 ```sh
-keypaste clients claude-code --forget 54380d03ad11
+keypaste agents forget claude-code 54380d03ad11
 ```
 
 ## Next steps

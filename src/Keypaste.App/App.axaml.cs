@@ -396,11 +396,11 @@ internal sealed partial class App : Application, IDisposable
         background && preferences.StaysInTray;
 
     /// <summary>Shows the window from the menu bar or tray.</summary>
-    /// <summary>Brings the window forward on Settings › Agents, where how long the lasting answer lasts is set.</summary>
+    /// <summary>Brings the window forward on Agents › Every agent, where how long the lasting answer lasts is set.</summary>
     private void OpenAgentSettings()
     {
         OpenWindow();
-        _shell?.OpenSettings(SettingsSectionChoice.Agents);
+        _shell?.OpenAgentSettings(Keypaste.Core.Agents.AgentNames.Any);
     }
 
     internal void OpenWindow()

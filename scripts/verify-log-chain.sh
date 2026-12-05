@@ -104,7 +104,7 @@ anchor="$("$CLI_PATH" log verify --audit-log "$AUDIT" | sed -n 's/^Latest: seq [
 expect 0 "--denied" "$CLI_PATH" log --audit-log "$AUDIT" --denied
 grep -q 'refused calls only' "$WORK/out.txt" || die "--denied did not say the view was filtered"
 
-expect 0 "--client with no match" "$CLI_PATH" log --audit-log "$AUDIT" --client no-such-client
+expect 0 "--agent with no match" "$CLI_PATH" log --audit-log "$AUDIT" --agent no-such-agent
 grep -q 'No records matched' "$WORK/out.txt" || die "an empty filtered view printed nothing at all"
 
 # ---------------------------------------------------------------------------

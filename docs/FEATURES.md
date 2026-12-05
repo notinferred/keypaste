@@ -17,7 +17,7 @@ The guides use 1.0.1's names. This table maps `v0.3.0`'s to 1.0.0's, and the [ne
 | `keypaste agent` | `keypaste approve` |
 | `keypaste-mcp`, a second binary | `keypaste mcp` |
 | `keypaste get <entry> --show` | `keypaste get <entry> --reveal` |
-| `~/.keypaste/policy.toml` and `keypaste policy ls` | Agent settings for each vault in `~/.keypaste/agents/`, `keypaste clients` and the desktop's Agents |
+| `~/.keypaste/policy.toml` and `keypaste policy ls` | Agent settings for each vault in `~/.keypaste/agents/`, `keypaste clients` (`keypaste agents` in 1.0.1) and the desktop's Agents |
 | A variable is an item `env/<project>/<NAME>` | A variable is a field of an item tagged `env:<project>`, by default `env/<project>/.env` |
 | `rm` deletes for good | `rm` moves to Trash |
 
@@ -41,6 +41,9 @@ A removed name runs nothing: it exits 1 and names its replacement, or says it wa
 | `-p`, `--profile` and `--profiles` on `run` and the project commands | `-s`, `--stage` and `--stages`; the old flags still work through 1.x and print a one-line notice |
 | The app's Environments and its Environment template | Projects and the Project template |
 | The item kind `environment`, kept in the file and given to agents | `project`; `environment` is still read, and keypaste's next save rewrites it |
+| `keypaste clients [<agent>] [--set …] [--run …] [--forget …] [--remove]` | `keypaste agents [ls]`, `agents set <agent> <value>=ask\|block\|every` or `--run on\|off`, `agents forget <agent> <key>`, `agents rm <agent>` ([keypaste agents](cli/agents.md)) |
+| `keypaste setup --client <a,b>` and `keypaste log --client <text>` | `setup --tool` and `log --agent`; the old flag keeps working with a notice until 2.0 |
+| `keypaste setup --label` and `--expose` | Removed: `setup` names each agent after its tool, and a kind of value is blocked in the app's Agents |
 | `keypaste token`, `run --token` and `run --bundle` | Removed, with no replacement yet: in CI, pipe the master password of a vault that holds only what the pipeline needs to `keypaste run --no-session` ([Run in CI](run-in-ci.md)) |
 
 ## CLI
@@ -83,13 +86,14 @@ A removed name runs nothing: it exits 1 and names its replacement, or says it wa
 | Tools: `list_entry_names` and `request_credential`, one field of one item | `v0.3.0` | |
 | Tools: `request_attachment`, `request_save`, and `run` with `--allow-run` | 1.0.0 | [T-35], [T-54] |
 | Terminal approver `keypaste agent`, with time-limited grants and `policy.toml` rules | `v0.3.0` | |
-| Approvals: Deny, Allow once, and Always allow for a labelled agent's field, in `keypaste approve` or the desktop | 1.0.0 | Up to three waiting per agent, 45 seconds each ([T-36]) |
-| Always allow lasts until the vault locks by default, in memory only, or until removed as Settings › Agents chooses | Unreleased | Ends at that vault's lock, at quit and at any change to that agent's rules ([T-73]) |
+| Approvals: Deny, Allow once, and Always allow for a named agent's field, in `keypaste approve` or the desktop | 1.0.0 | Up to three waiting per agent, 45 seconds each ([T-36]) |
+| Always allow lasts until the vault locks by default, in memory only, or until removed as Agents › Every agent chooses | Unreleased | Ends at that vault's lock, at quit and at any change to that agent's rules ([T-73]) |
 | Runs and terminal edits asked each time | 1.0.0 | No standing answer |
 | Shell loads: a mapped folder's stage into an interactive terminal, Deny or Allow in this terminal, then reloaded unasked in that shell until the lock; protected stages never | 1.0.0 | Bound to the shell's process, start time and terminal; every load logged ([T-65]) |
 | Shell hook: `keypaste hook <shell>` prints the startup line for zsh, bash, fish and PowerShell; leaving the folder or a lock unloads and restores earlier values; `keypaste stage <name>` switches a terminal's stage; agent CLIs start without the loaded names | 1.0.0 | Real zsh and bash under `verify-shell-hook.sh`; values only in shell memory; names that change the shell refused ([T-65], [hook](cli/hook.md)) |
 | Agent settings: each kind of value is Ask, Allow or Block, with per-agent rules; passkeys always blocked | 1.0.0 | Allow releases with nobody asked ([T-13], [T-14]) |
-| Exposure: `--expose` globs | `v0.3.0` | 1.0.0: `setup` and Connect register `--expose '**'` ([T-4]) |
+| Every agent: one set of rules every agent follows until its own page adds an exception, and May run commands for every agent, off by default and confirmed before it turns on; `keypaste agents set --every --run on\|off` | 1.0.1 | Each run is still asked; a bridge with no name never runs; a 1.0.0 rules file keeps its seal and gives no agent more |
+| Exposure: `--expose` globs | `v0.3.0` | 1.0.0: `setup` and Connect register `--expose '**'`; 1.0.1 removes `setup --expose`, and the bridge still honours a narrower glob until `setup` runs again ([T-4]) |
 | Vault reach: `--all-vaults`, every vault of the local account read at each bridge start, Connect's default; Only these pins vaults with `--vault`; an agent's Vaults row and Change… | 1.0.0 | Reaches vaults added later; under another `KEYPASTE_HOME` or with `KEYPASTE_APPROVER`, Only these alone ([T-63]) |
 | Client setup: `keypaste setup` for Claude Code and Codex, printed configuration for Cursor and Claude Desktop | `v0.3.0` | |
 | Client setup for Gemini CLI, Devin, VS Code, Cursor and Claude Desktop; the desktop's Connect an AI tool… | 1.0.0 | On Windows, pnpm or yarn installs are refused; the macOS app opened from Finder misses Node version manager installs ([T-40]) |
@@ -123,7 +127,7 @@ Every row is 1.0.0 unless its note names 1.0.1. [The desktop guide](desktop.md) 
 | Security: secrets in notes, dropped project tags, weak, reused or expiring passwords, weak key derivation, sync conflicts; an item left out of the checks, or hidden from browser fill, from its ⋯ menu, as marks in the vault KeePassXC reads | 1.0.1 for the item's two marks. YAML-style or multi-line values in notes are not found; other findings are dismissed on one computer only |
 | Projects: a list of projects with search, rename and delete with a preview, stages with rename in place, variables as an item's rows, Name and Value to add one, paste `NAME=value` lines or a whole `.env` with a preview, lower-case names on a project's own items, Copy as .env, references or the run command, the project's folder and stage, import a `.env` from anywhere into a chosen stage, hidden files shown on a Mac, keeping it or converting it to references, export | Copy as .env puts the whole stage on the clipboard ([T-66]); deleting `.env` leaves git history and backups ([T-64]) |
 | Projects: Undo import for 7 days after Import and convert to references, with a preview: `.env` back byte for byte, `.env.keypaste` and the `.gitignore` line removed, and the variables it added if chosen, each only while unchanged since | The original `.env` is kept protected in the vault under `.keypaste/imports` until undone or replaced; backups and synced copies keep it until they roll over ([T-74]) |
-| Agents: Connect an AI tool…, settings, kept answers, the waiting request, Activity | |
+| Agents: Connect an AI tool…, settings, kept answers, the waiting request, Activity | 1.0.1 moves Settings › Agents to Agents › Every agent |
 | Prompt window, naming the agent as it names itself and the app keypaste read that in | keypaste can't check an agent's name; 1.0.1 removed the Verified mark ([T-3]) |
 | Share links | Links on keypaste.com need a keypaste account, signed in from Share… or Settings › Account |
 | Settings › Account: signed in as, sign out, sign out of every computer, delete account | The service's account routes are not deployed yet |

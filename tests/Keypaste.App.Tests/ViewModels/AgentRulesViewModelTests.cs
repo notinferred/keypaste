@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Keypaste.App.Tests.ViewModels;
 
-/// <summary>Settings › Agents over the app's own authority: each change sealed by it, and Allow or a switch turned on only once the person confirmed it.</summary>
+/// <summary>Agents › Every agent over the app's own authority: each change sealed by it, and Allow or a switch turned on only once the person confirmed it.</summary>
 [Trait("Level", "Integration")]
 public sealed class AgentRulesViewModelTests : IDisposable
 {
@@ -166,6 +166,46 @@ public sealed class AgentRulesViewModelTests : IDisposable
         Assert.False(model.IsConfirming);
         Assert.False(model.ShowsLinkedHosts);
         Assert.False(Rules().ShowsLinkedHosts);
+    }
+
+    /// <summary>Every agent's run starts off, goes on only once the person confirms it, which an agent without its own run then follows, and goes off at once.</summary>
+    [Fact]
+    public void Every_agents_run_goes_on_once_confirmed_reaches_agents_without_their_own_and_goes_off_at_once()
+    {
+        using var model = new AgentRulesViewModel(_authority);
+        Assert.False(model.RunsCommands);
+        var redrawn = Redrawn(model);
+
+        model.RunsCommands = true;
+
+        Assert.True(model.IsConfirming);
+        Assert.Equal(AgentRules.RunConfirmation, model.ConfirmText);
+        Assert.Equal("Let agents run commands", model.ConfirmAction);
+        Assert.Contains(nameof(AgentRulesViewModel.RunsCommands), redrawn);
+        Assert.False(model.RunsCommands);
+        Assert.False(Rules().EveryAgentRuns);
+
+        model.ConfirmGrantCommand.Press();
+
+        Assert.True(model.RunsCommands);
+        Assert.True(Rules().Runs("claude-code"));
+
+        model.RunsCommands = false;
+
+        Assert.False(model.IsConfirming);
+        Assert.False(Rules().Runs("claude-code"));
+    }
+
+    [Fact]
+    public void Cancel_leaves_every_agents_run_off()
+    {
+        using var model = new AgentRulesViewModel(_authority);
+
+        model.RunsCommands = true;
+        model.CancelGrantCommand.Press();
+
+        Assert.False(model.RunsCommands);
+        Assert.False(Rules().EveryAgentRuns);
     }
 
     [Fact]

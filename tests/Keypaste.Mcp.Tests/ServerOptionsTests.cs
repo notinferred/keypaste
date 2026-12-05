@@ -33,6 +33,41 @@ public sealed class ServerOptionsTests
         Assert.Equal("tag:env:*", EntryExposure.DefaultGlob);
     }
 
+    /// <summary>
+    /// The line keypaste 1.0.0's setup wrote into an AI tool's configuration still starts the bridge after an upgrade, its narrower
+    /// <c>--expose</c> still narrowing it until setup is run again, so no connected agent breaks or reaches more.
+    /// </summary>
+    [Fact]
+    public void TheLineSetup100Wrote_StillStarts_AndItsNarrowerExposeStillNarrows()
+    {
+        Assert.True(Parse(
+            out var options,
+            out var error,
+            "--vault", "v.kdbx", "--audit-log", "audit.jsonl", "--approver", "keypaste-pinned", "--client-label", "claude-code", "--allow-run",
+            "--expose", "env/**", "--expose", "deploy/**"), error);
+
+        Assert.Equal(["env/**", "deploy/**"], options!.Exposure.Globs);
+        Assert.Equal(("claude-code", true), (options.ClientLabel, options.AllowRun));
+    }
+
+    /// <summary>The line this keypaste's setup writes starts the bridge too, reaching every item for the rules to decide.</summary>
+    [Fact]
+    public void TheLineSetupWritesNow_StartsTheBridge_ReachingEveryItem()
+    {
+        Assert.True(Keypaste.Core.Clients.McpServerRegistration.TryCreate(
+            new Keypaste.Core.Clients.McpServerCommand("/opt/keypaste/keypaste", ["mcp"]),
+            new Keypaste.Core.Clients.McpServerPins(["v.kdbx"], "audit.jsonl", null),
+            "claude-code",
+            [],
+            out var registration,
+            out var invalid), invalid);
+
+        Assert.True(Parse(out var options, out var error, [.. registration.CommandLine().Skip(2)]), error);
+
+        Assert.Equal([Keypaste.Core.Clients.McpServerRegistration.WideExposure], options!.Exposure.Globs);
+        Assert.Equal(("claude-code", true), (options.ClientLabel, options.AllowRun));
+    }
+
     [Fact]
     public void AMalformedTagSelector_IsRefusedAtStartup()
     {
@@ -267,7 +302,7 @@ public sealed class ServerOptionsTests
     [Fact]
     public void TheUsage_KeepsTheOptionNamesTheDemoChecks_AndNamesTheVerbsThatReplacedItsOwn()
     {
-        foreach (var name in new[] { "--vault", "--client-label", "--expose", "--allow-run", "`keypaste setup`", "`keypaste approve`", "`keypaste clients`" })
+        foreach (var name in new[] { "--vault", "--client-label", "--expose", "--allow-run", "`keypaste setup`", "`keypaste approve`", "`keypaste agents`" })
         {
             Assert.Contains(name, ServerOptions.Usage, StringComparison.Ordinal);
         }

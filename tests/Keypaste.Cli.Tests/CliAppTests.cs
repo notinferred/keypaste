@@ -79,8 +79,8 @@ public sealed class CliAppTests
 
     [Theory]
     [InlineData("approve", "approve agents' requests in this terminal")]
-    [InlineData("clients", "list agents, their rules and what is always allowed, and change them")]
-    public void ApproveAndClients_AreVerbsOfTheirOwn(string verb, string usage)
+    [InlineData("agents", "list the rules agents follow, and change them")]
+    public void ApproveAndAgents_AreVerbsOfTheirOwn(string verb, string usage)
     {
         using var harness = new CliHarness();
 
@@ -98,7 +98,10 @@ public sealed class CliAppTests
         ["agent"] = "keypaste approve",
         ["mcp serve"] = "keypaste approve",
         ["mcp setup"] = "keypaste setup",
-        ["mcp policy"] = "keypaste clients",
+        ["mcp policy"] = "keypaste agents",
+        ["clients"] = "keypaste agents",
+        ["setup --label"] = "was removed in 1.0.1; setup names each agent after its AI tool",
+        ["setup --expose"] = "was removed in 1.0.1; block a kind of value in the keypaste app's Agents instead",
         ["get --show"] = "--reveal",
         ["add"] = "keypaste set",
         ["search"] = "keypaste ls",
@@ -322,7 +325,7 @@ public sealed class CliAppTests
             "AGENTS",
             "  setup     connect AI tools by registering the bridge, `keypaste mcp`, for them",
             "  approve   approve agents' requests in this terminal",
-            "  clients   list agents, their rules and what is always allowed, and change them",
+            "  agents    list the rules agents follow, and change them",
             "  doctor    check the vault, the AI tools and the app, and say what to fix",
             "  log       show the audit log",
             "",
@@ -339,7 +342,7 @@ public sealed class CliAppTests
             $"  --vault <path>    which vault to use, or set {VaultLocator.EnvironmentVariable}",
             $"  --keyfile <path>  the key file it needs too, or set {VaultLocator.KeyfileEnvironmentVariable}",
             "  --json            machine-readable output from ls, show, project ls and show,",
-            "                    log, doctor, share ls, clients, browser",
+            "                    log, doctor, share ls, agents, browser",
             "  -h, --help        help for any command",
             "",
             "  version prints the version.",

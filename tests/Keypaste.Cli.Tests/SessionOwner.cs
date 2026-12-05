@@ -43,13 +43,17 @@ internal sealed class SessionOwner : IAsyncDisposable
             _ => null,
         };
 
+        // Asks the person about a terminal's change as the app does; it writes no vault, since no verb served here edits one.
+        var editor = new SessionEditor(_gate, _ => null, (_, _) => throw new InvalidOperationException("this owner holds no vault to write"), TimeProvider.System, narrate: null, edited: null);
+
         _served = ServedOwner.Serve(
             new SessionAuthority(
                 VaultIdentity.Of(KeypasteHome.Resolve(harness.Environment[KeypasteHome.EnvironmentVariable]), harness.VaultPath),
                 () => Lifetime,
                 ServedOwner.VaultHandler(() => null, _gate, Settings),
                 audit: () => _log,
-                lockNow: lockNow),
+                lockNow: lockNow,
+                editor: editor),
             pipe);
     }
 
@@ -71,7 +75,7 @@ internal sealed class SessionOwner : IAsyncDisposable
     /// <summary>The agents' rules this owner decides by.</summary>
     internal FakeAgentRules Settings { get; } = new();
 
-    /// <summary>Where a person would be asked: every credential is refused, and a change is answered as a test says.</summary>
+    /// <summary>Where a person would be asked: every credential is refused, and a terminal's change is answered as a test says.</summary>
     internal NobodyAsked Asked { get; } = new();
 
     internal SessionAuthority Authority => _served.Authority;
@@ -105,5 +109,16 @@ internal sealed class SessionOwner : IAsyncDisposable
         public ValueTask<ApprovalAnswer> AskAsync(EnvReleasePrompt prompt, CancellationToken cancellationToken) =>
             ValueTask.FromResult(ApprovalAnswer.Denied);
 
+        /// <summary>How the person answers a terminal's change; refused unless a test says otherwise.</summary>
+        internal ApprovalAnswer Change { get; set; } = ApprovalAnswer.Denied;
+
+        /// <summary>The terminal changes put to the person, in order.</summary>
+        internal List<TerminalEditPrompt> Changes { get; } = [];
+
+        public ValueTask<ApprovalAnswer> AskAsync(TerminalEditPrompt prompt, CancellationToken cancellationToken)
+        {
+            Changes.Add(prompt);
+            return ValueTask.FromResult(Change);
+        }
     }
 }

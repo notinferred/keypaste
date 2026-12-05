@@ -7,7 +7,7 @@ namespace Keypaste.Processes.Tests;
 /// <summary>
 /// The built run tool end to end, across real processes: keypaste approve holds the vault and asks a person, and
 /// keypaste mcp --allow-run starts the command with the approved value in its environment and returns its output scrubbed. An agent's
-/// commands are off until keypaste clients turns them on through the owner, which seals the change, and every run is then asked.
+/// commands are off until keypaste agents set turns them on through the owner, once the person allows it there, which seals the change, and every run is then asked.
 /// </summary>
 /// <remarks>The run's rules and its scrubbing are Mcp.Tests' and Core.Tests' run tool tests, in one process.</remarks>
 [Trait("Level", "Process")]
@@ -29,7 +29,7 @@ public sealed class McpRunTests
         var pipe = $"keypaste-run-e2e-{Environment.ProcessId}-{Guid.NewGuid():n}"[..40];
 
         using var approve = RunningProcess.Start(Built.Keypaste, workspace.Environment, "approve", "--vault", workspace.Vault, "--approver", pipe, "--approval-timeout", "30");
-        foreach (var line in new[] { Workspace.Master, "o", "o", "o", "d" })
+        foreach (var line in new[] { Workspace.Master, "y", "o", "o", "o", "d" })
         {
             approve.Send(line);
         }
@@ -47,7 +47,7 @@ public sealed class McpRunTests
         Assert.False(File.Exists(offMarker), "a run started while the agent's commands are off");
         Assert.Equal(0, Prompts(approve));
 
-        using (var clients = RunningProcess.Start(Built.Keypaste, workspace.Environment, "clients", "ci-probe", "--run", "on", "--vault", workspace.Vault, "--approver", pipe))
+        using (var clients = RunningProcess.Start(Built.Keypaste, workspace.Environment, "agents", "set", "ci-probe", "--run", "on", "--vault", workspace.Vault, "--approver", pipe))
         {
             clients.CloseInput();
             Assert.Equal(0, clients.WaitForExit());
@@ -83,7 +83,7 @@ public sealed class McpRunTests
         var lines = logged.Where(line => line.GetProperty("tool").GetString() != "audit_unlocked").ToList();
         Assert.Equal(6, lines.Count);
         Assert.Equal(("run", "denied", "run-off", session), (lines[0].GetProperty("tool").GetString(), lines[0].GetProperty("decision").GetString(), lines[0].GetProperty("method").GetString(), lines[0].GetProperty("session").GetString()));
-        Assert.Equal(("access_change", "granted", "rules-changed", "ci-probe"), (lines[1].GetProperty("tool").GetString(), lines[1].GetProperty("decision").GetString(), lines[1].GetProperty("method").GetString(), lines[1].GetProperty("client").GetProperty("label").GetString()));
+        Assert.Equal(("access_change", "granted", "prompt", "ci-probe"), (lines[1].GetProperty("tool").GetString(), lines[1].GetProperty("decision").GetString(), lines[1].GetProperty("method").GetString(), lines[1].GetProperty("client").GetProperty("label").GetString()));
         foreach (var run in lines.Skip(2))
         {
             Assert.Equal(("run", session, 16), (run.GetProperty("tool").GetString(), run.GetProperty("session").GetString(), run.GetProperty("vault").GetString()!.Length));

@@ -9,7 +9,7 @@ A call whose line cannot be written is refused. keypaste never writes a value to
 ```sh
 keypaste log
 keypaste log --denied
-keypaste log --client claude-code --since 2h
+keypaste log --agent claude-code --since 2h
 keypaste log --json
 ```
 
@@ -83,7 +83,7 @@ The next record starts a new file. At the next unlock keypaste says records are 
 | `looked-up` | A terminal asked whether an item it named exists, on an `item_exists` line; any program running as you can ask, and the line's `caller` names the process that did. Nothing else was released and nobody was asked |
 | `out-of-scope` | Out of reach or absent, one answer for both |
 | `run-off` | A run from an agent with run off |
-| `rules-changed` / `narrowing` | A settings change on an `access_change` line |
+| `rules-changed` / `narrowing` | A settings change nobody was asked about, on an `access_change` line; one from `keypaste agents` that you allowed in the app is `prompt` |
 | `no-approver` / `no-session` / `vault-locked` | Nothing held the vault, or not this unlock |
 | `vault-changed` / `merged` | Another program saved the vault |
 | `timed-out` / `cancelled` / `busy` / `cooldown` | No answer, withdrawn, queue full, refused a moment ago |

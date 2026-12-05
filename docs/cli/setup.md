@@ -5,7 +5,7 @@ Connects this computer's AI tools to your vault, or takes keypaste out of them.
 ## Synopsis
 
 ```sh
-keypaste setup [--vault <path>] [--client <a,b>] [--label <name>] [--expose <globs>] [--dry-run] [--remove] [--yes] [--link]
+keypaste setup [--vault <path>] [--tool <a,b>] [--dry-run] [--remove] [--yes] [--link]
 ```
 
 ## Options
@@ -13,15 +13,13 @@ keypaste setup [--vault <path>] [--client <a,b>] [--label <name>] [--expose <glo
 | Option | Effect |
 |---|---|
 | `--vault <path>` | The vault the tools' bridge asks. Or `KEYPASTE_VAULT`; with neither, the vault chosen with `keypaste use` or in the app. |
-| `--client <a,b>` | Only these tools: `claude-code`, `codex`, `gemini-cli`, `devin`, `vscode`, `cursor`, `claude-desktop`. |
-| `--label <name>` | The `--client-label` each tool's bridge gets, which agent settings and the audit log follow. The tool's id by default. |
-| `--expose <globs>` | Narrows what every agent these tools start can see. `**` by default, with each agent's settings deciding each value. |
+| `--tool <a,b>` | Only these tools: `claude-code`, `codex`, `gemini-cli`, `devin`, `vscode`, `cursor`, `claude-desktop`. `--client`, its name before 1.0.1, keeps working until keypaste 2.0. |
 | `--dry-run` | Prints every step and changes nothing. |
 | `--remove` | Takes keypaste out of each tool, leaving its other servers alone. |
 | `--yes` | Answers the question; needed without a terminal. |
 | `--link` | Prints links that have Cursor and VS Code add keypaste. |
 
-Each tool's bridge gets `--client-label`, `--expose '**'` and `--allow-run` ([the bridge's flags](../mcp.md#flags)). No master password or key file goes into a tool's configuration. Running it again is safe and updates a moved vault path.
+Each tool's bridge gets `--client-label` with the tool's id, the agent's name its rules and the audit log follow, `--expose '**'` and `--allow-run` ([the bridge's flags](../mcp.md#flags)). What each agent gets is then set in the app's Agents or with [`keypaste agents`](agents.md). `--label` and `--expose` were removed in 1.0.1: each exits 1 saying so; block a kind of value in Agents instead. No master password or key file goes into a tool's configuration. Running it again is safe and updates a moved vault path. Where a tool's registration still holds a narrower `--expose` an earlier `setup` wrote, the plan says before the question that it becomes `**`, and the app's Connect says the same beside its button.
 
 ## Exit codes
 
@@ -112,9 +110,8 @@ Start with `keypaste doctor`, which reports the vault, the process holding it an
 
 ```sh
 keypaste setup --dry-run
-keypaste setup --client claude-code,cursor --vault ~/vaults/work.kdbx
-keypaste setup --expose 'tag:env:*'
+keypaste setup --tool claude-code,cursor --vault ~/vaults/work.kdbx
 keypaste setup --remove --yes
 ```
 
-The bridge does not protect against a tool that keeps released values or sends them to a remote model, another local program using an agent's label, or an agent that edits its own tool's configuration ([THREATS](../../THREATS.md) T-3, T-14).
+The bridge does not protect against a tool that keeps released values or sends them to a remote model, another local program using an agent's name, or an agent that edits its own tool's configuration ([THREATS](../../THREATS.md) T-3, T-14).
