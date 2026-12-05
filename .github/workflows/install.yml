@@ -108,7 +108,7 @@ jobs:
           REQUESTED: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          adv="$(jq -r '[.published[] | select(.advertised == true)] | last | .version' release-targets.json | tr -d '\r')"
+          adv="$(jq -r -f scripts/lib/advertised-release.jq release-targets.json | jq -r '.version' | tr -d '\r')"
           case "$adv" in
             ''|null) echo "::error::release-targets.json advertises no published release"; exit 1 ;;
           esac

@@ -423,10 +423,13 @@ DLIB
   [ ${#PROBLEMS[@]} -eq "$before" ]
 }
 
-# The version and origin the download pages must name: the last published entry marked advertised.
-# Not the tag, and not simply the last entry - 0.1.0-rc.1 is published and deliberately unadvertised.
-advertised_version() { jqr '[.published[] | select(.advertised == true)] | last | .version' "$1"; }
-advertised_origin() { jqr '[.published[] | select(.advertised == true)] | last | .origin' "$1"; }
+# The release the download pages must name. Not the tag, not the last entry in file order, which an
+# entry added out of order would make an older version, and not simply the highest published -
+# 0.1.0-rc.1 is published and deliberately unadvertised.
+ADVERTISED="$(cat scripts/lib/advertised-release.jq)"
+readonly ADVERTISED
+advertised_version() { jqr "$ADVERTISED | .version" "$1"; }
+advertised_origin() { jqr "$ADVERTISED | .origin" "$1"; }
 
 archive_name() {
   local def="$1" c="$2" rid="$3" version="$4" ext
@@ -722,11 +725,11 @@ UNSIGNED
   # `<!-- defects:VERSION -->` is a claim about the current download, and a marker naming anything
   # but the advertised version is the block outliving what it describes.
   local defect_component defect_pages defect marker
-  defect_component="$(jqr '[.published[] | select(.advertised == true)] | last | .component' "$def")"
+  defect_component="$(jqr "$ADVERTISED | .component" "$def")"
   if [ -n "$defect_component" ] && [ "$defect_component" != "null" ]; then
     defect_pages="$(json_array "$def" ".components.\"$defect_component\".defects_disclosed_in")"
     local defect_count
-    defect_count="$(jqr '[.published[] | select(.advertised == true)] | last | (.known_defects // []) | length' "$def")"
+    defect_count="$(jqr "$ADVERTISED | (.known_defects // []) | length" "$def")"
     case "$defect_count" in '' | *[!0-9]*) defect_count=0 ;; esac
 
     if [ -z "$defect_pages" ] && [ "$defect_count" -gt 0 ]; then
@@ -750,7 +753,7 @@ UNSIGNED
           || note "$page does not say that $defect, which the advertised $version is known to do"
       done
     done <<EOF
-$(jqr '[.published[] | select(.advertised == true)] | last | (.known_defects // []) | .[].phrase' "$def")
+$(jqr "$ADVERTISED | (.known_defects // []) | .[].phrase" "$def")
 EOF
 
     # 2. No page carries a defect block for a version that is not the advertised one. This is the
@@ -1670,6 +1673,12 @@ expect_repo_refusal "defect-block-marks-a-version-that-is-not-advertised" \
   "which is not the advertised" \
   "$FAKE/release-targets.json" "$FAKE"
 cp docs/install.md "$FAKE/docs/install.md"
+
+# The pages are held to the highest advertised version, not to the last entry in file order: a newer
+# release listed before the current one must still be the one they are held to.
+expect_repo_refusal "advertised-newer-release-listed-first" "no '## 1.1.0' section for the advertised release" \
+  "$(mutate advertised-newer-release-listed-first '.published = [(.published[] | select(.advertised == true)) | .version = "1.1.0"] + .published')" \
+  "$FAKE"
 
 # An upgrade notice that keeps the version number and drops what the version does is a changelog
 # entry, not a warning, so it is refused as one. The defect is supplied by the fixture for the same

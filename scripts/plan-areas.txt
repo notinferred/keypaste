@@ -236,6 +236,7 @@ scripts/exercise-desktop-acts.sh                  packaging,scripts
 scripts/publish-release.sh                        scripts
 scripts/publish-update-feed.sh                    scripts
 scripts/release-completion.sh                     scripts
+scripts/lib/advertised-release.jq                 scripts
 scripts/require-*.sh                              scripts
 scripts/slowest-tests.sh                          scripts
 scripts/update-public-suffix.sh                   scripts
