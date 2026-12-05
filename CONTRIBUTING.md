@@ -111,7 +111,7 @@ A dependency or `RuntimeIdentifiers` change regenerates the lock files with `dot
 
 Work on a branch, commit, and run `bash scripts/verify.sh prepush`, which records the commit it passed at. `bash scripts/dev.sh` names prepush when it has not passed at the commit it pushes, and never runs it. It pushes the branch and follows the `ci` run the push starts, which runs every job [the plan](#the-plan) says the change can affect, on every runner. It prints each job as it finishes and stops at the first failure with that job's log and [ci-verdict.sh](scripts/ci-verdict.sh)'s label for it: the command that reruns it, or the one that reproduces it. `--wait` waits for every job instead. It opens no pull request. It follows only a run created after its own push, and refuses when origin already holds the commit or the branch is a Dependabot branch, which ci does not run on push. GitHub can deliver a push event minutes late, so `dev.sh` waits up to 30 minutes for the run to appear and says so while it waits; it follows the run for up to 90 minutes, and stops after 5 failed `gh` calls in a row with the error. A wait that runs out exits 2 with the run's address.
 
-When the change and its documents are finished, [land it](#landing-a-branch). `main`'s run after it runs every job again, and a failure there is the next work.
+When the change lands, `main`'s run after it runs every job again, and a failure there is the next work.
 
 Iterate a runner-only probe on a branch with `gh workflow run <workflow> --ref <branch>`, with no local run or commit on `main` per attempt, and integrate once it passes. A new workflow needs its file on `main` once before it can be dispatched; later attempts run the branch's copy.
 
@@ -120,29 +120,18 @@ Two dispatches run what a push does not:
 - `gh workflow run ci.yml --ref <branch> -f branded_browsers=true` also fills logins in each runner's own browsers, as the weekly run does.
 - `gh workflow run install-desktop.yml --ref <branch> -f ci_run_id=<run> -f rehearsal=true -f dev=true [-f runner=ubuntu-24.04]` installs an existing successful ci run's packages, built at any commit, and performs the install exercise and the desktop acts with the branch's scripts, with no new package build; never evidence.
 
-## Landing a branch
-
-Finished work lands on `main` through the merge queue, so nobody waits for ci to finish. Push the branch's one commit as `ready/<UTC yyyymmddHHMMSS>-<name>`, for example `git push origin HEAD:ready/$(date -u +%Y%m%d%H%M%S)-<name>`. The queue, [merge-queue.yml](.github/workflows/merge-queue.yml) running [merge-queue.sh](scripts/merge-queue.sh), lands entries one at a time in the order of their names, so the first finished lands first:
-
-- An entry not on top of `main` is rebased onto it, keeping its author, and ci runs on the rebased commit.
-- An entry whose own commit passed ci is pushed to `main` as a fast-forward, its branch is deleted, and ci runs on `main`.
-- An entry whose ci failed, or whose rebase conflicts, moves to `failed/<same name>`, and the issue titled `merge queue: <same name>` gets the reason and a link. Fix it and push it again as a new `ready/` branch.
-
-The queue wakes on a push to `main` or `ready/**`, on the end of each ci run on a `ready/` branch, on a dispatch, and every 10 minutes. It pushes with a write deploy key held as the secret `MERGE_QUEUE_DEPLOY_KEY`, so its pushes run ci like anyone's, workflow changes included; the 10-minute schedule is a fallback that dispatches ci for an entry whose push started no run. Landing by hand stays possible: push the exact commit whose ci passed to `main` as a fast-forward.
-
 ## CI
 
 | Workflow | Runs on |
 |---|---|
 | `ci.yml` | Every push to any branch but `dependabot/**` and every version tag, every pull request, dispatch and a weekly schedule, so `ci ok` reports on every commit; a version tag's run is the release's evidence and packages its desktop candidates |
-| `merge-queue.yml` | A push to `main` or `ready/**`, the end of a ci run on `ready/**`, dispatch and every 10 minutes: [lands](#landing-a-branch) each `ready/` branch whose ci passed |
 | `update-feed.yml` | Dispatch on `main` only: writes `latest.json`, the release installed copies offer ([RELEASE](docs/RELEASE.md#update-feed)) |
 | `install-desktop.yml` | Called by ci's `install-acts` on the run's own Linux package; dispatched with a tag and its ci run for a release, or with `rehearsal` and `dev` on any ci run's packages |
 
 The workflow files own the exact triggers.
 
 - **Every run** runs each job whose area [the plan](#the-plan) says the change can affect, on every runner the job has: the backend's tests, integration and compatibility on Linux, Windows and macOS; the AOT publish, and what KeePassXC 2.7 reads of its binary; the desktop's tests and gates on all three; the extension; and the packages for every target. So a branch's run is the verdict its merge needs. A branch push plans against its merge-base with `main`, so a push of documents alone runs only `checks` and the rules job; `main`'s push plans everything unless it changed documents alone; a tag, a pull request, the schedule and a dispatch plan everything. ci's `tools` jobs run on a version tag, the weekly schedule and a dispatch with `-f tools=true` or `-f only_tools=true`, the last running nothing else. A release counts only its tag's own run ([RELEASE](docs/RELEASE.md#cutting-a-release)).
-- **Pull requests.** A fork's pull request is tested by its `pull_request` run. A Dependabot branch's push starts no ci run, so its pull request's run is its only one; when `dependency-notices.yml` commits regenerated lock files to a `dependabot/nuget/**` branch, which starts no workflow, it dispatches ci on the branch. A pull request from a branch of this repository would also run on `pull_request`; they are not used here, since `main` takes a branch only by fast-forward, by hand or by [the merge queue](#landing-a-branch), never by GitHub's merge button.
+- **Pull requests.** A fork's pull request is tested by its `pull_request` run. A Dependabot branch's push starts no ci run, so its pull request's run is its only one; when `dependency-notices.yml` commits regenerated lock files to a `dependabot/nuget/**` branch, which starts no workflow, it dispatches ci on the branch. A pull request from a branch of this repository also runs on `pull_request`.
 - **install-acts** installs the run's own Linux package on a fresh runner and performs the install exercise and the desktop acts, through `install-desktop.yml`, when the desktop or packaging is planned; a tag's run skips it, since a tag's packages are installed by `install-desktop.yml`'s own dispatch. It is advisory until it has gone green in 10 runs in a row on `main`: a failure in its install and acts is a warning that fails neither `ci ok` nor the run, and `ci ok`'s summary says how many green runs in a row it has on `main` ("install-acts: 6 of 10 green in a row on main"). A cancel, or a failure of the call itself, such as wrong inputs or permissions, still fails `ci ok`. The one switch is the plan job's `install_acts_blocks` output in `ci.yml`; set it to `'true'` to make install-acts block like every other job.
 - **Advisory jobs.** `install-acts` while it is advisory; `branded-browsers`, which the schedule runs, or a dispatch with `-f branded_browsers=true`, to fill logins in each runner's own Chrome, Edge and Firefox and a pinned Brave and LibreWolf (`verify-browser-fill.sh --branded`), since those browsers change with the runner's image, not with a commit; and the schedule's `cultures-full` and `scaled-tests`, the depth each push trades for time. On `main`'s push and schedule runs, the `advisory-report` job, the only one that may write issues, keeps one open issue per advisory job, titled `ci advisory: <job>` and labelled `ci-advisory`: it opens it or comments with the run's link when the job fails, and closes it when the job passes again ([ci-advisory.sh](scripts/ci-advisory.sh)). A branch's advisory failure shows only in its run.
 - **Time to a verdict.** Measured from 2026-11-16 to 12-02, before every runner ran on a branch push: Linux backend alone took 10.6 minutes at p50 and 17.1 at p95, and a full run 17 at p50 and 33 at p95, bounded by the desktop and macOS jobs and macOS's queue. A branch's code push now runs the full set, so expect the full run's time until the slow tests are fixed. A push of documents alone takes 1 to 2 minutes.
@@ -193,7 +182,7 @@ git commit -s -m "your subject line"
 
 The `Signed-off-by` trailer certifies the [Developer Certificate of Origin 1.1](https://developercertificate.org/): you wrote the change or have the right to submit it under the project's licence. `dco.yml` checks the commits each pull request adds. There is no CLA.
 
-Use a subject of at most 72 characters and the trailer, with no other body unless requested. Project commits are authored as `keypaste <contact@keypaste.com>` and reach `main` only by fast-forward, by hand or by [the merge queue](#landing-a-branch), never by GitHub's merge button.
+Use a subject of at most 72 characters and the trailer, with no other body unless requested. Project commits are authored as `keypaste <contact@keypaste.com>`.
 
 ## Building a native binary
 
