@@ -33,6 +33,9 @@ internal sealed class FakeShareServer : HttpMessageHandler
     /// <summary>The server's clock.</summary>
     internal DateTimeOffset Now { get; set; } = new(2026, 9, 24, 14, 40, 0, TimeSpan.Zero);
 
+    /// <summary>The ids the next shares get, in order, before random ones as the service makes.</summary>
+    internal Queue<string> NextIds { get; } = new();
+
     /// <summary>Every request fails as a network failure would.</summary>
     internal bool Unreachable { get; set; }
 
@@ -486,7 +489,7 @@ internal sealed class FakeShareServer : HttpMessageHandler
     {
         using var document = JsonDocument.Parse(body);
         var root = document.RootElement;
-        var id = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(16));
+        var id = NextIds.TryDequeue(out var next) ? next : Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(16));
         var expires = Now.AddSeconds(root.GetProperty("ttl_seconds").GetInt32());
 
         _revokeHashes[id] = root.GetProperty("revoke_sha256").GetString()!;

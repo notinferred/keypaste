@@ -201,7 +201,7 @@ internal static class ShareCommand
                 var withdrawn = service.RevokeAsync(vault, outcome.Info!.Id, CancellationToken.None).GetAwaiter().GetResult();
                 context.Stderr.WriteLine(withdrawn.Ok
                     ? $"keypaste share: {clipboardError}; pass --print to get the link on stdout"
-                    : $"keypaste share: {clipboardError}, and the link could not be withdrawn ({withdrawn.Message}); run keypaste share revoke {outcome.Info.Id}");
+                    : $"keypaste share: {clipboardError}, and the link could not be withdrawn ({withdrawn.Message}); run keypaste share revoke {AsOperand(outcome.Info.Id)}");
                 return CliApp.ExitInternalError;
             }
             else
@@ -592,6 +592,9 @@ internal static class ShareCommand
     }
 
     private static string ShortId(string id) => id[..Math.Min(8, id.Length)];
+
+    /// <summary>An id as a command line must give it: one starting with <c>--</c> would read as an option, so it follows <c>--</c>.</summary>
+    private static string AsOperand(string id) => id.StartsWith("--", StringComparison.Ordinal) ? "-- " + id : id;
 
     private static string Dot(TextWriter writer) => ConsoleMarks.For(writer, Mark.Dot);
 

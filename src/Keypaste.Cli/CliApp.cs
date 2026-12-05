@@ -114,7 +114,7 @@ internal static class CliApp
         if (Syntax.Problem(line, args) is { } problem)
         {
             var path = Syntax.Path(line);
-            context.Stderr.WriteLine($"{path}: {problem}");
+            context.Stderr.WriteLine($"{path}: {problem}{OperandHint(line, problem)}");
             context.Stderr.WriteLine($"see {path} --help");
             return ExitUsageError;
         }
@@ -157,6 +157,15 @@ internal static class CliApp
             }
         }
     }
+
+    /// <summary>
+    /// How to give an operand that the parser reads as an unknown option, such as a share id, which is random base64url
+    /// and can start with <c>--</c>; a verb whose tail follows <c>--</c> reads it differently, so it gets none.
+    /// </summary>
+    private static string OperandHint(ParseResult line, string problem) =>
+        problem.StartsWith("unknown option '", StringComparison.Ordinal) && line.CommandResult.Command is Verb { Tail: null, Arguments.Count: > 0 }
+            ? "; to give an argument that starts with --, put it last, after --"
+            : string.Empty;
 
     /// <summary>Parses a whole command line, its verb first, without running anything.</summary>
     internal static ParseResult Parse(string[] args) => _root.Parse(args, Syntax.Parsing);

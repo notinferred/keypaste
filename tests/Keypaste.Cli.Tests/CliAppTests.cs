@@ -228,7 +228,7 @@ public sealed class CliAppTests
     /// could take, a flag given a value or twice, and a first argument in brackets, which it reads as a directive.
     /// </summary>
     [Theory]
-    [InlineData("keypaste get: unknown option '--bogus'", "get", "solo", "--bogus")]
+    [InlineData("keypaste get: unknown option '--bogus'; to give an argument that starts with --, put it last, after --", "get", "solo", "--bogus")]
     [InlineData("keypaste get: option '--reveal' does not take a value", "get", "solo", "--reveal=yes")]
     [InlineData("keypaste get: option '--reveal' given more than once", "get", "solo", "--reveal", "--reveal")]
     [InlineData("keypaste get: unknown command '[diagram]'", "[diagram]", "get", "solo")]

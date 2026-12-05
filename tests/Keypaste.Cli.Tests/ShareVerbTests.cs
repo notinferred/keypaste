@@ -1,3 +1,4 @@
+using System.Buffers.Text;
 using System.Globalization;
 using System.Text.Json;
 using Keypaste.Cli.Clipboard;
@@ -63,6 +64,13 @@ public sealed class ShareVerbTests : IDisposable
         return link;
     }
 
+    /// <summary>
+    /// A share id as the service makes one, 16 bytes in base64url, beginning with <paramref name="lead"/>; a random id
+    /// begins with <c>-</c> one time in 64 and with <c>--</c> one in 4096, so a test that types an id fixes it.
+    /// </summary>
+    private static string IdStartingWith(params byte[] lead) =>
+        Base64Url.EncodeToString([.. lead, .. Enumerable.Range(1, 16 - lead.Length).Select(i => (byte)i)]);
+
     private void Clear()
     {
         _cli.Stdout.GetStringBuilder().Clear();
@@ -93,6 +101,7 @@ public sealed class ShareVerbTests : IDisposable
             uuid = vault.Find(new EntryName("env/acme-api", "STRIPE_KEY"))!.Uuid!;
         }
 
+        _server.NextIds.Enqueue(IdStartingWith(0x37, 0x91));
         Assert.True(ShareLink.TryParse(CreatePrinted(), out var id, out _));
 
         _cli.AssertExit(CliApp.ExitSuccess, Share("ls", "--json", "--offline"));
@@ -588,6 +597,7 @@ public sealed class ShareVerbTests : IDisposable
     [Fact]
     public void ShareRevoke_Prefix()
     {
+        _server.NextIds.Enqueue(IdStartingWith(0x37, 0x91));
         var link = CreatePrinted();
         Assert.True(ShareLink.TryParse(link, out var id, out _));
 
@@ -607,6 +617,44 @@ public sealed class ShareVerbTests : IDisposable
         Clear();
         _cli.AssertExit(CliApp.ExitSuccess, Share("ls", "--offline", "--json"));
         Assert.Equal("[]", _cli.Out.Trim());
+    }
+
+    [Fact]
+    public void ShareRevoke_IdStartingWithDoubleDash_IsRefusedAsAnOption_AndRevokedAfterDoubleDash()
+    {
+        var id = IdStartingWith(0xFB, 0xEF);
+        Assert.StartsWith("--", id, StringComparison.Ordinal);
+        _server.NextIds.Enqueue(id);
+        CreatePrinted();
+
+        Assert.Equal(CliApp.ExitUsageError, Share("revoke", id[..8]));
+        Assert.Contains(
+            $"keypaste share revoke: unknown option '{id[..8]}'; to give an argument that starts with --, put it last, after --",
+            _cli.Err,
+            StringComparison.Ordinal);
+        Assert.NotEmpty(_server.Shares);
+
+        Clear();
+        _cli.Prompt.Enqueue(_master);
+        var exit = CliApp.Run(["share", "revoke", "--vault", _cli.VaultPath, "--", id[..8]], _cli.NewContext(shareTransport: _server));
+
+        _cli.AssertExit(CliApp.ExitSuccess, exit);
+        Assert.Contains($"revoked {id[..8]}", _cli.Err, StringComparison.Ordinal);
+        Assert.Empty(_server.Shares);
+    }
+
+    [Fact]
+    public void ShareRevoke_IdStartingWithOneDash_IsAnOperandAsWritten()
+    {
+        var id = IdStartingWith(0xF8, 0x10);
+        Assert.Matches("^-[^-]", id);
+        _server.NextIds.Enqueue(id);
+        CreatePrinted();
+
+        _cli.AssertExit(CliApp.ExitSuccess, Share("revoke", id[..8]));
+
+        Assert.Contains($"revoked {id[..8]}", _cli.Err, StringComparison.Ordinal);
+        Assert.Empty(_server.Shares);
     }
 
     [Fact]
