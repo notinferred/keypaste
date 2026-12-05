@@ -482,23 +482,19 @@ internal static class UseText
     /// <summary>The search bar's words with what they name.</summary>
     internal static string SearchScope(string scope) => string.Format(CultureInfo.CurrentCulture, Strings.SearchScopeValue, scope);
 
-    /// <summary>The search bar's words with what they name.</summary>
-    internal static string NoSuggestions(string key, string typed) => string.Format(CultureInfo.CurrentCulture, Strings.NoSuggestionsValue, key, typed);
+    /// <summary>What joins the parts of a suggestion's second line.</summary>
+    internal const string DetailSeparator = " · ";
 
-    /// <summary>The search bar's words with what they name.</summary>
-    internal static string InFolder(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.InValue, folder);
+    /// <summary>A folder's, tag's or website's suggestion's second line: the term it writes and how many items it holds.</summary>
+    internal static string TermWithCount(string term, string count) =>
+        string.Format(CultureInfo.CurrentCulture, count == "1" ? Strings.TermWithOneValue : Strings.TermWithCountValue, term, count);
 
-    /// <summary>The search bar's words with what they name.</summary>
-    internal static string ExpiresWithinDays(string days) => string.Format(CultureInfo.CurrentCulture, Strings.ExpiresWithinValueDays, days);
-
-    /// <summary>The search bar's words with what they name.</summary>
-    internal static string HasField(string field) => string.Format(CultureInfo.CurrentCulture, Strings.HasValue, field);
-
-    /// <summary>The search bar's words with what they name.</summary>
-    internal static string WebsiteContains(string text) => string.Format(CultureInfo.CurrentCulture, Strings.WebsiteContainsValue, text);
-
-    /// <summary>The search bar's words with what they name.</summary>
-    internal static string FolderWithCount(string count) => string.Format(CultureInfo.CurrentCulture, Strings.FolderWithCountValue, count);
+    /// <summary>The tags a search found an item by, such as "tag work" or "tags work, aws".</summary>
+    internal static string MatchedTags(IEnumerable<string> tags)
+    {
+        var listed = tags.ToList();
+        return string.Format(CultureInfo.CurrentCulture, listed.Count == 1 ? Strings.MatchedTagValue : Strings.MatchedTagsValue, string.Join(", ", listed));
+    }
 
     /// <summary>The search field's tooltip, with the chord that reaches it.</summary>
     internal static string SearchWithKeys(string keys) => string.Format(CultureInfo.CurrentCulture, Strings.SearchWithKeysValue, keys);

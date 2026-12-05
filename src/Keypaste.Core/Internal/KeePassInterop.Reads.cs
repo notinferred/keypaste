@@ -66,13 +66,29 @@ internal sealed partial class KeePassInterop
     /// <see cref="PwDefs.NotesField"/> are never touched here, which is what makes
     /// <see cref="MatchedFields"/>'s claim about them structural rather than a filter.
     /// </remarks>
-    internal IReadOnlyList<EntryMatch> Search(SearchText query)
+    internal IReadOnlyList<EntryMatch> Search(SearchText query) => Search(query, [], default);
+
+    /// <summary>
+    /// Every entry <see cref="Search(SearchText)"/> finds that also meets each of a search's other terms, as a smart group's conditions
+    /// read it by <see cref="SmartItemOf"/>, which reads no value either.
+    /// </summary>
+    internal IReadOnlyList<EntryMatch> Search(SearchText query, IReadOnlyList<SmartCondition> filters, DateTimeOffset now)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         List<EntryMatch> matches = [];
-        CollectMatches(_database.RootGroup, string.Empty, query, matches, Bin());
+        CollectMatches(_database.RootGroup, string.Empty, query, filters, now, matches, Bin());
         return matches;
+    }
+
+    /// <summary>Every live entry outside keypaste's own groups as a smart group's conditions read it, by the traversal <see cref="Collect"/> uses; no value is read.</summary>
+    internal IReadOnlyList<SmartItem> ReadSmartItems()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        List<SmartItem> items = [];
+        CollectSmartItems(_database.RootGroup, string.Empty, items, Bin());
+        return items;
     }
 
     /// <summary>Returns the one entry with this name, or null when the vault holds none.</summary>
@@ -438,6 +454,8 @@ internal sealed partial class KeePassInterop
         PwGroup group,
         string groupPath,
         SearchText query,
+        IReadOnlyList<SmartCondition> filters,
+        DateTimeOffset now,
         List<EntryMatch> matches,
         PwGroup? bin)
     {
@@ -445,6 +463,11 @@ internal sealed partial class KeePassInterop
         {
             var name = new EntryName(groupPath, ReadField(entry, PwDefs.TitleField));
             var uuid = entry.Uuid.ToHexString();
+
+            if (filters.Count > 0 && SmartItemOf(entry, name with { Uuid = uuid }) is var item && !filters.All(filter => SmartGroups.Meets(filter, item, now)))
+            {
+                continue;
+            }
 
             if (query.IsBlank)
             {
@@ -468,9 +491,45 @@ internal sealed partial class KeePassInterop
                 continue;
             }
 
-            CollectMatches(child, ChildPath(groupPath, child.Name), query, matches, bin);
+            CollectMatches(child, ChildPath(groupPath, child.Name), query, filters, now, matches, bin);
         }
     }
+
+    private static void CollectSmartItems(PwGroup group, string groupPath, List<SmartItem> items, PwGroup? bin)
+    {
+        if (ReservedGroups.IsReserved(groupPath))
+        {
+            return;
+        }
+
+        foreach (PwEntry entry in group.Entries)
+        {
+            items.Add(SmartItemOf(entry, new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() }));
+        }
+
+        foreach (PwGroup child in group.Groups)
+        {
+            if (!ReferenceEquals(child, bin))
+            {
+                CollectSmartItems(child, ChildPath(groupPath, child.Name), items, bin);
+            }
+        }
+    }
+
+    /// <summary>An entry as a smart group's conditions read it: its names, kind, field names, dates and whether it holds an attachment; no value is read.</summary>
+    private static SmartItem SmartItemOf(PwEntry entry, EntryName name) =>
+        new(
+            name,
+            SmartGroups.KindName(KindOf(entry)),
+            TagsOf(entry),
+            ReadField(entry, PwDefs.UrlField),
+            Listed(entry, name).Fields,
+            entry.Expires ? new DateTimeOffset(TimeUtil.ToUtc(entry.ExpiryTime, true)) : null)
+        {
+            Username = ReadField(entry, PwDefs.UserNameField),
+            Modified = new DateTimeOffset(DateTime.SpecifyKind(entry.LastModificationTime, DateTimeKind.Utc)),
+            HasAttachment = entry.Binaries.UCount > 0,
+        };
 
     private static void CollectGroups(PwGroup group, string groupPath, List<string> paths, PwGroup? bin)
     {

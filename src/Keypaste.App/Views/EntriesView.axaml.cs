@@ -385,7 +385,7 @@ internal sealed partial class EntriesView : UserControl
             WatchDetail();
         }
 
-        if (e.PropertyName is nameof(EntriesViewModel.Search) or nameof(EntriesViewModel.SearchFilter))
+        if (e.PropertyName == nameof(EntriesViewModel.Search))
         {
             FadeInResults();
         }

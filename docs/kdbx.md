@@ -209,6 +209,25 @@ Custom data is KDBX's place for an app's own key-value data, which other apps ke
 | `keypaste.save-count` | Root group | A count of keypaste's saves, so an older copy put back is noticed. Kept on the root group, not the database, because KeePassLib dates the database's custom data, which would alone raise the file to 4.1. |
 | `keypaste.smart-groups` | Root group | The person's smart groups: saved rules with their names, as JSON. Kept on the root group for the same reason. |
 
+`keypaste.smart-groups` holds `{"version":1,"groups":[...]}`. Each group has an `id`, a `name`, a `changed` time when keypaste kept one, and `conditions`, every one of which an item meets, each a `rule` and a `value`:
+
+| Rule | Value | An item meets it when |
+| --- | --- | --- |
+| `tag-is` | A tag | It carries the tag, in any case. |
+| `kind-is` | A kind, such as `Login`, `ApiKey` or `None` | Its kind is that one. |
+| `folder-is` | A group path, such as `Work/AWS` | It is in that group or a group inside it. |
+| `title-contains` | Text | Its title holds the text, in any case. |
+| `username-contains` | Text | Its username holds the text, in any case. |
+| `website-contains` | Text | Its URL holds the text, in any case. |
+| `has-field` | A field's name | It has that field holding something. |
+| `has-one-time-code` | Empty | It has a one-time code. |
+| `has-attachment` | Empty | It has an attachment. |
+| `changed-within-days` | Days, such as `30` | It was modified within that many days. |
+| `expires-within-days` | Days | It expires within that many days, or has expired. |
+| `search-finds` | Search words | The search finds it by its names. |
+
+Smart groups are new after 1.0.0, which does not read them. A keypaste that meets a rule it does not know skips the group holding it, without an error, and lists the rest; it does not keep that group when it next writes smart groups or merges two copies of the file.
+
 keypaste 1.0.0 wrote `acaf.agent-created` and `KEYPASTE_KEPT_BY_MERGE`; keypaste still reads both and writes the new names.
 
 ## Proposing shared names

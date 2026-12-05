@@ -26,11 +26,26 @@ public enum SmartRule
 
     /// <summary>The item is in the folder, its group's path, or a folder inside it, in any case.</summary>
     FolderIs = 6,
+
+    /// <summary>The item's title contains the text, in any case.</summary>
+    TitleContains = 7,
+
+    /// <summary>The item's username contains the text, in any case.</summary>
+    UsernameContains = 8,
+
+    /// <summary>The item changed within that many days.</summary>
+    ChangedWithin = 9,
+
+    /// <summary>The item has a one-time code; its value is unused.</summary>
+    HasOneTimeCode = 10,
+
+    /// <summary>The item has an attachment; its value is unused.</summary>
+    HasAttachment = 11,
 }
 
 /// <summary>One condition of a smart group.</summary>
 /// <param name="Rule">What it asks.</param>
-/// <param name="Value">What it asks about: a tag, a kind, text, a field's name or a number of days.</param>
+/// <param name="Value">What it asks about: a tag, a kind, text, a field's name or a number of days; empty for a one-time code or an attachment.</param>
 public sealed record SmartCondition(SmartRule Rule, string Value);
 
 /// <summary>A saved rule listing the items that meet every one of its conditions.</summary>
@@ -56,7 +71,7 @@ public sealed record SmartGroup(string Id, string Name, IReadOnlyList<SmartCondi
     public DateTimeOffset? Changed { get; init; }
 }
 
-/// <summary>One item as a smart group's conditions read it: names and a date, never a value.</summary>
+/// <summary>One item as a smart group's conditions read it: names, dates and whether it has a one-time code or an attachment, never a value.</summary>
 /// <param name="Name">The item, with its UUID.</param>
 /// <param name="Kind">Its kind, one of <see cref="SmartGroups.Kinds"/>.</param>
 /// <param name="Tags">Its own tags.</param>
@@ -67,6 +82,15 @@ public sealed record SmartItem(EntryName Name, string Kind, IReadOnlyList<string
 {
     /// <summary>Its username, which a saved search reads as the search bar does.</summary>
     public string Username { get; init; } = string.Empty;
+
+    /// <summary>When it last changed, or null when that was not read.</summary>
+    public DateTimeOffset? Modified { get; init; }
+
+    /// <summary>Whether it holds an attachment.</summary>
+    public bool HasAttachment { get; init; }
+
+    /// <summary>Whether it may have a one-time code, judged by which of its fields hold anything, as a listing names them.</summary>
+    public bool HasOneTimeCode => Fields.Contains(Approval.CredentialFields.Totp, StringComparer.Ordinal);
 }
 
 /// <summary>
@@ -158,14 +182,20 @@ public static class SmartGroups
     {
         var value = condition.Value.Trim();
 
-        return value.Length == 0 ? "Each condition needs a value."
+        return !Enum.IsDefined(condition.Rule) ? "That condition is not one keypaste knows."
+            : TakesNoValue(condition.Rule) ? (condition.Value.Length > MaximumValueLength ? $"A condition's value is at most {MaximumValueLength} characters." : string.Empty)
+            : value.Length == 0 ? "Each condition needs a value."
             : condition.Value.Length > MaximumValueLength ? $"A condition's value is at most {MaximumValueLength} characters."
             : condition.Value.Any(char.IsControl) ? "A condition's value cannot hold a tab or another control character."
             : condition.Rule == SmartRule.KindIs && !Kinds.Contains(value, StringComparer.OrdinalIgnoreCase) ? "Choose one of the kinds listed."
-            : condition.Rule == SmartRule.ExpiresWithin && DaysOf(value) is null ? $"Type a number of days from 0 to {MaximumDays}."
-            : !Enum.IsDefined(condition.Rule) ? "That condition is not one keypaste knows."
+            : condition.Rule is SmartRule.ExpiresWithin or SmartRule.ChangedWithin && DaysOf(value) is null ? $"Type a number of days from 0 to {MaximumDays}."
             : string.Empty;
     }
+
+    /// <summary>Whether a rule asks only whether an item has something, so its condition holds no value.</summary>
+    /// <param name="rule">The rule.</param>
+    /// <returns><see langword="true"/> for a one-time code or an attachment.</returns>
+    public static bool TakesNoValue(SmartRule rule) => rule is SmartRule.HasOneTimeCode or SmartRule.HasAttachment;
 
     private static int? DaysOf(string value) =>
         int.TryParse(value.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var days) && days <= MaximumDays ? days : null;
@@ -183,56 +213,37 @@ public static class SmartGroups
         return group.Conditions.Count > 0 && group.Conditions.All(condition => Meets(condition, item, now));
     }
 
-    private static bool Meets(SmartCondition condition, SmartItem item, DateTimeOffset now)
+    /// <summary>Whether an item meets one condition.</summary>
+    internal static bool Meets(SmartCondition condition, SmartItem item, DateTimeOffset now)
     {
         var value = condition.Value.Trim();
 
-        return value.Length > 0 && condition.Rule switch
+        return (value.Length > 0 || TakesNoValue(condition.Rule)) && condition.Rule switch
         {
             SmartRule.TagIs => item.Tags.Contains(value, StringComparer.OrdinalIgnoreCase),
             SmartRule.KindIs => string.Equals(item.Kind, value, StringComparison.OrdinalIgnoreCase),
             SmartRule.WebsiteContains => item.Url.Contains(value, StringComparison.OrdinalIgnoreCase),
             SmartRule.HasField => item.Fields.Contains(value, StringComparer.OrdinalIgnoreCase),
             SmartRule.ExpiresWithin => DaysOf(value) is { } days && item.Expires is { } expires && expires <= now.AddDays(days),
-            SmartRule.SearchFinds => SearchQuery.Finds(value, item),
+            SmartRule.SearchFinds => SearchQuery.Finds(value, item, now),
             SmartRule.FolderIs => VaultFolders.Holds(value, item.Name.GroupPath, StringComparison.OrdinalIgnoreCase),
+            SmartRule.TitleContains => item.Name.Title.Contains(value, StringComparison.OrdinalIgnoreCase),
+            SmartRule.UsernameContains => item.Username.Contains(value, StringComparison.OrdinalIgnoreCase),
+            SmartRule.ChangedWithin => DaysOf(value) is { } days && item.Modified is { } modified && modified >= now.AddDays(-days),
+            SmartRule.HasOneTimeCode => item.HasOneTimeCode,
+            SmartRule.HasAttachment => item.HasAttachment,
             _ => false,
         };
     }
 
-    /// <summary>Every item of an open vault as the conditions read it, keypaste's own and the recycle bin's left out.</summary>
+    /// <summary>Every item of an open vault as the conditions read it, keypaste's own and the recycle bin's left out; no value is read.</summary>
     /// <param name="vault">The vault.</param>
     /// <returns>The items, in the order the vault lists them.</returns>
     public static IReadOnlyList<SmartItem> ItemsOf(Vault vault)
     {
         ArgumentNullException.ThrowIfNull(vault);
 
-        // By UUID, since two items may share a group and a title.
-        Dictionary<string, IReadOnlyList<string>> tags = new(StringComparer.Ordinal);
-        var fields = vault.ReadFieldNames();
-
-        foreach (var tagged in vault.ReadTags())
-        {
-            tags.TryAdd(tagged.Name.Uuid!, tagged.Tags);
-        }
-
-        return
-        [
-            .. vault.ReadEntries().Select(entry =>
-            {
-                var own = tags.GetValueOrDefault(entry.Uuid!, []);
-                return new SmartItem(
-                    EntryName.Of(entry) with { Uuid = entry.Uuid },
-                    KindName(entry.Kind),
-                    own,
-                    entry.Url,
-                    fields.GetValueOrDefault(entry.Uuid!, []),
-                    entry.Expires)
-                {
-                    Username = entry.Username,
-                };
-            }),
-        ];
+        return vault.ReadSmartItems();
     }
 
     /// <summary>The groups as the vault keeps them, JSON with stable property names.</summary>
@@ -418,6 +429,11 @@ public static class SmartGroups
         SmartRule.ExpiresWithin => "expires-within-days",
         SmartRule.SearchFinds => "search-finds",
         SmartRule.FolderIs => "folder-is",
+        SmartRule.TitleContains => "title-contains",
+        SmartRule.UsernameContains => "username-contains",
+        SmartRule.ChangedWithin => "changed-within-days",
+        SmartRule.HasOneTimeCode => "has-one-time-code",
+        SmartRule.HasAttachment => "has-attachment",
         _ => throw new ArgumentOutOfRangeException(nameof(rule)),
     };
 
@@ -430,6 +446,11 @@ public static class SmartGroups
         "expires-within-days" => SmartRule.ExpiresWithin,
         "search-finds" => SmartRule.SearchFinds,
         "folder-is" => SmartRule.FolderIs,
+        "title-contains" => SmartRule.TitleContains,
+        "username-contains" => SmartRule.UsernameContains,
+        "changed-within-days" => SmartRule.ChangedWithin,
+        "has-one-time-code" => SmartRule.HasOneTimeCode,
+        "has-attachment" => SmartRule.HasAttachment,
         _ => null,
     };
 }

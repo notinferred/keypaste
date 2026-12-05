@@ -47,7 +47,12 @@ public sealed record NameHit(SearchName Name, IReadOnlyList<TextSpan> Spans);
 /// <param name="Names">Each name a word or the tag was found in, in the order they were given.</param>
 public sealed record SearchHit(int Score, IReadOnlyList<NameHit> Names);
 
-/// <summary>What a search's text asks for once read: words, each to be found in some name, and a tag to be held whole.</summary>
+/// <summary>One word a search asks to find in one kind of name only, as <c>title:</c>, <c>user:</c> and <c>site:</c> ask.</summary>
+/// <param name="Field">The kind of name; <see cref="SearchField.Url"/> takes in the website's host too.</param>
+/// <param name="Text">What to find inside it, spaces and all.</param>
+public sealed record FieldWord(SearchField Field, string Text);
+
+/// <summary>What a search's text asks the matcher for once read: words, each to be found in some name, words for one kind of name, and tags to be held whole.</summary>
 /// <remarks>Each further term the text may carry becomes a member here, so a front end and the matcher read one shape.</remarks>
 public sealed record SearchText
 {
@@ -57,11 +62,14 @@ public sealed record SearchText
     /// <summary>The words, each found in some name of an item for it to match, each once in any case.</summary>
     public IReadOnlyList<string> Words { get; init; } = [];
 
-    /// <summary>A tag the item must hold whole, in any case, or null; an empty one matches nothing.</summary>
-    public string? Tag { get; init; }
+    /// <summary>The tags the item must hold whole, each in any case.</summary>
+    public IReadOnlyList<string> Tags { get; init; } = [];
+
+    /// <summary>The words each to be found inside a name of its own kind.</summary>
+    public IReadOnlyList<FieldWord> FieldWords { get; init; } = [];
 
     /// <summary>Whether it asks for nothing.</summary>
-    public bool IsBlank => Words.Count == 0 && Tag is null;
+    public bool IsBlank => Words.Count == 0 && Tags.Count == 0 && FieldWords.Count == 0;
 
     /// <summary>The words of a text, split at whitespace, each once ignoring case.</summary>
     /// <param name="text">The text.</param>
@@ -118,17 +126,21 @@ public static class SearchMatcher
 
         var phrase = string.Join(' ', text.Words);
         var bestByWord = new int[text.Words.Count];
+        var bestByFieldWord = new int[text.FieldWords.Count];
+        var tagsHeld = new bool[text.Tags.Count];
         List<NameHit> hits = [];
-        var tagHeld = text.Tag is null;
 
         foreach (var name in names)
         {
             List<TextSpan> spans = [];
 
-            if (text.Tag is { Length: > 0 } tag && name.Field == SearchField.Tag && name.Text.Equals(tag, StringComparison.OrdinalIgnoreCase))
+            for (var tag = 0; tag < text.Tags.Count; tag++)
             {
-                tagHeld = true;
-                spans.Add(new TextSpan(0, name.Text.Length));
+                if (name.Field == SearchField.Tag && name.Text.Equals(text.Tags[tag], StringComparison.OrdinalIgnoreCase))
+                {
+                    tagsHeld[tag] = true;
+                    spans.Add(new TextSpan(0, name.Text.Length));
+                }
             }
 
             var whole = text.Words.Count > 0 && name.Text.Equals(phrase, StringComparison.OrdinalIgnoreCase);
@@ -144,14 +156,32 @@ public static class SearchMatcher
                 bestByWord[word] = Math.Max(bestByWord[word], ScoreOf(name.Field, whole ? Place.Whole : place));
             }
 
+            for (var word = 0; word < text.FieldWords.Count; word++)
+            {
+                var asked = text.FieldWords[word];
+
+                if (!Covers(asked.Field, name.Field) || BestIn(name.Text, asked.Text) is not var (at, place))
+                {
+                    continue;
+                }
+
+                spans.Add(new TextSpan(at, asked.Text.Length));
+                bestByFieldWord[word] = Math.Max(bestByFieldWord[word], ScoreOf(name.Field, place));
+            }
+
             if (spans.Count > 0)
             {
                 hits.Add(new NameHit(name, Merged(spans)));
             }
         }
 
-        return tagHeld && bestByWord.All(score => score > 0) ? new SearchHit(bestByWord.Sum() + (text.Tag is null ? 0 : ScoreOf(SearchField.Tag, Place.Whole)), hits) : null;
+        return tagsHeld.All(held => held) && bestByWord.All(score => score > 0) && bestByFieldWord.All(score => score > 0)
+            ? new SearchHit(bestByWord.Sum() + bestByFieldWord.Sum() + (text.Tags.Count * ScoreOf(SearchField.Tag, Place.Whole)), hits)
+            : null;
     }
+
+    /// <summary>Whether a word asked of one kind of name may be found in another: a website's words in its host as well as its whole address.</summary>
+    private static bool Covers(SearchField asked, SearchField name) => asked == name || (asked == SearchField.Url && name == SearchField.Host);
 
     /// <summary>The names people's search compares: title, group, username, the website's host and whole address, and the item's own tags.</summary>
     /// <param name="name">The item's group and title.</param>

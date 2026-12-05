@@ -1114,18 +1114,12 @@
   <data name="RemoveFromRecentSearches" xml:space="preserve"><value>Remove from recent searches</value></data>
   <data name="CopyPasswordWithKeysValue" xml:space="preserve"><value>Copy password ({0})</value></data>
   <data name="SearchScopeValue" xml:space="preserve"><value>Search scope: {0}</value></data>
-  <data name="NoSuggestionsValue" xml:space="preserve"><value>No suggestions. Press {0} to search for “{1}”.</value></data>
   <data name="CurrentFolder" xml:space="preserve"><value>Current folder</value></data>
-  <data name="FolderWithCountValue" xml:space="preserve"><value>Folder · {0} items</value></data>
   <data name="SmartGroup" xml:space="preserve"><value>Smart group</value></data>
   <data name="Tag" xml:space="preserve"><value>Tag</value></data>
   <data name="Website" xml:space="preserve"><value>Website</value></data>
   <data name="Any" xml:space="preserve"><value>Any</value></data>
-  <data name="InValue" xml:space="preserve"><value>in {0}</value></data>
-  <data name="ExpiresWithinValueDays" xml:space="preserve"><value>expires within {0} days</value></data>
-  <data name="HasValue" xml:space="preserve"><value>has {0}</value></data>
-  <data name="WebsiteContainsValue" xml:space="preserve"><value>website contains {0}</value></data>
-  <data name="TypeASearchOrChooseAFilterToSave" xml:space="preserve"><value>Type a search or choose a filter to save.</value></data>
+  <data name="TypeASearchToSave" xml:space="preserve"><value>Type a search to save.</value></data>
   <data name="SearchResults" xml:space="preserve"><value>Search results</value></data>
   <data name="TopResults" xml:space="preserve"><value>Top results</value></data>
   <data name="AllResults" xml:space="preserve"><value>All results</value></data>
@@ -1140,10 +1134,8 @@
   <data name="Filter" xml:space="preserve"><value>Filter</value></data>
   <data name="FilterSearch" xml:space="preserve"><value>Filter search</value></data>
   <data name="Kind" xml:space="preserve"><value>Kind</value></data>
-  <data name="Clear" xml:space="preserve"><value>Clear</value></data>
   <data name="SearchScope" xml:space="preserve"><value>Search scope</value></data>
   <data name="Suggestions" xml:space="preserve"><value>Suggestions</value></data>
-  <data name="NoItemsMatchTheFilter" xml:space="preserve"><value>No items match the filter.</value></data>
   <data name="FolderIs" xml:space="preserve"><value>Folder is</value></data>
   <data name="SearchFinds" xml:space="preserve"><value>Search finds</value></data>
   <data name="SearchWithKeysValue" xml:space="preserve"><value>Search, {0}</value></data>
@@ -1183,4 +1175,25 @@
   <data name="PutBackValue" xml:space="preserve"><value>Put {0} back in Security's checks</value></data>
   <data name="MovedWeakDismissalsValue" xml:space="preserve"><value>Weak passwords you dismissed before now leave their items out of all of Security's checks, their reused and expired findings too: {0}. Put any of them back under Left out of checks.</value></data>
   <data name="HiddenFromBrowserFillByItsFolder" xml:space="preserve"><value>Hidden from browser fill by its folder</value></data>
+  <data name="SearchIn" xml:space="preserve"><value>Search in</value></data>
+  <data name="Keywords" xml:space="preserve"><value>Keywords</value></data>
+  <data name="Changed" xml:space="preserve"><value>Changed</value></data>
+  <data name="AddMoreOptions" xml:space="preserve"><value>Add more options</value></data>
+  <data name="ExpiresWithin" xml:space="preserve"><value>Expires within</value></data>
+  <data name="HasAttachment" xml:space="preserve"><value>Has attachment</value></data>
+  <data name="PastSevenDays" xml:space="preserve"><value>Past 7 days</value></data>
+  <data name="PastThirtyDays" xml:space="preserve"><value>Past 30 days</value></data>
+  <data name="PastYear" xml:space="preserve"><value>Past year</value></data>
+  <data name="WithinSevenDays" xml:space="preserve"><value>7 days</value></data>
+  <data name="WithinThirtyDays" xml:space="preserve"><value>30 days</value></data>
+  <data name="WithinNinetyDays" xml:space="preserve"><value>90 days</value></data>
+  <data name="TermWithCountValue" xml:space="preserve"><value>{0} · {1} items</value></data>
+  <data name="TermWithOneValue" xml:space="preserve"><value>{0} · 1 item</value></data>
+  <data name="MatchedTagValue" xml:space="preserve"><value>tag {0}</value></data>
+  <data name="MatchedTagsValue" xml:space="preserve"><value>tags {0}</value></data>
+  <data name="TitleContains" xml:space="preserve"><value>Title contains</value></data>
+  <data name="UsernameContains" xml:space="preserve"><value>Username contains</value></data>
+  <data name="ChangedWithinDays" xml:space="preserve"><value>Changed within (days)</value></data>
+  <data name="HasAOneTimeCode" xml:space="preserve"><value>Has a one-time code</value></data>
+  <data name="HasAnAttachment" xml:space="preserve"><value>Has an attachment</value></data>
 </root>

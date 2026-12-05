@@ -42,7 +42,7 @@
               <TextBox Name="ConditionValue"
                        Grid.Column="1"
                        Text="{Binding Value}"
-                       IsVisible="{Binding !IsKind}"
+                       IsVisible="{Binding IsTyped}"
                        MaxLength="128"
                        AutomationProperties.Name="{x:Static res:Strings.ConditionValue}" />
               <ComboBox Name="ConditionKind"

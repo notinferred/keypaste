@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.VisualTree;
 using Keypaste.App.Navigation;
 using Keypaste.App.Tests.Rendering;
 using Keypaste.App.ViewModels;
@@ -204,11 +205,11 @@ public sealed class LightDismissTests
 
         shell.Tap(shell.Named<Button>("FilterButton"));
         Assert.True(bar.IsFilterOpen, "the filter button opened no panel");
-        shell.Tap(shell.Named<Grid>("FilterRows").Children.OfType<TextBlock>().First());
-        Assert.True(bar.IsFilterOpen && shell.Named<Popup>("FilterPopup").IsOpen, "a click inside the filter's panel closed it");
+        shell.Tap(shell.Named<Border>("FilterPanel").GetVisualDescendants().OfType<TextBlock>().First(label => label.Classes.Contains("form-label")));
+        Assert.True(bar.IsFilterOpen && shell.Named<Popup>("FilterPopup").IsOpen, "a click inside the filter form closed it");
 
         ClickAt(shell, Inside(shell, shell.Named<ListBox>("Rows"), fromBottom: true));
-        Assert.False(shell.Named<Popup>("FilterPopup").IsOpen, "a click outside the filter's panel left it open");
+        Assert.False(shell.Named<Popup>("FilterPopup").IsOpen, "a click outside the filter form left it open");
         Assert.False(bar.IsFilterOpen);
     });
 

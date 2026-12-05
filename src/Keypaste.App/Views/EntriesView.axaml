@@ -518,12 +518,12 @@
                     </Panel>
                     <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                       <!-- A search's match is marked in yellow in the title and the username, dark text on it in both themes. -->
-                      <ctl:MatchText Classes="row-title" Whole="{Binding DisplayTitle}" Match="{Binding Highlight}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <ctl:MatchText Classes="row-title" Whole="{Binding DisplayTitle}" Spans="{Binding TitleMarks}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                       <!-- Why it is in a result, what tells it from another of its title, its username, or its kind; never a password or a field's value. -->
                       <ctl:MatchText Name="RowSecondLine"
                                      Classes="caption" TextWrapping="NoWrap"
                                      Whole="{Binding SecondLine}"
-                                     Match="{Binding Highlight}"
+                                     Spans="{Binding SecondLineMarks}"
                                      ToolTip.Tip="{Binding SecondLine}"
                                      TextTrimming="CharacterEllipsis" />
                     </StackPanel>

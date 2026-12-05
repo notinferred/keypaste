@@ -78,7 +78,7 @@ public sealed class SearchShortcutHandBackTests
 
             WindowInput.Type(running.Main, "git");
             var row = Assert.Single(bar.Suggestions.OfType<SearchSuggestion>(), suggestion => suggestion.Kind == SuggestionKind.Item);
-            Assert.Equal(("github", "git", _username), (row.Text, row.Match, row.Detail));
+            Assert.Equal(("github", new TextSpan(0, 3), _username), (row.Text, Assert.Single(row.TextMarks), row.Detail));
             Assert.Equal($"github, {_username}", row.ToString());
 
             foreach (var secret in new[] { _password, _notes, _custom, _seed })
@@ -89,8 +89,7 @@ public sealed class SearchShortcutHandBackTests
             // A search never reads a value, so typing one suggests no item.
             bar.Text = string.Empty;
             WindowInput.Type(running.Main, _password);
-            Assert.DoesNotContain(bar.Suggestions.OfType<SearchSuggestion>(), suggestion => suggestion.Kind == SuggestionKind.Item);
-            Assert.True(bar.ShowsNoSuggestion);
+            Assert.Equal([SuggestionKind.Search], bar.Suggestions.Select(suggestion => suggestion.Kind));
         });
 
     [Fact]

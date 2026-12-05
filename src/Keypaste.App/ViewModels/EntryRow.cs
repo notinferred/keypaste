@@ -127,7 +127,9 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
         && string.Equals(SharedNameTell, other.SharedNameTell, StringComparison.Ordinal)
         && Fields == other.Fields
         && SearchScore == other.SearchScore
-        && Tags.SequenceEqual(other.Tags, StringComparer.Ordinal);
+        && Tags.SequenceEqual(other.Tags, StringComparer.Ordinal)
+        && Marks.Count == other.Marks.Count
+        && Marks.Zip(other.Marks).All(pair => pair.First.Field == pair.Second.Field && pair.First.Tag == pair.Second.Tag && pair.First.Spans.SequenceEqual(pair.Second.Spans));
 
     /// <inheritdoc/>
     public override int GetHashCode() => HashCode.Combine(Title, GroupPath, Fields);
@@ -252,8 +254,42 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// <summary>The item's UUID as a <see cref="Guid"/>, which picks its monogram's hue.</summary>
     internal Guid Hue => Guid.TryParseExact(Uuid, "N", out var id) ? id : Guid.Empty;
 
-    /// <summary>The text the search found, which the row marks in its title and username; empty outside a search.</summary>
-    internal string Highlight { get; init; } = string.Empty;
+    /// <summary>Where the search found its words in each field that matched, as Core places them; none outside a search.</summary>
+    internal IReadOnlyList<MatchMarks> Marks { get; init; } = [];
+
+    /// <summary>Where the search found its words in the title the row draws; none where scrubbing changed what it draws.</summary>
+    internal IReadOnlyList<TextSpan> TitleMarks => string.Equals(DisplayTitle, Title, StringComparison.Ordinal) ? SpansIn(MatchedFields.Title) : [];
+
+    /// <summary>Where the search found its words in the username the row draws; none where scrubbing changed what it draws.</summary>
+    internal IReadOnlyList<TextSpan> UsernameMarks => string.Equals(DisplayUsername, Username, StringComparison.Ordinal) ? SpansIn(MatchedFields.Username) : [];
+
+    /// <summary>Where the search found its words in the second line: its username, or the tags its reason names.</summary>
+    internal IReadOnlyList<TextSpan> SecondLineMarks =>
+        Why.Length > 0 && string.Equals(SecondLine, Why, StringComparison.Ordinal) ? TagMarksIn(Why)
+        : string.Equals(SecondLine, DisplayUsername, StringComparison.Ordinal) ? UsernameMarks
+        : [];
+
+    /// <summary>Where the search found its words in the tags a line names, each tag found where the line first spells it.</summary>
+    /// <param name="line">A line naming the matched tags, scrubbed as names are.</param>
+    /// <returns>The marks, moved to where each tag lies in the line.</returns>
+    internal IReadOnlyList<TextSpan> TagMarksIn(string line)
+    {
+        List<TextSpan> spans = [];
+
+        foreach (var mark in Marks.Where(mark => mark.Field == MatchedFields.Tag && mark.Tag is not null))
+        {
+            var at = line.IndexOf(mark.Tag!, StringComparison.Ordinal);
+
+            if (at >= 0 && string.Equals(EntryNameSanitizer.Sanitize(mark.Tag!).Text, mark.Tag, StringComparison.Ordinal))
+            {
+                spans.AddRange(mark.Spans.Select(span => span with { Start = span.Start + at }));
+            }
+        }
+
+        return [.. spans.OrderBy(span => span.Start)];
+    }
+
+    private IReadOnlyList<TextSpan> SpansIn(MatchedFields field) => Marks.FirstOrDefault(mark => mark.Field == field)?.Spans ?? [];
 
     /// <summary>How well the current query matched, as Core scores it: higher ranks first; zero outside a search.</summary>
     internal int SearchScore { get; init; }
@@ -290,8 +326,7 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
 
             if (Fields.HasFlag(MatchedFields.Tag) && Tags.Count > 0)
             {
-                var tags = string.Join(", ", Tags.Select(tag => EntryNameSanitizer.Sanitize(tag).Text));
-                reasons.Add(Tags.Count == 1 ? $"tag {tags}" : $"tags {tags}");
+                reasons.Add(UseText.MatchedTags(Tags.Select(tag => EntryNameSanitizer.Sanitize(tag).Text)));
             }
 
             return string.Join(", ", reasons);

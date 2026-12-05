@@ -12,8 +12,8 @@
     The title bar's search, one surface: a 28px bar of one fill and a 1px edge, 4 in from every edge of its frame, so the keyboard's focus
     ring, a 2px gap and a 2px accent ring round it, is drawn inside the frame and nothing clips it. At rest the frame is a pill's width
     narrower at each side and the bar shows only the search icon and "Search", centred; in use it grows to the full width, the scope pill
-    its left end and the filter and → inside its right end. The dropdown hangs from its lower edge from where typed text starts to
-    its right end, and the filter's panel under its whole width.
+    its left end and the filter and → inside its right end. The dropdown and the filter form hang from its lower edge from where
+    typed text starts to its right end.
   -->
   <UserControl.Styles>
     <Style Selector="Border#Box">
@@ -130,7 +130,7 @@
       <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
     </Style>
 
-    <!-- The dropdown and the filter's panel: the menu's solid surface with a 1px edge and the overlay's shadow, square where they meet the bar. -->
+    <!-- The dropdown and the filter form: the menu's solid surface with a 1px edge and the overlay's shadow, square where they meet the bar. -->
     <Style Selector="Border#Dropdown, Border#FilterPanel">
       <Setter Property="Background" Value="{DynamicResource MenuFlyoutPresenterBackground}" />
       <Setter Property="CornerRadius" Value="0,0,12,12" />
@@ -143,7 +143,7 @@
       <Setter Property="Padding" Value="0,4,0,6" />
     </Style>
     <Style Selector="Border#FilterPanel">
-      <Setter Property="Padding" Value="16" />
+      <Setter Property="Padding" Value="24,14,24,16" />
     </Style>
     <!-- A suggestion is a square list row: one line 32 tall, two lines 48, the arrows' choice filled edge to edge. -->
     <Style Selector="Border.suggestion">
@@ -161,32 +161,45 @@
       <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
     </Style>
 
-    <!-- The filter's kinds: 24px pills with a line, the chosen one on the accent's tint. -->
-    <Style Selector="ToggleButton.chip-choice">
-      <Setter Property="Height" Value="24" />
-      <Setter Property="MinHeight" Value="24" />
-      <Setter Property="Padding" Value="10,0" />
-      <Setter Property="CornerRadius" Value="12" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="BorderBrush" Value="{DynamicResource KpBorderDefault}" />
-      <Setter Property="Background" Value="{DynamicResource KpBgCard}" />
-      <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
-      <Setter Property="VerticalContentAlignment" Value="Center" />
+    <!-- The form's rows: the label at the left, wrapping in a long language, what it asks beside it, each a line to type on or a bare menu. -->
+    <Style Selector="Grid.form-row">
+      <Setter Property="MinHeight" Value="38" />
     </Style>
-    <Style Selector="ToggleButton.chip-choice:checked /template/ ContentPresenter, ToggleButton.chip-choice:checked:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource KpAccentTint}" />
-      <Setter Property="BorderBrush" Value="Transparent" />
-      <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
-      <Setter Property="FontWeight" Value="Medium" />
+    <Style Selector="Grid.form-row > TextBlock.form-label">
+      <Setter Property="VerticalAlignment" Value="Bottom" />
+      <Setter Property="Margin" Value="0,0,0,6" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
-
-    <!-- The panel's rows: the label at the left, its choice beside it at most 320 wide, the kinds across the rest. -->
-    <Style Selector="Grid#FilterRows > TextBlock">
-      <Setter Property="VerticalAlignment" Value="Center" />
-      <Setter Property="TextWrapping" Value="NoWrap" />
+    <Style Selector="TextBox.underline">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource MenuFlyoutPresenterBorderBrush}" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="2,4,2,4" />
+      <Setter Property="MinHeight" Value="26" />
+      <Setter Property="VerticalAlignment" Value="Bottom" />
     </Style>
-    <Style Selector="Grid#FilterRows > ComboBox, Grid#FilterRows > TextBox">
-      <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Style Selector="TextBox.underline:pointerover /template/ Border#PART_BorderElement, TextBox.underline:focus /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="TextBox.underline:focus /template/ Border#PART_BorderElement">
+      <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
+      <Setter Property="BorderThickness" Value="0,0,0,2" />
+    </Style>
+    <Style Selector="ComboBox.bare">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0,0,4,0" />
+      <Setter Property="MinHeight" Value="26" />
+      <Setter Property="VerticalAlignment" Value="Bottom" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="ToggleSwitch.form-switch">
+      <Setter Property="OnContent" Value="{x:Null}" />
+      <Setter Property="OffContent" Value="{x:Null}" />
+      <Setter Property="VerticalAlignment" Value="Bottom" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
     </Style>
   </UserControl.Styles>
 
@@ -269,7 +282,7 @@
       </Panel>
     </Panel>
 
-    <!-- The filter's panel, in the dropdown's place under the whole bar; a click outside it or Escape closes it. -->
+    <!-- The filter form, in the dropdown's place from where typed text starts; a click outside it or Escape closes it. -->
     <Popup Name="FilterPopup"
            PlacementTarget="{Binding #Bar}"
            Placement="BottomEdgeAlignedRight"
@@ -277,51 +290,86 @@
            IsLightDismissEnabled="True"
            OverlayInputPassThroughElement="{Binding #TitleSearch}"
            ShouldUseOverlayLayer="True">
+      <!-- The form writes its rows into the bar as text on Search or Return; there is no Clear, since × in the bar clears. -->
       <Border Name="FilterPanel" AutomationProperties.Name="{x:Static res:Strings.FilterSearch}" ctl:FormKeys.Confirm="{Binding ApplyFilterCommand}">
-        <StackPanel Spacing="16">
-          <Grid Name="FilterRows" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="10" ColumnSpacing="16">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="Auto" />
-              <ColumnDefinition Width="*" MaxWidth="320" />
-              <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <TextBlock Classes="label secondary" Text="{x:Static res:Strings.KindIs}" />
-            <ItemsControl Grid.Column="1" Grid.ColumnSpan="2" Name="FilterKinds" ItemsSource="{Binding FilterKinds}" AutomationProperties.Name="{x:Static res:Strings.KindIs}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <WrapPanel ItemSpacing="4" LineSpacing="4" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:FilterKindChip">
-                  <ToggleButton Classes="chip-choice sm"
-                                IsChecked="{Binding IsChosen, Mode=OneWay}"
-                                Command="{Binding ChooseCommand}"
-                                AutomationProperties.Name="{Binding Label}">
-                    <TextBlock Classes="size-12 medium" Text="{Binding Label}" />
-                  </ToggleButton>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <TextBlock Grid.Row="1" Classes="label secondary" Text="{x:Static res:Strings.TagIs}" />
-            <ComboBox Grid.Row="1" Grid.Column="1" Name="FilterTag" ItemsSource="{Binding FilterTags}" SelectedItem="{Binding FilterTag}" AutomationProperties.Name="{x:Static res:Strings.TagIs}" />
-            <TextBlock Grid.Row="2" Classes="label secondary" Text="{x:Static res:Strings.FolderIs}" />
-            <ComboBox Grid.Row="2" Grid.Column="1" Name="FilterFolder" ItemsSource="{Binding FilterFolders}" SelectedItem="{Binding FilterFolder}" AutomationProperties.Name="{x:Static res:Strings.FolderIs}" />
-            <TextBlock Grid.Row="3" Classes="label secondary" Text="{x:Static res:Strings.WebsiteContains}" />
-            <TextBox Grid.Row="3" Grid.Column="1" Name="FilterWebsite" Text="{Binding FilterWebsite}" AutomationProperties.Name="{x:Static res:Strings.WebsiteContains}" />
-            <TextBlock Grid.Row="4" Classes="label secondary" Text="{x:Static res:Strings.HasField}" />
-            <ComboBox Grid.Row="4" Grid.Column="1" Name="FilterField" ItemsSource="{Binding FilterFields}" SelectedItem="{Binding FilterField}" AutomationProperties.Name="{x:Static res:Strings.HasField}" />
-            <TextBlock Grid.Row="5" Classes="label secondary" Text="{x:Static res:Strings.ExpiresWithinDays}" />
-            <ComboBox Grid.Row="5" Grid.Column="1" Name="FilterExpiry" ItemsSource="{x:Static vm:SearchBarViewModel.FilterExpiries}" SelectedItem="{Binding FilterExpiry}" AutomationProperties.Name="{x:Static res:Strings.ExpiresWithinDays}" />
-          </Grid>
-          <Grid ColumnDefinitions="Auto,*,Auto">
-            <Button Name="SaveFilter" Classes="ghost" Content="{x:Static res:Strings.SaveSearch}" Command="{Binding SaveFilterCommand}" />
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
-              <Button Name="ClearFilter" Classes="ghost" Content="{x:Static res:Strings.Clear}" Command="{Binding ClearFilterCommand}" />
-              <Button Name="ApplyFilter" Classes="primary" Content="{x:Static res:Strings.Search}" Command="{Binding ApplyFilterCommand}" />
+        <!-- In a short window or at a large zoom the rows scroll, and the footer stays. -->
+        <DockPanel>
+          <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource MenuFlyoutPresenterBorderBrush}" Padding="0,12,0,0">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <Button Name="SaveFilter" Classes="ghost" Command="{Binding SaveFilterCommand}" AutomationProperties.Name="{x:Static res:Strings.SaveSearch}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <ctl:KpIcon Icon="folder-plus" Size="14" />
+                  <TextBlock Text="{x:Static res:Strings.SaveSearch}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <Button Grid.Column="2" Name="ApplyFilter" Classes="primary" Content="{x:Static res:Strings.Search}" Command="{Binding ApplyFilterCommand}" />
+            </Grid>
+          </Border>
+          <ScrollViewer Name="FormRows" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+              <Grid Classes="form-row" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                <TextBlock Classes="label form-label" Width="120" Text="{x:Static res:Strings.SearchIn}" />
+                <ComboBox Grid.Column="1" Name="FormScope" Classes="bare" ItemsSource="{x:Static vm:SearchBarViewModel.FormScopes}" SelectedItem="{Binding FormScope}" AutomationProperties.Name="{x:Static res:Strings.SearchIn}" />
+              </Grid>
+              <Grid Classes="form-row" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                <TextBlock Classes="label form-label" Width="120" Text="{x:Static res:Strings.Title}" />
+                <TextBox Grid.Column="1" Name="FormTitle" Classes="underline" Text="{Binding FormTitle}" AutomationProperties.Name="{x:Static res:Strings.Title}" />
+              </Grid>
+              <Grid Classes="form-row" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                <TextBlock Classes="label form-label" Width="120" Text="{x:Static res:Strings.Username}" />
+                <TextBox Grid.Column="1" Name="FormUsername" Classes="underline" Text="{Binding FormUsername}" AutomationProperties.Name="{x:Static res:Strings.Username}" />
+              </Grid>
+              <Grid Classes="form-row" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                <TextBlock Classes="label form-label" Width="120" Text="{x:Static res:Strings.Website}" />
+                <TextBox Grid.Column="1" Name="FormWebsite" Classes="underline" Text="{Binding FormWebsite}" AutomationProperties.Name="{x:Static res:Strings.Website}" />
+              </Grid>
+              <Grid Classes="form-row" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                <TextBlock Classes="label form-label" Width="120" Text="{x:Static res:Strings.Tag}" />
+                <TextBox Grid.Column="1" Name="FormTag" Classes="underline" Text="{Binding FormTag}" AutomationProperties.Name="{x:Static res:Strings.Tag}" />
+              </Grid>
+              <Grid Classes="form-row" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                <TextBlock Classes="label form-label" Width="120" Text="{x:Static res:Strings.Keywords}" />
+                <TextBox Grid.Column="1" Name="FormKeywords" Classes="underline" Text="{Binding FormKeywords}" AutomationProperties.Name="{x:Static res:Strings.Keywords}" />
+              </Grid>
+              <Grid Classes="form-row" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                <TextBlock Classes="label form-label" Width="120" Text="{x:Static res:Strings.Changed}" />
+                <ComboBox Grid.Column="1" Name="FormChanged" Classes="bare" ItemsSource="{x:Static vm:SearchBarViewModel.ChangedChoices}" SelectedItem="{Binding FormChanged}" AutomationProperties.Name="{x:Static res:Strings.Changed}" />
+              </Grid>
+              <Grid Classes="form-row" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                <TextBlock Classes="label form-label" Width="120" Text="{x:Static res:Strings.OneTimeCode}" />
+                <ToggleSwitch Grid.Column="1" Name="FormOneTimeCode" Classes="form-switch" IsChecked="{Binding FormOneTimeCode}" AutomationProperties.Name="{x:Static res:Strings.OneTimeCode}" />
+              </Grid>
+              <Button Name="AddMoreOptions" Classes="link" HorizontalAlignment="Left" Margin="0,12,0,10" Command="{Binding ShowMoreOptionsCommand}" IsVisible="{Binding !ShowsMoreOptions}" AutomationProperties.Name="{x:Static res:Strings.AddMoreOptions}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <ctl:KpIcon Icon="plus" Size="14" />
+                  <TextBlock Text="{x:Static res:Strings.AddMoreOptions}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <StackPanel Name="MoreOptions" IsVisible="{Binding ShowsMoreOptions}" Margin="0,0,0,12">
+                <Grid Classes="form-row" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                  <TextBlock Classes="label form-label" Width="120" Text="{x:Static res:Strings.Kind}" />
+                  <ComboBox Grid.Column="1" Name="FormKind" Classes="bare" ItemsSource="{x:Static vm:SearchBarViewModel.KindChoices}" SelectedItem="{Binding FormKind}" AutomationProperties.Name="{x:Static res:Strings.Kind}" />
+                </Grid>
+                <Grid Classes="form-row" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                  <TextBlock Classes="label form-label" Width="120" Text="{x:Static res:Strings.Folder}" />
+                  <ComboBox Grid.Column="1" Name="FormFolder" Classes="bare" ItemsSource="{Binding FolderChoices}" SelectedItem="{Binding FormFolder}" AutomationProperties.Name="{x:Static res:Strings.Folder}" />
+                </Grid>
+                <Grid Classes="form-row" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                  <TextBlock Classes="label form-label" Width="120" Text="{x:Static res:Strings.HasField}" />
+                  <ComboBox Grid.Column="1" Name="FormField" Classes="bare" ItemsSource="{Binding FieldChoices}" SelectedItem="{Binding FormField}" AutomationProperties.Name="{x:Static res:Strings.HasField}" />
+                </Grid>
+                <Grid Classes="form-row" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                  <TextBlock Classes="label form-label" Width="120" Text="{x:Static res:Strings.HasAttachment}" />
+                  <ToggleSwitch Grid.Column="1" Name="FormAttachment" Classes="form-switch" IsChecked="{Binding FormAttachment}" AutomationProperties.Name="{x:Static res:Strings.HasAttachment}" />
+                </Grid>
+                <Grid Classes="form-row" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                  <TextBlock Classes="label form-label" Width="120" Text="{x:Static res:Strings.ExpiresWithin}" />
+                  <ComboBox Grid.Column="1" Name="FormExpires" Classes="bare" ItemsSource="{x:Static vm:SearchBarViewModel.ExpiresChoices}" SelectedItem="{Binding FormExpires}" AutomationProperties.Name="{x:Static res:Strings.ExpiresWithin}" />
+                </Grid>
+              </StackPanel>
             </StackPanel>
-          </Grid>
-        </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
       </Border>
     </Popup>
 
@@ -335,54 +383,42 @@
         <Border.RenderTransform>
           <TranslateTransform />
         </Border.RenderTransform>
-        <DockPanel>
-          <TextBlock DockPanel.Dock="Top"
-                     Name="NoSuggestion"
-                     Classes="muted"
-                     Margin="12,8"
-                     TextWrapping="Wrap"
-                     Text="{Binding NoSuggestion}"
-                     IsVisible="{Binding ShowsNoSuggestion}" />
-
-          <ScrollViewer MaxHeight="560" HorizontalScrollBarVisibility="Disabled">
-            <ItemsControl Name="SuggestionRows" ItemsSource="{Binding Suggestions}" AutomationProperties.Name="{x:Static res:Strings.Suggestions}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:SearchSuggestion">
-                  <Border Classes="suggestion"
-                          Classes.two="{Binding HasDetail}"
-                          Classes.active="{Binding IsActive}"
-                          AutomationProperties.Name="{Binding}"
-                          ToolTip.Tip="{Binding Text}">
-                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
-                      <ctl:Monogram Title="{Binding Item.DisplayTitle}" Id="{Binding Item.Hue}" Mark="{Binding Item.Mark}" Size="24" IsVisible="{Binding HasTile}" VerticalAlignment="Center" />
-                      <Panel Width="24" Height="24" IsVisible="{Binding !HasTile}" VerticalAlignment="Center">
-                        <ctl:KpIcon Icon="{Binding Icon}" Size="16" Foreground="{DynamicResource KpTextSecondary}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                      </Panel>
-                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                        <TextBlock Classes="size-13" TextTrimming="CharacterEllipsis">
-                          <Run Text="{Binding Before}" /><Run Text="{Binding Match}" FontWeight="Bold" /><Run Text="{Binding After}" />
-                        </TextBlock>
-                        <TextBlock Classes="caption" TextWrapping="NoWrap" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasDetail}" />
-                      </StackPanel>
-                      <TextBlock Grid.Column="2" Classes="caption" TextWrapping="NoWrap" Text="{Binding Trail}" VerticalAlignment="Center" />
-                      <Button Grid.Column="3"
-                              Name="SuggestionAction"
-                              Classes="round"
-                              IsVisible="{Binding HasAction}"
-                              Focusable="False"
-                              Command="{Binding $parent[UserControl].((vm:SearchBarViewModel)DataContext).ActCommand, FallbackValue={x:Null}}"
-                              CommandParameter="{Binding}"
-                              ToolTip.Tip="{Binding ActionLabel}"
-                              AutomationProperties.Name="{Binding ActionLabel}">
-                        <ctl:KpIcon Icon="{Binding ActionIcon}" Size="14" />
-                      </Button>
-                    </Grid>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ScrollViewer>
-        </DockPanel>
+        <ScrollViewer MaxHeight="560" HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl Name="SuggestionRows" ItemsSource="{Binding Suggestions}" AutomationProperties.Name="{x:Static res:Strings.Suggestions}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:SearchSuggestion">
+                <Border Classes="suggestion"
+                        Classes.two="{Binding HasDetail}"
+                        Classes.active="{Binding IsActive}"
+                        AutomationProperties.Name="{Binding}"
+                        ToolTip.Tip="{Binding Text}">
+                  <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+                    <ctl:Monogram Title="{Binding Item.DisplayTitle}" Id="{Binding Item.Hue}" Mark="{Binding Item.Mark}" Size="24" IsVisible="{Binding HasTile}" VerticalAlignment="Center" />
+                    <Panel Width="24" Height="24" IsVisible="{Binding !HasTile}" VerticalAlignment="Center">
+                      <ctl:KpIcon Icon="{Binding Icon}" Size="16" Foreground="{DynamicResource KpTextSecondary}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Panel>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                      <ctl:MatchText Classes="size-13" Bolds="True" Whole="{Binding Text}" Spans="{Binding TextMarks}" TextTrimming="CharacterEllipsis" />
+                      <ctl:MatchText Classes="caption" Bolds="True" TextWrapping="NoWrap" Whole="{Binding Detail}" Spans="{Binding DetailMarks}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasDetail}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Classes="caption" TextWrapping="NoWrap" Text="{Binding Trail}" VerticalAlignment="Center" />
+                    <Button Grid.Column="3"
+                            Name="SuggestionAction"
+                            Classes="round"
+                            IsVisible="{Binding HasAction}"
+                            Focusable="False"
+                            Command="{Binding $parent[UserControl].((vm:SearchBarViewModel)DataContext).ActCommand, FallbackValue={x:Null}}"
+                            CommandParameter="{Binding}"
+                            ToolTip.Tip="{Binding ActionLabel}"
+                            AutomationProperties.Name="{Binding ActionLabel}">
+                      <ctl:KpIcon Icon="{Binding ActionIcon}" Size="14" />
+                    </Button>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
       </Border>
     </Popup>
   </Panel>

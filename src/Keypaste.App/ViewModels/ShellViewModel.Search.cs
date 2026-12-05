@@ -96,7 +96,7 @@ internal sealed partial class ShellViewModel : ISearchBarHost
     internal partial string SaveSearchName { get; set; } = string.Empty;
 
     /// <summary>What Save search keeps and where, said in its popover.</summary>
-    internal string SaveSearchNote => SaveSearchProblem ?? UseText.SaveSearchNote(SearchBar.Query.Length > 0 ? SearchBar.Query : string.Join(" ", SearchBar.FilterChips));
+    internal string SaveSearchNote => SaveSearchProblem ?? UseText.SaveSearchNote(SearchBar.Query);
 
     (string Place, string Vault) ISearchBarHost.ScopeNames => (_allAccounts ? Strings.AllAccounts : PlaceName(), _itemsVault.IsLocked ? string.Empty : _itemsVault.Title);
 
@@ -128,8 +128,15 @@ internal sealed partial class ShellViewModel : ISearchBarHost
         return [.. SidebarRows.Where(row => row is FolderRow folder ? vaults.Contains(folder.Vault) : row is SmartGroupRow smart && vaults.Contains(smart.Vault))];
     }
 
-    IReadOnlyList<string> ISearchBarHost.Tags(SearchScope scope) =>
-        [.. VaultsIn(scope).SelectMany(vault => vault.Session.Unlocked is { } open ? TagsInUse.Of(open) : []).Where(tag => !tag.StartsWith(ProjectTag.Prefix, StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase)];
+    IReadOnlyList<(string Tag, int Count)> ISearchBarHost.Tags(SearchScope scope) =>
+    [
+        .. VaultsIn(scope)
+            .SelectMany(vault => vault.Session.Unlocked is { } open ? open.ReadTags().Where(item => !ReservedGroups.IsReserved(item.Name.GroupPath)) : [])
+            .SelectMany(item => item.Tags.Distinct(StringComparer.OrdinalIgnoreCase))
+            .Where(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.None)
+            .GroupBy(tag => tag, StringComparer.OrdinalIgnoreCase)
+            .Select(tagged => (tagged.Key, tagged.Count())),
+    ];
 
     IReadOnlyList<string> ISearchBarHost.FieldNames(SearchScope scope) =>
         [.. VaultsIn(scope).SelectMany(vault => vault.Session.Unlocked is { } open ? SmartGroups.ItemsOf(open).SelectMany(item => item.Fields) : []).Where(name => !_standardFields.Contains(name)).Distinct(StringComparer.OrdinalIgnoreCase)];
@@ -173,9 +180,9 @@ internal sealed partial class ShellViewModel : ISearchBarHost
         return _finder;
     }
 
-    int ISearchBarHost.Run(string query, SearchScope scope, IReadOnlyList<SmartCondition> filter)
+    int ISearchBarHost.Run(string query, SearchScope scope)
     {
-        var searching = query.Length > 0 || filter.Count > 0;
+        var searching = query.Length > 0;
 
         if (Content is EntriesViewModel shown && shown.ListsSeveralVaults != (_allAccounts || (searching && scope == SearchScope.AllVaults && UnlockedSections.Count > 1)))
         {
@@ -189,7 +196,6 @@ internal sealed partial class ShellViewModel : ISearchBarHost
             if (Content is EntriesViewModel entries)
             {
                 entries.Scope = scope;
-                entries.SearchFilter = filter;
             }
 
             Search = query;
@@ -214,7 +220,6 @@ internal sealed partial class ShellViewModel : ISearchBarHost
                 OpenEntry(item.Name, item.Vault ?? _session);
                 break;
             default:
-                SearchBar.Filter = [];
                 Search = string.Empty;
                 SelectedSidebarRow = chosen;
                 break;
@@ -261,21 +266,21 @@ internal sealed partial class ShellViewModel : ISearchBarHost
 
     void ISearchBarHost.HandBackAfterSearch() => HandBackFromSearch?.Invoke();
 
-    /// <summary>Save search's popover opens, its name the query, or with none the filter's words, cut to the longest name a smart group takes.</summary>
+    /// <summary>Save search's popover opens, its name the bar's search, cut to the longest name a smart group takes.</summary>
     internal void BeginSaveSearch()
     {
-        var name = SearchBar.Query.Length > 0 ? SearchBar.Query : string.Join(" ", SearchBar.FilterChips);
+        var name = SearchBar.Query;
         SaveSearchName = name.Length > SmartGroups.MaximumNameLength ? name[..SmartGroups.MaximumNameLength].TrimEnd() : name;
         OnPropertyChanged(nameof(SaveSearchNote));
         SaveSearchCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>The filter panel's Save search: the search it just ran kept under the name Save search's popover would start with.</summary>
+    /// <summary>The filter form's Save search: the search it just ran kept under the name Save search's popover would start with.</summary>
     void ISearchBarHost.SaveSearch()
     {
         if (!SearchBar.IsSearching)
         {
-            ShowToast(Strings.TypeASearchOrChooseAFilterToSave, ToastTone.Warning);
+            ShowToast(Strings.TypeASearchToSave, ToastTone.Warning);
             return;
         }
 
@@ -283,7 +288,7 @@ internal sealed partial class ShellViewModel : ISearchBarHost
         SaveSearch();
     }
 
-    /// <summary>Save: the search, its scope's place and its filter kept as a smart group of the vault in view, listed under Smart groups and kept up to date as items change.</summary>
+    /// <summary>Save: the bar's whole search, each term a condition of its own and its words one saved search, and its scope's place kept as a smart group of the vault in view, listed under Smart groups and kept up to date as items change.</summary>
     [RelayCommand(CanExecute = nameof(CanSaveSearch))]
     private void SaveSearch()
     {
@@ -293,12 +298,7 @@ internal sealed partial class ShellViewModel : ISearchBarHost
             return;
         }
 
-        List<SmartCondition> conditions = [];
-
-        if (SearchBar.Query.Length > 0)
-        {
-            conditions.Add(new SmartCondition(SmartRule.SearchFinds, SearchBar.Query));
-        }
+        List<SmartCondition> conditions = [.. SearchQuery.Conditions(SearchBar.Query)];
 
         if (SearchBar.Scope == SearchScope.CurrentFolder)
         {
@@ -312,7 +312,6 @@ internal sealed partial class ShellViewModel : ISearchBarHost
             }
         }
 
-        conditions.AddRange(SearchBar.Filter);
         var saved = SmartGroups.New(SaveSearchName.Trim().Length > 0 ? SaveSearchName : SearchBar.Query, conditions);
 
         if (!SmartGroups.IsValid(saved, out var problem))

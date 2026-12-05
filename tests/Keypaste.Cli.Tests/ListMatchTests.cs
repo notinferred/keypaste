@@ -75,6 +75,22 @@ public sealed class ListMatchTests : IDisposable
         Assert.Equal(["Bank  URL", "work/GitHub  URL"], Lines());
     }
 
+    /// <summary>The text takes the app's search terms, each narrowing the search, so a script finds what the search bar finds.</summary>
+    [Fact]
+    public void Search_terms_narrow_the_items_listed()
+    {
+        _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "folder:home user:root"));
+        Assert.Equal(["home/router/admin  username"], Lines());
+
+        _harness.Stdout.GetStringBuilder().Clear();
+        _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "title:github site:example"));
+        Assert.Equal(["work/GitHub  URL"], Lines());
+
+        _harness.Stdout.GetStringBuilder().Clear();
+        _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "title:needle"));
+        Assert.Empty(Lines());
+    }
+
     /// <summary>Words are found separately, each in any field, and the items found stay in path order rather than by how well they matched.</summary>
     [Fact]
     public void Words_are_found_separately_and_listed_by_path()

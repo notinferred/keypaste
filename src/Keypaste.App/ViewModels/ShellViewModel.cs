@@ -1093,7 +1093,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         entries.ClearSearchBox = SearchBar.Clear;
         entries.Scope = SearchBar.Scope;
-        entries.SearchFilter = SearchBar.Filter;
 
         if (_search.Length > 0)
         {

@@ -209,8 +209,8 @@ internal static class ScreenDrawing
 
     /// <summary>
     /// The title bar's search in each of its states: at rest, pointed at, focused by a click with recent searches and top items, focused by
-    /// keyboard with its ring, typing with mixed suggestions, a search's results, none found, the scope pill's menu, the filter's panel in the
-    /// dropdown's place, and focused and typing in a 720-wide window; the palettes and the zoom draw each again.
+    /// keyboard with its ring, typing with mixed suggestions, a search's results, one with terms, none found, the scope pill's menu, the filter form in the
+    /// dropdown's place filled from the bar and with more options, and focused and typing in a 720-wide window; the palettes and the zoom draw each again.
     /// </summary>
     private static void DrawSearchBar(Window window, ShellViewModel shell, string output)
     {
@@ -245,6 +245,10 @@ internal static class ScreenDrawing
         WaitOutTheDropdown(window);
         Save(window, output, "18e-search-results");
 
+        bar.Run("tag:work git");
+        WaitOutTheDropdown(window);
+        Save(window, output, "18l-search-results-terms");
+
         bar.Run("no-such-item");
         WaitOutTheDropdown(window);
         Save(window, output, "18f-search-no-results");
@@ -259,11 +263,15 @@ internal static class ScreenDrawing
         WindowInput.Drain();
         Menus.WaitOutTheExit(menu);
 
-        bar.Run("git");
+        bar.Run("tag:work");
         WaitOutTheDropdown(window);
         WindowInput.Tap(window, window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "FilterButton"));
-        Assert.True(bar.IsFilterOpen && !bar.IsDropdownOpen, "18h: the filter's panel is not open in the dropdown's place");
+        Assert.True(bar.IsFilterOpen && !bar.IsDropdownOpen, "18h: the filter form is not open in the dropdown's place");
+        Assert.Equal("work", bar.FormTag);
         Save(window, output, "18h-search-filter");
+        bar.ShowsMoreOptions = true;
+        WindowInput.Drain();
+        Save(window, output, "18m-search-filter-more");
         bar.IsFilterOpen = false;
         bar.Clear();
 
@@ -298,7 +306,9 @@ internal static class ScreenDrawing
         var bar = Assert.IsType<SearchBarViewModel>(view.DataContext);
         var dropdown = view.GetVisualDescendants().OfType<Popup>().Single(popup => popup.Name == "DropdownPopup");
         var panel = Assert.IsType<Border>(dropdown.Child);
-        bool Settled() => dropdown.IsOpen == bar.IsDropdownOpen && (!bar.IsDropdownOpen || panel.Opacity >= 1);
+        // Results cross-fade in as a search runs, so the list is waited out with the dropdown.
+        bool Settled() => dropdown.IsOpen == bar.IsDropdownOpen && (!bar.IsDropdownOpen || panel.Opacity >= 1)
+            && window.GetVisualDescendants().OfType<ListBox>().Where(list => list.Name == "Rows").All(list => list.Opacity >= 1);
 
         for (var tick = 0; tick < 40 && !Settled(); tick++)
         {

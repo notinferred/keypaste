@@ -1,3 +1,4 @@
+using System.Globalization;
 using Keypaste.App.Resources;
 using Keypaste.Core;
 
@@ -45,8 +46,8 @@ internal interface ISearchBarHost
     /// <summary>The folders and smart groups a scope holds, as the sidebar lists them.</summary>
     IReadOnlyList<object> Places(SearchScope scope);
 
-    /// <summary>The tags the items of a scope carry.</summary>
-    IReadOnlyList<string> Tags(SearchScope scope);
+    /// <summary>The tags the items of a scope carry, each once in any case, with how many items carry it.</summary>
+    IReadOnlyList<(string Tag, int Count)> Tags(SearchScope scope);
 
     /// <summary>The names of the fields the items of a scope hold, never their values.</summary>
     IReadOnlyList<string> FieldNames(SearchScope scope);
@@ -55,7 +56,7 @@ internal interface ISearchBarHost
     (string Place, string Vault) ScopeNames { get; }
 
     /// <summary>Runs a search in the list, and says how many items it found.</summary>
-    int Run(string query, SearchScope scope, IReadOnlyList<SmartCondition> filter);
+    int Run(string query, SearchScope scope);
 
     /// <summary>Opens an item, a folder or a smart group.</summary>
     void Open(object chosen);
@@ -79,10 +80,10 @@ internal interface ISearchBarHost
     void ForgetSearch(string query);
 }
 
-/// <summary>One suggestion under the search bar: its icon or tile, its words with the typed part bold, and a trailing action.</summary>
+/// <summary>One suggestion under the search bar: its icon or tile, its words with what matched bold, its second line, and a trailing action.</summary>
 internal sealed partial class SearchSuggestion : ObservableObject
 {
-    internal SearchSuggestion(SuggestionKind kind, string text, string typed, string detail = "", string trail = "", EntryRow? item = null, object? place = null)
+    internal SearchSuggestion(SuggestionKind kind, string text, string detail = "", string trail = "", EntryRow? item = null, object? place = null, string? writes = null)
     {
         Kind = kind;
         Text = text;
@@ -90,27 +91,22 @@ internal sealed partial class SearchSuggestion : ObservableObject
         Trail = trail;
         Item = item;
         Place = place;
-
-        var at = typed.Length == 0 ? -1 : text.IndexOf(typed, StringComparison.OrdinalIgnoreCase);
-        Before = at < 0 ? text : text[..at];
-        Match = at < 0 ? string.Empty : text.Substring(at, typed.Length);
-        After = at < 0 ? string.Empty : text[(at + typed.Length)..];
+        Writes = writes;
     }
 
     internal SuggestionKind Kind { get; }
 
-    /// <summary>What it says; an item's title, a folder's name, a query.</summary>
+    /// <summary>What it says; an item's title, a folder's or tag's name, a query.</summary>
     internal string Text { get; }
 
-    internal string Before { get; }
+    /// <summary>Where what was typed lies in <see cref="Text"/>, drawn bold.</summary>
+    internal IReadOnlyList<TextSpan> TextMarks { get; init; } = [];
 
-    /// <summary>The typed part, drawn bold.</summary>
-    internal string Match { get; }
-
-    internal string After { get; }
-
-    /// <summary>Its second line: an item's username, what a place is; empty for a query.</summary>
+    /// <summary>Its second line: why an item matched, or the term a folder, tag or website writes; empty for a query.</summary>
     internal string Detail { get; }
+
+    /// <summary>Where what was typed lies in <see cref="Detail"/>, drawn bold.</summary>
+    internal IReadOnlyList<TextSpan> DetailMarks { get; init; } = [];
 
     /// <summary>Whether it takes two lines, its second the detail, so its row is 48 tall rather than 32.</summary>
     internal bool HasDetail => Detail.Length > 0;
@@ -144,8 +140,8 @@ internal sealed partial class SearchSuggestion : ObservableObject
         ? Strings.RemoveFromRecentSearches
         : UseText.CopyPasswordWithKeys(OperatingSystem.IsMacOS() ? "⌘↩" : "Ctrl+Enter");
 
-    /// <summary>The search it writes into the bar, which no other suggestion of the list writes again; none for an item or a place, which open.</summary>
-    internal string? Writes => Kind is SuggestionKind.Item or SuggestionKind.Folder or SuggestionKind.SmartGroup ? null : Text;
+    /// <summary>The search it writes into the bar: a tag's or website's term, or a whole query; none for an item or a place, which open.</summary>
+    internal string? Writes { get; }
 
     /// <summary>The one the arrows rest on, which Return chooses.</summary>
     [ObservableProperty]
@@ -155,20 +151,9 @@ internal sealed partial class SearchSuggestion : ObservableObject
     public override string ToString() => string.Join(", ", new[] { Text, Detail, Trail }.Where(part => part.Length > 0));
 }
 
-/// <summary>One kind the filter can narrow to, a chip in its panel.</summary>
-internal sealed partial class FilterKindChip(string kind, string label, Action<FilterKindChip> choose) : ObservableObject
+/// <summary>One choice of a menu in the filter form: what it says and the value it writes, empty for Any.</summary>
+internal sealed record FilterChoice(string Label, string Value)
 {
-    /// <summary>The kind as a smart group's condition names it, or empty for any.</summary>
-    internal string Kind { get; } = kind;
-
-    internal string Label { get; } = label;
-
-    [ObservableProperty]
-    internal partial bool IsChosen { get; set; }
-
-    [RelayCommand]
-    private void Choose() => choose(this);
-
     public override string ToString() => Label;
 }
 
@@ -180,25 +165,25 @@ internal sealed record SearchScopeChoice(SearchScope Scope, string Label, string
 
 /// <summary>
 /// The title bar's search, the app's one: a scope pill, the field, a filter and a go button; a dropdown of recent
-/// searches and top items while it is empty, and of mixed suggestions in one list with the typed part bold as it is typed, each search
-/// suggested once; nothing is chosen until ↓ or ↑, so Return searches what is typed,
-/// filling Items' list with the results. The filter opens a panel in the dropdown's place, never beside it. The search shortcut
-/// opens it handing back: a copy then hides keypaste.
+/// searches and top items while it is empty, and of suggestions in one list ranked by fit as it is typed, each once, what matched bold;
+/// nothing is chosen until ↓ or ↑, so Return searches what is typed, filling Items' list with the results. The bar holds the whole
+/// search as text, its terms read by <see cref="SearchQuery"/>; the filter opens a form in the dropdown's place that writes its rows into
+/// the bar as terms and reads them back. The search shortcut opens it handing back: a copy then hides keypaste.
 /// </summary>
 /// <remarks>
 /// <b>Nothing here matches or copies.</b> The items come from <see cref="ISearchBarHost.Find"/>, which asks Core's
-/// <see cref="Vault.Search"/>, so a query never reads a value; a copy is the item pane's own command through the window's clearing
-/// clipboard. Recent searches are the host's, in memory for the vault in view and only once a search found something; none is written down.
+/// <see cref="Vault.Search"/>, so a query never reads a value; folders, tags and websites are ranked by Core's <see cref="SearchMatcher"/>
+/// over their names. A copy is the item pane's own command through the window's clearing clipboard. Recent searches are the host's, in
+/// memory for the vault in view and only once a search found something; none is written down.
 /// </remarks>
 internal sealed partial class SearchBarViewModel : ObservableObject
 {
-    private const int _itemsTyping = 4;
+    private const int _suggestionsTyping = 10;
     private const int _recentSearches = 3;
     private const int _topItems = 3;
-    private const int _placesTyping = 2;
 
     private readonly ISearchBarHost _host;
-    private IReadOnlyList<SmartCondition> _filter = [];
+    private readonly List<SearchTerm> _keptTerms = [];
     private bool _settingText;
 
     internal SearchBarViewModel(ISearchBarHost host)
@@ -215,7 +200,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
     /// <summary>The search the list shows, empty while it shows a place.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSearching), nameof(GoClears), nameof(GoIcon), nameof(GoLabel))]
+    [NotifyPropertyChangedFor(nameof(IsSearching), nameof(IsFiltered), nameof(GoClears), nameof(GoIcon), nameof(GoLabel))]
     [NotifyCanExecuteChangedFor(nameof(GoCommand))]
     internal partial string Query { get; private set; } = string.Empty;
 
@@ -226,7 +211,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     [ObservableProperty]
     internal partial bool IsDropdownOpen { get; private set; }
 
-    /// <summary>Whether the filter's panel is open under the bar, in the dropdown's place.</summary>
+    /// <summary>Whether the filter form is open under the bar, in the dropdown's place.</summary>
     [ObservableProperty]
     internal partial bool IsFilterOpen { get; set; }
 
@@ -236,7 +221,6 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
     /// <summary>The dropdown's rows, one list with no headings.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsNoSuggestion), nameof(NoSuggestion))]
     internal partial IReadOnlyList<SearchSuggestion> Suggestions { get; private set; } = [];
 
     [ObservableProperty]
@@ -255,7 +239,10 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     public static string Tooltip => UseText.SearchWithKeys(ShellViewModel.SearchShortcut);
 
     /// <summary>Whether the list shows a search's results.</summary>
-    internal bool IsSearching => Query.Length > 0 || _filter.Count > 0;
+    internal bool IsSearching => Query.Length > 0;
+
+    /// <summary>Whether the search the list shows holds a term, which the filter button shows in the accent.</summary>
+    internal bool IsFiltered => SearchQuery.Read(Query).Terms.Count > 0;
 
     /// <summary>The go button is × while the list shows the search typed, or a search with the field emptied, and → otherwise.</summary>
     internal bool GoClears => IsSearching && (Text.Trim().Length == 0 || string.Equals(Text.Trim(), Query, StringComparison.Ordinal));
@@ -281,81 +268,101 @@ internal sealed partial class SearchBarViewModel : ObservableObject
             .Select(choice => new SearchScopeChoice(choice.Item1, Label(choice.Item1), choice.Item2, choice.Item1 == Scope, ChooseScopeCommand)),
     ];
 
-    /// <summary>The filter in force, as smart group conditions.</summary>
-    internal IReadOnlyList<SmartCondition> Filter
-    {
-        get => _filter;
-        set
-        {
-            _filter = value ?? [];
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(IsFiltered));
-            OnPropertyChanged(nameof(IsSearching));
-            OnPropertyChanged(nameof(GoClears));
-            OnPropertyChanged(nameof(GoIcon));
-            OnPropertyChanged(nameof(GoLabel));
-            GoCommand.NotifyCanExecuteChanged();
-        }
-    }
+    /// <summary>The form's Search in: the scope pill's three choices.</summary>
+    public static IReadOnlyList<FilterChoice> FormScopes =>
+        [.. new[] { SearchScope.CurrentFolder, SearchScope.ThisVault, SearchScope.AllVaults }.Select(scope => new FilterChoice(Label(scope), scope.ToString()))];
 
-    internal bool IsFiltered => _filter.Count > 0;
-
-    internal bool ShowsNoSuggestion => Text.Trim().Length > 0 && Suggestions.Count == 0;
-
-    internal string NoSuggestion => UseText.NoSuggestions(OperatingSystem.IsMacOS() ? "↩" : "Enter", Text.Trim());
-
-    /// <summary>The filter's kinds, Any first.</summary>
-    internal IReadOnlyList<FilterKindChip> FilterKinds => _filterKinds ??=
+    /// <summary>The form's Changed: Any, or within a day, a week, a month or a year.</summary>
+    public static IReadOnlyList<FilterChoice> ChangedChoices =>
     [
-        new FilterKindChip(string.Empty, Strings.Any, ChooseFilterKind) { IsChosen = true },
-        .. SmartGroups.Kinds.Select(kind => new FilterKindChip(kind, EntryKinds.ChoiceLabel(Enum.Parse<EntryKind>(kind)), ChooseFilterKind)),
+        new(Strings.Any, string.Empty),
+        new(Strings.Today, SearchQuery.DaysValue(1)),
+        new(Strings.PastSevenDays, SearchQuery.DaysValue(7)),
+        new(Strings.PastThirtyDays, SearchQuery.DaysValue(30)),
+        new(Strings.PastYear, SearchQuery.DaysValue(365)),
     ];
 
-    private IReadOnlyList<FilterKindChip>? _filterKinds;
+    /// <summary>The form's Expires within: Any, or within a week, a month or three.</summary>
+    public static IReadOnlyList<FilterChoice> ExpiresChoices =>
+    [
+        new(Strings.Any, string.Empty),
+        new(Strings.WithinSevenDays, SearchQuery.DaysValue(7)),
+        new(Strings.WithinThirtyDays, SearchQuery.DaysValue(30)),
+        new(Strings.WithinNinetyDays, SearchQuery.DaysValue(90)),
+    ];
 
-    /// <summary>The filter's choices of tag, folder and field, Any first, read as its panel opens.</summary>
+    /// <summary>The form's Kind: Any, then each kind as the app names it.</summary>
+    public static IReadOnlyList<FilterChoice> KindChoices =>
+    [
+        new(Strings.Any, string.Empty),
+        .. SmartGroups.Kinds.Select(kind => new FilterChoice(EntryKinds.ChoiceLabel(Enum.Parse<EntryKind>(kind)), kind.ToLowerInvariant())),
+    ];
+
+    /// <summary>The form's Folder and Has field choices, Any first, read from the scope as the form opens.</summary>
     [ObservableProperty]
-    internal partial IReadOnlyList<string> FilterTags { get; private set; } = [];
-
-    [ObservableProperty]
-    internal partial IReadOnlyList<string> FilterFolders { get; private set; } = [];
-
-    [ObservableProperty]
-    internal partial IReadOnlyList<string> FilterFields { get; private set; } = [];
-
-    public static IReadOnlyList<string> FilterExpiries { get; } = [Strings.Any, "7", "30", "90"];
-
-    [ObservableProperty]
-    internal partial string FilterTag { get; set; } = Strings.Any;
-
-    [ObservableProperty]
-    internal partial string FilterFolder { get; set; } = Strings.Any;
-
-    [ObservableProperty]
-    internal partial string FilterExpiry { get; set; } = Strings.Any;
+    internal partial IReadOnlyList<FilterChoice> FolderChoices { get; private set; } = [new(Strings.Any, string.Empty)];
 
     [ObservableProperty]
-    internal partial string FilterField { get; set; } = Strings.Any;
+    internal partial IReadOnlyList<FilterChoice> FieldChoices { get; private set; } = [new(Strings.Any, string.Empty)];
 
-    /// <summary>What the website must contain, empty for any.</summary>
     [ObservableProperty]
-    internal partial string FilterWebsite { get; set; } = string.Empty;
+    internal partial FilterChoice FormScope { get; set; } = FormScopes[1];
 
-    /// <summary>The filter in force in words, as chips in the results' header.</summary>
-    internal IReadOnlyList<string> FilterChips => [.. _filter.Select(Chip)];
+    [ObservableProperty]
+    internal partial string FormTitle { get; set; } = string.Empty;
 
-    private static string Chip(SmartCondition condition) => condition.Rule switch
-    {
-        SmartRule.KindIs => EntryKinds.ChoiceLabel(Enum.Parse<EntryKind>(condition.Value)),
-        SmartRule.TagIs => "#" + condition.Value,
-        SmartRule.FolderIs => UseText.InFolder(VaultFolders.NameOf(condition.Value)),
-        SmartRule.ExpiresWithin => UseText.ExpiresWithinDays(condition.Value),
-        SmartRule.HasField => UseText.HasField(condition.Value),
-        SmartRule.WebsiteContains => UseText.WebsiteContains(condition.Value),
-        _ => condition.Value,
-    };
+    [ObservableProperty]
+    internal partial string FormUsername { get; set; } = string.Empty;
 
-    /// <summary>The filter's panel opens in the dropdown's place, its choices read from the scope and what is in force shown.</summary>
+    [ObservableProperty]
+    internal partial string FormWebsite { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    internal partial string FormTag { get; set; } = string.Empty;
+
+    /// <summary>The form's Keywords: the words the matcher finds, written into the bar after the terms.</summary>
+    [ObservableProperty]
+    internal partial string FormKeywords { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    internal partial FilterChoice FormChanged { get; set; } = ChangedChoices[0];
+
+    [ObservableProperty]
+    internal partial bool FormOneTimeCode { get; set; }
+
+    /// <summary>Whether Add more options shows Kind, Folder, Has field, Has attachment and Expires within.</summary>
+    [ObservableProperty]
+    internal partial bool ShowsMoreOptions { get; set; }
+
+    [ObservableProperty]
+    internal partial FilterChoice FormKind { get; set; } = KindChoices[0];
+
+    [ObservableProperty]
+    internal partial FilterChoice FormFolder { get; set; } = new(Strings.Any, string.Empty);
+
+    [ObservableProperty]
+    internal partial FilterChoice FormField { get; set; } = new(Strings.Any, string.Empty);
+
+    [ObservableProperty]
+    internal partial bool FormAttachment { get; set; }
+
+    [ObservableProperty]
+    internal partial FilterChoice FormExpires { get; set; } = ExpiresChoices[0];
+
+    // A menu's list replaced under it clears its choice for a moment; the form reads that as Any rather than nothing.
+    partial void OnFormScopeChanged(FilterChoice value) => FormScope = value ?? FormScopes[1];
+
+    partial void OnFormChangedChanged(FilterChoice value) => FormChanged = value ?? ChangedChoices[0];
+
+    partial void OnFormKindChanged(FilterChoice value) => FormKind = value ?? KindChoices[0];
+
+    partial void OnFormFolderChanged(FilterChoice value) => FormFolder = value ?? FolderChoices[0];
+
+    partial void OnFormFieldChanged(FilterChoice value) => FormField = value ?? FieldChoices[0];
+
+    partial void OnFormExpiresChanged(FilterChoice value) => FormExpires = value ?? ExpiresChoices[0];
+
+    /// <summary>The filter form opens in the dropdown's place, filled from what the bar holds.</summary>
     partial void OnIsFilterOpenChanged(bool value)
     {
         if (value)
@@ -365,47 +372,105 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         }
     }
 
-    /// <summary>The filter's choices read from the scope, and what is in force shown.</summary>
+    /// <summary>The form filled from the bar's text: each term in its row, a term no row shows kept as it is, and the rest its keywords.</summary>
     internal void OpenFilter()
     {
-        IReadOnlyList<string> Any(IEnumerable<string> names) => [Strings.Any, .. names.Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase)];
-        string Chosen(SmartRule rule) => _filter.FirstOrDefault(condition => condition.Rule == rule)?.Value ?? Strings.Any;
+        var parts = SearchQuery.Read(Text);
+        HashSet<string> shown = [];
+        _keptTerms.Clear();
 
-        FilterTags = Any(_host.Tags(Scope));
-        FilterFolders = Any(_host.Places(Scope).OfType<FolderRow>().Select(folder => folder.GroupPath));
-        FilterFields = Any(_host.FieldNames(Scope));
-        FilterTag = Chosen(SmartRule.TagIs);
-        FilterFolder = Chosen(SmartRule.FolderIs);
-        FilterExpiry = Chosen(SmartRule.ExpiresWithin);
-        FilterField = Chosen(SmartRule.HasField);
-        FilterWebsite = _filter.FirstOrDefault(condition => condition.Rule == SmartRule.WebsiteContains)?.Value ?? string.Empty;
-        var kind = Chosen(SmartRule.KindIs);
-
-        foreach (var chip in FilterKinds)
+        string? Take(string name, Func<string, bool>? shows = null)
         {
-            chip.IsChosen = string.Equals(chip.Kind, kind, StringComparison.Ordinal) || (chip.Kind.Length == 0 && kind == Strings.Any);
+            var term = parts.Terms.FirstOrDefault(term => term.Name == name && (shows?.Invoke(term.Value) ?? true));
+            return term is not null && shown.Add(name + ":" + term.Value.ToUpperInvariant()) ? term.Value : null;
         }
+
+        var any = new FilterChoice(Strings.Any, string.Empty);
+        FormScope = FormScopes.First(choice => choice.Value == Scope.ToString());
+        FormTitle = Take(SearchQuery.Title) ?? string.Empty;
+        FormUsername = Take(SearchQuery.User) ?? string.Empty;
+        FormWebsite = Take(SearchQuery.Site) ?? string.Empty;
+        FormTag = Take(SearchQuery.Tag) ?? string.Empty;
+        FormChanged = Choice(ChangedChoices, Take(SearchQuery.Changed, value => Choice(ChangedChoices, value) is not null)) ?? any;
+        FormOneTimeCode = Take(SearchQuery.Has, value => value.Equals(SearchQuery.OneTimeCode, StringComparison.OrdinalIgnoreCase)) is not null;
+        FormKind = Choice(KindChoices, Take(SearchQuery.Kind, value => Choice(KindChoices, value) is not null)) ?? any;
+        FormAttachment = Take(SearchQuery.Has, value => value.Equals(SearchQuery.Attachment, StringComparison.OrdinalIgnoreCase)) is not null;
+        FormExpires = Choice(ExpiresChoices, Take(SearchQuery.Expires, value => Choice(ExpiresChoices, value) is not null)) ?? any;
+
+        var folder = Take(SearchQuery.Folder) is { } typedFolder ? SearchQuery.GroupPathOf(typedFolder) : null;
+        List<FilterChoice> folders = [.. _host.Places(Scope).OfType<FolderRow>().Select(row => new FilterChoice(row.Name, row.GroupPath)).DistinctBy(choice => choice.Value, StringComparer.Ordinal)];
+        FolderChoices = [any, .. folders, .. folder is not null && !folders.Any(choice => choice.Value.Equals(folder, StringComparison.OrdinalIgnoreCase)) ? [new FilterChoice(VaultFolders.NameOf(folder), folder)] : Array.Empty<FilterChoice>()];
+        FormFolder = folder is null ? FolderChoices[0] : FolderChoices.First(choice => choice.Value.Equals(folder, StringComparison.OrdinalIgnoreCase));
+
+        var field = Take(SearchQuery.Field);
+        List<FilterChoice> fields = [.. _host.FieldNames(Scope).Order(StringComparer.CurrentCultureIgnoreCase).Select(name => new FilterChoice(name, name))];
+        FieldChoices = [any, .. fields, .. field is not null && !fields.Any(choice => choice.Value.Equals(field, StringComparison.OrdinalIgnoreCase)) ? [new FilterChoice(field, field)] : Array.Empty<FilterChoice>()];
+        FormField = field is null ? FieldChoices[0] : FieldChoices.First(choice => choice.Value.Equals(field, StringComparison.OrdinalIgnoreCase));
+
+        _keptTerms.AddRange(parts.Terms.Where(term => !shown.Contains(term.Name + ":" + term.Value.ToUpperInvariant())));
+        FormKeywords = SearchQuery.Write([], parts.Words);
+        ShowsMoreOptions = FormKind.Value.Length > 0 || FormFolder.Value.Length > 0 || FormField.Value.Length > 0 || FormAttachment || FormExpires.Value.Length > 0;
     }
 
-    private void ChooseFilterKind(FilterKindChip chosen)
+    private static FilterChoice? Choice(IReadOnlyList<FilterChoice> choices, string? value) =>
+        value is null ? null
+        : choices.FirstOrDefault(choice => choice.Value.Length > 0 && (choice.Value.Equals(value, StringComparison.OrdinalIgnoreCase) || SearchQuery.DaysOf(choice.Value) is { } days && days == SearchQuery.DaysOf(value)));
+
+    /// <summary>The form's rows as the bar's text: its terms in the form's order, then any term it kept, then its keywords.</summary>
+    internal string FormText()
     {
-        foreach (var chip in FilterKinds)
+        List<SearchTerm> terms = [];
+
+        void Add(string name, string value)
         {
-            chip.IsChosen = ReferenceEquals(chip, chosen);
+            if (value.Trim().Length > 0)
+            {
+                terms.Add(new SearchTerm(name, value.Trim()));
+            }
         }
+
+        Add(SearchQuery.Title, FormTitle);
+        Add(SearchQuery.User, FormUsername);
+        Add(SearchQuery.Site, FormWebsite);
+        Add(SearchQuery.Tag, FormTag);
+        Add(SearchQuery.Kind, FormKind.Value);
+
+        if (FormFolder.Value.Length > 0)
+        {
+            terms.Add(SearchQuery.FolderTerm(FormFolder.Value));
+        }
+
+        Add(SearchQuery.Changed, FormChanged.Value);
+        Add(SearchQuery.Has, FormOneTimeCode ? SearchQuery.OneTimeCode : string.Empty);
+        Add(SearchQuery.Has, FormAttachment ? SearchQuery.Attachment : string.Empty);
+        Add(SearchQuery.Field, FormField.Value);
+        Add(SearchQuery.Expires, FormExpires.Value);
+        terms.AddRange(_keptTerms);
+
+        var written = SearchQuery.Write(terms, []);
+        var keywords = FormKeywords.Trim();
+        return written.Length > 0 && keywords.Length > 0 ? written + " " + keywords : written + keywords;
     }
 
-    /// <summary>The filter's Search: what its panel holds narrows the search, which runs, and the panel closes.</summary>
+    /// <summary>The form's Search, or Return in it: its rows written into the bar as text and run, in the scope it chose, and the form closes.</summary>
     [RelayCommand]
     private void ApplyFilter()
     {
-        Filter = PanelConditions();
-        OnPropertyChanged(nameof(FilterChips));
+        var text = FormText();
+        Scope = Enum.Parse<SearchScope>(FormScope.Value);
         IsFilterOpen = false;
-        Run(Text);
+
+        if (text.Length > 0)
+        {
+            Run(text);
+        }
+        else
+        {
+            Clear();
+        }
     }
 
-    /// <summary>The filter's Save search: what its panel holds and anything typed run as a search, kept as a smart group.</summary>
+    /// <summary>The form's Save search: its rows run as the bar's search, kept as a smart group.</summary>
     [RelayCommand]
     private void SaveFilter()
     {
@@ -413,49 +478,8 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         _host.SaveSearch();
     }
 
-    /// <summary>What the panel's rows hold, as smart group conditions.</summary>
-    private List<SmartCondition> PanelConditions()
-    {
-        List<SmartCondition> conditions = [];
-
-        if (FilterKinds.FirstOrDefault(chip => chip.IsChosen && chip.Kind.Length > 0) is { } kind)
-        {
-            conditions.Add(new(SmartRule.KindIs, kind.Kind));
-        }
-
-        foreach (var (rule, value) in new[] { (SmartRule.TagIs, FilterTag), (SmartRule.FolderIs, FilterFolder), (SmartRule.ExpiresWithin, FilterExpiry), (SmartRule.HasField, FilterField) })
-        {
-            if (value is { Length: > 0 } chosen && chosen != Strings.Any)
-            {
-                conditions.Add(new(rule, chosen));
-            }
-        }
-
-        if (FilterWebsite.Trim() is { Length: > 0 } website)
-        {
-            conditions.Add(new(SmartRule.WebsiteContains, website));
-        }
-
-        return conditions;
-    }
-
-    /// <summary>The filter's Clear: nothing narrows the search any more.</summary>
     [RelayCommand]
-    private void ClearFilter()
-    {
-        Filter = [];
-        OnPropertyChanged(nameof(FilterChips));
-        OpenFilter();
-
-        if (IsSearching || Text.Trim().Length > 0)
-        {
-            Run(Text);
-        }
-        else
-        {
-            _host.Run(string.Empty, Scope, []);
-        }
-    }
+    private void ShowMoreOptions() => ShowsMoreOptions = true;
 
     private SearchSuggestion? Active => Suggestions.FirstOrDefault(row => row.IsActive);
 
@@ -522,37 +546,19 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     {
         var typed = Text.Trim();
         List<SearchSuggestion> rows = [];
-        var recent = _host.RecentSearches;
 
         if (typed.Length == 0)
         {
-            rows.AddRange(recent.Take(_recentSearches).Select(query => new SearchSuggestion(SuggestionKind.Recent, query, string.Empty)));
-            rows.AddRange(TopItems().Select(item => ItemSuggestion(item, string.Empty)));
+            rows.AddRange(_host.RecentSearches.Take(_recentSearches).Select(query => new SearchSuggestion(SuggestionKind.Recent, query, writes: query)));
+            rows.AddRange(TopItems().Select(ItemSuggestion));
         }
         else
         {
-            var bare = SearchQuery.TagOf(typed) is { } tagged ? tagged : typed;
-            rows.AddRange(Ranked(_host.Find(typed, Scope)).Take(_itemsTyping).Select(item => ItemSuggestion(item, bare)));
-
-            foreach (var place in _host.Places(Scope))
-            {
-                if (place is FolderRow folder && folder.Name.Contains(typed, StringComparison.OrdinalIgnoreCase) && rows.Count(row => row.Kind == SuggestionKind.Folder) < _placesTyping)
-                {
-                    rows.Add(new SearchSuggestion(SuggestionKind.Folder, folder.Name, typed, UseText.FolderWithCount(folder.Count), place: folder));
-                }
-                else if (place is SmartGroupRow smart && smart.Title.Contains(typed, StringComparison.OrdinalIgnoreCase) && rows.Count(row => row.Kind == SuggestionKind.SmartGroup) < _placesTyping)
-                {
-                    rows.Add(new SearchSuggestion(SuggestionKind.SmartGroup, smart.Title, typed, Strings.SmartGroup, place: smart));
-                }
-            }
-
-            rows.AddRange(_host.Tags(Scope).Where(tag => tag.StartsWith(bare, StringComparison.OrdinalIgnoreCase)).Take(_placesTyping).Select(tag => new SearchSuggestion(SuggestionKind.Tag, SearchQuery.TagPrefix + tag, typed, Strings.Tag)));
-            rows.AddRange(_host.Find(typed, Scope).Where(item => item.DisplayUrl.Contains(typed, StringComparison.OrdinalIgnoreCase)).Select(item => item.Site).Where(site => site.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Take(_placesTyping).Select(site => new SearchSuggestion(SuggestionKind.Website, site, typed, Strings.Website)));
-            rows.AddRange(recent.Where(query => query.Contains(typed, StringComparison.OrdinalIgnoreCase) && !string.Equals(query, typed, StringComparison.OrdinalIgnoreCase)).Take(3).Select(query => new SearchSuggestion(SuggestionKind.Search, query, typed)));
+            rows.AddRange(Suggested(typed).Take(_suggestionsTyping - 1));
+            rows.Add(new SearchSuggestion(SuggestionKind.Search, typed, writes: typed) { TextMarks = [new TextSpan(0, typed.Length)] });
         }
 
-        HashSet<string> written = new(StringComparer.OrdinalIgnoreCase);
-        Suggestions = [.. rows.Where(row => row.Writes is not { } search || written.Add(search))];
+        Suggestions = rows;
 
         // Handing back, the first item is chosen, so Return copies at once; otherwise nothing is until ↓, so Return searches what is typed.
         if (HandsBack && Suggestions.FirstOrDefault(row => row.Kind == SuggestionKind.Item) is { } first)
@@ -562,12 +568,117 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         }
 
         IsDropdownOpen = IsFocused && !IsFilterOpen && !IsScopeMenuOpen;
-        OnPropertyChanged(nameof(ShowsNoSuggestion));
-        OnPropertyChanged(nameof(NoSuggestion));
     }
 
-    private SearchSuggestion ItemSuggestion(EntryRow item, string typed) =>
-        new(SuggestionKind.Item, item.DisplayName, typed, item.DisplayUsername, Scope == SearchScope.AllVaults && item.VaultName.Length > 0 ? item.VaultName : FolderOf(item), item);
+    /// <summary>
+    /// What typing suggests, best fit first: the items the whole text finds, by Core's score, and the folders, smart groups, tags and websites
+    /// whose names hold the word being typed, scored by the same matcher as an item's title, since the name is what each of them is called;
+    /// a word typed after <c>folder:</c>, <c>tag:</c> or <c>site:</c> suggests only that kind. A place ranks before an item it ties with,
+    /// since it holds several.
+    /// </summary>
+    private IEnumerable<SearchSuggestion> Suggested(string typed)
+    {
+        List<(SearchSuggestion Row, int Score, int Order)> ranked = [];
+        var (_, term, word) = SearchQuery.Typing(Text);
+        var words = SearchText.OfWords(word);
+
+        void Rank(SearchSuggestion row, int score, int order) => ranked.Add((row, score, order));
+
+        SearchHit? Fit(string name) => words.IsBlank ? null : SearchMatcher.Match(words, [new SearchName(SearchField.Title, name)]);
+
+        IReadOnlyList<TextSpan> Spans(SearchHit hit) => hit.Names is [{ } found] ? found.Spans : [];
+
+        foreach (var item in Ranked(_host.Find(typed, Scope)).Take(_suggestionsTyping))
+        {
+            Rank(ItemSuggestion(item), item.SearchScore, 4);
+        }
+
+        foreach (var place in term is null or SearchQuery.Folder ? _host.Places(Scope) : [])
+        {
+            if (place is FolderRow folder && Fit(folder.Name) is { } folderHit)
+            {
+                var writes = SearchQuery.Written(SearchQuery.FolderTerm(folder.GroupPath));
+                Rank(new SearchSuggestion(SuggestionKind.Folder, folder.Name, UseText.TermWithCount(writes, folder.Count), place: folder) { TextMarks = Spans(folderHit) }, folderHit.Score, 0);
+            }
+            else if (term is null && place is SmartGroupRow smart && Fit(smart.Title) is { } smartHit)
+            {
+                Rank(new SearchSuggestion(SuggestionKind.SmartGroup, smart.Title, Strings.SmartGroup, place: smart) { TextMarks = Spans(smartHit) }, smartHit.Score, 1);
+            }
+        }
+
+        foreach (var (tag, count) in term is null or SearchQuery.Tag ? _host.Tags(Scope) : [])
+        {
+            var shown = EntryNameSanitizer.Sanitize(tag).Text;
+
+            if (Fit(tag) is { } tagHit)
+            {
+                var writes = SearchQuery.Written(new SearchTerm(SearchQuery.Tag, tag));
+                IReadOnlyList<TextSpan> marks = string.Equals(shown, tag, StringComparison.Ordinal) ? Spans(tagHit) : [];
+                Rank(new SearchSuggestion(SuggestionKind.Tag, shown, UseText.TermWithCount(writes, count.ToString(CultureInfo.CurrentCulture)), writes: writes) { TextMarks = marks }, tagHit.Score, 2);
+            }
+        }
+
+        if (term is null or SearchQuery.Site && !words.IsBlank)
+        {
+            foreach (var site in _host.Find(string.Empty, Scope).Where(item => item.Site.Length > 0).GroupBy(item => item.Site, StringComparer.OrdinalIgnoreCase))
+            {
+                if (Fit(site.Key) is { } siteHit)
+                {
+                    var writes = SearchQuery.Written(new SearchTerm(SearchQuery.Site, site.Key));
+                    Rank(new SearchSuggestion(SuggestionKind.Website, site.Key, UseText.TermWithCount(writes, site.Count().ToString(CultureInfo.CurrentCulture)), writes: writes) { TextMarks = Spans(siteHit) }, siteHit.Score, 3);
+                }
+            }
+        }
+
+        return ranked.OrderByDescending(row => row.Score).ThenBy(row => row.Order).Select(row => row.Row);
+    }
+
+    /// <summary>An item as a suggestion: its title with what matched bold, why it matched, and its folder or vault.</summary>
+    private SearchSuggestion ItemSuggestion(EntryRow item)
+    {
+        var (detail, marks) = WhyMatched(item);
+        return new(SuggestionKind.Item, item.DisplayName, detail, Scope == SearchScope.AllVaults && item.VaultName.Length > 0 ? item.VaultName : FolderOf(item), item)
+        {
+            TextMarks = item.TitleMarks,
+            DetailMarks = marks,
+        };
+    }
+
+    /// <summary>An item's second line: its username, then the tags and website a search found it by, such as "maya@acme.dev · tag work", with what matched in them.</summary>
+    private static (string Detail, IReadOnlyList<TextSpan> Marks) WhyMatched(EntryRow item)
+    {
+        List<string> parts = [];
+        List<TextSpan> marks = [];
+        var at = 0;
+
+        void Add(string part, IEnumerable<TextSpan> spans)
+        {
+            if (part.Length == 0)
+            {
+                return;
+            }
+
+            at += parts.Count > 0 ? UseText.DetailSeparator.Length : 0;
+            marks.AddRange(spans.Select(span => span with { Start = span.Start + at }));
+            parts.Add(part);
+            at += part.Length;
+        }
+
+        Add(item.DisplayUsername, item.UsernameMarks);
+
+        if (item.Fields.HasFlag(MatchedFields.Tag) && item.Tags.Count > 0)
+        {
+            var tags = UseText.MatchedTags(item.Tags.Select(tag => EntryNameSanitizer.Sanitize(tag).Text));
+            Add(tags, item.TagMarksIn(tags));
+        }
+
+        if (item.Fields.HasFlag(MatchedFields.Url) && !item.Fields.HasFlag(MatchedFields.Title) && !item.Fields.HasFlag(MatchedFields.Username))
+        {
+            Add(item.Site, []);
+        }
+
+        return (string.Join(UseText.DetailSeparator, parts), marks);
+    }
 
     private static string FolderOf(EntryRow item) => VaultFolders.IsFolder(item.GroupPath) ? VaultFolders.NameOf(item.GroupPath) : string.Empty;
 
@@ -632,7 +743,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         {
             Choose(active);
         }
-        else if (Text.Trim().Length > 0 || IsFiltered)
+        else if (Text.Trim().Length > 0)
         {
             Run(Text);
         }
@@ -677,7 +788,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         return false;
     }
 
-    /// <summary>A suggestion pressed or chosen by Return.</summary>
+    /// <summary>A suggestion pressed or chosen by Return: an item or a place opens; a tag or website writes its term in place of the word being typed and runs it; a search runs.</summary>
     [RelayCommand]
     private void Choose(SearchSuggestion suggestion)
     {
@@ -696,8 +807,11 @@ internal sealed partial class SearchBarViewModel : ObservableObject
                 Query = string.Empty;
                 _host.Open(suggestion.Place!);
                 break;
+            case SuggestionKind.Tag or SuggestionKind.Website:
+                Run(Text[..SearchQuery.Typing(Text).Start] + suggestion.Writes);
+                break;
             default:
-                Run(suggestion.Text);
+                Run(suggestion.Writes ?? suggestion.Text);
                 break;
         }
     }
@@ -718,7 +832,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     }
 
     /// <summary>The go button is off while there is nothing to search and nothing to clear.</summary>
-    private bool CanGo() => GoClears || Text.Trim().Length > 0 || IsFiltered;
+    private bool CanGo() => GoClears || Text.Trim().Length > 0;
 
     /// <summary>The go button: searches what is typed, or once it has run, clears it.</summary>
     [RelayCommand(CanExecute = nameof(CanGo))]
@@ -728,7 +842,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         {
             Clear();
         }
-        else if (Text.Trim().Length > 0 || IsFiltered)
+        else if (Text.Trim().Length > 0)
         {
             Run(Text);
         }
@@ -764,7 +878,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         SetText(query);
         Query = query;
 
-        var found = _host.Run(query, Scope, _filter);
+        var found = _host.Run(query, Scope);
         Announcement = UseText.Results(found);
 
         if (found > 0 && query.Length > 0)
@@ -773,14 +887,12 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         }
     }
 
-    /// <summary>× or Escape: the list shows its place again, the filter gone.</summary>
+    /// <summary>× or Escape: the list shows its place again.</summary>
     internal void Clear()
     {
-        Filter = [];
-        OnPropertyChanged(nameof(FilterChips));
         SetText(string.Empty);
         Query = string.Empty;
-        _host.Run(string.Empty, Scope, []);
+        _host.Run(string.Empty, Scope);
         Refresh();
     }
 

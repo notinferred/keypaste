@@ -17,7 +17,7 @@ namespace Keypaste.App.Views;
 
 /// <summary>
 /// The title bar's search: narrower at rest and growing to its full width in use, the keys its field answers, its dropdown coming and
-/// going, and the filter's panel in the dropdown's place.
+/// going, and the filter form in the dropdown's place.
 /// </summary>
 internal sealed partial class SearchBarView : UserControl
 {
@@ -117,8 +117,8 @@ internal sealed partial class SearchBarView : UserControl
 
     /// <summary>
     /// Keeps the bar's controls inside it at any width, as a long language or a narrow window leaves it: the scope's name takes at most a
-    /// third of the bar, trimming, its full name still its tooltip and accessible name. The dropdown and the filter's panel hang from where
-    /// typed text starts to the bar's right end, the filter's panel under the whole bar, and the bar at rest is the pill's width narrower on each side.
+    /// third of the bar, trimming, its full name still its tooltip and accessible name. The dropdown and the filter form hang from where
+    /// typed text starts to the bar's right end, and the bar at rest is the pill's width narrower on each side.
     /// </summary>
     private void FitTo()
     {
@@ -130,9 +130,8 @@ internal sealed partial class SearchBarView : UserControl
             popup.VerticalOffset = -_ringRoom;
         }
 
-        // The filter's rows need the bar's whole width in a long language at a large zoom, until their form is reworked (D.20c).
         _popup.Width = Math.Max(0, FullWidth - PillWidth);
-        _filterPopup.Width = FullWidth;
+        _filterPopup.Width = _popup.Width;
 
         if (_full is { } full)
         {
@@ -140,7 +139,7 @@ internal sealed partial class SearchBarView : UserControl
         }
     }
 
-    /// <summary>The filter button opens its panel in the dropdown's place, the keyboard on its first kind.</summary>
+    /// <summary>The filter button opens its form in the dropdown's place, the keyboard in its Title.</summary>
     private void OpenFilter()
     {
         if (_bar is null)
@@ -148,13 +147,23 @@ internal sealed partial class SearchBarView : UserControl
             return;
         }
 
+        FitFormToWindow();
         _bar.IsFilterOpen = true;
         Dispatcher.UIThread.Post(
-            () => this.FindControl<Border>("FilterPanel")!.GetVisualDescendants().OfType<ToggleButton>().FirstOrDefault()?.Focus(NavigationMethod.Directional),
+            () => this.FindControl<Border>("FilterPanel")!.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(box => box.Name == "FormTitle")?.Focus(NavigationMethod.Directional),
             DispatcherPriority.Loaded);
     }
 
-    /// <summary>Escape in the filter's panel, a choice's own list closed, closes it and gives the field the keyboard back.</summary>
+    /// <summary>The form is no taller than the window leaves under the bar, less the room its shadow takes, so its footer always shows and its rows scroll.</summary>
+    private void FitFormToWindow()
+    {
+        if (TopLevel.GetTopLevel(this) is { } window && this.TranslatePoint(new Point(0, Bounds.Height), window) is { } barFoot)
+        {
+            this.FindControl<Border>("FilterPanel")!.MaxHeight = Math.Max(160, window.Bounds.Height - barFoot.Y - 24);
+        }
+    }
+
+    /// <summary>Escape in the filter form, a choice's own list closed, closes it and gives the field the keyboard back.</summary>
     private void OnFilterKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Escape && _bar is { IsFilterOpen: true } bar)

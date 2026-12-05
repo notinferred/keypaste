@@ -73,6 +73,76 @@ public sealed class SmartGroupsTests : IDisposable
         Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.FolderIs, "Work/AWS")), In("Work"), _now));
     }
 
+    /// <summary>The rules D.20 adds: title and username contain, changed within, and has a one-time code or an attachment, which take no value.</summary>
+    [Fact]
+    public void Title_username_changed_one_time_code_and_attachment_rules_match_what_they_name()
+    {
+        static SmartGroup One(SmartRule rule, string value = "") => Group(new SmartCondition(rule, value));
+
+        Assert.True(SmartGroups.Matches(One(SmartRule.TitleContains, "HUB"), Item(), _now));
+        Assert.False(SmartGroups.Matches(One(SmartRule.TitleContains, "work"), Item(), _now));
+        Assert.True(SmartGroups.Matches(One(SmartRule.UsernameContains, "maya"), Item() with { Username = "Maya@acme.dev" }, _now));
+        Assert.False(SmartGroups.Matches(One(SmartRule.UsernameContains, "github"), Item(), _now));
+        Assert.True(SmartGroups.Matches(One(SmartRule.ChangedWithin, "7"), Item() with { Modified = _now.AddDays(-6) }, _now));
+        Assert.False(SmartGroups.Matches(One(SmartRule.ChangedWithin, "7"), Item() with { Modified = _now.AddDays(-8) }, _now));
+        Assert.False(SmartGroups.Matches(One(SmartRule.ChangedWithin, "7"), Item(), _now));
+        Assert.True(SmartGroups.Matches(One(SmartRule.HasOneTimeCode), Item(fields: ["password", "totp"]), _now));
+        Assert.False(SmartGroups.Matches(One(SmartRule.HasOneTimeCode), Item(fields: ["password"]), _now));
+        Assert.True(SmartGroups.Matches(One(SmartRule.HasAttachment), Item() with { HasAttachment = true }, _now));
+        Assert.False(SmartGroups.Matches(One(SmartRule.HasAttachment), Item(), _now));
+
+        Assert.True(SmartGroups.IsValid(One(SmartRule.HasAttachment), out _));
+        Assert.False(SmartGroups.IsValid(One(SmartRule.TitleContains), out _));
+        Assert.False(SmartGroups.IsValid(One(SmartRule.ChangedWithin, "lately"), out _));
+    }
+
+    /// <summary>The new rules are kept in the file by name as the others are, and read back the same.</summary>
+    [Fact]
+    public void The_new_rules_read_back_as_written_by_their_stored_names()
+    {
+        SmartGroup[] groups =
+        [
+            SmartGroups.New("Recent work logins", [new(SmartRule.TitleContains, "git"), new(SmartRule.UsernameContains, "maya"), new(SmartRule.ChangedWithin, "30")]),
+            SmartGroups.New("With extras", [new(SmartRule.HasOneTimeCode, string.Empty), new(SmartRule.HasAttachment, string.Empty)]),
+        ];
+        var json = SmartGroups.Write(groups);
+
+        Assert.Equal(groups, SmartGroups.Read(json));
+
+        foreach (var name in new[] { "title-contains", "username-contains", "changed-within-days", "has-one-time-code", "has-attachment" })
+        {
+            Assert.Contains($"\"rule\":\"{name}\"", json, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>A file written before these rules reads as it did; one holding a rule this keypaste does not know skips only that group.</summary>
+    [Fact]
+    public void An_older_file_reads_the_same_and_a_group_with_an_unknown_rule_is_skipped_alone()
+    {
+        const string older = """{"version":1,"groups":[{"id":"a","name":"Work","conditions":[{"rule":"tag-is","value":"work"},{"rule":"search-finds","value":"git"}]}]}""";
+        const string newer = """{"version":1,"groups":[{"id":"a","name":"Work","conditions":[{"rule":"tag-is","value":"work"}]},{"id":"b","name":"Later","conditions":[{"rule":"is-starred","value":""}]}]}""";
+
+        Assert.Equal([new SmartGroup("a", "Work", [new(SmartRule.TagIs, "work"), new(SmartRule.SearchFinds, "git")])], SmartGroups.Read(older));
+        Assert.Equal("a", Assert.Single(SmartGroups.Read(newer)).Id);
+    }
+
+    /// <summary>The vault's items as the conditions read them carry when each changed and whether it holds an attachment or a one-time code.</summary>
+    [Fact]
+    public void An_items_change_attachment_and_one_time_code_are_read_without_a_value()
+    {
+        using var vault = ClaimedVault.Create(Path.Combine(_directory, "extras.kdbx"), _master);
+        var github = new EntryName("Work", "github");
+        vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "github", Password = "p" });
+        vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "plain", Password = "p" });
+        Assert.True(vault.SetTotp(github, "JBSWY3DPEHPK3PXP"));
+        Assert.True(vault.AddAttachment(github, "recovery.txt", new MemoryStream([1]), out _));
+
+        var items = SmartGroups.ItemsOf(vault).ToDictionary(item => item.Name.Title);
+
+        Assert.True(items["github"] is { HasOneTimeCode: true, HasAttachment: true, Modified: not null });
+        Assert.True(items["plain"] is { HasOneTimeCode: false, HasAttachment: false });
+    }
+
     [Fact]
     public void An_item_already_expired_is_within_any_number_of_days()
     {

@@ -16,13 +16,14 @@ public sealed class SearchMatcherTests
         Assert.Equal(words, SearchText.OfWords(text).Words);
 
     [Fact]
-    public void A_tag_query_asks_for_the_whole_tag_and_anything_else_for_words()
+    public void A_tag_term_asks_for_the_whole_tag_and_anything_else_for_words()
     {
-        Assert.Equal(("work shop", 0), Read(SearchQuery.Parse(" TAG: work shop ")));
+        Assert.Equal(("work", 1), Read(SearchQuery.Parse(" TAG:work shop ")));
+        Assert.Equal(("work shop", 0), Read(SearchQuery.Parse("tag:\"work shop\"")));
         Assert.Equal((null, 2), Read(SearchQuery.Parse("work shop")));
         Assert.True(SearchQuery.Parse(" ").IsBlank);
 
-        static (string?, int) Read(SearchText text) => (text.Tag, text.Words.Count);
+        static (string?, int) Read(SearchText text) => (text.Tags.SingleOrDefault(), text.Words.Count);
     }
 
     [Fact]
@@ -123,11 +124,25 @@ public sealed class SearchMatcherTests
     {
         SearchName[] names = [new(SearchField.Title, "Work laptop"), new(SearchField.Tag, "Workshop"), new(SearchField.Tag, "Work")];
 
-        var hit = SearchMatcher.Match(new SearchText { Tag = "work" }, names)!;
+        var hit = SearchMatcher.Match(new SearchText { Tags = ["work"] }, names)!;
         var tag = Assert.Single(hit.Names);
         Assert.Equal(("Work", new TextSpan(0, 4)), (tag.Name.Text, Assert.Single(tag.Spans)));
-        Assert.Null(SearchMatcher.Match(new SearchText { Tag = "work" }, [new(SearchField.Title, "Work"), new(SearchField.Tag, "workshop")]));
-        Assert.Null(SearchMatcher.Match(new SearchText { Tag = string.Empty }, names));
+        Assert.Null(SearchMatcher.Match(new SearchText { Tags = ["work"] }, [new(SearchField.Title, "Work"), new(SearchField.Tag, "workshop")]));
+        Assert.Null(SearchMatcher.Match(new SearchText { Tags = ["work", "home"] }, names));
+    }
+
+    [Fact]
+    public void A_field_word_is_found_only_in_its_own_kind_of_name_and_a_website_word_in_its_host_too()
+    {
+        SearchName[] names = [new(SearchField.Title, "Bank"), new(SearchField.Username, "maya"), new(SearchField.Host, "github.com"), new(SearchField.Url, "https://github.com/login")];
+
+        Assert.NotNull(SearchMatcher.Match(new SearchText { FieldWords = [new(SearchField.Title, "an")] }, names));
+        Assert.Null(SearchMatcher.Match(new SearchText { FieldWords = [new(SearchField.Title, "maya")] }, names));
+        Assert.NotNull(SearchMatcher.Match(new SearchText { FieldWords = [new(SearchField.Username, "AY")] }, names));
+
+        var site = SearchMatcher.Match(new SearchText { FieldWords = [new(SearchField.Url, "hub")] }, names)!;
+        Assert.Contains(site.Names, found => found.Name.Field == SearchField.Host && found.Spans is [{ Start: 3, Length: 3 }]);
+        Assert.NotNull(SearchMatcher.Match(new SearchText { FieldWords = [new(SearchField.Url, "login")] }, names));
     }
 
     [Fact]

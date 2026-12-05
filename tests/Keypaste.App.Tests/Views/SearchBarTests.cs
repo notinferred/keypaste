@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.App.Controls;
 using Keypaste.App.Navigation;
+using Keypaste.App.Resources;
 using Keypaste.App.Tests.Rendering;
 using Keypaste.App.ViewModels;
 using Keypaste.Core;
@@ -388,7 +389,7 @@ public sealed class SearchBarTests
         using var shell = new RenderedShell("keypaste-bar-kinds-", Seed);
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
 
-        Assert.Equal(SmartGroups.Kinds, shell.Shell.SearchBar.FilterKinds.Where(chip => chip.Kind.Length > 0).Select(chip => chip.Kind));
+        Assert.Equal(SmartGroups.Kinds.Select(kind => kind.ToLowerInvariant()), SearchBarViewModel.KindChoices.Where(choice => choice.Value.Length > 0).Select(choice => choice.Value));
 
         var view = shell.Window.GetVisualDescendants().OfType<Keypaste.App.Views.SearchBarView>().Single();
         Assert.DoesNotContain(view.GetVisualDescendants().OfType<Border>(), border => border.Classes.Contains("kc"));
@@ -412,7 +413,7 @@ public sealed class SearchBarTests
     }
 
     [Fact]
-    public Task The_filter_opens_a_panel_under_the_bar_at_its_width_in_the_dropdowns_place_and_Escape_gives_the_field_back() => HeadlessSession.On(async () =>
+    public Task The_filter_opens_a_form_from_where_typed_text_starts_in_the_dropdowns_place_and_Escape_gives_the_field_back() => HeadlessSession.On(async () =>
     {
         using var shell = new RenderedShell("keypaste-bar-panel-", Seed);
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -427,31 +428,36 @@ public sealed class SearchBarTests
 
         var panel = OpenFilterPanel(shell);
         Assert.True(bar.IsFilterOpen);
-        Assert.False(bar.IsDropdownOpen, "the dropdown stayed open under the filter's panel");
+        Assert.Contains("open", shell.Named<Button>("FilterButton").Classes);
+        Assert.False(bar.IsDropdownOpen, "the dropdown stayed open under the filter form");
         await Session.ClosingTheMainWindowTests.Until(() => !dropdown.IsOpen);
 
         shell.Frame();
         var box = Bounds(shell, shell.Named<Border>("Box"));
+        var pill = Bounds(shell, shell.Named<Button>("Scope"));
         var drawn = Bounds(shell, shell.Named<Border>("FilterPanel"));
-        Assert.Equal(box.Left, drawn.Left, 1);
+        Assert.Equal(pill.Right, drawn.Left, 1);
         Assert.Equal(box.Right, drawn.Right, 1);
-        Assert.True(Math.Abs(drawn.Top - box.Bottom) <= 1, $"the panel ({drawn}) does not hang from the bar's lower edge ({box})");
+        Assert.True(Math.Abs(drawn.Top - box.Bottom) <= 1, $"the form ({drawn}) does not hang from the bar's lower edge ({box})");
 
-        // Kind, tag, folder, website, field and expiry, each with its label at the left; Save search, Clear and Search below.
-        var labels = shell.Named<Grid>("FilterRows").Children.OfType<TextBlock>().Select(label => label.Text).ToList();
-        Assert.Equal(["Kind is", "Tag is", "Folder is", "Website contains", "Has field", "Expires within (days)"], labels);
+        // Its rows, each with its label at the left; Add more options holds the rest; Save search at the left and Search, filled, at the right; no Clear.
+        List<string?> Labels() => [.. shell.Named<Border>("FilterPanel").GetVisualDescendants().OfType<TextBlock>().Where(label => label.Classes.Contains("form-label") && label.IsEffectivelyVisible).Select(label => label.Text)];
+        Assert.Equal(["Search in", "Title", "Username", "Website", "Tag", "Keywords", "Changed", "One-time code"], Labels());
+        shell.Tap(shell.Named<Button>("AddMoreOptions"));
+        RenderedShell.Drain();
+        Assert.Equal(["Search in", "Title", "Username", "Website", "Tag", "Keywords", "Changed", "One-time code", "Kind", "Folder", "Has field", "Has attachment", "Expires within"], Labels());
         var save = Bounds(shell, shell.Named<Button>("SaveFilter"));
-        var clear = Bounds(shell, shell.Named<Button>("ClearFilter"));
         var search = Bounds(shell, shell.Named<Button>("ApplyFilter"));
-        Assert.True(save.Right < clear.Left && clear.Right < search.Left, "the footer is not Save search, then Clear and Search");
+        Assert.True(save.Right < search.Left, "the footer is not Save search, then Search");
         Assert.Contains("primary", shell.Named<Button>("ApplyFilter").Classes);
+        Assert.DoesNotContain(shell.Named<Border>("FilterPanel").GetVisualDescendants().OfType<Button>(), button => button.Name == "ClearFilter");
 
         Key(shell, PhysicalKey.Escape);
         Assert.False(bar.IsFilterOpen);
         Assert.False(panel.IsOpen);
-        Assert.True(field.IsFocused, "Escape in the panel left the field without the keyboard");
+        Assert.True(field.IsFocused, "Escape in the form left the field without the keyboard");
 
-        // Focusing the field closes the panel; it and the dropdown are never open together.
+        // Focusing the field closes the form; it and the dropdown are never open together.
         OpenFilterPanel(shell);
         field.Focus();
         RenderedShell.Drain();
@@ -459,51 +465,64 @@ public sealed class SearchBarTests
         Assert.True(bar.IsDropdownOpen);
     });
 
+    /// <summary>Search writes the form into the bar as text and runs it; opening the form again reads the bar's terms back into its rows, keeping any it has no row for.</summary>
     [Fact]
-    public Task The_filters_website_contains_narrows_by_a_website_condition() => HeadlessSession.On(() =>
+    public Task The_form_writes_its_rows_into_the_bar_and_reads_the_bars_terms_back() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-bar-website-", Seed);
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         var bar = shell.Shell.SearchBar;
 
         OpenFilterPanel(shell);
-        shell.Named<TextBox>("FilterWebsite").Text = "workday";
+        shell.Named<TextBox>("FormWebsite").Text = "workday";
         bar.ApplyFilterCommand.Execute(null);
         RenderedShell.Drain();
 
-        Assert.Equal([new SmartCondition(SmartRule.WebsiteContains, "workday")], bar.Filter);
-        Assert.Equal(["website contains workday"], bar.FilterChips);
+        Assert.Equal("site:workday", bar.Query);
+        Assert.Equal("site:workday", bar.Text);
         Assert.Equal(["workday"], entries.Rows.Select(row => row.Title));
         Assert.False(bar.IsFilterOpen);
+
+        bar.Text = "tag:work tag:home title:git changed:7d changed:3d has:attachment folder:Work \"two words\"";
+        bar.OpenFilter();
+        Assert.Equal(("git", "work", "\"two words\""), (bar.FormTitle, bar.FormTag, bar.FormKeywords));
+        Assert.Equal((Strings.PastSevenDays, "Work", true, true), (bar.FormChanged.Label, bar.FormFolder.Label, bar.FormAttachment, bar.ShowsMoreOptions));
+        Assert.Equal("title:git tag:work folder:Work changed:7d has:attachment tag:home changed:3d \"two words\"", bar.FormText());
+
+        bar.FormTitle = string.Empty;
+        bar.FormOneTimeCode = true;
+        bar.FormKind = SearchBarViewModel.KindChoices.Single(choice => choice.Value == "login");
+        Assert.Equal("tag:work kind:login folder:Work changed:7d has:otp has:attachment tag:home changed:3d \"two words\"", bar.FormText());
     });
 
     [Fact]
-    public Task The_filters_Save_search_keeps_its_conditions_and_anything_typed_as_a_smart_group_even_with_nothing_typed() => HeadlessSession.On(() =>
+    public Task The_forms_Save_search_keeps_the_bars_whole_search_as_a_smart_group_named_from_it() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-bar-save-filter-", Seed);
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
         var bar = shell.Shell.SearchBar;
 
         OpenFilterPanel(shell);
-        bar.FilterTag = "work";
+        bar.FormTag = "work";
         bar.SaveFilterCommand.Execute(null);
         RenderedShell.Drain();
 
         var saved = Assert.Single(shell.Session.Unlocked!.ReadSmartGroups());
         Assert.Equal([new SmartCondition(SmartRule.TagIs, "work")], saved.Conditions);
-        Assert.Equal("#work", saved.Name);
+        Assert.Equal("tag:work", saved.Name);
         Assert.Contains(shell.Shell.SidebarRows.OfType<SmartGroupRow>(), row => row.Group.Id == saved.Id);
 
         bar.Clear();
         bar.Text = "git";
         OpenFilterPanel(shell);
-        bar.FilterKinds.Single(chip => chip.Kind == "Login").ChooseCommand.Execute(null);
+        bar.FormKind = SearchBarViewModel.KindChoices.Single(choice => choice.Value == "login");
         bar.SaveFilterCommand.Execute(null);
         RenderedShell.Drain();
 
         var typed = Assert.Single(shell.Session.Unlocked!.ReadSmartGroups(), group => group.Id != saved.Id);
-        Assert.Equal([new SmartCondition(SmartRule.SearchFinds, "git"), new SmartCondition(SmartRule.KindIs, "Login")], typed.Conditions);
-        Assert.Equal("git", typed.Name);
+        Assert.Equal([new SmartCondition(SmartRule.KindIs, "Login"), new SmartCondition(SmartRule.SearchFinds, "git")], typed.Conditions);
+        Assert.Equal("kind:login git", typed.Name);
+        Assert.Contains("kind:login git", shell.Shell.RecentSearches);
     });
 
     [Fact]
@@ -519,10 +538,11 @@ public sealed class SearchBarTests
         var rows = bar.Suggestions.OfType<SearchSuggestion>().ToList();
 
         Assert.Equal(["wordpress admin", "work vpn", "workday"], rows.Where(row => row.Kind == SuggestionKind.Item).Select(row => row.Text).Take(3).Order(StringComparer.Ordinal));
-        Assert.All(rows.Where(row => row.Kind == SuggestionKind.Item && row.Text.Contains("wor", StringComparison.Ordinal)), row => Assert.Equal("wor", row.Match, ignoreCase: true));
-        Assert.Contains(rows, row => row.Kind == SuggestionKind.Folder && row.Text == "Work");
-        Assert.Contains(rows, row => row.Kind == SuggestionKind.Tag && row.Text == "tag:work");
-        Assert.Contains(rows, row => row.Kind == SuggestionKind.Website && row.Text.Contains("workday", StringComparison.Ordinal));
+        Assert.All(rows.Where(row => row.Kind == SuggestionKind.Item && row.Text.StartsWith("wor", StringComparison.Ordinal)), row => Assert.Equal(new TextSpan(0, 3), row.TextMarks[0]));
+        Assert.Contains(rows, row => row is { Kind: SuggestionKind.Folder, Text: "Work", Detail: "folder:Work · 4 items" });
+        Assert.Contains(rows, row => row is { Kind: SuggestionKind.Tag, Text: "work", Detail: "tag:work · 1 item", Writes: "tag:work" });
+        Assert.Contains(rows, row => row.Kind == SuggestionKind.Website && row.Text.Contains("workday", StringComparison.Ordinal) && row.Detail.StartsWith("site:", StringComparison.Ordinal));
+        Assert.Equal(SuggestionKind.Search, rows[^1].Kind);
         Assert.DoesNotContain(rows, row => row.IsActive);
 
         Key(shell, PhysicalKey.ArrowDown);
@@ -534,7 +554,7 @@ public sealed class SearchBarTests
         Assert.True(rows[^1].IsActive);
 
         // Return on a tag searches for it whole.
-        while (!bar.Suggestions.OfType<SearchSuggestion>().Single(row => row.IsActive).Text.StartsWith("tag:", StringComparison.Ordinal))
+        while (bar.Suggestions.OfType<SearchSuggestion>().Single(row => row.IsActive).Kind != SuggestionKind.Tag)
         {
             Key(shell, PhysicalKey.ArrowDown);
         }
@@ -631,20 +651,20 @@ public sealed class SearchBarTests
         bar.ScopeChoices.Single(choice => choice.Scope == SearchScope.ThisVault).Command.Execute(SearchScope.ThisVault);
         Assert.Contains(Assert.IsType<EntriesViewModel>(shell.Shell.Content).Rows, row => row.Title == "netflix");
 
+        bar.Clear();
         bar.OpenFilter();
-        Assert.Contains("work", bar.FilterTags);
-        Assert.Contains("Work", bar.FilterFolders);
-        bar.FilterKinds.Single(chip => chip.Kind == "Login").ChooseCommand.Execute(null);
-        bar.FilterTag = "work";
+        Assert.Contains(bar.FolderChoices, choice => choice.Label == "Work");
+        bar.FormKind = SearchBarViewModel.KindChoices.Single(choice => choice.Value == "login");
+        bar.FormTag = "work";
         bar.ApplyFilterCommand.Execute(null);
         RenderedShell.Drain();
 
         Assert.True(bar.IsFiltered);
-        Assert.Equal(["Login", "#work"], bar.FilterChips);
+        Assert.Equal("tag:work kind:login", bar.Query);
         Assert.Equal(["gitlab"], Assert.IsType<EntriesViewModel>(shell.Shell.Content).Rows.Select(row => row.Title));
         Assert.Contains("on", shell.Named<Button>("FilterButton").Classes);
 
-        bar.ClearFilterCommand.Execute(null);
+        bar.Clear();
         Assert.False(bar.IsFiltered);
         _ = entries;
     });
@@ -716,5 +736,75 @@ public sealed class SearchBarTests
         bar.Run("aws");
 
         Assert.Equal(["aws console"], Assert.IsType<EntriesViewModel>(shell.Shell.Content).Rows.Select(row => row.Title));
+    });
+    /// <summary>
+    /// Typing lists at most ten suggestions in one list ranked by fit, each once, the search itself last; choosing a tag writes its term in
+    /// place of the word being typed, and an item says why it matched.
+    /// </summary>
+    [Fact]
+    public Task Suggestions_are_ranked_by_fit_at_most_ten_each_once_and_a_tag_writes_its_term_in_place_of_the_word_typed() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-ranked-", vault =>
+        {
+            Seed(vault);
+
+            for (var at = 0; at < 12; at++)
+            {
+                vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = $"worker {at}", Password = "x" });
+            }
+        });
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var bar = shell.Shell.SearchBar;
+
+        Find(shell);
+        WindowInput.Type(shell.Window, "wor");
+        RenderedShell.Drain();
+        var rows = bar.Suggestions.ToList();
+
+        Assert.Equal(10, rows.Count);
+        Assert.Equal(SuggestionKind.Search, rows[^1].Kind);
+        Assert.Equal(rows.Count, rows.Select(row => (row.Kind, row.Text)).Distinct().Count());
+        Assert.All(rows.Take(rows.Count - 1).Where(row => row.Kind == SuggestionKind.Item), row => Assert.StartsWith("wor", row.Text, StringComparison.Ordinal));
+
+        // An item needs every word; a place is ranked by its name as an item by its title, and before an item it ties with.
+        bar.Clear();
+        WindowInput.Type(shell.Window, "deploy git");
+        Assert.DoesNotContain(bar.Suggestions, row => row.Kind == SuggestionKind.Item);
+        bar.Text = "gitl";
+        RenderedShell.Drain();
+        Assert.Equal(["gitlab", "gitl"], bar.Suggestions.Select(row => row.Text));
+        bar.Text = "work";
+        RenderedShell.Drain();
+        var kinds = bar.Suggestions.Select(row => row.Kind).ToList();
+        Assert.True(kinds.IndexOf(SuggestionKind.Folder) < kinds.IndexOf(SuggestionKind.Tag), string.Join(", ", kinds));
+        bar.Text = "lab work";
+        RenderedShell.Drain();
+        var gitlab = bar.Suggestions.Single(row => row.Text == "gitlab");
+        Assert.Equal("dan · tag work", gitlab.Detail);
+        Assert.Equal([new TextSpan(10, 4)], gitlab.DetailMarks);
+
+        bar.Text = "gitlab wor";
+        RenderedShell.Drain();
+        bar.ChooseCommand.Execute(bar.Suggestions.Single(row => row.Kind == SuggestionKind.Tag));
+        RenderedShell.Drain();
+        Assert.Equal("gitlab tag:work", shell.Shell.Search);
+        Assert.Equal(["gitlab"], entries.Rows.Select(row => row.Title));
+        Assert.Equal("gitlab tag:work", shell.Shell.RecentSearches[0]);
+    });
+
+    /// <summary>A results row marks each word's match, so a search of two words marks both.</summary>
+    [Fact]
+    public Task A_result_marks_each_word_found() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-marks-", Seed);
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+
+        shell.Shell.SearchBar.Run("vpn work");
+        RenderedShell.Drain();
+
+        var row = Assert.Single(entries.Rows);
+        Assert.Equal([new TextSpan(0, 4), new TextSpan(5, 3)], row.TitleMarks);
+        var marked = shell.Window.GetVisualDescendants().OfType<MatchText>().First(text => text.Whole == "work vpn");
+        Assert.Equal(2, marked.Inlines!.OfType<Avalonia.Controls.Documents.Run>().Count(run => run.Text!.StartsWith(MatchText.Pad, StringComparison.Ordinal)));
     });
 }

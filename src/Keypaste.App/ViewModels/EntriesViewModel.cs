@@ -240,8 +240,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     internal string ListEmptyNote =>
         Search.Trim() is { Length: > 0 } query
             ? $"No items match “{DisplayTextSanitizer.Sanitize(query, 64).Text}”."
-            : _searchFilter.Count > 0
-                ? Strings.NoItemsMatchTheFilter
             : Place == ItemPlace.Favorites
                 ? Strings.NoFavoritesYet
             : Place == ItemPlace.Shared
@@ -668,7 +666,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         var wanted = _selection;
         var wantedVault = _selectionVault;
 
-        _filterMatches = null;
         _all = [.. RowsOf(_session, vault), .. _alsoListed.SelectMany(other => other.Unlocked is { } open ? RowsOf(other, open) : [])];
         _sorted = null;
         OnPropertyChanged(nameof(TotalCount));
@@ -972,7 +969,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             }
             else if (_matches.TryGetValue((SessionOf(row), row.Uuid, row.Name), out var match))
             {
-                rows.Add(row with { Fields = match.Fields, Tags = match.Tags, SearchScore = match.Score, Highlight = HighlightOf(query), IsResult = true });
+                rows.Add(row with { Fields = match.Fields, Tags = match.Tags, SearchScore = match.Score, Marks = match.Marks, IsResult = true });
             }
         }
 

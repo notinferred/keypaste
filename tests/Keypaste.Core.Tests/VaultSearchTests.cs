@@ -114,8 +114,8 @@ public sealed class VaultSearchTests : IDisposable
         Assert.Equal(MatchedFields.Tag, match.Fields);
         Assert.Equal(["Work"], match.Tags);
         Assert.NotNull(match.Uuid);
-        Assert.Equal(db, Assert.Single(vault.Search(" TAG: Workshop ")).Name);
-        Assert.Empty(vault.Search("tag:"));
+        Assert.Equal(db, Assert.Single(vault.Search(" TAG:Workshop ")).Name);
+        Assert.Equal(vault.Search(string.Empty).Count, vault.Search("tag:").Count);
     }
 
     [Fact]
@@ -160,6 +160,75 @@ public sealed class VaultSearchTests : IDisposable
         var url = Assert.Single(Assert.Single(vault.Search("example admin")).Marks, mark => mark.Field == MatchedFields.Url);
         Assert.Equal([new TextSpan(11, 7), new TextSpan(24, 5)], url.Spans);
         Assert.All(vault.Search(string.Empty), every => Assert.Equal((0, 0), (every.Score, every.Marks.Count)));
+    }
+
+    /// <summary>
+    /// Each term narrows by its own field: <c>title:</c>, <c>user:</c> and <c>site:</c> text inside it, <c>kind:</c> the kind,
+    /// <c>folder:</c> the folder and those inside it, <c>has:</c>, <c>field:</c>, <c>changed:</c> and <c>expires:</c> what the item holds;
+    /// all together, and with the words.
+    /// </summary>
+    [Fact]
+    public void EachTermNarrowsByItsOwnField_AndAllTogether()
+    {
+        using var vault = Seeded();
+        var db = new EntryName("servers", "PROD_DB");
+        var token = new EntryName("env/billing", "TOKEN");
+        vault.AddEntry(new VaultEntry { Title = "AWS root", Username = "maya", Url = "https://console.aws.amazon.com", GroupPath = "Work/AWS", Password = "p" });
+        var aws = new EntryName("Work/AWS", "AWS root");
+        Assert.True(vault.SetTotp(aws, "JBSWY3DPEHPK3PXP"));
+        Assert.True(vault.AddAttachment(db, "key.pem", new MemoryStream([1, 2, 3]), out _));
+        Assert.True(vault.SetFields(token, [new FieldWrite("Recovery codes", "kept")]));
+        Assert.True(vault.SetKind(token, ItemKind.ApiKey));
+
+        IReadOnlyList<string> Found(string query) => [.. vault.Search(query).Select(match => match.Name.Title).Order(StringComparer.Ordinal)];
+
+        Assert.Equal(["PROD_DB"], Found("title:prod"));
+        Assert.Equal(["AWS root"], Found("title:\"aws root\""));
+        Assert.Empty(Found("title:dba"));
+        Assert.Equal(["PROD_DB"], Found("user:DBA@"));
+        Assert.Equal(["AWS root"], Found("site:amazon"));
+        Assert.Equal(["TOKEN"], Found("kind:apikey"));
+        Assert.Equal(["AWS root"], Found("folder:Work"));
+        Assert.Equal(["AWS root"], Found("folder:\"Work / AWS\""));
+        Assert.Empty(Found("folder:Wor"));
+        Assert.Equal(["AWS root"], Found("has:otp"));
+        Assert.Equal(["PROD_DB"], Found("has:attachment"));
+        Assert.Equal(["TOKEN"], Found("field:\"recovery codes\""));
+        Assert.Equal(["AWS root", "PROD_DB", "TOKEN"], Found("changed:1d"));
+        Assert.Empty(Found("expires:30d"));
+        Assert.Equal(["AWS root"], Found("folder:Work maya"));
+        Assert.Empty(Found("folder:Work dba"));
+        Assert.Empty(Found("title:prod kind:apikey"));
+        Assert.Equal(["PROD_DB"], Found("title:prod site:example"));
+        Assert.Equal(aws, Assert.Single(vault.Search("site:amazon")).Name);
+    }
+
+    /// <summary>A name before a colon that is no term is a word, so <c>foo:bar</c> finds only an item whose names hold it.</summary>
+    [Fact]
+    public void AnUnknownTermIsAWord()
+    {
+        using var vault = Seeded();
+        vault.AddEntry(new VaultEntry { Title = "note foo:bar", GroupPath = "servers", Password = "p" });
+
+        Assert.Equal("note foo:bar", Assert.Single(vault.Search("foo:bar")).Name.Title);
+        Assert.Empty(vault.Search("has:wings"));
+    }
+
+    /// <summary>A term reads names too, never a value: a password or a note holding the text is not found by any term.</summary>
+    [Fact]
+    public void NoTermReadsAValue()
+    {
+        using var vault = Seeded();
+
+        Assert.NotEmpty(vault.Search("title:PROD_DB"));
+
+        Assert.Empty(vault.Search("title:hunter2"));
+        Assert.Empty(vault.Search("user:hunter2"));
+        Assert.Empty(vault.Search("site:hunter2"));
+        Assert.Empty(vault.Search("tag:hunter2-secret-value"));
+        Assert.Empty(vault.Search("folder:servers hunter2"));
+        Assert.Empty(vault.Search("field:hunter2-secret-value"));
+        Assert.Empty(vault.Search("site:recovery-code"));
     }
 
     /// <summary>

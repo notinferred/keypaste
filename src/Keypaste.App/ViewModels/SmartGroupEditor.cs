@@ -16,6 +16,11 @@ internal sealed record SmartRuleChoice(SmartRule Rule, string Label)
         new(SmartRule.HasField, Strings.HasField),
         new(SmartRule.ExpiresWithin, Strings.ExpiresWithinDays),
         new(SmartRule.FolderIs, Strings.FolderIs),
+        new(SmartRule.TitleContains, Strings.TitleContains),
+        new(SmartRule.UsernameContains, Strings.UsernameContains),
+        new(SmartRule.ChangedWithin, Strings.ChangedWithinDays),
+        new(SmartRule.HasOneTimeCode, Strings.HasAOneTimeCode),
+        new(SmartRule.HasAttachment, Strings.HasAnAttachment),
         new(SmartRule.SearchFinds, Strings.SearchFinds),
     ];
 
@@ -67,6 +72,7 @@ internal sealed partial class SmartConditionRow : ObservableObject
 
             Value = value.Rule == SmartRule.KindIs ? Kinds[0].Kind : string.Empty;
             OnPropertyChanged(nameof(IsKind));
+            OnPropertyChanged(nameof(IsTyped));
             OnPropertyChanged(nameof(Kind));
             Changed();
         }
@@ -92,6 +98,9 @@ internal sealed partial class SmartConditionRow : ObservableObject
 
     /// <summary>Whether the value is chosen from the kinds rather than typed.</summary>
     internal bool IsKind => Rule.Rule == SmartRule.KindIs;
+
+    /// <summary>Whether the value is typed: neither a kind chosen nor a rule that takes none.</summary>
+    internal bool IsTyped => !IsKind && !SmartGroups.TakesNoValue(Rule.Rule);
 
     /// <summary>The kind a "Kind is" condition names.</summary>
     internal SmartKindChoice? Kind

@@ -2614,7 +2614,7 @@ public sealed class Vault : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            var matches = _interop.Search(SearchQuery.Parse(query));
+            var matches = _interop.Search(SearchQuery.Parse(query), SearchQuery.Filters(query), Clock.GetUtcNow());
 
             return includeReserved ? matches : [.. matches.Where(match => !ReservedGroups.IsReserved(match.Name.GroupPath))];
         }
@@ -2667,6 +2667,17 @@ public sealed class Vault : IDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
 
             return _interop.ReadFieldNames();
+        }
+    }
+
+    /// <summary>Every item outside the recycle bin and keypaste's own groups as a smart group's conditions read it, in the order <see cref="ReadEntries"/> lists them; no value is read.</summary>
+    internal IReadOnlyList<SmartItem> ReadSmartItems()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadSmartItems();
         }
     }
 
