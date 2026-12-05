@@ -89,7 +89,10 @@ internal interface ISearchBarHost
 /// <summary>One suggestion under the search bar: its icon or tile, its words with what matched bold, its second line, and a trailing action.</summary>
 internal sealed partial class SearchSuggestion : ObservableObject
 {
-    internal SearchSuggestion(SuggestionKind kind, string text, string detail = "", string trail = "", EntryRow? item = null, object? place = null, string? writes = null)
+    /// <summary>Whether the search shortcut began the search, so Return copies rather than opens.</summary>
+    private readonly bool _handsBack;
+
+    internal SearchSuggestion(SuggestionKind kind, string text, string detail = "", string trail = "", EntryRow? item = null, object? place = null, string? writes = null, bool handsBack = false)
     {
         Kind = kind;
         Text = text;
@@ -98,6 +101,7 @@ internal sealed partial class SearchSuggestion : ObservableObject
         Item = item;
         Place = place;
         Writes = writes;
+        _handsBack = handsBack;
     }
 
     internal SuggestionKind Kind { get; }
@@ -142,9 +146,11 @@ internal sealed partial class SearchSuggestion : ObservableObject
 
     internal string ActionIcon => Kind == SuggestionKind.Recent ? "x" : "key-round";
 
-    internal string ActionLabel => Kind == SuggestionKind.Recent
-        ? Strings.RemoveFromRecentSearches
-        : UseText.CopyWithKeys(OperatingSystem.IsMacOS() ? "↩" : "Enter", ShortcutText.ShiftChord("C"), ShortcutText.Chord("T"));
+    internal string ActionLabel => Kind == SuggestionKind.Recent ? Strings.RemoveFromRecentSearches
+        : _handsBack ? UseText.CopyWithKeys(ReturnKey, ShortcutText.ShiftChord("C"), ShortcutText.Chord("T"))
+        : UseText.CopyOrOpenWithKeys(ShortcutText.Chord(ReturnKey), ReturnKey);
+
+    private static string ReturnKey => OperatingSystem.IsMacOS() ? "↩" : "Enter";
 
     /// <summary>The search it writes into the bar: a tag's or website's term, or a whole query; none for an item or a place, which open.</summary>
     internal string? Writes { get; }
@@ -675,7 +681,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     private SearchSuggestion ItemSuggestion(EntryRow item)
     {
         var (detail, marks) = WhyMatched(item);
-        return new(SuggestionKind.Item, item.DisplayName, detail, Scope == SearchScope.AllVaults && item.VaultName.Length > 0 ? item.VaultName : FolderOf(item), item)
+        return new(SuggestionKind.Item, item.DisplayName, detail, Scope == SearchScope.AllVaults && item.VaultName.Length > 0 ? item.VaultName : FolderOf(item), item, handsBack: HandsBack)
         {
             TextMarks = item.TitleMarks,
             DetailMarks = marks,

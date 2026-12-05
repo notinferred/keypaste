@@ -235,7 +235,7 @@ internal sealed partial class ShellViewModel
         }
 
         CloseSidebarOverlay();
-        SmartGroupEditor = new SmartGroupEditor(vault, editing, SmartGroups.ItemsOf(open), _clock.GetLocalNow(), SaveSmartGroup, DeleteSmartGroup, CloseSmartGroupEditor);
+        SmartGroupEditor = new SmartGroupEditor(vault, editing, SmartGroups.ItemsOf(open), _clock.GetLocalNow(), _clock.LocalTimeZone, SaveSmartGroup, DeleteSmartGroup, CloseSmartGroupEditor);
     }
 
     /// <summary>The + beside Smart groups: a new smart group in the vault in view.</summary>

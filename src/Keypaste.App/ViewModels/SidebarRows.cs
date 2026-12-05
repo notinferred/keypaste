@@ -221,7 +221,7 @@ internal sealed class VaultSection
             Folders = VaultFolders.Read(vault);
             var items = Core.SmartGroups.ItemsOf(vault);
             var now = Session.Clock.GetLocalNow();
-            SmartGroups = [.. vault.ReadSmartGroups().Select(group => (group, items.Count(item => Core.SmartGroups.Matches(group, item, now))))];
+            SmartGroups = [.. vault.ReadSmartGroups().Select(group => (group, items.Count(item => Core.SmartGroups.Matches(group, item, now, Session.Clock.LocalTimeZone))))];
             _counted = new WeakReference<Vault>(vault);
         }
         catch (ObjectDisposedException)

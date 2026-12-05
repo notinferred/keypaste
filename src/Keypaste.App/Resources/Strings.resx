@@ -1113,6 +1113,7 @@
   <data name="GeneratedValueNotKept" xml:space="preserve"><value>keypaste couldn't keep this value in the generator history, so it wasn't copied or used. Try again.</value></data>
   <data name="RemoveFromRecentSearches" xml:space="preserve"><value>Remove from recent searches</value></data>
   <data name="CopyWithKeysValue" xml:space="preserve"><value>Copy password ({0}), username ({1}) or one-time code ({2})</value></data>
+  <data name="CopyOrOpenWithKeysValue" xml:space="preserve"><value>Copy password ({0}) or open the item ({1})</value></data>
   <data name="SearchScopeValue" xml:space="preserve"><value>Search scope: {0}</value></data>
   <data name="ThisFolder" xml:space="preserve"><value>This folder</value></data>
   <data name="SmartGroup" xml:space="preserve"><value>Smart group</value></data>

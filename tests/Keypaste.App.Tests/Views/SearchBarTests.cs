@@ -347,11 +347,11 @@ public sealed class SearchBarTests
         // Nothing used yet: only the favorites are top items, never an item listed by when it changed.
         Assert.Equal(["netflix", "wordpress admin"], ItemsSuggested(bar).Order(StringComparer.Ordinal));
 
-        // Each item's key names the keys that copy its password, username and one-time code, in this platform's names.
-        var copyKeys = OperatingSystem.IsMacOS() ? ("↩", "⇧⌘C", "⌘T") : ("Enter", "Ctrl+Shift+C", "Ctrl+T");
+        // In the window's own search, each item's key names the keys that work here: ⌘↩ copies its password and Return opens it.
+        var keys = OperatingSystem.IsMacOS() ? ("⌘↩", "↩") : ("Ctrl+Enter", "Enter");
         Assert.All(
             bar.Suggestions.OfType<SearchSuggestion>().Where(row => row.Kind == SuggestionKind.Item),
-            row => Assert.Equal($"Copy password ({copyKeys.Item1}), username ({copyKeys.Item2}) or one-time code ({copyKeys.Item3})", row.ActionLabel));
+            row => Assert.Equal($"Copy password ({keys.Item1}) or open the item ({keys.Item2})", row.ActionLabel));
 
         // Typing suggests items whether or not they were used or are favorites.
         WindowInput.Type(shell.Window, "wor");

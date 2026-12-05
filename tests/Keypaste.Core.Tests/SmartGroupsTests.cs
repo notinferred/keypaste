@@ -22,17 +22,17 @@ public sealed class SmartGroupsTests : IDisposable
     [Fact]
     public void Each_rule_matches_what_it_names_in_any_case()
     {
-        Assert.True(SmartGroups.Matches(Group(new SmartCondition(SmartRule.TagIs, "work")), Item(tags: ["Work"]), _now));
-        Assert.True(SmartGroups.Matches(Group(new SmartCondition(SmartRule.KindIs, "apikey")), Item(kind: "ApiKey"), _now));
-        Assert.True(SmartGroups.Matches(Group(new SmartCondition(SmartRule.WebsiteContains, "AWS")), Item(url: "https://console.aws.amazon.com"), _now));
-        Assert.True(SmartGroups.Matches(Group(new SmartCondition(SmartRule.HasField, "github_token")), Item(fields: ["GITHUB_TOKEN"]), _now));
-        Assert.True(SmartGroups.Matches(Group(new SmartCondition(SmartRule.ExpiresWithin, "30")), Item(expires: _now.AddDays(12)), _now));
+        Assert.True(SmartGroups.Matches(Group(new SmartCondition(SmartRule.TagIs, "work")), Item(tags: ["Work"]), _now, TimeZoneInfo.Utc));
+        Assert.True(SmartGroups.Matches(Group(new SmartCondition(SmartRule.KindIs, "apikey")), Item(kind: "ApiKey"), _now, TimeZoneInfo.Utc));
+        Assert.True(SmartGroups.Matches(Group(new SmartCondition(SmartRule.WebsiteContains, "AWS")), Item(url: "https://console.aws.amazon.com"), _now, TimeZoneInfo.Utc));
+        Assert.True(SmartGroups.Matches(Group(new SmartCondition(SmartRule.HasField, "github_token")), Item(fields: ["GITHUB_TOKEN"]), _now, TimeZoneInfo.Utc));
+        Assert.True(SmartGroups.Matches(Group(new SmartCondition(SmartRule.ExpiresWithin, "30")), Item(expires: _now.AddDays(12)), _now, TimeZoneInfo.Utc));
 
-        Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.TagIs, "work")), Item(tags: ["workshop"]), _now));
-        Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.KindIs, "Login")), Item(kind: SmartGroups.NoKind), _now));
-        Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.HasField, "TOKEN")), Item(fields: ["GITHUB_TOKEN"]), _now));
-        Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.ExpiresWithin, "30")), Item(expires: _now.AddDays(31)), _now));
-        Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.ExpiresWithin, "30")), Item(), _now));
+        Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.TagIs, "work")), Item(tags: ["workshop"]), _now, TimeZoneInfo.Utc));
+        Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.KindIs, "Login")), Item(kind: SmartGroups.NoKind), _now, TimeZoneInfo.Utc));
+        Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.HasField, "TOKEN")), Item(fields: ["GITHUB_TOKEN"]), _now, TimeZoneInfo.Utc));
+        Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.ExpiresWithin, "30")), Item(expires: _now.AddDays(31)), _now, TimeZoneInfo.Utc));
+        Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.ExpiresWithin, "30")), Item(), _now, TimeZoneInfo.Utc));
     }
 
     /// <summary>A saved search finds what the search bar found: the text in the title, folder, username, website or a tag, or <c>tag:</c> and a whole tag; never a value, which an item as conditions read it does not hold.</summary>
@@ -41,18 +41,18 @@ public sealed class SmartGroupsTests : IDisposable
     {
         static SmartGroup Saved(string query) => Group(new SmartCondition(SmartRule.SearchFinds, query));
 
-        Assert.True(SmartGroups.Matches(Saved("GIT"), Item(), _now));
-        Assert.True(SmartGroups.Matches(Saved("wor"), Item(), _now));
-        Assert.True(SmartGroups.Matches(Saved("maya@"), Item() with { Username = "maya@example.com" }, _now));
-        Assert.True(SmartGroups.Matches(Saved("amazon"), Item(url: "https://console.aws.amazon.com"), _now));
-        Assert.True(SmartGroups.Matches(Saved("fin"), Item(tags: ["finance"]), _now));
-        Assert.True(SmartGroups.Matches(Saved("tag:FINANCE"), Item(tags: ["finance"]), _now));
+        Assert.True(SmartGroups.Matches(Saved("GIT"), Item(), _now, TimeZoneInfo.Utc));
+        Assert.True(SmartGroups.Matches(Saved("wor"), Item(), _now, TimeZoneInfo.Utc));
+        Assert.True(SmartGroups.Matches(Saved("maya@"), Item() with { Username = "maya@example.com" }, _now, TimeZoneInfo.Utc));
+        Assert.True(SmartGroups.Matches(Saved("amazon"), Item(url: "https://console.aws.amazon.com"), _now, TimeZoneInfo.Utc));
+        Assert.True(SmartGroups.Matches(Saved("fin"), Item(tags: ["finance"]), _now, TimeZoneInfo.Utc));
+        Assert.True(SmartGroups.Matches(Saved("tag:FINANCE"), Item(tags: ["finance"]), _now, TimeZoneInfo.Utc));
 
-        Assert.False(SmartGroups.Matches(Saved("tag:fin"), Item(tags: ["finance"]), _now));
-        Assert.False(SmartGroups.Matches(Saved("GITHUB_TOKEN"), Item(fields: ["GITHUB_TOKEN"]), _now));
-        Assert.False(SmartGroups.Matches(Saved("gitlab"), Item(), _now));
-        Assert.True(SmartGroups.Matches(Group(new SmartCondition(SmartRule.FolderIs, "work")), Item(), _now));
-        Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.FolderIs, "Wor")), Item(), _now));
+        Assert.False(SmartGroups.Matches(Saved("tag:fin"), Item(tags: ["finance"]), _now, TimeZoneInfo.Utc));
+        Assert.False(SmartGroups.Matches(Saved("GITHUB_TOKEN"), Item(fields: ["GITHUB_TOKEN"]), _now, TimeZoneInfo.Utc));
+        Assert.False(SmartGroups.Matches(Saved("gitlab"), Item(), _now, TimeZoneInfo.Utc));
+        Assert.True(SmartGroups.Matches(Group(new SmartCondition(SmartRule.FolderIs, "work")), Item(), _now, TimeZoneInfo.Utc));
+        Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.FolderIs, "Wor")), Item(), _now, TimeZoneInfo.Utc));
         Assert.True(SmartGroups.IsValid(Saved("tag:work"), out _));
         Assert.Single(SmartGroups.Read(SmartGroups.Write([Saved("aws")])), group => group.Conditions is [{ Rule: SmartRule.SearchFinds, Value: "aws" }]);
         Assert.Single(SmartGroups.Read(SmartGroups.Write([Group(new SmartCondition(SmartRule.FolderIs, "Work"))])), group => group.Conditions is [{ Rule: SmartRule.FolderIs, Value: "Work" }]);
@@ -64,13 +64,13 @@ public sealed class SmartGroupsTests : IDisposable
         static SmartItem In(string groupPath) => Item() with { Name = new EntryName(groupPath, "github") };
         var work = Group(new SmartCondition(SmartRule.FolderIs, "Work"));
 
-        Assert.True(SmartGroups.Matches(work, In("Work"), _now));
-        Assert.True(SmartGroups.Matches(work, In("Work/AWS"), _now));
-        Assert.True(SmartGroups.Matches(work, In("work/aws/prod"), _now));
-        Assert.False(SmartGroups.Matches(work, In("Workshop"), _now));
-        Assert.False(SmartGroups.Matches(work, In(string.Empty), _now));
-        Assert.False(SmartGroups.Matches(work, In("Personal/Work"), _now));
-        Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.FolderIs, "Work/AWS")), In("Work"), _now));
+        Assert.True(SmartGroups.Matches(work, In("Work"), _now, TimeZoneInfo.Utc));
+        Assert.True(SmartGroups.Matches(work, In("Work/AWS"), _now, TimeZoneInfo.Utc));
+        Assert.True(SmartGroups.Matches(work, In("work/aws/prod"), _now, TimeZoneInfo.Utc));
+        Assert.False(SmartGroups.Matches(work, In("Workshop"), _now, TimeZoneInfo.Utc));
+        Assert.False(SmartGroups.Matches(work, In(string.Empty), _now, TimeZoneInfo.Utc));
+        Assert.False(SmartGroups.Matches(work, In("Personal/Work"), _now, TimeZoneInfo.Utc));
+        Assert.False(SmartGroups.Matches(Group(new SmartCondition(SmartRule.FolderIs, "Work/AWS")), In("Work"), _now, TimeZoneInfo.Utc));
     }
 
     /// <summary>The rules D.20 adds: title and username contain, changed within, and has a one-time code or an attachment, which take no value.</summary>
@@ -79,17 +79,17 @@ public sealed class SmartGroupsTests : IDisposable
     {
         static SmartGroup One(SmartRule rule, string value = "") => Group(new SmartCondition(rule, value));
 
-        Assert.True(SmartGroups.Matches(One(SmartRule.TitleContains, "HUB"), Item(), _now));
-        Assert.False(SmartGroups.Matches(One(SmartRule.TitleContains, "work"), Item(), _now));
-        Assert.True(SmartGroups.Matches(One(SmartRule.UsernameContains, "maya"), Item() with { Username = "Maya@acme.dev" }, _now));
-        Assert.False(SmartGroups.Matches(One(SmartRule.UsernameContains, "github"), Item(), _now));
-        Assert.True(SmartGroups.Matches(One(SmartRule.ChangedWithin, "7"), Item() with { Modified = _now.AddDays(-6) }, _now));
-        Assert.False(SmartGroups.Matches(One(SmartRule.ChangedWithin, "7"), Item() with { Modified = _now.AddDays(-8) }, _now));
-        Assert.False(SmartGroups.Matches(One(SmartRule.ChangedWithin, "7"), Item(), _now));
-        Assert.True(SmartGroups.Matches(One(SmartRule.HasOneTimeCode), Item(fields: ["password", "totp"]), _now));
-        Assert.False(SmartGroups.Matches(One(SmartRule.HasOneTimeCode), Item(fields: ["password"]), _now));
-        Assert.True(SmartGroups.Matches(One(SmartRule.HasAttachment), Item() with { HasAttachment = true }, _now));
-        Assert.False(SmartGroups.Matches(One(SmartRule.HasAttachment), Item(), _now));
+        Assert.True(SmartGroups.Matches(One(SmartRule.TitleContains, "HUB"), Item(), _now, TimeZoneInfo.Utc));
+        Assert.False(SmartGroups.Matches(One(SmartRule.TitleContains, "work"), Item(), _now, TimeZoneInfo.Utc));
+        Assert.True(SmartGroups.Matches(One(SmartRule.UsernameContains, "maya"), Item() with { Username = "Maya@acme.dev" }, _now, TimeZoneInfo.Utc));
+        Assert.False(SmartGroups.Matches(One(SmartRule.UsernameContains, "github"), Item(), _now, TimeZoneInfo.Utc));
+        Assert.True(SmartGroups.Matches(One(SmartRule.ChangedWithin, "7"), Item() with { Modified = _now.AddDays(-6) }, _now, TimeZoneInfo.Utc));
+        Assert.False(SmartGroups.Matches(One(SmartRule.ChangedWithin, "7"), Item() with { Modified = _now.AddDays(-8) }, _now, TimeZoneInfo.Utc));
+        Assert.False(SmartGroups.Matches(One(SmartRule.ChangedWithin, "7"), Item(), _now, TimeZoneInfo.Utc));
+        Assert.True(SmartGroups.Matches(One(SmartRule.HasOneTimeCode), Item(fields: ["password", "totp"]), _now, TimeZoneInfo.Utc));
+        Assert.False(SmartGroups.Matches(One(SmartRule.HasOneTimeCode), Item(fields: ["password"]), _now, TimeZoneInfo.Utc));
+        Assert.True(SmartGroups.Matches(One(SmartRule.HasAttachment), Item() with { HasAttachment = true }, _now, TimeZoneInfo.Utc));
+        Assert.False(SmartGroups.Matches(One(SmartRule.HasAttachment), Item(), _now, TimeZoneInfo.Utc));
 
         Assert.True(SmartGroups.IsValid(One(SmartRule.HasAttachment), out _));
         Assert.False(SmartGroups.IsValid(One(SmartRule.TitleContains), out _));
@@ -146,7 +146,7 @@ public sealed class SmartGroupsTests : IDisposable
     [Fact]
     public void An_item_already_expired_is_within_any_number_of_days()
     {
-        Assert.True(SmartGroups.Matches(Group(new SmartCondition(SmartRule.ExpiresWithin, "0")), Item(expires: _now.AddDays(-5)), _now));
+        Assert.True(SmartGroups.Matches(Group(new SmartCondition(SmartRule.ExpiresWithin, "0")), Item(expires: _now.AddDays(-5)), _now, TimeZoneInfo.Utc));
     }
 
     [Fact]
@@ -154,10 +154,10 @@ public sealed class SmartGroupsTests : IDisposable
     {
         var both = Group(new SmartCondition(SmartRule.TagIs, "work"), new SmartCondition(SmartRule.ExpiresWithin, "30"));
 
-        Assert.True(SmartGroups.Matches(both, Item(tags: ["work"], expires: _now.AddDays(1)), _now));
-        Assert.False(SmartGroups.Matches(both, Item(tags: ["work"]), _now));
-        Assert.False(SmartGroups.Matches(both, Item(expires: _now.AddDays(1)), _now));
-        Assert.False(SmartGroups.Matches(new SmartGroup("empty", "empty", []), Item(), _now));
+        Assert.True(SmartGroups.Matches(both, Item(tags: ["work"], expires: _now.AddDays(1)), _now, TimeZoneInfo.Utc));
+        Assert.False(SmartGroups.Matches(both, Item(tags: ["work"]), _now, TimeZoneInfo.Utc));
+        Assert.False(SmartGroups.Matches(both, Item(expires: _now.AddDays(1)), _now, TimeZoneInfo.Utc));
+        Assert.False(SmartGroups.Matches(new SmartGroup("empty", "empty", []), Item(), _now, TimeZoneInfo.Utc));
     }
 
     [Fact]
@@ -259,7 +259,7 @@ public sealed class SmartGroupsTests : IDisposable
         const string saved = """{"version":1,"groups":[{"id":"a1","name":"Passwords","conditions":[{"rule":"kind-is","value":"Password"}]}]}""";
 
         var moved = Assert.Single(SmartGroups.Read(saved));
-        var listed = SmartGroups.ItemsOf(vault).Where(item => SmartGroups.Matches(moved, item, _now)).Select(item => item.Name.Title);
+        var listed = SmartGroups.ItemsOf(vault).Where(item => SmartGroups.Matches(moved, item, _now, TimeZoneInfo.Utc)).Select(item => item.Name.Title);
 
         Assert.Equal([new SmartCondition(SmartRule.KindIs, SmartGroups.NoKind)], moved.Conditions);
         Assert.Equal(["lone password", "blank"], listed);

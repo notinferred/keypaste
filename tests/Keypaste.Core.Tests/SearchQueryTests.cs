@@ -115,11 +115,11 @@ public sealed class SearchQueryTests
             Modified = now.AddDays(-2),
         };
 
-        Assert.True(SearchQuery.Finds("folder:Work has:otp changed:7d aws", item, now));
-        Assert.True(SearchQuery.Finds("kind:login", item, now));
-        Assert.False(SearchQuery.Finds("changed:1d", item, now));
-        Assert.False(SearchQuery.Finds("has:attachment", item, now));
-        Assert.False(SearchQuery.Finds("tag:", item, now));
+        Assert.True(SearchQuery.Finds("folder:Work has:otp changed:7d aws", item, now, TimeZoneInfo.Utc));
+        Assert.True(SearchQuery.Finds("kind:login", item, now, TimeZoneInfo.Utc));
+        Assert.False(SearchQuery.Finds("changed:1d", item, now, TimeZoneInfo.Utc));
+        Assert.False(SearchQuery.Finds("has:attachment", item, now, TimeZoneInfo.Utc));
+        Assert.False(SearchQuery.Finds("tag:", item, now, TimeZoneInfo.Utc));
     }
 
     [Fact]
@@ -133,9 +133,38 @@ public sealed class SearchQueryTests
         SmartItem Changed(DateTimeOffset at) => new(new EntryName("Work", "AWS root"), "Login", [], string.Empty, [], null) { Modified = at };
 
         Assert.Equal(new SmartCondition(SmartRule.ChangedWithin, "0"), SearchQuery.ConditionOf(new SearchTerm(SearchQuery.Changed, "today")));
-        Assert.True(SearchQuery.Finds("changed:today", Changed(localMidnight.AddMinutes(1)), now), "a change at 00:01 local is not today");
-        Assert.False(SearchQuery.Finds("changed:today", Changed(localMidnight.AddMinutes(-1)), now), "a change at 23:59 local the day before is today");
-        Assert.True(SearchQuery.Finds("changed:7d", Changed(localMidnight.AddDays(-6)), now), "changed:7d stopped counting seven days back");
+        Assert.True(SearchQuery.Finds("changed:today", Changed(localMidnight.AddMinutes(1)), now, newYork), "a change at 00:01 local is not today");
+        Assert.False(SearchQuery.Finds("changed:today", Changed(localMidnight.AddMinutes(-1)), now, newYork), "a change at 23:59 local the day before is today");
+        Assert.True(SearchQuery.Finds("changed:7d", Changed(localMidnight.AddDays(-6)), now, newYork), "changed:7d stopped counting seven days back");
+    }
+
+    [Theory]
+    [InlineData(3, 8)]
+    [InlineData(11, 1)]
+    public void Changed_today_counts_from_local_midnight_on_a_daylight_saving_change_day(int month, int day)
+    {
+        // Midnight's offset differs from midday's on these days, so midnight at midday's offset is an hour off.
+        var newYork = TimeZoneInfo.CreateCustomTimeZone(
+            "Test/New_York_DST",
+            TimeSpan.FromHours(-5),
+            "New York",
+            "Eastern Standard Time",
+            "Eastern Daylight Time",
+            [
+                TimeZoneInfo.AdjustmentRule.CreateAdjustmentRule(
+                    DateTime.MinValue.Date,
+                    DateTime.MaxValue.Date,
+                    TimeSpan.FromHours(1),
+                    TimeZoneInfo.TransitionTime.CreateFloatingDateRule(new DateTime(1, 1, 1, 2, 0, 0), 3, 2, DayOfWeek.Sunday),
+                    TimeZoneInfo.TransitionTime.CreateFloatingDateRule(new DateTime(1, 1, 1, 2, 0, 0), 11, 1, DayOfWeek.Sunday)),
+            ]);
+        var localMidnight = new DateTimeOffset(2026, month, day, 0, 0, 0, newYork.GetUtcOffset(new DateTime(2026, month, day)));
+        var now = TimeZoneInfo.ConvertTime(localMidnight.AddHours(12), newYork);
+        SmartItem Changed(DateTimeOffset at) => new(new EntryName("Work", "AWS root"), "Login", [], string.Empty, [], null) { Modified = at };
+
+        Assert.NotEqual(localMidnight.Offset, now.Offset);
+        Assert.True(SearchQuery.Finds("changed:today", Changed(localMidnight.AddMinutes(30)), now, newYork), "a change at 00:30 local is not today");
+        Assert.False(SearchQuery.Finds("changed:today", Changed(localMidnight.AddMinutes(-30)), now, newYork), "a change at 23:30 local the day before is today");
     }
 
     private sealed class PartsComparer : IEqualityComparer<SearchParts>

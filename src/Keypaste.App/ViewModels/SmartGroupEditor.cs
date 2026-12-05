@@ -127,6 +127,7 @@ internal sealed partial class SmartGroupEditor : ObservableObject
     private readonly SmartGroup? _editing;
     private readonly IReadOnlyList<SmartItem> _items;
     private readonly DateTimeOffset _now;
+    private readonly TimeZoneInfo _zone;
     private readonly Action<SmartGroupEditor> _save;
     private readonly Action<SmartGroupEditor> _delete;
     private readonly Action _cancel;
@@ -134,11 +135,12 @@ internal sealed partial class SmartGroupEditor : ObservableObject
     /// <param name="vault">The vault keeping the group, whose items it lists.</param>
     /// <param name="editing">The group changed, or null for a new one.</param>
     /// <param name="items">The vault's items as the conditions read them, for the count.</param>
-    /// <param name="now">The time an expiry counts from.</param>
+    /// <param name="now">The time an expiry or a change counts from.</param>
+    /// <param name="zone">The person's time zone, whose midnight a change today counts from.</param>
     /// <param name="save">Saves the group the editor holds.</param>
     /// <param name="delete">Deletes the group edited.</param>
     /// <param name="cancel">Closes the editor.</param>
-    internal SmartGroupEditor(VaultSection vault, SmartGroup? editing, IReadOnlyList<SmartItem> items, DateTimeOffset now, Action<SmartGroupEditor> save, Action<SmartGroupEditor> delete, Action cancel)
+    internal SmartGroupEditor(VaultSection vault, SmartGroup? editing, IReadOnlyList<SmartItem> items, DateTimeOffset now, TimeZoneInfo zone, Action<SmartGroupEditor> save, Action<SmartGroupEditor> delete, Action cancel)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(items);
@@ -147,6 +149,7 @@ internal sealed partial class SmartGroupEditor : ObservableObject
         _editing = editing;
         _items = items;
         _now = now;
+        _zone = zone;
         _save = save;
         _delete = delete;
         _cancel = cancel;
@@ -192,7 +195,7 @@ internal sealed partial class SmartGroupEditor : ObservableObject
     {
         get
         {
-            var count = _items.Count(item => SmartGroups.Matches(Group(), item, _now));
+            var count = _items.Count(item => SmartGroups.Matches(Group(), item, _now, _zone));
             return string.Create(CultureInfo.CurrentCulture, $"{count} {(count == 1 ? "item matches" : "items match")}");
         }
     }

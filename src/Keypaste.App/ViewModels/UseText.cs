@@ -476,9 +476,13 @@ internal static class UseText
     /// <summary>The search bar's words with what they name.</summary>
     internal static string SmartGroupAdded(string name) => string.Format(CultureInfo.CurrentCulture, Strings.SmartGroupValueAdded, name);
 
-    /// <summary>An item suggestion's copy button: the keys that copy its password, username and one-time code.</summary>
+    /// <summary>An item suggestion's copy button while the search hands back: the keys that copy its password, username and one-time code.</summary>
     internal static string CopyWithKeys(string password, string username, string oneTimeCode) =>
         string.Format(CultureInfo.CurrentCulture, Strings.CopyWithKeysValue, password, username, oneTimeCode);
+
+    /// <summary>An item suggestion's copy button in the window's own search: the keys that copy its password and that open it.</summary>
+    internal static string CopyOrOpenWithKeys(string password, string open) =>
+        string.Format(CultureInfo.CurrentCulture, Strings.CopyOrOpenWithKeysValue, password, open);
 
     /// <summary>The search bar's words with what they name.</summary>
     internal static string SearchScope(string scope) => string.Format(CultureInfo.CurrentCulture, Strings.SearchScopeValue, scope);

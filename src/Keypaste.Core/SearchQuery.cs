@@ -283,9 +283,10 @@ public static class SearchQuery
     /// <summary>Whether a query finds an item, as <see cref="Vault.Search"/> finds it: the matcher by its names, and its other terms by the item's smart group conditions.</summary>
     /// <param name="query">The query as typed.</param>
     /// <param name="item">The item, as a smart group's conditions read it.</param>
-    /// <param name="now">The time <c>changed:</c> and <c>expires:</c> count from, at the person's local offset, which <c>changed:today</c> takes midnight in.</param>
+    /// <param name="now">The time <c>changed:</c> and <c>expires:</c> count from.</param>
+    /// <param name="zone">The person's time zone, whose midnight <c>changed:today</c> counts from.</param>
     /// <returns><see langword="true"/> when the query asks something and the item meets all of it.</returns>
-    public static bool Finds(string query, SmartItem item, DateTimeOffset now)
+    public static bool Finds(string query, SmartItem item, DateTimeOffset now, TimeZoneInfo zone)
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(item);
@@ -295,7 +296,7 @@ public static class SearchQuery
 
         return (!text.IsBlank || filters.Count > 0)
             && SearchMatcher.Match(text, SearchMatcher.PeopleNames(item.Name, item.Username, item.Url, item.Tags)) is not null
-            && filters.All(condition => SmartGroups.Meets(condition, item, now));
+            && filters.All(condition => SmartGroups.Meets(condition, item, now, zone));
     }
 
     private static SearchField? FieldOf(string name) => name switch

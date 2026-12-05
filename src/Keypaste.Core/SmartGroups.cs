@@ -203,18 +203,20 @@ public static class SmartGroups
     /// <summary>Whether an item meets every condition of a group.</summary>
     /// <param name="group">The group.</param>
     /// <param name="item">The item.</param>
-    /// <param name="now">The time an expiry or change condition counts from, at the person's local offset, which a change today takes midnight in.</param>
+    /// <param name="now">The time an expiry or change condition counts from.</param>
+    /// <param name="zone">The person's time zone, whose midnight a change today counts from.</param>
     /// <returns><see langword="true"/> when it meets them all; a group with none matches nothing.</returns>
-    public static bool Matches(SmartGroup group, SmartItem item, DateTimeOffset now)
+    public static bool Matches(SmartGroup group, SmartItem item, DateTimeOffset now, TimeZoneInfo zone)
     {
         ArgumentNullException.ThrowIfNull(group);
         ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(zone);
 
-        return group.Conditions.Count > 0 && group.Conditions.All(condition => Meets(condition, item, now));
+        return group.Conditions.Count > 0 && group.Conditions.All(condition => Meets(condition, item, now, zone));
     }
 
     /// <summary>Whether an item meets one condition.</summary>
-    internal static bool Meets(SmartCondition condition, SmartItem item, DateTimeOffset now)
+    internal static bool Meets(SmartCondition condition, SmartItem item, DateTimeOffset now, TimeZoneInfo zone)
     {
         var value = condition.Value.Trim();
 
@@ -225,19 +227,27 @@ public static class SmartGroups
             SmartRule.WebsiteContains => item.Url.Contains(value, StringComparison.OrdinalIgnoreCase),
             SmartRule.HasField => item.Fields.Contains(value, StringComparer.OrdinalIgnoreCase),
             SmartRule.ExpiresWithin => DaysOf(value) is { } days && item.Expires is { } expires && expires <= now.AddDays(days),
-            SmartRule.SearchFinds => SearchQuery.Finds(value, item, now),
+            SmartRule.SearchFinds => SearchQuery.Finds(value, item, now, zone),
             SmartRule.FolderIs => VaultFolders.Holds(value, item.Name.GroupPath, StringComparison.OrdinalIgnoreCase),
             SmartRule.TitleContains => item.Name.Title.Contains(value, StringComparison.OrdinalIgnoreCase),
             SmartRule.UsernameContains => item.Username.Contains(value, StringComparison.OrdinalIgnoreCase),
-            SmartRule.ChangedWithin => DaysOf(value) is { } days && item.Modified is { } modified && modified >= ChangedSince(days, now),
+            SmartRule.ChangedWithin => DaysOf(value) is { } days && item.Modified is { } modified && modified >= ChangedSince(days, now, zone),
             SmartRule.HasOneTimeCode => item.HasOneTimeCode,
             SmartRule.HasAttachment => item.HasAttachment,
             _ => false,
         };
     }
 
-    /// <summary>When a change within so many days starts: 0 days is today, from midnight at <paramref name="now"/>'s offset, as the list's Today section counts.</summary>
-    private static DateTimeOffset ChangedSince(int days, DateTimeOffset now) => days == 0 ? new DateTimeOffset(now.Date, now.Offset) : now.AddDays(-days);
+    /// <summary>When a change within so many days starts: 0 days is today, from midnight in <paramref name="zone"/>, as the list's Today section counts.</summary>
+    private static DateTimeOffset ChangedSince(int days, DateTimeOffset now, TimeZoneInfo zone) => days == 0 ? Midnight(now, zone) : now.AddDays(-days);
+
+    /// <summary>The start of <paramref name="now"/>'s day in <paramref name="zone"/>, at the offset midnight had, which differs from now's on a daylight saving change day.</summary>
+    private static DateTimeOffset Midnight(DateTimeOffset now, TimeZoneInfo zone)
+    {
+        var day = TimeZoneInfo.ConvertTime(now, zone).Date;
+
+        return new DateTimeOffset(day, zone.GetUtcOffset(day));
+    }
 
     /// <summary>Every item of an open vault as the conditions read it, keypaste's own and the recycle bin's left out; no value is read.</summary>
     /// <param name="vault">The vault.</param>

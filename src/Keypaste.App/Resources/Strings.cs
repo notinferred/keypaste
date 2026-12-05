@@ -199,6 +199,7 @@ public static class Strings
     public static string CopyLink => Manager.GetString("CopyLink", CultureInfo.CurrentUICulture)!;
     public static string CopyMenu => Manager.GetString("CopyMenu", CultureInfo.CurrentUICulture)!;
     public static string CopyOneProtectedValue => Manager.GetString("CopyOneProtectedValue", CultureInfo.CurrentUICulture)!;
+    public static string CopyOrOpenWithKeysValue => Manager.GetString("CopyOrOpenWithKeysValue", CultureInfo.CurrentUICulture)!;
     public static string CopyPassphrase => Manager.GetString("CopyPassphrase", CultureInfo.CurrentUICulture)!;
     public static string CopyPassword => Manager.GetString("CopyPassword", CultureInfo.CurrentUICulture)!;
     public static string CopyProtectedValues => Manager.GetString("CopyProtectedValues", CultureInfo.CurrentUICulture)!;

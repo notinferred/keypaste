@@ -164,7 +164,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         var now = _session.Clock.GetLocalNow();
-        _smartMatches.UnionWith(SmartGroups.ItemsOf(vault).Where(item => SmartGroups.Matches(group, item, now)).Select(item => item.Name.Uuid!));
+        _smartMatches.UnionWith(SmartGroups.ItemsOf(vault).Where(item => SmartGroups.Matches(group, item, now, _session.Clock.LocalTimeZone)).Select(item => item.Name.Uuid!));
     }
 
     /// <summary>The vault's title, which the item's kind line and the list's header name.</summary>

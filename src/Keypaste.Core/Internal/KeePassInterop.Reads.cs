@@ -66,18 +66,18 @@ internal sealed partial class KeePassInterop
     /// <see cref="PwDefs.NotesField"/> are never touched here, which is what makes
     /// <see cref="MatchedFields"/>'s claim about them structural rather than a filter.
     /// </remarks>
-    internal IReadOnlyList<EntryMatch> Search(SearchText query) => Search(query, [], default);
+    internal IReadOnlyList<EntryMatch> Search(SearchText query) => Search(query, [], default, TimeZoneInfo.Utc);
 
     /// <summary>
     /// Every entry <see cref="Search(SearchText)"/> finds that also meets each of a search's other terms, as a smart group's conditions
     /// read it by <see cref="SmartItemOf"/>, which reads no value either.
     /// </summary>
-    internal IReadOnlyList<EntryMatch> Search(SearchText query, IReadOnlyList<SmartCondition> filters, DateTimeOffset now)
+    internal IReadOnlyList<EntryMatch> Search(SearchText query, IReadOnlyList<SmartCondition> filters, DateTimeOffset now, TimeZoneInfo zone)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         List<EntryMatch> matches = [];
-        CollectMatches(_database.RootGroup, string.Empty, query, filters, now, matches, Bin());
+        CollectMatches(_database.RootGroup, string.Empty, query, filters, now, zone, matches, Bin());
         return matches;
     }
 
@@ -456,6 +456,7 @@ internal sealed partial class KeePassInterop
         SearchText query,
         IReadOnlyList<SmartCondition> filters,
         DateTimeOffset now,
+        TimeZoneInfo zone,
         List<EntryMatch> matches,
         PwGroup? bin)
     {
@@ -464,7 +465,7 @@ internal sealed partial class KeePassInterop
             var name = new EntryName(groupPath, ReadField(entry, PwDefs.TitleField));
             var uuid = entry.Uuid.ToHexString();
 
-            if (filters.Count > 0 && SmartItemOf(entry, name with { Uuid = uuid }) is var item && !filters.All(filter => SmartGroups.Meets(filter, item, now)))
+            if (filters.Count > 0 && SmartItemOf(entry, name with { Uuid = uuid }) is var item && !filters.All(filter => SmartGroups.Meets(filter, item, now, zone)))
             {
                 continue;
             }
@@ -491,7 +492,7 @@ internal sealed partial class KeePassInterop
                 continue;
             }
 
-            CollectMatches(child, ChildPath(groupPath, child.Name), query, filters, now, matches, bin);
+            CollectMatches(child, ChildPath(groupPath, child.Name), query, filters, now, zone, matches, bin);
         }
     }
 

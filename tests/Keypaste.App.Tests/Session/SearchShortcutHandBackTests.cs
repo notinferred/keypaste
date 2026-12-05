@@ -59,6 +59,10 @@ public sealed class SearchShortcutHandBackTests
                 var active = Assert.Single(bar.Suggestions.OfType<SearchSuggestion>(), row => row.IsActive);
                 Assert.Equal((SuggestionKind.Item, "github", _username), (active.Kind, active.Text, active.Detail));
 
+                // Handing back, the key names the keys that copy: Return the password, ⇧⌘C the username and ⌘T the code.
+                var keys = OperatingSystem.IsMacOS() ? ("↩", "⇧⌘C", "⌘T") : ("Enter", "Ctrl+Shift+C", "Ctrl+T");
+                Assert.Equal($"Copy password ({keys.Item1}), username ({keys.Item2}) or one-time code ({keys.Item3})", active.ActionLabel);
+
                 Key(running.Main, PhysicalKey.Escape);
                 Assert.False(bar.HandsBack);
                 Assert.Null(running.Clipboard.Content);
