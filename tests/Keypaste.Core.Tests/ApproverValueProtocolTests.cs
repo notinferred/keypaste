@@ -29,6 +29,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
     private readonly Vault _vault;
     private readonly OwnerLog _log;
     private readonly SessionLifetime _lifetime = new("session-one");
+    private readonly ApproverHandler _handler;
     private readonly SessionAuthority _authority;
 
     public ApproverValueProtocolTests()
@@ -43,10 +44,11 @@ public sealed class ApproverValueProtocolTests : IDisposable
         _vault.Save();
         _log = new OwnerLog(_directory);
         _gate = new ApprovalGate(_channel, _clock, ApprovalLimits.Default);
+        _handler = new ApproverHandler(new VaultCredentialSource(() => _lifetime.IsLive ? _vault : null, _clock), new VaultEntryNameLister(() => _vault), _gate, _rules);
         _authority = new SessionAuthority(
             VaultIdentity.Of(_directory, VaultPath),
             () => _lifetime,
-            new ApproverHandler(new VaultCredentialSource(() => _lifetime.IsLive ? _vault : null, _clock), new VaultEntryNameLister(() => _vault), _gate, _rules),
+            _handler,
             () => _log.Log,
             new SessionEnvironments(_gate, lifetime => ReferenceEquals(lifetime, _lifetime) && lifetime.IsLive ? _vault : null, _clock),
             clock: _clock,
@@ -241,9 +243,9 @@ public sealed class ApproverValueProtocolTests : IDisposable
         await AskAsync("acme", "dev", "OTHER_KEY");
         _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultCooldownSeconds + 1));
 
-        Assert.False(_authority.LetAskAgain("another-unlock", _agent, "Claude Code", "acme/dev", "STRIPE_KEY"));
-        Assert.False(_authority.LetAskAgain(denied.Session!, "codex", "Codex", "acme/dev", "STRIPE_KEY"));
-        Assert.True(_authority.LetAskAgain(denied.Session!, _agent, "Claude Code", "acme/dev", "STRIPE_KEY"));
+        Assert.False(_authority.LetAskAgain("another-unlock", "agent", _agent, "acme/dev", "STRIPE_KEY"));
+        Assert.False(_authority.LetAskAgain(denied.Session!, "agent", "codex", "acme/dev", "STRIPE_KEY"));
+        Assert.True(_authority.LetAskAgain(denied.Session!, "agent", _agent, "acme/dev", "STRIPE_KEY"));
         var asked = await AskAsync("acme", "dev", "STRIPE_KEY");
         _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultCooldownSeconds + 1));
         var still = await AskAsync("acme", "dev", "OTHER_KEY");
@@ -268,7 +270,83 @@ public sealed class ApproverValueProtocolTests : IDisposable
         Assert.NotEqual(EnvOutcome.Resolved, second.Set.Outcome);
         Assert.Single(_channel.ValuePrompts);
         Assert.Contains(_log.Lines(), line => line.GetProperty("method").GetString() == "name-denied");
-        Assert.True(_authority.LetAskAgain(_lifetime.Id, string.Empty, SessionAuthority.RunnerClient, "acme/dev", "STRIPE_KEY"));
+        Assert.True(_authority.LetAskAgain(_lifetime.Id, "run", string.Empty, "acme/dev", "STRIPE_KEY"));
+    }
+
+    [Fact]
+    public async Task Let_it_ask_again_follows_the_requester_the_line_records_never_the_name_a_client_gives_itself()
+    {
+        // An agent with no name, calling itself what a run is called, on one connection.
+        var unnamed = $"conn-{Guid.NewGuid():N}";
+        _channel.Answer = ApprovalAnswer.Denied;
+        await AskAsync("acme", "dev", "STRIPE_KEY", label: null, client: SessionAuthority.RunnerClient, connection: unnamed);
+        _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultCooldownSeconds + 1));
+        await ReleaseEnvAsync(["npm", "run", "seed"], _directory);
+        _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultCooldownSeconds + 1));
+        await AskAsync("acme", "dev", "STRIPE_KEY", label: null, client: SessionAuthority.RunnerClient, connection: unnamed);
+
+        var line = Assert.Single(_log.Lines(), line => line.GetProperty("method").GetString() == "name-denied");
+        Assert.Equal("agent", line.GetProperty("requester").GetString());
+        Assert.False(line.TryGetProperty("requester_label", out _));
+        Assert.True(_authority.LetAskAgain(_lifetime.Id, line.GetProperty("requester").GetString()!, string.Empty, "acme/dev", "STRIPE_KEY"));
+
+        var run = await ReleaseEnvAsync(["npm", "run", "seed"], _directory);
+        _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultCooldownSeconds + 1));
+        var agent = await AskAsync("acme", "dev", "STRIPE_KEY", label: null, client: SessionAuthority.RunnerClient, connection: unnamed);
+
+        Assert.NotEqual(EnvOutcome.Resolved, run.Set.Outcome);
+        Assert.Equal(AuditMethod.Prompt, agent.Method);
+        Assert.Equal(3, _channel.ValuePrompts.Count);
+        Assert.Contains("let an agent without a name ask again", Assert.Single(_log.Lines(), line => line.GetProperty("method").GetString() == "rules-changed").GetProperty("reason").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_value_typed_for_an_agent_is_asked_every_time_it_asks_again_whatever_an_always_allow_or_a_rule_says()
+    {
+        Typing(ValueAction.Save, target: 0);
+        await AskAsync("acme", "dev", "STRIPE_KEY");
+        AllowUnasked("STRIPE_KEY");
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        var asked = _channel.Asked;
+
+        var again = await AskAsync("acme", "dev", "STRIPE_KEY");
+
+        Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, _typed), (again.Decision, again.Method, again.Value));
+        Assert.Equal(asked + 1, _channel.Asked);
+        var prompt = _channel.LastPrompt!;
+        Assert.Equal((_agent, "Claude Code", DateOnly.FromDateTime(_clock.GetLocalNow().DateTime)), (prompt.TypedFor?.Agent, prompt.TypedFor?.Client, prompt.TypedFor?.On));
+        Assert.False(prompt.OffersAlways);
+        LogHoldsNo(_typed);
+    }
+
+    [Fact]
+    public async Task A_value_typed_for_one_agent_follows_the_rules_for_another()
+    {
+        Typing(ValueAction.Save, target: 0);
+        await AskAsync("acme", "dev", "STRIPE_KEY");
+        AllowUnasked("STRIPE_KEY");
+        var asked = _channel.Asked;
+
+        var other = await AskAsync("acme", "dev", "STRIPE_KEY", label: "codex");
+
+        Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed, _typed), (other.Decision, other.Method, other.Value));
+        Assert.Equal(asked, _channel.Asked);
+    }
+
+    [Fact]
+    public async Task A_value_typed_for_an_agent_follows_the_rules_once_the_person_changes_it()
+    {
+        Typing(ValueAction.Save, target: 0);
+        await AskAsync("acme", "dev", "STRIPE_KEY");
+        Assert.True(_vault.SetFields(EnvStore.HomeEntry("acme", "dev"), [new FieldWrite("STRIPE_KEY", "SENTINEL-CHANGED-VALUE")]));
+        _vault.Save();
+        AllowUnasked("STRIPE_KEY");
+        var asked = _channel.Asked;
+
+        var again = await AskAsync("acme", "dev", "STRIPE_KEY");
+
+        Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed, "SENTINEL-CHANGED-VALUE"), (again.Decision, again.Method, again.Value));
+        Assert.Equal(asked, _channel.Asked);
     }
 
     [Fact]
@@ -373,6 +451,14 @@ public sealed class ApproverValueProtocolTests : IDisposable
         _channel.AnswerValue = _ => (action, _typed, target);
     }
 
+    // Both ways a field is released unasked: an Allow rule for project variables, and an Always allow held until the vault locks.
+    private void AllowUnasked(string field)
+    {
+        _rules.Rules = _rules.Rules.Allowing(FieldCategory.ProjectVariable, confirmed: true);
+        var item = _vault.EntryUuid(EnvStore.HomeEntry("acme", "dev"))!;
+        Assert.True(_handler.UntilLocked.Keep(new UntilLockedAnswer(_agent, item, field), _rules.Rules.GoverningAgent(_agent), "acme/dev"));
+    }
+
     private void LogHoldsNo(string value)
     {
         Assert.DoesNotContain(value, _log.Text(), StringComparison.Ordinal);
@@ -401,14 +487,22 @@ public sealed class ApproverValueProtocolTests : IDisposable
         return read(reopened);
     }
 
-    private async Task<ValueReply> AskAsync(string project, string stage, string variable, bool allowRun = true, string reason = "seed the database")
+    private async Task<ValueReply> AskAsync(
+        string project,
+        string stage,
+        string variable,
+        bool allowRun = true,
+        string reason = "seed the database",
+        string? label = _agent,
+        string client = "Claude Code",
+        string? connection = null)
     {
-        var connection = $"conn-{Guid.NewGuid():N}";
-        var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", _agent) }, connection, Token);
+        connection ??= $"conn-{Guid.NewGuid():N}";
+        var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient(client, "2.1.0", label) }, connection, Token);
         Assert.True(attached.Attached, attached.Reason);
 
         return await _authority.RequestValueAsync(
-            new ValueRequest { Project = project, Stage = stage, Variable = variable, Reason = reason, Exposure = ["**"], ClientName = "Claude Code", ClientLabel = _agent, AllowRun = allowRun, Vault = VaultPath, Session = attached.Session! },
+            new ValueRequest { Project = project, Stage = stage, Variable = variable, Reason = reason, Exposure = ["**"], ClientName = client, ClientLabel = label, AllowRun = allowRun, Vault = VaultPath, Session = attached.Session! },
             connection,
             Token);
     }

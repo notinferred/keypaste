@@ -52,7 +52,7 @@ public sealed class LogViewModelTests : IDisposable
     public void A_refused_unasked_value_request_offers_let_it_ask_again_and_nothing_else_does()
     {
         AuditRecord Value(AuditMethod method) => RequestRecords.Value(
-            AuditClient.Of("Claude Code", "2.1.0", "claude-code"), "acme/dev", "STRIPE_KEY", "seed", AuditDecision.Denied, method, "refused", null, null, ["**"], "session-one", _vault);
+            AuditClient.Of("Claude Code", "2.1.0", "claude-code"), "acme/dev", "STRIPE_KEY", "seed", AuditDecision.Denied, method, "refused", null, null, Keypaste.Core.Approval.ValueRequester.Agent, ["**"], "session-one", _vault);
 
         _home.Write(Value(AuditMethod.Prompt), Value(AuditMethod.NameDenied));
         List<AuditEntry> asked = [];
@@ -71,13 +71,27 @@ public sealed class LogViewModelTests : IDisposable
         model.LetAskAgainCommand.Execute(null);
 
         var line = Assert.Single(asked);
-        Assert.Equal(("session-one", "claude-code", "Claude Code", "acme/dev", "STRIPE_KEY"), (line.Session, line.Label, line.Name, line.Entry, line.Field));
+        Assert.Equal(("session-one", "agent", "claude-code", "acme/dev", "STRIPE_KEY"), (line.Session, line.Requester, line.RequesterLabel, line.Entry, line.Field));
         Assert.False(model.OffersAskAgain);
         Assert.Contains("asks you again", model.AskAgainSaid, StringComparison.Ordinal);
 
         var unanswered = new LogViewModel(_home.Home);
         unanswered.Chosen = unanswered.Rows.Single(row => row.Source.Method == "name-denied");
         Assert.False(unanswered.OffersAskAgain, "Let it ask again was offered with no vault to answer it");
+    }
+
+    /// <summary>A refused-unasked line that records no requester, as lines written before it was recorded, offers nothing to lift.</summary>
+    [Fact]
+    public void A_refused_unasked_line_with_no_requester_offers_no_let_it_ask_again()
+    {
+        var line = RequestRecords.Value(
+            AuditClient.Of(Core.Ownership.SessionAuthority.RunnerClient, "2.1.0", null), "acme/dev", "STRIPE_KEY", "seed", AuditDecision.Denied, AuditMethod.NameDenied, "refused", null, null, Keypaste.Core.Approval.ValueRequester.Agent, ["**"], "session-one", _vault);
+        _home.Write(line with { Requester = null });
+        var model = new LogViewModel(_home.Home, letAskAgain: _ => true);
+
+        model.Chosen = model.Rows.Single(row => row.Source.Method == "name-denied");
+
+        Assert.False(model.OffersAskAgain, "a line naming no requester offered Let it ask again");
     }
 
     /// <summary>Rows run newest first by their full time, whatever order the file has them in, so one day's section holds that day alone.</summary>

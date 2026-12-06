@@ -69,6 +69,9 @@ public sealed record ApprovalPrompt
     /// <summary>Whether the item belongs to a protected environment, so it is asked about every time and offers no always answer.</summary>
     public bool Protected { get; init; }
 
+    /// <summary>When the person typed this value at this agent's request, so it is asked about every time and offers no always answer; or null.</summary>
+    public TypedMark? TypedFor { get; init; }
+
     /// <summary>The entry, sanitized for display. Not an address: sanitizing is lossy.</summary>
     public required string Entry { get; init; }
 

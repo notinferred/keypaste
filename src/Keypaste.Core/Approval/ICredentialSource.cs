@@ -107,6 +107,12 @@ public interface ICredentialSource
     /// <remarks>The entry's own tags decide; its path never does.</remarks>
     bool RequiresLiveApproval(EntryName name);
 
+    /// <summary>The agent the person typed this field's value for in keypaste's prompt, which that agent is asked about every time, or null.</summary>
+    /// <param name="name">The entry, as returned by <see cref="TryResolve"/>.</param>
+    /// <param name="field">The field asked for.</param>
+    /// <returns>The mark, or null when nobody typed it at an agent's request or its value has changed since.</returns>
+    TypedMark? TypedFor(EntryName name, string field) => null;
+
     /// <summary>Reads one attachment of one entry as base64, for a release a person or a rule allowed.</summary>
     /// <param name="name">The entry, as <see cref="TryRead"/> takes it.</param>
     /// <param name="attachment">The attachment's name, exactly as the item holds it.</param>

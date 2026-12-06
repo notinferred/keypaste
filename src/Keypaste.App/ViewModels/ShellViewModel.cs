@@ -866,7 +866,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         List<AppVaultSession> open = Vaults is { } vaults ? [.. vaults.All.Select(vault => vault.Session)] : [_session];
 
-        return open.Select(AuthorityOf).Any(authority => authority?.Answering?.LetAskAgain(line.Session, line.Label, line.Name, line.Entry, line.Field) == true);
+        return open.Select(AuthorityOf).Any(authority => authority?.Answering?.LetAskAgain(line.Session, line.Requester, line.RequesterLabel, line.Entry, line.Field) == true);
     }
 
     /// <summary>Builds the current destination's content.</summary>

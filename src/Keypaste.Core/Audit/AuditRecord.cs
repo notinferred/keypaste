@@ -511,6 +511,13 @@ public sealed record AuditRecord
     /// <remarks>It names a source, never the value.</remarks>
     public string? Origin { get; init; }
 
+    /// <summary>On a request for a value, which kind of requester asked: <c>agent</c>, <c>run</c> or <c>hook</c>; null on every other line.</summary>
+    /// <remarks>Let it ask again ends a denial for this requester, never for whoever a client name claims to be.</remarks>
+    public string? Requester { get; init; }
+
+    /// <summary>On an agent's request for a value, its bridge's label when that names one agent; null otherwise.</summary>
+    public string? RequesterLabel { get; init; }
+
     /// <summary>Each entry a release named or a run asked about, as <c>ApprovalPrompt.Shown</c> writes it, or null.</summary>
     public IReadOnlyList<string>? Entries { get; init; }
 
