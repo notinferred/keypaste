@@ -49,5 +49,5 @@ The app writes a line to the audit log for every request it answers, before it r
 ## Next steps
 
 - [Set what each agent gets](set-what-each-agent-gets.md)
-- [How keypaste keeps agents in check](how-keypaste-keeps-agents-in-check.md)
+- [Security features](../security-features.md)
 - [Full details](../approvals.md): the terminal prompt, waiting requests, runs and every limit. The guarantees are in [SECURITY](../../SECURITY.md#agent-access) and [THREATS](../../THREATS.md).
