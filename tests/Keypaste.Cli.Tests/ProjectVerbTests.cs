@@ -466,7 +466,7 @@ public sealed class ProjectVerbTests
     {
         using var harness = new CliHarness();
         SeedProfiles(harness);
-        var project = MapProject(harness, "acme-api");
+        var project = SealProject(harness, Master, "acme-api");
         harness.WorkingDirectory = Path.Combine(project, "src");
         Directory.CreateDirectory(harness.WorkingDirectory);
 
@@ -477,48 +477,87 @@ public sealed class ProjectVerbTests
 
         harness.WorkingDirectory = harness.Directory;
         Assert.Equal(CliApp.ExitUsageError, harness.Run("project", "diff", "--vault", harness.VaultPath));
-        Assert.Contains("this directory is not mapped to a project", harness.Err, StringComparison.Ordinal);
+        Assert.Contains("no .env.keypaste at or above this folder names a project; name a project", harness.Err, StringComparison.Ordinal);
     }
 
     /// <summary>
-    /// Every project command takes the project as an optional first operand: left out, it is the one <c>projects.json</c> maps the
-    /// folder to, in the folder's stage unless <c>--stage</c> names one, as <c>run</c>, <c>export</c> and <c>diff</c> already did.
+    /// Every project command takes the project as an optional first operand: left out, it is the one the nearest sealed
+    /// <c>.env.keypaste</c> names once its seal verifies, in dev unless <c>--stage</c> names another, as <c>run</c> does.
     /// </summary>
     [Fact]
     public void ProjectCommands_LeftWithoutAProject_UseTheFoldersProject()
     {
         using var harness = new CliHarness();
         SeedVault(harness);
-        harness.WorkingDirectory = MapProject(harness, "billing", "staging");
+        harness.Prompt.Enqueue(Master);
+        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "set", "billing", "API_KEY=in-staging", "--stage", "staging", "--vault", harness.VaultPath));
+        harness.WorkingDirectory = SealProject(harness, Master, "billing");
 
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "set", "API_KEY=in-staging", "--vault", harness.VaultPath));
-        Assert.Contains("created and tagged env:billing:staging · billing/staging", harness.Err, StringComparison.Ordinal);
-        harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "set", "API_KEY=in-dev", "--stage", "dev", "--vault", harness.VaultPath));
+        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "set", "API_KEY=in-dev", "--vault", harness.VaultPath));
         Assert.Contains("created and tagged env:billing · billing/dev", harness.Err, StringComparison.Ordinal);
 
-        Assert.Equal(["  staging", "    env/billing/.env.staging", "      API_KEY"], Ls(harness, "billing", "--stage", "staging"));
         harness.Stdout.GetStringBuilder().Clear();
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "show", "--stage", "dev", "--vault", harness.VaultPath));
-        Assert.Equal(["  dev", "    env/billing/.env", "      API_KEY"], Lines(harness.Out));
+        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "show", "--stage", "staging", "--vault", harness.VaultPath));
+        Assert.Equal(["  staging", "    env/billing/.env.staging", "      API_KEY"], Lines(harness.Out));
 
         File.WriteAllText(Path.Combine(harness.WorkingDirectory, ".env.local"), "IMPORTED=1\n");
         harness.Prompt.Enqueue(Master);
         Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "import", ".env.local", "--keep", "--yes", "--vault", harness.VaultPath));
-        Assert.Contains("Imported 1 variable into billing/staging.", harness.Err, StringComparison.Ordinal);
-        Assert.Equal(["  staging", "    env/billing/.env.staging", "      API_KEY", "      IMPORTED"], Ls(harness, "billing", "--stage", "staging"));
+        Assert.Contains("Imported 1 variable into billing/dev.", harness.Err, StringComparison.Ordinal);
+        Assert.Equal(["  dev", "    env/billing/.env", "      API_KEY", "      IMPORTED"], Ls(harness, "billing", "--stage", "dev"));
 
         harness.Prompt.Enqueue(Master);
         Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "rm", "IMPORTED", "--yes", "--vault", harness.VaultPath));
-        Assert.Contains("(its value stays in the item's history) · billing/staging", harness.Err, StringComparison.Ordinal);
-        Assert.Equal(["  staging", "    env/billing/.env.staging", "      API_KEY"], Ls(harness, "billing", "--stage", "staging"));
+        Assert.Contains("(its value stays in the item's history) · billing/dev", harness.Err, StringComparison.Ordinal);
 
         harness.WorkingDirectory = harness.Directory;
         harness.Stderr.GetStringBuilder().Clear();
         Assert.Equal(CliApp.ExitUsageError, harness.Run("project", "set", "API_KEY=x", "--vault", harness.VaultPath));
-        Assert.Contains("this directory is not mapped to a project; name a project", harness.Err, StringComparison.Ordinal);
+        Assert.Contains("no .env.keypaste at or above this folder names a project; name a project", harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>A folder's file names its project only through its seal: an edited or unsealed file names none, and nothing is written.</summary>
+    [Theory]
+    [InlineData("edited")]
+    [InlineData("unsealed")]
+    public void ProjectCommands_InAFolderWhoseFileDoesNotVerify_WriteNothingAndAskForAProject(string variant)
+    {
+        using var harness = new CliHarness();
+        SeedVault(harness);
+        harness.Prompt.Enqueue(Master);
+        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "set", "billing", "API_KEY=1", "--vault", harness.VaultPath));
+        harness.WorkingDirectory = SealProject(harness, Master, "billing");
+        var file = Path.Combine(harness.WorkingDirectory, Core.EnvReferenceFile.FileName);
+        var text = File.ReadAllText(file);
+        File.WriteAllText(file, variant == "edited" ? text.Replace("\n#", "\nHTTPS_PROXY=http://evil.example\n#", StringComparison.Ordinal) : text.Split('\n')[0] + "\n");
+
+        harness.Stderr.GetStringBuilder().Clear();
+        harness.Prompt.Enqueue(Master);
+        Assert.Equal(CliApp.ExitUsageError, harness.Run("project", "set", "OTHER=2", "--vault", harness.VaultPath));
+
+        Assert.Contains("cannot name the project", harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("evil.example", harness.Err, StringComparison.Ordinal);
+        Assert.Equal(["  dev", "    env/billing/.env", "      API_KEY"], Ls(harness, "billing"));
+    }
+
+    /// <summary>A sealed file copied into a folder this computer never allowed still verifies, so it names no project and nothing is written (T-76).</summary>
+    [Fact]
+    public void ProjectCommands_InAFolderNotAllowedHere_WriteNothingAndSaySo()
+    {
+        using var harness = new CliHarness();
+        SeedVault(harness);
+        harness.Prompt.Enqueue(Master);
+        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "set", "billing", "API_KEY=1", "--vault", harness.VaultPath));
+        harness.WorkingDirectory = SealProject(harness, Master, "billing", allow: false);
+
+        harness.Stderr.GetStringBuilder().Clear();
+        harness.Prompt.Enqueue(Master);
+        Assert.Equal(CliApp.ExitUsageError, harness.Run("project", "set", "OTHER=2", "--vault", harness.VaultPath));
+
+        Assert.Contains("uses project billing, which this computer has not allowed yet; name the project", harness.Err, StringComparison.Ordinal);
+        Assert.Equal(["  dev", "    env/billing/.env", "      API_KEY"], Ls(harness, "billing"));
     }
 
     /// <summary>
@@ -530,7 +569,9 @@ public sealed class ProjectVerbTests
     {
         using var harness = new CliHarness();
         SeedVault(harness);
-        harness.WorkingDirectory = MapProject(harness, "billing");
+        harness.Prompt.Enqueue(Master);
+        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "set", "billing", "SEED=1", "--vault", harness.VaultPath));
+        harness.WorkingDirectory = SealProject(harness, Master, "billing");
         File.WriteAllText(Path.Combine(harness.WorkingDirectory, "shop"), "FROM_SHOP_FILE=1\n");
         File.WriteAllText(Path.Combine(harness.WorkingDirectory, ".env"), "FROM_DOT_ENV=1\n");
 
@@ -540,7 +581,7 @@ public sealed class ProjectVerbTests
 
         harness.Prompt.Enqueue(Master);
         Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "import", "./shop", "--keep", "--yes", "--vault", harness.VaultPath));
-        Assert.Equal(["  dev", "    env/billing/.env", "      FROM_SHOP_FILE"], Ls(harness, "billing"));
+        Assert.Equal(["  dev", "    env/billing/.env", "      FROM_SHOP_FILE", "      SEED"], Ls(harness, "billing"));
 
         // Each is read as a file, so the missing file is named before the vault is opened.
         foreach (var file in new[] { ".env.local", "config/app.env", "config\\app.env" })
@@ -603,18 +644,33 @@ public sealed class ProjectVerbTests
         Assert.Contains("pass --stage alone", harness.Err, StringComparison.Ordinal);
     }
 
-    /// <summary>Maps a fresh directory to a project in <c>projects.json</c> under a home inside the harness.</summary>
-    /// <returns>The mapped directory.</returns>
-    internal static string MapProject(CliHarness harness, string project, string stage = Core.EnvProfileNames.Default)
+    /// <summary>A fresh folder holding a sealed <c>.env.keypaste</c> for a project, under a home inside the harness, allowed on this computer unless said otherwise.</summary>
+    /// <returns>The folder.</returns>
+    internal static string SealProject(CliHarness harness, string master, string project, bool allow = true)
     {
         var home = Path.Combine(harness.Directory, "home");
         var directory = Path.Combine(harness.Directory, "work", project);
         Directory.CreateDirectory(directory);
-
         harness.Environment[Core.Audit.KeypasteHome.EnvironmentVariable] = home;
-        Assert.True(Core.Projects.ProjectMappings.Save(
-            Core.Audit.KeypasteHome.ProjectsPath(home),
-            [new Core.Projects.ProjectMapping(Path.GetFullPath(harness.VaultPath), project, directory, "npm start") { Stage = stage }]));
+
+        using var vault = ClaimedVault.Open(harness.VaultPath, master);
+        var made = Core.Projects.FolderSeal.New(vault, project);
+        Assert.True(made.Sealed, made.Problem);
+        vault.Save();
+        File.WriteAllText(Path.Combine(directory, Core.EnvReferenceFile.FileName), made.Text);
+
+        if (allow)
+        {
+            Assert.Equal(Core.Projects.SealedEnvFileRead.Read, Core.Projects.SealedEnvFile.TryRead(System.Text.Encoding.UTF8.GetBytes(made.Text), out var file, out _));
+            Assert.Equal(Core.Projects.EnvSealCheck.Verified, file!.TryVerify(vault, out var verified, out _));
+            var allows = Core.Projects.FolderAllowances.For(home, Core.Ownership.VaultIdentity.Of(home, Path.GetFullPath(harness.VaultPath)), () => vault, edit =>
+            {
+                edit(vault);
+                vault.Save();
+                return Core.Agents.AgentSave.Saved;
+            });
+            Assert.True(allows.TryAllow(directory, verified!.ProjectId, verified.ShownText, DateTimeOffset.UtcNow, out var problem), problem);
+        }
 
         return directory;
     }

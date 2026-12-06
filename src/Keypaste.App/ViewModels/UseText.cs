@@ -420,13 +420,28 @@ internal static class UseText
             _ => string.Format(CultureInfo.CurrentCulture, Strings.ValueAndValue, string.Join(", ", stages.Take(stages.Count - 1)), stages[^1]),
         });
 
+    /// <summary>The migration summary's line under its title, naming the vault whose folders moved.</summary>
+    internal static string MovedProjectFolders(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.MovedProjectFoldersValue, vault);
+
+    /// <summary>A migration summary group's heading with its count.</summary>
+    internal static string SealedAndAllowed(int count) => string.Format(CultureInfo.CurrentCulture, Strings.SealedAndAllowedValue, count);
+
+    internal static string NowLoadsDev(int count) => string.Format(CultureInfo.CurrentCulture, Strings.NowLoadsDevValue, count);
+
+    internal static string LeftAlone(int count) => string.Format(CultureInfo.CurrentCulture, Strings.LeftAloneValue, count);
+
+    internal static string Waiting(int count) => string.Format(CultureInfo.CurrentCulture, Strings.WaitingValue, count);
+
+    /// <summary>What a folder that loaded another stage than dev is told, with how to pick that stage again.</summary>
+    internal static string ItLoadedStage(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.ItLoadedStageValue, stage);
+
+    /// <summary>A waiting folder's row end: the vault it waits for.</summary>
+    internal static string SealedWhenYouUnlock(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.SealedWhenYouUnlockValue, vault);
+
     /// <summary>The banner over a project whose folder holds a plain .env with names its stage lacks.</summary>
     internal static string FoundDotEnv(int count, string stage) => count == 1
         ? string.Format(CultureInfo.CurrentCulture, Strings.FoundDotEnvWithOneValue, stage)
         : string.Format(CultureInfo.CurrentCulture, Strings.FoundDotEnvWithValue, count, stage);
-
-    /// <summary>What a project folder's stage is for, in its line's tooltip.</summary>
-    internal static string FolderUsesStage(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.FolderUsesStageValue, stage);
 
     /// <summary>What Copy as .env asks before a protected stage's values leave.</summary>
     internal static string CopyProtected(string stage, int count) => count == 1

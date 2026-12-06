@@ -19,13 +19,13 @@ keypaste project use    [<project>] [--yes]
 
 Every verb also takes `--vault <path>` and `--keyfile <path>` ([flags every command takes](README.md#flags-every-command-takes)).
 
-`<project>` is the project's name. Left out, it is the project the desktop app saved for this folder, as `run` finds it. With one operand, `import` reads it as the file when it contains `/` or `\` or starts with `.`, such as `./shop.env` or `.env.local`, and otherwise as the project, whatever files the folder holds. A project's variables are the custom fields of the items tagged `env:<project>`, for the `dev` stage, or `env:<project>:<stage>`. `set` and `import` write on the stage's home item, `env/<project>/.env` or `env/<project>/.env.<stage>`, created and tagged when missing, unless `--entry` names another. On those home items any name a shell can export is a variable, lower case included, such as `api_url`; on any other item tagged into the stage, such as a login, only fields named in capitals are, so its ordinary fields never join the stage.
+`<project>` is the project's name. Left out, it is the project the nearest `.env.keypaste` at or above this folder names, up to the repository's root or your home folder, once its seal verifies against the vault in use and this computer allowed that folder ([Allow this folder](../references.md#allow-this-folder)); otherwise name one. While the keypaste app has the vault unlocked, `set`, `rm`, `import`, `tag` and `untag` send the app the file itself, never the project its first line spells: the app checks its seal and asks Allow this folder the first time, as for a run, then asks about the change naming the project the file's seal vouches for. A file the app can't verify, a folder you don't allow, or a project in another vault the app has unlocked writes nothing. With one operand, `import` reads it as the file when it contains `/` or `\` or starts with `.`, such as `./shop.env` or `.env.local`, and otherwise as the project, whatever files the folder holds. A project's variables are the custom fields of the items tagged `env:<project>`, for the `dev` stage, or `env:<project>:<stage>`. `set` and `import` write on the stage's home item, `env/<project>/.env` or `env/<project>/.env.<stage>`, created and tagged when missing, unless `--entry` names another. On those home items any name a shell can export is a variable, lower case included, such as `api_url`; on any other item tagged into the stage, such as a login, only fields named in capitals are, so its ordinary fields never join the stage.
 
 ## Options
 
 | Option | Verbs | Effect |
 |---|---|---|
-| `-s`, `--stage <stage>` | all but `ls` and `diff` | The stage, `dev` by default; in a folder the app saved, that folder's stage. |
+| `-s`, `--stage <stage>` | all but `ls` and `diff` | The stage, `dev` by default. |
 | `--stages` | `show` | The project's stages only. |
 | `--json` | `ls`, `show` | Machine-readable output. |
 | `--entry <item>` | `set`, `rm`, `import` | The item to write on, rather than the stage's home item. |

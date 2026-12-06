@@ -1,21 +1,16 @@
 using Keypaste.App.Resources;
 using Keypaste.App.Session;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Processes;
 using Keypaste.Core.Projects;
 
 namespace Keypaste.App.ViewModels;
 
 /// <summary>
-/// The folder a project lives in on this computer and the stage it uses there, as <c>projects.json</c> maps them for this
-/// vault, and moving a plain <c>.env</c> found in it into keypaste.
+/// The folder a project lives in on this computer, the first this computer allowed to use it through its sealed
+/// <c>.env.keypaste</c>, and moving a plain <c>.env</c> found in it, or anywhere, into keypaste.
 /// </summary>
 /// <remarks>
-/// <para>
-/// The mapping holds a folder, a stage and the command <c>keypaste run</c> was last given, never a value. A command saved
-/// before is kept when the folder or stage changes, so an older <c>keypaste run</c> still finds the project.
-/// </para>
 /// <para>
 /// Every file write is core's: <see cref="FolderAdoption"/> imports the values, writes <c>.env.keypaste</c>, adds
 /// <c>.env</c> to <c>.gitignore</c> and deletes <c>.env</c> only while it holds what was read, and <see cref="ImportUndo"/>
@@ -65,8 +60,6 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         _keysOf = keysOf ?? (static _ => []);
         _moved = moved ?? (static () => { });
 
-        ChooseDirectoryCommand = new AsyncRelayCommand(ChooseDirectoryAsync, () => _picker is not null);
-        ChooseFolderCommand = new AsyncRelayCommand(ChooseFolderAsync, () => _picker is not null);
         BeginMoveCommand = new RelayCommand(BeginMove, () => OffersMove && !IsReviewingMove);
         ConfirmMoveCommand = new RelayCommand(ConfirmMove, () => IsReviewingMove && _adoption is { Refusal: null });
         ImportKeepCommand = new RelayCommand(ImportKeep, () => IsReviewingMove && _adoption is { ImportRefusal: null });
@@ -76,15 +69,6 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         BeginUndoCommand = new RelayCommand(BeginUndo, () => UndoRecord is not null && !IsReviewingUndo);
         ConfirmUndoCommand = new RelayCommand(ConfirmUndo, () => IsReviewingUndo && _undo is { Refusal: null });
         CancelUndoCommand = new RelayCommand(CancelUndo, () => IsReviewingUndo);
-
-        if (ProjectMappings.TryLoad(MappingsPath, out var mappings)
-            && _session.VaultPath is { } vault
-            && ProjectMappings.Find(mappings, vault, project) is { } mapping)
-        {
-            Mapping = mapping;
-            Directory = mapping.Directory;
-            Stage = mapping.Stage;
-        }
     }
 
     /// <summary>What git is asked through, for a test to answer in its place; null for git itself.</summary>
@@ -96,53 +80,16 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     /// <summary>Shows an outcome as a toast with a button, such as a conversion's Undo import; null where there is none, and the outcome is announced alone.</summary>
     internal Action<string, ToastAction>? Offer { get; set; }
 
-    /// <summary>The project's folder, as typed or chosen in the form.</summary>
+    /// <summary>The project's folder on this computer: the first this computer allowed to use it, or null with none.</summary>
     [ObservableProperty]
-    internal partial string Directory { get; set; } = string.Empty;
+    [NotifyPropertyChangedFor(nameof(ReferencePath))]
+    internal partial string? Folder { get; private set; }
 
-    /// <summary>The stage the folder uses, as chosen in the form.</summary>
-    [ObservableProperty]
-    internal partial string Stage { get; set; } = EnvProfileNames.Default;
-
-    /// <summary>The stages the form offers.</summary>
+    /// <summary>The stages a file can be brought into.</summary>
     [ObservableProperty]
     internal partial IReadOnlyList<string> Stages { get; private set; } = [EnvProfileNames.Default];
 
     partial void OnStagesChanged(IReadOnlyList<string> value) => OnPropertyChanged(nameof(ReviewStages));
-
-    /// <summary>What leaving would lose: a folder or stage the form changed, or null.</summary>
-    internal string? UnsavedDraft =>
-        IsSettingUp && (Directory.Trim() != (Mapping?.Directory ?? string.Empty) || Stage != (Mapping?.Stage ?? EnvProfileNames.Default))
-            ? "this project's folder"
-            : null;
-
-    /// <summary>The saved mapping, or null until a folder is chosen.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsMapped), nameof(FolderLine), nameof(StageLine), nameof(FolderTip))]
-    internal partial ProjectMapping? Mapping { get; private set; }
-
-    internal bool IsMapped => Mapping is not null;
-
-    /// <summary>The folder as the line under the title shows it, the home folder as <c>~</c>.</summary>
-    internal string FolderLine => Mapping is { } mapping ? Shown(Tilde(mapping.Directory)) : Strings.NoFolderOnThisComputer;
-
-    /// <summary>The folder's stage, beside it on the line.</summary>
-    internal string StageLine => Mapping is { } mapping ? EntryNameSanitizer.Sanitize(mapping.Stage).Text : string.Empty;
-
-    /// <summary>What the line's tooltip says: the whole folder, and what its stage is for.</summary>
-    internal string FolderTip => Mapping is { } mapping
-        ? $"{Shown(mapping.Directory)}\n{UseText.FolderUsesStage(EntryNameSanitizer.Sanitize(mapping.Stage).Text)}"
-        : Strings.ChooseTheFolderThisProjectLivesIn;
-
-    /// <summary>Whether the form for the folder and stage is open.</summary>
-    [ObservableProperty]
-    internal partial bool IsSettingUp { get; private set; }
-
-    /// <summary>Choose… in the form: a folder from the system's picker.</summary>
-    internal AsyncRelayCommand ChooseDirectoryCommand { get; }
-
-    /// <summary>Choose folder…, on a project with none: picks one and saves it with the default stage.</summary>
-    internal AsyncRelayCommand ChooseFolderCommand { get; }
 
     /// <summary>What the folder's <c>.env</c> holds against its stage, by name, or null with no folder.</summary>
     [ObservableProperty]
@@ -154,9 +101,12 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     internal bool OffersMove => !_dismissed && Scan is { OffersMove: true };
 
     /// <summary>"Found a .env in this folder with 6 variables that aren't in dev yet."</summary>
-    internal string BannerText => Scan is { } scan && Mapping is { } mapping
-        ? UseText.FoundDotEnv(scan.NotInStage.Count, EntryNameSanitizer.Sanitize(mapping.Stage).Text)
+    internal string BannerText => Scan is { } scan
+        ? UseText.FoundDotEnv(scan.NotInStage.Count, EnvProfileNames.Default)
         : string.Empty;
+
+    /// <summary>The banner's tooltip: the whole folder.</summary>
+    internal string FolderTip => Folder is { } folder ? Shown(folder) : string.Empty;
 
     /// <summary>Whether the move's review waits for an answer.</summary>
     [ObservableProperty]
@@ -222,8 +172,6 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         "Deleting removes the file but does not overwrite the disk blocks it used: on an SSD, a copy-on-write file system " +
         "or a volume with snapshots or backups, its contents can outlive it. If these values may have leaked, rotate them.";
 
-    private string MappingsPath => KeypasteHome.ProjectsPath(_session.Home);
-
     /// <summary>This keypaste home's identity, which a conversion's record is bound to; null until one is made.</summary>
     private string? HomeId => Core.Agents.AgentRulesFile.Shared(_session.Home).HomeId();
 
@@ -274,64 +222,29 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
     internal RelayCommand CancelUndoCommand { get; }
 
-    /// <summary>Takes the environment's folder out of <c>projects.json</c>, as deleting the environment does; false when the file could not be written.</summary>
-    internal bool RemoveMapping()
-    {
-        if (_session.VaultPath is not { } vault || Mapping is null)
-        {
-            return true;
-        }
-
-        return ProjectMappings.TryLoad(MappingsPath, out var mappings) && ProjectMappings.Save(MappingsPath, ProjectMappings.Remove(mappings, vault, _project));
-    }
-
-    /// <summary>Keeps the environment's folder and stage under its new name, as renaming it does; false when the file could not be written.</summary>
-    internal bool RenameMapping(string renamed)
-    {
-        if (_session.VaultPath is not { } vault || Mapping is null)
-        {
-            return true;
-        }
-
-        return ProjectMappings.TryLoad(MappingsPath, out var mappings) && ProjectMappings.Save(MappingsPath, ProjectMappings.Rename(mappings, vault, _project, renamed));
-    }
-
-    /// <summary>Keeps the folder on a stage under its new name when it used the stage that was renamed; false when the file could not be written.</summary>
-    internal bool RenameStage(string stage, string renamed)
-    {
-        if (_session.VaultPath is not { } vault || Mapping is not { } mapping || !string.Equals(mapping.Stage, stage, StringComparison.Ordinal))
-        {
-            return true;
-        }
-
-        var moved = mapping with { Stage = renamed };
-
-        if (!ProjectMappings.TryLoad(MappingsPath, out var mappings) || !ProjectMappings.Save(MappingsPath, ProjectMappings.Put(mappings, moved)))
-        {
-            return false;
-        }
-
-        Mapping = moved;
-        Stage = renamed;
-        return true;
-    }
-
     /// <summary>The folder's own <c>.env.keypaste</c>, which a rename can point at the new name, or null with no folder.</summary>
-    internal string? ReferencePath => Mapping is { } mapping ? Path.Combine(mapping.Directory, EnvReferenceFile.FileName) : null;
+    internal string? ReferencePath => Folder is { } folder ? Path.Combine(folder, EnvReferenceFile.FileName) : null;
 
     /// <summary>The file as a line shows it, the home folder as <c>~</c>.</summary>
     internal static string ShownPath(string path) => Shown(Tilde(path));
 
-    /// <summary>Reads the folder's <c>.env</c> again and offers the stages the project has, after the project reads the vault.</summary>
+    /// <summary>Reads which folder this computer allowed for the project and its <c>.env</c> again, and offers the stages the project has, after the project reads the vault.</summary>
     internal void Refresh(IReadOnlyList<string> stages)
     {
         Stages = stages.Count > 0 ? stages : [EnvProfileNames.Default];
-        Scan = Mapping is { } mapping && System.IO.Directory.Exists(mapping.Directory) && _session.IsUnlocked
-            ? FolderEnvScan.Scan(mapping.Directory, _keysOf(mapping.Stage))
-            : null;
         using var read = _session.Read();
+        Folder = read.Vault is { } open ? AllowedFolder(open) : null;
+        Scan = Folder is { } folder && System.IO.Directory.Exists(folder) && _session.IsUnlocked
+            ? FolderEnvScan.Scan(folder, _keysOf(EnvProfileNames.Default))
+            : null;
         UndoRecord = read.Vault is { } vault ? ImportRecords.Latest(vault, _project, Clock.GetUtcNow(), HomeId) : null;
     }
+
+    /// <summary>The first folder this computer allowed to use the project, or null.</summary>
+    private string? AllowedFolder(Vault vault) =>
+        ProjectRecords.Find(vault, _project) is { } record && _session.FoldersOf(vault) is { } folders
+            ? folders.All().FirstOrDefault(allow => ProjectRecords.FindById(vault, allow.ProjectId)?.Id == record.Id)?.Folder
+            : null;
 
     /// <summary>Forgets what the folder's file held and what a review read, as a lock does.</summary>
     internal void Forget()
@@ -340,15 +253,6 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         CancelUndo();
         Scan = null;
         UndoRecord = null;
-    }
-
-    /// <summary>Change…: opens the form for the folder and stage.</summary>
-    [RelayCommand]
-    internal void SetUp()
-    {
-        Directory = Mapping?.Directory ?? string.Empty;
-        Stage = Mapping?.Stage ?? EnvProfileNames.Default;
-        IsSettingUp = true;
     }
 
     /// <summary>Not now: hides the banner until the project is opened again.</summary>
@@ -360,102 +264,19 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         BeginMoveCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>Closes the form, putting back what is saved.</summary>
-    [RelayCommand]
-    private void CancelSetUp()
-    {
-        Directory = Mapping?.Directory ?? string.Empty;
-        Stage = Mapping?.Stage ?? EnvProfileNames.Default;
-        IsSettingUp = false;
-        _report(null);
-    }
-
-    private async Task ChooseDirectoryAsync()
-    {
-        if (_picker is not null && await _picker.PickFolderAsync().ConfigureAwait(true) is { } picked)
-        {
-            Directory = picked;
-        }
-    }
-
-    private async Task ChooseFolderAsync()
-    {
-        if (_picker is not null && await _picker.PickFolderAsync().ConfigureAwait(true) is { } picked)
-        {
-            Directory = picked;
-            Stage = Mapping?.Stage ?? EnvProfileNames.Default;
-            Save();
-        }
-    }
-
-    [RelayCommand]
-    private void Save()
-    {
-        if (_session.VaultPath is not { } vault)
-        {
-            _report("The vault is locked. Unlock it, then try again.");
-            return;
-        }
-
-        var directory = Directory.Trim();
-
-        if (!ProjectMappings.IsUsable(directory, command: null, out var invalid))
-        {
-            _report(invalid);
-            return;
-        }
-
-        if (!System.IO.Directory.Exists(directory))
-        {
-            _report($"There is no folder at {directory}. Choose one that exists.");
-            return;
-        }
-
-        if (!EnvProfileNames.IsValid(Stage, out var stageProblem))
-        {
-            _report(stageProblem);
-            return;
-        }
-
-        // A file that could not be read is left as it is rather than replaced by this one mapping.
-        if (!ProjectMappings.TryLoad(MappingsPath, out var mappings))
-        {
-            _report($"{MappingsPath} could not be read, so it was left as it is. Fix or delete it, then save again.");
-            return;
-        }
-
-        // The command saved before stays, so a keypaste run from before this screen still finds the project.
-        var saved = ProjectMappings.Find(mappings, vault, _project) ?? new ProjectMapping(vault, _project, directory);
-        var mapping = saved with { Directory = directory, Stage = Stage };
-
-        if (!ProjectMappings.Save(MappingsPath, ProjectMappings.Put(mappings, mapping)))
-        {
-            _report($"{MappingsPath} could not be written. Check that you can write to it, then save again.");
-            return;
-        }
-
-        Mapping = mapping;
-        Directory = directory;
-        IsSettingUp = false;
-        _dismissed = false;
-        CancelMove();
-        Refresh(Stages);
-        _report(null);
-    }
-
     private void BeginMove()
     {
-        if (Mapping is not { } mapping)
+        if (Folder is not { } folder)
         {
             return;
         }
 
-        Begin([Path.Combine(mapping.Directory, FolderEnvScan.DotEnvName)], mapping.Stage);
+        Begin([Path.Combine(folder, FolderEnvScan.DotEnvName)], EnvProfileNames.Default);
     }
 
     private async Task ChooseFileAsync()
     {
-        if (_picker is not null && await _picker.PickDotEnvAsync(Mapping?.Directory).ConfigureAwait(true) is { } path)
+        if (_picker is not null && await _picker.PickDotEnvAsync(Folder).ConfigureAwait(true) is { } path)
         {
             // macOS's panel takes a folder too, for the files it holds.
             if (System.IO.Directory.Exists(path))
@@ -471,7 +292,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
     private async Task ChooseFolderOfFileAsync()
     {
-        if (_picker is not null && await _picker.PickDotEnvFolderAsync(Mapping?.Directory).ConfigureAwait(true) is { } folder)
+        if (_picker is not null && await _picker.PickDotEnvFolderAsync(Folder).ConfigureAwait(true) is { } folder)
         {
             BeginFolder(folder);
         }
@@ -518,7 +339,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         }
     }
 
-    /// <summary>The stages the review's Stage menu offers: the environment's, then New stage….</summary>
+    /// <summary>The stages the review's Stage menu offers: the project's, then New stage….</summary>
     internal IReadOnlyList<string> ReviewStages => [.. Stages.Union(ReviewStage is { } chosen && chosen != Strings.NewStageLabel ? [chosen] : [], StringComparer.Ordinal), Strings.NewStageLabel];
 
     /// <summary>The stage the file goes to; New stage… asks for a name.</summary>
@@ -719,6 +540,11 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
             _moved();
         }
 
+        if (result.Succeeded)
+        {
+            AllowFolder(adoption.ReferencePath);
+        }
+
         Refresh(Stages);
 
         if (!result.Succeeded)
@@ -728,7 +554,6 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         }
 
         _report(null);
-        AllowFolder(adoption.ReferencePath);
         var converted = UseText.Converted(Shown(Path.GetFileName(adoption.DotEnvPath)));
 
         if (Offer is not null && UndoRecord is not null)

@@ -431,6 +431,8 @@ internal sealed class EditRequestFrame(EditRequest request)
     public string Kind { get; } = ApproverProtocol.EditKind;
     public string Vault => request.Vault;
     public string Session => request.Session;
+    public string? Folder => request.Folder;
+    public string? SealedFile => request.SealedFile is { } bytes ? Convert.ToBase64String(bytes) : null;
     public string Action => ApproverProtocol.ActionWord(_edit.Action);
     public string? Group => NameOf(_edit)?.GroupPath;
     public string? Title => NameOf(_edit)?.Title;
@@ -584,6 +586,7 @@ internal sealed class EditDoneFrame(EditDone done, bool withKeys)
     public NameFrame? Entry => done.Entry is { } entry ? new NameFrame(entry) : null;
     public bool SharesPath => done.SharesPath;
     public bool CreatesHome => done.CreatesHome;
+    public string? Project => done.Project;
 
     // Grouped by item, so a reply names each key once and stays near the size of the request that carried them.
     public IEnumerable<KeysFrame>? Keys => withKeys && done.Keys.Count > 0

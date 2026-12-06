@@ -2,6 +2,7 @@ using System.Text;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Editing;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Projects;
@@ -12,7 +13,8 @@ namespace Keypaste.Core.Tests;
 /// <summary>
 /// A run's and the hook's folder file over a real pipe (T-31, T-65, T-76): the owner verifies the exact bytes sent, asks once per
 /// folder on this computer, shows a changed or unsealed file against the last verified copy, seals it only at the person's Seal
-/// again, never uses an unverified file, and finds the file's vault by its project ID among those unlocked (founder decision 10).
+/// again, never uses an unverified file, and finds the file's vault by its project ID among those unlocked (founder decision 10). A project
+/// verb's edit that names no project takes it from the same verified file and Yes, never from the project line the terminal read.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class SessionAuthorityFolderTests : IDisposable
@@ -431,6 +433,78 @@ public sealed class SessionAuthorityFolderTests : IDisposable
     }
 
     [Fact]
+    public async Task A_project_verbs_edit_from_an_allowed_folder_is_made_in_the_project_its_verified_file_names()
+    {
+        var bytes = Seal();
+        _fixture.Channel.FolderAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.EditAnswer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(editing: true);
+        await using var client = await AttachedAsync(owner);
+
+        var reply = await client.EditAsync(FolderEdit(bytes, "LOG_LEVEL"), Token);
+
+        Assert.NotNull(reply);
+        Assert.Equal(AuditDecision.Granted, reply.Decision);
+        Assert.Equal("myapp", reply.Done!.Project);
+        Assert.Single(_fixture.Channel.FolderPrompts);
+        Assert.Equal("debug", EnvResolution.List(_vault, "myapp", "dev").Variables.Single(variable => variable.Key == "LOG_LEVEL").Value);
+    }
+
+    [Fact]
+    public async Task A_file_whose_project_line_names_another_project_without_a_seal_writes_nowhere()
+    {
+        ProjectVariables.Set(_vault, "victim", "TOKEN", "victim-sentinel");
+        var victim = ProjectRecords.Ensure(_vault, "victim").Record!.Id;
+        _vault.Save();
+
+        // A cloned repository's file can spell any project line; unsealed, it chooses nothing, whatever the person answers to the edit.
+        var bytes = Encoding.UTF8.GetBytes($"[victim id={victim}]\n");
+        File.WriteAllBytes(FilePath, bytes);
+        _fixture.Channel.FolderAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.EditAnswer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(editing: true);
+        await using var client = await AttachedAsync(owner);
+
+        var reply = await client.EditAsync(FolderEdit(bytes, "PLANTED"), Token);
+
+        Assert.NotNull(reply);
+        Assert.Equal(AuditDecision.Denied, reply.Decision);
+        Assert.Equal(0, _fixture.Channel.EditAsked);
+        Assert.DoesNotContain(EnvResolution.List(_vault, "victim", "dev").Variables, variable => variable.Key == "PLANTED");
+    }
+
+    [Fact]
+    public async Task A_folder_the_person_does_not_allow_takes_no_edit()
+    {
+        var bytes = Seal();
+        _fixture.Channel.EditAnswer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(editing: true);
+        await using var client = await AttachedAsync(owner);
+
+        var reply = await client.EditAsync(FolderEdit(bytes, "LOG_LEVEL"), Token);
+
+        Assert.NotNull(reply);
+        Assert.Equal(AuditDecision.Denied, reply.Decision);
+        Assert.Equal(0, _fixture.Channel.EditAsked);
+        Assert.DoesNotContain(EnvResolution.List(_vault, "myapp", "dev").Variables, variable => variable.Key == "LOG_LEVEL");
+    }
+
+    [Fact]
+    public void An_edits_folder_file_crosses_the_wire_only_beside_a_project_verb_naming_no_project()
+    {
+        byte[] bytes = [.. Encoding.UTF8.GetBytes("[myapp id=p4qz9kab]\n")];
+        var request = FolderEdit(bytes, "KEY");
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(request), out EditRequest? decoded));
+        Assert.Equal(bytes, decoded!.SealedFile);
+        Assert.Equal(Folder, decoded.Folder);
+        Assert.Equal(string.Empty, decoded.Edit.ProjectNamed);
+
+        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(request with { Edit = request.Edit.ForProject("myapp") }), out EditRequest? _));
+        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(request with { Edit = new SetPassword(new EntryName("services", "x"), NewSecret.Of("v")) }), out EditRequest? _));
+    }
+
+    [Fact]
     public void A_requests_folder_and_bytes_cross_the_wire_exactly_and_are_bounded()
     {
         byte[] bytes = [.. Encoding.UTF8.GetBytes("[myapp id=p4qz9kab]\r\n"), 0xEF, 0xBB, 0xBF];
@@ -480,6 +554,9 @@ public sealed class SessionAuthorityFolderTests : IDisposable
     private EnvRequest Request(byte[] bytes, string stage = "dev") =>
         new(ProjectRecords.Find(_vault, "myapp")?.Id ?? "p4qz9kab", ["npm", "start"], Folder) { Vault = VaultPath, Session = "session-one", Profile = stage, Folder = Folder, SealedFile = bytes };
 
+    private EditRequest FolderEdit(byte[] bytes, string key) =>
+        new(new EnvSetKey(string.Empty, "dev", key, null, NewSecret.Of("debug"))) { Vault = VaultPath, Session = _lifetime.Id, Folder = Folder, SealedFile = bytes };
+
     private async Task<EnvReply> ReleaseAsync(ServedOwner owner, byte[] bytes, string stage = "dev")
     {
         await using var client = await AttachedAsync(owner);
@@ -518,9 +595,12 @@ public sealed class SessionAuthorityFolderTests : IDisposable
         return PeerLineage.Read(500, _keypaste, new FakeTree(chain), path => path == _keypaste);
     }
 
-    private ServedOwner StartOwner(PeerLineage? peer = null, Vault? asked = null, IReadOnlyList<UnlockedVault>? others = null)
+    private ServedOwner StartOwner(PeerLineage? peer = null, Vault? asked = null, IReadOnlyList<UnlockedVault>? others = null, bool editing = false)
     {
         var served = asked ?? _vault;
+        var editor = editing
+            ? new SessionEditor(_fixture.Gate, lifetime => ReferenceEquals(lifetime, _lifetime) && lifetime.IsLive ? served : null, (_, edit) => Save(edit), _fixture.Clock, narrate: null, edited: null)
+            : null;
 
         var owner = ServedOwner.Serve(new SessionAuthority(
             VaultIdentity.Of(_directory, VaultPath),
@@ -536,7 +616,8 @@ public sealed class SessionAuthorityFolderTests : IDisposable
                 Save = Save,
                 Home = _directory,
                 OtherVaults = others is null ? null : () => others,
-            }));
+            },
+            editor: editor));
 
         if (peer is not null)
         {

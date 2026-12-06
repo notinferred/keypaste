@@ -66,9 +66,9 @@ public static class EnvReferenceFile
         return problems.Count == 0;
     }
 
-    /// <summary>Whether a file found in a directory may be used for the project that directory is mapped to.</summary>
+    /// <summary>Whether a file names nothing but references to one project, beside any literals.</summary>
     /// <param name="document">The file.</param>
-    /// <param name="inferredProject">The project <c>projects.json</c> maps the directory to.</param>
+    /// <param name="inferredProject">The project the file is for.</param>
     /// <param name="reason">What the file names instead, when this returns false.</param>
     /// <returns>True only for env references to exactly <paramref name="inferredProject"/>, beside any literals.</returns>
     public static bool IsDiscoverableFor(EnvReferenceDocument document, string inferredProject, out string reason)

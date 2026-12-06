@@ -33,7 +33,7 @@ internal static class ProjectExportCommand
     /// <summary>The file used when the command is given no path.</summary>
     internal const string DefaultFileName = ".env";
 
-    private static readonly Argument<string?> _project = Syntax.Optional("project", "the project, or the one projects.json maps this directory to");
+    private static readonly Argument<string?> _project = Syntax.Optional("project", "the project, or the one this folder's sealed .env.keypaste names");
     private static readonly Argument<string?> _file = Syntax.Optional("file", "where to write");
     private static readonly Option<bool> _dotenv = Syntax.Flag("--dotenv", $"write the values instead, as a .env file, ./{DefaultFileName} by default");
     private static readonly Option<bool> _stdout = Syntax.Flag("--stdout", "print the values rather than write them");
@@ -99,25 +99,14 @@ internal static class ProjectExportCommand
             return Fail(context, locateError);
         }
 
-        string project;
-
-        if (named is not null)
-        {
-            project = named;
-        }
-        else if (ProjectCommand.TryInferProject(context, vaultPath, out var inferred, out var inferError))
-        {
-            project = inferred.Project;
-            profile = ProjectCommand.StageOf(line, profile, inferred);
-        }
-        else
+        if (!ProjectCommand.TryProject(context, named, out var project, out var folderFile, out var inferError))
         {
             return Fail(context, inferError);
         }
 
         if (!dotenv)
         {
-            return ExportReferences(line, context, vaultPath, project, profile, toStdout, force);
+            return ExportReferences(line, context, vaultPath, project, folderFile, profile, toStdout, force);
         }
 
         string? targetPath = null;
@@ -141,12 +130,14 @@ internal static class ProjectExportCommand
         }
 
         return VaultSession.Open(vaultPath, line, context, vault =>
-            Export(vault, vaultPath, project, profile, targetPath, force, assumeYes, context));
+            ProjectCommand.TryVerified(context, vaultPath, vault, folderFile, project, out var verified, out var unverified)
+                ? Export(vault, vaultPath, verified, profile, targetPath, force, assumeYes, context)
+                : Fail(context, unverified));
     }
 
     /// <summary>Writes a reference for every key of the stage, to a file or to stdout, and never a value.</summary>
     private static int ExportReferences(
-        ParseResult line, CliContext context, string vaultPath, string project, string profile, bool toStdout, bool force)
+        ParseResult line, CliContext context, string vaultPath, string named, FolderProject? folderFile, string profile, bool toStdout, bool force)
     {
         var targetPath = !toStdout && line.GetValue(_file) is { } file ? Path.GetFullPath(file) : null;
 
@@ -158,6 +149,11 @@ internal static class ProjectExportCommand
 
         return VaultSession.OpenHeldOrRead(vaultPath, line, context, (vault, canSave) =>
         {
+            if (!ProjectCommand.TryVerified(context, vaultPath, vault, folderFile, named, out var project, out var unverified))
+            {
+                return Fail(context, unverified);
+            }
+
             // The project's record and seal key are made and saved the first time a file is sealed.
             if (canSave && ProjectSealKey.Ensure(vault, project).Changed)
             {

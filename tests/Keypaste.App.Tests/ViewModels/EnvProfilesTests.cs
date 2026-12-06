@@ -6,7 +6,6 @@ using Keypaste.App.Session;
 using Keypaste.App.Tests.Clipboard;
 using Keypaste.App.ViewModels;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
@@ -223,21 +222,6 @@ public sealed class EnvProfilesTests : IDisposable
 
         project.SelectedProfile = "prod";
         Assert.Equal($"keypaste run {NamedVault} --stage prod acme-api -- npm start", project.Copy.RunCommand);
-
-        var directory = Directory.CreateTempSubdirectory("keypaste-profiles-run-").FullName;
-        try
-        {
-            Assert.True(ProjectMappings.Save(
-                KeypasteHome.ProjectsPath(_fixture.Home),
-                [new ProjectMapping(Path.GetFullPath(_fixture.Path_), "acme-api", directory, "dotnet run")]));
-
-            screen.OpenCommand.Press("acme-api");
-            Assert.Equal($"keypaste run {NamedVault} --stage dev acme-api -- dotnet run", screen.OpenProject!.Copy.RunCommand);
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
-        }
     }
 
     /// <summary>
@@ -484,36 +468,17 @@ public sealed class EnvProfilesTests : IDisposable
     }
 
     [Fact]
-    public void The_header_names_the_project_and_the_folder_it_lives_in()
+    public void The_header_names_the_project()
     {
         using var screen = new EnvSetsViewModel(_session, _countdown);
         var project = Open(screen);
 
         Assert.Equal("AA", project.Initials);
-        Assert.False(project.Folder.IsMapped);
-        Assert.Equal("No folder on this computer", project.Folder.FolderLine);
+        Assert.Null(project.Folder.Folder);
+        Assert.Equal(["dev", "prod"], project.Folder.Stages);
 
         screen.OpenCommand.Press("billing");
         Assert.Equal("BI", screen.OpenProject!.Initials);
-    }
-
-    [Fact]
-    public void Change_folder_saves_the_folder_and_its_stage_and_Save_closes_the_form()
-    {
-        using var screen = new EnvSetsViewModel(_session, _countdown);
-        var folder = Open(screen).Folder;
-
-        folder.SetUpCommand.Press();
-        Assert.True(folder.IsSettingUp);
-        Assert.Equal(["dev", "prod"], folder.Stages);
-
-        folder.Directory = _fixture.Home;
-        folder.Stage = "prod";
-        folder.SaveCommand.Press();
-        Assert.Null(screen.Error);
-        Assert.False(folder.IsSettingUp);
-        Assert.Equal("prod", folder.StageLine);
-        Assert.Equal("prod", folder.Mapping?.Stage);
     }
 
     [Fact]
@@ -797,10 +762,6 @@ public sealed class EnvProfilesTests : IDisposable
         await EnvPasting.PreviewAsync(project, "STRIPE_KEY=another-value");
         Assert.True(project.IsFormOpen);
         project.Paste.CancelCommand.Execute(null);
-        Assert.False(project.IsFormOpen);
-        project.Folder.SetUpCommand.Press();
-        Assert.True(project.IsFormOpen);
-        project.Folder.CancelSetUpCommand.Press();
         Assert.False(project.IsFormOpen);
     }
 

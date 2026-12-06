@@ -17,16 +17,21 @@ public sealed class SealOnlyEntryRulesTests
     public void The_hook_and_the_owner_never_parse_a_folders_file_unverified() =>
         Assert.Empty(Violations(Hook()).Concat(Violations(Owner())));
 
+    /// <summary>A project verb with no project named takes it from the nearest file only through its seal, as run does.</summary>
+    [Fact]
+    public void The_project_verbs_never_parse_a_folders_file_unverified() =>
+        Assert.Empty(RunViolations(Source("src/Keypaste.Cli/Commands/ProjectCommand.cs")));
+
     /// <summary>
-    /// Everything in run's choice after discovery, the projects.json fallback included, reads a found file only through its seal: a
-    /// file with its project line removed once fell through to projects.json and was read unsealed, literals and all.
+    /// Everything in run's choice after discovery reads a found file only through its seal: a file with its project line removed once
+    /// fell through to 1.0.0's projects.json and was read unsealed, literals and all.
     /// </summary>
     [Fact]
     public void Runs_discovery_and_everything_after_it_and_its_vault_path_read_only_the_seal()
     {
         var run = Source("src/Keypaste.Cli/Commands/RunCommand.cs");
 
-        Assert.Empty(RunViolations(Between(run, "EnvFileDiscovery.Find(", "/// <summary>The stage a run in a mapped folder takes")));
+        Assert.Empty(RunViolations(Between(run, "EnvFileDiscovery.Find(", "/// <summary>The person's home folder, where finding a folder's file stops")));
         Assert.Empty(RunViolations(Between(run, "private static (int Exit, EnvResolved? Loaded) FromFolder(", "/// <summary>Every project the line names")));
     }
 

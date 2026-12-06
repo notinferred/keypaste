@@ -18,7 +18,7 @@ namespace Keypaste.Cli.Commands;
 /// </remarks>
 internal static class ProjectTagCommand
 {
-    private static readonly Argument<string?> _project = Syntax.Optional("project", "the project, or the one projects.json maps this directory to");
+    private static readonly Argument<string?> _project = Syntax.Optional("project", "the project, or the one this folder's sealed .env.keypaste names");
     private static readonly Argument<string?> _item = Syntax.Optional("item", "the item");
 
     internal static CliVerb Tag { get; } = new("tag", "put an item in a project's stage through its env: tag", (line, context) => Execute(line, context, tagging: true))
@@ -64,12 +64,12 @@ internal static class ProjectTagCommand
             return Fail(context, verb, locateError);
         }
 
-        if (!ProjectCommand.TryProject(context, path, namedProject, out var project, out var mapping, out var projectError))
+        if (!ProjectCommand.TryProject(context, namedProject, out var project, out var folderFile, out var projectError))
         {
             return Fail(context, verb, projectError);
         }
 
-        var environment = ProjectCommand.StageOf(line, named, mapping);
+        var environment = named;
 
         if (!ProjectTag.TryFor(project, environment, out _, out var tagError))
         {
@@ -77,10 +77,16 @@ internal static class ProjectTagCommand
         }
 
         var edit = new TagItem(project, environment, entryPath, tagging);
-        var route = new OwnerRoute($"project {verb}", _ => edit, (done, asked) => Done(done, project, environment, asked));
+        var route = new OwnerRoute($"project {verb}", _ => edit, (done, asked) => Done(done, done.Project ?? project, environment, asked)) { Folder = folderFile };
 
         return VaultSession.OpenHeld(path, line, context, route, vault =>
         {
+            if (!ProjectCommand.TryVerified(context, path, vault, folderFile, project, out project, out var unverified))
+            {
+                return Fail(context, verb, unverified);
+            }
+
+            edit = edit with { Project = project };
             var check = TerminalEdits.Check(vault, edit, EditLines.Scene(context));
             if (check.Refusal is { } refused)
             {

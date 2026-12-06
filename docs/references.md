@@ -41,7 +41,7 @@ A folder's `.env.keypaste` links the folder to one project. It holds no value, s
 ```
 
 - **The first line** names the project, `[<project> id=<project ID>]`. The name is there for people; the ID, from the project's record ([What keypaste keeps in a KeePass file](kdbx.md#project-records)), decides, so the file keeps working after the project is renamed.
-- **The file loads the whole stage you choose** of that project: `dev`, unless `keypaste stage` chose another in that terminal or `keypaste run --stage` names one. The file names no stage.
+- **The file loads the whole stage you choose** of that project: `dev`, unless `keypaste stage` chose another in that terminal or `keypaste run --stage` names one. The file names no stage. A run with no terminal attached, such as a script or a CI job, assumes no stage: it needs `--stage` or a stage `keypaste stage` chose.
 - **Lines between** are optional. A stage-free reference, `KEY=kp://<project>/<KEY>` with or without `?id=`, adds a variable or gives one another name, and a literal, `LOG_LEVEL=debug`, adds a value as written; either takes the place of the stage's variable of the same name. A reference names the file's own project, or a name it had before a rename; one naming another project, a stage or a vault item is refused.
 - **The last line is its seal,** `# keypaste-seal: 1 <key ID> <MAC>`, exactly once. It is a comment, so dotenv tools ignore it.
 
@@ -59,7 +59,7 @@ A teammate who holds the vault seals their own edit, so it loads on your compute
 
 On macOS and Linux a `.env.keypaste` another user owns is passed over as if it were not there, and the search goes on up. Outside your home folder, with no repository root on the way, the search reaches the filesystem's root, through folders such as `/tmp` that anyone can write to; this way a file someone else put there neither blocks your folder nor asks you anything. A file whose owner keypaste could not read is refused, never passed over. Windows reads no owner, so there the search goes up only to your home folder or a repository's root: in a folder under neither, only that folder's own file is used, and never one further up toward the drive's root.
 
-A file without a project line, as keypaste wrote before 1.0.1, is not sealed, and `run`, the shell hook and the app refuse it, even in a folder `projects.json` maps to a project: `keypaste project use <project>` in the folder gives it its project line and seals it, after showing you every line.
+A file without a project line, as keypaste wrote before 1.0.1, is not sealed, and `run`, the shell hook and the app refuse it: `keypaste project use <project>` in the folder gives it its project line and seals it, after showing you every line.
 
 ### Allow this folder
 
@@ -82,7 +82,7 @@ DATABASE_URL=kp://acme-api/staging/DATABASE_URL?id=r7bw2kna
 ```
 
 - Every reference resolves, or nothing starts.
-- A stage-free reference takes the stage `--stage` names. Without `--stage`, in its project's folder it takes the stage chosen in that terminal with `keypaste stage`, which needs keypaste's shell hook, or else the folder's saved stage. With no stage chosen, nothing starts and keypaste says how to choose one. A protected stage such as `prod` is still asked about in the app before anything is released, as when the file names it.
+- A stage-free reference takes the stage `--stage` names. Without `--stage`, it takes the stage chosen in that terminal with `keypaste stage`, which needs keypaste's shell hook, and otherwise `dev`, but only in a terminal: with no terminal attached, nothing starts until `--stage` names one. A protected stage such as `prod` is still asked about in the app before anything is released, as when the file names it.
 - A stage-named reference that lost its stage by mistake, such as `kp://acme-api/DATABASE_URL` written for `kp://acme-api/staging/DATABASE_URL`, is a valid stage-free reference: it resolves against the chosen stage rather than being refused. The line `keypaste run` prints names the stage it resolved.
 - One file may hold both forms. A stage-named reference keeps its stage, unless `--stage` moves every reference to its stage.
 - A line whose value is not a reference passes through as written. Those literal values are listed before the vault opens.

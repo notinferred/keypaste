@@ -22,7 +22,7 @@ public static class KeypasteHome
     /// <summary>The desktop app's settings, and the vault agents and the CLI use without <c>--vault</c>.</summary>
     public const string SettingsFileName = "app.toml";
 
-    /// <summary>The desktop app's project mappings: a directory and a command for each env set.</summary>
+    /// <summary>Release 1.0.0's folder links, which the app moves into each folder's sealed <c>.env.keypaste</c> at each vault's unlock.</summary>
     public const string ProjectsFileName = "projects.json";
 
     /// <summary>Resolves keypaste's home directory. The directory is not created.</summary>
@@ -68,7 +68,7 @@ public static class KeypasteHome
     public static string SettingsPath(string? fromEnvironment) =>
         Path.Combine(Resolve(fromEnvironment), SettingsFileName);
 
-    /// <summary>Resolves the desktop app's project mappings. The file is not created.</summary>
+    /// <summary>Resolves release 1.0.0's folder links, read only to move them. The file is not created.</summary>
     /// <remarks>It names directories and commands on this machine and never holds a value.</remarks>
     public static string ProjectsPath(string? fromEnvironment) =>
         Path.Combine(Resolve(fromEnvironment), ProjectsFileName);

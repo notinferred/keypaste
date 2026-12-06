@@ -20,8 +20,8 @@ namespace Keypaste.Cli.Commands;
 /// <para>
 /// <c>ls</c> lists every project (<see cref="ProjectCatalog"/>): its stages, the protected ones marked, and the entries tagged into
 /// each. A tag that starts like a project tag and breaks the grammar is a warning. <c>show</c> lists one project's stages, or one
-/// with <c>--stage</c>, their entries and each entry's variables; the project is the one <c>projects.json</c> maps the working
-/// directory to when none is named.
+/// with <c>--stage</c>, their entries and each entry's variables; the project is the one the nearest sealed <c>.env.keypaste</c> at or
+/// above the working directory names when none is named.
 /// </para>
 /// <para>
 /// Their <c>--json</c> keeps 1.0.0's keys, <c>environments</c> and <c>profile</c>, beside <c>stages</c> and <c>stage</c>, so a script
@@ -33,7 +33,7 @@ internal static class ProjectListCommand
     /// <summary>The longest name drawn. Generous: this is a listing of the reader's own vault.</summary>
     private const int _displayLength = 512;
 
-    private static readonly Argument<string?> _project = Syntax.Optional("project", "the project, or the one projects.json maps this directory to");
+    private static readonly Argument<string?> _project = Syntax.Optional("project", "the project, or the one this folder's sealed .env.keypaste names");
 
     internal static Option<bool> StagesOnly { get; } = Syntax.Flag("--stages", "the project's stages only");
 
@@ -79,7 +79,7 @@ internal static class ProjectListCommand
             return Fail(context, "show", locateError);
         }
 
-        if (!ProjectCommand.TryProject(context, path, line.GetValue(_project), out var project, out var mapping, out var projectError))
+        if (!ProjectCommand.TryProject(context, line.GetValue(_project), out var given, out var folderFile, out var projectError))
         {
             return Fail(context, "show", projectError);
         }
@@ -90,11 +90,16 @@ internal static class ProjectListCommand
 
         return VaultSession.Open(path, line, context, vault =>
         {
+            if (!ProjectCommand.TryVerified(context, path, vault, folderFile, given, out var project, out var unverified))
+            {
+                return Fail(context, "show", unverified);
+            }
+
             var catalog = ProjectCatalog.Read(vault);
 
             if (catalog.Projects.FirstOrDefault(listed => string.Equals(listed.Name, project, StringComparison.Ordinal)) is not { } listing)
             {
-                context.Stderr.WriteLine($"keypaste project show: no project '{project}'" + (mapping is null ? string.Empty : ", which projects.json maps this directory to"));
+                context.Stderr.WriteLine($"keypaste project show: no project '{project}'");
                 return CliApp.ExitNotFound;
             }
 

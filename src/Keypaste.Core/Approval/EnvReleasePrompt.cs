@@ -1,5 +1,3 @@
-using Keypaste.Core.Projects;
-
 namespace Keypaste.Core.Approval;
 
 /// <summary>
@@ -21,8 +19,8 @@ namespace Keypaste.Core.Approval;
 /// </remarks>
 public sealed record EnvReleasePrompt
 {
-    /// <summary>The longest command shown, and so the longest accepted, as <c>projects.json</c> allows.</summary>
-    public const int MaximumCommandLength = ProjectMappings.MaximumCommandLength;
+    /// <summary>The longest command shown, and so the longest accepted.</summary>
+    public const int MaximumCommandLength = 4096;
 
     /// <summary>The longest directory shown, and so the longest accepted.</summary>
     public const int MaximumDirectoryLength = 1024;

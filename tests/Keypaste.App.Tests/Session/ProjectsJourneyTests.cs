@@ -9,7 +9,6 @@ using Keypaste.App.ViewModels;
 using Keypaste.App.Views;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Projects;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Xunit;
@@ -196,14 +195,15 @@ public sealed class ProjectsJourneyTests
                 await Until(() => File.Exists(references));
                 Assert.StartsWith($"[billing id={Core.Projects.ProjectRecords.Find(unlocked, "billing")!.Id}]\n# keypaste-seal: 1 ", File.ReadAllText(references), StringComparison.Ordinal);
 
-                // The folder, set under Edit, keeps dev as its stage; the plain .env found there is offered, then moved once asked.
-                ChooseFromMore(main, "ProjectFolder");
-                Fill(main, "Folder", billingDirectory);
-                Press(main, Named<Button>(main, "SaveFolder"));
-                Assert.Null(screen.Error);
-                var mappings = KeypasteHome.ProjectsPath(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable));
-                Assert.True(ProjectMappings.TryLoad(mappings, out var mapped));
-                Assert.Equal(("dev", billingDirectory), ProjectMappings.Find(mapped, Path.GetFullPath(vault), "billing") is { } saved ? (saved.Stage, saved.Directory) : default);
+                // The folder this computer allowed is the project's, as a run's Allow this folder records it; the plain .env found there is
+                // offered against dev, then moved once asked. No folder line or stage form is left to set it, and nothing writes projects.json.
+                Assert.Null(main.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => control.Name is "FolderLine" or "ChangeFolder" or "FolderStage"));
+                var session = app.Authority!.Session;
+                Assert.True(session.Read(open =>
+                    session.FoldersOf(open)!.TryRemove(fixture.Home, out _)
+                    && session.FoldersOf(open)!.TryAllow(billingDirectory, Core.Projects.ProjectRecords.Find(open, "billing")!.Id, string.Empty, DateTimeOffset.UnixEpoch, out _), false));
+                project.Folder.Refresh(project.Folder.Stages);
+                Assert.False(File.Exists(Path.Combine(fixture.Home, KeypasteHome.ProjectsFileName)));
                 Assert.True(project.Folder.OffersMove);
                 Assert.Contains("1 variable that isn't in dev yet", project.Folder.BannerText, StringComparison.Ordinal);
                 Unchanged(vault, () => Press(main, Named<Button>(main, "MoveIntoKeypaste")));

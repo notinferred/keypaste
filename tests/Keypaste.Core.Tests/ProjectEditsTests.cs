@@ -168,11 +168,6 @@ public sealed class ProjectEditsTests : IDisposable
         Assert.Equal(1, ProjectReferenceRename.PlanStage(_vault, file, "billing", "prod", "qa", out var staged));
         Assert.Equal("API_KEY=kp://billing/qa/API_KEY\nOTHER=kp://billing/dev/OTHER\n", staged);
 
-        var vault = Path.Combine(_directory, "vault.kdbx");
-        IReadOnlyList<ProjectMapping> mappings = [new ProjectMapping(vault, "acme", _directory) { Stage = "prod" }];
-        var renamed = ProjectMappings.Rename(mappings, vault, "acme", "billing");
-        Assert.Equal(("billing", _directory, "prod"), (renamed[0].Project, renamed[0].Directory, renamed[0].Stage));
-        Assert.Empty(ProjectMappings.Remove(renamed, vault, "billing"));
     }
 
     [Fact]

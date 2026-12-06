@@ -511,6 +511,15 @@ public sealed record EditRequest(TerminalEdit Edit)
     /// <summary>The session this connection attached to.</summary>
     public string Session { get; init; } = string.Empty;
 
+    /// <summary>
+    /// The folder holding the <c>.env.keypaste</c> whose bytes <see cref="SealedFile"/> carries, when the folder's file chooses the
+    /// project of a project verb's edit, which then names none; null otherwise.
+    /// </summary>
+    public string? Folder { get; init; }
+
+    /// <summary>The folder's <c>.env.keypaste</c> exactly as read, which the owner verifies and takes the edit's project from; null otherwise.</summary>
+    public byte[]? SealedFile { get; init; }
+
     /// <inheritdoc/>
     public override string ToString() => $"edit: {Edit}";
 }

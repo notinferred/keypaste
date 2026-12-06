@@ -17,8 +17,9 @@
 #                  agreement or crash-report answer in app.toml, and Diagnostics saying crash reports are off
 #   field          a key kept as a custom field from the item's pane                                  first-run
 #   notes-flag     a KEY=value line in notes flagged in Security's recommendations and moved to a field first-run
-#   project-run    the item tagged into a project and its folder set in the app; `keypaste run` there field
-#                  asks the app, and the child it starts receives the field
+#   project-run    the item tagged into a project in the app, its folder sealed and allowed with      field
+#                  `keypaste project use` while the app is locked; `keypaste run` there asks the app,
+#                  and the child it starts receives the field
 #   edit-rerun     the value replaced in the item's Edit, and the next run's child receives the new one project-run
 #   connect        Agents' Connect registers Claude Code with All vaults; that command answers        first-run
 #   approve-deny   Allow off without focus, a click only focusing it, its request allowed once, one denied connect, field
@@ -176,20 +177,24 @@ evidence_notes_flag() {
 }
 
 evidence_project_run() {
-  local tagged got want mapped folder platform
+  local tagged got want header seal allowed folder platform
   tagged="$(fact_of "$1" project-run tagged_ms)"
   got="$(fact_of "$1" project-run child_field_sha256)"
   want="$(fact_of "$1" setup value1_sha256)"
-  mapped="$(fact_of "$1" project-run mapped_directory)"
+  header="$(fact_of "$1" project-run sealed_header)"
+  seal="$(fact_of "$1" project-run seal_line)"
+  allowed="$(fact_of "$1" project-run allowed_directory)"
   folder="$(fact_of "$1" setup run_dir)"
   platform="$(fact_of "$1" run platform)"
   if ! measured "$tagged"; then contradict 'adding the project tag completed and the vault file did not change'
-  elif [ -z "$mapped" ]; then contradict "the folder's Save completed and projects.json maps no folder to $PROJECT"
-  elif [ "$(path_key "$mapped" "$platform")" != "$(path_key "$folder" "$platform")" ]; then
-    contradict "projects.json maps $PROJECT to $mapped, not the run folder $folder"
+  elif [ "${header#"[$PROJECT id="}" = "$header" ] || [ "${seal#'# keypaste-seal: 1 '}" = "$seal" ]; then
+    contradict "keypaste project use completed and the run folder holds no sealed .env.keypaste for $PROJECT: '$header' … '$seal'"
+  elif [ -z "$allowed" ]; then contradict "keypaste project use completed and this computer allows no folder for $PROJECT"
+  elif [ "$(path_key "$allowed" "$platform")" != "$(path_key "$folder" "$platform")" ]; then
+    contradict "this computer allows $PROJECT in $allowed, not the run folder $folder"
   elif [ -z "$got" ] || [ "$got" = unset ]; then contradict "the child keypaste run started in the project's folder ran without $FIELD: $(fact_of "$1" project-run child)"
   elif [ "$got" != "$want" ]; then contradict "the child received a $FIELD whose SHA-256 is $got, not the field's $want"
-  else pass "the folder set in the app mapped $PROJECT, and keypaste run there, allowed in the app, started a child that received $FIELD with the field's value"
+  else pass "keypaste project use sealed and allowed the run folder for $PROJECT, and keypaste run there, allowed in the app, started a child that received $FIELD with the field's value"
   fi
 }
 
@@ -931,17 +936,24 @@ wait_for_file() {
   return 1
 }
 
-# The folder projects.json maps the project to for this vault, as the app saved it.
-mapped_directory() {
-  jq -r --arg p "$PROJECT" '[.projects[]? | select(.project == $p) | .directory] | first // empty' "$HOME_DIR/projects.json" 2> /dev/null | tr -d "$CR"
+# The folder this computer allowed for a project, from the vault's allows file; the act's vault has one project.
+allowed_directory() {
+  cat "$HOME_DIR"/folders/*.json 2> /dev/null | jq -r '[.folders[]?.folder] | first // empty' 2> /dev/null | tr -d "$CR"
 }
 
-# `keypaste run` in the project's folder, naming no project, so the folder's mapping alone finds it; it asks the app.
+# The run folder's .env.keypaste written by `keypaste project use`, which opens the vault itself, so the app is locked meanwhile.
+seal_run_folder() {
+  (cd "$RUN_DIR" && printf '%s\n' "$PASSWORD" | "$KP" project use "$PROJECT" --yes --vault "$VAULT_NATIVE") 2>&1 | tr -d "$CR"
+  [ -s "$RUN_DIR/.env.keypaste" ]
+}
+
+# `keypaste run` in the project's folder, naming no project, so the folder's sealed file alone names it; it asks the app.
+# With no terminal attached a run assumes no stage, so it names dev.
 start_run() {
   child_command
-  (cd "$RUN_DIR" && exec "$KP" run --session -- "${CHILD[@]}") < /dev/null > "$RUN_DIR/run.log" 2>&1 &
+  (cd "$RUN_DIR" && exec "$KP" run --session --stage dev -- "${CHILD[@]}") < /dev/null > "$RUN_DIR/run.log" 2>&1 &
   RUN_PID=$!
-  echo "keypaste run --session -- ${CHILD[*]} started as $RUN_PID in $RUN_DIR"
+  echo "keypaste run --session --stage dev -- ${CHILD[*]} started as $RUN_PID in $RUN_DIR"
 }
 
 # The run prompt's Allow once, pressed once it is enabled: it waits for the prompt to be in front.
@@ -1129,13 +1141,15 @@ act_project_run() {
   saved tagged_ms confirm-tag drive invoke id:SaveEdit || return 1
   attempt project open_project || return 1
   attempt key-row drive find "$FIELD" || return 1
-  # The folder's form, which the folder line's Change… also opens; Choose folder… there opens a file dialog no driver reaches.
-  attempt project-menu drive invoke id:ProjectMore || return 1
-  attempt change-folder drive click id:ProjectFolder || return 1
-  attempt folder drive set-named id:FolderPath "$(native "$RUN_DIR")" || return 1
-  attempt save-folder drive invoke id:SaveFolder || return 1
-  attempt folder-line drive read id:FolderLinePath || return 1
-  fact mapped_directory "$(mapped_directory)"
+  # Export .env.keypaste… opens a save dialog no driver reaches, so the folder is linked from the terminal, with the app locked.
+  attempt lock drive invoke id:LockButton || return 1
+  attempt seal seal_run_folder || return 1
+  fact sealed_header "$(head -n 1 "$RUN_DIR/.env.keypaste" | tr -d "$CR")"
+  fact seal_line "$(grep -v '^[[:space:]]*$' "$RUN_DIR/.env.keypaste" | tail -n 1 | tr -d "$CR")"
+  fact allowed_directory "$(allowed_directory)"
+  attempt unlock unlock_with "$PASSWORD" || return 1
+  attempt project-again open_project || return 1
+  attempt allowed-list drive find id:AllowedFolders || return 1
   run_child
 }
 
@@ -1422,7 +1436,9 @@ selftest() {
         '{"act":"notes-flag","fact":"field_sha256","value":"c3"}' \
         '{"act":"notes-flag","fact":"notes_hold_line","value":"false"}' \
         '{"act":"project-run","fact":"tagged_ms","value":"280"}' \
-        '{"act":"project-run","fact":"mapped_directory","value":"/home/runner/work/acts/run"}' \
+        '{"act":"project-run","fact":"sealed_header","value":"[acts id=p4qz9kab]"}' \
+        '{"act":"project-run","fact":"seal_line","value":"# keypaste-seal: 1 k7f3amnb AAAA"}' \
+        '{"act":"project-run","fact":"allowed_directory","value":"/home/runner/work/acts/run"}' \
         '{"act":"project-run","fact":"child_field_sha256","value":"a1"}' \
         '{"act":"edit-rerun","fact":"replaced_ms","value":"310"}' \
         '{"act":"edit-rerun","fact":"field_sha256","value":"b2"}' \
@@ -1519,9 +1535,11 @@ selftest() {
   passing child-unset
   set_fact child-unset project-run child_field_sha256 unset
   passing folder-unmapped
-  drop_fact folder-unmapped project-run mapped_directory
+  drop_fact folder-unmapped project-run allowed_directory
   passing folder-elsewhere
-  set_fact folder-elsewhere project-run mapped_directory /home/runner/work/other
+  set_fact folder-elsewhere project-run allowed_directory /home/runner/work/other
+  passing folder-unsealed
+  set_fact folder-unsealed project-run seal_line 'ACTS_TOKEN=kp://acts/ACTS_TOKEN'
   passing rerun-old
   set_fact rerun-old edit-rerun child_field_sha256 a1
   passing vault-path
@@ -1593,7 +1611,8 @@ selftest() {
   expect notes-unread notes-flag unreached 'could not read'
   expect child-unset project-run contradiction 'without ACTS_TOKEN'
   expect child-unset edit-rerun unreached
-  expect folder-unmapped project-run contradiction 'maps no folder'
+  expect folder-unmapped project-run contradiction 'allows no folder'
+  expect folder-unsealed project-run contradiction 'no sealed .env.keypaste'
   expect folder-elsewhere project-run contradiction 'not the run folder'
   expect rerun-old edit-rerun contradiction 'old value'
   expect rerun-old restore unreached 'edit-rerun did not pass'

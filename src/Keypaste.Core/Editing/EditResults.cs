@@ -85,6 +85,9 @@ public sealed record EditDone(EditAction Action, EditOutcome Outcome, string Ite
 
     /// <summary>Whether an environment's home item was created and tagged.</summary>
     public bool CreatesHome { get; init; }
+
+    /// <summary>The project a folder's verified file chose for the edit, as the vault names it; null when the edit named its project.</summary>
+    public string? Project { get; init; }
 }
 
 /// <summary>An edit as it would be made, by name only: what the person who allows it is shown.</summary>

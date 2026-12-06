@@ -23,7 +23,6 @@ internal sealed partial class EnvCopyMenu : ObservableObject
     private readonly Action<string?, ToastTone> _announce;
     private readonly Func<string> _stage;
     private readonly Func<string?> _folder;
-    private readonly Func<string?> _command;
 
     private IReadOnlyList<string> _referenceKeys = [];
     private IReadOnlyDictionary<string, string> _referenceIds = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -34,7 +33,6 @@ internal sealed partial class EnvCopyMenu : ObservableObject
     /// <param name="project">The project's name, as the vault holds it.</param>
     /// <param name="stage">The stage the project shows.</param>
     /// <param name="folder">The project's folder on this computer, where a save dialog starts, or null.</param>
-    /// <param name="command">The command the project's folder runs, or null.</param>
     /// <param name="picker">Where a save dialog comes from, or null where there is none.</param>
     /// <param name="report">Shows a problem on the screen.</param>
     /// <param name="announce">Shows an outcome as a toast.</param>
@@ -44,7 +42,6 @@ internal sealed partial class EnvCopyMenu : ObservableObject
         string project,
         Func<string> stage,
         Func<string?> folder,
-        Func<string?> command,
         IVaultFilePicker? picker,
         Action<string?> report,
         Action<string?, ToastTone> announce)
@@ -54,7 +51,6 @@ internal sealed partial class EnvCopyMenu : ObservableObject
         Project = project;
         _stage = stage;
         _folder = folder;
-        _command = command;
         _picker = picker;
         _report = report;
         _announce = announce;
@@ -101,12 +97,11 @@ internal sealed partial class EnvCopyMenu : ObservableObject
 
     /// <summary>The command that injects the selected stage, for the copy helper and the card, or null when the vault's path or the project's name gets none.</summary>
     /// <remarks>
-    /// It names the project and the stage, so it runs from any directory and not only the one <c>projects.json</c>
-    /// maps, and the vault where <see cref="CopiedRunCommand.NamesVault"/> says a terminal needs it; the command is the
-    /// mapped one, or <c>npm start</c> to edit.
+    /// It names the project and the stage, so it runs from any directory and not only the project's folder, and the vault
+    /// where <see cref="CopiedRunCommand.NamesVault"/> says a terminal needs it; the command is <c>npm start</c>, to edit.
     /// </remarks>
     internal string? RunCommand => _session.VaultPath is { } vault
-        ? CopiedRunCommand.For(CopiedRunCommand.NamesVault(vault, _session.Home, ProjectElsewhere(Project)) ? vault : null, Project, _stage(), _command() ?? "npm start")
+        ? CopiedRunCommand.For(CopiedRunCommand.NamesVault(vault, _session.Home, ProjectElsewhere(Project)) ? vault : null, Project, _stage(), "npm start")
         : null;
 
     /// <summary>Whether the card offers <see cref="RunCommand"/>, which a vault path or a name a terminal could run never gets.</summary>
@@ -146,7 +141,7 @@ internal sealed partial class EnvCopyMenu : ObservableObject
         CopyReferencesCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>Says that the stage or the folder's command changed what the menu copies.</summary>
+    /// <summary>Says that the stage changed what the menu copies.</summary>
     internal void Changed()
     {
         OnPropertyChanged(nameof(RunCommand));

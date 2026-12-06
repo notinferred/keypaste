@@ -5,6 +5,7 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Launch;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
 
 namespace Keypaste.Cli.Tests;
@@ -23,7 +24,7 @@ internal sealed class UnlockedOwner : IAsyncDisposable
     private readonly string _auditPath;
     private readonly ServedOwner _served;
 
-    private UnlockedOwner(CliHarness harness, string pipe, string master, ApprovalAnswer answer, HardwareKey? hardwareKey, string? auditPath, TimeProvider? clock)
+    private UnlockedOwner(CliHarness harness, string pipe, string master, ApprovalAnswer answer, HardwareKey? hardwareKey, string? auditPath, TimeProvider? clock, string? folderHome)
     {
         var releasesOn = clock ?? TimeProvider.System;
         _vault = ClaimedVault.Open(harness.VaultPath, master, null, hardwareKey);
@@ -54,7 +55,12 @@ internal sealed class UnlockedOwner : IAsyncDisposable
                     _gate,
                     asked => ReferenceEquals(asked, Lifetime) && asked.IsLive ? _vault : null,
                     releasesOn,
-                    Launches: _launches),
+                    Launches: _launches)
+                {
+                    Folders = folderHome is null ? null : FolderAllowances.For(folderHome, VaultIdentity.Of(folderHome, harness.VaultPath), () => _vault, edit => Write(Lifetime, edit)),
+                    Save = folderHome is null ? null : edit => Write(Lifetime, edit),
+                    Home = folderHome,
+                },
                 editor: editor),
             pipe);
     }
@@ -66,10 +72,12 @@ internal sealed class UnlockedOwner : IAsyncDisposable
     /// <summary>Holds the harness's vault on <paramref name="pipe"/>; a vault that also needs <paramref name="hardwareKey"/> has it asked by every save the owner makes, as the app's saves do, and the caller disposes it after the owner.</summary>
     /// <remarks>
     /// It records in the harness home's log unless <paramref name="auditPath"/> names another, and times its releases and
-    /// passes on <paramref name="clock"/>, the system's by default.
+    /// passes on <paramref name="clock"/>, the system's by default. With <paramref name="folderHome"/> it uses a folder's
+    /// <c>.env.keypaste</c> under that home's folder allows, answering Allow this folder as it answers everything else.
     /// </remarks>
-    internal static UnlockedOwner Start(CliHarness harness, string pipe, string master, ApprovalAnswer answer, HardwareKey? hardwareKey = null, string? auditPath = null, TimeProvider? clock = null) =>
-        new(harness, pipe, master, answer, hardwareKey, auditPath, clock);
+    internal static UnlockedOwner Start(
+        CliHarness harness, string pipe, string master, ApprovalAnswer answer, HardwareKey? hardwareKey = null, string? auditPath = null, TimeProvider? clock = null, string? folderHome = null) =>
+        new(harness, pipe, master, answer, hardwareKey, auditPath, clock, folderHome);
 
     /// <summary>The command the run Terminal starts for a Run in the app sends: Terminal's fixed script around the person's command, the only one the owner issues a pass for.</summary>
     internal static string[] InTerminal(string command) => ["/bin/sh", "-c", TerminalLaunch.RunScript, "keypaste", command];
@@ -144,6 +152,9 @@ internal sealed class UnlockedOwner : IAsyncDisposable
 
         public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) =>
             ValueTask.FromResult(ApprovalAnswer.Denied);
+
+        public ValueTask<ApprovalAnswer> AskAsync(FolderAllowPrompt prompt, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(answer);
 
         public ValueTask<ApprovalAnswer> AskAsync(EnvReleasePrompt prompt, CancellationToken cancellationToken)
         {

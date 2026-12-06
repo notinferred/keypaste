@@ -805,13 +805,40 @@ public sealed partial class SessionAuthority : IApproverHandler
         var waiting = lifetime.Waiting;
         using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waiting);
         Withdrawals.AddOwner(waiting);
+        string? folderProject = null;
 
-        return Answer(await Decided(
+        // A folder's file chooses the project only once its seal and the folder's Yes hold, as for a run, and only in the vault the edit asked.
+        if (request is { Folder: { } folder, SealedFile: { } sealedBytes })
+        {
+            var fileProject = Projects.SealedEnvFile.TryRead(sealedBytes, out var frame, out _) == Projects.SealedEnvFileRead.Read ? frame!.ProjectId : string.Empty;
+            var admission = await AdmitFolderAsync(
+                lifetime, folder, sealedBytes, fileProject, request.Edit.StageNamed ?? EnvProfileNames.Default, RequesterIdentity.Current($"keypaste {request.Edit.Verb}"), withdrawn.Token).ConfigureAwait(false);
+
+            if (admission.File is null)
+            {
+                return Answer(new EditReply(AuditDecision.Denied, admission.Method, admission.Refusal));
+            }
+
+            if (admission.ReleasedFrom is { } other)
+            {
+                return Answer(new EditReply(
+                    AuditDecision.Denied,
+                    AuditMethod.OutOfScope,
+                    $"this folder's project is in {ShownLine(other.Name)}, not in the vault this change was asked of; name that vault with --vault"));
+            }
+
+            folderProject = admission.Project;
+            request = request with { Edit = request.Edit.ForProject(admission.Project) };
+        }
+
+        var decided = await Decided(
             token => _editor.DecideAsync(request, lifetime, made => _recorder.Recorded(LineOf(made)), waiting, token),
             lifetime,
             (method, reason) => new EditReply(AuditDecision.Denied, method, reason),
             waiting,
-            withdrawn.Token).ConfigureAwait(false));
+            withdrawn.Token).ConfigureAwait(false);
+
+        return Answer(folderProject is not null && decided.Done is { } done ? decided with { Done = done with { Project = folderProject } } : decided);
     }
 
     /// <inheritdoc/>
