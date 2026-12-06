@@ -212,6 +212,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
 
         var toast = Assert.Single(shell.Toasts.Shown, shown => shown.Message.StartsWith("Added Sam's bank to ", StringComparison.Ordinal));
         toast.Offer!.Run();
+        WindowInput.Drain();
         Assert.Null(Find("Sam's bank"));
         window.Close();
     });
@@ -593,6 +594,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
         Assert.False(shell.HasReceived);
 
         Assert.Single(shell.Toasts.Shown, shown => shown.Message == "Added the password to example.").Offer!.Run();
+        WindowInput.Drain();
         Assert.Equal(TempVault.ExamplePassword, Find("example")!.Password);
         window.Close();
     });

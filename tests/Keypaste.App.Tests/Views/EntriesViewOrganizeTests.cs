@@ -77,6 +77,7 @@ public sealed class EntriesViewOrganizeTests : IDisposable
         var item = Menus.Item(menu, name);
         item.Command!.Press(item.CommandParameter);
         menu.Hide();
+        WindowInput.Drain();
     }
 
     private static T? Named<T>(Window window, string name)
