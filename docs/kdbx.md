@@ -233,6 +233,7 @@ Custom data is KDBX's place for an app's own key-value data, which other apps ke
 | `keypaste.browser-draft` | Entry | `true` on a login kept as a draft when a generated password was filled on a sign-up page. |
 | `keypaste.browser-any-page` | Entry | `true` to fill the item on any page of its registrable domain. |
 | `keypaste.agent-created` | Entry | The agent whose approved save created the item, so only that agent may ask to delete it for good. |
+| `keypaste.typed-for` | Entry | For each field whose value the person typed and saved at an agent's request, that agent, the day and a keyed hash of the value that tells only whether it changed, so that agent is asked every time it asks for the field until the value changes. Never the value. |
 | `keypaste.kept-by-merge` | History version | A version a merge kept, so history trimming keeps it until the entry's next edit. |
 | `keypaste.save-count` | Root group | A count of keypaste's saves, so an older copy put back is noticed. Kept on the root group, not the database, because KeePassLib dates the database's custom data, which would alone raise the file to 4.1. |
 | `keypaste.smart-groups` | Root group | The person's smart groups: saved rules with their names, as JSON. Kept on the root group for the same reason. |

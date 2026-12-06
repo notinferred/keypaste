@@ -380,13 +380,17 @@ public sealed partial class ApproverHandler
         // A protected environment's value is asked about every time, as a run of its set is: no rule or always answer releases it.
         var live = RequiresLiveApproval(name);
 
-        if (decided.Rule == CategoryRule.Allow && !live)
+        // So is a value the person typed at this agent's request, which a rule or an always answer would otherwise hand back to it (T-77).
+        var typed = TypedForThis(name, request.Field, agent);
+        var everyTime = live || typed is not null;
+
+        if (decided.Rule == CategoryRule.Allow && !everyTime)
         {
             return Unasked(request, name, itemId, display, cooldownKey, Allowed(category, decided.Level), AllowedBy(category, decided.Level), cancellationToken);
         }
 
         // After a Block, a protected item and every rule that allows: an answer that lasts until the vault locks only spares a question.
-        if (!live && agent is not null && itemId is not null && _untilLocked.Holds(new UntilLockedAnswer(agent, itemId, subject), rules))
+        if (!everyTime && agent is not null && itemId is not null && _untilLocked.Holds(new UntilLockedAnswer(agent, itemId, subject), rules))
         {
             return Unasked(
                 request,
@@ -401,11 +405,12 @@ public sealed partial class ApproverHandler
         }
 
         var lasts = rules.AlwaysAllowLasts;
-        var offersAlways = !live && agent is not null && itemId is not null && HasRoom(rules);
+        var offersAlways = !everyTime && agent is not null && itemId is not null && HasRoom(rules);
         var prompt = ApprovalPrompt.For(request.ClientName, name, Shown(request), request.Reason, request.ClientLabel) with
         {
             Item = itemId,
             Protected = live,
+            TypedFor = typed,
             OffersAlways = offersAlways,
             AlwaysLasts = lasts,
             SaysLastsChanged = SaysLastsChanged(offersAlways, rules),
@@ -428,6 +433,13 @@ public sealed partial class ApproverHandler
 
         return Answered(request, name, itemId, display, cooldownKey, prompt.Client, answer, Lasting(answer, lasts, unremembered), approved, cancellationToken);
     }
+
+    /// <summary>The mark of a value the person typed at this agent's request, or null when they typed it for another agent or for none.</summary>
+    private TypedMark? TypedForThis(EntryName name, string field, string? agent) =>
+        _source.TypedFor(name, field) is { } mark && string.Equals(mark.Agent, agent ?? string.Empty, StringComparison.Ordinal) ? mark : null;
+
+    /// <summary>Whether this agent's request for this field is asked every time: a protected environment's, or a value the person typed at its request.</summary>
+    private bool AskedEveryTime(EntryName name, string field, string? agent) => RequiresLiveApproval(name) || TypedForThis(name, field, agent) is not null;
 
     /// <summary>Whether a new Always allow has room where the setting keeps it: in memory until the vault locks, or in the rules file.</summary>
     private bool HasRoom(AgentRules rules) =>
@@ -549,7 +561,7 @@ public sealed partial class ApproverHandler
             && rules.PickFor(agent, request.Entry, subject) is { } kept
             && offered.FirstOrDefault(item => string.Equals(item.Name.Uuid, kept, StringComparison.OrdinalIgnoreCase)) is { } always
             && rules.DecidePicked(agent, kept, subject, Category(always.Name, request.Field)) == CategoryRule.Allow
-            && !RequiresLiveApproval(always.Name))
+            && !AskedEveryTime(always.Name, request.Field, agent))
         {
             return Unasked(
                 request,
@@ -566,7 +578,7 @@ public sealed partial class ApproverHandler
             && _untilLocked.PickFor(agent, request.Entry, subject) is { } heldPick
             && offered.FirstOrDefault(item => string.Equals(item.Name.Uuid, heldPick.Item, StringComparison.OrdinalIgnoreCase)) is { } chosen
             && rules.DecidePicked(agent, heldPick.Item, subject, Category(chosen.Name, request.Field)) == CategoryRule.Allow
-            && !RequiresLiveApproval(chosen.Name)
+            && !AskedEveryTime(chosen.Name, request.Field, agent)
             && _untilLocked.Holds(heldPick, rules))
         {
             return Unasked(
@@ -583,7 +595,7 @@ public sealed partial class ApproverHandler
 
         var lasts = rules.AlwaysAllowLasts;
         List<ItemCandidate> candidates = [.. offered.Select(item => Candidate(item) with { Protected = RequiresLiveApproval(item.Name) })];
-        var offersAlways = agent is not null && HasRoom(rules) && !offered.Any(item => RequiresLiveApproval(item.Name));
+        var offersAlways = agent is not null && HasRoom(rules) && !offered.Any(item => AskedEveryTime(item.Name, request.Field, agent));
         var prompt = ApprovalPrompt.For(request.ClientName, shared, Shown(request), request.Reason, request.ClientLabel) with
         {
             Candidates = candidates,

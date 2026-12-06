@@ -97,11 +97,36 @@ public sealed class ValuePromptTests
             Assert.True(prompt.OnSaveStep);
             Assert.Equal("Save", window.FindControl<Button>("AllowOnce")!.Content);
             Assert.True(window.FindControl<ListBox>("SaveTargets")!.IsVisible);
-            Assert.EndsWith("claude-code never receives it.", Text(window, "ConsequenceText"), StringComparison.Ordinal);
+            Assert.EndsWith("claude-code isn't given it now; if it asks for it later, you're asked every time.", Text(window, "ConsequenceText"), StringComparison.Ordinal);
             prompt.ChosenSave = prompt.SaveRows[1];
             Click(window, "AllowOnce");
 
             Assert.Equal(new ValueAnswer(ApprovalAnswer.ApprovedOnce, ValueAction.Save, "sk_test_saved", 1), await asking.WaitAsync(_wait, Token));
+        });
+
+    [Fact]
+    public Task A_request_for_a_value_typed_for_that_agent_says_so_and_offers_no_always_answer() =>
+        HeadlessSession.On(() =>
+        {
+            var prompt = ApprovalPrompt.For("claude-code", new Core.EntryName("env/myapp", ".env.dev"), "STRIPE_KEY", "seed the database", "claude-code") with
+            {
+                OffersAlways = false,
+                TypedFor = new TypedMark("claude-code", "claude-code", new DateOnly(2026, 12, 6)),
+            };
+            var window = new ApprovalWindow(new ApprovalViewModel(prompt));
+            window.Show();
+            WindowInput.Drain();
+
+            Assert.True(window.FindControl<StackPanel>("TypedForLine")!.IsEffectivelyVisible);
+            Assert.Contains(window.FindControl<StackPanel>("TypedForLine")!.Children.OfType<TextBlock>(), line => line.Text == "You typed this for claude-code on 6 Dec 2026.");
+            Assert.Equal(string.Empty, ((ApprovalViewModel)window.DataContext!).NoAlways);
+            window.Close();
+
+            var plain = new ApprovalWindow(new ApprovalViewModel(prompt with { TypedFor = null }));
+            plain.Show();
+            WindowInput.Drain();
+            Assert.False(plain.FindControl<StackPanel>("TypedForLine")!.IsEffectivelyVisible);
+            plain.Close();
         });
 
     [Fact]

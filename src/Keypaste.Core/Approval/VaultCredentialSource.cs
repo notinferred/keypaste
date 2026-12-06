@@ -85,6 +85,23 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
     }
 
     /// <inheritdoc/>
+    /// <remarks>Read from the open vault; with none, or no single such entry, nobody typed it.</remarks>
+    public TypedMark? TypedFor(EntryName name, string field)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        try
+        {
+            return _unlockedVault()?.TypedFor(name, field);
+        }
+        catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
+        {
+            return null;
+        }
+    }
+
+    /// <inheritdoc/>
     /// <remarks>
     /// Read from the open vault, as <see cref="RequiresLiveApproval"/> reads them: a field is
     /// released only after a read of the saved file, which refuses a tag not yet saved.

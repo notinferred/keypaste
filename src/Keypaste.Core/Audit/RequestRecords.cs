@@ -410,6 +410,7 @@ public static class RequestRecords
     /// <param name="reason">keypaste's own sentence.</param>
     /// <param name="resolved">The item that holds it now, by path, or null.</param>
     /// <param name="origin">Where the value came from, such as <see cref="Approval.ValueRequestRules.TypedByThePerson"/>, or null when none was given.</param>
+    /// <param name="requester">Which kind of requester asked, recorded apart from any name it gave itself.</param>
     /// <param name="exposure">The asking bridge's globs.</param>
     /// <param name="session">The unlocked session that answered.</param>
     /// <param name="vault">The vault's identity key.</param>
@@ -424,13 +425,30 @@ public static class RequestRecords
         string reason,
         string? resolved,
         string? origin,
+        Approval.ValueRequester requester,
         IReadOnlyList<string> exposure,
         string? session,
         string? vault)
     {
         var record = Credential(client, where, variable, statedReason, decision, method, reason, resolved ?? where, exposure, session, vault);
-        return record with { Tool = AuditTools.Value, Origin = origin };
+        return record with
+        {
+            Tool = AuditTools.Value,
+            Origin = origin,
+            Requester = RequesterKind(requester),
+            RequesterLabel = requester == Approval.ValueRequester.Agent && Agents.AgentNames.IsNamed(client.Label) ? client.Label : null,
+        };
     }
+
+    /// <summary>How a value line's <c>requester</c> names a kind of requester.</summary>
+    /// <param name="requester">The requester.</param>
+    /// <returns><c>agent</c>, <c>run</c> or <c>hook</c>.</returns>
+    public static string RequesterKind(Approval.ValueRequester requester) => requester switch
+    {
+        Approval.ValueRequester.Run => "run",
+        Approval.ValueRequester.Hook => "hook",
+        _ => "agent",
+    };
 
     /// <summary>The line for an agent's request to change an item, which names the item and the change, and never a value.</summary>
     /// <param name="client">Who asked.</param>

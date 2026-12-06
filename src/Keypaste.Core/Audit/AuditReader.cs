@@ -80,6 +80,12 @@ public sealed record AuditEntry
     /// <summary>Where a value a line saved or used came from, such as <c>typed by the person</c>, sanitized; empty otherwise.</summary>
     public string Origin { get; init; } = string.Empty;
 
+    /// <summary>On a request for a value, which kind of requester asked: <c>agent</c>, <c>run</c> or <c>hook</c>; empty otherwise, and on lines written before keypaste recorded it.</summary>
+    public string Requester { get; init; } = string.Empty;
+
+    /// <summary>On an agent's request for a value, its bridge's label when that names one agent; empty otherwise.</summary>
+    public string RequesterLabel { get; init; } = string.Empty;
+
     /// <summary>Each entry a run or token line released or asked about, sanitized; empty otherwise.</summary>
     public IReadOnlyList<string> Entries { get; init; } = [];
 
@@ -508,6 +514,8 @@ public static class AuditReader
             Vault = Repeated(root, "vault", sanitized),
             ReleasedFrom = Repeated(root, "released_from", sanitized),
             Origin = Repeated(root, "origin", sanitized),
+            Requester = Repeated(root, "requester", sanitized),
+            RequesterLabel = Repeated(root, "requester_label", sanitized),
             Entries = EntryPaths(root, "entries"),
             Command = Text(root, "command"),
             Summary = SummaryOf(root),

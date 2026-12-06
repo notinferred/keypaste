@@ -36,7 +36,7 @@ public sealed partial class SessionAuthority
         var client = AuditClient.Of(request.ClientName, request.ClientVersion, request.ClientLabel);
 
         AuditRecord LineOf(ValueReply reply, string? origin) =>
-            RequestRecords.Value(client, request.Where, request.Named, request.Reason, reply.Decision, reply.Method, reply.Reason, reply.Where, origin, request.Exposure, request.Session, VaultNamed(request.Vault));
+            RequestRecords.Value(client, request.Where, request.Named, request.Reason, reply.Decision, reply.Method, reply.Reason, reply.Where, origin, ValueRequester.Agent, request.Exposure, request.Session, VaultNamed(request.Vault));
 
         ValueReply Answer(ValueReply reply) => reply.Recorded ? reply : _recorder.Recorded(reply, LineOf(reply, null));
 
@@ -253,7 +253,7 @@ public sealed partial class SessionAuthority
             var plan = ValueRequestRules.Plan(requester, false, survey.Stage, survey.Holding, CategoryRule.Ask, runs: true, values.Denials.DeniedAt(deniedKey, lifetime.Id));
 
             bool Record(ValueReply reply, string? origin) =>
-                _recorder.Recorded(RequestRecords.Value(client, where, survey.Variable, string.Empty, reply.Decision, reply.Method, reply.Reason, reply.Where, origin, [], lifetime.Id, _vault.Key));
+                _recorder.Recorded(RequestRecords.Value(client, where, survey.Variable, string.Empty, reply.Decision, reply.Method, reply.Reason, reply.Where, origin, requester, [], lifetime.Id, _vault.Key));
 
             if (plan.Step == ValueStep.Refuse)
             {
@@ -295,32 +295,44 @@ public sealed partial class SessionAuthority
     /// agent by its name, every unnamed agent, every run, or every terminal's hook.
     /// </summary>
     /// <param name="session">The unlock the line was written under; a line from another unlock holds nothing back now.</param>
-    /// <param name="label">The line's bridge label, or empty.</param>
-    /// <param name="client">The name the line's client asserted: an agent's, keypaste run or the hook's.</param>
+    /// <param name="requester">The line's requester kind, as <see cref="RequestRecords.RequesterKind"/> wrote it; never the name a client gave itself.</param>
+    /// <param name="requesterLabel">The line's requester label, for an agent with a name; empty otherwise.</param>
     /// <param name="where">The line's project and stage, or item.</param>
     /// <param name="variable">The line's variable or field.</param>
     /// <returns>Whether a denial ended, its line written first; none ends when the line cannot be written.</returns>
-    public bool LetAskAgain(string session, string label, string client, string where, string variable)
+    public bool LetAskAgain(string session, string requester, string requesterLabel, string where, string variable)
     {
         ArgumentNullException.ThrowIfNull(session);
-        ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(requester);
+        ArgumentNullException.ThrowIfNull(requesterLabel);
 
         if (_values is not { } values || Live() is not { } lifetime || !string.Equals(lifetime.Id, session, StringComparison.Ordinal))
         {
             return false;
         }
 
-        Func<string, bool> requester = AgentNames.IsNamed(label) ? key => string.Equals(key, ApprovalGate.Asker(label, string.Empty), StringComparison.Ordinal)
-            : string.Equals(client, RunnerClient, StringComparison.Ordinal) ? key => string.Equals(key, _runRequester, StringComparison.Ordinal)
-            : client.StartsWith(RequestRecords.ShellHookClient, StringComparison.Ordinal) ? key => key.StartsWith(_hookRequester, StringComparison.Ordinal)
-            : key => key.StartsWith(ApprovalGate.Asker(null, string.Empty), StringComparison.Ordinal);
+        var agent = RequestRecords.RequesterKind(ValueRequester.Agent);
+        var (held, who) = requester switch
+        {
+            _ when requester == agent && AgentNames.IsNamed(requesterLabel) => (
+                (Func<string, bool>)(key => string.Equals(key, ApprovalGate.Asker(requesterLabel, string.Empty), StringComparison.Ordinal)),
+                requesterLabel),
+            _ when requester == agent => (key => key.StartsWith(ApprovalGate.Asker(null, string.Empty), StringComparison.Ordinal), "an agent without a name"),
+            _ when requester == RequestRecords.RequesterKind(ValueRequester.Run) => (key => string.Equals(key, _runRequester, StringComparison.Ordinal), RunnerClient),
+            _ when requester == RequestRecords.RequesterKind(ValueRequester.Hook) => (key => key.StartsWith(_hookRequester, StringComparison.Ordinal), "keypaste hook"),
+            _ => ((Func<string, bool>?)null, string.Empty),
+        };
 
-        var who = AgentNames.IsNamed(label) ? label : client;
+        // A line that names no kind, as lines from before keypaste recorded one, ends nothing.
+        if (held is null)
+        {
+            return false;
+        }
 
         return values.Denials.Forget(
             where,
             variable,
-            requester,
+            held,
             () => _recorder.Recorded(RequestRecords.LetAskAgain(who, where, variable, lifetime.Id, _vault.Key))) > 0;
     }
 
