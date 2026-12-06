@@ -68,7 +68,7 @@ public static class EnvReferenceResolution
         // A reference with an ID resolves to the variable its ID names now within its own project, whatever name it spells.
         List<EnvReferenceWarning> warnings = [];
         var records = Projects.ProjectRecords.Parse(snapshot!.Records);
-        var lookups = document.Lines.Select(line => line.Reference is EnvReference env ? ById(records, snapshot.Entries, line.Name, env, warnings) : default).ToList();
+        var lookups = document.Lines.Select(line => line.Reference is EnvReference env ? ById(records, snapshot, line.Name, env, warnings) : default).ToList();
         var targets = lookups.Select(lookup => lookup.Target).ToList();
         envs = [.. targets.OfType<EnvReference>()];
 
@@ -262,17 +262,18 @@ public static class EnvReferenceResolution
     /// The variable a reference's ID names now, warning when that is under another name, or the project's name before a rename, than
     /// the reference spells; the reference as written when it has no ID, or no record in this vault knows its ID, which
     /// <see cref="Offer"/> then warns about; and a refusal when a record knows the ID but its variable is gone, ambiguous or in another
-    /// project, since falling back to the name could release another value than the one the ID was written for.
+    /// project, since falling back to the name could release another value than the one the ID was written for. An ID that names
+    /// another variable than the one the reference's name still names is refused too, since a prompt and a file listing show the name.
     /// </summary>
     private static (EnvReference? Target, string? Refusal) ById(
-        IReadOnlyList<Projects.ProjectRecord> records, IReadOnlyList<EnvEntry> entries, string name, EnvReference env, List<EnvReferenceWarning> warnings)
+        IReadOnlyList<Projects.ProjectRecord> records, EnvSnapshot snapshot, string name, EnvReference env, List<EnvReferenceWarning> warnings)
     {
         if (env.Id is not { } id)
         {
             return (env, null);
         }
 
-        var found = Projects.ProjectRecords.Locate(records, entries, id, env.Project);
+        var found = Projects.ProjectRecords.Locate(records, snapshot.Entries, id, env.Project);
 
         switch (found.Kind)
         {
@@ -289,6 +290,11 @@ public static class EnvReferenceResolution
         if (string.Equals(project, env.Project, StringComparison.Ordinal) && string.Equals(key, env.Key, StringComparison.Ordinal))
         {
             return (env, null);
+        }
+
+        if (EnvResolution.Members(snapshot, env.Project, env.Profile, out _).Any(member => string.Equals(member.Key, env.Key, StringComparison.Ordinal)))
+        {
+            return (null, $"names {env.Project}/{env.Key} by name and {project}/{key} by its ID, two variables; write {key} to mean the one its ID names, or drop its ?id= to mean {env.Key}");
         }
 
         var moved = env with { Project = project, Key = key };

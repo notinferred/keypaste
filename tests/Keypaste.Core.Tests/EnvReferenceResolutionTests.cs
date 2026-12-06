@@ -1,4 +1,5 @@
 using System.Text;
+using Keypaste.Core.Approval;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -370,6 +371,53 @@ public sealed class EnvReferenceResolutionTests : IDisposable
         Assert.Equal("acme-web", resolved.Project);
         Assert.Equal("acme-web", resolved.Preview.Project);
         Assert.Equal($"kp://acme-web/staging/STRIPE_KEY?id={id}", Assert.Single(resolved.Warnings).Rewrite);
+    }
+
+    [Fact]
+    public void A_reference_naming_a_projects_old_name_is_refused_once_another_project_uses_that_name()
+    {
+        var id = StripeId();
+        Assert.True(Projects.ProjectRename.Preview(_vault, "acme-api", "acme-web").TryApply(_vault, out var renamed), renamed);
+        ProjectVariables.Set(_vault, "acme-api", "staging", "STRIPE_KEY", "sk_reused_sentinel");
+        _vault.Save();
+
+        var resolved = Resolve($"STRIPE=kp://acme-api/staging/STRIPE_KEY?id={id}\n");
+
+        Assert.Equal(EnvOutcome.Unusable, resolved.Outcome);
+        Assert.Empty(resolved.Variables);
+        var reason = Assert.Single(resolved.Problems).Reason;
+        Assert.Contains("names a variable of acme-web, which was called acme-api before; acme-api is another project now", reason, StringComparison.Ordinal);
+        Assert.DoesNotContain("sentinel", reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_reference_whose_name_and_id_name_two_live_variables_is_refused_naming_both()
+    {
+        var id = StripeId();
+
+        var resolved = Resolve($"PUBLIC=kp://acme-api/staging/DATABASE_URL?id={id}\n");
+
+        Assert.Equal(EnvOutcome.Unusable, resolved.Outcome);
+        Assert.Empty(resolved.Variables);
+        var problem = Assert.Single(resolved.Problems);
+        Assert.Equal("PUBLIC", problem.Key);
+        Assert.Contains("names acme-api/DATABASE_URL by name and acme-api/STRIPE_KEY by its ID", problem.Reason, StringComparison.Ordinal);
+        Assert.DoesNotContain("sentinel", problem.Reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_reference_followed_by_its_id_to_a_renamed_variable_names_that_variable_as_its_source()
+    {
+        var id = StripeId();
+        _vault.EditItem(ProjectVariables.Home("acme-api", "staging"), new ItemEdit { Fields = [new FieldEdit("STRIPE_KEY", "STRIPE_SECRET")] });
+        _vault.Save();
+
+        var resolved = Resolve($"STRIPE_KEY=kp://acme-api/staging/STRIPE_KEY?id={id}\n");
+
+        Assert.Equal(EnvOutcome.Resolved, resolved.Outcome);
+        var source = Assert.Single(resolved.Preview.Sources);
+        Assert.Equal(("STRIPE_KEY", "STRIPE_SECRET"), (source.Key, source.Field));
+        Assert.Equal(["STRIPE_SECRET (file says STRIPE_KEY)"], EnvReleasePrompt.For(resolved.Preview, ["deploy"], "/work").Keys);
     }
 
     /// <summary>Gives the project its record, saved, and answers the ID it gives the staging STRIPE_KEY.</summary>

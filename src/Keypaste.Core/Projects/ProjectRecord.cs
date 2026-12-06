@@ -563,7 +563,7 @@ public static class ProjectRecords
 
     /// <summary>
     /// The project and variable name a variable ID answers to now, followed only within the project a reference names: the project
-    /// itself, or the project that was called that before a rename.
+    /// itself, or the project that was called that before a rename while no other project uses the name.
     /// </summary>
     /// <param name="records">The vault's records, parsed.</param>
     /// <param name="entries">The vault's live entries.</param>
@@ -596,14 +596,23 @@ public static class ProjectRecords
             return Refuse("its ID names more than one variable in this vault");
         }
         var shown = $"{name}/{variable.Field}";
+        var live = Live(entries);
 
-        if (!string.Equals(name, project, StringComparison.Ordinal)
-            && !Group(records, name).Any(record => record.Formerly.Contains(project, StringComparer.Ordinal)))
+        if (!string.Equals(name, project, StringComparison.Ordinal))
         {
-            return Refuse($"its ID names {shown}, a variable of another project");
+            if (!Group(records, name).Any(record => record.Formerly.Contains(project, StringComparer.Ordinal)))
+            {
+                return Refuse($"its ID names {shown}, a variable of another project");
+            }
+
+            // A former name another project uses now is that project's, so following it would reach across projects (T-31).
+            if (Find(records, project) is not null || live.Values.Any(item => ProjectsOf(item).Contains(project, StringComparer.Ordinal)))
+            {
+                return Refuse($"its ID names a variable of {name}, which was called {project} before; {project} is another project now, so write {name} in the reference");
+            }
         }
 
-        if (!Live(entries).TryGetValue(variable.Item, out var entry))
+        if (!live.TryGetValue(variable.Item, out var entry))
         {
             return Refuse($"its ID names {shown}, whose item is no longer in this vault");
         }

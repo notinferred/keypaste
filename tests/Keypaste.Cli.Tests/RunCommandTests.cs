@@ -346,14 +346,42 @@ public sealed class RunCommandTests
         }
 
         var file = Write(harness, "refs.env", $"STRIPE=kp://acme-api/dev/STRIPE_KEY?id={id}\n");
+        harness.ConsoleStyle.Terminal = true;
 
         harness.Prompt.Enqueue(Master);
         harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
 
         Assert.Equal("sk_dev", harness.ProcessLauncher.Environment["STRIPE"]);
+
+        // The listing names the variable injected, as the app's prompt does, not only the one the file spells.
+        Assert.Contains("  ✓ STRIPE              kp://acme-api/dev STRIPE_SECRET (file says STRIPE_KEY)\n", harness.Err.ReplaceLineEndings("\n"), StringComparison.Ordinal);
         Assert.Contains($"warning: STRIPE (kp://acme-api/dev/STRIPE_KEY?id={id}): its variable is now acme-api/STRIPE_SECRET", harness.Err, StringComparison.Ordinal);
         Assert.Contains($"write STRIPE=kp://acme-api/dev/STRIPE_SECRET?id={id}", harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain("sk_dev", harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>A name and an ID that name two live variables are refused, since the listing would name one while the other's value left.</summary>
+    [Fact]
+    public void Run_EnvFile_RefusesANameAndAnIdNamingTwoVariables_AndStartsNothing()
+    {
+        using var harness = Profiled();
+        string id;
+
+        using (var vault = ClaimedVault.Open(harness.VaultPath, Master))
+        {
+            id = Core.Projects.ProjectRecords.Ensure(vault, "acme-api").Record!.Variables.Single(variable => variable.Field == "STRIPE_KEY").Id;
+            vault.Save();
+        }
+
+        var file = Write(harness, "refs.env", $"PUBLIC=kp://acme-api/dev/DATABASE_URL?id={id}\n");
+
+        harness.Prompt.Enqueue(Master);
+        Assert.NotEqual(CliApp.ExitSuccess, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
+
+        Assert.Empty(harness.ProcessLauncher.Started);
+        Assert.Contains("names acme-api/DATABASE_URL by name and acme-api/STRIPE_KEY by its ID", harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("sk_dev", harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("dev-db", harness.Err, StringComparison.Ordinal);
     }
 
     /// <summary>An ID that names another project's variable never redirects a file to it: the run is refused and nothing starts.</summary>

@@ -828,7 +828,7 @@ internal static class RunCommand
             }
             else if (++references <= _shownReferences)
             {
-                writer.WriteLine($"  {done} {OneLine(row.Name).PadRight(_nameColumn - 1)} {style.Paint(writer, Tone.Muted, OneLine(Place(row.Reference)))}");
+                writer.WriteLine($"  {done} {OneLine(row.Name).PadRight(_nameColumn - 1)} {style.Paint(writer, Tone.Muted, OneLine(Place(row.Reference)))}{Moved(resolved, row)}");
             }
         }
 
@@ -839,6 +839,17 @@ internal static class RunCommand
 
         writer.WriteLine($"  {resolved.Variables.Count} injected {style.Glyph(writer, Mark.Dot)} nothing written to disk");
     }
+
+    /// <summary>
+    /// The variable a line's reference released when its ID followed it to another name than the line spells, as the app's prompt
+    /// shows it, so the listing never names a variable other than the one injected; empty otherwise.
+    /// </summary>
+    private static string Moved(EnvResolved resolved, ReferenceLine row) =>
+        row.Reference is EnvReference env
+        && resolved.Sources.FirstOrDefault(source => string.Equals(source.Key, row.Name, StringComparison.Ordinal)) is { } source
+        && !string.Equals(source.Field, env.Key, StringComparison.Ordinal)
+            ? $" {OneLine(EnvReleasePrompt.Moved(env.Key, source.Field))}"
+            : string.Empty;
 
     /// <summary>Where a reference points, without the key or field it names.</summary>
     private static string Place(KpReference reference)

@@ -616,12 +616,40 @@ public sealed class SessionAuthorityEnvTests : IDisposable
         Assert.Equal(new EnvReference("dev", EnvProfileNames.Default, "TOKEN", id).ToString(), warning.Reference);
         Assert.Equal(new EnvReference("dev", EnvProfileNames.Default, "API_TOKEN", id).ToString(), warning.Rewrite);
         Assert.DoesNotContain(_token1, warning.Reason + warning.Rewrite, StringComparison.Ordinal);
-        Assert.Equal(["APP_TOKEN ← TOKEN"], Assert.IsType<EnvReleasePrompt>(_fixture.Channel.LastEnvPrompt).FileLines);
+
+        // The prompt names the variable whose value leaves, not only the name the file spells.
+        var prompt = Assert.IsType<EnvReleasePrompt>(_fixture.Channel.LastEnvPrompt);
+        Assert.Equal(["API_TOKEN (file says TOKEN)"], prompt.Keys);
+        Assert.Equal(["APP_TOKEN ← API_TOKEN (file says TOKEN)"], prompt.FileLines);
 
         // A runner that sends no IDs, as one from before them, is answered by name as before.
         var byName = await client.ReleaseEnvAsync(ById("TOKEN", id) with { Ids = null }, Token);
         Assert.Equal(EnvOutcome.Unusable, byName?.Set.Outcome);
         Assert.Empty(byName!.Set.Variables);
+    }
+
+    /// <summary>
+    /// A key spelled with another live variable's ID is refused unasked, since the prompt would name the spelled variable while
+    /// the ID's left; one variable's name and ID agreeing still resolves.
+    /// </summary>
+    [Fact]
+    public async Task A_run_whose_key_and_id_name_two_live_variables_is_refused_unasked()
+    {
+        var id = TokenId();
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
+        await using var client = await AttachedAsync(owner);
+
+        var reply = await client.ReleaseEnvAsync(ById("DATABASE_URL", id), Token);
+
+        Assert.NotNull(reply);
+        Assert.Equal(EnvOutcome.Unusable, reply.Set.Outcome);
+        Assert.Empty(reply.Set.Variables);
+        var reason = Assert.Single(reply.Set.Problems).Reason;
+        Assert.Contains("names dev/DATABASE_URL by name and dev/TOKEN by its ID", reason, StringComparison.Ordinal);
+        Assert.DoesNotContain(_token1, reason, StringComparison.Ordinal);
+        Assert.DoesNotContain(_token2, reason, StringComparison.Ordinal);
+        Assert.Equal(0, _fixture.Channel.Asked);
     }
 
     /// <summary>An ID the vault knows whose variable was removed refuses the run unasked, though another variable now has its name.</summary>

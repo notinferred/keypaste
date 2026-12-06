@@ -378,7 +378,9 @@ public sealed class RunSessionTests : IDisposable
         _harness.AssertExit(0, _harness.Run("run", "--session", "--env-file", file, "--vault", _harness.VaultPath, "--", "deploy"));
 
         Assert.Equal("staging-token", _harness.ProcessLauncher.Environment["APP"]);
-        Assert.Equal("dev-web", Assert.IsType<EnvReleasePrompt>(owner.Channel.Last).Project);
+        var asked = Assert.IsType<EnvReleasePrompt>(owner.Channel.Last);
+        Assert.Equal("dev-web", asked.Project);
+        Assert.Equal(["APP ← API_TOKEN (file says STAGING_KEY)"], asked.FileLines);
         Assert.Contains($"warning: APP (kp://dev/staging/STAGING_KEY?id={id}): its variable is now dev-web/API_TOKEN", _harness.Err, StringComparison.Ordinal);
         Assert.Contains($"write APP=kp://dev-web/staging/API_TOKEN?id={id}", _harness.Err, StringComparison.Ordinal);
     }

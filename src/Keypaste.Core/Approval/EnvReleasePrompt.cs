@@ -30,7 +30,7 @@ public sealed record EnvReleasePrompt
     /// <summary>The project, sanitized.</summary>
     public required string Project { get; init; }
 
-    /// <summary>The variable names, which are already exportable names.</summary>
+    /// <summary>The variable names, which are already exportable names, each shown as <see cref="Moved"/> writes it.</summary>
     public required IReadOnlyList<string> Keys { get; init; }
 
     /// <summary>The entry each key's value lives in, in <see cref="Keys"/> order, as <see cref="ApprovalPrompt.Shown"/> writes it, or empty for a literal or a preview made without a vault, which name no item.</summary>
@@ -120,13 +120,28 @@ public sealed record EnvReleasePrompt
             Project = EntryNameSanitizer.Sanitize(preview.Project).Text,
             Profile = EntryNameSanitizer.Sanitize(preview.Profile).Text,
             Identity = RequesterIdentity.Current(RunnerName),
-            Keys = preview.Keys,
+            Keys = [.. preview.Keys.Select((key, i) => i < preview.Sources.Count ? Moved(key, preview.Sources[i].Field) : key)],
             Entries = [.. preview.Keys.Select((key, i) => i < preview.Sources.Count ? ApprovalPrompt.Shown(preview.Sources[i].Entry) : string.Empty)],
             Command = shownCommand.Text,
             CommandWasAltered = shownCommand.WasAltered,
             Directory = shownDirectory.Text,
             DirectoryWasAltered = shownDirectory.WasAltered,
         };
+    }
+
+    /// <summary>
+    /// A key as a prompt shows it: the variable it released when a reference's ID followed it to another name than the key, which
+    /// a person must see since that variable's value is what leaves, else the key.
+    /// </summary>
+    /// <param name="key">The key the request named.</param>
+    /// <param name="variable">The variable released under it.</param>
+    /// <returns>The key, or <c>VARIABLE (file says KEY)</c>.</returns>
+    public static string Moved(string key, string variable)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(variable);
+
+        return string.Equals(key, variable, StringComparison.Ordinal) ? key : $"{EntryNameSanitizer.Sanitize(variable).Text} (file says {key})";
     }
 
     /// <summary>Display text on one line: a line break or tab in a command could draw a line of its own under the prompt's.</summary>
