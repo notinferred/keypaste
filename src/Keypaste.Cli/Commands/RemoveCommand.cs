@@ -72,7 +72,7 @@ internal static class RemoveCommand
 
         if (attachment is not null)
         {
-            return RemoveAttachment(path, line, context, new RemoveAttachment(entryPath, attachment));
+            return RemoveAttachment(path, line, context, new RemoveAttachment(entryPath, attachment), json);
         }
 
         var edit = new RemoveItem(entryPath);
@@ -138,9 +138,9 @@ internal static class RemoveCommand
         });
     }
 
-    private static int RemoveAttachment(string path, ParseResult line, CliContext context, RemoveAttachment edit)
+    private static int RemoveAttachment(string path, ParseResult line, CliContext context, RemoveAttachment edit, bool json)
     {
-        var route = new OwnerRoute("rm", _ => edit, Done);
+        var route = new OwnerRoute("rm", _ => edit, (done, asked) => EditJson.Write(asked, json, done, Done(done, asked)));
 
         return VaultSession.OpenHeld(path, line, context, route, vault =>
         {
@@ -159,7 +159,7 @@ internal static class RemoveCommand
             }
 
             vault.Save();
-            return Done(result.Done!, context);
+            return EditJson.Write(context, json, result.Done!, Done(result.Done!, context));
         });
     }
 }
