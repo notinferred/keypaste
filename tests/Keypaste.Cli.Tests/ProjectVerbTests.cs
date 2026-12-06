@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Xunit;
@@ -419,6 +420,25 @@ public sealed class ProjectVerbTests
         harness.Prompt.Enqueue(Master);
         Assert.Equal(CliApp.ExitNotFound, harness.Run("project", "show", "acme-api", "--stage", "qa", "--vault", harness.VaultPath));
         Assert.Equal("keypaste project show: 'acme-api' has no 'qa' stage", harness.Err.Trim());
+    }
+
+    [Fact]
+    public void Diff_json_is_one_array_of_differences_by_name_and_never_a_value()
+    {
+        using var harness = new CliHarness();
+        SeedProfiles(harness);
+
+        harness.Stdout.GetStringBuilder().Clear();
+        harness.Prompt.Enqueue(Master);
+        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "diff", "acme-api", "dev", "prod", "--json", "--vault", harness.VaultPath));
+
+        using var rows = JsonDocument.Parse(harness.Out);
+        Assert.Equal(
+            ["DATABASE_URL missing prod", "JWT_SIGNING_KEY missing dev", "SENTRY_DSN missing dev", "STRIPE_KEY same_value dev"],
+            rows.RootElement.EnumerateArray().Select(row => $"{row.GetProperty("key").GetString()} {row.GetProperty("kind").GetString()} {row.GetProperty("in").GetString()}"));
+        Assert.All(rows.RootElement.EnumerateArray(), row => Assert.Equal("acme-api", row.GetProperty("project").GetString()));
+        Assert.Equal("prod", rows.RootElement[3].GetProperty("same_as").GetString());
+        Assert.DoesNotContain("\"value\":", harness.Out, StringComparison.Ordinal);
     }
 
     [Fact]

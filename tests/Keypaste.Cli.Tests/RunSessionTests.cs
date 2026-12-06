@@ -110,14 +110,14 @@ public sealed class RunSessionTests : IDisposable
     }
 
     [Theory]
-    [InlineData(ApprovalAnswer.Denied, "said no")]
-    [InlineData(ApprovalAnswer.TimedOut, "in time")]
-    [InlineData(ApprovalAnswer.Failed, "could not be shown")]
-    public async Task A_refused_run_starts_nothing_and_says_why(ApprovalAnswer answer, string why)
+    [InlineData(ApprovalAnswer.Denied, "said no", CliApp.ExitRefused)]
+    [InlineData(ApprovalAnswer.TimedOut, "in time", CliApp.ExitInternalError)]
+    [InlineData(ApprovalAnswer.Failed, "could not be shown", CliApp.ExitInternalError)]
+    public async Task A_refused_run_starts_nothing_and_says_why(ApprovalAnswer answer, string why, int exit)
     {
         await using var owner = Owner(answer);
 
-        _harness.AssertExit(CliApp.ExitInternalError, Run("dev"));
+        _harness.AssertExit(exit, Run("dev"));
 
         Assert.Empty(_harness.ProcessLauncher.Started);
         Assert.Empty(_harness.Prompt.PromptsSeen);
@@ -214,7 +214,7 @@ public sealed class RunSessionTests : IDisposable
 
         await using (var declined = Owner(ApprovalAnswer.Denied))
         {
-            _harness.AssertExit(CliApp.ExitInternalError, RunProfile("staging", "dev"));
+            _harness.AssertExit(CliApp.ExitRefused, RunProfile("staging", "dev"));
             Assert.Contains("said no", _harness.Err, StringComparison.Ordinal);
         }
 
@@ -225,6 +225,7 @@ public sealed class RunSessionTests : IDisposable
             Assert.Contains("locked", _harness.Err, StringComparison.Ordinal);
         }
 
+        // An app older than 1.0.1 sends no refusal's method, so its Deny keeps the failure's code.
         await using (var liar = Liar.Start(this, EnvResolved.Refused("dev", EnvOutcome.Declined, profile: "dev"), "the person asked said no"))
         {
             _harness.AssertExit(CliApp.ExitInternalError, RunProfile("staging", "dev"));
@@ -267,7 +268,7 @@ public sealed class RunSessionTests : IDisposable
 
         await using (var declined = Owner(ApprovalAnswer.Denied))
         {
-            _harness.AssertExit(CliApp.ExitInternalError, _harness.Run(run));
+            _harness.AssertExit(CliApp.ExitRefused, _harness.Run(run));
 
             Assert.Equal("prod", Assert.IsType<EnvReleasePrompt>(declined.Channel.Last).Profile);
             Assert.Empty(_harness.ProcessLauncher.Started);
@@ -539,7 +540,7 @@ public sealed class RunSessionTests : IDisposable
 
         _harness.AssertExit(0, RunLaunched("dev"));
         _harness.Environment.Remove(LaunchPasses.EnvironmentVariable);
-        _harness.AssertExit(CliApp.ExitInternalError, Run("dev"));
+        _harness.AssertExit(CliApp.ExitRefused, Run("dev"));
 
         Assert.Contains("said no", _harness.Err, StringComparison.Ordinal);
         Assert.Single(_harness.ProcessLauncher.Started);

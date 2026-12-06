@@ -130,25 +130,40 @@ public sealed class ProjectExportTests
     /// had not got round to importing yet.
     /// </summary>
     [Fact]
-    public void AnExistingFile_IsRefused_WithoutForce()
+    public void AnExistingFile_IsAskedAbout_AndNoKeepsIt()
     {
         using var harness = SeededWithTwo();
+        harness.Prompt.Interactive = true;
         var path = Target(harness);
         File.WriteAllText(path, "PRECIOUS=keep me\n");
 
-        var exit = harness.Run("project", "export", "billing", path, "--dotenv", "--yes", "--vault", harness.VaultPath);
+        harness.Prompt.Enqueue("n");
+        var exit = harness.Run("project", "export", "billing", path, "--reveal", "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitUsageError, exit);
-        Assert.Contains("--force", harness.Err, StringComparison.Ordinal);
+        harness.AssertExit(CliApp.ExitRefused, exit);
         Assert.Equal("PRECIOUS=keep me\n", File.ReadAllText(path));
 
-        // Refused before the vault was ever opened: a destination that cannot be written should not
+        // Asked before the vault was ever opened: a destination nobody wants replaced should not
         // cost a password entry and a key derivation to discover.
-        Assert.Empty(harness.Prompt.PromptsSeen);
+        Assert.Equal([$"'{path}' already exists. Replace it? [y/N] "], harness.Prompt.PromptsSeen);
     }
 
     [Fact]
-    public void AnExistingFile_IsReplaced_WithForce()
+    public void AnExistingFile_IsReplaced_WithYes()
+    {
+        using var harness = SeededWithTwo();
+        var path = Target(harness);
+        File.WriteAllText(path, "STALE=old\n");
+
+        harness.Prompt.Enqueue(Master);
+        var exit = harness.Run("project", "export", "billing", path, "--reveal", "--yes", "--vault", harness.VaultPath);
+
+        harness.AssertExit(CliApp.ExitSuccess, exit);
+        Assert.DoesNotContain("STALE", File.ReadAllText(path), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Dotenv_and_force_still_work_and_say_their_new_names()
     {
         using var harness = SeededWithTwo();
         var path = Target(harness);
@@ -160,6 +175,8 @@ public sealed class ProjectExportTests
 
         harness.AssertExit(CliApp.ExitSuccess, exit);
         Assert.DoesNotContain("STALE", File.ReadAllText(path), StringComparison.Ordinal);
+        Assert.Contains("keypaste project export: --dotenv is now --reveal", harness.Err, StringComparison.Ordinal);
+        Assert.Contains("keypaste project export: --force is now --yes", harness.Err, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -281,9 +298,9 @@ public sealed class ProjectExportTests
         var path = Target(harness);
 
         harness.Prompt.Enqueue(Master, "n");
-        var exit = harness.Run("project", "export", "billing", path, "--dotenv", "--vault", harness.VaultPath);
+        var exit = harness.Run("project", "export", "billing", path, "--reveal", "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitUsageError, exit);
+        Assert.Equal(CliApp.ExitRefused, exit);
         Assert.Contains("Cancelled.", harness.Err, StringComparison.Ordinal);
         Assert.False(File.Exists(path));
     }
@@ -440,7 +457,7 @@ public sealed class ProjectExportTests
     }
 
     [Fact]
-    public void References_ToAFile_RefusesOverwriteWithoutForce()
+    public void References_ToAFile_RefusesOverwriteWithoutYesWhenPiped()
     {
         using var harness = SeededWithTwo();
         var target = Target(harness, EnvReferenceFile.FileName);
@@ -449,19 +466,19 @@ public sealed class ProjectExportTests
         var refused = harness.Run("project", "export", "billing", target, "--vault", harness.VaultPath);
 
         harness.AssertExit(CliApp.ExitUsageError, refused);
-        Assert.Contains("pass --force", harness.Err, StringComparison.Ordinal);
+        Assert.Contains("pass --yes", harness.Err, StringComparison.Ordinal);
         Assert.Empty(harness.Prompt.PromptsSeen);
         Assert.Equal("keep me\n", File.ReadAllText(target));
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("project", "export", "billing", target, "--force", "--vault", harness.VaultPath));
+        harness.AssertExit(CliApp.ExitSuccess, harness.Run("project", "export", "billing", target, "--yes", "--vault", harness.VaultPath));
 
         var written = File.ReadAllText(target);
         Assert.StartsWith("[billing id=", written, StringComparison.Ordinal);
         Assert.DoesNotContain("sk_live_secret", written, StringComparison.Ordinal);
         Assert.Empty(harness.Out);
 
-        Assert.Equal(CliApp.ExitUsageError, harness.Run("project", "export", "billing", harness.VaultPath, "--force", "--vault", harness.VaultPath));
+        Assert.Equal(CliApp.ExitUsageError, harness.Run("project", "export", "billing", harness.VaultPath, "--yes", "--vault", harness.VaultPath));
     }
 
     [Fact]

@@ -1053,6 +1053,12 @@ public sealed partial class SessionAuthority : IApproverHandler
             CancellationToken.None,
             cancellationToken).ConfigureAwait(false);
 
+        // As the shell's load says it, so the terminal tells a person's Deny from a failure.
+        if (decided.Set.Outcome != EnvOutcome.Resolved)
+        {
+            decided = decided with { Refusal = method };
+        }
+
         var reply = _recorder.Recorded(
             decided,
             RequestRecords.EnvRun(request.Project, request.Profile, method, decided, request.Session, _vault.Key, confirmedInApp: launch is not null, opensTerminal: launch?.OpensTerminal == true, releasedFrom));

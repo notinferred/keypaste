@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
@@ -293,6 +294,32 @@ public sealed class LogVerbTests : IDisposable
         Assert.Contains("THE CHAIN IS BROKEN", _cli.Out, StringComparison.Ordinal);
         Assert.Contains("its own bytes have changed", _cli.Out, StringComparison.Ordinal);
         Assert.Contains(_cli.ConsoleStyle.Alarms, a => a.Contains("tampered", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Verify_json_is_one_object_with_the_verdict_and_keeps_the_exit_code()
+    {
+        Seed();
+
+        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "verify", "--json"));
+
+        using (var intact = JsonDocument.Parse(_cli.Out))
+        {
+            Assert.Equal("intact", intact.RootElement.GetProperty("verdict").GetString());
+            Assert.False(intact.RootElement.GetProperty("tampered").GetBoolean());
+            Assert.True(intact.RootElement.GetProperty("records").GetInt32() > 0);
+            Assert.Equal(64, intact.RootElement.GetProperty("latest_hash").GetString()!.Length);
+        }
+
+        Tamper();
+        _cli.Stdout.GetStringBuilder().Clear();
+
+        _cli.AssertExit(CliApp.ExitTamperDetected, _cli.Run("log", "verify", "--json"));
+
+        using var broken = JsonDocument.Parse(_cli.Out);
+        Assert.Equal("broken", broken.RootElement.GetProperty("verdict").GetString());
+        Assert.True(broken.RootElement.GetProperty("tampered").GetBoolean());
+        Assert.Contains(broken.RootElement.GetProperty("findings").EnumerateArray(), finding => finding.GetProperty("breaks_chain").GetBoolean());
     }
 
     /// <summary>
