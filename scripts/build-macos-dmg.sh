@@ -33,6 +33,20 @@ cleanup() {
   attached "$fill" || attached "$volume" || rm -rf "$work"
 }
 
+readonly LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+
+# The image is the filled volume converted, so it mounts with the fill volume's UUID and file IDs, and LaunchServices
+# can resolve a bundle it recorded there to the fill mount point, gone by then: open says the executable is missing. So
+# LaunchServices forgets the fill copy before its volume goes, and records the image's copy where it is mounted, which
+# its database must show before anything opens it.
+forget_registration() { "$LSREGISTER" -u "$1" > /dev/null 2>&1 || true; }
+register_at() {
+  local app="$1"
+  "$LSREGISTER" -f "$app" >&2 || die "LaunchServices did not register $app"
+  grep -qF "$app (0x" < <("$LSREGISTER" -dump 2> /dev/null | grep '^path:') \
+    || die "LaunchServices does not list $app after registering it, so open could start another copy or none"
+}
+
 # A service still reading the filled volume can make its eject busy, so it is asked again before being forced; the checks
 # on the attached final image catch a write the force cut short.
 detach_filled() {
@@ -56,6 +70,8 @@ write_image() {
   mkdir -p "$fill"
   hdiutil attach "$work/blank.dmg" -nobrowse -noautoopen -mountpoint "$fill" >&2
   ditto --norsrc --noextattr --noqtn --noacl "$folder" "$fill"
+  local bundle
+  for bundle in "$fill"/*.app; do forget_registration "$bundle"; done
   detach_filled
   hdiutil convert "$work/blank.dmg" -format UDZO -o "$image" >&2
   rm -f "$work/blank.dmg"
@@ -80,11 +96,12 @@ selftest() {
   trap cleanup EXIT
   local stage="$work/stage" app="$work/stage/keypaste.app" copy="$work/copy.app" tool
   mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-  printf 'int main(void) { return 0; }\n' > "$work/main.c"
+  printf '#include <stdio.h>\nint main(void) { puts("selftest bundle ran"); return 0; }\n' > "$work/main.c"
   for tool in keypaste-app keypaste; do cc -o "$app/Contents/MacOS/$tool" "$work/main.c"; done
   plutil -create xml1 "$app/Contents/Info.plist"
   plutil -insert CFBundleExecutable -string keypaste-app "$app/Contents/Info.plist"
   plutil -insert CFBundleIdentifier -string com.keypaste.selftest "$app/Contents/Info.plist"
+  plutil -insert CFBundlePackageType -string APPL "$app/Contents/Info.plist"
   echo resource > "$app/Contents/Resources/resource.txt"
   codesign --sign - --options runtime --force "$app/Contents/MacOS/keypaste" 2> /dev/null
   codesign --sign - --options runtime --force "$app" 2> /dev/null
@@ -108,8 +125,13 @@ selftest() {
   mkdir -p "$volume"
   hdiutil attach "$work/image.dmg" -readonly -nobrowse -noautoopen -mountpoint "$volume" > /dev/null
   sealed_without_attributes "$volume/keypaste.app" 'the selftest image'
+  # Opened as the build opens keypaste.app: registered where the image is mounted, then started by LaunchServices.
+  register_at "$volume/keypaste.app"
+  : > "$work/launched"
+  open -W -n -g --stdout "$work/launched" "$volume/keypaste.app"
+  grep -qx 'selftest bundle ran' "$work/launched" || die "selftest: LaunchServices did not start the bundle from the image"
   hdiutil detach "$volume" > /dev/null || die "selftest: the image did not detach from $volume"
-  echo "build-macos-dmg.sh: an image it writes keeps a signed bundle strictly verified and without attributes; a FinderInfo and a stray attribute refused"
+  echo "build-macos-dmg.sh: an image it writes keeps a signed bundle strictly verified, without attributes and opened by LaunchServices; a FinderInfo and a stray attribute refused"
 }
 
 if [ "${1:-}" = "--selftest" ]; then
@@ -173,6 +195,7 @@ reported="$("$executable" --version | tr -d '[:space:]')"
 case "$("$contents/MacOS/keypaste" mcp --help 2>&1)" in "the MCP server your AI tools start"*) ;; *) die "the keypaste in $name does not answer mcp --help" ;; esac
 
 : > "$work/launched"
+register_at "$volume/keypaste.app"
 open -W -n -g --stdout "$work/launched" --stderr "$work/launched.err" "$volume/keypaste.app" --args --selftest
 grep -q '^keypaste-app: selftest ok ' "$work/launched" \
   || die "the bundle started from $name through LaunchServices did not pass --selftest: $(cat "$work/launched" "$work/launched.err")"
