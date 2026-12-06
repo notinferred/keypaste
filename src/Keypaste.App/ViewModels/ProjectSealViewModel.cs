@@ -131,21 +131,13 @@ internal sealed partial class ProjectSealViewModel : ObservableObject
             return;
         }
 
-        if (await KeyedAsync().ConfigureAwait(true) is { } refused)
+        var (refused, sealedText) = await SealedAsync(bytes).ConfigureAwait(true);
+
+        if (refused is not null)
         {
             _report(refused);
             return;
         }
-
-        using var read = _session.Read();
-
-        if (read.Vault is not { } vault)
-        {
-            _report("The vault is locked. Unlock it, then try again.");
-            return;
-        }
-
-        var sealedText = FolderSeal.Reseal(vault, bytes, Project);
 
         if (!sealedText.Sealed || sealedText.VaultChanged)
         {
@@ -160,7 +152,14 @@ internal sealed partial class ProjectSealViewModel : ObservableObject
             return;
         }
 
-        Allow(vault, found.Folder, sealedText.Text);
+        using (var read = _session.Read())
+        {
+            if (read.Vault is { } vault)
+            {
+                Allow(vault, found.Folder, sealedText.Text);
+            }
+        }
+
         _report(null);
         _announce($"Sealed {EnvReferenceFile.FileName} in {ProjectFolderViewModel.ShownPath(found.Folder)}.", ToastTone.Success);
         Refresh();
@@ -264,15 +263,21 @@ internal sealed partial class ProjectSealViewModel : ObservableObject
         Refresh();
     }
 
-    /// <summary>Makes and saves the project's seal key when it has none yet.</summary>
-    /// <returns>Why it could not be saved, or null once the project has its key.</returns>
-    private async Task<string?> KeyedAsync()
+    /// <summary>Makes and saves the project's seal key when it has none yet, and seals the file under the key it saved, in the same write.</summary>
+    /// <returns>Why the key could not be saved, or the sealed text.</returns>
+    private async Task<(string? Refused, FolderSealText Text)> SealedAsync(byte[] bytes)
     {
         var project = Project;
-        var keyed = await _session.WriteAsync(vault => ProjectSealKey.Ensure(vault, project), update => update.Changed).ConfigureAwait(true);
-        return keyed.Outcome is WriteOutcome.Saved or WriteOutcome.NothingToSave
-            ? null
-            : $"The project's seal key could not be saved{(keyed.Reason is { } why ? $": {why.TrimEnd('.')}" : string.Empty)}.";
+        var keyed = await _session.WriteAsync(
+            vault => (Key: ProjectSealKey.Ensure(vault, project), Text: FolderSeal.Reseal(vault, bytes, project)),
+            sealing => sealing.Key.Changed).ConfigureAwait(true);
+
+        return keyed.Outcome switch
+        {
+            WriteOutcome.Saved or WriteOutcome.NothingToSave => (null, keyed.Value.Text),
+            WriteOutcome.Locked => ("The vault is locked. Unlock it, then try again.", default!),
+            _ => ($"The project's seal key could not be saved{(keyed.Reason is { } why ? $": {why.TrimEnd('.')}" : string.Empty)}.", default!),
+        };
     }
 
     private (string State, bool Offers, string Label) StateOf(Vault vault)

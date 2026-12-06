@@ -62,7 +62,7 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
         _chooseAnother = chooseAnother;
         _post = post;
 
-        CancelCommand = new RelayCommand(Dispose);
+        CancelCommand = new RelayCommand(Dispose, () => !IsImporting);
         ChooseAnotherCommand = new AsyncRelayCommand(() => _chooseAnother!(), () => CanChooseAnother);
 
         _session.Locked += OnLocked;
@@ -189,6 +189,11 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
     /// <summary>Closes the dialog: before an import, nothing is copied; after it, the dialog says what it did as it goes.</summary>
     internal RelayCommand CancelCommand { get; }
 
+    /// <summary>True while Confirm's write is queued or running; the write reads the export, so Cancel waits for it and a close lets the export go only once it ends.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CancelCommand))]
+    internal partial bool IsImporting { get; private set; }
+
     /// <summary>How many items the import copied.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ImportedText))]
@@ -233,8 +238,13 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
         var imported = IsImported;
         State = ExportDialogState.Closed;
         _session.Locked -= OnLocked;
-        _source?.Dispose();
-        _source = null;
+
+        if (!IsImporting)
+        {
+            _source?.Dispose();
+            _source = null;
+        }
+
         Plan = null;
         Rows.Clear();
         NotImported.Clear();
@@ -343,29 +353,55 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
             return;
         }
 
-        var write = await _session.WritingAsync(() => _session.WriteWhole((vault, save) => source.Commit(vault, plan, save))).ConfigureAwait(true);
+        IsImporting = true;
 
-        switch (write.Outcome)
+        try
         {
-            case WriteOutcome.Locked:
+            var write = await _session.WritingAsync(() => _session.WriteWhole((vault, save) => source.Commit(vault, plan, save))).ConfigureAwait(true);
+
+            if (State == ExportDialogState.Closed)
+            {
+                // Closed by a lock or another import while the write ran: what it did is still said.
+                if (write.Outcome == WriteOutcome.Saved)
+                {
+                    _announce($"Imported {Items(write.Value!.Entries)} from {FileName}");
+                }
+
                 return;
-            case WriteOutcome.Saved:
+            }
+
+            switch (write.Outcome)
+            {
+                case WriteOutcome.Locked:
+                    return;
+                case WriteOutcome.Saved:
+                    _source = null;
+                    source.Dispose();
+                    Imported = write.Value!.Entries;
+                    Message = string.Empty;
+                    State = ExportDialogState.Imported;
+                    return;
+                case WriteOutcome.ChangedOnDisk:
+                    Message = $"{write.Problem("import again")} Nothing was imported.";
+                    return;
+                default:
+                    // Commit took back whatever it added, so the vault holds what it held before; a vault changed
+                    // since the preview is laid out again, for the person to look at before importing.
+                    var reason = Prose(write.Reason ?? string.Empty);
+                    Lay(_into);
+                    Message = reason.StartsWith("Nothing was imported", StringComparison.Ordinal) ? reason : $"{reason} Nothing was imported. Correct that, then choose the file again.";
+                    return;
+            }
+        }
+        finally
+        {
+            IsImporting = false;
+
+            if (State == ExportDialogState.Closed)
+            {
+                _source?.Dispose();
                 _source = null;
-                source.Dispose();
-                Imported = write.Value!.Entries;
-                Message = string.Empty;
-                State = ExportDialogState.Imported;
-                return;
-            case WriteOutcome.ChangedOnDisk:
-                Message = $"{write.Problem("import again")} Nothing was imported.";
-                return;
-            default:
-                // Commit took back whatever it added, so the vault holds what it held before; a vault changed
-                // since the preview is laid out again, for the person to look at before importing.
-                var reason = Prose(write.Reason ?? string.Empty);
-                Lay(_into);
-                Message = reason.StartsWith("Nothing was imported", StringComparison.Ordinal) ? reason : $"{reason} Nothing was imported. Correct that, then choose the file again.";
-                return;
+            }
         }
     }
 

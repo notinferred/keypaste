@@ -596,6 +596,31 @@ public sealed class GeneratorPopoverTests : IDisposable
         Assert.False(closed);
     }
 
+    /// <summary>A value generated again while the last one is being kept is not copied, nor counted kept, since the history holds only the last one (D.6).</summary>
+    [Fact]
+    public async Task A_value_regenerated_while_the_last_is_kept_is_neither_copied_nor_counted_kept()
+    {
+        var clipboard = new FakeClipboard();
+        using var countdown = new ClipboardCountdown(clipboard, new ManualClock(AppClock.Start));
+        using var field = new SecretField(countdown);
+        var keeping = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var keeps = 0;
+        using var popover = new GeneratorPopoverViewModel(countdown, new GeneratorViewModel(), field, _ => ++keeps == 1 ? keeping.Task : Task.FromResult<string?>(null), value => field.TakeFrom(value), () => { });
+        popover.RegenerateCommand.Execute(null);
+
+        var copying = popover.CopyCommand.ExecuteAsync(null);
+        popover.RegenerateCommand.Execute(null);
+        keeping.SetResult(null);
+        await copying;
+
+        Assert.Null(clipboard.Content);
+
+        await popover.CopyCommand.ExecuteAsync(null);
+
+        Assert.Equal(2, keeps);
+        Assert.NotNull(clipboard.Content);
+    }
+
     [Fact]
     public void Save_remembers_no_settings_when_the_popovers_password_was_typed_over_or_the_value_was_a_custom_field()
     {

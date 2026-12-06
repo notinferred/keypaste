@@ -302,8 +302,11 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
     {
         using var shell = Shell();
 
-        shell.MakeSmartGroupOfTagAsync(_session, "work").Finish();
-        shell.MakeSmartGroupOfTagAsync(_session, "work").Finish();
+        // The second click comes before the first one's save lands.
+        var first = shell.MakeSmartGroupOfTagAsync(_session, "work");
+        var second = shell.MakeSmartGroupOfTagAsync(_session, "work");
+        first.Finish();
+        second.Finish();
 
         var group = Assert.Single(_session.Unlocked!.ReadSmartGroups());
         Assert.Equal("work", group.Name);
