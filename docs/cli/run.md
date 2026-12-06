@@ -20,7 +20,7 @@ keypaste run --stage staging acme-api -- ./deploy.sh
 ## A folder's `.env.keypaste`
 
 - **The seal comes first.** A file whose seal fails or is missing is never used as it is, and nothing starts; seal it with Seal again in the app or `keypaste project use` in its folder, after reading it. A file keypaste can't read the same way every time, such as one with two project lines, is refused before anything else.
-- **Then the folder.** The first run in a folder on this computer asks whether that folder uses that project. While the app has the vault unlocked, the app asks, Allow this folder; otherwise this terminal asks, `~/code/myapp uses project myapp. Allow? [y/N]`, after the master password, and without a terminal nothing starts. A copied or moved folder asks again.
+- **Then the folder.** The first run in a folder on this computer asks whether that folder uses that project. While the app has the vault unlocked, the app asks, Allow this folder; otherwise this terminal shows that `~/code/myapp` uses project myapp and asks `Allow this folder? [y/N]`, after the master password, and without a terminal nothing starts. A copied or moved folder asks again.
 - **Then its literals** are listed, as `keypaste run: literal NAME=value`, before anything is released, and the run goes on as every run does.
 - While the app has the vault unlocked, the run sends the folder and the file's bytes, at most 32 KiB, to the app, which checks the seal and resolves from those same bytes.
 

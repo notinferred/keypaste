@@ -79,6 +79,15 @@ internal abstract partial class PromptViewModel : ObservableObject
     /// <summary>The app keypaste read the agent's name in, with its separator, or empty when it read none.</summary>
     internal string RequesterApp => Requester?.App is { } app ? $" \u00b7 {app}" : string.Empty;
 
+    /// <summary>Whether a terminal command asks rather than an agent, as Core decided it, never as the requester names itself.</summary>
+    internal virtual bool AsksFromTerminal => false;
+
+    /// <summary>The requester line's icon: a command's or an agent's.</summary>
+    internal string RequesterIcon => AsksFromTerminal ? "terminal" : "bot";
+
+    /// <summary>A terminal command's process id, with its separator, so the person can tell their own terminal's request; empty otherwise.</summary>
+    internal string RequesterPid => AsksFromTerminal && Requester?.Pid is { } pid ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $" · pid {pid}") : string.Empty;
+
     /// <summary>What pointing at the requester line says: the name is the requester's own.</summary>
     internal virtual string RequesterExplained => "The name the agent gave itself; keypaste can't check it.";
 

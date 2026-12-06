@@ -63,7 +63,7 @@ A file without a project line, as keypaste wrote before 1.0.1, is not sealed, an
 
 ### Allow this folder
 
-A sealed file says who wrote it, not where it is: copied into another folder, it still verifies. So the first time a run or the shell hook uses a folder on a computer, keypaste asks whether that folder uses that project: in the app, Allow this folder; in a terminal with no app, `~/code/myapp uses project myapp. Allow? [y/N]`, and without a terminal, nothing starts. The answer is kept on that computer, folder by folder, in a file under keypaste's home sealed with the vault's key, so a file edited, copied from another computer or put back from before a change counts as no answer at all. A folder moved, renamed or copied asks again. The Yes releases no value: each run and the hook still ask as their rules say.
+A sealed file says who wrote it, not where it is: copied into another folder, it still verifies. So the first time a run or the shell hook uses a folder on a computer, keypaste asks whether that folder uses that project: in the app, Allow this folder; in a terminal with no app, the same facts in a box and then `Allow this folder? [y/N]`, and without a terminal, nothing starts. The answer is kept on that computer, folder by folder, in a file under keypaste's home sealed with the vault's key, so a file edited, copied from another computer or put back from before a change counts as no answer at all. A folder moved, renamed or copied asks again. The Yes releases no value: each run and the hook still ask as their rules say.
 
 ### Writing one
 

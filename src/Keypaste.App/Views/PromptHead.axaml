@@ -12,9 +12,9 @@
     <ctl:BrandWordmark Height="13" HorizontalAlignment="Left" />
     <StackPanel Name="Requester" Orientation="Horizontal" Spacing="6" Height="20" Background="Transparent"
                 ToolTip.Tip="{Binding RequesterExplained}" AutomationProperties.HelpText="{Binding RequesterExplained}">
-      <ctl:KpIcon Classes="claim-muted" Icon="bot" Size="14" VerticalAlignment="Center" />
+      <ctl:KpIcon Classes="claim-muted" Icon="{Binding RequesterIcon}" Size="14" VerticalAlignment="Center" />
       <TextBlock Name="RequesterText" Classes="claim-line size-13" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxWidth="300">
-        <Run Text="{Binding RequesterAgent}" FontWeight="SemiBold" Foreground="{DynamicResource KpTextPrimary}" /><Run Text="{Binding RequesterApp}" />
+        <Run Text="{Binding RequesterAgent}" FontWeight="SemiBold" Foreground="{DynamicResource KpTextPrimary}" /><Run Text="{Binding RequesterApp}" /><Run Text="{Binding RequesterPid}" />
       </TextBlock>
     </StackPanel>
   </StackPanel>

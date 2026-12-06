@@ -56,7 +56,7 @@ internal static class VaultSession
             return CliApp.ExitNotFound;
         }
 
-        using var master = context.Prompt.ReadSecret("Master password: ");
+        using var master = context.Prompt.ReadSecret(EditLines.Ask(context, "Master password: "));
         if (master is null)
         {
             context.Stderr.WriteLine("keypaste: no master password given");

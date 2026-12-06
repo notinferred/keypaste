@@ -31,7 +31,7 @@ keypaste project set demo STRIPE_KEY
 ```
 
 ```
-Master password:
+› Master password:
 Value for STRIPE_KEY:
 Set STRIPE_KEY on env/demo/.env, created and tagged env:demo
 ```

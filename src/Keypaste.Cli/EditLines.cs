@@ -27,6 +27,22 @@ internal static class EditLines
         _ => CliApp.ExitUsageError,
     };
 
+    /// <summary>A question's line: the amber prompt mark, then the words.</summary>
+    internal static string Ask(CliContext context, string words) =>
+        $"{context.ConsoleStyle.Paint(context.Stderr, Tone.Accent, context.ConsoleStyle.Glyph(context.Stderr, Mark.Prompt))} {words}";
+
+    /// <summary>The facts above a question, in one box.</summary>
+    internal static void Box(CliContext context, IReadOnlyList<string> lines)
+    {
+        var unicode = context.Stderr.Encoding.CodePage is 65001 or 1200 or 1201;
+
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var corner = !unicode ? "|" : lines.Count == 1 ? "─" : i == 0 ? "┌" : i == lines.Count - 1 ? "└" : "│";
+            context.Stderr.WriteLine($"{corner} {lines[i]}");
+        }
+    }
+
     /// <summary>This computer's settings and the time, which a tag change is judged by.</summary>
     internal static EditScene Scene(CliContext context) =>
         new(context.Clock.GetUtcNow());

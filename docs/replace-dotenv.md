@@ -16,7 +16,7 @@ keypaste project import shop
 ```
 
 ```
-Master password:
+› Master password:
 shop/dev: 3 new, 0 updated, 0 unchanged
   new       DATABASE_URL, PORT, STRIPE_KEY on env/shop/.env
 env/shop/.env will be created and tagged into shop/dev.

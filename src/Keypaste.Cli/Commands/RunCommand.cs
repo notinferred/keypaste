@@ -271,7 +271,11 @@ internal static class RunCommand
                 context.Stderr.WriteLine($"keypaste run: this file's seal is good, but this computer allowed it in {FolderAllowPrompt.ShownFolder(elsewhere, HomeOf(context))}, not here");
             }
 
-            var answer = context.Prompt.ReadLine($"{shownFolder} uses project {OneLine(project)}. Allow? [y/N] ")?.Trim();
+            EditLines.Box(context, [
+                $"{shownFolder} uses project {OneLine(project)}",
+                $"{EnvReferenceFile.FileName} sealed · loads {OneLine(set.Profile)}",
+                "Kept on this computer until you remove it."]);
+            var answer = context.Prompt.ReadLine(EditLines.Ask(context, "Allow this folder? [y/N] "))?.Trim();
 
             if (!string.Equals(answer, "y", StringComparison.OrdinalIgnoreCase) && !string.Equals(answer, "yes", StringComparison.OrdinalIgnoreCase))
             {
@@ -282,6 +286,10 @@ internal static class RunCommand
             if (!allows.TryAllow(folder.Found.Folder, verified.ProjectId, verified.ShownText, context.Clock.GetUtcNow(), out var keepProblem))
             {
                 context.Stderr.WriteLine($"keypaste run: allowed for this run only: {Shown(keepProblem)}");
+            }
+            else
+            {
+                EditLines.Done(context, $"allowed {shownFolder}", OneLine(project));
             }
         }
         else if (canSave)
