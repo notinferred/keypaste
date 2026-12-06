@@ -26,7 +26,7 @@ keypaste import old.kdbx --vault mine.kdbx --into old
 
 Items land under a group named after the file, or the one `--into` names. `--skip-existing` skips an exported item whose title your vault already has, rather than keeping both. A KeePass file's key file is found beside it as `<name>.keyx` or `<name>.key`, or named with `--source-keyfile`.
 
-While the app holds the vault, `keypaste import` is refused: import in the app, or run `keypaste lock` first.
+While the app holds the vault, `keypaste import` is refused, and says to import with the app's File › Import…, or run `keypaste lock` first.
 
 ## Keep a KeePass file where it is
 
