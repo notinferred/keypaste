@@ -53,6 +53,9 @@ public enum EditAction
 
     /// <summary><c>keypaste share revoke --expired</c>.</summary>
     ForgetExpiredShares = 16,
+
+    /// <summary><c>keypaste share &lt;item&gt;</c>.</summary>
+    CreateShare = 17,
 }
 
 /// <summary>A new secret: the text a person typed or piped, or a recipe the vault's holder generates from.</summary>
@@ -139,6 +142,7 @@ public abstract record TerminalEdit
         EditAction.AddShared => "share open --add",
         EditAction.RevokeShare => "share revoke",
         EditAction.ForgetExpiredShares => "share revoke --expired",
+        EditAction.CreateShare => "share",
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
 

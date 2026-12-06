@@ -6,7 +6,6 @@ using Keypaste.Cli.Output;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Account;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Sharing;
@@ -174,14 +173,96 @@ internal static class ShareCommand
         var copied = false;
         byte[]? baseline = null;
 
-        var exit = VaultSession.OpenHeld(path, line, context, vault =>
+        // Copies or prints the link and says what was made, whether this keypaste made it or the app holding the vault did.
+        int Handed(string link, ShareInfo info, ReadOnlySpan<char> generated, Func<string, string> uncopied)
         {
-            var entry = reference is null
-                ? Resolve(vault, item, context, out var resolveExit)
-                : Resolve(vault, reference, context, out resolveExit);
-            if (entry is null)
+            if (print && !json)
             {
-                return resolveExit;
+                context.Stdout.WriteLine(link);
+            }
+            else if (print)
+            {
+            }
+            else if (context.Clipboard.TrySet(link, out var clipboardError) != ClipboardStatus.Ok)
+            {
+                context.Stderr.WriteLine(uncopied(clipboardError));
+                return CliApp.ExitInternalError;
+            }
+            else
+            {
+                copied = true;
+                baseline = ClipboardBaseline.Take(context.Clipboard);
+            }
+
+            Announce(context, info, endpoint, print, generated);
+            return EditJson.Write(context, json, CliApp.ExitSuccess, writer =>
+            {
+                WriteJson(writer, (info, "open", info.Views));
+                writer.WriteBoolean("copied", !print);
+
+                if (print)
+                {
+                    writer.WriteString("link", link);
+                }
+            });
+        }
+
+        var seal = noPassphrase ? ShareSeal.None : typesPassphrase ? ShareSeal.Typed : ShareSeal.Generated;
+
+        // While the app has the vault open, it asks the person and makes the link with its own copy of the vault, then hands it back.
+        TerminalEdit? Routed(CliContext asked)
+        {
+            if (!ShareEndpoint.IsDefault(endpoint))
+            {
+                asked.Stderr.WriteLine("keypaste share: the keypaste app has this vault open and makes links on the service it was started with; drop --endpoint, or run `keypaste lock` and try again");
+                return null;
+            }
+
+            if (seal != ShareSeal.Typed)
+            {
+                return new CreateShare(item, field, (int)ttl.TotalSeconds, views, seal, null, recipient);
+            }
+
+            using var typed = ReadPassphrase(asked);
+            return typed is null ? null : new CreateShare(item, field, (int)ttl.TotalSeconds, views, seal, new string(typed.Value), recipient);
+        }
+
+        int RoutedDone(EditDone done, CliContext asked)
+        {
+            var handover = done.Handover!;
+            var id = done.Names[0];
+            var info = new ShareInfo(
+                id,
+                done.Item,
+                ShareService.Picked(field) is { } picked ? string.Join(", ", picked) : field,
+                recipient is { Length: > 0 } label ? Clean(label) : null,
+                handover.Expires - ttl,
+                handover.Expires,
+                views,
+                seal != ShareSeal.None,
+                endpoint.GetLeftPart(UriPartial.Authority),
+                handover.Item);
+
+            return Handed(
+                handover.Link,
+                info,
+                handover.Passphrase,
+                clipboardError => $"keypaste share: {clipboardError}, and the link the app made still opens; end it with keypaste share revoke {AsOperand(id)}, or pass --reveal to get a link on stdout");
+        }
+
+        var route = new OwnerRoute("share", Routed, RoutedDone) { Closed = OwnerEdit.ClosedOnShare("share", "no link was made") };
+
+        var exit = VaultSession.OpenHeld(path, line, context, route, vault =>
+        {
+            if (ShareTarget.Resolve(vault, item, out var refusal) is not { } entry)
+            {
+                context.Stderr.WriteLine($"keypaste share: {refusal!.Reason}");
+                foreach (var then in refusal.Then)
+                {
+                    context.Stderr.WriteLine(then);
+                }
+
+                return EditLines.ExitOf(refusal.Kind);
             }
 
             using var passphrase = noPassphrase ? null : typesPassphrase ? ReadPassphrase(context) : ShareService.GeneratePassphrase();
@@ -198,37 +279,12 @@ internal static class ShareCommand
                 return Refuse(context, outcome.Message, outcome.Failure == ShareFailure.AccountRequired ? CliApp.ExitUsageError : CliApp.ExitInternalError);
             }
 
-            if (print && !json)
-            {
-                context.Stdout.WriteLine(outcome.Link);
-            }
-            else if (print)
-            {
-            }
-            else if (context.Clipboard.TrySet(outcome.Link!, out var clipboardError) != ClipboardStatus.Ok)
+            return Handed(outcome.Link!, outcome.Info!, typesPassphrase || passphrase is null ? default : passphrase.Value, clipboardError =>
             {
                 var withdrawn = service.RevokeAsync(vault, outcome.Info!.Id, CancellationToken.None).GetAwaiter().GetResult();
-                context.Stderr.WriteLine(withdrawn.Ok
+                return withdrawn.Ok
                     ? $"keypaste share: {clipboardError}; pass --reveal to get the link on stdout"
-                    : $"keypaste share: {clipboardError}, and the link could not be withdrawn ({withdrawn.Message}); run keypaste share revoke {AsOperand(outcome.Info.Id)}");
-                return CliApp.ExitInternalError;
-            }
-            else
-            {
-                copied = true;
-                baseline = ClipboardBaseline.Take(context.Clipboard);
-            }
-
-            Announce(context, outcome.Info!, endpoint, print, typesPassphrase ? null : passphrase);
-            return EditJson.Write(context, json, CliApp.ExitSuccess, writer =>
-            {
-                WriteJson(writer, (outcome.Info!, "open", outcome.Info!.Views));
-                writer.WriteBoolean("copied", !print);
-
-                if (print)
-                {
-                    writer.WriteString("link", outcome.Link);
-                }
+                    : $"keypaste share: {clipboardError}, and the link could not be withdrawn ({withdrawn.Message}); run keypaste share revoke {AsOperand(outcome.Info.Id)}";
             });
         });
 
@@ -296,7 +352,10 @@ internal static class ShareCommand
         TerminalEdit routed = expired ? new ForgetExpiredShares() : new RevokeShare(id!);
         var route = new OwnerRoute("share revoke", _ => routed, (made, asked) => made.Action == EditAction.ForgetExpiredShares
             ? Forgot(asked, json, made.Names.Count)
-            : Revoked(asked, json, made.Names.Count > 0 ? made.Names[0] : id!));
+            : Revoked(asked, json, made.Names.Count > 0 ? made.Names[0] : id!))
+        {
+            Closed = OwnerEdit.ClosedOnShare("share revoke", "nothing was ended"),
+        };
 
         return VaultSession.OpenHeld(path, line, context, route, vault =>
         {
@@ -359,123 +418,6 @@ internal static class ShareCommand
         });
     }
 
-    /// <summary>The entry a <c>kp://</c> reference names: the one entry holding an env variable as a field, or the named entry.</summary>
-    private static EntryName? Resolve(Vault vault, KpReference reference, CliContext context, out int exit)
-    {
-        if (reference is EnvReference env)
-        {
-            return ResolveVariable(vault, env, context, out exit);
-        }
-
-        exit = CliApp.ExitSuccess;
-
-        var name = ((EntryReference)reference).Entry;
-
-        if (ReservedGroups.IsReserved(name.GroupPath))
-        {
-            exit = Refuse(context, "keypaste's own records cannot be shared", CliApp.ExitUsageError);
-            return null;
-        }
-
-        VaultEntry? found;
-        try
-        {
-            found = vault.Find(name);
-        }
-        catch (VaultException)
-        {
-            exit = Refuse(context, $"{Clean(reference.ToString())} names more than one item", CliApp.ExitUsageError);
-            return null;
-        }
-
-        if (found is null)
-        {
-            exit = Refuse(context, $"no item at {Clean(reference.ToString())}", CliApp.ExitNotFound);
-            return null;
-        }
-
-        return EntryName.Of(found);
-    }
-
-    /// <summary>The entry whose field holds a variable in its environment, refusing none and several.</summary>
-    private static EntryName? ResolveVariable(Vault vault, EnvReference env, CliContext context, out int exit)
-    {
-        exit = CliApp.ExitSuccess;
-
-        var holding = EnvResolution.List(vault, env.Project, env.Profile).Sources
-            .Where(source => string.Equals(source.Key, env.Key, StringComparison.Ordinal))
-            .ToList();
-
-        switch (holding.Count)
-        {
-            case 1:
-                return holding[0].Entry;
-
-            case 0:
-                exit = Refuse(context, $"no item holds {Clean(env.ToString())}", CliApp.ExitNotFound);
-                return null;
-
-            default:
-                var entries = string.Join(", ", holding.Select(source => ApprovalPrompt.Shown(source.Entry)).Order(StringComparer.Ordinal));
-                exit = Refuse(
-                    context,
-                    $"{Clean(env.ToString())} is on more than one item ({entries}); share it from one: keypaste share <item> --field {Clean(env.Key)}",
-                    CliApp.ExitUsageError);
-                return null;
-        }
-    }
-
-    /// <summary>An entry path, or a bare title that names exactly one entry outside keypaste's own groups.</summary>
-    private static EntryName? Resolve(Vault vault, string operand, CliContext context, out int exit)
-    {
-        exit = CliApp.ExitSuccess;
-
-        VaultEntry? byPath;
-        try
-        {
-            byPath = vault.Find(operand);
-        }
-        catch (VaultException)
-        {
-            byPath = null;
-        }
-
-        if (byPath is not null && !ReservedGroups.IsReserved(byPath.GroupPath))
-        {
-            return EntryName.Of(byPath);
-        }
-
-        if (byPath is not null || ReservedGroups.IsReserved(operand))
-        {
-            exit = Refuse(context, "keypaste's own records cannot be shared", CliApp.ExitUsageError);
-            return null;
-        }
-
-        var titled = vault.ReadEntries()
-            .Where(entry => string.Equals(entry.Title, operand, StringComparison.Ordinal))
-            .ToList();
-
-        switch (titled.Count)
-        {
-            case 1:
-                return EntryName.Of(titled[0]);
-
-            case 0:
-                exit = Refuse(context, $"no item '{Clean(operand)}'", CliApp.ExitNotFound);
-                return null;
-
-            default:
-                context.Stderr.WriteLine($"keypaste share: more than one item is called '{Clean(operand)}'; name one by its path:");
-                foreach (var entry in titled)
-                {
-                    context.Stderr.WriteLine("  " + EntryNameSanitizer.SanitizePath(entry.Path).Text);
-                }
-
-                exit = CliApp.ExitUsageError;
-                return null;
-        }
-    }
-
     private static SecretBuffer? ReadPassphrase(CliContext context)
     {
         var first = context.Prompt.ReadSecret("Passphrase: ");
@@ -510,7 +452,7 @@ internal static class ShareCommand
     }
 
     /// <summary>Says the link was made, and shows a generated passphrase once, since nothing keeps it.</summary>
-    private static void Announce(CliContext context, ShareInfo info, Uri endpoint, bool printed, SecretBuffer? generated)
+    private static void Announce(CliContext context, ShareInfo info, Uri endpoint, bool printed, ReadOnlySpan<char> generated)
     {
         var dot = Dot(context.Stderr);
         var views = info.Views == 1 ? "1 view" : $"{info.Views} views";
@@ -521,10 +463,10 @@ internal static class ShareCommand
         context.Stderr.WriteLine(
             $"  {context.ConsoleStyle.Glyph(context.Stderr, Mark.Done)} link {(printed ? "created" : "copied")} {dot} {views} {dot} expires {expires}{via}");
 
-        if (generated is not null)
+        if (!generated.IsEmpty)
         {
             context.Stderr.Write("  passphrase: ");
-            context.Stderr.Write(generated.Value);
+            context.Stderr.Write(generated);
             context.Stderr.WriteLine($" {dot} send it another way than the link");
         }
         else if (info.Passphrase)

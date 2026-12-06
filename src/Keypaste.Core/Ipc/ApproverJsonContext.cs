@@ -444,6 +444,7 @@ internal sealed class EditRequestFrame(EditRequest request)
 
     public string? Item => _edit switch
     {
+        CreateShare create => create.Item,
         RemoveItem remove => remove.Item,
         RemoveField removal => removal.Item,
         TagItem tag => tag.Item,
@@ -451,7 +452,7 @@ internal sealed class EditRequestFrame(EditRequest request)
         _ => null,
     };
 
-    public string? Field => (_edit as RemoveField)?.Field;
+    public string? Field => _edit switch { RemoveField removal => removal.Field, CreateShare create => create.Field, _ => null };
     public string? Username => _edit switch { AddItem add => add.Username, SetDetails details => details.Username, _ => null };
     public string? Url => _edit switch { AddItem add => add.Url, SetDetails details => details.Url, _ => null };
     public string? Notes => _edit switch { AddItem add => add.Notes, SetDetails details => details.Notes, _ => null };
@@ -515,6 +516,14 @@ internal sealed class EditRequestFrame(EditRequest request)
     public SharedFrame? Shared => _edit is AddSharedItem add ? new SharedFrame(add) : null;
 
     public string? Id => (_edit as RevokeShare)?.Id;
+
+    public int? TtlSeconds => (_edit as CreateShare)?.TtlSeconds;
+    public int? Views => (_edit as CreateShare)?.Views;
+    public int? Seal => _edit is CreateShare create ? (int)create.Seal : null;
+
+    // A passphrase the terminal typed goes to the holder that seals the link with it, and is never recorded.
+    public string? Passphrase => (_edit as CreateShare)?.Passphrase;
+    public string? Recipient => (_edit as CreateShare)?.Recipient;
 
     private static EntryName? NameOf(TerminalEdit edit) => edit switch
     {
@@ -611,6 +620,12 @@ internal sealed class EditDoneFrame(EditDone done, bool withKeys)
     public string? Project => done.Project;
     public long? Size => done.Size;
     public bool? HistoryDropped => done.HistoryDropped ? true : null;
+
+    // The link and a generated passphrase go back to the terminal that asked; nothing else reads a reply.
+    public string? Link => done.Handover?.Link;
+    public string? Passphrase => done.Handover?.Passphrase;
+    public string? Expires => done.Handover?.Expires.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+    public string? Uuid => done.Handover?.Item;
 
     // Grouped by item, so a reply names each key once and stays near the size of the request that carried them.
     public IEnumerable<KeysFrame>? Keys => withKeys && done.Keys.Count > 0

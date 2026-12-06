@@ -566,8 +566,14 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
         }
     }
 
-    private static void TryForget(Vault vault, ShareStore store, string id, bool save)
+    private void TryForget(Vault vault, ShareStore store, string id, bool save)
     {
+        if (save && Save is not null)
+        {
+            TryWrite(vault, () => store.Remove(id), out _);
+            return;
+        }
+
         try
         {
             store.Remove(id);

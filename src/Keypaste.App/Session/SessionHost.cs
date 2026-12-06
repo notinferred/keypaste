@@ -547,15 +547,24 @@ internal sealed class SessionHost : IDisposable
         _ => new AgentSave(AgentSaveOutcome.Failed, written.Reason ?? "the vault could not be saved"),
     };
 
-#pragma warning disable RS0030 // The owner makes the share service's client for a terminal's share revoke, as the shell does for its share sheet.
+#pragma warning disable RS0030 // The owner makes the share service's client for a terminal's share and share revoke, as the shell does for its share sheet.
     private static readonly Lazy<HttpMessageHandler> _shareTransport = new(ShareClient.CreateTransport);
 
-    /// <summary>The share service a terminal's share revoke goes through, saving through <paramref name="save"/>; a link is ended on the host its record names.</summary>
-    private static ShareService TerminalShares(AppVaultSession session, string auditPath, Func<Action, string?> save) =>
-        new(new ShareClient(_shareTransport.Value, ShareEndpoint.Default), session.Clock, KeypasteHome.Resolve(session.Home), () => AuditLog.TryOpen(auditPath, session.Clock, out var log, out _) ? log : null)
-        {
-            Save = save,
-        };
+    /// <summary>
+    /// The share service a terminal's share and share revoke go through, saving through the save it is given: links are made on the
+    /// service the app's share sheet uses and ended on the host their record names; null where that sheet says sharing is off.
+    /// </summary>
+    private static Func<Func<Action, string?>, ShareService>? TerminalShares(AppVaultSession session, string auditPath) =>
+        ShareEndpoint.TryResolve(null, Environment.GetEnvironmentVariable(ShareEndpoint.EnvironmentVariable), out var endpoint, out _)
+            ? save => new ShareService(
+                new ShareClient(_shareTransport.Value, endpoint),
+                session.Clock,
+                KeypasteHome.Resolve(session.Home),
+                () => AuditLog.TryOpen(auditPath, session.Clock, out var log, out _) ? log : null)
+            {
+                Save = save,
+            }
+            : null;
 #pragma warning restore RS0030
 
     private void OnPairingsChanged(object? sender, EventArgs e) => PairingsChanged?.Invoke(this, e);
@@ -719,8 +728,8 @@ internal sealed class SessionHost : IDisposable
                     Edited = edited,
                     Unexpected = unexpected,
 
-                    // A terminal's share revoke ends the link with the record the vault keeps, and forgets it through this session's save.
-                    Shares = save => TerminalShares(session, auditPath, save),
+                    // A terminal's share and share revoke make and end links as the share sheet does, recording them through this session's save.
+                    Shares = TerminalShares(session, auditPath),
 
                     // A browser pairs once the person confirms the code it shows, for every vault open in this app.
                     BrowserPairings = pairings,
