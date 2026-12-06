@@ -64,6 +64,90 @@ public sealed class WriteThroughSessionTests
         Assert.Contains("MINE", TitlesOnDisk(fixture));
     }
 
+    /// <summary>Writes the window starts run one at a time in the order they were started, so a later change never lands first (D.6).</summary>
+    [Fact]
+    public async Task Writes_from_the_window_run_in_the_order_they_were_started()
+    {
+        using var fixture = new TempVault();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+        Unlock(session, fixture);
+        using var release = new ManualResetEventSlim();
+        System.Collections.Concurrent.ConcurrentQueue<string> ran = new();
+
+        var first = session.WriteAsync(
+            vault =>
+            {
+                release.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+                ran.Enqueue("first");
+                return Add(vault, "FIRST");
+            },
+            added => added);
+        var second = session.WriteAsync(vault => { ran.Enqueue("second"); return Add(vault, "SECOND"); }, added => added);
+        var third = session.WriteAsync(vault => { ran.Enqueue("third"); return Add(vault, "THIRD"); }, added => added);
+        release.Set();
+        await Task.WhenAll(first, second, third);
+
+        Assert.Equal(["first", "second", "third"], ran);
+        Assert.All(new[] { first, second, third }, write => Assert.Equal(WriteOutcome.Saved, write.Result.Outcome));
+    }
+
+    /// <summary>A lock during a write from the window ends it as locked and writes nothing, and the window is told so (D.6).</summary>
+    [Fact]
+    public async Task A_lock_during_a_write_from_the_window_writes_nothing_and_says_it_is_locked()
+    {
+        using var fixture = new TempVault();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+        Unlock(session, fixture);
+        var before = File.ReadAllBytes(fixture.Path_);
+        using var editing = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+
+        var write = session.WriteAsync(
+            vault =>
+            {
+                editing.Set();
+                release.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+                return Add(vault, "MINE");
+            },
+            added => added);
+        Assert.True(editing.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken), "the edit never ran");
+        session.Lock(VaultLockReason.Manual);
+        release.Set();
+        var written = await write;
+
+        Assert.Equal(WriteOutcome.Locked, written.Outcome);
+        Assert.Equal("The vault is locked. Unlock it, then try again.", written.Problem("try again"));
+        Assert.Equal(before, File.ReadAllBytes(fixture.Path_));
+        Assert.False(session.IsWriting);
+    }
+
+    /// <summary>Quitting waits for a write the window was saving, within the bound it gives the uses' save, so the change reaches the file (D.6).</summary>
+    [Fact]
+    public async Task Quitting_waits_for_a_write_from_the_window_to_reach_the_file()
+    {
+        using var fixture = new TempVault();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+        Unlock(session, fixture);
+        using var editing = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+
+        var write = session.WriteAsync(
+            vault =>
+            {
+                editing.Set();
+                release.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+                return Add(vault, "MINE");
+            },
+            added => added);
+        Assert.True(editing.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken), "the edit never ran");
+        var quitting = Task.Run(() => session.Lock(VaultLockReason.Shutdown), TestContext.Current.CancellationToken);
+        release.Set();
+        await quitting;
+
+        Assert.Equal(WriteOutcome.Saved, (await write).Outcome);
+        Assert.Contains("MINE", TitlesOnDisk(fixture));
+    }
+
     [Fact]
     public void An_edit_that_changes_nothing_writes_nothing()
     {

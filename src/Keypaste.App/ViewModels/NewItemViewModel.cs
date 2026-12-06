@@ -1420,7 +1420,14 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             Kind = SelectedTemplate?.Kind ?? ItemKind.None,
         };
         string[] tags = [.. Tags.Select(chip => chip.Tag)];
-        var generated = Password;
+
+        // The generated value is copied here, so the write reads nothing of the form, which a lock may close meanwhile.
+        using SecretBuffer generated = new();
+
+        if (keepsPassword is not null)
+        {
+            generated.Append(password);
+        }
 
         IsSaving = true;
         WriteResult<bool> write;
@@ -1440,7 +1447,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
                             vault.ForgetGenerated(keptBeforeCreate);
                         }
 
-                        generated.KeepGenerated(vault, uuid);
+                        vault.KeepGenerated(generated, uuid);
                         vault.RememberGeneratorSettings(new EntryName(groupPath, title), recipe, keepRevision: false);
                     }
 

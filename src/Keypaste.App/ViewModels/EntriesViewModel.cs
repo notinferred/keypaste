@@ -597,11 +597,19 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
     }
 
+    // A form being saved is not cancelled: its item may already be written, and its fields are being read.
+    private bool CanCancelAdd => _newItem is { IsSaving: false };
+
     private void OnNewItemChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(NewItemViewModel.Title))
         {
             ConfirmAddCommand.NotifyCanExecuteChanged();
+        }
+
+        if (e.PropertyName == nameof(NewItemViewModel.IsSaving))
+        {
+            CancelAddCommand.NotifyCanExecuteChanged();
         }
     }
 
@@ -1186,7 +1194,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     }
 
     /// <summary>The form's Cancel: closes it, and puts the browser back in front of a form the browser asked for.</summary>
-    [RelayCommand(CanExecute = nameof(IsAdding))]
+    [RelayCommand(CanExecute = nameof(CanCancelAdd))]
     private void CancelAdd()
     {
         var handBack = _newItem?.HandBack;

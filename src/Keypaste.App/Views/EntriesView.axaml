@@ -625,7 +625,7 @@
                       AutomationProperties.Name="{x:Static res:Strings.EditItemSheet}"
                       ctl:FormKeys.Confirm="{Binding SaveCommand}"
                       ctl:FormKeys.Cancel="{Binding CancelCommand}">
-                <StackPanel x:Name="EditRows" Spacing="16">
+                <StackPanel x:Name="EditRows" Spacing="16" IsEnabled="{Binding !IsSaving}">
 
                   <!-- What the edit reaches beyond the item, read above Save before Save again writes it: a project a tag change moves it in or out of, and what a field's new name breaks. -->
                   <Border x:Name="SaveLines" Classes="note" IsVisible="{Binding IsConfirmingSave}" ctl:ShowInView.OnShow="True">
