@@ -55,7 +55,7 @@ public sealed class RunSealedFolderTests : IDisposable
         _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
 
         Assert.Equal("dev-db-sentinel", _harness.ProcessLauncher.Environment["DATABASE_URL"]);
-        Assert.DoesNotContain(_harness.Prompt.PromptsSeen, prompt => prompt.Contains("Allow?", StringComparison.Ordinal));
+        Assert.DoesNotContain(_harness.Prompt.PromptsSeen, prompt => prompt.Contains("Allow this folder?", StringComparison.Ordinal));
         Assert.False(_harness.ProcessLauncher.Environment.ContainsKey("TOKEN"));
     }
 
@@ -67,7 +67,10 @@ public sealed class RunSealedFolderTests : IDisposable
         _harness.Prompt.Enqueue(_master, "n");
         _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
 
-        Assert.Contains(_harness.Prompt.PromptsSeen, prompt => prompt.EndsWith($"{Path.Combine("~", "code", "myapp")} uses project myapp. Allow? [y/N] ", StringComparison.Ordinal));
+        Assert.Equal(
+            [$"┌ {Path.Combine("~", "code", "myapp")} uses project myapp", "│ .env.keypaste sealed · loads dev", "└ Kept on this computer until you remove it."],
+            _harness.Err.ReplaceLineEndings("\n").Split('\n').SkipWhile(line => !line.StartsWith('┌')).Take(3));
+        Assert.Contains(_harness.Prompt.PromptsSeen, prompt => prompt == "› Allow this folder? [y/N] ");
         Assert.Contains("was not allowed, so nothing was started", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_harness.ProcessLauncher.Started);
 
@@ -75,6 +78,7 @@ public sealed class RunSealedFolderTests : IDisposable
         _harness.Prompt.Enqueue(_master, "y");
         _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("run", "--stage", "staging", "--vault", _harness.VaultPath, "--", "node"));
         Assert.Equal("staging-db-sentinel", _harness.ProcessLauncher.Environment["DATABASE_URL"]);
+        Assert.Contains($"  ✓ allowed {Path.Combine("~", "code", "myapp")} · myapp", _harness.Err.ReplaceLineEndings("\n").Split('\n'));
     }
 
     [Fact]

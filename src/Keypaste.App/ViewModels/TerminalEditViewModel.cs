@@ -20,6 +20,9 @@ internal sealed class TerminalEditViewModel : PromptViewModel
         DeletesForGood = prompt.DeletesForGood;
     }
 
+    /// <inheritdoc/>
+    internal override bool AsksFromTerminal => true;
+
     internal string Command { get; }
 
     internal string Item { get; }

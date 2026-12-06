@@ -29,6 +29,9 @@ internal sealed class StageReuseViewModel : PromptViewModel
         Truncation = offer.Asked.ReasonWasTruncated ? "Cut short: the full text is hashed in the audit log." : string.Empty;
     }
 
+    /// <inheritdoc/>
+    internal override bool AsksFromTerminal => _offer.Asked.Requester != ValueRequester.Agent;
+
     /// <summary>Uses the other stage's value for this stage; a click only, never Return.</summary>
     internal RelayCommand ReuseCommand { get; }
 

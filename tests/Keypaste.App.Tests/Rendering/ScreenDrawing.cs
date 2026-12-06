@@ -1753,8 +1753,8 @@ internal static class ScreenDrawing
         var shell = ShellLoadPrompt.For(preview with { Profile = "dev" }, directory, "zsh (pid 4242)", "Cursor");
         DrawWindow(new ShellApprovalWindow(new ShellApprovalViewModel(shell)), output, "91b2-shell-approval");
         var allow = FolderAllowPrompt.For("~/code/myapp", "myapp", "k7f3amnb", "dev", null, null) with { Identity = new RequesterIdentity(EnvReleasePrompt.RunnerName, "Terminal") };
-        DrawWindow(new FolderAllowWindow(new FolderAllowViewModel(allow)), output, "91b3-folder-allow");
-        DrawWindow(new FolderAllowWindow(new FolderAllowViewModel(allow with { Folder = "~/Downloads/myapp-copy", AllowedElsewhere = "~/code/myapp" })), output, "91b4-folder-allow-copied");
+        DrawWindow(new FolderAllowWindow(new FolderAllowViewModel(allow) { Vault = "Personal" }), output, "91b3-folder-allow");
+        DrawWindow(new FolderAllowWindow(new FolderAllowViewModel(allow with { Folder = "~/Downloads/myapp-copy", AllowedElsewhere = "~/code/myapp" }) { Vault = "Personal" }), output, "91b4-folder-allow-copied");
         var seal = FileSealPrompt.For(
             "~/code/myapp",
             "myapp",
@@ -1767,6 +1767,11 @@ internal static class ScreenDrawing
             Identity = new RequesterIdentity(EnvReleasePrompt.RunnerName, "Terminal"),
         };
         DrawWindow(new FileSealWindow(new FileSealViewModel(seal)), output, "91b5-file-seal");
+        var unsealed = FileSealPrompt.For("~/code/api", "api", "[api id=p2wn8lrq]\nREDIS_URL=kp://api/REDIS_URL?id=vr0tq3ab\nLOG_LEVEL=debug", null, null, null, null) with
+        {
+            Identity = new RequesterIdentity(ShellLoadPrompt.HookName, "Terminal"),
+        };
+        DrawWindow(new FileSealWindow(new FileSealViewModel(unsealed)), output, "91b5b-file-seal-unsealed");
         DrawWindow(new MigrationSummaryWindow(MigrationSummaryViewModelTests.Picked(), () => { }), output, "91b6-migration-summary");
 
         var run = new RunPrompt
@@ -1843,7 +1848,7 @@ internal static class ScreenDrawing
         locked.Close();
     }
 
-    /// <summary>S-0001's picked screens: 4B an agent's ask for a missing value and its Save as a field… step, 5A the same prompt from a run, 7B the stage offer, its protected variant, 6A an agent's value and 10A the clash picker.</summary>
+    /// <summary>S-0001's picked screens: 4B an agent's ask for a missing value and its Save as a field… step, 5A the same prompt from a run, 7B the stage offer, its protected variant, 6A an agent's value and 10A the clash picker, unpicked and picked.</summary>
     private static void DrawValuePrompts(string output)
     {
         var clock = new ManualClock(AppClock.Start);
@@ -1870,6 +1875,9 @@ internal static class ScreenDrawing
         Draw(ValuePromptTests.AgentPrompt() with { ExistingLogin = "dashboard.stripe.com" }, "91t-value-existing-login");
         DrawWindow(new SuppliedValueWindow(new SuppliedValueViewModel(SuppliedValuePromptTests.Prompt()) { Vault = "Personal" }), output, "91u-supplied-value");
         DrawWindow(new ClashPickerWindow(new ClashPickerViewModel(ClashPickerTests.AgentPrompt()) { Vault = "Personal" }), output, "91v-clash-picker");
+        var picked = new ClashPickerViewModel(ClashPickerTests.AgentPrompt()) { Vault = "Personal" };
+        picked.Picked = picked.Options[0];
+        DrawWindow(new ClashPickerWindow(picked), output, "91v2-clash-picker-picked");
     }
 
     /// <summary>The target's value request: claude-code asking for the Stripe test key's secret.</summary>
@@ -2303,6 +2311,22 @@ internal static class ScreenDrawing
             var agents = new LogViewModel(fresh, new ManualClock(AppClock.Start));
             agents.Filter = agents.Filters.Single(option => option.Filter == LogFilter.You);
             DrawLogAlone(agents, output, "04-settings-activity-log-you-empty");
+
+            // 8A: a request for a value whose name the person denied, refused unasked, with Let it ask again open under it.
+            Assert.True(AuditLog.TryOpen(KeypasteHome.AuditPath(fresh), clock, out var refusals, out error), error);
+            using (refusals)
+            {
+                foreach (var method in new[] { AuditMethod.Prompt, AuditMethod.NameDenied })
+                {
+                    Assert.True(refusals.TryAppend(
+                        RequestRecords.Value(AuditClient.Of("Claude Code", "2.1.0", "claude-code"), "myapp/dev", "STRIPE_KEY", "seed", AuditDecision.Denied, method, "refused", null, null, ValueRequester.Agent, ["**"], "session-one", "0123456789abcdef"),
+                        out var failure), failure);
+                }
+            }
+
+            var refused = new LogViewModel(fresh, new ManualClock(AppClock.Start), letAskAgain: _ => true);
+            refused.Chosen = refused.Rows.First(row => row.Source.Method == "name-denied");
+            DrawLogAlone(refused, output, "04-settings-activity-log-refused-unasked");
         }
         finally
         {

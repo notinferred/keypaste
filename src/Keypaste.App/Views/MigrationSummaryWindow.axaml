@@ -18,32 +18,36 @@
 
   <Window.Styles>
     <StyleInclude Source="avares://keypaste-app/Views/PromptStyles.axaml" />
+    <!-- Grouped rows (DESIGN Information 4): the group's own hairline between rows rather than a list's border. -->
+    <Style Selector="Border.group Border.prompt-row">
+      <Setter Property="BorderBrush" Value="{DynamicResource KpBorderSubtle}" />
+    </Style>
   </Window.Styles>
 
-  <!-- What 1.0.0's folder links became at a vault's first unlock, said once: one group per outcome, each folder a row with its project
-       or reason at the end and its next step under it. Not a prompt: nothing waits on it, so Done is its only answer. -->
+  <!-- What 1.0.0's folder links became at a vault's first unlock, said once: one group of rows per outcome under its heading, each folder
+       a row with its project or reason at the end and its next step under it. Not a prompt: nothing waits on it, so Done is its only answer. -->
 
   <Border Classes="prompt" AutomationProperties.AutomationId="MigrationSummary">
-    <StackPanel Spacing="14">
+    <StackPanel Spacing="16">
       <StackPanel Spacing="4">
         <TextBlock Name="TitleText" Classes="prompt-title size-15" Text="{x:Static res:Strings.ProjectFoldersNowLinkByASealedFile}" TextWrapping="Wrap" />
-        <TextBlock Name="LineText" Classes="prompt-note size-13" Text="{Binding Line}" />
+        <TextBlock Name="LineText" Classes="prompt-note size-13" Text="{Binding Line}" ctl:MachineRuns.Words=".env.keypaste" />
       </StackPanel>
 
-      <StackPanel Name="SealedGroup" Spacing="6" IsVisible="{Binding HasSealed}">
-        <TextBlock Classes="prompt-note size-13" FontWeight="SemiBold" Text="{Binding SealedHeading}" />
-        <Border Classes="prompt-list">
+      <StackPanel Name="SealedGroup" Classes="section" IsVisible="{Binding HasSealed}">
+        <TextBlock Classes="section-heading" Text="{Binding SealedHeading}" />
+        <Border Classes="group">
           <ItemsControl ItemsSource="{Binding Sealed}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:MigrationSummaryRow">
-                <Border Classes="prompt-row" Padding="12,8">
+                <Border Classes="prompt-row" Padding="14,8">
                   <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                     <ctl:KpIcon Icon="check" Size="14" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpOk}" />
-                      <StackPanel Grid.Column="1" Spacing="2">
-                      <TextBlock Classes="size-13" Text="{Binding Folder}" TextTrimming="PrefixCharacterEllipsis" />
-                      <TextBlock Classes="tag size-13" Text="{Binding Helper}" TextWrapping="Wrap" IsVisible="{Binding HasHelper}" />
+                    <StackPanel Grid.Column="1" Spacing="2">
+                      <TextBlock Classes="mono size-13" Text="{Binding Folder}" TextTrimming="PrefixCharacterEllipsis" />
+                      <TextBlock Classes="claim-line size-13" Text="{Binding Helper}" ctl:MachineRuns.Words="{Binding Machine}" IsVisible="{Binding HasHelper}" />
                     </StackPanel>
-                    <TextBlock Grid.Column="2" Classes="tag size-13" Text="{Binding End}" TextWrapping="Wrap" MaxWidth="220" TextAlignment="Right" VerticalAlignment="Top" />
+                    <TextBlock Grid.Column="2" Classes="claim-line size-13" Text="{Binding End}" TextWrapping="Wrap" MaxWidth="240" TextAlignment="Right" VerticalAlignment="Top" />
                   </Grid>
                 </Border>
               </DataTemplate>
@@ -51,20 +55,20 @@
           </ItemsControl>
         </Border>
       </StackPanel>
-      <StackPanel Name="NowDevGroup" Spacing="6" IsVisible="{Binding HasNowDev}">
-        <TextBlock Classes="prompt-note size-13" FontWeight="SemiBold" Text="{Binding NowDevHeading}" />
-        <Border Classes="prompt-list">
+      <StackPanel Name="NowDevGroup" Classes="section" IsVisible="{Binding HasNowDev}">
+        <TextBlock Classes="section-heading" Text="{Binding NowDevHeading}" />
+        <Border Classes="group">
           <ItemsControl ItemsSource="{Binding NowDev}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:MigrationSummaryRow">
-                <Border Classes="prompt-row" Padding="12,8">
+                <Border Classes="prompt-row" Padding="14,8">
                   <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                     <ctl:KpIcon Icon="alert-triangle" Size="14" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpWarn}" />
-                      <StackPanel Grid.Column="1" Spacing="2">
-                      <TextBlock Classes="size-13" Text="{Binding Folder}" TextTrimming="PrefixCharacterEllipsis" />
-                      <TextBlock Classes="tag size-13" Text="{Binding Helper}" TextWrapping="Wrap" IsVisible="{Binding HasHelper}" />
+                    <StackPanel Grid.Column="1" Spacing="2">
+                      <TextBlock Classes="mono size-13" Text="{Binding Folder}" TextTrimming="PrefixCharacterEllipsis" />
+                      <TextBlock Classes="claim-line size-13" Text="{Binding Helper}" ctl:MachineRuns.Words="{Binding Machine}" IsVisible="{Binding HasHelper}" />
                     </StackPanel>
-                    <TextBlock Grid.Column="2" Classes="tag size-13" Text="{Binding End}" TextWrapping="Wrap" MaxWidth="220" TextAlignment="Right" VerticalAlignment="Top" />
+                    <TextBlock Grid.Column="2" Classes="claim-line size-13" Text="{Binding End}" TextWrapping="Wrap" MaxWidth="240" TextAlignment="Right" VerticalAlignment="Top" />
                   </Grid>
                 </Border>
               </DataTemplate>
@@ -72,19 +76,19 @@
           </ItemsControl>
         </Border>
       </StackPanel>
-      <StackPanel Name="LeftGroup" Spacing="6" IsVisible="{Binding HasLeft}">
-        <TextBlock Classes="prompt-note size-13" FontWeight="SemiBold" Text="{Binding LeftHeading}" />
-        <Border Classes="prompt-list">
+      <StackPanel Name="LeftGroup" Classes="section" IsVisible="{Binding HasLeft}">
+        <TextBlock Classes="section-heading" Text="{Binding LeftHeading}" />
+        <Border Classes="group">
           <ItemsControl ItemsSource="{Binding Left}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:MigrationSummaryRow">
-                <Border Classes="prompt-row" Padding="12,8">
+                <Border Classes="prompt-row" Padding="14,8">
                   <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                     <StackPanel Grid.Column="1" Spacing="2">
-                      <TextBlock Classes="size-13" Text="{Binding Folder}" TextTrimming="PrefixCharacterEllipsis" />
-                      <TextBlock Classes="tag size-13" Text="{Binding Helper}" TextWrapping="Wrap" IsVisible="{Binding HasHelper}" />
+                      <TextBlock Classes="mono size-13" Text="{Binding Folder}" TextTrimming="PrefixCharacterEllipsis" />
+                      <TextBlock Classes="claim-line size-13" Text="{Binding Helper}" ctl:MachineRuns.Words="{Binding Machine}" IsVisible="{Binding HasHelper}" />
                     </StackPanel>
-                    <TextBlock Grid.Column="2" Classes="tag size-13" Text="{Binding End}" TextWrapping="Wrap" MaxWidth="220" TextAlignment="Right" VerticalAlignment="Top" />
+                    <TextBlock Grid.Column="2" Classes="claim-line size-13" Text="{Binding End}" TextWrapping="Wrap" MaxWidth="240" TextAlignment="Right" VerticalAlignment="Top" />
                   </Grid>
                 </Border>
               </DataTemplate>
@@ -92,19 +96,19 @@
           </ItemsControl>
         </Border>
       </StackPanel>
-      <StackPanel Name="WaitingGroup" Spacing="6" IsVisible="{Binding HasWaiting}">
-        <TextBlock Classes="prompt-note size-13" FontWeight="SemiBold" Text="{Binding WaitingHeading}" />
-        <Border Classes="prompt-list">
+      <StackPanel Name="WaitingGroup" Classes="section" IsVisible="{Binding HasWaiting}">
+        <TextBlock Classes="section-heading" Text="{Binding WaitingHeading}" />
+        <Border Classes="group">
           <ItemsControl ItemsSource="{Binding Waiting}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:MigrationSummaryRow">
-                <Border Classes="prompt-row" Padding="12,8">
+                <Border Classes="prompt-row" Padding="14,8">
                   <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                     <StackPanel Grid.Column="1" Spacing="2">
-                      <TextBlock Classes="size-13" Text="{Binding Folder}" TextTrimming="PrefixCharacterEllipsis" />
-                      <TextBlock Classes="tag size-13" Text="{Binding Helper}" TextWrapping="Wrap" IsVisible="{Binding HasHelper}" />
+                      <TextBlock Classes="mono size-13" Text="{Binding Folder}" TextTrimming="PrefixCharacterEllipsis" />
+                      <TextBlock Classes="claim-line size-13" Text="{Binding Helper}" ctl:MachineRuns.Words="{Binding Machine}" IsVisible="{Binding HasHelper}" />
                     </StackPanel>
-                    <TextBlock Grid.Column="2" Classes="tag size-13" Text="{Binding End}" TextWrapping="Wrap" MaxWidth="220" TextAlignment="Right" VerticalAlignment="Top" />
+                    <TextBlock Grid.Column="2" Classes="claim-line size-13" Text="{Binding End}" TextWrapping="Wrap" MaxWidth="240" TextAlignment="Right" VerticalAlignment="Top" />
                   </Grid>
                 </Border>
               </DataTemplate>
@@ -113,10 +117,12 @@
         </Border>
       </StackPanel>
 
-      <TextBlock Name="KeptText" Classes="prompt-note size-13" Text="{Binding KeptNote}" IsVisible="{Binding HasKeptNote}" />
+      <TextBlock Name="KeptText" Classes="prompt-note size-13" Text="{Binding KeptNote}" ctl:MachineRuns.Words="projects.json.1.0.0" IsVisible="{Binding HasKeptNote}" />
+
+      <Border Classes="claim-rule" Margin="-20,0" />
 
       <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-        <Button Name="MigrationOpenProjects" Classes="lg ghost" Content="{x:Static res:Strings.OpenProjects}" />
+        <Button Name="MigrationOpenProjects" Classes="lg" Content="{x:Static res:Strings.OpenProjects}" />
         <Button Name="MigrationDone" Classes="lg primary" Content="{x:Static res:Strings.Done}" IsCancel="True" IsDefault="True" />
       </StackPanel>
     </StackPanel>

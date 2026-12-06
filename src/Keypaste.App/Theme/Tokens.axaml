@@ -69,6 +69,8 @@
       <!-- Indigo, a hue apart from system blue, so information never reads as the view's accent. -->
       <SolidColorBrush x:Key="KpInfo" Color="#A09EFF" />
       <SolidColorBrush x:Key="KpDangerTint" Color="#24FF6961" />
+      <!-- An added line's ground, as a removed one takes the danger tint. -->
+      <SolidColorBrush x:Key="KpOkTint" Color="#243DD06B" />
       <SolidColorBrush x:Key="KpDangerTintHover" Color="#38FF6961" />
       <SolidColorBrush x:Key="KpDangerTintPressed" Color="#4DFF6961" />
 
@@ -121,6 +123,7 @@
       <SolidColorBrush x:Key="KpDanger" Color="#C4261F" />
       <SolidColorBrush x:Key="KpInfo" Color="#5856D6" />
       <SolidColorBrush x:Key="KpDangerTint" Color="#1AC4261F" />
+      <SolidColorBrush x:Key="KpOkTint" Color="#1A1A7A35" />
       <SolidColorBrush x:Key="KpDangerTintHover" Color="#2BC4261F" />
       <SolidColorBrush x:Key="KpDangerTintPressed" Color="#3DC4261F" />
 

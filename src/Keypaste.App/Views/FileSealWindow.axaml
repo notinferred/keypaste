@@ -21,6 +21,9 @@
     <Style Selector="Border.diff-line.removed">
       <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
     </Style>
+    <Style Selector="Border.diff-line.added">
+      <Setter Property="Background" Value="{DynamicResource KpOkTint}" />
+    </Style>
     <Style Selector="Border.diff-line.added TextBlock.sign">
       <Setter Property="Foreground" Value="{DynamicResource KpOk}" />
     </Style>
@@ -79,16 +82,19 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:FileSealLineViewModel">
                     <Border Classes="diff-line" Classes.added="{Binding IsAdded}" Classes.removed="{Binding IsRemoved}" Padding="12,2">
-                      <Grid ColumnDefinitions="16,*,Auto,Auto">
+                      <!-- The eye and the tag follow the line's text, and move under it only when the text fills the row. -->
+                      <Grid ColumnDefinitions="16,*">
                         <TextBlock Classes="sign mono size-12" Text="{Binding Sign}" />
-                        <TextBlock Grid.Column="1" Classes="mono size-12" Text="{Binding Shown}" TextWrapping="Wrap" />
-                        <Button Grid.Column="2" Classes="diff-eye" Command="{Binding ToggleCommand}" IsVisible="{Binding IsLiteral}"
-                                AutomationProperties.Name="{Binding EyeName}" ToolTip.Tip="{Binding EyeName}">
-                          <ctl:KpIcon Classes="claim-muted" Icon="{Binding EyeIcon}" Size="14" />
-                        </Button>
-                        <Border Grid.Column="3" Classes="diff-tag" IsVisible="{Binding IsLiteral}">
-                          <TextBlock Classes="size-11" Text="literal" />
-                        </Border>
+                        <WrapPanel Grid.Column="1">
+                          <TextBlock Classes="mono size-12" Text="{Binding Shown}" TextWrapping="Wrap" />
+                          <Button Classes="diff-eye" Margin="6,0,0,0" Command="{Binding ToggleCommand}" IsVisible="{Binding IsLiteral}"
+                                  AutomationProperties.Name="{Binding EyeName}" ToolTip.Tip="{Binding EyeName}">
+                            <ctl:KpIcon Classes="claim-muted" Icon="{Binding EyeIcon}" Size="14" />
+                          </Button>
+                          <Border Classes="diff-tag" IsVisible="{Binding IsLiteral}">
+                            <TextBlock Classes="size-11" Text="literal" />
+                          </Border>
+                        </WrapPanel>
                       </Grid>
                     </Border>
                   </DataTemplate>
@@ -97,12 +103,14 @@
               <TextBlock Name="MoreText" Classes="claim-muted mono size-12" Margin="24,2,12,2" Text="{Binding MoreLines}"
                          IsVisible="{Binding MoreLines, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               <Border Padding="12,2" IsVisible="{Binding ShowsSealLine}">
-                <Grid ColumnDefinitions="16,*,Auto">
+                <Grid ColumnDefinitions="16,*">
                   <TextBlock Classes="mono size-12" Text=" " />
-                  <TextBlock Grid.Column="1" Name="SealLineText" Classes="claim-muted mono size-12" Text="{Binding SealLine}" TextWrapping="Wrap" />
-                  <Border Grid.Column="2" Classes="diff-tag">
-                    <TextBlock Classes="size-11" Text="fails" />
-                  </Border>
+                  <WrapPanel Grid.Column="1">
+                    <TextBlock Name="SealLineText" Classes="claim-muted mono size-12" Text="{Binding SealLine}" TextWrapping="Wrap" />
+                    <Border Classes="diff-tag">
+                      <TextBlock Classes="size-11" Text="fails" />
+                    </Border>
+                  </WrapPanel>
                 </Grid>
               </Border>
             </StackPanel>

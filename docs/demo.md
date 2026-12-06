@@ -26,7 +26,7 @@ keypaste project set demo STRIPE_KEY
 New master password:
 Confirm master password:
 Created /home/you/keypaste-demo.kdbx
-Master password:
+› Master password:
 Value for STRIPE_KEY:
 Set STRIPE_KEY on env/demo/.env, created and tagged env:demo
 ```

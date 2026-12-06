@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using Keypaste.App.Session;
 using Keypaste.App.Tests.Rendering;
 using Keypaste.App.ViewModels;
@@ -36,15 +37,17 @@ public sealed class ValuePromptTests
         };
 
     internal static ValuePrompt RunPrompt() =>
-        ValuePrompt.ForTerminal(ValueRequester.Run, new RequesterIdentity("keypaste run", "Terminal"), "myapp", "dev", "STRIPE_KEY", "npm run seed", "~/code/myapp") with
+        ValuePrompt.ForTerminal(ValueRequester.Run, new RequesterIdentity("keypaste run", "Terminal") { Pid = 4182 }, "myapp", "dev", "STRIPE_KEY", "npm run seed", "~/code/myapp") with
         {
             SaveTargets = [new ValueSaveTarget(string.Empty, ".env.dev", "env › myapp")],
+            LinkTargets = [new ValueLinkTarget("Personal/Work/Payments", "Payments", "Personal › Work", [])],
         };
 
     internal static ValuePrompt HookPrompt() =>
         ValuePrompt.ForTerminal(ValueRequester.Hook, new RequesterIdentity("keypaste hook", "Terminal"), "myapp", "dev", "STRIPE_KEY", string.Empty, "~/code/myapp") with
         {
             SaveTargets = [new ValueSaveTarget(string.Empty, ".env.dev", "env › myapp")],
+            LinkTargets = [new ValueLinkTarget("Personal/Work/Payments", "Payments", "Personal › Work", [])],
         };
 
     internal static StageReuseOffer Offer() =>
@@ -182,7 +185,11 @@ public sealed class ValuePromptTests
             var window = shown[0];
 
             Assert.Equal("Run npm run seed with a value for STRIPE_KEY?", Text(window, "TitleText"));
-            Assert.Equal("$ npm run seed in ~/code/myapp", Text(window, "BoxText"));
+            Assert.Equal("$ npm run seed", Text(window, "BoxText"));
+            Assert.Equal("in ~/code/myapp", Text(window, "BoxFolderText"));
+            var requester = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "RequesterText");
+            Assert.Equal("keypaste run \u00b7 Terminal \u00b7 pid 4182", string.Concat(requester.TextLayout.TextLines.SelectMany(drawn => drawn.TextRuns).Select(run => run.Text.ToString())));
+            Assert.True(window.FindControl<Button>("LinkStep")!.IsVisible);
             Assert.False(window.FindControl<StackPanel>("Says")!.IsVisible);
             Assert.Equal("Only this command gets it.", Text(window, "NeverText"));
             Assert.True(window.FindControl<Button>("Deny")!.IsFocused);

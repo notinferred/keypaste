@@ -1,5 +1,4 @@
 using Keypaste.Cli.Commands;
-using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
@@ -61,7 +60,7 @@ internal static class TerminalValuePrompt
             var place = $"{Named(survey.Project)} · {Named(survey.Stage)}";
             var existingLogin = ExistingLogins.Matching(vault, survey.Variable, string.Empty);
 
-            Box(context, [
+            EditLines.Box(context, [
                 $"{RunCommand.OneLine(command)} needs {variable}, which {place} doesn't have",
                 .. EnvProfileNames.IsProtected(survey.Stage) ? [$"{Named(survey.Stage)} is protected: a value saved for another stage is never offered for it."] : Array.Empty<string>(),
                 .. existingLogin.Length > 0 ? [$"A login for {existingLogin} already exists in this vault — this is a request for a new value, not that login."] : Array.Empty<string>(),
@@ -69,7 +68,7 @@ internal static class TerminalValuePrompt
 
             if (survey is { Holding: ValueHolding.HeldInOtherStage, ReuseStage: { } from })
             {
-                if (EditLines.Confirmed(context.Prompt.ReadLine(Ask(context, $"{variable} is saved for {Named(from)}. Use the same value for {Named(survey.Stage)}? [y/N] "))))
+                if (EditLines.Confirmed(context.Prompt.ReadLine(EditLines.Ask(context, $"{variable} is saved for {Named(from)}. Use the same value for {Named(survey.Stage)}? [y/N] "))))
                 {
                     var value = EnvResolution.ListFilled(vault, survey.Project, from, context.Clock, out _).Variables
                         .FirstOrDefault(held => string.Equals(held.Key, survey.Variable, StringComparison.Ordinal))?.Value;
@@ -89,7 +88,7 @@ internal static class TerminalValuePrompt
                 }
             }
 
-            using var secret = context.Prompt.ReadSecret(Ask(context, $"{variable} (hidden): "));
+            using var secret = context.Prompt.ReadSecret(EditLines.Ask(context, $"{variable} (hidden): "));
 
             if (secret is not { Length: > 0 })
             {
@@ -97,7 +96,7 @@ internal static class TerminalValuePrompt
             }
 
             var choices = canSave ? (survey.LinkTargets.Count > 0 ? "[U/s/l]" : "[U/s]") : "[U]";
-            var answer = context.Prompt.ReadLine(Ask(context, canSave ? $"Use once, save as a field{(survey.LinkTargets.Count > 0 ? ", or link" : string.Empty)}? {choices} " : $"Use once? {choices} "))?.Trim();
+            var answer = context.Prompt.ReadLine(EditLines.Ask(context, canSave ? $"Use once, save as a field{(survey.LinkTargets.Count > 0 ? ", or link" : string.Empty)}? {choices} " : $"Use once? {choices} "))?.Trim();
 
             switch (answer)
             {
@@ -182,7 +181,7 @@ internal static class TerminalValuePrompt
                 return $"the items holding {Named(clash.Key)} changed while keypaste read them";
             }
 
-            Box(context, [
+            EditLines.Box(context, [
                 $"{RunCommand.OneLine(command)} needs {Named(clash.Key)}, which two items in {Named(clash.Project)} · {Named(clash.Stage)} hold with different values",
                 "The one you pick answers for this stage until you change it in Projects; the other keeps its value."]);
 
@@ -193,7 +192,7 @@ internal static class TerminalValuePrompt
                 context.Stderr.WriteLine($"  {i + 1} {EntryNameSanitizer.SanitizeProse($"{option.Title} · {facts}", 200).Text}");
             }
 
-            var answer = context.Prompt.ReadLine(Ask(context, $"Which {Named(clash.Key)} should {Named(clash.Project)} · {Named(clash.Stage)} use? [1-{options.Count}] "))?.Trim();
+            var answer = context.Prompt.ReadLine(EditLines.Ask(context, $"Which {Named(clash.Key)} should {Named(clash.Project)} · {Named(clash.Stage)} use? [1-{options.Count}] "))?.Trim();
 
             if (!int.TryParse(answer, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) || number < 1 || number > options.Count)
             {
@@ -264,27 +263,11 @@ internal static class TerminalValuePrompt
             context.Stderr.WriteLine($"  {i + 1} {EntryNameSanitizer.SanitizeProse(choices[i], 200).Text}");
         }
 
-        var answer = context.Prompt.ReadLine(Ask(context, $"{question} [1]: "))?.Trim();
+        var answer = context.Prompt.ReadLine(EditLines.Ask(context, $"{question} [1]: "))?.Trim();
 
         return string.IsNullOrEmpty(answer) ? 0
             : int.TryParse(answer, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) && number >= 1 && number <= choices.Count ? number - 1
             : null;
-    }
-
-    /// <summary>A question's line: the amber prompt mark, then the words.</summary>
-    private static string Ask(CliContext context, string words) =>
-        $"{context.ConsoleStyle.Paint(context.Stderr, Tone.Accent, context.ConsoleStyle.Glyph(context.Stderr, Mark.Prompt))} {words}";
-
-    /// <summary>The facts above a question, in one box.</summary>
-    private static void Box(CliContext context, IReadOnlyList<string> lines)
-    {
-        var unicode = context.Stderr.Encoding.CodePage is 65001 or 1200 or 1201;
-
-        for (var i = 0; i < lines.Count; i++)
-        {
-            var corner = !unicode ? "|" : lines.Count == 1 ? "─" : i == 0 ? "┌" : i == lines.Count - 1 ? "└" : "│";
-            context.Stderr.WriteLine($"{corner} {lines[i]}");
-        }
     }
 
     private static string Named(string name) => EditLines.Named(name);

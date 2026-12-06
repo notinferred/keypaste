@@ -105,7 +105,7 @@ public sealed class TokenContrastTests
         "KpBgApp", "KpBgPanel", "KpBgCard", "KpBgHover", "KpBgActive", "KpBgActiveHover", "KpBgRaised",
         "KpBgSidebar", "KpBgRail", "KpBgSidebarVibrant", "KpBgRailVibrant",
         "KpInk0", "KpInk1", "KpInk2", "KpInk3", "KpInk4", "KpInk5", "KpTerminal", "KpBackdrop", "KpFocusGap",
-        "KpDangerTint", "KpDangerTintHover", "KpMarkInk", "KpMarkDot",
+        "KpDangerTint", "KpDangerTintHover", "KpOkTint", "KpMarkInk", "KpMarkDot",
         "KpMonogram1", "KpMonogram2", "KpMonogram3", "KpMonogram4", "KpMonogram5", "KpMonogram6", "KpMonogram7", "KpOnMonogram",
     ];
 

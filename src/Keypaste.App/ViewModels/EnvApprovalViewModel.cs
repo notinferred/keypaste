@@ -26,6 +26,9 @@ internal sealed class EnvApprovalViewModel : PromptViewModel
             : string.Empty;
     }
 
+    /// <inheritdoc/>
+    internal override bool AsksFromTerminal => true;
+
     /// <summary>The command as the question and the consequence name it, cut so it never wraps a line; the block holds all of it.</summary>
     internal string Named { get; }
 

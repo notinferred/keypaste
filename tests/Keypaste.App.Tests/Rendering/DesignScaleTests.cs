@@ -39,6 +39,7 @@ public sealed partial class DesignScaleTests
         ["ReceiveShareView -4,-4,-12,-4"] = "A scroll viewer leaves a focused field its glow and takes the card's padding for its bar.",
         ["KdbxImportView -4,-4,-12,-4"] = "A scroll viewer leaves a focused field its glow and takes the card's padding for its bar.",
         ["NewItemSheet -20,0"] = "New item's foot rule runs through the sheet's padding to its edges.",
+        ["MigrationSummaryWindow -20,0"] = "The migration summary's foot rule runs through the card's padding to its edges.",
         ["NewItemSheet -4"] = "A template tile's focus ring is drawn 4px outside the tile.",
         ["Controls -2"] = "A masked field's focus glow is a ring drawn 2px outside it.",
         ["UnlockForm -4"] = "The unlock form's pills' and Touch ID's focus rings are drawn 4px outside them.",

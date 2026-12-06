@@ -43,7 +43,7 @@ public sealed class MigrationSummaryViewModelTests
             [new MigrationSummaryRow(Shown("code", "myapp"), "myapp", null), new MigrationSummaryRow(Shown("code", "api"), "api · header added", null), new MigrationSummaryRow(Shown("code", "site"), "site · didn't load on its own", null)],
             summary.Sealed);
         Assert.Equal("Now loads dev · 1", summary.NowDevHeading);
-        Assert.Equal(new MigrationSummaryRow(Shown("code", "billing"), "billing", "It loaded staging. In that folder, keypaste stage staging picks it again."), Assert.Single(summary.NowDev));
+        Assert.Equal(new MigrationSummaryRow(Shown("code", "billing"), "billing", "It loaded staging. In that folder, keypaste stage staging picks it again.", "keypaste stage staging"), Assert.Single(summary.NowDev));
         Assert.Equal("Left alone · 2", summary.LeftHeading);
         Assert.Equal(["its file names project legacy-old", "its file holds item references"], summary.Left.Select(row => row.End));
         Assert.Equal(new MigrationSummaryRow(Shown("work", "infra"), "vault Work · sealed when you unlock it", null), Assert.Single(summary.Waiting));

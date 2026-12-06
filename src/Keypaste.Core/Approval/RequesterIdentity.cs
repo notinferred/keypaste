@@ -14,6 +14,9 @@ public sealed record RequesterIdentity(string Agent, string? App)
     /// <summary>The program on the connection and the one that started it, as the system named them, sanitized; null outside a connection.</summary>
     public string? Process { get; init; }
 
+    /// <summary>The connected program's process id, as the system gave it; null outside a connection.</summary>
+    public int? Pid { get; init; }
+
     private const int _maximumAppLength = 40;
 
     private static readonly HashSet<string> _passedThrough = new(StringComparer.OrdinalIgnoreCase)
@@ -55,7 +58,7 @@ public sealed record RequesterIdentity(string Agent, string? App)
     {
         ArgumentNullException.ThrowIfNull(agent);
 
-        return new RequesterIdentity(agent, lineage is { IsKeypaste: true } ? AppOf(lineage.Ancestors) : null) { Process = lineage is null ? null : ProcessOf(lineage) };
+        return new RequesterIdentity(agent, lineage is { IsKeypaste: true } ? AppOf(lineage.Ancestors) : null) { Process = lineage is null ? null : ProcessOf(lineage), Pid = lineage?.Chain is [var caller, ..] ? caller.Pid : null };
     }
 
     /// <summary>The connected program and the one that started it, on one line, as Details shows them.</summary>
