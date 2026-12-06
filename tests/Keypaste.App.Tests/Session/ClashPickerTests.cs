@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Keypaste.App.Session;
 using Keypaste.App.Tests.Rendering;
 using Keypaste.App.ViewModels;
@@ -12,8 +13,8 @@ namespace Keypaste.App.Tests.Session;
 
 /// <summary>
 /// The clash picker in the app's own window (DESIGN screen 10A): the question names the variable, project and stage; each item a radio
-/// row with what tells it apart and its value masked; nothing is picked to start, Use waits for a click on a row and Return never
-/// presses it; Deny focused.
+/// row with what tells it apart and its value masked; nothing is picked to start, Use waits for a click on a row and Return presses it
+/// only when it is focused; nothing focused.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class ClashPickerTests
@@ -68,8 +69,8 @@ public sealed class ClashPickerTests
             prompt.PickCommand.Execute(prompt.Options[0]);
             WindowInput.Drain();
             Assert.Equal("Use Stripe (test)", window.FindControl<Button>("AllowOnce")!.Content);
-            prompt.Return();
-            Assert.False(prompt.IsAnswered, "Return pressed Use");
+            Key(window, PhysicalKey.Enter);
+            Assert.False(prompt.IsAnswered, "Return with nothing focused pressed Use");
             Click(window, "AllowOnce");
 
             Assert.Equal(new ClashAnswer(ApprovalAnswer.ApprovedOnce, 0), await asking.WaitAsync(_wait, Token));

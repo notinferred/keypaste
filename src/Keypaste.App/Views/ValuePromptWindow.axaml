@@ -187,7 +187,7 @@
                 IsVisible="{Binding !OnValueStep}" Command="{Binding BackCommand}" />
         <StackPanel Classes="claim-answers">
           <Button Name="Deny" Classes="claim keyed" Content="Deny" Tag="esc" Command="{Binding DenyCommand}" />
-          <Button Name="AllowOnce" Classes="claim keyed primary" Content="{Binding PrimaryLabel}" Tag="&#x21A9;"
+          <Button Name="AllowOnce" Classes="claim primary" Content="{Binding PrimaryLabel}"
                   IsVisible="{Binding ShowsPrimary}" Command="{Binding AllowOnceCommand}" />
         </StackPanel>
       </DockPanel>
