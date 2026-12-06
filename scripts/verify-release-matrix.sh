@@ -416,8 +416,8 @@ DLIB
 
   local ads
   ads="$(count_of "$def" '.published | map(select(.advertised == true))')"
-  if [ -z "$ads" ] || [ "$ads" -lt 1 ]; then
-    note "no published release is marked advertised; the download pages would have no version"
+  if { [ -z "$ads" ] || [ "$ads" -lt 1 ]; } && ! all_withdrawn "$def"; then
+    note "no published release is marked advertised, and not every release is withdrawn; the download pages would have no version"
   fi
 
   [ ${#PROBLEMS[@]} -eq "$before" ]
@@ -429,6 +429,13 @@ DLIB
 ADVERTISED="$(cat scripts/lib/advertised-release.jq)"
 readonly ADVERTISED
 advertised_version() { jqr "$ADVERTISED | .version" "$1"; }
+# Every release withdrawn, as RELEASE.md's Withdrawing a bad release leaves the last one: nothing advertised, and each
+# component's highest release records the defects its withdrawal added. An older release unadvertised without defects
+# was superseded, not withdrawn, so only the highest one is read.
+readonly ALL_WITHDRAWN='([.published[] | select(.advertised == true)] | length == 0)
+  and ([.published[] | select(.version | test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | group_by(.component)
+    | length > 0 and all(sort_by(.version | split(".") | map(tonumber)) | last | (.known_defects // []) | length > 0))'
+all_withdrawn() { jq -e "$ALL_WITHDRAWN" "$1" > /dev/null 2>&1; }
 advertised_origin() { jqr "$ADVERTISED | .origin" "$1"; }
 
 archive_name() {
@@ -552,11 +559,69 @@ validate_projects() {
 # than becoming true by being written down.
 readonly FLOOR_PATTERNS="glibc [0-9]+\.[0-9]+|macOS [0-9]+(\.[0-9]+)? or (later|newer)|Windows [0-9]+ or (later|newer)"
 
+# A superseded or withdrawn release that carried defects keeps an upgrade notice on the pages recorded for its
+# component - naming the version and at least one of the things it does - because the people still running it are the
+# only ones the disclosure was ever for, and they are the ones a flip silently drops. current is the advertised
+# version, which carries its defects in its own block, or empty when every release is withdrawn.
+validate_upgrade_notices() {
+  local def="$1" root="$2" component="$3" current="$4" notice_pages superseded page phrase found
+  notice_pages="$(json_array "$def" ".components.\"$component\".upgrade_notice_on")"
+  while IFS= read -r superseded; do
+    [ -n "$superseded" ] || continue
+    [ "$superseded" = "$current" ] && continue
+    for page in $notice_pages; do
+      [ -f "$root/$page" ] || { note "no page at $page to carry the $superseded upgrade notice"; continue; }
+      grep -qF -- "$superseded" "$root/$page" \
+        || { note "$page no longer names $superseded, which people are still running and which is still broken"; continue; }
+      found=0
+      # shellcheck disable=SC2016 # the jq program names its own $variables
+      while IFS= read -r phrase; do
+        [ -n "$phrase" ] || continue
+        grep -qF -- "$phrase" "$root/$page" && { found=1; break; }
+      done <<PHRASES
+$(jqr --arg v "$superseded" '[.published[] | select(.version == $v)] | last | (.known_defects // []) | .[].phrase' "$def")
+PHRASES
+      [ "$found" -eq 1 ] \
+        || note "$page names $superseded and none of what it does, which is a version number and not a warning"
+    done
+  done <<EOF
+$(jqr '[.published[] | select((.known_defects // []) | length > 0) | .version] | unique | .[]' "$def")
+EOF
+}
+
+# With every release withdrawn the pages that carried a download name none and send readers to a source build: each
+# carries <!-- install:source --> and no other install block, names no published origin, and still warns the people
+# running a withdrawn release. The OS floors go unchecked, since no page offers a package that has one.
+validate_source_only_documents() {
+  local def="$1" root="$2" page block origin component
+  for page in $(jqr '[.components[].targets[].advertised_on // [] | .[]] | unique | .[]' "$def"); do
+    [ -f "$root/$page" ] || { note "no page at $page, which carried the download"; continue; }
+    grep -qF -- "<!-- install:source -->" "$root/$page" \
+      || note "$page has no <!-- install:source --> block, and with every release withdrawn a source build is all it can offer"
+    while IFS= read -r block; do
+      [ -n "$block" ] && [ "$block" != source ] || continue
+      note "$page still carries <!-- install:$block -->, a download, though every release is withdrawn"
+    done <<EOF
+$(grep -oE '<!-- install:[^ ]+ -->' "$root/$page" 2>/dev/null | sed -E 's/^<!-- install:(.*) -->$/\1/' || true)
+EOF
+    for origin in $(jqr '[.published[].origin // empty] | unique | .[]' "$def"); do
+      if grep -qF -- "$origin" "$root/$page"; then note "$page names $origin, though every release is withdrawn"; fi
+    done
+  done
+  for component in $(jqr '.components | keys[]' "$def"); do
+    validate_upgrade_notices "$def" "$root" "$component" ""
+  done
+}
+
 validate_documents() {
   local def="$1" root="$2" version origin c rid page name claim
   version="$(advertised_version "$def")"
   origin="$(advertised_origin "$def")"
-  [ -n "$version" ] && [ "$version" != "null" ] || { note "no advertised version to hold the pages to"; return 1; }
+  if [ -z "$version" ] || [ "$version" = "null" ]; then
+    all_withdrawn "$def" || { note "no advertised version to hold the pages to"; return 1; }
+    validate_source_only_documents "$def" "$root"
+    return
+  fi
 
   # Every advertised target with an install check has a block naming its archive, on each page the
   # definition says carries that target. Which pages carry which target is a recorded fact rather
@@ -769,33 +834,7 @@ $(grep -oE '<!-- defects:[^ ]+ -->' "$root/$page" 2>/dev/null | sed -E 's/^<!-- 
 EOF
     done
 
-    # 3. A superseded release that carried defects keeps an upgrade notice on the pages recorded for
-    #    it - naming the version and at least one of the things it does - because the people still
-    #    running it are the only ones the disclosure was ever for, and they are the ones a flip
-    #    silently drops.
-    local notice_pages superseded phrase found
-    notice_pages="$(json_array "$def" ".components.\"$defect_component\".upgrade_notice_on")"
-    while IFS= read -r superseded; do
-      [ -n "$superseded" ] || continue
-      [ "$superseded" = "$version" ] && continue
-      for page in $notice_pages; do
-        [ -f "$root/$page" ] || { note "no page at $page to carry the $superseded upgrade notice"; continue; }
-        grep -qF -- "$superseded" "$root/$page" \
-          || { note "$page no longer names $superseded, which people are still running and which is still broken"; continue; }
-        found=0
-        # shellcheck disable=SC2016 # the jq program names its own $variables
-        while IFS= read -r phrase; do
-          [ -n "$phrase" ] || continue
-          grep -qF -- "$phrase" "$root/$page" && { found=1; break; }
-        done <<PHRASES
-$(jqr --arg v "$superseded" '[.published[] | select(.version == $v)] | last | (.known_defects // []) | .[].phrase' "$def")
-PHRASES
-        [ "$found" -eq 1 ] \
-          || note "$page names $superseded and none of what it does, which is a version number and not a warning"
-      done
-    done <<EOF
-$(jqr '[.published[] | select((.known_defects // []) | length > 0) | .version] | .[]' "$def")
-EOF
+    validate_upgrade_notices "$def" "$root" "$defect_component" "$version"
   fi
 
   # The advertised version has its own changelog section, matched as a whole line. `## 0.2.0` being
@@ -1695,6 +1734,40 @@ expect_repo_refusal "upgrade-notice-deleted" "which people are still running and
   "$FAKE/release-targets.json" "$FAKE"
 cp SECURITY.md "$FAKE/SECURITY.md"
 
+# Every release withdrawn: each component's highest release unadvertised and carrying its defect, as RELEASE.md's step 1
+# leaves it. The pages then offer a source build alone and still warn the people running the withdrawn release.
+WITHDRAWN="$(mutate every-release-withdrawn '(.published[] | select(.advertised == true)) |= (.advertised = false
+  | .known_defects = [{"id":"F.X","phrase":"this withdrawn build loses the vault"}])')"
+SOURCE_ONLY_PAGE='# Install keypaste
+
+Every release is withdrawn. <!-- install:source --> Build from source.
+'
+WITHDRAWN_NOTICE='1.0.0 is withdrawn: this withdrawn build loses the vault.'
+
+# A page that still offers the withdrawn download is refused, though nothing else about the state is wrong.
+printf '\n%s\n' "$WITHDRAWN_NOTICE" >> "$FAKE/SECURITY.md"
+expect_repo_refusal "withdrawn-and-the-page-still-offers-it" "a download, though every release is withdrawn" "$WITHDRAWN" "$FAKE"
+printf '%s' "$SOURCE_ONLY_PAGE" | sed 's/<!-- install:source -->//' > "$FAKE/docs/install.md"
+expect_repo_refusal "withdrawn-and-no-source-block" "has no <!-- install:source --> block" "$WITHDRAWN" "$FAKE"
+cp SECURITY.md "$FAKE/SECURITY.md"
+printf '%s' "$SOURCE_ONLY_PAGE" > "$FAKE/docs/install.md"
+expect_repo_refusal "withdrawn-and-no-notice" "a version number and not a warning" "$WITHDRAWN" "$FAKE"
+
+# And the state itself is accepted: the definition, and pages that hold to it. A refusal here is the defect D.15 found,
+# withdrawing the only release with nowhere for the pages to go.
+printf '\n%s\n' "$WITHDRAWN_NOTICE" >> "$FAKE/SECURITY.md"
+PROBLEMS=()
+validate_definition "$WITHDRAWN" || true
+validate_documents "$WITHDRAWN" "$FAKE" || true
+if [ ${#PROBLEMS[@]} -gt 0 ]; then
+  printf '::error::  %s\n' "${PROBLEMS[@]}"
+  die "every release withdrawn, with source-only pages, was refused; the pages would have nowhere to go"
+fi
+echo "  accepted: every release withdrawn, with pages that offer only a source build"
+PROBLEMS=()
+cp SECURITY.md "$FAKE/SECURITY.md"
+cp docs/install.md "$FAKE/docs/install.md"
+
 # ---------------------------------------------------------------------------
 # 7. NEGATIVE CONTROL. The check that stops an empty matrix reporting success, removed.
 #
@@ -1773,6 +1846,7 @@ RACE="$WORK/race.yml"
   awk 'BEGIN { for (i = 0; i < 20000; i++) print "  key" i ": value" }'
 } > "$RACE"
 
+# shellcheck disable=SC2337 # the pipe is the race this control reproduces
 if code_of "$RACE" | grep -qF "require-changelog-section.sh"; then
   die "the early-exit reader found a string 20000 lines above its own exit; this control is not
 reproducing the race it exists for, so nothing here shows why code_has does not use a pipe"
