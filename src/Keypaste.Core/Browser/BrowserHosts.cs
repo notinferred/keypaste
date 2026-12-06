@@ -58,10 +58,19 @@ public sealed record HostChange(HostBrowser Browser, HostOutcome Outcome, string
 /// <summary>What one check of the browsers did.</summary>
 /// <param name="SetUp">The manifests it wrote or failed to write: where keypaste's extension is installed and no manifest was, or where keypaste's named a keypaste since gone.</param>
 /// <param name="TakenOver">The browsers whose manifest was keypaste's and is now another program's, each said once.</param>
-public sealed record HostCheck(IReadOnlyList<HostChange> SetUp, IReadOnlyList<HostStatus> TakenOver)
+/// <param name="GaveUp">
+/// Why it left something to the next check: another keypaste held <c>browser-hosts.toml</c>, the file could not be read or
+/// written, or a manifest could not be read twice over; null when it looked at everything.
+/// </param>
+public sealed record HostCheck(IReadOnlyList<HostChange> SetUp, IReadOnlyList<HostStatus> TakenOver, string? GaveUp = null)
 {
-    /// <summary>A check that did nothing.</summary>
-    public static HostCheck Nothing { get; } = new([], []);
+    /// <summary>Whether it looked at everything, so a check with nothing changed since need not run again.</summary>
+    public bool Complete => GaveUp is null;
+
+    /// <summary>A check that did nothing, and why.</summary>
+    /// <param name="reason">Why it gave up.</param>
+    /// <returns>The check.</returns>
+    public static HostCheck Nothing(string reason) => new([], [], reason);
 }
 
 /// <summary>
@@ -134,8 +143,9 @@ public sealed class BrowserHosts
     /// <param name="browser">The browser.</param>
     /// <param name="replace">Whether the person agreed to replace another program's manifest, which keypaste cannot put back.</param>
     /// <param name="replacing">The program the person saw and agreed to replace; another one there now is left. Null to replace whichever is there.</param>
+    /// <param name="waits">Whether to wait a moment for another keypaste changing the same settings; false fails at once, as a screen that must not freeze does.</param>
     /// <returns>What happened, naming the program a replaced manifest named; <see cref="HostOutcome.LeftOther"/> when another program's is there and was not to be replaced.</returns>
-    public HostChange TurnOn(HostBrowser browser, bool replace = false, string? replacing = null) => Changing(browser, () =>
+    public HostChange TurnOn(HostBrowser browser, bool replace = false, string? replacing = null, bool waits = true) => Changing(browser, waits, () =>
     {
         var seen = Inspect(browser);
         var change = seen.State switch
@@ -158,8 +168,9 @@ public sealed class BrowserHosts
 
     /// <summary>Removes keypaste's manifest for <paramref name="browser"/>, and only keypaste's, and keeps the browser turned off.</summary>
     /// <param name="browser">The browser.</param>
+    /// <param name="waits">Whether to wait a moment for another keypaste changing the same settings; false fails at once.</param>
     /// <returns>What happened.</returns>
-    public HostChange TurnOff(HostBrowser browser) => Changing(browser, () =>
+    public HostChange TurnOff(HostBrowser browser, bool waits = true) => Changing(browser, waits, () =>
     {
         var seen = Inspect(browser);
         var change = seen.State switch
@@ -188,24 +199,33 @@ public sealed class BrowserHosts
     /// terminal's check does.
     /// </param>
     /// <returns>
-    /// What it wrote and what it found taken; nothing while <c>browser-hosts.toml</c> cannot be read or another keypaste holds
-    /// it, so nothing is set up on a guess.
+    /// What it wrote and what it found taken, and what it gave up on: nothing while <c>browser-hosts.toml</c> cannot be read or
+    /// another keypaste holds it, so nothing is set up on a guess.
     /// </returns>
-    /// <remarks>Another program's manifest is never replaced here, nor one that appears while this writes.</remarks>
+    /// <remarks>
+    /// Another program's manifest is never replaced here, nor one found there when this writes; one written in the instant
+    /// between that look and the rename can still be replaced, since a rename that refuses to replace looks first on Linux and macOS.
+    /// </remarks>
     public HostCheck SetUpFound(bool forgetsTaken = true)
     {
         lock (_gate)
         {
-            using var lease = Lease(out var leased);
+            using var lease = Lease(waits: true, out var leased);
 
-            if (!leased || Choices() is not { } choices)
+            if (!leased)
             {
-                return HostCheck.Nothing;
+                return HostCheck.Nothing($"{_choices} is held by another keypaste");
+            }
+
+            if (Choices() is not { } choices)
+            {
+                return HostCheck.Nothing($"{_choices} could not be read");
             }
 
             var kept = choices;
             var setUp = new List<HostChange>();
             var takenOver = new List<HostStatus>();
+            string? gaveUp = null;
 
             foreach (var slot in HostPlaces.Browsers.Where(browser => _places.Slot(browser) == browser))
             {
@@ -214,6 +234,7 @@ public sealed class BrowserHosts
 
                 if (seen.Unsure)
                 {
+                    gaveUp = $"{slot}'s manifest, {seen.Program}, could not be read";
                     continue;
                 }
 
@@ -253,8 +274,8 @@ public sealed class BrowserHosts
 
             // A takeover kept nowhere would be said again at every check, so it waits until the file can be written.
             return _choices is not null && !kept.Holds(choices) && !kept.Save(_choices)
-                ? new HostCheck(setUp, [])
-                : new HostCheck(setUp, takenOver);
+                ? new HostCheck(setUp, [], $"{_choices} could not be written")
+                : new HostCheck(setUp, takenOver, gaveUp);
         }
     }
 
@@ -287,7 +308,7 @@ public sealed class BrowserHosts
     {
         lock (_gate)
         {
-            using var lease = Lease(out var leased);
+            using var lease = Lease(waits: true, out var leased);
             return leased ? Repointed() : [];
         }
     }
@@ -347,17 +368,17 @@ public sealed class BrowserHosts
         }
     }
 
-    private HostChange Changing(HostBrowser browser, Func<HostChange> change)
+    private HostChange Changing(HostBrowser browser, bool waits, Func<HostChange> change)
     {
         lock (_gate)
         {
-            using var lease = Lease(out var leased);
-            return leased ? change() : new HostChange(browser, HostOutcome.Failed, Reason: $"{_choices} is being changed by another keypaste; try again");
+            using var lease = Lease(waits, out var leased);
+            return leased ? change() : new HostChange(browser, HostOutcome.Failed, Reason: "another keypaste is changing the browsers' settings");
         }
     }
 
     // Nothing to hold where no file is kept; otherwise the file's lock, which another keypaste may hold past the wait.
-    private IDisposable? Lease(out bool leased)
+    private IDisposable? Lease(bool waits, out bool leased)
     {
         if (_choices is null)
         {
@@ -365,7 +386,7 @@ public sealed class BrowserHosts
             return null;
         }
 
-        var held = BrowserHostChoices.Hold(_choices);
+        var held = BrowserHostChoices.Hold(_choices, waits);
         leased = held is not null;
         return held;
     }

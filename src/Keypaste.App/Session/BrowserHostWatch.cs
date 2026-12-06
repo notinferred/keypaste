@@ -60,9 +60,11 @@ internal sealed class BrowserHostWatch : IDisposable
                 return;
             }
 
-            // Taken before the check, so a change made while it ran is checked next time; its own writes cost one more check.
-            _glanced = glanced;
             check = _hosts.SetUpFound();
+
+            // Taken before the check, so a change made while it ran is checked next time, and kept only from a check that
+            // gave up on nothing, so the next tick tries again; its own writes cost one more check.
+            _glanced = check.Complete ? glanced : null;
         }
 
         _post(() =>
