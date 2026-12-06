@@ -508,6 +508,7 @@ public static partial class ApproverProtocol
                 SetKind => ApproverMessageKind.Set,
                 ShellLoadKind => ApproverMessageKind.ShellLoad,
                 ShellAliveKind => ApproverMessageKind.ShellAlive,
+                AttachmentPartKind => ApproverMessageKind.AttachmentPart,
                 _ => ApproverMessageKind.Unknown,
             };
         }
@@ -1438,6 +1439,8 @@ public static partial class ApproverProtocol
         EditAction.EnvTag => "env-tag",
         EditAction.EnvUntag => "env-untag",
         EditAction.SetDetails => "set-details",
+        EditAction.Attach => "attach",
+        EditAction.RemoveAttachment => "attachment-rm",
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
 
@@ -1531,6 +1534,18 @@ public static partial class ApproverProtocol
 
             case EditAction.EnvTag or EditAction.EnvUntag when TryVariable(root, out var project, out var environment) && TryString(root, "item", out var item):
                 edit = new TagItem(project, environment, item, action == EditAction.EnvTag);
+                return true;
+
+            // The file's bytes come ahead of the edit in parts on the same connection; the edit names their length and digest.
+            case EditAction.Attach when TryName(root, out var name)
+                && TryString(root, "attachment", out var attachment)
+                && TryInteger(root, "size", out var size)
+                && TryString(root, "sha256", out var digest):
+                edit = new AttachFile(name, attachment, size, digest);
+                return true;
+
+            case EditAction.RemoveAttachment when TryString(root, "item", out var item) && TryString(root, "attachment", out var attachment):
+                edit = new RemoveAttachment(item, attachment);
                 return true;
 
             default:
@@ -1674,6 +1689,8 @@ public static partial class ApproverProtocol
             SharesPath = TrueOnly(element, "shares_path"),
             CreatesHome = TrueOnly(element, "creates_home"),
             Project = Optional(element, "project"),
+            Size = TryInteger(element, "size", out var size) ? size : null,
+            HistoryDropped = TrueOnly(element, "history_dropped"),
         };
 
         return true;

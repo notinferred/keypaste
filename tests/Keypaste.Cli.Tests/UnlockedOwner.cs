@@ -69,6 +69,9 @@ internal sealed class UnlockedOwner : IAsyncDisposable
 
     internal SessionLifetime Lifetime { get; } = new();
 
+    /// <summary>How many connections hold parts of a terminal's file.</summary>
+    internal int StagedFiles => _served.Authority.StagedFiles;
+
     /// <summary>Holds the harness's vault on <paramref name="pipe"/>; a vault that also needs <paramref name="hardwareKey"/> has it asked by every save the owner makes, as the app's saves do, and the caller disposes it after the owner.</summary>
     /// <remarks>
     /// It records in the harness home's log unless <paramref name="auditPath"/> names another, and times its releases and

@@ -59,6 +59,8 @@ namespace Keypaste.Core.Ipc;
 [JsonSerializable(typeof(BrowserCodeReplyFrame))]
 [JsonSerializable(typeof(ShellRequestFrame))]
 [JsonSerializable(typeof(ShellAliveReplyFrame))]
+[JsonSerializable(typeof(AttachmentPartRequestFrame))]
+[JsonSerializable(typeof(AttachmentPartReplyFrame))]
 internal sealed partial class ApproverJsonContext : JsonSerializerContext
 {
 }
@@ -445,6 +447,7 @@ internal sealed class EditRequestFrame(EditRequest request)
         RemoveItem remove => remove.Item,
         RemoveField removal => removal.Item,
         TagItem tag => tag.Item,
+        RemoveAttachment attachment => attachment.Item,
         _ => null,
     };
 
@@ -455,6 +458,16 @@ internal sealed class EditRequestFrame(EditRequest request)
 
     // A secret generated from a recipe goes as the recipe, so the holder generates it and no value crosses.
     public string? Value => SecretOf(_edit) is { Recipe: null, Text: { } text } ? text : null;
+
+    public string? Attachment => _edit switch
+    {
+        AttachFile attach => attach.Attachment,
+        RemoveAttachment remove => remove.Attachment,
+        _ => null,
+    };
+
+    public int? Size => (_edit as AttachFile)?.Size;
+    public string? Sha256 => (_edit as AttachFile)?.Sha256;
 
     public RecipeFrame? Generate => _edit is RotatePassword rotate
         ? new RecipeFrame(rotate.Recipe)
@@ -505,6 +518,7 @@ internal sealed class EditRequestFrame(EditRequest request)
         SetFields fields => fields.Name,
         SetDetails details => details.Name,
         RotatePassword rotate => rotate.Name,
+        AttachFile attach => attach.Name,
         _ => null,
     };
 
@@ -590,6 +604,8 @@ internal sealed class EditDoneFrame(EditDone done, bool withKeys)
     public bool SharesPath => done.SharesPath;
     public bool CreatesHome => done.CreatesHome;
     public string? Project => done.Project;
+    public long? Size => done.Size;
+    public bool? HistoryDropped => done.HistoryDropped ? true : null;
 
     // Grouped by item, so a reply names each key once and stays near the size of the request that carried them.
     public IEnumerable<KeysFrame>? Keys => withKeys && done.Keys.Count > 0

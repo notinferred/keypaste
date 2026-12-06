@@ -12,7 +12,7 @@ namespace Keypaste.Core.Editing;
 /// placeholders a value plants, never a secret value. A username or website a <c>set</c> writes is shown,
 /// old and new, since neither is a secret and the website decides where browser fill offers the login.
 /// </remarks>
-public static class TerminalEdits
+public static partial class TerminalEdits
 {
     private const int _proseLength = 1024;
 
@@ -59,6 +59,8 @@ public static class TerminalEdits
             EnvRemoveKey env => CheckEnvRemove(vault, env),
             EnvPullFile pull => CheckPull(vault, pull),
             TagItem tag => CheckTag(vault, tag, scene),
+            AttachFile attach => CheckAttach(vault, attach),
+            RemoveAttachment remove => CheckRemoveAttachment(vault, remove),
             _ => throw new ArgumentException($"{edit} is not an edit keypaste makes", nameof(edit)),
         };
     }
@@ -114,6 +116,8 @@ public static class TerminalEdits
             EnvRemoveKey env => ApplyEnvRemove(vault, env, preview),
             EnvPullFile pull => ApplyPull(vault, pull, preview),
             TagItem tag => ApplyTag(vault, tag, preview),
+            AttachFile attach => ApplyAttach(vault, attach),
+            RemoveAttachment remove => ApplyRemoveAttachment(vault, remove),
             _ => throw new ArgumentException($"{edit} is not an edit keypaste makes", nameof(edit)),
         };
 

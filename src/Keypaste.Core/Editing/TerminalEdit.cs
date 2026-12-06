@@ -38,6 +38,12 @@ public enum EditAction
 
     /// <summary><c>keypaste set --username</c>, <c>--url</c> or <c>--notes</c>.</summary>
     SetDetails = 11,
+
+    /// <summary><c>keypaste set --attach</c>.</summary>
+    Attach = 12,
+
+    /// <summary><c>keypaste rm --attachment</c>.</summary>
+    RemoveAttachment = 13,
 }
 
 /// <summary>A new secret: the text a person typed or piped, or a recipe the vault's holder generates from.</summary>
@@ -119,6 +125,8 @@ public abstract record TerminalEdit
         EditAction.EnvPull => "project import",
         EditAction.EnvTag => "project tag",
         EditAction.EnvUntag => "project untag",
+        EditAction.Attach => "set --attach",
+        EditAction.RemoveAttachment => "rm --attachment",
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
 
@@ -485,4 +493,98 @@ public sealed record TagItem(string Project, string Environment, string Item, bo
 
     /// <inheritdoc/>
     public override bool TryValidate(out string reason) => ProjectTag.TryFor(Project, Environment, out _, out reason);
+}
+
+/// <summary><c>keypaste set --attach</c>: a file attached to an item that exists, or replacing its attachment of that name.</summary>
+/// <param name="Name">The item.</param>
+/// <param name="Attachment">The attachment's name.</param>
+/// <param name="Size">The file's length in bytes, which the bytes that arrive must match.</param>
+/// <param name="Sha256">The file's SHA-256 in lowercase hex, which the bytes that arrive must match.</param>
+/// <remarks>
+/// The bytes travel apart from the edit to the vault's holder, in parts, so the edit carries only their length and digest,
+/// and the holder joins them to it before it is checked. Its <see cref="TerminalEdit.ToString"/> never prints them.
+/// </remarks>
+public sealed record AttachFile(EntryName Name, string Attachment, int Size, string Sha256) : TerminalEdit
+{
+    /// <summary>The file's bytes, or null before they are joined to the edit.</summary>
+    public byte[]? Content { get; init; }
+
+    /// <summary>The edit for a file's bytes, naming their length and digest.</summary>
+    /// <param name="name">The item.</param>
+    /// <param name="attachment">The attachment's name.</param>
+    /// <param name="content">The file's bytes, which the edit holds and does not copy.</param>
+    /// <returns>The edit.</returns>
+    public static AttachFile Of(EntryName name, string attachment, byte[] content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+
+        return new AttachFile(name, attachment, content.Length, Digest(content)) { Content = content };
+    }
+
+    /// <inheritdoc/>
+    public override EditAction Action => EditAction.Attach;
+
+    /// <inheritdoc/>
+    public override bool IsComplete => Content is not null;
+
+    /// <inheritdoc/>
+    public override bool TryValidate(out string reason)
+    {
+        if (!TryName(Name, out reason) || !VaultNameRules.IsValidAttachmentName(Attachment, out reason))
+        {
+            return false;
+        }
+
+        if (Size is < 0 or > EntryAttachment.MaximumSize)
+        {
+            reason = $"the file is larger than {EntryAttachment.MaximumSize / (1024 * 1024)} MiB, the most keypaste attaches";
+            return false;
+        }
+
+        if (Sha256.Length != 64 || !Sha256.All(char.IsAsciiHexDigitLower))
+        {
+            reason = "the file's digest is not a SHA-256";
+            return false;
+        }
+
+        if (Content is null)
+        {
+            return true;
+        }
+
+        if (Content.Length != Size)
+        {
+            reason = "the file did not arrive whole; nothing was written";
+            return false;
+        }
+
+        if (!string.Equals(Digest(Content), Sha256, StringComparison.Ordinal))
+        {
+            reason = "the file that arrived is not the one the terminal named; nothing was written";
+            return false;
+        }
+
+        return true;
+    }
+
+    private static string Digest(byte[] content) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(content));
+}
+
+/// <summary><c>keypaste rm --attachment</c>: one attachment, which stays in the item's history.</summary>
+/// <param name="Item">The item's path, as typed.</param>
+/// <param name="Attachment">The attachment's name, matched exactly.</param>
+public sealed record RemoveAttachment(string Item, string Attachment) : TerminalEdit
+{
+    /// <inheritdoc/>
+    public override EditAction Action => EditAction.RemoveAttachment;
+
+    /// <inheritdoc/>
+    public override bool IsComplete => true;
+
+    /// <inheritdoc/>
+    public override bool TryValidate(out string reason)
+    {
+        reason = Item.Length == 0 ? "the item name cannot be empty" : Attachment.Length == 0 ? "the attachment name cannot be empty" : string.Empty;
+        return reason.Length == 0;
+    }
 }

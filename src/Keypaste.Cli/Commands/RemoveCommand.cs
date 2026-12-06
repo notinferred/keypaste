@@ -13,8 +13,7 @@ namespace Keypaste.Cli.Commands;
 /// item's history, as KeePassXC's own edit keeps it, so nothing is asked.
 /// </para>
 /// <para>
-/// Removing an attachment is not one of the edits sent to the app, so it is refused while
-/// the app holds the vault; removing an item or a field is sent to it to allow.
+/// While the app holds the vault, removing an item, a field or an attachment is sent to it to allow.
 /// </para>
 /// </remarks>
 internal static class RemoveCommand
@@ -73,7 +72,7 @@ internal static class RemoveCommand
 
         if (attachment is not null)
         {
-            return RemoveAttachment(path, line, context, entryPath, attachment);
+            return RemoveAttachment(path, line, context, new RemoveAttachment(entryPath, attachment));
         }
 
         var edit = new RemoveItem(entryPath);
@@ -118,6 +117,7 @@ internal static class RemoveCommand
     {
         EditOutcome.FieldRemoved => EditLines.Done(context, $"removed {EditLines.Named(done.Names[0])} from {EditLines.Shown(done.Item)}", "its value stays in history"),
         EditOutcome.Recycled => EditLines.Done(context, $"moved {EditLines.Shown(done.Item)} to the Trash"),
+        EditOutcome.AttachmentRemoved => EditLines.Done(context, $"removed {EditLines.Named(done.Names[0])} from {EditLines.Shown(done.Item)}", done.HistoryDropped ? _notKept : "it stays in history"),
         _ => EditLines.Done(context, $"removed {EditLines.Shown(done.Item)}", "this vault has no Trash"),
     };
 
@@ -138,37 +138,28 @@ internal static class RemoveCommand
         });
     }
 
-    private static int RemoveAttachment(string path, ParseResult line, CliContext context, string entryPath, string attachment)
+    private static int RemoveAttachment(string path, ParseResult line, CliContext context, RemoveAttachment edit)
     {
-        return VaultSession.OpenHeld(path, line, context, vault =>
+        var route = new OwnerRoute("rm", _ => edit, Done);
+
+        return VaultSession.OpenHeld(path, line, context, route, vault =>
         {
-            if (vault.Find(entryPath) is not { } entry)
+            var check = TerminalEdits.Check(vault, edit, EditLines.Scene(context));
+
+            if (check.Refusal is { } refused)
             {
-                context.Stderr.WriteLine($"keypaste rm: no item '{EditLines.Shown(entryPath)}'");
-                return CliApp.ExitNotFound;
+                return EditLines.Refuse(context, "rm", refused);
             }
 
-            bool removed;
-            bool kept;
+            var result = TerminalEdits.Apply(vault, edit, EditLines.Scene(context), shown: null);
 
-            try
+            if (result.Refusal is { } late)
             {
-                removed = vault.RemoveAttachment(EntryName.Of(entry), attachment, out kept);
-            }
-            catch (VaultException ex)
-            {
-                context.Stderr.WriteLine($"keypaste rm: {ex.Message}");
-                return CliApp.ExitUsageError;
-            }
-
-            if (!removed)
-            {
-                context.Stderr.WriteLine($"keypaste rm: '{EditLines.Shown(entry.Path)}' has no attachment '{EditLines.Named(attachment)}'");
-                return CliApp.ExitNotFound;
+                return EditLines.Refuse(context, "rm", late);
             }
 
             vault.Save();
-            return EditLines.Done(context, $"removed {EditLines.Named(attachment)} from {EditLines.Shown(entry.Path)}", kept ? "it stays in history" : _notKept);
+            return Done(result.Done!, context);
         });
     }
 }

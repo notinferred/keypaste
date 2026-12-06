@@ -132,6 +132,14 @@ public interface IApproverHandler
     ValueTask<EditReply> EditAsync(EditRequest request, string connectionId, CancellationToken cancellationToken) =>
         ValueTask.FromResult(new EditReply(Audit.AuditDecision.Denied, Audit.AuditMethod.NoSession, TakesNoTerminalEdits));
 
+    /// <summary>Holds one part of the file a terminal's <c>set --attach</c> sends ahead of its edit on the same connection.</summary>
+    /// <param name="request">The part, and the attachment it is sent under.</param>
+    /// <param name="connectionId">Who is sending it.</param>
+    /// <param name="cancellationToken">Cancelled when the connection goes away.</param>
+    /// <returns>How much of the file is held. A handler that takes no edits refuses.</returns>
+    ValueTask<AttachmentPartReply> AddAttachmentPartAsync(AttachmentPartRequest request, string connectionId, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(new AttachmentPartReply(false, 0, TakesNoTerminalEdits));
+
     /// <summary>Says whether an item a terminal named exists, asking nobody.</summary>
     /// <param name="request">The item, and the attachment it is asked under.</param>
     /// <param name="connectionId">Who is asking.</param>

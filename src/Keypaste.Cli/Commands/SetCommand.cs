@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.Security.Cryptography;
 using Keypaste.Cli.Output;
 using Keypaste.Core;
 using Keypaste.Core.Editing;
@@ -26,9 +27,9 @@ namespace Keypaste.Cli.Commands;
 /// than ignored.
 /// </para>
 /// <para>
-/// <c>--attach</c> adds a file to an item that already exists, or replaces the attachment of that name. It is not one of
-/// the edits sent to the app, whose request holds 64 KiB, so it is refused while the app has
-/// the vault; every other write is sent to it to allow.
+/// <c>--attach</c> adds a file to an item that already exists, or replaces the attachment of that name. While the app has
+/// the vault, the file goes to it in parts that each fit its 64 KiB request, ahead of the edit, as every other write is
+/// sent to it to allow.
 /// </para>
 /// </remarks>
 internal static class SetCommand
@@ -54,8 +55,7 @@ internal static class SetCommand
             + "and --notes set those; a new item asks for its password too, and one already there only with --password. "
             + "--generate makes the password instead, and changes the vault only; change the password at the site or "
             + "provider too. --field sets custom fields of an existing item, asking for each value in turn; a new field "
-            + "is protected unless --plain. --attach adds a file to an existing item, and is refused while the app holds "
-            + "the vault.",
+            + "is protected unless --plain. --attach adds a file to an existing item, or replaces the one of that name.",
         Execute)
     {
         _item, _username, _url, _notes, _password, _fields, _plain, GenerateOption.Options, _attach, _named, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
@@ -331,7 +331,7 @@ internal static class SetCommand
         return null;
     }
 
-    /// <summary>Adds a file to an item, or replaces the attachment of that name, under the vault's claim.</summary>
+    /// <summary>Adds a file to an item, or replaces the attachment of that name, under the vault's claim or through the app holding it.</summary>
     private static int Attach(string path, ParseResult line, CliContext context, EntryName name, string file, string? attachmentName)
     {
         var attachment = attachmentName ?? Path.GetFileName(file);
@@ -348,61 +348,104 @@ internal static class SetCommand
             return CliApp.ExitNotFound;
         }
 
-        // Refused before the master password is asked for; the vault checks again as it reads.
+        // Refused before the master password is asked for, and before anything is sent to the app.
         if (new FileInfo(file).Length > EntryAttachment.MaximumSize)
         {
-            context.Stderr.WriteLine($"keypaste set: '{file}' is larger than {EntryAttachment.MaximumSize / (1024 * 1024)} MiB, the most keypaste attaches");
-            return CliApp.ExitUsageError;
+            return TooLarge(context, file);
         }
 
-        var entryPath = PathOf(name);
+        var content = ReadFile(context, file, out var unread);
 
-        return VaultSession.OpenHeld(path, line, context, vault =>
+        if (content is null)
         {
-            if (vault.Find(name) is not { } entry)
+            return unread;
+        }
+
+        try
+        {
+            var edit = AttachFile.Of(name, attachment, content);
+            var route = new OwnerRoute("set", _ => edit, Attached);
+
+            return VaultSession.OpenHeld(path, line, context, route, vault =>
             {
-                context.Stderr.WriteLine($"keypaste set: no item '{EditLines.Shown(entryPath)}'; --attach writes to an item that already exists");
-                return CliApp.ExitNotFound;
+                var check = TerminalEdits.Check(vault, edit, EditLines.Scene(context));
+
+                if (check.Refusal is { } refused)
+                {
+                    return EditLines.Refuse(context, "set", refused);
+                }
+
+                var result = TerminalEdits.Apply(vault, edit, EditLines.Scene(context), shown: null);
+
+                if (result.Refusal is { } late)
+                {
+                    return EditLines.Refuse(context, "set", late);
+                }
+
+                vault.Save();
+                return Attached(result.Done!, context);
+            });
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(content);
+        }
+    }
+
+    /// <summary>Says what an attachment write did, after the act, as the verb does on a vault it opened and when the app made it.</summary>
+    internal static int Attached(EditDone done, CliContext context)
+    {
+        var shown = EditLines.Named(done.Names[0]);
+        var size = done.Size is { } bytes ? new EntryAttachment(done.Names[0], bytes).SizeText : null;
+
+        return done.Outcome == EditOutcome.AttachmentReplaced
+            ? EditLines.Done(context, $"replaced {shown} on {EditLines.Shown(done.Item)}", size, done.HistoryDropped ? _notKept : "what it held stays in history")
+            : EditLines.Done(context, $"attached {shown} to {EditLines.Shown(done.Item)}", size, done.HistoryDropped ? _notKept : null);
+    }
+
+    /// <summary>Reads the whole file, at most <see cref="EntryAttachment.MaximumSize"/> bytes, saying why when it can't.</summary>
+    /// <returns>The bytes, which the caller zeroes, or null and the exit code in <paramref name="exit"/>.</returns>
+    private static byte[]? ReadFile(CliContext context, string file, out int exit)
+    {
+        exit = CliApp.ExitSuccess;
+        var buffer = new byte[EntryAttachment.MaximumSize + 1];
+
+        try
+        {
+            using Stream stream = File.OpenRead(file);
+            var length = 0;
+            int read;
+
+            while (length < buffer.Length && (read = stream.Read(buffer, length, buffer.Length - length)) > 0)
+            {
+                length += read;
             }
 
-            var on = EntryName.Of(entry);
-            var replacing = (vault.Attachments(on) ?? []).Any(held => string.Equals(held.Name, attachment, StringComparison.Ordinal));
-            bool written;
-            bool kept;
-
-            try
+            // A file that grew past the cap after it was measured is refused as one that was larger from the start.
+            if (length > EntryAttachment.MaximumSize)
             {
-                using var content = File.OpenRead(file);
-                written = replacing
-                    ? vault.ReplaceAttachment(on, attachment, content, out kept)
-                    : vault.AddAttachment(on, attachment, content, out kept);
-            }
-            catch (VaultException ex)
-            {
-                context.Stderr.WriteLine($"keypaste set: {ex.Message}");
-                return CliApp.ExitUsageError;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                context.Stderr.WriteLine($"keypaste set: could not read '{file}': {ex.Message}");
-                return CliApp.ExitNotFound;
+                exit = TooLarge(context, file);
+                return null;
             }
 
-            if (!written)
-            {
-                context.Stderr.WriteLine($"keypaste set: no item '{EditLines.Shown(entryPath)}'");
-                return CliApp.ExitNotFound;
-            }
+            return buffer[..length];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            context.Stderr.WriteLine($"keypaste set: could not read '{file}': {ex.Message}");
+            exit = CliApp.ExitNotFound;
+            return null;
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(buffer);
+        }
+    }
 
-            vault.Save();
-
-            var size = vault.Attachments(on)?.FirstOrDefault(held => string.Equals(held.Name, attachment, StringComparison.Ordinal))?.SizeText;
-            var shown = EditLines.Named(attachment);
-
-            return replacing
-                ? EditLines.Done(context, $"replaced {shown} on {EditLines.Shown(entry.Path)}", size, kept ? "what it held stays in history" : _notKept)
-                : EditLines.Done(context, $"attached {shown} to {EditLines.Shown(entry.Path)}", size, kept ? null : _notKept);
-        });
+    private static int TooLarge(CliContext context, string file)
+    {
+        context.Stderr.WriteLine($"keypaste set: '{file}' is larger than {EntryAttachment.MaximumSize / (1024 * 1024)} MiB, the most keypaste attaches");
+        return CliApp.ExitUsageError;
     }
 
     private static string PathOf(EntryName name) => name.GroupPath.Length == 0 ? name.Title : name.GroupPath + "/" + name.Title;
