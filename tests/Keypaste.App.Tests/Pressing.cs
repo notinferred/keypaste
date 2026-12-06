@@ -1,6 +1,7 @@
 using System.Windows.Input;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
+using Keypaste.Core.Tests;
 using Xunit;
 
 namespace Keypaste.App.Tests;
@@ -54,19 +55,19 @@ internal static class Pressing
     private static void RunUntilDone(Task task)
     {
         var onTheWindowsThread = SynchronizationContext.Current is AvaloniaSynchronizationContext;
-        var deadline = DateTime.UtcNow + _patience;
 
-        while (!task.IsCompleted)
-        {
-            Assert.True(DateTime.UtcNow < deadline, $"what the command started had not finished after {_patience.TotalSeconds} seconds");
-
-            if (onTheWindowsThread)
+        Eventually.Holds(
+            () =>
             {
-                Dispatcher.UIThread.RunJobs();
-            }
+                if (onTheWindowsThread)
+                {
+                    Dispatcher.UIThread.RunJobs();
+                }
 
-            ((IAsyncResult)task).AsyncWaitHandle.WaitOne(TimeSpan.FromMilliseconds(10));
-        }
+                return task.IsCompleted;
+            },
+            _patience,
+            $"what the command started had not finished after {_patience.TotalSeconds} seconds");
 
         if (onTheWindowsThread)
         {

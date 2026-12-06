@@ -47,6 +47,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     // Whether a Use in this edit moved the generator's settings on from those the item remembers.
     private bool _usedInEdit;
+
+    // Set by Dispose, so a save that ends after the pane closed changes nothing on it.
+    private bool _disposed;
     private GeneratorPopoverViewModel? _generatorPopover;
     private readonly AppVaultSession _session;
     private UsernameSuggestions _usernames = new(null);
@@ -94,7 +97,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         CopyReferenceCommand = new AsyncRelayCommand(CopyReferenceAsync, () => Reference is not null);
         CopyUrlCommand = new AsyncRelayCommand(CopyUrlAsync, () => Url.Length > 0);
         EditCommand = new RelayCommand(() => LeavingFieldForm(BeginEdit), () => !IsEditing);
-        CancelCommand = new RelayCommand(CancelEdit, () => IsEditing);
+        CancelCommand = new RelayCommand(CancelEdit, () => IsEditing && !IsSaving);
         SaveCommand = new AsyncRelayCommand(SaveEditAsync, () => IsEditing);
         RotateCommand = new RelayCommand(() => IsConfirmingRotate = true, () => HasPassword && !IsConfirmingRotate && !IsEditing);
         ConfirmRotateCommand = new AsyncRelayCommand(ConfirmRotateAsync, () => IsConfirmingRotate);
@@ -290,7 +293,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     {
         if (IsFavorite)
         {
-            await WriteAsync(vault => vault.RemoveTags(Name, [.. Tags.Select(chip => chip.Tag).Where(Favorites.IsFavoriteTag)]), "That tag is no longer on this item.").ConfigureAwait(true);
+            string[] favorites = [.. Tags.Select(chip => chip.Tag).Where(Favorites.IsFavoriteTag)];
+            await WriteAsync((vault, name) => vault.RemoveTags(name, favorites), "That tag is no longer on this item.").ConfigureAwait(true);
         }
         else
         {
@@ -319,7 +323,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private async Task ToggleChecksAsync()
     {
         var leftOut = !Exclusions.LeftOutOfChecks;
-        await WriteAsync(vault => vault.SetLeftOutOfChecks(Name, leftOut), null).ConfigureAwait(true);
+        await WriteAsync((vault, name) => vault.SetLeftOutOfChecks(name, leftOut), null).ConfigureAwait(true);
     }
 
     /// <summary>Hides the item from browser fill, as KeePassXC's <c>BrowserHideEntry</c>, or offers it again.</summary>
@@ -327,7 +331,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private async Task ToggleBrowserFillAsync()
     {
         var hidden = !Exclusions.HiddenFromBrowsers;
-        await WriteAsync(vault => vault.SetHiddenFromBrowsers(Name, hidden), null).ConfigureAwait(true);
+        await WriteAsync((vault, name) => vault.SetHiddenFromBrowsers(name, hidden), null).ConfigureAwait(true);
     }
 
     /// <summary>The entry's own tags, never its group's.</summary>
@@ -872,9 +876,12 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>Protects a plain field or stops protecting a protected one, keeping its value; the rows are rebuilt, so the view hands the keyboard to its new row.</summary>
     internal async Task ToggleProtectionAsync(EntryFieldRow row)
     {
-        if (await WriteAsync(vault => vault.SetFields(Name, [new FieldWrite(row.Name, Value: null, Protect: !row.IsProtected)]), null).ConfigureAwait(true))
+        var field = row.Name;
+        var protect = !row.IsProtected;
+
+        if (await WriteAsync((vault, name) => vault.SetFields(name, [new FieldWrite(field, Value: null, Protect: protect)]), null).ConfigureAwait(true))
         {
-            FieldRebuilt?.Invoke(row.Name);
+            FieldRebuilt?.Invoke(field);
         }
     }
 
@@ -892,7 +899,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     {
         if (!Ask(chip.Tag, adding: false))
         {
-            await WriteAsync(vault => vault.RemoveTags(Name, [chip.Tag]), "That tag is no longer on this item.").ConfigureAwait(true);
+            var tag = chip.Tag;
+            await WriteAsync((vault, name) => vault.RemoveTags(name, [tag]), "That tag is no longer on this item.").ConfigureAwait(true);
         }
     }
 
@@ -1410,6 +1418,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// </remarks>
     public void Dispose()
     {
+        _disposed = true;
         FollowSecurity(null);
         CloseGenerator();
         FormClosed = null;
@@ -1604,7 +1613,13 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         IsConfirmingRotate = false;
 
         var name = Name;
-        var write = await _session.WriteAsync(vault => EntryRotation.Rotate(vault, name, SecretRecipe.Default), outcome => outcome == RotateOutcome.Rotated).ConfigureAwait(true);
+        var write = await SavingAsync(_session.WriteAsync(vault => EntryRotation.Rotate(vault, name, SecretRecipe.Default), outcome => outcome == RotateOutcome.Rotated)).ConfigureAwait(true);
+
+        if (_disposed)
+        {
+            return;
+        }
+
         var problem = write.Outcome == WriteOutcome.NothingToSave
             ? $"'{_entryPath}' could not be rotated here. Generate a new password in its edit form instead."
             : write.Problem("make your change again");
@@ -1667,9 +1682,17 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <param name="change">The change; false when it found nothing to change.</param>
     /// <param name="unchanged">What to say when it found nothing, or null to say the entry is gone.</param>
     /// <returns>Whether the change was saved.</returns>
-    private async Task<bool> WriteAsync(Func<Vault, bool> change, string? unchanged)
+    /// <remarks>The item's name is read here, on the window's thread, and handed to <paramref name="change"/>, which runs off it while the pane may close.</remarks>
+    private async Task<bool> WriteAsync(Func<Vault, EntryName, bool> change, string? unchanged)
     {
-        var write = await _session.WriteAsync(change, changed => changed).ConfigureAwait(true);
+        var name = Name;
+        var write = await SavingAsync(_session.WriteAsync(vault => change(vault, name), changed => changed)).ConfigureAwait(true);
+
+        if (_disposed)
+        {
+            return false;
+        }
+
         var problem = write.Outcome == WriteOutcome.NothingToSave
             ? unchanged ?? $"'{_entryPath}' is no longer in this vault. Choose another item."
             : write.Problem("make your change again");
@@ -1687,6 +1710,26 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         Report(null);
         return true;
     }
+
+    /// <summary>Holds the pane still while <paramref name="write"/> saves, so nothing typed meanwhile is lost to the end of the save.</summary>
+    private async Task<T> SavingAsync<T>(Task<T> write)
+    {
+        IsSaving = true;
+
+        try
+        {
+            return await write.ConfigureAwait(true);
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    /// <summary>Whether a change made here is being saved, while the edit takes no more input and Cancel waits for it.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CancelCommand))]
+    internal partial bool IsSaving { get; private set; }
 
     private void BeginAddField()
     {
@@ -1752,7 +1795,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             return;
         }
 
-        if (await WriteAsync(vault => vault.RemoveField(Name, row.Name), $"{row.DisplayName} is no longer on this item.").ConfigureAwait(true))
+        var field = row.Name;
+
+        if (await WriteAsync((vault, name) => vault.RemoveField(name, field), $"{row.DisplayName} is no longer on this item.").ConfigureAwait(true))
         {
             RemovingField = null;
         }
@@ -1802,7 +1847,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             return;
         }
 
-        if (await WriteAsync(vault => vault.SetTotp(Name, setup), null).ConfigureAwait(true))
+        if (await WriteAsync((vault, name) => vault.SetTotp(name, setup), null).ConfigureAwait(true))
         {
             CloseTotpForms();
             FormClosed?.Invoke();
@@ -1863,11 +1908,13 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     {
         IReadOnlyList<CategoryMove> moves = [];
 
+        var kind = choice.Kind;
+
         if (await WriteAsync(
-            vault =>
+            (vault, name) =>
             {
-                moves = KindChanges.Moves(vault, Name, choice.Kind);
-                return vault.SetKind(Name, choice.Kind);
+                moves = KindChanges.Moves(vault, name, kind);
+                return vault.SetKind(name, kind);
             },
             $"This item is already a {choice.Label}.").ConfigureAwait(true))
         {
@@ -1888,7 +1935,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     private async Task ConfirmRemoveTotpAsync()
     {
-        if (await WriteAsync(vault => vault.RemoveTotp(Name), "This item has no one-time code keypaste can remove.").ConfigureAwait(true))
+        if (await WriteAsync((vault, name) => vault.RemoveTotp(name), "This item has no one-time code keypaste can remove.").ConfigureAwait(true))
         {
             IsRemovingTotp = false;
         }
@@ -1964,14 +2011,14 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     {
         if (adding)
         {
-            if (await WriteAsync(vault => vault.AddTag(Name, tag), "This item already has that tag.").ConfigureAwait(true))
+            if (await WriteAsync((vault, name) => vault.AddTag(name, tag), "This item already has that tag.").ConfigureAwait(true))
             {
                 DraftTag = string.Empty;
             }
         }
         else
         {
-            await WriteAsync(vault => vault.RemoveTags(Name, [tag]), "That tag is no longer on this item.").ConfigureAwait(true);
+            await WriteAsync((vault, name) => vault.RemoveTags(name, [tag]), "That tag is no longer on this item.").ConfigureAwait(true);
         }
     }
 
@@ -2138,7 +2185,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         var usedRecipe = _passwordFromPopover && NewPassword.IsGenerated ? Generator.Recipe : null;
         var name = Name;
 
-        var write = await _session.WriteAsync(
+        var write = await SavingAsync(_session.WriteAsync(
             vault =>
             {
                 var result = vault.EditItem(name, edit);
@@ -2159,7 +2206,13 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
                 return result;
             },
-            result => result.Outcome == ItemEditOutcome.Edited).ConfigureAwait(true);
+            result => result.Outcome == ItemEditOutcome.Edited)).ConfigureAwait(true);
+
+        if (_disposed)
+        {
+            return;
+        }
+
         var problem = write.Outcome == WriteOutcome.NothingToSave
             ? write.Value?.Outcome switch
             {
