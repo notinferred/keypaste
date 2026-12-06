@@ -167,28 +167,80 @@ public sealed class AppClaimTests : IDisposable
         }
     }
 
-    /// <summary>Starts that gave up while a show for one of them is still under way are folded into it, so the window is shown once for them.</summary>
+    /// <summary>
+    /// A start naming a file that gave up before a busy holder reached it still has that file offered, on every system:
+    /// Windows once showed the window without it, since the request waited in the start's write for a reader that came too late.
+    /// </summary>
     [Fact]
-    public void StartsThatGaveUp_WhileAShowIsUnderWay_AreFoldedIntoIt()
+    public async Task AStartNamingAFileThatGaveUpBeforeABusyHolderReachedIt_HasThatFileOffered()
     {
         Assert.True(AppClaim.TryAcquire(_home, out var claim));
         using (claim)
         {
+            var path = Path.Combine(_home, "a vault.kdbx");
+            var busy = new TaskCompletionSource();
+            var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var offered = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var calls = 0;
+            using var listening = claim.Listen(
+                named =>
+                {
+                    if (Interlocked.Increment(ref calls) == 1)
+                    {
+                        reached.TrySetResult();
+                        return busy.Task;
+                    }
+
+                    offered.TrySetResult(named);
+                    return Task.CompletedTask;
+                },
+                _ => { });
+
+            await using var first = new NamedPipeClientStream(
+                ".", claim.Endpoint, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            await first.ConnectAsync(_wait, Token);
+            await reached.Task.WaitAsync(_wait, Token);
+
+            var shown = AppClaim.AskToShow(_home, _nobody, out var taken, out var heard, path);
+            taken?.Dispose();
+            Assert.False(shown);
+            Assert.Null(taken);
+            Assert.True(heard, "the start was not told the busy holder took its request");
+
+            busy.SetResult();
+
+            Assert.Equal(path, await offered.Task.WaitAsync(_wait, Token));
+        }
+    }
+
+    /// <summary>Starts naming nothing that gave up while a show is still under way are folded into it; one naming a file is offered it.</summary>
+    [Fact]
+    public void StartsThatGaveUp_WhileAShowIsUnderWay_AreFoldedIntoIt_UnlessTheyNameAFile()
+    {
+        Assert.True(AppClaim.TryAcquire(_home, out var claim));
+        using (claim)
+        {
+            var path = Path.Combine(_home, "a vault.kdbx");
             var showing = new TaskCompletionSource();
-            var shows = 0;
-            Task Show()
+            var shows = new List<string?>();
+            Task Show(string? named)
             {
-                shows++;
+                shows.Add(named);
                 return showing.Task;
             }
 
-            claim.ShowUnanswered(Show);
-            claim.ShowUnanswered(Show);
-            Assert.Equal(1, shows);
+            claim.ShowUnanswered(null, Show);
+            claim.ShowUnanswered(null, Show);
+            Assert.Equal([null], shows);
+
+            claim.ShowUnanswered(path, Show);
+            claim.ShowUnanswered(null, Show);
+            Assert.Equal([null, path], shows);
 
             showing.SetResult();
-            claim.ShowUnanswered(Show);
-            Assert.Equal((2, 3), (shows, claim.Requests));
+            claim.ShowUnanswered(null, Show);
+            Assert.Equal([null, path, null], shows);
+            Assert.Equal(5, claim.Requests);
         }
     }
 
