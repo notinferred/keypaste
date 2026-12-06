@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Xml.Linq;
@@ -117,14 +118,13 @@ public sealed class IdentityStorageTests
         HiddenData.WriteDatabase(file.Path_, _projectOne, "mine-one");
         HiddenData.WriteDatabase(file.Path_, _shared, "mine");
 
-        // KeePassXC makes this vault take 1.5 seconds to open, so it opens it, and stamps its custom data, a later second than the target.
-        var slow = Path.Combine(file.Directory_, "slow.kdbx");
-        var (exit, _, error) = KeePassXcCli.Try($"{KeePassXcCli.Password}\n{KeePassXcCli.Password}", ["db-create", "-q", "-p", "-t", "1500", slow]);
+        var source = Path.Combine(file.Directory_, "source.kdbx");
+        var (exit, _, error) = KeePassXcCli.Try($"{KeePassXcCli.Password}\n{KeePassXcCli.Password}", ["db-create", "-q", "-p", source]);
         Assert.True(exit == 0, $"keepassxc-cli db-create exited {exit}: {error}");
-        HiddenData.WriteDatabase(slow, _projectTwo, "theirs-two");
-        HiddenData.WriteDatabase(slow, _shared, "theirs");
+        HiddenData.WriteDatabase(source, _projectTwo, "theirs-two");
+        HiddenData.WriteDatabase(source, _shared, "theirs");
 
-        Merge(file.Path_, slow);
+        MergeOpeningTheSourceASecondLater(file.Path_, source);
 
         var merged = DatabaseProjects(file.Path_);
         Assert.True(
@@ -321,6 +321,70 @@ public sealed class IdentityStorageTests
     {
         var (exit, _, error) = KeePassXcCli.Try(KeePassXcCli.Password, ["merge", "-q", "-s", target, source]);
         Assert.True(exit == 0, $"keepassxc-cli merge exited {exit}: {error}");
+    }
+
+    /// <summary>
+    /// Merges as <see cref="Merge"/> does, but gives the source's password, which KeePassXC asks for only once it has opened the target,
+    /// after the clock has reached the next second, so KeePassXC opens and stamps the source a later second than the target.
+    /// </summary>
+    private static void MergeOpeningTheSourceASecondLater(string target, string source)
+    {
+        var start = new ProcessStartInfo(KeePassXcCli.Path_)
+        {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            ArgumentList = { "merge", target, source },
+        };
+        using var process = Process.Start(start)!;
+        var said = new StringBuilder();
+        string Said()
+        {
+            lock (said)
+            {
+                return said.ToString();
+            }
+        }
+
+        // The prompt ends without a newline, so the error stream is read as it comes rather than by line.
+        var errors = Task.Run(() =>
+        {
+            var buffer = new char[256];
+            int read;
+            while ((read = process.StandardError.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                lock (said)
+                {
+                    said.Append(buffer, 0, read);
+                }
+            }
+        });
+        var output = process.StandardOutput.ReadToEndAsync();
+        try
+        {
+            process.StandardInput.WriteLine(KeePassXcCli.Password);
+            process.StandardInput.Flush();
+            var prompt = $"Enter password to unlock {source}";
+            Eventually.Holds(() => Said().Contains(prompt, StringComparison.Ordinal), TimeSpan.FromMinutes(1), $"keepassxc-cli never asked for the source's password; it said: {Said()}");
+
+            var targetStampedBy = DateTime.UtcNow.Ticks / TimeSpan.TicksPerSecond;
+            Eventually.Holds(() => DateTime.UtcNow.Ticks / TimeSpan.TicksPerSecond > targetStampedBy, TimeSpan.FromSeconds(5), "the clock did not reach the next second");
+            process.StandardInput.WriteLine(KeePassXcCli.Password);
+            process.StandardInput.Close();
+
+            Assert.True(process.WaitForExit(TimeSpan.FromMinutes(1)), $"keepassxc-cli merge did not finish within a minute; it said: {Said()}");
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+            }
+        }
+
+        errors.Wait(TestContext.Current.CancellationToken);
+        Assert.True(process.ExitCode == 0, $"keepassxc-cli merge exited {process.ExitCode}: {Said()} {output.Result}");
     }
 
     /// <summary>A project record as part a imagined it: the project's ID, name, a stage and one variable naming its item and field.</summary>
