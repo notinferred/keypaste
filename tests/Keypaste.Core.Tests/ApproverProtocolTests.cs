@@ -166,6 +166,22 @@ public sealed class ApproverProtocolTests
         Assert.Equal(AuditMethod.Failed, future.Refusal);
     }
 
+    /// <summary>A refused rules change says how it was refused, so a terminal tells a person's Deny from a failure; an older app's reply carries none.</summary>
+    [Fact]
+    public void ARefusedRulesChangeKeepsItsMethod_AndOneWithoutReadsAsNone()
+    {
+        var reply = new RulesChangeReply(false, "not changed: a person refused this change") { Refusal = AuditMethod.Prompt };
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(reply), out RulesChangeReply? decoded));
+        Assert.Equal(AuditMethod.Prompt, decoded.Refusal);
+        Assert.False(decoded.Changed);
+
+        var older = ApproverFrame.Versioned("""{"kind":"rules-change","changed":false,"reason":"not changed"}""");
+
+        Assert.True(ApproverProtocol.TryDecode(older, out RulesChangeReply? old));
+        Assert.Null(old.Refusal);
+    }
+
     /// <summary>A set or a forget carries its target; one without a target, or with one too long to name a rule or a key, is not read.</summary>
     [Theory]
     [InlineData(RulesChangeKind.Set, "password=block")]

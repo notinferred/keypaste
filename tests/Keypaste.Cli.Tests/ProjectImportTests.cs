@@ -133,7 +133,7 @@ public sealed class ProjectImportTests
         harness.Prompt.Enqueue(Master, "n");
         var exit = harness.Run("project", "import", "billing", path, "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitUsageError, exit);
+        Assert.Equal(CliApp.ExitRefused, exit);
         Assert.Contains("Cancelled.", harness.Err, StringComparison.Ordinal);
 
         using var vault = ClaimedVault.Open(harness.VaultPath, Master);

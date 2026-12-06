@@ -186,7 +186,7 @@ public sealed class SetupVerbTests
         harness.Prompt.Interactive = true;
         harness.Prompt.Enqueue("n");
 
-        harness.AssertExit(CliApp.ExitUsageError, harness.Run("setup", "--vault", harness.VaultPath));
+        harness.AssertExit(CliApp.ExitRefused, harness.Run("setup", "--vault", harness.VaultPath));
 
         Assert.Equal(["Connect keypaste to these 2 tools? [y/N] "], harness.Prompt.PromptsSeen);
         Assert.Empty(harness.ProcessRunner.RealCalls);
@@ -343,7 +343,7 @@ public sealed class SetupVerbTests
         harness.Prompt.Interactive = true;
         harness.Prompt.Enqueue("n");
 
-        harness.AssertExit(CliApp.ExitUsageError, harness.Run("setup", "--tool", "cursor", "--vault", harness.VaultPath));
+        harness.AssertExit(CliApp.ExitRefused, harness.Run("setup", "--tool", "cursor", "--vault", harness.VaultPath));
 
         Assert.Equal(["Connect keypaste to this tool? [y/N] "], harness.Prompt.PromptsSeen);
 

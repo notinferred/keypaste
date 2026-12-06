@@ -103,7 +103,7 @@ public sealed class RunAsksTheHolderTests : IDisposable
 
         using (Hold(OwnerKind.DesktopApp))
         {
-            _harness.AssertExit(CliApp.ExitInternalError, Run());
+            _harness.AssertExit(CliApp.ExitRefused, Run());
         }
 
         Assert.Empty(_harness.ProcessLauncher.Started);

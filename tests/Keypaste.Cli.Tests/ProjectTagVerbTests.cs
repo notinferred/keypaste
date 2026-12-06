@@ -68,7 +68,7 @@ public sealed class ProjectTagVerbTests : IDisposable
         _harness.Stderr.GetStringBuilder().Clear();
         _harness.Prompt.Enqueue(_master, "n");
 
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("project", "tag", "billing", "services/Stripe", "--stage", "prod", "--vault", _harness.VaultPath));
+        _harness.AssertExit(CliApp.ExitRefused, _harness.Run("project", "tag", "billing", "services/Stripe", "--stage", "prod", "--vault", _harness.VaultPath));
 
         var said = _harness.Err.ReplaceLineEndings("\n");
         Assert.Contains("env:billing:prod puts services/Stripe in billing/prod, a protected stage whose every release is asked live.", said, StringComparison.Ordinal);
