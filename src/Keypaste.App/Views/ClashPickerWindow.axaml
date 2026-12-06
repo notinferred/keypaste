@@ -46,13 +46,8 @@
                                Command="{Binding $parent[ItemsControl].((vm:ClashPickerViewModel)DataContext).PickCommand}" CommandParameter="{Binding}"
                                AutomationProperties.Name="{Binding Title}" />
                   <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                    <TextBlock Classes="size-13" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
-                      <TextBlock.Text>
-                        <MultiBinding StringFormat="{}{0} · {1}">
-                          <Binding Path="Title" />
-                          <Binding Path="Place" />
-                        </MultiBinding>
-                      </TextBlock.Text>
+                    <TextBlock Classes="size-13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
+                      <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="{Binding Place, Mode=OneWay, StringFormat=' · {0}'}" Foreground="{DynamicResource KpTextSecondary}" />
                     </TextBlock>
                     <TextBlock Classes="claim-muted size-11" Text="{Binding Changed}" IsVisible="{Binding HasChanged}" />
                     <Border HorizontalAlignment="Left" BorderBrush="{DynamicResource KpWarn}" BorderThickness="1" CornerRadius="4" Padding="6,0"
