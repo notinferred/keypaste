@@ -61,6 +61,9 @@ public static partial class TerminalEdits
             TagItem tag => CheckTag(vault, tag, scene),
             AttachFile attach => CheckAttach(vault, attach),
             RemoveAttachment remove => CheckRemoveAttachment(vault, remove),
+            AddSharedItem add => CheckAddShared(vault, add),
+            RevokeShare revoke => CheckRevokeShare(vault, revoke),
+            ForgetExpiredShares => CheckForgetExpired(vault, scene),
             _ => throw new ArgumentException($"{edit} is not an edit keypaste makes", nameof(edit)),
         };
     }
@@ -118,6 +121,8 @@ public static partial class TerminalEdits
             TagItem tag => ApplyTag(vault, tag, preview),
             AttachFile attach => ApplyAttach(vault, attach),
             RemoveAttachment remove => ApplyRemoveAttachment(vault, remove),
+            AddSharedItem add => ApplyAddShared(vault, add, preview),
+            ForgetExpiredShares => ApplyForgetExpired(vault, scene),
             _ => throw new ArgumentException($"{edit} is not an edit keypaste makes", nameof(edit)),
         };
 

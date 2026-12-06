@@ -144,6 +144,12 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
     private readonly string _home = home ?? throw new ArgumentNullException(nameof(home));
     private readonly Func<AuditLog?> _openAudit = openAudit ?? throw new ArgumentNullException(nameof(openAudit));
 
+    /// <summary>
+    /// Makes a change to the vault and saves it, returning why it was not saved, or null; by default the change is made and
+    /// the vault saved here, and the app that holds the vault for a terminal saves through its own write instead.
+    /// </summary>
+    public Func<Action, string?>? Save { get; init; }
+
     /// <summary>Uploads a sealed share, records it and audits it, then returns its link.</summary>
     public async Task<ShareOutcome> CreateAsync(Vault vault, ShareRequest request, CancellationToken ct)
     {
@@ -538,8 +544,14 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
     private static string Path(EntryName name) => name.GroupPath.Length == 0 ? name.Title : name.GroupPath + "/" + name.Title;
 
     /// <summary>Makes a change and saves it. A vault locked meanwhile is a failure like any other, so the caller still withdraws.</summary>
-    private static bool TryWrite(Vault vault, Action change, out string error)
+    private bool TryWrite(Vault vault, Action change, out string error)
     {
+        if (Save is { } save)
+        {
+            error = save(change) ?? string.Empty;
+            return error.Length == 0;
+        }
+
         try
         {
             change();

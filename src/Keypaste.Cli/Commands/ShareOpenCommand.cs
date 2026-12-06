@@ -5,6 +5,9 @@ using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Account;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Editing;
+using Keypaste.Core.Ipc;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Sharing;
 using Keypaste.Infrastructure;
 
@@ -16,8 +19,8 @@ namespace Keypaste.Cli.Commands;
 /// </summary>
 /// <remarks>
 /// Opening spends one of the link's views, so a command that would show nothing is refused before the service is asked,
-/// <c>--add</c> unlocks the vault first, so a mistyped password spends no view, and the opens left are said and agreed to,
-/// or <c>--yes</c> given, before one is spent. The service sends the passphrase check only with the envelope (THREATS
+/// <c>--add</c> unlocks the vault first, or reaches the app that has it open, so a mistyped password or an app that does not
+/// answer spends no view, and the opens left are said and agreed to, or <c>--yes</c> given, before one is spent. The service sends the passphrase check only with the envelope (THREATS
 /// T-33), so the passphrase is asked for after the open, and a mistyped one is asked again without another view. Needs no
 /// keypaste account; signed in, it opens as that account, so the sender's receipt names who opened it, and says so before
 /// a view is spent.
@@ -29,6 +32,9 @@ internal static class ShareOpenCommand
     private static readonly Option<bool> _add = Syntax.Flag("--add", "add it to the vault as a new item");
     private static readonly Option<string> _title = Syntax.Value("--title", "title", "the new item's title under --add, the shared title by default");
     private static readonly Option<string> _from = Syntax.Value("--from", "host", "agree to fetch a link made on a host other than keypaste.com");
+
+    // How long reaching the app holding the vault may take before the command says it did not answer.
+    private static readonly TimeSpan _attachBound = TimeSpan.FromSeconds(10);
 
     // A person mistyping a long passphrase gets a few goes at the envelope already fetched; a script's one line is read once.
     private const int _passphraseTries = 3;
@@ -109,7 +115,11 @@ internal static class ShareOpenCommand
             return Refuse(context, locateError, CliApp.ExitUsageError);
         }
 
-        return VaultSession.OpenHeld(path, line, context, vault => Opened(context, opener, address, assumeYes, opened =>
+        return VaultSession.OpenHeld(
+            path,
+            line,
+            context,
+            vault => Opened(context, opener, address, assumeYes, opened =>
         {
             ShareReceived received;
             try
@@ -129,7 +139,79 @@ internal static class ShareOpenCommand
             }
 
             return Show(line, context, address, opened, received, reveal);
-        }));
+        }),
+            (holder, refusal) => AddThroughHolder(line, context, opener, address, assumeYes, reveal, title, path, holder, refusal));
+    }
+
+    /// <summary>
+    /// While the app has the vault open: reaches it before the link is opened, so a vault nothing answers for spends no view,
+    /// then opens the link here and sends what it held to the app as a new item on the same connection, which the app asks
+    /// about and saves.
+    /// </summary>
+    private static int AddThroughHolder(
+        ParseResult line, CliContext context, ShareOpener opener, ShareAddress address, bool assumeYes, bool reveal, string? title, string path, VaultOwner holder, string refusal)
+    {
+        if (!SessionPipe.TryResolve(line, path, context, out var pipe, out var pipeError))
+        {
+            return Refuse(context, pipeError, CliApp.ExitUsageError);
+        }
+
+        return AddThroughHolderAsync(line, context, opener, address, assumeYes, reveal, title, path, pipe, holder, refusal).GetAwaiter().GetResult();
+    }
+
+    private static async Task<int> AddThroughHolderAsync(
+        ParseResult line, CliContext context, ShareOpener opener, ShareAddress address, bool assumeYes, bool reveal, string? title, string path, string pipe, VaultOwner holder, string refusal)
+    {
+        SessionAttachment attachment;
+
+        using (var attaching = new CancellationTokenSource(_attachBound))
+        {
+            attachment = await SessionPipe.AttachAsync(pipe, path, attaching.Token);
+        }
+
+        await using (attachment)
+        {
+            if (attachment is not { Client: { } client, Session: { } session })
+            {
+                context.Stderr.WriteLine($"keypaste: {attachment.Refusal ?? refusal}");
+                return CliApp.ExitInternalError;
+            }
+
+            if (!OwnerEdit.TakesSharedItem(attachment.OwnerVersion, CoreInfo.Version))
+            {
+                return Refuse(context, OwnerEdit.OlderAppForShares, CliApp.ExitUsageError);
+            }
+
+            context.Stderr.WriteLine($"keypaste share open: {holder.Describe()} has this vault open; it will ask you to allow adding the item, and no master password is needed.");
+
+            return Opened(context, opener, address, assumeYes, opened =>
+            {
+                var added = false;
+                var request = new EditRequest(new AddSharedItem(title, opened.Payload!, opened.SharedBy)) { Vault = path, Session = session };
+                var exit = OwnerEdit.SendEditAsync(client, request, context, holder, "share open", (done, asked) =>
+                {
+                    added = true;
+                    return Show(line, asked, address, opened, new ShareReceived(done.Entry ?? new EntryName(string.Empty, done.Item), done.Names), reveal);
+                }).GetAwaiter().GetResult();
+
+                if (added)
+                {
+                    return exit;
+                }
+
+                // The view is spent, so what it held still reaches the person who asked for it.
+                if (reveal)
+                {
+                    Show(line, context, address, opened, null);
+                }
+                else
+                {
+                    context.Stderr.WriteLine("keypaste share open: the link opened, but the item was not added; open it again with --reveal while it has views left");
+                }
+
+                return exit;
+            });
+        }
     }
 
     /// <summary>

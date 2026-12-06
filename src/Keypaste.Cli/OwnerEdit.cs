@@ -102,6 +102,13 @@ internal static class OwnerEdit
         return SemanticVersion.TryParse(here, out var mine) && theirs >= mine;
     }
 
+    /// <summary>What <c>share open --add</c> says when the app holding the vault predates taking a share link's item, before any view is used.</summary>
+    internal const string OlderAppForShares = "the keypaste app is older than this command and can't add a share link's item; update it, or run `keypaste lock` and try again; no view was used";
+
+    /// <summary>Whether the app holding the vault takes a share link's item from <c>share open --add</c>, judged by the version it reported, as <see cref="TakesFolderFile"/> judges.</summary>
+    /// <remarks>Both came after 1.0.0; asked before the link is opened, since an app that can't take the item would leave its view spent for nothing.</remarks>
+    internal static bool TakesSharedItem(string? owner, string here) => TakesFolderFile(owner, here);
+
     private static async Task<int> AskAsync(string vaultPath, string pipe, CliContext context, VaultOwner holder, OwnerRoute route, string refusal)
     {
         var verb = route.Verb;
@@ -172,6 +179,20 @@ internal static class OwnerEdit
             return unsent;
         }
 
+        return await SendEditAsync(client, request, context, holder, verb, route.Done);
+    }
+
+    /// <summary>Sends one edit on a connection already attached, waits for the person's answer, and says what became of it.</summary>
+    /// <param name="client">The connection.</param>
+    /// <param name="request">The edit.</param>
+    /// <param name="context">Where prompts and output go.</param>
+    /// <param name="holder">The app with the vault open.</param>
+    /// <param name="verb">The verb, as a person types it.</param>
+    /// <param name="said">Prints what the edit did.</param>
+    /// <returns>The verb's exit code.</returns>
+    internal static async Task<int> SendEditAsync(ApproverClient client, EditRequest request, CliContext context, VaultOwner holder, string verb, Func<EditDone, CliContext, int> said)
+    {
+        var who = holder.Describe();
         var reply = await SendAsync(client, request, context, holder, verb);
 
         if (reply is null)
@@ -181,7 +202,7 @@ internal static class OwnerEdit
 
         if (reply.Done is { } done && (reply.Decision == AuditDecision.Granted || reply.Method == AuditMethod.Unchanged))
         {
-            var exit = route.Done(done, context);
+            var exit = said(done, context);
 
             if (!reply.Recorded)
             {
@@ -191,15 +212,15 @@ internal static class OwnerEdit
             return exit;
         }
 
-        var said = EntryNameSanitizer.SanitizeProse(reply.Reason, 1024).Text;
+        var reason = EntryNameSanitizer.SanitizeProse(reply.Reason, 1024).Text;
 
         if (reply.Refusal is { } kind)
         {
-            context.Stderr.WriteLine($"keypaste {verb}: {said}");
+            context.Stderr.WriteLine($"keypaste {verb}: {reason}");
             return EditLines.ExitOf(kind);
         }
 
-        context.Stderr.WriteLine($"keypaste {verb}: not saved: {said}");
+        context.Stderr.WriteLine($"keypaste {verb}: not saved: {reason}");
         return EditLines.IsRefusal(reply.Method) ? CliApp.ExitRefused : CliApp.ExitInternalError;
     }
 

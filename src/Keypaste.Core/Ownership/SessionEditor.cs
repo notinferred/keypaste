@@ -24,7 +24,7 @@ namespace Keypaste.Core.Ownership;
 /// or save fails is taken back out of the open vault, so no later save writes what the reply says was not made.
 /// </para>
 /// </remarks>
-public sealed class SessionEditor
+public sealed partial class SessionEditor
 {
     private readonly ApprovalGate _gate;
     private readonly Func<SessionLifetime, Vault?> _unlockedFor;
@@ -82,14 +82,9 @@ public sealed class SessionEditor
             return Refused(AuditMethod.VaultLocked, "the vault is locked");
         }
 
-        switch (vault.SaveState().Status)
+        if (Unsaveable(vault) is { } unsaveable)
         {
-            case VaultSaveStatus.ChangedOnDisk:
-                return Refused(AuditMethod.VaultChanged, "another program changed the vault since it was opened here; reload it there first, then try again");
-            case VaultSaveStatus.Unsaved:
-                return Refused(AuditMethod.VaultChanged, "the vault holds a change that is not saved yet; try again once it is");
-            case VaultSaveStatus.Unreadable:
-                return Refused(AuditMethod.Failed, "the vault's file could not be read to compare");
+            return unsaveable;
         }
 
         var scene = new EditScene(_clock.GetUtcNow());

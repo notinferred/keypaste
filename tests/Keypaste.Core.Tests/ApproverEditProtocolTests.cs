@@ -2,6 +2,7 @@ using System.Text;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Sharing;
 using Keypaste.Infrastructure;
 using Xunit;
 
@@ -35,8 +36,26 @@ public sealed class ApproverEditProtocolTests
         "set-details-generated" => new SetDetails(_name, null, "https://github.example", null, NewSecret.Generated(SecretRecipe.Default)),
         "attach" => AttachFile.Of(_name, "statement.pdf", Encoding.UTF8.GetBytes(_sentinel)),
         "attachment-rm" => new RemoveAttachment("work/github", "statement.pdf"),
+        "share-add" => Shared,
+        "share-revoke" => new RevokeShare("abcdef12"),
+        "share-expired" => new ForgetExpiredShares(),
         _ => new TagItem("billing", "dev", "work/github", Tagging: false),
     };
+
+    private static AddSharedItem Shared { get; } = new(
+        "From Sam",
+        new SharePayload("github", [new ShareField("password", _sentinel, Protected: true), new ShareField("username", "octo")], new DateTimeOffset(2026, 9, 24, 14, 40, 0, TimeSpan.Zero)),
+        "sam@acme.dev");
+
+    [Fact]
+    public void A_shared_item_arrives_whole_with_its_sender_and_title()
+    {
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(Request(Shared)), out EditRequest? decoded));
+
+        var shared = Assert.IsType<AddSharedItem>(decoded.Edit);
+        Assert.Equal(("From Sam", "sam@acme.dev", "github", Shared.Payload.Created), (shared.Title, shared.SharedBy, shared.Payload.Title, shared.Payload.Created));
+        Assert.Equal(Shared.Payload.Fields, shared.Payload.Fields);
+    }
 
     private static EditRequest Request(TerminalEdit edit) => new(edit) { Vault = "/vault.kdbx", Session = "session-one" };
 
@@ -57,6 +76,9 @@ public sealed class ApproverEditProtocolTests
     [InlineData("set-details-generated")]
     [InlineData("attach")]
     [InlineData("attachment-rm")]
+    [InlineData("share-add")]
+    [InlineData("share-revoke")]
+    [InlineData("share-expired")]
     public void Every_action_round_trips(string action)
     {
         var edit = Edit(action);
@@ -105,7 +127,7 @@ public sealed class ApproverEditProtocolTests
             [
                 (0, "add"), (1, "set"), (2, "set-fields"), (3, "rm"), (4, "rotate"), (5, "field-rm"),
                 (6, "env-set"), (7, "env-rm"), (8, "env-pull"), (9, "env-tag"), (10, "env-untag"), (11, "set-details"),
-                (12, "attach"), (13, "attachment-rm"),
+                (12, "attach"), (13, "attachment-rm"), (14, "share-add"), (15, "share-revoke"), (16, "share-expired"),
             ],
             Enum.GetValues<EditAction>().Select(action => ((int)action, ApproverProtocol.ActionWord(action))));
     }
