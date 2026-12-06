@@ -1058,21 +1058,10 @@ internal sealed class Relay : IAsyncDisposable
     /// </summary>
     private async Task<bool> IsLockedAsync(CancellationToken stop)
     {
-        var locked = false;
+        // Every vault at once: each closed vault's endpoint takes its whole connect wait, and in turn they outlasted the extension's timer.
+        var answers = await Task.WhenAll(_options.Vaults().Select(vault => BrowserUnlockEndpoint.LockedAsync(vault.UnlockName, stop))).ConfigureAwait(false);
 
-        foreach (var vault in _options.Vaults())
-        {
-            switch (await BrowserUnlockEndpoint.LockedAsync(vault.UnlockName, stop).ConfigureAwait(false))
-            {
-                case false:
-                    return false;
-                case true:
-                    locked = true;
-                    break;
-            }
-        }
-
-        return locked;
+        return !answers.Contains(false) && answers.Contains(true);
     }
 
     /// <summary>A signal the relay sends unasked, in plaintext as KeePassXC sends it.</summary>
