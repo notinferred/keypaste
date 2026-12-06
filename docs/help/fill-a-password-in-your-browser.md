@@ -11,7 +11,7 @@ Sign in to websites with the logins in your vault, without copying anything.
 
 You do this once for each browser.
 
-1. In keypaste, open **Settings › Browser**. Under **Browsers**, turn on the switch beside your browser.
+1. keypaste sets your browser up by itself within 30 seconds of the extension being added. To check, open **Settings › Browser**: under **Browsers**, your browser shows **On**. If it shows **Off**, turn on its switch.
 2. In your browser, click the keypaste icon in the toolbar, then click **Pair this browser…**. The extension shows a code.
 3. keypaste asks, for example, "Pair Chrome with keypaste?" with a code. If it matches the extension's code, click **Pair**. If it doesn't, click **Deny**.
 
@@ -28,7 +28,7 @@ A login fills on its own website when it has a username, a password and a websit
 ## If it doesn't work
 
 - **The list says keypaste is locked.** Click **Unlock…** in the list. keypaste comes forward; unlock your vault and it steps back so you can choose your login.
-- **"Can't reach keypaste."** Open keypaste, and check that your browser is turned on in **Settings › Browser**.
+- **"Can't reach keypaste."** Open keypaste, and check that your browser shows **On** in **Settings › Browser**. If it says another program answers its extension, that program took keypaste's place; turn on the switch to put keypaste back.
 - **Your login isn't listed.** Check the item's website. A login is listed on the same site or one of its subdomains, and only over the same kind of address, so a login saved for `https://` isn't listed on an `http://` page.
 
 ## Related

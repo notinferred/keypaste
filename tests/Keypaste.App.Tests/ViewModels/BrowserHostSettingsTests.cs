@@ -137,7 +137,7 @@ public sealed partial class BrowserHostSettingsTests : IDisposable
         Assert.Equal(("Extension not installed", "Get it from the Chrome Web Store."), (Row(screen, HostBrowser.Chrome).Status, Row(screen, HostBrowser.Chrome).Hint));
         Assert.Equal(("Extension not installed", "Get it from Microsoft Edge Add-ons."), (Row(screen, HostBrowser.Edge).Status, Row(screen, HostBrowser.Edge).Hint));
         Assert.Equal(("Extension not installed", "Get it from Firefox Add-ons."), (Row(screen, HostBrowser.Firefox).Status, Row(screen, HostBrowser.Firefox).Hint));
-        Assert.Equal(("Extension installed", true), (Row(screen, HostBrowser.Brave).Status, Row(screen, HostBrowser.Brave).OffersSwitch));
+        Assert.Equal(("Off", true), (Row(screen, HostBrowser.Brave).Status, Row(screen, HostBrowser.Brave).OffersSwitch));
         Assert.Equal(("Not installed", false), (Row(screen, HostBrowser.Chromium).Status, Row(screen, HostBrowser.Chromium).OffersSwitch));
         Assert.True(screen.IsOpen);
     }
@@ -150,7 +150,7 @@ public sealed partial class BrowserHostSettingsTests : IDisposable
         TempBrowserHosts.Made(Path.Combine(profile, "extensions", BrowserIdentity.FirefoxAddOns.Id + ".xpi"));
         var screen = Screen();
 
-        Assert.Equal(("Extension installed", true), (Row(screen, HostBrowser.LibreWolf).Status, Row(screen, HostBrowser.LibreWolf).OffersSwitch));
+        Assert.Equal(("Off", true), (Row(screen, HostBrowser.LibreWolf).Status, Row(screen, HostBrowser.LibreWolf).OffersSwitch));
         Assert.Equal(("Not installed", false), (Row(screen, HostBrowser.Firefox).Status, Row(screen, HostBrowser.Firefox).OffersSwitch));
         Assert.True(screen.IsOpen);
 
@@ -235,6 +235,32 @@ public sealed partial class BrowserHostSettingsTests : IDisposable
         Assert.DoesNotContain(said, text => Retired().IsMatch(text));
 
         window.Close();
+    });
+
+    [Fact]
+    public Task The_window_says_until_dismissed_which_program_took_keypastes_place_and_Settings_reads_the_browsers_again() => HeadlessSession.On(() =>
+    {
+        using var fixture = new TempVault();
+        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home), null, () => new NobodyToAsk());
+
+        using (var master = TempVault.Secret(TempVault.Password))
+        {
+            Assert.Equal(UnlockOutcome.Opened, authority.Session.TryUnlock(fixture.Path_, master.Value));
+        }
+
+        using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clipboard: new FakeClipboard(), clock: new ManualClock(AppClock.Start)) { BrowserHosts = _browsers.Setup };
+        shell.OpenSettings(SettingsSectionChoice.Browser);
+        var settings = Assert.IsType<SettingsViewModel>(shell.Content);
+        Assert.Equal("Not installed", Row(settings.BrowserHosts!, HostBrowser.Firefox).Status);
+
+        Assert.Equal(HostOutcome.On, _browsers.Hosts().TurnOn(HostBrowser.Firefox).Outcome);
+        _browsers.PlantOther(HostBrowser.Firefox, _other);
+        var taken = _browsers.Hosts().Read(HostBrowser.Firefox);
+        shell.TakeBrowserCheck(new HostCheck([], [taken]));
+
+        Assert.Equal($"Another program now answers keypaste's extension in Firefox and LibreWolf: {_other}. Settings › Browser can put keypaste back.", shell.Notice);
+        Assert.Equal((_other, false), (Row(settings.BrowserHosts!, HostBrowser.Firefox).Program, Row(settings.BrowserHosts!, HostBrowser.Firefox).IsOn));
+        Assert.DoesNotMatch(Retired(), shell.Notice);
     });
 
     private BrowserHostsViewModel Screen() => new(_browsers.Hosts(), string.Empty);

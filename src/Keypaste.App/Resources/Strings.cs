@@ -324,7 +324,6 @@ public static class Strings
     public static string ExportEnvKeypaste => Manager.GetString("ExportEnvKeypaste", CultureInfo.CurrentUICulture)!;
     public static string ExportEnvKeypasteLabel => Manager.GetString("ExportEnvKeypasteLabel", CultureInfo.CurrentUICulture)!;
     public static string ExportLabel => Manager.GetString("ExportLabel", CultureInfo.CurrentUICulture)!;
-    public static string ExtensionInstalled => Manager.GetString("ExtensionInstalled", CultureInfo.CurrentUICulture)!;
     public static string ExtensionNotInstalled => Manager.GetString("ExtensionNotInstalled", CultureInfo.CurrentUICulture)!;
     public static string FavoriteLabel => Manager.GetString("FavoriteLabel", CultureInfo.CurrentUICulture)!;
     public static string Favorites => Manager.GetString("Favorites", CultureInfo.CurrentUICulture)!;

@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Keypaste.Cli.Output;
 using Keypaste.Cli.Styling;
+using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
 using Keypaste.Infrastructure;
@@ -18,18 +19,22 @@ internal static class BrowserCommand
     private const string _verb = "keypaste browser";
 
     private static readonly Argument<string[]> _browsers = Syntax.Operands("browser", $"{Names}, one or more", minimum: 1);
+    private static readonly Argument<string[]> _turnedOn = Syntax.Operands("browser", $"{Names}, one or more; none with --found");
+    private static readonly Option<bool> _replace = Syntax.Flag("--replace", "replace another program's manifest, which keypaste cannot put back");
+    private static readonly Option<bool> _found = Syntax.Flag("--found", "set up every browser keypaste's extension is installed in, as the running app does every 30 seconds");
 
     internal static CliVerb Command { get; } = new(
         "browser",
         "turn keypaste on or off as each browser's extension host\n\n"
             + "lists Chrome, Chromium, Edge, Brave, Firefox and LibreWolf: which program each starts for keypaste's extension, and "
             + "whether the extension is installed in it. on writes a manifest naming this keypaste where the browser "
-            + "reads it, replacing another program's; off removes keypaste's own and leaves another program's. LibreWolf "
-            + "reads Firefox's, and on Windows and macOS Brave reads Chrome's, so each pair turns on and off together.",
+            + "reads it, and replaces another program's only with --replace; off removes keypaste's own, leaves another program's, "
+            + "and keeps the browser off, so the app never sets it up on its own. LibreWolf reads Firefox's, and on Windows and "
+            + "macOS Brave reads Chrome's, so each pair turns on and off together.",
         List)
     {
-        new CliVerb("on", "start this keypaste for keypaste's extension in these browsers", (line, context) => Change(line, context, "on")) { _browsers },
-        new CliVerb("off", "remove keypaste's manifest from these browsers", (line, context) => Change(line, context, "off")) { _browsers },
+        new CliVerb("on", "start this keypaste for keypaste's extension in these browsers", On) { _turnedOn, _replace, _found },
+        new CliVerb("off", "remove keypaste's manifest from these browsers and keep them off", (line, context) => Change(line, context, "off", replace: false)) { _browsers },
         CliOptions.Json,
     };
 
@@ -66,10 +71,84 @@ internal static class BrowserCommand
         return CliApp.ExitSuccess;
     }
 
-    private static int Change(ParseResult line, CliContext context, string word)
+    private static int On(ParseResult line, CliContext context)
+    {
+        const string verb = $"{_verb} on";
+        var named = line.GetValue(_turnedOn) ?? [];
+
+        if (!line.GetValue(_found))
+        {
+            if (named.Length > 0)
+            {
+                return Change(line, context, "on", line.GetValue(_replace));
+            }
+
+            context.Stderr.WriteLine($"{verb}: name a browser ({Names}), or --found for every browser keypaste's extension is installed in");
+            context.Stderr.WriteLine($"see {verb} --help");
+            return CliApp.ExitUsageError;
+        }
+
+        if (named.Length > 0 || line.GetValue(_replace))
+        {
+            context.Stderr.WriteLine($"{verb}: --found names no browser and never replaces another program's manifest; name the browser to turn on, with --replace to replace one");
+            context.Stderr.WriteLine($"see {verb} --help");
+            return CliApp.ExitUsageError;
+        }
+
+        return TryHosts(context, verb, out var hosts) ? Found(context, hosts, verb) : CliApp.ExitInternalError;
+    }
+
+    private static int Found(CliContext context, BrowserHosts hosts, string verb)
+    {
+        var check = hosts.SetUpFound();
+        var places = Places(context);
+        var exit = CliApp.ExitSuccess;
+
+        foreach (var change in check.SetUp)
+        {
+            if (change.Outcome == HostOutcome.Failed)
+            {
+                context.Stderr.WriteLine($"{verb}: {change.Browser}: {DoctorCommand.Shown(change.Reason ?? "it could not be set up")}");
+                exit = CliApp.ExitInternalError;
+                continue;
+            }
+
+            Done(context, change.Browser, Said(change, hosts, places, "on"));
+        }
+
+        foreach (var taken in check.TakenOver)
+        {
+            context.Stderr.WriteLine($"{verb}: {taken.Browser}: another program took keypaste's place: {DoctorCommand.Shown(taken.Program ?? "")}; {_verb} on {Key(taken.Browser)} --replace puts keypaste back");
+        }
+
+        var statuses = hosts.Read();
+
+        foreach (var status in statuses.Where(status => places.Slot(status.Browser) == status.Browser && check.TakenOver.All(taken => taken.Browser != status.Browser)))
+        {
+            var installed = statuses.Any(other => places.Slot(other.Browser) == status.Browser && other.Extension == ExtensionState.Installed);
+
+            if (installed && status.State == HostState.Other)
+            {
+                context.Stderr.WriteLine($"{verb}: {status.Browser}: another program's manifest is there ({DoctorCommand.Shown(status.Program ?? "")}); keypaste leaves it, and {_verb} on {Key(status.Browser)} --replace replaces it");
+            }
+            else if (installed && status.TurnedOff && status.State == HostState.NotSetUp)
+            {
+                context.Stderr.WriteLine($"{verb}: {status.Browser}: turned off, so keypaste leaves it; {_verb} on {Key(status.Browser)} turns it on");
+            }
+        }
+
+        if (check.SetUp.Count == 0 && exit == CliApp.ExitSuccess)
+        {
+            context.Stderr.WriteLine($"{verb}: no browser to set up; {_verb} lists each browser");
+        }
+
+        return exit;
+    }
+
+    private static int Change(ParseResult line, CliContext context, string word, bool replace)
     {
         var verb = $"{_verb} {word}";
-        var named = line.GetValue(_browsers)!.Distinct(StringComparer.Ordinal).ToList();
+        var named = line.GetValue(word == "on" ? _turnedOn : _browsers)!.Distinct(StringComparer.Ordinal).ToList();
 
         if (named.FirstOrDefault(name => Parse(name) is null) is { } unknown)
         {
@@ -87,12 +166,21 @@ internal static class BrowserCommand
 
         foreach (var browser in named.Select(name => Parse(name)!.Value))
         {
-            var change = word == "on" ? hosts.TurnOn(browser) : hosts.TurnOff(browser);
+            var change = word == "on" ? hosts.TurnOn(browser, replace) : hosts.TurnOff(browser);
 
             if (change.Outcome == HostOutcome.Failed)
             {
                 context.Stderr.WriteLine($"{verb}: {browser}: {DoctorCommand.Shown(change.Reason ?? "it could not be changed")}");
                 exit = CliApp.ExitInternalError;
+                continue;
+            }
+
+            if (word == "on" && change.Outcome == HostOutcome.LeftOther)
+            {
+                context.Stderr.WriteLine(
+                    $"{verb}: {browser}: another program's manifest is there ({DoctorCommand.Shown(change.Replaced ?? "")}); keypaste leaves it. "
+                        + $"{_verb} on {Key(browser)} --replace replaces it, and keypaste can't put it back");
+                exit = CliApp.ExitUsageError;
                 continue;
             }
 
@@ -128,7 +216,11 @@ internal static class BrowserCommand
             return false;
         }
 
-        hosts = new BrowserHosts(Places(context), OperatingSystem.IsWindows() ? new RegistryHostKeys() : null, program);
+        hosts = new BrowserHosts(
+            Places(context),
+            OperatingSystem.IsWindows() ? new RegistryHostKeys() : null,
+            program,
+            KeypasteHome.BrowserHostsPath(context.Environment.Get(KeypasteHome.EnvironmentVariable)));
         return true;
     }
 
@@ -174,6 +266,7 @@ internal static class BrowserCommand
         }
 
         json.WriteEndArray();
+        json.WriteBoolean("turned_off", status.TurnedOff);
     }
 
     private static string Answer(HostStatus status) => status.State switch
@@ -181,6 +274,7 @@ internal static class BrowserCommand
         HostState.Keypaste => $"keypaste at {DoctorCommand.Shown(status.Program!)}",
         HostState.KeypasteMissing => $"keypaste at {DoctorCommand.Shown(status.Program!)}, which no longer exists",
         HostState.Other => $"another program: {DoctorCommand.Shown(status.Program!)}",
+        _ when status.TurnedOff => "turned off",
         _ => "not set up",
     };
 

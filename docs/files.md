@@ -19,6 +19,7 @@ Where keypaste keeps things on your computer, and the environment variables that
 | `agents/` | The [agents' rules](policy.md#where-they-are-kept) for each vault, sealed with a key the vault holds. |
 | `app.toml` | App settings, your answer on crash reports, and the date of the terms of use you agreed to, shared by the app and the CLI. |
 | `recent.toml` | Recent vaults, their key file paths and YubiKey slots. |
+| `browser-hosts.toml` | The browsers keypaste set up for its extension and those you turned off, which it never sets up on its own. Deleting it lets keypaste set up every browser its extension is in. |
 | `folders/` | Each vault's folders this computer allowed to use a project, with the copy of each folder's `.env.keypaste` last verified here, sealed with a key the vault holds. |
 | `projects.json.1.0.0` | 1.0.0's list of project folders, kept unused for one release after the app moved each into its folder's sealed `.env.keypaste`. Until every vault it names has been unlocked once in the app, it stays `projects.json`. 1.0.0 can't read the sealed files, so to go back to 1.0.0, rename it to `projects.json`, rename each folder's `.env.keypaste.1.0.0`, the original the move kept, back to `.env.keypaste`, and remove the `.env.keypaste` files that hold only a project line and seal. |
 | `recommendations.json` | Security findings you dismissed on this computer. A weak password you dismiss is kept in the vault instead, as the item left out of Security's checks. |

@@ -37,8 +37,11 @@ internal sealed class TempBrowserHosts : IDisposable
     /// <summary>What the shell is given, naming <see cref="Program"/>.</summary>
     internal BrowserHostSetup Setup => new(Hosts(), string.Empty);
 
+    /// <summary>The <c>browser-hosts.toml</c> the hosts keep what was set up and turned off in.</summary>
+    internal string Choices => Path.Combine(Root, "keypaste-home", "browser-hosts.toml");
+
     internal BrowserHosts Hosts(HostProgram? program = null) =>
-        new(Places, OperatingSystem.IsWindows() ? new RegistryHostKeys() : null, program ?? new HostProgram(Program));
+        new(Places, OperatingSystem.IsWindows() ? new RegistryHostKeys() : null, program ?? new HostProgram(Program), Choices);
 
     /// <summary>A manifest another program wrote where <paramref name="browser"/> looks, naming <paramref name="program"/>.</summary>
     internal void PlantOther(HostBrowser browser, string program)
