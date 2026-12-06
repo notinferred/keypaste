@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
-"""Renders a tape from capture-demo.py as the demo GIF: two terminal windows in the brand's terminal style.
+"""Renders a tape from capture-demo.py as the demo GIF: the agent's terminal, and keypaste's prompts over it.
 
-The top window replays keypaste approve's pseudo-terminal byte for byte, colour escapes included; the
-commands typed at its shell are animated at the tape's typing speed, and nothing a program did not
-print is drawn into a terminal body. The bottom window shows the scripted MCP client's calls and the
-text keypaste mcp returned to it, verbatim. Keys the person pressed, which the approver does not
-echo, are named in the window header while they take effect.
+The terminal shows the command the scripted client ran and its output, then each tool call it sent to keypaste mcp
+and the text keypaste returned, verbatim. Each prompt is the app's own window as the driver saved it, shown over
+the terminal from the moment it was drawn until it was answered. What the person did in the app, which the
+terminal cannot show, is named in the window header while it takes effect.
 
 Needs Pillow and ffmpeg on PATH.
 
-  python scripts/demo/render-gif.py artifacts/demo/tape.json docs/demo/keypaste-demo.gif
+  python3 scripts/demo/render-gif.py artifacts/demo/tape.json docs/demo/keypaste-demo.gif
 """
 import argparse
 import json
@@ -17,11 +16,11 @@ import math
 import shutil
 import subprocess
 import tempfile
+import textwrap
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-ROOT = Path(__file__).resolve().parents[2]
 FONT = Path(__file__).resolve().parent / "fonts/FragmentMono-Regular.ttf"
 
 SCALE = 2
@@ -29,9 +28,12 @@ WIDTH = 960
 MARGIN, GAP = 16, 12
 FONT_SIZE, LINE_HEIGHT = 14, 18
 HEADER_HEIGHT, PAD_Y = 28, 10
-TOP_ROWS, BOTTOM_ROWS = 22, 11
 FINAL_HOLD = 4.5
-KEY_SHOWN = 1.6
+ACT_SHOWN = 1.6
+# How far the prompt sits from the terminal's right edge and how soft its shadow is.
+PROMPT_INSET, SHADOW = 24, 12
+# The prompt window's corner radius at 100%, KpRadiusDialog in Theme/Tokens.axaml.
+DIALOG_RADIUS = 14
 MIN_FRAME = 0.03
 
 
@@ -72,8 +74,6 @@ INK = hex_rgb("#111214")
 OK = oklch(0.80, 0.13, 155)
 DANGER = oklch(0.74, 0.14, 25)
 
-# The CLI's 256-colour escapes when the terminal does not advertise truecolor (SystemConsoleStyle).
-INDEXED = {214: AMBER, 78: OK, 210: DANGER, 246: MUTED}
 
 def paint(colour, text):
     return f"\x1b[38;2;{';'.join(map(str, colour))}m{text}\x1b[0m"
@@ -137,7 +137,7 @@ class Screen:
         return start + 2
 
     def _escape(self, sequence):
-        """Applies a colour; the keypad-mode escapes .NET writes on start move nothing and are dropped."""
+        """Applies a truecolour foreground; any other escape moves nothing and is dropped."""
         if not (sequence.startswith("\x1b[") and sequence.endswith("m")):
             return
         params = [int(p) if p.isdigit() else 0 for p in sequence[2:-1].split(";")]
@@ -149,9 +149,6 @@ class Screen:
             elif p == 38 and params[i + 1:i + 2] == [2]:
                 self.colour = tuple(params[i + 2:i + 5])
                 i += 4
-            elif p == 38 and params[i + 1:i + 2] == [5]:
-                self.colour = INDEXED.get(params[i + 2])
-                i += 2
             i += 1
 
     def _line_feed(self):
@@ -227,13 +224,13 @@ class Painter:
 
 
 class Window:
-    def __init__(self, painter, rows, title, cursor):
+    def __init__(self, painter, rows, title):
         self.painter = painter
         self.rows = rows
         self.title = title
-        self.cursor = cursor
         self.screen = Screen(painter.columns)
-        self.key = None
+        self.act = None
+        self.typing = False
 
     def height(self):
         return HEADER_HEIGHT + 2 * PAD_Y + self.rows * LINE_HEIGHT
@@ -251,28 +248,66 @@ class Window:
             cx = left + (14 + 5 + i * 16) * s
             draw.ellipse((cx - 5 * s, middle - 5 * s, cx + 5 * s, middle + 5 * s), fill=DOT)
         draw.text((left + 64 * s, middle), self.title, font=self.painter.header_font, fill=MUTED, anchor="lm")
-        if self.key:
-            self._keycap(draw, right - 14 * s, middle)
+        if self.act:
+            self._act(draw, right - 14 * s, middle)
 
         cells, (cursor_row, cursor_column) = self.screen.visible(self.rows)
         text_left = left + round(((right - left) - self.painter.x(self.painter.columns)) / 2)
         y = header + PAD_Y * s
         for index in range(self.rows):
             line = cells[index] if index < len(cells) else ()
-            shown = cursor_column if self.cursor and index == cursor_row else None
+            shown = cursor_column if self.typing and index == cursor_row else None
             frame.paste(self.painter.row(line, shown), (text_left, y + index * self.painter.line_height))
 
-    def _keycap(self, draw, right, middle):
+    def _act(self, draw, right, middle):
+        """Names what the person did in the app, amber as everything that needs them is."""
         s = SCALE
         font = self.painter.header_font
-        width = font.getlength(self.key) + 12 * s
+        width = font.getlength(self.act) + 16 * s
         cap = (right - width, middle - 9 * s, right, middle + 9 * s)
-        draw.rounded_rectangle(cap, radius=4 * s, fill=KEYCAP, outline=DOT, width=s)
-        draw.text(((cap[0] + cap[2]) / 2, middle), self.key, font=font, fill=TEXT, anchor="mm")
-        draw.text((cap[0] - 8 * s, middle), "you pressed", font=font, fill=MUTED, anchor="rm")
+        draw.rounded_rectangle(cap, radius=4 * s, fill=KEYCAP, outline=AMBER, width=s)
+        draw.text(((cap[0] + cap[2]) / 2, middle), self.act, font=font, fill=TEXT, anchor="mm")
 
 
-def client_lines(event, calls):
+class Prompt:
+    """The app's prompt windows as the driver saved them, cut from the display's black margin, with a shadow."""
+
+    def __init__(self, folder):
+        self.folder = folder
+        self.images = {}
+        self.shown = None
+
+    def image(self, name):
+        if name not in self.images:
+            drawn = Image.open(self.folder / name).convert("RGB")
+            window = drawn.crop(drawn.convert("L").point(lambda level: 255 if level > 8 else 0).getbbox())
+            # The window's rounded corners are the display's black; the mask keeps only the window.
+            mask = Image.new("L", window.size, 0)
+            ImageDraw.Draw(mask).rounded_rectangle((0, 0, window.width - 1, window.height - 1), radius=DIALOG_RADIUS, fill=255)
+            shadow = Image.new("RGBA", (window.width + 4 * SHADOW, window.height + 4 * SHADOW), (0, 0, 0, 0))
+            ImageDraw.Draw(shadow).rounded_rectangle(
+                (2 * SHADOW, 2 * SHADOW + SHADOW // 2, 2 * SHADOW + window.width, 2 * SHADOW + window.height + SHADOW // 2),
+                radius=DIALOG_RADIUS, fill=(0, 0, 0, 170))
+            self.images[name] = (window, mask, shadow.filter(ImageFilter.GaussianBlur(SHADOW)))
+        return self.images[name]
+
+    def draw(self, frame, terminal_top, terminal_height):
+        if not self.shown:
+            return
+        window, mask, shadow = self.image(self.shown)
+        x = WIDTH - MARGIN - PROMPT_INSET - window.width
+        y = terminal_top + HEADER_HEIGHT + max(0, (terminal_height - HEADER_HEIGHT - window.height) // 2)
+        frame.paste(shadow, (x - 2 * SHADOW, y - 2 * SHADOW), shadow)
+        frame.paste(window, (x, y), mask)
+
+
+def wrapped(text, columns):
+    """The text's lines wrapped at words under an arrow's two-column indent, as a client's transcript shows them."""
+    return "\r\n  ".join(
+        part for line in text.split("\n") for part in (textwrap.wrap(line, columns - 2, break_on_hyphens=False) or [""]))
+
+
+def client_lines(event, calls, columns):
     """What the scripted client shows for one JSON-RPC message, or None for the handshake."""
     message = event["message"]
     if event["type"] == "send":
@@ -282,83 +317,72 @@ def client_lines(event, calls):
         params = message["params"]
         arguments = dict(params["arguments"])
         reason = arguments.pop("reason")
-        fields = "  ".join(f"{name}: {value}" for name, value in arguments.items())
-        return (
-            paint(MUTED, "→ ") + paint(SECONDARY, f"{params['name']}  {fields}") + "\r\n"
-            + paint(SECONDARY, f"  reason: {reason}") + "\r\n"
-        )
+        fields = "  ".join(f"{name}: {' '.join(value) if isinstance(value, list) else value}" for name, value in arguments.items())
+        return paint(MUTED, "→ ") + paint(SECONDARY, wrapped(f"{params['name']}  {fields}\nreason: {reason}", columns)) + "\r\n"
     if message.get("id") not in calls:
         return None
     result = message["result"]
-    text = "".join(block["text"] for block in result["content"] if block["type"] == "text")
+    text = "".join(block["text"] for block in result["content"] if block["type"] == "text").rstrip("\n")
     arrow = paint(DANGER if result.get("isError") else OK, "← ")
-    return arrow + "\r\n  ".join(text.split("\n")) + "\r\n"
+    return arrow + wrapped(text, columns) + "\r\n"
 
 
 def timeline(tape):
-    """Every change as (time, action), in order; an action changes the windows."""
-    actions = []
-    events = tape["events"]
+    """Every change as (time, action), in order; an action changes the terminal or the prompt."""
+    actions = [(0.0, ("prompt-line", None))]
     calls = set()
-    last_top_output = [e["t"] for e in events if e["pane"] == "top" and e["type"] == "output"]
+    acts = [e["t"] for e in tape["events"] if e["type"] == "act"]
 
-    for event in events:
+    for event in tape["events"]:
         t = event["t"]
         kind = event["type"]
-        if kind == "prompt":
-            actions.append((t, ("top", "prompt", None)))
-        elif kind == "command":
+        if kind == "command":
             text, cps = event["text"], event["cps"]
+            actions.append((t, ("typing", True)))
             for i, char in enumerate(text):
-                actions.append((t + i / cps, ("top", "type", char)))
-            typed = t + len(text) / cps
-            following = min([o for o in last_top_output if o > t] or [typed + 0.3])
-            actions.append((min(typed + 0.3, following), ("top", "enter", None)))
-            actions.append((t, ("top", "title", " ".join(text.split()[:2]))))
+                actions.append((t + i / cps, ("feed", char)))
+            actions.append((t + len(text) / cps + 0.2, ("feed", "\r\n")))
+            actions.append((t + len(text) / cps + 0.2, ("typing", False)))
         elif kind == "output":
-            actions.append((t, ("top", "feed", event["text"])))
-        elif kind == "key":
-            name = "Ctrl+C" if event["key"] == "\x03" else event["key"]
-            actions.append((t, ("top", "key", name)))
-            actions.append((t + KEY_SHOWN, ("top", "key", None)))
+            actions.append((t, ("client", event["text"].replace("\n", "\r\n"))))
+        elif kind == "act":
+            following = min([a for a in acts if a > t] or [t + ACT_SHOWN])
+            actions.append((t, ("act", event["text"])))
+            actions.append((min(t + ACT_SHOWN, following), ("act", None)))
+        elif kind == "prompt":
+            actions.append((t, ("prompt", event["frame"])))
         elif kind in ("send", "receive"):
-            lines = client_lines(event, calls)
+            lines = client_lines(event, calls, tape["columns"])
             if lines:
-                actions.append((t, ("bottom", "client", lines)))
+                actions.append((t, ("client", lines)))
     actions.sort(key=lambda action: action[0])
     return actions
 
 
-def apply(windows, action):
-    pane, kind, value = action
-    window = windows[pane]
-    if kind == "prompt":
-        if not window.screen.at_line_start():
-            window.screen.feed("\r\n")
+def apply(window, prompt, action):
+    kind, value = action
+    if kind == "prompt-line":
         window.screen.feed(PROMPT)
-    elif kind == "type":
-        window.screen.feed(value)
-    elif kind == "enter":
-        window.screen.feed("\r\n")
-    elif kind == "title":
-        window.title = value
+    elif kind == "typing":
+        window.typing = value
     elif kind == "feed":
         window.screen.feed(value)
-    elif kind == "key":
-        window.key = value
     elif kind == "client":
-        if window.screen.lines != [[]]:
+        if window.screen.lines[-1]:
             window.screen.feed("\r\n")
+        window.screen.feed("\r\n" if len(window.screen.lines) > 2 else "")
         window.screen.feed(value)
+    elif kind == "act":
+        window.act = value
+    elif kind == "prompt":
+        prompt.shown = value
 
 
-def render(tape, output):
+def render(tape, folder, output):
     painter = Painter(tape["columns"])
-    windows = {
-        "top": Window(painter, TOP_ROWS, "keypaste approve", cursor=True),
-        "bottom": Window(painter, BOTTOM_ROWS, "agent: a scripted MCP client, over stdio to keypaste mcp", cursor=False),
-    }
-    height = MARGIN * 2 + GAP + windows["top"].height() + windows["bottom"].height()
+    window = Window(painter, tape["rows"], "agent: a scripted MCP client in place of Claude Code")
+    prompt = Prompt(folder)
+    height = MARGIN * 2 + window.height()
     actions = timeline(tape)
     end = actions[-1][0] + FINAL_HOLD
 
@@ -368,14 +392,14 @@ def render(tape, output):
         previous = None
         pending = iter(actions)
         upcoming = next(pending, None)
-        for t in sorted({t for t, _ in actions} | {0.0}):
+        for t in sorted({t for t, _ in actions}):
             while upcoming and upcoming[0] <= t:
-                apply(windows, upcoming[1])
+                apply(window, prompt, upcoming[1])
                 upcoming = next(pending, None)
             frame = Image.new("RGB", (WIDTH * SCALE, height * SCALE), CANVAS)
-            windows["top"].draw(frame, MARGIN * SCALE)
-            windows["bottom"].draw(frame, (MARGIN + windows["top"].height() + GAP) * SCALE)
+            window.draw(frame, MARGIN * SCALE)
             frame = frame.resize((WIDTH, height), Image.LANCZOS)
+            prompt.draw(frame, MARGIN, window.height())
             data = frame.tobytes()
             if data == previous:
                 continue
@@ -418,7 +442,8 @@ def main():
     parser.add_argument("tape")
     parser.add_argument("output")
     options = parser.parse_args()
-    render(json.loads(Path(options.tape).read_text(encoding="utf-8")), options.output)
+    tape = Path(options.tape).resolve()
+    render(json.loads(tape.read_text(encoding="utf-8")), tape.parent, options.output)
 
 
 if __name__ == "__main__":

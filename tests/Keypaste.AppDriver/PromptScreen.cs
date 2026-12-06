@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.App.Session;
@@ -112,6 +113,33 @@ internal sealed class PromptScreen : IDisposable
                 }
             });
 
+    /// <summary>Types <paramref name="value"/> into the value prompt on screen one keystroke at a time, as its masked field forwards them.</summary>
+    internal Task TypeAsync(string value) =>
+        Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            var prompt = _open?.DataContext as ValuePromptViewModel ?? throw new DriverException("no value prompt is on screen");
+
+            foreach (var key in value)
+            {
+                prompt.Value.Type(key);
+            }
+
+            Console.Out.WriteLine($"typed {prompt.Value.MaskedLength}");
+        }).GetTask();
+
+    /// <summary>Saves the prompt on screen as a PNG at <paramref name="path"/>, drawn as the window shows it once its transitions end.</summary>
+    internal Task SaveFrameAsync(string path) =>
+        Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            var window = _open ?? throw new DriverException("no prompt is on screen");
+
+            // Enough render ticks for every 120-200ms transition to finish, so no frame is mid-fade.
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick(30);
+            using var frame = window.CaptureRenderedFrame() ?? throw new DriverException("the prompt drew no frame");
+            frame.Save(path, PngBitmapEncoderOptions.Default);
+            Console.Out.WriteLine($"frame {path}");
+        }).GetTask();
+
     /// <summary>
     /// Waits until the prompt on screen is armed, then presses Show the prompt on Agents through
     /// <paramref name="press"/> on this display's thread, and says whether the prompt is then armed for keys and which
@@ -160,6 +188,9 @@ internal sealed class PromptScreen : IDisposable
             TerminalEditWindow =>
                 $"edit-prompt command={Text(window, "CommandText")} title={Text(window, "TitleText")} " +
                 $"warning={Text(window, "WarningText")} changes={string.Join("; ", Changes(window))}",
+            ValuePromptWindow =>
+                $"value-prompt title={Text(window, "TitleText")} facts={Text(window, "FactsText")} " +
+                $"primary={window.FindControl<Button>("AllowOnce")?.Content} reason={Text(window, "ReasonText")}",
             PairingWindow =>
                 $"pair-prompt identity={Text(window, "IdentityText")} code={Text(window, "CodeText")} name={window.FindControl<TextBox>("NameBox")?.Text}",
             _ =>
@@ -172,6 +203,7 @@ internal sealed class PromptScreen : IDisposable
         {
             TerminalEditWindow => "edit-prompt withdrawn",
             PairingWindow => "pair-prompt withdrawn",
+            ValuePromptWindow => "value-prompt withdrawn",
             _ => "prompt withdrawn",
         };
 
