@@ -191,16 +191,10 @@ public sealed class ProjectsJourneyTests
                 Assert.True(File.Exists(dotEnv));
                 Assert.Equal(_imported, unlocked.ReadField(home, "IMPORTED_KEY"));
 
-                // References only, for keypaste run to resolve.
+                // The sealed file, for keypaste run and the hook to verify and load.
                 ChooseFromMore(main, "ProjectExportEnv");
                 await Until(() => File.Exists(references));
-                // Each reference carries the ID the export's save gave its variable (S-0001f).
-                var ids = Core.Projects.ProjectRecords.IdsOf(unlocked, "billing", EnvResolution.List(unlocked, "billing", "dev").Sources);
-                Assert.EndsWith(
-                    $"IMPORTED_KEY=kp://billing/dev/IMPORTED_KEY?id={ids["IMPORTED_KEY"]}\nNEW_KEY=kp://billing/dev/NEW_KEY?id={ids["NEW_KEY"]}\n" +
-                    $"STRIPE_KEY=kp://billing/dev/STRIPE_KEY?id={ids["STRIPE_KEY"]}\n",
-                    File.ReadAllText(references),
-                    StringComparison.Ordinal);
+                Assert.StartsWith($"[billing id={Core.Projects.ProjectRecords.Find(unlocked, "billing")!.Id}]\n# keypaste-seal: 1 ", File.ReadAllText(references), StringComparison.Ordinal);
 
                 // The folder, set under Edit, keeps dev as its stage; the plain .env found there is offered, then moved once asked.
                 ChooseFromMore(main, "ProjectFolder");
@@ -220,8 +214,7 @@ public sealed class ProjectsJourneyTests
                 Assert.Null(screen.Error);
                 Assert.Equal(_moved, unlocked.ReadField(home, "FOLDER_KEY"));
                 Assert.False(File.Exists(Path.Combine(billingDirectory, ".env")));
-                var folderKey = Core.Projects.ProjectRecords.IdsOf(unlocked, "billing", EnvResolution.List(unlocked, "billing", "dev").Sources)["FOLDER_KEY"];
-                Assert.Equal($"FOLDER_KEY=kp://billing/dev/FOLDER_KEY?id={folderKey}", File.ReadAllLines(Path.Combine(billingDirectory, EnvReferenceFile.FileName)).Last());
+                Assert.StartsWith("# keypaste-seal: 1 ", File.ReadAllLines(Path.Combine(billingDirectory, EnvReferenceFile.FileName)).Last(), StringComparison.Ordinal);
                 Assert.False(project.Folder.OffersMove);
 
                 // What the app wrote is what keypaste run resolves.

@@ -193,6 +193,7 @@ internal static class LogCommand
         json.WriteString("session", entry.Session);
 
         json.WriteString("vault", entry.Vault);
+        json.WriteString("released_from", entry.ReleasedFrom);
         json.WriteStartArray("entries");
         foreach (var named in entry.Entries)
         {

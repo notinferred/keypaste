@@ -497,6 +497,12 @@ public sealed record AuditRecord
     /// <remarks>Absent from lines written before it existed, which a reader counts for no vault in particular.</remarks>
     public string? Vault { get; init; }
 
+    /// <summary>
+    /// On a released run, the vault that released it when that is not <see cref="Vault"/>, as <c>VaultIdentity.Key</c>; otherwise null.
+    /// </summary>
+    /// <remarks>A folder's <c>.env.keypaste</c> finds its project's vault by ID among those unlocked in the app, which may be another than the one asked.</remarks>
+    public string? ReleasedFrom { get; init; }
+
     /// <summary>Each entry a release named or a run asked about, as <c>ApprovalPrompt.Shown</c> writes it, or null.</summary>
     public IReadOnlyList<string>? Entries { get; init; }
 

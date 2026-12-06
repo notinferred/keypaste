@@ -1752,6 +1752,21 @@ internal static class ScreenDrawing
         DrawWindow(new EnvApprovalWindow(new EnvApprovalViewModel(env)), output, "91b-env-approval");
         var shell = ShellLoadPrompt.For(preview with { Profile = "dev" }, directory, "zsh (pid 4242)", "Cursor");
         DrawWindow(new ShellApprovalWindow(new ShellApprovalViewModel(shell)), output, "91b2-shell-approval");
+        var allow = FolderAllowPrompt.For("~/code/myapp", "myapp", "k7f3amnb", "dev", null, null) with { Identity = new RequesterIdentity(EnvReleasePrompt.RunnerName, "Terminal") };
+        DrawWindow(new FolderAllowWindow(new FolderAllowViewModel(allow)), output, "91b3-folder-allow");
+        DrawWindow(new FolderAllowWindow(new FolderAllowViewModel(allow with { Folder = "~/Downloads/myapp-copy", AllowedElsewhere = "~/code/myapp" })), output, "91b4-folder-allow-copied");
+        var seal = FileSealPrompt.For(
+            "~/code/myapp",
+            "myapp",
+            "[myapp id=p4qz9kab]\nDATABASE_URL=postgres://user:secret@db/app\nSENTRY_DSN=kp://myapp/SENTRY_DSN?id=vr44ldab",
+            "# keypaste-seal: 1 k7f3amnb 9c1eAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAb20d",
+            "[myapp id=p4qz9kab]\nDATABASE_URL=kp://myapp/DATABASE_URL?id=vr91akab",
+            new DateTimeOffset(2026, 12, 3, 10, 14, 0, TimeSpan.Zero),
+            null) with
+        {
+            Identity = new RequesterIdentity(EnvReleasePrompt.RunnerName, "Terminal"),
+        };
+        DrawWindow(new FileSealWindow(new FileSealViewModel(seal)), output, "91b5-file-seal");
 
         var run = new RunPrompt
         {

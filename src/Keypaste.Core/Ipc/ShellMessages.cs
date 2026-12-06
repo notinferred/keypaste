@@ -95,6 +95,12 @@ public sealed record ShellLoadRequest(string Project, string Stage, string Direc
 
     /// <summary>What a reference file makes of the set, as the hook claims it: <c>NAME ← KEY</c> and literal <c>NAME=value</c> lines; null outside reference-file mode.</summary>
     public IReadOnlyList<string>? FileLines { get; init; }
+
+    /// <summary>The folder holding the <c>.env.keypaste</c> whose bytes <see cref="SealedFile"/> carries, which the person allows; null outside a folder's file.</summary>
+    public string? Folder { get; init; }
+
+    /// <summary>The folder's <c>.env.keypaste</c> exactly as read, which the owner verifies and resolves from; null outside a folder's file.</summary>
+    public byte[]? SealedFile { get; init; }
 }
 
 /// <summary>Whether a shell's grant still stands.</summary>

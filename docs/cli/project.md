@@ -1,6 +1,6 @@
 # keypaste project
 
-Lists, shows, sets, imports, exports and compares a project's variables, stage by stage.
+Lists, shows, sets, imports, exports and compares a project's variables, stage by stage, and links a folder to a project.
 
 ## Synopsis
 
@@ -14,6 +14,7 @@ keypaste project export [<project>] [<file>] [--stage <stage>] [--dotenv] [--std
 keypaste project diff   [<project>] [<stage>] [<other>]
 keypaste project tag    [<project>] <item> [--stage <stage>] [--yes]
 keypaste project untag  [<project>] <item> [--stage <stage>] [--yes]
+keypaste project use    [<project>] [--yes]
 ```
 
 Every verb also takes `--vault <path>` and `--keyfile <path>` ([flags every command takes](README.md#flags-every-command-takes)).
@@ -31,7 +32,7 @@ Every verb also takes `--vault <path>` and `--keyfile <path>` ([flags every comm
 | `--generate` | `set` | Generate the value. With `--length <N>` (20 by default), or `--words <N>` and `--separator <C>` (`.` by default), `--no-symbols` and `--no-lookalikes`. |
 | `--keep` | `import` | Keep the `.env` without asking. |
 | `--delete-source` | `import` | Delete the `.env` afterwards without asking. |
-| `--dotenv` | `export` | Write the values in plain text as a `.env`, `./.env` by default, instead of `kp://` references. |
+| `--dotenv` | `export` | Write the values in plain text as a `.env`, `./.env` by default, instead of the sealed `.env.keypaste`. |
 | `--stdout` | `export` | Print the values rather than write them. |
 | `--force` | `export` | Replace a file that is there. It never overwrites a KeePass vault. |
 | `--yes` | `rm`, `import`, `export`, `tag`, `untag` | Go ahead without asking. Needed without a terminal. |
@@ -46,9 +47,27 @@ Every verb also takes `--vault <path>` and `--keyfile <path>` ([flags every comm
 
 - `set` asks for the value unless `KEY=value` gives it, so a value stays out of shell history.
 - `import` reads `./.env` unless you name a file, lists names and never values, and writes nothing if any line is malformed. Without `--keep` it then offers to delete the file.
-- `export` prints `kp://` references, safe to commit ([kp:// references](../references.md)). With `--dotenv` it writes values in plain text, the one way keypaste puts them on disk unencrypted: on Linux and macOS only you can read the file; on Windows it takes its folder's permissions.
+- `export` writes the project's sealed `.env.keypaste`: its project line and seal, which load the whole stage a run chooses, and no value or stage ([kp:// references](../references.md#envkeypaste)). `--stage` names the stage it checks as a run would use it. The first seal makes the project's seal key, so while another keypaste holds the vault and the project has none, it is refused; export from the app then. With `--dotenv` it writes values in plain text, the one way keypaste puts them on disk unencrypted: on Linux and macOS only you can read the file; on Windows it takes its folder's permissions.
 - `diff` names a key one stage lacks or cannot release, and a value two stages share. It never prints a value.
 - `prod`, `production` and their `-…` forms are [protected stages](../policy.md#protected-stages).
+
+<a id="use"></a>
+
+## Link a folder: `use`
+
+```sh
+keypaste project use acme-api
+```
+
+Writes a sealed `.env.keypaste` in this folder naming the project, or, with one already here, seals it as it is, and allows this folder on this computer, so `keypaste run` and the shell hook here use the project without asking whether the folder may ([Allow this folder](../references.md#allow-this-folder)). Without a project it seals the file here for the project it names. A file written before 1.0.1, without a project line, gets one only when it names nothing but that project; its stage-named references become stage-free.
+
+Sealing a file that is here is your word that it is right, as Seal again in the app is. So when its seal does not hold, `use` first prints the whole file against the copy last verified on this computer, `+` for a new line and `-` for one gone, or every line as new when there is none, then each literal with its value, and asks `Seal .env.keypaste as shown? [y/N]`. Without a terminal it needs `--yes`, which answers for you and still prints all of it. A file whose seal already holds is sealed again without asking. The done line counts the literals it sealed:
+
+```
+  ✓ sealed .env.keypaste for acme-api · this folder allowed on this computer · 1 literal in the clear
+```
+
+It opens the vault itself, so while the app has the vault unlocked it is refused; seal the folder in the app instead.
 
 <a id="how-keypaste-reads-a-env"></a>
 
@@ -76,7 +95,8 @@ keypaste project set shop DATABASE_URL --stage staging
 keypaste project set shop SESSION_SECRET --generate --length 40
 keypaste project show shop --stages
 keypaste project diff shop dev staging
-keypaste project export shop --stage staging > .env.keypaste
+keypaste project use shop
+keypaste project export shop > .env.keypaste
 keypaste project export shop .env --dotenv
 ```
 

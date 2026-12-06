@@ -73,13 +73,13 @@ public sealed partial class SessionAuthority
 
         var reply = _recorder.Recorded(
             decided,
-            RequestRecords.ShellLoad(request.Shell, request.Project, request.Stage, method, decided, decision?.Into, request.Session, _vault.Key));
+            RequestRecords.ShellLoad(request.Shell, request.Project, request.Stage, method, decided, decision?.Into, request.Session, _vault.Key, decision?.ReleasedFrom?.Key));
 
         if (reply.Set.Outcome == EnvOutcome.Resolved && decision is { } made)
         {
             if (made.Shown is { } shown)
             {
-                _shellGrants.Grant(admitted, made.Shell, request.Project, request.Stage, request.Directory, shown);
+                _shellGrants.Grant(admitted, made.Shell, request.Project, request.Stage, request.Directory, shown, made.File);
             }
 
             Record(admitted, EntriesOf(reply.Set), RequestRecords.ShellHook(request.Shell), "shell");
@@ -104,7 +104,7 @@ public sealed partial class SessionAuthority
             return ValueTask.FromResult(new ShellAliveReply(false, unbound));
         }
 
-        return ValueTask.FromResult(_shellGrants.Of(admitted, shell, request.Project, request.Stage, request.Directory) is null
+        return ValueTask.FromResult(_shellGrants.Of(admitted, shell, request.Project, request.Stage, request.Directory, FileDigestOf(request.SealedFile)) is null
             ? new ShellAliveReply(false, "this shell holds no grant for that stage")
             : new ShellAliveReply(true, string.Empty));
     }
@@ -142,15 +142,42 @@ public sealed partial class SessionAuthority
 
         if (EnvProfileNames.IsProtected(request.Stage))
         {
-            return (AuditMethod.Protected, Refused(request.Project, request.Stage, EnvOutcome.Unauthorized, _protectedStage), new ShellDecision(shell, null, into));
+            return (AuditMethod.Protected, Refused(request.Project, request.Stage, EnvOutcome.Unauthorized, _protectedStage), new ShellDecision(shell, null, into, null));
         }
+
+        // A folder's file is verified and its folder allowed before the set is read; its grant is held under the project ID it names
+        // and the verified file's text, so a changed literal value asks again.
+        Projects.VerifiedEnvFile? folderFile = null;
+        ReleasingVault? releasingVault = null;
+        Func<SessionLifetime, Vault?> source = environments.VaultFor;
+
+        if (request.SealedFile is { } sealedBytes)
+        {
+            if (request.FileLines is not null || request.Folder is not { } folder)
+            {
+                return (AuditMethod.InvalidRequest, Refused(request.Project, request.Stage, EnvOutcome.Invalid, "a folder's file is sent with nothing else that names a set"), new ShellDecision(shell, null, into, null));
+            }
+
+            var admission = await AdmitFolderAsync(admitted, folder, sealedBytes, request.Project, request.Stage, RequesterIdentity.Current(ShellLoadPrompt.HookName) with { App = shell.App }, cancellationToken).ConfigureAwait(false);
+
+            if (admission is not { File: { } admittedFile, Source: { } admittedSource })
+            {
+                return (admission.Method, Refused(request.Project, request.Stage, admission.Outcome, admission.Refusal), new ShellDecision(shell, null, into, null));
+            }
+
+            folderFile = admittedFile;
+            source = admittedSource;
+            releasingVault = admission.ReleasedFrom;
+        }
+
+        var fileDigest = folderFile is null ? null : FileDigest(folderFile.ShownText);
 
         // The shell as the system read it, and the stage it asked for: another shell's refusal holds nothing back.
         var cooldownKey = string.Join('\0', [
             "shell", .. new[] { shell.Pid, shell.Started, shell.Terminal ?? -1 }.Select(n => n.ToString(CultureInfo.InvariantCulture)),
             request.Project, request.Stage, request.Directory]);
-        var granted = _shellGrants.Of(admitted, shell, request.Project, request.Stage, request.Directory);
-        var fileLines = (request.FileLines ?? []).Select(ShownLine).ToList();
+        var granted = _shellGrants.Of(admitted, shell, request.Project, request.Stage, request.Directory, fileDigest);
+        var fileLines = (request.FileLines ?? folderFile?.ShownLines ?? []).Select(ShownLine).ToList();
         var answer = ApprovalAnswer.NoChannel;
         var underGrant = false;
         EnvPreview? shown = null;
@@ -158,58 +185,58 @@ public sealed partial class SessionAuthority
 
         var resolver = new SessionEnvResolver(
             () => ReferenceEquals(Live(), admitted) ? admitted : null,
-            environments.VaultFor,
+            source,
             environments.Clock);
 
-        var resolved = await resolver.ResolveAsync(
-            request.Project,
-            request.Stage,
-            keys: null,
-            async (preview, withdrawn) =>
+        Func<EnvPreview, CancellationToken, ValueTask<bool>> confirm = async (preview, withdrawn) =>
+        {
+            // Checked before anybody is asked, so a person never allows a set its audit line cannot record.
+            if (Unrecordable(preview) is { } unrecordable)
             {
-                // Checked before anybody is asked, so a person never allows a set its audit line cannot record.
-                if (Unrecordable(preview) is { } unrecordable)
-                {
-                    refused = (AuditMethod.InvalidRequest, unrecordable);
-                    return false;
-                }
+                refused = (AuditMethod.InvalidRequest, unrecordable);
+                return false;
+            }
 
-                if (preview.RequiresLiveApproval)
-                {
-                    refused = (AuditMethod.Protected, _protectedStage);
-                    return false;
-                }
+            if (preview.RequiresLiveApproval)
+            {
+                refused = (AuditMethod.Protected, _protectedStage);
+                return false;
+            }
 
-                // The person allowed exactly these names, items and protection in this shell, under this unlock.
-                if (granted is not null && preview.SameAs(granted))
-                {
-                    underGrant = true;
-                    return true;
-                }
-
-                var prompt = ShellLoadPrompt.For(preview, request.Directory, string.Create(CultureInfo.InvariantCulture, $"{program} (pid {shell.Pid})"), shell.App) with
-                {
-                    FileLines = fileLines,
-                };
-
-                answer = await environments.Gate.AskAsync(cooldownKey, prompt, withdrawn).ConfigureAwait(false);
-
-                // A withdrawn question is not a refusal: the resolver tells a lock from a hang-up.
-                withdrawn.ThrowIfCancellationRequested();
-
-                if (!answer.Releases())
-                {
-                    return false;
-                }
-
-                shown = preview;
+            // The person allowed exactly these names, items and protection in this shell, under this unlock.
+            if (granted is not null && preview.SameAs(granted))
+            {
+                underGrant = true;
                 return true;
-            },
-            cancellationToken).ConfigureAwait(false);
+            }
+
+            var prompt = ShellLoadPrompt.For(preview, request.Directory, string.Create(CultureInfo.InvariantCulture, $"{program} (pid {shell.Pid})"), shell.App) with
+            {
+                FileLines = fileLines,
+                ReleasedFrom = releasingVault?.Name,
+            };
+
+            answer = await environments.Gate.AskAsync(cooldownKey, prompt, withdrawn).ConfigureAwait(false);
+
+            // A withdrawn question is not a refusal: the resolver tells a lock from a hang-up.
+            withdrawn.ThrowIfCancellationRequested();
+
+            if (!answer.Releases())
+            {
+                return false;
+            }
+
+            shown = preview;
+            return true;
+        };
+
+        var resolved = folderFile is not null
+            ? await resolver.ResolveSealedAsync(folderFile, request.Stage, confirm, cancellationToken).ConfigureAwait(false)
+            : await resolver.ResolveAsync(request.Project, request.Stage, keys: null, confirm, cancellationToken).ConfigureAwait(false);
 
         if (refused is { } before)
         {
-            return (before.Method, Refused(request.Project, request.Stage, before.Method == AuditMethod.Protected ? EnvOutcome.Unauthorized : EnvOutcome.Invalid, before.Reason), new ShellDecision(shell, null, into));
+            return (before.Method, Refused(request.Project, request.Stage, before.Method == AuditMethod.Protected ? EnvOutcome.Unauthorized : EnvOutcome.Invalid, before.Reason), new ShellDecision(shell, null, into, null));
         }
 
         var delivered = Deliverable(new EnvReply(resolved, resolved.Outcome == EnvOutcome.Declined ? Declined(answer) : resolved.Refusal));
@@ -221,9 +248,16 @@ public sealed partial class SessionAuthority
             _ => MethodOf(delivered.Set.Outcome),
         };
 
-        return (method, delivered, new ShellDecision(shell, underGrant ? null : shown, into));
+        return (method, delivered, new ShellDecision(shell, underGrant ? null : shown, into, fileDigest, releasingVault));
     }
 
-    /// <summary>What a shell's load decided beyond its reply: the shell, what the person allowed it if they were asked, and the line's words for it.</summary>
-    private sealed record ShellDecision(ShellBinding Shell, EnvPreview? Shown, string Into);
+    /// <summary>A digest of a folder's file as text, its seal line left out, which a shell's grant is held under beside the names shown.</summary>
+    private static string FileDigest(string shownText) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(shownText)));
+
+    /// <summary>The digest a load's grant is held under for the folder's file a request carries, read only as far as its frame; null without one.</summary>
+    private static string? FileDigestOf(byte[]? sealedFile) =>
+        sealedFile is not null && Projects.SealedEnvFile.TryRead(sealedFile, out var frame, out _) == Projects.SealedEnvFileRead.Read ? FileDigest(frame!.ShownText) : null;
+
+    /// <summary>What a shell's load decided beyond its reply: the shell, what the person allowed it if they were asked, the line's words for it, the folder file's digest, and the vault a folder's file released from when it is not the one asked.</summary>
+    private sealed record ShellDecision(ShellBinding Shell, EnvPreview? Shown, string Into, string? File, ReleasingVault? ReleasedFrom = null);
 }

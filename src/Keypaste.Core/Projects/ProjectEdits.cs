@@ -436,41 +436,45 @@ public sealed class StageRename
     }
 }
 
-/// <summary>A folder's <c>.env.keypaste</c> pointed at a renamed environment, written only when asked.</summary>
+/// <summary>A folder's <c>.env.keypaste</c> pointed at a renamed environment, written only when asked, and sealed again when it was sealed.</summary>
+/// <remarks>A sealed file's project line takes the new name too; its ID, which decides, stays. A file whose seal held before is sealed again under its project's key, so the person's own rename never asks to seal it again.</remarks>
 public static class ProjectReferenceRename
 {
     /// <summary>How many of a reference file's lines name the environment, and the file as it reads under the new name.</summary>
+    /// <param name="vault">The open vault, whose project key seals the file again.</param>
     /// <param name="path">The reference file.</param>
     /// <param name="project">The environment's old name.</param>
     /// <param name="renamed">Its new name.</param>
     /// <param name="text">The file with every <c>kp://&lt;old&gt;/</c> reference naming the new name; empty when none does.</param>
     /// <returns>How many references change; zero when the file is missing, unreadable or names none.</returns>
-    public static int Plan(string path, string project, string renamed, out string text)
+    public static int Plan(Vault vault, string path, string project, string renamed, out string text)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(renamed);
 
-        return Rewrite(path, $"{KpReferences.Scheme}{project}/", $"{KpReferences.Scheme}{renamed}/", out text);
+        return Rewrite(vault, path, $"{KpReferences.Scheme}{project}/", $"{KpReferences.Scheme}{renamed}/", (project, renamed), out text);
     }
 
     /// <summary>How many of a reference file's lines name one stage of the environment, and the file as it reads under the stage's new name.</summary>
+    /// <param name="vault">The open vault, whose project key seals the file again.</param>
     /// <param name="path">The reference file.</param>
     /// <param name="project">The environment.</param>
     /// <param name="stage">The stage's old name.</param>
     /// <param name="renamed">Its new name.</param>
     /// <param name="text">The file with every <c>kp://&lt;environment&gt;/&lt;old&gt;/</c> reference naming the new stage; empty when none does.</param>
     /// <returns>How many references change.</returns>
-    public static int PlanStage(string path, string project, string stage, string renamed, out string text)
+    public static int PlanStage(Vault vault, string path, string project, string stage, string renamed, out string text)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(stage);
         ArgumentNullException.ThrowIfNull(renamed);
 
-        return Rewrite(path, $"{KpReferences.Scheme}{project}/{stage}/", $"{KpReferences.Scheme}{project}/{renamed}/", out text);
+        return Rewrite(vault, path, $"{KpReferences.Scheme}{project}/{stage}/", $"{KpReferences.Scheme}{project}/{renamed}/", null, out text);
     }
 
-    private static int Rewrite(string path, string from, string to, out string text)
+    private static int Rewrite(Vault vault, string path, string from, string to, (string From, string To)? header, out string text)
     {
+        ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(path);
 
         text = string.Empty;
@@ -480,8 +484,16 @@ public static class ProjectReferenceRename
             return 0;
         }
 
+        var wasSealed = SealedEnvFile.TryRead(bytes, out var before, out _) == SealedEnvFileRead.Read
+            && before!.TryVerify(vault, out _, out _) == EnvSealCheck.Verified;
         var changed = 0;
-        var lines = read.Split('\n');
+        var lines = read.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+
+        if (wasSealed && header is { } names && lines[0] == SealedEnvFile.Header(names.From, before!.ProjectId))
+        {
+            lines[0] = SealedEnvFile.Header(names.To, before.ProjectId);
+            changed++;
+        }
 
         for (var i = 0; i < lines.Length; i++)
         {
@@ -503,6 +515,13 @@ public static class ProjectReferenceRename
         }
 
         text = changed > 0 ? string.Join('\n', lines) : string.Empty;
+
+        // Sealed again only when its seal held before, so a rename never seals an edit nobody looked at.
+        if (changed > 0 && wasSealed && FolderSeal.Reseal(vault, Encoding.UTF8.GetBytes(text), project: null) is { Sealed: true, VaultChanged: false } resealed)
+        {
+            text = resealed.Text;
+        }
+
         return changed;
     }
 

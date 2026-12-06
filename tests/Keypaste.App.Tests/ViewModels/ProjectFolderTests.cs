@@ -160,7 +160,11 @@ public sealed class ProjectFolderTests : IDisposable
         Assert.Equal("Imported .env and converted it to references in .env.keypaste.", screen.Notice);
         Assert.Equal(_folderValue, _session.Unlocked!.ReadField(EnvStore.HomeEntry("acme-api", "dev"), "FOLDER_KEY"));
         Assert.False(File.Exists(dotenv));
-        Assert.Contains("FOLDER_KEY=kp://acme-api/dev/FOLDER_KEY", File.ReadAllText(Path.Combine(_folder, EnvReferenceFile.FileName)), StringComparison.Ordinal);
+        var written = File.ReadAllBytes(Path.Combine(_folder, EnvReferenceFile.FileName));
+        Assert.Equal(SealedEnvFileRead.Read, SealedEnvFile.TryRead(written, out var sealedFile, out _));
+        Assert.Equal(EnvSealCheck.Verified, sealedFile!.TryVerify(_session.Unlocked!, out var verified, out _));
+        Assert.StartsWith("[acme-api id=", Encoding.UTF8.GetString(written), StringComparison.Ordinal);
+        Assert.True(_session.FoldersOf(_session.Unlocked!)!.Allows(_folder, verified!.ProjectId));
         Assert.Contains("/.env", File.ReadAllText(Path.Combine(_folder, ".gitignore")), StringComparison.Ordinal);
         Assert.Contains("FOLDER_KEY", project.Variables.Select(row => row.Key));
         Assert.False(project.Folder.OffersMove);
@@ -279,7 +283,7 @@ public sealed class ProjectFolderTests : IDisposable
     }
 
     [Fact]
-    public void A_dotenv_git_tracks_is_warned_about_before_it_moves()
+    public void A_dotenv_git_tracks_is_warned_about_before_it_moves_and_an_ignored_sealed_file_is_not()
     {
         File.WriteAllText(Path.Combine(_folder, ".env"), $"FOLDER_KEY={_folderValue}\n");
         Directory.CreateDirectory(Path.Combine(_folder, ".git"));
@@ -288,7 +292,8 @@ public sealed class ProjectFolderTests : IDisposable
         project.Folder.BeginMoveCommand.Execute(null);
 
         Assert.Contains(Resources.Strings.DotEnvIsTrackedByGit, project.Folder.MoveNotes);
-        Assert.Contains(Resources.Strings.ReferenceFileIsIgnoredByGit, project.Folder.MoveNotes);
+        // T-64: a sealed .env.keypaste works whether git tracks or ignores it, so ignoring it is no warning.
+        Assert.DoesNotContain(project.Folder.MoveNotes, note => note.Contains("ignores .env.keypaste", StringComparison.Ordinal));
         screen.Dispose();
     }
 
@@ -385,9 +390,9 @@ public sealed class ProjectFolderTests : IDisposable
         Assert.Null(screen.Error);
         Assert.Equal("prod-value", _session.Unlocked!.ReadField(EnvStore.HomeEntry("acme-api", "live-eu"), "API_KEY"));
         Assert.Contains("live-eu", project.Profiles.Select(profile => profile.Name));
-        // Each reference carries the ID the conversion's save gave its variable (S-0001f).
-        var id = ProjectRecords.IdsOf(_session.Unlocked!, "acme-api", EnvResolution.List(_session.Unlocked!, "acme-api", "live-eu").Sources)["API_KEY"];
-        Assert.Equal($"API_KEY=kp://acme-api/live-eu/API_KEY?id={id}", File.ReadAllLines(Path.Combine(_folder, EnvReferenceFile.FileName)).Last());
+        var lines = File.ReadAllLines(Path.Combine(_folder, EnvReferenceFile.FileName));
+        Assert.StartsWith("[acme-api id=", lines[0], StringComparison.Ordinal);
+        Assert.StartsWith("# keypaste-seal: 1 ", lines[^1], StringComparison.Ordinal);
         Assert.False(File.Exists(production));
         screen.Dispose();
     }

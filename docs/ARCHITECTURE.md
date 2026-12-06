@@ -108,6 +108,8 @@ The app's Run on macOS carries a launch pass in `KEYPASTE_LAUNCH`, which the own
 
 A shell hook's load (`Core/Ipc/ShellMessages.cs`, `ApproverProtocol.Shell.cs`) is answered by `Ownership/SessionAuthority.Shell.cs`: `Ownership/ShellBinding.cs` finds the interactive shell above the connection through `PeerLineage`'s chain, `Ownership/ShellGrants.cs` holds each shell's Allow in this terminal until the lock, in memory only, and `Approval/ShellLoadPrompt.cs` is what the person is asked.
 
+A run's or the hook's folder file arrives as its folder and its exact bytes (`EnvRequest.SealedFile`, `ShellLoadRequest.SealedFile`, at most `ApproverProtocol.MaximumSealedFileBytes`). `Ownership/SessionAuthority.Folders.cs` finds the one unlocked vault holding the file's project ID (`SessionEnvironments.OtherVaults`, which the app fills from its other open vaults), verifies them there (`Projects/SealedEnvFile.cs`), asks `Approval/FileSealPrompt.cs` for a changed or unsealed file and seals it again only at the person's word (`Projects/FolderSeal.cs`), asks `Approval/FolderAllowPrompt.cs` the first time a folder is used and keeps the answer (`Projects/FolderAllowances.cs`), then resolves the verified file under the usual release or shell prompt (`SessionEnvResolver.ResolveSealedAsync`).
+
 ### The shell hook
 
 `keypaste hook init <shell>` prints `Core/Shell/ShellScripts.cs`'s script for that shell, naming this `keypaste` by its absolute path. At each prompt the script runs `keypaste hook export` (`Cli/Commands/HookCommand.cs`), which finds the directory's mapping in `projects.json`, attaches to the app as `keypaste lock` does (`Cli/SessionPipe.cs`), and asks whether the shell's allow still stands or for the stage. `Core/Shell/ShellExport.cs` prints what the shell applies, and `HookState.cs` the names-only state the shell keeps between prompts. It never opens the vault.
@@ -163,6 +165,7 @@ Paths are in `src/Keypaste.Core/`.
 | Project tags, `env:<project>[:<stage>]` | `TagRules.cs`, `ProjectTag.cs`, `ProjectCatalog.cs` |
 | Stages, matrix, diffs | `EnvProfileNames.cs`, `EnvMatrix.cs`, `EnvDiff.cs` |
 | `kp://` references | `KpReference.cs`, `EnvReferenceFile.cs`, `EnvReferenceResolution.cs` |
+| A folder's sealed `.env.keypaste`: its seal (`EnvSeal.cs`), its frame read before verification (`SealedEnvFile.cs`), its lines after (`VerifiedEnvFile.cs`), a file the person names with `--env-file` (`NamedEnvFile.cs`), the project's seal key (`ProjectSealKey.cs`) and what rotating it seals again (`SealKeyRotation.cs`), writing one (`FolderSeal.cs`), which file a folder uses (`EnvFileDiscovery.cs`) and this computer's Yes per folder (`FolderAllowances.cs`) | `Projects/` |
 | KeePass placeholders such as `{PASSWORD}` | `KeePassPlaceholders.cs`, `PlaceholderFill.cs` |
 | Auto-Type planning (nothing here types) | `AutoType/` |
 | keypaste's hidden groups | `ReservedGroups.cs` |

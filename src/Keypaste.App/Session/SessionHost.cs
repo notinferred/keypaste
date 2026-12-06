@@ -60,6 +60,7 @@ internal sealed class SessionHost : IDisposable
     private readonly Action<Exception>? _unexpected;
     private readonly PromptTurns? _turns;
     private readonly Func<IReadOnlyList<AuditCheckpointKey>>? _otherKeys;
+    private readonly Func<IReadOnlyList<UnlockedVault>>? _otherVaults;
     private readonly Lock _gate = new();
     private Hosted? _hosted;
     private int _auditFailureTold;
@@ -74,6 +75,7 @@ internal sealed class SessionHost : IDisposable
     /// <param name="turns">The prompt queue every vault open in this app shares, or null for one of this vault's own.</param>
     /// <param name="otherKeys">The checkpoint keys of the other vaults open in this app, which write to the same log, or null for none.</param>
     /// <param name="pairings">This computer's browser pairings as every vault open in this app serves them, or null for this vault's alone.</param>
+    /// <param name="otherVaults">The other vaults unlocked in this app, where a folder's project ID may be found, or null for none.</param>
     internal SessionHost(
         AppVaultSession session,
         string? approverOverride,
@@ -83,7 +85,8 @@ internal sealed class SessionHost : IDisposable
         Action<Exception>? unexpected = null,
         PromptTurns? turns = null,
         Func<IReadOnlyList<AuditCheckpointKey>>? otherKeys = null,
-        OwnerPairings? pairings = null)
+        OwnerPairings? pairings = null,
+        Func<IReadOnlyList<UnlockedVault>>? otherVaults = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(approvals);
@@ -95,6 +98,7 @@ internal sealed class SessionHost : IDisposable
         _unexpected = unexpected;
         _turns = turns;
         _otherKeys = otherKeys;
+        _otherVaults = otherVaults;
         _pairings = pairings ?? new OwnerPairings(BrowserPairings.In(session.Home));
         _pairings.Changed += OnPairingsChanged;
         _launchName = servesLaunches ? LaunchEndpoint.NewName() : null;
@@ -478,7 +482,7 @@ internal sealed class SessionHost : IDisposable
                 return;
             }
 
-            var hosted = Hosted.Start(vault, _session, lifetime, _approvals(), _requestLock, _pairings, _approverOverride, _launchName, done => TerminalEdited?.Invoke(this, done), () => Volatile.Write(ref _auditFailureTold, 0), _unexpected, _turns, _otherKeys);
+            var hosted = Hosted.Start(vault, _session, lifetime, _approvals(), _requestLock, _pairings, _approverOverride, _launchName, done => TerminalEdited?.Invoke(this, done), () => Volatile.Write(ref _auditFailureTold, 0), _unexpected, _turns, _otherKeys, _otherVaults);
             _hosted = hosted;
 
             // The authority answering agents merges another program's save, so its withdrawal and its line are the merge's.
@@ -659,7 +663,8 @@ internal sealed class SessionHost : IDisposable
             Action auditWritten,
             Action<Exception>? unexpected,
             PromptTurns? turns,
-            Func<IReadOnlyList<AuditCheckpointKey>>? otherKeys)
+            Func<IReadOnlyList<AuditCheckpointKey>>? otherKeys,
+            Func<IReadOnlyList<UnlockedVault>>? otherVaults)
         {
             var auditPath = KeypasteHome.AuditPath(session.Home);
             AuditOpener? audit = new(auditPath, auditWritten);
@@ -682,6 +687,13 @@ internal sealed class SessionHost : IDisposable
                         () => session.UnlockedFor(lifetime),
                         edit => Saved(session.WriteFor(lifetime, edit, changed => changed)),
                         AgentRulesFile.Shared(session.Home)),
+                    Folders = Core.Projects.FolderAllowances.For(
+                        session.Home,
+                        vault,
+                        () => session.UnlockedFor(lifetime),
+                        edit => Saved(session.WriteFor(lifetime, edit, changed => changed))),
+                    SaveVault = edit => Saved(session.WriteFor(lifetime, edit, changed => changed)),
+                    OtherVaults = otherVaults,
                     LastsNotice = new Core.Settings.HomeLastsNotice(session.Home),
                     Audit = audit.Open,
                     AuditPath = auditPath,

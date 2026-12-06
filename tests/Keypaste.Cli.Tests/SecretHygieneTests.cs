@@ -452,7 +452,7 @@ public sealed class SecretHygieneTests
         harness.Prompt.Enqueue(Master);
         Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "export", "hygiene", path, "--vault", harness.VaultPath));
 
-        Assert.Contains("kp://hygiene/dev/API_KEY", harness.Out + File.ReadAllText(path), StringComparison.Ordinal);
+        Assert.Contains("[hygiene id=", harness.Out + File.ReadAllText(path), StringComparison.Ordinal);
         Assert.DoesNotContain(SentinelPassword, harness.Out + harness.Err + File.ReadAllText(path), StringComparison.Ordinal);
     }
 

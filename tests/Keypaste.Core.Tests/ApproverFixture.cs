@@ -328,6 +328,30 @@ internal sealed class FakeChannel : IApprovalChannel
         return AnswerAsync(cancellationToken);
     }
 
+    /// <summary>What a folder's allow is answered with; a no unless a test says otherwise.</summary>
+    internal ApprovalAnswer FolderAnswer { get; set; } = ApprovalAnswer.Denied;
+
+    /// <summary>The folder allows asked about, in order.</summary>
+    internal List<FolderAllowPrompt> FolderPrompts { get; } = [];
+
+    public ValueTask<ApprovalAnswer> AskAsync(FolderAllowPrompt prompt, CancellationToken cancellationToken)
+    {
+        FolderPrompts.Add(prompt);
+        return ValueTask.FromResult(FolderAnswer);
+    }
+
+    /// <summary>What sealing a changed or unsealed file again is answered with; a no unless a test says otherwise.</summary>
+    internal ApprovalAnswer SealAnswer { get; set; } = ApprovalAnswer.Denied;
+
+    /// <summary>The changed or unsealed files asked about, in order.</summary>
+    internal List<FileSealPrompt> SealPrompts { get; } = [];
+
+    public ValueTask<ApprovalAnswer> AskAsync(FileSealPrompt prompt, CancellationToken cancellationToken)
+    {
+        SealPrompts.Add(prompt);
+        return ValueTask.FromResult(SealAnswer);
+    }
+
     public ValueTask<ApprovalAnswer> AskAsync(EnvReleasePrompt prompt, CancellationToken cancellationToken)
     {
         LastEnvPrompt = prompt;

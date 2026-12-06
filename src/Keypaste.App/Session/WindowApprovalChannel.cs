@@ -132,6 +132,24 @@ internal sealed class WindowApprovalChannel(
         return ShowAsync(request, () => new ShellApprovalWindow(request), cancellationToken);
     }
 
+    /// <summary>Asks the person whether a folder uses the project its sealed file names, Deny or Allow this folder, in a prompt window of its own.</summary>
+    public ValueTask<ApprovalAnswer> AskAsync(FolderAllowPrompt prompt, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(prompt);
+
+        var request = new FolderAllowViewModel(prompt);
+        return ShowAsync(request, () => new FolderAllowWindow(request), cancellationToken);
+    }
+
+    /// <summary>Asks the person whether to seal a changed or unsealed file again, Not now or Seal again, in a prompt window of its own.</summary>
+    public ValueTask<ApprovalAnswer> AskAsync(FileSealPrompt prompt, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(prompt);
+
+        var request = new FileSealViewModel(prompt);
+        return ShowAsync(request, () => new FileSealWindow(request), cancellationToken);
+    }
+
     /// <summary>Asks the person to allow an agent's linked set once or deny it, in a prompt window of its own.</summary>
     public ValueTask<ApprovalAnswer> AskAsync(SetPrompt prompt, CancellationToken cancellationToken)
     {

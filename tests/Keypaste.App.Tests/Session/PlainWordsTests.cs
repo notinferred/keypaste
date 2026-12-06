@@ -388,6 +388,13 @@ public sealed partial class PlainWordsTests
         yield return ("the env prompt", new EnvApprovalWindow(new EnvApprovalViewModel(env)));
         yield return ("the shell prompt", new ShellApprovalWindow(new ShellApprovalViewModel(ShellLoadPrompt.For(preview, "/home/maya/billing", "zsh (pid 4242)", "Terminal"))));
         yield return ("the shell prompt in an editor", new ShellApprovalWindow(new ShellApprovalViewModel(ShellLoadPrompt.For(preview, "/home/maya/billing", "zsh (pid 4242)", "Cursor"))));
+        yield return ("the folder's first use", new FolderAllowWindow(new FolderAllowViewModel(FolderAllowPrompt.For("/home/maya/billing", "billing", "k7f3amnb", "dev", null, "/home/maya"))));
+        yield return ("a copied folder file", new FolderAllowWindow(new FolderAllowViewModel(FolderAllowPrompt.For("/home/maya/Downloads/billing", "billing", "k7f3amnb", "dev", "/home/maya/billing", "/home/maya"))));
+        yield return ("a changed folder file", new FileSealWindow(new FileSealViewModel(FileSealPrompt.For(
+            "/home/maya/billing", "billing", "[billing id=p4qz9kab]\nSTRIPE_KEY=kp://billing/STRIPE_KEY\nLOG_LEVEL=debug", "# keypaste-seal: 1 k7f3amnb AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "[billing id=p4qz9kab]\nSTRIPE_KEY=kp://billing/STRIPE_KEY", DateTimeOffset.UnixEpoch, "/home/maya"))));
+        yield return ("an unsealed folder file", new FileSealWindow(new FileSealViewModel(FileSealPrompt.For(
+            "/home/maya/billing", "billing", "[billing id=p4qz9kab]\nSTRIPE_KEY=kp://billing/STRIPE_KEY", null, null, null, "/home/maya"))));
 
         var run = new RunPrompt
         {

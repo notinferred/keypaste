@@ -100,7 +100,8 @@ public static partial class ApproverProtocol
             || !TryOptionalLong(root, "shell_start", out var start)
             || !TryOptionalStrings(root, "file_lines", out var lines)
             || lines?.Count > MaximumEnvListLength
-            || lines?.Any(line => line.Length > MaximumFileLineLength) == true)
+            || lines?.Any(line => line.Length > MaximumFileLineLength) == true
+            || !TrySealedFile(root, out var folder, out var sealedFile))
         {
             return false;
         }
@@ -111,6 +112,8 @@ public static partial class ApproverProtocol
             Session = session,
             ShellStart = start,
             FileLines = lines,
+            Folder = folder,
+            SealedFile = sealedFile,
         };
         return true;
     }
