@@ -114,11 +114,12 @@ public sealed class FinishThePolishTests
     [InlineData(720, 200)]
     [InlineData(840, 100)]
     [InlineData(1280, 100)]
-    public Task One_toast_sits_under_the_titlebar_and_clear_of_the_search(int width, int percent) => HeadlessSession.On(() =>
+    public Task One_toast_sits_at_the_windows_foot_clear_of_the_lists_head_and_the_search(int width, int percent) => HeadlessSession.On(() =>
     {
         InterfaceZoom.Set(percent);
         using var shell = new RenderedShell("keypaste-toast-place-");
         shell.Window.Width = width * percent / 100d;
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
         shell.Frame();
         shell.Shell.ShowToast("Saved a very long toast that wraps and goes on for a little while so that it is tall and wide.", ToastTone.Success);
         shell.Shell.ShowToast("And a second one under it.", ToastTone.Information);
@@ -128,9 +129,33 @@ public sealed class FinishThePolishTests
         var root = (Visual)shell.Window.GetVisualDescendants().OfType<ShellView>().Single();
         var toasts = BoundsIn(root, stack);
 
+        // At the foot, so a toast never covers the list's head or its first rows, where a press lands (F.130; BACKLOG's centred toasts).
         Assert.Equal("And a second one under it.", Assert.Single(shell.Shell.Toasts.Shown).Message);
+        Assert.True(toasts.Bottom >= root.Bounds.Height - WindowChrome.NoticeMargin.Bottom - 1, $"toasts end at {toasts.Bottom} of {root.Bounds.Height}, above the window's foot");
         Assert.True(toasts.Top >= WindowChrome.TitleBarHeight, $"toasts start at {toasts.Top}, in the titlebar");
         Assert.False(toasts.Intersects(BoundsIn(root, shell.Named<TextBox>("TitleSearch"))), "a toast covers the search");
+        Assert.False(toasts.Intersects(BoundsIn(root, shell.Named<TextBlock>("ListTitle"))), "a toast covers the list's head");
+    });
+
+    /// <summary>A notice lies at the window's foot over the content, so nothing under it moves (F.130; founder, 2026-12-03).</summary>
+    [Fact]
+    public Task A_notice_lies_over_the_content_at_the_windows_foot_and_moves_nothing() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-notice-foot-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = null;
+        entries.Chosen = [];
+        shell.Frame();
+        var root = (Visual)shell.Window.GetVisualDescendants().OfType<ShellView>().Single();
+        var head = BoundsIn(root, shell.Named<TextBlock>("ListTitle"));
+
+        Assert.False(entries.MoveChosenAsync("Work").Finish());
+        shell.Frame();
+
+        var error = shell.Named<Border>("EntriesError");
+        Assert.True(error.IsEffectivelyVisible, "the refusal was not said");
+        Assert.Equal(head, BoundsIn(root, shell.Named<TextBlock>("ListTitle")));
+        Assert.True(BoundsIn(root, error).Bottom >= root.Bounds.Height - WindowChrome.NoticeMargin.Bottom - 1, $"the notice ends at {BoundsIn(root, error).Bottom} of {root.Bounds.Height}, above the window's foot");
     });
 
     [Fact]

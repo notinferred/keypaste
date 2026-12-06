@@ -45,6 +45,9 @@ internal sealed partial class ShellView : UserControl
         nav.AddHandler(PointerPressedEvent, OnHeadingPressed, RoutingStrategies.Tunnel);
         this.FindControl<StackPanel>("TitleEnd")!.SizeChanged += (_, _) => CentreSearch();
         CentreSearch();
+        this.FindControl<StackPanel>("Notices")!.SizeChanged += (_, _) => PlaceNotices();
+        this.FindControl<StackPanel>("ToastStack")!.SizeChanged += (_, _) => PlaceNotices();
+        this.FindControl<Grid>("ContentColumn")!.SizeChanged += (_, _) => PlaceNotices();
         var saveSearch = (PopupFlyoutBase)this.FindControl<Button>("SaveSearch")!.Flyout!;
         saveSearch.Opening += (_, _) => _shell?.BeginSaveSearch();
         this.FindControl<Button>("CancelSaveSearch")!.Click += (_, _) => saveSearch.Hide();
@@ -541,6 +544,26 @@ internal sealed partial class ShellView : UserControl
     /// of the leading column with the caption buttons' room outside the title bar's grid and the title's end, so the bar's middle is the
     /// window's on every platform; a window too narrow for that gives the bar the room between them.
     /// </summary>
+    /// <summary>
+    /// Centres the notices and toasts over the content beside the sidebar, the toasts just above the notices, and gives them the content's
+    /// foot while any shows, so nothing a person reads or presses lies under one.
+    /// </summary>
+    /// <remarks>The content's top never moves: a notice or toast takes room only from its foot, so nothing in view is pushed down (F.130).</remarks>
+    private void PlaceNotices()
+    {
+        const double gap = 8;
+        var notices = this.FindControl<StackPanel>("Notices")!;
+        var toasts = this.FindControl<StackPanel>("ToastStack")!;
+        var foot = WindowChrome.NoticeMargin;
+        var left = this.FindControl<Grid>("ContentColumn")!.TranslatePoint(default, this)?.X ?? 0;
+        var underToasts = foot.Bottom + (notices.Bounds.Height > 0 ? notices.Bounds.Height + gap : 0);
+        var taken = toasts.Bounds.Height > 0 ? underToasts + toasts.Bounds.Height : notices.Bounds.Height > 0 ? underToasts - gap : 0;
+
+        notices.Margin = new Thickness(left + foot.Left, foot.Top, foot.Right, foot.Bottom);
+        toasts.Margin = new Thickness(left + foot.Left, foot.Top, foot.Right, underToasts);
+        this.FindControl<Border>("ContentArea")!.Margin = new Thickness(0, 0, 0, taken);
+    }
+
     private void CentreSearch()
     {
         var title = this.FindControl<Grid>("TitleColumns")!;

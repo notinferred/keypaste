@@ -625,7 +625,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     internal void ShowToast(string message, ToastTone tone) => ShowToast(message, tone, null);
 
-    internal void ShowToast(string message, ToastTone tone, ToastAction? offer)
+    internal void ShowToast(string message, ToastTone tone, ToastAction? offer, ToastAction? second = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
 
@@ -634,7 +634,26 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             return;
         }
 
-        Toasts.Show(message, tone, offer);
+        Toasts.Show(message, tone, offer, second);
+    }
+
+    /// <summary>A moved item where it is now: its folder on Items with it selected, or every item of its vault for the top level or a folder the sidebar does not list.</summary>
+    private void ShowMoved(EntryName moved, AppVaultSession vault)
+    {
+        var section = SectionOf(vault);
+
+        if (moved.GroupPath.Length > 0 && SidebarRows.OfType<FolderRow>().FirstOrDefault(row => row.Vault == section && row.GroupPath == moved.GroupPath) is { } folder)
+        {
+            Leave(() =>
+            {
+                ShowPlace(section, ItemPlace.Folder, folder, folder: moved.GroupPath);
+                EntriesInView?.SelectListed(moved, vault);
+            });
+        }
+        else
+        {
+            OpenEntry(moved, vault);
+        }
     }
 
     /// <summary>Where the sidebar is.</summary>
@@ -1123,7 +1142,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         IReadOnlyList<AppVaultSession> others = spans ? [.. unlocked.Where(vault => vault != home).Select(vault => vault.Session)] : [];
         var inView = ReferenceEquals(home.Session, _session);
         _contentSpansVaults = _allAccounts;
-        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { AskDiscard = AskDiscard, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, PaneLabels = Tables.ItemLabels, ShowActivity = () => Current = Destinations.Of(DestinationKind.Log), Folder = _folder, SmartGroup = _smartGroup, Place = _place, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), SaveInPlaces = () => [.. Account.Vaults.Select(vault => new SaveInChoice(vault.Session, Account.Title, vault.Title))], StartProject = NewProject, KindMade = KeepKindMade };
+        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { AskDiscard = AskDiscard, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, PaneLabels = Tables.ItemLabels, ShowActivity = () => Current = Destinations.Of(DestinationKind.Log), Folder = _folder, SmartGroup = _smartGroup, Place = _place, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), SaveInPlaces = () => [.. Account.Vaults.Select(vault => new SaveInChoice(vault.Session, Account.Title, vault.Title))], StartProject = NewProject, KindMade = KeepKindMade, OfferInToast = (message, first, second) => ShowToast(message, ToastTone.Success, first, second), ShowMoved = ShowMoved };
 
         entries.ClearSearchBox = SearchBar.Clear;
         entries.Scope = SearchBar.Scope;

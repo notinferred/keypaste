@@ -81,6 +81,32 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         Assert.Contains("gitlab", entries.Rows.Select(row => row.Title));
     }
 
+    /// <summary>An item moved out of the folder in view leaves its list at once, and the toast's Show opens the folder it went to with it selected (founder, 2026-12-06).</summary>
+    [Fact]
+    public void An_item_moved_out_of_the_folder_in_view_leaves_its_list_and_Show_opens_where_it_went()
+    {
+        using var shell = Shell();
+        shell.SelectedSidebarRow = Folder(shell, "Work");
+        var entries = Items(shell);
+        var github = entries.Rows.Single(row => row.Title == "github");
+        entries.Selected = github;
+        entries.Chosen = [github];
+
+        Assert.True(entries.MoveChosenAsync("Work/AWS").Finish());
+
+        Assert.DoesNotContain("github", entries.Rows.Select(row => row.Title));
+        Assert.Null(entries.Selected);
+        var toast = Assert.Single(shell.Toasts.Shown);
+        Assert.Equal("Moved to Work / AWS.", toast.Message);
+
+        toast.ActCommand.Execute(null);
+
+        Assert.Equal(Folder(shell, "Work / AWS"), shell.SelectedSidebarRow);
+        Assert.Equal("github", Items(shell).Selected?.Title);
+        Assert.Empty(shell.Toasts.Shown);
+    }
+
+    /// <summary>The moved items leave a list that no longer holds them at once, and a toast says where they went, with Show and Undo (founder, 2026-12-06).</summary>
     [Fact]
     public void Several_chosen_items_move_to_a_folder_in_one_save_and_Undo_moves_each_back()
     {
@@ -94,16 +120,22 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         Assert.Contains(entries.MoveChoices, choice => choice.Name == "Work / AWS");
         Assert.Equal("Move 2 items to Work / AWS", shell.DropCaption(Folder(shell, "Work / AWS")));
 
-        shell.DropOn(Folder(shell, "Work / AWS"));
+        shell.DropOnAsync(Folder(shell, "Work / AWS")).Finish();
 
         Assert.Null(entries.Error);
-        Assert.Equal("Moved 2 items to Work / AWS.", entries.Notice);
+        Assert.Null(entries.Notice);
+        var toast = Assert.Single(shell.Toasts.Shown);
+        Assert.Equal("Moved 2 items to Work / AWS.", toast.Message);
+        Assert.Equal(["Show", "Undo"], [toast.Offer!.Label, toast.SecondOffer!.Label]);
         Assert.NotNull(_session.Unlocked!.Find(new EntryName("Work/AWS", "github")));
         Assert.NotNull(_session.Unlocked.Find(new EntryName("Work/AWS", "gmail")));
         Assert.Equal("3", Folder(shell, "Work / AWS").Count);
-        Assert.Equal("github", entries.Selected?.Title);
 
-        entries.UndoCommand.Execute(null);
+        // Every item stays listed, so the selected one is still selected where it now is.
+        Assert.Equal("github", entries.Selected?.Title);
+        Assert.Equal("Work/AWS", entries.Selected?.GroupPath);
+
+        toast.ActSecondCommand.Execute(null);
 
         Assert.NotNull(_session.Unlocked.Find(new EntryName("Work", "github")));
         Assert.NotNull(_session.Unlocked.Find(new EntryName(string.Empty, "gmail")));
@@ -122,7 +154,7 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         var gmail = entries.Rows.Single(row => row.Title == "gmail");
         entries.Selected = gmail;
         entries.Chosen = [gmail, note];
-        Assert.True(entries.MoveChosen("Personal"));
+        Assert.True(entries.MoveChosenAsync("Personal").Finish());
 
         // An empty folder's deletion touches no item, so the move's Undo is still offered.
         Assert.Equal(GroupOutcome.Recycled, _session.Unlocked.DeleteGroup("Solo"));
@@ -163,7 +195,7 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         entries.Selected = gmail;
         entries.Chosen = [gmail, github];
 
-        Assert.False(entries.MoveChosen("Personal"));
+        Assert.False(entries.MoveChosenAsync("Personal").Finish());
 
         Assert.NotNull(entries.Error);
         Assert.NotNull(_session.Unlocked.Find(new EntryName(string.Empty, "gmail")));
@@ -181,7 +213,7 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         entries.Chosen = [gmail, gmail with { Uuid = gmail.Uuid, Vault = other }];
 
         Assert.Null(entries.ChosenVault);
-        Assert.False(entries.MoveChosen("Work"));
+        Assert.False(entries.MoveChosenAsync("Work").Finish());
         Assert.Null(shell.DropCaption(Folder(shell, "Work")));
     }
 
