@@ -27,7 +27,7 @@ public sealed class HeldSavesTests
         using var held = new Held();
         using var app = HeldApp.Hold(held.Workspace, "--approving-prompt");
 
-        held.AssertRefusesAll(app.Process, "Make the change there, or run `keypaste lock` and try again.");
+        held.AssertRefusesAll(app.Process, "or run `keypaste lock` and try again.");
         var asked = 0;
         foreach (var verb in _edits)
         {
@@ -149,6 +149,7 @@ public sealed class HeldSavesTests
                 Assert.NotEqual(0, closedExit);
                 Assert.Contains($"(process {holder})", closed, StringComparison.Ordinal);
                 Assert.Contains(next, closed, StringComparison.Ordinal);
+                Assert.Contains(verb == "access" ? "Settings › This vault › Vault access › Change…" : "File › Import…", closed, StringComparison.Ordinal);
                 Assert.DoesNotMatch("no master password given|no password given", closed);
 
                 var (answeredExit, answered) = Run(verb, "refused", Answers(verb, "refused"));
