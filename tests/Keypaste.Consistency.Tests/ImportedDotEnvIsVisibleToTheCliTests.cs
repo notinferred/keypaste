@@ -27,7 +27,7 @@ public sealed class ImportedDotEnvIsVisibleToTheCliTests : IDisposable
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
     [Fact]
-    public void A_dotenv_imported_in_the_app_is_what_keypaste_run_injects()
+    public async Task A_dotenv_imported_in_the_app_is_what_keypaste_run_injects()
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
         Assert.Equal(CliApp.ExitSuccess, fixture.RunAnswering(["the-old-value"], "project", "set", "billing", "STRIPE_KEY"));
@@ -43,7 +43,7 @@ public sealed class ImportedDotEnvIsVisibleToTheCliTests : IDisposable
 
         folder.ReviewFile(file);
         Assert.True(folder.IsReviewingMove, screen.Error);
-        folder.ImportKeepCommand.Execute(null);
+        await folder.ImportKeepCommand.ExecuteAsync(null);
         Assert.Null(screen.Error);
         Assert.True(File.Exists(file));
 

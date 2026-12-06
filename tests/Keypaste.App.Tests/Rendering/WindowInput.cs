@@ -3,6 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Keypaste.App.Session;
+using Keypaste.Core.Tests;
 using Xunit;
 
 namespace Keypaste.App.Tests.Rendering;
@@ -13,7 +15,19 @@ namespace Keypaste.App.Tests.Rendering;
 /// </summary>
 internal static class WindowInput
 {
-    internal static void Drain() => Dispatcher.UIThread.RunJobs();
+    /// <summary>Runs the window's queued work, and waits for any save the window started, as a person waits for Saved.</summary>
+    internal static void Drain()
+    {
+        Eventually.Holds(
+            () =>
+            {
+                Dispatcher.UIThread.RunJobs();
+                return !AppVaultSession.AnyWriting;
+            },
+            TimeSpan.FromSeconds(30),
+            "a save the window started had not finished after 30 seconds");
+        Dispatcher.UIThread.RunJobs();
+    }
 
     /// <summary>Scrolls <paramref name="control"/> into the window's view and draws, so it can be hit.</summary>
     internal static void Reveal(TopLevel window, Control control)

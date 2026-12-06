@@ -155,8 +155,8 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
         // Set value puts the name in the add row; a paste into its Value is the value, which replaces the stage's.
         project.Paste.BeginSet("STRIPE_KEY");
         await project.Paste.NewValue.Paste();
-        project.Paste.SaveNewCommand.Execute(null);
-        project.Paste.ConfirmCommand.Execute(null);
+        await project.Paste.SaveNewCommand.ExecuteAsync(null);
+        await project.Paste.ConfirmCommand.ExecuteAsync(null);
 
         Assert.Null(screen.Model.Error);
 
@@ -165,7 +165,7 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
     }
 
     [Fact]
-    public void A_replaced_variable_value_reaches_the_cli_and_costs_one_history_item()
+    public async Task A_replaced_variable_value_reaches_the_cli_and_costs_one_history_item()
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
 
@@ -182,7 +182,7 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
 
         project.BeginReplace(project.Variables.Single(row => row.Key == "STRIPE_KEY"));
         Enter(project.ReplacementValue, _typed);
-        project.ConfirmReplaceCommand.Execute(null);
+        await project.ConfirmReplaceCommand.ExecuteAsync(null);
 
         Assert.Null(screen.Model.Error);
 

@@ -13,7 +13,7 @@ internal sealed class LeftOutRow
         Item = item;
         Entry = owner.Named(item.Entry);
         Mark = owner.MarkOf(item.Uuid);
-        PutBackCommand = new RelayCommand(() => owner.PutBack(this));
+        PutBackCommand = new AsyncRelayCommand(() => owner.PutBackAsync(this));
     }
 
     internal CheckedItem Item { get; }
@@ -34,5 +34,5 @@ internal sealed class LeftOutRow
     internal string PutBackName => UseText.PutBackInChecks(Entry);
 
     /// <summary>Puts the item back in Security's checks.</summary>
-    internal RelayCommand PutBackCommand { get; }
+    internal AsyncRelayCommand PutBackCommand { get; }
 }

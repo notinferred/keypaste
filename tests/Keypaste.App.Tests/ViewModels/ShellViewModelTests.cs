@@ -415,7 +415,7 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.True(SpinWait.SpinUntil(() => second.Folder.IsReviewingMove, TimeSpan.FromSeconds(5)), env.Error ?? "no review");
         Assert.Equal("Import second.env", second.Folder.ReviewTitle);
         Assert.Equal("dev", second.Folder.ReviewStage);
-        second.Folder.ImportKeepCommand.Execute(null);
+        second.Folder.ImportKeepCommand.Press();
 
         Assert.Null(env.Error);
         Assert.Equal(["billing", "second"], env.Rows.Select(row => row.Name));

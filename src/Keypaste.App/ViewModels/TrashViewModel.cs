@@ -50,7 +50,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
         Table = table ?? TableStates.NewTrash();
         Table.OrderChanged += OnOrderChanged;
 
-        RestoreCommand = new RelayCommand(Restore, () => _selected is not null && !IsConfirming);
+        RestoreCommand = new AsyncRelayCommand(RestoreAsync, () => _selected is not null && !IsConfirming);
         SelectedRows.CollectionChanged += (_, _) =>
         {
             PurgeCommand?.NotifyCanExecuteChanged();
@@ -60,10 +60,10 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
         PurgeCommand = new RelayCommand(
             () => IsConfirmingPurge = true,
             () => SelectedRows.Count <= 1 && _selected is not null && !IsConfirming);
-        ConfirmPurgeCommand = new RelayCommand(Purge, () => IsConfirmingPurge);
+        ConfirmPurgeCommand = new AsyncRelayCommand(PurgeAsync, () => IsConfirmingPurge);
         CancelPurgeCommand = new RelayCommand(() => IsConfirmingPurge = false, () => IsConfirmingPurge);
         EmptyCommand = new RelayCommand(() => IsConfirmingEmpty = true, () => Rows.Count > 0 && !IsConfirming);
-        ConfirmEmptyCommand = new RelayCommand(Empty, () => IsConfirmingEmpty);
+        ConfirmEmptyCommand = new AsyncRelayCommand(EmptyAsync, () => IsConfirmingEmpty);
         CancelEmptyCommand = new RelayCommand(() => IsConfirmingEmpty = false, () => IsConfirmingEmpty);
 
         Load();
@@ -200,14 +200,14 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     internal bool HasError => Error is not null;
 
     /// <summary>Puts the selected entry back where it was deleted from.</summary>
-    internal RelayCommand RestoreCommand { get; }
+    internal AsyncRelayCommand RestoreCommand { get; }
 
     /// <summary>Puts every selected entry back in one save; one that cannot go back stays in the bin and is named.</summary>
-    private void RestoreSeveral(IReadOnlyList<TrashRow> rows)
+    private async Task RestoreSeveralAsync(IReadOnlyList<TrashRow> rows)
     {
-        var write = _session.Write(
+        var write = await _session.WriteAsync(
             vault => rows.Where(row => vault.RestoreRecycled(row.Id) is not (RestoreOutcome.Restored or RestoreOutcome.RestoredToRoot)).ToList(),
-            left => left.Count < rows.Count);
+            left => left.Count < rows.Count).ConfigureAwait(true);
 
         if (write.Problem("restore these again") is { } problem)
         {
@@ -229,7 +229,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     internal RelayCommand PurgeCommand { get; }
 
     /// <summary>Erases the selected entry, having been confirmed.</summary>
-    internal RelayCommand ConfirmPurgeCommand { get; }
+    internal AsyncRelayCommand ConfirmPurgeCommand { get; }
 
     internal RelayCommand CancelPurgeCommand { get; }
 
@@ -237,7 +237,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     internal RelayCommand EmptyCommand { get; }
 
     /// <summary>Erases everything in the bin, having been confirmed.</summary>
-    internal RelayCommand ConfirmEmptyCommand { get; }
+    internal AsyncRelayCommand ConfirmEmptyCommand { get; }
 
     internal RelayCommand CancelEmptyCommand { get; }
 
@@ -309,11 +309,11 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
         Error = null;
     }
 
-    private void Restore()
+    private async Task RestoreAsync()
     {
         if (SelectedRows.Count > 1)
         {
-            RestoreSeveral([.. SelectedRows.OfType<TrashRow>()]);
+            await RestoreSeveralAsync([.. SelectedRows.OfType<TrashRow>()]).ConfigureAwait(true);
             return;
         }
 
@@ -322,9 +322,9 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var write = _session.Write(
+        var write = await _session.WriteAsync(
             vault => vault.RestoreRecycled(row.Id),
-            outcome => outcome is RestoreOutcome.Restored or RestoreOutcome.RestoredToRoot);
+            outcome => outcome is RestoreOutcome.Restored or RestoreOutcome.RestoredToRoot).ConfigureAwait(true);
 
         if (write.Problem("restore this again") is { } problem)
         {
@@ -354,14 +354,14 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
         Load();
     }
 
-    private void Purge()
+    private async Task PurgeAsync()
     {
         if (_selected is not { } row)
         {
             return;
         }
 
-        var write = _session.Write(vault => vault.PurgeRecycled(row.Id), removed => removed);
+        var write = await _session.WriteAsync(vault => vault.PurgeRecycled(row.Id), removed => removed).ConfigureAwait(true);
 
         if (write.Problem("delete this for good again") is { } problem)
         {
@@ -387,12 +387,12 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     /// Only the items the confirmation counted: one a terminal's <c>keypaste rm</c> recycled through this app since the
     /// list was read was never agreed to, so the bin is emptied only while it holds exactly the rows shown.
     /// </remarks>
-    private void Empty()
+    private async Task EmptyAsync()
     {
         var shown = Rows.Select(row => row.Id).ToHashSet();
-        var write = _session.Write(
+        var write = await _session.WriteAsync(
             vault => shown.SetEquals(vault.ReadRecycled().Select(recycled => recycled.Id)) ? vault.EmptyRecycleBin() : (int?)null,
-            removed => removed > 0);
+            removed => removed > 0).ConfigureAwait(true);
 
         if (write.Problem("empty the Trash again") is { } problem)
         {

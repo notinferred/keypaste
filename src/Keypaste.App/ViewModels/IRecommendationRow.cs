@@ -10,7 +10,7 @@ internal interface IRecommendationRow
     /// <summary>Shows the row's item in Items, which pressing the row does.</summary>
     RelayCommand OpenCommand { get; }
 
-    RelayCommand DismissCommand { get; }
+    IRelayCommand DismissCommand { get; }
 
     RelayCommand ReviewAgainCommand { get; }
 }

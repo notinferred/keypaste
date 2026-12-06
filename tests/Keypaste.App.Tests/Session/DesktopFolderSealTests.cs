@@ -235,7 +235,7 @@ public sealed class DesktopFolderSealTests
             var seal = new ProjectSealViewModel(app.Authority.Session, "ci", () => null, problem => reported = problem, (message, _) => announced = message, () => null);
 
             seal.BeginRotateCommand.Execute(null);
-            seal.RotateCommand.Execute(null);
+            seal.RotateCommand.Press();
 
             var newKey = SealKeyOf(app);
             Assert.NotEqual(oldKey.Id, newKey.Id);

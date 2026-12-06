@@ -92,7 +92,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         _dismissalsPath = KeypasteHome.RecommendationsPath(home);
         _dismissalsReadable = RecommendationDismissals.TryLoad(_dismissalsPath, out _dismissals);
 
-        MoveSelectedCommand = new RelayCommand(() => Move([.. Rows.Where(row => row.IsSelected && !row.IsDismissed)]));
+        MoveSelectedCommand = new AsyncRelayCommand(() => MoveAsync([.. Rows.Where(row => row.IsSelected && !row.IsDismissed)]));
         SelectAllCommand = new RelayCommand(SelectAll);
 
         if (_preferences is not null)
@@ -390,7 +390,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
     internal bool HasMessage => Message.Length > 0;
 
-    internal RelayCommand MoveSelectedCommand { get; }
+    internal AsyncRelayCommand MoveSelectedCommand { get; }
 
     internal RelayCommand SelectAllCommand { get; }
 
@@ -627,11 +627,13 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     }
 
     /// <summary>Puts a lost tag back on its entry, in one revision, and saves.</summary>
-    internal void Restore(LostTagRow row)
+    internal async Task RestoreAsync(LostTagRow row)
     {
         row.Confirmation = [];
 
-        var write = _session.Write(vault => vault.AddTag(row.Finding.Entry, row.Finding.Tag), added => added);
+        var entry = row.Finding.Entry;
+        var tag = row.Finding.Tag;
+        var write = await _session.WriteAsync(vault => vault.AddTag(entry, tag), added => added).ConfigureAwait(true);
 
         if (write.Problem("restore the tag again") is { } problem)
         {
@@ -646,7 +648,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     }
 
     /// <summary>Moves the keys ticked on the given items into protected fields on each item, and saves.</summary>
-    internal void Move(IReadOnlyList<RecommendationRow> rows)
+    internal async Task MoveAsync(IReadOnlyList<RecommendationRow> rows)
     {
         List<NoteKeyFinding> findings = [.. rows.SelectMany(row => row.Included)];
 
@@ -656,7 +658,8 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             return;
         }
 
-        Write(vault => vault.MoveNoteKeys(_check, findings), findings.Count, stage: null);
+        var check = _check;
+        await WriteAsync(vault => vault.MoveNoteKeys(check, findings), findings.Count, stage: null).ConfigureAwait(true);
     }
 
     /// <summary>Opens the choice of a project stage for an item's ticked keys, every stage of every project listed.</summary>
@@ -708,7 +711,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     }
 
     /// <summary>Moves an item's ticked keys into fields on it and puts it in the chosen stage, in one revision, and saves.</summary>
-    internal void MoveToStage(RecommendationRow row)
+    internal async Task MoveToStageAsync(RecommendationRow row)
     {
         if (row.ChosenStage is not { } stage || row.Included is not { Count: > 0 } findings)
         {
@@ -719,7 +722,8 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         try
         {
-            Write(vault => vault.MoveNoteKeysInto(_check, findings, stage.Project, stage.Environment), findings.Count, stage);
+            var check = _check;
+            await WriteAsync(vault => vault.MoveNoteKeysInto(check, findings, stage.Project, stage.Environment), findings.Count, stage).ConfigureAwait(true);
         }
         catch (VaultException e)
         {
@@ -729,9 +733,9 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
     private static string Shown(ProjectMembership stage) => EntryNameSanitizer.SanitizePath(stage.ToString()).Text;
 
-    private void Write(Func<Vault, NoteKeyMove> act, int keys, ProjectMembership? stage)
+    private async Task WriteAsync(Func<Vault, NoteKeyMove> act, int keys, ProjectMembership? stage)
     {
-        var write = _session.Write(act, result => result.Moved);
+        var write = await _session.WriteAsync(act, result => result.Moved).ConfigureAwait(true);
 
         if (write.Problem("move the keys again") is { } problem)
         {
@@ -899,11 +903,11 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         ReviewAgain(new Dismissal(VaultKey(), row.Finding.EntryUuid, RecommendationDismissals.LostProjectTag, row.Finding.Key));
 
     /// <summary>Dismisses a reused or expired password on this machine; a weak one leaves its item out of Security's checks in the vault, as KeePassXC reads it.</summary>
-    internal void Dismiss(PasswordRow row)
+    internal async Task DismissAsync(PasswordRow row)
     {
         if (row.Finding.Problem == PasswordProblem.Weak)
         {
-            LeaveOut(row, leftOut: true);
+            await LeaveOutAsync(row.Finding.EntryUuid, row.Entry, leftOut: true).ConfigureAwait(true);
             return;
         }
 
@@ -914,18 +918,16 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         ReviewAgain(new Dismissal(VaultKey(), row.Finding.EntryUuid, RecommendationDismissals.Password, row.Finding.Key));
 
     /// <summary>Puts an item left out of Security's checks back in them.</summary>
-    internal void PutBack(LeftOutRow row) => LeaveOut(row.Item.Uuid, row.Entry, leftOut: false);
+    internal Task PutBackAsync(LeftOutRow row) => LeaveOutAsync(row.Item.Uuid, row.Entry, leftOut: false);
 
-    private void LeaveOut(PasswordRow row, bool leftOut) => LeaveOut(row.Finding.EntryUuid, row.Entry, leftOut);
-
-    private void LeaveOut(string uuid, string shown, bool leftOut)
+    private async Task LeaveOutAsync(string uuid, string shown, bool leftOut)
     {
         if (Find(uuid, shown) is not { } name)
         {
             return;
         }
 
-        var write = _session.Write(vault => vault.SetLeftOutOfChecks(name, leftOut), changed => changed);
+        var write = await _session.WriteAsync(vault => vault.SetLeftOutOfChecks(name, leftOut), changed => changed).ConfigureAwait(true);
 
         if (write.Problem(leftOut ? "leave it out again" : "check it again") is { } problem)
         {

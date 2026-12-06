@@ -16,10 +16,10 @@ internal enum FolderAsk
 /// <summary>The dialog over the window that names a new folder, renames one, or asks before deleting one with what it holds.</summary>
 internal sealed partial class FolderPrompt : ObservableObject
 {
-    private readonly Action<FolderPrompt> _confirm;
+    private readonly Func<FolderPrompt, Task> _confirm;
     private readonly Action _cancel;
 
-    internal FolderPrompt(FolderAsk ask, VaultSection vault, string groupPath, Action<FolderPrompt> confirm, Action cancel)
+    internal FolderPrompt(FolderAsk ask, VaultSection vault, string groupPath, Func<FolderPrompt, Task> confirm, Action cancel)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(groupPath);
@@ -76,7 +76,7 @@ internal sealed partial class FolderPrompt : ObservableObject
     partial void OnNameChanged(string value) => Problem = null;
 
     [RelayCommand]
-    private void Confirm() => _confirm(this);
+    private Task ConfirmAsync() => _confirm(this);
 
     [RelayCommand]
     private void Cancel() => _cancel();

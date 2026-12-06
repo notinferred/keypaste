@@ -67,9 +67,9 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         NewValue = new SecretField(clipboard);
         NewValue.PropertyChanged += (_, _) => DraftChanged();
 
-        SaveNewCommand = new RelayCommand(SaveNew, () => CanSaveNew);
+        SaveNewCommand = new AsyncRelayCommand(SaveNewAsync, () => CanSaveNew);
         CancelNewCommand = new RelayCommand(Forget, () => HasDraft);
-        ConfirmCommand = new RelayCommand(Confirm, () => CanSave);
+        ConfirmCommand = new AsyncRelayCommand(ConfirmAsync, () => CanSave);
         CancelCommand = new RelayCommand(Cancel, () => IsPreviewing);
         PasteCommand = new AsyncRelayCommand(PasteDotEnvAsync);
         PasteIntoNameCommand = new AsyncRelayCommand(PasteIntoNameAsync);
@@ -100,7 +100,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
     internal bool HasNewProblem => NewProblem is not null;
 
     /// <summary>Save: adds the variable at once, or previews a value it replaces or an item other stages read.</summary>
-    internal RelayCommand SaveNewCommand { get; }
+    internal AsyncRelayCommand SaveNewCommand { get; }
 
     /// <summary>Cancel: forgets the name and the value.</summary>
     internal RelayCommand CancelNewCommand { get; }
@@ -152,7 +152,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
     internal partial bool CanSave { get; private set; }
 
     /// <summary>Writes what the preview shows.</summary>
-    internal RelayCommand ConfirmCommand { get; }
+    internal AsyncRelayCommand ConfirmCommand { get; }
 
     /// <summary>Drops the preview and what it holds.</summary>
     internal RelayCommand CancelCommand { get; }
@@ -221,23 +221,26 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void SaveNew()
+    private async Task SaveNewAsync()
     {
-        using var read = _session.Read();
-
-        if (!CanSaveNew || read.Vault is not { } vault)
-        {
-            return;
-        }
-
         var key = NewName;
-        var value = new SecretBuffer();
-        value.Append(NewValue.Compose());
-        var plan = PlanVariable(new EnvStore(vault), key, value);
+        string text;
+        EnvWritePlan plan;
+
+        // The read ends before the save, which runs off this thread and must not wait behind it.
+        using (var read = _session.Read())
+        {
+            if (!CanSaveNew || read.Vault is not { } vault)
+            {
+                return;
+            }
+
+            text = NewValue.Compose();
+            plan = new EnvStore(vault).PlanAtHome(_project, _stage(), [new(key, text)]);
+        }
 
         if (plan.Refusal is { } refused)
         {
-            value.Dispose();
             NewProblem = EntryNameSanitizer.SanitizeProse(refused, 1024).Text.TrimEnd('.') + ".";
             return;
         }
@@ -245,17 +248,21 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         // A new name on the stage's own item changes nothing else, so it goes in at once; anything more is shown first.
         if (plan.Keys is [{ Change: EnvWriteChange.New, AlsoIn.Count: 0 }])
         {
-            if (Write(key, value, plan.Keys))
+            using SecretBuffer written = new();
+            written.Append(text);
+
+            if (await WriteAsync(key, written, plan.Keys).ConfigureAwait(true))
             {
                 NewValue.Clear();
                 SetNameAsIs(string.Empty);
                 AskForFocus();
             }
 
-            value.Dispose();
             return;
         }
 
+        var value = new SecretBuffer();
+        value.Append(text);
         Cancel();
         _pendingVariable = (key, value);
         _shownKeys = plan.Keys;
@@ -379,11 +386,11 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         IsPreviewing = false;
     }
 
-    private void Confirm()
+    private async Task ConfirmAsync()
     {
         if (_pendingVariable is { } variable)
         {
-            if (Write(variable.Key, variable.Value, _shownKeys))
+            if (await WriteAsync(variable.Key, variable.Value, _shownKeys).ConfigureAwait(true))
             {
                 Cancel();
                 AskForFocus();
@@ -402,7 +409,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         string? stopped = null;
 
         // Planned again on the vault as it is now: a key someone else added since the preview must not be replaced unseen.
-        var write = _session.Write(
+        var write = await _session.WriteAsync(
             vault =>
             {
                 var store = new EnvStore(vault);
@@ -416,7 +423,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
 
                 return plan.WritesAnything && Applied(store, plan.Write, ref stopped);
             },
-            changed => changed);
+            changed => changed).ConfigureAwait(true);
 
         if (Stopped(stopped) || !Wrote(write))
         {
@@ -431,16 +438,21 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Writes one variable, planned again on the vault as it is now and only if that plan is the one shown or judged.</summary>
-    private bool Write(string key, SecretBuffer value, IReadOnlyList<EnvKeyWrite> shown)
+    private async Task<bool> WriteAsync(string key, SecretBuffer value, IReadOnlyList<EnvKeyWrite> shown)
     {
         var stage = _stage();
         string? stopped = null;
 
-        var write = _session.Write(
+        // Copied here, so a Cancel while the save runs off this thread cannot clear what it reads.
+        var project = _project;
+        using SecretBuffer held = new();
+        held.Append(value.Value);
+
+        var write = await _session.WriteAsync(
             vault =>
             {
                 var store = new EnvStore(vault);
-                var plan = PlanVariable(store, key, value);
+                var plan = store.PlanAtHome(project, stage, [new(key, new string(held.Value))]);
 
                 if (!plan.Keys.SequenceEqual(shown) || plan.Refusal is not null)
                 {
@@ -450,7 +462,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
 
                 return plan.WritesAnything && Applied(store, plan, ref stopped);
             },
-            changed => changed);
+            changed => changed).ConfigureAwait(true);
 
         if (Stopped(stopped) || !Wrote(write))
         {

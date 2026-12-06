@@ -61,13 +61,13 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         _moved = moved ?? (static () => { });
 
         BeginMoveCommand = new RelayCommand(BeginMove, () => OffersMove && !IsReviewingMove);
-        ConfirmMoveCommand = new RelayCommand(ConfirmMove, () => IsReviewingMove && _adoption is { Refusal: null });
-        ImportKeepCommand = new RelayCommand(ImportKeep, () => IsReviewingMove && _adoption is { ImportRefusal: null });
+        ConfirmMoveCommand = new AsyncRelayCommand(ConfirmMoveAsync, () => IsReviewingMove && _adoption is { Refusal: null });
+        ImportKeepCommand = new AsyncRelayCommand(ImportKeepAsync, () => IsReviewingMove && _adoption is { ImportRefusal: null });
         ChooseFileCommand = new AsyncRelayCommand(ChooseFileAsync, () => _picker is not null);
         ChooseFolderOfFileCommand = new AsyncRelayCommand(ChooseFolderOfFileAsync, () => _picker is not null);
         CancelMoveCommand = new RelayCommand(CancelMove, () => IsReviewingMove);
         BeginUndoCommand = new RelayCommand(BeginUndo, () => UndoRecord is not null && !IsReviewingUndo);
-        ConfirmUndoCommand = new RelayCommand(ConfirmUndo, () => IsReviewingUndo && _undo is { Refusal: null });
+        ConfirmUndoCommand = new AsyncRelayCommand(ConfirmUndoAsync, () => IsReviewingUndo && _undo is { Refusal: null });
         CancelUndoCommand = new RelayCommand(CancelUndo, () => IsReviewingUndo);
     }
 
@@ -140,7 +140,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     internal bool HasHiddenFilesHint => HiddenFilesHint.Length > 0;
 
     /// <summary>Import and keep the file: the values go into the stage and the file stays exactly as it is.</summary>
-    internal RelayCommand ImportKeepCommand { get; }
+    internal AsyncRelayCommand ImportKeepCommand { get; }
 
     /// <summary>What moving does to each name, never a value.</summary>
     [ObservableProperty]
@@ -164,7 +164,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     /// <summary>Import…: reads the folder's <c>.env</c> and shows what moving it does, writing nothing.</summary>
     internal RelayCommand BeginMoveCommand { get; }
 
-    internal RelayCommand ConfirmMoveCommand { get; }
+    internal AsyncRelayCommand ConfirmMoveCommand { get; }
 
     internal RelayCommand CancelMoveCommand { get; }
 
@@ -218,7 +218,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     /// <summary>Undo import…: shows what undoing the latest conversion does, writing nothing.</summary>
     internal RelayCommand BeginUndoCommand { get; }
 
-    internal RelayCommand ConfirmUndoCommand { get; }
+    internal AsyncRelayCommand ConfirmUndoCommand { get; }
 
     internal RelayCommand CancelUndoCommand { get; }
 
@@ -459,18 +459,18 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         _report(null);
     }
 
-    private void ImportKeep()
+    private async Task ImportKeepAsync()
     {
         if (_adoption is not { ImportRefusal: null } adoption)
         {
             return;
         }
 
-        var result = adoption.ImportOnly(edit =>
+        var result = await _session.WritingAsync(() => adoption.ImportOnly(edit =>
         {
             var write = _session.Write(edit, changed => changed);
             return write.Outcome is WriteOutcome.Saved or WriteOutcome.NothingToSave ? null : write.Problem("import it again");
-        });
+        })).ConfigureAwait(true);
 
         var file = Shown(Path.GetFileName(adoption.DotEnvPath));
         CancelMove();
@@ -516,22 +516,24 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         return notes;
     }
 
-    private void ConfirmMove()
+    private async Task ConfirmMoveAsync()
     {
         if (_adoption is not { Refusal: null } adoption)
         {
             return;
         }
 
-        var result = adoption.Apply(
+        var home = Core.Agents.AgentRulesFile.Shared(_session.Home).TryEnsureHomeId(out var id, out _) ? id : null;
+        var clock = Clock;
+        var result = await _session.WritingAsync(() => adoption.Apply(
             edit =>
             {
                 var write = _session.Write(edit, changed => changed);
                 return write.Outcome is WriteOutcome.Saved or WriteOutcome.NothingToSave ? null : write.Problem("move it again");
             },
             deleteDotEnv: true,
-            Core.Agents.AgentRulesFile.Shared(_session.Home).TryEnsureHomeId(out var home, out _) ? home : null,
-            Clock);
+            home,
+            clock)).ConfigureAwait(true);
 
         CancelMove();
 
@@ -644,20 +646,21 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         return notes;
     }
 
-    private void ConfirmUndo()
+    private async Task ConfirmUndoAsync()
     {
         if (_undo is not { Refusal: null } undo)
         {
             return;
         }
 
-        var result = undo.Apply(
+        var removesVariables = RemovesVariables;
+        var result = await _session.WritingAsync(() => undo.Apply(
             edit =>
             {
                 var write = _session.Write(edit, changed => changed);
                 return write.Outcome is WriteOutcome.Saved or WriteOutcome.NothingToSave ? null : write.Problem("undo it again");
             },
-            RemovesVariables);
+            removesVariables)).ConfigureAwait(true);
 
         var file = Shown(Path.GetFileName(undo.DotEnvPath));
         CancelUndo();

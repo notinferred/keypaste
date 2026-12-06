@@ -50,7 +50,7 @@ public sealed class DotEnvPastedInTheAppIsWhatTheCliRunsTests
             project.Paste.Rows.Select(row => (row.Key, row.Change)));
         Assert.Equal("Add 4 · Replace 1", project.Paste.SaveLabel);
 
-        project.Paste.ConfirmCommand.Execute(null);
+        await project.Paste.ConfirmCommand.ExecuteAsync(null);
         Assert.Null(screen.Error);
 
         Assert.True(fixture.Run("run", "billing", "--", "deploy") == CliApp.ExitSuccess, fixture.Cli.Err);
@@ -102,7 +102,7 @@ public sealed class DotEnvPastedInTheAppIsWhatTheCliRunsTests
 
         await project.Paste.PasteCommand.ExecuteAsync(null);
         Assert.Equal([("signing_secret", "new")], project.Paste.Rows.Select(row => (row.Key, row.Change)));
-        project.Paste.ConfirmCommand.Execute(null);
+        await project.Paste.ConfirmCommand.ExecuteAsync(null);
         Assert.Null(screen.Error);
 
         Assert.Equal(["STRIPE_KEY", "api_url", "signing_secret"], project.Variables.Select(row => row.Key));

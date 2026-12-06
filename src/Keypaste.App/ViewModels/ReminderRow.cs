@@ -97,7 +97,7 @@ internal sealed class ReminderRow : IRecommendationRow
     /// <summary>Opens <see cref="ItemReminder.Page"/> in the browser; keypaste itself makes no request.</summary>
     internal AsyncRelayCommand OpenPageCommand { get; }
 
-    public RelayCommand DismissCommand { get; }
+    public IRelayCommand DismissCommand { get; }
 
     public RelayCommand ReviewAgainCommand { get; }
 }

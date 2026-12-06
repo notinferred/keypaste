@@ -89,7 +89,7 @@ public sealed class EnvPasteTests : IDisposable
         EnvPasting.Fill(project, "API_TOKEN=" + _typedValue);
         Assert.Equal("this new variable", project.Paste.Draft());
 
-        project.Paste.SaveNewCommand.Execute(null);
+        project.Paste.SaveNewCommand.Press();
 
         Assert.False(project.Paste.IsPreviewing);
         Assert.Null(screen.Error);
@@ -111,7 +111,7 @@ public sealed class EnvPasteTests : IDisposable
         var before = File.ReadAllBytes(_fixture.Path_);
 
         EnvPasting.Fill(project, "DATABASE_URL=" + _typedValue);
-        project.Paste.SaveNewCommand.Execute(null);
+        project.Paste.SaveNewCommand.Press();
 
         Assert.True(project.Paste.IsPreviewing);
         Assert.Equal([new EnvPastePreviewRow("DATABASE_URL", "replaces the current value", string.Empty, false) { Destination = "→ field on acme-api · dev", Spoken = "DATABASE_URL, field on acme-api, stage dev" }], project.Paste.Rows);
@@ -158,7 +158,7 @@ public sealed class EnvPasteTests : IDisposable
         Assert.Equal(before, File.ReadAllBytes(_fixture.Path_));
         AssertNoValue(project.Paste);
 
-        project.Paste.ConfirmCommand.Execute(null);
+        project.Paste.ConfirmCommand.Press();
 
         Assert.Null(screen.Error);
         Assert.Equal("Saved 3 variables in dev.", screen.Notice);
@@ -284,7 +284,7 @@ public sealed class EnvPasteTests : IDisposable
         Assert.Equal("replaces the current value", row.Change);
         Assert.Equal("also changes dev", row.Also);
 
-        project.Paste.ConfirmCommand.Execute(null);
+        project.Paste.ConfirmCommand.Press();
         Assert.Equal(_typedValue, _session.Unlocked.ReadField(shared, "STRIPE_KEY"));
         Assert.Null(_session.Unlocked.Find(EnvStore.HomeEntry("acme-api", "staging")));
     }
@@ -299,7 +299,7 @@ public sealed class EnvPasteTests : IDisposable
 
         // Another program's write, merged into the open vault before Save is pressed.
         ProjectVariables.Set(_session.Unlocked!, "acme-api", "NEW_TOKEN", "someone-else");
-        project.Paste.ConfirmCommand.Execute(null);
+        project.Paste.ConfirmCommand.Press();
 
         Assert.Contains("changed since this was shown, so nothing was saved", screen.Error, StringComparison.Ordinal);
         Assert.Equal("someone-else", _session.Unlocked!.ReadField(EnvStore.HomeEntry("acme-api", "dev"), "NEW_TOKEN"));
@@ -321,7 +321,7 @@ public sealed class EnvPasteTests : IDisposable
         await project.Paste.NewValue.Paste();
         Assert.Equal(_pastedValue.Length, project.Paste.NewValue.MaskedLength);
 
-        project.Paste.SaveNewCommand.Execute(null);
+        project.Paste.SaveNewCommand.Press();
         Assert.Equal(_pastedValue, _session.Unlocked!.ReadField(EnvStore.HomeEntry("acme-api", "dev"), "api_url"));
     }
 

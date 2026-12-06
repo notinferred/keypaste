@@ -83,12 +83,13 @@ internal sealed partial class GeneratorHistoryViewModel : ObservableObject
             _clipboard,
             kept,
             kept.ItemUuid is { } uuid && titles.TryGetValue(uuid, out var title) ? title : Strings.ForNoItem,
-            forget: Forget))];
+            forget: ForgetAsync))];
     }
 
-    private void Forget(GeneratedPasswordRow row)
+    private async Task ForgetAsync(GeneratedPasswordRow row)
     {
-        Problem = _session.Write(vault => vault.ForgetGenerated(row.Id), forgotten => forgotten).Problem("delete it again");
+        var id = row.Id;
+        Problem = (await _session.WriteAsync(vault => vault.ForgetGenerated(id), forgotten => forgotten).ConfigureAwait(true)).Problem("delete it again");
         Refresh();
     }
 
@@ -98,10 +99,10 @@ internal sealed partial class GeneratorHistoryViewModel : ObservableObject
     private void Clear() => IsConfirmingClear = true;
 
     [RelayCommand]
-    private void ConfirmClear()
+    private async Task ConfirmClearAsync()
     {
         IsConfirmingClear = false;
-        Problem = _session.Write(vault => vault.ClearGeneratorHistory(), count => count > 0).Problem("clear it again");
+        Problem = (await _session.WriteAsync(vault => vault.ClearGeneratorHistory(), count => count > 0).ConfigureAwait(true)).Problem("clear it again");
         Refresh();
     }
 
