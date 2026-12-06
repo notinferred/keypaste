@@ -218,8 +218,8 @@ public sealed class AppClaim : IDisposable
         }
     }
 
-    // What a gone start left is its request only up to the delimiter a whole one ends with.
-    private static string? RequestIn(byte[] left) =>
+    /// <summary>The file a start gone before it was accepted left in the pipe: its request only up to the delimiter a whole one ends with.</summary>
+    internal static string? RequestIn(byte[] left) =>
         Array.IndexOf(left, (byte)'\n') is var end and >= 0 ? HandedFile.FromRequest(left.AsSpan(0, end)) : null;
 
     private async Task ShowThenSayAsync(NamedPipeServerStream pipe, Func<string?, Task> show, CancellationToken stop)

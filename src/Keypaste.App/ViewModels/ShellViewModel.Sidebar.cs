@@ -465,11 +465,24 @@ internal sealed partial class ShellViewModel
     private LockedVaultViewModel LockedVault()
     {
         var vault = _itemsVault;
-        var unlock = new UnlockViewModel(
+        UnlockViewModel? opening = null;
+        var unlock = opening = new UnlockViewModel(
             vault.Session,
             Home,
             _picker ?? NoFilePicker.Instance,
-            () => Post(() => Unlocked(vault)),
+            () =>
+            {
+                var move = opening?.ToolsToMove;
+                Post(() =>
+                {
+                    Unlocked(vault);
+
+                    if (move is { } moved)
+                    {
+                        _ = MoveToolsAsync(moved.From, moved.To);
+                    }
+                });
+            },
             _post,
             paste: Clipboard.TryPasteIntoAsync,
             tools: Tools);

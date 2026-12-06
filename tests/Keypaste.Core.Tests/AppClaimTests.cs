@@ -213,6 +213,19 @@ public sealed class AppClaimTests : IDisposable
         }
     }
 
+    /// <summary>What a gone start left names a file only when it is a whole request: cut short before its newline, or not UTF-8, it names nothing.</summary>
+    [Fact]
+    public void What_a_gone_start_left_names_a_file_only_as_a_whole_request()
+    {
+        var path = Path.Combine(_home, "a vault.kdbx");
+        var whole = HandedFile.Request(path);
+
+        Assert.Equal(path, AppClaim.RequestIn(whole));
+        Assert.Null(AppClaim.RequestIn(whole[..^1]));
+        Assert.Null(AppClaim.RequestIn([.. "/a/"u8, 0xC3, 0x28, (byte)'\n']));
+        Assert.Null(AppClaim.RequestIn([]));
+    }
+
     /// <summary>Starts naming nothing that gave up while a show is still under way are folded into it; one naming a file is offered it.</summary>
     [Fact]
     public void StartsThatGaveUp_WhileAShowIsUnderWay_AreFoldedIntoIt_UnlessTheyNameAFile()

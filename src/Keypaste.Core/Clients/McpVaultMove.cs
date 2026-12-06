@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Keypaste.Core.Processes;
 using Keypaste.Core.Settings;
 
@@ -5,30 +7,50 @@ namespace Keypaste.Core.Clients;
 
 /// <summary>What moving a vault's file did to one AI tool whose registration named the file's old place.</summary>
 /// <param name="Client">The tool.</param>
-/// <param name="Problem">Why its registration still names the old place, or null once it names the new one.</param>
+/// <param name="Problem">Why its registration does not name the new place, or null once it does.</param>
 public sealed record McpRepointing(McpClient Client, string? Problem)
 {
     /// <summary>Whether the tool now starts the bridge with the vault's new place.</summary>
     public bool Repointed => Problem is null;
+
+    /// <summary>Gets where the first original of the tool's file is kept, for a tool configured by file whose file has one; otherwise null.</summary>
+    public string? Backup { get; init; }
+
+    /// <summary>Gets whether keypaste's entry was taken out of the tool and not added back, so the tool starts no keypaste now.</summary>
+    public bool Removed { get; init; }
 }
 
 /// <summary>Points the AI tools whose registrations name a vault's old file at where the vault is now.</summary>
 /// <remarks>
 /// <para>
-/// A tool is rewritten only when keypaste's own entry in it names the old file with <c>--vault</c>, and only when that
-/// entry is exactly what setup would write for the vaults it names under this home: the same bridge, label, exposure and
-/// pins. Anything else in it was not written by keypaste as it stands, so it is left alone and named instead.
+/// A tool is rewritten only when keypaste's own entry in it names the old file with <c>--vault</c> and is exactly what setup
+/// writes for the vaults it names under this home: the same bridge, label, exposure and pins, and no other member, such as
+/// an <c>env</c>, a working folder, a tool filter, a timeout or Codex's <c>enabled</c>, which a rewrite would drop. Anything
+/// else was not written by keypaste as it stands, so it is left alone and named instead.
 /// </para>
 /// <para>
 /// The new registration is setup's, for the same vaults with the new file in the old one's place, and it is written by
 /// setup's own plan (<see cref="McpClientSetup.TryConnect"/>, <see cref="McpClientSetup.Apply(McpSetupPlan, IProcessRunner)"/>):
-/// the tool's own command where it ships one, otherwise an edit of keypaste's entry alone that keeps the first original.
+/// the tool's own command where it ships one, otherwise an edit of keypaste's entry alone that keeps the first original and
+/// is refused if the entry changed since it was read.
 /// </para>
 /// </remarks>
 public static class McpVaultMove
 {
     private const string _labelOption = "--client-label";
     private const string _exposeOption = "--expose";
+
+    /// <summary>The tools on <paramref name="machine"/> whose registration names <paramref name="vault"/> with <c>--vault</c>; reads their files and starts nothing.</summary>
+    /// <param name="machine">Where the tools and their files are.</param>
+    /// <param name="vault">The vault's file.</param>
+    /// <returns>The tools, in the catalog's order.</returns>
+    public static IReadOnlyList<McpClient> Pinned(McpClientMachine machine, string vault)
+    {
+        ArgumentNullException.ThrowIfNull(machine);
+        ArgumentException.ThrowIfNullOrEmpty(vault);
+
+        return [.. McpClientCatalog.For(machine.Platform).Where(client => PinnedLaunch(client, machine, vault) is not null)];
+    }
 
     /// <summary>Points every tool on <paramref name="machine"/> whose registration names <paramref name="from"/> at <paramref name="to"/>.</summary>
     /// <param name="machine">Where the tools and their files are.</param>
@@ -56,14 +78,19 @@ public static class McpVaultMove
 
         foreach (var client in McpClientCatalog.For(machine.Platform))
         {
-            if (McpClientConfig.Read(client, machine).Launch is not { } launch
-                || McpVaultReach.Of(launch.Arguments, chosenVault: null) is not { AllVaults: false } reach
-                || !reach.VaultPaths.Any(vault => ChosenVault.Same(vault, from)))
+            if (PinnedLaunch(client, machine, from) is not { } pinned)
             {
                 continue;
             }
 
-            repointed.Add(new McpRepointing(client, Rewrite(client, machine, runner, home, approverOverride, launch, reach.VaultPaths, from, full)));
+            try
+            {
+                repointed.Add(Rewrite(client, machine, runner, home, approverOverride, pinned, from, full));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                repointed.Add(new McpRepointing(client, $"keypaste could not read or change its configuration: {ex.Message}"));
+            }
         }
 
         return repointed;
@@ -78,18 +105,25 @@ public static class McpVaultMove
         return $"keypaste setup --tool {client.Id} --vault \"{vault}\"";
     }
 
-    // Why the tool still names the old file, or null once setup's plan has written the new one.
-    private static string? Rewrite(
+    // The tool's launch and the vaults it names, when it names vault with --vault; reading a file that can't be read names nothing.
+    private static (McpEntryLaunch Launch, IReadOnlyList<string> Vaults)? PinnedLaunch(McpClient client, McpClientMachine machine, string vault) =>
+        McpClientConfig.Read(client, machine).Launch is { } launch
+        && McpVaultReach.Of(launch.Arguments, chosenVault: null) is { AllVaults: false } reach
+        && reach.VaultPaths.Any(named => ChosenVault.Same(named, vault))
+            ? (launch, reach.VaultPaths)
+            : null;
+
+    private static McpRepointing Rewrite(
         McpClient client,
         McpClientMachine machine,
         IProcessRunner runner,
         string? home,
         string? approverOverride,
-        McpEntryLaunch launch,
-        IReadOnlyList<string> vaults,
+        (McpEntryLaunch Launch, IReadOnlyList<string> Vaults) pinned,
         string from,
         string to)
     {
+        var (launch, vaults) = pinned;
         var arguments = launch.Arguments;
         var server = new McpServerCommand(launch.Command, [.. arguments.TakeWhile(argument => !argument.StartsWith('-'))]);
         var label = Values(arguments, _labelOption).LastOrDefault();
@@ -98,9 +132,10 @@ public static class McpVaultMove
         if (label is null
             || !McpServerLocator.TryPin(machine, home, approverOverride, vaults, chosenVault: null, out var was)
             || !McpServerRegistration.TryCreate(server, was, label, expose, out var written, out _)
-            || !written.CommandLine().SequenceEqual([launch.Command, .. arguments], StringComparer.Ordinal))
+            || !written.CommandLine().SequenceEqual([launch.Command, .. arguments], StringComparer.Ordinal)
+            || WholeEntry(client, machine, written) is not { } entry)
         {
-            return "its entry is not what keypaste setup writes, so keypaste left it alone";
+            return new McpRepointing(client, "its keypaste entry holds more than keypaste setup writes, so keypaste left it alone");
         }
 
         List<string> moved = [];
@@ -116,25 +151,85 @@ public static class McpVaultMove
         if (!McpServerLocator.TryPin(machine, home, approverOverride, moved, chosenVault: null, out var pins)
             || !McpServerRegistration.TryCreate(server, pins, label, expose, out var registration, out _))
         {
-            return "keypaste cannot pin the vault's new place for it";
+            return new McpRepointing(client, "keypaste cannot pin the vault's new place for it");
         }
 
         var detection = McpClientSetup.Detect(client, machine, runner);
 
         if (!McpClientSetup.TryConnect(client, detection, registration, link: null, out var plan, out var refusal))
         {
-            return refusal;
+            return new McpRepointing(client, refusal);
+        }
+
+        // An edit replaces only the entry read here; a tool's own command is run only while its entry is still that.
+        plan = plan with { Steps = [.. plan.Steps.Select(step => step is McpConfigEdit edit ? edit with { Replaces = entry.Json } : step)] };
+
+        if (client.Wiring == McpWiring.OwnCli && !Unchanged(WholeEntry(client, machine, written), entry))
+        {
+            return new McpRepointing(client, "its keypaste entry changed while keypaste read it, so keypaste left it alone");
         }
 
         var result = McpClientSetup.Apply(plan, runner);
+        var backup = detection.ConfigPath is { } path && File.Exists(McpConfigFile.BackupPath(path)) ? McpConfigFile.BackupPath(path) : null;
 
         return result.Status switch
         {
-            McpSetupStatus.Done => null,
-            McpSetupStatus.NotInstalled => $"{client.DisplayName} could not be started",
-            _ => result.Said ?? $"{client.DisplayName} refused",
+            McpSetupStatus.Done => new McpRepointing(client, Problem: null) { Backup = backup },
+            McpSetupStatus.NotInstalled => new McpRepointing(client, $"{client.DisplayName} could not be started") { Removed = result.Removed },
+            _ => new McpRepointing(client, result.Said ?? $"{client.DisplayName} refused") { Backup = backup, Removed = result.Removed },
         };
     }
+
+    // keypaste's whole entry when it holds nothing setup does not write for written, with its JSON for a file tool's edit to check against; otherwise null.
+    private static (JsonObject? Json, bool Toml)? WholeEntry(McpClient client, McpClientMachine machine, McpServerRegistration written)
+    {
+        if (client.Configuration is not { } location || location.MovedOn(machine) is not null || location.PathOn(machine) is not { } path
+            || McpConfigFile.ReadWhole(path) is not { } text)
+        {
+            return null;
+        }
+
+        try
+        {
+            if (location.Format == McpConfigFormat.Toml)
+            {
+                return CodexConfigScan.Scan(text, location.ServersKey, out _, out var launch, out var holdsMore) == McpEntryPresence.Present
+                    && !holdsMore
+                    && launch is not null
+                    && launch.Equals(new McpEntryLaunch(written.Server.Path, [.. written.CommandLine().Skip(1)]))
+                        ? (null, true)
+                        : null;
+            }
+
+            if (McpConfigFile.EntryIn(text, location.ServersKey) is not { } entry)
+            {
+                return null;
+            }
+
+            var expected = written.FileEntry(client.Wiring == McpWiring.ConfigFile ? client.TypedEntry : entry.ContainsKey("type"));
+
+            // A tool's own add may also write that the entry is stdio and that it sets no variables, which say nothing more.
+            var compared = (JsonObject)entry.DeepClone();
+
+            if (client.Wiring == McpWiring.OwnCli && compared["env"] is JsonObject { Count: 0 })
+            {
+                compared.Remove("env");
+            }
+
+            return JsonNode.DeepEquals(compared, expected) ? (entry, false) : null;
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            return null;
+        }
+        finally
+        {
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(text);
+        }
+    }
+
+    private static bool Unchanged((JsonObject? Json, bool Toml)? now, (JsonObject? Json, bool Toml) then) =>
+        now is { } read && read.Toml == then.Toml && JsonNode.DeepEquals(read.Json, then.Json);
 
     private static List<string> Values(IReadOnlyList<string> arguments, string option)
     {

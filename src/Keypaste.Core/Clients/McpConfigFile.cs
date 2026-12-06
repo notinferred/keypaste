@@ -16,6 +16,9 @@ public sealed record McpConfigEdit(string Path, string ServersKey, JsonObject? E
     /// <summary>Gets where this edit keeps the first original, when it is the edit that makes that copy; otherwise null.</summary>
     public string? Backup { get; init; }
 
+    /// <summary>Gets the entry this edit replaces, as it was read; a file whose entry is no longer this is left alone. Null replaces whatever is there.</summary>
+    public JsonObject? Replaces { get; init; }
+
     /// <inheritdoc/>
     public override string Display =>
         $"edit {Path}: {(Entry is null ? "remove" : "set")} {ServersKey}.{McpClientCatalog.ServerName}"
@@ -113,6 +116,11 @@ public static class McpConfigFile
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return Refused($"could not read {path}: {ex.Message}; nothing was written");
+        }
+
+        if (edit.Replaces is { } replaces && !JsonNode.DeepEquals(EntryIn(original ?? [], edit.ServersKey), replaces))
+        {
+            return Refused($"keypaste's entry in {path} changed since keypaste read it; nothing was written");
         }
 
         if (!TrySplice(original ?? [], edit.ServersKey, edit.Entry, out var edited, out var error))
@@ -222,6 +230,23 @@ public static class McpConfigFile
         var member = servers.Members[layout.Keypaste];
         launch = LaunchIn(body[member.ValueStart..member.End]);
         return McpEntryPresence.Present;
+    }
+
+    /// <summary>keypaste's whole member of a configuration file's servers object, parsed; null when the file holds none or cannot be read.</summary>
+    /// <remarks>Its env may hold another program's tokens, so a caller compares it and keeps none of it.</remarks>
+    internal static JsonObject? EntryIn(ReadOnlySpan<byte> text, string serversKey)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(serversKey);
+
+        var body = text[MarkLength(text)..];
+
+        if (IsBlank(body) || !TryScan(body, serversKey, out var layout, out _) || layout is not { Servers: { } servers, Keypaste: >= 0 })
+        {
+            return null;
+        }
+
+        var member = servers.Members[layout.Keypaste];
+        return Parsed(body[member.ValueStart..member.End]) as JsonObject;
     }
 
     // Only the command and the arguments become strings: every other member of the entry, its env among them, is skipped unread.
