@@ -31,7 +31,7 @@ internal static class ImportFromExport
         try
         {
             opened = ExportImport.Open(path, context.ExportReaders);
-            return opened is null ? null : Import(opened, line, target, into, context);
+            return opened is null ? null : Import(opened, path, line, target, into, context);
         }
         catch (VaultException ex) when (opened is null)
         {
@@ -44,7 +44,7 @@ internal static class ImportFromExport
         }
     }
 
-    private static int Import(ExportSource source, ParseResult line, string? target, string? into, CliContext context)
+    private static int Import(ExportSource source, string path, ParseResult line, string? target, string? into, CliContext context)
     {
         if (line.GetValue(ImportCommand.InPlace) || line.GetValue(ImportCommand.SourceKeyfile) is not null)
         {
@@ -70,7 +70,7 @@ internal static class ImportFromExport
 
         return line.GetValue(ImportCommand.DryRun)
             ? VaultSession.Open(target, line, context, vault => Preview(source, vault, into, skip, context))
-            : VaultSession.OpenHeld(target, line, context, vault => Apply(source, vault, into, skip, context));
+            : VaultSession.OpenHeld(target, line, context, vault => Apply(source, vault, into, skip, path, line.GetValue(CliOptions.Json), context));
     }
 
     private static int Preview(ExportSource source, Vault vault, string? into, bool skip, CliContext context)
@@ -106,7 +106,7 @@ internal static class ImportFromExport
         return refused ? CliApp.ExitUsageError : CliApp.ExitSuccess;
     }
 
-    private static int Apply(ExportSource source, Vault vault, string? into, bool skip, CliContext context)
+    private static int Apply(ExportSource source, Vault vault, string? into, bool skip, string path, bool json, CliContext context)
     {
         var plan = Plan(source, vault, into, skip);
 
@@ -137,7 +137,7 @@ internal static class ImportFromExport
             context.Stderr.WriteLine($"  not imported: {Lost(loss)}");
         }
 
-        return CliApp.ExitSuccess;
+        return ImportCommand.Imported(context, json, path, plan.Into, result.Entries, plan.Projects.Count);
     }
 
     /// <summary>The plan, with every item whose name the vault already has skipped when the person asked for that.</summary>

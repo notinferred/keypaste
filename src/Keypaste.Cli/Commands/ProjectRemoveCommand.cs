@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Keypaste.Cli.Output;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Editing;
 using Keypaste.Infrastructure;
@@ -14,7 +15,7 @@ internal static class ProjectRemoveCommand
 
     internal static CliVerb Command { get; } = new("rm", "remove a variable", Execute)
     {
-        _project, _key, CliOptions.Stages, CliOptions.Entry, CliOptions.Yes, CliOptions.Vault, CliOptions.Keyfile,
+        _project, _key, CliOptions.Stages, CliOptions.Entry, CliOptions.Yes, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     private static int Execute(ParseResult line, CliContext context)
@@ -36,6 +37,7 @@ internal static class ProjectRemoveCommand
             return CliApp.ExitUsageError;
         }
         var assumeYes = line.GetValue(CliOptions.Yes);
+        var json = line.GetValue(CliOptions.Json);
 
         // Same rule as `keypaste rm`: a piped run must ask for the deletion explicitly rather than
         // have a confirmation answered by whatever the next line of stdin happens to be.
@@ -61,7 +63,7 @@ internal static class ProjectRemoveCommand
 
         var edit = new EnvRemoveKey(project, profile, key, line.GetValue(CliOptions.Entry));
         var folder = string.Empty;
-        var route = new OwnerRoute("project rm", _ => edit, (done, asked) => Done(done, ProjectCommand.FolderDetail(asked, folderFile, done.Project ?? project, profile), asked))
+        var route = new OwnerRoute("project rm", _ => edit, (done, asked) => EditJson.Write(asked, json, done, Done(done, ProjectCommand.FolderDetail(asked, folderFile, done.Project ?? project, profile), asked), done.Project ?? project, profile))
         {
             Folder = folderFile,
         };
@@ -88,7 +90,7 @@ internal static class ProjectRemoveCommand
                 if (!EditLines.Confirmed(answer))
                 {
                     context.Stderr.WriteLine("Cancelled.");
-                    return CliApp.ExitUsageError;
+                    return CliApp.ExitRefused;
                 }
             }
 
@@ -99,7 +101,7 @@ internal static class ProjectRemoveCommand
             }
 
             vault.Save();
-            return Done(result.Done!, folder, context);
+            return EditJson.Write(context, json, result.Done!, Done(result.Done!, folder, context), project, profile);
         });
     }
 

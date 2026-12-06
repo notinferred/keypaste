@@ -122,7 +122,7 @@ internal static class SetupCommand
         if (!assumeYes && !Confirmed(context, Question(removing, link, acting.Count)))
         {
             context.Stderr.WriteLine("Cancelled. Nothing was changed.");
-            return CliApp.ExitUsageError;
+            return CliApp.ExitRefused;
         }
 
         if (link is not null && McpClientSetup.Apply(link) is { Status: McpSetupStatus.LinkFailed } failed)

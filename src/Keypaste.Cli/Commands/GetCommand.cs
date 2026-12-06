@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Globalization;
 using Keypaste.Cli.Clipboard;
+using Keypaste.Cli.Output;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Infrastructure;
@@ -41,7 +42,7 @@ internal static class GetCommand
 
     internal static CliVerb Command { get; } = new("get", "copy an item's password or another field, or print it with --reveal", Execute)
     {
-        _item, _totp, _field, _attachment, _output, _reveal, _timeout, CliOptions.Vault, CliOptions.Keyfile,
+        _item, _totp, _field, _attachment, _output, _reveal, _timeout, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     private static int Execute(ParseResult line, CliContext context)
@@ -109,6 +110,8 @@ internal static class GetCommand
 
         var entryPath = line.GetValue(_item)!;
         var reveal = line.GetValue(_reveal);
+        var json = line.GetValue(CliOptions.Json);
+        var named = totp ? CredentialFields.Totp : field ?? "password";
 
         // The vault is closed and the master password zeroed before the value is printed or the clipboard wait starts.
         return VaultSession.OpenThen<string>(
@@ -118,13 +121,38 @@ internal static class GetCommand
             vault => Read(context, vault, entryPath, field, totp),
             secret =>
             {
+                if (reveal && json)
+                {
+                    CliJson.WriteObject(context.Stdout, writer =>
+                    {
+                        writer.WriteString("item", entryPath);
+                        writer.WriteString("field", named);
+                        writer.WriteString("value", secret);
+                    });
+                    return CliApp.ExitSuccess;
+                }
+
                 if (reveal)
                 {
                     context.Stdout.WriteLine(secret);
                     return CliApp.ExitSuccess;
                 }
 
-                return Copy(context, secret, timeout);
+                return EditJson.Write(context, json, Copy(context, secret, timeout), writer =>
+                {
+                    writer.WriteString("item", entryPath);
+                    writer.WriteString("field", named);
+                    writer.WriteBoolean("copied", true);
+
+                    if (timeout == 0)
+                    {
+                        writer.WriteNull("clears_after_seconds");
+                    }
+                    else
+                    {
+                        writer.WriteNumber("clears_after_seconds", timeout);
+                    }
+                });
             });
     }
 
@@ -238,6 +266,12 @@ internal static class GetCommand
             }
 
             EditLines.Done(context, $"saved {shown} from {EditLines.Shown(entry.Path)} to {file}");
+            EditJson.Write(context, line.GetValue(CliOptions.Json), CliApp.ExitSuccess, writer =>
+            {
+                writer.WriteString("item", entry.Path);
+                writer.WriteString("attachment", attachment);
+                writer.WriteString("file", file);
+            });
             context.Stderr.WriteLine(OperatingSystem.IsWindows()
                 ? "note: the file is not encrypted, and it inherits its directory's permissions; keypaste does not restrict them on Windows."
                 : "note: the file is not encrypted, and only you can read it (mode 600).");

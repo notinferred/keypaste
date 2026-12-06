@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Keypaste.Cli.Output;
 using Keypaste.Core;
 using Keypaste.Core.Editing;
 using Keypaste.Infrastructure;
@@ -57,7 +58,7 @@ internal static class SetCommand
             + "the vault.",
         Execute)
     {
-        _item, _username, _url, _notes, _password, _fields, _plain, GenerateOption.Options, _attach, _named, CliOptions.Vault, CliOptions.Keyfile,
+        _item, _username, _url, _notes, _password, _fields, _plain, GenerateOption.Options, _attach, _named, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     private static int Execute(ParseResult line, CliContext context)
@@ -78,6 +79,7 @@ internal static class SetCommand
         var askPassword = line.GetValue(_password);
         var attach = line.GetValue(_attach);
         var attachmentName = line.GetValue(_named);
+        var json = line.GetValue(CliOptions.Json);
 
         if (!TryCheckParts(fields, plain, recipe is not null, details, askPassword, attach, attachmentName, out var partError)
             || !TryCheckFields(fields, out partError))
@@ -174,7 +176,7 @@ internal static class SetCommand
         // A title only an item already there may have is looked up first, so a new one is refused before its password is read.
         var mustExist = readsPassword && !Vault.IsCreatable(name, out _);
         var whenNew = new NewItemRead(name, asked => Creatable(asked) ? ReadNewItem(asked) : null);
-        var route = new OwnerRoute("set", Read, (done, asked) => Done(done, recipe, asked)) { WhenNew = asksWhenNew || mustExist ? whenNew : null };
+        var route = new OwnerRoute("set", Read, (done, asked) => EditJson.Write(asked, json, done, Done(done, recipe, asked))) { WhenNew = asksWhenNew || mustExist ? whenNew : null };
 
         return VaultSession.OpenHeld(path, line, context, route, vault =>
         {
@@ -203,7 +205,7 @@ internal static class SetCommand
             }
 
             vault.Save();
-            return Done(result.Done!, recipe, context);
+            return EditJson.Write(context, json, result.Done!, Done(result.Done!, recipe, context));
         });
     }
 

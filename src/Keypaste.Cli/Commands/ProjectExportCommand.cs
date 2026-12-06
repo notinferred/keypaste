@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Keypaste.Cli.Output;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
@@ -8,8 +9,8 @@ using Keypaste.Infrastructure;
 namespace Keypaste.Cli.Commands;
 
 /// <summary>
-/// Writes a stage out as <c>kp://</c> references, or with <c>--dotenv</c> as a plaintext
-/// <c>.env</c>: <c>keypaste project export [project] [file] [--stage &lt;stage&gt;] [--dotenv]</c>.
+/// Writes a stage out as <c>kp://</c> references, or with <c>--reveal</c> as a plaintext
+/// <c>.env</c>: <c>keypaste project export [project] [file] [--stage &lt;stage&gt;] [--reveal]</c>.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -17,7 +18,7 @@ namespace Keypaste.Cli.Commands;
 /// is safe to commit, and <c>keypaste run</c> resolves it.
 /// </para>
 /// <para>
-/// <b><c>--dotenv</c> is the one command that puts plaintext on disk.</b> SECURITY.md's law 4 allows
+/// <b><c>--reveal</c> is the one command that puts plaintext on disk.</b> SECURITY.md's law 4 allows
 /// it as a file the person explicitly asks to export: here the user names the format, names the
 /// destination, and answers for it, which is the same distinction that lets <c>get --reveal</c> exist
 /// beside a clipboard that is otherwise the only way out. It is an escape hatch, and a vault you
@@ -35,25 +36,32 @@ internal static class ProjectExportCommand
 
     private static readonly Argument<string?> _project = Syntax.Optional("project", "the project, or the one this folder's sealed .env.keypaste names");
     private static readonly Argument<string?> _file = Syntax.Optional("file", "where to write");
-    private static readonly Option<bool> _dotenv = Syntax.Flag("--dotenv", $"write the values instead, as a .env file, ./{DefaultFileName} by default");
     private static readonly Option<bool> _stdout = Syntax.Flag("--stdout", "print the values rather than write them");
-    private static readonly Option<bool> _force = Syntax.Flag("--force", "replace a file that is there");
+
+    /// <summary>Writes the values, as a <c>.env</c> file: the one way a value leaves, so its flag says so.</summary>
+    internal static Option<bool> Reveal { get; } = Syntax.Flag("--reveal", $"write the values instead, as a .env file, ./{DefaultFileName} by default");
+
+    /// <summary><see cref="Reveal"/>'s name before 1.0.1, still taken through 1.x with a notice, and left out of help.</summary>
+    internal static Option<bool> FormerDotenv { get; } = new("--dotenv") { Hidden = true };
+
+    /// <summary>What replaced a file there before 1.0.1, which <c>--yes</c> now answers; still taken through 1.x with a notice, and left out of help.</summary>
+    internal static Option<bool> FormerForce { get; } = new("--force") { Hidden = true };
 
     internal static CliVerb Command { get; } = new(
         "export",
-        "write a sealed .env.keypaste, safe to commit; --dotenv for plain text\n\n"
+        "write a sealed .env.keypaste, safe to commit; --reveal for plain text\n\n"
             + $"writes a {EnvReferenceFile.FileName} that names the project and is sealed with its seal key: it holds no value and no "
             + "stage, and `keypaste run` and the shell hook load the whole stage you choose from it. the stage named is checked as a "
-            + "run would use it. --dotenv puts your secrets on disk in plain text, and asks first; prefer "
+            + "run would use it. --reveal puts your secrets on disk in plain text, and asks first; prefer "
             + "`keypaste run <project> -- <command>`, which needs no file at all.",
         Execute)
     {
-        _project, _file, CliOptions.Stages, _dotenv, _stdout, CliOptions.Yes, _force, CliOptions.Vault, CliOptions.Keyfile,
+        _project, _file, CliOptions.Stages, Reveal, FormerDotenv, _stdout, CliOptions.Yes, FormerForce, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     private static int Execute(ParseResult line, CliContext context)
     {
-        var dotenv = line.GetValue(_dotenv);
+        var dotenv = line.GetValue(Reveal) || line.GetValue(FormerDotenv);
         var named = line.GetValue(_project);
         var file = line.GetValue(_file);
 
@@ -68,14 +76,14 @@ internal static class ProjectExportCommand
         }
 
         var toStdout = line.GetValue(_stdout);
-        var force = line.GetValue(_force);
+        var formerForce = line.GetValue(FormerForce);
 
         if (toStdout && file is not null)
         {
             return Fail(context, "--stdout and a file path are two destinations; pick one");
         }
 
-        if (toStdout && force)
+        if (toStdout && formerForce)
         {
             return Fail(context, "--force only means anything when writing a file");
         }
@@ -86,6 +94,8 @@ internal static class ProjectExportCommand
         }
 
         var assumeYes = line.GetValue(CliOptions.Yes);
+        var force = assumeYes || formerForce;
+        var json = line.GetValue(CliOptions.Json);
 
         // Same rule as `rm` and `project import`. --stdout is exempt: naming that flag is the consent,
         // exactly as `get --reveal` is, and there is nothing left behind to answer for.
@@ -106,7 +116,7 @@ internal static class ProjectExportCommand
 
         if (!dotenv)
         {
-            return ExportReferences(line, context, vaultPath, project, folderFile, profile, toStdout, force);
+            return ExportReferences(line, context, vaultPath, project, folderFile, profile, toStdout, force, json);
         }
 
         string? targetPath = null;
@@ -115,7 +125,7 @@ internal static class ProjectExportCommand
             targetPath = Path.GetFullPath(file ?? DefaultFileName);
 
             // Before the check below, which would otherwise answer a vault with the one sentence
-            // that must never be said about it: pass --force to overwrite it.
+            // that must never be said about it: pass --yes to overwrite it.
             if (!TryRefuseTheVault(vaultPath, targetPath, context, out var guardExit))
             {
                 return guardExit;
@@ -123,7 +133,7 @@ internal static class ProjectExportCommand
 
             // Settled before the master password is asked for: an unwritable destination should not
             // cost a password entry and a key derivation to discover.
-            if (!TryClearTheWay(targetPath, force, context, out var prepareExit))
+            if (!TryClearTheWay(targetPath, ref force, context, out var prepareExit))
             {
                 return prepareExit;
             }
@@ -131,18 +141,18 @@ internal static class ProjectExportCommand
 
         return VaultSession.Open(vaultPath, line, context, vault =>
             ProjectCommand.TryVerified(context, vaultPath, vault, folderFile, project, out var verified, out var unverified)
-                ? Export(vault, vaultPath, verified, profile, targetPath, force, assumeYes, context)
+                ? Export(vault, vaultPath, verified, profile, targetPath, force, assumeYes, json, context)
                 : Fail(context, unverified));
     }
 
     /// <summary>Writes a reference for every key of the stage, to a file or to stdout, and never a value.</summary>
     private static int ExportReferences(
-        ParseResult line, CliContext context, string vaultPath, string named, FolderProject? folderFile, string profile, bool toStdout, bool force)
+        ParseResult line, CliContext context, string vaultPath, string named, FolderProject? folderFile, string profile, bool toStdout, bool force, bool json)
     {
         var targetPath = !toStdout && line.GetValue(_file) is { } file ? Path.GetFullPath(file) : null;
 
         if (targetPath is not null
-            && (!TryRefuseTheVault(vaultPath, targetPath, context, out var exit) || !TryClearTheWay(targetPath, force, context, out exit)))
+            && (!TryRefuseTheVault(vaultPath, targetPath, context, out var exit) || !TryClearTheWay(targetPath, ref force, context, out exit)))
         {
             return exit;
         }
@@ -181,7 +191,7 @@ internal static class ProjectExportCommand
                     return CliApp.ExitInternalError;
             }
 
-            if (targetPath is null)
+            if (targetPath is null && !json)
             {
                 context.Stdout.Write(export.Text);
             }
@@ -192,7 +202,7 @@ internal static class ProjectExportCommand
                 $"  {style.Paint(context.Stderr, Tone.Ok, style.Glyph(context.Stderr, Mark.Done))} " +
                 $"sealed {EnvReferenceFile.FileName} for {project} {dot} loads the stage chosen at run time, {Count(export.Count, "variable")} in {profile} now {dot} safe to commit");
 
-            return CliApp.ExitSuccess;
+            return Exported(context, json, project, profile, targetPath, export.Count, values: false, targetPath is null ? export.Text : null);
         });
     }
 
@@ -258,8 +268,8 @@ internal static class ProjectExportCommand
     private static bool TryRefuseTheVault(string vaultPath, string targetPath, CliContext context, out int exit) =>
         VaultOverwriteGuard.TryRefuse("keypaste project export", vaultPath, targetPath, "a .env", context, out exit);
 
-    /// <summary>Checks the destination is writable, and refuses to clobber anything by default.</summary>
-    private static bool TryClearTheWay(string targetPath, bool force, CliContext context, out int exit)
+    /// <summary>Checks the destination is writable, and replaces a file there only when <paramref name="force"/> or the person says so.</summary>
+    private static bool TryClearTheWay(string targetPath, ref bool force, CliContext context, out int exit)
     {
         var directory = Path.GetDirectoryName(targetPath);
         if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
@@ -269,12 +279,24 @@ internal static class ProjectExportCommand
             return false;
         }
 
+        // The `init` precedent. Overwriting a .env is how somebody loses the handful of
+        // variables they had not got round to importing yet, so it is asked, and a piped run says --yes.
         if (!force && File.Exists(targetPath))
         {
-            // The `init` precedent. Overwriting a .env is how somebody loses the handful of
-            // variables they had not got round to importing yet.
-            exit = Fail(context, $"'{targetPath}' already exists; pass --force to overwrite it");
-            return false;
+            if (!context.Prompt.IsInteractive)
+            {
+                exit = Fail(context, $"'{targetPath}' already exists; pass --yes to replace it");
+                return false;
+            }
+
+            if (!EditLines.Confirmed(context.Prompt.ReadLine($"'{targetPath}' already exists. Replace it? [y/N] ")))
+            {
+                context.Stderr.WriteLine("Cancelled.");
+                exit = CliApp.ExitRefused;
+                return false;
+            }
+
+            force = true;
         }
 
         exit = CliApp.ExitSuccess;
@@ -289,6 +311,7 @@ internal static class ProjectExportCommand
         string? targetPath,
         bool force,
         bool assumeYes,
+        bool json,
         CliContext context)
     {
         var listing = EnvResolution.ListFilled(vault, project, profile, context.Clock, out var unusable);
@@ -316,12 +339,16 @@ internal static class ProjectExportCommand
             context.Stderr.WriteLine(advisory);
         }
 
-        return targetPath is null
-            ? ToStdout(file, variables.Count, setName, context)
+        var exit = targetPath is null
+            ? ToStdout(file, variables.Count, setName, json, context)
             : ToFile(file, variables.Count, setName, vaultPath, targetPath, force, assumeYes, context);
+
+        return exit == CliApp.ExitSuccess
+            ? Exported(context, json, project, profile, targetPath, variables.Count, values: true, targetPath is null ? file.Text : null)
+            : exit;
     }
 
-    private static int ToStdout(DotEnvText file, int count, string setName, CliContext context)
+    private static int ToStdout(DotEnvText file, int count, string setName, bool json, CliContext context)
     {
         if (count > 0)
         {
@@ -331,9 +358,33 @@ internal static class ProjectExportCommand
             context.Stderr.WriteLine("  clear. Whatever you pipe them into now owns a copy.");
         }
 
-        context.Stdout.Write(file.Text);
+        if (!json)
+        {
+            context.Stdout.Write(file.Text);
+        }
+
         return CliApp.ExitSuccess;
     }
+
+    /// <summary>The <c>--json</c> object of an export: where it went and how many variables, and the text itself when it went to stdout.</summary>
+    private static int Exported(CliContext context, bool json, string project, string stage, string? file, int count, bool values, string? text) =>
+        EditJson.Write(context, json, CliApp.ExitSuccess, writer =>
+        {
+            writer.WriteString("action", "project export");
+            writer.WriteString("project", project);
+            writer.WriteString("stage", stage);
+            writer.WriteBoolean("values", values);
+            writer.WriteNumber("variables", count);
+
+            if (file is not null)
+            {
+                writer.WriteString("file", file);
+            }
+            else
+            {
+                writer.WriteString("text", text);
+            }
+        });
 
     private static int ToFile(
         DotEnvText file,
@@ -369,7 +420,7 @@ internal static class ProjectExportCommand
             if (answer is null || !answer.Trim().StartsWith('y') && !answer.Trim().StartsWith('Y'))
             {
                 context.Stderr.WriteLine("Cancelled.");
-                return CliApp.ExitUsageError;
+                return CliApp.ExitRefused;
             }
         }
 
