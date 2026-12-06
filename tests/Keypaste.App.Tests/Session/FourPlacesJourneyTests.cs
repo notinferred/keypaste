@@ -73,6 +73,9 @@ public sealed class FourPlacesJourneyTests
             using var server = new FakeShareServer { Now = DateTimeOffset.UtcNow, AccountRequired = true, ConfirmAtOnce = true };
             new AccountStore(KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable))).Forget();
 
+            // A person who has seen the tour, whose dialog would cover the places this journey goes to.
+            new DesktopPreferences(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable)).KeepTourSeen();
+
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
             using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Pickers = _ => picker, ShareTransport = server };

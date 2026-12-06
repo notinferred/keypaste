@@ -138,6 +138,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 SearchBar.ScopesChanged();
             }
         };
+        PropertyChanged += ShowWaitingTour;
         BackCommand = new RelayCommand(() => Current = Destinations.UpOf(Current), () => HasBack);
         ShareCommand = new RelayCommand<EntryName>(OpenShare, item => item is not null && Share is null);
         ImportCommand = new AsyncRelayCommand(PickImportAsync, () => _picker is not null && !HasImport);
