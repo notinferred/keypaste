@@ -3,6 +3,7 @@
                     xmlns:vm="using:Keypaste.App.ViewModels"
                     xmlns:views="using:Keypaste.App.Views"
                     xmlns:ctl="using:Keypaste.App.Controls"
+                    xmlns:res="using:Keypaste.App.Resources"
                     x:Class="Keypaste.App.Views.ValuePromptWindow"
                     x:DataType="vm:ValuePromptViewModel"
                     Icon="avares://keypaste-app/Assets/keypaste.ico"
@@ -56,13 +57,11 @@
 
         <!-- The value: masked, revealed only on the person's press, never filled in by the requester. -->
         <StackPanel Spacing="6" IsVisible="{Binding OnValueStep}">
-          <TextBlock Classes="label">
-            <Run Text="Value for " /><Run Classes="claim-name" Text="{Binding Variable}" />
-          </TextBlock>
+          <TextBlock Classes="label" Text="{Binding Variable, StringFormat='Value for {0}'}" />
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <ctl:MaskedInput x:Name="ValueInput" Grid.Column="0" AllowsPaste="True"
                              Sink="{Binding Value}" MaskedLength="{Binding Value.MaskedLength}"
-                             AutomationProperties.Name="The value to give" />
+                             AutomationProperties.Name="{x:Static res:Strings.TheValueToGive}" />
             <ctl:RevealButton Grid.Column="1" Name="Reveal" Classes="icon ghost sm" VerticalAlignment="Center"
                               Target="{Binding #RevealedText}" Subject="the value you typed" />
           </Grid>

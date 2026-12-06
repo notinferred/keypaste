@@ -497,6 +497,7 @@
   <data name="ShowHostsAndReferencesToAgents" xml:space="preserve"><value>Show hosts and references</value></data>
   <data name="TurnTheSwitchOffHereToStopIt" xml:space="preserve"><value>Turn the switch off here to stop it.</value></data>
   <data name="AlwaysAnswers" xml:space="preserve"><value>Always answers</value></data>
+  <data name="TheValueToGive" xml:space="preserve"><value>The value to give</value></data>
   <data name="TheValueToSave" xml:space="preserve"><value>The value to save</value></data>
   <data name="SettingsSections" xml:space="preserve"><value>Settings sections</value></data>
   <data name="ChangeEllipsis" xml:space="preserve"><value>Change…</value></data>
