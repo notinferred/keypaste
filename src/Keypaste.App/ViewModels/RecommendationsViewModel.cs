@@ -276,7 +276,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         try
         {
-            var result = await Task.Run(() => vault.MergeConflictedCopy(row.Path, save)).ConfigureAwait(true);
+            var result = await _session.WritingAsync(() => vault.MergeConflictedCopy(row.Path, save)).ConfigureAwait(true);
 
             if (result.Outcome is VaultMergeSaveOutcome.Saved or VaultMergeSaveOutcome.Unchanged)
             {
@@ -424,7 +424,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         if (_post is null && SynchronizationContext.Current is null)
         {
             Show(generation, vault, Task.FromResult(Scan(_check, _session, vault, _session.Clock.GetUtcNow(), _expiryDays)));
-            Checking = Task.CompletedTask;
+            Checking = _moving;
             return;
         }
 
@@ -447,8 +447,9 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         else
         {
             Show(generation, vault, scan);
-            await _moving.ConfigureAwait(true);
         }
+
+        await _moving.ConfigureAwait(true);
     }
 
     // The move of weak-password dismissals the last shown check started.
