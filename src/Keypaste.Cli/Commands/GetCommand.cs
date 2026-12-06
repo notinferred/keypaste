@@ -138,7 +138,8 @@ internal static class GetCommand
                     return CliApp.ExitSuccess;
                 }
 
-                return EditJson.Write(context, json, Copy(context, secret, timeout), writer =>
+                // Written once the value is on the clipboard and before the wait to clear it, so a script reads it at once.
+                return Copy(context, secret, timeout, () => EditJson.Write(context, json, CliApp.ExitSuccess, writer =>
                 {
                     writer.WriteString("item", entryPath);
                     writer.WriteString("field", named);
@@ -152,7 +153,7 @@ internal static class GetCommand
                     {
                         writer.WriteNumber("clears_after_seconds", timeout);
                     }
-                });
+                }));
             });
     }
 
@@ -294,7 +295,7 @@ internal static class GetCommand
         return (CliApp.ExitSuccess, spec.Code(context.Clock).Value);
     }
 
-    private static int Copy(CliContext context, string secret, int timeoutSeconds)
+    private static int Copy(CliContext context, string secret, int timeoutSeconds, Action copied)
     {
         var status = context.Clipboard.TrySet(secret, out var error);
         if (status != ClipboardStatus.Ok)
@@ -305,6 +306,8 @@ internal static class GetCommand
                 : $"keypaste get: could not use the clipboard: {error}. Use --reveal instead.");
             return CliApp.ExitInternalError;
         }
+
+        copied();
 
         if (timeoutSeconds == 0)
         {

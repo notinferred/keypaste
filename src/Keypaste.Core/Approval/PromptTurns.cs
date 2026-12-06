@@ -1,3 +1,4 @@
+using Keypaste.Core.Ownership;
 namespace Keypaste.Core.Approval;
 
 /// <summary>
@@ -16,6 +17,9 @@ public sealed class PromptTurns
     private readonly object _lock = new();
     private readonly LinkedList<Waiter> _waiting = new();
     private bool _taken;
+
+    /// <summary>The one terminal's file this app's vaults hold at a time, shared as the queue is, so its memory is bounded app-wide.</summary>
+    public AttachmentStaging Files { get; } = new();
 
     /// <summary>A queue holding at most <see cref="ApprovalLimits.MaximumWaiting"/> of each agent's requests.</summary>
     public PromptTurns()

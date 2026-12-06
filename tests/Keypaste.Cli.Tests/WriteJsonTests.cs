@@ -124,7 +124,8 @@ public sealed class WriteJsonTests : IDisposable
     public void Get_json_says_it_copied_and_prints_the_value_only_with_reveal()
     {
         string? onClipboard = null;
-        _cli.ClearStrategy.DuringWait = () => onClipboard = _cli.Clipboard.Content;
+        string? printedBeforeTheWait = null;
+        _cli.ClearStrategy.DuringWait = () => (onClipboard, printedBeforeTheWait) = (_cli.Clipboard.Content, _cli.Out);
         _cli.Prompt.Enqueue(_master);
 
         var copied = Run(CliApp.ExitSuccess, "get", "Work/github");
@@ -133,6 +134,7 @@ public sealed class WriteJsonTests : IDisposable
         Assert.True(copied.GetProperty("copied").GetBoolean());
         Assert.False(copied.TryGetProperty("value", out _), $"a copied value must not be printed; stdout was {_cli.Out}");
         Assert.Equal("gh-secret", onClipboard);
+        Assert.Equal(_cli.Out, printedBeforeTheWait);
 
         _cli.Prompt.Enqueue(_master);
 

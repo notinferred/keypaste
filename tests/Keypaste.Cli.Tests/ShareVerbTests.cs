@@ -220,7 +220,7 @@ public sealed class ShareVerbTests : IDisposable
         _cli.Prompt.Interactive = true;
         _cli.Prompt.Enqueue("n");
 
-        _cli.AssertExit(CliApp.ExitUsageError, CliApp.Run(["share", "env/acme-api/STRIPE_KEY", "--reveal", "--vault", _cli.VaultPath], _cli.NewContext(shareTransport: _server)));
+        _cli.AssertExit(CliApp.ExitRefused, CliApp.Run(["share", "env/acme-api/STRIPE_KEY", "--reveal", "--vault", _cli.VaultPath], _cli.NewContext(shareTransport: _server)));
 
         Assert.Contains("keypaste share: the terms of use were not agreed to, so nothing was sent", _cli.Err, StringComparison.Ordinal);
         Assert.Empty(_server.Requests);
