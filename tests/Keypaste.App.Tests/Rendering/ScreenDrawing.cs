@@ -1810,6 +1810,8 @@ internal static class ScreenDrawing
             DrawWindow(new SaveValueWindow(saving), output, "91f-save-value");
         }
 
+        DrawValuePrompts(output);
+
         var change = ItemChangePrompt.For("claude-code", "claude-code", new EntryName("Acme", "Old staging key"), new ItemChange(ItemChangeKind.MoveToTrash, null), "The staging key was rotated last week.") with { Identity = _requester };
         DrawWindow(new ItemChangeWindow(new ItemChangeViewModel(change) { Vault = _promptVault }), output, "91g-item-change");
 
@@ -1839,6 +1841,33 @@ internal static class ScreenDrawing
         locked.Show();
         Save(locked, output, "91i-locked-notice");
         locked.Close();
+    }
+
+    /// <summary>S-0001's picked screens: 4B an agent's ask for a missing value and its Save as a field… step, 5A the same prompt from a run, 7B the stage offer, and its protected variant.</summary>
+    private static void DrawValuePrompts(string output)
+    {
+        var clock = new ManualClock(AppClock.Start);
+
+        void Draw(ValuePrompt prompt, string name, Action<ValuePromptViewModel>? before = null)
+        {
+            using var model = new ValuePromptViewModel(prompt, Keypaste.App.Clipboard.NoClipboard.Instance, clock) { Vault = "Personal" };
+
+            foreach (var key in "sk_test_51Hq8xT")
+            {
+                model.Value.Type(key);
+            }
+
+            before?.Invoke(model);
+            DrawWindow(new ValuePromptWindow(model), output, name);
+        }
+
+        Draw(ValuePromptTests.AgentPrompt(), "91n-value-agent");
+        Draw(ValuePromptTests.AgentPrompt(), "91o-value-save-step", model => model.SaveStepCommand.Execute(null));
+        Draw(ValuePromptTests.RunPrompt(), "91p-value-run");
+        DrawWindow(new StageReuseWindow(new StageReuseViewModel(ValuePromptTests.Offer()) { Vault = "Personal" }), output, "91q-stage-reuse");
+        Draw(ValuePromptTests.AgentPrompt("prod") with { Reason = "Deploying the billing worker; it needs the live Stripe key." }, "91r-value-protected");
+        Draw(ValuePromptTests.HookPrompt(), "91s-value-hook");
+        Draw(ValuePromptTests.AgentPrompt() with { ExistingLogin = "dashboard.stripe.com" }, "91t-value-existing-login");
     }
 
     /// <summary>The target's value request: claude-code asking for the Stripe test key's secret.</summary>

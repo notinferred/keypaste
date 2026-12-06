@@ -125,7 +125,7 @@ public sealed class ServerToolsTests
 
         // The count matters as much as the names: another tool appearing by accident on a
         // credential bridge is the failure worth catching.
-        Assert.Equal(7, tools.Count);
+        Assert.Equal(8, tools.Count);
         Assert.Contains(tools, t => t.Name == ToolText.ListToolName);
         Assert.Contains(tools, t => t.Name == ToolText.SetToolName);
         Assert.Contains(tools, t => t.Name == ToolText.FindToolName);
@@ -133,6 +133,7 @@ public sealed class ServerToolsTests
         Assert.Contains(tools, t => t.Name == ToolText.AttachmentToolName);
         Assert.Contains(tools, t => t.Name == ToolText.SaveToolName);
         Assert.Contains(tools, t => t.Name == ToolText.ItemChangeToolName);
+        Assert.Contains(tools, t => t.Name == ToolText.ValueToolName);
     }
 
     /// <summary>

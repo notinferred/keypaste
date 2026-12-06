@@ -33,6 +33,8 @@ The hook never reads the lines of a folder's `.env.keypaste`. It sends the folde
 - **Locking keypaste,** or quitting it, unloads them at the terminal's next prompt. While it is locked, the hook loads nothing and says so in one dim line.
 - **A protected stage** such as `prod` never loads into a terminal. Use `keypaste run --stage prod -- <command>` for one command.
 
+- **A variable the folder's file names and the stage lacks** opens keypaste's value prompt, which names the folder the terminal is entering. **Use in this terminal** loads the value into this terminal until it leaves the folder; Save as a field… and Link to a project variable… keep it in the vault. Deny loads nothing and is not asked again for that terminal until keypaste locks. The terminal waits for these answers too, up to a few minutes in all.
+
 Every load is recorded in the audit log, as `prompt` when you were asked and `shell-grant` when it reloaded under your allow. The hook itself never opens the vault or asks for the master password.
 
 ## Switch the stage

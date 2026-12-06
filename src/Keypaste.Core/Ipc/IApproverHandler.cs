@@ -148,6 +148,14 @@ public interface IApproverHandler
     ValueTask<SaveReply> SaveAsync(SaveRequest request, string connectionId, CancellationToken cancellationToken) =>
         ValueTask.FromResult(new SaveReply(AuditDecision.Denied, AuditMethod.NoSession, "this keypaste process does not save values agents ask for"));
 
+    /// <summary>Decides an agent's request for a value by what it is for: a held one as a request for that field, a missing one typed by the person.</summary>
+    /// <param name="request">What the agent asks for and why.</param>
+    /// <param name="connectionId">Who is asking.</param>
+    /// <param name="cancellationToken">Cancelled when the connection goes away.</param>
+    /// <returns>What became of it; never a value the person typed.</returns>
+    ValueTask<ValueReply> RequestValueAsync(ValueRequest request, string connectionId, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(new ValueReply(AuditDecision.Denied, AuditMethod.NoSession, "this keypaste process does not answer requests for values"));
+
     /// <summary>Asks the person to allow one change an agent names to an item it may see.</summary>
     /// <param name="request">The item, the change and why.</param>
     /// <param name="connectionId">Who is asking.</param>

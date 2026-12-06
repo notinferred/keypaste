@@ -861,6 +861,14 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         return named;
     }
 
+    /// <summary>Ends the denial an Activity line names in whichever open vault's unlock wrote it, as Let it ask again does.</summary>
+    private bool LetAskAgain(Core.Audit.AuditEntry line)
+    {
+        List<AppVaultSession> open = Vaults is { } vaults ? [.. vaults.All.Select(vault => vault.Session)] : [_session];
+
+        return open.Select(AuthorityOf).Any(authority => authority?.Answering?.LetAskAgain(line.Session, line.Label, line.Name, line.Entry, line.Field) == true);
+    }
+
     /// <summary>Builds the current destination's content.</summary>
     private void Show(Destination destination)
     {
@@ -886,7 +894,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Content = destination.Kind switch
         {
             // The audit log is machine state, which is why `keypaste log` reads it without a vault.
-            DestinationKind.Log => new LogViewModel(Home, _clock, Clipboard, ConnectAnAITool, Tables.Log, CheckpointKey, () => _session.AuditAnchorAtUnlock, Authority is { } owner ? owner.AcknowledgeAuditAnchor : null, _post, CleanupWaitsOn),
+            DestinationKind.Log => new LogViewModel(Home, _clock, Clipboard, ConnectAnAITool, Tables.Log, CheckpointKey, () => _session.AuditAnchorAtUnlock, Authority is { } owner ? owner.AcknowledgeAuditAnchor : null, _post, CleanupWaitsOn, LetAskAgain),
             DestinationKind.Settings => Settings(),
             DestinationKind.AgentActivity => Activity(),
             DestinationKind.Entries => ItemsScreen(),

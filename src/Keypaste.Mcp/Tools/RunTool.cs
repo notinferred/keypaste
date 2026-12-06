@@ -4,7 +4,6 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Launch;
-using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -41,8 +40,6 @@ namespace Keypaste.Mcp.Tools;
 /// <param name="audit">The bridge's audit log.</param>
 internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditLog audit) : McpServerTool
 {
-    private static readonly TimeSpan _heartbeat = TimeSpan.FromSeconds(10);
-
     private int _running;
 
     /// <inheritdoc/>
@@ -420,57 +417,5 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
                 options.Exposure.Globs,
                 Session,
                 VaultKey);
-    }
-
-    /// <summary>Tells a client that asked for progress that the run is alive, so its request timeout resets.</summary>
-    private sealed class Heartbeat : IDisposable
-    {
-        private readonly CancellationTokenSource _stop;
-        private readonly Task _beating;
-
-        private Heartbeat(CancellationTokenSource stop, Task beating)
-        {
-            _stop = stop;
-            _beating = beating;
-        }
-
-        internal static Heartbeat? Start(RequestContext<CallToolRequestParams> request, CancellationToken cancellationToken)
-        {
-            if (request.Params?.ProgressToken is not { } token || request.Server is not { } server)
-            {
-                return null;
-            }
-
-            var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            return new Heartbeat(stop, BeatAsync(server, token, stop.Token));
-        }
-
-        private static async Task BeatAsync(McpServer server, ProgressToken token, CancellationToken stop)
-        {
-            var beats = 0;
-
-            try
-            {
-                while (true)
-                {
-                    await Task.Delay(_heartbeat, stop).ConfigureAwait(false);
-                    beats++;
-                    await server.NotifyProgressAsync(
-                        token,
-                        new ProgressNotificationValue { Progress = beats, Message = "keypaste: still waiting for the person or the command" },
-                        cancellationToken: stop).ConfigureAwait(false);
-                }
-            }
-            catch (Exception ex) when (ex is OperationCanceledException or IOException or ObjectDisposedException or InvalidOperationException)
-            {
-                // Stopped, or the client went away: progress is a courtesy, never a reason to fail the run.
-            }
-        }
-
-        public void Dispose()
-        {
-            _stop.Cancel();
-            _ = _beating.ContinueWith(_ => _stop.Dispose(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
-        }
     }
 }

@@ -313,6 +313,32 @@ internal sealed class FakeChannel : IApprovalChannel
         return new SaveAnswer(answer, SaveValue);
     }
 
+    /// <summary>How a value prompt is answered: the answer comes from <see cref="Answer"/>, then this picks the action, value and target.</summary>
+    internal Func<ValuePrompt, (ValueAction Action, string? Value, int? Target)> AnswerValue { get; set; } = _ => (ValueAction.None, null, null);
+
+    /// <summary>Every value prompt shown, in order.</summary>
+    internal List<ValuePrompt> ValuePrompts { get; } = [];
+
+    public async ValueTask<ValueAnswer> AskForValueAsync(ValuePrompt prompt, CancellationToken cancellationToken)
+    {
+        ValuePrompts.Add(prompt);
+        var answer = await AnswerAsync(cancellationToken).ConfigureAwait(false);
+        var (action, value, target) = AnswerValue(prompt);
+        return new ValueAnswer(answer, action, value, target);
+    }
+
+    /// <summary>What a stage reuse offer is answered with; Deny unless a test says otherwise.</summary>
+    internal StageReuseAnswer ReuseAnswer { get; set; } = new(ApprovalAnswer.Denied, StageReuseChoice.Deny);
+
+    /// <summary>Every stage reuse offer shown, in order.</summary>
+    internal List<StageReuseOffer> ReuseOffers { get; } = [];
+
+    public ValueTask<StageReuseAnswer> AskAsync(StageReuseOffer offer, CancellationToken cancellationToken)
+    {
+        ReuseOffers.Add(offer);
+        return ValueTask.FromResult(ReuseAnswer);
+    }
+
     /// <summary>The last change to an item asked about.</summary>
     internal ItemChangePrompt? LastChangePrompt { get; private set; }
 

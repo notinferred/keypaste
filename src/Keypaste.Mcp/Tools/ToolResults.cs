@@ -56,6 +56,18 @@ internal static class ToolResults
         StructuredContent = StructuredSaved(where),
     };
 
+    /// <summary>What became of a value the person typed, saved or linked, which the result says; never the value.</summary>
+    /// <param name="text">What to tell the agent, written by keypaste.</param>
+    /// <param name="outcome">What became of it, as the structured content names it.</param>
+    /// <param name="reference">The reference it is found by, or null.</param>
+    /// <returns>A success result carrying no value.</returns>
+    internal static CallToolResult ValueAnswered(string text, string outcome, string? reference) => new()
+    {
+        IsError = false,
+        Content = [new TextContentBlock { Text = text }],
+        StructuredContent = StructuredValue(outcome, reference),
+    };
+
     /// <summary>A change to an item the person allowed, which the result says.</summary>
     /// <param name="item">The item changed.</param>
     /// <param name="change">The change as the agent named it.</param>
@@ -279,6 +291,27 @@ internal static class ToolResults
             writer.WriteStartObject();
             writer.WriteBoolean("saved", true);
             writer.WriteString("where", where);
+            writer.WriteEndObject();
+        }
+
+        using var parsed = JsonDocument.Parse(buffer.ToArray());
+        return parsed.RootElement.Clone();
+    }
+
+    private static JsonElement StructuredValue(string outcome, string? reference)
+    {
+        using var buffer = new MemoryStream(128);
+
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            writer.WriteString("outcome", outcome);
+
+            if (reference is { Length: > 0 })
+            {
+                writer.WriteString("reference", reference);
+            }
+
             writer.WriteEndObject();
         }
 

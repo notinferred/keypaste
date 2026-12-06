@@ -57,6 +57,10 @@ A `request_linked_set` asks for two to four fields from one item and the items `
 
 A `request_item_change` asks to move an item to Trash, mark it expired, or delete it for good. Delete is offered only for an item that same agent created through a `request_save` you approved. The change is asked every time, and no setting allows one. Deny holds the item back for a minute. Adding or removing the tag `needs-update` is not asked ([the tools](mcp.md#the-tools)).
 
+### Values keypaste doesn't hold
+
+An agent's `request_value`, and a run or the shell hook whose folder's `.env.keypaste` names a variable its stage lacks, open one prompt: Use once (Use in this terminal for the hook), Save as a field…, Link to a project variable…, or Deny ([the tools](mcp.md#a-value-keypaste-doesnt-hold)). Focus starts on Deny, and Return can only use once. Saving and linking are a deliberate click and are asked every time; no setting allows them. A run's prompt shows its command in a box where an agent's words would be, and the hook's names the folder it is entering. A stage another stage's value could fill is offered it first, never for a protected stage and never from one. A request naming a site the vault holds a login for says so on the prompt. A name you deny is refused without asking, for that agent, every `keypaste run` or that terminal, until the vault locks; the refusal shows nothing on screen, Activity lists it as Refused unasked, and its Let it ask again lets that requester ask once more.
+
 <a id="runs-that-ask-for-a-projects-variables"></a>
 
 ### Runs
@@ -81,7 +85,7 @@ keypaste's shell hook loads a project's stage, in the project's folder, into an 
 
 ## When you say no
 
-A refusal tells the agent not to retry, and that field is refused for a minute without asking. Changing that kind in agent settings ends the wait. A timeout allows a retry.
+A refusal tells the agent not to retry, and that field is refused for a minute without asking. Changing that kind in agent settings ends the wait. A timeout allows a retry. A denied value keypaste doesn't hold is refused for that agent without asking until the vault locks.
 
 To stop an agent that keeps asking, block the kind of value, or turn its commands off with `keypaste agents set <agent> --run off`.
 

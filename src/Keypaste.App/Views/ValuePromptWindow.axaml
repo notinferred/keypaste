@@ -1,0 +1,158 @@
+<views:PromptWindow xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="using:Keypaste.App.ViewModels"
+                    xmlns:views="using:Keypaste.App.Views"
+                    xmlns:ctl="using:Keypaste.App.Controls"
+                    x:Class="Keypaste.App.Views.ValuePromptWindow"
+                    x:DataType="vm:ValuePromptViewModel"
+                    Icon="avares://keypaste-app/Assets/keypaste.ico"
+                    Title="keypaste: a value keypaste doesn't hold"
+                    Width="508"
+                    SizeToContent="Height"
+                    CanResize="False"
+                    WindowDecorations="None"
+                    TransparencyLevelHint="Transparent"
+                    Background="Transparent"
+                    Topmost="True"
+                    WindowStartupLocation="CenterScreen">
+
+  <Window.Styles>
+    <StyleInclude Source="avares://keypaste-app/Views/PromptStyles.axaml" />
+  </Window.Styles>
+
+  <!-- A claim card asking for a value nobody holds: the requester, the project, stage and variable first, the agent's words or the
+       command apart in fixed boxes, so nothing the requester writes moves the input or the buttons (THREATS.md T-2). Use once is the
+       primary and answers Return once armed; Save as a field… sits alone at the left and opens a second step; Escape denies. What is
+       typed never reaches the agent (SECURITY.md law 2). -->
+
+  <Border Classes="claim" Classes.arming="{Binding IsArming}">
+    <StackPanel>
+      <StackPanel Classes="claim-body">
+        <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
+        <views:PromptHead />
+
+        <StackPanel Spacing="4">
+          <TextBlock Name="TitleText" Classes="claim-title size-15" Text="{Binding Title}" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="6" Height="20">
+            <ctl:KpIcon Classes="claim-muted" Icon="layers" Size="14" VerticalAlignment="Center" />
+            <TextBlock Name="FactsText" Classes="claim-muted size-13" Text="{Binding Facts}" MaxWidth="420" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          </StackPanel>
+        </StackPanel>
+
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" IsVisible="{Binding IsProtected}">
+          <ctl:KpIcon Classes="claim-warn" Icon="shield-check" Size="14" />
+          <TextBlock Grid.Column="1" Name="ProtectedText" Classes="claim-line size-13" Text="{Binding ProtectedLine}" TextWrapping="Wrap" />
+        </Grid>
+
+        <!-- A login of the same site is not what is asked for: an agent can name a variable after one to collect its password. -->
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" IsVisible="{Binding HasExistingLogin}">
+          <ctl:KpIcon Classes="claim-warn" Icon="alert-triangle" Size="14" />
+          <TextBlock Grid.Column="1" Name="ExistingLoginText" Classes="claim-line size-13" Text="{Binding ExistingLoginLine}" TextWrapping="Wrap" />
+        </Grid>
+
+        <Border Classes="claim-block" IsVisible="{Binding HasBox}">
+          <TextBlock Name="BoxText" Classes="mono size-13" Text="{Binding Box}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+        </Border>
+
+        <!-- The value: masked, revealed only on the person's press, never filled in by the requester. -->
+        <StackPanel Spacing="6" IsVisible="{Binding OnValueStep}">
+          <TextBlock Classes="label">
+            <Run Text="Value for " /><Run Classes="claim-name" Text="{Binding Variable}" />
+          </TextBlock>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <ctl:MaskedInput x:Name="ValueInput" Grid.Column="0" AllowsPaste="True"
+                             Sink="{Binding Value}" MaskedLength="{Binding Value.MaskedLength}"
+                             AutomationProperties.Name="The value to give" />
+            <ctl:RevealButton Grid.Column="1" Name="Reveal" Classes="icon ghost sm" VerticalAlignment="Center"
+                              Target="{Binding #RevealedText}" Subject="the value you typed" />
+          </Grid>
+          <ctl:RevealedValue x:Name="RevealedText" Source="{Binding Revealed}" MaskedLength="{Binding Value.MaskedLength}"
+                             FontFamily="{DynamicResource KpMono}" Foreground="{DynamicResource KpTextSecondary}"
+                             AutomationProperties.Name="The value you typed" />
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+            <ctl:KpIcon Classes="claim-muted" Icon="lock" Size="14" VerticalAlignment="Top" Margin="0,2,0,0" />
+            <TextBlock Grid.Column="1" Name="NeverText" Classes="claim-muted size-13" Text="{Binding NeverReceives}" TextWrapping="Wrap" />
+          </Grid>
+          <Button Name="LinkStep" Classes="link" HorizontalAlignment="Left" Content="Already in keypaste? Link to a project variable…"
+                  IsVisible="{Binding OffersLink}" Command="{Binding LinkStepCommand}" />
+          <TextBlock Name="ValueNote" Height="18" Classes="claim-line size-13" Text="{Binding Value.Note}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+
+        <!-- The second steps: which item keeps it, or which item already holds it. Nothing is chosen for a link. -->
+        <ListBox Name="SaveTargets" IsVisible="{Binding OnSaveStep}" ItemsSource="{Binding SaveRows}" SelectedItem="{Binding ChosenSave}" MaxHeight="168">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ValueTargetRow">
+              <StackPanel Spacing="2">
+                <TextBlock Classes="size-13" Text="{Binding Title}" FontWeight="SemiBold" />
+                <TextBlock Classes="claim-muted size-11" Text="{Binding Place}" />
+                <TextBlock Classes="claim-muted size-11" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <ListBox Name="LinkTargets" IsVisible="{Binding OnLinkStep}" ItemsSource="{Binding LinkRows}" SelectedItem="{Binding ChosenLink}" MaxHeight="168">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ValueTargetRow">
+              <StackPanel Spacing="2">
+                <TextBlock Classes="size-13" Text="{Binding Title}" FontWeight="SemiBold" />
+                <TextBlock Classes="claim-muted size-11" Text="{Binding Place}" />
+                <TextBlock Classes="claim-muted size-11" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <StackPanel Name="Says" Spacing="4" IsVisible="{Binding HasReason}">
+          <TextBlock Name="SaysText" Classes="claim-label size-11" Text="{Binding SaysLabel}" Background="Transparent" ToolTip.Tip="{Binding QuoteNote}" />
+          <Border Classes="claim-quote">
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+              <DockPanel Classes="claim-quote-text">
+                <Border Classes="claim-quote-bar" />
+                <TextBlock Name="ReasonText" Classes="size-13" Text="{Binding Quoted}" />
+              </DockPanel>
+            </ScrollViewer>
+          </Border>
+        </StackPanel>
+
+        <TextBlock Name="NoUseOnceText" Classes="claim-line size-13" Text="{Binding NoUseOnce}" TextWrapping="Wrap" IsVisible="{Binding HasNoUseOnce}" />
+        <TextBlock Name="ConsequenceText" Classes="claim-line size-13" Text="{Binding Consequence}" TextWrapping="Wrap" IsVisible="{Binding ShowsPrimary}" />
+
+        <StackPanel Spacing="8">
+          <ToggleButton Name="DetailsToggle" Classes="claim-details" AutomationProperties.Name="Details">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <ctl:KpIcon Icon="chevron-right" Size="14" VerticalAlignment="Center" RenderTransformOrigin="50%,50%" />
+              <TextBlock Classes="size-13" Text="Details" VerticalAlignment="Center" />
+            </StackPanel>
+          </ToggleButton>
+          <Grid Classes="claim-facts size-13" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto"
+                ColumnSpacing="12" RowSpacing="4" Margin="20,0,0,0" IsVisible="{Binding #DetailsToggle.IsChecked}">
+            <TextBlock Grid.Row="0" Classes="fact" Text="Tool" />
+            <TextBlock Grid.Row="0" Grid.Column="1" Classes="mono" Text="{Binding Tool}" />
+            <TextBlock Grid.Row="1" Classes="fact" Text="Label" />
+            <TextBlock Grid.Row="1" Grid.Column="1" Name="LabelText" Text="{Binding Label}" />
+            <TextBlock Grid.Row="2" Classes="fact" Text="Calls itself" />
+            <TextBlock Grid.Row="2" Grid.Column="1" Name="ClientText" Text="{Binding Client}" />
+            <TextBlock Grid.Row="3" Classes="fact" Text="Process" />
+            <TextBlock Grid.Row="3" Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
+          </Grid>
+        </StackPanel>
+      </StackPanel>
+
+      <Border Classes="claim-rule" />
+
+      <DockPanel Classes="claim-foot">
+        <Button Name="SaveStep" DockPanel.Dock="Left" Classes="claim" Content="Save as a field…"
+                IsVisible="{Binding OnValueStep}" Command="{Binding SaveStepCommand}" />
+        <Button Name="Back" DockPanel.Dock="Left" Classes="claim" Content="Back"
+                IsVisible="{Binding !OnValueStep}" Command="{Binding BackCommand}" />
+        <StackPanel Classes="claim-answers">
+          <Button Name="Deny" Classes="claim keyed" Content="Deny" Tag="esc" Command="{Binding DenyCommand}" />
+          <Button Name="AllowOnce" Classes="claim keyed primary" Content="{Binding PrimaryLabel}" Tag="&#x21A9;"
+                  IsVisible="{Binding ShowsPrimary}" Command="{Binding AllowOnceCommand}" />
+        </StackPanel>
+      </DockPanel>
+      <ProgressBar Name="TimeBar" Classes="claim-time" Value="{Binding TimeLeft}" AutomationProperties.Name="{Binding DeniesIn}" />
+    </StackPanel>
+  </Border>
+
+</views:PromptWindow>

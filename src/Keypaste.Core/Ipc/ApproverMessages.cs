@@ -81,6 +81,9 @@ public enum ApproverMessageKind
 
     /// <summary>A browser's request for the one-time code of the login the person picked, made only on a browser's attachment.</summary>
     BrowserCode = 31,
+
+    /// <summary>An agent's request for a value by what it is for, which the person may type when the vault holds none.</summary>
+    Value = 32,
 }
 
 /// <summary>Who a bridge says its client is, for display and counting only (THREATS.md T-3).</summary>

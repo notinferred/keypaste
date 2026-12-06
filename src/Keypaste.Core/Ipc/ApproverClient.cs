@@ -312,6 +312,19 @@ public sealed class ApproverClient : IAsyncDisposable
         return ApproverProtocol.Decoded<SaveReply>(frame, ApproverProtocol.TryDecode);
     }
 
+    /// <summary>Asks the owner for a value by what it is for, which the person may type when the vault holds none.</summary>
+    /// <param name="request">What it asks for and why, and the attachment it is made under.</param>
+    /// <param name="cancellationToken">Withdraws the request once it was sent, and the question with it; its reply is still returned.</param>
+    /// <returns>The reply, or null when the owner could not be reached or understood.</returns>
+    public async ValueTask<ValueReply?> RequestValueAsync(ValueRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var frame = await ExchangeAsync(ApproverProtocol.Encode(request), cancellationToken, withdrawable: true).ConfigureAwait(false);
+
+        return ApproverProtocol.Decoded<ValueReply>(frame, ApproverProtocol.TryDecode);
+    }
+
     /// <summary>Asks the owner to put an agent's request to change an item to the person.</summary>
     /// <param name="request">The item, the change and why, and the attachment it is made under.</param>
     /// <param name="cancellationToken">Withdraws the request once it was sent, and the question with it; its reply is still returned.</param>

@@ -1181,4 +1181,5 @@
   <data name="DidntLoadOnEntry" xml:space="preserve"><value>didn't load on its own</value></data>
   <data name="OldListStaysUntilNextRelease" xml:space="preserve"><value>The old list stays as projects.json.1.0.0 until the next release.</value></data>
   <data name="OpenProjects" xml:space="preserve"><value>Open Projects</value></data>
+  <data name="LetItAskAgain" xml:space="preserve"><value>Let it ask again</value></data>
 </root>
