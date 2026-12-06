@@ -196,6 +196,9 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
     /// <summary>For an agent's save or link, that it never receives the value; empty for a run or the hook.</summary>
     private string AgentNeverReceives => _prompt.Requester == ValueRequester.Agent ? $" {Agent} never receives it." : string.Empty;
 
+    /// <summary>For an agent's save, that it isn't given the value now and is asked about every time it asks for it later; empty for a run or the hook.</summary>
+    private string AgentAskedLater => _prompt.Requester == ValueRequester.Agent ? $" {Agent} isn't given it now; if it asks for it later, you're asked every time." : string.Empty;
+
     /// <summary>Why Use once is not on the card, or empty.</summary>
     internal string NoUseOnce => _prompt.UseOnce switch
     {
@@ -209,7 +212,7 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
     /// <summary>What the primary does, in one line above the buttons.</summary>
     internal string Consequence => Step switch
     {
-        ValuePromptStep.Save => $"Saved, it stays until you change it. Asked every time it is saved.{AgentNeverReceives}",
+        ValuePromptStep.Save => $"Saved, it stays until you change it. Asked every time it is saved.{AgentAskedLater}",
         ValuePromptStep.Link => (ChosenLink is { } link && link.Note.Length > 0
             ? $"The item joins {_prompt.Project} · {_prompt.Stage}, and {link.Note}."
             : $"The item joins {_prompt.Project} · {_prompt.Stage}; nothing is typed or copied.") + AgentNeverReceives,

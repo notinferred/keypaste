@@ -92,7 +92,7 @@ internal sealed class RequestValueTool(ServerOptions options, BridgeVaults vault
             }
         }
 
-        var record = RequestRecords.Value(client, asked.Where, asked.Named, asked.Reason, verdict.Decision, verdict.Method, verdict.Reason, null, null, asked.Exposure, verdict.Session, verdict.Route is { } route ? route.Key : vaults.SoleKey);
+        var record = RequestRecords.Value(client, asked.Where, asked.Named, asked.Reason, verdict.Decision, verdict.Method, verdict.Reason, null, null, ValueRequester.Agent, asked.Exposure, verdict.Session, verdict.Route is { } route ? route.Key : vaults.SoleKey);
 
         if (!verdict.Recorded && !audit.TryAppend(record, out _))
         {

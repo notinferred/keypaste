@@ -51,7 +51,7 @@ public sealed class ApprovalPromptTests
     /// own names and its own offer, never the request's text: a list in the vault's order with none picked, so it adds no
     /// default, no duration and no position a reason could choose. <c>Item</c> is the one item's UUID, read from the vault.
     /// <c>ItemTitle</c> is the item's own title, sanitized as <c>Entry</c> is; <c>Protected</c> is read from the item's tags and
-    /// only takes Always allow away; <c>Identity</c> is what the operating system said of the connection, never the request's
+    /// only takes Always allow away, as <c>TypedFor</c>, read from the item's own mark, does; <c>Identity</c> is what the operating system said of the connection, never the request's
     /// text. None holds a default, a duration or a position.
     /// </remarks>
     [Fact]
@@ -80,6 +80,7 @@ public sealed class ApprovalPromptTests
                 "ReasonWasAltered",
                 "ReasonWasTruncated",
                 "SaysLastsChanged",
+                "TypedFor",
             ],
             members.Order(StringComparer.Ordinal));
     }

@@ -752,6 +752,8 @@ public sealed class AuditLog : IDisposable
             WriteOptional(writer, "vault", record.Vault);
             WriteOptional(writer, "released_from", record.ReleasedFrom);
             WriteOptional(writer, "origin", record.Origin);
+            WriteOptional(writer, "requester", record.Requester);
+            WriteOptional(writer, "requester_label", record.RequesterLabel);
 
             if (record.Entries is { } entries)
             {

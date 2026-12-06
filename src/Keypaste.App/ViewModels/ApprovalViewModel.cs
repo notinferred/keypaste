@@ -26,6 +26,7 @@ internal sealed class ApprovalViewModel : PromptViewModel
         Entry = prompt.Entry;
         Field = prompt.Field;
         Protected = prompt.Protected;
+        TypedForLine = TypedForText(prompt.TypedFor);
         Reason = prompt.Reason;
         Scrubbed = ScrubbedText(prompt);
         Truncation = TruncationText(prompt);
@@ -78,7 +79,7 @@ internal sealed class ApprovalViewModel : PromptViewModel
             : $"Don't ask again for {agent} and this key. Change it in Agents \u203a {agent}.";
 
     /// <inheritdoc/>
-    internal override string NoAlways => Protected ? string.Empty : NoAlwaysText(_offersAlways, _label);
+    internal override string NoAlways => Protected || HasTypedFor ? string.Empty : NoAlwaysText(_offersAlways, _label);
 
     /// <summary>Why a prompt offers no Always allow, or nothing when it offers one; a protected item says so on its own line.</summary>
     internal static string NoAlwaysText(bool offersAlways, string? label) => (offersAlways, label) switch
@@ -106,6 +107,16 @@ internal sealed class ApprovalViewModel : PromptViewModel
 
     /// <summary>Whether the item belongs to a protected environment, asked every time.</summary>
     internal bool Protected { get; }
+
+    /// <summary>That the person typed this value for this agent, which is why it is asked every time; or empty.</summary>
+    internal string TypedForLine { get; }
+
+    internal bool HasTypedFor => TypedForLine.Length > 0;
+
+    /// <summary>The line a value the person typed at an agent's request shows, naming the agent and the day; empty for any other value.</summary>
+    internal static string TypedForText(TypedMark? mark) => mark is null
+        ? string.Empty
+        : $"You typed this for {Keypaste.Core.DisplayTextSanitizer.Sanitize(mark.Client).Text} on {mark.On.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)}.";
 
     /// <summary>Whose words the quote is.</summary>
     internal string SaysLabel => Says(Agent, Scrubbed, Truncation);

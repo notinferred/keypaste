@@ -1,3 +1,4 @@
+using Keypaste.Core.Approval;
 using Keypaste.Core.AutoType;
 using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Import;
@@ -3430,6 +3431,32 @@ public sealed class Vault : IDisposable
     /// <exception cref="VaultException">No entry, or more than one, answers to that name.</exception>
     internal void MarkAgentCreated(EntryName name, string agent) =>
         Change(() => _interop.MarkAgentCreated(name, agent), VaultEdit.Of(name));
+
+    /// <summary>Records that the person typed this field's value in keypaste's prompt at an agent's request, until the value changes. Call <see cref="Save"/> to persist it.</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="field">The field, by the name an agent asks for it.</param>
+    /// <param name="mark">The agent and the day.</param>
+    /// <exception cref="VaultException">No entry, or more than one, answers to that name, or it holds no such field.</exception>
+    internal void MarkTypedFor(EntryName name, string field, TypedMark mark) =>
+        Change(() => _interop.MarkTypedFor(name, field, mark), VaultEdit.Of(name));
+
+    /// <summary>The agent the person typed this field's value for, or null when none did or the value has changed since.</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="field">The field, by the name an agent asks for it.</param>
+    /// <returns>The mark, or null.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal TypedMark? TypedFor(EntryName name, string field)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.TypedFor(name, field);
+        }
+    }
 
     /// <summary>The label of the agent whose approved save created this entry, or null when no agent's save did.</summary>
     /// <param name="name">The entry.</param>

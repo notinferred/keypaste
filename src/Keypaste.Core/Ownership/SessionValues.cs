@@ -409,6 +409,26 @@ public sealed class SessionValues
                     return false;
                 }
 
+                // Unmarked, the value would be released to the agent unasked under a rule, so it is not written at all.
+                if (outcome == ValueOutcome.Saved && TypedMarkOf(ask) is { } mark)
+                {
+                    try
+                    {
+                        if (Holder(open, survey.Project, survey.Stage, survey.Variable) is not { } holder)
+                        {
+                            refusal = "the stage does not hold the value just typed";
+                            return false;
+                        }
+
+                        open.MarkTypedFor(holder.Entry, holder.Field, mark);
+                    }
+                    catch (VaultException failure)
+                    {
+                        refusal = failure.Message;
+                        return false;
+                    }
+                }
+
                 made = made with { Reference = ReferenceOf(open, survey.Project, survey.Variable, where), Where = where };
                 return true;
             },
@@ -479,8 +499,19 @@ public sealed class SessionValues
                     }
 
                     var result = ValueSaves.Apply(open, request, check, value, scene);
-                    refusal = result.Refusal is { } late ? SessionEditor.Said(late) : null;
-                    return result.Refusal is null;
+
+                    if (result.Refusal is { } late)
+                    {
+                        refusal = SessionEditor.Said(late);
+                        return false;
+                    }
+
+                    if (TypedMarkOf(ask) is { } mark)
+                    {
+                        open.MarkTypedFor(EntryName.Parse(survey.Item), survey.Variable, mark);
+                    }
+
+                    return true;
                 }
                 catch (VaultException failure)
                 {
@@ -510,6 +541,10 @@ public sealed class SessionValues
         _narrate?.Invoke($"saved {survey.Variable} at {survey.Item} for {ask.Prompt.Client}; the agent was not given it");
         return new ValueDecided(made with { Recorded = true }, null);
     }
+
+    /// <summary>What a value typed at an agent's request is marked with, so that agent is asked about it every time; null for a run's or the hook's.</summary>
+    private TypedMark? TypedMarkOf(ValueAsk ask) =>
+        ask.Asker is null ? null : new TypedMark(AgentNames.IsNamed(ask.ClientLabel) ? ask.ClientLabel : string.Empty, ask.Prompt.Client, DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
 
     /// <summary>The reference a project's variable is found by once written: its name and, once its record gives one, its ID.</summary>
     /// <param name="vault">The open vault, which gives the variable its ID when its record has none yet; the caller saves.</param>

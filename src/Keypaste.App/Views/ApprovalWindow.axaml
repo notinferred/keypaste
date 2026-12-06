@@ -59,6 +59,11 @@
             <TextBlock Classes="claim-line size-13" Text="Protected &#x00B7; asked every time" />
           </StackPanel>
 
+          <StackPanel Name="TypedForLine" Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasTypedFor}">
+            <ctl:KpIcon Classes="claim-muted" Icon="lock" Size="14" VerticalAlignment="Center" />
+            <TextBlock Classes="claim-line size-13" TextWrapping="Wrap" Text="{Binding TypedForLine}" />
+          </StackPanel>
+
           <StackPanel Name="LastsChangedLine" Spacing="2" IsVisible="{Binding SaysLastsChanged}">
             <TextBlock Name="LastsChangedText" Classes="claim-line size-13" TextWrapping="Wrap" Text="{Binding LastsChanged}" />
             <Button Name="LastsSetting" Classes="link" HorizontalAlignment="Left" Content="Change it in Settings &#x203A; Agents"

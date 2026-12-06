@@ -208,7 +208,7 @@ internal sealed partial class LogViewModel : ObservableObject
 
     /// <summary>Whether the chosen line is a request for a value refused unasked because the person denied its name, which Let it ask again ends.</summary>
     internal bool OffersAskAgain =>
-        _letAskAgain is not null && AskAgainSaid.Length == 0 && Chosen?.Source is { Tool: AuditTools.Value, Method: "name-denied" };
+        _letAskAgain is not null && AskAgainSaid.Length == 0 && Chosen?.Source is { Tool: AuditTools.Value, Method: "name-denied", Requester.Length: > 0 };
 
     /// <summary>What Let it ask again came to, under the chosen line; empty until it is pressed.</summary>
     [ObservableProperty]
