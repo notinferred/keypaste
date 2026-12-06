@@ -14,6 +14,7 @@ using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Updates;
 
 namespace Keypaste.AppDriver;
 
@@ -40,6 +41,9 @@ namespace Keypaste.AppDriver;
 /// <c>copy &lt;title&gt;</c> copies that item's password from Items; <c>lock</c> locks; <c>crash &lt;text&gt;</c>
 /// throws on the UI thread an exception whose message and inner exception's message hold the text; and
 /// <c>unobserved &lt;text&gt;</c> drops a task that failed with that text and collects it, printing <c>collected</c>.
+/// <c>online</c> prints <c>online crash-sender=running|stopped update-schedule=on|off updater=yes|no</c>, and <c>check now</c>
+/// presses Settings' Check now, printing <c>checked</c>; <c>launch --updates</c> gives the app Core's own updater, which
+/// the source build otherwise lacks.
 /// Nothing in the shipped app can do the last two. <c>ping</c> prints <c>pong</c> from the UI thread at background
 /// priority, so every line the work already queued there at normal priority prints comes first. The clipboard prints
 /// <c>clipboard set</c> and <c>clipboard cleared</c> as the app writes and clears a secret on it.
@@ -50,7 +54,7 @@ internal static class AppLaunch
     private static readonly TimeSpan _armingWait = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan _screenWait = TimeSpan.FromSeconds(30);
 
-    internal static int Run(string home, string[] args) =>
+    internal static int Run(string home, string[] args, bool updates = false) =>
         App.Program.Run(
             args,
             home,
@@ -63,7 +67,7 @@ internal static class AppLaunch
                 // Ended before the line, so a run marker the run removes is gone once the line says it shut down.
                 using (var crashes = App.Program.StartCrashReports(preferences))
                 {
-                    code = Headless(claim, preferences, crashes).StartWithClassicDesktopLifetime(args);
+                    code = Headless(claim, preferences, crashes, updates).StartWithClassicDesktopLifetime(args);
                 }
 
                 Console.Out.WriteLine(string.Create(CultureInfo.InvariantCulture, $"shut down with exit code {code}"));
@@ -72,12 +76,13 @@ internal static class AppLaunch
             Console.Error,
             App.Program.ReopenWait);
 
-    private static AppBuilder Headless(AppClaim claim, DesktopPreferences preferences, CrashReporting crashes) =>
+    private static AppBuilder Headless(AppClaim claim, DesktopPreferences preferences, CrashReporting crashes, bool updates) =>
         AppBuilder.Configure(() => new App.App
         {
             Claim = claim,
             Preferences = preferences,
             Crashes = crashes,
+            UpdaterFor = updates ? RealUpdater : null,
             Notifications = new NoSystemNotifications(),
             Clipboards = window => new WatchedClipboard(new AvaloniaClipboard(window)),
         })
@@ -135,6 +140,13 @@ internal static class AppLaunch
                     case ["notice", "open"]:
                         Act(() => PressOpenAsync(app));
                         break;
+                    case ["online"]:
+                        Dispatcher.UIThread.Invoke(() => Console.Out.WriteLine(Online(app)));
+                        break;
+                    case ["check", "now"]:
+                        Act(() => app.Updates?.CheckNowCommand.ExecuteAsync(null) ?? throw new DriverException("launch made no updater"));
+                        Console.Out.WriteLine("checked");
+                        break;
                     case ["reports", "on"]:
                         Act(() => ReportsOnAsync(app));
                         break;
@@ -169,6 +181,26 @@ internal static class AppLaunch
         };
         input.Start();
     }
+
+    /// <summary>Core's own updater, over its own transport to dl.keypaste.com, as an installed AppImage's would be; only an Update click installs, which no test sends.</summary>
+    private static CoreUpdater? RealUpdater(string home)
+    {
+        if (!Infrastructure.SemanticVersion.TryParse(CoreInfo.Version, out var running) || Environment.ProcessPath is not { } program)
+        {
+            return null;
+        }
+
+#pragma warning disable CA2000 // The app's updates own the updater, which owns its transport, and dispose both at quit.
+        var transport = UpdateClient.CreateTransport();
+        var client = new UpdateClient(transport, UpdateClient.Origin, running.ToString());
+        return new CoreUpdater(new Updater(client, running, new UpdateTarget(UpdateKind.LinuxAppImage, program), Path.Combine(home, Updater.StagingDirectoryName), new LinuxAppImageUpdate(new DetachedLauncher()), transport));
+#pragma warning restore CA2000
+    }
+
+    /// <summary>Which of the app's own timed requests are running: the crash sender and the scheduled update check.</summary>
+    private static string Online(App.App app) => string.Create(
+        CultureInfo.InvariantCulture,
+        $"online crash-sender={(app.Crashes?.HasSender == true ? "running" : "stopped")} update-schedule={(app.Updates?.ChecksAutomatically == true ? "on" : "off")} updater={(app.Updates?.CanUpdateItself == true ? "yes" : "no")}");
 
     private static void Visibility(Window window) =>
         Console.Out.WriteLine(window.IsVisible ? "window shown" : "window hidden");

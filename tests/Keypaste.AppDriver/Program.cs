@@ -105,10 +105,12 @@ internal static class Program
         "             pairings, unpair <name>, which list Settings › Browser fill's pairings and press Remove;\n" +
         "             browser-status, browser-on <browser>, browser-off <browser>, which list Settings › Browser fill's browsers\n" +
         "             and press Turn on or Turn off, set up under the KEYPASTE_DRIVER_BROWSER_ folders)\n" +
-        "       launch [--background]\n" +
+        "       launch [--background | --updates]\n" +
         "            (runs the app as keypaste-app does, on a headless display, until standard input closes;\n" +
         "             per line of standard input: notice open, which presses a locked notice's Unlock… once armed;\n" +
-        "             continue; unlock <vault>; copy <title>; lock; crash <text>)\n" +
+        "             continue; unlock <vault>; copy <title>; lock; crash <text>;\n" +
+        "             online, which prints whether the crash sender and the update schedule run; check now, which presses Check now.\n" +
+        "             --updates gives the app Core's own updater, as an installed copy has)\n" +
         "       crash-endpoint <folder> [--silent]\n" +
         "            (answers crash reports on loopback 204 and keeps each in <folder>, or never answers, until standard input closes)\n" +
         "KEYPASTE_HOME must be set. KEYPASTE_DRIVER_PASSWORD is the password typed (empty for none),\n" +
@@ -116,7 +118,7 @@ internal static class Program
         "KEYPASTE_DRIVER_BROWSER_PROGRAM is the keypaste the browsers start, and KEYPASTE_DRIVER_BROWSER_ followed by HOME, USERPROFILE,\n" +
         "XDG_CONFIG_HOME, APPDATA, LOCALAPPDATA and REGISTRY_ROOT the folders and the key under HKCU they are set up in.\n" +
         "KEYPASTE_DRIVER_NETWORK_LOG is a file every outbound connection, name lookup and HTTP request of this process is recorded in,\n" +
-        "and KEYPASTE_DRIVER_NETWORK_PROBE an address sent one GET first, so the record is seen working.";
+        "and KEYPASTE_DRIVER_NETWORK_PROBE a host name looked up once first, so the record is seen working.";
 
     private static async Task<int> Main(string[] args)
     {
@@ -173,6 +175,7 @@ internal static class Program
                 ["hold", var vault, .. var options] => await HoldAsync(driver, vault, options).ConfigureAwait(true),
                 ["launch"] => AppLaunch.Run(KeypasteHome.Resolve(home), []),
                 ["launch", "--background"] => AppLaunch.Run(KeypasteHome.Resolve(home), ["--background"]),
+                ["launch", "--updates"] => AppLaunch.Run(KeypasteHome.Resolve(home), [], updates: true),
                 ["crash-endpoint", var folder] => CrashEndpoint.Run(folder, silent: false),
                 ["crash-endpoint", var folder, "--silent"] => CrashEndpoint.Run(folder, silent: true),
                 _ => Usage(),
