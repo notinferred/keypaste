@@ -979,6 +979,19 @@ public sealed class ShareVerbTests : IDisposable
     }
 
     [Fact]
+    public void Revoke_json_names_the_link_it_ended()
+    {
+        Assert.True(ShareLink.TryParse(CreatePrinted(), out var id, out _));
+
+        _cli.AssertExit(CliApp.ExitSuccess, Share("revoke", id, "--json"));
+
+        using var done = JsonDocument.Parse(_cli.Out);
+        Assert.Equal("share revoke", done.RootElement.GetProperty("action").GetString());
+        Assert.Equal(id, done.RootElement.GetProperty("id").GetString());
+        Assert.True(done.RootElement.GetProperty("revoked").GetBoolean());
+    }
+
+    [Fact]
     public void Share_json_names_the_link_only_with_reveal()
     {
         _cli.AssertExit(CliApp.ExitSuccess, Share("env/acme-api/STRIPE_KEY", "--reveal", "--no-passphrase", "--json"));
