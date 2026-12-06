@@ -930,6 +930,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         _newItem?.StartAsUserOf(connection);
     }
 
+    /// <summary>Selects <paramref name="name"/> where the list now holds it.</summary>
+    internal void SelectListed(EntryName name, AppVaultSession vault) => SelectIfListed(name, vault);
+
     private void Reselect(EntryName name, AppVaultSession vault)
     {
         Reload();

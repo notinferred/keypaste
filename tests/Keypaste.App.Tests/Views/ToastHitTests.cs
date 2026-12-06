@@ -33,7 +33,7 @@ public sealed class ToastHitTests
         Assert.True(toast.IsPointerOver);
 
         Assert.False(toast.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ToastOffer").IsEffectivelyVisible);
-        var close = toast.GetVisualDescendants().OfType<Button>().Single(button => button.Name != "ToastOffer");
+        var close = toast.GetVisualDescendants().OfType<Button>().Single(button => button.Name is not ("ToastOffer" or "ToastSecondOffer"));
         Assert.Equal("Close this message", AutomationProperties.GetName(close));
         close.Command!.Execute(null);
         RenderedShell.Drain();
@@ -60,6 +60,30 @@ public sealed class ToastHitTests
         RenderedShell.Drain();
 
         Assert.Equal(1, pressed);
+        Assert.Empty(shell.Shell.Toasts.Shown);
+    });
+
+    /// <summary>A move's toast offers Show and Undo side by side, and the second takes its own press (D.6).</summary>
+    [Fact]
+    public Task A_toasts_second_offer_takes_its_own_press() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-toast-second-");
+        var shown = 0;
+        var undone = 0;
+        shell.Shell.ShowToast("Moved to Work.", ToastTone.Success, new ToastAction("Show", () => shown++), new ToastAction("Undo", () => undone++));
+        RenderedShell.Drain();
+        shell.Frame();
+
+        var second = shell.Window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ToastSecondOffer");
+        Assert.True(second.IsEffectivelyVisible);
+        Assert.Equal("Undo", second.Content);
+        var hit = Hit(shell.Window, second);
+        Assert.True(hit is Visual visual && (visual == second || second.IsVisualAncestorOf(visual)), $"Undo did not take the press: {hit}");
+
+        second.Command!.Execute(null);
+        RenderedShell.Drain();
+
+        Assert.Equal((0, 1), (shown, undone));
         Assert.Empty(shell.Shell.Toasts.Shown);
     });
 

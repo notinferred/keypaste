@@ -31,8 +31,8 @@ internal static class WindowChrome
     /// <summary>Under this width the content is as tight as it is beside the rail: the log's table needs 744 to reach its Result, with a margin for a longer word.</summary>
     public const double ContentTightBelow = 768;
 
-    /// <summary>Where toasts sit: under the toolbar, in the band of Items' list title and the open item's toolbar.</summary>
-    public static Thickness ToastMargin { get; } = new(20, TitleBarHeight + ToolbarHeight + 6, 20, 20);
+    /// <summary>Where notices and toasts sit: at the window's foot, over the content, clear of its edges.</summary>
+    public static Thickness NoticeMargin { get; } = new(20, TitleBarHeight + ToolbarHeight + 6, 20, 16);
 
     public const double SidebarWidth = 240;
 
