@@ -6,7 +6,7 @@ Dan I Ochoa Barrios, an individual doing business as keypaste ("keypaste", "we",
 
 ## What we never receive
 
-Your vault, your master password, your key file, the secrets, notes and names inside your vault, your activity log, and which apps and agents you allow. keypaste keeps your vault in a file where you choose and never sends it to us. The command line sends us only what its `share` and `account` commands send: the share links you make, check, cancel and open, and your keypaste account's sign-ins. The MCP bridge sends us nothing. The browser extension talks only to the keypaste app on your own computer. With update checks and crash reports off and no keypaste account, keypaste sends nothing while you use a vault. [What keypaste sends](https://github.com/notinferred/keypaste/blob/main/docs/network.md) lists every request it can make, what starts it, what it sends and what stops it.
+Your vault, your master password, your key file, the secrets, notes and names inside your vault, your activity log, and which apps and agents you allow. keypaste keeps your vault in a file where you choose and never sends it to us. The command line sends us only what its `share` and `account` commands send: the share links you make, check, cancel and open, and your keypaste account's sign-ins. The MCP bridge sends us nothing. The browser extension talks only to the keypaste app on your own computer. With update checks and crash reports off, keypaste sends nothing unless you ask, such as by making or opening a share link or signing in. [What keypaste sends](https://github.com/notinferred/keypaste/blob/main/docs/network.md) lists every request it can make, what starts it, what it sends and what stops it.
 
 ## Crash reports
 

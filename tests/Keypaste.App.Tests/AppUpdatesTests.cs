@@ -30,6 +30,7 @@ public sealed class AppUpdatesTests : IDisposable
         using var updates = Updates(new DesktopPreferences(_home.Path));
         updates.Start();
 
+        Assert.True(updates.ChecksAutomatically);
         Assert.Equal(1, _updater.Cleared);
         Assert.Equal(0, _updater.Checks);
 
@@ -52,6 +53,7 @@ public sealed class AppUpdatesTests : IDisposable
         using var updates = Updates(preferences);
         updates.Start();
 
+        Assert.False(updates.ChecksAutomatically);
         _clock.Advance(AppUpdates.BetweenChecks * 3);
         await Drained();
         Assert.Equal(0, _updater.Checks);

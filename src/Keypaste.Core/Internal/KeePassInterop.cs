@@ -152,7 +152,7 @@ internal sealed partial class KeePassInterop : IDisposable
             !string.IsNullOrEmpty(keyfilePath),
             hardwareKey is not null);
 
-    /// <summary>The vault file at <paramref name="path"/> as KeePassLib addresses it, refused unless it is a file on this computer.</summary>
+    /// <summary>The vault or key file at <paramref name="path"/> as KeePassLib addresses it, refused unless it is a file on this computer.</summary>
     /// <exception cref="VaultException"><paramref name="path"/> is a web address or a <c>data:</c> URI.</exception>
     internal static IOConnectionInfo LocalFile(string path)
     {
@@ -161,7 +161,7 @@ internal sealed partial class KeePassInterop : IDisposable
         // KeePassLib reads and writes a path holding "://" over the network, and reads a data: URI's own text (THREATS T-9).
         if (!file.IsLocalFile() || StrUtil.IsDataUri(path))
         {
-            throw new VaultException($"'{path}' is not a file on this computer; a vault opens only from a file.");
+            throw new VaultException($"'{path}' is not a file on this computer; keypaste reads a vault and its key file only from files.");
         }
 
         return file;
@@ -202,7 +202,7 @@ internal sealed partial class KeePassInterop : IDisposable
                 },
                 ex);
         }
-        catch (HardwareKeyException)
+        catch (Exception ex) when (ex is HardwareKeyException or VaultException)
         {
             database.Close();
             throw;

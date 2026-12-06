@@ -6,7 +6,7 @@ namespace Keypaste.Core.Tests;
 
 /// <summary>
 /// A vault is a file on this computer: KeePassLib reads and writes any path holding <c>://</c> over the network, so a vault
-/// path that is a web address or a <c>data:</c> URI is refused before KeePassLib sees it, and no connection is made (THREATS T-9).
+/// or key file path that is a web address or a <c>data:</c> URI is refused before KeePassLib sees it, and no connection is made (THREATS T-9).
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class KeePassInteropTests : IDisposable
@@ -35,6 +35,17 @@ public sealed class KeePassInteropTests : IDisposable
         var refused = Assert.Throws<VaultException>(() => Vault.OpenReadOnly(address, "the-password").Dispose());
 
         Assert.False(_listener.Pending(), $"opening {address} connected to it");
+        Assert.Contains("not a file on this computer", refused.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_key_file_that_is_a_web_address_is_refused_and_nothing_connects()
+    {
+        var address = $"http://127.0.0.1:{Port}/vault.key";
+
+        var refused = Assert.Throws<VaultException>(() => Vault.OpenReadOnly(Path.Combine(_directory, "vault.kdbx"), "the-password", address).Dispose());
+
+        Assert.False(_listener.Pending(), $"opening with the key file {address} connected to it");
         Assert.Contains("not a file on this computer", refused.Message, StringComparison.Ordinal);
     }
 

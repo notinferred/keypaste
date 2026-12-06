@@ -190,9 +190,10 @@ internal sealed partial class KeePassInterop
 
     private static KcpKeyFile ReadKeyfile(string path)
     {
+        var file = LocalFile(path);
         try
         {
-            return new KcpKeyFile(path, true);
+            return new KcpKeyFile(file, true);
         }
         catch (Exception ex)
         {
@@ -245,7 +246,7 @@ internal sealed partial class KeePassInterop
             // bThrowIfDbFile: true — a vault offered as its own keyfile is refused by the library
             // as well as by VaultKeyfile, so neither can be the only thing standing between a
             // person and a vault keyed to itself.
-            key.AddUserKey(new KcpKeyFile(keyfilePath, true));
+            key.AddUserKey(new KcpKeyFile(LocalFile(keyfilePath), true));
         }
 
         if (hardwareKey is not null)

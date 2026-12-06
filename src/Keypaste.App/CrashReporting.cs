@@ -92,6 +92,9 @@ internal sealed class CrashReporting : IDisposable
     /// <summary>Whether reports are kept and sent: the person agreed to the terms this build carries and said yes to reports.</summary>
     internal bool IsOn => IsSending(_preferences.Current, _terms);
 
+    /// <summary>Whether the sender that posts waiting reports to <see cref="Endpoint"/> is running.</summary>
+    internal bool HasSender => _sending is not null;
+
     /// <summary>Whether the person agreed to the terms this build carries, without which no switch starts reports.</summary>
     internal bool HasAgreed => _preferences.Current.TermsAgreed == _terms;
 

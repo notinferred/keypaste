@@ -1,5 +1,7 @@
 using System.Diagnostics.Tracing;
 using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
 
 namespace Keypaste.AppDriver;
 
@@ -15,8 +17,9 @@ namespace Keypaste.AppDriver;
 /// speak on macOS and Linux, is left out, since it never leaves the computer.
 /// </para>
 /// <para>
-/// With <c>KEYPASTE_DRIVER_NETWORK_PROBE</c> set, the watch then sends one GET to that address over .NET's default proxy, so
-/// the test sees the watch record a request it knows was made before trusting the silence that follows.
+/// With <c>KEYPASTE_DRIVER_NETWORK_PROBE</c> set, the watch then looks that host name up once, so the test sees the watch record
+/// a lookup it knows was made before trusting the silence that follows; the app's Check now, which the test presses last, shows
+/// it recording a connection and a request.
 /// </para>
 /// </remarks>
 internal sealed class NetworkWatch : EventListener
@@ -34,7 +37,7 @@ internal sealed class NetworkWatch : EventListener
     {
     }
 
-    /// <summary>Starts the watch for the rest of the process when <c>KEYPASTE_DRIVER_NETWORK_LOG</c> is set, then sends the probe.</summary>
+    /// <summary>Starts the watch for the rest of the process when <c>KEYPASTE_DRIVER_NETWORK_LOG</c> is set, then makes the probe's lookup.</summary>
     internal static void StartFromEnvironment()
     {
         if (_log is null)
@@ -47,14 +50,13 @@ internal sealed class NetworkWatch : EventListener
 
         if (Environment.GetEnvironmentVariable(_probeVariable) is { Length: > 0 } probe)
         {
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
             try
             {
-                using var answer = client.GetAsync(new Uri(probe)).GetAwaiter().GetResult();
+                _ = Dns.GetHostAddresses(probe);
             }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            catch (SocketException)
             {
-                // The test's listener answers the probe with an error or not at all; that it arrived is what counts.
+                // A name under .invalid never resolves; that the lookup was recorded is what counts.
             }
 
             Write("probed");
