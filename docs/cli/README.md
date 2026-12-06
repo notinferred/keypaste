@@ -69,7 +69,9 @@ A removed command runs nothing. It exits 1 and names the command that replaced i
 | `get --show` | `get --reveal` |
 | `token`, `run --token`, `run --bundle` | Removed in 1.0.1, with no replacement yet; see [keypaste token](token.md) |
 
-While the desktop app has the vault open, commands that edit it send their change to the app, which saves it once you allow it. `access`, `import` and `share` are refused instead: make the change in the app, or run `keypaste lock` first.
+While the desktop app has the vault open, commands that edit it send their change to the app, which saves it once you allow it; `set --attach` sends a file of up to 5 MiB, and the app's question names it and its size. `access`, `import`, `share` and `project use` are refused instead: make the change in the app, or run `keypaste lock` first.
+
+A flag renamed in 1.0.1 still works through 1.x and prints a one-line notice naming the new one: `share --print` is `--reveal`, and `project export --dotenv` and `--force` are `--reveal` and `--yes`. `--yes` answers every question a command asks, and `--reveal` is the only flag that lets a value out.
 
 ## Flags every command takes
 
@@ -77,7 +79,7 @@ While the desktop app has the vault open, commands that edit it send their chang
 |---|---|
 | `--vault <path>` | Which vault to use. Or set `KEYPASTE_VAULT`; with neither, the vault chosen with `keypaste use` or in the app. |
 | `--keyfile <path>` | The key file the vault needs too. Or set `KEYPASTE_KEYFILE`. |
-| `--json` | Machine-readable output, from `ls`, `show`, `project ls`, `project show`, `log`, `doctor`, `share ls`, `agents` and `browser`. |
+| `--json` | Machine-readable output, on every command a script reads: `get`, `show`, `ls`, `set`, `rm`, each `project` verb, `share`, `share ls`, `share revoke`, `share open`, `log`, `log verify`, `doctor`, `agents`, `browser`, `import` and `access`. One thing is an object and a list an array of objects, with snake_case keys. A write prints what it did, by name; a value appears only with `--reveal`. |
 | `-h`, `--help` | Help for any command. |
 
 [Files and environment variables](../files.md) lists every variable keypaste reads.
@@ -94,6 +96,7 @@ While the desktop app has the vault open, commands that edit it send their chang
 | 5 | The audit log is not the file keypaste wrote |
 | 6 | `setup` found AI tools and every one refused, or could not be started or reached |
 | 7 | `doctor` found something that needs fixing |
+| 8 | Refused: you said no, in the keypaste app's prompt or to a terminal's `[y/N]`, or a rule you set refused it, so nothing was done. A prompt nobody answered, or a busy one, exits 2 |
 | 126 | The command `keypaste run` was given is not executable |
 | 127 | The command `keypaste run` was given does not exist |
 | 130 | Ctrl+C stopped the command |

@@ -242,7 +242,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - A terminal the hook loaded keeps the values until its next prompt after a lock, and everything it starts inherits them and keeps them; stripping them from AI agents' tools is best effort (1.0.0) [T-65].
 - `project set <project> KEY=value` puts the value in shell history; the command warns (v0.3.0).
 - A variable's earlier values, up to ten, stay in the vault's encrypted history.
-- `project export --dotenv` writes plaintext, owner-only except on Windows, where the file inherits directory permissions (v0.3.0).
+- `project export --reveal`, `--dotenv` before 1.0.1, writes plaintext, owner-only except on Windows, where the file inherits directory permissions (v0.3.0).
 - `get --attachment`, `attachment save` in 1.0.0, writes an attachment unencrypted to a file keypaste can't take back (1.0.0).
 - Deleting a file doesn't erase storage; rotate credentials that were committed or shared.
 - A share link opens for anyone holding it, and only a generated passphrase protects an intercepted link (1.0.0) [T-33].

@@ -7,14 +7,14 @@ Lists, shows, sets, imports, exports and compares a project's variables, stage b
 ```sh
 keypaste project ls     [--json]
 keypaste project show   [<project>] [--stage <stage>] [--stages] [--json]
-keypaste project set    [<project>] <KEY[=value]> [--stage <stage>] [--entry <item>] [--generate …]
-keypaste project rm     [<project>] <KEY> [--stage <stage>] [--entry <item>] [--yes]
-keypaste project import [<project>] [<file>] [--stage <stage>] [--entry <item>] [--yes] [--keep | --delete-source]
-keypaste project export [<project>] [<file>] [--stage <stage>] [--dotenv] [--stdout] [--force] [--yes]
-keypaste project diff   [<project>] [<stage>] [<other>]
-keypaste project tag    [<project>] <item> [--stage <stage>] [--yes]
-keypaste project untag  [<project>] <item> [--stage <stage>] [--yes]
-keypaste project use    [<project>] [--yes]
+keypaste project set    [<project>] <KEY[=value]> [--stage <stage>] [--entry <item>] [--generate …] [--json]
+keypaste project rm     [<project>] <KEY> [--stage <stage>] [--entry <item>] [--yes] [--json]
+keypaste project import [<project>] [<file>] [--stage <stage>] [--entry <item>] [--yes] [--keep | --delete-source] [--json]
+keypaste project export [<project>] [<file>] [--stage <stage>] [--reveal] [--stdout] [--yes] [--json]
+keypaste project diff   [<project>] [<stage>] [<other>] [--json]
+keypaste project tag    [<project>] <item> [--stage <stage>] [--yes] [--json]
+keypaste project untag  [<project>] <item> [--stage <stage>] [--yes] [--json]
+keypaste project use    [<project>] [--yes] [--json]
 ```
 
 Every verb also takes `--vault <path>` and `--keyfile <path>` ([flags every command takes](README.md#flags-every-command-takes)).
@@ -27,17 +27,16 @@ Every verb also takes `--vault <path>` and `--keyfile <path>` ([flags every comm
 |---|---|---|
 | `-s`, `--stage <stage>` | all but `ls` and `diff` | The stage, `dev` by default. |
 | `--stages` | `show` | The project's stages only. |
-| `--json` | `ls`, `show` | Machine-readable output. |
+| `--json` | all | Machine-readable output: `ls` and `show` list, `diff` prints an array of differences by name, and the others print one object of what they did, naming variables and never a value, except `export --reveal --stdout`, whose object holds the text. |
 | `--entry <item>` | `set`, `rm`, `import` | The item to write on, rather than the stage's home item. |
 | `--generate` | `set` | Generate the value. With `--length <N>` (20 by default), or `--words <N>` and `--separator <C>` (`.` by default), `--no-symbols` and `--no-lookalikes`. |
 | `--keep` | `import` | Keep the `.env` without asking. |
 | `--delete-source` | `import` | Delete the `.env` afterwards without asking. |
-| `--dotenv` | `export` | Write the values in plain text as a `.env`, `./.env` by default, instead of the sealed `.env.keypaste`. |
+| `--reveal` | `export` | Write the values in plain text as a `.env`, `./.env` by default, instead of the sealed `.env.keypaste`. |
 | `--stdout` | `export` | Print the values rather than write them. |
-| `--force` | `export` | Replace a file that is there. It never overwrites a KeePass vault. |
-| `--yes` | `rm`, `import`, `export`, `tag`, `untag` | Go ahead without asking. Needed without a terminal. |
+| `--yes` | `rm`, `import`, `export`, `tag`, `untag`, `use` | Answer every question with yes; for `export`, that includes replacing a file that is there, which is otherwise asked. Needed without a terminal. `export` never overwrites a KeePass vault. |
 
-`-p` and `--profile`, the names 1.0.0 gave `--stage`, and `--profiles`, the name it gave `--stages`, still work through 1.x and print a one-line notice. In `--json` output each project keeps `environments` and gains `stages`, holding the same stages, and each row of `show --stages` keeps `profile` and gains `stage`.
+`-p` and `--profile`, the names 1.0.0 gave `--stage`, `--profiles`, the name it gave `--stages`, and `export`'s `--dotenv` and `--force`, now `--reveal` and `--yes`, still work through 1.x and print a one-line notice. In `--json` output each project keeps `environments` and gains `stages`, holding the same stages, and each row of `show --stages` keeps `profile` and gains `stage`.
 
 ### Renamed from `keypaste env`
 
@@ -47,7 +46,7 @@ Every verb also takes `--vault <path>` and `--keyfile <path>` ([flags every comm
 
 - `set` asks for the value unless `KEY=value` gives it, so a value stays out of shell history.
 - `import` reads `./.env` unless you name a file, lists names and never values, and writes nothing if any line is malformed. Without `--keep` it then offers to delete the file.
-- `export` writes the project's sealed `.env.keypaste`: its project line and seal, which load the whole stage a run chooses, and no value or stage ([kp:// references](../references.md#envkeypaste)). `--stage` names the stage it checks as a run would use it. The first seal makes the project's seal key, so while another keypaste holds the vault and the project has none, it is refused; export from the app then. With `--dotenv` it writes values in plain text, the one way keypaste puts them on disk unencrypted: on Linux and macOS only you can read the file; on Windows it takes its folder's permissions.
+- `export` writes the project's sealed `.env.keypaste`: its project line and seal, which load the whole stage a run chooses, and no value or stage ([kp:// references](../references.md#envkeypaste)). `--stage` names the stage it checks as a run would use it. The first seal makes the project's seal key, so while another keypaste holds the vault and the project has none, it is refused; export from the app then. With `--reveal` it writes values in plain text, the one way keypaste puts them on disk unencrypted: on Linux and macOS only you can read the file; on Windows it takes its folder's permissions.
 - `diff` names a key one stage lacks or cannot release, and a value two stages share. It never prints a value.
 - `prod`, `production` and their `-…` forms are [protected stages](../policy.md#protected-stages).
 
@@ -97,7 +96,7 @@ keypaste project show shop --stages
 keypaste project diff shop dev staging
 keypaste project use shop
 keypaste project export shop > .env.keypaste
-keypaste project export shop .env --dotenv
+keypaste project export shop .env --reveal
 ```
 
 ## Exit codes
@@ -109,3 +108,4 @@ keypaste project export shop .env --dotenv
 | 2 | Internal or environment error |
 | 3 | Vault, project or item not found |
 | 4 | Wrong master password |
+| 8 | Refused: you answered no, at the terminal or in the app's prompt, and nothing was written |

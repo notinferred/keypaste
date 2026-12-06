@@ -11,7 +11,7 @@ namespace Keypaste.App.ViewModels;
 /// </summary>
 /// <remarks>
 /// Values leave through the clipboard that clears itself and carries the secret markers, all or nothing as
-/// <c>project export --dotenv</c> writes them (<see cref="EnvDotEnvCopy"/>), and a protected stage asks first. References and
+/// <c>project export --reveal</c> writes them (<see cref="EnvDotEnvCopy"/>), and a protected stage asks first. References and
 /// the run command hold no value, so they are copied plainly and stay.
 /// </remarks>
 internal sealed partial class EnvCopyMenu : ObservableObject

@@ -119,7 +119,7 @@ A run's or the hook's folder file arrives as its folder and its exact bytes (`En
 
 - `keypaste lock` and `keypaste doctor` attach to the owner as the bridge does. `doctor` (`Core/Health/`) opens no vault and writes nothing.
 - `keypaste` alone reports status and starts nothing (`Commands/StatusCommand.cs`).
-- `keypaste share` seals one field and uploads the ciphertext to api.keypaste.com's `/v1/share`, with the keypaste account's token, which `Core/Account/` keeps and which no other endpoint is sent. The app's receive sheet sends that token when it opens a link on keypaste.com, so the link's sender sees who opened it (`Core/Sharing/ShareOpening.cs`); `keypaste share open` sends none. `keypaste account` signs in by an emailed link and polls `/v1/account/login/<id>/poll` for the token. Both ask for the terms of use first unless `app.toml` records them agreed to (`Cli/OnlineTerms.cs`).
+- `keypaste share` seals one field and uploads the ciphertext to api.keypaste.com's `/v1/share`, with the keypaste account's token, which `Core/Account/` keeps and which no other endpoint is sent. The app's receive sheet and `keypaste share open` send that token when they open a link on keypaste.com, after saying so, so the link's sender sees who opened it (`Core/Sharing/ShareOpening.cs`). `keypaste account` signs in by an emailed link and polls `/v1/account/login/<id>/poll` for the token. Both ask for the terms of use first unless `app.toml` records them agreed to (`Cli/OnlineTerms.cs`).
 
 ## Request paths
 
@@ -154,7 +154,7 @@ Paths are in `src/Keypaste.Core/`.
 | A field's type, how it shows and what a new one starts as, and the item's field order, kept in the entry's CustomData as `keypaste.fields` | `FieldType.cs`, `Internal/KeePassInterop.FieldLayout.cs` |
 | Organize, search, an agent's search, linked items | `VaultOrganization.cs`, `VaultNameRules.cs`, `VaultSearch.cs`, `SearchMatcher.cs`, `AccessIndex.cs`, `IndexedEntry.cs`, `FieldReferences.cs` |
 | Attachments (5 MiB cap) | `EntryAttachment.cs`, `Internal/KeePassInterop.Attachments.cs` |
-| A terminal's edit to items | `Editing/TerminalEdit.cs`, `Editing/TerminalEdits.cs`, `Ownership/SessionEditor.cs`, `VaultCheckpoint.cs` |
+| A terminal's edit to items | `Editing/TerminalEdit.cs`, `Editing/TerminalEdits.cs`, `Ownership/SessionEditor.cs`, `VaultCheckpoint.cs`; an attachment's file, sent ahead in parts and held per connection until its edit, in `Editing/TerminalEdits.Attachments.cs`, `Ipc/ApproverProtocol.Attachments.cs`, `Ownership/AttachmentStaging.cs` and `Ownership/SessionAuthority.Attachments.cs` |
 | An agent's save or item change | `Editing/`, `Approval/SaveRequestRules.cs`, `Approval/ItemChangeRules.cs`, `Ownership/SessionSaver.cs`, `Ownership/SessionItemChanger.cs` |
 | Recommendations | `Recommendations/`, `Internal/KeePassInterop.Recommendations.cs` |
 | Creation, unlock factors, access changes | `VaultCreation.cs`, `VaultKeyfile.cs`, `VaultAccess.cs`, `VaultLocation.cs`, `HardwareKeys/` |
@@ -204,8 +204,8 @@ Paths are in `src/Keypaste.Core/`.
 | CLI verbs, one class each | `Cli/Commands/` |
 | Verb tree, dispatch, exit codes | `Cli/CliApp.cs` |
 | Resolving the vault | `Cli/VaultLocator.cs` |
-| Prompts, opening a vault, edits through the owner | `Cli/VaultSession.cs`, `Cli/OwnerEdit.cs` |
-| Styling and `--json` | `Cli/Styling/`, `Cli/Output/CliJson.cs` |
+| Prompts, opening a vault, edits through the owner | `Cli/VaultSession.cs`, `Cli/OwnerEdit.cs`, `Cli/OwnerFile.cs` |
+| Styling and `--json`, a write's object included | `Cli/Styling/`, `Cli/Output/CliJson.cs`, `Cli/Output/EditJson.cs` |
 | Desktop screens and view models | `App/ViewModels/`, `App/Views/`; signing in is `AccountSignInViewModel` in Share… and Settings › Account |
 | A field's row: its value with copy and reveal icons (`Controls/CopyableValue.cs`), a plain value's selection (`Controls/SelectableValueText.cs`), a hidden one drawn (`Controls/RevealedValue.cs`); an item edited in place in `Views/EntriesView.axaml` (`EditedFieldRow.cs`), a project's variable in its row (`EnvVariableRow.cs`) | `App/Controls/`, `App/ViewModels/` |
 | Design tokens, styles, icons | `App/Theme/` |

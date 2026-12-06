@@ -51,7 +51,7 @@ public sealed class EnvDotEnvCopy : IDisposable
 
     /// <summary>
     /// Formats every variable of a stage as a <c>.env</c>, each value filled in as it leaves keypaste, all or nothing, as
-    /// <c>project export --dotenv</c> writes it.
+    /// <c>project export --reveal</c> writes it.
     /// </summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="project">The project.</param>
