@@ -148,7 +148,7 @@ internal static class Program
                 if (claim is null)
                 {
                     stderr.WriteLine(heard
-                        ? "keypaste is already running and busy; its window shows once it is free. If it doesn't offer the file you named, open the file from there."
+                        ? "keypaste is already running and busy; its window shows once it is free."
                         : "keypaste is already running and did not answer; open it from its menu bar or tray icon.");
                     return 1;
                 }
