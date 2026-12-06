@@ -7,7 +7,7 @@ namespace Keypaste.App.ViewModels;
 
 /// <summary>
 /// Copy ▾ on a project: the selected stage as a <c>.env</c> of values, its <c>kp://</c> references, or the run command
-/// for a terminal; and Export .env.keypaste, which writes the references to a file.
+/// for a terminal; and Export .env.keypaste, which writes the project's sealed file to a folder.
 /// </summary>
 /// <remarks>
 /// Values leave through the clipboard that clears itself and carries the secret markers, all or nothing as
@@ -27,6 +27,7 @@ internal sealed partial class EnvCopyMenu : ObservableObject
 
     private IReadOnlyList<string> _referenceKeys = [];
     private IReadOnlyDictionary<string, string> _referenceIds = new Dictionary<string, string>(StringComparer.Ordinal);
+    private (string Id, string? KeyId)? _sealing;
 
     /// <param name="session">The vault the project is in.</param>
     /// <param name="clipboard">The clipboard copies go through.</param>
@@ -117,8 +118,17 @@ internal sealed partial class EnvCopyMenu : ObservableObject
         : CopiedRunCommand.IsCopyable(Project, OperatingSystem.IsWindows()) ? CopiedRunCommand.NoCommandForVaultNote
         : CopiedRunCommand.NoCommandNote;
 
-    /// <summary>The <c>.env.keypaste</c> the selected stage exports: references only, safe to commit.</summary>
-    internal string ReferencePreview => EnvReferenceFile.Format(Project, _stage(), _referenceKeys, ids: _referenceIds);
+    /// <summary>
+    /// The <c>.env.keypaste</c> Export writes: the project's header and its seal, which load the stage chosen at run time, safe to
+    /// commit; before the project's first seal its key and MAC are not known yet.
+    /// </summary>
+    internal string ReferencePreview => _sealing is { } sealing
+        ? $"{SealedEnvFile.Header(Project, sealing.Id)}\n{EnvSeal.Prefix} {EnvSeal.Version} {sealing.KeyId ?? "<key ID>"} …\n"
+        : $"{SealedEnvFile.Header(Project, "<project ID>")}\n{EnvSeal.Prefix} sealed when written\n";
+
+    /// <summary>The stage's variables as references that follow the stage a run chooses, each with its ID; no value and no stage.</summary>
+    internal string ReferenceLines => string.Concat(_referenceKeys.Select(key =>
+        $"{key}={KpReferences.WithId(KpReferences.For(Project, key), _referenceIds.GetValueOrDefault(key))}\n"));
 
     /// <summary>Asks where to save <see cref="ReferencePreview"/> and writes it there.</summary>
     internal AsyncRelayCommand ExportReferencesCommand { get; }
@@ -128,6 +138,7 @@ internal sealed partial class EnvCopyMenu : ObservableObject
     {
         _referenceKeys = referenceKeys;
         _referenceIds = ids ?? new Dictionary<string, string>(StringComparer.Ordinal);
+        _sealing = _session.Read(vault => ProjectRecords.Find(vault, Project) is { } record ? (record.Id, ProjectSealKey.Current(vault, record)?.Id) : ((string, string?)?)null, null);
         IsConfirmingCopy = false;
         OnPropertyChanged(nameof(ReferencePreview));
         OnPropertyChanged(nameof(HasVariables));
@@ -157,6 +168,14 @@ internal sealed partial class EnvCopyMenu : ObservableObject
         written = false;
         GiveIds();
 
+        // The seal key is made and saved before the file names it, so no file is sealed under a key the vault did not keep.
+        var keyed = _session.Write(vault => ProjectSealKey.Ensure(vault, Project), update => update.Changed);
+
+        if (keyed.Outcome is not (WriteOutcome.Saved or WriteOutcome.NothingToSave))
+        {
+            return $"The project's seal key could not be saved{(keyed.Reason is { } why ? $": {why.TrimEnd('.')}" : string.Empty)}. Nothing was written.";
+        }
+
         using var read = _session.Read();
 
         if (read.Vault is not { } vault)
@@ -181,10 +200,16 @@ internal sealed partial class EnvCopyMenu : ObservableObject
         var export = EnvReferenceExport.Run(vault, Project, stage, target, replace);
         written = export.Outcome == EnvReferenceExportOutcome.Written;
 
+        if (written)
+        {
+            AllowFolder(vault, target, export.Text);
+            Refresh(_referenceKeys, _referenceIds);
+        }
+
         return export.Outcome switch
         {
             EnvReferenceExportOutcome.Written =>
-                $"Wrote {(export.Count == 1 ? "1 reference" : $"{export.Count} references")} to {target}. It holds no value and is safe to commit.",
+                $"Wrote the sealed .env.keypaste for {DisplayName} to {target}. It loads the stage chosen at run time, holds no value and is safe to commit.",
             EnvReferenceExportOutcome.NoProject or EnvReferenceExportOutcome.NoProfile =>
                 $"{DisplayName}/{stage} has no variables yet, so nothing was written.",
             EnvReferenceExportOutcome.Refused =>
@@ -277,7 +302,21 @@ internal sealed partial class EnvCopyMenu : ObservableObject
     {
         _report(null);
         GiveIds();
-        await _clipboard.CopyPlainAsync(ReferencePreview, EnvReferenceFile.FileName).ConfigureAwait(true);
+        await _clipboard.CopyPlainAsync(ReferenceLines, $"{DisplayName} references").ConfigureAwait(true);
+    }
+
+    /// <summary>Records this computer's Yes for the folder a <c>.env.keypaste</c> was exported into, since the person made it here.</summary>
+    private void AllowFolder(Vault vault, string target, string text)
+    {
+        if (!string.Equals(Path.GetFileName(target), EnvReferenceFile.FileName, StringComparison.Ordinal)
+            || _session.FoldersOf(vault) is not { } folders
+            || SealedEnvFile.TryRead(System.Text.Encoding.UTF8.GetBytes(text), out var file, out _) != SealedEnvFileRead.Read
+            || file!.TryVerify(vault, out var verified, out _) != EnvSealCheck.Verified)
+        {
+            return;
+        }
+
+        folders.TryAllow(Path.GetDirectoryName(target)!, verified!.ProjectId, verified.ShownText, _session.Clock.GetUtcNow(), out _);
     }
 
     /// <summary>

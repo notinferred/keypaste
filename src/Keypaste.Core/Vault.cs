@@ -2453,6 +2453,22 @@ public sealed class Vault : IDisposable
     internal bool WriteProjectRecord(Guid? entry, string title, IReadOnlyDictionary<string, string> fields) =>
         Change(() => _interop.WriteProjectRecord(entry, title, fields), changed => changed ? VaultEdit.Of() : null);
 
+    /// <summary>The seal key a project record holds, or null (<see cref="Projects.ProjectSealKey"/>).</summary>
+    internal (string KeyId, byte[] Key)? ReadProjectSealKey(Guid entry)
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadProjectSealKey(entry);
+        }
+    }
+
+    /// <summary>Writes a project record's seal key. Call <see cref="Save"/> to persist it.</summary>
+    /// <returns>Whether the record was there to hold it.</returns>
+    internal bool WriteProjectSealKey(Guid entry, string keyId, byte[] key) =>
+        Change(() => _interop.WriteProjectSealKey(entry, keyId, key), changed => changed ? VaultEdit.Of() : null);
+
     /// <summary>
     /// Sets one unprotected string field of the record with this name in one of keypaste's own groups:
     /// of the entry with the UUID its title derives, and of every other entry there with the title.

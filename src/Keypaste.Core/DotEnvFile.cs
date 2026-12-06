@@ -47,7 +47,7 @@ public static class DotEnvFile
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
 
-            if ((stream.CanSeek && stream.Length > DotEnv.MaximumBytes) || !TryReadBounded(stream, out bytes))
+            if (!TryReadWithin(stream, out bytes))
             {
                 failure = DotEnvFileFailure.TooLarge;
                 error = DotEnv.TooLargeError;
@@ -117,6 +117,17 @@ public static class DotEnvFile
             error = ex.Message;
             return false;
         }
+    }
+
+    /// <summary>Reads an open file of at most <see cref="DotEnv.MaximumBytes"/>, refusing one that says it is larger before reading it, or grows past it.</summary>
+    /// <param name="stream">The open file.</param>
+    /// <param name="bytes">Its contents when read, otherwise empty.</param>
+    /// <returns>Whether it was within the limit.</returns>
+    /// <exception cref="IOException">The file could not be read.</exception>
+    internal static bool TryReadWithin(Stream stream, out byte[] bytes)
+    {
+        bytes = [];
+        return !(stream.CanSeek && stream.Length > DotEnv.MaximumBytes) && TryReadBounded(stream, out bytes);
     }
 
     private static bool TryReadBounded(Stream stream, out byte[] bytes)

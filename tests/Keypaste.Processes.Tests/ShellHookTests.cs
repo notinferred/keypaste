@@ -8,7 +8,8 @@ namespace Keypaste.Processes.Tests;
 /// it, loading through the app's own approver as tests/Keypaste.AppDriver holds it: a mapped folder's stage loads on
 /// entering and unloads on leaving and on lock, earlier values come back, <c>keypaste stage</c> switches it, a
 /// <c>-c</c> shell never loads, a run there takes the stage chosen, and neither tracing, history nor the temporary
-/// directory shows a value (T-65).
+/// directory shows a value (T-65); a folder's sealed file loads only once the folder is allowed, and not at all once
+/// edited after sealing (T-76).
 /// KEYPASTE_SHELLS=required makes a missing zsh or bash a failure rather than a skip, for a runner that has both.
 /// </summary>
 [Trait("Level", "Process")]
@@ -76,11 +77,10 @@ public sealed class ShellHookTests : IDisposable
         session.Run("keypaste stage staging");
         Assert.Equal(_staging, session.Value());
 
-        // The hook's keypaste function tells a run the stage chosen in this terminal, which a stage-free reference takes;
+        // The hook's keypaste function tells a run the stage chosen in this terminal, which a run in the mapped folder takes;
         // what the approver then asks is RunSessionTests'.
-        File.WriteAllText(Path.Combine(_folder, ".env.keypaste"), "RUN_SECRET=kp://acme/KP_SECRET\n");
         session.Run("keypaste run -- true");
-        session.Saw("keypaste run: resolving .env.keypaste .+ project acme stage staging");
+        session.Saw("keypaste run: asking the keypaste app with .+ to release 'acme' stage 'staging'");
 
         held.Act("lock");
         session.Run("true");
@@ -120,6 +120,57 @@ public sealed class ShellHookTests : IDisposable
         }
     }
 
+    // A folder's sealed file is on the injection path: the app verifies its bytes, asks Allow this folder once, then the load.
+    [Theory]
+    [MemberData(nameof(Shells))]
+    public void A_folder_with_a_sealed_file_loads_its_stage_once_the_folder_is_allowed(string shell)
+    {
+        var program = Installed(shell);
+        var folder = SealedFolder();
+        using var held = HeldApp.Hold(_workspace.Vault, Environment(), "--approving-prompt");
+        using var session = HookedShell.Start(shell, program, Environment(), _root);
+
+        session.Run($"cd {folder}");
+        Assert.Equal(_dev, session.Value());
+
+        session.Run("keypaste stage staging");
+        Assert.Equal(_staging, session.Value());
+
+        session.Run("cd /");
+        Assert.Equal(string.Empty, session.Value());
+        session.Run($"cd {folder}");
+        Assert.Equal(_dev, session.Value());
+        session.Exit();
+
+        // The folder is asked about once and kept; dev and staging are each asked, and the return to the folder reloads under the allow.
+        Assert.Equal(1, held.Driver.Output.Count(line => line.StartsWith("folder-asking project=acme", StringComparison.Ordinal)));
+        Assert.Equal(2, held.Driver.Output.Count(line => line.StartsWith("shell-asking project=acme", StringComparison.Ordinal)));
+        Assert.DoesNotContain(held.Driver.Output, line => line.StartsWith("seal-asking", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [MemberData(nameof(Shells))]
+    public void A_sealed_file_edited_after_sealing_loads_nothing(string shell)
+    {
+        var program = Installed(shell);
+        var folder = SealedFolder();
+        // A line added above the seal, as an edit in the repository would, so the frame still reads and only the seal fails.
+        var file = Path.Combine(folder, ".env.keypaste");
+        var lines = File.ReadAllLines(file).ToList();
+        lines.Insert(1, "EXTRA=kp://acme/KP_SECRET");
+        File.WriteAllText(file, string.Join('\n', lines) + "\n");
+        using var held = HeldApp.Hold(_workspace.Vault, Environment(), "--approving-prompt");
+        using var session = HookedShell.Start(shell, program, Environment(), _root);
+
+        session.Run($"cd {folder}");
+        Assert.Equal(string.Empty, session.Value());
+        session.Exit();
+
+        Assert.Contains(held.Driver.Output, line => line.StartsWith("seal-asking project=acme", StringComparison.Ordinal));
+        Assert.DoesNotContain(held.Driver.Output, line => line.StartsWith("folder-asking", StringComparison.Ordinal));
+        Assert.DoesNotContain(held.Driver.Output, line => line.StartsWith("shell-asking", StringComparison.Ordinal));
+    }
+
     [Theory]
     [MemberData(nameof(Shells))]
     public void A_shell_run_with_c_never_loads(string shell)
@@ -153,6 +204,18 @@ public sealed class ShellHookTests : IDisposable
         environment["CLAUDECODE"] = string.Empty;
         environment["CODEX_SANDBOX"] = string.Empty;
         return environment;
+    }
+
+    /// <summary>A folder outside every projects.json mapping holding acme's sealed .env.keypaste, as <c>project export</c> writes it.</summary>
+    private string SealedFolder()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_root, "sealed")).FullName;
+        using var export = RunningProcess.Start(Built.Keypaste, _workspace.Environment, folder, ["project", "export", "acme", "--vault", _workspace.Vault]);
+        export.Send(Workspace.Master);
+        export.CloseInput();
+        Assert.True(export.WaitForExit() == 0, $"keypaste project export failed: {string.Join('\n', export.Error)}");
+        File.WriteAllText(Path.Combine(folder, ".env.keypaste"), string.Join('\n', export.Output) + "\n");
+        return folder;
     }
 
     private static string Installed(string shell)

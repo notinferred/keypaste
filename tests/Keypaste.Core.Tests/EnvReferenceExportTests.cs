@@ -2,7 +2,7 @@ using Xunit;
 
 namespace Keypaste.Core.Tests;
 
-/// <summary>A profile written as references by one Core operation, never over a vault.</summary>
+/// <summary>A project's sealed file written by one Core operation, holding no value and no stage, never over a vault.</summary>
 [Trait("Level", "Integration")]
 public sealed class EnvReferenceExportTests : IDisposable
 {
@@ -13,7 +13,7 @@ public sealed class EnvReferenceExportTests : IDisposable
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
     [Fact]
-    public void A_profile_is_written_as_references_and_no_value()
+    public void A_project_is_written_as_its_sealed_header_and_no_value()
     {
         using var vault = Seeded();
         var target = Path.Combine(_directory, EnvReferenceFile.FileName);
@@ -23,7 +23,9 @@ public sealed class EnvReferenceExportTests : IDisposable
         Assert.Equal(EnvReferenceExportOutcome.Written, export.Outcome);
         Assert.Equal(1, export.Count);
         var written = File.ReadAllText(target);
-        Assert.Contains("API_KEY=kp://billing/dev/API_KEY", written, StringComparison.Ordinal);
+        Assert.StartsWith("[billing id=", written, StringComparison.Ordinal);
+        Assert.Contains("\n# keypaste-seal: 1 ", written, StringComparison.Ordinal);
+        Assert.DoesNotContain("kp://", written, StringComparison.Ordinal);
         Assert.DoesNotContain("sk_live_secret", written, StringComparison.Ordinal);
     }
 
@@ -62,6 +64,7 @@ public sealed class EnvReferenceExportTests : IDisposable
     {
         var vault = ClaimedVault.Create(Path.Combine(_directory, "vault.kdbx"), _master);
         Assert.Null(new EnvStore(vault).Set("billing", "dev", "API_KEY", "sk_live_secret").Refusal);
+        Projects.ProjectSealKey.Ensure(vault, "billing");
         vault.Save();
         return vault;
     }

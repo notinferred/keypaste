@@ -186,23 +186,26 @@ public sealed class EnvProfilesTests : IDisposable
     }
 
     [Fact]
-    public void ReferencePreview_SwitchesWithTheProfile()
+    public void Export_writes_the_projects_sealed_file_whatever_the_stage_and_allows_its_folder()
     {
         using var screen = new EnvSetsViewModel(_session, _countdown);
         var project = Open(screen);
 
-        Assert.EndsWith("DATABASE_URL=kp://acme-api/dev/DATABASE_URL\n", project.Copy.ReferencePreview, StringComparison.Ordinal);
+        Assert.StartsWith("[acme-api id=", project.Copy.ReferencePreview, StringComparison.Ordinal);
+        Assert.Contains("# keypaste-seal:", project.Copy.ReferencePreview, StringComparison.Ordinal);
+        Assert.DoesNotContain("kp://", project.Copy.ReferencePreview, StringComparison.Ordinal);
 
         project.SelectedProfile = "prod";
-        Assert.EndsWith(
-            "DATABASE_URL=kp://acme-api/prod/DATABASE_URL\nSENTRY_DSN=kp://acme-api/prod/SENTRY_DSN\n",
-            project.Copy.ReferencePreview,
-            StringComparison.Ordinal);
-        Assert.DoesNotContain(_prodValue, project.Copy.ReferencePreview, StringComparison.Ordinal);
-
         var path = Path.Combine(_fixture.Home, EnvReferenceFile.FileName);
-        Assert.StartsWith("Wrote 2 references", project.Copy.ExportReferences(path), StringComparison.Ordinal);
-        Assert.Equal(project.Copy.ReferencePreview, File.ReadAllText(path));
+        Assert.StartsWith("Wrote the sealed .env.keypaste for acme-api", project.Copy.ExportReferences(path), StringComparison.Ordinal);
+
+        var written = File.ReadAllBytes(path);
+        Assert.Equal(SealedEnvFileRead.Read, SealedEnvFile.TryRead(written, out var file, out _));
+        Assert.Equal(EnvSealCheck.Verified, file!.TryVerify(_session.Unlocked!, out var verified, out _));
+        Assert.StartsWith(project.Copy.ReferencePreview.Split('\n')[0] + "\n", Encoding.UTF8.GetString(written), StringComparison.Ordinal);
+        Assert.DoesNotContain("kp://", Encoding.UTF8.GetString(written), StringComparison.Ordinal);
+        Assert.True(_session.FoldersOf(_session.Unlocked!)!.Allows(_fixture.Home, verified!.ProjectId));
+
         Assert.Contains("already exists", project.Copy.ExportReferences(path), StringComparison.Ordinal);
         Assert.StartsWith("Wrote", project.Copy.ExportReferences(path, replace: true), StringComparison.Ordinal);
         Assert.Contains("is a vault", project.Copy.ExportReferences(_fixture.Path_, replace: true), StringComparison.Ordinal);
@@ -593,8 +596,8 @@ public sealed class EnvProfilesTests : IDisposable
         await project.Copy.ExportReferencesCommand.PressAsync();
 
         Assert.Equal(1, picker.Calls);
-        Assert.Equal(project.Copy.ReferencePreview, File.ReadAllText(path));
-        Assert.StartsWith("Wrote 1 reference", screen.Notice, StringComparison.Ordinal);
+        Assert.StartsWith(project.Copy.ReferencePreview.Split('\n')[0] + "\n", File.ReadAllText(path), StringComparison.Ordinal);
+        Assert.StartsWith("Wrote the sealed .env.keypaste", screen.Notice, StringComparison.Ordinal);
         Assert.Null(screen.Error);
 
         picker.Path = _fixture.Path_;

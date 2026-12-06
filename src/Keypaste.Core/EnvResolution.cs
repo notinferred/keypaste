@@ -148,6 +148,10 @@ public sealed class EnvResolved
     internal EnvResolved WithWarnings(IReadOnlyList<EnvReferenceWarning> warnings) =>
         warnings.Count == 0 ? this : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = warnings };
 
+    /// <summary>This set under another project and stage name, as a sealed file's set is named by its project's record and the chosen stage.</summary>
+    internal EnvResolved Labelled(string project, string profile) =>
+        new(project, profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = Warnings };
+
     /// <summary>The source entries, each once, in the order their first variable comes out.</summary>
     public IReadOnlyList<EntryName> Entries => [.. Sources.Select(source => source.Entry).Distinct()];
 

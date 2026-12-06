@@ -513,8 +513,18 @@ public static class AuditText
     /// <summary>What a line names: a run's or a bundle's sets by project and stage, anything else as it is.</summary>
     private static string Place(AuditEntry entry) =>
         entry.Tool is AuditTools.Run or AuditTools.TokenBundle
-            ? string.Join(", ", entry.Entry.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(EnvProfileNames.LabelOf))
+            ? string.Join(", ", entry.Entry.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(EnvProfileNames.LabelOf)) + ReleasedFrom(entry)
             : entry.Entry;
+
+    /// <summary>A run released from another vault than the one asked, as a table's entry column ends: <c> (from vault 0123456789abcdef)</c>; otherwise empty.</summary>
+    /// <param name="entry">A line of the log.</param>
+    /// <returns>The words, with their leading space, or empty.</returns>
+    public static string ReleasedFrom(AuditEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        return entry.ReleasedFrom.Length > 0 ? $" (from vault {entry.ReleasedFrom})" : string.Empty;
+    }
 
     private static string Or(string text) => text.Length == 0 ? Blank : text;
 

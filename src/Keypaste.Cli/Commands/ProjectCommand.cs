@@ -21,6 +21,7 @@ internal static class ProjectCommand
     {
         ProjectListCommand.List, ProjectListCommand.Show, ProjectSetCommand.Command, ProjectRemoveCommand.Command,
         ProjectImportCommand.Command, ProjectExportCommand.Command, ProjectDiffCommand.Command, ProjectTagCommand.Tag, ProjectTagCommand.Untag,
+        ProjectUseCommand.Command,
     };
 
     /// <summary>The stage a command line names with <c>--stage</c>, or with its former name <c>--profile</c>, or null.</summary>

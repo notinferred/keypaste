@@ -15,7 +15,14 @@ keypaste run dev -- npm start
 keypaste run --stage staging acme-api -- ./deploy.sh
 ```
 
-`<project>` names a project in the vault: the items tagged `env:<project>`, or `env:<project>:<stage>` for one stage, whose custom fields are the variables. With none, keypaste uses the project the desktop app saved for this folder (in `projects.json`), in the stage set for that folder, and the folder's `.env.keypaste` only when it names nothing but that project's variables.
+`<project>` names a project in the vault: the items tagged `env:<project>`, or `env:<project>:<stage>` for one stage, whose custom fields are the variables. With none, keypaste uses the nearest sealed `.env.keypaste` at or above this folder, up to the repository's root or your home folder ([Which file a folder uses](../references.md#which-file-a-folder-uses)): its project's whole stage, `dev` unless you choose another, with the file's own lines. A folder with no such file uses the project the desktop app saved for it in `projects.json`, as in 1.0.0; a `.env.keypaste` without a project line, as 1.0.0 wrote, is refused and nothing starts, even there: `keypaste project use <project>` seals it.
+
+## A folder's `.env.keypaste`
+
+- **The seal comes first.** A file whose seal fails or is missing is never used as it is, and nothing starts; seal it with Seal again in the app or `keypaste project use` in its folder, after reading it. A file keypaste can't read the same way every time, such as one with two project lines, is refused before anything else.
+- **Then the folder.** The first run in a folder on this computer asks whether that folder uses that project. While the app has the vault unlocked, the app asks, Allow this folder; otherwise this terminal asks, `~/code/myapp uses project myapp. Allow? [y/N]`, after the master password, and without a terminal nothing starts. A copied or moved folder asks again.
+- **Then its literals** are listed, as `keypaste run: literal NAME=value`, before anything is released, and the run goes on as every run does.
+- While the app has the vault unlocked, the run sends the folder and the file's bytes, at most 32 KiB, to the app, which checks the seal and resolves from those same bytes.
 
 The desktop app starts no program itself: its Copy ▾ › Copy run command gives you this command for a terminal. To load a stage into the terminal itself, use [keypaste hook](hook.md).
 
@@ -24,9 +31,9 @@ The desktop app starts no program itself: its Copy ▾ › Copy run command give
 | Option | Effect |
 |---|---|
 | `--vault <path>` | Which vault to use. Or set `KEYPASTE_VAULT`. |
-| `-s <stage>`, `--stage <stage>` | The stage. By default, in a folder the app saved, the stage chosen in that terminal with `keypaste stage`, else the folder's saved stage; elsewhere `dev`. `-p` and `--profile`, its 1.0.0 names, still work through 1.x with a one-line notice. |
+| `-s <stage>`, `--stage <stage>` | The stage. By default, the stage chosen in that terminal with `keypaste stage`; else `dev` in a folder with a sealed `.env.keypaste`, or the folder's saved stage in a folder the app saved; elsewhere `dev`. `-p` and `--profile`, its 1.0.0 names, still work through 1.x with a one-line notice. |
 | `--project <name>` | The project, even one whose name starts with `-`. |
-| `--env-file <file>` | Run with the variables a file of `kp://` references names, such as `.env.keypaste`, instead of a project. Every reference resolves, or nothing starts. A stage-free reference such as `kp://acme-api/DATABASE_URL` takes the stage `--stage` names, else in its project's folder the stage chosen in that terminal with `keypaste stage` or the folder's saved stage; with none, nothing starts ([kp:// references](../references.md)). |
+| `--env-file <file>` | Run with the file you name instead of a project: a `.env.keypaste` with a project line, sealed or not, read through the vault opened here, or a file of `kp://` references. Its literals are listed before the vault opens. Every reference resolves, or nothing starts. A stage-free reference such as `kp://acme-api/DATABASE_URL` takes the stage `--stage` names, else in its project's folder the stage chosen in that terminal with `keypaste stage` or the folder's saved stage; with none, nothing starts ([kp:// references](../references.md)). |
 | `--keyfile <path>` | The vault's key file. Or set `KEYPASTE_KEYFILE`. |
 | `--session` | Only ask the desktop app, and never open the vault here. |
 | `--no-session` | Open the vault here with its master password, even while the app has it open. |
@@ -70,7 +77,7 @@ Ctrl+C, `docker stop` and `timeout` reach the command, and keypaste waits for it
 
 ## Read more
 
-- [keypaste project](project.md): importing a `.env` and writing a reference file
+- [keypaste project](project.md): importing a `.env` and sealing a folder's `.env.keypaste`
 - [Run in CI](../run-in-ci.md): `--token` and `--bundle` were removed in 1.0.1
 - [kp:// references](../references.md)
 - [How approvals work](../developers/how-approvals-work.md), for the prompt a run shows

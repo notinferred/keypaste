@@ -1,5 +1,6 @@
 using System.CommandLine;
 using System.Globalization;
+using System.Security.Cryptography;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
@@ -154,7 +155,12 @@ internal static class HookCommand
             return turn.Refuse(context, $"keypaste hook: this terminal belongs to an AI agent ({marker} is set), so nothing loads here");
         }
 
-        var mapping = Mapping(line, context);
+        var mapping = TargetOf(line, context, out var unusable);
+
+        if (unusable is not null)
+        {
+            return turn.Refuse(context, $"keypaste hook: {unusable}, so nothing loads here");
+        }
 
         if (turn.State.Folder is not null && (mapping is null || !Belongs(turn.State, mapping)))
         {
@@ -179,11 +185,18 @@ internal static class HookCommand
             return turn.Emit(context);
         }
 
-        var folder = Normal(mapping.Directory);
+        var folder = mapping.Folder;
 
         if (turn.State.Folder is null)
         {
             turn.State = HookState.Empty with { Folder = folder, Vault = mapping.Vault, Project = mapping.Project };
+        }
+
+        // A sealed file that changed since its names loaded is asked about again, its denial included.
+        if (!string.Equals(turn.State.File, mapping.Digest, StringComparison.Ordinal) && (turn.State.Loaded.Count > 0 || turn.State.Declined))
+        {
+            turn.Unload();
+            turn.State = turn.State with { Declined = false, Noted = false, File = null };
         }
 
         if (chosen is not null)
@@ -216,11 +229,17 @@ internal static class HookCommand
             return turn.Emit(context);
         }
 
-        var request = new ShellLoadRequest(mapping.Project, stage, folder, shell, pid) { Vault = mapping.Vault, ShellStart = ShellProcesses.StartOf(pid) };
+        var request = new ShellLoadRequest(mapping.Project, stage, folder, shell, pid)
+        {
+            Vault = mapping.Vault,
+            ShellStart = ShellProcesses.StartOf(pid),
+            Folder = mapping.Sealed is null ? null : folder,
+            SealedFile = mapping.Sealed,
+        };
 
         try
         {
-            AskAsync(request, turn, context).GetAwaiter().GetResult();
+            AskAsync(request, mapping, turn, context).GetAwaiter().GetResult();
         }
         catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
         {
@@ -232,7 +251,7 @@ internal static class HookCommand
     }
 
     /// <summary>Asks the process holding the vault whether the shell's grant stands, or for the stage, and records what came of it in <paramref name="turn"/>.</summary>
-    private static async Task AskAsync(ShellLoadRequest request, HookTurn turn, CliContext context)
+    private static async Task AskAsync(ShellLoadRequest request, HookTarget target, HookTurn turn, CliContext context)
     {
         var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
         string pipe;
@@ -275,7 +294,7 @@ internal static class HookCommand
             return;
         }
 
-        context.Stderr.WriteLine(Muted(context, $"keypaste: {Shown(request.Project)} ({request.Stage}): allow in the keypaste window, Ctrl+C to skip"));
+        context.Stderr.WriteLine(Muted(context, $"keypaste: {Shown(target.Shown)} ({request.Stage}): allow in the keypaste window, Ctrl+C to skip"));
         context.Stderr.Flush();
 
         using var answer = new CancellationTokenSource(_answerBound);
@@ -293,7 +312,7 @@ internal static class HookCommand
             }
         }
 
-        turn.State = turn.State with { Stage = request.Stage, Noted = false };
+        turn.State = turn.State with { Stage = request.Stage, Noted = false, File = target.Digest };
 
         if (reply is null)
         {
@@ -306,15 +325,16 @@ internal static class HookCommand
 
         switch (reply.Set.Outcome)
         {
+            // A sealed folder's project is the one the app verified its file names, so only the stage is held to the request.
             case EnvOutcome.Resolved
-                when string.Equals(reply.Set.Project, request.Project, StringComparison.Ordinal)
+                when (request.SealedFile is not null || string.Equals(reply.Set.Project, request.Project, StringComparison.Ordinal))
                     && string.Equals(reply.Set.Profile, request.Stage, StringComparison.Ordinal):
-                Load(reply.Set.Variables, turn, request, context);
+                Load(reply.Set.Variables, turn, reply.Set.Project, request.Stage, context);
                 return;
 
             case EnvOutcome.Resolved:
                 turn.State = turn.State with { Declined = true };
-                context.Stderr.WriteLine($"keypaste hook: the keypaste process released another set than {Shown(request.Project)} ({request.Stage}), so nothing loaded");
+                context.Stderr.WriteLine($"keypaste hook: the keypaste process released another set than {Shown(target.Shown)} ({request.Stage}), so nothing loaded");
                 return;
 
             case EnvOutcome.Declined when reply.Refusal is AuditMethod.Busy or AuditMethod.Cooldown:
@@ -334,7 +354,7 @@ internal static class HookCommand
 
             case EnvOutcome.Unauthorized:
                 turn.State = turn.State with { Declined = true };
-                context.Stderr.WriteLine($"keypaste hook: {Shown(request.Project)} ({request.Stage}) not loaded: {Shown(reply.Reason)}");
+                context.Stderr.WriteLine($"keypaste hook: {Shown(target.Shown)} ({request.Stage}) not loaded: {Shown(reply.Reason)}");
                 return;
 
             case EnvOutcome.Locked or EnvOutcome.NoSession:
@@ -344,12 +364,12 @@ internal static class HookCommand
             default:
                 turn.State = turn.State with { Declined = true };
                 var why = reply.Reason.Length > 0 ? reply.Reason : reply.Set.Refusal;
-                context.Stderr.WriteLine($"keypaste hook: {Shown(request.Project)} ({request.Stage}) not loaded: {Shown(why)}");
+                context.Stderr.WriteLine($"keypaste hook: {Shown(target.Shown)} ({request.Stage}) not loaded: {Shown(why)}");
                 return;
         }
     }
 
-    private static void Load(IReadOnlyList<EnvVariable> released, HookTurn turn, ShellLoadRequest request, CliContext context)
+    private static void Load(IReadOnlyList<EnvVariable> released, HookTurn turn, string project, string stage, CliContext context)
     {
         var loaded = ShellExport.Admit(released, out var refused);
 
@@ -360,8 +380,8 @@ internal static class HookCommand
 
         turn.Load(loaded);
         context.Stderr.WriteLine(Muted(context, loaded.Count == 0
-            ? $"keypaste: {Shown(request.Project)} ({request.Stage}) has nothing this terminal can load"
-            : $"keypaste: loaded {Shown(request.Project)} ({request.Stage}): {string.Join(", ", loaded.Select(variable => variable.Key))}"));
+            ? $"keypaste: {Shown(project)} ({stage}) has nothing this terminal can load"
+            : $"keypaste: loaded {Shown(project)} ({stage}): {string.Join(", ", loaded.Select(variable => variable.Key))}"));
     }
 
     /// <summary>Nothing holds the vault unlocked: what was loaded unloads, and the shell is told once per folder.</summary>
@@ -381,24 +401,82 @@ internal static class HookCommand
         turn.State = turn.State with { Noted = true };
     }
 
-    /// <summary>The mapping for the shell's directory in the vault in use, or null when none, or none can be read.</summary>
-    private static ProjectMapping? Mapping(ParseResult line, CliContext context)
+    /// <summary>
+    /// What the shell's directory loads: the nearest <c>.env.keypaste</c>, whose bytes the app verifies, else, only when there is no
+    /// such file, the mapping <c>projects.json</c> holds for it in the vault in use; null when neither, with why when a file is there
+    /// but cannot be sent, one with no project line included.
+    /// </summary>
+    /// <remarks>Nothing under a file's header is read here: the project is named by the ID the app checks against the seal.</remarks>
+    private static HookTarget? TargetOf(ParseResult line, CliContext context, out string? unusable)
     {
-        if (!VaultLocator.TryResolve(line, context.Environment, out var vault, out _)
-            || !ProjectMappings.TryLoad(KeypasteHome.ProjectsPath(context.Environment.Get(KeypasteHome.EnvironmentVariable)), out var mappings))
+        unusable = null;
+
+        if (!VaultLocator.TryResolve(line, context.Environment, out var vault, out _))
         {
             return null;
         }
 
-        return ProjectInference.TryInfer(mappings, vault, context.WorkingDirectory, out var mapping, out _) ? mapping : null;
+        if (EnvFileDiscovery.Find(context.WorkingDirectory, RunCommand.HomeOf(context)) is { } found)
+        {
+            if (!EnvFileDiscovery.TryRead(found, out var bytes, out var problem))
+            {
+                unusable = problem;
+                return null;
+            }
+
+            switch (SealedEnvFile.TryRead(bytes, out var frame, out problem))
+            {
+                case SealedEnvFileRead.Refused:
+                    unusable = $"{found.Path} cannot be used: {problem}";
+                    return null;
+
+                // Refused rather than left to projects.json, which would load the folder with nothing from its file checked.
+                case SealedEnvFileRead.NoHeader:
+                    unusable = $"{found.Path} names no project (give it one with `keypaste project use <project>` in {found.Folder})";
+                    return null;
+
+                case SealedEnvFileRead.Read when bytes.Length > ApproverProtocol.MaximumSealedFileBytes:
+                    unusable = $"{found.Path} is larger than the {ApproverProtocol.MaximumSealedFileBytes / 1024} KiB the keypaste app takes";
+                    return null;
+
+                case SealedEnvFileRead.Read:
+                    return new HookTarget(
+                        Normal(found.Folder), vault, frame!.ProjectId, EnvProfileNames.Default, Autoload: true, bytes,
+                        Convert.ToHexStringLower(SHA256.HashData(bytes))[..32], $"{Path.GetFileName(found.Folder)}'s {EnvReferenceFile.FileName}");
+            }
+        }
+
+        if (!ProjectMappings.TryLoad(KeypasteHome.ProjectsPath(context.Environment.Get(KeypasteHome.EnvironmentVariable)), out var mappings)
+            || !ProjectInference.TryInfer(mappings, vault, context.WorkingDirectory, out var mapping, out _))
+        {
+            return null;
+        }
+
+        return new HookTarget(Normal(mapping.Directory), mapping.Vault, mapping.Project, mapping.Stage, mapping.Autoload, null, null, mapping.Project);
     }
 
     /// <summary>Whether a state belongs to the folder, vault and project a mapping names, so it stays as the shell moves within the folder.</summary>
     internal static bool Belongs(HookState state, ProjectMapping mapping) =>
-        string.Equals(state.Folder, Normal(mapping.Directory), PathIdentity.Comparison)
+        Belongs(state, Normal(mapping.Directory), mapping.Vault, mapping.Project);
+
+    private static bool Belongs(HookState state, HookTarget target) => Belongs(state, target.Folder, target.Vault, target.Project);
+
+    private static bool Belongs(HookState state, string folder, string vault, string project) =>
+        string.Equals(state.Folder, folder, PathIdentity.Comparison)
         && state.Vault is not null
-        && PathIdentity.SameFile(state.Vault, mapping.Vault)
-        && string.Equals(state.Project, mapping.Project, StringComparison.Ordinal);
+        && PathIdentity.SameFile(state.Vault, vault)
+        && string.Equals(state.Project, project, StringComparison.Ordinal);
+
+    /// <summary>What a shell's folder loads.</summary>
+    /// <param name="Folder">The folder, as a full path.</param>
+    /// <param name="Vault">The vault asked.</param>
+    /// <param name="Project">The project: a sealed file's project ID, or the mapping's project.</param>
+    /// <param name="Stage">The stage it loads unless <c>keypaste stage</c> chose another: dev for a sealed file.</param>
+    /// <param name="Autoload">Whether entering loads it; always for a sealed file.</param>
+    /// <param name="Sealed">The sealed file's bytes, sent to the app as read; null for a mapping.</param>
+    /// <param name="Digest">A digest of those bytes, which the shell keeps; null for a mapping.</param>
+    /// <param name="Shown">How the terminal names it before the app has verified anything.</param>
+    private sealed record HookTarget(string Folder, string Vault, string Project, string Stage, bool Autoload, byte[]? Sealed, string? Digest, string Shown);
 
     private static string Normal(string directory) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
 

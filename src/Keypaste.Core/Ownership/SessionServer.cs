@@ -39,6 +39,15 @@ public sealed record SessionServerOptions
     /// <summary>The rules every agent's request is decided by, this vault's file under the keypaste home.</summary>
     public required IAgentRules Rules { get; init; }
 
+    /// <summary>The folders this computer allowed to use the vault's projects, or null to refuse every folder's file.</summary>
+    public Projects.FolderAllowances? Folders { get; init; }
+
+    /// <summary>Saves an edit to the vault under this owner's claim, as a seal key the person's Seal makes needs, or null.</summary>
+    public Func<Func<Vault, bool>, Agents.AgentSave>? SaveVault { get; init; }
+
+    /// <summary>The other vaults this process holds unlocked, read now, where a folder's project ID may be found instead; null for none.</summary>
+    public Func<IReadOnlyList<UnlockedVault>>? OtherVaults { get; init; }
+
     /// <summary>Whether this computer's prompts have said the lasting answer now lasts until the vault locks; kept for this process alone by default.</summary>
     public ILastsNotice LastsNotice { get; init; } = new MemoryLastsNotice();
 
@@ -185,7 +194,13 @@ public sealed class SessionServer : IDisposable
                 options.CurrentLifetime,
                 handler,
                 signing.Watched,
-                new SessionEnvironments(gate, options.UnlockedFor, options.Clock, options.Narrate, launches),
+                new SessionEnvironments(gate, options.UnlockedFor, options.Clock, options.Narrate, launches)
+                {
+                    Folders = options.Folders,
+                    Save = options.SaveVault,
+                    Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                    OtherVaults = options.OtherVaults,
+                },
                 options.LockNow,
                 options.Clock,
                 editor,

@@ -896,8 +896,7 @@
   <data name="MoveKeepsReferences" xml:space="preserve"><value>Keeps the .env.keypaste already there, which holds the same references.</value></data>
   <data name="MoveIgnoresDotEnv" xml:space="preserve"><value>Adds .env to the folder's .gitignore.</value></data>
   <data name="DotEnvIsTrackedByGit" xml:space="preserve"><value>git tracks .env, so its values are in the repository's history whatever happens to the file now. Treat them as leaked and rotate them.</value></data>
-  <data name="ReferenceFileIsIgnoredByGit" xml:space="preserve"><value>git ignores .env.keypaste, so the references would not be committed for others. Change .gitignore to share them.</value></data>
-  <data name="GitCouldNotBeAsked" xml:space="preserve"><value>This folder is in a git repository, but git could not be asked whether it tracks .env or ignores .env.keypaste.</value></data>
+  <data name="GitCouldNotBeAsked" xml:space="preserve"><value>This folder is in a git repository, but git could not be asked whether it tracks .env.</value></data>
   <data name="CopyOneProtectedValue" xml:space="preserve"><value>Copy {0}'s value? {0} is protected, so agents are asked every time.</value></data>
   <data name="CopyProtectedValues" xml:space="preserve"><value>Copy {0}'s {1} values? {0} is protected, so agents are asked every time.</value></data>
   <data name="ShellHook" xml:space="preserve"><value>Shell hook</value></data>
@@ -1175,4 +1174,8 @@
   <data name="ChangedWithinDays" xml:space="preserve"><value>Changed within (days)</value></data>
   <data name="HasAOneTimeCode" xml:space="preserve"><value>Has a one-time code</value></data>
   <data name="HasAnAttachment" xml:space="preserve"><value>Has an attachment</value></data>
+  <data name="RotateSealKeyLabel" xml:space="preserve"><value>Rotate seal key…</value></data>
+  <data name="RotateSealKey" xml:space="preserve"><value>Rotate seal key</value></data>
+  <data name="RotateSealKeyQuestion" xml:space="preserve"><value>Rotate the seal key? The folders this computer allowed are sealed again with the new key. Every other copy of the file, on other computers or in other folders, asks to be sealed again.</value></data>
+  <data name="FoldersAllowedHere" xml:space="preserve"><value>Folders allowed on this computer</value></data>
 </root>

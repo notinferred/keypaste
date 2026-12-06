@@ -18,6 +18,7 @@ internal sealed class EnvApprovalViewModel : PromptViewModel
         Keys = [.. prompt.Keys.Select((key, i) => new EnvApprovalKey(key, i < prompt.Entries.Count ? prompt.Entries[i] : string.Empty))];
         Entries = string.Join(", ", prompt.Entries.Where(entry => entry.Length > 0).Distinct(StringComparer.Ordinal));
         FileLines = string.Join(Environment.NewLine, prompt.FileLines);
+        ProjectLine = prompt.ReleasedFrom is { } from ? $"{prompt.Project} \u00b7 in {from}" : prompt.Project;
         Command = prompt.Command;
         Directory = prompt.Directory;
         Scrubbed = prompt.CommandWasAltered || prompt.DirectoryWasAltered
@@ -35,6 +36,9 @@ internal sealed class EnvApprovalViewModel : PromptViewModel
     protected override string Asks => $"Run {Command} with {Values}?";
 
     internal string Project { get; }
+
+    /// <summary>The project, and the vault its values come from when that is not the vault the request named.</summary>
+    internal string ProjectLine { get; }
 
     /// <summary>The stage the set belongs to, such as dev or prod.</summary>
     internal string Profile { get; }

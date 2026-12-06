@@ -76,7 +76,7 @@ public sealed class ImportUndoTests : IDisposable
 
         Assert.False(File.Exists(DotEnv));
         Assert.True(File.Exists(References));
-        Assert.Contains("DATABASE_URL=kp://acme/dev/DATABASE_URL?id=", File.ReadAllText(References), StringComparison.Ordinal);
+        Assert.StartsWith("[acme id=", File.ReadAllText(References), StringComparison.Ordinal);
         Assert.Contains("/.env", File.ReadAllText(Ignore), StringComparison.Ordinal);
 
         using var undo = Prepare();

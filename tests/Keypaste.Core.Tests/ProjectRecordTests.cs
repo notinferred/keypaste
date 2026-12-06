@@ -340,17 +340,30 @@ public sealed class ProjectRecordTests : IDisposable
     }
 
     [Fact]
-    public void An_export_writes_each_reference_with_its_variables_id()
+    public void An_export_writes_the_projects_sealed_header_and_no_stage_named_reference()
     {
         using var vault = Open();
-        var record = ProjectRecords.Ensure(vault, "acme-api").Record!;
+        var made = ProjectSealKey.Ensure(vault, "acme-api");
+        vault.Save();
 
         var export = EnvReferenceExport.Run(vault, "acme-api", "staging", targetPath: null, replace: false);
 
-        var stripe = record.Variables.Single(variable => variable.Field == "STRIPE_KEY").Id;
-        Assert.Contains($"STRIPE_KEY=kp://acme-api/staging/STRIPE_KEY?id={stripe}\n", export.Text, StringComparison.Ordinal);
-        Assert.Equal(export.Count, export.Identified);
-        Assert.True(EnvReferenceFile.TryParse(Encoding.UTF8.GetBytes(export.Text), out _));
+        Assert.Equal(EnvReferenceExportOutcome.Written, export.Outcome);
+        Assert.StartsWith($"[acme-api id={made.Record!.Id}]\n# keypaste-seal: 1 {made.Key!.Id} ", export.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("kp://", export.Text, StringComparison.Ordinal);
+        Assert.Equal(SealedEnvFileRead.Read, SealedEnvFile.TryRead(Encoding.UTF8.GetBytes(export.Text), out var file, out _));
+        Assert.Equal(EnvSealCheck.Verified, file!.TryVerify(vault, out _, out _));
+    }
+
+    [Fact]
+    public void An_export_is_refused_while_the_project_has_no_seal_key()
+    {
+        using var vault = Open();
+
+        var export = EnvReferenceExport.Run(vault, "acme-api", "staging", targetPath: null, replace: false);
+
+        Assert.Equal(EnvReferenceExportOutcome.Refused, export.Outcome);
+        Assert.Contains("no seal key", export.Problem, StringComparison.Ordinal);
     }
 
     private Vault Open() => ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);

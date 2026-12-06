@@ -574,6 +574,32 @@ public sealed class LogVerbTests : IDisposable
         Assert.Equal(0, records[1].GetProperty("entries").GetArrayLength());
     }
 
+    // SECURITY law 3: a run a folder's file released from another unlocked vault names it, in the table and in --json.
+    [Fact]
+    public void Log_names_the_vault_a_run_was_released_from_when_it_is_not_the_one_asked()
+    {
+        Write(
+            new DateTimeOffset(2026, 7, 26, 14, 0, 0, TimeSpan.Zero),
+            Record("keypaste run --session", "env/acme/dev", AuditDecision.Granted, AuditMethod.Prompt) with
+            {
+                Tool = "run",
+                Vault = "0123456789abcdef",
+                ReleasedFrom = "fedcba9876543210",
+            },
+            Record("claude-desktop", "env/dev/DB_URL", AuditDecision.Denied, AuditMethod.OutOfScope));
+
+        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log"));
+        Assert.Contains("(from vault fedcba9876543210)", _cli.Out, StringComparison.Ordinal);
+
+        _cli.Stdout.GetStringBuilder().Clear();
+        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "--json"));
+
+        using var document = System.Text.Json.JsonDocument.Parse(_cli.Out);
+        var records = document.RootElement.EnumerateArray().ToList();
+        Assert.Equal("fedcba9876543210", records[0].GetProperty("released_from").GetString());
+        Assert.Equal(string.Empty, records[1].GetProperty("released_from").GetString());
+    }
+
     [Fact]
     public void Log_Json_ListsEachLine()
     {

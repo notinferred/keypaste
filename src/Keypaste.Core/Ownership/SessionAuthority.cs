@@ -1008,8 +1008,9 @@ public sealed partial class SessionAuthority : IApproverHandler
                 RequestRecords.EnvRun(request.Project, request.Profile, refusal.Method, unadmitted, session: null, VaultNamed(request.Vault)));
         }
 
+        string? releasedFrom = null;
         var (method, decided, launch) = await Decided(
-            token => DecideEnvAsync(request, admitted, launchOnly, token),
+            token => DecideEnvAsync(request, admitted, launchOnly, key => releasedFrom = key, token),
             admitted,
             (how, reason) => (how, Refused(request.Project, request.Profile, OutcomeOf(how), reason), (LaunchClaim?)null),
             CancellationToken.None,
@@ -1017,7 +1018,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         var reply = _recorder.Recorded(
             decided,
-            RequestRecords.EnvRun(request.Project, request.Profile, method, decided, request.Session, _vault.Key, confirmedInApp: launch is not null, opensTerminal: launch?.OpensTerminal == true));
+            RequestRecords.EnvRun(request.Project, request.Profile, method, decided, request.Session, _vault.Key, confirmedInApp: launch is not null, opensTerminal: launch?.OpensTerminal == true, releasedFrom));
 
         if (reply.Set.Outcome == EnvOutcome.Resolved)
         {
@@ -1031,6 +1032,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         EnvRequest request,
         SessionLifetime admitted,
         bool launchOnly,
+        Action<string> releasedFrom,
         CancellationToken cancellationToken)
     {
         if (launchOnly && request.Launch is null)
@@ -1078,20 +1080,52 @@ public sealed partial class SessionAuthority : IApproverHandler
             return (AuditMethod.InvalidRequest, Refused(request.Project, request.Profile, EnvOutcome.Unauthorized, _launchSpent), launch);
         }
 
+        // A folder's file is verified and its folder allowed before the set is read; it carries nothing else that chooses a set.
+        Projects.VerifiedEnvFile? folderFile = null;
+        ReleasingVault? releasingVault = null;
+        Func<SessionLifetime, Vault?> source = environments.VaultFor;
+
+        if (request.SealedFile is { } sealedBytes)
+        {
+            if (launch is not null || request.Keys is not null || request.FileLines is not null || request.Folder is not { } folder)
+            {
+                return (AuditMethod.InvalidRequest, Refused(request.Project, request.Profile, EnvOutcome.Invalid, "a folder's file is sent with nothing else that names a set"), launch);
+            }
+
+            var admission = await AdmitFolderAsync(admitted, folder, sealedBytes, request.Project, request.Profile, RequesterIdentity.Current(EnvReleasePrompt.RunnerName), cancellationToken).ConfigureAwait(false);
+
+            if (admission is not { File: { } admittedFile, Source: { } admittedSource })
+            {
+                return (admission.Method, Refused(request.Project, request.Profile, admission.Outcome, admission.Refusal), launch);
+            }
+
+            folderFile = admittedFile;
+            source = admittedSource;
+            releasingVault = admission.ReleasedFrom;
+
+            if (releasingVault is not null)
+            {
+                releasedFrom(releasingVault.Key);
+            }
+        }
+
+        var requestLines = request.FileLines ?? folderFile?.ShownLines;
+
         // Every run is a new connection, so the cooldown names the request and not the connection:
         // a loop that asks again after a refusal is refused without a second prompt (T-11).
         var cooldownKey = string.Join('\0', [
             "env", request.Project, request.Profile, request.Directory, .. request.Command,
             "\u0001", .. (request.Keys ?? []).Order(StringComparer.Ordinal),
-            "\u0002", .. request.FileLines ?? [],
-            "\u0003", .. (request.Ids ?? []).Select(id => id ?? string.Empty)]);
+            "\u0002", .. requestLines ?? [],
+            "\u0003", .. (request.Ids ?? []).Select(id => id ?? string.Empty),
+            "\u0004", request.Folder ?? string.Empty]);
         var answer = ApprovalAnswer.NoChannel;
         string? refused = null;
         var refusedOutcome = EnvOutcome.Invalid;
 
         var resolver = new SessionEnvResolver(
             () => ReferenceEquals(Live(), admitted) ? admitted : null,
-            environments.VaultFor,
+            source,
             environments.Clock);
 
         async ValueTask<bool> Confirm(EnvPreview preview, CancellationToken withdrawn)
@@ -1115,7 +1149,11 @@ public sealed partial class SessionAuthority : IApproverHandler
                 return false;
             }
 
-            var prompt = EnvReleasePrompt.For(preview, request.Command, request.Directory) with { FileLines = ShownLines(request.FileLines ?? [], preview) };
+            var prompt = EnvReleasePrompt.For(preview, request.Command, request.Directory) with
+            {
+                FileLines = ShownLines(requestLines ?? [], preview),
+                ReleasedFrom = releasingVault?.Name,
+            };
 
             answer = await environments.Gate.AskAsync(cooldownKey, prompt, withdrawn).ConfigureAwait(false);
 
@@ -1126,9 +1164,11 @@ public sealed partial class SessionAuthority : IApproverHandler
         }
 
         // A runner that sends its keys' IDs has them resolved as its own vault would, ID first within the project.
-        var resolved = References(request) is { } document
-            ? await resolver.ResolveReferencesAsync(document, Confirm, cancellationToken).ConfigureAwait(false)
-            : await resolver.ResolveAsync(request.Project, request.Profile, request.Keys, Confirm, cancellationToken).ConfigureAwait(false);
+        var resolved = folderFile is not null
+            ? await resolver.ResolveSealedAsync(folderFile, request.Profile, Confirm, cancellationToken).ConfigureAwait(false)
+            : References(request) is { } document
+                ? await resolver.ResolveReferencesAsync(document, Confirm, cancellationToken).ConfigureAwait(false)
+                : await resolver.ResolveAsync(request.Project, request.Profile, request.Keys, Confirm, cancellationToken).ConfigureAwait(false);
 
         var reason = resolved.Outcome switch
         {

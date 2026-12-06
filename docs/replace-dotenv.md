@@ -30,32 +30,26 @@ Delete '/repo/shop/.env'? [y/N] y
 
 `shop` names the project, the vault's set of this codebase's variables, and `dev` is its stage. keypaste lists names, never values, and writes nothing if a line is malformed. Deleting doesn't remove the file from git history either: if `git log -- .env` prints anything, treat those values as leaked.
 
-## 2. Write the reference file
+## 2. Link the folder
 
 ```sh
-keypaste project export shop > .env.keypaste
-cat .env.keypaste
+keypaste project use shop
 ```
 
 ```
-  ✓ wrote 3 references · 0 values · safe to commit
-# keypaste references: safe to commit, no value is stored here.
-# `keypaste run --env-file .env.keypaste -- <command>` resolves them.
-DATABASE_URL=kp://shop/dev/DATABASE_URL
-PORT=kp://shop/dev/PORT
-STRIPE_KEY=kp://shop/dev/STRIPE_KEY
+  ✓ sealed .env.keypaste for shop · this folder allowed on this computer
 ```
 
-Commit `.env.keypaste`, and keep `.env` in `.gitignore`.
+`.env.keypaste` holds two lines and no value: the project, `[shop id=…]`, and a seal keypaste checks before it uses the file. Commit it or leave it ignored, as you like, and keep `.env` in `.gitignore`. A teammate's clone asks once on their computer whether that folder uses `shop` ([kp:// references](references.md#envkeypaste)).
 
 ## 3. Run
 
 ```sh
-keypaste run --env-file .env.keypaste -- npm start
+keypaste run -- npm start
 ```
 
 ```
-keypaste run: resolving .env.keypaste → project shop stage dev
+keypaste run: resolving .env.keypaste in /repo/shop → project shop stage dev
 ```
 
 Everything after `--` is your command. It gets the variables in its environment, and no file holds them. While the desktop app has the vault open, it asks there instead of for your master password, every time.

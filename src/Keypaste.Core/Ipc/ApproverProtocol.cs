@@ -389,6 +389,36 @@ public static partial class ApproverProtocol
     /// <summary>The longest file line one env request carries.</summary>
     public const int MaximumFileLineLength = 512;
 
+    /// <summary>The largest folder's <c>.env.keypaste</c> a run or the hook sends the owner, so its request fits one ordinary frame.</summary>
+    public const int MaximumSealedFileBytes = 32 * 1024;
+
+    /// <summary>A request's folder and file: both or neither, the folder bounded as a prompt shows it, the file decoded within <see cref="MaximumSealedFileBytes"/>.</summary>
+    private static bool TrySealedFile(JsonElement root, out string? folder, out byte[]? file)
+    {
+        folder = null;
+        file = null;
+
+        if (!TryOptionalString(root, "folder", out folder) || !TryOptionalString(root, "sealed_file", out var encoded) || (folder is null) != (encoded is null))
+        {
+            return false;
+        }
+
+        if (encoded is null)
+        {
+            return true;
+        }
+
+        var bytes = new byte[MaximumSealedFileBytes];
+
+        if (folder!.Length is 0 or > Approval.EnvReleasePrompt.MaximumDirectoryLength || !Convert.TryFromBase64String(encoded, bytes, out var length))
+        {
+            return false;
+        }
+
+        file = bytes[..length];
+        return true;
+    }
+
     /// <summary>Encodes a request for a project's env set.</summary>
     /// <param name="request">What to ask for.</param>
     /// <returns>The frame's bytes, without a delimiter.</returns>
@@ -830,7 +860,8 @@ public static partial class ApproverProtocol
                 || (ids is not null && (ids.Count != keys?.Count || ids.Any(id => id.Length > 0 && !Projects.ProjectIds.IsValid(id))))
                 || lines?.Count > MaximumEnvListLength
                 || lines?.Any(line => line.Length > MaximumFileLineLength) == true
-                || !TryOptionalPass(root, out var launch))
+                || !TryOptionalPass(root, out var launch)
+                || !TrySealedFile(root, out var folder, out var sealedFile))
             {
                 request = null;
                 return false;
@@ -843,6 +874,8 @@ public static partial class ApproverProtocol
                 Ids = ids?.Select(id => id.Length > 0 ? id : null).ToList(),
                 FileLines = lines,
                 Launch = launch,
+                Folder = folder,
+                SealedFile = sealedFile,
             };
             return true;
         }

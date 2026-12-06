@@ -100,9 +100,10 @@ public sealed class EnvImportThroughAppTests : IDisposable
 
         Assert.Null(screen.Error);
         Assert.False(File.Exists(file));
-        // Each reference carries the ID the conversion's save gave its variable (S-0001f).
-        var id = Core.Projects.ProjectRecords.IdsOf(_session.Unlocked!, "dev", EnvResolution.List(_session.Unlocked!, "dev", "dev").Sources)["FRESH"];
-        Assert.Equal($"FRESH=kp://dev/dev/FRESH?id={id}", File.ReadAllLines(Path.Combine(_project, ".env.keypaste")).Last());
+        // The sealed file names the project and loads its stage at run time; it holds no reference or value of its own.
+        var lines = File.ReadAllLines(Path.Combine(_project, ".env.keypaste"));
+        Assert.Equal($"[dev id={Core.Projects.ProjectRecords.Find(_session.Unlocked!, "dev")!.Id}]", lines[0]);
+        Assert.StartsWith("# keypaste-seal: 1 ", lines[^1], StringComparison.Ordinal);
     }
 
     [Fact]

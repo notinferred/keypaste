@@ -17,6 +17,7 @@ internal sealed class ShellApprovalViewModel : PromptViewModel
         Keys = [.. prompt.Keys.Select((key, i) => new EnvApprovalKey(key, i < prompt.Entries.Count ? prompt.Entries[i] : string.Empty))];
         Entries = string.Join(", ", prompt.Entries.Where(entry => entry.Length > 0).Distinct(StringComparer.Ordinal));
         FileLines = string.Join(Environment.NewLine, prompt.FileLines);
+        ProjectLine = prompt.ReleasedFrom is { } from ? $"{prompt.Project} \u00b7 in {from}" : prompt.Project;
         Directory = prompt.Directory;
         Shell = prompt.App is { } app ? $"{prompt.Shell} in {app}" : prompt.Shell;
         DenyByDefault = prompt.DenyByDefault;
@@ -33,6 +34,9 @@ internal sealed class ShellApprovalViewModel : PromptViewModel
     internal override bool AnswersReturn => !DenyByDefault && base.AnswersReturn;
 
     internal string Project { get; }
+
+    /// <summary>The project, and the vault its values come from when that is not the vault the request named.</summary>
+    internal string ProjectLine { get; }
 
     /// <summary>The stage, such as dev.</summary>
     internal string Stage { get; }

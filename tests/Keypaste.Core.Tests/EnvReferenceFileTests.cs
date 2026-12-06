@@ -3,44 +3,10 @@ using Xunit;
 
 namespace Keypaste.Core.Tests;
 
-/// <summary>The commit-safe <c>.env.keypaste</c>: references only when written, and a found file used only for its own project (T-31).</summary>
+/// <summary>A reference file as <c>run --env-file</c> reads it, and an earlier file found in a folder used only for its own project (T-31).</summary>
 [Trait("Level", "Unit")]
 public sealed class EnvReferenceFileTests
 {
-    [Fact]
-    public void Format_HasTheHeaderAndReferencesOnly()
-    {
-        var text = EnvReferenceFile.Format("acme-api", "staging", ["DATABASE_URL", "STRIPE_SECRET_KEY"]);
-
-        Assert.Equal(
-            "# keypaste references: safe to commit, no value is stored here.\n" +
-            "# `keypaste run --env-file .env.keypaste -- <command>` resolves them.\n" +
-            "DATABASE_URL=kp://acme-api/staging/DATABASE_URL\n" +
-            "STRIPE_SECRET_KEY=kp://acme-api/staging/STRIPE_SECRET_KEY\n",
-            text);
-
-        Assert.True(EnvReferenceFile.TryParse(Encoding.UTF8.GetBytes(text), out var document));
-        Assert.Equal(
-            [
-                ("DATABASE_URL", (KpReference?)new EnvReference("acme-api", "staging", "DATABASE_URL"), (string?)null),
-                ("STRIPE_SECRET_KEY", new EnvReference("acme-api", "staging", "STRIPE_SECRET_KEY"), null),
-            ],
-            document.Lines.Select(line => (line.Name, line.Reference, line.Literal)));
-    }
-
-    [Theory]
-    [InlineData("refs.env", "refs.env")]
-    [InlineData("my refs.env", "<this file>")]
-    [InlineData("x\nEVIL=kp://acme-api/prod/KEY", "<this file>")]
-    public void Format_NamesTheFileItIsSavedAs_OnlyWhenThatNameIsSafeToRepeat(string fileName, string named)
-    {
-        var text = EnvReferenceFile.Format("acme-api", "staging", ["KEY"], fileName);
-
-        Assert.Contains($"# `keypaste run --env-file {named} -- <command>` resolves them.\n", text, StringComparison.Ordinal);
-        Assert.True(EnvReferenceFile.TryParse(Encoding.UTF8.GetBytes(text), out var document));
-        Assert.Equal(["KEY"], document.Lines.Select(line => line.Name));
-    }
-
     [Fact]
     public void Parse_LiteralsPassThrough()
     {

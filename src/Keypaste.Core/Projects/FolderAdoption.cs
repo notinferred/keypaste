@@ -28,10 +28,8 @@ public enum FolderAdoptionWarnings
     /// <summary>git tracks <c>.env</c>, so its values are in the repository's history whatever happens to the file now.</summary>
     DotEnvTracked = 1,
 
-    /// <summary>git would ignore <c>.env.keypaste</c>, so the references would not be committed for others.</summary>
-    ReferenceFileIgnored = 2,
-
-    /// <summary>The folder is in a git work tree, but git could not be asked, so neither of the above was checked.</summary>
+    /// <summary>The folder is in a git work tree, but git could not be asked, so whether it tracks <c>.env</c> was not checked.</summary>
+    /// <remarks>Whether git ignores <c>.env.keypaste</c> is not asked: a sealed file works tracked or ignored.</remarks>
     GitUnchecked = 4,
 }
 
@@ -201,7 +199,6 @@ public sealed class FolderAdoption
             return Refused(dotenv, project, stage, git, $"{dotenv}: {string.Join("; ", refused)}");
         }
 
-        var references = EnvReferenceFile.Format(project, stage, [.. plan.Rows.Select(row => row.Key)]);
         var referencePath = Path.Combine(folder, EnvReferenceFile.FileName);
         var writes = true;
         string? conflict = null;
@@ -212,10 +209,9 @@ public sealed class FolderAdoption
             {
                 conflict = $"{referencePath} is already there and could not be read ({existingError})";
             }
-            else if (!existing.AsSpan().SequenceEqual(Encoding.UTF8.GetBytes(references))
-                && !existing.AsSpan().SequenceEqual(Encoding.UTF8.GetBytes(WithIds(vault, project, stage, plan.Rows))))
+            else if (!IsSealedFor(vault, existing, project))
             {
-                conflict = $"{referencePath} is already there with other contents, and keypaste never writes over it";
+                conflict = $"{referencePath} is already there and is not this project's sealed file, and keypaste never writes over it";
             }
 
             writes = false;
@@ -226,14 +222,11 @@ public sealed class FolderAdoption
 
         if (dotenvState.Repository is not null)
         {
-            var referenceState = GitIgnore.Inspect(referencePath, git);
-
             warnings |= dotenvState.Tracked == true ? FolderAdoptionWarnings.DotEnvTracked : FolderAdoptionWarnings.None;
-            warnings |= referenceState.Ignored == true ? FolderAdoptionWarnings.ReferenceFileIgnored : FolderAdoptionWarnings.None;
-            warnings |= dotenvState.Tracked is null || referenceState.Ignored is null ? FolderAdoptionWarnings.GitUnchecked : FolderAdoptionWarnings.None;
+            warnings |= dotenvState.Tracked is null ? FolderAdoptionWarnings.GitUnchecked : FolderAdoptionWarnings.None;
         }
 
-        return new FolderAdoption(dotenv, project, stage, git, text, bytes, read, references)
+        return new FolderAdoption(dotenv, project, stage, git, text, bytes, read, string.Empty)
         {
             Refusal = conflict,
             Rows = plan.Rows,
@@ -365,11 +358,21 @@ public sealed class FolderAdoption
                 return false;
             }
 
+            var sealedNow = false;
+
             if (references)
             {
-                // The reference file names each variable by the ID this same save gives it, and its record keeps it as written for undoing.
-                ProjectRecords.Ensure(vault, Project);
-                _references = WithIds(vault, Project, Stage, Rows);
+                // The sealed file names the project by the ID, and is sealed by the key, this same save keeps; its record keeps it as written for undoing.
+                var made = FolderSeal.New(vault, Project);
+
+                if (!made.Sealed)
+                {
+                    stopped = made.Problem;
+                    return false;
+                }
+
+                _references = made.Text;
+                sealedNow = made.VaultChanged;
             }
 
             if (record is not null)
@@ -379,19 +382,18 @@ public sealed class FolderAdoption
                 Forget();
             }
 
-            return plan.WritesAnything || record is not null;
+            return plan.WritesAnything || record is not null || sealedNow;
         });
 
         return failure ?? stopped;
     }
 
-    /// <summary>The reference file for the plan's keys, each carrying the ID the project's records give its variable, if any.</summary>
-    private static string WithIds(Vault vault, string project, string stage, IReadOnlyList<EnvPasteRow> rows) =>
-        EnvReferenceFile.Format(
-            project,
-            stage,
-            [.. rows.Select(row => row.Key)],
-            ids: ProjectRecords.IdsOf(vault, project, EnvResolution.List(vault, project, stage).Sources));
+    /// <summary>Whether a file already in the folder is this project's own sealed file, which loads the stage the values go into.</summary>
+    private static bool IsSealedFor(Vault vault, byte[] existing, string project) =>
+        SealedEnvFile.TryRead(existing, out var file, out _) == SealedEnvFileRead.Read
+        && file!.TryVerify(vault, out var verified, out _) == EnvSealCheck.Verified
+        && verified!.ProjectIn(vault) is { } record
+        && string.Equals(record.Name, project, StringComparison.Ordinal);
 
     /// <summary>Zeroes the file's bytes this holds, as cancelling a review does; nothing more is written after.</summary>
     public void Forget()

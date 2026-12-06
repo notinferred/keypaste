@@ -15,8 +15,8 @@
 #      entry, keypaste get must refuse that path rather than release either secret, keypaste
 #      add must refuse to put a third entry on it, and keypaste rm must
 #      remove neither.
-#   E. keypaste's project record, which project export makes, survives KeePassXC's save, so a
-#      reference's variable ID still resolves after KeePassXC writes the vault.
+#   E. keypaste's project record, which project export makes, survives KeePassXC's save, so the
+#      project's ID, its variables' IDs and its seal key still hold after KeePassXC writes the vault.
 #
 # B, C, D and E are law 14 in the direction compat cannot see: what KeePassXC writes into a vault
 # keypaste uses is read as KeePassXC means it. Do NOT relax an assertion, add a skip, mark the
@@ -258,22 +258,30 @@ printf 'ambiguous removal refused (exit %s, vault byte-identical)\n' "$dupe_rc"
 # ---------------------------------------------------------------------------------------
 # E. keypaste's project record survives KeePassXC's save.
 #
-# project export makes the record and saves it, KeePassXC rewrites the whole file from what it
-# read, and a second export must write the same ID: a record KeePassXC dropped would make
-# keypaste mint a new one, and every committed reference would lose its variable's ID.
+# project export makes the record, with the project's ID, its variables' IDs and its seal key,
+# and writes the sealed .env.keypaste that names the project's ID and the key's. KeePassXC
+# rewrites the whole file from what it read; a record it dropped would make keypaste mint new
+# IDs and a new key, so every committed reference would lose its variable's ID and every
+# sealed folder file would ask to be sealed again. A second export must write the same bytes.
 # ---------------------------------------------------------------------------------------
 step "E: keypaste's project record survives KeePassXC's save"
-id_of() { sed -n "s|^${key}=kp://${project}/dev/${key}?id=\([a-z0-9]*\)\$|\1|p" <<<"$1"; }
+record=".keypaste/projects/${project}"
+variable_id() { kpxc show -a keypaste.variables "$db" "$record" | jq -r --arg key "$key" '.[] | select(.field == $key) | .id'; }
 first=$(kp_run project export "$project" --vault "$db") || die "keypaste project export failed"
-id=$(id_of "$first")
-[ -n "$id" ] || die "keypaste project export wrote no variable ID for ${key}: ${first}"
-[ "$(kpxc show -a keypaste.project "$db" ".keypaste/projects/${project}")" != "" ] \
-  || die "KeePassXC does not see the project record keypaste wrote"
+project_id=$(sed -n "1s|^\\[${project} id=\\([a-z0-9]*\\)\\]\$|\\1|p" <<<"$first")
+[ -n "$project_id" ] || die "keypaste project export wrote no project ID in its header: ${first}"
+grep -Eq '^# keypaste-seal: 1 [a-z0-9]+ ' <<<"$first" || die "keypaste project export wrote no seal line: ${first}"
+[ "$(kpxc show -a keypaste.project "$db" "$record")" = "$project_id" ] \
+  || die "KeePassXC does not see the project ID keypaste wrote in its record"
+id=$(variable_id)
+[ -n "$id" ] || die "the project record keypaste wrote holds no variable ID for ${key}"
 printf '%s\n' "$pw" | "$cli" edit -g -L 20 -l -U -n "$db" "$home" >/dev/null \
   || die "keepassxc-cli edit failed after keypaste wrote the project record"
-again=$(id_of "$(kp_run project export "$project" --vault "$db")")
-[ "$again" = "$id" ] || die "the variable's ID changed from '${id}' to '${again}' across KeePassXC's save"
-printf 'project record kept through KeePassXC'"'"'s save (variable ID %s)\n' "$id"
+again=$(kp_run project export "$project" --vault "$db") || die "keypaste project export failed after KeePassXC's save"
+[ "$again" = "$first" ] \
+  || die "the sealed .env.keypaste changed across KeePassXC's save, so the project's ID or seal key did not survive: '${first}' became '${again}'"
+[ "$(variable_id)" = "$id" ] || die "the variable's ID changed from '${id}' across KeePassXC's save"
+printf 'project record kept through KeePassXC'"'"'s save (project ID %s, variable ID %s, same seal)\n' "$project_id" "$id"
 
 set +e
 wrong_out=$(printf '%s\n' "${pw}-DELIBERATELY-WRONG" | "$cli" ls -R -f "$db" 2>&1 | tr -d '\r')

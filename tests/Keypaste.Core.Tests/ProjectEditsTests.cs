@@ -160,12 +160,12 @@ public sealed class ProjectEditsTests : IDisposable
         var file = Path.Combine(_directory, EnvReferenceFile.FileName);
         File.WriteAllText(file, "# kept\nAPI_KEY=kp://acme/dev/API_KEY\nOTHER=kp://acmeish/dev/OTHER\nQUOTED=\"kp://acme/prod/API_KEY\"\nPLAIN=value\n");
 
-        Assert.Equal(2, ProjectReferenceRename.Plan(file, "acme", "billing", out var text));
+        Assert.Equal(2, ProjectReferenceRename.Plan(_vault, file, "acme", "billing", out var text));
         Assert.True(ProjectReferenceRename.TryWrite(file, text, out var error), error);
         Assert.Equal("# kept\nAPI_KEY=kp://billing/dev/API_KEY\nOTHER=kp://acmeish/dev/OTHER\nQUOTED=\"kp://billing/prod/API_KEY\"\nPLAIN=value\n", File.ReadAllText(file));
 
         File.WriteAllText(file, "API_KEY=kp://billing/prod/API_KEY\nOTHER=kp://billing/dev/OTHER\n");
-        Assert.Equal(1, ProjectReferenceRename.PlanStage(file, "billing", "prod", "qa", out var staged));
+        Assert.Equal(1, ProjectReferenceRename.PlanStage(_vault, file, "billing", "prod", "qa", out var staged));
         Assert.Equal("API_KEY=kp://billing/qa/API_KEY\nOTHER=kp://billing/dev/OTHER\n", staged);
 
         var vault = Path.Combine(_directory, "vault.kdbx");
@@ -173,5 +173,36 @@ public sealed class ProjectEditsTests : IDisposable
         var renamed = ProjectMappings.Rename(mappings, vault, "acme", "billing");
         Assert.Equal(("billing", _directory, "prod"), (renamed[0].Project, renamed[0].Directory, renamed[0].Stage));
         Assert.Empty(ProjectMappings.Remove(renamed, vault, "billing"));
+    }
+
+    [Fact]
+    public void A_sealed_files_project_line_follows_a_rename_and_the_file_is_sealed_again()
+    {
+        var file = Path.Combine(_directory, EnvReferenceFile.FileName);
+        var made = FolderSeal.New(_vault, "acme");
+        _vault.Save();
+        File.WriteAllText(file, SealedEnvFile.Write(ProjectSealKey.Current(_vault, made.Record!)!.Key, ProjectSealKey.Current(_vault, made.Record!)!.Id, "acme", made.Record!.Id, ["KEY=kp://acme/API_KEY"]));
+
+        Assert.True(ProjectRename.Preview(_vault, "acme", "billing").TryApply(_vault, out var problem), problem);
+        Assert.Equal(2, ProjectReferenceRename.Plan(_vault, file, "acme", "billing", out var text));
+        Assert.True(ProjectReferenceRename.TryWrite(file, text, out var error), error);
+
+        Assert.StartsWith($"[billing id={made.Record.Id}]\nKEY=kp://billing/API_KEY\n# keypaste-seal: 1 ", File.ReadAllText(file), StringComparison.Ordinal);
+        Assert.Equal(SealedEnvFileRead.Read, SealedEnvFile.TryRead(File.ReadAllBytes(file), out var sealedFile, out _));
+        Assert.Equal(EnvSealCheck.Verified, sealedFile!.TryVerify(_vault, out _, out _));
+    }
+
+    [Fact]
+    public void A_rename_never_seals_a_file_whose_seal_did_not_hold()
+    {
+        var file = Path.Combine(_directory, EnvReferenceFile.FileName);
+        var made = FolderSeal.New(_vault, "acme");
+        _vault.Save();
+        File.WriteAllText(file, made.Text!.Replace("\n#", "\nEXTRA=kp://acme/API_KEY\n#", StringComparison.Ordinal));
+
+        Assert.Equal(1, ProjectReferenceRename.Plan(_vault, file, "acme", "billing", out var text));
+
+        Assert.Equal(SealedEnvFileRead.Read, SealedEnvFile.TryRead(System.Text.Encoding.UTF8.GetBytes(text), out var sealedFile, out _));
+        Assert.Equal(EnvSealCheck.Broken, sealedFile!.TryVerify(_vault, out _, out _));
     }
 }

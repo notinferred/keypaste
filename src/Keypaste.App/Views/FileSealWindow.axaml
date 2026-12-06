@@ -1,0 +1,147 @@
+<views:PromptWindow xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="using:Keypaste.App.ViewModels"
+                    xmlns:views="using:Keypaste.App.Views"
+                    xmlns:ctl="using:Keypaste.App.Controls"
+                    x:Class="Keypaste.App.Views.FileSealWindow"
+                    x:DataType="vm:FileSealViewModel"
+                    Icon="avares://keypaste-app/Assets/keypaste.ico"
+                    Title="keypaste: a folder's .env.keypaste changed"
+                    Width="508"
+                    SizeToContent="Height"
+                    CanResize="False"
+                    WindowDecorations="None"
+                    TransparencyLevelHint="Transparent"
+                    Background="Transparent"
+                    Topmost="True"
+                    WindowStartupLocation="CenterScreen">
+
+  <Window.Styles>
+    <StyleInclude Source="avares://keypaste-app/Views/PromptStyles.axaml" />
+    <Style Selector="Border.diff-line.removed">
+      <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
+    </Style>
+    <Style Selector="Border.diff-line.added TextBlock.sign">
+      <Setter Property="Foreground" Value="{DynamicResource KpOk}" />
+    </Style>
+    <Style Selector="Border.diff-line.removed TextBlock.sign">
+      <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+    </Style>
+    <!-- The eye on a literal's line: as tall as the line, so showing a value never moves the box's rows. -->
+    <Style Selector="Button.diff-eye">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="2,0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Height" Value="16" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.diff-tag">
+      <Setter Property="BorderBrush" Value="{DynamicResource KpWarn}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="6,0" />
+      <Setter Property="Margin" Value="6,0,0,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.diff-tag TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+    </Style>
+  </Window.Styles>
+
+  <!-- A claim card for a folder's file whose seal fails or is missing. The comparison with the copy last verified here sits in a
+       box of fixed height that scrolls, so no file can move the question or the buttons (THREATS.md T-2); a literal's value starts
+       masked. Nothing in the file is used until Seal again. Escape is Not now. -->
+
+  <Border Classes="claim" Classes.arming="{Binding IsArming}">
+    <StackPanel>
+      <StackPanel Classes="claim-body">
+        <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
+        <views:PromptHead />
+
+        <StackPanel Spacing="4">
+          <TextBlock Name="TitleText" Classes="claim-title size-15">
+            <Run Text="Seal " /><Run Classes="claim-name size-15" Text=".env.keypaste" /><Run Text="{Binding TitleTail}" />
+          </TextBlock>
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+            <ctl:KpIcon Classes="claim-muted" Icon="folder" Size="14" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Name="SubText" Classes="claim-muted size-13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+              <Run Classes="claim-name" Text="{Binding Folder}" /><Run Text="{Binding SubLine}" />
+            </TextBlock>
+          </Grid>
+        </StackPanel>
+
+        <Border Classes="claim-block" Height="156" Padding="0,8">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+              <ItemsControl Name="DiffLines" ItemsSource="{Binding Lines}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:FileSealLineViewModel">
+                    <Border Classes="diff-line" Classes.added="{Binding IsAdded}" Classes.removed="{Binding IsRemoved}" Padding="12,2">
+                      <Grid ColumnDefinitions="16,*,Auto,Auto">
+                        <TextBlock Classes="sign mono size-12" Text="{Binding Sign}" />
+                        <TextBlock Grid.Column="1" Classes="mono size-12" Text="{Binding Shown}" TextWrapping="Wrap" />
+                        <Button Grid.Column="2" Classes="diff-eye" Command="{Binding ToggleCommand}" IsVisible="{Binding IsLiteral}"
+                                AutomationProperties.Name="{Binding EyeName}" ToolTip.Tip="{Binding EyeName}">
+                          <ctl:KpIcon Classes="claim-muted" Icon="{Binding EyeIcon}" Size="14" />
+                        </Button>
+                        <Border Grid.Column="3" Classes="diff-tag" IsVisible="{Binding IsLiteral}">
+                          <TextBlock Classes="size-11" Text="literal" />
+                        </Border>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Name="MoreText" Classes="claim-muted mono size-12" Margin="24,2,12,2" Text="{Binding MoreLines}"
+                         IsVisible="{Binding MoreLines, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <Border Padding="12,2" IsVisible="{Binding ShowsSealLine}">
+                <Grid ColumnDefinitions="16,*,Auto">
+                  <TextBlock Classes="mono size-12" Text=" " />
+                  <TextBlock Grid.Column="1" Name="SealLineText" Classes="claim-muted mono size-12" Text="{Binding SealLine}" TextWrapping="Wrap" />
+                  <Border Grid.Column="2" Classes="diff-tag">
+                    <TextBlock Classes="size-11" Text="fails" />
+                  </Border>
+                </Grid>
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" IsVisible="{Binding HasAddedLiteral}">
+          <ctl:KpIcon Classes="claim-warn" Icon="alert-triangle" Size="14" />
+          <TextBlock Grid.Column="1" Name="LiteralWarningText" Classes="claim-line size-13" Text="{Binding LiteralWarning}" />
+        </Grid>
+        <TextBlock Name="RewrittenText" Classes="claim-line size-13" Text="{Binding Rewritten}" TextWrapping="Wrap"
+                   IsVisible="{Binding Rewritten, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock Name="ConsequenceText" Classes="claim-line size-13" Text="{Binding Consequence}" />
+
+        <StackPanel Spacing="8">
+          <ToggleButton Name="DetailsToggle" Classes="claim-details" AutomationProperties.Name="Details">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <ctl:KpIcon Icon="chevron-right" Size="14" VerticalAlignment="Center" RenderTransformOrigin="50%,50%" />
+              <TextBlock Classes="size-13" Text="Details" VerticalAlignment="Center" />
+            </StackPanel>
+          </ToggleButton>
+          <Grid Classes="claim-facts size-13" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto"
+                ColumnSpacing="12" RowSpacing="4" Margin="20,0,0,0" IsVisible="{Binding #DetailsToggle.IsChecked}">
+            <TextBlock Grid.Row="0" Classes="fact" Text="Asked by" />
+            <TextBlock Grid.Row="0" Grid.Column="1" Name="RequesterText" Text="{Binding RequesterAgent}" />
+            <TextBlock Grid.Row="1" Classes="fact" Text="Process" />
+            <TextBlock Grid.Row="1" Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
+          </Grid>
+        </StackPanel>
+      </StackPanel>
+
+      <Border Classes="claim-rule" />
+
+      <StackPanel Classes="claim-foot">
+        <Button Name="Deny" Classes="claim keyed" Content="Not now" Tag="esc" Command="{Binding DenyCommand}" />
+        <Button Name="AllowOnce" Classes="claim keyed primary" Content="{Binding SealLabel}" Tag="&#x21A9;" Command="{Binding AllowOnceCommand}" IsVisible="{Binding CanSeal}" />
+      </StackPanel>
+      <ProgressBar Name="TimeBar" Classes="claim-time" Value="{Binding TimeLeft}" AutomationProperties.Name="{Binding DeniesIn}" />
+    </StackPanel>
+  </Border>
+
+</views:PromptWindow>

@@ -64,6 +64,7 @@ The next record starts a new file. At the next unlock keypaste says records are 
 | `caller` | On a line written while answering a connection to the app, the program on it as the system named it: its `pid`, executable `path`, code `signature` (`valid`, `invalid`, `adhoc`, `unsigned` or `unknown`; absent on Linux) and `signer`. Advice that refuses nothing, since a process running as you can pose as another ([T-10](../THREATS.md#t-10--the-approver-channel)) |
 | `tool`, `args` | The tool and the item, field and the agent's reason; a run's `command` and `command_sha256` |
 | `vault`, `entries` | The vault that answered and the items used |
+| `released_from` | On a granted run, the vault the set was released from when it is not `vault`: a folder's `.env.keypaste` finds its project's vault by ID among those unlocked in the app. `vault` stays the vault the request named, whose key signs the line. Activity and `keypaste log` show it |
 | `decision` | `granted` or `denied` |
 | `method` | How it was decided, below |
 | `sig` | The vault that signed the line and its signature, or `unsigned` when no unlocked vault it names wrote it; absent on lines 1.0.0 wrote, which its checkpoints sign |

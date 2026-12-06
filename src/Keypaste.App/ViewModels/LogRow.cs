@@ -366,6 +366,11 @@ internal sealed record LogRow
             lines.Add($"command: {entry.Command}");
         }
 
+        if (entry.ReleasedFrom.Length > 0)
+        {
+            lines.Add($"released from vault {entry.ReleasedFrom}, not vault {entry.Vault}, which the request named");
+        }
+
         if (entry.Entries.Count > 3)
         {
             lines.Add(string.Join(", ", entry.Entries));

@@ -334,18 +334,67 @@ public sealed class HookCommandTests : IAsyncLifetime
         Assert.Equal("staging", HookState.Parse(StateAfter()).Chosen);
     }
 
-    /// <summary>The hook reads no file in the folder (T-31): a stage-free .env.keypaste there changes nothing it asks for.</summary>
+    /// <summary>A sealed file is sent to the app exactly as read, with its folder, and the project is its ID; nothing under its header is read here (T-31, T-65).</summary>
     [Fact]
-    public void Entering_a_folder_with_a_stage_free_file_loads_the_folders_saved_stage_and_chooses_none_for_a_run()
+    public void A_sealed_folder_sends_its_folder_and_exact_bytes_and_loads_dev_without_projects_json()
     {
-        Map(new ProjectMapping(_harness.VaultPath, "acme", _folder) { Stage = "staging" });
-        File.WriteAllText(Path.Combine(_folder, EnvReferenceFile.FileName), "API_TOKEN=kp://acme/API_TOKEN\n");
+        Map(new ProjectMapping(_harness.VaultPath, "other", Path.Combine(_harness.Directory, "elsewhere")));
+        var bytes = SealedBytes("NOT A LINE THE HOOK READS");
         _owner.Releases(("API_TOKEN", _value));
 
         _harness.AssertExit(0, Export());
 
-        Assert.Equal("staging", Assert.Single(_owner.Loads).Stage);
-        Assert.Null(HookState.Parse(StateAfter()).Chosen);
+        var asked = Assert.Single(_owner.Loads);
+        Assert.Equal(("p4qz9kab", "dev", _folder), (asked.Project, asked.Stage, asked.Folder));
+        Assert.Equal(bytes, asked.SealedFile);
+        Assert.Contains("acme's .env.keypaste (dev): allow in the keypaste window", _harness.Err, StringComparison.Ordinal);
+        var state = HookState.Parse(StateAfter());
+        Assert.Equal(["API_TOKEN"], state.Loaded);
+        Assert.NotNull(state.File);
+    }
+
+    [Fact]
+    public void A_sealed_file_that_changes_after_loading_is_unloaded_and_asked_about_again()
+    {
+        SealedBytes();
+        _owner.Releases(("API_TOKEN", _value));
+        _harness.AssertExit(0, Export());
+        var loaded = StateAfter();
+        _owner.Alive = true;
+
+        Clear();
+        _harness.AssertExit(0, Export(loaded));
+        Assert.Single(_owner.Loads);
+
+        var changed = SealedBytes("EXTRA=1");
+        Clear();
+        _harness.AssertExit(0, Export(loaded));
+
+        Assert.Equal(2, _owner.Loads.Count);
+        Assert.Equal(changed, _owner.Loads[^1].SealedFile);
+        Assert.Contains("unset API_TOKEN", _harness.Out, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("[acme id=p4qz9kab]\nA=1\n[other id=zzzz9kab]\n", "second project line")]
+    [InlineData("big", "larger than the 32 KiB")]
+    [InlineData("LOG_LEVEL=debug\n", "names no project")]
+    public void A_sealed_file_the_app_could_not_take_loads_nothing_and_asks_nothing(string text, string expected)
+    {
+        File.WriteAllText(Path.Combine(_folder, EnvReferenceFile.FileName), text == "big" ? "[acme id=p4qz9kab]\n" + new string('#', 40 * 1024) + "\n" : text);
+
+        _harness.AssertExit(CliApp.ExitUsageError, Export());
+
+        Assert.Contains(expected, _harness.Err, StringComparison.Ordinal);
+        Assert.Empty(_owner.Loads);
+    }
+
+    private byte[] SealedBytes(params string[] lines)
+    {
+        var text = string.Join('\n', ["[acme id=p4qz9kab]", .. lines, $"# keypaste-seal: 1 k7f3amnb {new string('A', 43)}", string.Empty]);
+        var bytes = System.Text.Encoding.UTF8.GetBytes(text);
+        File.WriteAllBytes(Path.Combine(_folder, EnvReferenceFile.FileName), bytes);
+        return bytes;
     }
 
     [Fact]

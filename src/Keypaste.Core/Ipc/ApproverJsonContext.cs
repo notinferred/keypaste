@@ -265,6 +265,8 @@ internal sealed class EnvRequestFrame(EnvRequest request)
     public IEnumerable<string>? Ids => request.Ids?.Select(id => id ?? string.Empty);
     public IReadOnlyList<string>? FileLines => request.FileLines;
     public string? Launch => request.Launch;
+    public string? Folder => request.Folder;
+    public string? SealedFile => request.SealedFile is { } bytes ? Convert.ToBase64String(bytes) : null;
 }
 
 internal sealed class EnvReplyFrame(EnvReply reply)
@@ -332,6 +334,8 @@ internal sealed class ShellRequestFrame(string kind, ShellLoadRequest request)
     public int ShellPid => request.ShellPid;
     public long? ShellStart => request.ShellStart;
     public IReadOnlyList<string>? FileLines => request.FileLines;
+    public string? Folder => request.Folder;
+    public string? SealedFile => request.SealedFile is { } bytes ? Convert.ToBase64String(bytes) : null;
 }
 
 internal sealed class ShellAliveReplyFrame(ShellAliveReply reply)
