@@ -560,6 +560,22 @@
                                       <ctl:KpIcon Icon="alert-triangle" Size="14" Foreground="{DynamicResource KpWarn}" VerticalAlignment="Center" />
                                       <TextBlock Classes="size-11 flagged" Text="{Binding MissingNote}" TextWrapping="Wrap" VerticalAlignment="Center" />
                                     </StackPanel>
+                                    <!-- Several items hold it: which one answers, picked by the person here or in a run's prompt, and a menu to change it. -->
+                                    <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasPicker}">
+                                      <TextBlock Name="PickNote" Classes="size-11 muted" Text="{Binding PickNote}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                      <Button Name="ChangePick" Classes="link size-11" Content="{x:Static res:Strings.PickedForStage}" VerticalAlignment="Center">
+                                        <Button.Flyout>
+                                          <MenuFlyout ItemsSource="{Binding Holders}">
+                                            <MenuFlyout.ItemContainerTheme>
+                                              <ControlTheme TargetType="MenuItem" x:DataType="vm:EnvPickChoice" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                <Setter Property="Header" Value="{Binding Shown}" />
+                                                <Setter Property="Command" Value="{Binding Pick}" />
+                                              </ControlTheme>
+                                            </MenuFlyout.ItemContainerTheme>
+                                          </MenuFlyout>
+                                        </Button.Flyout>
+                                      </Button>
+                                    </StackPanel>
                                     <!-- The item a value lives on, only where it is not the one most of the stage's values are on. -->
                                     <TextBlock Classes="size-11 muted" Text="{Binding FromNote}" IsVisible="{Binding FromNote.Length}" TextWrapping="Wrap"
                                                ToolTip.Tip="{Binding FromTip}" />

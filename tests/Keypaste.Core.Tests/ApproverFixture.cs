@@ -339,6 +339,32 @@ internal sealed class FakeChannel : IApprovalChannel
         return ValueTask.FromResult(ReuseAnswer);
     }
 
+    /// <summary>Every agent-supplied value shown, in order.</summary>
+    internal List<SuppliedValuePrompt> SuppliedPrompts { get; } = [];
+
+    /// <summary>How an agent-supplied value is answered: the answer comes from <see cref="Answer"/>, then this picks the target and the replace.</summary>
+    internal Func<SuppliedValuePrompt, (int? Target, bool ConfirmsReplace)> AnswerSupplied { get; set; } = _ => (0, false);
+
+    public async ValueTask<SuppliedAnswer> AskAsync(SuppliedValuePrompt prompt, CancellationToken cancellationToken)
+    {
+        SuppliedPrompts.Add(prompt);
+        var answer = await AnswerAsync(cancellationToken).ConfigureAwait(false);
+        var (target, replace) = AnswerSupplied(prompt);
+        return new SuppliedAnswer(answer, target, replace);
+    }
+
+    /// <summary>Every clash picker shown, in order.</summary>
+    internal List<ClashPrompt> ClashPrompts { get; } = [];
+
+    /// <summary>How a clash picker is answered; Deny unless a test says otherwise.</summary>
+    internal Func<ClashPrompt, ClashAnswer> AnswerClash { get; set; } = _ => new ClashAnswer(ApprovalAnswer.Denied, null);
+
+    public ValueTask<ClashAnswer> AskAsync(ClashPrompt prompt, CancellationToken cancellationToken)
+    {
+        ClashPrompts.Add(prompt);
+        return ValueTask.FromResult(AnswerClash(prompt));
+    }
+
     /// <summary>The last change to an item asked about.</summary>
     internal ItemChangePrompt? LastChangePrompt { get; private set; }
 

@@ -20,8 +20,17 @@ public enum EnvCellState
 /// <param name="SameValueAs">The other profiles holding an identical value, for a set key.</param>
 public sealed record EnvCell(string Profile, EnvCellState State, string? Problem, IReadOnlyList<string> SameValueAs)
 {
-    /// <summary>The entries holding the key as a field in this profile; more than one is a refusal.</summary>
+    /// <summary>The entries the key is released from in this profile; more than one is a clash nobody picked between.</summary>
     public IReadOnlyList<EntryName> Sources { get; init; } = [];
+
+    /// <summary>Every item holding the key in this profile where more than one does, in the vault's order; empty otherwise.</summary>
+    public IReadOnlyList<EnvHolder> Holders { get; init; } = [];
+
+    /// <summary>Whether the person picked which of <see cref="Holders"/> answers, rather than their values being equal.</summary>
+    public bool Picked { get; init; }
+
+    /// <summary>For each of <see cref="Holders"/>, in its order, where its value came from, such as <c>supplied by claude-code; a model has seen it</c>, or empty.</summary>
+    public IReadOnlyList<string> HolderOrigins { get; init; } = [];
 }
 
 /// <summary>One key across every profile of a project.</summary>
@@ -53,7 +62,19 @@ public sealed record EnvMatrix(string Project, IReadOnlyList<EnvProfileInfo> Pro
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(clock);
 
-        return Build(vault.ReadEnvSnapshot(), project, clock.GetUtcNow());
+        var matrix = Build(vault.ReadEnvSnapshot(), project, clock.GetUtcNow());
+
+        // Where each holder's value came from, so a pick among them shows an agent's value as such.
+        return matrix with
+        {
+            Rows = [.. matrix.Rows.Select(row => row with
+            {
+                Cells = [.. row.Cells.Select(cell => cell.Holders.Count == 0 ? cell : cell with
+                {
+                    HolderOrigins = [.. cell.Holders.Select(holder => Approval.ValueChanges.SuppliedOrigin(vault, holder.Source.Entry, holder.Source.Field))],
+                })],
+            })],
+        };
     }
 
     /// <summary>Builds the matrix from one read of a vault, so its profiles and their values come from the same state.</summary>
@@ -71,6 +92,7 @@ public sealed record EnvMatrix(string Project, IReadOnlyList<EnvProfileInfo> Pro
         var held = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
         var holders = new Dictionary<(string Profile, string Key), List<EntryName>>();
         var problems = new Dictionary<(string Profile, string Key), string>();
+        var several = new Dictionary<(string Profile, string Key), (IReadOnlyList<EnvHolder> Holders, bool Picked)>();
 
         foreach (var profile in profiles)
         {
@@ -88,6 +110,16 @@ public sealed record EnvMatrix(string Project, IReadOnlyList<EnvProfileInfo> Pro
                 }
 
                 entries.Add(member.Entry.Name);
+            }
+
+            foreach (var settled in resolved.Settled)
+            {
+                several[(profile.Name, settled.Key)] = ([settled.Chosen, .. settled.Others], settled.Picked);
+            }
+
+            foreach (var clash in resolved.Clashes)
+            {
+                several[(profile.Name, clash.Key)] = (clash.Holders, false);
             }
 
             foreach (var problem in resolved.Problems.GroupBy(problem => problem.Key, StringComparer.Ordinal))
@@ -115,10 +147,11 @@ public sealed record EnvMatrix(string Project, IReadOnlyList<EnvProfileInfo> Pro
             }
 
             var sources = holders[(profile, key)];
+            var (holding, picked) = several.GetValueOrDefault((profile, key), ([], false));
 
             if (problems.TryGetValue((profile, key), out var problem))
             {
-                return new EnvCell(profile, EnvCellState.Unusable, problem, []) { Sources = sources };
+                return new EnvCell(profile, EnvCellState.Unusable, problem, []) { Sources = sources, Holders = holding };
             }
 
             var same = profiles
@@ -129,7 +162,7 @@ public sealed record EnvMatrix(string Project, IReadOnlyList<EnvProfileInfo> Pro
                 .Select(other => other.Name)
                 .ToList();
 
-            return new EnvCell(profile, EnvCellState.Set, null, same) { Sources = sources };
+            return new EnvCell(profile, EnvCellState.Set, null, same) { Sources = sources, Holders = holding, Picked = picked };
         }
     }
 

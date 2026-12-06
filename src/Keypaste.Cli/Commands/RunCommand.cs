@@ -315,6 +315,18 @@ internal static class RunCommand
     /// <returns>The set with what was typed, or null once the refusal saying why nothing starts is printed.</returns>
     private static EnvResolved? Typed(Vault vault, bool canSave, EnvResolved resolved, Func<IReadOnlySet<string>, EnvResolved>? again, IReadOnlyList<string> command, CliContext context)
     {
+        // A variable on two items with different values is the person's to pick, here; the set is then read again.
+        if (resolved.LacksOnlyPicks && again is not null)
+        {
+            if (TerminalValuePrompt.AskPicks(vault, canSave, resolved.Clashes, EnvReleasePrompt.CommandLine(command), context) is { } pickRefused)
+            {
+                context.Stderr.WriteLine($"keypaste run: {Shown(pickRefused)}, so nothing was started");
+                return null;
+            }
+
+            resolved = again(new HashSet<string>(StringComparer.Ordinal));
+        }
+
         if (!resolved.LacksOnlyMissing || again is null)
         {
             return resolved;

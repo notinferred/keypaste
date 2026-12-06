@@ -89,6 +89,8 @@ A removed name runs nothing: it exits 1 and names its replacement, or says it wa
 | Bridge, holding no vault and never asking for a master password | `v0.3.0` | `keypaste mcp` in 1.0.0; `doctor` flags a client still on `keypaste-mcp` |
 | Tools: `list_entry_names` and `request_credential`, one field of one item | `v0.3.0` | |
 | Tools: `request_attachment`, `request_save`, and `run` with `--allow-run` | 1.0.0 | [T-35], [T-54] |
+| Tool: `request_save` with `value`, a value the agent holds: shown masked with Reveal, saved where the person chooses, asked every time, the field marked as supplied by that agent in Details and the log until the value changes, the agent told where and its reference, never the value | 1.0.1 | A person who saves without checking keeps the value ([T-79]) |
+| A variable two items in a stage hold with different values: a run, an agent's, `keypaste run`'s or the hook's, waits on the person's pick in keypaste's prompt, kept for the stage and shown and changed in Projects; equal values resolve silently; `run` with no app picks in its terminal | 1.0.1 | Only the person picks ([T-13]) |
 | Tool: `request_value`, a value by what it is for; one keypaste doesn't hold typed in keypaste's prompt (Use once for the agent's next run within 2 minutes, Save as a field, Link to a project variable), another stage's value offered and never to a protected stage; `run` and the hook ask the same prompt, and `run` with no app asks in its terminal with hidden input | 1.0.1 | The agent never receives a typed value; a denied name refused unasked until the lock ([T-77], [T-78]) |
 | Terminal approver `keypaste agent`, with time-limited grants and `policy.toml` rules | `v0.3.0`; as `keypaste approve` 1.0.0; removed in 1.0.1 | The keypaste app alone answers agents; with it closed, an agent is told to ask the person to open keypaste |
 | Approvals: Deny, Allow once, and Always allow for a named agent's field, in the desktop app | 1.0.0 | Up to three waiting per agent, 45 seconds each ([T-36]) |
@@ -223,3 +225,4 @@ These tests run against source; `v0.3.0` passed its own release's gate. This is 
 [T-76]: ../THREATS.md#t-76--a-sealed-file-copied-to-another-folder
 [T-77]: ../THREATS.md#t-77--an-agent-fishes-for-values-through-missing-value-asks
 [T-78]: ../THREATS.md#t-78--a-value-reused-across-stages
+[T-79]: ../THREATS.md#t-79--an-agent-plants-a-value-it-supplies

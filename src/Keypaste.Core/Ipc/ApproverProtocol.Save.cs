@@ -5,7 +5,7 @@ using Keypaste.Infrastructure;
 
 namespace Keypaste.Core.Ipc;
 
-// An agent's request that the person save a value, and whether it was saved: no frame of either carries a value.
+// An agent's request that the person save a value, and whether it was saved: only a value the agent itself supplies crosses, toward the owner, and no reply carries one.
 public static partial class ApproverProtocol
 {
     internal const string SaveKind = "save";
@@ -31,7 +31,7 @@ public static partial class ApproverProtocol
 
         return frame.Length <= MessageFramer.MaximumPayloadBytes
             ? frame
-            : JsonSerializer.SerializeToUtf8Bytes(new SaveReplyFrame(reply with { Reason = Oversized, Where = null }), Wire.SaveReplyFrame);
+            : JsonSerializer.SerializeToUtf8Bytes(new SaveReplyFrame(reply with { Reason = Oversized, Where = null, Reference = null }), Wire.SaveReplyFrame);
     }
 
     /// <summary>Decodes an agent's request to save a value.</summary>
@@ -60,6 +60,7 @@ public static partial class ApproverProtocol
                     ClientName = Optional(root, "client"),
                     ClientVersion = Optional(root, "client_version"),
                     ClientLabel = Optional(root, "client_label"),
+                    Value = Optional(root, "value"),
                     Vault = vault,
                     Session = session,
                 }
@@ -100,6 +101,7 @@ public static partial class ApproverProtocol
             {
                 Recorded = TrueOnly(root, "recorded"),
                 Where = Optional(root, "where"),
+                Reference = Optional(root, "reference"),
                 Session = Optional(root, "session"),
             };
 

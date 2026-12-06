@@ -62,6 +62,32 @@ public sealed record EnvProblem(string Key, string Reason);
 /// <param name="Id">The variable's ID a reference carries, or null.</param>
 public sealed record EnvMissing(string Name, string Project, string Stage, string Key, string? Id = null);
 
+/// <summary>One item holding a variable a stage has on more than one item. Holds no value.</summary>
+/// <param name="Source">Where it lives.</param>
+/// <param name="Item">The item's UUID, which tells two items of one path apart.</param>
+public sealed record EnvHolder(EnvSource Source, string Item);
+
+/// <summary>
+/// A variable a stage has on two or more items with different values and no pick yet, which the person settles by picking the item
+/// that answers for it. Holds no value.
+/// </summary>
+/// <param name="Project">The project.</param>
+/// <param name="Stage">The stage.</param>
+/// <param name="Key">The variable.</param>
+/// <param name="Holders">Each item holding it, in the vault's order.</param>
+public sealed record EnvClash(string Project, string Stage, string Key, IReadOnlyList<EnvHolder> Holders)
+{
+    /// <summary>The name the set gives it: a file's line's name, or the key.</summary>
+    public string Name { get; init; } = Key;
+}
+
+/// <summary>A variable a stage has on more than one item that resolved to one: their values are equal, or the person picked one.</summary>
+/// <param name="Key">The variable.</param>
+/// <param name="Chosen">The item that answers.</param>
+/// <param name="Others">The items it answers for in place of.</param>
+/// <param name="Picked">Whether the person picked it; false when the values are equal.</param>
+public sealed record EnvSettled(string Key, EnvHolder Chosen, IReadOnlyList<EnvHolder> Others, bool Picked);
+
 /// <summary>Where one variable released from the vault lives. Holds no value.</summary>
 /// <param name="Key">The variable's name as the child gets it.</param>
 /// <param name="Entry">The entry holding its value.</param>
@@ -158,20 +184,38 @@ public sealed class EnvResolved
     /// <summary>Whether nothing but missing variables refused the set, so typing them is all it lacks.</summary>
     public bool LacksOnlyMissing =>
         Missing.Count > 0
+        && Clashes.Count == 0
         && (Outcome is EnvOutcome.NoProfile
             || (Outcome == EnvOutcome.Unusable && Problems.All(problem => Missing.Any(gap => string.Equals(gap.Name, problem.Key, StringComparison.Ordinal)))));
 
+    /// <summary>Each variable on two or more items with different values that nobody picked between; empty for a released set.</summary>
+    public IReadOnlyList<EnvClash> Clashes { get; private init; } = [];
+
+    /// <summary>Each variable on more than one item that resolved to one item, by equal values or a pick.</summary>
+    public IReadOnlyList<EnvSettled> Settled { get; private init; } = [];
+
+    /// <summary>Whether nothing but clashes and missing variables refused the set, so the person's picks, and then typing, are all it lacks.</summary>
+    public bool LacksOnlyPicks =>
+        Clashes.Count > 0
+        && Outcome == EnvOutcome.Unusable
+        && Problems.All(problem => Clashes.Any(clash => string.Equals(clash.Name, problem.Key, StringComparison.Ordinal))
+            || Missing.Any(gap => string.Equals(gap.Name, problem.Key, StringComparison.Ordinal)));
+
     /// <summary>This set, with the warnings its file's references gave.</summary>
     internal EnvResolved WithWarnings(IReadOnlyList<EnvReferenceWarning> warnings) =>
-        warnings.Count == 0 ? this : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = warnings, Missing = Missing };
+        warnings.Count == 0 ? this : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = warnings, Missing = Missing, Clashes = Clashes, Settled = Settled };
 
     /// <summary>This refused set, naming the variables its stage lacks.</summary>
     internal EnvResolved WithMissing(IReadOnlyList<EnvMissing> missing) =>
-        missing.Count == 0 || Outcome == EnvOutcome.Resolved ? this : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = Warnings, Missing = missing };
+        missing.Count == 0 || Outcome == EnvOutcome.Resolved ? this : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = Warnings, Missing = missing, Clashes = Clashes, Settled = Settled };
+
+    /// <summary>This set, with what settling its variables on more than one item found.</summary>
+    internal EnvResolved WithSettling(IReadOnlyList<EnvClash> clashes, IReadOnlyList<EnvSettled> settled) =>
+        clashes.Count == 0 && settled.Count == 0 ? this : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = Warnings, Missing = Missing, Clashes = clashes, Settled = settled };
 
     /// <summary>This set under another project and stage name, as a sealed file's set is named by its project's record and the chosen stage.</summary>
     internal EnvResolved Labelled(string project, string profile) =>
-        new(project, profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = Warnings, Missing = Missing };
+        new(project, profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = Warnings, Missing = Missing, Clashes = Clashes, Settled = Settled };
 
     /// <summary>This released set with values the person typed for this one command added after its own, which no item holds.</summary>
     /// <param name="typed">Each typed value under the name the set gives it.</param>
@@ -286,6 +330,9 @@ public static class EnvResolution
 {
     private const string _notInSet = "is not in this stage's set";
 
+    /// <summary>How a problem for a key on more than one item starts, which a front end reads it by.</summary>
+    public const string OnSeveralItems = "is on more than one item";
+
     /// <summary>Resolves a project's default profile from the vault as its file holds it.</summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="project">The project name.</param>
@@ -381,6 +428,12 @@ public static class EnvResolution
             }
         }
 
+        // A key on more than one item answers from one of them when their values are equal or the person picked one (S-0001j).
+        List<EnvClash> clashes = [];
+        List<EnvSettled> settled = [];
+        members = Settle(snapshot, project, profile, members, clashes, settled);
+        filled = members;
+
         // A released set holds each key once, so its filled-in texts are kept by key.
         var parts = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
 
@@ -407,7 +460,7 @@ public static class EnvResolution
 
         if (problems.Count > 0)
         {
-            return EnvResolved.Refused(project, EnvOutcome.Unusable, [.. problems], profile).WithMissing(gaps);
+            return EnvResolved.Refused(project, EnvOutcome.Unusable, [.. problems], profile).WithMissing(gaps).WithSettling(clashes, settled);
         }
 
         if (keys is null)
@@ -427,7 +480,7 @@ public static class EnvResolution
             profile,
             [.. members.Select(member => member.Source)],
             EnvProfileNames.IsProtected(profile) || members.Any(member => RequiresLiveApproval(member.Entry)),
-            [.. members.SelectMany(member => parts[member.Key].Select(part => new EnvVariable(member.Key, part)))]);
+            [.. members.SelectMany(member => parts[member.Key].Select(part => new EnvVariable(member.Key, part)))]).WithSettling([], settled);
     }
 
     /// <summary>One environment's variables as the vault holds them now, saved or not, unjudged: what a listing or an export shows, KeePassXC's view never hidden.</summary>
@@ -512,6 +565,59 @@ public static class EnvResolution
             .Select(field => new EnvMember(field.Key, field.Value, entry, field.Key)))];
     }
 
+    /// <summary>
+    /// Each key once where the items holding it agree: one item when their values are equal as stored, or the item the project's record
+    /// says the person picked for this stage; every holder of a key whose values differ and nobody picked, named in <paramref name="clashes"/>.
+    /// </summary>
+    /// <param name="snapshot">The vault read, its records with it.</param>
+    /// <param name="project">The project.</param>
+    /// <param name="stage">The stage.</param>
+    /// <param name="members">The stage's members, in the vault's order.</param>
+    /// <param name="clashes">Gains each key whose holders differ with no pick.</param>
+    /// <param name="settled">Gains each key on more than one item that resolved to one.</param>
+    /// <returns>The members, a settled key's chosen holder alone, in the vault's order.</returns>
+    internal static List<EnvMember> Settle(EnvSnapshot snapshot, string project, string stage, List<EnvMember> members, List<EnvClash> clashes, List<EnvSettled> settled)
+    {
+        var dropped = new HashSet<EnvMember>(ReferenceEqualityComparer.Instance);
+        IReadOnlyList<Projects.ProjectRecord>? records = null;
+
+        foreach (var same in members.GroupBy(member => member.Key, StringComparer.Ordinal).Where(group => group.Count() > 1))
+        {
+            var holders = same.ToList();
+            EnvMember? chosen = null;
+            var picked = false;
+
+            if (holders.TrueForAll(holder => string.Equals(holder.Value, holders[0].Value, StringComparison.Ordinal)))
+            {
+                chosen = holders[0];
+            }
+            else
+            {
+                records ??= Projects.ProjectRecords.Parse(snapshot.Records);
+
+                if (Projects.ProjectRecords.Picked(records, project, stage, same.Key) is { } pick)
+                {
+                    chosen = holders.FirstOrDefault(holder => string.Equals(holder.Entry.Entry.Uuid, pick.Item, StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(holder.Field, pick.Field, StringComparison.Ordinal));
+                    picked = chosen is not null;
+                }
+            }
+
+            if (chosen is null)
+            {
+                clashes.Add(new EnvClash(project, stage, same.Key, [.. holders.Select(Holder)]));
+                continue;
+            }
+
+            dropped.UnionWith(holders.Where(holder => !ReferenceEquals(holder, chosen)));
+            settled.Add(new EnvSettled(same.Key, Holder(chosen), [.. holders.Where(holder => !ReferenceEquals(holder, chosen)).Select(Holder)], picked));
+        }
+
+        return dropped.Count == 0 ? members : [.. members.Where(member => !dropped.Contains(member))];
+
+        static EnvHolder Holder(EnvMember member) => new(member.Source, member.Entry.Entry.Uuid ?? string.Empty);
+    }
+
     /// <summary>Whether a vault holds a project: an entry tagged into any of its environments.</summary>
     internal static bool ProjectExists(EnvSnapshot snapshot, string project) =>
         snapshot.Entries.Any(entry => !ReservedGroups.IsReserved(entry.Entry.GroupPath)
@@ -547,7 +653,7 @@ public static class EnvResolution
 
         foreach (var same in members.GroupBy(member => member.Key, StringComparer.Ordinal).Where(group => group.Count() > 1))
         {
-            yield return new EnvProblem(same.Key, $"is on more than one item ({Where([.. same])})");
+            yield return new EnvProblem(same.Key, $"{OnSeveralItems} with different values ({Where([.. same])}); the person picks the one this stage uses");
         }
 
         // Windows holds one variable where Linux holds two, so a set with names differing only in case means different things.

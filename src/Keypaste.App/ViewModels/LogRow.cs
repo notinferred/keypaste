@@ -250,6 +250,10 @@ internal sealed record LogRow
                     _ => "Linked a field",
                 }
                 : "Asked for a value",
+            AuditTools.Save => entry.Origin.Length > 0
+                ? entry.Granted ? "Saved a value it supplied" : "Offered a value it supplied"
+                : entry.Granted ? "Saved a value you entered" : "Asked you to save a value",
+            AuditTools.Pick => entry.Granted ? "Picked the item a variable uses" : "Asked which item a variable uses",
             "vault_merge" => "Merged another program's save",
             AuditTools.TokenBundle => "Made a bundle",
             "" => _none,

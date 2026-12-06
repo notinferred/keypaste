@@ -49,6 +49,11 @@ public sealed record ProjectVariableId(string Id, string Item, string Field)
         string.Equals(Item, item, StringComparison.OrdinalIgnoreCase) && string.Equals(Field, field, StringComparison.Ordinal);
 }
 
+/// <summary>The person's pick of which item answers for a variable in one stage, where two items hold it with different values.</summary>
+/// <param name="Stage">The stage's ID.</param>
+/// <param name="Variable">The ID of the variable that wins: one item's field.</param>
+public sealed record ProjectPick(string Stage, string Variable);
+
 /// <summary>A project's record: its ID, its name, and the IDs of its stages and variables.</summary>
 /// <param name="Id">The project's ID.</param>
 /// <param name="Name">The project's name, as its tags spell it.</param>
@@ -67,6 +72,9 @@ public sealed record ProjectRecord(string Id, string Name, IReadOnlyList<Project
 
     /// <summary>The names the project had before a rename, so a reference spelling one still follows its IDs here.</summary>
     public IReadOnlyList<string> Formerly { get; init; } = [];
+
+    /// <summary>Each stage's picks between two items holding one variable with different values.</summary>
+    public IReadOnlyList<ProjectPick> Picks { get; init; } = [];
 
     /// <summary>The ID the record gives one item's field, or null.</summary>
     /// <param name="item">The item's UUID.</param>
@@ -180,6 +188,9 @@ public static class ProjectRecords
     /// <summary>The project's former names, as a JSON list of strings.</summary>
     internal const string FormerlyField = "keypaste.formerly";
 
+    /// <summary>The person's picks as JSON, <c>[{"stage":"&lt;stage ID&gt;","variable":"&lt;variable ID&gt;"}]</c>.</summary>
+    internal const string PicksField = "keypaste.picks";
+
     /// <summary>Every project record in the vault, oldest first; a record keypaste cannot read is skipped.</summary>
     /// <param name="vault">The open vault.</param>
     /// <returns>The records.</returns>
@@ -274,6 +285,86 @@ public static class ProjectRecords
 
         var snapshot = vault.ReadEnvSnapshot();
         return Plan(Parse(snapshot.Records), snapshot.Entries).Findings;
+    }
+
+    /// <summary>
+    /// Records the person's pick of the item whose field answers for a variable in one stage, where two items hold it with different
+    /// values, giving the project, the stage and the variable IDs first where they have none; it replaces any earlier pick of that
+    /// variable in that stage. The caller saves.
+    /// </summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="project">The project.</param>
+    /// <param name="stage">The stage.</param>
+    /// <param name="item">The item that wins.</param>
+    /// <param name="field">Its field, the variable's name.</param>
+    /// <returns>Whether the pick was recorded; false when the item is not in the project or the record cannot name it.</returns>
+    public static bool Pick(Vault vault, string project, string stage, EntryName item, string field)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(stage);
+        ArgumentNullException.ThrowIfNull(field);
+
+        // Read again after Ensure, so a record it just made is written in place rather than made twice.
+        if (Ensure(vault, project).Record is null || Find(vault, project) is not { } record || vault.Find(item)?.Uuid is not { } uuid)
+        {
+            return false;
+        }
+
+        var stageId = record.Stages.FirstOrDefault(held => string.Equals(held.Name, stage, StringComparison.Ordinal))?.Id;
+        var variableId = record.VariableId(uuid, field);
+
+        if (stageId is null || variableId is null)
+        {
+            return false;
+        }
+
+        // Every other variable of the same name keeps no pick in this stage, so exactly one item answers.
+        var sameName = record.Variables.Where(variable => string.Equals(variable.Field, field, StringComparison.Ordinal)).Select(variable => variable.Id).ToHashSet(StringComparer.Ordinal);
+        var updated = record with
+        {
+            Picks = [.. record.Picks.Where(pick => !(string.Equals(pick.Stage, stageId, StringComparison.Ordinal) && sameName.Contains(pick.Variable))), new ProjectPick(stageId, variableId)],
+        };
+
+        return vault.WriteProjectRecord(updated.Entry, updated.Name, Encode(updated)) || updated.Picks.SequenceEqual(record.Picks);
+    }
+
+    /// <summary>Records the person's pick of one of a clash's holders, as <see cref="Pick(Vault, string, string, EntryName, string)"/> does. The caller saves.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="clash">The clash.</param>
+    /// <param name="holder">The index of the holder picked.</param>
+    /// <returns>Whether the pick was recorded.</returns>
+    public static bool Pick(Vault vault, EnvClash clash, int holder)
+    {
+        ArgumentNullException.ThrowIfNull(clash);
+
+        var chosen = clash.Holders[holder];
+        return Pick(vault, clash.Project, clash.Stage, chosen.Source.Entry with { Uuid = chosen.Item.Length > 0 ? chosen.Item : null }, chosen.Source.Field);
+    }
+
+    /// <summary>The item UUID and field a project's records pick for a variable in one stage, the primary's first, or null.</summary>
+    /// <param name="records">The vault's records, parsed.</param>
+    /// <param name="project">The project.</param>
+    /// <param name="stage">The stage.</param>
+    /// <param name="field">The variable's name.</param>
+    /// <returns>The picked item's UUID and field, or null when nobody picked.</returns>
+    internal static (string Item, string Field)? Picked(IReadOnlyList<ProjectRecord> records, string project, string stage, string field)
+    {
+        foreach (var record in Group(records, project))
+        {
+            var stageIds = record.Stages.Where(held => string.Equals(held.Name, stage, StringComparison.Ordinal)).Select(held => held.Id).ToHashSet(StringComparer.Ordinal);
+
+            foreach (var pick in record.Picks.Where(pick => stageIds.Contains(pick.Stage)))
+            {
+                if (record.Variables.FirstOrDefault(variable => string.Equals(variable.Id, pick.Variable, StringComparison.Ordinal)) is { } variable
+                    && string.Equals(variable.Field, field, StringComparison.Ordinal))
+                {
+                    return (variable.Item, variable.Field);
+                }
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Gives every record of <paramref name="project"/> its new name, keeping its IDs and the old name among its former ones.</summary>
@@ -770,6 +861,10 @@ public static class ProjectRecords
             Created = stored.Created,
             Removed = [.. Strings(stored.Fields.GetValueOrDefault(RemovedField)).Where(ProjectIds.IsValid).Distinct(StringComparer.Ordinal)],
             Formerly = [.. Strings(stored.Fields.GetValueOrDefault(FormerlyField)).Where(former => former.Length > 0 && !string.Equals(former, name, StringComparison.Ordinal)).Distinct(StringComparer.Ordinal)],
+            Picks = [.. Objects(stored.Fields.GetValueOrDefault(PicksField))
+                .Where(item => Text(item, "stage") is { } stage && ProjectIds.IsValid(stage) && Text(item, "variable") is { } variable && ProjectIds.IsValid(variable))
+                .Select(item => new ProjectPick(item["stage"], item["variable"]))
+                .Distinct()],
         };
     }
 
@@ -812,7 +907,29 @@ public static class ProjectRecords
 
     private static string? Text(Dictionary<string, string> item, string name) => item.GetValueOrDefault(name);
 
-    private static Dictionary<string, string> Encode(ProjectRecord record) => new(StringComparer.Ordinal)
+    private static Dictionary<string, string> Encode(ProjectRecord record)
+    {
+        var fields = Fields(record);
+
+        // Written only once there is a pick, so a record keypaste 1.0.1 never picked in reads as it did.
+        if (record.Picks.Count > 0)
+        {
+            fields[PicksField] = Json(writer =>
+            {
+                foreach (var pick in record.Picks)
+                {
+                    writer.WriteStartObject();
+                    writer.WriteString("stage", pick.Stage);
+                    writer.WriteString("variable", pick.Variable);
+                    writer.WriteEndObject();
+                }
+            });
+        }
+
+        return fields;
+    }
+
+    private static Dictionary<string, string> Fields(ProjectRecord record) => new(StringComparer.Ordinal)
     {
         [IdField] = record.Id,
         [NameField] = record.Name,

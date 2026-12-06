@@ -444,6 +444,42 @@ public sealed class ServerToolsTests
         Assert.Equal(2, harness.Approver.SavesReceived.Count);
     }
 
+    /// <summary>
+    /// A value an agent supplies through request_save reaches the owner once, and no result echoes it back: a save names where and the
+    /// reference, a refusal says not saved, and neither the transcript nor the bridge's log holds it (S-0001j).
+    /// </summary>
+    [Fact]
+    public async Task A_supplied_value_reaches_the_owner_and_no_tool_result_echoes_it()
+    {
+        const string supplied = "rk_test_SUPPLIED-ECHO-SENTINEL-77f0";
+        await using var harness = new McpHarness();
+        harness.Approver.Start();
+        var client = await harness.StartAsync();
+        harness.Approver.SaveAnswer = new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, "saved") { Where = "env/acme/dev", Reference = "kp://acme/STRIPE_KEY?id=q81mzt2a" };
+
+        var saved = await CallAsync(client, ToolText.SaveToolName, new Dictionary<string, object?> { ["project"] = "acme", ["environment"] = "dev", ["key"] = "STRIPE_KEY", ["value"] = supplied, ["reason"] = "the key I just created" });
+        harness.Approver.SaveAnswer = new SaveReply(AuditDecision.Denied, AuditMethod.Prompt, "a person did not save the value the agent supplied");
+        var refused = await CallAsync(client, ToolText.SaveToolName, new Dictionary<string, object?> { ["project"] = "acme", ["environment"] = "dev", ["key"] = "STRIPE_KEY", ["value"] = supplied, ["reason"] = "the key I just created" });
+        var empty = await CallAsync(client, ToolText.SaveToolName, new Dictionary<string, object?> { ["item"] = "env/dev/stripe", ["field"] = "STRIPE_KEY", ["value"] = "", ["reason"] = "x" });
+
+        Assert.False(saved.IsError, TextOf(saved));
+        Assert.Contains("marked as supplied by you", TextOf(saved), StringComparison.Ordinal);
+        Assert.Contains("kp://acme/STRIPE_KEY?id=q81mzt2a", TextOf(saved), StringComparison.Ordinal);
+        Assert.Equal("kp://acme/STRIPE_KEY?id=q81mzt2a", Assert.IsType<System.Text.Json.JsonElement>(saved.StructuredContent).GetProperty("reference").GetString());
+        Assert.True(refused.IsError);
+        Assert.True(empty.IsError);
+        Assert.Equal(supplied, harness.Approver.SavesReceived.First().Value);
+        Assert.Equal(2, harness.Approver.SavesReceived.Count);
+
+        foreach (var result in new[] { saved, refused, empty })
+        {
+            Assert.DoesNotContain(supplied, TextOf(result), StringComparison.Ordinal);
+            Assert.DoesNotContain(supplied, result.StructuredContent?.ToString() ?? string.Empty, StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain(supplied, harness.AuditText, StringComparison.Ordinal);
+    }
+
     /// <summary>request_item_change says whether the change was made, in plain words for the unasked tag, and the bridge refuses a malformed call or a path it cannot see whole unasked (T-57).</summary>
     [Fact]
     public async Task An_item_change_says_whether_it_was_made_and_a_path_out_of_view_never_reaches_the_owner()

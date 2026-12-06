@@ -16,7 +16,7 @@ namespace Keypaste.Core.Ownership;
 /// minute (THREATS.md T-11); a value is written only while the unlock it was asked under is live, its line is written before the
 /// vault is saved, and one whose line or save fails is taken back out of the open vault.
 /// </remarks>
-public sealed class SessionSaver
+public sealed partial class SessionSaver
 {
     private readonly ApprovalGate _gate;
     private readonly Func<SessionLifetime, Vault?> _unlockedFor;
@@ -104,6 +104,11 @@ public sealed class SessionSaver
         }
 
         var where = request.ForProject ? request.Where : TerminalEdit.PathOf(holder);
+
+        if (request.Supplied)
+        {
+            return await DecideSuppliedAsync(request, connectionId, lifetime, record, vault, check, holder, exposure, scene, waiting, cancellationToken).ConfigureAwait(false);
+        }
         var prompt = SavePrompt.For(request.ClientName, request.ClientLabel, where, request.Named, request.Reason) with
         {
             ForProject = request.ForProject,

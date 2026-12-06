@@ -53,7 +53,18 @@ internal static class ToolResults
     {
         IsError = false,
         Content = [new TextContentBlock { Text = ToolText.Saved(where) }],
-        StructuredContent = StructuredSaved(where),
+        StructuredContent = StructuredSaved(where, null),
+    };
+
+    /// <summary>That the value the agent supplied was saved, where, and the reference it is found by; never the value.</summary>
+    /// <param name="where">Where it was saved.</param>
+    /// <param name="reference">For a project's variable, its reference with its ID; null otherwise.</param>
+    /// <returns>A success result carrying no value.</returns>
+    internal static CallToolResult SavedSupplied(string where, string? reference) => new()
+    {
+        IsError = false,
+        Content = [new TextContentBlock { Text = ToolText.SavedSupplied(where, reference) }],
+        StructuredContent = StructuredSaved(where, reference),
     };
 
     /// <summary>What became of a value the person typed, saved or linked, which the result says; never the value.</summary>
@@ -282,7 +293,7 @@ internal static class ToolResults
         return parsed.RootElement.Clone();
     }
 
-    private static JsonElement StructuredSaved(string where)
+    private static JsonElement StructuredSaved(string where, string? reference)
     {
         using var buffer = new MemoryStream(128);
 
@@ -291,6 +302,12 @@ internal static class ToolResults
             writer.WriteStartObject();
             writer.WriteBoolean("saved", true);
             writer.WriteString("where", where);
+
+            if (reference is not null)
+            {
+                writer.WriteString("reference", reference);
+            }
+
             writer.WriteEndObject();
         }
 

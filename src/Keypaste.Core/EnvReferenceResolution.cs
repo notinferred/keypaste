@@ -85,6 +85,7 @@ public static class EnvReferenceResolution
         List<EnvVariable> fills = [];
         List<EnvProblem> problems = [];
         List<EnvMissing> gaps = [];
+        List<EnvClash> clashes = [];
         var withheld = false;
         var live = false;
 
@@ -116,6 +117,11 @@ public static class EnvReferenceResolution
                     if (why is not null && set.Missing.Any(gap => string.Equals(gap.Key, env.Key, StringComparison.Ordinal)))
                     {
                         gaps.Add(new EnvMissing(line.Name, env.Project, env.Profile, env.Key, env.Id));
+                    }
+
+                    if (why is not null && set.Clashes.FirstOrDefault(clash => string.Equals(clash.Key, env.Key, StringComparison.Ordinal)) is { } clash)
+                    {
+                        clashes.Add(clash with { Name = line.Name });
                     }
                     live |= set.RequiresLiveApproval;
 
@@ -180,7 +186,7 @@ public static class EnvReferenceResolution
         }
 
         return (problems.Count > 0
-            ? EnvResolved.Refused(project, EnvOutcome.Unusable, problems, profile).WithMissing(gaps)
+            ? EnvResolved.Refused(project, EnvOutcome.Unusable, problems, profile).WithMissing(gaps).WithSettling(clashes, [])
             : EnvResolved.Released(project, variables, profile, sources, live, fills)).WithWarnings(warnings);
     }
 

@@ -96,7 +96,7 @@ internal sealed record EnvKeyRow(string Key, IReadOnlyList<EnvProfileCell> Cells
     internal string? CommonSource { get; init; }
 
     /// <summary>The item the value comes from, by title, where it is not the one most of the stage's values are on, or how many items hold it.</summary>
-    internal string From => (Selected.Sources, Selected.SourceTitles) switch
+    internal string From => HasPicker ? string.Empty : (Selected.Sources, Selected.SourceTitles) switch
     {
         (_, []) => string.Empty,
         ([var path], _) when path == CommonSource => string.Empty,
@@ -107,8 +107,22 @@ internal sealed record EnvKeyRow(string Key, IReadOnlyList<EnvProfileCell> Cells
     /// <summary>"From Stripe" under the name, where the value is not on the item most of the stage's values are on; empty otherwise.</summary>
     internal string FromNote => From.Length > 0 ? UseText.FromItem(From) : string.Empty;
 
-    /// <summary>Whether anything shows under the name: where it is missing, or the item it comes from.</summary>
-    internal bool HasDetail => IsFlagged || FromNote.Length > 0;
+    /// <summary>Whether anything shows under the name: where it is missing, the item it comes from, or which of several items answers.</summary>
+    internal bool HasDetail => IsFlagged || FromNote.Length > 0 || HasPicker;
+
+    /// <summary>Whether several items hold it with different values, so the row says which answers and lets the person change it.</summary>
+    internal bool HasPicker => Selected.Picked || Selected.Clashes;
+
+    /// <summary>"You picked Stripe (test) of 2 items", or that the person has to pick one before a run can use it.</summary>
+    internal string PickNote => Selected switch
+    {
+        { Picked: true, SourceTitles: [var chosen] } => Invariant($"You picked {chosen} of {Selected.Holders.Count} items holding it"),
+        { Clashes: true } => Invariant($"{Selected.Holders.Count} items hold it with different values; pick the one {EntryNameSanitizer.Sanitize(Stage).Text} uses"),
+        _ => string.Empty,
+    };
+
+    /// <summary>The items the person may pick from.</summary>
+    internal IReadOnlyList<EnvPickChoice> Holders => Selected.Holders;
 
     /// <summary>The items by path, and the other stages one item serves, for the tooltip and the screen reader.</summary>
     internal string FromTip => Selected.FullSourceNote;
@@ -144,6 +158,15 @@ internal sealed record EnvProfileCell(
     /// <summary>The other stages the one source item serves, which a change to its value reaches too.</summary>
     internal IReadOnlyList<string> Also { get; init; } = [];
 
+    /// <summary>Each item holding the variable in this stage where more than one does, each with what picking it does; empty otherwise.</summary>
+    internal IReadOnlyList<EnvPickChoice> Holders { get; init; } = [];
+
+    /// <summary>Whether the person picked the item that answers, rather than the items' values being equal.</summary>
+    internal bool Picked { get; init; }
+
+    /// <summary>Whether items hold it with different values and nobody picked one yet.</summary>
+    internal bool Clashes => Holders.Count > 1 && State == EnvCellState.Unusable && Problem?.StartsWith(EnvResolution.OnSeveralItems, StringComparison.Ordinal) == true;
+
     /// <summary>Where the value lives: its item, and the other stages that item serves.</summary>
     internal string FullSourceNote => Sources.Count == 0
         ? string.Empty
@@ -176,7 +199,7 @@ internal sealed record EnvProfileCell(
         null or "" => "unusable",
         _ when reason.StartsWith("expired", StringComparison.Ordinal) => "expired",
         _ when reason.StartsWith("holds the KeePass placeholder", StringComparison.Ordinal) => "placeholder",
-        _ when reason.StartsWith("is on more than one item", StringComparison.Ordinal) => "on two items",
+        _ when reason.StartsWith(EnvResolution.OnSeveralItems, StringComparison.Ordinal) => "on two items",
         _ => DisplayTextSanitizer.Sanitize(reason).Text,
     };
 
@@ -191,6 +214,16 @@ internal sealed record EnvProfileCell(
 
     /// <summary>Where a set value lives, after what the tip says first.</summary>
     private string From => Sources.Count > 0 ? $" From {string.Join(", ", Sources)}." : string.Empty;
+}
+
+/// <summary>One item a variable is on in a stage where several items hold it, and the command that picks it to answer.</summary>
+/// <param name="Title">The item's title.</param>
+/// <param name="Origin">Where its value came from, such as <c>supplied by claude-code; a model has seen it</c>, or empty.</param>
+/// <param name="Pick">Picks it.</param>
+internal sealed record EnvPickChoice(string Title, string Origin, RelayCommand Pick)
+{
+    /// <summary>What the menu shows: the title, and the origin beside it where there is one.</summary>
+    internal string Shown => Origin.Length > 0 ? $"{Title} · {Origin}" : Title;
 }
 
 /// <summary>Joins names as a sentence lists them.</summary>

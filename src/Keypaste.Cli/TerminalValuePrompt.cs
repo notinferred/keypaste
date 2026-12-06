@@ -2,8 +2,10 @@ using Keypaste.Cli.Commands;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Audit;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Projects;
 
 namespace Keypaste.Cli;
 
@@ -141,6 +143,99 @@ internal static class TerminalValuePrompt
         }
 
         return new Answered(typed, wrote, null);
+    }
+
+    /// <summary>
+    /// Asks, for each variable a run's set has on two items with different values, which item answers for it in that stage, and keeps
+    /// each pick in the project's record in the vault opened here; at most <see cref="SessionValues.MaximumAskedPerRequest"/>.
+    /// </summary>
+    /// <param name="vault">The vault opened here.</param>
+    /// <param name="canSave">Whether this command may write and save it.</param>
+    /// <param name="clashes">What the set has on more than one item.</param>
+    /// <param name="command">The command line the run starts.</param>
+    /// <param name="context">The terminal.</param>
+    /// <returns>Null once every pick is kept, or why nothing is started.</returns>
+    /// <remarks>No item is picked for the person: an empty answer picks nothing, and no value is printed.</remarks>
+    internal static string? AskPicks(Vault vault, bool canSave, IReadOnlyList<EnvClash> clashes, string command, CliContext context)
+    {
+        var named = string.Join(", ", clashes.Select(clash => Named(clash.Key)).Distinct(StringComparer.Ordinal));
+
+        if (!context.Prompt.IsInteractive)
+        {
+            return $"{named} {EnvResolution.OnSeveralItems} with different values, and keypaste asks which one to use only in a terminal";
+        }
+
+        if (!canSave)
+        {
+            return $"{named} {EnvResolution.OnSeveralItems} with different values, and the vault can't be saved from here to keep a pick";
+        }
+
+        if (clashes.Count > SessionValues.MaximumAskedPerRequest)
+        {
+            return $"{clashes.Count} variables are each on more than one item with different values, more than the {SessionValues.MaximumAskedPerRequest} keypaste asks about at once";
+        }
+
+        foreach (var clash in clashes.DistinctBy(clash => (clash.Project, clash.Stage, clash.Key)))
+        {
+            if (SessionValues.OptionsOf(vault, clash) is not { } options)
+            {
+                return $"the items holding {Named(clash.Key)} changed while keypaste read them";
+            }
+
+            Box(context, [
+                $"{RunCommand.OneLine(command)} needs {Named(clash.Key)}, which two items in {Named(clash.Project)} · {Named(clash.Stage)} hold with different values",
+                "The one you pick answers for this stage until you change it in Projects; the other keeps its value."]);
+
+            for (var i = 0; i < options.Count; i++)
+            {
+                var option = options[i];
+                var facts = string.Join(" · ", new[] { option.Place, option.Changed, option.Origin }.Where(fact => fact.Length > 0));
+                context.Stderr.WriteLine($"  {i + 1} {EntryNameSanitizer.SanitizeProse($"{option.Title} · {facts}", 200).Text}");
+            }
+
+            var answer = context.Prompt.ReadLine(Ask(context, $"Which {Named(clash.Key)} should {Named(clash.Project)} · {Named(clash.Stage)} use? [1-{options.Count}] "))?.Trim();
+
+            if (!int.TryParse(answer, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) || number < 1 || number > options.Count)
+            {
+                return $"no item was picked for {Named(clash.Key)}";
+            }
+
+            var checkpoint = vault.Checkpoint();
+
+            if (!ProjectRecords.Pick(vault, clash, number - 1))
+            {
+                return $"the pick for {Named(clash.Key)} could not be kept: the item is no longer in the project";
+            }
+
+            // The pick's line comes before the save, as the app's does, so a kept pick always has its record.
+            if (!RecordPick(clash, number - 1, context))
+            {
+                vault.Restore(checkpoint);
+                return $"the pick for {Named(clash.Key)} was not kept: the audit log could not be written";
+            }
+
+            vault.Save();
+            EditLines.Done(context, $"picked {Named(clash.Key)}", ApprovalPrompt.Shown(clash.Holders[number - 1].Source.Entry), $"{Named(clash.Project)} {Named(clash.Stage)}");
+        }
+
+        return null;
+    }
+
+    /// <summary>Writes the line for the person's pick of a clash's holder in this terminal, naming the item and never a value; whether it was written.</summary>
+    private static bool RecordPick(EnvClash clash, int holder, CliContext context)
+    {
+        var path = KeypasteHome.AuditPath(context.Environment.Get(KeypasteHome.EnvironmentVariable));
+
+        if (!AuditLog.TryOpen(path, context.Clock, out var log, out _))
+        {
+            return false;
+        }
+
+        using (log)
+        {
+            var record = RequestRecords.Pick(AuditClient.Of(SessionAuthority.RunnerClient, CoreInfo.Version, null), clash, holder, "keypaste run's terminal", session: null, vault: null);
+            return log.TryAppend(record, out _);
+        }
     }
 
     /// <summary>Makes one edit in the vault opened here and saves it, printing its done line; the refusal, or null once saved.</summary>

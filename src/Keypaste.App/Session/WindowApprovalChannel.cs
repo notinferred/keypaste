@@ -140,6 +140,28 @@ internal sealed class WindowApprovalChannel(
         return answer == ApprovalAnswer.ApprovedOnce ? new StageReuseAnswer(answer, request.Choice) : new StageReuseAnswer(answer, StageReuseChoice.Deny);
     }
 
+    /// <summary>Shows a value an agent hands over, masked with Reveal, and asks where to save it, in a prompt window of its own.</summary>
+    public async ValueTask<SuppliedAnswer> AskAsync(SuppliedValuePrompt prompt, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(prompt);
+
+        var request = new SuppliedValueViewModel(prompt);
+        var answer = await ShowAsync(request, () => new SuppliedValueWindow(request), cancellationToken).ConfigureAwait(false);
+
+        return answer == ApprovalAnswer.ApprovedOnce ? new SuppliedAnswer(answer, request.Target, request.ConfirmsReplace) : new SuppliedAnswer(answer, null, false);
+    }
+
+    /// <summary>Asks which item answers for a variable two items in a stage hold, in a prompt window of its own.</summary>
+    public async ValueTask<ClashAnswer> AskAsync(ClashPrompt prompt, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(prompt);
+
+        var request = new ClashPickerViewModel(prompt);
+        var answer = await ShowAsync(request, () => new ClashPickerWindow(request), cancellationToken).ConfigureAwait(false);
+
+        return answer == ApprovalAnswer.ApprovedOnce ? new ClashAnswer(answer, request.Pick) : new ClashAnswer(answer, null);
+    }
+
     /// <summary>Asks the person to allow an agent's change to an item once or deny it, in a prompt window of its own.</summary>
     public ValueTask<ApprovalAnswer> AskAsync(ItemChangePrompt prompt, CancellationToken cancellationToken)
     {
