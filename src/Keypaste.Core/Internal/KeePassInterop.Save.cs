@@ -3,7 +3,6 @@ extern alias KeePass;
 using System.ComponentModel;
 using System.Globalization;
 using KeePass::KeePassLib;
-using KeePass::KeePassLib.Cryptography.KeyDerivation;
 using KeePass::KeePassLib.Keys;
 using KeePass::KeePassLib.Serialization;
 
@@ -39,10 +38,11 @@ internal sealed partial class KeePassInterop
     /// <summary>The vault as KDBX bytes, proven to open again, under the new key for a key change, before they can replace the file.</summary>
     /// <remarks>
     /// <para>
-    /// The key is derived once, ahead, and the bytes are made under <paramref name="state"/>, the vault's lock, so an edit on
-    /// another thread waits for them rather than changing the tree while it is written; the lock is held for the writing
-    /// alone, never the derivation. The read-back and its comparison run after, outside the lock, against digests taken
-    /// with the bytes, and <c>asWritten</c> reads the vault under the same hold.
+    /// The bytes are made under <paramref name="state"/>, the vault's lock, so an edit on another thread waits for them
+    /// rather than changing the tree while it is written; KeePassLib derives the key inside its save, so the hold lasts
+    /// that derivation too. The read-back derives the key again on its own, so a wrong derivation is caught rather than
+    /// passing its own check (SECURITY law 12), and it and the comparison run after,
+    /// outside the lock, against digests taken with the bytes; <c>asWritten</c> reads the vault under the same hold.
     /// </para>
     /// <para>A hardware key is asked once: the bytes open on the answer it gave the save, which <see cref="HardwareKey"/> keeps for the same challenge.</para>
     /// </remarks>
@@ -50,15 +50,6 @@ internal sealed partial class KeePassInterop
     private Produced Produce(KeyChange? keyChange, Lock state, Action? asWritten, SaveClock clock)
     {
         CompositeKey key;
-        byte[] seedless;
-
-        lock (state)
-        {
-            key = _database.MasterKey;
-            seedless = KdfParameters.SerializeExt(_database.KdfParameters);
-        }
-
-        using var ahead = SaveKeyDerivation.Ahead.Derive(key, KdfParameters.DeserializeExt(seedless));
         var digestKey = RandomNumberGenerator.GetBytes(32);
         byte[] bytes;
         Produced produced;
@@ -70,6 +61,7 @@ internal sealed partial class KeePassInterop
 
             lock (state)
             {
+                key = _database.MasterKey;
                 _database.RootGroup.CustomData.Set(_saveCountKey, ((_saveCount ?? 0) + 1).ToString(CultureInfo.InvariantCulture));
                 KeepInferredKinds();
                 MarkRecords();
@@ -104,7 +96,6 @@ internal sealed partial class KeePassInterop
                 }
 
                 RefuseUnfaithful(check, fingerprint, digests);
-                clock.Derived(ahead.Derivations);
                 return produced;
             }
             catch
