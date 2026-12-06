@@ -897,7 +897,9 @@ public sealed class EnvProfilesTests : IDisposable
             foreach (var path in new[] { OperatingSystem.IsWindows() ? windowsPowerShell : null, OnPath(OperatingSystem.IsWindows() ? "pwsh.exe" : "pwsh") }.OfType<string>())
             {
                 var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(copied));
-                shells.Add((new ProcessStartInfo(path) { ArgumentList = { "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded } }, null));
+                var powerShell = new ProcessStartInfo(path) { ArgumentList = { "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded } };
+                LeavePowerShellItsOwnRuntime(powerShell);
+                shells.Add((powerShell, null));
             }
 
             List<string>? pasted = null;
@@ -933,6 +935,22 @@ public sealed class EnvProfilesTests : IDisposable
         {
             Directory.Delete(bin, recursive: true);
         }
+    }
+
+    /// <summary>
+    /// Lets a framework-dependent pwsh, such as Homebrew's, start on the runtime its launcher names in <c>DOTNET_ROOT</c>,
+    /// which the test host's <c>DOTNET_ROOT_&lt;arch&gt;</c> would outrank, and lets the reporter it starts roll forward
+    /// onto that runtime. A self-contained pwsh ignores both, and the reporter under it finds the root it found before.
+    /// </summary>
+    private static void LeavePowerShellItsOwnRuntime(ProcessStartInfo start)
+    {
+        foreach (var name in start.Environment.Keys.Where(name => name.StartsWith("DOTNET_ROOT_", StringComparison.OrdinalIgnoreCase)).ToList())
+        {
+            start.Environment.TryAdd("DOTNET_ROOT", start.Environment[name]);
+            start.Environment.Remove(name);
+        }
+
+        start.Environment["DOTNET_ROLL_FORWARD"] = "Major";
     }
 
     /// <summary>Git for Windows' Git Bash, found above <c>git.exe</c> as <c>verify.ps1</c> finds it, since Windows' own <c>bash.exe</c> starts WSL.</summary>
