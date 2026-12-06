@@ -194,8 +194,11 @@ public sealed class ProjectsJourneyTests
                 // References only, for keypaste run to resolve.
                 ChooseFromMore(main, "ProjectExportEnv");
                 await Until(() => File.Exists(references));
+                // Each reference carries the ID the export's save gave its variable (S-0001f).
+                var ids = Core.Projects.ProjectRecords.IdsOf(unlocked, "billing", EnvResolution.List(unlocked, "billing", "dev").Sources);
                 Assert.EndsWith(
-                    "IMPORTED_KEY=kp://billing/dev/IMPORTED_KEY\nNEW_KEY=kp://billing/dev/NEW_KEY\nSTRIPE_KEY=kp://billing/dev/STRIPE_KEY\n",
+                    $"IMPORTED_KEY=kp://billing/dev/IMPORTED_KEY?id={ids["IMPORTED_KEY"]}\nNEW_KEY=kp://billing/dev/NEW_KEY?id={ids["NEW_KEY"]}\n" +
+                    $"STRIPE_KEY=kp://billing/dev/STRIPE_KEY?id={ids["STRIPE_KEY"]}\n",
                     File.ReadAllText(references),
                     StringComparison.Ordinal);
 
@@ -217,7 +220,8 @@ public sealed class ProjectsJourneyTests
                 Assert.Null(screen.Error);
                 Assert.Equal(_moved, unlocked.ReadField(home, "FOLDER_KEY"));
                 Assert.False(File.Exists(Path.Combine(billingDirectory, ".env")));
-                Assert.Equal("FOLDER_KEY=kp://billing/dev/FOLDER_KEY", File.ReadAllLines(Path.Combine(billingDirectory, EnvReferenceFile.FileName)).Last());
+                var folderKey = Core.Projects.ProjectRecords.IdsOf(unlocked, "billing", EnvResolution.List(unlocked, "billing", "dev").Sources)["FOLDER_KEY"];
+                Assert.Equal($"FOLDER_KEY=kp://billing/dev/FOLDER_KEY?id={folderKey}", File.ReadAllLines(Path.Combine(billingDirectory, EnvReferenceFile.FileName)).Last());
                 Assert.False(project.Folder.OffersMove);
 
                 // What the app wrote is what keypaste run resolves.
