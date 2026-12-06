@@ -127,6 +127,17 @@ public static class KeypasteHome
         return Path.Combine(Resolve(fromEnvironment), SaveCountsDirectoryName, vault.Key);
     }
 
+    /// <summary>The folder of each vault's allowed project folders, one file per vault.</summary>
+    public const string FoldersDirectoryName = "folders";
+
+    /// <summary>Resolves which folders this home allowed to use which of a vault's projects, with each folder's last verified file. The file is not created.</summary>
+    public static string FoldersPath(string? fromEnvironment, Ownership.VaultIdentity vault)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+
+        return Path.Combine(Resolve(fromEnvironment), FoldersDirectoryName, vault.Key + ".json");
+    }
+
     /// <summary>The keypaste account this computer is signed in to, which makes links on keypaste.com.</summary>
     public const string AccountFileName = "account.json";
 

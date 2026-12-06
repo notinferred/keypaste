@@ -394,6 +394,36 @@ internal static class VaultSession
     }
 
     /// <summary>
+    /// <see cref="OpenThen{T}"/> under the vault's claim when it can be taken, so <paramref name="load"/> may save bookkeeping, or to
+    /// read alone while something else holds it, as <see cref="OpenHeldOrRead"/> does.
+    /// </summary>
+    /// <typeparam name="T">What the first phase takes out of the vault.</typeparam>
+    /// <param name="path">The vault file.</param>
+    /// <param name="line">The parsed command line, for <c>--keyfile</c>.</param>
+    /// <param name="context">Where prompts and errors go.</param>
+    /// <param name="load">Reads the vault, told whether it may save. Returns an exit code, and what to hand on.</param>
+    /// <param name="use">Runs after the vault has been disposed and its claim let go.</param>
+    internal static int OpenHeldOrReadThen<T>(
+        string path,
+        ParseResult line,
+        CliContext context,
+        Func<Vault, bool, (int Exit, T? Loaded)> load,
+        Func<T, int> use)
+        where T : class
+    {
+        T? loaded = null;
+
+        var exit = OpenHeldOrRead(path, line, context, (vault, canSave) =>
+        {
+            var (code, value) = load(vault, canSave);
+            loaded = value;
+            return code;
+        });
+
+        return exit == CliApp.ExitSuccess && loaded is not null ? use(loaded) : exit;
+    }
+
+    /// <summary>
     /// Reads a master password twice.
     /// </summary>
     /// <remarks>

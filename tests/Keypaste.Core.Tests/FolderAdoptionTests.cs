@@ -30,14 +30,12 @@ public sealed class FolderAdoptionTests : IDisposable
         Directory.Delete(_vaults, recursive: true);
     }
 
-    private static string References => EnvReferenceFile.Format("acme", "dev", ["DATABASE_URL", "API_KEY"]);
-
-    /// <summary>The reference file a move writes: each reference carrying the ID the project's record gave its variable in the move's save.</summary>
+    /// <summary>The file a move writes: the project's header and its seal under the key the move's save kept, loading the whole stage.</summary>
     private string WrittenReferences()
     {
-        var ids = ProjectRecords.IdsOf(_vault, "acme", EnvResolution.List(_vault, "acme", "dev").Sources);
-        Assert.Equal(2, ids.Count);
-        return EnvReferenceFile.Format("acme", "dev", ["DATABASE_URL", "API_KEY"], ids: ids);
+        var record = ProjectRecords.Find(_vault, "acme")!;
+        var key = ProjectSealKey.Current(_vault, record)!;
+        return SealedEnvFile.Write(key.Key, key.Id, "acme", record.Id, []);
     }
 
     [Fact]
@@ -87,27 +85,32 @@ public sealed class FolderAdoptionTests : IDisposable
     }
 
     [Fact]
-    public void Git_warnings_name_a_tracked_dotenv_and_an_ignored_reference_file()
+    public void Git_warns_of_a_tracked_dotenv_and_never_of_an_ignored_sealed_file()
     {
         _folder.Init();
         File.WriteAllText(_folder.File_(".env"), _dotenv);
         File.WriteAllText(_folder.File_(".gitignore"), ".env.*\n");
         Assert.True(_folder.Git("add", ".env").Succeeded);
 
-        Assert.Equal(FolderAdoptionWarnings.DotEnvTracked | FolderAdoptionWarnings.ReferenceFileIgnored, Prepare().Warnings);
+        // T-64: a sealed file works whether git tracks it or ignores it.
+        Assert.Equal(FolderAdoptionWarnings.DotEnvTracked, Prepare().Warnings);
         Assert.Equal(FolderAdoptionWarnings.GitUnchecked, Prepare(new GitIgnoreTests.MissingGit()).Warnings);
     }
 
     [Fact]
-    public void The_same_reference_file_already_there_is_kept_and_not_written()
+    public void The_projects_own_sealed_file_already_there_is_kept_and_not_written()
     {
         File.WriteAllText(_folder.File_(".env"), _dotenv);
-        File.WriteAllText(_folder.File_(".env.keypaste"), References);
+        ProjectVariables.Set(_vault, "acme", "DATABASE_URL", "postgres://db-secret");
+        var made = FolderSeal.New(_vault, "acme");
+        _vault.Save();
+        File.WriteAllText(_folder.File_(".env.keypaste"), made.Text);
 
         var adoption = Prepare();
         Assert.False(adoption.WritesReferenceFile);
-        Assert.True(adoption.Apply(Writer, deleteDotEnv: true).Succeeded);
-        Assert.Equal(References, File.ReadAllText(_folder.File_(".env.keypaste")));
+        var result = adoption.Apply(Writer, deleteDotEnv: true);
+        Assert.True(result.Succeeded, result.Problem);
+        Assert.Equal(made.Text, File.ReadAllText(_folder.File_(".env.keypaste")));
     }
 
     [Theory]

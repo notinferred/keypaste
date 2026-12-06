@@ -1,6 +1,7 @@
 using System.CommandLine;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
@@ -11,6 +12,12 @@ using Keypaste.Core.Shell;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
+
+/// <summary>A folder's sealed <c>.env.keypaste</c> as discovery found and read it, with its frame; nothing under the header is read until it verifies.</summary>
+/// <param name="Found">The file and its folder.</param>
+/// <param name="Bytes">The file exactly as read.</param>
+/// <param name="Frame">Its header and seal line.</param>
+internal sealed record SealedFolder(DiscoveredEnvFile Found, byte[] Bytes, SealedEnvFile Frame);
 
 /// <summary>
 /// Runs a command with a project's variables in its environment:
@@ -63,11 +70,11 @@ internal static class RunCommand
     internal static CliVerb Command { get; } = new(
         "run",
         "run a command with a project's values in its environment\n\n"
-            + "nothing is written to disk, and the vault is closed before the command starts. with no project, the one "
-            + $"projects.json maps this directory to is used, and its {EnvReferenceFile.FileName} only when that file names "
-            + "nothing but that project's variables. a stage-free reference, kp://<project>/<KEY>, takes --stage's stage, else "
-            + "in its project's folder the stage chosen in this terminal with `keypaste stage`, else the folder's saved stage; with none, "
-            + "nothing starts.\n\n"
+            + "nothing is written to disk, and the vault is closed before the command starts. with no project, the nearest "
+            + $"sealed {EnvReferenceFile.FileName} at or above this directory, up to the repository's root or your home, names it: "
+            + "its whole stage loads, dev unless --stage or `keypaste stage` picks another, once its seal holds and this computer "
+            + "allowed that folder, which the first run asks. a changed or unsealed file is never used. a folder without one uses "
+            + "the project projects.json maps it to.\n\n"
             + "run from a terminal while the keypaste app has the vault unlocked, the app is asked "
             + "instead and no password is typed here: it shows you the project, its variable names, the command and this directory, "
             + "and logs the run. with standard input piped, the vault is opened here with the password it reads from it. "
@@ -156,7 +163,7 @@ internal static class RunCommand
             return exit;
         }
 
-        if (set.File is { } file)
+        if ((set.File ?? set.Named?.Document) is { } file)
         {
             // A literal is shown to the person before anything is unlocked, so one that cannot be
             // shown exactly as the child would get it is refused rather than shortened (T-31).
@@ -186,12 +193,117 @@ internal static class RunCommand
             return asked;
         }
 
+        if (set.Sealed is { } folder)
+        {
+            return VaultSession.OpenHeldOrReadThen(
+                path,
+                line,
+                context,
+                (vault, canSave) => FromFolder(vault, canSave, path, folder, set, context),
+                resolved => Start(command, resolved, set, context));
+        }
+
         return VaultSession.OpenThen(
             path,
             line,
             context,
             vault => Admit(Resolve(vault, set, context), set, refusal: null, context),
             resolved => Start(command, resolved, set, context));
+    }
+
+    /// <summary>
+    /// Opens a folder's sealed file in the vault opened here: verified first, then the folder's Yes, asked in this terminal the first
+    /// time, then its literals listed, and only then resolved. An unsealed or changed file is never used.
+    /// </summary>
+    private static (int Exit, EnvResolved? Loaded) FromFolder(Vault vault, bool canSave, string vaultPath, SealedFolder folder, RunSet set, CliContext context)
+    {
+        var shownPath = OneLine(folder.Found.Path);
+
+        switch (folder.Frame.TryVerify(vault, out var verified, out var problem))
+        {
+            case EnvSealCheck.NoProject:
+                context.Stderr.WriteLine($"keypaste run: {shownPath}: {problem}, so nothing was started; run with --vault naming the vault that holds it");
+                return (CliApp.ExitNotFound, null);
+
+            case EnvSealCheck.Unsealed or EnvSealCheck.Broken or EnvSealCheck.OtherKey:
+                context.Stderr.WriteLine(
+                    $"keypaste run: {shownPath}: {problem}, so nothing in it was used and nothing was started; read it, then seal it as it is " +
+                    $"with `keypaste project use` in {OneLine(folder.Found.Folder)}, or with Seal again in the keypaste app");
+                return (CliApp.ExitUsageError, null);
+
+            case EnvSealCheck.Unusable:
+                context.Stderr.WriteLine($"keypaste run: {shownPath} is sealed but cannot be used, so nothing was started: {Shown(problem)}");
+                return (CliApp.ExitUsageError, null);
+        }
+
+        var project = verified!.ProjectIn(vault)!.Name;
+        var keypasteHome = context.Environment.Get(KeypasteHome.EnvironmentVariable);
+        var allows = FolderAllowances.For(keypasteHome, VaultIdentity.Of(KeypasteHome.Resolve(keypasteHome), vaultPath), () => vault, edit =>
+        {
+            if (!canSave)
+            {
+                return new AgentSave(AgentSaveOutcome.Refused, "another keypaste has the vault open");
+            }
+
+            if (!edit(vault))
+            {
+                return AgentSave.Unchanged;
+            }
+
+            vault.Save();
+            return AgentSave.Saved;
+        });
+
+        var shownFolder = FolderAllowPrompt.ShownFolder(folder.Found.Folder, HomeOf(context));
+
+        if (!allows.Allows(folder.Found.Folder, verified.ProjectId))
+        {
+            if (!context.Prompt.IsInteractive)
+            {
+                context.Stderr.WriteLine(
+                    $"keypaste run: {shownFolder} uses project {OneLine(project)}, which this computer has not allowed yet, so nothing was started; " +
+                    "run in a terminal to answer, or run `keypaste project use` there");
+                return (CliApp.ExitUsageError, null);
+            }
+
+            if (allows.AllowedElsewhere(folder.Found.Folder, verified.ProjectId) is { } elsewhere)
+            {
+                context.Stderr.WriteLine($"keypaste run: this file's seal is good, but this computer allowed it in {FolderAllowPrompt.ShownFolder(elsewhere, HomeOf(context))}, not here");
+            }
+
+            var answer = context.Prompt.ReadLine($"{shownFolder} uses project {OneLine(project)}. Allow? [y/N] ")?.Trim();
+
+            if (!string.Equals(answer, "y", StringComparison.OrdinalIgnoreCase) && !string.Equals(answer, "yes", StringComparison.OrdinalIgnoreCase))
+            {
+                context.Stderr.WriteLine($"keypaste run: {shownFolder} was not allowed, so nothing was started");
+                return (CliApp.ExitUsageError, null);
+            }
+
+            if (!allows.TryAllow(folder.Found.Folder, verified.ProjectId, verified.ShownText, context.Clock.GetUtcNow(), out var keepProblem))
+            {
+                context.Stderr.WriteLine($"keypaste run: allowed for this run only: {Shown(keepProblem)}");
+            }
+        }
+        else if (canSave)
+        {
+            allows.TryKeepCopy(folder.Found.Folder, verified.ShownText, context.Clock.GetUtcNow(), out _);
+        }
+
+        // A literal is shown before anything is released, and one that cannot be shown exactly as the child gets it is refused (T-31).
+        if (verified.Document.Lines.FirstOrDefault(fileLine => fileLine.Reference is null && Literal(fileLine) != Written(fileLine)) is { } hidden)
+        {
+            context.Stderr.WriteLine($"keypaste run: {shownPath} line {hidden.Line}: the value of {OneLine(hidden.Name)} is too long or holds characters that cannot be shown on one line");
+            return (CliApp.ExitUsageError, null);
+        }
+
+        context.Stderr.WriteLine($"keypaste run: resolving {OneLine(set.Label)} {Arrow(context.Stderr)} project {OneLine(project)} stage {OneLine(set.Profile)}");
+
+        foreach (var literal in verified.Document.Lines.Where(fileLine => fileLine.Reference is null))
+        {
+            context.Stderr.WriteLine($"keypaste run: literal {Literal(literal)}");
+        }
+
+        return Admit(verified.Resolve(vault, set.Profile, context.Clock), set with { Project = project }, refusal: null, context);
     }
 
     /// <summary>Every project the line names: its operands and <c>--project</c>'s value, which is taken whole even when it starts with <c>-</c>.</summary>
@@ -203,9 +315,8 @@ internal static class RunCommand
     }
 
     /// <summary>
-    /// Decides what runs: the named project, else <c>--env-file</c>, else the project
-    /// <c>projects.json</c> maps this directory to, in the stage <c>--stage</c> or <see cref="FolderStage"/> chooses, with its
-    /// <c>.env.keypaste</c> only when that file names nothing but env references to that project and literals.
+    /// Decides what runs: the named project, else <c>--env-file</c>, else the nearest <c>.env.keypaste</c>, used only through its
+    /// seal, else the project <c>projects.json</c> maps this directory to, in the stage <c>--stage</c> or <see cref="FolderStage"/> chooses.
     /// </summary>
     /// <remarks>
     /// A stage-named reference keeps its stage unless <c>--stage</c> is given, as before folders had a stage. A stage-free one
@@ -227,7 +338,24 @@ internal static class RunCommand
 
         if (envFile is not null)
         {
-            if (!TryRead(Path.GetFullPath(envFile, context.WorkingDirectory), envFile, context, out var named, out exit))
+            var envPath = Path.GetFullPath(envFile, context.WorkingDirectory);
+
+            // A file with a project line that the person named runs as they named it, sealed or not.
+            if (DotEnvFile.TryRead(envPath, out var envBytes, out _, out _))
+            {
+                switch (NamedEnvFile.TryRead(envBytes, out var withHeader, out var headerProblem))
+                {
+                    case SealedEnvFileRead.Refused:
+                        exit = Fail(context, $"{OneLine(envFile)} cannot be used, so nothing was started: {Shown(headerProblem)}");
+                        return false;
+
+                    case SealedEnvFileRead.Read:
+                        set = new RunSet(withHeader!.ProjectId, profile, null, envFile) { Named = withHeader };
+                        return true;
+                }
+            }
+
+            if (!TryRead(envPath, envFile, context, out var named, out exit))
             {
                 return false;
             }
@@ -250,48 +378,42 @@ internal static class RunCommand
             return TryStaged(profileGiven ? EnvReferenceFile.WithProfile(named, profile) : named, envFile, context, out set, out exit);
         }
 
-        var discovered = Path.Combine(context.WorkingDirectory, EnvReferenceFile.FileName);
-        var hasFile = File.Exists(discovered);
+        // The nearest file decides the folder's project, and only through its seal; a file with no project line is refused, never left to projects.json.
+        if (EnvFileDiscovery.Find(context.WorkingDirectory, HomeOf(context)) is { } found)
+        {
+            if (!EnvFileDiscovery.TryRead(found, out var bytes, out var readProblem))
+            {
+                exit = Fail(context, $"{OneLine(readProblem)}, so nothing was started");
+                return false;
+            }
 
-        if (!ProjectCommand.TryInferProject(
-            context,
-            vaultPath,
-            out var mapping,
-            out var inferError,
-            hasFile ? $"pass {EnvFile.Name} {EnvReferenceFile.FileName} or name a project" : ProjectCommand.NameAProject))
+            switch (SealedEnvFile.TryRead(bytes, out var frame, out var frameProblem))
+            {
+                case SealedEnvFileRead.Refused:
+                    exit = Fail(context, $"{OneLine(found.Path)} cannot be used, so nothing was started: {frameProblem}");
+                    return false;
+
+                case SealedEnvFileRead.NoHeader:
+                    exit = Fail(
+                        context,
+                        $"{OneLine(found.Path)} names no project, so nothing in it was used and nothing was started; " +
+                        $"give it its project line and seal with `keypaste project use <project>` in {OneLine(found.Folder)}, or pass {EnvFile.Name} to run it as named");
+                    return false;
+            }
+
+            var stage = profileGiven ? profile : SealedStage(found.Folder, vaultPath, frame!.ProjectId, context);
+            set = new RunSet(frame!.ProjectId, stage, null, $"{EnvReferenceFile.FileName} in {found.Folder}") { Sealed = new SealedFolder(found, bytes, frame) };
+            return true;
+        }
+
+        if (!ProjectCommand.TryInferProject(context, vaultPath, out var mapping, out var inferError, ProjectCommand.NameAProject))
         {
             exit = Fail(context, inferError);
             return false;
         }
 
-        var project = mapping.Project;
-
-        if (!hasFile)
-        {
-            set = new RunSet(project, profileGiven ? profile : FolderStage(mapping, context), null, project);
-            return true;
-        }
-
-        if (!TryRead(discovered, EnvReferenceFile.FileName, context, out var document, out exit))
-        {
-            return false;
-        }
-
-        if (!EnvReferenceFile.IsDiscoverableFor(document, project, out var what))
-        {
-            exit = Fail(
-                context,
-                $"{EnvReferenceFile.FileName} names {Shown(what)}, not this directory's project {project}; " +
-                $"pass {EnvFile.Name} {EnvReferenceFile.FileName} to use it");
-            return false;
-        }
-
-        return TryStaged(
-            profileGiven ? EnvReferenceFile.WithProfile(document, profile) : EnvReferenceFile.WithStage(document, project, FolderStage(mapping, context)),
-            EnvReferenceFile.FileName,
-            context,
-            out set,
-            out exit);
+        set = new RunSet(mapping.Project, profileGiven ? profile : FolderStage(mapping, context), null, mapping.Project);
+        return true;
     }
 
     /// <summary>The stage a run in a mapped folder takes when <c>--stage</c> names none: the one chosen in this terminal there, else the folder's saved stage.</summary>
@@ -306,6 +428,26 @@ internal static class RunCommand
         return HookCommand.Belongs(terminal, mapping) && terminal.Chosen is { } stage && EnvProfileNames.IsValid(stage, out _)
             ? stage
             : mapping.Stage;
+    }
+
+    /// <summary>The person's home folder, where finding a folder's file stops and which prompts write <c>~</c>.</summary>
+    internal static string HomeOf(CliContext context) =>
+        context.Environment.Get("HOME") is { Length: > 0 } home ? home
+            : context.Environment.Get("USERPROFILE") is { Length: > 0 } profile ? profile
+            : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+    /// <summary>The stage a run in a sealed folder takes when <c>--stage</c> names none: the one chosen in this terminal there, else dev.</summary>
+    /// <remarks>The hook's state counts only when it names this folder, vault and project ID, and it can choose only a stage <c>--stage</c> could.</remarks>
+    private static string SealedStage(string folder, string vaultPath, string projectId, CliContext context)
+    {
+        var terminal = HookState.Parse(context.Environment.Get(HookState.EnvironmentVariable));
+
+        return string.Equals(terminal.Folder, Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)), PathIdentity.Comparison)
+            && terminal.Vault is not null && PathIdentity.SameFile(terminal.Vault, vaultPath)
+            && string.Equals(terminal.Project, projectId, StringComparison.Ordinal)
+            && terminal.Chosen is { } stage && EnvProfileNames.IsValid(stage, out _)
+                ? stage
+                : EnvProfileNames.Default;
     }
 
     /// <summary>The set a reference file makes, refused when a stage-free reference was given no stage.</summary>
@@ -372,8 +514,8 @@ internal static class RunCommand
     }
 
     private static EnvResolved Resolve(Vault vault, RunSet set, CliContext context) =>
-        set.File is { } file
-            ? EnvReferenceResolution.Resolve(vault, file, context.Clock)
+        set.Named is { } named ? named.Resolve(vault, set.Profile, context.Clock)
+            : set.File is { } file ? EnvReferenceResolution.Resolve(vault, file, context.Clock)
             : EnvResolution.Resolve(vault, set.Project, set.Profile, context.Clock);
 
     /// <summary>Asks the process holding the vault for the set, and starts the child only with what it released.</summary>
@@ -528,6 +670,25 @@ internal static class RunCommand
         request = new EnvRequest(set.Project, command, context.WorkingDirectory) { Vault = vaultPath, Profile = set.Profile, Launch = launch };
         unaskable = string.Empty;
 
+        if (set.Named is not null)
+        {
+            unaskable = $"{OneLine(set.Label)} names its project by ID, which only the vault opened here resolves for a file you name";
+            return false;
+        }
+
+        // The app verifies and resolves from exactly the bytes read here; nothing in the file is read here first.
+        if (set.Sealed is { } folder)
+        {
+            if (folder.Bytes.Length > ApproverProtocol.MaximumSealedFileBytes)
+            {
+                unaskable = $"{OneLine(folder.Found.Path)} is larger than the {ApproverProtocol.MaximumSealedFileBytes / 1024} KiB the keypaste app takes";
+                return false;
+            }
+
+            request = request with { Folder = folder.Found.Folder, SealedFile = folder.Bytes };
+            return true;
+        }
+
         if (set.File is not { } file)
         {
             return true;
@@ -656,7 +817,12 @@ internal static class RunCommand
             || request.Keys is not null
             || request.FileLines is not null;
 
-        if (request.Launch is null)
+        if (request is { Launch: null, Folder: { } folder })
+        {
+            context.Stderr.WriteLine($"keypaste run: asking the keypaste app with {vaultPath} open to release the project of {OneLine(folder)}'s {EnvReferenceFile.FileName}, stage '{request.Profile}'; answer in its prompt");
+            context.Stderr.Flush();
+        }
+        else if (request.Launch is null)
         {
             context.Stderr.WriteLine(profiled
                 ? $"keypaste run: asking the keypaste app with {vaultPath} open to release '{request.Project}' stage '{request.Profile}'; answer in its prompt"
@@ -814,7 +980,7 @@ internal static class RunCommand
 
         var rows = set.File is { } file
             ? file.Lines
-            : resolved.Variables.Select(variable => new ReferenceLine(variable.Key, new EnvReference(set.Project, set.Profile, variable.Key), null, 0));
+            : resolved.Variables.Select(variable => new ReferenceLine(variable.Key, new EnvReference(resolved.Project, resolved.Profile, variable.Key), null, 0));
 
         writer.WriteLine($"  resolving {OneLine(set.Label)}  {style.Paint(writer, Tone.Muted, "stage")} {OneLine(resolved.Profile)}");
 
@@ -896,6 +1062,12 @@ internal static class RunCommand
     /// <param name="Label">How the output names the set: the project, or the file as given.</param>
     private sealed record RunSet(string Project, string Profile, EnvReferenceDocument? File, string Label)
     {
+        /// <summary>The folder's sealed file, read and not yet verified, or null outside a sealed folder.</summary>
+        internal SealedFolder? Sealed { get; init; }
+
+        /// <summary>A file with a project line that the person named with <c>--env-file</c>, or null.</summary>
+        internal NamedEnvFile? Named { get; init; }
+
         internal static RunSet For(EnvReferenceDocument file, string label)
         {
             var references = file.Lines.Select(line => line.Reference).Where(reference => reference is not null).ToList();

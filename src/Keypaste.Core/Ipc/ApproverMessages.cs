@@ -405,6 +405,12 @@ public sealed record EnvRequest(string Project, IReadOnlyList<string> Command, s
     /// <summary>The launch pass the app's Run confirmation issued for exactly this request, or null to ask the person.</summary>
     public string? Launch { get; init; }
 
+    /// <summary>The folder holding the <c>.env.keypaste</c> whose bytes <see cref="SealedFile"/> carries, which the person allows; null outside a folder's file.</summary>
+    public string? Folder { get; init; }
+
+    /// <summary>The folder's <c>.env.keypaste</c> exactly as read, which the owner verifies and resolves from; null outside a folder's file.</summary>
+    public byte[]? SealedFile { get; init; }
+
     /// <summary>A description with the launch pass left out.</summary>
     /// <returns>The set asked for, never the pass.</returns>
     public override string ToString() =>

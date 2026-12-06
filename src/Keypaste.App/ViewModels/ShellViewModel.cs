@@ -896,6 +896,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 RunCommandCopied = OfferCliLink,
                 Offer = (message, offer) => ShowToast(message, ToastTone.Success, offer),
                 StageRenamed = (project, stage) => AuthorityOf(itemsVault)?.Answering?.EndShellGrants(project, stage),
+                AskSeal = prompt => AuthorityOf(itemsVault)?.Answering is { } answering ? answering.AskSealAgainAsync(prompt, CancellationToken.None).AsTask() : Task.FromResult(false),
             },
             DestinationKind.Trash => new TrashViewModel(_itemsVault.Session, Tables.Trash),
             DestinationKind.Sharing => Sharing(SettingsVault().Session),

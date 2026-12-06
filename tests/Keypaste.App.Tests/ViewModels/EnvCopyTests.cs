@@ -128,8 +128,9 @@ public sealed class EnvCopyTests : IDisposable
         await copy.CopyReferencesCommand.ExecuteAsync(null);
         await _countdown.SettledAsync();
         Assert.False(_clipboard.ContentWasSetAsASecret);
-        Assert.Equal(copy.ReferencePreview, _clipboard.Content);
-        Assert.Contains("DATABASE_URL=kp://acme-api/dev/DATABASE_URL", _clipboard.Content, StringComparison.Ordinal);
+        Assert.Equal(copy.ReferenceLines, _clipboard.Content);
+        Assert.Contains("DATABASE_URL=kp://acme-api/DATABASE_URL", _clipboard.Content, StringComparison.Ordinal);
+        Assert.DoesNotContain("kp://acme-api/dev/", _clipboard.Content, StringComparison.Ordinal);
         Assert.DoesNotContain(_devValue, _clipboard.Content, StringComparison.Ordinal);
         Assert.False(_countdown.IsCounting);
 

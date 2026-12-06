@@ -166,14 +166,14 @@ A project is the set of variables one codebase needs. keypaste keeps it in ordin
 
 - An entry is in a project's stage when it carries the tag `env:<project>:<stage>`; `env:<project>` alone is the stage `dev`.
 - The project's variables are the entry's custom fields with environment-style names, such as `DATABASE_URL`.
-- A committed `.env.keypaste` file refers to a value as `kp://<project>/<stage>/<KEY>`, or `kp://<project>/<KEY>` for whichever stage the run chooses, never holding it, with `?id=` and the variable's ID from its project's record ([below](#project-records)) when keypaste wrote it.
+- A folder's `.env.keypaste` names its project by the ID its record gives it, `[<project> id=<project ID>]`, and is sealed with the project's seal key ([below](#project-records); [kp:// references](references.md#envkeypaste)). It never holds a value. A reference elsewhere names a value as `kp://<project>/<stage>/<KEY>`, or `kp://<project>/<KEY>` for whichever stage the run chooses, with `?id=` and the variable's ID from its project's record when keypaste wrote it.
 - Entries keypaste creates for a project sit in the group `env/<project>`, `env` in lower case directly under the root and recognised only in that case, titled `.env` for `dev` and `.env.<stage>` for another stage. Which entries are in a project is always their tags' answer, never their group's.
 
 A variable's name is a capitalised environment-style name on any tagged entry, or any name a shell can export on the project's own entries in `env/<project>`, a group named `<project>` inside a top-level group named `env`, matched group by group, so a top-level group whose own name is `env/<project>` is a person's own group. The full rules (tag syntax, variable names, placeholders, protected stages such as `prod`) are published as the [Agent Credential Access Format v1.2](https://keypaste.com/acaf/v1.2/), which calls a stage an environment, so any app can read or write a project without keypaste. KeePass apps and CXF have no convention for projects, stages or variables; this one is offered to them.
 
 ### Project records
 
-A project's tags say which items are in it; its record says which is which across renames. keypaste keeps one entry per project in `.keypaste/projects` ([below](#keypastes-own-records)), titled with the project's name, holding these unprotected fields, none of them a value:
+A project's tags say which items are in it; its record says which is which across renames, and holds the key that seals the project's folder files. keypaste keeps one entry per project in `.keypaste/projects` ([below](#keypastes-own-records)), titled with the project's name, holding these fields, none of them a value:
 
 | Field | Holds |
 |---|---|
@@ -183,8 +183,12 @@ A project's tags say which items are in it; its record says which is which acros
 | `keypaste.variables` | Each variable's ID, the UUID of the item holding it and the field it is, as JSON: `[{"id":"r7bw2kna","item":"<32 hex digits>","field":"DATABASE_URL"}]`. |
 | `keypaste.removed` | The IDs of variables removed from the project, as JSON: `["h8cn3wdu"]`, so a reference carrying one is refused rather than resolved by its name. |
 | `keypaste.formerly` | The project's earlier names, as JSON: `["acme"]`, so a reference spelling one still follows its IDs after a rename. |
+| `keypaste.seal-key-id` | The ID of the project's seal key, which a sealed `.env.keypaste` names in its seal line. |
+| `keypaste.seal-key` | The seal key: 32 random bytes as base64, in a **protected** field, so KeePassXC hides it and keeps it protected in memory. |
 
-An ID is 8 characters from lowercase letters and digits without `l`, `o`, `0` and `1`, drawn from the system's random generator and unique within the vault; keypaste reads any 6 to 16 lowercase letters and digits as one, so a later release may write longer IDs. A record keeps any other field it holds, such as the seal key a later release adds as a protected field.
+An ID is 8 characters from lowercase letters and digits without `l`, `o`, `0` and `1`, drawn from the system's random generator and unique within the vault; keypaste reads any 6 to 16 lowercase letters and digits as one, so a later release may write longer IDs. A record keeps any other field it holds.
+
+- **The seal key.** keypaste makes it the first time it seals one of the project's folder files: Export .env.keypaste or Move into keypaste in the app, Seal again, `keypaste project use` or `keypaste project export`. It is the primary record's, so only the primary's key verifies a file; a file another copy sealed with its own record's key asks to be sealed again. Rotate seal key, in the project's Details, writes a new key and ID; the old key stays in the record's history, which only whoever can open the vault reads, and every file sealed under it asks to be sealed again, except the folders this computer allowed whose files still hold the copy it last verified, which it seals again itself. keypaste never puts the key in the database's custom data, which other apps keep in the clear in memory and which KeePassXC's merge replaces whole ([THREATS](../THREATS.md) T-75).
 
 - **When a record is made.** The first time something writes one of the project's references: Copy reference, Copy references or Export .env.keypaste in the app, or `keypaste project export`. Each gives every stage and variable of the project that has none an ID and saves. Nothing is written at unlock, so opening a vault never adds a save.
 - **Renames in keypaste.** Renaming a project, a stage or a variable's field keeps every ID and rewrites the record's name for it, keeping a project's old name in `keypaste.formerly`; removing a field moves its variable's ID to `keypaste.removed`.
@@ -200,13 +204,13 @@ keypaste keeps its own records in a group `.keypaste` directly under the root gr
 
 | Group | One entry per |
 |---|---|
-| `.keypaste/keys` | Key keypaste keeps for this vault: `agent-rules`, which seals each computer's agent rules, `browser-pairings`, which seals its browser pairings, and `audit-checkpoints` |
+| `.keypaste/keys` | Key keypaste keeps for this vault: `agent-rules`, which seals each computer's agent rules and its allowed folders, `browser-pairings`, which seals its browser pairings, and `audit-checkpoints`; and per computer, the counts of its sealed changes, such as `agent-rules-<home>` and `folders-<home>` |
 | `.keypaste/audit` | Computer that saved the vault, holding where its audit log stood at the save, so a log cut short or rewritten is noticed |
 | `.keypaste/tokens` | Scoped token from 1.0.0, holding a verifier, never the token; 1.0.1 writes and verifies none and leaves them as they are |
 | `.keypaste/shares` | Share link, holding its revoke token, never its key |
 | `.keypaste/generated` | Generated password, kept so none is lost; the password is protected |
 | `.keypaste/imports` | `.env` file converted to references, its original bytes protected, kept for a week so the conversion can be undone |
-| `.keypaste/projects` | Project, holding its ID and its stages' and variables' IDs ([above](#project-records)) |
+| `.keypaste/projects` | Project, holding its ID, its stages' and variables' IDs and its seal key ([above](#project-records)) |
 | `.keypaste/agents` | Read by no current release; records earlier versions wrote are kept, and marked as below |
 | `.keypaste/browsers` | Read by no current release; pairings earlier versions kept here are removed at the computer's next pairing change, since pairings now live on each computer |
 

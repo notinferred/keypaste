@@ -687,11 +687,6 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
             notes.Add(Strings.DotEnvIsTrackedByGit);
         }
 
-        if (adoption.Warnings.HasFlag(FolderAdoptionWarnings.ReferenceFileIgnored))
-        {
-            notes.Add(Strings.ReferenceFileIsIgnoredByGit);
-        }
-
         if (adoption.Warnings.HasFlag(FolderAdoptionWarnings.GitUnchecked))
         {
             notes.Add(Strings.GitCouldNotBeAsked);
@@ -733,6 +728,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         }
 
         _report(null);
+        AllowFolder(adoption.ReferencePath);
         var converted = UseText.Converted(Shown(Path.GetFileName(adoption.DotEnvPath)));
 
         if (Offer is not null && UndoRecord is not null)
@@ -743,6 +739,23 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         {
             _announce(converted, ToastTone.Success);
         }
+    }
+
+    /// <summary>Records this computer's Yes for the folder the person just moved into keypaste, once its sealed file verifies.</summary>
+    private void AllowFolder(string referencePath)
+    {
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault
+            || _session.FoldersOf(vault) is not { } folders
+            || !EnvFileDiscovery.TryRead(new DiscoveredEnvFile(Path.GetDirectoryName(referencePath)!, referencePath), out var bytes, out _)
+            || SealedEnvFile.TryRead(bytes, out var file, out _) != SealedEnvFileRead.Read
+            || file!.TryVerify(vault, out var verified, out _) != EnvSealCheck.Verified)
+        {
+            return;
+        }
+
+        folders.TryAllow(Path.GetDirectoryName(referencePath)!, verified!.ProjectId, verified.ShownText, _session.Clock.GetUtcNow(), out _);
     }
 
     private void BeginUndo()

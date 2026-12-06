@@ -277,6 +277,9 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     /// <summary>Told an environment and a stage's old name once the stage is renamed, so the approver ends terminals' grants to load it.</summary>
     internal Action<string, string>? StageRenamed { get; init; }
 
+    /// <summary>Shows a folder's file against its verified copy in the app's seal window and answers whether the person sealed; null while the app answers nothing.</summary>
+    internal Func<Core.Approval.FileSealPrompt, Task<bool>>? AskSeal { get; init; }
+
     /// <summary>What a project's folder asks git through, for a test to answer in its place; null for git itself.</summary>
     internal Core.Processes.IProcessRunner? FolderGit { get; init; }
 
@@ -423,6 +426,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
                 ProjectElsewhere = ProjectElsewhere,
                 RunCommandCopied = RunCommandCopied,
                 StageRenamed = StageRenamed,
+                AskSeal = AskSeal,
                 Offer = Offer,
                 Renamed = renamed =>
                 {

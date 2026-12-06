@@ -420,6 +420,14 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
     }
 
+    /// <summary>The folders this computer allowed to use the open vault's projects, read and written through this session, or null while locked.</summary>
+    /// <param name="vault">The vault borrowed for the read the caller is in.</param>
+    /// <returns>The allows.</returns>
+    internal Core.Projects.FolderAllowances? FoldersOf(Vault vault) =>
+        Identity is { } identity
+            ? Core.Projects.FolderAllowances.For(_home, identity, () => vault, edit => SessionHost.Saved(Write(edit, changed => changed)))
+            : null;
+
     /// <summary>The open vault's identity, or <see langword="null"/> when locked.</summary>
     internal VaultIdentity? Identity
     {

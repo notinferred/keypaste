@@ -156,15 +156,11 @@ public sealed class TaggedProjectRunTests : IDisposable
     }
 
     [Fact]
-    public void Export_writes_a_reference_for_each_tagged_field_and_none_for_an_untagged_env_entry()
+    public void Export_seals_a_file_whose_run_loads_each_tagged_field_and_no_untagged_env_entry()
     {
         _harness.AssertExit(CliApp.ExitSuccess, Run("project", "export", "billing", "--stdout"));
 
-        foreach (var key in new[] { "DATABASE_URL", "STRIPE_SECRET_KEY" })
-        {
-            Assert.Contains($"{key}=", _harness.Out, StringComparison.Ordinal);
-            Assert.Contains($"kp://billing/dev/{key}", _harness.Out, StringComparison.Ordinal);
-        }
+        Assert.StartsWith("[billing id=", _harness.Out, StringComparison.Ordinal);
 
         Assert.DoesNotContain("OLD_KEY", _harness.Out, StringComparison.Ordinal);
         Assert.DoesNotContain("Region", _harness.Out, StringComparison.Ordinal);
@@ -174,6 +170,7 @@ public sealed class TaggedProjectRunTests : IDisposable
         File.WriteAllText(file, _harness.Out);
         _harness.AssertExit(CliApp.ExitSuccess, Run("run", "--env-file", file, "--", "node"));
         Assert.Equal("stripe-value-c1b", _harness.ProcessLauncher.Environment["STRIPE_SECRET_KEY"]);
+        Assert.True(_harness.ProcessLauncher.Environment.ContainsKey("DATABASE_URL"));
         Assert.False(_harness.ProcessLauncher.Environment.ContainsKey("OLD_KEY"));
     }
 

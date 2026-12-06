@@ -175,7 +175,8 @@ internal sealed partial class App : Application, IDisposable
                 Unexpected,
                 vaults.Turns,
                 () => vaults.KeysBesides(session),
-                vaults.Pairings),
+                vaults.Pairings,
+                () => vaults.UnlockedBesides(session)),
             preferences);
 #pragma warning restore CA2000
         _session = _vaults.InView.Session;

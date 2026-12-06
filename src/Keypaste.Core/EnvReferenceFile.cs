@@ -28,48 +28,6 @@ public static class EnvReferenceFile
     /// <summary>The file <c>run</c> looks for in the directory it starts in.</summary>
     public const string FileName = ".env.keypaste";
 
-    /// <summary>The comment block a written file starts with.</summary>
-    /// <param name="fileName">The name the file is saved under, which its instructions name.</param>
-    /// <returns>Two comment lines.</returns>
-    /// <remarks>
-    /// A name a shell would split, or one that could end the comment line, is not repeated: the line
-    /// says "this file" instead, so no file name can add a line of its own.
-    /// </remarks>
-    public static string Header(string fileName = FileName)
-    {
-        ArgumentNullException.ThrowIfNull(fileName);
-
-        var named = fileName.Length > 0 && fileName.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-')
-            ? fileName
-            : "<this file>";
-
-        return "# keypaste references: safe to commit, no value is stored here.\n" +
-            $"# `keypaste run --env-file {named} -- <command>` resolves them.\n";
-    }
-
-    /// <summary>Writes a file referencing every key of one profile.</summary>
-    /// <param name="project">The project.</param>
-    /// <param name="profile">The profile.</param>
-    /// <param name="keys">The variable names, in the order written.</param>
-    /// <param name="fileName">The name the file is saved under, for its header.</param>
-    /// <param name="ids">Each key's variable ID, written as <c>?id=</c> so the reference finds it after a rename; a key without one is referenced by name.</param>
-    /// <returns>The file's text.</returns>
-    public static string Format(string project, string profile, IReadOnlyList<string> keys, string fileName = FileName, IReadOnlyDictionary<string, string>? ids = null)
-    {
-        ArgumentNullException.ThrowIfNull(project);
-        ArgumentNullException.ThrowIfNull(profile);
-        ArgumentNullException.ThrowIfNull(keys);
-
-        var text = new StringBuilder(Header(fileName));
-
-        foreach (var key in keys)
-        {
-            text.Append(key).Append('=').Append(Quoted(KpReferences.WithId(KpReferences.For(project, profile, key), ids?.GetValueOrDefault(key)))).Append('\n');
-        }
-
-        return text.ToString();
-    }
-
     /// <summary>Reads a file.</summary>
     /// <param name="bytes">The file's contents, at most <see cref="DotEnv.MaximumBytes"/>.</param>
     /// <param name="document">What it holds, and every problem.</param>
@@ -187,7 +145,7 @@ public static class EnvReferenceFile
 
     /// <summary>Writes a reference file as UTF-8, replacing one only when told to.</summary>
     /// <param name="path">The file.</param>
-    /// <param name="text">What <see cref="Format"/> made.</param>
+    /// <param name="text">The file's text, as <see cref="Projects.FolderSeal"/> made it.</param>
     /// <param name="replace">Whether a file already there may be replaced.</param>
     /// <param name="error">Why nothing was written, otherwise empty.</param>
     /// <returns>Whether the file was written.</returns>
@@ -210,7 +168,4 @@ public static class EnvReferenceFile
             return false;
         }
     }
-
-    private static string Quoted(string reference) =>
-        reference.Any(c => c == '#' || char.IsWhiteSpace(c)) ? $"\"{reference}\"" : reference;
 }

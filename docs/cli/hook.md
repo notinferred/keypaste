@@ -21,16 +21,18 @@ Open a new terminal. The line runs `keypaste hook init`, which prints the hook w
 
 ## What happens
 
-The hook runs at each prompt. It acts only in a folder `projects.json` maps to a project, which you set in the app's Projects screen with the folder line under the project's name, and only while the app has the vault unlocked.
+The hook runs at each prompt, and acts only while the app has the vault unlocked. It acts in a folder with a sealed `.env.keypaste` at or above it, up to the repository's root or your home folder ([Which file a folder uses](../references.md#which-file-a-folder-uses)), and otherwise in a folder `projects.json` maps to a project, which you set in the app's Projects screen with the folder line under the project's name. A `.env.keypaste` without a project line loads nothing, even in a mapped folder, and says to run `keypaste project use <project>` there.
 
-- **Entering the folder or a folder inside it** loads the folder's stage, `dev` unless you chose another. The first time in each terminal, keypaste asks you in its window: Deny, or Allow in this terminal. While it waits, the terminal shows `allow in the keypaste window, Ctrl+C to skip`, for up to 45 seconds.
+The hook never reads the lines of a folder's `.env.keypaste`. It sends the folder and the file's bytes, at most 32 KiB, to the app, which checks the seal, asks Allow this folder the first time this computer sees the folder, and shows a changed or unsealed file with Seal again before anything loads. A file that is too large, or that keypaste can't read the same way every time, loads nothing, said once. The terminal keeps a digest of the file, so a file that changes after its stage loaded unloads and asks again: Allow in this terminal covers only the file's text it was given, so a changed literal value is asked about even with the same names.
+
+- **Entering the folder or a folder inside it** loads the folder's stage: `dev` for a sealed file, the saved stage for a folder in `projects.json`, unless you chose another. The first time in each terminal, keypaste asks you in its window: Deny, or Allow in this terminal. While it waits, the terminal shows `allow in the keypaste window, Ctrl+C to skip`, for up to 45 seconds.
 - **After you allow,** that terminal reloads the stage without asking each time it comes back to the folder, until keypaste locks.
 - **Deny, Ctrl+C or no answer** loads nothing, and that terminal doesn't ask again until it leaves the folder.
 - **Another question open in keypaste,** or a refusal of the same load a moment ago, loads nothing yet, and the terminal asks again at a later prompt.
 - **Leaving the folder** unloads the variables and puts back any value a name had before.
 - **Locking keypaste,** or quitting it, unloads them at the terminal's next prompt. While it is locked, the hook loads nothing and says so in one dim line.
 - **A protected stage** such as `prod` never loads into a terminal. Use `keypaste run --stage prod -- <command>` for one command.
-- **A folder saved without autoload** loads only a stage you choose with `keypaste stage`.
+- **A folder saved without autoload** in `projects.json` loads only a stage you choose with `keypaste stage`. A sealed file always loads.
 
 Every load is recorded in the audit log, as `prompt` when you were asked and `shell-grant` when it reloaded under your allow. The hook itself never opens the vault or asks for the master password.
 

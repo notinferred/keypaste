@@ -44,6 +44,9 @@ public sealed record HookState
     /// <summary>The stage <c>keypaste stage</c> chose for this folder in this shell, or null for the folder's own.</summary>
     public string? Chosen { get; init; }
 
+    /// <summary>A digest of the folder's sealed <c>.env.keypaste</c> as it was when the names were loaded, so a changed file is asked about again; null outside a sealed folder.</summary>
+    public string? File { get; init; }
+
     /// <summary>The names loaded, in the order they were.</summary>
     public IReadOnlyList<string> Loaded { get; init; } = [];
 
@@ -67,6 +70,7 @@ public sealed record HookState
             Write(writer, "project", Project);
             Write(writer, "stage", Stage);
             Write(writer, "chosen", Chosen);
+            Write(writer, "file", File);
             writer.WriteStartArray("loaded");
 
             foreach (var name in Loaded)
@@ -108,6 +112,7 @@ public sealed record HookState
                 Project = Read(root, "project"),
                 Stage = Read(root, "stage"),
                 Chosen = Read(root, "chosen"),
+                File = Read(root, "file"),
                 Loaded = root.TryGetProperty("loaded", out var loaded) && loaded.ValueKind == JsonValueKind.Array
                     ? [.. loaded.EnumerateArray().Where(name => name.ValueKind == JsonValueKind.String).Select(name => name.GetString()!)
                         .Where(name => !ShellExport.IsRefused(name, out _))]

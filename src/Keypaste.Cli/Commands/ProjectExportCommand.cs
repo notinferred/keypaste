@@ -41,10 +41,11 @@ internal static class ProjectExportCommand
 
     internal static CliVerb Command { get; } = new(
         "export",
-        "write kp:// references, safe to commit; --dotenv for plain text\n\n"
-            + $"writes a kp:// reference for every variable of a stage, as a {EnvReferenceFile.FileName} that holds "
-            + "no value and is safe to commit, which `keypaste run` resolves. --dotenv puts your secrets on disk in plain "
-            + "text, and asks first; prefer `keypaste run <project> -- <command>`, which needs no file at all.",
+        "write a sealed .env.keypaste, safe to commit; --dotenv for plain text\n\n"
+            + $"writes a {EnvReferenceFile.FileName} that names the project and is sealed with its seal key: it holds no value and no "
+            + "stage, and `keypaste run` and the shell hook load the whole stage you choose from it. the stage named is checked as a "
+            + "run would use it. --dotenv puts your secrets on disk in plain text, and asks first; prefer "
+            + "`keypaste run <project> -- <command>`, which needs no file at all.",
         Execute)
     {
         _project, _file, CliOptions.Stages, _dotenv, _stdout, CliOptions.Yes, _force, CliOptions.Vault, CliOptions.Keyfile,
@@ -157,8 +158,8 @@ internal static class ProjectExportCommand
 
         return VaultSession.OpenHeldOrRead(vaultPath, line, context, (vault, canSave) =>
         {
-            // The project's record gives each reference its variable's ID, made and saved the first time it is needed.
-            if (canSave && ProjectRecords.Ensure(vault, project).Changed)
+            // The project's record and seal key are made and saved the first time a file is sealed.
+            if (canSave && ProjectSealKey.Ensure(vault, project).Changed)
             {
                 vault.Save();
             }
@@ -192,15 +193,8 @@ internal static class ProjectExportCommand
             var style = context.ConsoleStyle;
             var dot = style.Glyph(context.Stderr, Mark.Dot);
             context.Stderr.WriteLine(
-                $"  {style.Paint(context.Stderr, Tone.Ok, style.Glyph(context.Stderr, Mark.Done))} wrote " +
-                $"{Count(export.Count, "reference")} {dot} 0 values {dot} safe to commit");
-
-            if (!canSave && export.Count - export.Identified is > 0 and var unidentified)
-            {
-                context.Stderr.WriteLine(
-                    $"  {Count(unidentified, "reference")} carr{(unidentified == 1 ? "ies" : "y")} no variable ID, since another keypaste has the vault open; " +
-                    "export from it, or again once it is locked, for references that keep working after a rename.");
-            }
+                $"  {style.Paint(context.Stderr, Tone.Ok, style.Glyph(context.Stderr, Mark.Done))} " +
+                $"sealed {EnvReferenceFile.FileName} for {project} {dot} loads the stage chosen at run time, {Count(export.Count, "variable")} in {profile} now {dot} safe to commit");
 
             return CliApp.ExitSuccess;
         });

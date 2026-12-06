@@ -74,6 +74,9 @@ public sealed record AuditEntry
     /// <summary>The vault the request named, as its identity key, or empty on a line written before lines named one.</summary>
     public string Vault { get; init; } = string.Empty;
 
+    /// <summary>On a released run, the vault that released it when that is not <see cref="Vault"/>, as its identity key; otherwise empty.</summary>
+    public string ReleasedFrom { get; init; } = string.Empty;
+
     /// <summary>Each entry a run or token line released or asked about, sanitized; empty otherwise.</summary>
     public IReadOnlyList<string> Entries { get; init; } = [];
 
@@ -500,6 +503,7 @@ public static class AuditReader
                     ? seconds
                     : null,
             Vault = Repeated(root, "vault", sanitized),
+            ReleasedFrom = Repeated(root, "released_from", sanitized),
             Entries = EntryPaths(root, "entries"),
             Command = Text(root, "command"),
             Summary = SummaryOf(root),

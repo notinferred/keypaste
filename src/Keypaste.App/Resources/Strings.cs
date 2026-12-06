@@ -359,6 +359,7 @@ public static class Strings
     public static string FolderIs => Manager.GetString("FolderIs", CultureInfo.CurrentUICulture)!;
     public static string FolderName => Manager.GetString("FolderName", CultureInfo.CurrentUICulture)!;
     public static string FolderUsesStageValue => Manager.GetString("FolderUsesStageValue", CultureInfo.CurrentUICulture)!;
+    public static string FoldersAllowedHere => Manager.GetString("FoldersAllowedHere", CultureInfo.CurrentUICulture)!;
     public static string ForNoItem => Manager.GetString("ForNoItem", CultureInfo.CurrentUICulture)!;
     public static string ForYourListOnlyNeverSent => Manager.GetString("ForYourListOnlyNeverSent", CultureInfo.CurrentUICulture)!;
     public static string ForgetEllipsis => Manager.GetString("ForgetEllipsis", CultureInfo.CurrentUICulture)!;
@@ -712,7 +713,6 @@ public static class Strings
     public static string ReduceTransparency => Manager.GetString("ReduceTransparency", CultureInfo.CurrentUICulture)!;
     public static string ReduceTransparencyHelp => Manager.GetString("ReduceTransparencyHelp", CultureInfo.CurrentUICulture)!;
     public static string Reference => Manager.GetString("Reference", CultureInfo.CurrentUICulture)!;
-    public static string ReferenceFileIsIgnoredByGit => Manager.GetString("ReferenceFileIsIgnoredByGit", CultureInfo.CurrentUICulture)!;
     public static string Refresh => Manager.GetString("Refresh", CultureInfo.CurrentUICulture)!;
     public static string Reload => Manager.GetString("Reload", CultureInfo.CurrentUICulture)!;
     public static string RemindMeBeforeAnItemExpires => Manager.GetString("RemindMeBeforeAnItemExpires", CultureInfo.CurrentUICulture)!;
@@ -772,6 +772,9 @@ public static class Strings
     public static string RevokeTheLinkItStopsWorking => Manager.GetString("RevokeTheLinkItStopsWorking", CultureInfo.CurrentUICulture)!;
     public static string RevokeValue => Manager.GetString("RevokeValue", CultureInfo.CurrentUICulture)!;
     public static string Rotate => Manager.GetString("Rotate", CultureInfo.CurrentUICulture)!;
+    public static string RotateSealKey => Manager.GetString("RotateSealKey", CultureInfo.CurrentUICulture)!;
+    public static string RotateSealKeyLabel => Manager.GetString("RotateSealKeyLabel", CultureInfo.CurrentUICulture)!;
+    public static string RotateSealKeyQuestion => Manager.GetString("RotateSealKeyQuestion", CultureInfo.CurrentUICulture)!;
     public static string RotateValuePassword => Manager.GetString("RotateValuePassword", CultureInfo.CurrentUICulture)!;
     public static string RotateValuePasswordOnValue => Manager.GetString("RotateValuePasswordOnValue", CultureInfo.CurrentUICulture)!;
     public static string Rotated => Manager.GetString("Rotated", CultureInfo.CurrentUICulture)!;

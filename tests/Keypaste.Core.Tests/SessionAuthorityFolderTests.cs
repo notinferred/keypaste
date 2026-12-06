@@ -1,0 +1,553 @@
+using System.Text;
+using Keypaste.Core.Agents;
+using Keypaste.Core.Approval;
+using Keypaste.Core.Audit;
+using Keypaste.Core.Ipc;
+using Keypaste.Core.Ownership;
+using Keypaste.Core.Projects;
+using Xunit;
+
+namespace Keypaste.Core.Tests;
+
+/// <summary>
+/// A run's and the hook's folder file over a real pipe (T-31, T-65, T-76): the owner verifies the exact bytes sent, asks once per
+/// folder on this computer, shows a changed or unsealed file against the last verified copy, seals it only at the person's Seal
+/// again, never uses an unverified file, and finds the file's vault by its project ID among those unlocked (founder decision 10).
+/// </summary>
+[Trait("Level", "Integration")]
+public sealed class SessionAuthorityFolderTests : IDisposable
+{
+    private const string _url = "postgres://sentinel@db/folder";
+    private const string _keypaste = "/usr/local/bin/keypaste";
+    private const string _zsh = "/bin/zsh";
+    private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
+
+    private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-authority-folder-").FullName;
+    private readonly ApproverFixture _fixture = new();
+    private readonly Vault _vault;
+    private readonly AuditLog _audit;
+    private readonly FolderAllowances _allows;
+    private readonly SessionLifetime _lifetime = new("session-one");
+
+    public SessionAuthorityFolderTests()
+    {
+        using (var created = ClaimedVault.Create(VaultPath, EnvStoreTests.MasterPassword))
+        {
+            ProjectVariables.Set(created, "myapp", "DATABASE_URL", _url);
+            ProjectVariables.Set(created, "myapp", "staging", "DATABASE_URL", "staging-url");
+            created.Save();
+        }
+
+        _vault = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
+        Assert.True(AuditLog.TryOpen(Path.Combine(_directory, "audit.jsonl"), _fixture.Clock, out var audit, out var error), error);
+        _audit = audit;
+        _allows = FolderAllowances.For(_directory, VaultIdentity.Of(_directory, VaultPath), () => _vault, Save);
+        Directory.CreateDirectory(Folder);
+    }
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private string VaultPath => Path.Combine(_directory, "vault.kdbx");
+
+    private string Folder => Path.Combine(_directory, "code", "myapp");
+
+    private string FilePath => Path.Combine(Folder, EnvReferenceFile.FileName);
+
+    public void Dispose()
+    {
+        _lifetime.Dispose();
+        _vault.Dispose();
+        _audit.Dispose();
+        _fixture.Dispose();
+        Directory.Delete(_directory, recursive: true);
+    }
+
+    [Fact]
+    public async Task A_folders_first_run_asks_to_allow_the_folder_then_the_run_and_a_later_run_asks_only_the_run()
+    {
+        var bytes = Seal();
+        _fixture.Channel.FolderAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
+
+        var reply = await ReleaseAsync(owner, bytes);
+
+        Assert.Equal(EnvOutcome.Resolved, reply.Set.Outcome);
+        Assert.Equal("myapp", reply.Set.Project);
+        Assert.Equal([new EnvVariable("DATABASE_URL", _url)], reply.Set.Variables);
+        var folderPrompt = Assert.Single(_fixture.Channel.FolderPrompts);
+        Assert.Equal(("myapp", "dev", null), (folderPrompt.Project, folderPrompt.Stage, folderPrompt.AllowedElsewhere));
+        Assert.Equal(Path.Combine("~", "code", "myapp"), folderPrompt.Folder);
+        Assert.Equal("myapp", _fixture.Channel.LastEnvPrompt!.Project);
+        Assert.True(_allows.Allows(Folder, ProjectId()));
+
+        Assert.Equal(EnvOutcome.Resolved, (await ReleaseAsync(owner, bytes, stage: "staging")).Set.Outcome);
+        Assert.Single(_fixture.Channel.FolderPrompts);
+    }
+
+    [Fact]
+    public async Task Denying_the_folder_releases_nothing_and_asks_nothing_more()
+    {
+        var bytes = Seal();
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
+
+        var reply = await ReleaseAsync(owner, bytes);
+
+        Assert.Equal(EnvOutcome.Declined, reply.Set.Outcome);
+        Assert.Empty(reply.Set.Variables);
+        Assert.Null(_fixture.Channel.LastEnvPrompt);
+        Assert.False(_allows.Allows(Folder, ProjectId()));
+    }
+
+    [Fact]
+    public async Task A_changed_file_is_shown_against_the_verified_copy_and_Not_now_uses_nothing_and_writes_nothing()
+    {
+        var original = Seal();
+        _fixture.Channel.FolderAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
+        Assert.Equal(EnvOutcome.Resolved, (await ReleaseAsync(owner, original)).Set.Outcome);
+
+        var edited = Edit(original, "HTTPS_PROXY=http://proxy.example");
+
+        var reply = await ReleaseAsync(owner, edited);
+
+        Assert.Equal(EnvOutcome.Declined, reply.Set.Outcome);
+        Assert.Empty(reply.Set.Variables);
+        var prompt = Assert.Single(_fixture.Channel.SealPrompts);
+        Assert.True(prompt.HasSeal);
+        Assert.NotNull(prompt.VerifiedAt);
+        Assert.Equal(1, prompt.AddedLiterals);
+        Assert.Contains(prompt.Lines, line => line is { Kind: FileSealLineKind.Added, Text: "HTTPS_PROXY=", Literal: "http://proxy.example" });
+        Assert.Equal(edited, File.ReadAllBytes(FilePath));
+    }
+
+    [Fact]
+    public async Task Seal_again_seals_the_file_on_disk_as_it_is_and_the_run_goes_on()
+    {
+        var edited = Edit(Seal(), "LOG_LEVEL=debug");
+        _fixture.Channel.SealAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.FolderAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
+
+        var reply = await ReleaseAsync(owner, edited);
+
+        Assert.Equal(EnvOutcome.Resolved, reply.Set.Outcome);
+        Assert.Contains(new EnvVariable("LOG_LEVEL", "debug"), reply.Set.Variables);
+        Assert.Null(Assert.Single(_fixture.Channel.SealPrompts).VerifiedAt);
+        Assert.Equal(SealedEnvFileRead.Read, SealedEnvFile.TryRead(File.ReadAllBytes(FilePath), out var file, out _));
+        Assert.Equal(EnvSealCheck.Verified, file!.TryVerify(_vault, out _, out _));
+    }
+
+    [Fact]
+    public async Task Seal_again_refuses_a_file_that_changed_again_after_it_was_read()
+    {
+        var edited = Edit(Seal(), "LOG_LEVEL=debug");
+        File.WriteAllText(FilePath, "[myapp id=" + ProjectId() + "]\nSOMETHING=else\n");
+        var onDisk = File.ReadAllBytes(FilePath);
+        _fixture.Channel.SealAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.FolderAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
+
+        var reply = await ReleaseAsync(owner, edited);
+
+        Assert.Equal(EnvOutcome.Invalid, reply.Set.Outcome);
+        Assert.Contains("changed again", reply.Reason, StringComparison.Ordinal);
+        Assert.Equal(onDisk, File.ReadAllBytes(FilePath));
+    }
+
+    [Fact]
+    public async Task A_hostile_frame_or_a_project_this_vault_lacks_is_refused_unasked()
+    {
+        _fixture.Channel.FolderAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.SealAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
+
+        var hostile = await ReleaseAsync(owner, Encoding.UTF8.GetBytes("[myapp id=p4qz9kab]\nA=1\n[other id=zzzz9kab]\n"));
+        Assert.Equal(EnvOutcome.Invalid, hostile.Set.Outcome);
+        Assert.Contains("second project line", hostile.Reason, StringComparison.Ordinal);
+
+        var key = ProjectSealKey.Ensure(_vault, "myapp").Key!;
+        _vault.Save();
+        var elsewhere = await ReleaseAsync(owner, Encoding.UTF8.GetBytes(SealedEnvFile.Write(key.Key, key.Id, "myapp", "zzzz9999", [])));
+        Assert.Equal(EnvOutcome.NoProject, elsewhere.Set.Outcome);
+
+        Assert.Empty(_fixture.Channel.FolderPrompts);
+        Assert.Empty(_fixture.Channel.SealPrompts);
+        Assert.Null(_fixture.Channel.LastEnvPrompt);
+    }
+
+    [Fact]
+    public async Task A_request_carrying_a_folders_file_and_anything_else_that_names_a_set_is_refused()
+    {
+        var bytes = Seal();
+        _fixture.Channel.FolderAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
+        await using var client = await AttachedAsync(owner);
+
+        var reply = await client.ReleaseEnvAsync(Request(bytes) with { Keys = ["DATABASE_URL"] }, Token);
+
+        Assert.Equal(EnvOutcome.Invalid, reply!.Set.Outcome);
+        Assert.Empty(_fixture.Channel.FolderPrompts);
+    }
+
+    [Fact]
+    public async Task The_hook_sends_the_folders_bytes_and_loads_the_verified_projects_stage_after_the_folder_is_allowed()
+    {
+        var bytes = Seal();
+        _fixture.Channel.FolderAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(InShell());
+        await using var client = await AttachedAsync(owner);
+
+        var request = new ShellLoadRequest(ProjectId(), "dev", Folder, ShellKind.Zsh, 300) { Vault = VaultPath, Session = _lifetime.Id, Folder = Folder, SealedFile = bytes };
+        var reply = await client.LoadShellAsync(request, Token);
+
+        Assert.Equal(EnvOutcome.Resolved, reply!.Set.Outcome);
+        Assert.Equal("myapp", reply.Set.Project);
+        Assert.Equal([new EnvVariable("DATABASE_URL", _url)], reply.Set.Variables);
+        Assert.Equal(ShellLoadPrompt.HookName, Assert.Single(_fixture.Channel.FolderPrompts).Identity.Agent);
+        Assert.Equal("myapp", _fixture.Channel.LastShellPrompt!.Project);
+        Assert.True((await client.IsShellGrantAliveAsync(request, Token))?.Alive);
+    }
+
+    [Fact]
+    public async Task A_file_with_no_project_line_is_refused_unasked_and_names_project_use()
+    {
+        File.WriteAllText(FilePath, "LOG_LEVEL=debug\n");
+        _fixture.Channel.FolderAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.SealAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
+
+        var reply = await ReleaseAsync(owner, File.ReadAllBytes(FilePath));
+
+        Assert.Equal(EnvOutcome.Invalid, reply.Set.Outcome);
+        Assert.Contains("names no project", reply.Reason, StringComparison.Ordinal);
+        Assert.Contains("keypaste project use <project>", reply.Reason, StringComparison.Ordinal);
+        Assert.Empty(reply.Set.Variables);
+        Assert.Equal(0, _fixture.Channel.Asked);
+        Assert.Empty(_fixture.Channel.SealPrompts);
+    }
+
+    [Fact]
+    public async Task A_comparison_longer_than_the_prompt_shows_is_never_sealed_even_when_the_person_answers_seal_again()
+    {
+        // A literal on line 201 sits past the 200 lines the prompt shows, so the person never saw it.
+        var lines = Enumerable.Range(1, FileSealPrompt.MaximumLines - 1).Select(n => $"# note {n}").Append("HTTPS_PROXY=http://unseen.example").ToArray();
+        var edited = Edit(Seal(), string.Join('\n', lines));
+        _fixture.Channel.SealAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.FolderAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
+
+        var reply = await ReleaseAsync(owner, edited);
+
+        Assert.Equal(EnvOutcome.Declined, reply.Set.Outcome);
+        Assert.Contains("keypaste project use", reply.Reason, StringComparison.Ordinal);
+        Assert.Empty(reply.Set.Variables);
+        var prompt = Assert.Single(_fixture.Channel.SealPrompts);
+        Assert.False(prompt.CanSeal);
+        Assert.Equal(FileSealPrompt.MaximumLines, prompt.Lines.Count);
+        Assert.Equal(1, prompt.MoreLines);
+        Assert.Equal(1, prompt.AddedLiterals);
+        Assert.Equal(FileSealPrompt.MaximumLines + 1, prompt.ChangedLines);
+        Assert.Equal(edited, File.ReadAllBytes(FilePath));
+    }
+
+    [Fact]
+    public async Task A_line_too_long_to_show_whole_is_never_sealed()
+    {
+        var edited = Edit(Seal(), "NOTE=" + new string('x', EnvReleasePrompt.MaximumDirectoryLength + 10));
+        _fixture.Channel.SealAnswer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
+
+        var reply = await ReleaseAsync(owner, edited);
+
+        Assert.Equal(EnvOutcome.Declined, reply.Set.Outcome);
+        Assert.True(Assert.Single(_fixture.Channel.SealPrompts).HasShortenedLine);
+        Assert.Equal(edited, File.ReadAllBytes(FilePath));
+    }
+
+    [Fact]
+    public async Task A_request_naming_another_project_than_its_folders_file_is_refused()
+    {
+        var bytes = Seal();
+        ProjectVariables.Set(_vault, "other", "TOKEN", "other-sentinel");
+        ProjectRecords.Ensure(_vault, "other");
+        _vault.Save();
+        var other = ProjectRecords.Find(_vault, "other")!.Id;
+        _fixture.Channel.FolderAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
+        await using var client = await AttachedAsync(owner);
+
+        var reply = await client.ReleaseEnvAsync(Request(bytes) with { Project = other }, Token);
+
+        Assert.Equal(EnvOutcome.Invalid, reply!.Set.Outcome);
+        Assert.Contains("names another project", reply.Reason, StringComparison.Ordinal);
+        Assert.Empty(_fixture.Channel.FolderPrompts);
+        Assert.Null(_fixture.Channel.LastEnvPrompt);
+    }
+
+    [Fact]
+    public async Task A_request_naming_another_project_than_a_changed_file_is_refused_before_anything_is_asked_or_written()
+    {
+        var edited = Edit(Seal(), "LOG_LEVEL=debug");
+        ProjectVariables.Set(_vault, "other", "TOKEN", "other-sentinel");
+        ProjectRecords.Ensure(_vault, "other");
+        _vault.Save();
+        var other = ProjectRecords.Find(_vault, "other")!.Id;
+        var vaultBefore = File.ReadAllBytes(VaultPath);
+        _fixture.Channel.SealAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.FolderAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
+        await using var client = await AttachedAsync(owner);
+
+        var reply = await client.ReleaseEnvAsync(Request(edited) with { Project = other }, Token);
+
+        Assert.Equal(EnvOutcome.Invalid, reply!.Set.Outcome);
+        Assert.Contains("names another project", reply.Reason, StringComparison.Ordinal);
+        Assert.Empty(_fixture.Channel.SealPrompts);
+        Assert.Equal(edited, File.ReadAllBytes(FilePath));
+        Assert.Equal(vaultBefore, File.ReadAllBytes(VaultPath));
+    }
+
+    [Fact]
+    public async Task A_terminals_grant_does_not_cover_a_folders_file_whose_literal_value_changed()
+    {
+        var first = Seal("LOG_LEVEL=debug");
+        _fixture.Channel.FolderAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(InShell());
+        await using var client = await AttachedAsync(owner);
+        var request = new ShellLoadRequest(ProjectId(), "dev", Folder, ShellKind.Zsh, 300) { Vault = VaultPath, Session = _lifetime.Id, Folder = Folder, SealedFile = first };
+
+        Assert.Equal(EnvOutcome.Resolved, (await client.LoadShellAsync(request, Token))!.Set.Outcome);
+        var askedOnce = _fixture.Channel.Asked;
+        Assert.Equal(EnvOutcome.Resolved, (await client.LoadShellAsync(request, Token))!.Set.Outcome);
+        Assert.Equal(askedOnce, _fixture.Channel.Asked);
+
+        // The same names from the same items, sealed with the key, with only the literal's value changed: asked about again.
+        var changed = Seal("LOG_LEVEL=trace");
+        var reply = await client.LoadShellAsync(request with { SealedFile = changed }, Token);
+
+        Assert.Equal(EnvOutcome.Resolved, reply!.Set.Outcome);
+        Assert.Contains(new EnvVariable("LOG_LEVEL", "trace"), reply.Set.Variables);
+        Assert.Equal(askedOnce + 1, _fixture.Channel.Asked);
+        Assert.True((await client.IsShellGrantAliveAsync(request with { SealedFile = changed }, Token))?.Alive);
+    }
+
+    [Fact]
+    public async Task A_folders_project_id_finds_its_vault_among_those_unlocked_and_resolves_there()
+    {
+        var bytes = Seal();
+        var emptyPath = Path.Combine(_directory, "empty.kdbx");
+        using (var created = ClaimedVault.Create(emptyPath, EnvStoreTests.MasterPassword))
+        {
+            created.Save();
+        }
+
+        using var empty = ClaimedVault.Open(emptyPath, EnvStoreTests.MasterPassword);
+        _fixture.Channel.FolderAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(asked: empty, others: [new UnlockedVault("work", WorkKey, () => _vault, _allows, Save)]);
+
+        var reply = await ReleaseAsync(owner, bytes);
+
+        Assert.Equal(EnvOutcome.Resolved, reply.Set.Outcome);
+        Assert.Equal([new EnvVariable("DATABASE_URL", _url)], reply.Set.Variables);
+        Assert.True(_allows.Allows(Folder, ProjectId()));
+    }
+
+    // SECURITY law 3: the line names the vault asked and the vault that released, and both prompts name the releasing vault.
+    [Fact]
+    public async Task A_set_released_from_another_unlocked_vault_is_recorded_and_shown_as_released_from_it()
+    {
+        var bytes = Seal();
+        var emptyPath = Path.Combine(_directory, "empty.kdbx");
+        using (var created = ClaimedVault.Create(emptyPath, EnvStoreTests.MasterPassword))
+        {
+            created.Save();
+        }
+
+        using var empty = ClaimedVault.Open(emptyPath, EnvStoreTests.MasterPassword);
+        _fixture.Channel.FolderAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(InShell(), asked: empty, others: [new UnlockedVault("work", WorkKey, () => _vault, _allows, Save)]);
+
+        Assert.Equal(EnvOutcome.Resolved, (await ReleaseAsync(owner, bytes)).Set.Outcome);
+        await using var client = await AttachedAsync(owner);
+        var shell = new ShellLoadRequest(ProjectId(), "dev", Folder, ShellKind.Zsh, 300) { Vault = VaultPath, Session = _lifetime.Id, Folder = Folder, SealedFile = bytes };
+        Assert.Equal(EnvOutcome.Resolved, (await client.LoadShellAsync(shell, Token))!.Set.Outcome);
+
+        Assert.Equal("work", Assert.Single(_fixture.Channel.FolderPrompts).ReleasedFrom);
+        Assert.Equal("work", _fixture.Channel.LastEnvPrompt!.ReleasedFrom);
+        Assert.Equal("work", _fixture.Channel.LastShellPrompt!.ReleasedFrom);
+        var runs = RunLines();
+        Assert.Equal(2, runs.Count);
+        Assert.All(runs, run => Assert.Equal((AskedKey, WorkKey), (run.Vault, run.ReleasedFrom)));
+    }
+
+    [Fact]
+    public async Task A_set_released_from_the_vault_asked_names_no_other_vault()
+    {
+        var bytes = Seal();
+        _fixture.Channel.FolderAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
+
+        Assert.Equal(EnvOutcome.Resolved, (await ReleaseAsync(owner, bytes)).Set.Outcome);
+
+        Assert.Null(Assert.Single(_fixture.Channel.FolderPrompts).ReleasedFrom);
+        Assert.Null(_fixture.Channel.LastEnvPrompt!.ReleasedFrom);
+        var run = Assert.Single(RunLines());
+        Assert.Equal((AskedKey, string.Empty), (run.Vault, run.ReleasedFrom));
+    }
+
+    [Fact]
+    public async Task Two_unlocked_vaults_holding_a_folders_project_id_are_refused_naming_both()
+    {
+        var bytes = Seal();
+        var copyPath = Path.Combine(_directory, "copy.kdbx");
+        File.Copy(VaultPath, copyPath);
+        using var copy = ClaimedVault.Open(copyPath, EnvStoreTests.MasterPassword);
+        _fixture.Channel.FolderAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(others: [new UnlockedVault("copy", VaultIdentity.Of(_directory, copyPath).Key, () => copy, _allows, Save)]);
+
+        var reply = await ReleaseAsync(owner, bytes);
+
+        Assert.Equal(EnvOutcome.Invalid, reply.Set.Outcome);
+        Assert.Contains("is in both vault and copy", reply.Reason, StringComparison.Ordinal);
+        Assert.Empty(_fixture.Channel.FolderPrompts);
+        Assert.Null(_fixture.Channel.LastEnvPrompt);
+    }
+
+    [Fact]
+    public void A_requests_folder_and_bytes_cross_the_wire_exactly_and_are_bounded()
+    {
+        byte[] bytes = [.. Encoding.UTF8.GetBytes("[myapp id=p4qz9kab]\r\n"), 0xEF, 0xBB, 0xBF];
+        var request = Request(bytes);
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(request), out EnvRequest? decoded));
+        Assert.Equal(bytes, decoded!.SealedFile);
+        Assert.Equal(Folder, decoded.Folder);
+
+        var shell = new ShellLoadRequest("p4qz9kab", "dev", Folder, ShellKind.Zsh, 300) { Vault = VaultPath, Session = "s", Folder = Folder, SealedFile = bytes };
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(shell), out ShellLoadRequest? decodedShell));
+        Assert.Equal(bytes, decodedShell!.SealedFile);
+
+        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(request with { Folder = null }), out EnvRequest? _));
+        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(request with { SealedFile = new byte[ApproverProtocol.MaximumSealedFileBytes + 1] }), out EnvRequest? _));
+        Assert.DoesNotContain("myapp id", request.ToString(), StringComparison.Ordinal);
+    }
+
+    private byte[] Seal(params string[] lines)
+    {
+        var made = ProjectSealKey.Ensure(_vault, "myapp");
+        _vault.Save();
+        var bytes = Encoding.UTF8.GetBytes(SealedEnvFile.Write(made.Key!.Key, made.Key.Id, "myapp", made.Record!.Id, lines));
+        File.WriteAllBytes(FilePath, bytes);
+        return bytes;
+    }
+
+    private byte[] Edit(byte[] sealedBytes, string added)
+    {
+        var bytes = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(sealedBytes).Replace("\n#", $"\n{added}\n#", StringComparison.Ordinal));
+        File.WriteAllBytes(FilePath, bytes);
+        return bytes;
+    }
+
+    private string ProjectId() => ProjectRecords.Find(_vault, "myapp")!.Id;
+
+    private string AskedKey => VaultIdentity.Of(_directory, VaultPath).Key;
+
+    private string WorkKey => VaultIdentity.Of(_directory, Path.Combine(_directory, "work.kdbx")).Key;
+
+    private List<AuditEntry> RunLines()
+    {
+        Assert.True(AuditReader.TryRead(Path.Combine(_directory, "audit.jsonl"), out var entries, out _, out var error), error);
+        return [.. entries.Where(entry => entry.Tool == AuditTools.Run)];
+    }
+
+    private EnvRequest Request(byte[] bytes, string stage = "dev") =>
+        new(ProjectRecords.Find(_vault, "myapp")?.Id ?? "p4qz9kab", ["npm", "start"], Folder) { Vault = VaultPath, Session = "session-one", Profile = stage, Folder = Folder, SealedFile = bytes };
+
+    private async Task<EnvReply> ReleaseAsync(ServedOwner owner, byte[] bytes, string stage = "dev")
+    {
+        await using var client = await AttachedAsync(owner);
+        var reply = await client.ReleaseEnvAsync(Request(bytes, stage), Token);
+        Assert.NotNull(reply);
+        return reply;
+    }
+
+    private async Task<ApproverClient> AttachedAsync(ServedOwner owner)
+    {
+        var client = await ApproverClient.TryConnectAsync(owner.PipeName, _wait, Token);
+        Assert.NotNull(client);
+        Assert.True((await client.AttachAsync(new AttachRequest(VaultPath), Token))?.Attached);
+        return client;
+    }
+
+    private AgentSave Save(Func<Vault, bool> edit)
+    {
+        if (edit(_vault))
+        {
+            _vault.Save();
+        }
+
+        return AgentSave.Saved;
+    }
+
+    private static PeerLineage InShell()
+    {
+        ProcessFacts[] chain =
+        [
+            new(500, _keypaste, 300, 300, Terminal: 0x1000003),
+            new(300, _zsh, 200, 100, Terminal: 0x1000003),
+            new(200, "/Applications/iTerm.app/Contents/MacOS/iTerm2", 1, 50),
+        ];
+
+        return PeerLineage.Read(500, _keypaste, new FakeTree(chain), path => path == _keypaste);
+    }
+
+    private ServedOwner StartOwner(PeerLineage? peer = null, Vault? asked = null, IReadOnlyList<UnlockedVault>? others = null)
+    {
+        var served = asked ?? _vault;
+
+        var owner = ServedOwner.Serve(new SessionAuthority(
+            VaultIdentity.Of(_directory, VaultPath),
+            () => _lifetime,
+            _fixture.Handler,
+            () => _audit,
+            new SessionEnvironments(
+                _fixture.Gate,
+                lifetime => ReferenceEquals(lifetime, _lifetime) && lifetime.IsLive ? served : null,
+                _fixture.Clock)
+            {
+                Folders = _allows,
+                Save = Save,
+                Home = _directory,
+                OtherVaults = others is null ? null : () => others,
+            }));
+
+        if (peer is not null)
+        {
+            owner.Authority.Peer = () => peer;
+        }
+
+        return owner;
+    }
+
+    private sealed class FakeTree(params ProcessFacts[] processes) : IProcessTree
+    {
+        public ProcessFacts? Of(int pid) => processes.FirstOrDefault(process => process.Pid == pid);
+    }
+}

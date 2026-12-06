@@ -69,6 +69,9 @@ public sealed record EnvReleasePrompt
     /// <summary>The reference file's variable names and literals, each sanitized; empty outside reference-file mode.</summary>
     public IReadOnlyList<string> FileLines { get; init; } = [];
 
+    /// <summary>The vault a folder's file releases the set from when it is not the vault the request named, sanitized; otherwise null.</summary>
+    public string? ReleasedFrom { get; init; }
+
     /// <summary>Why a request cannot be asked about, or null when it can.</summary>
     /// <param name="project">The project named.</param>
     /// <param name="command">The command, one argument per item.</param>

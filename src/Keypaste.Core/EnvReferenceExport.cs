@@ -26,26 +26,24 @@ public enum EnvReferenceExportOutcome
 
 /// <summary>What exporting a profile as a reference file did.</summary>
 /// <param name="Outcome">What happened.</param>
-/// <param name="Count">How many references the file holds.</param>
+/// <param name="Count">How many variables the stage checked holds, which the file loads.</param>
 /// <param name="Text">The file, when it was made; otherwise empty.</param>
 /// <param name="Problem">Why it was refused or not written; otherwise empty.</param>
 /// <param name="Overwrite">The vault the path is, on <see cref="EnvReferenceExportOutcome.OverVault"/>.</param>
 public sealed record EnvReferenceExport(EnvReferenceExportOutcome Outcome, int Count, string Text, string Problem, VaultOverwrite Overwrite)
 {
-    /// <summary>How many of the references carry their variable's ID.</summary>
-    public int Identified { get; init; }
-
     /// <summary>
-    /// Writes a <c>kp://</c> reference for every key of a profile, and never a value: refused when a key is on
-    /// two entries or the names collide, and never written over a vault (<see cref="VaultOverwriteRule"/>).
+    /// Writes a folder's sealed <c>.env.keypaste</c> for a project: its header and seal, which load the whole stage the person chooses,
+    /// and never a value or a stage. The stage named is checked as a run would use it: refused when a key is on two entries or the
+    /// names collide, and never written over a vault (<see cref="VaultOverwriteRule"/>).
     /// </summary>
     /// <remarks>
-    /// Each reference carries the ID its project's record gives the variable; a caller that can save calls
-    /// <see cref="Projects.ProjectRecords.Ensure"/> first, so every variable has one.
+    /// The seal needs the project's seal key; a caller that can save calls <see cref="Projects.ProjectSealKey.Ensure"/> and saves
+    /// first, so the file never names a key the vault did not keep. Without one the export is refused.
     /// </remarks>
     /// <param name="vault">The open vault.</param>
     /// <param name="project">The project.</param>
-    /// <param name="profile">The profile.</param>
+    /// <param name="profile">The stage checked.</param>
     /// <param name="targetPath">The full path to write, or null to only make the text.</param>
     /// <param name="replace">Whether a file already at the path is replaced.</param>
     /// <returns>What happened, with the text when it was made.</returns>
@@ -79,13 +77,12 @@ public sealed record EnvReferenceExport(EnvReferenceExportOutcome Outcome, int C
             return Failed(EnvReferenceExportOutcome.Refused, $"'{project}/{profile}' {names}");
         }
 
-        var ids = Projects.ProjectRecords.IdsOf(vault, project, listing.Sources);
-        var text = EnvReferenceFile.Format(
-            project,
-            profile,
-            [.. variables.Select(variable => variable.Key)],
-            targetPath is null ? EnvReferenceFile.FileName : Path.GetFileName(targetPath),
-            ids);
+        if (Projects.ProjectRecords.Find(vault, project) is not { } record || Projects.ProjectSealKey.Current(vault, record) is not { } key)
+        {
+            return Failed(EnvReferenceExportOutcome.Refused, $"'{project}' has no seal key yet, which keypaste makes the first time it can save the vault; close the other keypaste holding it, or export from the keypaste app");
+        }
+
+        var text = Projects.SealedEnvFile.Write(key.Key, key.Id, record.Name, record.Id, []);
 
         if (targetPath is not null)
         {
@@ -100,10 +97,7 @@ public sealed record EnvReferenceExport(EnvReferenceExportOutcome Outcome, int C
             }
         }
 
-        return new(EnvReferenceExportOutcome.Written, variables.Count, text, string.Empty, VaultOverwrite.None)
-        {
-            Identified = variables.Count(variable => ids.ContainsKey(variable.Key)),
-        };
+        return new(EnvReferenceExportOutcome.Written, variables.Count, text, string.Empty, VaultOverwrite.None);
     }
 
     /// <summary>A key two entries of the set hold, named with those entries, or null when every key has one.</summary>

@@ -261,8 +261,37 @@
                       <Button Name="ChooseFolder" Classes="link" Content="{x:Static res:Strings.ChooseFolderLabel}" Command="{Binding Folder.ChooseFolderCommand}" IsVisible="{Binding !Folder.IsMapped}"
                               VerticalAlignment="Center" />
                     </WrapPanel>
+                    <!-- The folder's sealed file on this computer, and Seal or Seal again at the person's click. -->
+                    <WrapPanel x:Name="SealLine" Orientation="Horizontal" IsVisible="{Binding Seal.FileState, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                      <TextBlock Name="SealState" Classes="caption" Text="{Binding Seal.FileState}" TextWrapping="Wrap" MaxWidth="420" VerticalAlignment="Center" Margin="0,0,8,0" />
+                      <Button Name="SealFile" Classes="link" Content="{Binding Seal.SealLabel}" Command="{Binding Seal.SealCommand}" IsVisible="{Binding Seal.OffersSeal}" VerticalAlignment="Center" />
+                    </WrapPanel>
                   </StackPanel>
                 </Grid>
+
+                <!-- The folders this computer allowed to use the project, each with Remove, and Rotate seal key's confirmation. -->
+                <StackPanel Name="AllowedFolders" Spacing="4" IsVisible="{Binding Seal.HasAllowedFolders}">
+                  <TextBlock Classes="caption" Text="{x:Static res:Strings.FoldersAllowedHere}" />
+                  <ItemsControl ItemsSource="{Binding Seal.AllowedFolders}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:AllowedFolderRow">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <TextBlock Classes="mono secondary size-12" Text="{Binding Shown}" VerticalAlignment="Center" TextTrimming="PrefixCharacterEllipsis" MaxWidth="420" />
+                          <Button Classes="link" Content="{x:Static res:Strings.Remove}" Command="{Binding RemoveCommand}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Shown, StringFormat='Remove {0}'}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+                <Border Name="RotateConfirm" Classes="card filled" IsVisible="{Binding Seal.IsConfirmingRotate}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding Seal.RotateCommand}" ctl:FormKeys.Cancel="{Binding Seal.CancelRotateCommand}">
+                  <StackPanel Spacing="12">
+                    <TextBlock Classes="size-13 primary" Text="{x:Static res:Strings.RotateSealKeyQuestion}" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                      <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding Seal.CancelRotateCommand}" />
+                      <Button Name="ConfirmRotate" Classes="primary" Content="{x:Static res:Strings.RotateSealKey}" Command="{Binding Seal.RotateCommand}" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
 
                 <!-- The folder and the stage it uses, saved to projects.json; never a value. -->
                 <Border Classes="card filled" IsVisible="{Binding Folder.IsSettingUp}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding Folder.SaveCommand}" ctl:FormKeys.Cancel="{Binding Folder.CancelSetUpCommand}">
@@ -461,6 +490,7 @@
                           <MenuItem Name="ProjectAddStage" Header="{x:Static res:Strings.AddStageLabel}" Command="{Binding BeginAddProfileCommand}" />
                           <MenuItem Name="ProjectRenameStage" Header="{x:Static res:Strings.RenameStageLabel}" Command="{Binding BeginRenameSelectedStageCommand}" />
                           <MenuItem Name="ProjectFolder" Header="{x:Static res:Strings.ChangeFolderLabel}" Command="{Binding Folder.SetUpCommand}" />
+                          <MenuItem Name="ProjectRotateSealKey" Header="{x:Static res:Strings.RotateSealKeyLabel}" Command="{Binding Seal.BeginRotateCommand}" />
                           <Separator />
                           <MenuItem Name="ProjectRename" Header="{x:Static res:Strings.RenameProjectLabel}" Command="{Binding BeginRenameCommand}" />
                           <MenuItem Name="ProjectDelete" Header="{x:Static res:Strings.DeleteProjectLabel}" Command="{Binding BeginDeleteCommand}" />

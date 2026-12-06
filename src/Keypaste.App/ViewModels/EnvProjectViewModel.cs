@@ -115,6 +115,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         Folder.PropertyChanged += OnFolderChanged;
         Copy = new EnvCopyMenu(session, clipboard, name, () => SelectedProfile, () => Folder.Mapping?.Directory, () => Folder.Mapping?.Command, picker, report, _announce);
         Copy.PropertyChanged += OnCopyChanged;
+        Seal = new ProjectSealViewModel(session, name, () => Folder.ReferencePath, report, _announce, () => AskSeal);
         PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(IsFormOpen))
@@ -154,6 +155,9 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     /// <summary>What the selected stage copies or exports.</summary>
     internal EnvCopyMenu Copy { get; }
+
+    /// <summary>The project's seal on this computer: its folder's file, the folders allowed, and Rotate seal key.</summary>
+    internal ProjectSealViewModel Seal { get; }
 
     /// <summary>Whether the project shows its items rather than its keys.</summary>
     [ObservableProperty]
@@ -649,6 +653,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             Environments = [];
             CloseEntryForms();
             Copy.Refresh([]);
+            Seal.Refresh();
             Profiles = [];
             Matrix = null;
             Columns = [];
@@ -694,6 +699,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         ListEnvironments(vault);
         Folder.Refresh([.. Columns.Select(column => column.Name)]);
         Copy.Refresh(referenceKeys, ids);
+        Seal.Refresh();
     }
 
     /// <summary>Each finding of this project's record, then what settles it; null when there is none.</summary>
@@ -981,6 +987,9 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>Told the environment and a stage's old name once the stage is renamed, so a terminal allowed to load it asks again.</summary>
     internal Action<string, string>? StageRenamed { get; init; }
 
+    /// <summary>Shows a folder's file against its verified copy in the app's seal window and answers whether the person sealed; null while the app answers nothing.</summary>
+    internal Func<Core.Approval.FileSealPrompt, Task<bool>>? AskSeal { get; init; }
+
     /// <summary>The stage whose name is being edited in place, or null.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRenamingStage), nameof(IsFormOpen))]
@@ -1038,6 +1047,9 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     private StageRename? _stageRename;
     private string _stageRenameTo = string.Empty;
 
+    /// <summary>How many lines of the folder's reference file a rename changes, and the file as it then reads, sealed again when it was sealed; none while locked.</summary>
+    private (int Count, string Text) PlanReferences(Func<Vault, (int Count, string Text)> plan) => _session.Read(plan, (0, string.Empty));
+
     internal void BeginRenameStage(string stage)
     {
         CloseKeyForms();
@@ -1049,7 +1061,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         StageRenameLines = [];
         StageRenameProblem = null;
         UpdatesStageReferences = true;
-        var references = Folder.ReferencePath is { } path ? ProjectReferenceRename.PlanStage(path, Name, stage, stage + "-", out _) : 0;
+        var references = Folder.ReferencePath is { } path ? PlanReferences(vault => (ProjectReferenceRename.PlanStage(vault, path, Name, stage, stage + "-", out var planned), planned)).Count : 0;
         StageReferenceUpdate = references > 0 && Folder.ReferencePath is { } shown ? UseText.UpdateReferences(references, ProjectFolderViewModel.ShownPath(shown)) : string.Empty;
         RenamingStage = stage;
         Layout();
@@ -1104,8 +1116,8 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         }
 
         if (OffersStageReferenceUpdate && UpdatesStageReferences && Folder.ReferencePath is { } path
-            && ProjectReferenceRename.PlanStage(path, Name, rename.Stage, rename.Renamed, out var text) > 0
-            && !ProjectReferenceRename.TryWrite(path, text, out var error))
+            && PlanReferences(vault => (ProjectReferenceRename.PlanStage(vault, path, Name, rename.Stage, rename.Renamed, out var planned), planned)) is { Count: > 0 } stageFile
+            && !ProjectReferenceRename.TryWrite(path, stageFile.Text, out var error))
         {
             problems.Add($"{path} was not updated: {error.TrimEnd('.')}.");
         }
@@ -1166,7 +1178,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         RenameLines = [];
         RenameProblem = null;
         UpdatesReferences = true;
-        var references = Folder.ReferencePath is { } path ? ProjectReferenceRename.Plan(path, Name, Name + "-", out _) : 0;
+        var references = Folder.ReferencePath is { } path ? PlanReferences(vault => (ProjectReferenceRename.Plan(vault, path, Name, Name + "-", out var planned), planned)).Count : 0;
         ReferenceUpdate = references > 0 && Folder.ReferencePath is { } shown ? UseText.UpdateReferences(references, ProjectFolderViewModel.ShownPath(shown)) : string.Empty;
         IsRenaming = true;
         RenameFocusRequests++;
@@ -1215,8 +1227,8 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         var problems = new List<string>();
 
         if (OffersReferenceUpdate && UpdatesReferences && Folder.ReferencePath is { } path
-            && ProjectReferenceRename.Plan(path, Name, rename.Renamed, out var text) > 0
-            && !ProjectReferenceRename.TryWrite(path, text, out var error))
+            && PlanReferences(vault => (ProjectReferenceRename.Plan(vault, path, Name, rename.Renamed, out var planned), planned)) is { Count: > 0 } renamedFile
+            && !ProjectReferenceRename.TryWrite(path, renamedFile.Text, out var error))
         {
             problems.Add($"{path} was not updated: {error.TrimEnd('.')}.");
         }

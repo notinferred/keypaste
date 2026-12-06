@@ -342,6 +342,32 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
         return session.VaultPath is { } path ? Path.GetFileNameWithoutExtension(path) : null;
     }
 
+    /// <summary>The vaults unlocked now other than <paramref name="session"/>'s, each read, saved and holding its folders' allows under its own unlock.</summary>
+    internal IReadOnlyList<Core.Ownership.UnlockedVault> UnlockedBesides(AppVaultSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+
+        List<Core.Ownership.UnlockedVault> unlocked = [];
+
+        foreach (var other in All.Where(vault => !ReferenceEquals(vault.Session, session)))
+        {
+            var held = other.Session;
+
+            if (held.Lifetime is { } lifetime && held.Identity is { } identity)
+            {
+                Func<Func<Core.Vault, bool>, Core.Agents.AgentSave> save = edit => SessionHost.Saved(held.WriteFor(lifetime, edit, changed => changed));
+                unlocked.Add(new Core.Ownership.UnlockedVault(
+                    NameShown(held) ?? "another vault",
+                    identity.Key,
+                    () => held.UnlockedFor(lifetime),
+                    Core.Projects.FolderAllowances.For(held.Home, identity, () => held.UnlockedFor(lifetime), save),
+                    save));
+            }
+        }
+
+        return unlocked;
+    }
+
     /// <summary>The checkpoint keys of the unlocked vaults other than <paramref name="session"/>'s, read now, each a copy the caller zeroes.</summary>
     internal IReadOnlyList<AuditCheckpointKey> KeysBesides(AppVaultSession session)
     {

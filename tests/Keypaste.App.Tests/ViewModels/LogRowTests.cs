@@ -45,6 +45,16 @@ public sealed class LogRowTests
         Assert.False(row.ByYou);
     }
 
+    // SECURITY law 3: a set a folder's file released from another unlocked vault names that vault beside the one asked.
+    [Fact]
+    public void A_run_released_from_another_vault_than_the_one_asked_names_both()
+    {
+        var row = Row(Entry("run", "granted", "prompt") with { Entry = "env/myapp/dev", Vault = "0123456789abcdef", ReleasedFrom = "fedcba9876543210" });
+
+        Assert.Contains("released from vault fedcba9876543210, not vault 0123456789abcdef, which the request named", row.Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("released from", Row(Entry("run", "granted", "prompt") with { Entry = "env/myapp/dev", Vault = "0123456789abcdef" }).Detail ?? string.Empty, StringComparison.Ordinal);
+    }
+
     /// <summary>A release nobody was asked about says, in the prompt's words, whether an Always allow row or a rule gave it.</summary>
     [Theory]
     [InlineData("automatic", "Allowed by rule")]

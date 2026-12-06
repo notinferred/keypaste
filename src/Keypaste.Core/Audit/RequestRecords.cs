@@ -864,6 +864,7 @@ public static class RequestRecords
     /// <param name="vault">The vault's identity key.</param>
     /// <param name="confirmedInApp">Whether the request carried the launch pass of a Run started in the app, which a release's reason then names: pressed, or confirmed on its card.</param>
     /// <param name="opensTerminal">Whether what was pressed was Open terminal rather than Run, which a pressed release's reason ends in <see cref="OpenTerminalPressed"/> to say.</param>
+    /// <param name="releasedFrom">The identity key of the vault a folder's file released the set from when it is not <paramref name="vault"/>, or null.</param>
     /// <returns>The record to append.</returns>
     public static AuditRecord EnvRun(
         string project,
@@ -873,7 +874,8 @@ public static class RequestRecords
         string? session,
         string? vault,
         bool confirmedInApp = false,
-        bool opensTerminal = false) =>
+        bool opensTerminal = false,
+        string? releasedFrom = null) =>
         SetRun(
             new AuditClient(SessionRunner, CoreInfo.Version, null),
             project,
@@ -884,7 +886,8 @@ public static class RequestRecords
                 : method == AuditMethod.Pressed ? $"{said}{(opensTerminal ? OpenTerminalPressed : ", pressed in the app")}"
                 : $"{said}, confirmed in the app",
             session,
-            vault);
+            vault,
+            releasedFrom);
 
     /// <summary>Who a shell's load is recorded as asked by: <c>keypaste hook</c> and the shell's kind.</summary>
     /// <param name="shell">The shell's kind.</param>
@@ -900,6 +903,7 @@ public static class RequestRecords
     /// <param name="into">Which shell, as keypaste read it, and the folder, which a release's reason ends in; null when no shell was found.</param>
     /// <param name="session">The session the request named.</param>
     /// <param name="vault">The vault's identity key.</param>
+    /// <param name="releasedFrom">The identity key of the vault a folder's file released the set from when it is not <paramref name="vault"/>, or null.</param>
     /// <returns>The record to append.</returns>
     public static AuditRecord ShellLoad(
         ShellKind shell,
@@ -909,7 +913,8 @@ public static class RequestRecords
         EnvReply reply,
         string? into,
         string? session,
-        string? vault) =>
+        string? vault,
+        string? releasedFrom = null) =>
         SetRun(
             new AuditClient(ShellHook(shell), CoreInfo.Version, null),
             project,
@@ -918,7 +923,8 @@ public static class RequestRecords
             reply,
             said => into is null ? said : $"{said}, {into}",
             session,
-            vault);
+            vault,
+            releasedFrom);
 
     private static AuditRecord SetRun(
         AuditClient client,
@@ -928,7 +934,8 @@ public static class RequestRecords
         EnvReply reply,
         Func<string, string> reason,
         string? session,
-        string? vault)
+        string? vault,
+        string? releasedFrom)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(profile);
@@ -954,6 +961,7 @@ public static class RequestRecords
             Reason = reason(said),
             Session = session,
             Vault = vault,
+            ReleasedFrom = released && !string.Equals(releasedFrom, vault, StringComparison.Ordinal) ? releasedFrom : null,
             Entries = released ? reply.Set.Entries.Select(ApprovalPrompt.Shown).ToList() : null,
         };
     }

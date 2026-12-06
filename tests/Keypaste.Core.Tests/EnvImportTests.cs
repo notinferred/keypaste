@@ -113,7 +113,7 @@ public sealed class EnvImportTests : IDisposable
             ProjectVariables.Set(created, "dev", "DATABASE_URL", "postgres://real");
         });
         var store = new EnvStore(vault);
-        var exported = EnvReferenceFile.Format("dev", EnvProfileNames.Default, ["API_KEY", "DATABASE_URL"]);
+        var exported = "API_KEY=kp://dev/dev/API_KEY\nDATABASE_URL=kp://dev/dev/DATABASE_URL\n";
 
         var plan = EnvImport.Plan(store, "dev", Parsed(exported));
 

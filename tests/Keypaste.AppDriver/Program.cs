@@ -40,8 +40,9 @@ namespace Keypaste.AppDriver;
 /// <c>SessionLifecycleTests</c> can relaunch after a crash. With <c>--held-prompt</c> a request
 /// that needs a person is put in front of one who never answers, printing <c>asking</c> and then
 /// <c>withdrawn</c>, so <c>LockBoundaryTests</c> can lock the app with a real request
-/// waiting at its session. With <c>--approving-prompt</c> a person approves every request, a shell hook's load included,
-/// printing <c>asking</c> and <c>approved</c>, and the lines <c>edit</c> and <c>delete</c>
+/// waiting at its session. With <c>--approving-prompt</c> a person approves every request, a shell hook's load and Allow this
+/// folder included, printing <c>asking</c> and <c>approved</c>, and declines Seal again, printing <c>seal-asking</c> and
+/// <c>denied</c>, since sealing a changed file is the one answer a person gives only after reading it; and the lines <c>edit</c> and <c>delete</c>
 /// act on the held vault through the entries screen, so
 /// <c>CurrentStateTests</c> can change it between two real requests. With
 /// neither, a request is put to the person in the app's own prompt window, as launch does, drawn on
@@ -1455,6 +1456,20 @@ internal sealed class Driver(string home)
             Console.Out.WriteLine($"shell-asking project={prompt.Project} stage={prompt.Stage} shell={prompt.Shell}");
             Console.Out.WriteLine("approved");
             return ValueTask.FromResult(ApprovalAnswer.ApprovedOnce);
+        }
+
+        public ValueTask<ApprovalAnswer> AskAsync(FolderAllowPrompt prompt, CancellationToken cancellationToken)
+        {
+            Console.Out.WriteLine($"folder-asking project={prompt.Project} folder={prompt.Folder}");
+            Console.Out.WriteLine("approved");
+            return ValueTask.FromResult(ApprovalAnswer.ApprovedOnce);
+        }
+
+        public ValueTask<ApprovalAnswer> AskAsync(FileSealPrompt prompt, CancellationToken cancellationToken)
+        {
+            Console.Out.WriteLine($"seal-asking project={prompt.Project} folder={prompt.Folder}");
+            Console.Out.WriteLine("denied");
+            return ValueTask.FromResult(ApprovalAnswer.Denied);
         }
     }
 

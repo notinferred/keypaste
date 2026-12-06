@@ -37,7 +37,7 @@
           </TextBlock>
           <StackPanel Orientation="Horizontal" Spacing="6" Height="20">
             <ctl:KpIcon Classes="claim-muted" Icon="layers" Size="14" VerticalAlignment="Center" />
-            <TextBlock Name="ProjectText" Classes="claim-muted size-13" Text="{Binding Project}" MaxWidth="380" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <TextBlock Name="ProjectText" Classes="claim-muted size-13" Text="{Binding ProjectLine}" MaxWidth="380" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
           </StackPanel>
         </StackPanel>
 
