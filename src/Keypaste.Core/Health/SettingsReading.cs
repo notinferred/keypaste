@@ -27,7 +27,8 @@ public sealed record SettingsReading(string Name, string Path, HealthFinding? Fi
             (KeypasteHome.AgentsFileName, KeypasteHome.SharedAgentsPath(home), SharedAgentsToml),
             .. VaultRules(home),
             (KeypasteHome.RecentFileName, KeypasteHome.RecentPath(home), RecentToml),
-            (KeypasteHome.ProjectsFileName, KeypasteHome.ProjectsPath(home), ProjectsJson),
+            (KeypasteHome.ProjectsFileName, KeypasteHome.ProjectsPath(home), (name, path) => ProjectsJson(name, path, home)),
+            (ProjectsJsonMigration.KeptFileName, ProjectsJsonMigration.KeptPath(home), KeptProjectsJson),
             (KeypasteHome.RecommendationsFileName, KeypasteHome.RecommendationsPath(home), RecommendationsJson),
             (KeypasteHome.PolicyFileName, KeypasteHome.PolicyPath(home), RetiredPolicy),
         ];
@@ -125,10 +126,23 @@ public sealed record SettingsReading(string Name, string Path, HealthFinding? Fi
             ? null
             : Unparsed(name, problem, path, "delete it; the app forgets only its list of recent vaults");
 
-    private static HealthFinding? ProjectsJson(string name, string path) =>
-        ProjectMappings.TryLoad(path, out _)
-            ? null
-            : Unparsed(name, "could not be read", path, "fix or delete it; deleting forgets which folder each project runs in");
+    /// <summary>Release 1.0.0's folder links, which the app moves at each vault's unlock: a note while any wait.</summary>
+    private static HealthFinding ProjectsJson(string name, string path, string? home)
+    {
+        if (ProjectsJsonMigration.Unmoved(home) is not { } waiting)
+        {
+            return Unparsed(name, "could not be read, so its folder links can't move to sealed files", path, "fix it, or run `keypaste project use <project>` in each folder and delete it");
+        }
+
+        var vaults = HealthCheck.Joined([.. waiting.Select(link => System.IO.Path.GetFileNameWithoutExtension(link.Vault)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)]);
+        var says = waiting.Count == 0
+            ? "1.0.0's folder links; none is left to move"
+            : string.Create(CultureInfo.InvariantCulture, $"1.0.0's folder links: {waiting.Count} wait for {vaults} to be unlocked in the keypaste app, which seals each folder's .env.keypaste unless that vault's move already finished, after which it never reads this file");
+        return new HealthFinding(HealthArea.Settings, name, HealthStatus.Note, says) { Where = path };
+    }
+
+    private static HealthFinding KeptProjectsJson(string name, string path) =>
+        new(HealthArea.Settings, name, HealthStatus.Note, $"1.0.0's folder links, kept unused. To go back to 1.0.0, rename it to projects.json and each folder's {ProjectsJsonMigration.KeptEnvFileName} back to {EnvReferenceFile.FileName}, and remove the .env.keypaste files that hold only a project line and seal; delete it once you won't go back") { Where = path };
 
     private static HealthFinding? RecommendationsJson(string name, string path) =>
         RecommendationDismissals.TryLoad(path, out _)

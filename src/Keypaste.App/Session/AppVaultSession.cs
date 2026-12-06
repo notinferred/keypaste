@@ -428,6 +428,45 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             ? Core.Projects.FolderAllowances.For(_home, identity, () => vault, edit => SessionHost.Saved(Write(edit, changed => changed)))
             : null;
 
+    /// <summary>Moves the open vault's 1.0.0 folder links out of <c>projects.json</c> into sealed files and this computer's Yes, saving through this session.</summary>
+    /// <returns>What it did; nothing while locked.</returns>
+    internal Core.Projects.ProjectsJsonMigrationResult MigrateProjectsJson() =>
+        VaultPath is { } path ? Core.Projects.ProjectsJsonMigration.Run(_home, new MigratingVault(this, path), _clock) : Core.Projects.ProjectsJsonMigrationResult.None;
+
+    /// <summary>The session as the move sees it: each read borrows the vault as it is then, and each save merges another program's save rather than writing over it.</summary>
+    private sealed class MigratingVault(AppVaultSession session, string path) : Core.Projects.IMigratingVault
+    {
+        public string Path => path;
+
+        public bool TryRead<T>(Func<Vault, Core.Projects.FolderAllowances, T> read, [MaybeNullWhen(false)] out T value)
+        {
+            using var borrowed = session.Read();
+
+            if (borrowed.Vault is not { } vault || session.FoldersOf(vault) is not { } folders)
+            {
+                value = default;
+                return false;
+            }
+
+            value = read(vault, folders);
+            return true;
+        }
+
+        public Core.Projects.MigrationSave Save(Func<Vault, bool> edit, out string problem)
+        {
+            var write = session.Write(edit, changed => changed);
+            problem = write.Problem("unlock it again") ?? string.Empty;
+
+            // A merged save may hold the edit in a copy this move hasn't read, so the folder waits for the next unlock.
+            return write switch
+            {
+                { Merged: true } or { Outcome: WriteOutcome.ChangedOnDisk } => Core.Projects.MigrationSave.VaultChanged,
+                { Outcome: WriteOutcome.Saved or WriteOutcome.NothingToSave } => Core.Projects.MigrationSave.Saved,
+                _ => Core.Projects.MigrationSave.Failed,
+            };
+        }
+    }
+
     /// <summary>The open vault's identity, or <see langword="null"/> when locked.</summary>
     internal VaultIdentity? Identity
     {

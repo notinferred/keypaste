@@ -378,7 +378,6 @@ internal sealed class AppCommands
         var copyDotEnv = Routed(Strings.CopyAsDotEnv, Project, project => project.Copy.CopyDotEnvCommand);
         var copyReferences = Routed(Strings.CopyReferences, Project, project => project.Copy.CopyReferencesCommand);
         var pasteDotEnv = Routed(Strings.PasteDotEnvLabel, Project, project => project.Paste.PasteCommand);
-        var changeFolder = Routed(Strings.ChangeFolderLabel, Project, project => project.Folder.SetUpCommand);
         var copyVariable = Routed(Strings.CopyValueMenu, Variable, variable => variable.CopyValueCommand);
         var copyVariableReference = Routed(Strings.CopyReference, Variable, variable => variable.CopyReferenceCommand) with { Tip = () => Variable()?.Reference };
         var replaceVariable = Routed(Strings.ReplaceValueLabel, Variable, variable => variable.ReplaceCommand);
@@ -425,7 +424,7 @@ internal sealed class AppCommands
         _trashMenu = [restore, _line, purge, emptyTrash];
         _revisionMenu = [copyRevision, restoreRevision];
         _stageMenu = [new AppCommand(Strings.RenameStageLabel, [], () => Target<EnvProfileColumn>() is { CanRename: true }, () => Target<EnvProfileColumn>()?.Rename?.Execute(null))];
-        _projectMenu = [addKey, pasteDotEnv, importIntoProject, addStage, addItem, _line, copyDotEnv, copyReferences, copyRunCommand, exportReferences, _line, changeFolder, _line, renameProject, deleteProject];
+        _projectMenu = [addKey, pasteDotEnv, importIntoProject, addStage, addItem, _line, copyDotEnv, copyReferences, copyRunCommand, exportReferences, _line, renameProject, deleteProject];
         _vaultMenu =
         [
             new AppCommand(Strings.NewFolderLabel, [], () => Unmodal() is not null && Target<VaultRow>() is { IsLocked: false }, () => Unmodal()?.NewFolder(Target<VaultRow>()?.Vault)),
@@ -487,7 +486,6 @@ internal sealed class AppCommands
         [
             addKey, pasteDotEnv, importIntoProject, addStage, addItem, _line,
             copyDotEnv, copyReferences, copyRunCommand, _line,
-            changeFolder, _line,
             renameProject, deleteProject, _line,
             Folder(Strings.KeyMenu, copyVariable, copyVariableReference, replaceVariable, _line, removeVariable),
             removeMember,

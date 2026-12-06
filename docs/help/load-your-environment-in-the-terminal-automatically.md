@@ -10,9 +10,9 @@ Have your terminal pick up a project's variables, the keys and settings your cod
 ## Tell keypaste where the code lives
 
 1. In **Projects**, choose your project.
-2. Under its name, click **Choose folder…** and pick your code's folder. If a folder is already shown, **Change…** picks another folder or stage.
+2. Choose **⋯ › Export .env.keypaste…** and save the file in your code's folder. Or, in a terminal in that folder, type `keypaste project use <project>`.
 
-The folder uses the `dev` stage unless you choose another.
+The file names the project and holds no value, so it's safe to commit. The folder uses the `dev` stage unless you choose another with `keypaste stage`.
 
 ## Add one line to your terminal
 
@@ -25,7 +25,7 @@ The folder uses the `dev` stage unless you choose another.
 
 1. Keep keypaste open with your vault unlocked.
 2. In the terminal, go into the folder, such as `cd ~/code/shop`.
-3. The first time in each terminal window, keypaste asks, naming the project, the stage, the variables and the folder. Click **Allow in this terminal**.
+3. The first time on this computer, keypaste asks whether that folder uses the project: click **Allow this folder**. Then, the first time in each terminal window, it asks, naming the project, the stage, the variables and the folder. Click **Allow in this terminal**.
 
 Everything you start in that terminal now gets the variables, and leaving the folder removes them. The terminal loads them again without asking each time it comes back, until keypaste locks or quits, which removes them too.
 

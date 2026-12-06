@@ -35,7 +35,7 @@ public sealed class ProjectFolderTests : IDisposable
             vault.Save();
         }
 
-        _folder = Directory.CreateDirectory(Path.Combine(_fixture.Home, "acme-api")).FullName;
+        _folder = PathIdentity.Canonical(Directory.CreateDirectory(Path.Combine(_fixture.Home, "acme-api")).FullName);
         _session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _fixture.Home);
         using var master = TempVault.Secret(TempVault.Password);
         Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(_fixture.Path_, master.Value));
@@ -48,65 +48,24 @@ public sealed class ProjectFolderTests : IDisposable
         _fixture.Dispose();
     }
 
-    private string MappingsPath => KeypasteHome.ProjectsPath(_fixture.Home);
-
+    /// <summary>A project's folder is the first one this computer allowed through its sealed file; nothing writes projects.json and the run line's command is a placeholder.</summary>
     [Fact]
-    public async Task Choose_folder_saves_the_folder_with_the_default_stage()
+    public void The_projects_folder_is_the_first_one_this_computer_allowed_and_nothing_writes_projects_json()
     {
-        _picker.FolderPath = _folder;
-        using var screen = new EnvSetsViewModel(_session, _countdown, _picker);
-        var folder = Open(screen).Folder;
-        Assert.False(folder.IsMapped);
+        using (var before = new EnvSetsViewModel(_session, _countdown, _picker))
+        {
+            var unlinked = Open(before);
+            Assert.Null(unlinked.Folder.Folder);
+            Assert.Null(unlinked.Folder.ReferencePath);
+            Assert.EndsWith("--stage dev acme-api -- npm start", unlinked.Copy.RunCommand, StringComparison.Ordinal);
+        }
 
-        await folder.ChooseFolderCommand.ExecuteAsync(null);
+        using var screen = MappedScreen();
+        var folder = screen.OpenProject!.Folder;
 
-        Assert.Null(screen.Error);
-        Assert.True(folder.IsMapped);
-        Assert.Equal("dev", folder.StageLine);
-        Assert.StartsWith(_folder + "\n", folder.FolderTip, StringComparison.Ordinal);
-        Assert.True(ProjectMappings.TryLoad(MappingsPath, out var saved));
-        var mapping = Assert.Single(saved);
-        Assert.Equal((_folder, "dev", (string?)null), (mapping.Directory, mapping.Stage, mapping.Command));
-    }
-
-    /// <summary>A command saved by an earlier keypaste stays when the folder or stage changes, so its keypaste run still finds the project.</summary>
-    [Fact]
-    public void Changing_the_folder_or_stage_keeps_a_command_saved_before()
-    {
-        Assert.True(ProjectMappings.Save(MappingsPath, [new ProjectMapping(Path.GetFullPath(_fixture.Path_), "acme-api", _fixture.Home, "npm start")]));
-        using var screen = new EnvSetsViewModel(_session, _countdown, _picker);
-        var project = Open(screen);
-        Assert.EndsWith("--stage dev acme-api -- npm start", project.Copy.RunCommand, StringComparison.Ordinal);
-
-        project.Folder.SetUpCommand.Press();
-        project.Folder.Directory = _folder;
-        project.Folder.Stage = "prod";
-        project.Folder.SaveCommand.Press();
-
-        Assert.Null(screen.Error);
-        Assert.True(ProjectMappings.TryLoad(MappingsPath, out var saved));
-        var mapping = Assert.Single(saved);
-        Assert.Equal((_folder, "prod", "npm start"), (mapping.Directory, mapping.Stage, mapping.Command));
-    }
-
-    [Fact]
-    public void A_folder_that_is_not_there_or_a_stage_name_that_cannot_be_is_refused_and_nothing_is_saved()
-    {
-        using var screen = new EnvSetsViewModel(_session, _countdown, _picker);
-        var folder = Open(screen).Folder;
-
-        folder.SetUpCommand.Press();
-        folder.Directory = Path.Combine(_folder, "missing");
-        folder.SaveCommand.Press();
-        Assert.Contains("There is no folder at", screen.Error, StringComparison.Ordinal);
-        Assert.True(folder.IsSettingUp);
-
-        folder.Directory = _folder;
-        folder.Stage = "Not A Stage";
-        folder.SaveCommand.Press();
-        Assert.NotNull(screen.Error);
-        Assert.False(folder.IsMapped);
-        Assert.False(File.Exists(MappingsPath));
+        Assert.Equal(_folder, folder.Folder);
+        Assert.Equal(Path.Combine(_folder, EnvReferenceFile.FileName), folder.ReferencePath);
+        Assert.False(File.Exists(KeypasteHome.ProjectsPath(_fixture.Home)));
     }
 
     [Fact]
@@ -178,7 +137,7 @@ public sealed class ProjectFolderTests : IDisposable
         var original = Encoding.UTF8.GetBytes($"# kept as typed\r\nFOLDER_KEY={_folderValue}\r\nDATABASE_URL=dev-db\r\n");
         File.WriteAllBytes(dotenv, original);
         Directory.CreateDirectory(Path.Combine(_folder, ".git"));
-        Assert.True(ProjectMappings.Save(MappingsPath, [new ProjectMapping(Path.GetFullPath(_fixture.Path_), "acme-api", _folder)]));
+        AllowFolder();
         List<(string Message, ToastAction Offer)> offered = [];
         using var screen = new EnvSetsViewModel(_session, _countdown, _picker) { FolderGit = new AnsweringGit(tracked: false, ignored: false), Offer = (message, offer) => offered.Add((message, offer)) };
         var project = Open(screen);
@@ -398,15 +357,15 @@ public sealed class ProjectFolderTests : IDisposable
     }
 
     /// <summary>
-    /// Renaming a stage in place moves its tags and home, the folder's saved stage and, when asked, the folder's references,
+    /// Renaming a stage in place moves its tags and home and, when asked, the folder's references,
     /// says when protection changes, and tells the approver so a terminal allowed the old stage asks again.
     /// </summary>
     [Fact]
-    public void Renaming_a_stage_moves_the_folders_stage_and_references_and_ends_its_terminal_grants()
+    public void Renaming_a_stage_moves_the_folders_references_and_ends_its_terminal_grants()
     {
         ProjectVariables.Set(_session.Unlocked!, "acme-api", "prod", "API_KEY", "prod-value");
         _session.Unlocked!.Save();
-        Assert.True(ProjectMappings.Save(MappingsPath, [new ProjectMapping(Path.GetFullPath(_fixture.Path_), "acme-api", _folder) { Stage = "prod" }]));
+        AllowFolder();
         File.WriteAllText(Path.Combine(_folder, EnvReferenceFile.FileName), "API_KEY=kp://acme-api/prod/API_KEY\n");
         List<(string Project, string Stage)> ended = [];
         using var screen = new EnvSetsViewModel(_session, _countdown, _picker) { StageRenamed = (project, stage) => ended.Add((project, stage)) };
@@ -431,16 +390,22 @@ public sealed class ProjectFolderTests : IDisposable
         Assert.Null(screen.Error);
         Assert.Equal("q-a", project.SelectedProfile);
         Assert.Equal(["dev", "q-a"], project.Columns.Select(column => column.Name));
-        Assert.Equal("q-a", project.Folder.StageLine);
-        Assert.True(ProjectMappings.TryLoad(MappingsPath, out var saved));
-        Assert.Equal("q-a", Assert.Single(saved).Stage);
         Assert.Equal("API_KEY=kp://acme-api/q-a/API_KEY\n", File.ReadAllText(Path.Combine(_folder, EnvReferenceFile.FileName)));
         Assert.Equal([("acme-api", "prod")], ended);
     }
 
+    /// <summary>Allows the project's folder on this computer, as its sealed file's first use or Move into keypaste does.</summary>
+    private void AllowFolder()
+    {
+        _session.Write(vault => ProjectSealKey.Ensure(vault, "acme-api").Changed, changed => changed);
+        using var read = _session.Read();
+        var id = ProjectRecords.Find(read.Vault!, "acme-api")!.Id;
+        Assert.True(_session.FoldersOf(read.Vault!)!.TryAllow(_folder, id, string.Empty, DateTimeOffset.UnixEpoch, out var problem), problem);
+    }
+
     private EnvSetsViewModel MappedScreen(IProcessRunner? git = null)
     {
-        Assert.True(ProjectMappings.Save(MappingsPath, [new ProjectMapping(Path.GetFullPath(_fixture.Path_), "acme-api", _folder)]));
+        AllowFolder();
         var screen = new EnvSetsViewModel(_session, _countdown, _picker) { FolderGit = git };
         screen.OpenCommand.Press("acme-api");
         return screen;

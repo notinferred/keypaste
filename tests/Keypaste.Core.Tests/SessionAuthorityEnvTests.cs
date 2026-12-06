@@ -1064,7 +1064,7 @@ public sealed class SessionAuthorityEnvTests : IDisposable
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         await using var owner = StartOwner();
         await using var client = await AttachedAsync(owner);
-        var longest = string.Concat(Enumerable.Repeat("say \"it's\" 'a \"b\"' ", 300))[..ProjectMappings.MaximumCommandLength];
+        var longest = string.Concat(Enumerable.Repeat("say \"it's\" 'a \"b\"' ", 300))[..EnvReleasePrompt.MaximumCommandLength];
         var claim = Claim() with { Command = ["/bin/sh", "-c", TerminalLaunch.RunScript, "keypaste", longest] };
         var pass = owner.Authority.IssueLaunch(claim, "session-one");
         Assert.NotNull(pass);
@@ -1092,7 +1092,7 @@ public sealed class SessionAuthorityEnvTests : IDisposable
     {
         await using var owner = StartOwner();
         var claim = Claim();
-        var tooLong = claim with { Command = ["/bin/sh", "-c", TerminalLaunch.RunScript, "keypaste", new string('a', ProjectMappings.MaximumCommandLength + 1)] };
+        var tooLong = claim with { Command = ["/bin/sh", "-c", TerminalLaunch.RunScript, "keypaste", new string('a', EnvReleasePrompt.MaximumCommandLength + 1)] };
         var notTerminals = claim with { Command = ["deploy", "--to", "staging area"] };
 
         Assert.Throws<ArgumentException>(() => owner.Authority.IssueLaunch(tooLong, "session-one"));

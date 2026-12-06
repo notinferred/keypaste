@@ -29,22 +29,22 @@ public sealed record HookState
     /// <summary>A state with nothing loaded or decided.</summary>
     public static HookState Empty { get; } = new();
 
-    /// <summary>The mapped folder this state belongs to, as a full path, or null.</summary>
+    /// <summary>The project folder this state belongs to, the one holding its sealed <c>.env.keypaste</c>, as a full path, or null.</summary>
     public string? Folder { get; init; }
 
     /// <summary>The vault of the project loaded or asked about.</summary>
     public string? Vault { get; init; }
 
-    /// <summary>The project loaded or asked about.</summary>
+    /// <summary>The project loaded or asked about, by the ID its sealed file names.</summary>
     public string? Project { get; init; }
 
     /// <summary>The stage loaded or asked about.</summary>
     public string? Stage { get; init; }
 
-    /// <summary>The stage <c>keypaste stage</c> chose for this folder in this shell, or null for the folder's own.</summary>
+    /// <summary>The stage <c>keypaste stage</c> chose in this shell, kept as it moves between folders, or null for dev.</summary>
     public string? Chosen { get; init; }
 
-    /// <summary>A digest of the folder's sealed <c>.env.keypaste</c> as it was when the names were loaded, so a changed file is asked about again; null outside a sealed folder.</summary>
+    /// <summary>A digest of the folder's sealed <c>.env.keypaste</c> as it was when the names were loaded, so a changed file is asked about again; null before anything was asked.</summary>
     public string? File { get; init; }
 
     /// <summary>The names loaded, in the order they were.</summary>

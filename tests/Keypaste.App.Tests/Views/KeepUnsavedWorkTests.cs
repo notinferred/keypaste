@@ -423,15 +423,15 @@ public sealed class KeepUnsavedWorkTests
     });
 
     [Fact]
-    public Task A_project_folder_not_saved_is_asked_about_on_leaving_and_kept_on_Cancel() => HeadlessSession.On(() =>
+    public Task A_new_stage_not_saved_is_asked_about_on_leaving_and_kept_on_Cancel() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
         var project = shell.OpenProject();
         Assert.Null(project.UnsavedDraft);
 
-        project.Folder.SetUpCommand.Press();
-        project.Folder.Directory = "/somewhere/else";
-        Assert.Equal("this project's folder", project.UnsavedDraft);
+        project.BeginAddProfileCommand.Press();
+        project.NewProfile = "qa";
+        Assert.Equal("this new stage", project.UnsavedDraft);
 
         var settings = Destinations.All.First(place => place.Shortcut > 0 && place.Kind == DestinationKind.Settings);
         Assert.True(shell.Shell.GoTo(settings.Shortcut));
@@ -439,7 +439,7 @@ public sealed class KeepUnsavedWorkTests
         Assert.True(shell.Shell.HasDiscardPrompt);
         Assert.Equal(DestinationKind.EnvSets, shell.Shell.Current.Kind);
         shell.Shell.KeepDraftCommand.Press();
-        Assert.Equal("/somewhere/else", project.Folder.Directory);
+        Assert.Equal("qa", project.NewProfile);
     });
 
     // Only a vault with no Trash asks, and what its question costs is named on the button.
@@ -462,20 +462,20 @@ public sealed class KeepUnsavedWorkTests
         using var shell = new RenderedShell(seed: vault => ProjectVariables.Set(vault, "shop", "SHOP_KEY", "value"));
         var project = shell.OpenProject();
         RenderedShell.Drain();
-        project.Folder.SetUpCommand.Press();
-        project.Folder.Directory = "/somewhere/else";
+        project.BeginAddProfileCommand.Press();
+        project.NewProfile = "qa";
 
         shell.Shell.OpenProjectCommand.Press("shop");
         RenderedShell.Drain();
 
-        Assert.Equal("Discard this project's folder?", shell.Shell.DiscardPrompt);
+        Assert.Equal("Discard this new stage?", shell.Shell.DiscardPrompt);
         Assert.Same(project, Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject);
 
         shell.Shell.KeepDraftCommand.Press();
         RenderedShell.Drain();
 
         Assert.Same(project, Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject);
-        Assert.Equal("/somewhere/else", project.Folder.Directory);
+        Assert.Equal("qa", project.NewProfile);
 
         shell.Shell.OpenProjectCommand.Press("shop");
         RenderedShell.Drain();

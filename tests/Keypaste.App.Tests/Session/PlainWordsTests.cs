@@ -118,10 +118,9 @@ public sealed partial class PlainWordsTests
 
         project.CancelAddEntryCommand.Press();
         project.ShowKeysCommand.Press();
-        project.Folder.SetUpCommand.Press();
         project.BeginAddProfileCommand.Press();
         RenderedShell.Drain();
-        said.AddRange(Shown(shell.Window, "a project's stage and run forms"));
+        said.AddRange(Shown(shell.Window, "a project's stage form"));
 
         foreach (var (name, window) in Prompts())
         {

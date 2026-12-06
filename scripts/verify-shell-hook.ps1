@@ -36,8 +36,8 @@ try {
     $line = Invoke-Keypaste hook pwsh
     if ($line -ne 'keypaste hook init pwsh | Out-String | Invoke-Expression') { Fail "hook pwsh printed '$line'" }
 
-    $mapping = @{ projects = @(@{ vault = $env:KEYPASTE_VAULT; project = 'acme'; directory = (Join-Path $work 'acme') }) }
-    $mapping | ConvertTo-Json -Depth 4 | Set-Content -Path (Join-Path $env:KEYPASTE_HOME 'projects.json') -Encoding ascii
+    # A folder file naming a project, so the folder has something the hook could load were a console there; the console check refuses first.
+    Set-Content -Path (Join-Path $work 'acme\.env.keypaste') -Value '[acme id=gatefold]' -Encoding ascii
 
     # The install line, with this build's keypaste in place of the one on PATH.
     & $keypaste hook init pwsh | Out-String | Invoke-Expression

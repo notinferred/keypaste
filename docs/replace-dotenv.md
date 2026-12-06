@@ -75,7 +75,7 @@ Projects does steps 1 and 2 in one. The toolbar's New project ▾ › Import .en
 
 ## Load them in every terminal
 
-Instead of `keypaste run` for each command, the shell hook loads the stage into your terminal when you `cd` into the folder and unloads it when you leave. Choose the project's folder in the app, add the line `keypaste hook zsh` (or `bash`, `fish`, `pwsh`) prints to your shell's startup file, and allow each terminal once ([keypaste hook](cli/hook.md)).
+Instead of `keypaste run` for each command, the shell hook loads the stage into your terminal when you `cd` into the folder and unloads it when you leave. In the folder you linked in step 2, add the line `keypaste hook zsh` (or `bash`, `fish`, `pwsh`) prints to your shell's startup file, and allow each terminal once ([keypaste hook](cli/hook.md)).
 
 ## Next steps
 

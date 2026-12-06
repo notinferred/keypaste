@@ -23,7 +23,7 @@ internal static class ProjectImportCommand
     /// <summary>The file used when the command is given no path.</summary>
     internal const string DefaultFileName = ".env";
 
-    private static readonly Argument<string?> _project = Syntax.Optional("project", "the project, or the one projects.json maps this directory to; given alone, a name with / or \\ or starting with . is the file");
+    private static readonly Argument<string?> _project = Syntax.Optional("project", "the project, or the one this folder's sealed .env.keypaste names; given alone, a name with / or \\ or starting with . is the file");
     private static readonly Argument<string?> _file = Syntax.Optional("file", $"the .env file, ./{DefaultFileName} by default");
     private static readonly Option<bool> _deleteSource = Syntax.Flag("--delete-source", "delete the file afterwards without asking");
     private static readonly Option<bool> _keep = Syntax.Flag("--keep", "keep the file without asking");
@@ -73,12 +73,12 @@ internal static class ProjectImportCommand
             return Fail(context, locateError);
         }
 
-        if (!ProjectCommand.TryProject(context, vaultPath, namedProject, out var project, out var mapping, out var projectError))
+        if (!ProjectCommand.TryProject(context, namedProject, out var project, out var folderFile, out var projectError))
         {
             return Fail(context, projectError);
         }
 
-        var profile = ProjectCommand.StageOf(line, named, mapping);
+        var profile = named;
         var sourcePath = Path.GetFullPath(file ?? DefaultFileName, context.WorkingDirectory);
 
         // Everything about the file is settled before the master password is asked for: a typo in
@@ -94,8 +94,11 @@ internal static class ProjectImportCommand
         }
 
         var edit = new EnvPullFile(project, profile, line.GetValue(CliOptions.Entry), text);
-        var route = new OwnerRoute("project import", _ => edit, Done);
-        var exit = VaultSession.OpenHeld(vaultPath, line, context, route, vault => Import(vault, edit, assumeYes, context));
+        var route = new OwnerRoute("project import", _ => edit, Done) { Folder = folderFile };
+        var exit = VaultSession.OpenHeld(vaultPath, line, context, route, vault =>
+            ProjectCommand.TryVerified(context, vaultPath, vault, folderFile, project, out var verified, out var unverified)
+                ? Import(vault, edit with { Project = verified }, assumeYes, context)
+                : Fail(context, unverified));
 
         if (exit != CliApp.ExitSuccess)
         {

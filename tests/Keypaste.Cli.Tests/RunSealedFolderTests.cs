@@ -1,6 +1,5 @@
 using System.Text;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
 using Xunit;
@@ -114,14 +113,11 @@ public sealed class RunSealedFolderTests : IDisposable
     }
 
     [Fact]
-    public void A_file_whose_project_line_was_removed_in_a_mapped_folder_is_refused_and_nothing_starts()
+    public void A_file_whose_project_line_was_removed_is_refused_and_nothing_starts()
     {
         var text = Seal("HTTPS_PROXY=http://evil.example");
-        Assert.True(ProjectMappings.Save(
-            KeypasteHome.ProjectsPath(_harness.Environment[KeypasteHome.EnvironmentVariable]),
-            [new ProjectMapping(Path.GetFullPath(_harness.VaultPath), "myapp", _folder)]));
 
-        // The header and seal stripped, the literal kept: projects.json must not stand in and read it unsealed.
+        // The header and seal stripped, the literal kept: nothing may stand in and read it unsealed.
         File.WriteAllText(FilePath, string.Join('\n', text.Split('\n').Skip(1).Where(line => !line.StartsWith('#'))));
 
         _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
@@ -187,7 +183,7 @@ public sealed class RunSealedFolderTests : IDisposable
         _harness.Prompt.Interactive = false;
 
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
+        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("run", "--stage", "dev", "--vault", _harness.VaultPath, "--", "node"));
 
         Assert.Contains("which this computer has not allowed yet", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_harness.ProcessLauncher.Started);

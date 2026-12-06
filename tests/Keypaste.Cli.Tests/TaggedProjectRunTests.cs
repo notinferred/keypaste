@@ -168,7 +168,7 @@ public sealed class TaggedProjectRunTests : IDisposable
 
         var file = Path.Combine(Path.GetDirectoryName(_harness.VaultPath)!, ".env.keypaste");
         File.WriteAllText(file, _harness.Out);
-        _harness.AssertExit(CliApp.ExitSuccess, Run("run", "--env-file", file, "--", "node"));
+        _harness.AssertExit(CliApp.ExitSuccess, Run("run", "--env-file", file, "--stage", "dev", "--", "node"));
         Assert.Equal("stripe-value-c1b", _harness.ProcessLauncher.Environment["STRIPE_SECRET_KEY"]);
         Assert.True(_harness.ProcessLauncher.Environment.ContainsKey("DATABASE_URL"));
         Assert.False(_harness.ProcessLauncher.Environment.ContainsKey("OLD_KEY"));

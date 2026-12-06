@@ -113,7 +113,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
         Folder = new ProjectFolderViewModel(session, name, picker, report, _announce, KeysOf, imported is null ? ReloadWithProjects : () => { imported(); _projectsChanged(); }) { Git = git, SelectedStage = () => SelectedProfile };
         Folder.PropertyChanged += OnFolderChanged;
-        Copy = new EnvCopyMenu(session, clipboard, name, () => SelectedProfile, () => Folder.Mapping?.Directory, () => Folder.Mapping?.Command, picker, report, _announce);
+        Copy = new EnvCopyMenu(session, clipboard, name, () => SelectedProfile, () => Folder.Folder, picker, report, _announce);
         Copy.PropertyChanged += OnCopyChanged;
         Seal = new ProjectSealViewModel(session, name, () => Folder.ReferencePath, report, _announce, () => AskSeal);
         PropertyChanged += (_, e) =>
@@ -341,7 +341,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     private bool IsAnotherFormOpen =>
         Paste.IsPreviewing || IsAddingProfile || IsReplacing || IsRemoving || IsAddingEntry || IsConfirmingTagChange
-        || Folder.IsSettingUp || Folder.IsReviewingMove || Folder.IsReviewingUndo || Copy.IsConfirmingCopy || IsRenaming || IsConfirmingDelete || IsRenamingStage;
+        || Folder.IsReviewingMove || Folder.IsReviewingUndo || Copy.IsConfirmingCopy || IsRenaming || IsConfirmingDelete || IsRenamingStage;
 
     /// <summary>The variable whose value is being replaced, or null.</summary>
     /// <remarks>
@@ -530,7 +530,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     internal bool HasNewProfileProblem => NewProfileProblem is not null;
 
     /// <summary>What leaving would lose: the first form here holding what was typed, or null.</summary>
-    internal string? UnsavedDraft => ProfileDraft() ?? Paste.Draft() ?? ReplaceDraft() ?? Folder.UnsavedDraft;
+    internal string? UnsavedDraft => ProfileDraft() ?? Paste.Draft() ?? ReplaceDraft();
 
     internal Func<string?> ProfileDraft => () => IsAddingProfile && NewProfile.Trim().Length > 0 ? "this new stage" : null;
 
@@ -908,12 +908,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     private void OnFolderChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ProjectFolderViewModel.Mapping))
-        {
-            Copy.Changed();
-        }
-
-        if (e.PropertyName is nameof(ProjectFolderViewModel.IsSettingUp) or nameof(ProjectFolderViewModel.IsReviewingMove) or nameof(ProjectFolderViewModel.IsReviewingUndo))
+        if (e.PropertyName is nameof(ProjectFolderViewModel.IsReviewingMove) or nameof(ProjectFolderViewModel.IsReviewingUndo))
         {
             OnPropertyChanged(nameof(IsFormOpen));
         }
@@ -1122,11 +1117,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             problems.Add($"{path} was not updated: {error.TrimEnd('.')}.");
         }
 
-        if (!Folder.RenameStage(rename.Stage, rename.Renamed))
-        {
-            problems.Add("The folder's stage could not be saved under the new name; choose it again.");
-        }
-
         StageRenamed?.Invoke(Name, rename.Stage);
         RenamingStage = null;
         _stageRename = null;
@@ -1233,11 +1223,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             problems.Add($"{path} was not updated: {error.TrimEnd('.')}.");
         }
 
-        if (!Folder.RenameMapping(rename.Renamed))
-        {
-            problems.Add("The folder's link could not be saved under the new name; choose the folder again.");
-        }
-
         IsRenaming = false;
         _report(problems.Count > 0 ? string.Join(" ", problems) : null);
         _announce(UseText.RenamedEnvironment(DisplayName, EntryNameSanitizer.Sanitize(rename.Renamed).Text), ToastTone.Success);
@@ -1287,8 +1272,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             }
         }
 
-        var mapping = Folder.RemoveMapping() ? null : " Its folder's link could not be removed from projects.json.";
-        _report(mapping);
+        _report(null);
         _announce(UseText.DeletedEnvironment(DisplayName), ToastTone.Success);
         Deleted?.Invoke();
     }

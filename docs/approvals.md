@@ -71,7 +71,7 @@ The desktop app starts no run itself; its Projects screen copies the `keypaste r
 
 ### Shell loads
 
-keypaste's shell hook loads a mapped folder's stage into an interactive terminal while the app has the vault unlocked. The first load in a terminal asks, naming the project, stage, variable names, folder, the shell and the app it runs in, with Deny and **Allow in this terminal**. Allowing lets that shell load the same names again, without asking, each time it enters the folder, until the vault locks; a lock ends every terminal's allow. A set whose names, items or protection changed is asked about again.
+keypaste's shell hook loads a project's stage, in the project's folder, into an interactive terminal while the app has the vault unlocked. The first load in a terminal asks, naming the project, stage, variable names, folder, the shell and the app it runs in, with Deny and **Allow in this terminal**. Allowing lets that shell load the same names again, without asking, each time it enters the folder, until the vault locks; a lock ends every terminal's allow. A set whose names, items or protection changed is asked about again.
 
 - keypaste binds the allow to the shell it reads from the system: its process id, its start time and, on Linux and macOS, its terminal. The shell must have started the asking `keypaste` itself, or through subshells of the same shell. Anything else in between, such as Node or an agent's command, is refused without asking, and so is a shell with no terminal.
 - A protected stage such as `prod` never loads into a shell; use `keypaste run`.
