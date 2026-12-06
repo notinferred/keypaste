@@ -33,17 +33,30 @@ cleanup() {
   attached "$fill" || attached "$volume" || rm -rf "$work"
 }
 
+# A service still reading the filled volume can make its eject busy, so it is asked again before being forced; the checks
+# on the attached final image catch a write the force cut short.
+detach_filled() {
+  local attempt
+  for attempt in 1 2 3 4 5; do
+    hdiutil detach "$fill" >&2 && return
+    echo "the blank image at $fill did not detach (attempt $attempt); asking again" >&2
+    sleep 2
+  done
+  hdiutil detach "$fill" -force >&2 || die "the blank image did not detach from $fill after ditto filled it, even forced"
+}
+
 # Writes folder into a UDZO image through a blank HFS+ volume that ditto fills without attributes. makehybrid -hfs,
 # which attaches nothing, gave every entry a com.apple.FinderInfo that codesign --strict refuses; -nobrowse at a
 # private mount point keeps Spotlight off the volume, whose busy eject made create -srcfolder fail.
 write_image() {
   local folder="$1" image="$2" size
-  size=$(($(du -sk "$folder" | cut -f1) * 11 / 10 + 8192))
+  # A quarter more than the files, and 32 MB for the HFS+ journal and catalog, which a small volume cannot spare.
+  size=$(($(du -sk "$folder" | cut -f1) * 5 / 4 + 32768))
   hdiutil create -size "${size}k" -fs HFS+ -volname keypaste -o "$work/blank.dmg" >&2
   mkdir -p "$fill"
   hdiutil attach "$work/blank.dmg" -nobrowse -noautoopen -mountpoint "$fill" >&2
   ditto --norsrc --noextattr --noqtn --noacl "$folder" "$fill"
-  hdiutil detach "$fill" >&2 || die "the blank image did not detach from $fill after ditto filled it"
+  detach_filled
   hdiutil convert "$work/blank.dmg" -format UDZO -o "$image" >&2
   rm -f "$work/blank.dmg"
 }
@@ -51,9 +64,10 @@ write_image() {
 # The seal as a copy dragged out of the image meets it. macOS writes com.apple.provenance on the files a tracked process
 # creates and keeps it, and codesign --strict accepts it, so it is the one attribute let through.
 sealed_without_attributes() {
-  local app="$1" what="$2" added
+  local app="$1" what="$2" listed added
   codesign --verify --deep --strict --verbose=2 "$app" >&2 || die "the keypaste.app in $what does not verify strictly"
-  added="$(xattr -r "$app" | grep -v ': com\.apple\.provenance$' || true)"
+  listed="$(xattr -r "$app")" || die "the extended attributes of the keypaste.app in $what could not be listed"
+  added="$(grep -v ': com\.apple\.provenance$' <<< "$listed" || true)"
   [ -z "$added" ] || die "the keypaste.app in $what carries extended attributes: $added"
 }
 
