@@ -193,7 +193,8 @@ public sealed class FourPlacesJourneyTests
             Press(main, Named<Button>(main, "OpenActivity"));
             var log = Assert.IsType<LogViewModel>(shell.Content);
             AccentElements.AssertOne(main, null, "Activity");
-            Assert.Contains(log.Rows, row => row.Actor == _label);
+            // The app reads and checks the log off the screen's thread and posts the rows back, so they arrive after the press.
+            await Until(() => log.Rows.Any(row => row.Actor == _label), () => $"Activity shows {log.Rows.Count} rows, none from {_label}");
             log.VerifyCommand.Press();
             Assert.True(log.VerdictShown);
             AccentElements.AssertOne(main, null, "Activity, its verdict shown");
