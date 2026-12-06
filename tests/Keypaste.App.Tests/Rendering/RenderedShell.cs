@@ -96,8 +96,7 @@ internal sealed class RenderedShell : IDisposable
         system.Taken.Add(GlobalChord.Default(OperatingSystem.IsMacOS()));
         _search = new SearchShortcut(system, new DesktopPreferences(_directory), () => { });
 #pragma warning restore CA2000
-        // What a save off the window's thread raises comes back to the window as the app posts it; the rest runs where it is raised, as it always did here.
-        _shell = new ShellViewModel(Session, _directory, null, clipboard: Clipboard, clock: new ManualClock(AppClock.Start), post: OnTheWindowsThread) { Crashes = _crashes, OffersTheme = offersTheme, Vaults = _vaults, GlobalSearch = _search };
+        _shell = new ShellViewModel(Session, _directory, null, clipboard: Clipboard, clock: new ManualClock(AppClock.Start)) { Crashes = _crashes, OffersTheme = offersTheme, Vaults = _vaults, GlobalSearch = _search };
         _shortcuts = App.Bind(Window, Session, () => _unlock, () => _shell);
         Root.Content = new ShellView { DataContext = _shell, Commands = _shortcuts.Commands };
         Session.Locked += OnLocked;
@@ -165,18 +164,6 @@ internal sealed class RenderedShell : IDisposable
     internal bool IsLocked => Root.Content is UnlockView;
 
     internal static void Drain() => WindowInput.Drain();
-
-    private static void OnTheWindowsThread(Action action)
-    {
-        if (Dispatcher.UIThread.CheckAccess())
-        {
-            action();
-        }
-        else
-        {
-            Dispatcher.UIThread.Post(action);
-        }
-    }
 
     internal DrawnFrame Frame() => DrawnFrame.Capture(Window);
 

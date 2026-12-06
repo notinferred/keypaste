@@ -17,18 +17,18 @@ internal static class Pressing
 
     private static readonly TimeSpan _patience = TimeSpan.FromSeconds(30);
 
-    /// <summary>Presses <paramref name="command"/>, and returns once what it started has finished, a save off the window's thread included.</summary>
     internal static void Press(this ICommand command, object? parameter = null)
     {
         Assert.True(command.CanExecute(parameter), _disabled);
-
-        if (command is IAsyncRelayCommand running)
-        {
-            running.ExecuteAsync(parameter).Finish();
-            return;
-        }
-
         command.Execute(parameter);
+    }
+
+    /// <summary>Presses <paramref name="command"/>, and returns once what it started has finished, a save off the window's thread included.</summary>
+    /// <remarks>Only for a command the test holds as asynchronous; one reached as an <see cref="ICommand"/> is pressed and left running, as a button leaves it.</remarks>
+    internal static void Press(this IAsyncRelayCommand command, object? parameter = null)
+    {
+        Assert.True(command.CanExecute(parameter), _disabled);
+        command.ExecuteAsync(parameter).Finish();
     }
 
     /// <summary>Runs <paramref name="command"/> to its end.</summary>
