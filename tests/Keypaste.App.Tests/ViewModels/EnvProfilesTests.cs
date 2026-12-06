@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using CommunityToolkit.Mvvm.Input;
 using Keypaste.App.Clipboard;
 using Keypaste.App.Session;
 using Keypaste.App.Tests.Clipboard;
@@ -81,14 +82,14 @@ public sealed class EnvProfilesTests : IDisposable
         Assert.Equal("2 items hold it with different values; pick the one dev uses", row.PickNote);
         Assert.Equal("Payments · supplied by claude-code; a model has seen it", row.Holders.Single(holder => holder.Title == "Payments").Shown);
         Assert.All(row.Holders.Where(holder => holder.Title != "Payments"), holder => Assert.Equal(holder.Title, holder.Shown));
-        row.Holders.Single(holder => holder.Title == "Payments").Pick.Press();
+        ((IAsyncRelayCommand)row.Holders.Single(holder => holder.Title == "Payments").Pick).Press();
 
         var picked = project.Rows.Single(candidate => candidate.Key == "DATABASE_URL");
         Assert.True(picked.Selected.Picked);
         Assert.Equal("You picked Payments of 2 items holding it", picked.PickNote);
         Assert.Equal(EnvCellState.Set, picked.Selected.State);
 
-        picked.Holders.Single(holder => holder.Title != "Payments").Pick.Press();
+        ((IAsyncRelayCommand)picked.Holders.Single(holder => holder.Title != "Payments").Pick).Press();
         Assert.StartsWith("You picked ", project.Rows.Single(candidate => candidate.Key == "DATABASE_URL").PickNote, StringComparison.Ordinal);
         Assert.Single(ProjectRecords.Find(_session.Unlocked!, "acme-api")!.Picks);
 

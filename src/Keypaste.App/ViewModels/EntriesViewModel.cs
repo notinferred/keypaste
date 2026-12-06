@@ -1482,9 +1482,11 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
         else
         {
-            NotifyUndoChanged();
+            _built.Run(NotifyUndoChanged);
         }
     }
+
+    private readonly WindowThread _built = new();
 
     private void NotifyUndoChanged()
     {

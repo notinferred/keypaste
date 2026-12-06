@@ -2135,9 +2135,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
         else
         {
-            action();
+            _built.Run(action);
         }
     }
+
+    private readonly WindowThread _built = new();
 
     private void OnWaitingForTouch(object? sender, bool waiting) => Post(() =>
     {
