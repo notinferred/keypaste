@@ -1,0 +1,99 @@
+namespace Keypaste.Core.Approval;
+
+/// <summary>A value a prompt may show the person when they press Reveal, which no log, debugger or string of the prompt prints.</summary>
+/// <param name="text">The value.</param>
+public sealed class RevealableValue(string text)
+{
+    /// <summary>The value, read only by the control that reveals it.</summary>
+    public string Text { get; } = text ?? throw new ArgumentNullException(nameof(text));
+
+    /// <summary>Never the value.</summary>
+    /// <returns>A mask.</returns>
+    public override string ToString() => "•••";
+}
+
+/// <summary>One item a clash picker lists: where it is and what tells it apart, and its value masked until the person reveals it.</summary>
+/// <param name="Title">The item's title, sanitized.</param>
+/// <param name="Place">Its groups, sanitized.</param>
+/// <param name="Changed">When the item last changed, in keypaste's words, such as <c>item changed 3 Dec 2026</c>; KeePass keeps no time per field.</param>
+/// <param name="Origin">The origin its field records, such as <c>supplied by claude-code; a model has seen it</c>, or empty.</param>
+/// <param name="Value">Its value as the run would get it.</param>
+public sealed record ClashOption(string Title, string Place, string Changed, string Origin, RevealableValue Value);
+
+/// <summary>
+/// What a person is shown when a run needs a variable its stage has on two items with different values: which one should the stage
+/// use. Who asks, the project, the stage and the variable lead; each item with what tells it apart; the agent's words apart.
+/// </summary>
+/// <remarks>
+/// Only the person picks: an agent's run waits on it and an agent has no way to answer it (THREATS.md T-13). The pick is kept in the
+/// project's record, so later runs use it without asking, until the person changes it in Projects.
+/// </remarks>
+public sealed record ClashPrompt
+{
+    /// <summary>Who asks: an agent's run, <c>keypaste run</c> or the shell hook.</summary>
+    public required ValueRequester Requester { get; init; }
+
+    /// <summary>Who the requester line names.</summary>
+    public required RequesterIdentity Identity { get; init; }
+
+    /// <summary>The client's asserted name for an agent, sanitized; the runner's or hook's name otherwise.</summary>
+    public required string Client { get; init; }
+
+    /// <summary>The project, sanitized.</summary>
+    public required string Project { get; init; }
+
+    /// <summary>The stage, sanitized.</summary>
+    public required string Stage { get; init; }
+
+    /// <summary>The variable, sanitized.</summary>
+    public required string Variable { get; init; }
+
+    /// <summary>The items holding it, in the vault's order; at least two.</summary>
+    public required IReadOnlyList<ClashOption> Options { get; init; }
+
+    /// <summary>The agent's words for its run, sanitized and capped, untrusted; empty for a run or the hook.</summary>
+    public string Reason { get; init; } = string.Empty;
+
+    /// <summary>The command the run starts, sanitized; empty for the hook.</summary>
+    public string Command { get; init; } = string.Empty;
+
+    /// <summary>Builds a prompt, sanitizing what it is given.</summary>
+    /// <param name="requester">Who asks.</param>
+    /// <param name="identity">Who the requester line names.</param>
+    /// <param name="project">The project.</param>
+    /// <param name="stage">The stage.</param>
+    /// <param name="variable">The variable.</param>
+    /// <param name="options">The items, already sanitized.</param>
+    /// <param name="reason">The agent's words, verbatim, or empty.</param>
+    /// <param name="command">The command line, or empty.</param>
+    /// <returns>The prompt.</returns>
+    public static ClashPrompt For(ValueRequester requester, RequesterIdentity identity, string project, string stage, string variable, IReadOnlyList<ClashOption> options, string reason, string command)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(reason);
+        ArgumentNullException.ThrowIfNull(command);
+
+        return new ClashPrompt
+        {
+            Requester = requester,
+            Identity = identity,
+            Client = identity.Agent,
+            Project = EntryNameSanitizer.Sanitize(project).Text,
+            Stage = EntryNameSanitizer.Sanitize(stage).Text,
+            Variable = EntryNameSanitizer.Sanitize(variable, CredentialFields.MaximumFieldLength).Text,
+            Options = options,
+            Reason = reason.Length == 0 ? string.Empty : EntryNameSanitizer.SanitizeProse(reason, ApprovalPrompt.MaximumReasonLength).Text,
+            Command = DisplayTextSanitizer.Sanitize(command, EnvReleasePrompt.MaximumCommandLength).Text,
+        };
+    }
+}
+
+/// <summary>The person's answer to a clash picker: which item, by its index in <see cref="ClashPrompt.Options"/>, with an allow.</summary>
+/// <param name="Answer">What they said, or why they were not asked.</param>
+/// <param name="Pick">The item they picked, or null.</param>
+public readonly record struct ClashAnswer(ApprovalAnswer Answer, int? Pick)
+{
+    /// <summary>A picker nobody could be shown.</summary>
+    public static ClashAnswer NoChannel { get; } = new(ApprovalAnswer.NoChannel, null);
+}

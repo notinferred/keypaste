@@ -275,6 +275,64 @@ public sealed class ApprovalGate : IDisposable
         };
     }
 
+    /// <summary>Asks a human to save a value an agent hands over, under the same window, slot and cooldown, and never under a rule.</summary>
+    /// <param name="cooldownKey">What counts as "the same request" after a refusal.</param>
+    /// <param name="prompt">What the human is shown.</param>
+    /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
+    /// <param name="asker">The agent asking, from <see cref="Asker"/>, whose request waits its turn.</param>
+    /// <returns>The answer, with a target only when an allow chose one the prompt offered and confirmed any replace; anything else is a refusal.</returns>
+    public async ValueTask<SuppliedAnswer> AskAsync(string cooldownKey, SuppliedValuePrompt prompt, CancellationToken cancellationToken, string? asker = null)
+    {
+        ArgumentNullException.ThrowIfNull(cooldownKey);
+        ArgumentNullException.ThrowIfNull(prompt);
+
+        var said = SuppliedAnswer.NoChannel;
+
+        var answer = await AskThroughAsync(
+            [cooldownKey],
+            new Asked(null, null, null, null),
+            async token =>
+            {
+                said = await _channel.AskAsync(prompt, token).ConfigureAwait(false);
+                var offered = said.Target is { } target && target >= 0 && target < prompt.Targets.Count
+                    && (!prompt.Targets[target].Replaces || said.ConfirmsReplace);
+                return said.Answer == ApprovalAnswer.ApprovedOnce && !offered ? ApprovalAnswer.Denied : said.Answer;
+            },
+            cancellationToken,
+            asker: asker).ConfigureAwait(false);
+
+        // Asked every time: Allow once alone saves, so no answer can stand for a later request.
+        return answer == ApprovalAnswer.ApprovedOnce ? said with { Answer = answer } : new SuppliedAnswer(answer, null, false);
+    }
+
+    /// <summary>Asks a human which item answers for a variable two items hold, under the same window, slot and cooldown.</summary>
+    /// <param name="cooldownKey">What counts as "the same request" after a refusal.</param>
+    /// <param name="prompt">What the human is shown.</param>
+    /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
+    /// <param name="asker">The agent asking, from <see cref="Asker"/>, whose request waits its turn; null takes the turn now or is busy.</param>
+    /// <returns>The answer, with a pick only when an allow chose one of the prompt's items.</returns>
+    public async ValueTask<ClashAnswer> AskAsync(string cooldownKey, ClashPrompt prompt, CancellationToken cancellationToken, string? asker = null)
+    {
+        ArgumentNullException.ThrowIfNull(cooldownKey);
+        ArgumentNullException.ThrowIfNull(prompt);
+
+        int? pick = null;
+
+        var answer = await AskThroughAsync(
+            [cooldownKey],
+            new Asked(null, null, null, null),
+            async token =>
+            {
+                var said = await _channel.AskAsync(prompt, token).ConfigureAwait(false);
+                pick = said.Pick is { } chosen && chosen >= 0 && chosen < prompt.Options.Count ? chosen : null;
+                return said.Answer == ApprovalAnswer.ApprovedOnce && pick is null ? ApprovalAnswer.Denied : said.Answer;
+            },
+            cancellationToken,
+            asker: asker).ConfigureAwait(false);
+
+        return answer == ApprovalAnswer.ApprovedOnce ? new ClashAnswer(answer, pick) : new ClashAnswer(answer, null);
+    }
+
     /// <summary>Offers another stage's value, under the same window, slot and cooldown as every other question.</summary>
     /// <param name="cooldownKey">What counts as "the same request" after a refusal.</param>
     /// <param name="offer">What the human is shown.</param>

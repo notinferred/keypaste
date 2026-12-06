@@ -83,7 +83,7 @@ The [desktop guide](desktop.md) describes what the person sees.
 | `request_credential` | `RequestCredentialTool` | Asks for one field |
 | `request_attachment` | `RequestCredentialTool` | Asks for one attachment by name |
 | `request_linked_set` | `RequestLinkedSetTool` | Asks for up to four linked fields in one prompt |
-| `request_save` | `SaveValueTool` | Asks the person to save a value |
+| `request_save` | `SaveValueTool` | Asks the person to save a value they type, or one the agent supplies |
 | `request_value` | `RequestValueTool` | Asks for a value by what it is for; a held one as `request_credential`, a missing one typed by the person and never returned |
 | `request_item_change` | `RequestItemChangeTool` | Asks the person to allow a change to an item |
 | `run` | `RunTool` | Starts an approved command with the set in its environment; only under `--allow-run` |
@@ -131,7 +131,7 @@ A credential request:
 4. `Core/Approval/ApproverHandler.cs` checks exposure and rules, asks the person if needed, then reads one field.
 5. `SessionAuthority` records the line, or refuses the release.
 
-A save takes the same path to `Core/Ownership/SessionSaver.cs` (`Core/Editing/ValueSaves.cs`). A request for a value goes to `Ownership/SessionAuthority.Values.cs`: a held one becomes a credential request; a missing one is decided by `Approval/ValueRequestRules.cs` and asked by `Ownership/SessionValues.cs` through the gate's `ValuePrompt` and `StageReuseOffer`, a Use once value held in `Approval/OneUseValue.cs`'s `OneUseValues` until the agent's run (`DecideRunAsync`) takes it. A run's or the hook's set that lacks only some variables (`EnvResolved.Missing`) asks the same way before it is released; `keypaste run` with no app asks in its terminal through `Cli/TerminalValuePrompt.cs`. An item change goes to `Core/Ownership/SessionItemChanger.cs` (`Core/Editing/ItemChanges.cs`).
+A save takes the same path to `Core/Ownership/SessionSaver.cs` (`Core/Editing/ValueSaves.cs`); a value the agent supplies is put to the person through the gate's `SuppliedValuePrompt` in `SessionSaver.Supplied.cs`, and the field's origin is kept by `Vault.MarkFieldOrigin` (`Internal/KeePassInterop.Origins.cs`). A request for a value goes to `Ownership/SessionAuthority.Values.cs`: a held one becomes a credential request; a missing one is decided by `Approval/ValueRequestRules.cs` and asked by `Ownership/SessionValues.cs` through the gate's `ValuePrompt` and `StageReuseOffer`, a Use once value held in `Approval/OneUseValue.cs`'s `OneUseValues` until the agent's run (`DecideRunAsync`) takes it. A run's or the hook's set that lacks only some variables (`EnvResolved.Missing`) asks the same way before it is released; `keypaste run` with no app asks in its terminal through `Cli/TerminalValuePrompt.cs`. A variable two items in a stage hold with different values settles in `EnvResolution.Settle`, by equal values or the pick a project's record keeps (`ProjectRecords.Pick`); one nobody picked (`EnvResolved.Clashes`) is asked through the gate's `ClashPrompt` by `Ownership/SessionAuthority.Clashes.cs` and `SessionValues.Clashes.cs`, for an agent's run, `keypaste run` and the hook alike. An item change goes to `Core/Ownership/SessionItemChanger.cs` (`Core/Editing/ItemChanges.cs`).
 
 A browser request:
 

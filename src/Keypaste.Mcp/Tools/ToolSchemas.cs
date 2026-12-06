@@ -265,7 +265,7 @@ internal static class ToolSchemas
         }
         """;
 
-    /// <summary>The arguments of <c>request_save</c>: an item and a field, or a project, an environment and a key, and why.</summary>
+    /// <summary>The arguments of <c>request_save</c>: an item and a field, or a project, an environment and a key, why, and a value the agent supplies.</summary>
     /// <remarks>The bounds are the owner's, which it applies again; which of the two places is named it checks itself.</remarks>
     internal const string SaveInputJson = """
         {
@@ -307,11 +307,17 @@ internal static class ToolSchemas
               "maxLength": 256,
               "description": "The vault the value goes in, by the name find_access gives it; needed only when this agent can reach several vaults and the item is in none of them or more than one."
             },
+            "value": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16384,
+              "description": "A value you hold and hand over, such as a key you just created. The user sees it masked and decides; it is saved marked as supplied by you. Leave it out for a value the user types."
+            },
             "reason": {
               "type": "string",
               "minLength": 1,
               "maxLength": 2000,
-              "description": "Shown verbatim to the human, who enters the value. Say what the value is and where they will find it."
+              "description": "Shown verbatim to the human. Say what the value is and, when they enter it, where they will find it."
             }
           },
           "required": ["reason"],

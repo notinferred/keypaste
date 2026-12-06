@@ -88,7 +88,7 @@ internal sealed record ValueDecided(ValueReply Reply, string? UseOnce);
 /// (SECURITY.md law 3).
 /// </para>
 /// </remarks>
-public sealed class SessionValues
+public sealed partial class SessionValues
 {
     /// <summary>The most missing values one run or load asks about; more are refused, so one command cannot queue questions without end.</summary>
     public const int MaximumAskedPerRequest = 3;

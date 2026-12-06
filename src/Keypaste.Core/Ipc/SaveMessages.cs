@@ -3,8 +3,8 @@ using Keypaste.Core.Audit;
 namespace Keypaste.Core.Ipc;
 
 /// <summary>
-/// An agent's request that the person save a value it never sees, at a place it names: an item's password or custom field,
-/// or a variable of a project's environment.
+/// An agent's request that the person save a value at a place it names: an item's password or custom field, or a variable of a
+/// project's stage. The person types the value, or, where the agent holds one, such as a key it just created, the agent supplies it.
 /// </summary>
 public sealed record SaveRequest
 {
@@ -44,6 +44,13 @@ public sealed record SaveRequest
     /// <summary>The session this connection attached to.</summary>
     public string Session { get; init; } = string.Empty;
 
+    /// <summary>The value the agent supplies, or null for one the person types.</summary>
+    /// <remarks>Shown to the person masked, saved marked as supplied by the agent, and never sent back; <see cref="ToString"/> leaves it out.</remarks>
+    public string? Value { get; init; }
+
+    /// <summary>Whether the agent supplies the value.</summary>
+    public bool Supplied => Value is not null;
+
     /// <summary>Whether the value is a project's variable rather than an item's field.</summary>
     public bool ForProject => Project.Length > 0;
 
@@ -52,6 +59,10 @@ public sealed record SaveRequest
 
     /// <summary>Where the value goes, as the agent named it: the item's path, or the project and environment.</summary>
     public string Where => ForProject ? $"{Project}/{Environment}" : Item;
+
+    /// <summary>Names the place and whether a value was supplied, never the value.</summary>
+    /// <returns>The request without its value.</returns>
+    public override string ToString() => $"SaveRequest {{ Where = {Where}, Named = {Named}, Supplied = {Supplied}, Client = {ClientName} }}";
 }
 
 /// <summary>Whether the person saved the value; never the value.</summary>
@@ -66,6 +77,9 @@ public sealed record SaveReply(AuditDecision Decision, AuditMethod Method, strin
 
     /// <summary>Where the value was saved, by path, or null when nothing was.</summary>
     public string? Where { get; init; }
+
+    /// <summary>For a project's variable, the reference it is found by, with its ID; null otherwise.</summary>
+    public string? Reference { get; init; }
 
     /// <summary>The session that answered.</summary>
     public string? Session { get; init; }

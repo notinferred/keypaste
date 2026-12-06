@@ -61,6 +61,14 @@ A `request_item_change` asks to move an item to Trash, mark it expired, or delet
 
 An agent's `request_value`, and a run or the shell hook whose folder's `.env.keypaste` names a variable its stage lacks, open one prompt: Use once (Use in this terminal for the hook), Save as a field…, Link to a project variable…, or Deny ([the tools](mcp.md#a-value-keypaste-doesnt-hold)). Focus starts on Deny, and Return can only use once. Saving and linking are a deliberate click and are asked every time; no setting allows them. A run's prompt shows its command in a box where an agent's words would be, and the hook's names the folder it is entering. A stage another stage's value could fill is offered it first, never for a protected stage and never from one. A request naming a site the vault holds a login for says so on the prompt. A name you deny is refused without asking, for that agent, every `keypaste run` or that terminal, until the vault locks; the refusal shows nothing on screen, Activity lists it as Refused unasked, and its Let it ask again lets that requester ask once more.
 
+### A value an agent hands over
+
+An agent's `request_save` with a value of its own asks "Save claude-code's value as STRIPE_KEY?", with the value masked and its eye, where it goes, and the warning that it will be marked as supplied by that agent and should be rotated ([the tools](mcp.md#a-value-the-agent-hands-over)). Deny and Save only, asked every time; no setting allows it, Return saves nothing, and a replace waits for its own confirmation, which names the field and when its value last changed.
+
+### Two items hold one variable
+
+When a run needs a variable two items in its stage hold with different values, an agent's, a terminal's `keypaste run` or the shell hook's, keypaste asks which one that stage uses: "Which STRIPE_KEY should myapp · dev use?", each item with its place, when the item changed or that an agent supplied its value, and its value masked with an eye. No item is chosen to start, and Use waits for your click on one. Your pick is kept for that stage, so later runs use it without asking, and Projects shows it under the variable with Change which item; the other item keeps its value. Equal values resolve without asking. Only you pick: no agent tool answers it. With no app, `keypaste run` asks the same in its terminal, by number, and an empty answer starts nothing.
+
 <a id="runs-that-ask-for-a-projects-variables"></a>
 
 ### Runs

@@ -26,13 +26,13 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 
 | Asset | Threats |
 |---|---|
-| Secret values: passwords, custom fields, project variables, one-time codes, attachments, generated passwords | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-31, T-35, T-38, T-56, T-64, T-65, T-66, T-71, T-73 to T-78 |
+| Secret values: passwords, custom fields, project variables, one-time codes, attachments, generated passwords | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-31, T-35, T-38, T-56, T-64, T-65, T-66, T-71, T-73 to T-79 |
 | The master password and the vault's other factors: key file, YubiKey, the copy quick unlock keeps | T-7, T-20, T-22, T-27, T-28, T-37, T-44 |
 | Item titles, sites and how items connect | T-1, T-4, T-24, T-55, T-72 |
 | The person's decision at a prompt | T-2, T-11, T-41, T-56 |
 | The audit log as evidence | T-5, T-6, T-16, T-53 |
 | Agent settings, and the folders this computer allowed | T-3, T-15, T-36, T-41, T-76 |
-| The vault's contents and its newest state | T-26, T-29, T-43, T-54, T-57 |
+| The vault's contents and its newest state | T-26, T-29, T-43, T-54, T-57, T-79 |
 | Logins released to or saved from a browser, and browser pairings | T-48 to T-50, T-58 to T-60, T-68 to T-70 |
 | Share links, launch passes and the keypaste account, and the withdrawn scoped tokens | T-32 to T-34, T-42, T-62 |
 | That a download is its tagged source, and an update the developer's | T-9, T-21, T-67 |
@@ -41,7 +41,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 
 | Adversary | What it can do | Threats |
 |---|---|---|
-| The model, and the agent it drives | Compose requests from attacker-written context, write a request's reason, use every tool its bridge offers, and with a shell run `keypaste` itself | T-2, T-4, T-8, T-11, T-35, T-41, T-43, T-54 to T-57, T-65 |
+| The model, and the agent it drives | Compose requests from attacker-written context, write a request's reason, use every tool its bridge offers, and with a shell run `keypaste` itself | T-2, T-4, T-8, T-11, T-35, T-41, T-43, T-54 to T-57, T-65, T-79 |
 | Anyone who can write the vault | Plant titles, fields, tags and values through a shared, synced or KeePassXC-edited copy | T-1, T-13, T-43 |
 | An impersonating MCP client | Start the bridge under any name or label | T-3, T-14, T-36, T-73 |
 | A same-user process | Everything in assumption 1 | T-14, T-15, T-30, T-34, T-42, T-48, T-50, T-62, T-63, T-68, T-69 |
@@ -147,9 +147,9 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** A persuaded person has stored the value, and the agent's later request for it meets its category's setting. A crash between the line and the save records a value the vault does not hold.
 
-Unreleased: `request_value` asks for a value by what it is for, and one the vault does not hold is typed in keypaste's prompt, where a save, a link and another stage's value are each asked every time and never covered by an Always allow; the agent is told saved, linked or used once, and a `kp://` reference when saved, never the value (T-77, T-78).
+Unreleased: `request_value` asks for a value by what it is for, and one the vault does not hold is typed in keypaste's prompt, where a save, a link and another stage's value are each asked every time and never covered by an Always allow; the agent is told saved, linked or used once, and a `kp://` reference when saved, never the value (T-77, T-78). `request_save` also takes a value the agent holds, such as a key it just created: the person sees it masked with Reveal, chooses where it is saved, and saves it or not, asked every time and never under a rule or an Always allow; the field records that the agent supplied it, and the agent is told only where it was saved and, for a project's variable, its reference, never the value back (T-79).
 
-**Status.** 1.0.0; `request_value` unreleased.
+**Status.** 1.0.0; `request_value` and supplied values unreleased.
 
 ### T-77 — An agent fishes for values through missing-value asks
 
@@ -158,6 +158,16 @@ Unreleased: `request_value` asks for a value by what it is for, and one the vaul
 **Mitigation.** A value is typed only in keypaste's own prompt, never in the conversation, and never reaches the agent: Use once puts it into one command the agent then starts with the `run` tool, within 2 minutes, for that agent's name, project, stage and variable only, and keypaste keeps nothing; a save or a link writes the vault and tells the agent only that, with a reference. Use once is offered only to an agent with a name that may run commands, through a bridge started with `--allow-run`, and a run's output is scrubbed of the value as of every value it injects (T-35). The prompt leads with the agent, project, stage and variable, and sets the agent's words apart as its own; nothing in it is filled in by the agent; focus starts on Deny and Return can only use once. When the variable or field, or a site the agent's words name, matches the title or website of a login the vault holds, the prompt says a login for that site already exists and this is a request for a new value, not that login. The category's Block refuses without a prompt. One prompt at a time, 45 seconds, a refusal holding that agent's next request for a value back 60 seconds whatever it names, and a name the person denied refused without a prompt for that agent until the vault locks, each refusal logged and none shown. `keypaste run` is one requester whatever its command and folder, so a script starting runs is held the same way: a refusal holds the next run's question back 60 seconds, and a denied name is refused unasked for every run until the vault locks. A value the person types and saves at an agent's request is marked on its item with that agent and the day, never the value: that agent's every later request for the field is asked, whatever an Always allow or a rule says, its prompt saying "You typed this for <agent> on <date>."; other agents follow their rules, and a change to the value ends the mark. Activity's Let it ask again ends one such denial, for the requester its line records, never the name the requester gave itself. Every request, answer, save and link is logged before the reply, its origin `typed by the person`, never the value.
 
 **Limit.** A person who believes the agent can still type a real secret into Use once or Save; the command the agent starts with it can send it anywhere, as any run can (T-35), and a saved value the person allows on a later prompt is the agent's like any release. The mark is bound to the agent's name, so another bridge with the same `--client-label` is asked too, and an unnamed bridge's mark covers every unnamed bridge; another agent gets the value under its own rules. A value held for Use once is bound to the agent's name, not its bridge: another bridge started with the same `--client-label`, or a same-user process speaking as it (T-3, T-73), can take it with its own run within the 2 minutes, though that run is still asked. The login warning matches words, so a login named unlike its site, or a request worded around it, is not flagged. An agent can ask once for each name it invents, and an unnamed bridge's refusals are held per connection. A run or the shell hook asks the same prompt for a variable its folder's file names and the stage lacks, and a script can start a run.
+
+**Status.** Unreleased.
+
+### T-79 — An agent plants a value it supplies
+
+**Threat.** An agent, or a prompt injected into it, hands over a value through `request_save` that the attacker chose, such as an API key on the attacker's own account, so the person's code sends its traffic and data to the attacker; or it replaces a working value with that one; or it repeats a value the person typed to it, so a secret a model has seen is kept as if it were clean.
+
+**Mitigation.** Nothing is saved without the person: the prompt asks first, shows the value masked with Reveal so they can check it is the one they expect, names where it goes, and says on its warning line that it will be marked "supplied by <agent>; a model has seen it", to rotate it at its issuer, and "Save it only if you know where this key came from." Save works once the prompt is armed and only by a click, never by Return; a replace needs its own confirmation, which names the field and when its value last changed, and by whom where the vault records it, never the old value, and keeps the old value in the item's history; and the prompt is asked every time, never under a rule or an Always allow. The saved field records who supplied it and when, with a salted check of the value and never the value itself; Details shows "Supplied by <agent> on <date>; rotate it" until the value changes, here or in another app, and the audit line names the origin. A clash picker starts with no item picked, so a habitual Return or click never chooses one, and marks each item's origin (T-13). The agent is told only where the value went and, for a project's variable, its `kp://` reference, never the value back, and the tool's description tells it never to send a value the person typed.
+
+**Limit.** A person who saves without checking keeps the attacker's value, and keypaste cannot tell whose account a key belongs to. The origin is the name the agent gave itself, which keypaste can't check (T-3). A value saved once by the person and then supplied again by the agent with the same text carries the agent's mark. The mark stops showing once the value changes, so a value an agent supplied and the person later restored by hand looks clean.
 
 **Status.** Unreleased.
 
@@ -211,7 +221,9 @@ Unreleased: `request_value` asks for a value by what it is for, and one the vaul
 
 **Limit.** A rule covers whatever values of its category exist when a request arrives. A pattern not ending in exactly `**` constrains the title, so `env/dev*` matches `env/devops_ROOT_TOKEN`. Nothing previews which values a rule covers, and a tag added in KeePassXC or by a merge says nothing. An item keeping no kind, such as one made in another app, takes it from its `Credit Card` or `Identity` tag, its icon, then its fields until keypaste's next save keeps it, so changing those in another app before then moves its protected fields into or out of card and identity values. Once the kind is kept, a tag or icon changed in another app no longer changes it; only Change kind in keypaste does.
 
-**Status.** 1.0.0; `v0.3.0`'s `policy.toml` rules behave the same.
+Unreleased: a variable two items in a stage hold with different values is no longer refused outright; a run that needs it, an agent's, `keypaste run`'s or the shell hook's, waits on the person's pick in keypaste's prompt, which lists each item with what tells it apart, starts with none picked and takes a click on one, and the pick is kept in the project's record for that stage, so later runs use it without asking until the person changes it in Projects. Only the person picks: no tool or command lets an agent answer it, equal values resolve silently, and every pick, in the prompt, in the terminal or in Projects, is logged before the vault is saved. A tag added elsewhere that puts a second item holding the variable in the stage, with no pick yet, brings the picker up again rather than releasing either value.
+
+**Status.** 1.0.0; `v0.3.0`'s `policy.toml` rules behave the same; the clash picker unreleased.
 
 ### T-14 — An Allow is a standing grant to anything that can reach the owner
 

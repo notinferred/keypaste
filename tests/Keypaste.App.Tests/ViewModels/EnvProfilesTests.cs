@@ -6,6 +6,7 @@ using Keypaste.App.Session;
 using Keypaste.App.Tests.Clipboard;
 using Keypaste.App.ViewModels;
 using Keypaste.Core;
+using Keypaste.Core.Audit;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
@@ -55,6 +56,46 @@ public sealed class EnvProfilesTests : IDisposable
         var matrix = Assert.IsType<EnvMatrix>(project.Matrix);
         Assert.Equal(["DATABASE_URL", "SENTRY_DSN"], matrix.Rows.Select(row => row.Key));
         Assert.Equal([EnvCellState.Missing, EnvCellState.Set], matrix.Row("SENTRY_DSN")!.Cells.Select(cell => cell.State));
+    }
+
+    /// <summary>
+    /// A variable two items hold with different values says so on its row, marks the item whose value an agent supplied, and the pick
+    /// made there binds it, shows as the person's pick and writes its line (S-0001j).
+    /// </summary>
+    [Fact]
+    public void A_variable_on_two_items_shows_which_one_answers_and_the_pick_can_be_changed_there()
+    {
+        var vault = _session.Unlocked!;
+        var payments = new EntryName("work", "Payments");
+        vault.AddEntry(new VaultEntry { GroupPath = payments.GroupPath, Title = payments.Title });
+        Assert.True(vault.SetFields(payments, [new FieldWrite("DATABASE_URL", "other-db")]));
+        Assert.True(vault.AddTag(payments, "env:acme-api:dev"));
+        vault.MarkSuppliedBy(payments, "DATABASE_URL", new Core.Approval.TypedMark("claude-code", "Claude Code", new DateOnly(2026, 12, 5)));
+        vault.Save();
+
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+        var row = project.Rows.Single(candidate => candidate.Key == "DATABASE_URL");
+
+        Assert.True(row.HasPicker);
+        Assert.Equal("2 items hold it with different values; pick the one dev uses", row.PickNote);
+        Assert.Equal("Payments · supplied by claude-code; a model has seen it", row.Holders.Single(holder => holder.Title == "Payments").Shown);
+        Assert.All(row.Holders.Where(holder => holder.Title != "Payments"), holder => Assert.Equal(holder.Title, holder.Shown));
+        row.Holders.Single(holder => holder.Title == "Payments").Pick.Execute(null);
+
+        var picked = project.Rows.Single(candidate => candidate.Key == "DATABASE_URL");
+        Assert.True(picked.Selected.Picked);
+        Assert.Equal("You picked Payments of 2 items holding it", picked.PickNote);
+        Assert.Equal(EnvCellState.Set, picked.Selected.State);
+
+        picked.Holders.Single(holder => holder.Title != "Payments").Pick.Execute(null);
+        Assert.StartsWith("You picked ", project.Rows.Single(candidate => candidate.Key == "DATABASE_URL").PickNote, StringComparison.Ordinal);
+        Assert.Single(ProjectRecords.Find(_session.Unlocked!, "acme-api")!.Picks);
+
+        var picks = File.ReadAllLines(KeypasteHome.AuditPath(_fixture.Home)).Where(line => line.Contains("\"tool\":\"pick_variable_item\"", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, picks.Count);
+        Assert.Contains("work/Payments", picks[0], StringComparison.Ordinal);
+        Assert.DoesNotContain("other-db", string.Join('\n', picks), StringComparison.Ordinal);
     }
 
     /// <summary>What the project's record could not match back after an edit elsewhere shows on the project, with what settles it.</summary>

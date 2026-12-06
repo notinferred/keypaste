@@ -3458,6 +3458,60 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>Records that an agent supplied this field's value and the person saved it, until the value changes. Call <see cref="Save"/> to persist it.</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="field">The field, by the name an agent asks for it.</param>
+    /// <param name="mark">The agent and the day.</param>
+    /// <exception cref="VaultException">No entry, or more than one, answers to that name, or it holds no such field.</exception>
+    internal void MarkSuppliedBy(EntryName name, string field, TypedMark mark) =>
+        Change(() => _interop.MarkSuppliedBy(name, field, mark), VaultEdit.Of(name));
+
+    /// <summary>The agent that supplied this field's value, or null when none did or the value has changed since.</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="field">The field, by the name an agent asks for it.</param>
+    /// <returns>The mark, or null.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal TypedMark? SuppliedBy(EntryName name, string field)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.SuppliedBy(name, field);
+        }
+    }
+
+    /// <summary>Each field of an entry whose value an agent supplied, while it is still that value; one whose value changed since is left out.</summary>
+    /// <param name="name">The entry.</param>
+    /// <returns>The origins, by field; empty for an entry not here.</returns>
+    public IReadOnlyList<FieldOrigin> FieldOrigins(EntryName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _interop.SuppliedOrigins(name);
+        }
+    }
+
+    /// <summary>When an entry was last changed, or null for one not here.</summary>
+    /// <param name="name">The entry.</param>
+    /// <returns>The time.</returns>
+    public DateTimeOffset? ModifiedAt(EntryName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _interop.EntryModified(name);
+        }
+    }
+
     /// <summary>The label of the agent whose approved save created this entry, or null when no agent's save did.</summary>
     /// <param name="name">The entry.</param>
     /// <returns>The label, or null.</returns>

@@ -85,7 +85,7 @@ public sealed class TaggedProjectRunTests : IDisposable
 
     public static TheoryData<string, string[]> Refusals => new()
     {
-        { "two-entries", ["STRIPE_SECRET_KEY is on more than one item (services/Database, services/Stripe)"] },
+        { "two-entries", ["STRIPE_SECRET_KEY is on more than one item with different values (services/Database, services/Stripe); the person picks the one this stage uses"] },
         { "expired", ["DATABASE_URL expired 2020-01-02 03:04:05Z (services/Database)"] },
         { "placeholder", [$"DATABASE_URL {new PlaceholderRefusal("{TOTP}", "keypaste does not fill in").Reason} (services/Database)"] },
     };

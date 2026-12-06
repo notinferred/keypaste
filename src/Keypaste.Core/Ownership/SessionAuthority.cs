@@ -1222,6 +1222,29 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         var resolved = await ResolveWithout(new HashSet<string>(StringComparer.Ordinal)).ConfigureAwait(false);
 
+        // A variable on two items with different values is the person's to pick, in keypaste's prompt; the set is then read again.
+        if (resolved.LacksOnlyPicks && launch is null && source(admitted) is { } clashing)
+        {
+            if (await AskClashesAsync(
+                resolved.Clashes,
+                ValueRequester.Run,
+                RequesterIdentity.Current(EnvReleasePrompt.RunnerName),
+                string.Empty,
+                EnvReleasePrompt.CommandLine(request.Command),
+                $"pick\0{_runRequester}",
+                null,
+                AuditClient.Of(RunnerClient, CoreInfo.Version, null),
+                admitted,
+                clashing,
+                writes: releasingVault is null,
+                cancellationToken).ConfigureAwait(false) is { } pickRefused)
+            {
+                return (pickRefused.Method, Refused(request.Project, request.Profile, EnvOutcome.Declined, pickRefused.Reason), launch);
+            }
+
+            resolved = await ResolveWithout(new HashSet<string>(StringComparer.Ordinal)).ConfigureAwait(false);
+        }
+
         // A variable the set names and its stage lacks is asked for in keypaste's prompt where this owner asks for values; a run started
         // in the app is not asked again, and one an owner cannot ask about is told what the stage lacks.
         if (resolved.LacksOnlyMissing && launch is null && _values is not null && source(admitted) is { } holding)
@@ -1516,6 +1539,36 @@ public sealed partial class SessionAuthority : IApproverHandler
             // A whole stage's run gets a typed value only for a name the stage still lacks; one saved meanwhile is the stage's own.
             resolved = stage;
             typed = [.. typed.Where(value => !stage.Variables.Any(variable => string.Equals(variable.Key, value.Key, StringComparison.Ordinal)))];
+        }
+
+        // A variable on two items with different values is the person's to pick, never the agent's; the run waits on it and is read again.
+        if (resolved.LacksOnlyPicks && resolved.Missing.Count == 0 && environments.VaultFor(admitted) is { } clashing)
+        {
+            if (await AskClashesAsync(
+                resolved.Clashes,
+                ValueRequester.Agent,
+                RequesterIdentity.Current(ApprovalPrompt.For(request.ClientName, EntryName.Parse("run"), "run", string.Empty, request.ClientLabel).Client),
+                request.Reason,
+                EnvReleasePrompt.CommandLine(request.Command),
+                "run\0" + connectionId,
+                ApprovalGate.Asker(request.ClientLabel, connectionId),
+                AuditClient.Of(request.ClientName, request.ClientVersion, request.ClientLabel),
+                admitted,
+                clashing,
+                writes: true,
+                cancellationToken).ConfigureAwait(false) is { } pickRefused)
+            {
+                return Refuse(EnvOutcome.Declined, pickRefused.Method, pickRefused.Reason, shown);
+            }
+
+            resolved = document is not null
+                ? await resolver.ResolveReferencesAsync(document, Confirm, cancellationToken).ConfigureAwait(false)
+                : await resolver.ResolveAsync(
+                    request.Project!,
+                    request.Profile,
+                    request.Keys is { } again ? [.. again.Where(key => !typedNames.Contains(key))] : null,
+                    Confirm,
+                    cancellationToken).ConfigureAwait(false);
         }
 
         resolved = resolved.Including(typed);

@@ -449,6 +449,17 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>Whether the Environments card shows: the item's own tags put it in a project.</summary>
     internal bool ShowsEnvironments => !IsEditing && Environments.Count > 0;
 
+    /// <summary>
+    /// Each field whose value an agent supplied, while it is still that value: "STRIPE_KEY: Supplied by claude-code on 6 Dec 2026;
+    /// rotate it". Names and dates, never a value.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsOrigins))]
+    internal partial IReadOnlyList<string> Origins { get; private set; } = [];
+
+    /// <summary>Whether a field's origin is shown.</summary>
+    internal bool ShowsOrigins => !IsEditing && Origins.Count > 0;
+
     /// <summary>A tag being typed, added on Add tag.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddTagCommand))]
@@ -1237,7 +1248,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         });
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsTotp), nameof(ShowsTotpProblem), nameof(CanAddTotp), nameof(CanRemoveTotp), nameof(HasOwnPrimary), nameof(ShowsEnvironments), nameof(IsViewing))]
+    [NotifyPropertyChangedFor(nameof(ShowsTotp), nameof(ShowsTotpProblem), nameof(CanAddTotp), nameof(CanRemoveTotp), nameof(HasOwnPrimary), nameof(ShowsEnvironments), nameof(ShowsOrigins), nameof(IsViewing))]
     [NotifyPropertyChangedFor(nameof(TitleChanged), nameof(UsernameChanged), nameof(PasswordChanged), nameof(UrlChanged), nameof(NotesChanged), nameof(TagsChanged), nameof(ExpiryChanged))]
     [NotifyCanExecuteChangedFor(nameof(EditCommand), nameof(CancelCommand), nameof(SaveCommand), nameof(RotateCommand), nameof(GeneratePasswordCommand), nameof(OpenGeneratorCommand), nameof(BeginSetTotpCommand), nameof(BeginRemoveTotpCommand))]
     internal partial bool IsEditing { get; private set; }
@@ -1626,6 +1637,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             Fields = [.. (vault.Fields(Name) ?? []).Select(field => new EntryFieldRow(this, field, Layout.Preset(field.Name)))];
             TagSuggestions = [.. TagsInUse.Of(vault).Except(Tags.Select(chip => chip.Tag), StringComparer.Ordinal)];
             Environments = [.. (_session.ReadEnvironments(vault, Name) ?? []).Select(environment => new EnvironmentRow(environment, Tags))];
+            Origins = [.. vault.FieldOrigins(Name).Where(origin => origin.Kind == FieldOrigin.Supplied)
+                .Select(origin => $"{EntryNameSanitizer.Sanitize(origin.Field, Keypaste.Core.Approval.CredentialFields.MaximumFieldLength).Text}: {origin.Shown}")];
             ReadTotp(vault);
             ReadServer(vault);
             LayoutChanged();

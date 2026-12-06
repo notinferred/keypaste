@@ -62,10 +62,10 @@ The next record starts a new file. At the next unlock keypaste says records are 
 | `ts`, `seq`, `pid` | When, its place in the log, the process |
 | `client` | The agent's name, version, label and transport |
 | `caller` | On a line written while answering a connection to the app, the program on it as the system named it: its `pid`, executable `path`, code `signature` (`valid`, `invalid`, `adhoc`, `unsigned` or `unknown`; absent on Linux) and `signer`. Advice that refuses nothing, since a process running as you can pose as another ([T-10](../THREATS.md#t-10--the-approver-channel)) |
-| `tool`, `args` | The tool and the item, field and the agent's reason; a run's `command` and `command_sha256` |
+| `tool`, `args` | The tool and the item, field and the agent's reason; a run's `command` and `command_sha256`. A `pick_variable_item` line is your pick, in a run's prompt, `keypaste run`'s terminal or Projects, of the item that answers for a variable two items in a stage hold: the project and stage, the variable, and the item, never a value |
 | `vault`, `entries` | The vault that answered and the items used |
 | `released_from` | On a granted run, the vault the set was released from when it is not `vault`: a folder's `.env.keypaste` finds its project's vault by ID among those unlocked in the app. `vault` stays the vault the request named, whose key signs the line. Activity and `keypaste log` show it |
-| `origin` | On a `request_value` line that saved or used a value, where it came from: `typed by the person`, or `another stage's value, chosen by the person`. Never the value |
+| `origin` | On a `request_value` line that saved or used a value, where it came from: `typed by the person`, or `another stage's value, chosen by the person`; on a `request_save` line with a value the agent supplied, `supplied by <agent>; a model has seen it`. Never the value |
 | `requester`, `requester_label` | On a `request_value` line, which kind of requester asked, `agent`, `run` or `hook`, and an agent's label when it has one. Let it ask again ends the denial of the requester these name, never of the name in `client` |
 | `decision` | `granted` or `denied` |
 | `method` | How it was decided, below |

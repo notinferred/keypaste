@@ -241,6 +241,31 @@ public sealed partial class SessionAuthority
             ? await resolver.ResolveSealedAsync(folderFile, request.Stage, confirm, cancellationToken).ConfigureAwait(false)
             : await resolver.ResolveAsync(request.Project, request.Stage, keys: null, confirm, cancellationToken).ConfigureAwait(false);
 
+        // A variable on two items with different values is the person's to pick, in keypaste's prompt; the stage is then read again.
+        if (resolved.LacksOnlyPicks && source(admitted) is { } clashing)
+        {
+            if (await AskClashesAsync(
+                resolved.Clashes,
+                ValueRequester.Hook,
+                RequesterIdentity.Current(ShellLoadPrompt.HookName) with { App = shell.App },
+                string.Empty,
+                string.Empty,
+                string.Create(CultureInfo.InvariantCulture, $"pick\0{_hookRequester}{shell.Pid}\0{shell.Started}"),
+                null,
+                AuditClient.Of(RequestRecords.ShellHook(request.Shell), CoreInfo.Version, null),
+                admitted,
+                clashing,
+                writes: releasingVault is null,
+                cancellationToken).ConfigureAwait(false) is { } pickRefused)
+            {
+                return (pickRefused.Method, Refused(request.Project, request.Stage, EnvOutcome.Declined, pickRefused.Reason), new ShellDecision(shell, null, into, fileDigest, releasingVault));
+            }
+
+            resolved = folderFile is not null
+                ? await resolver.ResolveSealedAsync(folderFile, request.Stage, confirm, cancellationToken).ConfigureAwait(false)
+                : await resolver.ResolveAsync(request.Project, request.Stage, keys: null, confirm, cancellationToken).ConfigureAwait(false);
+        }
+
         // A variable the folder's file names and its stage lacks is asked for in keypaste's prompt; a value typed with Use once loads into
         // this terminal alone, until it leaves the folder, and a name denied is not asked again for this shell until the vault locks.
         if (folderFile is not null && resolved.LacksOnlyMissing && _values is not null && source(admitted) is { } holding)

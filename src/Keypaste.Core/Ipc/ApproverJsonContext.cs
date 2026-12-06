@@ -803,6 +803,7 @@ internal sealed class SaveRequestFrame(SaveRequest request)
     public string? Client => request.ClientName;
     public string? ClientVersion => request.ClientVersion;
     public string? ClientLabel => request.ClientLabel;
+    public string? Value => request.Value;
 }
 
 internal sealed class SaveReplyFrame(SaveReply reply)
@@ -814,6 +815,7 @@ internal sealed class SaveReplyFrame(SaveReply reply)
     public string Reason => reply.Reason;
     public bool Recorded => reply.Recorded;
     public string? Where => reply.Where;
+    public string? Reference => reply.Reference;
     public string? Session => reply.Session;
 }
 

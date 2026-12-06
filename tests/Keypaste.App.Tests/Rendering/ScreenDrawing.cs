@@ -1843,7 +1843,7 @@ internal static class ScreenDrawing
         locked.Close();
     }
 
-    /// <summary>S-0001's picked screens: 4B an agent's ask for a missing value and its Save as a field… step, 5A the same prompt from a run, 7B the stage offer, and its protected variant.</summary>
+    /// <summary>S-0001's picked screens: 4B an agent's ask for a missing value and its Save as a field… step, 5A the same prompt from a run, 7B the stage offer, its protected variant, 6A an agent's value and 10A the clash picker.</summary>
     private static void DrawValuePrompts(string output)
     {
         var clock = new ManualClock(AppClock.Start);
@@ -1868,6 +1868,8 @@ internal static class ScreenDrawing
         Draw(ValuePromptTests.AgentPrompt("prod") with { Reason = "Deploying the billing worker; it needs the live Stripe key." }, "91r-value-protected");
         Draw(ValuePromptTests.HookPrompt(), "91s-value-hook");
         Draw(ValuePromptTests.AgentPrompt() with { ExistingLogin = "dashboard.stripe.com" }, "91t-value-existing-login");
+        DrawWindow(new SuppliedValueWindow(new SuppliedValueViewModel(SuppliedValuePromptTests.Prompt()) { Vault = "Personal" }), output, "91u-supplied-value");
+        DrawWindow(new ClashPickerWindow(new ClashPickerViewModel(ClashPickerTests.AgentPrompt()) { Vault = "Personal" }), output, "91v-clash-picker");
     }
 
     /// <summary>The target's value request: claude-code asking for the Stripe test key's secret.</summary>

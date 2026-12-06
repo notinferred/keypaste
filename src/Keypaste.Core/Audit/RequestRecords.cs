@@ -44,6 +44,9 @@ public static class AuditTools
     /// <summary>A request for a value by what it is for, from an agent, a run or the shell hook, which the person may type; never the value.</summary>
     public const string Value = "request_value";
 
+    /// <summary>The person's pick of the item that answers for a variable two items in a stage hold with different values; never a value.</summary>
+    public const string Pick = "pick_variable_item";
+
     /// <summary>An agent's request that the person allow a change to an item, such as moving it to Trash.</summary>
     public const string ItemChange = "request_item_change";
 
@@ -383,7 +386,7 @@ public static class RequestRecords
         };
     }
 
-    /// <summary>The line for an agent's request to save a value, which names the place and never the value.</summary>
+    /// <summary>The line for an agent's request to save a value, which names the place and, for a value the agent supplied, that origin; never the value.</summary>
     /// <param name="client">Who asked.</param>
     /// <param name="request">Where the value goes and why.</param>
     /// <param name="decision">Granted once it was saved.</param>
@@ -397,7 +400,19 @@ public static class RequestRecords
         ArgumentNullException.ThrowIfNull(request);
 
         var record = Credential(client, request.Where, request.Named, request.Reason, decision, method, reason, request.Where, request.Exposure, session, vault);
-        return record with { Tool = AuditTools.Save };
+
+        // A value the agent supplied is named as the agent's, never shown: a model has seen it.
+        return record with { Tool = AuditTools.Save, Origin = request.Supplied ? Approval.SuppliedValuePrompt.OriginOf(SuppliedBy(client)) : null };
+    }
+
+    /// <summary>Who an agent-supplied value is recorded as coming from: the agent's label, else the name it gave, sanitized.</summary>
+    /// <param name="client">The client.</param>
+    /// <returns>The name.</returns>
+    public static string SuppliedBy(AuditClient client)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+
+        return client.Label ?? client.Name ?? "an unnamed agent";
     }
 
     /// <summary>The line for a request for a value, which names the place and the variable, where the value came from, and never the value.</summary>
@@ -588,6 +603,39 @@ public static class RequestRecords
             Session = session,
             Vault = vault,
         };
+    }
+
+    /// <summary>The line for the person's pick of which item answers for a variable in one stage, made in a run's prompt; never a value.</summary>
+    /// <param name="client">Who the run that needed it was: an agent, <c>keypaste run</c> or the shell hook.</param>
+    /// <param name="where">The project and stage.</param>
+    /// <param name="variable">The variable.</param>
+    /// <param name="decision">Granted once the pick is kept.</param>
+    /// <param name="method">How it was decided.</param>
+    /// <param name="reason">keypaste's own sentence.</param>
+    /// <param name="item">The item picked, by path, or null.</param>
+    /// <param name="session">The unlocked session.</param>
+    /// <param name="vault">The vault's identity key.</param>
+    /// <returns>The record to append.</returns>
+    public static AuditRecord Pick(AuditClient client, string where, string variable, AuditDecision decision, AuditMethod method, string reason, string? item, string? session, string? vault)
+    {
+        var record = Credential(client, where, variable, string.Empty, decision, method, reason, item ?? where, [], session, vault);
+        return record with { Tool = AuditTools.Pick };
+    }
+
+    /// <summary>The line for the person's pick of one of a clash's holders made outside a run's prompt, in a terminal or in Projects; never a value.</summary>
+    /// <param name="client">Where it was made: <c>keypaste run</c> or the app.</param>
+    /// <param name="clash">The clash.</param>
+    /// <param name="holder">The index of the holder picked.</param>
+    /// <param name="madeIn">Where, in keypaste's words, such as <c>Projects</c>.</param>
+    /// <param name="session">The unlocked session, or null.</param>
+    /// <param name="vault">The vault's identity key, or null.</param>
+    /// <returns>The record to append.</returns>
+    public static AuditRecord Pick(AuditClient client, EnvClash clash, int holder, string madeIn, string? session, string? vault)
+    {
+        ArgumentNullException.ThrowIfNull(clash);
+
+        var item = Editing.TerminalEdit.PathOf(clash.Holders[holder].Source.Entry);
+        return Pick(client, $"{clash.Project}/{clash.Stage}", clash.Key, AuditDecision.Granted, AuditMethod.Prompt, $"a person picked {item} to answer for {clash.Key} in this stage, in {madeIn}", item, session, vault);
     }
 
     /// <summary>The line for the person's Let it ask again, which ends a denial of a name for a requester before the vault locks.</summary>
