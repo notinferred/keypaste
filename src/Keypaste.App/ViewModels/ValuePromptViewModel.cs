@@ -27,8 +27,8 @@ internal sealed record ValueTargetRow(int Index, string Title, string Place, str
 /// primary, puts it into one command; Save as a field… and Link to a project variable… each open a second step of their own.
 /// </summary>
 /// <remarks>
-/// Nothing is typed for them, and the agent never receives what they type. Focus starts on Deny and nothing but Deny works until the
-/// card is armed; Return can only use once, and a save or a link is a deliberate click away from that habit (DESIGN Interaction 8).
+/// Nothing is typed for them, and the agent never receives what they type. It opens with nothing focused and nothing but Deny works until
+/// the card is armed; Return answers only once a control has focus, and can only use once, and a save or a link is a deliberate click away from that habit (DESIGN Interaction 8).
 /// </remarks>
 internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposable
 {
@@ -157,7 +157,7 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
         _ when _prompt.Protected => $"{Variable} for {_prompt.Stage} needs its own value",
         _ when _prompt.Command.Length > 0 => $"Run {_prompt.Command} with a value for {Variable}?",
         _ when _prompt.Requester == ValueRequester.Hook => $"Load {Variable} into this terminal?",
-        _ => $"A value for {Variable}?",
+        _ => $"{Agent} wants to use {Variable}",
     };
 
     /// <summary>The protected stage's line, or empty.</summary>

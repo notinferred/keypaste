@@ -12,7 +12,7 @@ namespace Keypaste.App.Tests.Session;
 
 /// <summary>
 /// An agent's change to an item in the app's own prompt window (T-57): the agent, the item and the change in keypaste's words,
-/// focus on Deny, Allow answering a click as soon as the prompt is up, and Deny changing nothing.
+/// nothing focused, Allow answering a click as soon as the prompt is up, and Deny changing nothing.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class ItemChangeWindowTests
@@ -38,7 +38,7 @@ public sealed class ItemChangeWindowTests
             var window = Assert.IsType<ItemChangeWindow>(shown[0]);
             DrawnFrame.Capture(window);
 
-            Assert.True(window.FindControl<Button>("Deny")!.IsFocused);
+            AssertNothingFocused(window, "the prompt opened with a control focused");
             Assert.Equal("Mark cloud/aws-prod as expired on 2026-12-01", Text(window, "ChangeText"));
             Assert.Equal("Claude Code", Text(window, "ClientText"));
             Click(window, "Allow");

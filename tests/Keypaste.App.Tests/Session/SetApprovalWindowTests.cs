@@ -15,7 +15,7 @@ namespace Keypaste.App.Tests.Session;
 
 /// <summary>
 /// An agent's linked set on a claim card: the agent, each field and its item, the agent's words as its claim, and only Deny and
-/// Allow once, with focus on Deny and Allow once, and Return with it, armed a second after the prompt has focus, as the single prompt's.
+/// Allow once, opening with nothing focused, and Return with it once a control has focus, armed a second after the prompt has focus, as the single prompt's.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class SetApprovalWindowTests
@@ -52,7 +52,7 @@ public sealed class SetApprovalWindowTests
             Assert.Equal("\u201cmigrate the billing database\u201d", Text(window, "ReasonText"));
             Assert.Equal(["Deny", "Allow once"], Buttons(window).Select(button => button.Content as string));
             Assert.Null(window.FindControl<Button>("AlwaysAllow"));
-            Assert.True(window.FindControl<Button>("Deny")!.IsFocused);
+            AssertNothingFocused(window, "the prompt opened with a control focused");
 
             Click(window, "AllowOnce");
 
@@ -72,6 +72,9 @@ public sealed class SetApprovalWindowTests
             Assert.False(IsAnswered(shown[0]), "Return before the prompt was armed answered it");
             clock.Advance(PromptViewModel.ArmingDelay);
             await PromptedApp.UntilAsync(() => IsArmed(shown[0]));
+            Key(shown[0], PhysicalKey.Enter);
+            Assert.False(IsAnswered(shown[0]), "Return with nothing focused answered the armed prompt");
+            Tap(shown[0], PhysicalKey.Tab);
             Key(shown[0], PhysicalKey.Enter);
             Assert.Equal(ApprovalAnswer.ApprovedOnce, await entered.WaitAsync(_wait, Token));
 

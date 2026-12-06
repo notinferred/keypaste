@@ -234,7 +234,7 @@ public sealed class SearchShortcutHandBackTests
             WindowInput.Drain();
 
             Assert.False(running.Main.IsVisible, "the search came forward over a waiting request");
-            Assert.True(prompt.FindControl<Button>("Deny")!.IsFocused, "the prompt came forward off Deny");
+            AssertNothingFocused(prompt, "the prompt came forward with a control focused");
             await Until(() => IsArmed(prompt));
             Click(prompt, "Deny");
             Assert.Equal(AuditDecision.Denied, (await reply.WaitAsync(TimeSpan.FromSeconds(10), Token))!.Decision);

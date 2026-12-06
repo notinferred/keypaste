@@ -93,7 +93,7 @@ public sealed class DesktopApprovalTests
             Assert.Equal(PairPath, Text(window, "EntryText"));
             Assert.Equal(2, list.ItemCount);
             Assert.Null(list.SelectedItem);
-            Assert.Same(window.FindControl<Button>("Deny"), window.FocusManager?.GetFocusedElement());
+            AssertNothingFocused(window, "the picker opened with a control focused");
 
             Assert.False(window.FindControl<Button>("AllowOnce")!.IsEffectivelyEnabled);
 
@@ -466,21 +466,31 @@ public sealed class DesktopApprovalTests
             AssertAllowed(await reply.WaitAsync(_wait, Token));
         });
 
-    /// <summary>Focus starts on Deny, and Return still means the allow, which a keystroke landing as the prompt appears cannot press.</summary>
+    /// <summary>
+    /// The prompt opens with nothing focused, and Return answers nothing until the person Tabs or clicks to a control, armed or not;
+    /// Tab's first stop is Deny, and Return then means the allow once the prompt is armed, so a reflex Return never allows.
+    /// </summary>
     [Theory]
     [MemberData(nameof(PromptedKinds))]
-    public Task Return_does_nothing_before_the_prompt_is_armed_and_then_allows_once(string kind) =>
+    public Task Return_answers_nothing_until_a_control_has_focus_and_the_prompt_is_armed_and_then_allows_once(string kind) =>
         HeadlessSession.On(async () =>
         {
             await using var app = await PromptedApp.StartAsync();
             var reply = app.AskAsync(kind);
             var window = await app.PromptAsync();
 
-            Assert.True(window.FindControl<Button>("Deny")!.IsFocused);
+            AssertNothingFocused(window, "the prompt opened with a control focused");
             Key(window, PhysicalKey.Enter);
-            Assert.False(IsAnswered(window), "Return before the prompt was armed answered it");
+            Tap(window, PhysicalKey.Space);
+            Assert.False(IsAnswered(window), "Return or Space before the prompt was armed answered it");
 
             await app.ArmAsync();
+            Key(window, PhysicalKey.Enter);
+            Tap(window, PhysicalKey.Space);
+            Assert.False(IsAnswered(window), "Return or Space with nothing focused answered the armed prompt");
+
+            Tap(window, PhysicalKey.Tab);
+            Assert.True(window.FindControl<Button>("Deny")!.IsFocused, "Tab from nothing focused did not reach Deny");
             Key(window, PhysicalKey.Enter);
 
             AssertAllowed(await reply.WaitAsync(_wait, Token));
@@ -569,7 +579,7 @@ public sealed class DesktopApprovalTests
     }
 
     /// <summary>
-    /// A click on Allow once in a prompt behind another window only brings the prompt forward, focused on Deny: its allows
+    /// A click on Allow once in a prompt behind another window only brings the prompt forward, with nothing focused: its allows
     /// cannot be pressed, by a click or a screen reader's invoke, until the window is in front, and then a click answers (T-11).
     /// </summary>
     [Fact]
@@ -588,7 +598,7 @@ public sealed class DesktopApprovalTests
 
             Assert.False(IsAnswered(window), "a click on a prompt not in front answered it");
             Assert.True(window.IsActive);
-            Assert.True(window.FindControl<Button>("Deny")!.IsFocused);
+            AssertNothingFocused(window, "the prompt came forward with a control focused");
 
             await PromptedApp.UntilAsync(() => IsInFront(window));
             Click(window, "AllowOnce");
@@ -622,11 +632,11 @@ public sealed class DesktopApprovalTests
         });
 
     /// <summary>
-    /// Show the prompt on Agents raises the waiting prompt with focus on Deny and its keys disarmed, so a keystroke meant for
+    /// Show the prompt on Agents raises the waiting prompt with nothing focused and its keys disarmed, so a keystroke meant for
     /// another window cannot press an allow; they arm again a second later, and nothing moves (T-2, T-11).
     /// </summary>
     [Fact]
-    public Task Bringing_the_prompt_forward_disarms_it_focuses_Deny_and_arms_it_a_second_later() =>
+    public Task Bringing_the_prompt_forward_disarms_it_clears_its_focus_and_arms_it_a_second_later() =>
         HeadlessSession.On(async () =>
         {
             await using var app = await PromptedApp.StartAsync();
@@ -640,9 +650,10 @@ public sealed class DesktopApprovalTests
             WindowInput.Drain();
 
             AssertDisarmed(window);
-            Assert.True(window.FindControl<Button>("Deny")!.IsFocused);
+            AssertNothingFocused(window, "the prompt came forward with a control focused");
             Assert.Equal(places, Places(window));
 
+            Tap(window, PhysicalKey.Tab);
             Key(window, PhysicalKey.Enter);
             await PromptedApp.AdvanceAsync(app.Clock, PromptViewModel.ArmingDelay - TimeSpan.FromMilliseconds(1));
             Key(window, PhysicalKey.Enter);
@@ -683,8 +694,9 @@ public sealed class DesktopApprovalTests
             WindowInput.Drain();
 
             Assert.DoesNotContain("inactive", window.Classes);
-            Assert.True(window.FindControl<Button>("Deny")!.IsFocused);
+            AssertNothingFocused(window, "the prompt came back with a control focused");
             AssertDisarmed(window);
+            Tap(window, PhysicalKey.Tab);
             Key(window, PhysicalKey.Enter);
 
             await PromptedApp.AdvanceAsync(app.Clock, PromptViewModel.ArmingDelay - TimeSpan.FromMilliseconds(1));
@@ -740,7 +752,7 @@ public sealed class DesktopApprovalTests
             Assert.True(app.Authority.ShowPrompt());
             WindowInput.Drain();
             Assert.DoesNotContain("inactive", window.Classes);
-            Assert.True(window.FindControl<Button>("Deny")!.IsFocused);
+            AssertNothingFocused(window, "the prompt came forward with a control focused");
             AssertDisarmed(window);
 
             WindowInput.Deactivate(window);
@@ -805,6 +817,13 @@ public sealed class DesktopApprovalTests
 
     /// <summary>Whether anything has answered the prompt: its answer is a latch set as a press or key decides it, before any reply goes out.</summary>
     internal static bool IsAnswered(Window window) => ((PromptViewModel)window.DataContext!).IsAnswered;
+
+    /// <summary>Asserts that no control in the prompt has focus, as when it opens or comes forward, naming the one that has.</summary>
+    internal static void AssertNothingFocused(Window window, string because)
+    {
+        var focused = window.FocusManager?.GetFocusedElement();
+        Assert.True(focused is null or Window, $"{because}: {(focused as Control)?.Name ?? focused?.GetType().Name}");
+    }
 
     /// <summary>Whether the prompt's window has had focus long enough for a click to press its allows.</summary>
     internal static bool IsInFront(Window window) => ((PromptWindow)window).HasBeenInFront;
@@ -970,7 +989,7 @@ public sealed class DesktopApprovalTests
             AutomationSurface.AssertNothingExposes(third, ApiKeySentinel);
         });
 
-    /// <summary>Return, and Space on a focused Allow once, press nothing until the prompt has been up a second; after it, Return allows once.</summary>
+    /// <summary>Return, and Space on a focused Allow once, press nothing until the prompt has been up a second; after it, Return on a focused control allows once.</summary>
     [Fact]
     public Task A_key_allows_only_after_the_arming_second() =>
         HeadlessSession.On(async () =>

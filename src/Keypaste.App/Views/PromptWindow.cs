@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.App.ViewModels;
 
@@ -10,10 +11,11 @@ namespace Keypaste.App.Views;
 
 /// <summary>
 /// A prompt window whose whole client area is the dialog card and its shadow: no system chrome,
-/// moved by dragging the card, focused on Deny when it opens, is brought forward or is activated, drawn
-/// inactive while another window has focus, and answered with a denial however it closes. A claim card
-/// answers Return and Escape itself, wherever focus is (<see cref="PromptViewModel.Return"/>), and no key
-/// presses a focused allow until the prompt is armed. A click presses an allow only once the window has had focus for
+/// moved by dragging the card, drawn inactive while another window has focus, and answered with a denial however it
+/// closes. A prompt that answers a request opens, comes forward and is activated with nothing focused, so a keystroke meant
+/// for another window answers nothing; Tab's first stop is its value field when one shows, else Deny. Any other window
+/// with a Deny starts on it. A claim card answers Escape itself wherever focus is, and Return once a control has focus
+/// (<see cref="PromptViewModel.Return"/>), and no key presses a focused allow until the prompt is armed. A click presses an allow only once the window has had focus for
 /// <see cref="FrontDelay"/>, and a screen reader's invoke only while it has focus (<see cref="PromptViewModel.IsInFront"/>);
 /// a press on a window that is not in front only brings it forward.
 /// </summary>
@@ -64,8 +66,8 @@ internal abstract class PromptWindow : Window
             // A window that opens without focus raises no Deactivated, and a press or a bring-forward then activates it.
             Classes.Set(_inactive, !IsActive);
 
-            // Focus starts on Deny, so a keystroke meant for another window can only refuse.
-            FocusDeny();
+            // A request's prompt starts with nothing focused, so a keystroke meant for another window answers nothing and no focus ring shows.
+            StartFocus();
 
             if (IsActive)
             {
@@ -73,11 +75,12 @@ internal abstract class PromptWindow : Window
             }
         };
 
-        // A person coming back to a prompt starts on Deny too, wherever focus was when they left.
+        // A person coming back to a prompt starts with nothing focused too, wherever focus was when they left; the window
+        // restores the focus it remembers once Activated has run, so this follows it, ahead of any input.
         Activated += (_, _) =>
         {
             Classes.Set(_inactive, false);
-            FocusDeny();
+            Dispatcher.UIThread.Post(StartFocus, DispatcherPriority.Send);
             ComeInFront();
         };
         Deactivated += (_, _) =>
@@ -103,12 +106,19 @@ internal abstract class PromptWindow : Window
             return;
         }
 
+        if (e.Key == Key.Tab && e.KeyModifiers == KeyModifiers.None && AnswersRequest && !HasFocusedControl && FirstStop() is { } first)
+        {
+            first.Focus(NavigationMethod.Tab);
+            e.Handled = true;
+            return;
+        }
+
         if (e.KeyModifiers != KeyModifiers.None || DataContext is not PromptViewModel { Requester: not null } prompt)
         {
             return;
         }
 
-        if (e.Key == Key.Enter && prompt.AnswersReturn)
+        if (e.Key == Key.Enter && prompt.AnswersReturn && HasFocusedControl)
         {
             prompt.Return();
             e.Handled = true;
@@ -170,7 +180,7 @@ internal abstract class PromptWindow : Window
     private ScreenArea? ScreenItOpensOn() =>
         Screens is { ScreenCount: > 0 } screens && (screens.ScreenFromPoint(Position) ?? screens.Primary) is { } screen ? ScreenArea.Of(screen) : null;
 
-    /// <summary>Raises the window over the others with focus on Deny, as it opened.</summary>
+    /// <summary>Raises the window over the others with nothing focused, as it opened.</summary>
     internal void BringForward()
     {
         if (WindowState == WindowState.Minimized)
@@ -179,10 +189,28 @@ internal abstract class PromptWindow : Window
         }
 
         Activate();
-        FocusDeny();
+        StartFocus();
     }
 
-    private void FocusDeny() => this.FindControl<Button>("Deny")?.Focus();
+    private bool AnswersRequest => DataContext is PromptViewModel;
+
+    private bool HasFocusedControl => FocusManager?.GetFocusedElement() is Visual focused && focused != this && this.IsVisualAncestorOf(focused);
+
+    private void StartFocus()
+    {
+        if (AnswersRequest)
+        {
+            FocusManager?.Focus(null);
+        }
+        else
+        {
+            this.FindControl<Button>("Deny")?.Focus();
+        }
+    }
+
+    /// <summary>Where Tab goes from nothing focused: the value field when it shows, else Deny.</summary>
+    private Control? FirstStop() =>
+        this.FindControl<Control>("ValueInput") is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } field ? field : this.FindControl<Button>("Deny");
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {

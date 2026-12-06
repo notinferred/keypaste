@@ -439,7 +439,7 @@ internal sealed partial class App : Application, IDisposable
 
     /// <summary>
     /// The search shortcut, pressed in any app, and Search… in the menu bar, tray and Dock: an agent's request waiting for an
-    /// answer comes forward first, focused on Deny and disarmed for a second (THREATS T-11). Otherwise the window comes forward on
+    /// answer comes forward first, with nothing focused and disarmed for a second (THREATS T-11). Otherwise the window comes forward on
     /// Items with the title bar's search holding the keyboard, its dropdown open; pressed from another app, a copy from it then hands
     /// back. With every vault locked it is the unlock screen; where Windows Hello or Touch ID can reopen a vault the search follows the unlock
     /// the press asked for, if it opens within <see cref="SearchWaitsForUnlock"/> and nothing locked meanwhile, and never a later one.
