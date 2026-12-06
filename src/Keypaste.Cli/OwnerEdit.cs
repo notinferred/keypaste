@@ -23,6 +23,9 @@ internal sealed record OwnerRoute(string Verb, Func<CliContext, TerminalEdit?> R
     /// own; null when the command line named the project.
     /// </summary>
     internal Commands.FolderProject? Folder { get; init; }
+
+    /// <summary>What the verb says, given who holds the vault, when the holder ends the connection instead of answering; null for <see cref="OwnerEdit.ClosedUnanswered"/>.</summary>
+    internal Func<string, string>? Closed { get; init; }
 }
 
 /// <summary>How a verb reads an edit for an item that may be new, which needs values an edit of one already there does not.</summary>
@@ -179,7 +182,7 @@ internal static class OwnerEdit
             return unsent;
         }
 
-        return await SendEditAsync(client, request, context, holder, verb, route.Done);
+        return await SendEditAsync(client, request, context, holder, verb, route.Done, route.Closed);
     }
 
     /// <summary>Sends one edit on a connection already attached, waits for the person's answer, and says what became of it.</summary>
@@ -189,11 +192,13 @@ internal static class OwnerEdit
     /// <param name="holder">The app with the vault open.</param>
     /// <param name="verb">The verb, as a person types it.</param>
     /// <param name="said">Prints what the edit did.</param>
+    /// <param name="closed">What to say when the holder ends the connection instead of answering, or null for <see cref="ClosedUnanswered"/>.</param>
     /// <returns>The verb's exit code.</returns>
-    internal static async Task<int> SendEditAsync(ApproverClient client, EditRequest request, CliContext context, VaultOwner holder, string verb, Func<EditDone, CliContext, int> said)
+    internal static async Task<int> SendEditAsync(
+        ApproverClient client, EditRequest request, CliContext context, VaultOwner holder, string verb, Func<EditDone, CliContext, int> said, Func<string, string>? closed = null)
     {
         var who = holder.Describe();
-        var reply = await SendAsync(client, request, context, holder, verb);
+        var reply = await SendAsync(client, request, context, holder, verb, closed);
 
         if (reply is null)
         {
@@ -269,7 +274,7 @@ internal static class OwnerEdit
 
     /// <summary>Sends one edit and waits for the person's answer, saying why when none came.</summary>
     /// <returns>The reply, or null when there is none.</returns>
-    private static async Task<EditReply?> SendAsync(ApproverClient client, EditRequest request, CliContext context, VaultOwner holder, string verb)
+    private static async Task<EditReply?> SendAsync(ApproverClient client, EditRequest request, CliContext context, VaultOwner holder, string verb, Func<string, string>? closed)
     {
         var who = holder.Describe();
 
@@ -289,7 +294,7 @@ internal static class OwnerEdit
         // 1.0.1, but so does one that fails after saving, so this says what is known and not that nothing was saved.
         if (reply is null && !answering.IsCancellationRequested)
         {
-            context.Stderr.WriteLine(ClosedUnanswered(verb, who));
+            context.Stderr.WriteLine(closed?.Invoke(who) ?? ClosedUnanswered(verb, who));
             return null;
         }
 
@@ -303,6 +308,13 @@ internal static class OwnerEdit
     }
 
     /// <summary>What a verb says when the holder ends the connection instead of answering, as one that can't read the request does.</summary>
+    /// <summary>What a share verb says when the holder ends the connection instead of answering, as one that predates routing it does.</summary>
+    /// <param name="verb">The verb, as a person types it.</param>
+    /// <param name="nothing">What was not done, such as <c>nothing was ended</c>.</param>
+    /// <returns>The words for <see cref="OwnerRoute.Closed"/>.</returns>
+    internal static Func<string, string> ClosedOnShare(string verb, string nothing) => who =>
+        $"keypaste {verb}: {who} closed the connection without answering, as a version older than this keypaste does with a request it doesn't know, so update it; {nothing}.";
+
     internal static string ClosedUnanswered(string verb, string who) =>
         $"keypaste {verb}: {who} closed the connection without answering. A version older than this keypaste does that with a change it doesn't know, so update it. Check the item to see whether the change was saved.";
 

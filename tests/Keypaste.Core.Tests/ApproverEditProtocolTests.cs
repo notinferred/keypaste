@@ -39,6 +39,7 @@ public sealed class ApproverEditProtocolTests
         "share-add" => Shared,
         "share-revoke" => new RevokeShare("abcdef12"),
         "share-expired" => new ForgetExpiredShares(),
+        "share-create" => new CreateShare("kp://work/github#password", "password", 3600, 2, ShareSeal.Typed, _sentinel + "-long-enough-passphrase", "sam"),
         _ => new TagItem("billing", "dev", "work/github", Tagging: false),
     };
 
@@ -46,6 +47,27 @@ public sealed class ApproverEditProtocolTests
         "From Sam",
         new SharePayload("github", [new ShareField("password", _sentinel, Protected: true), new ShareField("username", "octo")], new DateTimeOffset(2026, 9, 24, 14, 40, 0, TimeSpan.Zero)),
         "sam@acme.dev");
+
+    [Fact]
+    public void A_link_the_holder_made_goes_back_whole_and_never_prints()
+    {
+        var expires = new DateTimeOffset(2026, 9, 25, 14, 40, 0, TimeSpan.Zero);
+        var reply = new EditReply(AuditDecision.Granted, AuditMethod.Prompt, "made")
+        {
+            Done = new EditDone(EditAction.CreateShare, EditOutcome.ShareCreated, "work/github")
+            {
+                Names = ["abcdef12"],
+                Handover = new ShareHandover("https://share.keypaste.com/#" + _sentinel, "six.generated.words", expires, "0011"),
+            },
+        };
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(reply), out EditReply? decoded));
+
+        var handover = decoded.Done!.Handover!;
+        Assert.Equal(("https://share.keypaste.com/#" + _sentinel, "six.generated.words", expires, "0011"), (handover.Link, handover.Passphrase, handover.Expires, handover.Item));
+        Assert.DoesNotContain(_sentinel, decoded.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("six.generated", decoded.ToString(), StringComparison.Ordinal);
+    }
 
     [Fact]
     public void A_shared_item_arrives_whole_with_its_sender_and_title()
@@ -79,6 +101,7 @@ public sealed class ApproverEditProtocolTests
     [InlineData("share-add")]
     [InlineData("share-revoke")]
     [InlineData("share-expired")]
+    [InlineData("share-create")]
     public void Every_action_round_trips(string action)
     {
         var edit = Edit(action);
@@ -127,7 +150,7 @@ public sealed class ApproverEditProtocolTests
             [
                 (0, "add"), (1, "set"), (2, "set-fields"), (3, "rm"), (4, "rotate"), (5, "field-rm"),
                 (6, "env-set"), (7, "env-rm"), (8, "env-pull"), (9, "env-tag"), (10, "env-untag"), (11, "set-details"),
-                (12, "attach"), (13, "attachment-rm"), (14, "share-add"), (15, "share-revoke"), (16, "share-expired"),
+                (12, "attach"), (13, "attachment-rm"), (14, "share-add"), (15, "share-revoke"), (16, "share-expired"), (17, "share-create"),
             ],
             Enum.GetValues<EditAction>().Select(action => ((int)action, ApproverProtocol.ActionWord(action))));
     }

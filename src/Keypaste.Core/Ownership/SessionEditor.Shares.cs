@@ -6,19 +6,19 @@ using Keypaste.Core.Sharing;
 
 namespace Keypaste.Core.Ownership;
 
-// A terminal's share revoke: asked as an edit is, then ended on the share service with the record this vault keeps, and forgotten through the owner's save.
+// A terminal's share and share revoke: asked as an edit is, then made on the share service, saving the vault's record through the owner's save.
 public sealed partial class SessionEditor
 {
-    /// <summary>Decides a terminal's <c>share revoke &lt;id&gt;</c>: checks it, asks the person, records it, then ends the link and saves.</summary>
-    /// <param name="request">The revoke, already admitted to <paramref name="lifetime"/>.</param>
+    /// <summary>Decides a terminal's <c>share &lt;item&gt;</c> or <c>share revoke &lt;id&gt;</c>: checks it, asks the person, records it, then asks the share service and saves.</summary>
+    /// <param name="request">The share or revoke, already admitted to <paramref name="lifetime"/>.</param>
     /// <param name="lifetime">The unlock it was asked under.</param>
     /// <param name="shares">Makes the share service that saves through the save it is given.</param>
-    /// <param name="record">Writes the line of a revoke about to be made, answering whether it was written.</param>
+    /// <param name="record">Writes the line of a request about to be made, answering whether it was written.</param>
     /// <param name="waiting">The lifetime's <see cref="SessionLifetime.Waiting"/> as the request began.</param>
     /// <param name="cancellationToken">Withdraws the question when the terminal stops waiting, the vault is locked or it is reloaded.</param>
-    /// <returns>What became of it, and whether its line is already written.</returns>
-    /// <remarks>The line is written before the service is asked, so a link is never ended without one; a link the service did not end is answered as not made.</remarks>
-    internal async ValueTask<EditReply> RevokeShareAsync(
+    /// <returns>What became of it, and whether its line is already written; a link made carries its link and any generated passphrase back.</returns>
+    /// <remarks>The line is written before the service is asked, so no link is made or ended without one; one the service did not make or end is answered as not made.</remarks>
+    internal async ValueTask<EditReply> ShareAsync(
         EditRequest request,
         SessionLifetime lifetime,
         Func<Func<Action, string?>, ShareService> shares,
@@ -26,11 +26,11 @@ public sealed partial class SessionEditor
         CancellationToken waiting,
         CancellationToken cancellationToken)
     {
-        var revoke = (RevokeShare)request.Edit;
+        var edit = request.Edit;
 
-        if (!revoke.TryValidate(out var invalid))
+        if (!edit.TryValidate(out var invalid) || !edit.IsComplete)
         {
-            return Refused(AuditMethod.InvalidRequest, invalid, EditRefusalKind.Invalid);
+            return Refused(AuditMethod.InvalidRequest, invalid.Length > 0 ? invalid : "the request is missing a value it needs", EditRefusalKind.Invalid);
         }
 
         if (_unlockedFor(lifetime) is not { } vault)
@@ -43,14 +43,14 @@ public sealed partial class SessionEditor
             return unsaveable;
         }
 
-        var check = TerminalEdits.Check(vault, revoke, new EditScene(_clock.GetUtcNow()));
+        var check = TerminalEdits.Check(vault, edit, new EditScene(_clock.GetUtcNow()));
 
         if (check.Refusal is { } refusal)
         {
             return Refused(AuditMethod.InvalidRequest, Said(refusal), refusal.Kind);
         }
 
-        var (allowed, method, why) = await ConfirmAsync(TerminalEditPrompt.For(revoke, check.Preview!), cancellationToken).ConfigureAwait(false);
+        var (allowed, method, why) = await ConfirmAsync(TerminalEditPrompt.For(edit, check.Preview!), cancellationToken).ConfigureAwait(false);
 
         if (!lifetime.IsLive || waiting.IsCancellationRequested)
         {
@@ -89,6 +89,21 @@ public sealed partial class SessionEditor
             }
         });
 
+        var reply = edit is CreateShare create
+            ? await CreateAsync(service, vault, create, check.Preview!.Entry!).ConfigureAwait(false)
+            : await RevokeAsync(service, vault, (RevokeShare)edit).ConfigureAwait(false);
+
+        if (reply.Done is { } done)
+        {
+            _narrate?.Invoke($"{(done.Action == EditAction.CreateShare ? "made" : "ended")} share {done.Names[0]} for keypaste {edit.Verb}");
+            _edited?.Invoke(done);
+        }
+
+        return reply;
+    }
+
+    private async Task<EditReply> RevokeAsync(ShareService service, Vault vault, RevokeShare revoke)
+    {
         var outcome = await service.RevokeAsync(vault, revoke.Id, CancellationToken.None).ConfigureAwait(false);
 
         if (!outcome.Ok)
@@ -98,12 +113,53 @@ public sealed partial class SessionEditor
         }
 
         var ended = outcome.Info!;
-        _narrate?.Invoke($"ended share {ended.Id} for keypaste {revoke.Verb}");
 
-        var done = new EditDone(EditAction.RevokeShare, EditOutcome.ShareRevoked, ended.What) { Names = [ended.Id] };
-        _edited?.Invoke(done);
+        return new EditReply(AuditDecision.Granted, AuditMethod.Prompt, "a person allowed it, and the link no longer opens")
+        {
+            Done = new EditDone(EditAction.RevokeShare, EditOutcome.ShareRevoked, ended.What) { Names = [ended.Id] },
+            Recorded = true,
+        };
+    }
 
-        return new EditReply(AuditDecision.Granted, AuditMethod.Prompt, "a person allowed it, and the link no longer opens") { Done = done, Recorded = true };
+    private async Task<EditReply> CreateAsync(ShareService service, Vault vault, CreateShare create, EntryName item)
+    {
+        using var passphrase = create.Seal switch
+        {
+            ShareSeal.Generated => ShareService.GeneratePassphrase(),
+            ShareSeal.Typed => Buffered(create.Passphrase!),
+            _ => null,
+        };
+
+        var outcome = await service.CreateAsync(vault, new ShareRequest(item, create.Field, create.Ttl, create.Views, passphrase, create.Recipient), CancellationToken.None)
+            .ConfigureAwait(false);
+
+        if (!outcome.Ok)
+        {
+            _narrate?.Invoke($"did not make a share link: {outcome.Message}");
+
+            // Needing an account is the terminal's to fix, as when the CLI makes the link itself.
+            return Refused(AuditMethod.Failed, outcome.Message, outcome.Failure == ShareFailure.AccountRequired ? EditRefusalKind.Invalid : null);
+        }
+
+        var info = outcome.Info!;
+        var generated = create.Seal == ShareSeal.Generated ? new string(passphrase!.Value) : null;
+
+        return new EditReply(AuditDecision.Granted, AuditMethod.Prompt, "a person allowed it, and the link was made")
+        {
+            Done = new EditDone(EditAction.CreateShare, EditOutcome.ShareCreated, info.What)
+            {
+                Names = [info.Id],
+                Handover = new ShareHandover(outcome.Link!, generated, info.Expires, info.Item),
+            },
+            Recorded = true,
+        };
+    }
+
+    private static SecretBuffer Buffered(string text)
+    {
+        var buffer = new SecretBuffer();
+        buffer.Append(text);
+        return buffer;
     }
 
     /// <summary>Why the vault can't take a terminal's change now, before anyone is asked, or null when it can.</summary>

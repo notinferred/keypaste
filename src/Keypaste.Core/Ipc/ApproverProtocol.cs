@@ -1446,6 +1446,7 @@ public static partial class ApproverProtocol
         EditAction.AddShared => "share-add",
         EditAction.RevokeShare => "share-revoke",
         EditAction.ForgetExpiredShares => "share-expired",
+        EditAction.CreateShare => "share-create",
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
 
@@ -1563,6 +1564,14 @@ public static partial class ApproverProtocol
 
             case EditAction.ForgetExpiredShares:
                 edit = new ForgetExpiredShares();
+                return true;
+
+            case EditAction.CreateShare when TryString(root, "item", out var item)
+                && TryString(root, "field", out var field)
+                && TryInteger(root, "ttl_seconds", out var ttl)
+                && TryInteger(root, "views", out var views)
+                && TryInteger(root, "seal", out var seal):
+                edit = new CreateShare(item, field, ttl, views, (ShareSeal)seal, Optional(root, "passphrase"), Optional(root, "recipient"));
                 return true;
 
             default:
@@ -1739,6 +1748,11 @@ public static partial class ApproverProtocol
             Project = Optional(element, "project"),
             Size = TryInteger(element, "size", out var size) ? size : null,
             HistoryDropped = TrueOnly(element, "history_dropped"),
+            Handover = Optional(element, "link") is { } link
+                && Optional(element, "expires") is { } expiresText
+                && DateTimeOffset.TryParse(expiresText, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var expires)
+                ? new ShareHandover(link, Optional(element, "passphrase"), expires, Optional(element, "uuid"))
+                : null,
         };
 
         return true;

@@ -64,6 +64,7 @@ public static partial class TerminalEdits
             AddSharedItem add => CheckAddShared(vault, add),
             RevokeShare revoke => CheckRevokeShare(vault, revoke),
             ForgetExpiredShares => CheckForgetExpired(vault, scene),
+            CreateShare create => CheckCreateShare(vault, create, scene),
             _ => throw new ArgumentException($"{edit} is not an edit keypaste makes", nameof(edit)),
         };
     }
