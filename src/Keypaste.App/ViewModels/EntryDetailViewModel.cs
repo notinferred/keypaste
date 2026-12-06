@@ -947,7 +947,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal string ExpiryLabel => IsExpired ? "Expired" : "Expires";
 
     /// <summary>
-    /// Whether the Agent access card shows: an agent attached here whose settings reach this entry
+    /// Whether the Agents card shows: an agent attached here whose settings reach this entry
     /// can name it, or it has left the vault or is being asked for. False until the first reading,
     /// and always when nothing answers agents.
     /// </summary>
@@ -958,7 +958,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     [ObservableProperty]
     internal partial EntryAgentAccess? AgentAccess { get; private set; }
 
-    /// <summary>The Agent access card's one line, when <see cref="AgentLines"/> does not list the same agents.</summary>
+    /// <summary>The Agents card's one line, when <see cref="AgentLines"/> does not list the same agents.</summary>
     [ObservableProperty]
     internal partial string AgentAccessSummary { get; private set; } = "None active";
 
@@ -990,7 +990,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>The attached agents that see this item by its title, which a rename can hide it from.</summary>
     internal IReadOnlyList<string> SeeingByName => _activity?.SeeingByName(Name) ?? [];
 
-    /// <summary>The Agent access card's detail: each client that received this entry.</summary>
+    /// <summary>The Agents card's detail: each client that received this entry.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsAgentAccessSummary))]
     internal partial IReadOnlyList<string> AgentLines { get; private set; } = [];
@@ -1068,7 +1068,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     [NotifyPropertyChangedFor(nameof(AgentAccessTip))]
     internal partial bool SharesItsName { get; private set; }
 
-    /// <summary>The Agent access row's tooltip: why it shows only this item's use while another has its title.</summary>
+    /// <summary>The Agents row's tooltip: why it shows only this item's use while another has its title.</summary>
     internal string? AgentAccessTip => SharesItsName ? Strings.SharedNameActivity : null;
 
     /// <summary>Whether another item has this name and neither its username nor its URL tells them apart, which only a rename can then do.</summary>

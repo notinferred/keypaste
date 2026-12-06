@@ -16,7 +16,7 @@ Where keypaste keeps things on your computer, and the environment variables that
 | Path | Holds |
 |---|---|
 | `audit.jsonl` | The [audit log](audit-log.md): one line per call, never a value. |
-| `agents/` | Each vault's [agent settings](policy.md#where-they-are-kept), sealed with a key the vault holds. |
+| `agents/` | The [agents' rules](policy.md#where-they-are-kept) for each vault, sealed with a key the vault holds. |
 | `app.toml` | App settings, your answer on crash reports, and the date of the terms of use you agreed to, shared by the app and the CLI. |
 | `recent.toml` | Recent vaults, their key file paths and YubiKey slots. |
 | `folders/` | Each vault's folders this computer allowed to use a project, with the copy of each folder's `.env.keypaste` last verified here, sealed with a key the vault holds. |

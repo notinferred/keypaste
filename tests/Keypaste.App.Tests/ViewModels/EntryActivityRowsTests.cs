@@ -15,7 +15,7 @@ using Xunit;
 namespace Keypaste.App.Tests.ViewModels;
 
 /// <summary>
-/// The Secrets rows' dot and last-used time, and the detail's Agent access card, read from this
+/// The Secrets rows' dot and last-used time, and the detail's Agents card, read from this
 /// vault's audit lines and what the authority holds now. Never a value.
 /// </summary>
 [Trait("Level", "Integration")]
@@ -164,7 +164,7 @@ public sealed class EntryActivityRowsTests
 
     /// <summary>
     /// The person's browser filling a login is a use of the item, so its row's last use moves, but no agent received it,
-    /// so the Agent access card stays away; an agent's release afterwards moves both.
+    /// so the Agents card stays away; an agent's release afterwards moves both.
     /// </summary>
     [Fact]
     public async Task ABrowserFill_MovesTheRowsLastUse_AndAddsNothingToAgentAccess()

@@ -24,8 +24,8 @@ namespace Keypaste.App.Tests.Session;
 
 /// <summary>
 /// What the app shows and a screen reader says holds item, stage, project, allowance, what an agent
-/// can see, KeePass database and AI tool, never the words those replaced. A program's own environment, the
-/// variables it runs with, keeps that word.
+/// can see, KeePass database, AI tool, always allow, rule and category, never the words those replaced.
+/// A program's own environment, the variables it runs with, keeps that word.
 /// </summary>
 /// <remarks>
 /// Commands, flags, file names, environment variables, <c>kp://</c> references and backticked names
@@ -35,7 +35,7 @@ namespace Keypaste.App.Tests.Session;
 [Trait("Level", "UI")]
 public sealed partial class PlainWordsTests
 {
-    [GeneratedRegex(@"\b(grants?|granted|entry|entries|exposure|exposed|expose|sessions?|kdbx|stdio|profiles?|clients?|(?-i:recycle bins?)|keyfiles?|the root|ceilings?|selectors?|unlock id|relay|(?<!its )environments?(?! variables?))", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(grants?|granted|entry|entries|exposure|exposed|expose|sessions?|kdbx|stdio|profiles?|clients?|(?-i:recycle bins?)|keyfiles?|the root|ceilings?|selectors?|unlock id|relay|always answers?|agent settings|agent access|per kind|each kind's default|(?<!its )environments?(?! variables?))", RegexOptions.IgnoreCase)]
     private static partial Regex Retired();
 
     // A shell variable, such as PowerShell's $PROFILE, is machine text like a flag or a file name.

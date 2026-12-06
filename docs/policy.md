@@ -1,4 +1,4 @@
-# Agent settings
+# Agents' rules
 
 What each agent gets without asking you: Ask, Allow or Block for each kind of value, and whether it may run commands. Agents › Every agent in the app sets what every agent gets, and an agent follows it until you add an exception on that agent's page. [`keypaste agents`](cli/agents.md) lists the rules and changes what a terminal may change. [Set what each agent gets](developers/set-what-each-agent-gets.md) walks through it.
 

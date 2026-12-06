@@ -1,6 +1,6 @@
 # keypaste agents
 
-Lists the rules agents follow on this computer, and changes them. Every agent's rules come first, then each agent's exceptions. What each rule does is in [Agent settings](../policy.md).
+Lists the rules agents follow on this computer, and changes them. Every agent's rules come first, then each agent's exceptions. What each rule does is in [Agents' rules](../policy.md).
 
 ## Synopsis
 

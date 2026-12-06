@@ -1,6 +1,6 @@
 # How approvals work
 
-When an agent asks for a value, keypaste asks you. You keep the vault unlocked in the keypaste app, answer each request, and check the audit log for what was released. [Agent settings](policy.md) decide which requests reach you; [Connect an AI tool](mcp-setup.md) covers connecting a tool.
+When an agent asks for a value, keypaste asks you. You keep the vault unlocked in the keypaste app, answer each request, and check the audit log for what was released. [Agents' rules](policy.md) decide which requests reach you; [Connect an AI tool](mcp-setup.md) covers connecting a tool.
 
 <a id="the-short-version"></a>
 
@@ -15,7 +15,7 @@ When an agent asks for a value, keypaste asks you. You keep the vault unlocked i
    • writes the audit line                • returns one field, or a set
 ```
 
-Your AI tool starts the bridge, `keypaste mcp`, which holds no vault. The keypaste app, with the vault unlocked, decides each request under your agent settings: ask you, release, or refuse. An agent cannot trigger a master-password prompt, so you never learn to trust a password window another program could imitate.
+Your AI tool starts the bridge, `keypaste mcp`, which holds no vault. The keypaste app, with the vault unlocked, decides each request under your agents' rules: ask you, release, or refuse. An agent cannot trigger a master-password prompt, so you never learn to trust a password window another program could imitate.
 
 One vault is open in one app at a time. Only the app answers agents: `keypaste approve`, which answered them in a terminal, was removed in 1.0.1, and a CLI-only install keeps every command except answering agents.
 
@@ -33,7 +33,7 @@ One prompt shows at a time. Up to three requests per agent wait their turn; a fo
 
 <a id="approving-in-the-desktop-app"></a>
 
-A card opens over whatever you are doing, such as "Give claude-code STRIPE_SECRET_KEY?", with the item, its vault and the agent's own words. Deny and Allow once sit at its bottom right. For an agent with a name, the lasting answer sits apart at the bottom left and keeps that answer at once: Allow until locked by default, held in memory only and also ended by quitting or a change to that agent's rules, or Always allow where Agents › Every agent makes it last until you remove it ([agent settings](policy.md#one-agents-own-rules)). It is not offered past 128 answers or in a [protected stage](policy.md#protected-stages). Protected stages, commands and linked sets offer no Always allow. To block a kind of value, use the agent's page in Agents.
+A card opens over whatever you are doing, such as "Give claude-code STRIPE_SECRET_KEY?", with the item, its vault and the agent's own words. Deny and Allow once sit at its bottom right. For an agent with a name, the lasting answer sits apart at the bottom left and keeps that answer at once: Allow until locked by default, held in memory only and also ended by quitting or a change to that agent's rules, or Always allow where Agents › Every agent makes it last until you remove it ([agents' rules](policy.md#one-agents-own-rules)). It is not offered past 128 answers or in a [protected stage](policy.md#protected-stages). Protected stages, commands and linked sets offer no Always allow. To block a kind of value, use the agent's page in Agents.
 
 - The reason is the agent's own text, stripped of control and invisible characters and cut to 400 characters ([THREATS](../THREATS.md) T-2). A `/` in a title shows as a space, so a title cannot pass for another group path.
 - The card names the agent as it names itself, and the app keypaste read that name in. keypaste can't check an agent's name, and the card says so when you point at it; any program you run can claim one ([THREATS](../THREATS.md) T-3).
@@ -73,7 +73,7 @@ When a run needs a variable two items in its stage hold with different values, a
 
 ### Runs
 
-`keypaste run <project> -- <command>` in a terminal asks the app for the project's variables while the app has the vault unlocked, and `--session` asks only the app; with the vault open in no app, or its input piped, it opens the vault itself with the master password ([keypaste run](cli/run.md#where-the-values-come-from)). An agent's `run` tool asks the same way once you turn run on ([agent settings](policy.md#running-commands)).
+`keypaste run <project> -- <command>` in a terminal asks the app for the project's variables while the app has the vault unlocked, and `--session` asks only the app; with the vault open in no app, or its input piped, it opens the vault itself with the master password ([keypaste run](cli/run.md#where-the-values-come-from)). An agent's `run` tool asks the same way once you turn run on ([agents' rules](policy.md#running-commands)).
 
 The prompt names the project, variable names, source items, command, directory and, for an agent, its reason, never a value. A run from a terminal or an agent is asked every time, with Deny and Allow once only. Refusing it refuses the same run for a minute. Approve only a run you started or a command you understand ([THREATS](../THREATS.md) T-30, T-34, T-35).
 
@@ -93,13 +93,13 @@ keypaste's shell hook loads a project's stage, in the project's folder, into an 
 
 ## When you say no
 
-A refusal tells the agent not to retry, and that field is refused for a minute without asking. Changing that kind in agent settings ends the wait. A timeout allows a retry. A denied value keypaste doesn't hold is refused for that agent without asking until the vault locks.
+A refusal tells the agent not to retry, and that field is refused for a minute without asking. Changing that kind in agents' rules ends the wait. A timeout allows a retry. A denied value keypaste doesn't hold is refused for that agent without asking until the vault locks.
 
 To stop an agent that keeps asking, block the kind of value, or turn its commands off with `keypaste agents set <agent> --run off`.
 
 ## Requests that don't reach you
 
-[Agent settings](policy.md) and kept answers release or refuse some requests without asking. Nobody reads the reason of a release without asking; the audit log keeps it ([THREATS](../THREATS.md) T-12).
+[Agents' rules](policy.md) and kept answers release or refuse some requests without asking. Nobody reads the reason of a release without asking; the audit log keeps it ([THREATS](../THREATS.md) T-12).
 
 When the vault is open in no app, every request is denied and the agent is told to ask you to open keypaste to answer. When the app is open with the vault locked, it tells you an agent asked.
 

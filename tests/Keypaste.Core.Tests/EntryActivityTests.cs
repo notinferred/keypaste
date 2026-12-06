@@ -38,7 +38,7 @@ public sealed class EntryActivityTests
 
     /// <summary>
     /// A login the person's browser filled is the person's own use: it moves the item's last use, by name and by UUID,
-    /// and adds nothing to the Agent access card, which counts the agent alone.
+    /// and adds nothing to the Agents card, which counts the agent alone.
     /// </summary>
     [Fact]
     public void A_browser_fill_moves_the_last_use_and_is_no_agents_access()
@@ -61,7 +61,7 @@ public sealed class EntryActivityTests
         Assert.Equal(filled, both.Use(github));
     }
 
-    /// <summary>A value an agent received moves both the item's last use and its Agent access card, whichever came last.</summary>
+    /// <summary>A value an agent received moves both the item's last use and its Agents card, whichever came last.</summary>
     [Fact]
     public void An_agents_release_after_a_browser_fill_moves_both()
     {
