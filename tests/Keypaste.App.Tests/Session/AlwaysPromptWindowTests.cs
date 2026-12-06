@@ -16,7 +16,7 @@ namespace Keypaste.App.Tests.Session;
 /// <summary>
 /// Always allow on the app's claim card answers in one step, as Allow once does: a click answers at once, and a key presses
 /// it only once the prompt is armed. It stands alone at the card's bottom left, away from Deny and Allow once at the
-/// right, and focus starts on Deny. Its name follows how long it lasts: Allow until locked, or Always allow. A prompt that
+/// right, and Tab's first stop is Deny. Its name follows how long it lasts: Allow until locked, or Always allow. A prompt that
 /// offers no always shows no button and says why in Details.
 /// </summary>
 [Trait("Level", "UI")]
@@ -66,7 +66,7 @@ public sealed class AlwaysPromptWindowTests
         });
 
     [Fact]
-    public Task Always_allow_stands_alone_at_the_left_and_Deny_and_Allow_once_at_the_right_with_focus_on_Deny() =>
+    public Task Always_allow_stands_alone_at_the_left_and_Deny_and_Allow_once_at_the_right_and_Tab_starts_on_Deny() =>
         HeadlessSession.On(async () =>
         {
             var screen = new Screen();
@@ -77,7 +77,9 @@ public sealed class AlwaysPromptWindowTests
             var once = window.FindControl<Button>("AllowOnce")!;
 
             Assert.Equal(["Allow until locked", "Deny", "Allow once"], Buttons(window).Select(button => button.Content as string));
-            Assert.True(deny.IsFocused);
+            AssertNothingFocused(window, "the prompt opened with a control focused");
+            Tap(window, PhysicalKey.Tab);
+            Assert.True(deny.IsFocused, "Tab from nothing focused did not reach Deny");
             always.Focus();
             Tap(window, PhysicalKey.Tab);
             Assert.True(deny.IsFocused, "Tab from Always allow did not reach Deny");

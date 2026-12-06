@@ -128,7 +128,7 @@ public sealed class DesktopShellApprovalTests
             await PromptedApp.WithdrawnAsync(window);
         });
 
-    /// <summary>In an editor's terminal, where an agent can type, Return on the armed prompt refuses rather than allows, and the allow is not the primary.</summary>
+    /// <summary>In an editor's terminal, where an agent can type, Return on the armed prompt's Deny, Tab's first stop, refuses rather than allows, and the allow is not the primary.</summary>
     [Fact]
     public Task In_an_editors_terminal_Deny_is_the_default() =>
         HeadlessSession.On(async () =>
@@ -143,6 +143,7 @@ public sealed class DesktopShellApprovalTests
             Assert.Equal(string.Empty, allow.Tag);
 
             await app.ArmAsync();
+            Tap(window, PhysicalKey.Tab);
             Key(window, PhysicalKey.Enter);
             var answered = await reply.WaitAsync(_wait, Token);
 

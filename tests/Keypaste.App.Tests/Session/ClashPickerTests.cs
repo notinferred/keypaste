@@ -52,7 +52,7 @@ public sealed class ClashPickerTests
             var window = Assert.IsType<ClashPickerWindow>(shown[0]);
             var prompt = (ClashPickerViewModel)window.DataContext!;
 
-            Assert.True(window.FindControl<Button>("Deny")!.IsFocused);
+            AssertNothingFocused(window, "the prompt opened with a control focused");
             Assert.Equal("Which STRIPE_KEY should myapp · dev use?", Text(window, "TitleText"));
             Assert.Equal("Two items hold it with different values", Text(window, "FactsText"));
             Assert.Equal("The one you pick answers for myapp · dev until you change it in Projects; the other keeps its value. npm run seed gets it once.", Text(window, "ConsequenceText"));

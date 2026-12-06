@@ -213,7 +213,7 @@ internal sealed class AppAuthority : IDisposable
     internal IReadOnlyList<Core.Ownership.ReleaseSeen> Released => _host.Released;
 
     /// <summary>
-    /// Brings the prompt waiting for the person forward, focused on Deny with its allows disarmed for another
+    /// Brings the prompt waiting for the person forward, with nothing focused and its allows disarmed for another
     /// second, for Show the prompt on Agents. Called on the UI thread; in this process only, so no
     /// agent or pipe message can raise a prompt.
     /// </summary>

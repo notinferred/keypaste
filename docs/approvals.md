@@ -37,7 +37,7 @@ A card opens over whatever you are doing, such as "Give claude-code STRIPE_SECRE
 
 - The reason is the agent's own text, stripped of control and invisible characters and cut to 400 characters ([THREATS](../THREATS.md) T-2). A `/` in a title shows as a space, so a title cannot pass for another group path.
 - The card names the agent as it names itself, and the app keypaste read that name in. keypaste can't check an agent's name, and the card says so when you point at it; any program you run can claim one ([THREATS](../THREATS.md) T-3).
-- Focus starts on Deny. A click on an allow works once the card has had focus for 0.3 seconds; Return and Space wait a second.
+- The card opens with nothing focused and no focus ring, and comes forward the same way, so a keystroke meant for another window answers nothing: Return and Space do nothing until you click or Tab to a control, and Escape denies. Tab's first stop is the value field on a value prompt, else Deny. A click on an allow works once the card has had focus for 0.3 seconds; Return and Space wait a second.
 - Deny, Escape, closing the card, the timer, a lock or quitting each refuse.
 - Agents lists waiting requests under Waiting for you; you answer only in the card.
 
@@ -59,7 +59,7 @@ A `request_item_change` asks to move an item to Trash, mark it expired, or delet
 
 ### Values keypaste doesn't hold
 
-An agent's `request_value`, and a run or the shell hook whose folder's `.env.keypaste` names a variable its stage lacks, open one prompt: Use once (Use in this terminal for the hook), Save as a field…, Link to a project variable…, or Deny ([the tools](mcp.md#a-value-keypaste-doesnt-hold)). Focus starts on Deny, and Return can only use once. Saving and linking are a deliberate click and are asked every time; no setting allows them. A run's prompt shows its command in a box where an agent's words would be, and the hook's names the folder it is entering. A stage another stage's value could fill is offered it first, never for a protected stage and never from one. A request naming a site the vault holds a login for says so on the prompt. A name you deny is refused without asking, for that agent, every `keypaste run` or that terminal, until the vault locks; the refusal shows nothing on screen, Activity lists it as Refused unasked, and its Let it ask again lets that requester ask once more.
+An agent's `request_value`, and a run or the shell hook whose folder's `.env.keypaste` names a variable its stage lacks, open one prompt: Use once (Use in this terminal for the hook), Save as a field…, Link to a project variable…, or Deny ([the tools](mcp.md#a-value-keypaste-doesnt-hold)). It opens with nothing focused; Tab goes to the value field first, and Return there can only use once. Saving and linking are a deliberate click and are asked every time; no setting allows them. A run's prompt shows its command in a box where an agent's words would be, and the hook's names the folder it is entering. A stage another stage's value could fill is offered it first, never for a protected stage and never from one. A request naming a site the vault holds a login for says so on the prompt. A name you deny is refused without asking, for that agent, every `keypaste run` or that terminal, until the vault locks; the refusal shows nothing on screen, Activity lists it as Refused unasked, and its Let it ask again lets that requester ask once more.
 
 ### A value an agent hands over
 

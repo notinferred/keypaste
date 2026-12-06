@@ -246,7 +246,7 @@ When an agent asks, the app shows who is asking, the item and the agent's own wo
 
 The lasting answer's name says how long it lasts; Every agent's Always allow lasts chooses Until the vault locks, the default, or Until I remove it, and a change applies only to answers given afterwards. Answers kept before keypaste 1.0.1 stay until you remove them, and the first prompt after the update says the button now lasts until the vault locks, with a link to the setting.
 
-A click on an allow works once the prompt has focus; Return and Space wait a second. The [search shortcut](#search-from-any-app) brings a waiting prompt forward the same way, on Deny. [Approvals](approvals.md) owns the prompt, what each answer keeps and the log.
+A click on an allow works once the prompt has focus; Return and Space wait a second. The [search shortcut](#search-from-any-app) brings a waiting prompt forward the same way, with nothing focused. [Approvals](approvals.md) owns the prompt, what each answer keeps and the log.
 
 ## Set up agents
 

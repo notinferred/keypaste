@@ -32,7 +32,7 @@ public sealed class AgentActivityTests
         Assert.Contains(shown.Activity(), line => line.StartsWith($"waiting n=1 client=ci-probe label={_label} entry={_entry} field=password left=answered for you in ", StringComparison.Ordinal));
 
         app.Send("show-prompt");
-        Assert.Equal("prompt raised armed=false focus=Deny", app.WaitFor("^prompt raised "));
+        Assert.Equal("prompt raised armed=false focus=none", app.WaitFor("^prompt raised "));
         app.Send("once");
         Assert.Contains(_secret, bridge.Reply(asked).ToString(), StringComparison.Ordinal);
 

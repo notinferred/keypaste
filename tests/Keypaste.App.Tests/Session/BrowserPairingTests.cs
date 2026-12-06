@@ -48,7 +48,7 @@ public sealed partial class BrowserPairingTests
         Assert.Equal(PairingCode.Of(_key), Text(window, "CodeText"));
         Assert.Equal("Pair only if Chrome shows the same code.", Text(window, "CheckText"));
         Assert.Equal("keypaste's extension from the Chrome Web Store (kabnajpeogcbndlfgibmhiichfkgpdla)", Text(window, "IdentityText"));
-        Assert.True(window.FindControl<Button>("Deny")!.IsFocused);
+        AssertNothingFocused(window, "the prompt opened with a control focused");
         Assert.True(window.FindControl<Button>("Allow")!.IsEffectivelyEnabled);
         Assert.DoesNotContain(window.GetVisualDescendants().OfType<Button>(), button => button.IsDefault);
         Assert.False(string.IsNullOrEmpty(window.FindControl<TextBox>("NameBox")!.Text));

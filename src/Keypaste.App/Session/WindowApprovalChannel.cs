@@ -257,7 +257,7 @@ internal sealed class WindowApprovalChannel(
     internal bool IsAsking => Volatile.Read(ref _screen.Queued) > 0 || _screen.Showing is { Request.IsAnswered: false };
 
     /// <summary>
-    /// Brings the prompt on screen forward with focus on Deny and no key pressing its allows, arming them again
+    /// Brings the prompt on screen forward with nothing focused and no key pressing its allows, arming them again
     /// <see cref="PromptViewModel.ArmingDelay"/> later. Called on the UI thread, for the person's
     /// press of Show the prompt on Agents or in the notification, and nothing else.
     /// </summary>

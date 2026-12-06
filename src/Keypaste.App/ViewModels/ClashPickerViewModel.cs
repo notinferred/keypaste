@@ -44,7 +44,7 @@ internal sealed partial class ClashOptionRow : ObservableObject
 /// </summary>
 /// <remarks>
 /// Only the person picks (THREATS.md T-13). Nothing is picked to start and Return never presses Use, so Use takes a click on a row the
-/// person chose and a habitual Return never chooses a value, a model's included (T-79). Focus starts on Deny.
+/// person chose and a habitual Return never chooses a value, a model's included (T-79). It opens with nothing focused.
 /// </remarks>
 internal sealed partial class ClashPickerViewModel : PromptViewModel
 {
