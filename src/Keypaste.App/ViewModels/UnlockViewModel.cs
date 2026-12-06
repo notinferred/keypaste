@@ -2,6 +2,7 @@ using Keypaste.App.Resources;
 using Keypaste.App.Session;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Clients;
 using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Recent;
@@ -79,6 +80,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
     private readonly Action<Action> _post;
     private readonly Func<IReadOnlyList<string>>? _keePassXcConfigs;
     private readonly Func<SecretBuffer, Task<PasteOutcome>>? _paste;
+    private readonly Func<ClientConnector?>? _tools;
 
     private SecretBuffer _master = new();
     private SecretBuffer _new = new();
@@ -102,7 +104,8 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
         string? message = null,
         VaultLockReason? lockedBy = null,
         Func<IReadOnlyList<string>>? keePassXcConfigs = null,
-        Func<SecretBuffer, Task<PasteOutcome>>? paste = null)
+        Func<SecretBuffer, Task<PasteOutcome>>? paste = null,
+        Func<ClientConnector?>? tools = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(picker);
@@ -115,6 +118,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
         _post = post ?? (action => action());
         _keePassXcConfigs = keePassXcConfigs;
         _paste = paste;
+        _tools = tools;
 
         ResumeCommand = new AsyncRelayCommand(ResumeAsync, () => !Busy && OffersQuickUnlock);
         BrowseCommand = new AsyncRelayCommand(BrowseAsync, () => !Busy && IsOpening);
@@ -1219,7 +1223,10 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Asks where the missing vault is now; a vault picked there takes its place on every list and is selected.</summary>
+    /// <summary>
+    /// Asks where the missing vault is now; a vault picked there takes its place on every list and in every AI tool pinned to
+    /// its old place, and is selected.
+    /// </summary>
     internal async Task LocateMissingAsync()
     {
         if (_disposed || MissingPath is not { } missing || await _picker.PickExistingAsync().ConfigureAwait(true) is not { } path)
@@ -1227,18 +1234,53 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
             return;
         }
 
+        string? toolsMoved = null;
+
         // Moved before it is offered, so the selection reads the key file the missing entry was opened with.
         if (KdbxHeader.IsVaultFile(path))
         {
             RememberedVaults.Relocate(_home, missing, path);
             _remembered = RecentVaults.Load(KeypasteHome.RecentPath(_home));
             Project();
+
+            if (_tools?.Invoke() is { } tools)
+            {
+                var home = _home;
+                var repointed = await Task.Run(() => McpVaultMove.Repoint(tools.Machine, tools.Runner, home, tools.ApproverOverride, missing, path)).ConfigureAwait(true);
+                toolsMoved = ToolsMoved(repointed, System.IO.Path.GetFullPath(path));
+            }
         }
 
         if (Offer(path))
         {
             FileChosen?.Invoke(this, EventArgs.Empty);
         }
+
+        if (toolsMoved is not null)
+        {
+            Message = Message.Length > 0 ? $"{Message} {toolsMoved}" : toolsMoved;
+        }
+    }
+
+    /// <summary>Which AI tools now reach a moved vault at <paramref name="vault"/>, and what to run for each that still names its old place; null for none.</summary>
+    internal static string? ToolsMoved(IReadOnlyList<McpRepointing> tools, string vault)
+    {
+        List<string> said = [];
+
+        if (tools.Where(tool => tool.Repointed).Select(tool => tool.Client.DisplayName).ToList() is { Count: > 0 } repointed)
+        {
+            said.Add($"{Listed(repointed)} now {(repointed.Count == 1 ? "reaches" : "reach")} this vault in its new place.");
+        }
+
+        foreach (var tool in tools.Where(tool => !tool.Repointed))
+        {
+            said.Add($"{tool.Client.DisplayName} still names its old place, since {tool.Problem}; run {McpVaultMove.SetupCommand(tool.Client, vault)}.");
+        }
+
+        return said.Count > 0 ? string.Join(' ', said) : null;
+
+        static string Listed(List<string> names) =>
+            names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
     }
 
     private void ForgetMissing()
