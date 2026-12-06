@@ -58,6 +58,9 @@ public sealed class Vault : IDisposable
 
         // Gone from memory at unlock without a save of its own; the next save writes the vault without them.
         Projects.ImportRecords.ForgetExpired(interop.ReadImports(), TimeProvider.System.GetUtcNow(), interop.ForgetImport);
+
+        // Matched back in memory as well, so an unlock adds no save; the next save writes what was matched.
+        Projects.ProjectRecords.Repair(interop.ReadProjectRecords(), interop.ReadEnvEntries, interop.WriteProjectRecord);
     }
 
     /// <summary>What each save judges import records' expiry by (<see cref="Projects.ImportRecords"/>).</summary>
@@ -1471,7 +1474,20 @@ public sealed class Vault : IDisposable
             throw Refused(error);
         }
 
-        return Change(() => _interop.RemoveField(name, field) > 0, removed => removed ? VaultEdit.Of(name) : null);
+        return Change(
+            () =>
+            {
+                var item = _interop.EntryUuid(name);
+                var removed = _interop.RemoveField(name, field) > 0;
+
+                if (removed && item is not null)
+                {
+                    Projects.ProjectRecords.FollowFieldEdits(_interop.ReadProjectRecords(), item, [(field, null)], _interop.WriteProjectRecord);
+                }
+
+                return removed;
+            },
+            removed => removed ? VaultEdit.Of(name) : null);
     }
 
     /// <summary>Writes one edit of an item, its title, standard fields, custom fields and tags, as one revision. Call <see cref="Save"/> to persist it.</summary>
@@ -1509,7 +1525,23 @@ public sealed class Vault : IDisposable
             }
         }
 
-        return Change(() => _interop.EditItem(name, edit), result => result.Outcome == ItemEditOutcome.Edited ? VaultEdit.Of(name, result.Name) : null);
+        return Change(
+            () =>
+            {
+                var item = _interop.EntryUuid(name);
+                var result = _interop.EditItem(name, edit);
+                List<(string From, string? To)> fields = [.. edit.Fields
+                    .Where(field => field.From is { } from && !string.Equals(from, field.To, StringComparison.Ordinal))
+                    .Select(field => (field.From!, field.To))];
+
+                if (result.Outcome == ItemEditOutcome.Edited && item is not null && fields.Count > 0)
+                {
+                    Projects.ProjectRecords.FollowFieldEdits(_interop.ReadProjectRecords(), item, fields, _interop.WriteProjectRecord);
+                }
+
+                return result;
+            },
+            result => result.Outcome == ItemEditOutcome.Edited ? VaultEdit.Of(name, result.Name) : null);
     }
 
     private static void RefuseFieldEdits(IReadOnlyList<FieldEdit> fields)
@@ -2405,6 +2437,22 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>Each project record (<see cref="Projects.ProjectRecords"/>) as this vault holds it now, saved or not.</summary>
+    internal IReadOnlyList<Projects.StoredProjectRecord> ReadProjectRecords()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadProjectRecords();
+        }
+    }
+
+    /// <summary>Writes one project record's fields and title, creating it when <paramref name="entry"/> is null. Call <see cref="Save"/> to persist it.</summary>
+    /// <returns>Whether anything changed.</returns>
+    internal bool WriteProjectRecord(Guid? entry, string title, IReadOnlyDictionary<string, string> fields) =>
+        Change(() => _interop.WriteProjectRecord(entry, title, fields), changed => changed ? VaultEdit.Of() : null);
+
     /// <summary>
     /// Sets one unprotected string field of the record with this name in one of keypaste's own groups:
     /// of the entry with the UUID its title derives, and of every other entry there with the title.
@@ -2560,7 +2608,7 @@ public sealed class Vault : IDisposable
                 return read;
             }
 
-            snapshot = new EnvSnapshot(_interop.ReadEnvEntries(), _interop.ReadGroupPaths());
+            snapshot = new EnvSnapshot(_interop.ReadEnvEntries(), _interop.ReadGroupPaths()) { Records = _interop.ReadProjectRecords() };
             return SavedRead.Current;
         }
     }
@@ -2572,7 +2620,7 @@ public sealed class Vault : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            return new EnvSnapshot(_interop.ReadEnvEntries(), _interop.ReadGroupPaths());
+            return new EnvSnapshot(_interop.ReadEnvEntries(), _interop.ReadGroupPaths()) { Records = _interop.ReadProjectRecords() };
         }
     }
 
@@ -2728,54 +2776,6 @@ public sealed class Vault : IDisposable
             _interop.WriteRootData(SmartGroups.CustomDataKey, dated.Count == 0 ? null : SmartGroups.Write(dated));
         });
     }
-
-    /// <summary>One of keypaste's values in the database's own custom data, or null.</summary>
-    internal string? ReadDatabaseData(string key)
-    {
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return _interop.ReadDatabaseData(key);
-        }
-    }
-
-    /// <summary>Sets one of keypaste's values in the database's own custom data, or removes it for null. Call <see cref="Save"/> to persist it.</summary>
-    internal void WriteDatabaseData(string key, string? value) =>
-        Change(() => _interop.WriteDatabaseData(key, value));
-
-    /// <summary>One of keypaste's values in the root group's custom data, or null.</summary>
-    internal string? ReadRootData(string key)
-    {
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return _interop.ReadRootData(key);
-        }
-    }
-
-    /// <summary>Sets one of keypaste's values in the root group's custom data, or removes it for null. Call <see cref="Save"/> to persist it.</summary>
-    internal void WriteRootData(string key, string? value) =>
-        Change(() => _interop.WriteRootData(key, value));
-
-    /// <summary>One of keypaste's values in the custom data of the item called <paramref name="name"/>, or null.</summary>
-    /// <exception cref="VaultException">More than one item answers to that name.</exception>
-    internal string? ReadEntryData(EntryName name, string key)
-    {
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return _interop.ReadEntryData(name, key);
-        }
-    }
-
-    /// <summary>Sets one of keypaste's values in the item's custom data, or removes it for null, keeping a revision. Call <see cref="Save"/> to persist it.</summary>
-    /// <returns>Whether the item exists and changed.</returns>
-    /// <exception cref="VaultException">More than one item answers to that name.</exception>
-    internal bool WriteEntryData(EntryName name, string key, string? value) =>
-        Change(() => _interop.WriteEntryData(name, key, value) == 1, changed => changed ? VaultEdit.Of(name) : null);
 
     /// <summary>Every group path in the vault except the root and keypaste's own groups, slash-separated.</summary>
     /// <param name="includeReserved">Whether <see cref="ReservedGroups"/> are read too.</param>

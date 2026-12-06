@@ -67,6 +67,19 @@ public sealed class EnvReleasePromptTests
         Assert.Equal([ApprovalPrompt.Shown(item), string.Empty], shell.Entries);
     }
 
+    /// <summary>A key whose reference's ID released a variable under another name shows that variable, since its value is what leaves.</summary>
+    [Fact]
+    public void A_key_released_from_another_variable_shows_that_variable_and_the_name_the_file_says()
+    {
+        var item = new EntryName("services", "billing");
+        var preview = new EnvPreview("acme-api", ["DATABASE_URL", "TOKEN"])
+        {
+            Sources = [new EnvSource("DATABASE_URL", item, "STRIPE_KEY"), new EnvSource("TOKEN", item, "TOKEN")],
+        };
+
+        Assert.Equal(["STRIPE_KEY (file says DATABASE_URL)", "TOKEN"], EnvReleasePrompt.For(preview, ["make"], "/d").Keys);
+    }
+
     /// <summary>The requester line names the run, or the token that asks for it, and outside a connection no app.</summary>
     [Fact]
     public void The_requester_is_the_run_or_its_token_and_names_no_app_outside_a_connection()

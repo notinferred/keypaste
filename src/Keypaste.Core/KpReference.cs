@@ -13,29 +13,31 @@ public abstract record KpReference
     public abstract override string ToString();
 }
 
-/// <summary>One variable of one profile of a project: <c>kp://&lt;project&gt;/&lt;profile&gt;/&lt;KEY&gt;</c>.</summary>
+/// <summary>One variable of one profile of a project: <c>kp://&lt;project&gt;/&lt;profile&gt;/&lt;KEY&gt;[?id=&lt;variable ID&gt;]</c>.</summary>
 /// <param name="Project">The project.</param>
 /// <param name="Profile">The profile.</param>
 /// <param name="Key">The variable name.</param>
-public sealed record EnvReference(string Project, string Profile, string Key) : KpReference
+/// <param name="Id">The variable's ID in its project's record, which finds it after a rename, or null for a reference by name alone.</param>
+public sealed record EnvReference(string Project, string Profile, string Key, string? Id = null) : KpReference
 {
     /// <inheritdoc/>
-    public override string ToString() => KpReferences.For(Project, Profile, Key);
+    public override string ToString() => KpReferences.WithId(KpReferences.For(Project, Profile, Key), Id);
 }
 
-/// <summary>One variable of a project in whichever stage the run chooses: <c>kp://&lt;project&gt;/&lt;KEY&gt;</c>.</summary>
+/// <summary>One variable of a project in whichever stage the run chooses: <c>kp://&lt;project&gt;/&lt;KEY&gt;[?id=&lt;variable ID&gt;]</c>.</summary>
 /// <param name="Project">The project.</param>
 /// <param name="Key">The variable name.</param>
+/// <param name="Id">The variable's ID in its project's record, or null for a reference by name alone.</param>
 /// <remarks>Nothing resolves it until <see cref="In"/> gives it a stage, so a run with no stage chosen releases nothing.</remarks>
-public sealed record StageFreeReference(string Project, string Key) : KpReference
+public sealed record StageFreeReference(string Project, string Key, string? Id = null) : KpReference
 {
     /// <summary>The same variable in one stage.</summary>
     /// <param name="stage">The stage the run chose.</param>
     /// <returns>The stage-named reference.</returns>
-    public EnvReference In(string stage) => new(Project, stage, Key);
+    public EnvReference In(string stage) => new(Project, stage, Key, Id);
 
     /// <inheritdoc/>
-    public override string ToString() => KpReferences.For(Project, Key);
+    public override string ToString() => KpReferences.WithId(KpReferences.For(Project, Key), Id);
 }
 
 /// <summary>One field of one vault entry: <c>kp:///&lt;group…&gt;/&lt;title&gt;[#field]</c>.</summary>
@@ -49,8 +51,8 @@ public sealed record EntryReference(EntryName Entry, string Field) : KpReference
 
 /// <summary>Reads and writes <c>kp://</c> references.</summary>
 /// <remarks>
-/// A non-empty authority names an env value, in a named stage or the one the run chooses, and an
-/// empty one (<c>kp:///</c>) a vault entry. Every byte outside <c>ALPHA / DIGIT / - . _ ~</c> is
+/// A non-empty authority names an env value, in a named stage or the one the run chooses, optionally
+/// with <c>?id=</c> and its variable's ID, and an empty one (<c>kp:///</c>) a vault entry, its field after <c>#</c>. Every byte outside <c>ALPHA / DIGIT / - . _ ~</c> is
 /// percent-encoded, so a written reference never holds whitespace, a quote or a separator of its
 /// own, and a title holding <c>/</c> stays one segment.
 /// </remarks>
@@ -63,6 +65,8 @@ public static class KpReferences
     public const int MaximumLength = 2048;
 
     private const string _defaultField = "password";
+
+    private const string _idQuery = "?id=";
 
     /// <summary>Parses a reference.</summary>
     /// <param name="text">The reference as written.</param>
@@ -120,6 +124,28 @@ public static class KpReferences
         return Scheme + Encode(project) + "/" + Encode(key);
     }
 
+    /// <summary>A variable's reference with its ID as <c>?id=</c>, or as it is when there is no ID.</summary>
+    /// <param name="reference">A reference <see cref="For(string, string)"/> or <see cref="For(string, string, string)"/> wrote.</param>
+    /// <param name="id">The variable's ID, or null.</param>
+    /// <returns>The reference.</returns>
+    /// <exception cref="ArgumentException"><paramref name="id"/> is not one <see cref="Projects.ProjectIds.IsValid"/> accepts.</exception>
+    public static string WithId(string reference, string? id)
+    {
+        ArgumentNullException.ThrowIfNull(reference);
+
+        if (id is null)
+        {
+            return reference;
+        }
+
+        if (!Projects.ProjectIds.IsValid(id))
+        {
+            throw new ArgumentException("not a variable ID", nameof(id));
+        }
+
+        return reference + _idQuery + id;
+    }
+
     /// <summary>The reference to one field of one vault entry.</summary>
     /// <param name="entry">The entry.</param>
     /// <param name="field">The field; the password is written without a fragment.</param>
@@ -164,11 +190,27 @@ public static class KpReferences
             return false;
         }
 
+        string? id = null;
+        var query = rest.IndexOf('?', StringComparison.Ordinal);
+
+        if (query >= 0)
+        {
+            id = rest[query..].StartsWith(_idQuery, StringComparison.Ordinal) ? rest[(query + _idQuery.Length)..] : null;
+
+            if (!Projects.ProjectIds.IsValid(id))
+            {
+                error = $"a reference to an env value ends, if at all, with {_idQuery}<variable ID>, an ID of 6 to 16 lowercase letters and digits";
+                return false;
+            }
+
+            rest = rest[..query];
+        }
+
         var segments = rest.Split('/');
 
         if (segments.Length is not (2 or 3))
         {
-            error = $"a reference to an env value is {Scheme}<project>/<KEY> or {Scheme}<project>/<stage>/<KEY>";
+            error = $"a reference to an env value is {Scheme}<project>/<KEY> or {Scheme}<project>/<stage>/<KEY>, either followed by ?id=<variable ID> or not";
             return false;
         }
 
@@ -185,8 +227,8 @@ public static class KpReferences
         }
 
         reference = segments.Length == 3
-            ? new EnvReference(project, segments[1], segments[2])
-            : new StageFreeReference(project, segments[1]);
+            ? new EnvReference(project, segments[1], segments[2], id)
+            : new StageFreeReference(project, segments[1], id);
         return true;
     }
 

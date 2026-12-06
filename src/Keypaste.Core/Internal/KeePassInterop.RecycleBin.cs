@@ -177,7 +177,8 @@ internal sealed partial class KeePassInterop
 
     private void CollectRecycled(PwGroup group, PwGroup bin, List<RecycledEntry> rows)
     {
-        foreach (PwEntry entry in group.Entries)
+        // A project record deleted in another app is keypaste's own bookkeeping, never an item to restore.
+        foreach (PwEntry entry in group.Entries.Where(entry => entry.Strings.Get(Projects.ProjectRecords.IdField) is null))
         {
             rows.Add(new RecycledEntry(
                 RecycledEntryId.FromUuidHex(entry.Uuid.ToHexString()),

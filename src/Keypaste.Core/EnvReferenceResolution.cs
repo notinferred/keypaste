@@ -3,6 +3,13 @@ using Keypaste.Core.Approval;
 
 namespace Keypaste.Core;
 
+/// <summary>A reference that resolved by its variable's ID to a name it no longer spells, whose ID named nothing, or that reached what its project's record could not match back; never a value.</summary>
+/// <param name="Name">The variable the file gives the child.</param>
+/// <param name="Reference">The reference as the file writes it.</param>
+/// <param name="Reason">What happened, in words a front end prefixes with the line.</param>
+/// <param name="Rewrite">The reference to write instead, or null when there is none to offer.</param>
+public sealed record EnvReferenceWarning(string Name, string Reference, string Reason, string? Rewrite);
+
 /// <summary>
 /// Resolves a <c>.env.keypaste</c> from an open vault, whole or not at all: every reference must
 /// resolve, and the child gets each value under the file's name for it.
@@ -33,10 +40,7 @@ public static class EnvReferenceResolution
         ArgumentNullException.ThrowIfNull(clock);
 
         var envs = document.Lines.Select(line => line.Reference).OfType<EnvReference>().ToList();
-        var projects = envs.Select(env => env.Project).Distinct(StringComparer.Ordinal).ToList();
-        var profiles = envs.Select(env => env.Profile).Distinct(StringComparer.Ordinal).ToList();
-        var project = projects.Count == 1 && envs.Count == document.Lines.Count(line => line.Reference is not null) ? projects[0] : MixedProject;
-        var profile = profiles.Count == 1 ? profiles[0] : MixedProfile;
+        var (project, profile) = Labels(document, envs);
 
         if (document.Problems.Count > 0)
         {
@@ -61,6 +65,16 @@ public static class EnvReferenceResolution
             return EnvResolved.Refused(project, outcome, profile: profile);
         }
 
+        // A reference with an ID resolves to the variable its ID names now within its own project, whatever name it spells.
+        List<EnvReferenceWarning> warnings = [];
+        var records = Projects.ProjectRecords.Parse(snapshot!.Records);
+        var lookups = document.Lines.Select(line => line.Reference is EnvReference env ? ById(records, snapshot, line.Name, env, warnings) : default).ToList();
+        var targets = lookups.Select(lookup => lookup.Target).ToList();
+        envs = [.. targets.OfType<EnvReference>()];
+
+        // Labelled by what the references resolve to, since an approval prompt shows these; a refused line keeps what it spells.
+        (project, profile) = Labels(document, [.. document.Lines.Zip(targets).Select(pair => pair.Second ?? pair.First.Reference as EnvReference).OfType<EnvReference>()]);
+
         var now = clock.GetUtcNow();
         var sets = new Dictionary<(string Project, string Profile), EnvResolved>();
         var keysBySet = envs.GroupBy(env => (env.Project, env.Profile)).ToDictionary(
@@ -73,14 +87,20 @@ public static class EnvReferenceResolution
         var withheld = false;
         var live = false;
 
-        foreach (var line in document.Lines)
+        foreach (var (line, (target, refusal)) in document.Lines.Zip(lookups))
         {
             string? value;
             string? why;
             EnvSource? source = null;
             IReadOnlyList<string> parts = [];
 
-            switch (line.Reference)
+            if (refusal is not null)
+            {
+                problems.Add(new EnvProblem(line.Name, $"({line.Reference}) {refusal}"));
+                continue;
+            }
+
+            switch (target ?? line.Reference)
             {
                 case EnvReference env:
                     if (!sets.TryGetValue((env.Project, env.Profile), out var set))
@@ -96,6 +116,7 @@ public static class EnvReferenceResolution
                     if (set.Sources.FirstOrDefault(candidate => string.Equals(candidate.Key, env.Key, StringComparison.Ordinal)) is { } origin)
                     {
                         source = origin with { Key = line.Name };
+                        Offer(warnings, line, env, Projects.ProjectRecords.IdOf(snapshot, Projects.ProjectRecords.Group(records, env.Project), origin));
                     }
 
                     break;
@@ -140,6 +161,8 @@ public static class EnvReferenceResolution
             }
         }
 
+        Explain(records, snapshot.Entries, document, lookups, warnings);
+
         if (withheld && problems.Count == 0)
         {
             problems.Add(new EnvProblem(string.Empty, "a referenced stage cannot be used"));
@@ -150,17 +173,21 @@ public static class EnvReferenceResolution
             problems.Add(new EnvProblem(string.Empty, names));
         }
 
-        return problems.Count > 0
+        return (problems.Count > 0
             ? EnvResolved.Refused(project, EnvOutcome.Unusable, problems, profile)
-            : EnvResolved.Released(project, variables, profile, sources, live, fills);
+            : EnvResolved.Released(project, variables, profile, sources, live, fills)).WithWarnings(warnings);
     }
 
     /// <summary>What a file makes of a set released for its references: each value under the file's name for it, and each literal.</summary>
     /// <param name="document">A file whose references all name <paramref name="released"/>'s project and profile.</param>
     /// <param name="released">The set an owner released for the file's keys.</param>
+    /// <param name="asked">
+    /// The project the request named, which an owner that followed the keys' IDs may label the set with its name after a rename;
+    /// <paramref name="released"/>'s own when null.
+    /// </param>
     /// <returns>The file's variables in its order, or why none of them; a refused set is returned as it came.</returns>
     /// <remarks>For <c>keypaste run --session</c>, where the owner resolves keys and only the runner knows the file.</remarks>
-    public static EnvResolved Apply(EnvReferenceDocument document, EnvResolved released)
+    public static EnvResolved Apply(EnvReferenceDocument document, EnvResolved released, string? asked = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(released);
@@ -181,7 +208,7 @@ public static class EnvReferenceResolution
                 variables.Add(new EnvVariable(line.Name, line.Literal ?? string.Empty));
             }
             else if (line.Reference is EnvReference env
-                && string.Equals(env.Project, released.Project, StringComparison.Ordinal)
+                && string.Equals(env.Project, asked ?? released.Project, StringComparison.Ordinal)
                 && string.Equals(env.Profile, released.Profile, StringComparison.Ordinal)
                 && released.Variables.FirstOrDefault(variable => string.Equals(variable.Key, env.Key, StringComparison.Ordinal)) is { } found)
             {
@@ -202,6 +229,125 @@ public static class EnvReferenceResolution
         return problems.Count > 0
             ? EnvResolved.Refused(released.Project, EnvOutcome.Unusable, problems, released.Profile)
             : EnvResolved.Released(released.Project, variables, released.Profile, fills: fills);
+    }
+
+    /// <summary>A set an owner released or refused for a file's keys, with each warning under the name the file gives its key's lines.</summary>
+    /// <param name="document">The file whose keys were asked for, each with one ID or none.</param>
+    /// <param name="answered">The owner's answer, whose warnings name the keys it resolved.</param>
+    /// <returns>The same set, its warnings named as a run opening the vault itself names them.</returns>
+    public static EnvResolved Named(EnvReferenceDocument document, EnvResolved answered)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(answered);
+
+        return answered.WithWarnings([.. answered.Warnings.SelectMany(warning =>
+        {
+            var lines = document.Lines.Where(line => line.Reference is EnvReference env && string.Equals(env.Key, warning.Name, StringComparison.Ordinal)).ToList();
+            return lines.Count == 0 ? [warning] : lines.Select(line => warning with { Name = line.Name });
+        })]);
+    }
+
+    private const string _unknownId = "names no variable in this vault, so it was resolved by its name";
+
+    /// <summary>A file's project and profile, as a prompt shows them: the one each names, or that it names several.</summary>
+    private static (string Project, string Profile) Labels(EnvReferenceDocument document, List<EnvReference> envs)
+    {
+        var projects = envs.Select(env => env.Project).Distinct(StringComparer.Ordinal).ToList();
+        var profiles = envs.Select(env => env.Profile).Distinct(StringComparer.Ordinal).ToList();
+        var project = projects.Count == 1 && envs.Count == document.Lines.Count(line => line.Reference is not null) ? projects[0] : MixedProject;
+        return (project, profiles.Count == 1 ? profiles[0] : MixedProfile);
+    }
+
+    /// <summary>
+    /// The variable a reference's ID names now, warning when that is under another name, or the project's name before a rename, than
+    /// the reference spells; the reference as written when it has no ID, or no record in this vault knows its ID, which
+    /// <see cref="Offer"/> then warns about; and a refusal when a record knows the ID but its variable is gone, ambiguous or in another
+    /// project, since falling back to the name could release another value than the one the ID was written for. An ID that names
+    /// another variable than the one the reference's name still names is refused too, since a prompt and a file listing show the name.
+    /// </summary>
+    private static (EnvReference? Target, string? Refusal) ById(
+        IReadOnlyList<Projects.ProjectRecord> records, EnvSnapshot snapshot, string name, EnvReference env, List<EnvReferenceWarning> warnings)
+    {
+        if (env.Id is not { } id)
+        {
+            return (env, null);
+        }
+
+        var found = Projects.ProjectRecords.Locate(records, snapshot.Entries, id, env.Project);
+
+        switch (found.Kind)
+        {
+            case Projects.VariableLookupKind.Unknown:
+                warnings.Add(new EnvReferenceWarning(name, env.ToString(), $"its ID {id} {_unknownId}", null));
+                return (env, null);
+
+            case Projects.VariableLookupKind.Refused:
+                return (null, found.Refusal);
+        }
+
+        var (project, key) = (found.Project!, found.Key!);
+
+        if (string.Equals(project, env.Project, StringComparison.Ordinal) && string.Equals(key, env.Key, StringComparison.Ordinal))
+        {
+            return (env, null);
+        }
+
+        if (EnvResolution.Members(snapshot, env.Project, env.Profile, out _).Any(member => string.Equals(member.Key, env.Key, StringComparison.Ordinal)))
+        {
+            return (null, $"names {env.Project}/{env.Key} by name and {project}/{key} by its ID, two variables; write {key} to mean the one its ID names, or drop its ?id= to mean {env.Key}");
+        }
+
+        var moved = env with { Project = project, Key = key };
+        warnings.Add(new EnvReferenceWarning(name, env.ToString(), $"its variable is now {project}/{key}", moved.ToString()));
+        return (moved, null);
+    }
+
+    /// <summary>
+    /// Warns, for each line resolved by name, of what its project's records could not match back on their own (a variable renamed
+    /// elsewhere, a project split), so the person learns why a name stopped resolving.
+    /// </summary>
+    private static void Explain(
+        IReadOnlyList<Projects.ProjectRecord> records,
+        IReadOnlyList<EnvEntry> entries,
+        EnvReferenceDocument document,
+        IReadOnlyList<(EnvReference? Target, string? Refusal)> lookups,
+        List<EnvReferenceWarning> warnings)
+    {
+        if (records.Count == 0)
+        {
+            return;
+        }
+
+        IReadOnlyList<Projects.ProjectRecordFinding>? findings = null;
+
+        foreach (var (line, (target, _)) in document.Lines.Zip(lookups))
+        {
+            if (target is null)
+            {
+                continue;
+            }
+
+            findings ??= Projects.ProjectRecords.Plan(records, entries).Findings;
+
+            var hit = findings.FirstOrDefault(finding => string.Equals(finding.Project, target.Project, StringComparison.Ordinal)
+                && (finding.Kind == Projects.ProjectRecordFindingKind.ProjectUnmatched || string.Equals(finding.Name, target.Key, StringComparison.Ordinal)));
+
+            if (hit is not null)
+            {
+                warnings.Add(new EnvReferenceWarning(line.Name, target.ToString(), hit.Text.TrimEnd('.'), null));
+            }
+        }
+    }
+
+    /// <summary>Gives a warning that a line's ID names nothing the reference that names its variable by the ID its record gives it now.</summary>
+    private static void Offer(List<EnvReferenceWarning> warnings, ReferenceLine line, EnvReference env, string? id)
+    {
+        var index = warnings.FindIndex(warning => warning.Rewrite is null && string.Equals(warning.Name, line.Name, StringComparison.Ordinal));
+
+        if (index >= 0 && id is not null)
+        {
+            warnings[index] = warnings[index] with { Rewrite = (env with { Id = id }).ToString() };
+        }
     }
 
     private const string _missing = "is not in this stage's set";

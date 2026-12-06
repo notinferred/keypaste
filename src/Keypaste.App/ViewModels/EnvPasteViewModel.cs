@@ -564,7 +564,7 @@ internal sealed record EnvPastePreviewRow(string Key, string Change, string Also
         row.Change == EnvPasteChange.Refused)
     {
         Tip = row.Change == EnvPasteChange.Refused ? EntryNameSanitizer.SanitizeProse(row.Reason, 1024).Text : null,
-    }.Going(row.Change != EnvPasteChange.Refused ? row.Entry : null, project, stage);
+    }.Going(row.Change != EnvPasteChange.Refused ? row.Entry : null, row.IsOwnItem, project, stage);
 
     /// <summary>How a screen of <paramref name="project"/> shows one key of a variable's write into <paramref name="stage"/>.</summary>
     internal static EnvPastePreviewRow Of(EnvKeyWrite write, string project, string stage) => new EnvPastePreviewRow(
@@ -576,18 +576,21 @@ internal sealed record EnvPastePreviewRow(string Key, string Change, string Also
             _ => Strings.PasteUnchanged,
         },
         AlsoChanges(write.AlsoIn, project),
-        false).Going(write.Entry, project, stage);
+        false).Going(write.Entry, write.IsOwnItem, project, stage);
 
     /// <summary>This row naming where it goes: <paramref name="entry"/> and <paramref name="stage"/>, or the name alone when nothing is written.</summary>
-    /// <remarks>A project's own items are named by the project, since their titles, such as <c>.env</c>, read as the file being imported.</remarks>
-    private EnvPastePreviewRow Going(EntryName? entry, string project, string stage)
+    /// <remarks>
+    /// A project's own items are named by the project, since their titles, such as <c>.env</c>, read as the file being imported; whether
+    /// an item is one is the plan's, read from its groups' own names, so a group whose one name is <c>env/&lt;project&gt;</c> is not.
+    /// </remarks>
+    private EnvPastePreviewRow Going(EntryName? entry, bool ownItem, string project, string stage)
     {
         if (entry is null)
         {
             return this with { Spoken = Key };
         }
 
-        var item = EntryNameSanitizer.Sanitize(EnvConvention.IsHomeGroup(entry.GroupPath.Split('/', StringSplitOptions.RemoveEmptyEntries), project) ? project : entry.Title).Text;
+        var item = EntryNameSanitizer.Sanitize(ownItem ? project : entry.Title).Text;
         var shownStage = EntryNameSanitizer.Sanitize(stage).Text;
         return this with { Destination = UseText.FieldOn(item, shownStage), Spoken = UseText.SpokenFieldOn(Key, item, shownStage) };
     }

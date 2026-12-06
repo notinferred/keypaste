@@ -15,8 +15,10 @@
 #      entry, keypaste get must refuse that path rather than release either secret, keypaste
 #      add must refuse to put a third entry on it, and keypaste rm must
 #      remove neither.
+#   E. keypaste's project record, which project export makes, survives KeePassXC's save, so a
+#      reference's variable ID still resolves after KeePassXC writes the vault.
 #
-# B, C and D are law 14 in the direction compat cannot see: what KeePassXC writes into a vault
+# B, C, D and E are law 14 in the direction compat cannot see: what KeePassXC writes into a vault
 # keypaste uses is read as KeePassXC means it. Do NOT relax an assertion, add a skip, mark the
 # job continue-on-error, or drop an operating system.
 #
@@ -252,6 +254,26 @@ set -e
 [ "$(bytes "$db")" = "$before_refusal" ] \
   || die "a refused removal rewrote the vault"
 printf 'ambiguous removal refused (exit %s, vault byte-identical)\n' "$dupe_rc"
+
+# ---------------------------------------------------------------------------------------
+# E. keypaste's project record survives KeePassXC's save.
+#
+# project export makes the record and saves it, KeePassXC rewrites the whole file from what it
+# read, and a second export must write the same ID: a record KeePassXC dropped would make
+# keypaste mint a new one, and every committed reference would lose its variable's ID.
+# ---------------------------------------------------------------------------------------
+step "E: keypaste's project record survives KeePassXC's save"
+id_of() { sed -n "s|^${key}=kp://${project}/dev/${key}?id=\([a-z0-9]*\)\$|\1|p" <<<"$1"; }
+first=$(kp_run project export "$project" --vault "$db") || die "keypaste project export failed"
+id=$(id_of "$first")
+[ -n "$id" ] || die "keypaste project export wrote no variable ID for ${key}: ${first}"
+[ "$(kpxc show -a keypaste.project "$db" ".keypaste/projects/${project}")" != "" ] \
+  || die "KeePassXC does not see the project record keypaste wrote"
+printf '%s\n' "$pw" | "$cli" edit -g -L 20 -l -U -n "$db" "$home" >/dev/null \
+  || die "keepassxc-cli edit failed after keypaste wrote the project record"
+again=$(id_of "$(kp_run project export "$project" --vault "$db")")
+[ "$again" = "$id" ] || die "the variable's ID changed from '${id}' to '${again}' across KeePassXC's save"
+printf 'project record kept through KeePassXC'"'"'s save (variable ID %s)\n' "$id"
 
 set +e
 wrong_out=$(printf '%s\n' "${pw}-DELIBERATELY-WRONG" | "$cli" ls -R -f "$db" 2>&1 | tr -d '\r')

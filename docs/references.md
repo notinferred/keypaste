@@ -12,6 +12,25 @@ A `kp://` reference says where a value lives in a vault, never the value, so a f
 
 Every character other than letters, digits, `-`, `.`, `_` and `~` is percent-encoded, so a reference holds no space, quote or separator of its own, and a title holding `/` stays one segment.
 
+## Variable IDs
+
+A project's variable reference may end with `?id=` and the variable's ID, such as `kp://acme-api/staging/DATABASE_URL?id=r7bw2kna`, or `kp://acme-api/DATABASE_URL?id=r7bw2kna` without a stage. The ID is the one the project's record in the vault gives that variable ([What keypaste keeps in a KeePass file](kdbx.md#project-records)): 6 to 16 lowercase letters and digits, unique in the vault. An item reference takes no ID; its field stays after `#`.
+
+- A reference with an ID resolves by the ID first: to the field the ID names now, in the stage the reference names or the run chooses, and only within the project the reference names, or the project that had that name before a rename while no other project uses the name. When the variable, or its project, has been renamed since, it still resolves, and `keypaste run` prints a warning naming the reference to write instead; the app's prompt and the run's list of what it injected name the variable released, such as `STRIPE_SECRET (file says STRIPE_KEY)`.
+- An ID the vault does not know, such as one from another vault, resolves by the name the reference spells, with a warning offering the reference with the ID the vault gives that variable.
+- An ID the vault knows whose variable cannot be reached is refused, never resolved by its name, since the name may now hold another value; the whole run starts nothing and names the cause:
+  - the ID names a variable of another project;
+  - the reference names a project's name from before a rename, which another project uses now;
+  - the name the reference spells still names a variable, and the ID names another one;
+  - its variable was removed, or its item deleted;
+  - its item is no longer in the project;
+  - its field is gone from its item and keypaste could not tell what it became, which the app shows on the project and `keypaste project show` lists;
+  - more than one variable claims the ID, as a record edited by hand can.
+
+  Rename the field back, or write the reference as the warning or `keypaste project export` gives it now.
+- A reference without an ID resolves by its name, as it always has.
+- The app's Copy reference, Copy references and Export .env.keypaste, and `keypaste project export`, write each reference with its ID, giving the project and its variables IDs the first time. While another keypaste has the vault open, `keypaste project export` cannot save new IDs, so it writes references without the IDs the vault lacks and says how many.
+
 ## `.env.keypaste`
 
 A `.env.keypaste` is a `.env` whose values are references:
@@ -21,10 +40,10 @@ keypaste project export acme-api --stage staging > .env.keypaste
 ```
 
 ```
-DATABASE_URL=kp://acme-api/staging/DATABASE_URL
+DATABASE_URL=kp://acme-api/staging/DATABASE_URL?id=r7bw2kna
 ```
 
-The desktop app's Projects writes the same file with Edit › Export .env.keypaste…. Both write the stage-named form; edit a line to `kp://acme-api/DATABASE_URL` for one that follows the stage you choose. Run with it:
+The desktop app's Projects writes the same file with Edit › Export .env.keypaste…. Both write the stage-named form; edit a line to `kp://acme-api/DATABASE_URL?id=r7bw2kna` for one that follows the stage you choose. Run with it:
 
 ```sh
 keypaste run --env-file .env.keypaste -- npm start

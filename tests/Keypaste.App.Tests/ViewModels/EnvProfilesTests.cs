@@ -58,6 +58,37 @@ public sealed class EnvProfilesTests : IDisposable
         Assert.Equal([EnvCellState.Missing, EnvCellState.Set], matrix.Row("SENTRY_DSN")!.Cells.Select(cell => cell.State));
     }
 
+    /// <summary>What the project's record could not match back after an edit elsewhere shows on the project, with what settles it.</summary>
+    [Fact]
+    public void AVariableTheRecordCouldNotMatchBack_ShowsAQuietNoticeOnTheProject()
+    {
+        var vault = _session.Unlocked!;
+        ProjectRecords.Ensure(vault, "acme-api");
+        var record = ProjectRecords.Find(vault, "acme-api")!;
+        vault.WriteProjectRecord(record.Entry, record.Name, new Dictionary<string, string>
+        {
+            ["keypaste.variables"] = "[" + string.Join(",", record.Variables
+                .Select(variable => $$"""{"id":"{{variable.Id}}","item":"{{variable.Item}}","field":"{{variable.Field}}"}""")
+                .Append($$"""{"id":"ghostvar","item":"{{vault.EntryUuid(ProjectVariables.Home("acme-api"))}}","field":"OLD_KEY"}""")) + "]",
+        });
+
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+
+        Assert.True(project.HasRecordNotice);
+        Assert.StartsWith("OLD_KEY in acme-api is no longer on its item.", project.RecordNotice, StringComparison.Ordinal);
+        Assert.EndsWith(Resources.Strings.ProjectRecordUnmatchedFix, project.RecordNotice, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AProjectWhoseRecordMatchesEverything_ShowsNoRecordNotice()
+    {
+        ProjectRecords.Ensure(_session.Unlocked!, "acme-api");
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+
+        Assert.False(Open(screen).HasRecordNotice);
+    }
+
     [Fact]
     public async Task SelectingAProfile_EditsThatProfile()
     {

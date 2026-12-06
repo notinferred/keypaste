@@ -121,7 +121,7 @@ public sealed class ApproverEnvProtocolTests
     private const string _released = """{"kind":"env","project":"p","outcome":0,"reason":"","problems":[],"variables":[{"key":"A","value":"v"}]}""";
     private const string _refused = """{"kind":"env","project":"p","outcome":7,"reason":"no","problems":[]}""";
 
-    /// <summary>A reply that refuses and carries values, or releases with problems or no list, is not a release.</summary>
+    /// <summary>A reply that refuses and carries values, releases with problems or no list, or carries a malformed warning, is not a release.</summary>
     /// <remarks>Each row is <see cref="_released"/> or <see cref="_refused"/>, which decode, with one defect.</remarks>
     [Theory]
     [InlineData("""{"kind":"env","project":"p","outcome":7,"reason":"no","problems":[],"variables":[{"key":"A","value":"v"}]}""")]
@@ -129,6 +129,9 @@ public sealed class ApproverEnvProtocolTests
     [InlineData("""{"kind":"env","project":"p","outcome":0,"reason":"","problems":[]}""")]
     [InlineData("""{"kind":"env","project":"p","outcome":99,"reason":"no","problems":[]}""")]
     [InlineData("""{"kind":"env","project":"p","outcome":0,"reason":"","problems":[],"variables":[{"key":"A"}]}""")]
+    [InlineData("""{"kind":"env","project":"p","outcome":0,"reason":"","problems":[],"variables":[{"key":"A","value":"v"}],"warnings":{}}""")]
+    [InlineData("""{"kind":"env","project":"p","outcome":7,"reason":"no","problems":[],"warnings":[{"name":"A","reason":"r"}]}""")]
+    [InlineData("""{"kind":"env","project":"p","outcome":7,"reason":"no","problems":[],"warnings":[{"name":"A","reference":"kp://p/dev/A","reason":"r","rewrite":1}]}""")]
     public void A_malformed_reply_is_refused(string frame)
     {
         Assert.True(ApproverProtocol.TryDecode(ApproverFrame.Versioned(_released), out EnvReply? _));
@@ -194,6 +197,62 @@ public sealed class ApproverEnvProtocolTests
         Assert.Equal("dev", request.Profile);
         Assert.Equal(["B", "A"], request.Keys);
         Assert.Equal(["DB ← B", "PROXY=http://p"], request.FileLines);
+    }
+
+    /// <summary>Each key's variable ID travels in the keys' order, a key without one as none, and a request from a runner sending none decodes with none.</summary>
+    [Fact]
+    public void A_requests_ids_round_trip_beside_its_keys_and_an_older_request_without_them_decodes_by_name()
+    {
+        var sent = new EnvRequest("billing", ["npm"], "/d") { Vault = "/v", Session = "s", Keys = ["B", "A"], Ids = ["r7bw2kna", null] };
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(sent), out EnvRequest? request));
+        Assert.Equal(["B", "A"], request.Keys);
+        Assert.Equal(["r7bw2kna", null], request.Ids);
+
+        Assert.True(ApproverProtocol.TryDecode(
+            ApproverFrame.Versioned("""{"kind":"env-profile","vault":"/v","session":"s","project":"p","command":["npm"],"directory":"/d","profile":"dev","keys":["A"]}"""),
+            out EnvRequest? older));
+        Assert.Equal(["A"], older.Keys);
+        Assert.Null(older.Ids);
+    }
+
+    /// <summary>Each row is a request naming one key, which decodes with <c>"ids":["r7bw2kna"]</c>, with IDs it cannot pair with its keys or that are no ID.</summary>
+    [Theory]
+    [InlineData("""{"kind":"env-profile","vault":"/v","session":"s","project":"p","command":["npm"],"directory":"/d","profile":"dev","ids":["r7bw2kna"]}""")]
+    [InlineData("""{"kind":"env-profile","vault":"/v","session":"s","project":"p","command":["npm"],"directory":"/d","profile":"dev","keys":["A"],"ids":[]}""")]
+    [InlineData("""{"kind":"env-profile","vault":"/v","session":"s","project":"p","command":["npm"],"directory":"/d","profile":"dev","keys":["A"],"ids":["r7bw2kna","abcdefgh"]}""")]
+    [InlineData("""{"kind":"env-profile","vault":"/v","session":"s","project":"p","command":["npm"],"directory":"/d","profile":"dev","keys":["A"],"ids":["R7BW2KNA"]}""")]
+    [InlineData("""{"kind":"env-profile","vault":"/v","session":"s","project":"p","command":["npm"],"directory":"/d","profile":"dev","keys":["A"],"ids":[null]}""")]
+    [InlineData("""{"kind":"env-profile","vault":"/v","session":"s","project":"p","command":["npm"],"directory":"/d","profile":"dev","keys":["A"],"ids":"r7bw2kna"}""")]
+    public void A_request_whose_ids_do_not_pair_with_its_keys_is_rejected(string frame)
+    {
+        Assert.True(ApproverProtocol.TryDecode(
+            ApproverFrame.Versioned("""{"kind":"env-profile","vault":"/v","session":"s","project":"p","command":["npm"],"directory":"/d","profile":"dev","keys":["A"],"ids":["r7bw2kna"]}"""),
+            out EnvRequest? _));
+
+        Assert.False(ApproverProtocol.TryDecode(ApproverFrame.Versioned(frame), out EnvRequest? request));
+        Assert.Null(request);
+    }
+
+    /// <summary>A reply's warnings about its references travel with a release and with a refusal, and a reply from an owner sending none decodes with none.</summary>
+    [Fact]
+    public void A_replys_warnings_round_trip_and_an_older_reply_without_them_decodes_with_none()
+    {
+        EnvReferenceWarning[] warnings =
+        [
+            new("TOKEN", "kp://billing/dev/TOKEN?id=r7bw2kna", "its variable is now billing/API_TOKEN", "kp://billing/dev/API_TOKEN?id=r7bw2kna"),
+            new("DB", "kp://billing/dev/DB?id=zzzzzzzz", "its ID zzzzzzzz names no variable in this vault, so it was resolved by its name", null),
+        ];
+        var released = new EnvReply(EnvResolved.Released("billing", [new EnvVariable("TOKEN", _value)]).WithWarnings(warnings), string.Empty);
+        var refused = new EnvReply(EnvResolved.Refused("billing", EnvOutcome.Unusable, [new EnvProblem("A", "was removed")]).WithWarnings(warnings), "no");
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(released), out EnvReply? decoded));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(refused), out EnvReply? decodedRefusal));
+        Assert.True(ApproverProtocol.TryDecode(ApproverFrame.Versioned(_released), out EnvReply? older));
+
+        Assert.Equal(warnings, decoded.Set.Warnings);
+        Assert.Equal(warnings, decodedRefusal.Set.Warnings);
+        Assert.Empty(older.Set.Warnings);
     }
 
     /// <summary>The reply's kind is no request: an owner answers a request only as <c>env-profile</c>, as in <see cref="_devRequest"/>.</summary>

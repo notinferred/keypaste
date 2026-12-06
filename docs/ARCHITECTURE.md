@@ -175,7 +175,7 @@ Paths are in `src/Keypaste.Core/`.
 | Import | `Import/`, `Internal/KeePassInterop.Import.cs` |
 | Starting a program with a stage's variables | `Launch/` |
 | The shell hook: each shell's script and install line, quoting a value for each shell, refused names, and the names-only state a shell keeps | `Shell/ShellScripts.cs`, `Shell/ShellExport.cs`, `Shell/HookState.cs` |
-| A project's folder and stage (`projects.json`), its `.env` against the stage (`FolderEnvScan.cs`), Move into keypaste (`FolderAdoption.cs`), its record in the vault and undoing it (`ImportRecord.cs`, `ImportUndo.cs`), `.gitignore` (`GitIgnore.cs`) | `Projects/` |
+| A project's folder and stage (`projects.json`), its `.env` against the stage (`FolderEnvScan.cs`), Move into keypaste (`FolderAdoption.cs`), its record in the vault and undoing it (`ImportRecord.cs`, `ImportUndo.cs`), `.gitignore` (`GitIgnore.cs`), and each project's IDs, kept through renames and matched back at unlock (`ProjectRecord.cs`, `Internal/KeePassInterop.ProjectRecords.cs`) | `Projects/` |
 | Password and passphrase generation | `PasswordGenerator.cs`, `PassphraseRecipe.cs`, `WordList.cs` |
 | Secret input and display | `SecretBuffer.cs`, `SecretInput.cs`, `DisplayTextSanitizer.cs`, `EntryNameSanitizer.cs`, `Clipboard/` |
 | What an agent may name | `EntryExposure.cs` |

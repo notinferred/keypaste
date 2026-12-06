@@ -595,6 +595,131 @@ public sealed class SessionAuthorityEnvTests : IDisposable
         Assert.Equal("dev", subset?.Set.Profile);
     }
 
+    /// <summary>A runner sending its file's IDs gets a variable renamed since under the name it asked for, and a warning with the reference to write.</summary>
+    [Fact]
+    public async Task A_run_naming_a_renamed_variable_by_its_id_gets_its_value_and_the_reference_to_write()
+    {
+        var id = TokenId();
+        _vault.EditItem(ProjectVariables.Home("dev", EnvProfileNames.Default), new ItemEdit { Fields = [new FieldEdit("TOKEN", "API_TOKEN")] });
+        _vault.Save();
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
+        await using var client = await AttachedAsync(owner);
+
+        var reply = await client.ReleaseEnvAsync(ById("TOKEN", id), Token);
+
+        Assert.NotNull(reply);
+        Assert.Equal(EnvOutcome.Resolved, reply.Set.Outcome);
+        Assert.Equal([new EnvVariable("TOKEN", _token1)], reply.Set.Variables);
+        Assert.Equal(EnvProfileNames.Default, reply.Set.Profile);
+        var warning = Assert.Single(reply.Set.Warnings);
+        Assert.Equal(new EnvReference("dev", EnvProfileNames.Default, "TOKEN", id).ToString(), warning.Reference);
+        Assert.Equal(new EnvReference("dev", EnvProfileNames.Default, "API_TOKEN", id).ToString(), warning.Rewrite);
+        Assert.DoesNotContain(_token1, warning.Reason + warning.Rewrite, StringComparison.Ordinal);
+
+        // The prompt names the variable whose value leaves, not only the name the file spells.
+        var prompt = Assert.IsType<EnvReleasePrompt>(_fixture.Channel.LastEnvPrompt);
+        Assert.Equal(["API_TOKEN (file says TOKEN)"], prompt.Keys);
+        Assert.Equal(["APP_TOKEN ← API_TOKEN (file says TOKEN)"], prompt.FileLines);
+
+        // A runner that sends no IDs, as one from before them, is answered by name as before.
+        var byName = await client.ReleaseEnvAsync(ById("TOKEN", id) with { Ids = null }, Token);
+        Assert.Equal(EnvOutcome.Unusable, byName?.Set.Outcome);
+        Assert.Empty(byName!.Set.Variables);
+    }
+
+    /// <summary>
+    /// A key spelled with another live variable's ID is refused unasked, since the prompt would name the spelled variable while
+    /// the ID's left; one variable's name and ID agreeing still resolves.
+    /// </summary>
+    [Fact]
+    public async Task A_run_whose_key_and_id_name_two_live_variables_is_refused_unasked()
+    {
+        var id = TokenId();
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
+        await using var client = await AttachedAsync(owner);
+
+        var reply = await client.ReleaseEnvAsync(ById("DATABASE_URL", id), Token);
+
+        Assert.NotNull(reply);
+        Assert.Equal(EnvOutcome.Unusable, reply.Set.Outcome);
+        Assert.Empty(reply.Set.Variables);
+        var reason = Assert.Single(reply.Set.Problems).Reason;
+        Assert.Contains("names dev/DATABASE_URL by name and dev/TOKEN by its ID", reason, StringComparison.Ordinal);
+        Assert.DoesNotContain(_token1, reason, StringComparison.Ordinal);
+        Assert.DoesNotContain(_token2, reason, StringComparison.Ordinal);
+        Assert.Equal(0, _fixture.Channel.Asked);
+    }
+
+    /// <summary>An ID the vault knows whose variable was removed refuses the run unasked, though another variable now has its name.</summary>
+    [Fact]
+    public async Task A_run_whose_id_names_a_removed_variable_is_refused_unasked_rather_than_resolved_by_name()
+    {
+        var id = TokenId();
+        var home = ProjectVariables.Home("dev", EnvProfileNames.Default);
+        Assert.True(_vault.RemoveField(home, "TOKEN"));
+        ProjectVariables.Set(_vault, "dev", "TOKEN", "sk_live_env_owner_replacement_sentinel");
+        ProjectRecords.Ensure(_vault, "dev");
+        _vault.Save();
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
+        await using var client = await AttachedAsync(owner);
+
+        var reply = await client.ReleaseEnvAsync(ById("TOKEN", id), Token);
+
+        Assert.NotNull(reply);
+        Assert.Equal(EnvOutcome.Unusable, reply.Set.Outcome);
+        Assert.Empty(reply.Set.Variables);
+        Assert.Contains("was removed", Assert.Single(reply.Set.Problems).Reason, StringComparison.Ordinal);
+        Assert.Equal(0, _fixture.Channel.Asked);
+    }
+
+    /// <summary>An ID no record knows falls back to the name, with a warning offering the ID the variable has now.</summary>
+    [Fact]
+    public async Task A_run_whose_id_names_nothing_resolves_by_name_with_a_warning()
+    {
+        var id = TokenId();
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
+        await using var client = await AttachedAsync(owner);
+
+        var reply = await client.ReleaseEnvAsync(ById("TOKEN", "zzzzzzzz"), Token);
+
+        Assert.NotNull(reply);
+        Assert.Equal([new EnvVariable("TOKEN", _token1)], reply.Set.Variables);
+        var warning = Assert.Single(reply.Set.Warnings);
+        Assert.Contains("zzzzzzzz", warning.Reason, StringComparison.Ordinal);
+        Assert.Equal(new EnvReference("dev", EnvProfileNames.Default, "TOKEN", id).ToString(), warning.Rewrite);
+    }
+
+    /// <summary>An ID is followed into the project's new name, which the prompt shows; another project's variable is refused unasked.</summary>
+    [Fact]
+    public async Task A_run_by_id_follows_a_project_rename_in_its_prompt_and_refuses_another_projects_variable()
+    {
+        var id = TokenId();
+        ProjectVariables.Set(_vault, "billing", "BILLING_KEY", "billing-sentinel");
+        var billing = ProjectRecords.Ensure(_vault, "billing").Record!.Variables.Single().Id;
+        Assert.True(ProjectRename.Preview(_vault, "dev", "dev-web").TryApply(_vault, out var renamed), renamed);
+        _vault.Save();
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
+        await using var client = await AttachedAsync(owner);
+
+        var reply = await client.ReleaseEnvAsync(ById("TOKEN", id), Token);
+
+        Assert.Equal([new EnvVariable("TOKEN", _token1)], reply?.Set.Variables);
+        Assert.Equal("dev-web", reply!.Set.Project);
+        Assert.Equal("dev-web", Assert.IsType<EnvReleasePrompt>(_fixture.Channel.LastEnvPrompt).Project);
+
+        var asked = _fixture.Channel.Asked;
+        var other = await client.ReleaseEnvAsync(ById("TOKEN", billing), Token);
+
+        Assert.Equal(EnvOutcome.Unusable, other?.Set.Outcome);
+        Assert.Contains("another project", Assert.Single(other!.Set.Problems).Reason, StringComparison.Ordinal);
+        Assert.Equal(asked, _fixture.Channel.Asked);
+    }
+
     [Fact]
     public async Task AnInvalidProfile_IsRefusedBeforeAsking()
     {
@@ -1199,6 +1324,18 @@ public sealed class SessionAuthorityEnvTests : IDisposable
             authority.Disconnected(connection);
         }
     }
+
+    /// <summary>Gives dev its record, saved, and answers the ID it gives TOKEN.</summary>
+    private string TokenId()
+    {
+        var record = ProjectRecords.Ensure(_vault, "dev").Record!;
+        _vault.Save();
+        return record.Variables.Single(variable => variable.Field == "TOKEN").Id;
+    }
+
+    /// <summary>The request <c>keypaste run</c> sends for a file giving APP_TOKEN one variable of dev by its ID.</summary>
+    private EnvRequest ById(string key, string id) =>
+        Request("session-one") with { Keys = [key], Ids = [id], FileLines = [$"APP_TOKEN ← {key}"] };
 
     private const string _stagingToken = "sk_live_env_owner_staging_sentinel";
 

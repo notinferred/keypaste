@@ -417,6 +417,7 @@ internal sealed partial class KeePassInterop
             List<KeyValuePair<string, string>> fields = [];
             List<KeyValuePair<string, string>> plain = [];
             List<string> names = [];
+            List<string> laidOut = [];
 
             // A value is read only from an entry a project tag names, so no other entry's fields are held.
             List<ProjectTag> members = [.. tags.Select(ProjectTag.Read).Where(tag => tag.Kind == ProjectTagKind.Member)];
@@ -436,9 +437,10 @@ internal sealed partial class KeePassInterop
                 plain.AddRange(entry.Strings
                     .Where(field => !PwDefs.IsStandardField(field.Key) && KnownPlainFields.IsPlain(field.Key, field.Value.IsProtected, KindOf(entry)))
                     .Select(field => new KeyValuePair<string, string>(field.Key, field.Value.ReadString())));
+                laidOut.AddRange((ReadStored(entry) ?? []).Select(field => field.Name));
             }
 
-            found.Add(new EnvEntry(Read(entry, groupPath), tags, fields) { GroupNames = NamesOf(group), FieldNames = names, PlainFields = plain });
+            found.Add(new EnvEntry(Read(entry, groupPath), tags, fields) { GroupNames = NamesOf(group), FieldNames = names, PlainFields = plain, LaidOutFields = laidOut });
         }
 
         foreach (PwGroup child in group.Groups)

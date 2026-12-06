@@ -236,6 +236,7 @@ public sealed class EnvStore(Vault vault)
                     member.Field)
                 {
                     AlsoIn = AlsoIn(member.Entry, project, environment),
+                    IsOwnItem = EnvConvention.IsHomeGroup(member.Entry.GroupNames, project),
                 });
                 continue;
             }
@@ -258,7 +259,7 @@ public sealed class EnvStore(Vault vault)
                 continue;
             }
 
-            keys.Add(new EnvKeyWrite(key, EnvWriteChange.New, target, key) { AlsoIn = targetAlso });
+            keys.Add(new EnvKeyWrite(key, EnvWriteChange.New, target, key) { AlsoIn = targetAlso, IsOwnItem = EnvConvention.IsHomeGroup(GroupNamesOf(snapshot, target), project) });
         }
 
         // The target's refusal is the same sentence for every new key, so the plan's refusal says it once.
