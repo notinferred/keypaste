@@ -400,6 +400,48 @@ public sealed class RoutedShareTests : IDisposable
         Assert.Empty(Recorded());
     }
 
+    /// <summary>A terminal that goes away while the app makes the link would never be handed it, so the app ends it and records why.</summary>
+    [Fact]
+    public async Task Share_whose_terminal_stops_waiting_while_the_link_is_made_is_ended_and_recorded()
+    {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var posted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+        using var claim = HoldAsApp();
+
+        var client = await ApproverClient.TryConnectAsync(_pipe, _ownerWait, CancellationToken.None)
+            ?? throw new InvalidOperationException("the owner's pipe did not answer");
+        var attached = await client.AttachAsync(new AttachRequest(_harness.VaultPath), CancellationToken.None);
+        _server.OnRequest = seen =>
+        {
+            if (seen.Method == HttpMethod.Post)
+            {
+                posted.TrySetResult();
+            }
+        };
+        _server.Held = release.Task;
+
+        var edit = new CreateShare("Work/github", "password", 3600, 1, ShareSeal.None, null, null);
+        var asking = client.EditAsync(new EditRequest(edit) { Vault = _harness.VaultPath, Session = attached!.Session! }, CancellationToken.None).AsTask();
+        await posted.Task.WaitAsync(_ownerWait, TestContext.Current.CancellationToken);
+
+        // The terminal goes away while the service is making the link, as a person's Ctrl+C would.
+        await client.DisposeAsync();
+        await Task.WhenAny(asking).WaitAsync(_ownerWait, TestContext.Current.CancellationToken);
+        _server.Held = null;
+        release.SetResult();
+
+        Eventually.Holds(
+            () => _server.Shares.Count == 0 && _server.Requests.Any(seen => seen.Method == HttpMethod.Delete),
+            _ownerWait,
+            $"the link the app made for a terminal that went away was not ended; the service holds {_server.Shares.Count}");
+        Eventually.Holds(
+            () => owner.AuditLines().Any(line => line.Contains("keypaste share makes a share link", StringComparison.Ordinal) && line.Contains("\"cancelled\"", StringComparison.Ordinal)),
+            _ownerWait,
+            "no line records that the link was ended because its terminal went away:\n" + string.Join("\n", owner.AuditLines()));
+        Assert.Equal(1, owner.Channel.EditsAsked);
+    }
+
     [Fact]
     public async Task Share_whose_reply_holds_no_link_is_refused_cleanly()
     {

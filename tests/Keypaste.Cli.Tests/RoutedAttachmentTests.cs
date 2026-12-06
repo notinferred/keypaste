@@ -166,6 +166,24 @@ public sealed class RoutedAttachmentTests : IDisposable
     }
 
     [Fact]
+    public async Task A_lock_frees_the_file_being_sent_and_its_edit_then_writes_nothing()
+    {
+        var before = File.ReadAllBytes(_harness.VaultPath);
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+        var (client, session) = await AttachedAsync();
+        await using var connection = client;
+
+        Assert.True((await client.AddAttachmentPartAsync(Part(session, 64, 0, new byte[32]), CancellationToken.None))!.Accepted);
+        Assert.Equal(1, owner.StagedFiles);
+
+        owner.Lifetime.End();
+
+        Eventually.Holds(() => owner.StagedFiles == 0, _bound, "the owner still holds a file's parts after the vault was locked");
+        Assert.Equal(0, owner.Channel.EditsAsked);
+        Assert.Equal(before, File.ReadAllBytes(_harness.VaultPath));
+    }
+
+    [Fact]
     public async Task A_second_file_is_refused_while_another_is_being_sent()
     {
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
