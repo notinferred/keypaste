@@ -269,7 +269,7 @@ internal sealed partial class ShellViewModel : ISearchBarHost
         }
 
         BeginSaveSearch();
-        _ = SaveSearchAsync();
+        Forget(SaveSearchAsync());
     }
 
     /// <summary>Save: the bar's whole search, each term a condition of its own and its words one saved search, and its scope's place kept as a smart group of the vault in view, listed under Smart groups and kept up to date as items change.</summary>
@@ -304,7 +304,8 @@ internal sealed partial class ShellViewModel : ISearchBarHost
             return;
         }
 
-        if (await WriteSmartGroupsAsync(_itemsVault, groups => [.. groups, saved]).ConfigureAwait(true) is { } failed)
+        // The same search saved twice before the first save lands is kept once.
+        if (await WriteSmartGroupsAsync(_itemsVault, groups => groups.Any(kept => SameSearch(kept, saved)) ? null : [.. groups, saved]).ConfigureAwait(true) is { } failed)
         {
             ShowToast(failed, ToastTone.Warning);
             return;
@@ -312,6 +313,9 @@ internal sealed partial class ShellViewModel : ISearchBarHost
 
         ShowToast(UseText.SmartGroupAdded(saved.Name), ToastTone.Information);
     }
+
+    private static bool SameSearch(SmartGroup kept, SmartGroup saved) =>
+        string.Equals(kept.Name, saved.Name, StringComparison.Ordinal) && kept.Conditions.SequenceEqual(saved.Conditions);
 
     /// <summary>The search shortcut and Find leave a finder built over vaults that may since have locked.</summary>
     private void DisposeFinder()

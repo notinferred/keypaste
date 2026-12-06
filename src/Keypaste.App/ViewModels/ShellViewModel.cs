@@ -2144,6 +2144,16 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private readonly WindowThread _built = new();
 
+    /// <summary>Lets a save run without the window waiting on it, saying so in a toast if it fails in a way it does not report itself, since nothing else would see it.</summary>
+    internal void Forget(Task? saving)
+    {
+        saving?.ContinueWith(
+            _ => Post(() => ShowToast(Resources.Strings.ThatCouldntBeSavedTryAgain, ToastTone.Warning)),
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+    }
+
     private void OnWaitingForTouch(object? sender, bool waiting) => Post(() =>
     {
         if (!_disposed)

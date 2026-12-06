@@ -168,6 +168,47 @@ public sealed class ExportImportViewModelTests : IDisposable
         Assert.Equal("bw-pw-bank-two", reopened.Find(new EntryName("imported", "Bank (2)"))!.Password);
     }
 
+    /// <summary>
+    /// While the import's write waits its turn, Cancel is refused, and a close lets the export go only once the write has
+    /// read it, so the import lands whole and is still announced (D.6).
+    /// </summary>
+    [Fact]
+    public async Task A_close_while_the_import_waits_its_turn_keeps_the_export_until_the_import_lands()
+    {
+        using var import = NewImport();
+        await import.ReadAsync();
+        import.Into = "imported";
+        var source = import.Source!;
+        using var held = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var holding = _session.WriteAsync(
+            _ =>
+            {
+                held.Set();
+                release.Wait(TestContext.Current.CancellationToken);
+                return false;
+            },
+            changed => changed);
+        Assert.True(held.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken), "the holding write never ran");
+
+        var importing = import.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.True(import.IsImporting);
+        Assert.False(import.CancelCommand.CanExecute(null), "Cancel could close the dialog while its import was queued");
+        import.Dispose();
+        Assert.Same(source, import.Source);
+        release.Set();
+        await holding;
+        await importing;
+
+        Assert.Equal(["Imported 3 items from bitwarden_export.json"], _announced);
+        Assert.Null(import.Source);
+        Assert.Throws<ObjectDisposedException>(() => source.Plan(null!, null));
+        _session.Lock(VaultLockReason.Manual);
+        using var reopened = ClaimedVault.Open(_vault.Path_, TempVault.Password);
+        Assert.Equal("bw-pw-github", reopened.Find(new EntryName("imported/Work", "GitHub (2)"))!.Password);
+    }
+
     /// <summary>The save is the commit's own, so a save another program's write refuses takes every item back out of the open vault.</summary>
     [Fact]
     public async Task A_save_that_fails_takes_everything_back_and_says_nothing_was_imported()

@@ -10,6 +10,7 @@ using Keypaste.App.Resources;
 using Keypaste.App.Tests.Rendering;
 using Keypaste.App.ViewModels;
 using Keypaste.Core;
+using Keypaste.Core.Tests;
 using Xunit;
 
 namespace Keypaste.App.Tests.Views;
@@ -401,6 +402,29 @@ public sealed class SearchBarTests
 
         var saved = Assert.Single(shell.Session.Unlocked!.ReadSmartGroups());
         Assert.Equal([new SmartCondition(SmartRule.SearchFinds, "w"), new SmartCondition(SmartRule.FolderIs, "Work")], saved.Conditions);
+    });
+
+    /// <summary>The filter form's Save search pressed twice before the first save lands keeps the search once (D.6).</summary>
+    [Fact]
+    public Task The_same_search_saved_twice_at_once_is_kept_once() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-save-twice-", Seed);
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Shell.SearchBar.Run("w");
+        ISearchBarHost host = shell.Shell;
+
+        host.SaveSearch();
+        host.SaveSearch();
+        Eventually.Holds(
+            () =>
+            {
+                RenderedShell.Drain();
+                return !shell.Session.IsWriting;
+            },
+            TimeSpan.FromSeconds(20),
+            "the two saves never both ended");
+
+        Assert.Single(shell.Session.Unlocked!.ReadSmartGroups());
     });
 
     /// <summary>

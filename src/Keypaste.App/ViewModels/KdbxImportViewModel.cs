@@ -96,7 +96,7 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, ISecretSin
         }
 
         UnlockCommand = new AsyncRelayCommand(UnlockAsync, () => !Busy && _probe is not null && Source is null);
-        CancelCommand = new RelayCommand(Dispose);
+        CancelCommand = new RelayCommand(Dispose, () => !IsImporting);
         ChooseKeyfileCommand = new AsyncRelayCommand(ChooseKeyfileAsync, () => !Busy && Source is null && _pickKeyfile is not null);
         ClearKeyfileCommand = new RelayCommand(() => KeyfilePath = null, () => !Busy && Source is null && _keyfilePath is not null);
         UseHardwareKeyCommand = new RelayCommand(() => HardwareKeySlot = 2, () => !Busy && Source is null && OffersHardwareKey && HardwareKeySlot is null);
@@ -339,6 +339,11 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, ISecretSin
 
     internal RelayCommand CancelCommand { get; }
 
+    /// <summary>True while Confirm's write is queued or running; the write reads the file, so Cancel waits for it and a close lets the file go only once it ends.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CancelCommand))]
+    internal partial bool IsImporting { get; private set; }
+
     internal void TypePassword(char c)
     {
         if (!Disposed)
@@ -510,8 +515,13 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, ISecretSin
         _session.Locked -= OnLocked;
         Volatile.Read(ref _asking)?.CancelWait();
         IsWaitingForTouch = false;
-        Source?.Dispose();
-        Source = null;
+
+        if (!IsImporting)
+        {
+            Source?.Dispose();
+            Source = null;
+        }
+
         _password.Dispose();
         Rows.Clear();
         OnPropertyChanged(nameof(ConfirmText));
@@ -561,27 +571,52 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, ISecretSin
         }
 
         var plan = Plan();
+        IsImporting = true;
 
-        // The commit saves for itself and takes its copies back when the save fails, so the open vault
-        // never holds an import its file does not, and Confirm can be pressed again.
-        var write = await _session.WritingAsync(() => _session.WriteWhole((vault, save) => source.Commit(vault, plan, save))).ConfigureAwait(true);
-
-        switch (write.Outcome)
+        try
         {
-            case WriteOutcome.Locked:
+            // The commit saves for itself and takes its copies back when the save fails, so the open vault
+            // never holds an import its file does not, and Confirm can be pressed again.
+            var write = await _session.WritingAsync(() => _session.WriteWhole((vault, save) => source.Commit(vault, plan, save))).ConfigureAwait(true);
+
+            if (Disposed)
+            {
+                // Closed by a lock or another import while the write ran: what it did is still said.
+                if (write.Outcome == WriteOutcome.Saved)
+                {
+                    _announce($"Imported {Entries(write.Value!.Entries)} from {FileName}");
+                }
+
                 return;
-            case WriteOutcome.Saved:
-                _announce($"Imported {Entries(write.Value!.Entries)} from {FileName}");
-                Dispose();
-                return;
-            case WriteOutcome.ChangedOnDisk:
-                Message = $"{write.Problem("import again")} Nothing was imported.";
-                return;
-            default:
-                var reason = DisplayTextSanitizer.Sanitize(write.Reason!).Text;
-                Check();
-                Message = reason.StartsWith("Nothing was imported", StringComparison.Ordinal) ? reason : $"{reason} Nothing was imported. Correct that, then choose the file again.";
-                return;
+            }
+
+            switch (write.Outcome)
+            {
+                case WriteOutcome.Locked:
+                    return;
+                case WriteOutcome.Saved:
+                    _announce($"Imported {Entries(write.Value!.Entries)} from {FileName}");
+                    Dispose();
+                    return;
+                case WriteOutcome.ChangedOnDisk:
+                    Message = $"{write.Problem("import again")} Nothing was imported.";
+                    return;
+                default:
+                    var reason = DisplayTextSanitizer.Sanitize(write.Reason!).Text;
+                    Check();
+                    Message = reason.StartsWith("Nothing was imported", StringComparison.Ordinal) ? reason : $"{reason} Nothing was imported. Correct that, then choose the file again.";
+                    return;
+            }
+        }
+        finally
+        {
+            IsImporting = false;
+
+            if (Disposed)
+            {
+                Source?.Dispose();
+                Source = null;
+            }
         }
     }
 
