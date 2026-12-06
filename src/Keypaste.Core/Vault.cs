@@ -4381,10 +4381,15 @@ public sealed class Vault : IDisposable
                 usesWritten = _usesCounted;
             }
 
+            // An edit on another thread waits while the bytes are made; one made after them stays pending and out of the merge base.
+            KeePassInterop.MergeBase? written = null;
+            var changesWritten = 0L;
             var stamp = _interop.Save(
+                _state,
                 hasChangedOnDisk, waitBetweenAttempts, clock, attempts, duringAttempt,
                 backUp || mustKeepCopy ? path => keptBeforeSave = PreserveBefore(path, applyFloor && !mustKeepCopy, dropsForeignData || replacesOldFormat) : null,
                 keyChange,
+                () => (written, changesWritten) = (_interop.TakeBase(_baseKey), _changes),
                 cancellationToken);
             SeenSaveCount.Remember(_claim!.Home, _claim.Vault, _interop.SaveCount);
             afterReplacing?.Invoke();
@@ -4393,8 +4398,8 @@ public sealed class Vault : IDisposable
             {
                 _stamp = stamp;
                 _savedAt = WrittenAt(Path);
-                _base = _interop.TakeBase(_baseKey);
-                _pending = false;
+                _base = written!;
+                _pending = _changes != changesWritten;
                 _usesSaved = usesWritten;
                 _changes++;
                 _writing = false;
