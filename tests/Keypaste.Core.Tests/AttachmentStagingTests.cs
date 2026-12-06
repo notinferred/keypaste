@@ -78,6 +78,24 @@ public sealed class AttachmentStagingTests
     }
 
     [Fact]
+    public void A_file_that_received_nothing_for_30_seconds_gives_way_to_a_new_first_part()
+    {
+        var clock = new ManualClock();
+        var staging = new AttachmentStaging(clock);
+        staging.Add(_connection, _session, Part(4, 0, 2, fill: 1));
+
+        clock.Advance(AttachmentStaging.Stalled - TimeSpan.FromSeconds(1));
+        Assert.False(staging.Add("conn-2", _session, Part(2, 0, 2, fill: 2)).Accepted);
+
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.False(staging.Add("conn-2", _session, Part(2, 1, 1, fill: 2)).Accepted);
+        Assert.True(staging.Add("conn-2", _session, Part(2, 0, 2, fill: 2)).Accepted);
+
+        Assert.Empty(staging.Take(_connection, _session));
+        Assert.Equal(new byte[] { 2, 2 }, staging.Take("conn-2", _session));
+    }
+
+    [Fact]
     public void An_edit_on_another_connection_takes_nothing_and_leaves_the_file_with_its_sender()
     {
         _staging.Add(_connection, _session, Part(2, 0, 2, fill: 1));

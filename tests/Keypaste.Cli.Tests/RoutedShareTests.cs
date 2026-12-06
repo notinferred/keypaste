@@ -4,6 +4,7 @@ using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Editing;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Sharing;
@@ -168,13 +169,21 @@ public sealed class RoutedShareTests : IDisposable
         Assert.Null(Added("github"));
     }
 
-    [Fact]
-    public async Task Open_add_to_an_older_app_says_to_update_it_and_spends_no_view()
+    /// <summary>
+    /// An app that lists no edits, or lists them without the item from a link, takes none, whatever version it names, so a 1.0.0
+    /// app beside a CLI that still names 1.0.0 is refused before the view is spent.
+    /// </summary>
+    [Theory]
+    [InlineData("0.0.1", false)]
+    [InlineData("1.0.0", false)]
+    [InlineData("1.0.0", true)]
+    public async Task Open_add_to_an_app_that_does_not_list_the_item_says_to_update_it_and_spends_no_view(string version, bool listsOthers)
     {
         var (link, id) = Made();
         using var done = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         done.CancelAfter(_ownerWait);
-        var owner = AnswerAsync(AttachReply.To("older-session") with { OwnerVersion = "0.0.1" }, readsEdit: false, done.Token);
+        var attach = AttachReply.To("older-session") with { OwnerVersion = version, Edits = listsOthers ? ["set", "rm"] : null };
+        var owner = AnswerAsync(attach, readsEdit: false, done.Token);
 
         var exit = Held("open", link, "--add", "--yes");
         await owner;
@@ -351,16 +360,64 @@ public sealed class RoutedShareTests : IDisposable
     }
 
     [Fact]
-    public async Task Share_whose_copy_fails_says_the_app_made_the_link_and_how_to_end_it()
+    public async Task Share_whose_copy_fails_ends_the_link_the_app_made_as_a_link_made_here_is()
     {
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
         _harness.Clipboard.SetStatus = Keypaste.Cli.Clipboard.ClipboardStatus.NoDisplay;
 
         _harness.AssertExit(CliApp.ExitInternalError, Held("Work/github", "--no-passphrase"));
 
-        var id = Assert.Single(Recorded()).Id;
-        Assert.Contains($"the link the app made still opens; end it with keypaste share revoke {id}", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("the link the app made was ended, so pass --reveal to get a link on stdout", _harness.Err, StringComparison.Ordinal);
+        Assert.Empty(_server.Shares);
         Assert.Equal(1, owner.Channel.EditsAsked);
+    }
+
+    [Fact]
+    public async Task Share_of_a_field_the_item_lacks_is_refused_before_anyone_is_asked()
+    {
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+
+        _harness.AssertExit(CliApp.ExitNotFound, Held("Work/github", "--field", "url"));
+
+        Assert.Contains("keypaste share: 'Work/github' has no url to share", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(0, owner.Channel.EditsAsked);
+        Assert.Empty(_server.Shares);
+    }
+
+    /// <summary>A link the person allowed that the service then would not make leaves the allow's line and a second saying it was not made (law 3).</summary>
+    [Fact]
+    public async Task Share_the_service_fails_after_the_allow_records_that_no_link_was_made()
+    {
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+        _server.Unreachable = true;
+
+        _harness.AssertExit(CliApp.ExitInternalError, Held("Work/github", "--no-passphrase"));
+
+        var lines = owner.AuditLines().Where(each => each.Contains("keypaste share makes a share link", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, lines.Count);
+        Assert.Contains("\"granted\"", lines[0], StringComparison.Ordinal);
+        Assert.Contains("\"denied\"", lines[1], StringComparison.Ordinal);
+        Assert.Empty(Recorded());
+    }
+
+    [Fact]
+    public async Task Share_whose_reply_holds_no_link_is_refused_cleanly()
+    {
+        using var done = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        done.CancelAfter(_ownerWait);
+        var made = new EditReply(AuditDecision.Granted, AuditMethod.Prompt, "a person allowed it")
+        {
+            Done = new EditDone(EditAction.CreateShare, EditOutcome.ShareCreated, "Work/github"),
+            Recorded = true,
+        };
+        var owner = AnswerAsync(AttachReply.To("current-session") with { Edits = ApproverProtocol.EditWords }, readsEdit: true, done.Token, made);
+
+        var exit = Held("Work/github", "--no-passphrase");
+        await owner;
+
+        _harness.AssertExit(CliApp.ExitInternalError, exit);
+        Assert.Contains("the keypaste app said the link was made but did not hand it over", _harness.Err, StringComparison.Ordinal);
+        Assert.Null(_harness.Clipboard.Content);
     }
 
     [Fact]
@@ -404,7 +461,7 @@ public sealed class RoutedShareTests : IDisposable
     }
 
     /// <summary>An app older than this keypaste: answers attaching, then closes on what it does not know, reading it first when asked to.</summary>
-    private async Task AnswerAsync(AttachReply reply, bool readsEdit, CancellationToken cancellationToken)
+    private async Task AnswerAsync(AttachReply reply, bool readsEdit, CancellationToken cancellationToken, EditReply? then = null)
     {
         await using var server = new NamedPipeServerStream(
             _pipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
@@ -417,6 +474,11 @@ public sealed class RoutedShareTests : IDisposable
         if (readsEdit)
         {
             await framer.ReadAsync(cancellationToken);
+        }
+
+        if (then is not null)
+        {
+            await framer.WriteAsync(ApproverProtocol.Encode(then), cancellationToken);
         }
     }
 }

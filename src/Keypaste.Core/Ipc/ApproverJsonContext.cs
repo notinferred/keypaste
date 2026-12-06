@@ -181,6 +181,7 @@ internal sealed class AttachReplyFrame(AttachReply reply)
     public string Reason => reply.Reason;
     public string? OwnerVersion => reply.OwnerVersion;
     public string? DatabaseHash => reply.DatabaseHash;
+    public IReadOnlyList<string>? Edits => reply.Edits;
 }
 
 internal sealed class CredentialRequestFrame(CredentialRequest request)
@@ -626,6 +627,7 @@ internal sealed class EditDoneFrame(EditDone done, bool withKeys)
     public string? Passphrase => done.Handover?.Passphrase;
     public string? Expires => done.Handover?.Expires.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
     public string? Uuid => done.Handover?.Item;
+    public string? RevokeToken => done.Handover?.RevokeToken;
 
     // Grouped by item, so a reply names each key once and stays near the size of the request that carried them.
     public IEnumerable<KeysFrame>? Keys => withKeys && done.Keys.Count > 0

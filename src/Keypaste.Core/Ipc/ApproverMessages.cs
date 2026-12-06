@@ -137,6 +137,12 @@ public sealed record AttachReply(string? Session, AuditMethod? Refusal, string R
     public string? OwnerVersion { get; init; }
 
     /// <summary>
+    /// The terminal edits the owner takes, by their wire words, such as <c>share-add</c>; null from an owner older than this field,
+    /// which takes none of the edits added with it. A terminal asks this rather than inferring from a version number.
+    /// </summary>
+    public IReadOnlyList<string>? Edits { get; init; }
+
+    /// <summary>
     /// For a browser's attachment, the database hash the extension files this vault's pairing under, in lowercase hex; null for
     /// any other attachment, a refusal, or an owner that pairs no browsers.
     /// </summary>

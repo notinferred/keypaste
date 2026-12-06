@@ -131,6 +131,40 @@ public sealed class RoutedAttachmentTests : IDisposable
         Assert.Equal(before, File.ReadAllBytes(_harness.VaultPath));
     }
 
+    /// <summary>Two vaults open in one app share one file's slot, and each numbers its connections from one, so neither may touch the other's file.</summary>
+    [Fact]
+    public async Task A_connection_to_another_vault_neither_adds_to_nor_drops_the_file_one_vault_holds()
+    {
+        using var other = new CliHarness();
+        other.SeedVault(_master, ("Work/github", "other-before"));
+        other.Environment[KeypasteHome.EnvironmentVariable] = other.Directory;
+        var otherPipe = "keypaste-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
+        var shared = new AttachmentStaging();
+        byte[] bytes = [1, 2, 3, 4];
+
+        await using var owner = UnlockedOwner.Start(_harness, _pipe, _master, ApprovalAnswer.ApprovedOnce, staging: shared);
+        await using var otherOwner = UnlockedOwner.Start(other, otherPipe, _master, ApprovalAnswer.ApprovedOnce, staging: shared);
+        var (sender, session) = await AttachedAsync();
+        await using var sending = sender;
+
+        Assert.True((await sender.AddAttachmentPartAsync(Part(session, bytes.Length, 0, [1, 2]), CancellationToken.None))!.Accepted);
+
+        var client = await ApproverClient.TryConnectAsync(otherPipe, _bound, CancellationToken.None)
+            ?? throw new InvalidOperationException("the other owner's pipe did not answer");
+        await using (client)
+        {
+            var attached = await client.AttachAsync(new AttachRequest(other.VaultPath), CancellationToken.None);
+            var part = new AttachmentPartRequest(bytes.Length, 2, [9, 9]) { Vault = other.VaultPath, Session = attached!.Session! };
+            Assert.False((await client.AddAttachmentPartAsync(part, CancellationToken.None))!.Accepted);
+        }
+
+        Assert.True((await sender.AddAttachmentPartAsync(Part(session, bytes.Length, 2, [3, 4]), CancellationToken.None))!.Accepted);
+        var reply = await sender.EditAsync(new EditRequest(AttachFile.Of(_github, "notes.txt", bytes) with { Content = null }) { Vault = _harness.VaultPath, Session = session }, CancellationToken.None);
+
+        Assert.Equal(AuditDecision.Granted, reply!.Decision);
+        Assert.Equal(bytes, Held()["notes.txt"]);
+    }
+
     [Fact]
     public async Task A_second_file_is_refused_while_another_is_being_sent()
     {

@@ -177,7 +177,8 @@ internal static class ShareOpenCommand
                 return CliApp.ExitInternalError;
             }
 
-            if (!OwnerEdit.TakesSharedItem(attachment.OwnerVersion, CoreInfo.Version))
+            // Asked before the link is opened, so an app that can't take the item leaves no view spent for nothing.
+            if (!attachment.Takes(ApproverProtocol.ActionWord(EditAction.AddShared)))
             {
                 return Refuse(context, OwnerEdit.OlderAppForShares, CliApp.ExitUsageError);
             }
