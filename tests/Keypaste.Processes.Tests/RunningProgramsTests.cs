@@ -67,7 +67,7 @@ public sealed partial class RunningProgramsTests
         var listed = Listed(app, program => program.Contains(" by=ci-probe", StringComparison.Ordinal));
         Assert.Matches("^running pid=[0-9]+ program=sh(?i:\\.exe)? project=ci stage=dev by=ci-probe$", listed);
 
-        Assert.StartsWith("stopped sh whole=", app.Act($"stop {Pid(listed)}"), StringComparison.Ordinal);
+        Assert.Matches("^stopped sh(?i:\\.exe)? whole=", app.Act($"stop {Pid(listed)}"));
         bridge.Reply(asked);
         Assert.Empty(Listing(app));
         Assert.DoesNotContain(app.Driver.Output, line => line.Contains(_secret, StringComparison.Ordinal));
