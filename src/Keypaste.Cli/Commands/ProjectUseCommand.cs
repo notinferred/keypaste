@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Globalization;
 using System.Text;
+using Keypaste.Cli.Output;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
@@ -36,7 +37,7 @@ internal static class ProjectUseCommand
             + "value, and sealed only when you answer y; --yes answers for you and still prints it.",
         Execute)
     {
-        _project, CliOptions.Yes, CliOptions.Vault, CliOptions.Keyfile,
+        _project, CliOptions.Yes, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     private static int Execute(ParseResult line, CliContext context)
@@ -66,6 +67,7 @@ internal static class ProjectUseCommand
         }
 
         var assumeYes = line.GetValue(CliOptions.Yes);
+        var json = line.GetValue(CliOptions.Json);
         var keypasteHome = context.Environment.Get(KeypasteHome.EnvironmentVariable);
         var home = KeypasteHome.Resolve(keypasteHome);
 
@@ -82,9 +84,9 @@ internal static class ProjectUseCommand
                 return AgentSave.Saved;
             });
 
-            if (existing is not null && !Verifies(vault, existing) && !Confirmed(context, vault, found, existing, named, allows.Of(folder), assumeYes))
+            if (existing is not null && !Verifies(vault, existing) && !Confirmed(context, vault, found, existing, named, allows.Of(folder), assumeYes, out var declined))
             {
-                return CliApp.ExitUsageError;
+                return declined ? CliApp.ExitRefused : CliApp.ExitUsageError;
             }
 
             var made = existing is null ? FolderSeal.New(vault, named!) : FolderSeal.Reseal(vault, existing, named);
@@ -125,7 +127,14 @@ internal static class ProjectUseCommand
                 context.Stderr.WriteLine($"keypaste project use: the folder was sealed but this computer's allow could not be kept: {Shown(allowProblem)}; the first run here asks");
             }
 
-            return CliApp.ExitSuccess;
+            return EditJson.Write(context, json, CliApp.ExitSuccess, writer =>
+            {
+                writer.WriteString("action", "project use");
+                writer.WriteString("project", made.Record.Name);
+                writer.WriteString("file", found.Path);
+                writer.WriteBoolean("folder_allowed", allowed);
+                writer.WriteNumber("literals", literals);
+            });
         });
     }
 
@@ -135,11 +144,12 @@ internal static class ProjectUseCommand
 
     /// <summary>
     /// Prints the whole file against the copy last verified here, then every literal with its value, and asks; <c>--yes</c> answers
-    /// after printing. A file with no project line is printed as the seal will write it, with what that rewrites; a file whose frame
+    /// after printing; <paramref name="declined"/> says the person answered no. A file with no project line is printed as the seal will write it, with what that rewrites; a file whose frame
     /// cannot be read is printed whole and left for the seal to refuse.
     /// </summary>
-    private static bool Confirmed(CliContext context, Vault vault, DiscoveredEnvFile found, byte[] bytes, string? project, FolderAllowance? previous, bool assumeYes)
+    private static bool Confirmed(CliContext context, Vault vault, DiscoveredEnvFile found, byte[] bytes, string? project, FolderAllowance? previous, bool assumeYes, out bool declined)
     {
+        declined = false;
         string text;
         string? rewritten = null;
 
@@ -221,6 +231,7 @@ internal static class ProjectUseCommand
         }
 
         context.Stderr.WriteLine("Cancelled.");
+        declined = true;
         return false;
     }
 

@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Keypaste.Cli.Output;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Infrastructure;
@@ -25,7 +26,7 @@ internal static class ProjectDiffCommand
             + $"with no stages, compares {EnvProfileNames.Default} with every other stage.",
         Execute)
     {
-        _first, _second, _third, CliOptions.Vault, CliOptions.Keyfile,
+        _first, _second, _third, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     private static int Execute(ParseResult line, CliContext context)
@@ -76,12 +77,24 @@ internal static class ProjectDiffCommand
                     return CliApp.ExitNotFound;
                 }
 
+                if (line.GetValue(CliOptions.Json))
+                {
+                    WriteJson(context, project, matrix, [(asked.A, asked.B)]);
+                    return CliApp.ExitSuccess;
+                }
+
                 Write(context, matrix, asked.A, asked.B);
                 return CliApp.ExitSuccess;
             }
 
             // dev comes first when the project has it, which it need not.
             var first = names[0];
+
+            if (line.GetValue(CliOptions.Json))
+            {
+                WriteJson(context, project, matrix, [.. names.Skip(1).Select(other => (first, other))]);
+                return CliApp.ExitSuccess;
+            }
 
             if (names.Count == 1)
             {
@@ -125,6 +138,30 @@ internal static class ProjectDiffCommand
             context.Stdout.WriteLine($"  {style.Paint(context.Stdout, tone, mark)} {key.PadRight(_keyColumn - 1)} {text}");
         }
     }
+
+    /// <summary>Every difference of each pair as one array of objects, by name and never by value.</summary>
+    private static void WriteJson(CliContext context, string project, EnvMatrix matrix, IReadOnlyList<(string A, string B)> pairs) =>
+        CliJson.WriteArray(
+            context.Stdout,
+            pairs.SelectMany(pair => EnvDiff.Compare(matrix, pair.A, pair.B).Select(difference => (pair, difference))),
+            (json, row) =>
+            {
+                json.WriteString("project", project);
+                json.WriteString("stage", row.pair.A);
+                json.WriteString("other", row.pair.B);
+                json.WriteString("key", row.difference.Key);
+                json.WriteString("kind", EditJson.Snake(row.difference.Kind.ToString()));
+                json.WriteString("in", row.difference.Profile);
+
+                if (row.difference.Kind == EnvDiffKind.SameValue)
+                {
+                    json.WriteString("same_as", row.difference.Detail);
+                }
+                else if (row.difference.Detail is { } why)
+                {
+                    json.WriteString("reason", why);
+                }
+            });
 
     private static string Done(CliContext context) =>
         context.ConsoleStyle.Paint(context.Stdout, Tone.Ok, context.ConsoleStyle.Glyph(context.Stdout, Mark.Done));

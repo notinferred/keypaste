@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Keypaste.Cli.Output;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Editing;
@@ -30,7 +31,7 @@ internal static class ProjectSetCommand
 
     internal static CliVerb Command { get; } = new("set", "set a variable, prompting for the value", Execute)
     {
-        _project, _assignment, CliOptions.Stages, CliOptions.Entry, GenerateOption.Options, CliOptions.Vault, CliOptions.Keyfile,
+        _project, _assignment, CliOptions.Stages, CliOptions.Entry, GenerateOption.Options, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     private static int Execute(ParseResult line, CliContext context)
@@ -91,6 +92,7 @@ internal static class ProjectSetCommand
         var profile = named;
 
         var edit = new EnvSetKey(project, profile, key, line.GetValue(CliOptions.Entry), null);
+        var json = line.GetValue(CliOptions.Json);
 
         EnvSetKey? Read(CliContext asked)
         {
@@ -124,7 +126,7 @@ internal static class ProjectSetCommand
         var route = new OwnerRoute(
             "project set",
             Read,
-            (done, asked) => Done(done, done.Project ?? project, profile, recipe, ProjectCommand.FolderDetail(asked, folderFile, done.Project ?? project, profile), asked))
+            (done, asked) => EditJson.Write(asked, json, done, Done(done, done.Project ?? project, profile, recipe, ProjectCommand.FolderDetail(asked, folderFile, done.Project ?? project, profile), asked), done.Project ?? project, profile))
         {
             Folder = folderFile,
         };
@@ -161,7 +163,7 @@ internal static class ProjectSetCommand
                 vault.Save();
             }
 
-            return Done(result.Done, project, profile, recipe, folder, context);
+            return EditJson.Write(context, json, result.Done, Done(result.Done, project, profile, recipe, folder, context), project, profile);
         });
     }
 

@@ -710,7 +710,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             lifetime.Id,
             _vault.Key));
 
-        return new RulesChangeReply(false, said) { Recorded = recorded };
+        return new RulesChangeReply(false, said) { Recorded = recorded, Refusal = method };
     }
 
     /// <summary>Changes this computer's agent rules for the person at this owner, sealing them, and records it on its own line.</summary>

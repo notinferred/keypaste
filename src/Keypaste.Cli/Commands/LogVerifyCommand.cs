@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Keypaste.Cli.Output;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ownership;
 using Keypaste.Infrastructure;
@@ -31,7 +32,7 @@ internal static class LogVerifyCommand
 
     internal static CliVerb Command { get; } = new("verify", "check the whole chain and report it in full", Execute)
     {
-        _expect, _checkpoints, _accept, CliOptions.AuditLog, CliOptions.Vault, CliOptions.Keyfile,
+        _expect, _checkpoints, _accept, CliOptions.AuditLog, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     private static int Execute(ParseResult line, CliContext context)
@@ -51,6 +52,7 @@ internal static class LogVerifyCommand
         var path = LogCommand.Resolve(line.GetValue(CliOptions.AuditLog), context);
 
         var withVault = line.GetValue(_checkpoints);
+        var json = line.GetValue(CliOptions.Json);
 
         if (!File.Exists(path) && !withVault)
         {
@@ -59,7 +61,7 @@ internal static class LogVerifyCommand
 
         if (!withVault)
         {
-            return Report(AuditChainVerifier.Verify(path, expected), path, context);
+            return Report(AuditChainVerifier.Verify(path, expected), path, json, context);
         }
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var vaultPath, out var locateError))
@@ -86,7 +88,22 @@ internal static class LogVerifyCommand
                 }
 
                 context.ConsoleStyle.Alarm(context.Stderr, "The log this vault saw is gone.");
-                context.Stdout.WriteLine(AuditText.Kept(AuditAnchorCheck.Missing));
+
+                if (json)
+                {
+                    CliJson.WriteObject(context.Stdout, writer =>
+                    {
+                        writer.WriteString("path", path);
+                        writer.WriteString("verdict", "missing");
+                        writer.WriteBoolean("tampered", true);
+                        writer.WriteString("anchor_check", EditJson.Snake(nameof(AuditAnchorCheck.Missing)));
+                    });
+                }
+                else
+                {
+                    context.Stdout.WriteLine(AuditText.Kept(AuditAnchorCheck.Missing));
+                }
+
                 return CliApp.ExitTamperDetected;
             }
 
@@ -104,13 +121,13 @@ internal static class LogVerifyCommand
                 System.Security.Cryptography.CryptographicOperations.ZeroMemory(key.Key);
             }
 
-            var exit = Report(report, path, context);
+            var exit = Report(report, path, json, context);
 
             if (accept && AuditText.Fails(report.AnchorCheck) && report.Verdict != AuditChainVerdict.Broken)
             {
                 AuditAnchor.Write(vault, home, path, acknowledged: true, out _);
                 vault.Save();
-                context.Stdout.WriteLine("The vault now keeps this log's latest record as its anchor.");
+                (json ? context.Stderr : context.Stdout).WriteLine("The vault now keeps this log's latest record as its anchor.");
                 return CliApp.ExitSuccess;
             }
 
@@ -118,7 +135,7 @@ internal static class LogVerifyCommand
         }
     }
 
-    private static int Report(AuditChainReport report, string path, CliContext context)
+    private static int Report(AuditChainReport report, string path, bool json, CliContext context)
     {
         if (report.Verdict == AuditChainVerdict.Unreadable)
         {
@@ -143,12 +160,81 @@ internal static class LogVerifyCommand
             context.ConsoleStyle.Alarm(context.Stderr, "Records this vault saw are missing from the log.");
         }
 
-        foreach (var written in AuditText.Verdict(report))
+        if (json)
         {
-            context.Stdout.WriteLine(written);
+            WriteJson(context, report, broken || lost || cut);
+        }
+        else
+        {
+            foreach (var written in AuditText.Verdict(report))
+            {
+                context.Stdout.WriteLine(written);
+            }
         }
 
         return broken || lost || cut ? CliApp.ExitTamperDetected : CliApp.ExitSuccess;
+    }
+
+    /// <summary>The report as one object, every count and finding the text verdict states.</summary>
+    private static void WriteJson(CliContext context, AuditChainReport report, bool tampered) =>
+        CliJson.WriteObject(context.Stdout, writer =>
+        {
+            writer.WriteString("path", report.Path);
+            writer.WriteString("verdict", EditJson.Snake(report.Verdict.ToString()));
+            writer.WriteBoolean("tampered", tampered);
+            writer.WriteNumber("records", report.Records);
+            writer.WriteNumber("newer", report.Newer);
+            writer.WriteNumber("latest_sequence", report.LatestSequence);
+            writer.WriteString("latest_hash", report.LatestHash);
+            writer.WriteBoolean("unfinished", report.Unfinished);
+            writer.WriteBoolean("rewritten", report.Rewritten);
+            Nullable(writer, "anchored", report.Anchored);
+            writer.WriteNumber("checkpoints", report.Checkpoints);
+            Nullable(writer, "signed_checkpoints", report.SignedCheckpoints);
+            Nullable(writer, "signed_records", report.SignedRecords);
+            writer.WriteNumber("unsigned_records", report.UnsignedRecords);
+            writer.WriteNumber("other_vault_records", report.OtherVaultRecords);
+            writer.WriteString("anchor_check", EditJson.Snake(report.AnchorCheck.ToString()));
+            writer.WriteString("compaction", EditJson.Snake(report.Compaction.ToString()));
+            writer.WriteNumber("sealed_records", report.SealedRecords);
+            writer.WriteStartArray("findings");
+
+            foreach (var finding in report.Findings)
+            {
+                writer.WriteStartObject();
+                writer.WriteNumber("line", finding.Line);
+                writer.WriteString("fault", EditJson.Snake(finding.Fault.ToString()));
+                writer.WriteBoolean("breaks_chain", finding.IsBreak);
+                writer.WriteNumber("sequence", finding.Sequence);
+                writer.WriteString("timestamp", finding.Timestamp);
+                writer.WriteEndObject();
+            }
+
+            writer.WriteEndArray();
+        });
+
+    private static void Nullable(System.Text.Json.Utf8JsonWriter writer, string name, bool? value)
+    {
+        if (value is { } known)
+        {
+            writer.WriteBoolean(name, known);
+        }
+        else
+        {
+            writer.WriteNull(name);
+        }
+    }
+
+    private static void Nullable(System.Text.Json.Utf8JsonWriter writer, string name, int? value)
+    {
+        if (value is { } known)
+        {
+            writer.WriteNumber(name, known);
+        }
+        else
+        {
+            writer.WriteNull(name);
+        }
     }
 
     private static int NoLog(string path, CliContext context)

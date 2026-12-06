@@ -1,5 +1,6 @@
 using System.CommandLine;
 using System.Globalization;
+using Keypaste.Cli.Output;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
@@ -53,7 +54,7 @@ internal static class ImportCommand
             + $"cannot be copied is named with why. exports it reads: {string.Join(", ", ExportImport.Readers.Select(reader => reader.Format))}.",
         Execute)
     {
-        _file, Into, DryRun, SkipExisting, InPlace, SourceKeyfile, CliOptions.Vault, CliOptions.Keyfile,
+        _file, Into, DryRun, SkipExisting, InPlace, SourceKeyfile, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     private static int Execute(ParseResult line, CliContext context)
@@ -67,6 +68,13 @@ internal static class ImportCommand
             context.Stderr.WriteLine(line.GetValue(InPlace)
                 ? "keypaste import: --into copies into a vault, and --in-place keeps editing the file itself; choose one"
                 : $"keypaste import: --into needs a vault to copy into: pass --vault or set {VaultLocator.EnvironmentVariable}");
+            return CliApp.ExitUsageError;
+        }
+
+        // A dry run's plan is a table for a person; --json reports what an import wrote.
+        if (line.GetValue(CliOptions.Json) && line.GetValue(DryRun))
+        {
+            context.Stderr.WriteLine("keypaste import: --json reports what an import wrote, and --dry-run writes nothing; choose one");
             return CliApp.ExitUsageError;
         }
 
@@ -117,7 +125,7 @@ internal static class ImportCommand
         context.Stderr.WriteLine($"  {Describe(probe, keyfile, Dot(context))}");
 
         return inPlace
-            ? KeepInPlace(probe, keyfile, line.GetValue(DryRun), context)
+            ? KeepInPlace(probe, keyfile, line.GetValue(DryRun), line.GetValue(CliOptions.Json), context)
             : Copy(probe, keyfile, target, line, into, context);
     }
 
@@ -129,7 +137,7 @@ internal static class ImportCommand
                 line,
                 context,
                 next => WithSource(probe, keyfile, context, next),
-                (opened, vault) => Apply(opened, vault, into, context));
+                (opened, vault) => Apply(opened, vault, into, probe.Path, line.GetValue(CliOptions.Json), context));
 
     private static int Preview(ImportSource source, Vault vault, string? into, CliContext context)
     {
@@ -168,7 +176,7 @@ internal static class ImportCommand
         return blocked ? CliApp.ExitUsageError : CliApp.ExitSuccess;
     }
 
-    private static int Apply(ImportSource source, Vault vault, string? into, CliContext context)
+    private static int Apply(ImportSource source, Vault vault, string? into, string path, bool json, CliContext context)
     {
         var plan = source.DefaultPlan(vault, into);
 
@@ -192,13 +200,16 @@ internal static class ImportCommand
                 $"  {Count(result.DuplicateTitles, "copied item shares", "copied items share")} a group and title with another item; every one was kept");
         }
 
-        return CliApp.ExitSuccess;
+        return Imported(context, json, path, plan.Into, result.Entries, source.ProjectCount);
     }
 
-    private static int KeepInPlace(KdbxProbe probe, string? keyfile, bool dryRun, CliContext context)
+    private static int KeepInPlace(KdbxProbe probe, string? keyfile, bool dryRun, bool json, CliContext context)
     {
+        var items = 0;
+        var projects = 0;
         var exit = WithSource(probe, keyfile, context, opened =>
         {
+            (items, projects) = (opened.EntryCount, opened.ProjectCount);
             var style = context.ConsoleStyle;
             var done = style.Paint(context.Stderr, Tone.Ok, style.Glyph(context.Stderr, Mark.Done));
             context.Stderr.WriteLine(
@@ -223,8 +234,27 @@ internal static class ImportCommand
         var pass = keyfile is null ? $"--vault {probe.Path}" : $"--vault {probe.Path} --keyfile {keyfile}";
         context.Stderr.WriteLine(
             $"  the desktop app lists it under recent vaults; from the CLI pass {pass} or set {VaultLocator.EnvironmentVariable}");
-        return CliApp.ExitSuccess;
+        return EditJson.Write(context, json, CliApp.ExitSuccess, writer =>
+        {
+            writer.WriteString("action", "import");
+            writer.WriteString("source", probe.Path);
+            writer.WriteBoolean("in_place", true);
+            writer.WriteNumber("items", items);
+            writer.WriteNumber("projects", projects);
+        });
     }
+
+    /// <summary>The <c>--json</c> object of an import that copied items into a vault.</summary>
+    internal static int Imported(CliContext context, bool json, string source, string into, int items, int projects) =>
+        EditJson.Write(context, json, CliApp.ExitSuccess, writer =>
+        {
+            writer.WriteString("action", "import");
+            writer.WriteString("source", source);
+            writer.WriteBoolean("in_place", false);
+            writer.WriteString("into", into);
+            writer.WriteNumber("items", items);
+            writer.WriteNumber("projects", projects);
+        });
 
     /// <summary>Asks for the source's password, unlocks it and runs <paramref name="body"/>, mapping every failure to an exit code.</summary>
     /// <remarks>The password buffer is zeroed before <paramref name="body"/> runs, and the source's key when it returns.</remarks>

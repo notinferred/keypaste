@@ -36,7 +36,10 @@ internal static class ShareCommand
     private static readonly Option<bool> _noPassphrase = Syntax.Flag(
         "--no-passphrase", "make a link that opens without a passphrase, so whoever holds it can open it");
     private static readonly Option<string> _to = Syntax.Value("--to", "label", "a label for your own list, never sent");
-    private static readonly Option<bool> _print = Syntax.Flag("--print", "print the link rather than copy it");
+    internal static Option<bool> Reveal { get; } = Syntax.Flag("--reveal", "print the link rather than copy it");
+
+    /// <summary><see cref="Reveal"/>'s name before 1.0.1, still taken through 1.x with a notice, and left out of help.</summary>
+    internal static Option<bool> FormerPrint { get; } = new("--print") { Hidden = true };
     private static readonly Option<string> _endpoint = Syntax.Value("--endpoint", "url", $"the share service, or set {ShareEndpoint.EnvironmentVariable}");
     private static readonly Option<bool> _offline = Syntax.Flag("--offline", "what this vault recorded, without asking the service");
     private static readonly Argument<string?> _id = Syntax.Optional("id", "the share's id, at least its first 6 characters");
@@ -46,7 +49,7 @@ internal static class ShareCommand
         "share",
         "share an item or one of its fields by an encrypted, expiring link\n\n"
             + "encrypts one item's field, or the whole item with --field item, on this machine and uploads only ciphertext. the link holds the key, so it is "
-            + "copied to the clipboard; --print writes it to stdout instead. a passphrase of six generated words is needed too, printed on "
+            + "copied to the clipboard; --reveal writes it to stdout instead. a passphrase of six generated words is needed too, printed on "
             + "stderr for you to send another way than the link, so a script that keeps stderr keeps the passphrase; --passphrase types "
             + "your own instead, read from stdin when piped.",
         (line, context) => Sending(line, context, Create))
@@ -57,10 +60,10 @@ internal static class ShareCommand
         },
         new CliVerb("revoke", "end a share link, or every expired one", (line, context) => Sending(line, context, Revoke))
         {
-            _id, _expired, CliOptions.Vault, CliOptions.Keyfile,
+            _id, _expired, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
         },
         ShareOpenCommand.Command,
-        _item, _field, _ttl, _expires, _views, _passphrase, _noPassphrase, _to, _print, _endpoint, CliOptions.Vault, CliOptions.Keyfile,
+        _item, _field, _ttl, _expires, _views, _passphrase, _noPassphrase, _to, Reveal, FormerPrint, _endpoint, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     /// <summary>Runs a subcommand over the context's transport, or a new one of its own.</summary>
@@ -164,7 +167,8 @@ internal static class ShareCommand
         }
 
         var service = Service(context, handler, endpoint);
-        var print = line.GetValue(_print);
+        var print = line.GetValue(Reveal) || line.GetValue(FormerPrint);
+        var json = line.GetValue(CliOptions.Json);
         var copied = false;
         byte[]? baseline = null;
 
@@ -192,15 +196,18 @@ internal static class ShareCommand
                 return Refuse(context, outcome.Message, outcome.Failure == ShareFailure.AccountRequired ? CliApp.ExitUsageError : CliApp.ExitInternalError);
             }
 
-            if (print)
+            if (print && !json)
             {
                 context.Stdout.WriteLine(outcome.Link);
+            }
+            else if (print)
+            {
             }
             else if (context.Clipboard.TrySet(outcome.Link!, out var clipboardError) != ClipboardStatus.Ok)
             {
                 var withdrawn = service.RevokeAsync(vault, outcome.Info!.Id, CancellationToken.None).GetAwaiter().GetResult();
                 context.Stderr.WriteLine(withdrawn.Ok
-                    ? $"keypaste share: {clipboardError}; pass --print to get the link on stdout"
+                    ? $"keypaste share: {clipboardError}; pass --reveal to get the link on stdout"
                     : $"keypaste share: {clipboardError}, and the link could not be withdrawn ({withdrawn.Message}); run keypaste share revoke {AsOperand(outcome.Info.Id)}");
                 return CliApp.ExitInternalError;
             }
@@ -211,7 +218,16 @@ internal static class ShareCommand
             }
 
             Announce(context, outcome.Info!, endpoint, print, typesPassphrase ? null : passphrase);
-            return CliApp.ExitSuccess;
+            return EditJson.Write(context, json, CliApp.ExitSuccess, writer =>
+            {
+                WriteJson(writer, (outcome.Info!, "open", outcome.Info!.Views));
+                writer.WriteBoolean("copied", !print);
+
+                if (print)
+                {
+                    writer.WriteString("link", outcome.Link);
+                }
+            });
         });
 
         if (copied)
@@ -289,7 +305,11 @@ internal static class ShareCommand
                 context.Stderr.WriteLine(forgotten.Forgotten == 0
                     ? "  nothing has expired"
                     : $"  {done} forgot {forgotten.Forgotten} expired link{(forgotten.Forgotten == 1 ? string.Empty : "s")}");
-                return CliApp.ExitSuccess;
+                return EditJson.Write(context, line.GetValue(CliOptions.Json), CliApp.ExitSuccess, writer =>
+                {
+                    writer.WriteString("action", "share revoke");
+                    writer.WriteNumber("forgotten", forgotten.Forgotten);
+                });
             }
 
             var prefix = id!;
@@ -310,7 +330,12 @@ internal static class ShareCommand
             }
 
             context.Stderr.WriteLine($"  {done} revoked {ShortId(info.Id)} {Dot(context.Stderr)} the link no longer opens");
-            return CliApp.ExitSuccess;
+            return EditJson.Write(context, line.GetValue(CliOptions.Json), CliApp.ExitSuccess, writer =>
+            {
+                writer.WriteString("action", "share revoke");
+                writer.WriteString("id", info.Id);
+                writer.WriteBoolean("revoked", true);
+            });
         });
     }
 

@@ -245,7 +245,7 @@ internal static class AgentsCommand
         if (!reply.Changed)
         {
             context.Stderr.WriteLine($"{verb}: {EntryNameSanitizer.SanitizeProse(reply.Reason, 512).Text}");
-            return CliApp.ExitInternalError;
+            return reply.Refusal is { } method && EditLines.IsRefusal(method) ? CliApp.ExitRefused : CliApp.ExitInternalError;
         }
 
         Done(context, shown, $"{what}; sealed by the keypaste app");

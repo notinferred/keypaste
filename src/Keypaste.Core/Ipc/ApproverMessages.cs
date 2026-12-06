@@ -498,6 +498,9 @@ public sealed record RulesChangeReply(bool Changed, string Reason)
 {
     /// <summary>Whether the owner recorded the change in its log.</summary>
     public bool Recorded { get; init; }
+
+    /// <summary>A refusal's code, as its audit line records it, so a terminal tells a person's Deny from a failure; null when none was sent.</summary>
+    public AuditMethod? Refusal { get; init; }
 }
 
 /// <summary>

@@ -280,7 +280,7 @@ internal static class RunCommand
             if (!string.Equals(answer, "y", StringComparison.OrdinalIgnoreCase) && !string.Equals(answer, "yes", StringComparison.OrdinalIgnoreCase))
             {
                 context.Stderr.WriteLine($"keypaste run: {shownFolder} was not allowed, so nothing was started");
-                return (CliApp.ExitUsageError, null);
+                return (CliApp.ExitRefused, null);
             }
 
             if (!allows.TryAllow(folder.Found.Folder, verified.ProjectId, verified.ShownText, context.Clock.GetUtcNow(), out var keepProblem))
@@ -716,6 +716,12 @@ internal static class RunCommand
 
         var answered = set.File is { } named ? EnvReferenceResolution.Named(named, reply.Set) : reply.Set;
         var admitted = Admit(answered, set with { File = null }, reply.Reason, context);
+
+        // A person's Deny, or a rule they set, is told apart from a failure, so a script need not retry it.
+        if (admitted.Loaded is null && answered.Outcome == EnvOutcome.Declined && reply.Refusal is { } method && EditLines.IsRefusal(method))
+        {
+            return (CliApp.ExitRefused, null);
+        }
 
         return set.File is { } file && admitted.Loaded is { } resolved
             ? Admit(EnvReferenceResolution.Apply(file, resolved, request.Project), set, refusal: null, context)

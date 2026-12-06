@@ -3,6 +3,8 @@ using System.CommandLine;
 using Keypaste.Cli.Output;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
+using Keypaste.Core.Account;
+using Keypaste.Core.Audit;
 using Keypaste.Core.Sharing;
 using Keypaste.Infrastructure;
 
@@ -17,7 +19,8 @@ namespace Keypaste.Cli.Commands;
 /// <c>--add</c> unlocks the vault first, so a mistyped password spends no view, and the opens left are said and agreed to,
 /// or <c>--yes</c> given, before one is spent. The service sends the passphrase check only with the envelope (THREATS
 /// T-33), so the passphrase is asked for after the open, and a mistyped one is asked again without another view. Needs no
-/// keypaste account.
+/// keypaste account; signed in, it opens as that account, so the sender's receipt names who opened it, and says so before
+/// a view is spent.
 /// </remarks>
 internal static class ShareOpenCommand
 {
@@ -35,7 +38,8 @@ internal static class ShareOpenCommand
         "open a share link sent to you\n\n"
             + "decrypts it on this machine and spends one of its views, so say what to do with it: --reveal prints it, --add "
             + "puts it in your vault as a new item. it says how many opens are left and asks before using one; --yes skips the "
-            + "question, which a piped run must pass. a passphrase is asked for once the link is open, and a mistyped one can be "
+            + "question, which a piped run must pass. signed in to a keypaste account, it opens as you, so its sender sees who "
+            + "opened it and when, and says so first. a passphrase is asked for once the link is open, and a mistyped one can be "
             + "typed again without using another view.",
         (line, context) => Run(line, context))
     {
@@ -91,7 +95,8 @@ internal static class ShareOpenCommand
 
     private static int Open(ParseResult line, CliContext context, HttpMessageHandler handler, ShareAddress address, bool reveal, bool add, string? title)
     {
-        var opener = new ShareOpener(new ShareClient(handler, address.Endpoint));
+        var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
+        var opener = new ShareOpener(new ShareClient(handler, address.Endpoint), new AccountStore(home));
         var assumeYes = line.GetValue(CliOptions.Yes);
 
         if (!add)
@@ -140,10 +145,17 @@ internal static class ShareOpenCommand
         }
 
         context.Stderr.WriteLine($"  {OpensLeft(peek.ViewsLeft ?? 1)}; opening it uses one");
+
+        // The sender's receipt names whoever opened it and when, so a person signed in is told before the open carries their account.
+        if (peek.OpensAs is { } account)
+        {
+            context.Stderr.WriteLine($"  opening tells its sender you received it as {Clean(account.Email)}, and when");
+        }
+
         if (!assumeYes && !EditLines.Confirmed(context.Prompt.ReadLine("Open it? [y/N] ")))
         {
             context.Stderr.WriteLine("Cancelled. No view was used.");
-            return CliApp.ExitUsageError;
+            return CliApp.ExitRefused;
         }
 
         // A link keypaste 1.0.0 made still has its check in the free check, so its passphrase is asked for and checked first.
@@ -157,8 +169,8 @@ internal static class ShareOpenCommand
         ShareOpened opened;
         try
         {
-            // The CLI opens without the keypaste sign-in, since nothing on its way to the open says the sender would see it.
-            opened = opener.OpenAsync(address, typed, opensAs: null, CancellationToken.None).GetAwaiter().GetResult();
+            // Only the account the person was just told of goes with the open, so it never names someone they were not told it would.
+            opened = opener.OpenAsync(address, typed, peek.OpensAs, CancellationToken.None).GetAwaiter().GetResult();
         }
         finally
         {
@@ -191,6 +203,7 @@ internal static class ShareOpenCommand
         {
             ShareOpenEnd.Opened => then(opened),
             ShareOpenEnd.Gone => Refuse(context, opened.Message, CliApp.ExitNotFound),
+            ShareOpenEnd.SignInExpired => Refuse(context, opened.Message, CliApp.ExitUsageError),
             ShareOpenEnd.WrongPassphrase or ShareOpenEnd.NeedsPassphrase => Refuse(context, opened.Message, CliApp.ExitAuthFailed),
             _ => Refuse(context, opened.Message, CliApp.ExitInternalError),
         };

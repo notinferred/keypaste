@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Keypaste.Cli.Output;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Editing;
@@ -36,7 +37,7 @@ internal static class ProjectImportCommand
             + "reported and nothing is imported. values are stored exactly as written: ${VAR} is not expanded.",
         Execute)
     {
-        _project, _file, CliOptions.Stages, CliOptions.Entry, CliOptions.Yes, _deleteSource, _keep, CliOptions.Vault, CliOptions.Keyfile,
+        _project, _file, CliOptions.Stages, CliOptions.Entry, CliOptions.Yes, _deleteSource, _keep, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     private static int Execute(ParseResult line, CliContext context)
@@ -60,6 +61,7 @@ internal static class ProjectImportCommand
         }
 
         var assumeYes = line.GetValue(CliOptions.Yes);
+        var json = line.GetValue(CliOptions.Json);
 
         // Same rule as `rm`: a piped run has to ask for the write explicitly rather than have a
         // confirmation answered by whatever the next line of stdin happens to be.
@@ -94,10 +96,10 @@ internal static class ProjectImportCommand
         }
 
         var edit = new EnvPullFile(project, profile, line.GetValue(CliOptions.Entry), text);
-        var route = new OwnerRoute("project import", _ => edit, Done) { Folder = folderFile };
+        var route = new OwnerRoute("project import", _ => edit, (done, asked) => EditJson.Write(asked, json, done, Done(done, asked))) { Folder = folderFile };
         var exit = VaultSession.OpenHeld(vaultPath, line, context, route, vault =>
             ProjectCommand.TryVerified(context, vaultPath, vault, folderFile, project, out var verified, out var unverified)
-                ? Import(vault, edit with { Project = verified }, assumeYes, context)
+                ? Import(vault, edit with { Project = verified }, assumeYes, json, context)
                 : Fail(context, unverified));
 
         if (exit != CliApp.ExitSuccess)
@@ -227,7 +229,7 @@ internal static class ProjectImportCommand
         string.Join(", ", document.Notes.Where(n => n.Kind == kind).Select(n => n.Key));
 
     /// <summary>Plans the import, confirms it, and writes it in one save.</summary>
-    private static int Import(Vault vault, EnvPullFile edit, bool assumeYes, CliContext context)
+    private static int Import(Vault vault, EnvPullFile edit, bool assumeYes, bool json, CliContext context)
     {
         var check = TerminalEdits.Check(vault, edit, EditLines.Scene(context));
         if (check.Refusal is { } refused)
@@ -239,7 +241,7 @@ internal static class ProjectImportCommand
 
         if (check.Unchanged is { } unchanged)
         {
-            return Done(unchanged, context);
+            return EditJson.Write(context, json, unchanged, Done(unchanged, context));
         }
 
         var plan = check.Preview!.Plan!;
@@ -263,7 +265,7 @@ internal static class ProjectImportCommand
             if (!EditLines.Confirmed(answer))
             {
                 context.Stderr.WriteLine("Cancelled.");
-                return CliApp.ExitUsageError;
+                return CliApp.ExitRefused;
             }
         }
 
@@ -274,7 +276,7 @@ internal static class ProjectImportCommand
         }
 
         vault.Save();
-        return Imported(result.Done!, context);
+        return EditJson.Write(context, json, result.Done!, Imported(result.Done!, context));
     }
 
     /// <summary>Says what an import found, then that nothing needed writing or what it wrote.</summary>

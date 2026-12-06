@@ -1143,7 +1143,13 @@ public static partial class ApproverProtocol
                 return false;
             }
 
-            reply = new RulesChangeReply(changed, reason) { Recorded = TrueOnly(root, "recorded") };
+            reply = new RulesChangeReply(changed, reason)
+            {
+                Recorded = TrueOnly(root, "recorded"),
+                Refusal = TryInteger(root, "method", out var method)
+                    ? Enum.IsDefined((AuditMethod)method) ? (AuditMethod)method : AuditMethod.Failed
+                    : null,
+            };
             return true;
         }
     }
