@@ -112,7 +112,7 @@ internal static class SetCommand
 
         if (attach is not null)
         {
-            return Attach(path, line, context, name, Path.GetFullPath(attach, context.WorkingDirectory), attachmentName);
+            return Attach(path, line, context, name, Path.GetFullPath(attach, context.WorkingDirectory), attachmentName, json);
         }
 
         var password = recipe is { } wanted ? NewSecret.Generated(wanted) : null;
@@ -332,7 +332,7 @@ internal static class SetCommand
     }
 
     /// <summary>Adds a file to an item, or replaces the attachment of that name, under the vault's claim or through the app holding it.</summary>
-    private static int Attach(string path, ParseResult line, CliContext context, EntryName name, string file, string? attachmentName)
+    private static int Attach(string path, ParseResult line, CliContext context, EntryName name, string file, string? attachmentName, bool json)
     {
         var attachment = attachmentName ?? Path.GetFileName(file);
 
@@ -364,7 +364,7 @@ internal static class SetCommand
         try
         {
             var edit = AttachFile.Of(name, attachment, content);
-            var route = new OwnerRoute("set", _ => edit, Attached);
+            var route = new OwnerRoute("set", _ => edit, (done, asked) => EditJson.Write(asked, json, done, Attached(done, asked)));
 
             return VaultSession.OpenHeld(path, line, context, route, vault =>
             {
@@ -383,7 +383,7 @@ internal static class SetCommand
                 }
 
                 vault.Save();
-                return Attached(result.Done!, context);
+                return EditJson.Write(context, json, result.Done!, Attached(result.Done!, context));
             });
         }
         finally

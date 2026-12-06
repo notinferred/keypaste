@@ -275,6 +275,33 @@ public sealed class RoutedAttachmentTests : IDisposable
     }
 
     [Fact]
+    public async Task Json_names_the_attachment_and_its_size_and_never_its_bytes()
+    {
+        await using (Owner(ApprovalAnswer.ApprovedOnce))
+        {
+            _harness.AssertExit(CliApp.ExitSuccess, Run("set", "Work/github", "--attach", Written("notes.txt", "secret-bytes"u8.ToArray()), "--json"));
+        }
+
+        using (var attached = System.Text.Json.JsonDocument.Parse(_harness.Out))
+        {
+            Assert.Equal("attachment_added", attached.RootElement.GetProperty("outcome").GetString());
+            Assert.Equal("notes.txt", attached.RootElement.GetProperty("names")[0].GetString());
+            Assert.Equal(12, attached.RootElement.GetProperty("size").GetInt64());
+        }
+
+        Assert.DoesNotContain("secret-bytes", _harness.Out, StringComparison.Ordinal);
+        _harness.ResetOutput();
+
+        await using (Owner(ApprovalAnswer.ApprovedOnce))
+        {
+            _harness.AssertExit(CliApp.ExitSuccess, Run("rm", "Work/github", "--attachment", "notes.txt", "--json"));
+        }
+
+        using var removed = System.Text.Json.JsonDocument.Parse(_harness.Out);
+        Assert.Equal("attachment_removed", removed.RootElement.GetProperty("outcome").GetString());
+    }
+
+    [Fact]
     public async Task A_denied_attach_writes_nothing_and_exits_refused()
     {
         var before = File.ReadAllBytes(_harness.VaultPath);

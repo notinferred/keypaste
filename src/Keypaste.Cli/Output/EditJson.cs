@@ -39,6 +39,11 @@ internal static class EditJson
                 writer.WriteString("stage", stage);
             }
 
+            if (done.Size is { } size)
+            {
+                writer.WriteNumber("size", size);
+            }
+
             if (done.Entry is { } entry)
             {
                 writer.WriteString("entry", PathOf(entry));
