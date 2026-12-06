@@ -33,9 +33,6 @@ internal sealed class ShellApprovalViewModel : PromptViewModel
     /// <inheritdoc/>
     protected override string Asks => $"Load {Project} {Stage} into this terminal?";
 
-    /// <inheritdoc/>
-    internal override bool AnswersReturn => !DenyByDefault && base.AnswersReturn;
-
     internal string Project { get; }
 
     /// <summary>The project, and the vault its values come from when that is not the vault the request named.</summary>
@@ -63,9 +60,6 @@ internal sealed class ShellApprovalViewModel : PromptViewModel
 
     /// <summary>Whether Deny is the default, in an editor's terminal, where the allow is not the primary and takes no Return.</summary>
     internal bool DenyByDefault { get; }
-
-    /// <summary>The key the allow shows after its label: Return where it answers Return, otherwise none.</summary>
-    internal string AllowKey => DenyByDefault ? string.Empty : "\u21A9";
 
     internal string Scrubbed { get; }
 

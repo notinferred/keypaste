@@ -123,9 +123,5 @@ internal sealed partial class SuppliedValueViewModel : PromptViewModel
     protected override string Asks => Title;
 
     /// <inheritdoc/>
-    /// <remarks>A value a model handed over is saved only by a click, never by a habitual Return.</remarks>
-    internal override bool AnswersReturn => false;
-
-    /// <inheritdoc/>
     protected override bool CanAllow => Chosen is not null && (!Chosen.Replaces || ConfirmsReplace);
 }

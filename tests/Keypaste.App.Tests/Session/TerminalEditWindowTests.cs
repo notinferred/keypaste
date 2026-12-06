@@ -123,7 +123,7 @@ public sealed class TerminalEditWindowTests
             using var withdrawing = CancellationTokenSource.CreateLinkedTokenSource(Token);
             var asked = Prompt("work/github", ["Moves work/github to the recycle bin, where it can be restored."]);
 
-            // Return presses no destructive action: on a delete for good it reaches Deny, which holds focus.
+            // Return presses only the focused button: on a delete for good, Tab's first stop is Deny, which refuses.
             var asking = screen.Ask(how.StartsWith("enter", StringComparison.Ordinal) ? asked with { DeletesForGood = true } : asked, withdrawing.Token);
             var window = await screen.ShownAsync();
             await screen.ArmAsync(window);

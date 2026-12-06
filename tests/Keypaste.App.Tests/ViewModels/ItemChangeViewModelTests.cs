@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Keypaste.App.Tests.ViewModels;
 
-/// <summary>An agent's change to an item is allowed only while its window is in front, by a click, or by Return once the prompt has armed; never always, and Deny changes nothing (T-57).</summary>
+/// <summary>An agent's change to an item is allowed only while its window is in front, by a click or a key on the focused allow once the prompt has armed; never always, and Deny changes nothing (T-57).</summary>
 [Trait("Level", "Unit")]
 public sealed class ItemChangeViewModelTests
 {
@@ -13,7 +13,7 @@ public sealed class ItemChangeViewModelTests
         ItemChangePrompt.For("Claude Code", "claude-code", new EntryName("work", "github"), new ItemChange(kind, null), "the key was revoked");
 
     [Fact]
-    public async Task Allow_needs_the_window_in_front_Return_needs_the_arming_too_and_no_always_is_offered()
+    public async Task Allow_needs_the_window_in_front_and_no_always_is_offered()
     {
         var prompt = new ItemChangeViewModel(Prompt(ItemChangeKind.MoveToTrash));
 
@@ -25,11 +25,7 @@ public sealed class ItemChangeViewModelTests
         Assert.Equal(("Move work/github to Trash", "Allow"), (prompt.Change, prompt.AllowLabel));
         Assert.Equal(("Let Claude Code move github to Trash?", "github"), (prompt.Question, prompt.Item));
 
-        prompt.Return();
-        Assert.False(prompt.IsAnswered);
-
-        prompt.Arm();
-        prompt.Return();
+        prompt.AllowOnceCommand.Execute(null);
 
         Assert.Equal(ApprovalAnswer.ApprovedOnce, await prompt.Answer);
     }
@@ -44,7 +40,6 @@ public sealed class ItemChangeViewModelTests
         Assert.Equal("Delete work/github for good. An agent created it on 2026-11-15", prompt.Change);
         Assert.Equal("Let Claude Code delete github for good?", prompt.Question);
         Assert.Equal("An agent created it on 2026-11-15. Trash will not hold it, and nothing can bring it back.", prompt.Explainer);
-        Assert.False(prompt.AnswersReturn);
 
         prompt.DenyCommand.Press();
 

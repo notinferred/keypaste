@@ -115,9 +115,6 @@ internal sealed partial class ClashPickerViewModel : PromptViewModel
     protected override string Asks => Title;
 
     /// <inheritdoc/>
-    internal override bool AnswersReturn => false;
-
-    /// <inheritdoc/>
     internal override bool AsksFromTerminal => _prompt.Requester != ValueRequester.Agent;
 
     /// <inheritdoc/>

@@ -349,14 +349,6 @@
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
   </Style>
-  <Style Selector="Button.claim.primary TextBlock.claim-key">
-    <Setter Property="Foreground" Value="{DynamicResource KpOnAccent}" />
-    <Setter Property="Opacity" Value="0.75" />
-  </Style>
-  <Style Selector="Button.claim.primary:disabled TextBlock.claim-key">
-    <Setter Property="Foreground" Value="{DynamicResource KpTextDisabled}" />
-    <Setter Property="Opacity" Value="1" />
-  </Style>
   <!-- While arming, an allow waiting only for the window to come in front keeps the look it will have. An allow that waits for
        more, as a picker's does for a pick, is greyed as any disabled button is. -->
   <Style Selector="Border.claim.arming Button.claim:disabled /template/ ContentPresenter#PART_ContentPresenter">

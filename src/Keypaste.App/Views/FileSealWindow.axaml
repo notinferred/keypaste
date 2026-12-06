@@ -146,7 +146,7 @@
 
       <StackPanel Classes="claim-foot">
         <Button Name="Deny" Classes="claim keyed" Content="Not now" Tag="esc" Command="{Binding DenyCommand}" />
-        <Button Name="AllowOnce" Classes="claim keyed primary" Content="{Binding SealLabel}" Tag="&#x21A9;" Command="{Binding AllowOnceCommand}" IsVisible="{Binding CanSeal}" />
+        <Button Name="AllowOnce" Classes="claim primary" Content="{Binding SealLabel}" Command="{Binding AllowOnceCommand}" IsVisible="{Binding CanSeal}" />
       </StackPanel>
       <ProgressBar Name="TimeBar" Classes="claim-time" Value="{Binding TimeLeft}" AutomationProperties.Name="{Binding DeniesIn}" />
     </StackPanel>

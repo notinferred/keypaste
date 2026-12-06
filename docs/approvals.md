@@ -37,7 +37,7 @@ A card opens over whatever you are doing, such as "Give claude-code STRIPE_SECRE
 
 - The reason is the agent's own text, stripped of control and invisible characters and cut to 400 characters ([THREATS](../THREATS.md) T-2). A `/` in a title shows as a space, so a title cannot pass for another group path.
 - The card names the agent as it names itself, and the app keypaste read that name in. keypaste can't check an agent's name, and the card says so when you point at it; any program you run can claim one ([THREATS](../THREATS.md) T-3).
-- The card opens with nothing focused and no focus ring, and comes forward the same way, so a keystroke meant for another window answers nothing: Return and Space do nothing until you click or Tab to a control, and Escape denies. Tab's first stop is the value field on a value prompt, else Deny. A click on an allow works once the card has had focus for 0.3 seconds; Return and Space wait a second.
+- The card opens with nothing focused and no focus ring, and comes forward the same way, so a keystroke meant for another window answers nothing: with nothing focused, Return and Space do nothing, and Escape denies. Once you click or Tab to a button, Return or Space presses that button: on Deny it denies, on Allow once it allows. Tab's first stop is the value field on a value prompt, where Return can only use once, else Deny. A click on an allow works once the card has had focus for 0.3 seconds; Return and Space on an allow wait a second.
 - Deny, Escape, closing the card, the timer, a lock or quitting each refuse.
 - Agents lists waiting requests under Waiting for you; you answer only in the card.
 
@@ -63,7 +63,7 @@ An agent's `request_value`, and a run or the shell hook whose folder's `.env.key
 
 ### A value an agent hands over
 
-An agent's `request_save` with a value of its own asks "Save claude-code's value as STRIPE_KEY?", with the value masked and its eye, where it goes, and the warning that it will be marked as supplied by that agent and should be rotated ([the tools](mcp.md#a-value-the-agent-hands-over)). Deny and Save only, asked every time; no setting allows it, Return saves nothing, and a replace waits for its own confirmation, which names the field and when its value last changed.
+An agent's `request_save` with a value of its own asks "Save claude-code's value as STRIPE_KEY?", with the value masked and its eye, where it goes, and the warning that it will be marked as supplied by that agent and should be rotated ([the tools](mcp.md#a-value-the-agent-hands-over)). Deny and Save only, asked every time; no setting allows it, Return saves only on a focused Save, and a replace waits for its own confirmation, which names the field and when its value last changed.
 
 ### Two items hold one variable
 
@@ -87,7 +87,7 @@ keypaste's shell hook loads a project's stage, in the project's folder, into an 
 
 - keypaste binds the allow to the shell it reads from the system: its process id, its start time and, on Linux and macOS, its terminal. The shell must have started the asking `keypaste` itself, or through subshells of the same shell. Anything else in between, such as Node or an agent's command, is refused without asking, and so is a shell with no terminal.
 - A protected stage such as `prod` never loads into a shell; use `keypaste run`.
-- In VS Code's or Cursor's terminal, where an agent can type, Return doesn't allow: Deny is the default.
+- In VS Code's or Cursor's terminal, where an agent can type, Deny is the default and Allow in this terminal is not drawn as the primary.
 - Refusing, or not answering, holds that terminal's next load back for a minute. Another terminal is asked on its own.
 - Every load is logged before it is released, the first as `prompt` and each reload as `shell-grant`. Asking whether a terminal's allow still stands releases and logs nothing.
 

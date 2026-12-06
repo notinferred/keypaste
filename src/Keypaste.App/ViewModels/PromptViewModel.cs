@@ -94,13 +94,10 @@ internal abstract partial class PromptViewModel : ObservableObject
     /// <summary>The program on the connection and its parent, for Details, or that it was not read.</summary>
     internal string Process => Requester?.Process ?? "not read";
 
-    /// <summary>Whether Return answers with the primary: a claim card's allow, never a destructive one.</summary>
-    internal virtual bool AnswersReturn => Requester is not null;
-
-    /// <summary>Return: presses Allow once when the prompt is armed and it can be pressed; anything else does nothing. Called on the UI thread.</summary>
-    internal void Return()
+    /// <summary>Return in the card's value field: presses Allow once when the prompt is armed and it can be pressed; anything else does nothing. Called on the UI thread.</summary>
+    internal void ReturnInField()
     {
-        if (AnswersReturn && IsArmed && AllowOnceCommand.CanExecute(null))
+        if (IsArmed && AllowOnceCommand.CanExecute(null))
         {
             AllowOnceCommand.Execute(null);
         }

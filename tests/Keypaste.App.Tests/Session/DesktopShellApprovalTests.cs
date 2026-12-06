@@ -140,7 +140,6 @@ public sealed class DesktopShellApprovalTests
             Assert.Equal("zsh (pid 300) in Cursor", Text(window, "ShellText"));
             var allow = window.FindControl<Button>("AllowOnce")!;
             Assert.DoesNotContain("primary", allow.Classes);
-            Assert.Equal(string.Empty, allow.Tag);
 
             await app.ArmAsync();
             Tap(window, PhysicalKey.Tab);

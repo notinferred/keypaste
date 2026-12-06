@@ -7,7 +7,7 @@ namespace Keypaste.App.Tests.ViewModels;
 
 /// <summary>
 /// keypaste's window choosing which saved login a page's new password belongs to (THREATS.md T-68): nothing is picked, Update
-/// waits for a pick, Return answers nothing, and the answer names the login picked, a new login, or nothing.
+/// waits for a pick, and the answer names the login picked, a new login, or nothing.
 /// </summary>
 [Trait("Level", "Unit")]
 public sealed class LoginChoiceViewModelTests
@@ -35,9 +35,6 @@ public sealed class LoginChoiceViewModelTests
         Assert.False(choice.AllowOnceCommand.CanExecute(null));
         Assert.Equal(["no username", "top level", string.Empty], new[] { choice.Rows[1].Username, choice.Rows[1].Folder, choice.Rows[1].LastChanged });
         Assert.Contains("github.com changed a password", choice.Explained, StringComparison.Ordinal);
-
-        choice.Return();
-        Assert.False(choice.IsAnswered);
 
         choice.Picked = choice.Rows[1];
         choice.AllowOnceCommand.Execute(null);
