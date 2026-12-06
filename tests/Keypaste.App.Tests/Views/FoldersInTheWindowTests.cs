@@ -57,6 +57,7 @@ public sealed class FoldersInTheWindowTests
 
         Assert.Equal(["Work", "Work / AWS", Strings.NoFolder, Strings.NewFolderLabel], rows.Select(row => row.Header));
         Menus.Choose(menu, rows[0]);
+        shell.Settle();
 
         Assert.Null(entries.Error);
         Assert.Equal("Work", entries.Selected?.GroupPath);
@@ -76,6 +77,7 @@ public sealed class FoldersInTheWindowTests
 
         using var drag = EntriesView.ChosenItemsDrag();
         WindowDrag.Drop(shell.Window, WindowDrag.Centre(shell.Window, folder), drag);
+        shell.Settle();
 
         Assert.Null(entries.Error);
         Assert.Equal("Work/AWS", entries.Rows.Single(row => row.Title == "github").GroupPath);

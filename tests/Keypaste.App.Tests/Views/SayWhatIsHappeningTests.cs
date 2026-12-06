@@ -92,6 +92,20 @@ public sealed class SayWhatIsHappeningTests
         Assert.Equal(["Imported 7 items."], stack.Shown.Select(toast => toast.Message));
     }
 
+    /// <summary>A toast at the window's foot lies where a dialog's answers are, so one showing as a dialog opens waits for it too (D.6).</summary>
+    [Fact]
+    public void A_toast_showing_as_a_dialog_opens_waits_for_it_to_close()
+    {
+        using var stack = new ToastStack(_clock, action => action());
+        stack.Show("Moved to Work.", ToastTone.Success);
+
+        stack.IsHeld = true;
+        Assert.Empty(stack.Shown);
+
+        stack.IsHeld = false;
+        Assert.Equal(["Moved to Work."], stack.Shown.Select(toast => toast.Message));
+    }
+
     [Fact]
     public Task Unlocking_moves_and_says_so() => HeadlessSession.On(async () =>
     {
