@@ -64,7 +64,7 @@ internal sealed partial class KeePassInterop
             for (var attempt = 1; bytes is null; attempt++)
             {
                 long seen;
-                byte[]? made = null;
+                byte[] made;
 
                 lock (state)
                 {
@@ -75,15 +75,20 @@ internal sealed partial class KeePassInterop
                     seen = version();
 
                     // Each attempt asks a hardware key for a touch, so with one attached the second attempt is already the last.
+                    // The last is made and kept in one hold of the lock, so no edit can land between them and send it round again.
                     if (attempt == ProduceAttempts || (attempt > 1 && HardwareKey is not null))
                     {
-                        made = Serialize();
+                        bytes = Serialize();
+                        produced = new Produced(bytes, EntryIds(_database), SaveCountOf(_database));
+                        fingerprint = Fingerprint(_database, digests);
+                        asWritten?.Invoke();
+                        continue;
                     }
                 }
 
                 try
                 {
-                    made ??= Serialize();
+                    made = Serialize();
                 }
                 catch (InvalidOperationException) when (Changed(state, version, seen))
                 {
