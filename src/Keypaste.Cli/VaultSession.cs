@@ -148,9 +148,10 @@ internal static class VaultSession
     /// <param name="context">Where prompts and errors go.</param>
     /// <param name="body">What to do with the open vault.</param>
     /// <param name="namesHardwareKeys">As for <see cref="Open"/>.</param>
+    /// <param name="inApp">Where in the app the same change is made, said when the app has the vault open; null for the generic words.</param>
     internal static int OpenHeld(
-        string path, ParseResult line, CliContext context, Func<Vault, int> body, bool namesHardwareKeys = false) =>
-        Held(path, context, claim => OpenUnder(path, line, context, claim, body, namesHardwareKeys));
+        string path, ParseResult line, CliContext context, Func<Vault, int> body, bool namesHardwareKeys = false, string? inApp = null) =>
+        Held(path, context, claim => OpenUnder(path, line, context, claim, body, namesHardwareKeys), inApp: inApp);
 
     /// <summary>
     /// Takes the vault's claim, then opens the vault and runs <paramref name="body"/>, for a verb that edits
@@ -158,7 +159,7 @@ internal static class VaultSession
     /// </summary>
     /// <remarks>
     /// The holder asks the person and saves the edit under its own claim, so no master password is read
-    /// here on that path; with nothing answering on its pipe the verb is refused as <see cref="OpenHeld(string, ParseResult, CliContext, Func{Vault, int}, bool)"/> refuses it.
+    /// here on that path; with nothing answering on its pipe the verb is refused as <see cref="OpenHeld(string, ParseResult, CliContext, Func{Vault, int}, bool, string?)"/> refuses it.
     /// </remarks>
     /// <param name="path">The vault, already resolved by <see cref="VaultLocator.TryResolve"/>.</param>
     /// <param name="line">The parsed command line, for <c>--keyfile</c> and <c>--approver</c>.</param>
@@ -190,19 +191,21 @@ internal static class VaultSession
     /// <param name="context">Where prompts and errors go.</param>
     /// <param name="first">Obtains the value and hands it on, returning the exit code of what it was handed.</param>
     /// <param name="body">What to do with the value and the open vault.</param>
+    /// <param name="inApp">Where in the app the same change is made, said when the app has the vault open; null for the generic words.</param>
     internal static int OpenHeld<T>(
-        string path, ParseResult line, CliContext context, Func<Func<T, int>, int> first, Func<T, Vault, int> body) =>
-        Held(path, context, claim => first(value => OpenUnder(path, line, context, claim, vault => body(value, vault))));
+        string path, ParseResult line, CliContext context, Func<Func<T, int>, int> first, Func<T, Vault, int> body, string? inApp = null) =>
+        Held(path, context, claim => first(value => OpenUnder(path, line, context, claim, vault => body(value, vault))), inApp: inApp);
 
     /// <summary>
     /// Why a verb that saves is refused a vault something holds, naming the holder and what to do next.
     /// </summary>
     /// <param name="refusal">The claim's own sentence, kept when nothing is known of the holder.</param>
     /// <param name="holder">The process holding the vault, when it named itself.</param>
-    internal static string HeldRefusal(string refusal, VaultOwner? holder) => holder?.Kind switch
+    /// <param name="inApp">Where in the app the same change is made, such as "Change its master password in Settings › …", or null.</param>
+    internal static string HeldRefusal(string refusal, VaultOwner? holder, string? inApp = null) => holder?.Kind switch
     {
         OwnerKind.DesktopApp =>
-            $"this vault is already unlocked in {holder.Describe()}. Make the change there, or run `keypaste lock` and try again.",
+            $"this vault is already unlocked in {holder.Describe()}. {inApp ?? "Make the change there"}, or run `keypaste lock` and try again.",
         OwnerKind.CommandLine =>
             $"this vault is in use by {holder.Describe()}. Try again when it finishes.",
         _ => refusal,
@@ -213,13 +216,14 @@ internal static class VaultSession
     /// <param name="context">Where the refusal goes.</param>
     /// <param name="body">What to do under the claim.</param>
     /// <param name="routed">What to do instead while the app has the vault open, or null to refuse.</param>
-    internal static int Held(string path, CliContext context, Func<VaultClaim, int> body, Func<VaultOwner, string, int>? routed = null)
+    /// <param name="inApp">Where in the app the same change is made, for the refusal; null for the generic words.</param>
+    internal static int Held(string path, CliContext context, Func<VaultClaim, int> body, Func<VaultOwner, string, int>? routed = null, string? inApp = null)
     {
         var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
 
         if (!VaultClaim.TryAcquire(home, path, OwnerKind.CommandLine, out var claim, out var refusal, out var holder))
         {
-            var said = HeldRefusal(refusal, holder);
+            var said = HeldRefusal(refusal, holder, inApp);
 
             if (routed is not null && holder is { Kind: OwnerKind.DesktopApp })
             {

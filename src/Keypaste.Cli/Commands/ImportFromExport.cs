@@ -70,7 +70,7 @@ internal static class ImportFromExport
 
         return line.GetValue(ImportCommand.DryRun)
             ? VaultSession.Open(target, line, context, vault => Preview(source, vault, into, skip, context))
-            : VaultSession.OpenHeld(target, line, context, vault => Apply(source, vault, into, skip, path, line.GetValue(CliOptions.Json), context));
+            : VaultSession.OpenHeld(target, line, context, vault => Apply(source, vault, into, skip, path, line.GetValue(CliOptions.Json), context), inApp: ImportCommand.InApp);
     }
 
     private static int Preview(ExportSource source, Vault vault, string? into, bool skip, CliContext context)

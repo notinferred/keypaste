@@ -15,6 +15,12 @@ namespace Keypaste.Cli.Commands;
 /// </remarks>
 internal static class AccessCommand
 {
+    /// <summary>
+    /// Where the app changes the master password or key file, which the CLI leaves to it while it has the vault open: a new
+    /// master password never crosses to the app (THREATS.md T-10).
+    /// </summary>
+    internal const string InApp = "Change its master password or key file there, in Settings › This vault › Vault access › Change…";
+
     private static readonly Option<bool> _password = Syntax.Flag("--password", "set a new master password");
     private static readonly Option<string> _newKeyfile = Syntax.Value("--new-keyfile", "path", "require this existing key file, adding or replacing one");
     private static readonly Option<bool> _removeKeyfile = Syntax.Flag("--remove-keyfile", "stop requiring the current key file");
@@ -66,7 +72,7 @@ internal static class AccessCommand
             return exit;
         }
 
-        return VaultSession.OpenHeld(path, line, context, vault => Change(vault, change, line.GetValue(CliOptions.Json), context), namesHardwareKeys: true);
+        return VaultSession.OpenHeld(path, line, context, vault => Change(vault, change, line.GetValue(CliOptions.Json), context), namesHardwareKeys: true, inApp: InApp);
     }
 
     /// <summary>The refusals that need no password, made before anybody is asked for one.</summary>

@@ -28,6 +28,12 @@ namespace Keypaste.Cli.Commands;
 /// </remarks>
 internal static class ImportCommand
 {
+    /// <summary>
+    /// Where the app imports, which the CLI leaves to it while it has the vault open: another vault's password never crosses to
+    /// the app (THREATS.md T-10).
+    /// </summary>
+    internal const string InApp = "Import into it there, with File › Import…";
+
     private const string _none = "none";
 
     private static readonly Argument<string> _file = Syntax.Operand("file", "a KeePass database or another password manager's export");
@@ -137,7 +143,8 @@ internal static class ImportCommand
                 line,
                 context,
                 next => WithSource(probe, keyfile, context, next),
-                (opened, vault) => Apply(opened, vault, into, probe.Path, line.GetValue(CliOptions.Json), context));
+                (opened, vault) => Apply(opened, vault, into, probe.Path, line.GetValue(CliOptions.Json), context),
+                InApp);
 
     private static int Preview(ImportSource source, Vault vault, string? into, CliContext context)
     {
