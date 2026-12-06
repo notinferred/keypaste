@@ -15,6 +15,8 @@ public sealed record BrowserHostChoices(IReadOnlySet<HostBrowser> SetUp, IReadOn
     private const string _setUpKey = "set_up";
     private const string _turnedOffKey = "off";
 
+    private static readonly TimeSpan _holdWait = TimeSpan.FromSeconds(2);
+
     private static readonly string[] _header =
     [
         "The browsers keypaste set up for its extension, and those you turned off, which it never sets up on its own.",
@@ -51,8 +53,46 @@ public sealed record BrowserHostChoices(IReadOnlySet<HostBrowser> SetUp, IReadOn
             return null;
         }
 
-        var table = document.Tables.FirstOrDefault(table => table.Name == _table);
-        return new BrowserHostChoices(Named(table, _setUpKey), Named(table, _turnedOffKey));
+        // Anything this file never holds, such as another table, key, type or name, makes it unreadable, never "nothing turned off".
+        if (document.Tables.Count > 1 || document.Tables.Any(table => table.Name != _table || table.Pairs.Any(pair => pair.Key is not (_setUpKey or _turnedOffKey))))
+        {
+            return null;
+        }
+
+        var browsers = document.Tables.SingleOrDefault();
+        return Named(browsers, _setUpKey) is { } setUp && Named(browsers, _turnedOffKey) is { } turnedOff
+            ? new BrowserHostChoices(setUp, turnedOff)
+            : null;
+    }
+
+    /// <summary>
+    /// Holds the file's lock across processes, so the app's check, Settings and a terminal never write over each other's change
+    /// between reading the file and writing it, nor over each other's manifests.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns>The held lock; null when another keypaste holds it longer than a short wait, or it cannot be made.</returns>
+    public static IDisposable? Hold(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+
+        var deadline = Environment.TickCount64 + (long)_holdWait.TotalMilliseconds;
+
+        while (true)
+        {
+            try
+            {
+                HomeFiles.CreateFolder(Path.GetDirectoryName(Path.GetFullPath(path))!);
+                return HomeFiles.Hold(path + ".lock");
+            }
+            catch (IOException) when (Environment.TickCount64 < deadline)
+            {
+                Thread.Sleep(50);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return null;
+            }
+        }
     }
 
     /// <summary>Writes the file in place of what it held.</summary>
@@ -115,11 +155,22 @@ public sealed record BrowserHostChoices(IReadOnlySet<HostBrowser> SetUp, IReadOn
         return changed;
     }
 
-    // A name this keypaste does not know, such as a later version's browser, is passed over.
-    private static HashSet<HostBrowser> Named(TomlTable? table, string key) =>
-        table is not null && table.TryGet(key, out var pair) && pair.Value.Kind == TomlValueKind.Array
-            ? [.. HostPlaces.Browsers.Where(browser => pair.Value.Items.Contains(Key(browser), StringComparer.Ordinal))]
-            : [];
+    // An absent key holds no browser; one that is no array, or names a browser this keypaste doesn't know as written, is unreadable.
+    private static HashSet<HostBrowser>? Named(TomlTable? table, string key)
+    {
+        if (table is null || !table.TryGet(key, out var pair))
+        {
+            return [];
+        }
+
+        if (pair.Value.Kind != TomlValueKind.Array)
+        {
+            return null;
+        }
+
+        var named = HostPlaces.Browsers.Where(browser => pair.Value.Items.Contains(Key(browser), StringComparer.Ordinal)).ToHashSet();
+        return named.Count == pair.Value.Items.Distinct(StringComparer.Ordinal).Count() ? named : null;
+    }
 
     private static string[] Keys(IReadOnlySet<HostBrowser> browsers) => [.. HostPlaces.Browsers.Where(browsers.Contains).Select(Key)];
 

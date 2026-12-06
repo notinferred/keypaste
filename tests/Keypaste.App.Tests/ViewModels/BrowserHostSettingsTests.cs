@@ -263,6 +263,21 @@ public sealed partial class BrowserHostSettingsTests : IDisposable
         Assert.DoesNotMatch(Retired(), shell.Notice);
     });
 
+    [Fact]
+    public void Replace_leaves_a_program_other_than_the_one_its_prompt_named()
+    {
+        _browsers.PlantOther(HostBrowser.Edge, _other);
+        var screen = Screen();
+        var edge = Row(screen, HostBrowser.Edge);
+        screen.ChangeCommand.Press(edge);
+
+        _browsers.PlantOther(HostBrowser.Edge, "/opt/another/host");
+        screen.ReplaceCommand.Press(edge);
+
+        Assert.Equal("Edge starts another program, /opt/another/host, which keypaste leaves as it is.", screen.Message);
+        Assert.Equal((HostState.Other, "/opt/another/host"), (_browsers.Hosts().Read(HostBrowser.Edge).State, _browsers.Hosts().Read(HostBrowser.Edge).Program));
+    }
+
     private BrowserHostsViewModel Screen() => new(_browsers.Hosts(), string.Empty);
 
     private static BrowserHostRow Row(BrowserHostsViewModel screen, HostBrowser browser) => screen.Rows.Single(row => row.Browser == browser);

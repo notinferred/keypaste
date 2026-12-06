@@ -48,8 +48,28 @@ public sealed class BrowserHostWatchTests : IDisposable
         watch.Check();
         watch.Check();
         watch.Check();
+        watch.Check();
 
-        Assert.Single(_checks);
+        // The first check's own writes are a change once; nothing after.
+        Assert.Equal(2, _checks.Count);
+        Assert.Equal(HostOutcome.On, Assert.Single(_checks[0].SetUp).Outcome);
+        Assert.Empty(_checks[1].SetUp);
+    }
+
+    [Fact]
+    public void A_check_whose_result_arrives_after_disposal_reaches_nobody()
+    {
+        _browsers.Profile(HostBrowser.Chrome, withExtension: true);
+        var posted = new List<Action>();
+        var watch = new BrowserHostWatch(_browsers.Hosts(), _clock, posted.Add);
+        watch.Checked += _checks.Add;
+
+        watch.Check();
+        watch.Dispose();
+        posted.ForEach(action => action());
+
+        Assert.Single(posted);
+        Assert.Empty(_checks);
     }
 
     [Fact]
