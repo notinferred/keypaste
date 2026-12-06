@@ -290,7 +290,7 @@ public sealed class ContextMenuTests
 
         var menu = RightClick(shell.Window, Container(list, billing));
         Assert.Equal(
-            ["Add variable", "Paste .env", "Import .env…", "Add stage…", "Add item…", "-", "Copy as .env", "Copy references", "Copy run command", "Export .env.keypaste…", "-", "Change folder…", "-", "Rename project…", "Delete project…"],
+            ["Add variable", "Paste .env", "Import .env…", "Add stage…", "Add item…", "-", "Copy as .env", "Copy references", "Copy run command", "Export .env.keypaste…", "-", "Rename project…", "Delete project…"],
             Headers(menu));
         Choose(menu, "Rename project…");
         Assert.True(screen.OpenProject!.IsRenaming);
