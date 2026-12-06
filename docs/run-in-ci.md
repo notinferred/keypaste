@@ -20,7 +20,7 @@ KEYPASTE_VAULT=ci.kdbx keypaste project set ci DATABASE_URL
 New master password:
 Confirm master password:
 Created /home/you/ci.kdbx
-Master password:
+› Master password:
 Value for DATABASE_URL:
 Set DATABASE_URL on env/ci/.env, created and tagged env:ci
 ```

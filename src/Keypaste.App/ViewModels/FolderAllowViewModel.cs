@@ -20,6 +20,9 @@ internal sealed class FolderAllowViewModel : PromptViewModel
     }
 
     /// <inheritdoc/>
+    internal override bool AsksFromTerminal => true;
+
+    /// <inheritdoc/>
     protected override string Asks => $"{Folder} uses project {Project}. Allow this folder?";
 
     /// <summary>The folder holding the file, as shown.</summary>

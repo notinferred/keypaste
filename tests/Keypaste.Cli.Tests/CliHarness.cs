@@ -21,7 +21,7 @@ namespace Keypaste.Cli.Tests;
 internal sealed class CliHarness : IDisposable
 {
     /// <summary>What a verb asks first when it opens a vault, written out here so the wording stays pinned.</summary>
-    internal const string MasterPasswordPrompt = "Master password: ";
+    internal const string MasterPasswordPrompt = "› Master password: ";
 
     internal CliHarness()
     {

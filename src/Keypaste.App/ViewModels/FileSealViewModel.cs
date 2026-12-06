@@ -32,6 +32,9 @@ internal sealed class FileSealViewModel : PromptViewModel
     }
 
     /// <inheritdoc/>
+    internal override bool AsksFromTerminal => true;
+
+    /// <inheritdoc/>
     protected override string Asks => HasSeal ? "Seal .env.keypaste again?" : "Seal .env.keypaste? It has no seal";
 
     /// <summary>Whether the file has a seal line, which fails.</summary>

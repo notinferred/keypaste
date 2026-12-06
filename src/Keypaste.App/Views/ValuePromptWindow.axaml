@@ -19,6 +19,22 @@
 
   <Window.Styles>
     <StyleInclude Source="avares://keypaste-app/Views/PromptStyles.axaml" />
+    <!-- A run's command box: three lines whatever the command, so a long one scrolls rather than moving the buttons (THREATS.md T-2). -->
+    <Style Selector="ScrollViewer.claim-command">
+      <Setter Property="Height" Value="54" />
+    </Style>
+    <!-- A step's items as radio rows on the grouped ground: the ring shows the choice, so a chosen row takes no tint. -->
+    <Style Selector="ListBox.claim-choices > ListBoxItem">
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="Padding" Value="12,6" />
+    </Style>
+    <Style Selector="ListBox.claim-choices > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter,
+                     ListBox.claim-choices > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.claim-choices > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
+    </Style>
   </Window.Styles>
 
   <!-- A claim card asking for a value nobody holds: the requester, the project, stage and variable first, the agent's words or the
@@ -51,55 +67,80 @@
           <TextBlock Grid.Column="1" Name="ExistingLoginText" Classes="claim-line size-13" Text="{Binding ExistingLoginLine}" TextWrapping="Wrap" />
         </Grid>
 
+        <!-- A run's whole command, wrapped, then its folder, in a box of fixed height that scrolls (THREATS.md T-2); the hook's folder on one line. -->
         <Border Classes="claim-block" IsVisible="{Binding HasBox}">
-          <TextBlock Name="BoxText" Classes="mono size-13" Text="{Binding Box}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+          <Panel>
+            <ScrollViewer Classes="claim-command" IsVisible="{Binding HasCommand}" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+              <StackPanel>
+                <TextBlock Name="BoxText" Classes="mono size-13" LineHeight="18" Text="{Binding Box}" TextWrapping="Wrap" />
+                <TextBlock Name="BoxFolderText" Classes="claim-muted mono size-13" LineHeight="18" Text="{Binding BoxFolder}" TextWrapping="Wrap" IsVisible="{Binding HasBoxFolder}" />
+              </StackPanel>
+            </ScrollViewer>
+            <TextBlock Name="EnteringText" Classes="mono size-13" Text="{Binding Box}" IsVisible="{Binding !HasCommand}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+          </Panel>
         </Border>
 
-        <!-- The value: masked, revealed only on the person's press, never filled in by the requester. -->
+        <!-- The value: masked, revealed in place by the eye inside the field, never filled in by the requester. -->
         <StackPanel Spacing="6" IsVisible="{Binding OnValueStep}">
           <TextBlock Classes="label" Text="{Binding Variable, StringFormat='Value for {0}'}" />
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-            <ctl:MaskedInput x:Name="ValueInput" Grid.Column="0" AllowsPaste="True"
+          <Panel>
+            <ctl:MaskedInput x:Name="ValueInput" Padding="12,0,40,0" AllowsPaste="True"
                              Sink="{Binding Value}" MaskedLength="{Binding Value.MaskedLength}"
                              AutomationProperties.Name="{x:Static res:Strings.TheValueToGive}" />
-            <ctl:RevealButton Grid.Column="1" Name="Reveal" Classes="icon ghost sm" VerticalAlignment="Center"
+            <!-- Draws nothing at rest, so the field's own dots show; shown, the value covers them on the field's ground. -->
+            <ctl:RevealedValue x:Name="RevealedText" Source="{Binding Revealed}" IsHitTestVisible="False" Margin="12,0,40,0" VerticalAlignment="Center"
+                               HugsShownValue="True" RevealBackground="{DynamicResource TextControlBackground}"
+                               FontFamily="{DynamicResource KpMono}" Foreground="{DynamicResource KpTextPrimary}"
+                               AutomationProperties.Name="The value you typed" />
+            <ctl:RevealButton Name="Reveal" Classes="icon ghost sm" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0"
                               Target="{Binding #RevealedText}" Subject="the value you typed" />
-          </Grid>
-          <ctl:RevealedValue x:Name="RevealedText" Source="{Binding Revealed}" MaskedLength="{Binding Value.MaskedLength}"
-                             FontFamily="{DynamicResource KpMono}" Foreground="{DynamicResource KpTextSecondary}"
-                             AutomationProperties.Name="The value you typed" />
+          </Panel>
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
             <ctl:KpIcon Classes="claim-muted" Icon="lock" Size="14" VerticalAlignment="Top" Margin="0,2,0,0" />
-            <TextBlock Grid.Column="1" Name="NeverText" Classes="claim-muted size-13" Text="{Binding NeverReceives}" TextWrapping="Wrap" />
+            <WrapPanel Grid.Column="1">
+              <TextBlock Name="NeverText" Classes="claim-muted size-13" Text="{Binding NeverReceives}" TextWrapping="Wrap" Margin="0,0,4,0" />
+              <Button Name="LinkStep" Classes="link" Padding="0" VerticalAlignment="Top" Content="Link to a project variable…"
+                      IsVisible="{Binding OffersLink}" Command="{Binding LinkStepCommand}" />
+            </WrapPanel>
           </Grid>
-          <Button Name="LinkStep" Classes="link" HorizontalAlignment="Left" Content="Already in keypaste? Link to a project variable…"
-                  IsVisible="{Binding OffersLink}" Command="{Binding LinkStepCommand}" />
-          <TextBlock Name="ValueNote" Height="18" Classes="claim-line size-13" Text="{Binding Value.Note}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+          <TextBlock Name="ValueNote" Classes="claim-line size-13" Text="{Binding Value.Note}" TextWrapping="Wrap" IsVisible="{Binding Value.Note.Length}" />
         </StackPanel>
 
-        <!-- The second steps: which item keeps it, or which item already holds it. Nothing is chosen for a link. -->
-        <ListBox Name="SaveTargets" IsVisible="{Binding OnSaveStep}" ItemsSource="{Binding SaveRows}" SelectedItem="{Binding ChosenSave}" MaxHeight="168">
-          <ListBox.ItemTemplate>
-            <DataTemplate x:DataType="vm:ValueTargetRow">
-              <StackPanel Spacing="2">
-                <TextBlock Classes="size-13" Text="{Binding Title}" FontWeight="SemiBold" />
-                <TextBlock Classes="claim-muted size-11" Text="{Binding Place}" />
-                <TextBlock Classes="claim-muted size-11" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-              </StackPanel>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
-        <ListBox Name="LinkTargets" IsVisible="{Binding OnLinkStep}" ItemsSource="{Binding LinkRows}" SelectedItem="{Binding ChosenLink}" MaxHeight="168">
-          <ListBox.ItemTemplate>
-            <DataTemplate x:DataType="vm:ValueTargetRow">
-              <StackPanel Spacing="2">
-                <TextBlock Classes="size-13" Text="{Binding Title}" FontWeight="SemiBold" />
-                <TextBlock Classes="claim-muted size-11" Text="{Binding Place}" />
-                <TextBlock Classes="claim-muted size-11" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-              </StackPanel>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
+        <!-- The second steps: which item keeps it, or which item already holds it, each a radio row. Nothing is chosen for a link. -->
+        <Border Classes="claim-block" Padding="0,4" IsVisible="{Binding OnSaveStep}">
+          <ListBox Name="SaveTargets" Classes="claim-choices" ItemsSource="{Binding SaveRows}" SelectedItem="{Binding ChosenSave}" MaxHeight="168">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:ValueTargetRow">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                  <RadioButton IsChecked="{Binding $parent[ListBoxItem].IsSelected, Mode=OneWay}" IsHitTestVisible="False" Focusable="False"
+                               VerticalAlignment="Top" Padding="0" AutomationProperties.Name="{Binding Title}" />
+                  <StackPanel Grid.Column="1" Spacing="2">
+                    <TextBlock Classes="size-13" Text="{Binding Title}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="claim-muted size-11" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Classes="claim-muted size-13" Text="{Binding Place}" VerticalAlignment="Top" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Border>
+        <Border Classes="claim-block" Padding="0,4" IsVisible="{Binding OnLinkStep}">
+          <ListBox Name="LinkTargets" Classes="claim-choices" ItemsSource="{Binding LinkRows}" SelectedItem="{Binding ChosenLink}" MaxHeight="168">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:ValueTargetRow">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                  <RadioButton IsChecked="{Binding $parent[ListBoxItem].IsSelected, Mode=OneWay}" IsHitTestVisible="False" Focusable="False"
+                               VerticalAlignment="Top" Padding="0" AutomationProperties.Name="{Binding Title}" />
+                  <StackPanel Grid.Column="1" Spacing="2">
+                    <TextBlock Classes="size-13" Text="{Binding Title}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="claim-muted size-11" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Classes="claim-muted size-13" Text="{Binding Place}" VerticalAlignment="Top" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Border>
 
         <StackPanel Name="Says" Spacing="4" IsVisible="{Binding HasReason}">
           <TextBlock Name="SaysText" Classes="claim-label size-11" Text="{Binding SaysLabel}" Background="Transparent" ToolTip.Tip="{Binding QuoteNote}" />

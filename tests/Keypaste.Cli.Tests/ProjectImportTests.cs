@@ -309,7 +309,7 @@ public sealed class ProjectImportTests
     /// so the run still succeeds — the exit code is about the deletion, and there was none.
     /// </remarks>
     [Theory]
-    [InlineData("Master password")]
+    [InlineData("› Master password")]
     [InlineData("Import")]
     public void Pull_WhenTheSourceChangesDuringAPrompt_KeepsIt_AndNeverOffersToDeleteIt(string atPrompt)
     {
@@ -366,7 +366,7 @@ public sealed class ProjectImportTests
 
         harness.Prompt.OnPrompt = prompt =>
         {
-            if (prompt.StartsWith("Master password", StringComparison.Ordinal))
+            if (prompt.StartsWith("› Master password", StringComparison.Ordinal))
             {
                 harness.Prompt.OnPrompt = null;
                 File.Delete(path);
@@ -392,7 +392,7 @@ public sealed class ProjectImportTests
         using var harness = Seeded();
         var path = WriteEnvFile(harness, "A=1\n");
 
-        harness.Prompt.OnPrompt = ChangeTheFile(harness, path, "Master password", "A=1\nB=2\n");
+        harness.Prompt.OnPrompt = ChangeTheFile(harness, path, "› Master password", "A=1\nB=2\n");
         harness.Prompt.Enqueue(Master);
 
         var exit = harness.Run("project", "import", "billing", path, "--yes", "--keep", "--vault", harness.VaultPath);

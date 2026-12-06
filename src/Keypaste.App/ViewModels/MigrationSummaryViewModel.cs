@@ -7,7 +7,8 @@ namespace Keypaste.App.ViewModels;
 /// <param name="Folder">The folder, the home folder as <c>~</c>.</param>
 /// <param name="End">The project or the reason, at the row's end.</param>
 /// <param name="Helper">What to do next, under the folder, or null.</param>
-internal sealed record MigrationSummaryRow(string Folder, string End, string? Helper)
+/// <param name="Machine">The command in <paramref name="Helper"/>, set in the monospace, or null.</param>
+internal sealed record MigrationSummaryRow(string Folder, string End, string? Helper, string? Machine = null)
 {
     internal bool HasHelper => Helper is not null;
 }
@@ -28,7 +29,7 @@ internal sealed class MigrationSummaryViewModel
 
         Line = UseText.MovedProjectFolders(vault);
         Sealed = [.. result.Sealed.Where(folder => folder.FormerStage is null).Select(folder => new MigrationSummaryRow(Shown(folder.Folder), End(folder), null))];
-        NowDev = [.. result.Sealed.Where(folder => folder.FormerStage is not null).Select(folder => new MigrationSummaryRow(Shown(folder.Folder), End(folder), UseText.ItLoadedStage(Named(folder.FormerStage!))))];
+        NowDev = [.. result.Sealed.Where(folder => folder.FormerStage is not null).Select(folder => new MigrationSummaryRow(Shown(folder.Folder), End(folder), UseText.ItLoadedStage(Named(folder.FormerStage!)), $"keypaste stage {Named(folder.FormerStage!)}"))];
         Left = [.. result.Left.Select(folder => new MigrationSummaryRow(Shown(folder.Folder), Prose(folder.Why), null))];
         Waiting = [.. result.Waiting.Select(folder => new MigrationSummaryRow(Shown(folder.Folder), UseText.SealedWhenYouUnlock(Named(Path.GetFileNameWithoutExtension(folder.Vault))), null))];
         KeptNote = result.Renamed ? Strings.OldListStaysUntilNextRelease : string.Empty;

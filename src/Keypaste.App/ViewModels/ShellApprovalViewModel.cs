@@ -28,6 +28,9 @@ internal sealed class ShellApprovalViewModel : PromptViewModel
     }
 
     /// <inheritdoc/>
+    internal override bool AsksFromTerminal => true;
+
+    /// <inheritdoc/>
     protected override string Asks => $"Load {Project} {Stage} into this terminal?";
 
     /// <inheritdoc/>

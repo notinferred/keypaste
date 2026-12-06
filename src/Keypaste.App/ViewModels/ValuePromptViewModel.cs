@@ -174,12 +174,20 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
 
     internal bool HasExistingLogin => ExistingLoginLine.Length > 0;
 
-    /// <summary>A run's command or the hook's folder, in its fixed box; empty for an agent.</summary>
-    internal string Box => _prompt.Command.Length > 0 ? $"$ {_prompt.Command}" + (_prompt.Directory.Length > 0 ? $" in {_prompt.Directory}" : string.Empty)
+    /// <summary>A run's whole command or the hook's folder, in its fixed box; empty for an agent.</summary>
+    internal string Box => _prompt.Command.Length > 0 ? $"$ {_prompt.Command}"
         : _prompt.Requester == ValueRequester.Hook ? $"entering {_prompt.Directory}"
         : string.Empty;
 
     internal bool HasBox => Box.Length > 0;
+
+    /// <summary>Whether the box holds a run's command rather than the hook's folder.</summary>
+    internal bool HasCommand => _prompt.Command.Length > 0;
+
+    /// <summary>The folder a run's command starts in, on its own line under the command; empty otherwise.</summary>
+    internal string BoxFolder => _prompt.Command.Length > 0 && _prompt.Directory.Length > 0 ? $"in {_prompt.Directory}" : string.Empty;
+
+    internal bool HasBoxFolder => BoxFolder.Length > 0;
 
     /// <summary>Whether the agent's words are on the card.</summary>
     internal bool HasReason => _prompt.Requester == ValueRequester.Agent;
@@ -256,6 +264,9 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
         ValueRequester.Hook => "keypaste hook",
         _ => "keypaste.request_value",
     };
+
+    /// <inheritdoc/>
+    internal override bool AsksFromTerminal => _prompt.Requester != ValueRequester.Agent;
 
     /// <inheritdoc/>
     internal override string RequesterExplained => _prompt.Requester == ValueRequester.Agent
