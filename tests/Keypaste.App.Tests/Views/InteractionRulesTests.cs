@@ -149,8 +149,9 @@ public sealed partial class InteractionRulesTests
         Assert.False(form.HasError);
     });
 
+    /// <summary>A notice is a card at the window's foot, as a toast is, never amber; a problem says so with the danger mark (F.130).</summary>
     [Fact]
-    public Task A_note_draws_on_ink_and_a_problem_on_the_danger_tint_never_amber() => HeadlessSession.On(() =>
+    public Task A_notice_draws_as_a_card_at_the_foot_never_amber() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-notes-");
         var entries = OpenGithub(shell);
@@ -158,10 +159,10 @@ public sealed partial class InteractionRulesTests
         entries.DeleteCommand.Press();
         RenderedShell.Drain();
 
-        var notes = shell.Window.GetVisualDescendants().OfType<Border>().Where(border => border.Classes.Contains("note")).ToList();
-        Assert.All(notes, note => Assert.False(note.Background is Avalonia.Media.ISolidColorBrush { Color: { R: 0xF2, G: 0xB5, B: 0x44 } }, "a note is tinted amber"));
-        Assert.Contains(notes, note => note.Classes.Contains("problem"));
-        Assert.Contains(notes, note => note.IsEffectivelyVisible && !note.Classes.Contains("problem"));
+        var notices = shell.Named<StackPanel>("Notices").GetVisualDescendants().OfType<Border>().Where(border => border.Classes.Contains("toast")).ToList();
+        Assert.All(notices, note => Assert.False(note.Background is Avalonia.Media.ISolidColorBrush { Color: { R: 0xF2, G: 0xB5, B: 0x44 } }, "a notice is tinted amber"));
+        Assert.Contains(notices, note => note.IsEffectivelyVisible);
+        Assert.Contains(notices, note => note.Name == "EntriesError" && note.GetVisualDescendants().OfType<KpIcon>().Any(icon => icon.Icon == "alert-triangle"));
     });
 
     [Fact]
