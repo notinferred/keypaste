@@ -62,6 +62,7 @@ internal sealed class SessionHost : IDisposable
     private readonly PromptTurns? _turns;
     private readonly Func<IReadOnlyList<AuditCheckpointKey>>? _otherKeys;
     private readonly Func<IReadOnlyList<UnlockedVault>>? _otherVaults;
+    private readonly Core.Launch.RunningPrograms? _running;
     private readonly Lock _gate = new();
     private Hosted? _hosted;
     private int _auditFailureTold;
@@ -77,6 +78,7 @@ internal sealed class SessionHost : IDisposable
     /// <param name="otherKeys">The checkpoint keys of the other vaults open in this app, which write to the same log, or null for none.</param>
     /// <param name="pairings">This computer's browser pairings as every vault open in this app serves them, or null for this vault's alone.</param>
     /// <param name="otherVaults">The other vaults unlocked in this app, where a folder's project ID may be found, or null for none.</param>
+    /// <param name="running">The app's list of the programs keypaste started, which each release's runner adds to, or null for none.</param>
     internal SessionHost(
         AppVaultSession session,
         string? approverOverride,
@@ -87,10 +89,13 @@ internal sealed class SessionHost : IDisposable
         PromptTurns? turns = null,
         Func<IReadOnlyList<AuditCheckpointKey>>? otherKeys = null,
         OwnerPairings? pairings = null,
-        Func<IReadOnlyList<UnlockedVault>>? otherVaults = null)
+        Func<IReadOnlyList<UnlockedVault>>? otherVaults = null,
+        Core.Launch.RunningPrograms? running = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(approvals);
+
+        _running = running;
 
         _session = session;
         _approverOverride = approverOverride;
@@ -483,7 +488,7 @@ internal sealed class SessionHost : IDisposable
                 return;
             }
 
-            var hosted = Hosted.Start(vault, _session, lifetime, _approvals(), _requestLock, _pairings, _approverOverride, _launchName, done => TerminalEdited?.Invoke(this, done), () => Volatile.Write(ref _auditFailureTold, 0), _unexpected, _turns, _otherKeys, _otherVaults);
+            var hosted = Hosted.Start(vault, _session, lifetime, _approvals(), _requestLock, _pairings, _approverOverride, _launchName, done => TerminalEdited?.Invoke(this, done), () => Volatile.Write(ref _auditFailureTold, 0), _unexpected, _turns, _otherKeys, _otherVaults, _running);
             _hosted = hosted;
 
             // The authority answering agents merges another program's save, so its withdrawal and its line are the merge's.
@@ -685,7 +690,8 @@ internal sealed class SessionHost : IDisposable
             Action<Exception>? unexpected,
             PromptTurns? turns,
             Func<IReadOnlyList<AuditCheckpointKey>>? otherKeys,
-            Func<IReadOnlyList<UnlockedVault>>? otherVaults)
+            Func<IReadOnlyList<UnlockedVault>>? otherVaults,
+            Core.Launch.RunningPrograms? running)
         {
             var auditPath = KeypasteHome.AuditPath(session.Home);
             AuditOpener? audit = new(auditPath, auditWritten);
@@ -733,6 +739,9 @@ internal sealed class SessionHost : IDisposable
 
                     // A browser pairs once the person confirms the code it shows, for every vault open in this app.
                     BrowserPairings = pairings,
+
+                    // A terminal's run or an agent's lists the program it starts with what this releases, for Activity's Stop.
+                    Running = running,
                 });
 
                 string? launchFailure = null;

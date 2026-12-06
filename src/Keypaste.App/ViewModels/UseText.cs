@@ -26,6 +26,22 @@ internal static class UseText
     /// <summary>What keypaste's window choosing a login says happened: <c>github.com changed a password. Pick the login it belongs to…</c>.</summary>
     internal static string SiteChangedAPassword(string site) => string.Format(CultureInfo.CurrentCulture, Strings.SiteChangedAPasswordValue, site);
 
+    /// <summary>When Activity's Running now listed a program: <c>Started 14:03</c>.</summary>
+    internal static string Started(DateTimeOffset at) => string.Format(CultureInfo.CurrentCulture, Strings.StartedValue, PersonTime.Clock(at));
+
+    /// <summary>What a program's Stop button says to a screen reader, naming the program.</summary>
+    internal static string Stop(string program) => string.Format(CultureInfo.CurrentCulture, Strings.StopValue, program);
+
+    /// <summary>What a Stop did: the program and what it started, or the program with what may still run.</summary>
+    internal static string Stopped(string program, bool whole) =>
+        string.Format(CultureInfo.CurrentCulture, whole ? Strings.StoppedValueAndWhatItStarted : Strings.StoppedValueSomeMayRun, program);
+
+    /// <summary>What a Stop says of a program that had ended before it.</summary>
+    internal static string HadEnded(string program) => string.Format(CultureInfo.CurrentCulture, Strings.ValueHadEnded, program);
+
+    /// <summary>What a lock with Stop programs at lock says it stopped, each program with its project and stage.</summary>
+    internal static string LockStopped(string programs) => string.Format(CultureInfo.CurrentCulture, Strings.LockStoppedValue, programs);
+
     /// <summary>Who wants what, as Agents' waiting row says it.</summary>
     internal static string Wants(string who, string what) => string.Format(CultureInfo.CurrentCulture, Strings.WantsValue, who, what);
 

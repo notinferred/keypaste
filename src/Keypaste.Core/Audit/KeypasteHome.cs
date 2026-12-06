@@ -152,6 +152,13 @@ public static class KeypasteHome
     public static string PendingSignInsPath(string? fromEnvironment) =>
         Path.Combine(Resolve(fromEnvironment), PendingSignInsFileName);
 
+    /// <summary>The programs keypaste started with values that the app lists, by process and start time, project and stage, never a value.</summary>
+    public const string RunningFileName = "running.json";
+
+    /// <summary>Resolves the app's list of the programs keypaste started. The file is not created.</summary>
+    public static string RunningPath(string? fromEnvironment) =>
+        Path.Combine(Resolve(fromEnvironment), RunningFileName);
+
     /// <summary>Resolves this home's random identity, which every vault's sealed rules cover. The file is not created.</summary>
     public static string HomeIdPath(string? fromEnvironment) =>
         Path.Combine(Resolve(fromEnvironment), "agents.id");

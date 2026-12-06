@@ -27,6 +27,9 @@ public interface IApproverHandler
     /// <summary>What a handler that takes no edits from a terminal answers an edit or a lookup with.</summary>
     internal const string TakesNoTerminalEdits = "this keypaste process does not take changes from a terminal";
 
+    /// <summary>What a handler that lists no programs answers a run's starter.</summary>
+    internal const string ListsNoPrograms = "this keypaste process lists no programs";
+
     /// <summary>Attaches a connection to the session holding the vault it names.</summary>
     /// <param name="request">The vault the bridge was configured with.</param>
     /// <param name="connectionId">The connection to attach.</param>
@@ -147,6 +150,22 @@ public interface IApproverHandler
     /// <returns>Whether it exists. A handler that takes no edits refuses.</returns>
     ValueTask<ItemExistsReply> ItemExistsAsync(ItemExistsRequest request, string connectionId, CancellationToken cancellationToken) =>
         ValueTask.FromResult(new ItemExistsReply(null, Audit.AuditMethod.NoSession, TakesNoTerminalEdits));
+
+    /// <summary>Lists a program a run started with values this owner released, so the person can see and stop it.</summary>
+    /// <param name="request">The release's listing and the program's process.</param>
+    /// <param name="connectionId">Who is telling.</param>
+    /// <param name="cancellationToken">Cancelled when the connection goes away.</param>
+    /// <returns>Whether it is listed. A handler that lists no programs says so.</returns>
+    ValueTask<RunListedReply> ListRunAsync(RunStartedRequest request, string connectionId, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(new RunListedReply(false, ListsNoPrograms));
+
+    /// <summary>Takes a program a run listed off the list as it ends.</summary>
+    /// <param name="request">The program's process.</param>
+    /// <param name="connectionId">Who is telling.</param>
+    /// <param name="cancellationToken">Cancelled when the connection goes away.</param>
+    /// <returns>Whether it was listed.</returns>
+    ValueTask<RunListedReply> EndRunAsync(RunEndedRequest request, string connectionId, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(new RunListedReply(false, ListsNoPrograms));
 
     /// <summary>Asks the person to save a value an agent named the place of, which the agent never receives.</summary>
     /// <param name="request">Where the value goes and why.</param>

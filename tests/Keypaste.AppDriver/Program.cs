@@ -12,6 +12,7 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Launch;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Tests;
 
@@ -93,8 +94,9 @@ internal static class Program
         "       tag-restore <vault> <entry-path> <tag>\n" +
         "       tags-dismiss <vault> <entry-path> <tag>\n" +
         "       tags-again <vault> <entry-path> <tag>\n" +
-        "       hold <vault> [--locked] [--held-prompt | --approving-prompt]\n" +
+        "       hold <vault> [--locked] [--held-prompt | --approving-prompt] [--stops-runs-at-lock]\n" +
         "            (then per line of standard input: lock, unlock, status, edit <entry-path> [password], delete <entry-path>,\n" +
+        "             running, stop <pid>, which list and stop the programs keypaste started as Activity does,\n" +
         "             restore <title>, notice, reload, merge,\n" +
         "             and with the app's own\n" +
         "             prompt: once, always, allow, deny, close, show-prompt, type (KEYPASTE_DRIVER_NEW_PASSWORD into a value prompt),\n" +
@@ -198,6 +200,9 @@ internal static class Program
             {
                 case "--locked":
                     locked = true;
+                    break;
+                case "--stops-runs-at-lock":
+                    driver.StopsRunsAtLock = true;
                     break;
                 case "--held-prompt" when prompt is null:
                     prompt = () => new Driver.HeldPrompt();
@@ -932,12 +937,16 @@ internal sealed class Driver(string home)
         }
     }
 
+    /// <summary>Whether a lock stops the programs listed, as the app's Stop programs at lock does.</summary>
+    internal bool StopsRunsAtLock { get; set; }
+
     internal async Task<int> HoldAsync(string vault, Func<IApprovalChannel> prompt, bool startLocked, PromptScreen? screen)
     {
         // The authority owns the session from here, and disposing it is quitting.
 #pragma warning disable CA2000
         var session = new AppVaultSession(KeyDerivationPolicy.Production, TimeProvider.System, AppVaultSession.MaximumIdleTimeout, home);
         var context = SynchronizationContext.Current;
+        var running = RunningPrograms.In(home, TimeProvider.System);
         using var authority = new AppAuthority(
             session,
             Environment.GetEnvironmentVariable(ApproverEndpoint.EnvironmentVariable),
@@ -947,8 +956,18 @@ internal sealed class Driver(string home)
             {
                 action();
                 Console.Out.WriteLine("locked");
-            })));
+            })),
+            running: running);
 #pragma warning restore CA2000
+
+        // As the app's lock does with Stop programs at lock on: this one vault is all there is, so its lock stops every listed program.
+        session.Locked += (_, _) =>
+        {
+            if (StopsRunsAtLock)
+            {
+                Console.Out.WriteLine("stopped-at-lock " + string.Join(",", RunsAtLock.Stop(running, home, []).Select(stopped => stopped.Program.Pid)));
+            }
+        };
         using var agents = new AgentsScreen(this, authority);
         session.Merged += (_, merged) => Console.Out.WriteLine(Merged(session, merged));
 
@@ -982,6 +1001,23 @@ internal sealed class Driver(string home)
 
                 case ["status"]:
                     Report(authority);
+                    break;
+
+                // One line per program the app lists, as Activity shows it, then an end marker.
+                case ["running"]:
+                    foreach (var program in running.List())
+                    {
+                        Console.Out.WriteLine(string.Create(CultureInfo.InvariantCulture, $"running pid={program.Pid} program={program.Program} project={program.Project} stage={program.Stage} by={program.Agent ?? "terminal"}"));
+                    }
+
+                    Console.Out.WriteLine("running-end");
+                    break;
+
+                case ["stop", var pid]:
+                    var listed = running.List().FirstOrDefault(program => program.Pid.ToString(CultureInfo.InvariantCulture) == pid);
+                    Console.Out.WriteLine(listed is not null && running.Stop(listed) is { } stopped
+                        ? string.Create(CultureInfo.InvariantCulture, $"stopped {stopped.Program.Program} whole={stopped.Whole}")
+                        : "not-stopped");
                     break;
 
                 case ["edit", var entry]:

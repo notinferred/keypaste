@@ -61,6 +61,9 @@ namespace Keypaste.Core.Ipc;
 [JsonSerializable(typeof(ShellAliveReplyFrame))]
 [JsonSerializable(typeof(AttachmentPartRequestFrame))]
 [JsonSerializable(typeof(AttachmentPartReplyFrame))]
+[JsonSerializable(typeof(RunStartedFrame))]
+[JsonSerializable(typeof(RunEndedFrame))]
+[JsonSerializable(typeof(RunListedFrame))]
 internal sealed partial class ApproverJsonContext : JsonSerializerContext
 {
 }
@@ -283,6 +286,7 @@ internal sealed class EnvReplyFrame(EnvReply reply)
     public int Outcome => (int)reply.Set.Outcome;
     public string Reason => reply.Reason;
     public int? Method => (int?)reply.Refusal;
+    public string? Listing => reply.Listing;
     public IEnumerable<ProblemRow> Problems => ProblemRow.Of(reply.Set);
     public IEnumerable<VariableRow>? Variables => VariableRow.Of(reply.Set);
     public IEnumerable<WarningRow>? Warnings => reply.Set.Warnings.Count > 0 ? reply.Set.Warnings.Select(warning => new WarningRow(warning)) : null;
@@ -424,6 +428,7 @@ internal sealed class RunReplyFrame(RunReply reply)
     public IReadOnlyList<string> Entries => reply.Entries;
     public string? Session => reply.Session;
     public bool Recorded => reply.Recorded;
+    public string? Listing => reply.Listing;
     public IEnumerable<ProblemRow> Problems => ProblemRow.Of(reply.Set);
     public IEnumerable<VariableRow>? Variables => VariableRow.Of(reply.Set);
     public IEnumerable<VariableRow>? Fills => VariableRow.FillsOf(reply.Set);

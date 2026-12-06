@@ -5,11 +5,13 @@ namespace Keypaste.Core.Launch;
 /// <param name="Arguments">Its arguments. Never a value from the set.</param>
 /// <param name="WorkingDirectory">Where it starts, or null for the launcher's own directory.</param>
 /// <param name="CommandLine">A verbatim Windows command line for <c>cmd.exe</c>; see <see cref="ChildStart.CommandLine"/>.</param>
+/// <param name="Watch">Told when the child starts and ends; see <see cref="ChildStart.Watch"/>.</param>
 public sealed record LaunchTarget(
     string FileName,
     IReadOnlyList<string> Arguments,
     string? WorkingDirectory = null,
-    string? CommandLine = null);
+    string? CommandLine = null,
+    IRunWatch? Watch = null);
 
 /// <summary>
 /// Starts a program with a project's env set in its environment: the one launch <c>keypaste run</c>
@@ -49,6 +51,7 @@ public static class EnvLaunch
             target.Arguments,
             EnvironmentMerge.Build(parent, resolved.Variables),
             target.WorkingDirectory,
-            target.CommandLine));
+            target.CommandLine,
+            target.Watch));
     }
 }

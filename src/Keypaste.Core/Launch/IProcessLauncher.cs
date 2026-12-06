@@ -13,12 +13,14 @@ namespace Keypaste.Core.Launch;
 /// <paramref name="Arguments"/>. Only <c>cmd.exe</c> needs it: it parses its own command line
 /// rather than by the C runtime's rules, so no quoting of an argument list reaches it intact.
 /// </param>
+/// <param name="Watch">Told when the child starts and ends, so the app can list it; null tells nobody.</param>
 public readonly record struct ChildStart(
     string FileName,
     IReadOnlyList<string> Arguments,
     IReadOnlyDictionary<string, string> Environment,
     string? WorkingDirectory = null,
-    string? CommandLine = null);
+    string? CommandLine = null,
+    IRunWatch? Watch = null);
 
 /// <summary>How an attempt to run a child ended.</summary>
 public enum ChildOutcome

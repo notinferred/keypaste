@@ -511,6 +511,8 @@ public static partial class ApproverProtocol
                 ShellLoadKind => ApproverMessageKind.ShellLoad,
                 ShellAliveKind => ApproverMessageKind.ShellAlive,
                 AttachmentPartKind => ApproverMessageKind.AttachmentPart,
+                RunStartedKind => ApproverMessageKind.RunStarted,
+                RunEndedKind => ApproverMessageKind.RunEnded,
                 _ => ApproverMessageKind.Unknown,
             };
         }
@@ -997,7 +999,10 @@ public static partial class ApproverProtocol
 
                 reply = new EnvReply(
                     EnvResolved.Released(project, [.. variables.Select(pair => new EnvVariable(pair.Key, pair.Value))], profile).WithWarnings(warnings),
-                    reason);
+                    reason)
+                {
+                    Listing = Optional(root, "listing"),
+                };
                 return true;
             }
 
@@ -2039,6 +2044,7 @@ public static partial class ApproverProtocol
                 Entries = entries,
                 Session = Optional(root, "session"),
                 Recorded = TrueOnly(root, "recorded"),
+                Listing = outcome == EnvOutcome.Resolved ? Optional(root, "listing") : null,
             };
 
             return true;

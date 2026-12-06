@@ -136,6 +136,9 @@ internal sealed partial class LogViewModel : ObservableObject
     /// <summary>How the table's columns are sized; the screen never sorts it.</summary>
     internal TableState Table { get; }
 
+    /// <summary>The programs keypaste started that still run, with Stop, or null where the app keeps no list.</summary>
+    public RunningProgramsViewModel? Running { get; init; }
+
     public static string Subtitle => "Every agent request, run and share. Kept on this machine, each line tied to the one before it, so an edit shows.";
 
     internal IReadOnlyList<LogFilterOption> Filters { get; } =

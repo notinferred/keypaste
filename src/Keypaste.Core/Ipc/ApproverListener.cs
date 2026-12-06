@@ -410,6 +410,14 @@ public sealed class ApproverListener : IDisposable
                     CryptographicOperations.ZeroMemory(part.Data);
                 }
 
+            case ApproverMessageKind.RunStarted when ApproverProtocol.TryDecode(frame, out RunStartedRequest? started):
+                return ApproverProtocol.Encode(
+                    await _handler.ListRunAsync(started, connectionId, cancellationToken).ConfigureAwait(false));
+
+            case ApproverMessageKind.RunEnded when ApproverProtocol.TryDecode(frame, out RunEndedRequest? ended):
+                return ApproverProtocol.Encode(
+                    await _handler.EndRunAsync(ended, connectionId, cancellationToken).ConfigureAwait(false));
+
             case ApproverMessageKind.ItemExists when ApproverProtocol.TryDecode(frame, out ItemExistsRequest? lookup):
                 return ApproverProtocol.Encode(
                     await _handler.ItemExistsAsync(lookup, connectionId, cancellationToken).ConfigureAwait(false));

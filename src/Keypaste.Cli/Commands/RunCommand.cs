@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Keypaste.Cli.Execution;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
@@ -591,11 +592,11 @@ internal static class RunCommand
         string? launch,
         CliContext context)
     {
-        var (exit, resolved) = Released(vaultPath, approver, set, command, launch, context);
+        var (exit, resolved, told) = Released(vaultPath, approver, set, command, launch, context);
 
         if (resolved is not null)
         {
-            return Start(command, resolved, set, context);
+            return Start(command, resolved, set, context, told);
         }
 
         if (launch is not null && context.Prompt.IsInteractive)
@@ -607,9 +608,9 @@ internal static class RunCommand
     }
 
     /// <summary>Asks the process holding the vault for the set.</summary>
-    /// <returns>The set to start with, or the exit code with its reason on stderr.</returns>
+    /// <returns>The set to start with and where its program is listed, or the exit code with its reason on stderr.</returns>
     /// <remarks>Every way of not getting the set ends here with a reason; none of them opens the vault.</remarks>
-    private static (int Exit, EnvResolved? Loaded) Released(
+    private static (int Exit, EnvResolved? Loaded, RunTold? Told) Released(
         string vaultPath,
         string? approver,
         RunSet set,
@@ -629,17 +630,18 @@ internal static class RunCommand
         }
         catch (ArgumentException ex)
         {
-            return (Fail(context, $"{CliOptions.Approver.Name}: {ex.Message}"), null);
+            return (Fail(context, $"{CliOptions.Approver.Name}: {ex.Message}"), null, null);
         }
 
         if (!TryRequest(set, command, vaultPath, launch, context, out var request, out var unaskable))
         {
-            return (Fail(context, $"{unaskable}; run without --session"), null);
+            return (Fail(context, $"{unaskable}; run without --session"), null, null);
         }
 
         var (reply, refusal) = AskAsync(pipe, vaultPath, request, context).GetAwaiter().GetResult();
+        var (exit, loaded) = Received(reply, refusal, request, set, vaultPath, context);
 
-        return Received(reply, refusal, request, set, vaultPath, context);
+        return (exit, loaded, RunTold.Of(reply, pipe, vaultPath));
     }
 
     /// <summary>
@@ -686,7 +688,7 @@ internal static class RunCommand
 
         var (exit, resolved) = Received(reply, refusal, request, set, vaultPath, context);
 
-        return resolved is null ? exit : Start(command, resolved, set, context);
+        return resolved is null ? exit : Start(command, resolved, set, context, RunTold.Of(reply, pipe, vaultPath));
     }
 
     /// <summary>What the owner's reply comes to: the set to start with, or the exit code with its reason on stderr.</summary>
@@ -970,12 +972,13 @@ internal static class RunCommand
         return (CliApp.ExitSuccess, resolved);
     }
 
-    /// <summary>Starts the child and reports its exit code as keypaste's own.</summary>
+    /// <summary>Starts the child, listed where <paramref name="told"/> says when the app that released the set lists it, and reports its exit code as keypaste's own.</summary>
     private static int Start(
         IReadOnlyList<string> command,
         EnvResolved resolved,
         RunSet set,
-        CliContext context)
+        CliContext context,
+        RunTold? told = null)
     {
         if (context.ConsoleStyle.IsTerminal(context.Stderr))
         {
@@ -992,11 +995,16 @@ internal static class RunCommand
             arguments[i - 1] = command[i];
         }
 
+        using var listing = told?.Listing(command[0]);
+
         var result = EnvLaunch.Start(
             resolved,
-            new LaunchTarget(command[0], arguments),
+            new LaunchTarget(command[0], arguments, Watch: listing),
             Inherited(context),
             context.ProcessLauncher);
+
+        // Bounded inside, so an app that went away never holds up keypaste's exit for long.
+        listing?.Settled.GetAwaiter().GetResult();
 
         switch (result.Outcome)
         {

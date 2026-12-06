@@ -143,6 +143,7 @@ public static class CapturedLaunch
         }
 
         var containment = ChildContainment.Contain(process, leader is not null);
+        start.Watch?.Started(process);
         var stdout = new Kept(limits.KeptBytes);
         var stderr = new Kept(limits.KeptBytes);
         var reading = Task.WhenAll(
@@ -206,6 +207,7 @@ public static class CapturedLaunch
         }
         finally
         {
+            start.Watch?.Ended();
             containment.Dispose();
 
             // A read still pending is abandoned rather than disposed under: disposing a pipe with a

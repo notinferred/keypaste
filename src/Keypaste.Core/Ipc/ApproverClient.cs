@@ -366,6 +366,32 @@ public sealed class ApproverClient : IAsyncDisposable
         return ApproverProtocol.Decoded<AttachmentPartReply>(frame, ApproverProtocol.TryDecode);
     }
 
+    /// <summary>Lists a program a run started with the values a release carried a listing for.</summary>
+    /// <param name="request">The listing and the program's process, and the attachment it is told under.</param>
+    /// <param name="cancellationToken">Cancels the exchange.</param>
+    /// <returns>The reply, or null when the owner could not be reached or understood, as one that predates listing closes it.</returns>
+    public async ValueTask<RunListedReply?> ListRunAsync(RunStartedRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var frame = await ExchangeAsync(ApproverProtocol.Encode(request), cancellationToken).ConfigureAwait(false);
+
+        return ApproverProtocol.Decoded<RunListedReply>(frame, ApproverProtocol.TryDecode);
+    }
+
+    /// <summary>Takes a program this run listed off the owner's list as it ends.</summary>
+    /// <param name="request">The program's process, and the attachment it is told under.</param>
+    /// <param name="cancellationToken">Cancels the exchange.</param>
+    /// <returns>The reply, or null when the owner could not be reached or understood.</returns>
+    public async ValueTask<RunListedReply?> EndRunAsync(RunEndedRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var frame = await ExchangeAsync(ApproverProtocol.Encode(request), cancellationToken).ConfigureAwait(false);
+
+        return ApproverProtocol.Decoded<RunListedReply>(frame, ApproverProtocol.TryDecode);
+    }
+
     /// <summary>Asks the owner whether an item exists, which it answers without asking anybody.</summary>
     /// <param name="request">The item, and the attachment it is asked under.</param>
     /// <param name="cancellationToken">Cancels the exchange.</param>

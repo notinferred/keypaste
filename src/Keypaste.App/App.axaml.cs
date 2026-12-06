@@ -69,6 +69,11 @@ internal sealed partial class App : Application, IDisposable
     private IActivatableLifetime? _activatable;
     private IDisposable? _reopen;
     private LockedNotice? _lockedNotice;
+
+    // The programs keypaste started that still run, which Activity lists with Stop and a lock may stop; read again on a timer so one that ended unsaid leaves.
+    private Core.Launch.RunningPrograms? _running;
+    private ITimer? _runningCheck;
+    private string? _stoppedAtLock;
     private ISystemNotifications? _notifications;
     private (string Path, string? Keyfile, int? HardwareKeySlot)? _openNext;
     private HandedLink? _heldLink;
@@ -152,6 +157,8 @@ internal sealed partial class App : Application, IDisposable
         }
 
         var requestNotices = new RequestNotices(_notifications, TimeProvider.System, () => desktop.Windows.Any(window => window.IsActive));
+        var running = _running = Core.Launch.RunningPrograms.In(home, TimeProvider.System);
+        _runningCheck = TimeProvider.System.CreateTimer(_ => running.List(), null, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10));
         var prompts = new WindowApprovalChannel.Screen();
 
         // Each vault is served on its own pipe, every vault's prompts share one screen and one queue, and they lock together.
@@ -176,7 +183,8 @@ internal sealed partial class App : Application, IDisposable
                 vaults.Turns,
                 () => vaults.KeysBesides(session),
                 vaults.Pairings,
-                () => vaults.UnlockedBesides(session)),
+                () => vaults.UnlockedBesides(session),
+                running),
             preferences);
 #pragma warning restore CA2000
         _session = _vaults.InView.Session;
@@ -1114,6 +1122,12 @@ internal sealed partial class App : Application, IDisposable
     {
         _locks++;
 
+        // On the locking thread, before anything waits on the window: a lock never waits on a question.
+        if (StopAtLock() is { Count: > 0 } stopped)
+        {
+            _stoppedAtLock = RunningProgramsViewModel.StoppedAtLock(stopped);
+        }
+
         Dispatcher.UIThread.Post(() =>
         {
             // An app ending after a crash builds no screen it is about to take down.
@@ -1135,7 +1149,7 @@ internal sealed partial class App : Application, IDisposable
                 if (ReferenceEquals(sender, shell.Anchor))
                 {
                     KeepWindowLayout();
-                    ShowShell(open, LockMessage(reason));
+                    ShowShell(open, Joined(LockMessage(reason), Interlocked.Exchange(ref _stoppedAtLock, null)));
                     _shell?.ShowVaultOf(shell.Anchor);
                 }
 
@@ -1150,9 +1164,22 @@ internal sealed partial class App : Application, IDisposable
 
             _lockedAll = _shell is not null;
             KeepWindowLayout();
-            ShowUnlock(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable), LockMessage(reason), reason);
+            ShowUnlock(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable), Joined(LockMessage(reason), Interlocked.Exchange(ref _stoppedAtLock, null)), reason);
         });
     }
+
+    /// <summary>
+    /// With Stop programs at lock on, stops every listed program whose vault is no longer unlocked here, at whatever locked it: the
+    /// person, the idle check, which is also what locks a machine waking from sleep, or quitting.
+    /// </summary>
+    /// <returns>What was stopped.</returns>
+    private IReadOnlyList<Core.Launch.StoppedProgram> StopAtLock() =>
+        _running is { } running && _preferences is { StopsRunsAtLock: true } && _vaults is { } vaults
+            ? RunsAtLock.Stop(running, Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable), vaults.Unlocked.Select(vault => vault.Session.VaultPath).OfType<string>())
+            : [];
+
+    private static string? Joined(string? first, string? second) =>
+        first is null ? second : second is null ? first : $"{first} {second}";
 
     private void OnUnhandledException(object? sender, DispatcherUnhandledExceptionEventArgs e)
     {
@@ -1573,6 +1600,8 @@ internal sealed partial class App : Application, IDisposable
     public void Dispose()
     {
         InterfaceZoom.Changed -= KeepWindowLayout;
+        _runningCheck?.Dispose();
+        _runningCheck = null;
         _minimize?.Dispose();
         _minimize = null;
         _activity?.Dispose();

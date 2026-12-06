@@ -50,6 +50,9 @@ internal sealed class DesktopPreferences
     /// </remarks>
     internal bool LockWhenMinimized => Current.LockWhenMinimized;
 
+    /// <summary>Whether a lock stops the programs keypaste started with values.</summary>
+    internal bool StopsRunsAtLock => Current.StopRunsAtLock;
+
     /// <summary>Whether closing the window leaves the app in the menu bar or tray, its open vaults unlocked until they lock.</summary>
     /// <remarks>A Linux desktop may show no tray at all, so there it is off until chosen.</remarks>
     internal bool StaysInTray => Current.StayInTray ?? !OperatingSystem.IsLinux();

@@ -37,6 +37,7 @@ internal sealed class AppAuthority : IDisposable
     /// <param name="otherKeys">The checkpoint keys of the other vaults open in this app, or null for none.</param>
     /// <param name="pairings">This computer's browser pairings as every vault open in this app serves them, or null for this vault's alone.</param>
     /// <param name="otherVaults">The other vaults unlocked in this app, where a folder's project ID may be found, or null for none.</param>
+    /// <param name="running">The app's list of the programs keypaste started, which each release's runner adds to, or null for none.</param>
     internal AppAuthority(
         AppVaultSession session,
         string? approverOverride,
@@ -46,11 +47,13 @@ internal sealed class AppAuthority : IDisposable
         PromptTurns? turns = null,
         Func<IReadOnlyList<Core.Audit.AuditCheckpointKey>>? otherKeys = null,
         Core.Ownership.OwnerPairings? pairings = null,
-        Func<IReadOnlyList<Core.Ownership.UnlockedVault>>? otherVaults = null)
+        Func<IReadOnlyList<Core.Ownership.UnlockedVault>>? otherVaults = null,
+        Core.Launch.RunningPrograms? running = null)
     {
         ArgumentNullException.ThrowIfNull(session);
 
         Session = session;
+        Running = running;
         _host = new SessionHost(
             session,
             approverOverride,
@@ -61,8 +64,12 @@ internal sealed class AppAuthority : IDisposable
             turns,
             otherKeys,
             pairings,
-            otherVaults);
+            otherVaults,
+            running);
     }
+
+    /// <summary>The app's list of the programs keypaste started, which Activity shows with Stop, or null where none is kept.</summary>
+    internal Core.Launch.RunningPrograms? Running { get; }
 
     /// <summary>What <c>keypaste lock</c> does to the app: locks the session as requested, started from the thread <paramref name="post"/> runs it on and run off it.</summary>
     /// <param name="session">The session to lock.</param>

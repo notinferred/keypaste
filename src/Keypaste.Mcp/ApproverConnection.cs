@@ -211,6 +211,28 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             cancellationToken,
             retry: false);
 
+    /// <summary>Lists the program a released run started in the owner's list of running programs, with the release's listing.</summary>
+    /// <param name="request">The listing and the program's process. Its vault and session are filled in here.</param>
+    /// <param name="cancellationToken">Cancels the exchange.</param>
+    /// <returns>The reply, and what became of the exchange.</returns>
+    internal ValueTask<Exchange<RunListedReply>> ListRunAsync(RunStartedRequest request, CancellationToken cancellationToken) =>
+        ExchangeAsync(
+            (client, session, token) => client.ListRunAsync(request with { Vault = vaultPath, Session = session }, token),
+            AnswerBound,
+            cancellationToken,
+            retry: false);
+
+    /// <summary>Takes the program a run listed off the owner's list as it ends.</summary>
+    /// <param name="request">The program's process. Its vault and session are filled in here.</param>
+    /// <param name="cancellationToken">Cancels the exchange.</param>
+    /// <returns>The reply, and what became of the exchange.</returns>
+    internal ValueTask<Exchange<RunListedReply>> EndRunAsync(RunEndedRequest request, CancellationToken cancellationToken) =>
+        ExchangeAsync(
+            (client, session, token) => client.EndRunAsync(request with { Vault = vaultPath, Session = session }, token),
+            AnswerBound,
+            cancellationToken,
+            retry: false);
+
     /// <summary>Asks the owner which entry names may be shown.</summary>
     /// <param name="request">The exposure to apply. Its vault and session are filled in here.</param>
     /// <param name="cancellationToken">Cancelled when the client gives up on the call, which withdraws a request already sent; the owner's reply to it, saying whether it was recorded, is still returned.</param>

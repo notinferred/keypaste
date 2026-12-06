@@ -67,7 +67,16 @@ internal sealed class SystemProcessLauncher : IProcessLauncher
         using (process)
         {
             relay.Attach(process);
-            process.WaitForExit();
+            start.Watch?.Started(process);
+
+            try
+            {
+                process.WaitForExit();
+            }
+            finally
+            {
+                start.Watch?.Ended();
+            }
 
             // Unix already reports 128 + the signal number for a signalled child, as a shell would.
             return new ChildResult(ChildOutcome.Exited, process.ExitCode, string.Empty);

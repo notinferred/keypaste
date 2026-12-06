@@ -252,11 +252,24 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
                 .ToDictionary(pair => pair.Key, pair => pair.Value, EnvironmentMerge.Comparer),
             reply.Set.Variables);
 
+        // The app lists the program with Stop while it runs; ChildContainment already holds it in a job on Windows.
+        using var listing = reply.Listing is { } word
+            ? new RunListing(
+                (pid, started) => approver.ListRunAsync(new RunStartedRequest(word, pid, started, program), CancellationToken.None).AsTask(),
+                (pid, started) => approver.EndRunAsync(new RunEndedRequest(pid, started), CancellationToken.None).AsTask(),
+                joinsJob: false)
+            : null;
+
         var result = await CapturedLaunch.RunAsync(
-            new ChildStart(program, [.. call.Command.Skip(1)], environment, directory),
+            new ChildStart(program, [.. call.Command.Skip(1)], environment, directory, Watch: listing),
             CaptureLimits.Default,
             TimeSpan.FromSeconds(call.TimeoutSeconds),
             cancellationToken).ConfigureAwait(false);
+
+        if (listing is not null)
+        {
+            await listing.Settled.ConfigureAwait(false);
+        }
 
         if (result.Outcome != ChildOutcome.Exited)
         {

@@ -87,6 +87,12 @@ public enum ApproverMessageKind
 
     /// <summary>One part of a file a terminal's <c>set --attach</c> sends ahead of its edit, held by the owner only for that edit on the same connection.</summary>
     AttachmentPart = 33,
+
+    /// <summary>A run's starter listing the program it started with released values, so the app shows it with Stop.</summary>
+    RunStarted = 34,
+
+    /// <summary>A run's starter taking the program it listed off the app's list as it ends.</summary>
+    RunEnded = 35,
 }
 
 /// <summary>Who a bridge says its client is, for display and counting only (THREATS.md T-3).</summary>
@@ -437,6 +443,12 @@ public sealed record EnvReply(EnvResolved Set, string Reason)
     /// <summary>A refusal's code, as its audit line records it, so a caller tells a busy approver or a cooldown from a person's Deny; null when none was sent.</summary>
     public AuditMethod? Refusal { get; init; }
 
+    /// <summary>
+    /// On a released set, the one-time listing its runner presents with the program it starts, so the app lists that program with Stop;
+    /// null from an owner that lists no programs, which a runner then does not tell.
+    /// </summary>
+    public string? Listing { get; init; }
+
     /// <summary>A description with every value left out.</summary>
     /// <returns>The outcome, and never a value.</returns>
     public override string ToString() => $"EnvReply {{ Outcome = {Set.Outcome}, Variables = {Set.Variables.Count} }}";
@@ -701,6 +713,9 @@ public sealed record RunReply(EnvResolved Set, AuditMethod Method, string Reason
     /// <summary>Whether the process that answered recorded this request in its audit log before replying.</summary>
     /// <remarks>A frame without it reads as not recorded, the fail-closed reading.</remarks>
     public bool Recorded { get; init; }
+
+    /// <summary>On a released set, the one-time listing the bridge presents with the program it starts; null from an owner that lists none.</summary>
+    public string? Listing { get; init; }
 
     /// <summary>A description with every value left out.</summary>
     /// <returns>The outcome and method, never a value.</returns>

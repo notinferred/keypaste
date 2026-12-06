@@ -161,6 +161,20 @@ public sealed class AppSettingsTests : IDisposable
         Assert.Equal(locked, AppSettings.Load(SettingsFile).LockWhenMinimized);
     }
 
+    /// <summary>Stop programs at lock is off unless the file says 1, and is written only when on (D.19).</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Stop_programs_at_lock_round_trips_and_is_off_by_default(bool stops)
+    {
+        Assert.False(AppSettings.Default.StopRunsAtLock);
+
+        AppSettings.Save(SettingsFile, AppSettings.Default with { StopRunsAtLock = stops });
+
+        Assert.Equal(stops, File.ReadAllText(SettingsFile).Contains("stop_runs_at_lock = 1", StringComparison.Ordinal));
+        Assert.Equal(stops, AppSettings.Load(SettingsFile).StopRunsAtLock);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

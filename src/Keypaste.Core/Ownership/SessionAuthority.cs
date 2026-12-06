@@ -1073,7 +1073,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             Record(admitted, EntriesOf(reply.Set), RunnerClient, "run --session");
         }
 
-        return reply;
+        return reply with { Listing = ListingFor(reply.Set, agent: null) };
     }
 
     private async ValueTask<(AuditMethod Method, EnvReply Reply, LaunchClaim? Launch)> DecideEnvAsync(
@@ -1371,6 +1371,8 @@ public sealed partial class SessionAuthority : IApproverHandler
             Record(admitted, answered.Entries, client, "run");
 
             _environments?.Narrate?.Invoke($"released {answered.Set.Variables.Count} variable(s) to {client} for `{EnvReleasePrompt.CommandLine(request.Command)}` once");
+
+            return answered with { Listing = ListingFor(answered.Set, client) };
         }
         else if (delivered.Set.Outcome == EnvOutcome.Resolved)
         {

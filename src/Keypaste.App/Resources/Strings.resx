@@ -1186,4 +1186,16 @@
   <data name="SuppliedByAnAgent" xml:space="preserve"><value>Supplied by an agent</value></data>
   <data name="PickedForStage" xml:space="preserve"><value>Change which item</value></data>
   <data name="WhereItIsSaved" xml:space="preserve"><value>Where it is saved</value></data>
+  <data name="RunningNow" xml:space="preserve"><value>Running now</value></data>
+  <data name="RunningNowHelp" xml:space="preserve"><value>Programs keypaste started with your values that are still running. Stop ends one and the programs it started; it can't take back values a program already read.</value></data>
+  <data name="StartedValue" xml:space="preserve"><value>Started {0}</value></data>
+  <data name="FromATerminal" xml:space="preserve"><value>From a terminal</value></data>
+  <data name="Stop" xml:space="preserve"><value>Stop</value></data>
+  <data name="StopValue" xml:space="preserve"><value>Stop {0}</value></data>
+  <data name="StoppedValueAndWhatItStarted" xml:space="preserve"><value>Stopped {0} and the programs it started.</value></data>
+  <data name="StoppedValueSomeMayRun" xml:space="preserve"><value>Stopped {0}; programs it moved out of its group may still run.</value></data>
+  <data name="ValueHadEnded" xml:space="preserve"><value>{0} had already ended.</value></data>
+  <data name="LockStoppedValue" xml:space="preserve"><value>keypaste locked and stopped the programs it started: {0}.</value></data>
+  <data name="StopProgramsAtLock" xml:space="preserve"><value>Stop programs at lock</value></data>
+  <data name="StopProgramsAtLockHelp" xml:space="preserve"><value>When keypaste locks, it stops the programs it started with your values, without asking</value></data>
 </root>

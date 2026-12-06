@@ -322,6 +322,20 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         }
     }
 
+    /// <summary>Settings › Security's Stop programs at lock: a lock stops the programs keypaste started with values, without asking.</summary>
+    internal bool StopProgramsAtLock
+    {
+        get => _settings.StopRunsAtLock;
+        set
+        {
+            if (_settings.StopRunsAtLock != value)
+            {
+                Persist(_settings with { StopRunsAtLock = value });
+                OnPropertyChanged();
+            }
+        }
+    }
+
     /// <summary>Whether macOS draws the rail and the sidebar over its vibrancy; only macOS has it to reduce.</summary>
     public static bool OffersReduceTransparency => OperatingSystem.IsMacOS();
 

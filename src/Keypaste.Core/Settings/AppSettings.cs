@@ -85,6 +85,9 @@ public sealed record AppSettings
     internal const string LockWhenMinimizedKey = "lock_when_minimized";
 
     /// <inheritdoc cref="IdleTimeoutKey"/>
+    internal const string StopRunsAtLockKey = "stop_runs_at_lock";
+
+    /// <inheritdoc cref="IdleTimeoutKey"/>
     internal const string StayInTrayKey = "stay_in_tray";
     internal const string VaultKey = "vault";
     internal const string CrashReportsKey = "send_crash_reports";
@@ -133,7 +136,7 @@ public sealed record AppSettings
     private const string _kindsUsedComment = "a vault, and the kinds New item made last in it, most recent first";
     private const string _searchShortcutComment = "the keys that bring keypaste forward to search from any app, or off";
 
-    private static readonly string[] _knownKeys = [IdleTimeoutKey, ThemeKey, LockWhenMinimizedKey, StayInTrayKey, VaultKey, CrashReportsKey, EarlierCrashReportsKey, TermsKey];
+    private static readonly string[] _knownKeys = [IdleTimeoutKey, ThemeKey, LockWhenMinimizedKey, StopRunsAtLockKey, StayInTrayKey, VaultKey, CrashReportsKey, EarlierCrashReportsKey, TermsKey];
     private static readonly string[] _knownWindowKeys = [WindowBoundsKey, WindowStateKey, WindowListShareKey, WindowSidebarHiddenKey, WindowZoomKey, WindowTableSortsKey, WindowTableWidthsKey];
 
     private static readonly string[] _header =
@@ -178,6 +181,10 @@ public sealed record AppSettings
     /// it.
     /// </remarks>
     public required bool LockWhenMinimized { get; init; }
+
+    /// <summary>Whether a lock stops the programs keypaste started with values that the app lists.</summary>
+    /// <remarks>Off by default: a lock that ends a person's dev server unasked is a surprise unless they chose it. Written only when on.</remarks>
+    public bool StopRunsAtLock { get; init; }
 
     /// <summary>Whether closing the window leaves the app in the menu bar or tray, its open vaults unlocked; null until chosen, when the platform decides.</summary>
     public bool? StayInTray { get; init; }
@@ -468,6 +475,11 @@ public sealed record AppSettings
             .Number(IdleTimeoutKey, settings.IdleTimeoutSeconds)
             .Text(ThemeKey, Written(settings.Theme))
             .Number(LockWhenMinimizedKey, settings.LockWhenMinimized ? 1 : 0, "1 or 0; this file has no booleans");
+
+        if (settings.StopRunsAtLock)
+        {
+            writer.Number(StopRunsAtLockKey, 1, "1 stops the programs keypaste started with values when the app locks");
+        }
 
         if (settings.StayInTray is { } tray)
         {
@@ -761,6 +773,7 @@ public sealed record AppSettings
             && minimized.Value.Kind == TomlValueKind.Number
                 ? minimized.Value.Number != 0
                 : Default.LockWhenMinimized,
+        StopRunsAtLock = table.TryGet(StopRunsAtLockKey, out var stops) && stops.Value.Kind == TomlValueKind.Number && stops.Value.Number != 0,
         StayInTray =
             table.TryGet(StayInTrayKey, out var tray) && tray.Value.Kind == TomlValueKind.Number
                 ? tray.Value.Number != 0

@@ -61,6 +61,32 @@
           </StackPanel>
         </ctl:HeaderRow>
 
+        <!-- The programs keypaste started with values that still run, each with Stop; never a value. -->
+        <Border Classes="card" Name="RunningNow" Padding="14,12" IsVisible="{Binding Running.HasRows, FallbackValue=False}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="section-heading" Text="{x:Static res:Strings.RunningNow}" ToolTip.Tip="{x:Static res:Strings.RunningNowHelp}" />
+            <ItemsControl Name="RunningRows" ItemsSource="{Binding Running.Rows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:RunningProgramRow">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Margin="0,2">
+                    <TextBlock Grid.Column="0" Classes="size-13" FontWeight="SemiBold" Text="{Binding Name}" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                      <TextBlock Classes="size-13 secondary" Text="{Binding Stage}" />
+                      <TextBlock Classes="size-13 secondary" Text="{Binding Started}" />
+                      <TextBlock Classes="size-13 secondary" Text="{Binding By}" />
+                    </StackPanel>
+                    <Button Grid.Column="2" Classes="sm" Content="{x:Static res:Strings.Stop}"
+                            AutomationProperties.Name="{Binding StopName}"
+                            Command="{Binding StopCommand}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+        <TextBlock Name="RunningSaid" Classes="size-13 secondary" TextWrapping="Wrap"
+                   Text="{Binding Running.Said, FallbackValue=''}" IsVisible="{Binding Running.HasSaid, FallbackValue=False}" />
+
         <!-- Who acted; Your browser alone lists the browser's lookups. -->
         <Border Classes="segmented" Name="Filter" HorizontalAlignment="Left" IsVisible="{Binding HasTable}">
           <StackPanel Orientation="Horizontal">

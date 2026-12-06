@@ -87,6 +87,9 @@ public sealed record SessionServerOptions
     /// <summary>Makes the share service a terminal's <c>share</c> and <c>share revoke</c> go through, saving through the save it is given; null when this owner makes and ends no share links.</summary>
     public Func<Func<Action, string?>, Sharing.ShareService>? Shares { get; init; }
 
+    /// <summary>The app's list of the programs keypaste started, which each released set's runner adds its program to; null where this owner lists none.</summary>
+    public Launch.RunningPrograms? Running { get; init; }
+
     /// <summary>Told of an exception no rule expected while a request was decided, or null (<see cref="SessionAuthority.Unexpected"/>).</summary>
     public Action<Exception>? Unexpected { get; init; }
 }
@@ -219,6 +222,7 @@ public sealed class SessionServer : IDisposable
                 Unexpected = options.Unexpected,
                 Staging = options.Turns?.Files ?? new AttachmentStaging(),
                 Shares = options.Shares,
+                Running = options.Running,
             };
 
             if (browsers is not null)

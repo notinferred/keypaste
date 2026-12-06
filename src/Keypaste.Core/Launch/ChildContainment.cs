@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using Keypaste.Core.Ipc;
 
 namespace Keypaste.Core.Launch;
 
@@ -142,7 +143,10 @@ internal sealed class ChildContainment : IDisposable
 
     private static IntPtr WindowsJob(Process process)
     {
-        var job = CreateJobObjectW(IntPtr.Zero, IntPtr.Zero);
+        // Named by the child and its start time, so the app's Stop can end the job by name (RunningPrograms.JobName).
+        var job = SystemProcessTree.Instance.Of(process.Id)?.Started is { } started
+            ? CreateJobObjectW(IntPtr.Zero, RunningPrograms.JobName(process.Id, started))
+            : CreateJobObjectW(IntPtr.Zero, null);
 
         if (job == IntPtr.Zero)
         {
@@ -244,8 +248,8 @@ internal sealed class ChildContainment : IDisposable
     [DllImport("libc", EntryPoint = "waitpid", SetLastError = true)]
     private static extern int waitpid(int pid, IntPtr status, int options);
 
-    [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
-    private static extern IntPtr CreateJobObjectW(IntPtr attributes, IntPtr name);
+    [DllImport("kernel32.dll", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr CreateJobObjectW(IntPtr attributes, string? name);
 
     [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
