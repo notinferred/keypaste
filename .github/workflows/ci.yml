@@ -11,6 +11,8 @@ on:
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
       - 'v[0-9]+.[0-9]+.[0-9]+-*'
+  # A fork's or Dependabot's pull request is tested by this run; any other branch's pull request reports its push run's
+  # verdict (see plan).
   pull_request:
   workflow_dispatch:
     inputs:
@@ -64,7 +66,11 @@ jobs:
   # plan decides which areas the change can affect (scripts/plan-areas.txt), and each job runs only for its own. A
   # branch push compares with its merge-base with main and main's push with the commit main held; every other event
   # plans everything, because a release counts only a ci run that skipped none.
+  # A pull request from a branch of this repository, other than Dependabot's, tests nothing itself: the branch's push run
+  # already tested the same commit, so plan and checks skip, every job that needs plan skips with it, and ci ok mirrors
+  # the push run's verdict. A fork's or Dependabot's pull request has no push run, so it runs everything.
   plan:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     outputs:
@@ -98,7 +104,7 @@ jobs:
 
   checks:
     name: scripts + workflows
-    if: ${{ !inputs.only_tools }}
+    if: ${{ !inputs.only_tools && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -917,12 +923,15 @@ jobs:
   # run too and fails it, since a skipped required check would pass a commit nothing finished checking. An advisory job
   # (continue-on-error) reads as success here when it fails, and ci-verdict.sh labels its failure as a warning; a
   # cancelled job fails ci ok whichever it is, since nothing finished checking it.
+  # On a pull request whose push run tested its commit, every other job skips and ci ok waits for that run and reports
+  # its ci ok, so both ci ok checks on the commit agree whichever one the ruleset reads; the wait is bounded by the push
+  # run's own longest path.
   ok:
     name: ci ok
     if: always()
     needs: [plan, checks, rules, format, test, macos, aot, aot-keepassxc, targets, desktop, extension, desktop-macos, package, package-signed, install-acts, branded-browsers, cultures-full, scaled-tests, tools]
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/')) && 3 || 120 }}
     # Reading the run's jobs and their annotations, to label each failure.
     permissions:
       contents: read
@@ -931,6 +940,38 @@ jobs:
     env:
       KEYPASTE_ADVISORY_JOBS: ${{ needs.plan.outputs.install_acts_blocks == 'true' && 'branded-browsers cultures-full scaled-tests' || 'branded-browsers cultures-full scaled-tests install-acts' }}
     steps:
+      - name: Report the push run's ci ok for the same commit
+        if: ${{ !(github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/')) }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          # The push and the pull request's event arrive together, so the push run may not be listed yet.
+          run_id=''
+          for _ in $(seq 20); do
+            run_id="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=push&branch=$HEAD_REF&head_sha=$HEAD_SHA&per_page=1" \
+              --jq '.workflow_runs[0].id // empty')"
+            [ -n "$run_id" ] && break
+            sleep 15
+          done
+          if [ -z "$run_id" ]; then
+            echo "::error::no ci push run for $HEAD_SHA; push the branch again to start one"
+            exit 1
+          fi
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run_id"
+          echo "push run: $url"
+          gh run watch "$run_id" --repo "$GITHUB_REPOSITORY" --interval 30 > /dev/null
+          conclusion="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?filter=latest&per_page=100" \
+            --jq '.jobs[] | select(.name == "ci ok") | .conclusion')"
+          echo "push run's ci ok: ${conclusion:-none}"
+          if [ "$conclusion" != success ]; then
+            echo "::error::the push run's ci ok is ${conclusion:-missing} ($url); after rerunning it, rerun this ci ok too"
+            exit 1
+          fi
+
       - name: Fail unless every job succeeded or was skipped, and none was cancelled
         id: verdict
         if: always()
