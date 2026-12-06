@@ -96,7 +96,7 @@ public sealed class AgentsVerbTests : IDisposable
         Assert.True(Rules.TryWrite(rules, seal: null, out var problem), problem);
         owner.Asked.Change = allows ? ApprovalAnswer.ApprovedOnce : ApprovalAnswer.Denied;
 
-        _harness.AssertExit(allows ? CliApp.ExitSuccess : CliApp.ExitInternalError, _harness.Run("agents", "set", "claude-code", "notes=ask", "--vault", _harness.VaultPath));
+        _harness.AssertExit(allows ? CliApp.ExitSuccess : CliApp.ExitRefused, _harness.Run("agents", "set", "claude-code", "notes=ask", "--vault", _harness.VaultPath));
 
         var asked = Assert.Single(owner.Asked.Changes);
         Assert.Equal(("claude-code", "keypaste agents set notes=ask"), (asked.Item, asked.Command));
@@ -146,7 +146,7 @@ public sealed class AgentsVerbTests : IDisposable
         await using var owner = SessionOwner.Start(_harness, records: true);
         owner.Asked.Change = allows ? ApprovalAnswer.ApprovedOnce : ApprovalAnswer.Denied;
 
-        _harness.AssertExit(allows ? CliApp.ExitSuccess : CliApp.ExitInternalError, _harness.Run("agents", "set", "--every", "--run", "on", "--vault", _harness.VaultPath));
+        _harness.AssertExit(allows ? CliApp.ExitSuccess : CliApp.ExitRefused, _harness.Run("agents", "set", "--every", "--run", "on", "--vault", _harness.VaultPath));
 
         var asked = Assert.Single(owner.Asked.Changes);
         Assert.Equal(("Every agent", "keypaste agents set --every --run on"), (asked.Item, asked.Command));
@@ -289,7 +289,7 @@ public sealed class AgentsVerbTests : IDisposable
         Assert.True(Rules.TryWrite(rules, seal: null, out var problem), problem);
         owner.Asked.Change = allows ? ApprovalAnswer.ApprovedOnce : ApprovalAnswer.Denied;
 
-        _harness.AssertExit(allows ? CliApp.ExitSuccess : CliApp.ExitInternalError, _harness.Run("agents", "rm", "claude-code", "--vault", _harness.VaultPath));
+        _harness.AssertExit(allows ? CliApp.ExitSuccess : CliApp.ExitRefused, _harness.Run("agents", "rm", "claude-code", "--vault", _harness.VaultPath));
 
         var asked = Assert.Single(owner.Asked.Changes);
         Assert.Equal(("claude-code", "keypaste agents rm"), (asked.Item, asked.Command));

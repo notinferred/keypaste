@@ -53,6 +53,26 @@ public sealed class ImportVerbTests : IDisposable
     }
 
     [Fact]
+    public void Import_json_reports_what_was_copied_and_refuses_a_dry_run()
+    {
+        Seed();
+        var source = Source("acme.kdbx");
+
+        _cli.AssertExit(CliApp.ExitUsageError, _cli.Run("import", source, "--vault", _cli.VaultPath, "--dry-run", "--json"));
+        Assert.Empty(_cli.Prompt.PromptsSeen);
+
+        _cli.Prompt.Enqueue(_sourcePassword, _master);
+        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("import", source, "--vault", _cli.VaultPath, "--json"));
+
+        using var done = System.Text.Json.JsonDocument.Parse(_cli.Out);
+        Assert.Equal("import", done.RootElement.GetProperty("action").GetString());
+        Assert.Equal(source, done.RootElement.GetProperty("source").GetString());
+        Assert.Equal("acme", done.RootElement.GetProperty("into").GetString());
+        Assert.Equal(2, done.RootElement.GetProperty("items").GetInt32());
+        Assert.False(done.RootElement.GetProperty("in_place").GetBoolean());
+    }
+
+    [Fact]
     public void Import_DryRun_WritesNothing()
     {
         Seed();

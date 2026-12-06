@@ -480,6 +480,50 @@ public sealed class RoutedEditTests : IDisposable
         Assert.DoesNotContain(owner.AuditLines(), line => line.Contains("\"terminal_edit\"", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [MemberData(nameof(Verbs))]
+    public async Task A_persons_no_writes_nothing_and_exits_refused(string verb, OwnerKind holder)
+    {
+        var (args, piped) = Arguments(verb);
+        var before = File.ReadAllBytes(_harness.VaultPath);
+        await using var owner = Owner(ApprovalAnswer.Denied);
+
+        using (Hold(holder))
+        {
+            _harness.Prompt.Enqueue(piped);
+            _harness.AssertExit(CliApp.ExitRefused, _harness.Run(args));
+        }
+
+        Assert.Equal(1, owner.Channel.EditsAsked);
+        Assert.Contains("a person refused this change", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllBytes(_harness.VaultPath));
+        Assert.Empty(_harness.Out);
+    }
+
+    [Theory]
+    [MemberData(nameof(Verbs))]
+    public async Task Json_on_an_allowed_edit_prints_one_object_of_what_was_done_and_no_value(string verb, OwnerKind holder)
+    {
+        var (args, piped) = Arguments(verb);
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+
+        using (Hold(holder))
+        {
+            _harness.Prompt.Enqueue(piped);
+            _harness.AssertExit(CliApp.ExitSuccess, _harness.Run([.. args, "--json"]));
+        }
+
+        using var done = JsonDocument.Parse(_harness.Out);
+        Assert.Equal(JsonValueKind.Object, done.RootElement.ValueKind);
+        Assert.False(string.IsNullOrEmpty(done.RootElement.GetProperty("action").GetString()), $"no action in {_harness.Out}");
+        Assert.NotEqual("unchanged", done.RootElement.GetProperty("outcome").GetString());
+
+        foreach (var value in piped)
+        {
+            Assert.DoesNotContain(value, _harness.Out, StringComparison.Ordinal);
+        }
+    }
+
     [Fact]
     public async Task A_refusal_the_vault_gives_keeps_the_verbs_exit_code()
     {
