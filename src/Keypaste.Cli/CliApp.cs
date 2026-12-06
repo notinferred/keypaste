@@ -147,6 +147,9 @@ internal static class CliApp
     [
         (CliOptions.FormerProfile, CliOptions.Stage),
         (ProjectListCommand.FormerProfiles, ProjectListCommand.StagesOnly),
+        (ShareCommand.FormerPrint, ShareCommand.Reveal),
+        (ProjectExportCommand.FormerDotenv, ProjectExportCommand.Reveal),
+        (ProjectExportCommand.FormerForce, CliOptions.Yes),
     ];
 
     /// <summary>Says on standard error, once each, which renamed flags the line used and what they are called now, in the spelling used.</summary>
@@ -246,14 +249,16 @@ internal static class CliApp
         writer.WriteLine(Muted("FLAGS"));
         writer.WriteLine($"  --vault <path>    which vault to use, or set {VaultLocator.EnvironmentVariable}");
         writer.WriteLine($"  --keyfile <path>  the key file it needs too, or set {VaultLocator.KeyfileEnvironmentVariable}");
-        writer.WriteLine("  --json            machine-readable output from ls, show, project ls and show,");
-        writer.WriteLine("                    log, doctor, share ls, agents, browser");
+        writer.WriteLine("  --json            machine-readable output from every command a script reads");
         writer.WriteLine("  -h, --help        help for any command");
         writer.WriteLine();
         writer.WriteLine("  version prints the version.");
         writer.WriteLine();
         writer.WriteLine(Muted("EXIT CODES"));
         writer.WriteLine("  0 ok  1 usage  2 error  3 not found  4 wrong password  5 audit log tampered");
+        writer.WriteLine("  6 every AI tool refused (setup)  7 something to fix (doctor)");
+        writer.WriteLine("  8 refused: you or a rule you set said no");
+        writer.WriteLine("  126 run's command cannot run  127 run's command was not found  130 Ctrl+C");
         writer.WriteLine("  once a `run` command starts, its exit code is keypaste's own.");
         writer.WriteLine();
         writer.WriteLine("passwords are never echoed. Press Escape at a prompt to cancel.");

@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Keypaste.Cli.Output;
 using Keypaste.Core;
 using Keypaste.Core.Editing;
 using Keypaste.Infrastructure;
@@ -27,7 +28,7 @@ internal static class RemoveCommand
 
     internal static CliVerb Command { get; } = new("rm", "remove an item, or one of its fields or attachments", Execute)
     {
-        _item, _field, _attachment, CliOptions.Yes, CliOptions.Vault, CliOptions.Keyfile,
+        _item, _field, _attachment, CliOptions.Yes, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     private static int Execute(ParseResult line, CliContext context)
@@ -49,6 +50,7 @@ internal static class RemoveCommand
         }
 
         var assumeYes = line.GetValue(CliOptions.Yes);
+        var json = line.GetValue(CliOptions.Json);
 
         // A delete is not something to have answered by whatever the next line of stdin happens
         // to be, so a piped run says so explicitly; in a vault with no recycle bin it cannot be undone.
@@ -66,7 +68,7 @@ internal static class RemoveCommand
 
         if (field is not null)
         {
-            return RemoveField(path, line, context, new RemoveField(entryPath, field));
+            return RemoveField(path, line, context, new RemoveField(entryPath, field), json);
         }
 
         if (attachment is not null)
@@ -75,7 +77,7 @@ internal static class RemoveCommand
         }
 
         var edit = new RemoveItem(entryPath);
-        var route = new OwnerRoute("rm", _ => edit, Done);
+        var route = new OwnerRoute("rm", _ => edit, (done, asked) => EditJson.Write(asked, json, done, Done(done, asked)));
 
         return VaultSession.OpenHeld(path, line, context, route, vault =>
         {
@@ -96,7 +98,7 @@ internal static class RemoveCommand
                 if (!EditLines.Confirmed(answer))
                 {
                     context.Stderr.WriteLine("Cancelled.");
-                    return CliApp.ExitUsageError;
+                    return CliApp.ExitRefused;
                 }
             }
 
@@ -107,7 +109,7 @@ internal static class RemoveCommand
             }
 
             vault.Save();
-            return Done(result.Done!, context);
+            return EditJson.Write(context, json, result.Done!, Done(result.Done!, context));
         });
     }
 
@@ -119,9 +121,9 @@ internal static class RemoveCommand
         _ => EditLines.Done(context, $"removed {EditLines.Shown(done.Item)}", "this vault has no Trash"),
     };
 
-    private static int RemoveField(string path, ParseResult line, CliContext context, RemoveField edit)
+    private static int RemoveField(string path, ParseResult line, CliContext context, RemoveField edit, bool json)
     {
-        var route = new OwnerRoute("rm", _ => edit, Done);
+        var route = new OwnerRoute("rm", _ => edit, (done, asked) => EditJson.Write(asked, json, done, Done(done, asked)));
 
         return VaultSession.OpenHeld(path, line, context, route, vault =>
         {
@@ -132,7 +134,7 @@ internal static class RemoveCommand
             }
 
             vault.Save();
-            return Done(result.Done!, context);
+            return EditJson.Write(context, json, result.Done!, Done(result.Done!, context));
         });
     }
 

@@ -372,6 +372,7 @@ internal sealed class RulesChangeReplyFrame(RulesChangeReply reply)
     public bool Changed => reply.Changed;
     public string Reason => reply.Reason;
     public bool Recorded => reply.Recorded;
+    public int? Method => (int?)reply.Refusal;
 }
 
 internal sealed class LockReplyFrame(LockReply reply)

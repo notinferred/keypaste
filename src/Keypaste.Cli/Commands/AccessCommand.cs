@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Keypaste.Cli.Output;
 using Keypaste.Core;
 using Keypaste.Infrastructure;
 
@@ -26,7 +27,7 @@ internal static class AccessCommand
             + "replaces is kept, still opening with the old credentials.",
         Execute)
     {
-        _password, _newKeyfile, _removeKeyfile, CliOptions.Vault, CliOptions.Keyfile,
+        _password, _newKeyfile, _removeKeyfile, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     private static int Execute(ParseResult line, CliContext context)
@@ -65,7 +66,7 @@ internal static class AccessCommand
             return exit;
         }
 
-        return VaultSession.OpenHeld(path, line, context, vault => Change(vault, change, context), namesHardwareKeys: true);
+        return VaultSession.OpenHeld(path, line, context, vault => Change(vault, change, line.GetValue(CliOptions.Json), context), namesHardwareKeys: true);
     }
 
     /// <summary>The refusals that need no password, made before anybody is asked for one.</summary>
@@ -93,7 +94,7 @@ internal static class AccessCommand
         return null;
     }
 
-    private static int Change(Vault vault, VaultAccessChange change, CliContext context)
+    private static int Change(Vault vault, VaultAccessChange change, bool json, CliContext context)
     {
         VaultAccessResult result;
         if (change.SetPassword)
@@ -124,7 +125,20 @@ internal static class AccessCommand
         }
 
         Report(vault.Path, change, result.Kept!, context);
-        return CliApp.ExitSuccess;
+        return EditJson.Write(context, json, CliApp.ExitSuccess, writer =>
+        {
+            writer.WriteString("action", "access");
+            writer.WriteString("vault", vault.Path);
+            writer.WriteBoolean("password_changed", change.SetPassword);
+            writer.WriteString("keyfile", EditJson.Snake(change.Keyfile.ToString()));
+
+            if (change.KeyfilePath is { } keyfile)
+            {
+                writer.WriteString("keyfile_path", keyfile);
+            }
+
+            writer.WriteString("backup", result.Kept!.Path);
+        });
     }
 
     private static void Report(string vaultPath, VaultAccessChange change, VaultBackup kept, CliContext context)

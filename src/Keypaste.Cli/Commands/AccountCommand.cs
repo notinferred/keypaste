@@ -181,7 +181,7 @@ internal static class AccountCommand
                 $"Delete the keypaste account {Shown(account.Email)}? Your share links stop opening. Your vaults aren't affected. [y/N] ")))
         {
             context.Stderr.WriteLine("Cancelled.");
-            return CliApp.ExitUsageError;
+            return CliApp.ExitRefused;
         }
 
         var change = signIn.DeleteAsync(CancellationToken.None).GetAwaiter().GetResult();

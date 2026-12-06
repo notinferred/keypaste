@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Keypaste.Cli.Output;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Editing;
@@ -23,12 +24,12 @@ internal static class ProjectTagCommand
 
     internal static CliVerb Tag { get; } = new("tag", "put an item in a project's stage through its env: tag", (line, context) => Execute(line, context, tagging: true))
     {
-        _project, _item, CliOptions.Stages, CliOptions.Yes, CliOptions.Vault, CliOptions.Keyfile,
+        _project, _item, CliOptions.Stages, CliOptions.Yes, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     internal static CliVerb Untag { get; } = new("untag", "take it out again", (line, context) => Execute(line, context, tagging: false))
     {
-        _project, _item, CliOptions.Stages, CliOptions.Yes, CliOptions.Vault, CliOptions.Keyfile,
+        _project, _item, CliOptions.Stages, CliOptions.Yes, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     private static int Execute(ParseResult line, CliContext context, bool tagging)
@@ -51,6 +52,7 @@ internal static class ProjectTagCommand
         }
 
         var assumeYes = line.GetValue(CliOptions.Yes);
+        var json = line.GetValue(CliOptions.Json);
 
         // Same rule as `rm`: a piped run asks for the change explicitly rather than have a
         // confirmation answered by whatever the next line of stdin happens to be.
@@ -77,7 +79,7 @@ internal static class ProjectTagCommand
         }
 
         var edit = new TagItem(project, environment, entryPath, tagging);
-        var route = new OwnerRoute($"project {verb}", _ => edit, (done, asked) => Done(done, done.Project ?? project, environment, asked)) { Folder = folderFile };
+        var route = new OwnerRoute($"project {verb}", _ => edit, (done, asked) => EditJson.Write(asked, json, done, Done(done, done.Project ?? project, environment, asked), done.Project ?? project, environment)) { Folder = folderFile };
 
         return VaultSession.OpenHeld(path, line, context, route, vault =>
         {
@@ -95,7 +97,7 @@ internal static class ProjectTagCommand
 
             if (check.Unchanged is { } unchanged)
             {
-                return Done(unchanged, project, environment, context);
+                return EditJson.Write(context, json, unchanged, Done(unchanged, project, environment, context), project, environment);
             }
 
             foreach (var sentence in check.Preview!.TagSentences)
@@ -109,7 +111,7 @@ internal static class ProjectTagCommand
                 if (!EditLines.Confirmed(answer))
                 {
                     context.Stderr.WriteLine("Cancelled; nothing was written.");
-                    return CliApp.ExitUsageError;
+                    return CliApp.ExitRefused;
                 }
             }
 
@@ -120,7 +122,7 @@ internal static class ProjectTagCommand
             }
 
             vault.Save();
-            return Done(result.Done!, project, environment, context);
+            return EditJson.Write(context, json, result.Done!, Done(result.Done!, project, environment, context), project, environment);
         });
     }
 
