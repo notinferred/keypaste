@@ -413,10 +413,15 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>Shows the window from the menu bar or tray.</summary>
     /// <summary>
     /// What the app's check of the browsers did: Settings' browsers are read again, and a browser another program took from
-    /// keypaste is said in the window and in a notification, which opens Settings › Browser fill.
+    /// keypaste is said in the window and in a notification, which opens Settings › Browser; nothing once the app is disposed.
     /// </summary>
     private void TakeBrowserCheck(Core.Browser.HostCheck check)
     {
+        if (_browserWatch is null)
+        {
+            return;
+        }
+
         _shell?.TakeBrowserCheck(check);
 
         if (check.TakenOver.Count > 0 && _notifications is { } notifications)
@@ -1623,8 +1628,13 @@ internal sealed partial class App : Application, IDisposable
         _searchShortcut = null;
         _updates?.Dispose();
         _updates = null;
-        _browserWatch?.Dispose();
-        _browserWatch = null;
+        if (_browserWatch is { } watch)
+        {
+            watch.Checked -= TakeBrowserCheck;
+            watch.Dispose();
+            _browserWatch = null;
+        }
+
         _browserTaken?.Remove();
         _browserTaken = null;
 

@@ -133,64 +133,72 @@ public sealed class BrowserHosts
     /// <summary>Writes keypaste's manifest for <paramref name="browser"/>, over another program's only when <paramref name="replace"/> says to.</summary>
     /// <param name="browser">The browser.</param>
     /// <param name="replace">Whether the person agreed to replace another program's manifest, which keypaste cannot put back.</param>
+    /// <param name="replacing">The program the person saw and agreed to replace; another one there now is left. Null to replace whichever is there.</param>
     /// <returns>What happened, naming the program a replaced manifest named; <see cref="HostOutcome.LeftOther"/> when another program's is there and was not to be replaced.</returns>
-    public HostChange TurnOn(HostBrowser browser, bool replace = false)
+    public HostChange TurnOn(HostBrowser browser, bool replace = false, string? replacing = null) => Changing(browser, () =>
     {
-        lock (_gate)
+        var seen = Inspect(browser);
+        var change = seen.State switch
         {
-            var (state, program) = Inspect(browser);
-            var change = state switch
-            {
-                HostState.Keypaste when string.Equals(program, _program, StringComparison.Ordinal) => new HostChange(browser, HostOutcome.Unchanged),
-                HostState.Other when !replace => new HostChange(browser, HostOutcome.LeftOther, Replaced: program),
-                HostState.Other => Replacing(Write(browser), program),
-                _ => Write(browser),
-            };
+            HostState.Keypaste when string.Equals(seen.Program, _program, StringComparison.Ordinal) => new HostChange(browser, HostOutcome.Unchanged),
+            HostState.Other when !replace || (replacing is not null && !string.Equals(seen.Program, replacing, StringComparison.Ordinal)) =>
+                new HostChange(browser, HostOutcome.LeftOther, Replaced: seen.Program),
+            HostState.Other => Replacing(Write(browser, fresh: false), seen.Program),
+            HostState.NotSetUp => Write(browser, fresh: true),
+            _ => Write(browser, fresh: false),
+        };
 
-            if (change.Outcome is HostOutcome.On or HostOutcome.Unchanged)
-            {
-                Choose(browser, on: true);
-            }
-
-            return change;
+        if (change.Outcome is HostOutcome.On or HostOutcome.Unchanged)
+        {
+            Choose(browser, on: true);
         }
-    }
+
+        return change;
+    });
 
     /// <summary>Removes keypaste's manifest for <paramref name="browser"/>, and only keypaste's, and keeps the browser turned off.</summary>
     /// <param name="browser">The browser.</param>
     /// <returns>What happened.</returns>
-    public HostChange TurnOff(HostBrowser browser)
+    public HostChange TurnOff(HostBrowser browser) => Changing(browser, () =>
     {
-        lock (_gate)
+        var seen = Inspect(browser);
+        var change = seen.State switch
         {
-            var (state, program) = Inspect(browser);
-            var change = state switch
-            {
-                HostState.NotSetUp => new HostChange(browser, HostOutcome.Unchanged),
-                HostState.Other => new HostChange(browser, HostOutcome.LeftOther, Replaced: program),
-                _ => Remove(browser),
-            };
+            // On Windows a key left naming keypaste's own file, which is gone, is removed with it.
+            HostState.NotSetUp when _registry?.Read(_places.RegistryKey(browser)) is not null => Remove(browser),
+            HostState.NotSetUp => new HostChange(browser, HostOutcome.Unchanged),
+            HostState.Other => new HostChange(browser, HostOutcome.LeftOther, Replaced: seen.Program),
+            _ => Remove(browser),
+        };
 
-            if (change.Outcome != HostOutcome.Failed)
-            {
-                Choose(browser, on: false);
-            }
-
-            return change;
+        if (change.Outcome != HostOutcome.Failed)
+        {
+            Choose(browser, on: false);
         }
-    }
+
+        return change;
+    });
 
     /// <summary>
     /// Sets up each browser keypaste's extension is installed in: writes keypaste's manifest where none is and the person did not
     /// turn the browser off, re-points one of keypaste's naming a keypaste since gone, and finds each browser another program took from keypaste.
     /// </summary>
-    /// <returns>What it wrote and what it found taken; nothing while <c>browser-hosts.toml</c> cannot be read, so nothing is set up on a guess.</returns>
-    /// <remarks>Another program's manifest is never replaced here.</remarks>
-    public HostCheck SetUpFound()
+    /// <param name="forgetsTaken">
+    /// Whether a browser found taken is forgotten as keypaste's, so it is said once; false keeps it for the app to say, as a
+    /// terminal's check does.
+    /// </param>
+    /// <returns>
+    /// What it wrote and what it found taken; nothing while <c>browser-hosts.toml</c> cannot be read or another keypaste holds
+    /// it, so nothing is set up on a guess.
+    /// </returns>
+    /// <remarks>Another program's manifest is never replaced here, nor one that appears while this writes.</remarks>
+    public HostCheck SetUpFound(bool forgetsTaken = true)
     {
         lock (_gate)
         {
-            if (Choices() is not { } choices)
+            using var lease = Lease(out var leased);
+
+            if (!leased || Choices() is not { } choices)
             {
                 return HostCheck.Nothing;
             }
@@ -202,40 +210,51 @@ public sealed class BrowserHosts
             foreach (var slot in HostPlaces.Browsers.Where(browser => _places.Slot(browser) == browser))
             {
                 var together = _places.SharingSlot(slot);
-                var (state, _) = Inspect(slot);
+                var seen = Inspect(slot);
 
-                if (state == HostState.Keypaste)
+                if (seen.Unsure)
+                {
+                    continue;
+                }
+
+                if (seen.State == HostState.Keypaste)
                 {
                     kept = kept.WithSetUp(together, setUp: true);
                 }
-                else if (state == HostState.Other)
+                else if (seen.State == HostState.Other)
                 {
                     if (kept.SetUp.Contains(slot))
                     {
                         takenOver.Add(Read(slot, kept.TurnedOff));
                     }
 
-                    kept = kept.WithSetUp(together, setUp: false);
+                    if (forgetsTaken)
+                    {
+                        kept = kept.WithSetUp(together, setUp: false);
+                    }
                 }
                 else if (!kept.TurnedOff.Contains(slot)
-                    && (state == HostState.KeypasteMissing || together.Any(browser => ExtensionPresence.Of(_places, browser) == ExtensionState.Installed)))
+                    && (seen.State == HostState.KeypasteMissing || together.Any(browser => ExtensionPresence.Of(_places, browser) == ExtensionState.Installed)))
                 {
-                    var written = Write(slot);
-                    setUp.Add(written);
+                    var written = Write(slot, fresh: seen.State == HostState.NotSetUp);
+
+                    if (written.Outcome != HostOutcome.LeftOther)
+                    {
+                        setUp.Add(written);
+                    }
+
                     kept = kept.WithSetUp(together, setUp: written.Outcome == HostOutcome.On);
                 }
-                else if (state == HostState.NotSetUp)
+                else if (seen.State == HostState.NotSetUp)
                 {
                     kept = kept.WithSetUp(together, setUp: false);
                 }
             }
 
-            if (_choices is not null && !kept.Holds(choices))
-            {
-                _ = kept.Save(_choices);
-            }
-
-            return new HostCheck(setUp, takenOver);
+            // A takeover kept nowhere would be said again at every check, so it waits until the file can be written.
+            return _choices is not null && !kept.Holds(choices) && !kept.Save(_choices)
+                ? new HostCheck(setUp, [])
+                : new HostCheck(setUp, takenOver);
         }
     }
 
@@ -268,7 +287,8 @@ public sealed class BrowserHosts
     {
         lock (_gate)
         {
-            return Repointed();
+            using var lease = Lease(out var leased);
+            return leased ? Repointed() : [];
         }
     }
 
@@ -293,10 +313,67 @@ public sealed class BrowserHosts
         }
     }
 
+    // Windows paths compare without case; a value that is no path at all names some other file.
+    private static bool IsAt(string named, string ours)
+    {
+        try
+        {
+            return string.Equals(Path.GetFullPath(named), ours, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
+    }
+
+    // A file that could not be read is read once more, since a program writing it may hold it for a moment.
+    private static (ReadManifest? Read, bool Failed) ReadFile(HostBrowser slot, string file)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                var info = new FileInfo(file);
+                return (info.Exists && info.Length <= HostManifest.MaximumLength ? HostManifest.Read(slot, File.ReadAllBytes(file)) : null, false);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt == 0)
+            {
+                continue;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                return (null, true);
+            }
+        }
+    }
+
+    private HostChange Changing(HostBrowser browser, Func<HostChange> change)
+    {
+        lock (_gate)
+        {
+            using var lease = Lease(out var leased);
+            return leased ? change() : new HostChange(browser, HostOutcome.Failed, Reason: $"{_choices} is being changed by another keypaste; try again");
+        }
+    }
+
+    // Nothing to hold where no file is kept; otherwise the file's lock, which another keypaste may hold past the wait.
+    private IDisposable? Lease(out bool leased)
+    {
+        if (_choices is null)
+        {
+            leased = true;
+            return null;
+        }
+
+        var held = BrowserHostChoices.Hold(_choices);
+        leased = held is not null;
+        return held;
+    }
+
     private HostStatus Read(HostBrowser browser, IReadOnlySet<HostBrowser>? turnedOff)
     {
-        var (state, program) = Inspect(browser);
-        return new HostStatus(browser, state, program, ExtensionPresence.Of(_places, browser), [.. _places.SharingSlot(browser).Where(other => other != browser)], turnedOff?.Contains(browser) == true);
+        var seen = Inspect(browser);
+        return new HostStatus(browser, seen.State, seen.Program, ExtensionPresence.Of(_places, browser), [.. _places.SharingSlot(browser).Where(other => other != browser)], turnedOff?.Contains(browser) == true);
     }
 
     private BrowserHostChoices? Choices() => _choices is null ? BrowserHostChoices.None : BrowserHostChoices.Load(_choices);
@@ -324,11 +401,11 @@ public sealed class BrowserHosts
 
         foreach (var browser in HostPlaces.Browsers.Where(browser => _places.Slot(browser) == browser))
         {
-            var (state, program) = Inspect(browser);
-            var stale = state == HostState.KeypasteMissing
-                || (state == HostState.Keypaste && program != _program && program!.EndsWith(_bundled, StringComparison.Ordinal));
+            var seen = Inspect(browser);
+            var stale = seen.State == HostState.KeypasteMissing
+                || (seen.State == HostState.Keypaste && seen.Program != _program && seen.Program!.EndsWith(_bundled, StringComparison.Ordinal));
 
-            if (stale && Write(browser).Outcome == HostOutcome.On)
+            if (stale && Write(browser, fresh: false).Outcome == HostOutcome.On)
             {
                 rewritten.Add(browser);
             }
@@ -337,7 +414,7 @@ public sealed class BrowserHosts
         return rewritten;
     }
 
-    private (HostState State, string? Program) Inspect(HostBrowser browser)
+    private Seen Inspect(HostBrowser browser)
     {
         var slot = _places.Slot(browser);
         var ours = _places.ManifestFile(slot);
@@ -349,54 +426,31 @@ public sealed class BrowserHosts
 
             if (file is null)
             {
-                return (HostState.NotSetUp, null);
+                return new Seen(HostState.NotSetUp, null);
             }
 
             if (ours is null || !IsAt(file, ours))
             {
-                return (HostState.Other, ReadFile(slot, file)?.Program ?? file);
+                var (named, failed) = ReadFile(slot, file);
+                return new Seen(HostState.Other, named?.Program ?? file, failed);
             }
         }
 
+        // On Windows a key naming keypaste's own file, which is gone, is keypaste's to repair.
         if (file is null || !File.Exists(file))
         {
-            return (_registry is null ? HostState.NotSetUp : HostState.Other, _registry is null ? null : file);
+            return new Seen(HostState.NotSetUp, null);
         }
 
         return ReadFile(slot, file) switch
         {
-            { IsKeypaste: true, Program: var program } => (File.Exists(program) ? HostState.Keypaste : HostState.KeypasteMissing, program),
-            var other => (HostState.Other, other?.Program ?? file),
+            ({ IsKeypaste: true, Program: var program }, _) => new Seen(File.Exists(program) ? HostState.Keypaste : HostState.KeypasteMissing, program),
+            var (other, failed) => new Seen(HostState.Other, other?.Program ?? file, failed),
         };
     }
 
-    // Windows paths compare without case; a value that is no path at all names some other file.
-    private static bool IsAt(string named, string ours)
-    {
-        try
-        {
-            return string.Equals(Path.GetFullPath(named), ours, StringComparison.OrdinalIgnoreCase);
-        }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
-        {
-            return false;
-        }
-    }
-
-    private static ReadManifest? ReadFile(HostBrowser slot, string file)
-    {
-        try
-        {
-            var info = new FileInfo(file);
-            return info.Exists && info.Length <= HostManifest.MaximumLength ? HostManifest.Read(slot, File.ReadAllBytes(file)) : null;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            return null;
-        }
-    }
-
-    private HostChange Write(HostBrowser browser)
+    /// <summary>Writes keypaste's manifest; <paramref name="fresh"/> where none was seen, so one another program wrote since is left.</summary>
+    private HostChange Write(HostBrowser browser, bool fresh)
     {
         var slot = _places.Slot(browser);
 
@@ -410,20 +464,55 @@ public sealed class BrowserHosts
             return new HostChange(browser, HostOutcome.Failed, Reason: unprepared);
         }
 
+        var document = HostManifest.Document(slot, _program);
+        var key = _places.RegistryKey(slot);
+
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            AtomicFile.Write(file, HostManifest.Document(slot, _program), _readable);
+
+            // Off Windows the file is where the browser reads, so one that appeared since the check is another program's to keep.
+            if (fresh && _registry is null)
+            {
+                using var staged = AtomicFile.Stage(file, document, _readable);
+
+                try
+                {
+                    staged.CommitWithoutReplacing();
+                }
+                catch (IOException) when (File.Exists(file))
+                {
+                    return Left(browser, slot, file);
+                }
+            }
+            else
+            {
+                AtomicFile.Write(file, document, _readable);
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return new HostChange(browser, HostOutcome.Failed, Reason: ex.Message);
         }
 
-        return _registry is null || _registry.Write(_places.RegistryKey(slot), file)
+        if (_registry is null)
+        {
+            return new HostChange(browser, HostOutcome.On);
+        }
+
+        // On Windows the key is what the browser reads, so one another program set since the check is left.
+        if (fresh && _registry.Read(key) is { } named && !IsAt(named, file))
+        {
+            return Left(browser, slot, named);
+        }
+
+        return _registry.Write(key, file)
             ? new HostChange(browser, HostOutcome.On)
-            : new HostChange(browser, HostOutcome.Failed, Reason: $"HKCU\\{_places.RegistryKey(slot)} could not be written");
+            : new HostChange(browser, HostOutcome.Failed, Reason: $"HKCU\\{key} could not be written");
     }
+
+    private static HostChange Left(HostBrowser browser, HostBrowser slot, string file) =>
+        new(browser, HostOutcome.LeftOther, Replaced: ReadFile(slot, file).Read?.Program ?? file);
 
     private HostChange Remove(HostBrowser browser)
     {
@@ -436,7 +525,11 @@ public sealed class BrowserHosts
 
         try
         {
-            File.Delete(_places.ManifestFile(slot)!);
+            if (File.Exists(_places.ManifestFile(slot)))
+            {
+                File.Delete(_places.ManifestFile(slot)!);
+            }
+
             return new HostChange(browser, HostOutcome.Off);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -444,4 +537,10 @@ public sealed class BrowserHosts
             return new HostChange(browser, HostOutcome.Failed, Reason: ex.Message);
         }
     }
+
+    /// <summary>What one look at a browser's manifest found.</summary>
+    /// <param name="State">Who answers it.</param>
+    /// <param name="Program">The program its manifest names.</param>
+    /// <param name="Unsure">Whether another program's file could not be read twice over, so a check acts on nothing it says.</param>
+    private readonly record struct Seen(HostState State, string? Program, bool Unsure = false);
 }

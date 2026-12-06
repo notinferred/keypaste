@@ -160,7 +160,8 @@ internal sealed partial class BrowserHostsViewModel : ObservableObject
         }
     }
 
-    private void TurnOn(BrowserHostRow row, bool replace) => Said(_hosts!.TurnOn(row.Browser, replace), "on");
+    // A replacement replaces only the program the person saw in the prompt; another one there since is left.
+    private void TurnOn(BrowserHostRow row, bool replace) => Said(_hosts!.TurnOn(row.Browser, replace, replace ? row.Program : null), "on");
 
     private void Said(HostChange change, string word)
     {

@@ -229,6 +229,222 @@ public sealed class BrowserHostsTests : IDisposable
         Assert.Equal((HostState.Other, "/opt/other/firefox-host"), Status(hosts, HostBrowser.Firefox));
     }
 
+    [Theory]
+    [InlineData("[[browsers]]\nset_up = \"chrome\"\n")]
+    [InlineData("[[browsers]]\noff = [\"Chrome\"]\n")]
+    [InlineData("[[browsers]]\noff = [\"safari\"]\n")]
+    [InlineData("[[browsers]]\nturned_off = [\"chrome\"]\n")]
+    [InlineData("[[hosts]]\noff = [\"chrome\"]\n")]
+    [InlineData("[[browsers]]\noff = []\n\n[[browsers]]\noff = [\"chrome\"]\n")]
+    public void A_choices_file_holding_anything_it_never_holds_is_unreadable_not_nothing_turned_off(string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Choices)!);
+        File.WriteAllText(Choices, text);
+
+        Assert.Null(BrowserHostChoices.Load(Choices));
+    }
+
+    [Fact]
+    public void A_choices_file_with_only_its_comments_or_nothing_set_turns_nothing_off()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Choices)!);
+        File.WriteAllText(Choices, "# a comment\n");
+        Assert.True(BrowserHostChoices.None.Holds(BrowserHostChoices.Load(Choices)!));
+
+        File.WriteAllText(Choices, "[[browsers]]\noff = [\"chrome\", \"brave\"]\n");
+        Assert.Equal(new HashSet<HostBrowser> { HostBrowser.Chrome, HostBrowser.Brave }, BrowserHostChoices.Load(Choices)!.TurnedOff);
+    }
+
+    [Fact]
+    public async Task Two_writers_never_undo_each_others_change_to_the_choices()
+    {
+        ChromiumProfile(HostBrowser.Chrome, BrowserIdentity.ChromeWebStore.Id);
+        var app = Keeping();
+        var terminal = Keeping();
+        app.SetUpFound();
+        var checks = 0;
+        using var stop = new CancellationTokenSource();
+
+        var checking = Task.Run(() =>
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                app.SetUpFound();
+                Interlocked.Increment(ref checks);
+            }
+        }, TestContext.Current.CancellationToken);
+
+        try
+        {
+            for (var i = 0; i < 100; i++)
+            {
+                Assert.NotEqual(HostOutcome.Failed, terminal.TurnOff(HostBrowser.Chrome).Outcome);
+
+                // Two whole checks after the change, so one that read the file before it has also written.
+                var after = Volatile.Read(ref checks);
+                Eventually.Holds(() => Volatile.Read(ref checks) >= after + 2, TimeSpan.FromSeconds(10), "the checks stopped");
+
+                Assert.Equal((HostState.NotSetUp, true), (terminal.Read(HostBrowser.Chrome).State, terminal.Read(HostBrowser.Chrome).TurnedOff));
+                Assert.NotEqual(HostOutcome.Failed, terminal.TurnOn(HostBrowser.Chrome).Outcome);
+            }
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            await checking;
+        }
+    }
+
+    [Fact]
+    public void While_another_keypaste_holds_the_choices_nothing_is_set_up_or_changed()
+    {
+        ChromiumProfile(HostBrowser.Chrome, BrowserIdentity.ChromeWebStore.Id);
+        Directory.CreateDirectory(Path.GetDirectoryName(Choices)!);
+        var hosts = Keeping();
+
+        using (new FileStream(Choices + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
+        {
+            Assert.Same(HostCheck.Nothing, hosts.SetUpFound());
+            Assert.Equal(HostOutcome.Failed, hosts.TurnOn(HostBrowser.Edge).Outcome);
+            Assert.False(File.Exists(_places.ManifestFile(HostBrowser.Chrome)));
+        }
+
+        Assert.Equal(HostOutcome.On, Assert.Single(hosts.SetUpFound().SetUp).Outcome);
+    }
+
+    [Fact]
+    public void A_manifest_another_program_writes_while_the_check_writes_is_left()
+    {
+        ChromiumProfile(HostBrowser.Chromium, BrowserIdentity.ChromeWebStore.Id);
+        var hosts = new BrowserHosts(
+            _places,
+            OperatingSystem.IsWindows() ? new RegistryHostKeys() : null,
+            new HostProgram(_program, () =>
+            {
+                PlantOther(HostBrowser.Chromium, "/opt/other/host");
+                return null;
+            }),
+            Choices);
+
+        var check = hosts.SetUpFound();
+
+        Assert.Empty(check.SetUp);
+        Assert.Equal((HostState.Other, "/opt/other/host"), Status(hosts, HostBrowser.Chromium));
+        Assert.Equal(HostOutcome.LeftOther, hosts.TurnOn(HostBrowser.Chromium).Outcome);
+    }
+
+    [Fact]
+    public void Replacing_replaces_only_the_program_the_person_saw()
+    {
+        var hosts = Keeping();
+        PlantOther(HostBrowser.Edge, "/opt/other/now");
+
+        Assert.Equal(new HostChange(HostBrowser.Edge, HostOutcome.LeftOther, Replaced: "/opt/other/now"), hosts.TurnOn(HostBrowser.Edge, replace: true, replacing: "/opt/other/seen"));
+        Assert.Equal((HostState.Other, "/opt/other/now"), Status(hosts, HostBrowser.Edge));
+
+        Assert.Equal(HostOutcome.On, hosts.TurnOn(HostBrowser.Edge, replace: true, replacing: "/opt/other/now").Outcome);
+    }
+
+    [Fact]
+    public void A_terminals_check_says_a_takeover_and_leaves_it_for_the_app_to_say()
+    {
+        FirefoxProfile(HostBrowser.Firefox, withAddOn: true);
+        var hosts = Keeping();
+        hosts.SetUpFound();
+        PlantOther(HostBrowser.Firefox, "/opt/other/host");
+
+        Assert.Equal(HostBrowser.Firefox, Assert.Single(hosts.SetUpFound(forgetsTaken: false).TakenOver).Browser);
+        Assert.Equal(HostBrowser.Firefox, Assert.Single(hosts.SetUpFound().TakenOver).Browser);
+        Assert.Empty(hosts.SetUpFound().TakenOver);
+    }
+
+    [Fact]
+    public void A_manifest_that_cannot_be_read_says_no_takeover_until_it_can()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix file modes make the file unreadable.");
+
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        FirefoxProfile(HostBrowser.Firefox, withAddOn: true);
+        var hosts = Keeping();
+        hosts.SetUpFound();
+        PlantOther(HostBrowser.Firefox, "/opt/other/host");
+        var manifest = _places.ManifestFile(HostBrowser.Firefox)!;
+        File.SetUnixFileMode(manifest, UnixFileMode.None);
+
+        try
+        {
+            Assert.Empty(hosts.SetUpFound().TakenOver);
+        }
+        finally
+        {
+            File.SetUnixFileMode(manifest, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+
+        Assert.Single(hosts.SetUpFound().TakenOver);
+    }
+
+    [Fact]
+    public void A_takeover_is_said_once_it_can_be_kept_and_not_at_every_check_before()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix folder modes make the choices unwritable.");
+
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        FirefoxProfile(HostBrowser.Firefox, withAddOn: true);
+        var hosts = Keeping();
+        hosts.SetUpFound();
+        PlantOther(HostBrowser.Firefox, "/opt/other/host");
+        var folder = Path.GetDirectoryName(Choices)!;
+        File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+
+        try
+        {
+            Assert.Empty(hosts.SetUpFound().TakenOver);
+            Assert.Empty(hosts.SetUpFound().TakenOver);
+        }
+        finally
+        {
+            File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        Assert.Single(hosts.SetUpFound().TakenOver);
+        Assert.Empty(hosts.SetUpFound().TakenOver);
+    }
+
+    [Fact]
+    public void On_Windows_a_key_naming_keypastes_own_file_that_is_gone_is_not_set_up_and_is_repaired()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows looks up manifests in the registry.");
+
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        ChromiumProfile(HostBrowser.Edge, BrowserIdentity.EdgeAddOns.Id);
+        var hosts = Keeping();
+        Assert.Equal(HostOutcome.On, Assert.Single(hosts.SetUpFound().SetUp).Outcome);
+        File.Delete(_places.ManifestFile(HostBrowser.Edge)!);
+
+        Assert.Equal((HostState.NotSetUp, null), Status(hosts, HostBrowser.Edge));
+        var check = hosts.SetUpFound();
+
+        Assert.Empty(check.TakenOver);
+        Assert.Equal([new HostChange(HostBrowser.Edge, HostOutcome.On)], check.SetUp);
+        Assert.Equal((HostState.Keypaste, _program), Status(hosts, HostBrowser.Edge));
+
+        File.Delete(_places.ManifestFile(HostBrowser.Edge)!);
+        Assert.Equal(HostOutcome.Off, hosts.TurnOff(HostBrowser.Edge).Outcome);
+        Assert.Null(Registry.CurrentUser.OpenSubKey(_places.RegistryKey(HostBrowser.Edge)));
+    }
+
     [Fact]
     public void A_choices_file_that_cannot_be_read_sets_nothing_up_and_is_left_as_it_is()
     {

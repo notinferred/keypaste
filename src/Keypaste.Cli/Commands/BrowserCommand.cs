@@ -100,7 +100,8 @@ internal static class BrowserCommand
 
     private static int Found(CliContext context, BrowserHosts hosts, string verb)
     {
-        var check = hosts.SetUpFound();
+        // A takeover found here is still kept as keypaste's, so the running app says it too.
+        var check = hosts.SetUpFound(forgetsTaken: false);
         var places = Places(context);
         var exit = CliApp.ExitSuccess;
 
