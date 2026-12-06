@@ -53,6 +53,26 @@ public sealed class SecurityRowsTests
         }
     });
 
+    /// <summary>A row's actions show on the row under the pointer, so the screen says each action once rather than on every row (Q.19, D.6).</summary>
+    [Fact]
+    public Task A_rows_actions_show_only_on_the_row_under_the_pointer() => HeadlessSession.On(async () =>
+    {
+        using var shell = WeakAndExpired("keypaste-security-once-");
+        await ShowSecurity(shell);
+
+        static List<Button> Actions(Grid row) =>
+            [.. row.GetVisualDescendants().OfType<Button>().Where(button => button.IsVisible && button.Command is not null)];
+
+        Assert.All(Actions(RowOf(shell, "Mail")).Concat(Actions(RowOf(shell, "Old key"))), button => Assert.Equal(0, button.Opacity));
+
+        WindowInput.Hover(shell.Window, RowOf(shell, "Mail").GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == "Mail"));
+        RenderedShell.Drain();
+
+        Assert.NotEmpty(Actions(RowOf(shell, "Mail")));
+        Assert.All(Actions(RowOf(shell, "Mail")), button => Assert.Equal(1, button.Opacity));
+        Assert.All(Actions(RowOf(shell, "Old key")), button => Assert.Equal(0, button.Opacity));
+    });
+
     [Fact]
     public Task Pressing_a_flagged_row_opens_its_item_in_Items() => HeadlessSession.On(async () =>
     {

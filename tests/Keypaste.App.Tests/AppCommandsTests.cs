@@ -310,6 +310,39 @@ public sealed class AppCommandsTests : IDisposable
         Assert.False(Find(commands, "Delete").CanRun());
     });
 
+    /// <summary>
+    /// Delete with the keyboard on a field's row asks to remove that field, never the item, and while the item is edited Delete
+    /// touches nothing but the text being typed (BACKLOG, founder 2026-12-04: "The Delete key offers to delete a field, pending confirmation").
+    /// </summary>
+    [Fact]
+    public Task Delete_on_a_fields_row_asks_to_remove_that_field_and_never_deletes_the_item_while_editing() => HeadlessSession.On(() =>
+    {
+        var entry = _session.Unlocked!.ReadEntries().Single();
+        var name = new EntryName(entry.GroupPath, entry.Title);
+        Assert.True(_session.Unlocked.SetFields(name, [new FieldWrite("Region", "eu-west-1", Protect: false)]));
+        using var shell = NewShell();
+        var items = Assert.IsType<EntriesViewModel>(shell.Content);
+        items.Selected = items.Rows.Single();
+        var detail = items.Detail!;
+        var region = detail.Fields.Single(field => field.Name == "Region");
+        IInputElement? focused = new Button { DataContext = region };
+        var commands = Commands(shell, focused: () => focused);
+
+        Find(commands, "Delete").Run();
+
+        Assert.Same(region, detail.RemovingField);
+        Assert.False(items.IsConfirmingDelete, "Delete on a field's row asked to delete the whole item");
+        Assert.Single(items.Rows);
+        detail.CancelRemoveFieldCommand.Press();
+
+        detail.EditCommand.Press();
+        focused = new Button { DataContext = detail };
+        Assert.False(Find(commands, "Delete").CanRun(), "Delete could delete the item while it was being edited");
+        focused = new Button { DataContext = detail.EditedFields.Single(field => field.OpenedName == "Region") };
+        Assert.False(Find(commands, "Delete").CanRun(), "Delete could act on a field row while the item was being edited");
+        Assert.Single(items.Rows);
+    });
+
     [Fact]
     public Task A_password_text_field_copies_nothing() => HeadlessSession.On(() =>
     {
