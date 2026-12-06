@@ -133,7 +133,7 @@ Every row is 1.0.0 unless its note names 1.0.1. [The desktop guide](desktop.md) 
 | History: list, reveal and restore a revision | History is in the same file, not a backup |
 | Trash: delete, restore, erase, empty | |
 | Notices in one place, at the window's foot over the content, which ends above them so nothing lies under one or moves down; toasts above them | 1.0.1 |
-| Saves off the window's thread, in the order made, the title bar saying saving; quitting waits up to 10 seconds for one under way | 1.0.1. A save takes as long as before. Copy as .env and the sealed-file key it makes, a project reference's ID, Security's first dismissal and its weak-password migration, a generated value kept from the generator, and the .env and KeePass imports still save on the window's thread |
+| Every save off the window's thread, in the order made, the title bar saying saving; quitting and the automatic locks wait up to 10 seconds for one under way | 1.0.1. A save takes as long as before |
 | Safe saves: backups in `<vault>.backups`, merges with another program's save, refusal of a stale or lossy save | Data KeePassLib doesn't know, such as a newer KDBX version's, is left out of the save and kept only in its backup |
 | Restore a backup from the unlock screen; export an encrypted copy | Nothing recovers a forgotten password or lost key file ([T-26], [T-37]) |
 | Lock: manual, idle (30 minutes by default), optionally on minimize; closing the window keeps vaults unlocked | Delivered values stay delivered ([T-23]) |
