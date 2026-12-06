@@ -65,7 +65,7 @@ public sealed class RunSealedFolderTests : IDisposable
         Seal();
 
         _harness.Prompt.Enqueue(_master, "n");
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
+        _harness.AssertExit(CliApp.ExitRefused, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
 
         Assert.Equal(
             [$"┌ {Path.Combine("~", "code", "myapp")} uses project myapp", "│ .env.keypaste sealed · loads dev", "└ Kept on this computer until you remove it."],
@@ -175,7 +175,7 @@ public sealed class RunSealedFolderTests : IDisposable
         Clear();
 
         _harness.Prompt.Enqueue(_master, "n");
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
+        _harness.AssertExit(CliApp.ExitRefused, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
 
         Assert.Contains($"this file's seal is good, but this computer allowed it in {Path.Combine("~", "code", "myapp")}, not here", _harness.Err, StringComparison.Ordinal);
     }
@@ -230,7 +230,7 @@ public sealed class RunSealedFolderTests : IDisposable
 
         Clear();
         _harness.Prompt.Enqueue(_master, "n");
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("project", "use", "--vault", _harness.VaultPath));
+        _harness.AssertExit(CliApp.ExitRefused, _harness.Run("project", "use", "--vault", _harness.VaultPath));
 
         Assert.Contains("against the copy verified on this computer on", _harness.Err, StringComparison.Ordinal);
         Assert.Contains("  + LOG_LEVEL=debug", _harness.Err, StringComparison.Ordinal);

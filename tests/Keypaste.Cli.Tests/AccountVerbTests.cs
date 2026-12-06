@@ -300,7 +300,7 @@ public sealed class AccountVerbTests : IDisposable
         _cli.Prompt.Interactive = true;
         _cli.Prompt.Enqueue("n");
 
-        _cli.AssertExit(CliApp.ExitUsageError, Account("delete"));
+        _cli.AssertExit(CliApp.ExitRefused, Account("delete"));
 
         Assert.Empty(_server.Requests);
         Assert.NotNull(Store.Read());
