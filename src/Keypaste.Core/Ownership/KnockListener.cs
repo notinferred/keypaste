@@ -12,7 +12,8 @@ namespace Keypaste.Core.Ownership;
 /// <remarks>
 /// The pipe is bound before the constructor returns. A connection the runtime refuses, which another user's
 /// is (THREATS.md T-10), and a peer gone before it was accepted are not answered, and the next is accepted.
-/// On Windows the pipe admits only this user, so a peer gone before it was accepted can still be told of.
+/// On Windows the pipe admits only this user, so a peer gone before it was accepted can still be told of, with the request
+/// it left: each instance holds a request's bytes as they are written, where a write to an instance that holds none waits for its reader.
 /// On Unix one instance answers connection after connection: the kernel queues connections behind the one answered,
 /// and making the instance anew closes its socket and drops them. Windows queues none, so instances wait beside the
 /// one answered and a thread of its own replaces each as it is taken, however long the pool takes to answer;
@@ -25,6 +26,9 @@ internal sealed class KnockListener : IDisposable
     // ERROR_NO_DATA: the peer connected and closed before the pipe waited for it.
     private const int _goneBeforeAccepted = unchecked((int)0x800700E8);
 
+    // A second start's request is the longest a peer sends.
+    private const int _requestBytesHeld = HandedFile.MaximumRequestBytes;
+
     // Peers connected and not yet answered, while the pool stands still; past this no instance is made until one has been.
     private const int _unansweredBound = 1024;
 
@@ -35,12 +39,12 @@ internal sealed class KnockListener : IDisposable
     /// <param name="endpoint">The pipe's name.</param>
     /// <param name="answer">Answers one accepted connection, which is hung up once the answer completes; given the token that stops listening.</param>
     /// <param name="unreachable">Told why, when the endpoint cannot be bound.</param>
-    /// <param name="goneBeforeAccepted">On Windows, told of a peer of this user that hung up before it was accepted; null leaves it unanswered.</param>
+    /// <param name="goneBeforeAccepted">On Windows, told of a peer of this user that hung up before it was accepted, with what it sent; null leaves it unanswered.</param>
     internal KnockListener(
         string endpoint,
         Func<NamedPipeServerStream, CancellationToken, Task> answer,
         Action<string> unreachable,
-        Action? goneBeforeAccepted = null) =>
+        Action<byte[]>? goneBeforeAccepted = null) =>
         _accepting = OperatingSystem.IsWindows()
             ? AcceptOnWindows(endpoint, answer, unreachable, goneBeforeAccepted, _stop.Token)
             : AcceptAsync(endpoint, answer, unreachable, _stop.Token);
@@ -70,8 +74,8 @@ internal sealed class KnockListener : IDisposable
         }
     }
 
-    private static NamedPipeServerStream Create(string endpoint, int instances, PipeOptions options) =>
-        new(endpoint, PipeDirection.InOut, instances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly | options);
+    private static NamedPipeServerStream Create(string endpoint, int instances, PipeOptions options, int inBufferSize = 0) =>
+        new(endpoint, PipeDirection.InOut, instances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly | options, inBufferSize, 0);
 
     private static async Task AcceptAsync(
         string endpoint,
@@ -127,7 +131,7 @@ internal sealed class KnockListener : IDisposable
         string endpoint,
         Func<NamedPipeServerStream, CancellationToken, Task> answer,
         Action<string> unreachable,
-        Action? goneBeforeAccepted,
+        Action<byte[]>? goneBeforeAccepted,
         CancellationToken stop)
     {
         NamedPipeServerStream? next = null;
@@ -205,11 +209,12 @@ internal sealed class KnockListener : IDisposable
         }
     }
 
+    [SupportedOSPlatform("windows")]
     private static async Task AnswerArrivalsAsync(
         Channel<NamedPipeServerStream> arrivals,
         Func<NamedPipeServerStream, CancellationToken, Task> answer,
         Action<string> unreachable,
-        Action? goneBeforeAccepted,
+        Action<byte[]>? goneBeforeAccepted,
         CancellationToken stop)
     {
         try
@@ -245,10 +250,11 @@ internal sealed class KnockListener : IDisposable
 
     // No limit, since an instance closed here lives on while its peer holds it, as a second start reading its reply does.
     private static NamedPipeServerStream CreateOnWindows(string endpoint, PipeOptions options) =>
-        Create(endpoint, NamedPipeServerStream.MaxAllowedServerInstances, options);
+        Create(endpoint, NamedPipeServerStream.MaxAllowedServerInstances, options, _requestBytesHeld);
 
     // Whether the instance's peer is there to answer.
-    private static async Task<bool> ConnectedAsync(NamedPipeServerStream pipe, Action? goneBeforeAccepted, CancellationToken stop)
+    [SupportedOSPlatform("windows")]
+    private static async Task<bool> ConnectedAsync(NamedPipeServerStream pipe, Action<byte[]>? goneBeforeAccepted, CancellationToken stop)
     {
         try
         {
@@ -257,7 +263,7 @@ internal sealed class KnockListener : IDisposable
         }
         catch (IOException ex) when (ex.HResult == _goneBeforeAccepted)
         {
-            goneBeforeAccepted?.Invoke();
+            goneBeforeAccepted?.Invoke(PipeArrival.Left(pipe, _requestBytesHeld));
             return false;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

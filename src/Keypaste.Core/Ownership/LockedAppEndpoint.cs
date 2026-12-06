@@ -37,7 +37,7 @@ public sealed class LockedAppEndpoint : IDisposable
     {
         Name = name;
         // A bridge hangs up as soon as it connects, so one that lands before the app waits again is still a knock.
-        _listener = new KnockListener(name, (pipe, stop) => HearAsync(pipe, asked, stop), unreachable, () => Heard(asked));
+        _listener = new KnockListener(name, (pipe, stop) => HearAsync(pipe, asked, stop), unreachable, _ => Heard(asked));
     }
 
     /// <summary>The pipe this listens on.</summary>

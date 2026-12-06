@@ -135,14 +135,14 @@ public sealed class AppClaim : IDisposable
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
     /// <remarks>
     /// A connection that sends nothing well formed within a second, as a start from an earlier version sends nothing,
-    /// is still a request to show the window, and so is a start that gave up before a busy app reached it, which names nothing.
+    /// is still a request to show the window, and so is a start that gave up before a busy app reached it, with the file it named.
     /// </remarks>
     public IDisposable Listen(Func<string?, Task> show, Action<string> unreachable)
     {
         ArgumentNullException.ThrowIfNull(show);
         ArgumentNullException.ThrowIfNull(unreachable);
 
-        return new KnockListener(Endpoint, (pipe, stop) => ShowThenSayAsync(pipe, show, stop), unreachable, () => ShowUnanswered(() => show(null)));
+        return new KnockListener(Endpoint, (pipe, stop) => ShowThenSayAsync(pipe, show, stop), unreachable, left => ShowUnanswered(RequestIn(left), show));
     }
 
     /// <summary>
@@ -198,22 +198,29 @@ public sealed class AppClaim : IDisposable
     /// <summary>Releases the home for another process.</summary>
     public void Dispose() => _held?.Dispose();
 
-    /// <summary>Shows the window for a start that gave up before its knock was reached, folding such starts into a show still under way.</summary>
+    /// <summary>
+    /// Shows the window for a start that gave up before its knock was reached, offering the file it named; a start that named
+    /// none is folded into a show still under way.
+    /// </summary>
     /// <remarks>Windows reports such a start apart from one it answers; macOS and Linux still accept it, and the window is shown either way.</remarks>
-    internal void ShowUnanswered(Func<Task> show)
+    internal void ShowUnanswered(string? path, Func<string?, Task> show)
     {
         Interlocked.Increment(ref _requests);
 
         lock (_late)
         {
-            if (_lateShow is { IsCompleted: false })
+            if (path is null && _lateShow is { IsCompleted: false })
             {
                 return;
             }
 
-            _lateShow = show();
+            _lateShow = show(path);
         }
     }
+
+    // What a gone start left is its request only up to the delimiter a whole one ends with.
+    private static string? RequestIn(byte[] left) =>
+        Array.IndexOf(left, (byte)'\n') is var end and >= 0 ? HandedFile.FromRequest(left.AsSpan(0, end)) : null;
 
     private async Task ShowThenSayAsync(NamedPipeServerStream pipe, Func<string?, Task> show, CancellationToken stop)
     {
