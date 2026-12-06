@@ -49,7 +49,8 @@ namespace Keypaste.AppDriver;
 /// a headless display: <c>prompt</c> prints what the window shows and <c>prompt withdrawn</c> when it
 /// comes down, and the lines <c>once</c>, <c>always</c>, <c>allow</c>, <c>deny</c> and <c>close</c> click its buttons through
 /// the display's hit-testing or close it, so <c>DesktopApprovalTests</c> can answer a
-/// real request as a person would.
+/// real request as a person would. <c>type</c> types <c>KEYPASTE_DRIVER_NEW_PASSWORD</c> into a value prompt and
+/// <c>frame</c> saves the prompt on screen as a PNG, which scripts/demo/capture-demo.py records the demo with.
 /// </para>
 /// <para>
 /// A hold prints a <c>merged</c> line for each merge of another program's save the session makes, the notice's own words
@@ -96,7 +97,8 @@ internal static class Program
         "            (then per line of standard input: lock, unlock, status, edit <entry-path> [password], delete <entry-path>,\n" +
         "             restore <title>, notice, reload, merge,\n" +
         "             and with the app's own\n" +
-        "             prompt: once, always, allow, deny, close, show-prompt; activity;\n" +
+        "             prompt: once, always, allow, deny, close, show-prompt, type (KEYPASTE_DRIVER_NEW_PASSWORD into a value prompt),\n" +
+        "             frame <png> (the prompt as drawn); activity;\n" +
         "             tools, connect <tool>, connect-remove <tool>, confirm; settings <label>,\n" +
         "             setting <label> mode|values|run <word>, setting <label> see <selector,...>,\n" +
         "             setting <label> row <scope>, setting <label> row-mode <scope> <word>, setting <label> use-vault;\n" +
@@ -1067,6 +1069,16 @@ internal sealed class Driver(string home)
 
                 case ["setting", var label, .. var change]:
                     await agents.ChangeAsync(label, change).ConfigureAwait(true);
+                    break;
+
+                case ["type"]:
+                    await (screen ?? throw new DriverException("type needs the app's own prompt"))
+                        .TypeAsync(_newPassword).ConfigureAwait(true);
+                    break;
+
+                case ["frame", var path]:
+                    await (screen ?? throw new DriverException("frame needs the app's own prompt"))
+                        .SaveFrameAsync(path).ConfigureAwait(true);
                     break;
 
                 case [("once" or "always" or "allow" or "deny" or "close") and var answer]:
