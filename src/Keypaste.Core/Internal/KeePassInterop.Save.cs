@@ -3,6 +3,8 @@ extern alias KeePass;
 using System.ComponentModel;
 using System.Globalization;
 using KeePass::KeePassLib;
+using KeePass::KeePassLib.Cryptography.KeyDerivation;
+using KeePass::KeePassLib.Keys;
 using KeePass::KeePassLib.Serialization;
 
 namespace Keypaste.Core.Internal;
@@ -31,59 +33,105 @@ internal sealed partial class KeePassInterop
     /// <summary>Called with the file a save writes, after its bytes and before its flush, so a test can fail the write as a full disk does.</summary>
     internal Action<string>? WhileWriting { get; set; }
 
-    /// <summary>The vault as KDBX bytes, proven to open again, under the new key for a key change, before they can replace the file.</summary>
-    /// <remarks>A hardware key is asked once: the bytes open on the answer it gave the save, which <see cref="HardwareKey"/> keeps for the same challenge.</remarks>
-    /// <exception cref="VaultException">The bytes did not open, or must not replace the file.</exception>
-    private byte[] Produce(KeyChange? keyChange)
-    {
-        _database.RootGroup.CustomData.Set(_saveCountKey, ((_saveCount ?? 0) + 1).ToString(CultureInfo.InvariantCulture));
-        KeepInferredKinds();
-        MarkRecords();
-        var bytes = Serialize();
+    /// <summary>What one save produced: the bytes, and what they hold as the vault held it while they were made.</summary>
+    private sealed record Produced(byte[] Bytes, HashSet<PwUuid> Entries, long? SaveCount);
 
-        if (AfterSerializing is { } change)
+    /// <summary>The vault as KDBX bytes, proven to open again, under the new key for a key change, before they can replace the file.</summary>
+    /// <remarks>
+    /// <para>
+    /// The key is derived once, ahead, and the bytes are made under <paramref name="state"/>, the vault's lock, so an edit on
+    /// another thread waits for them rather than changing the tree while it is written; the lock is held for the writing
+    /// alone, never the derivation. The read-back and its comparison run after, outside the lock, against digests taken
+    /// with the bytes, and <c>asWritten</c> reads the vault under the same hold.
+    /// </para>
+    /// <para>A hardware key is asked once: the bytes open on the answer it gave the save, which <see cref="HardwareKey"/> keeps for the same challenge.</para>
+    /// </remarks>
+    /// <exception cref="VaultException">The bytes did not open, or must not replace the file.</exception>
+    private Produced Produce(KeyChange? keyChange, Lock state, Action? asWritten, SaveClock clock)
+    {
+        CompositeKey key;
+        byte[] seedless;
+
+        lock (state)
         {
-            bytes = change(bytes);
+            key = _database.MasterKey;
+            seedless = KdfParameters.SerializeExt(_database.KdfParameters);
         }
 
-        PwDatabase check = new();
+        using var ahead = SaveKeyDerivation.Ahead.Derive(key, KdfParameters.DeserializeExt(seedless));
+        var digestKey = RandomNumberGenerator.GetBytes(32);
+        byte[] bytes;
+        Produced produced;
+        List<string> fingerprint;
 
         try
         {
-            try
+            using ContentDigests digests = new(digestKey);
+
+            lock (state)
             {
-                check.MasterKey = keyChange is null ? _database.MasterKey : Reread(keyChange.Verify);
-                new KdbxFile(check).Load(new MemoryStream(bytes, writable: false), KeePass::KeePassLib.Serialization.KdbxFormat.Default, null);
-            }
-            catch (Exception ex)
-            {
-                throw new VaultException(
-                    keyChange is null
-                        ? "keypaste could not read back what it was about to save. Nothing was replaced."
-                        : "The new credentials did not open what was about to be saved. Nothing was replaced.",
-                    ex);
+                _database.RootGroup.CustomData.Set(_saveCountKey, ((_saveCount ?? 0) + 1).ToString(CultureInfo.InvariantCulture));
+                KeepInferredKinds();
+                MarkRecords();
+                bytes = Serialize();
+                produced = new Produced(bytes, EntryIds(_database), SaveCountOf(_database));
+                fingerprint = Fingerprint(_database, digests);
+                asWritten?.Invoke();
             }
 
-            RefuseUnfaithful(check);
-            return bytes;
-        }
-        catch
-        {
-            CryptographicOperations.ZeroMemory(bytes);
-            throw;
+            if (AfterSerializing is { } change)
+            {
+                bytes = change(bytes);
+                produced = produced with { Bytes = bytes };
+            }
+
+            PwDatabase check = new();
+
+            try
+            {
+                try
+                {
+                    check.MasterKey = keyChange is null ? key : Reread(keyChange.Verify);
+                    new KdbxFile(check).Load(new MemoryStream(bytes, writable: false), KeePass::KeePassLib.Serialization.KdbxFormat.Default, null);
+                }
+                catch (Exception ex)
+                {
+                    throw new VaultException(
+                        keyChange is null
+                            ? "keypaste could not read back what it was about to save. Nothing was replaced."
+                            : "The new credentials did not open what was about to be saved. Nothing was replaced.",
+                        ex);
+                }
+
+                RefuseUnfaithful(check, fingerprint, digests);
+                clock.Derived(ahead.Derivations);
+                return produced;
+            }
+            catch
+            {
+                CryptographicOperations.ZeroMemory(bytes);
+                throw;
+            }
+            finally
+            {
+                check.Close();
+            }
         }
         finally
         {
-            check.Close();
+            CryptographicOperations.ZeroMemory(digestKey);
         }
     }
 
     private static HashSet<PwUuid> EntryIds(PwDatabase database) => [.. database.RootGroup.GetEntries(true).Select(entry => entry.Uuid)];
 
-    /// <summary>Refuses a read-back that drops an entry of the file it replaces without recording its deletion, or that is not the open vault.</summary>
+    /// <summary>Refuses a read-back that drops an entry of the file it replaces without recording its deletion, or that is not the vault as it was written.</summary>
     /// <remarks>A delete for good and a merge record the deletion in the file's DeletedObjects; a move to the recycle bin keeps the entry.</remarks>
+    /// <param name="written">The bytes, read back.</param>
+    /// <param name="fingerprint">The open vault's <see cref="Fingerprint"/>, taken with <paramref name="digests"/> as the bytes were made.</param>
+    /// <param name="digests">The digests the fingerprint was taken with.</param>
     /// <exception cref="VaultException">The bytes must not replace the file.</exception>
-    private void RefuseUnfaithful(PwDatabase written)
+    private void RefuseUnfaithful(PwDatabase written, List<string> fingerprint, ContentDigests digests)
     {
         HashSet<PwUuid> kept = EntryIds(written);
         HashSet<PwUuid> deleted = [.. written.DeletedObjects.Select(tombstone => tombstone.Uuid)];
@@ -95,20 +143,9 @@ internal sealed partial class KeePassInterop
                 $"keypaste did not save: the new file would lose {lost} item(s) nobody deleted. Nothing was replaced."));
         }
 
-        var key = RandomNumberGenerator.GetBytes(32);
-
-        try
+        if (!fingerprint.SequenceEqual(Fingerprint(written, digests), StringComparer.Ordinal))
         {
-            using ContentDigests digests = new(key);
-
-            if (!Fingerprint(_database, digests).SequenceEqual(Fingerprint(written, digests), StringComparer.Ordinal))
-            {
-                throw new VaultException("keypaste did not save: what it was about to write is not the open vault. Nothing was replaced.");
-            }
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(key);
+            throw new VaultException("keypaste did not save: what it was about to write is not the open vault. Nothing was replaced.");
         }
     }
 
@@ -319,12 +356,15 @@ internal sealed partial class KeePassInterop
     /// abandons the save. Null when the caller has already taken its backup, or has none to take.
     /// </param>
     /// <param name="keyChange">A key change this save commits, verifying the bytes before they replace the vault; null for an ordinary save.</param>
+    /// <param name="state">The vault's lock, which every edit takes, held while the bytes are made.</param>
+    /// <param name="asWritten">Called under <paramref name="state"/> as the bytes are made, so the caller reads the vault as they hold it.</param>
     /// <param name="cancellationToken">
     /// Fails an attempt still waiting for the gate, or about to wait for it, with
     /// <see cref="OperationCanceledException"/>, so a save queued behind another writes nothing once
     /// its caller has given up on it; an attempt that holds the gate finishes.
     /// </param>
     internal byte[] Save(
+        Lock state,
         Func<bool>? hasChangedOnDisk,
         Action<int>? waitBetweenAttempts,
         SaveClock clock,
@@ -332,6 +372,7 @@ internal sealed partial class KeePassInterop
         Action<int>? duringAttempt = null,
         Action<string>? beforeReplacing = null,
         KeyChange? keyChange = null,
+        Action? asWritten = null,
         CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -343,15 +384,17 @@ internal sealed partial class KeePassInterop
 
         clock.Redirect(ProcessTemporaryDirectory.EnsureRedirected);
 
-        byte[] bytes;
+        Produced produced;
         try
         {
-            bytes = clock.Produce(() => Produce(keyChange));
+            produced = clock.Produce(() => Produce(keyChange, state, asWritten, clock));
         }
         catch (Exception ex) when (ex is not VaultException)
         {
             throw CouldNotSave(ex);
         }
+
+        var bytes = produced.Bytes;
 
         try
         {
@@ -360,8 +403,8 @@ internal sealed partial class KeePassInterop
             Retries.OnThisThread(attempts, outcome => outcome is { Exception: null, Result: false }, retry => clock.Wait(() => wait(retry)))
                 .Execute(() => TryAttempt(bytes, hasChangedOnDisk, clock, ++attempt, attempts, duringAttempt, ref beforeReplacing, cancellationToken));
 
-            _entriesOnDisk = EntryIds(_database);
-            _saveCount = SaveCountOf(_database);
+            _entriesOnDisk = produced.Entries;
+            _saveCount = produced.SaveCount;
             keyChange?.Committed = true;
             _database.Modified = false;
             return clock.Stamp(() => SHA256.HashData(bytes));

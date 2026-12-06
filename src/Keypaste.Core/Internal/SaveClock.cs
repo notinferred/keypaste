@@ -7,7 +7,7 @@ namespace Keypaste.Core.Internal;
 /// The components are disjoint and together are the caller's whole wait: <see cref="Total"/> is
 /// <see cref="Check"/> + <see cref="Redirect"/> + <see cref="Produce"/> + every attempt's parts + <see cref="Stamp"/>, plus
 /// the loop's own overhead. The retry schedule describes the attempts' <see cref="AttemptTiming.Wait"/>
-/// alone and bounds none of the others.
+/// alone and bounds none of the others. <see cref="Derivations"/> counts the keys producing the bytes derived, which is not a time.
 /// </remarks>
 internal readonly record struct SaveTiming(
     long Operation,
@@ -18,7 +18,8 @@ internal readonly record struct SaveTiming(
     TimeSpan? Produce,
     IReadOnlyList<AttemptTiming> Attempts,
     TimeSpan? Stamp,
-    TimeSpan Total);
+    TimeSpan Total,
+    int Derivations);
 
 /// <summary>One attempt, in the order its parts happen: gate wait, re-read, work, then the sleep after it.</summary>
 /// <remarks>
@@ -45,6 +46,7 @@ internal sealed class SaveClock
     private TimeSpan? _stamp;
     private TimeSpan _redirect;
     private int _gatedAttempt = -1;
+    private int _derivations;
     private long _gateTaken;
 
     /// <summary>Raised once per save, successful or not. Nothing subscribes outside a test.</summary>
@@ -60,6 +62,9 @@ internal sealed class SaveClock
     internal void Redirect(Action redirect) => Time(redirect, elapsed => _redirect = elapsed);
 
     internal T Produce<T>(Func<T> produce) => Time(produce, elapsed => _produce = elapsed);
+
+    /// <summary>Records how many keys producing the bytes derived.</summary>
+    internal void Derived(int derivations) => _derivations = derivations;
 
     internal void BeginAttempt() => _attempts.Add(default);
 
@@ -96,7 +101,8 @@ internal sealed class SaveClock
             _produce,
             _attempts,
             _stamp,
-            Stopwatch.GetElapsedTime(_started)));
+            Stopwatch.GetElapsedTime(_started),
+            _derivations));
 
     private AttemptTiming Current
     {
