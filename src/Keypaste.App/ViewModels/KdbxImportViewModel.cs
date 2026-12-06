@@ -539,7 +539,7 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, ISecretSin
     }
 
     [RelayCommand(CanExecute = nameof(CanConfirm))]
-    private void Confirm()
+    private async Task ConfirmAsync()
     {
         if (!CanConfirm || _probe is not { } probe)
         {
@@ -564,7 +564,7 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, ISecretSin
 
         // The commit saves for itself and takes its copies back when the save fails, so the open vault
         // never holds an import its file does not, and Confirm can be pressed again.
-        var write = _session.WriteWhole((vault, save) => source.Commit(vault, plan, save));
+        var write = await _session.WritingAsync(() => _session.WriteWhole((vault, save) => source.Commit(vault, plan, save))).ConfigureAwait(true);
 
         switch (write.Outcome)
         {

@@ -183,6 +183,27 @@ public sealed class ShareLinkJourneyTests : IDisposable
         window.Close();
     });
 
+    /// <summary>An added item's Undo that finds the item already gone says so, since the sheet that offered it has closed (D.6).</summary>
+    [Fact]
+    public Task An_added_items_Undo_that_cannot_put_it_back_says_so() => HeadlessSession.On(async () =>
+    {
+        var (shell, window) = Open();
+        using var _ = shell;
+
+        await OpenReadyAsync(shell, window, Plant(_sam));
+        Press(window, Visible<Button>(window, "AddReceivedToVault"));
+        await Until(() => !shell.HasReceived);
+        var toast = Assert.Single(shell.Toasts.Shown, shown => shown.Message.StartsWith("Added Sam's bank to ", StringComparison.Ordinal));
+        var made = Find("Sam's bank")!;
+        Assert.Equal(WriteOutcome.Saved, _session.Write(vault => vault.RemoveEntry(EntryName.Of(made)) != DeletionOutcome.NothingMatched, removed => removed).Outcome);
+
+        toast.Offer!.Run();
+        WindowInput.Drain();
+
+        Assert.Contains(shell.Toasts.Shown, shown => shown.Tone == ToastTone.Warning && shown.Message.StartsWith("That could not be undone", StringComparison.Ordinal));
+        window.Close();
+    });
+
     [Fact]
     public Task A_handed_link_opens_in_its_sheet_copies_a_field_and_adds_the_item_which_Undo_takes_back() => HeadlessSession.On(async () =>
     {

@@ -121,6 +121,29 @@ public sealed class SavesOffTheWindowTests : IDisposable
         Assert.Contains(_entries.Rows, row => row.Title == "while-saving");
     }
 
+    /// <summary>A generated value is kept in the generator history through the queue, after the save ahead of it, from a copy the popover's closing cannot clear (D.6).</summary>
+    [Fact]
+    public async Task A_generated_value_is_kept_through_the_queue_from_its_own_copy()
+    {
+        var holding = HoldTheQueue();
+        var value = new SecretField(_countdown);
+
+        foreach (var c in "kept-after-the-queue")
+        {
+            value.Type(c);
+        }
+
+        var keeping = GeneratorHistoryViewModel.KeepAsync(_session, value, null);
+        value.Dispose();
+
+        Assert.False(keeping.IsCompleted, "the value was kept before the save ahead of it finished");
+        _release.Set();
+        await holding;
+
+        Assert.Null(await keeping);
+        Assert.Single(_session.Read(vault => vault.ReadGeneratorHistory(), []));
+    }
+
     /// <summary>Holds the session's queue of window writes until <see cref="_release"/> is set, so a write started next waits behind it.</summary>
     private Task<WriteResult<bool>> HoldTheQueue()
     {

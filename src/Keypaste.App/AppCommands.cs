@@ -444,7 +444,7 @@ internal sealed class AppCommands
         [
             new AppCommand(Strings.EditSmartGroupLabel, [], () => Unmodal() is not null && Target<SmartGroupRow>() is not null, () => Unmodal()?.BeginSmartGroup(Target<SmartGroupRow>()!.Vault, Target<SmartGroupRow>()!.Group)),
             _line,
-            new AppCommand(Strings.DeleteSmartGroup, [], () => Unmodal() is not null && Target<SmartGroupRow>() is not null, () => Unmodal()?.DeleteSmartGroup(Target<SmartGroupRow>()!.Vault, Target<SmartGroupRow>()!.Group)),
+            new AppCommand(Strings.DeleteSmartGroup, [], () => Unmodal() is not null && Target<SmartGroupRow>() is not null, () => _ = Unmodal()?.DeleteSmartGroupAsync(Target<SmartGroupRow>()!.Vault, Target<SmartGroupRow>()!.Group)),
         ];
         _agentMenu = [agentSettings, connect, repair, _line, disconnect];
         _fieldMenu = [copyField, generateField, protectField, _line, removeField];
@@ -457,7 +457,7 @@ internal sealed class AppCommands
             Strings.MakeASmartGroup,
             [],
             () => Unmodal() is not null && Items()?.OpenItemVault is not null && Target<EntryTagChip>() is not null,
-            () => Unmodal()?.MakeSmartGroupOfTag(Items()!.OpenItemVault!, Target<EntryTagChip>()!.Tag));
+            () => _ = Unmodal()?.MakeSmartGroupOfTagAsync(Items()!.OpenItemVault!, Target<EntryTagChip>()!.Tag));
         _tagMenu = [tagSmartGroup, _line, removeTag];
         _noteKeyMenu = [openFindingItem, moveNoteKey, moveNoteKeyToStage, _line, dismissFinding, reviewFindingAgain];
         _lostTagMenu = [openFindingItem, restoreLostTag, _line, dismissFinding, reviewFindingAgain];

@@ -708,7 +708,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         try
         {
             // A vault unlocked while the picker was open is not the one the person chose to copy.
-            var write = await Task.Run(() => _session.Write(
+            var write = await _session.WriteAsync(
                 vault =>
                 {
                     if (!PathIdentity.SameFile(vault.Path, path))
@@ -719,7 +719,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
                     vault.ExportTo(destination);
                     return true;
                 },
-                _ => false)).ConfigureAwait(true);
+                _ => false).ConfigureAwait(true);
 
             Message = write.Outcome switch
             {

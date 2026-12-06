@@ -754,15 +754,20 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             Generator.TakeRecipe(remembered);
         }
 
-        GeneratorPopover = new GeneratorPopoverViewModel(_clipboard, Generator, field, value => KeepGenerated(field, value), value => UseGenerated(field, value), CloseGenerator);
+        GeneratorPopover = new GeneratorPopoverViewModel(_clipboard, Generator, field, value => KeepGeneratedAsync(field, value), value => UseGenerated(field, value), CloseGenerator);
     }
 
     // A custom field's value is kept under the field's name, so Details never offers it as the password.
-    private string? KeepGenerated(SecretField field, SecretField value)
+    private async Task<string?> KeepGeneratedAsync(SecretField field, SecretField value)
     {
         var forField = ReferenceEquals(field, NewPassword) ? null : AllEditedFields.FirstOrDefault(row => ReferenceEquals(row.Value, field))?.Name;
-        var problem = GeneratorHistoryViewModel.Keep(_session, value, _uuid, forField);
-        ReadGeneratedPasswords();
+        var problem = await GeneratorHistoryViewModel.KeepAsync(_session, value, _uuid, forField).ConfigureAwait(true);
+
+        if (!_disposed)
+        {
+            ReadGeneratedPasswords();
+        }
+
         return problem;
     }
 

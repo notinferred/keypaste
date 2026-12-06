@@ -131,9 +131,9 @@ internal sealed partial class ProjectSealViewModel : ObservableObject
             return;
         }
 
-        if (!Keyed(out problem))
+        if (await KeyedAsync().ConfigureAwait(true) is { } refused)
         {
-            _report(problem);
+            _report(refused);
             return;
         }
 
@@ -265,13 +265,14 @@ internal sealed partial class ProjectSealViewModel : ObservableObject
     }
 
     /// <summary>Makes and saves the project's seal key when it has none yet.</summary>
-    private bool Keyed(out string problem)
+    /// <returns>Why it could not be saved, or null once the project has its key.</returns>
+    private async Task<string?> KeyedAsync()
     {
-        var keyed = _session.Write(vault => ProjectSealKey.Ensure(vault, Project), update => update.Changed);
-        problem = keyed.Outcome is WriteOutcome.Saved or WriteOutcome.NothingToSave
-            ? string.Empty
+        var project = Project;
+        var keyed = await _session.WriteAsync(vault => ProjectSealKey.Ensure(vault, project), update => update.Changed).ConfigureAwait(true);
+        return keyed.Outcome is WriteOutcome.Saved or WriteOutcome.NothingToSave
+            ? null
             : $"The project's seal key could not be saved{(keyed.Reason is { } why ? $": {why.TrimEnd('.')}" : string.Empty)}.";
-        return problem.Length == 0;
     }
 
     private (string State, bool Offers, string Label) StateOf(Vault vault)

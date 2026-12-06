@@ -431,7 +431,7 @@ public sealed class NewItemTests : IDisposable
         panel = form.GeneratorPopover!;
         panel.Generator.Length = 12;
         var chosen = panel.Reveal();
-        panel.UseCommand.Execute(null);
+        panel.UseCommand.Press();
 
         Assert.False(form.HasGeneratorPopover);
         Assert.Equal(chosen, form.Password.Compose());
@@ -448,7 +448,7 @@ public sealed class NewItemTests : IDisposable
         var popover = form.GeneratorPopover!;
         popover.Generator.UseWords = true;
         var chosen = popover.Reveal();
-        popover.UseCommand.Execute(null);
+        popover.UseCommand.Press();
 
         var kept = Assert.Single(_session.Unlocked!.ReadGeneratorHistory());
         Assert.Null(kept.ItemUuid);

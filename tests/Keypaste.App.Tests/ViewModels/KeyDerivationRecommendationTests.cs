@@ -96,7 +96,7 @@ public sealed class KeyDerivationRecommendationTests : IDisposable
         using (var recommendations = Unlocked(_old))
         {
             review = recommendations.NeedsReview;
-            recommendations.DismissKeyDerivationCommand.Execute(null);
+            recommendations.DismissKeyDerivationCommand.Press();
 
             Assert.True(recommendations.KeyDerivationDismissed);
             Assert.False(recommendations.OffersStrengthen);

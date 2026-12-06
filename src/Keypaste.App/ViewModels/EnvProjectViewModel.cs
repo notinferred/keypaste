@@ -412,15 +412,15 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         }
 
         CloseGenerator();
-        GeneratorPopover = new GeneratorPopoverViewModel(Clipboard, Generator, field, value => KeepGenerated(field, value), value => UseGenerated(field, value), CloseGenerator);
+        GeneratorPopover = new GeneratorPopoverViewModel(Clipboard, Generator, field, value => KeepGeneratedAsync(field, value), value => UseGenerated(field, value), CloseGenerator);
     }
 
     // A replaced variable's value is kept on the item that holds it, under the variable's field; a new variable has no item yet.
-    private string? KeepGenerated(SecretField field, SecretField value)
+    private Task<string?> KeepGeneratedAsync(SecretField field, SecretField value)
     {
         if (!ReferenceEquals(field, ReplacementValue) || Replacing is not { } row)
         {
-            return GeneratorHistoryViewModel.Keep(_session, value, null);
+            return GeneratorHistoryViewModel.KeepAsync(_session, value, null);
         }
 
         string? uuid;
@@ -430,7 +430,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             uuid = read.Vault?.EntryUuid(row.Source.Entry);
         }
 
-        return GeneratorHistoryViewModel.Keep(_session, value, uuid, row.Source.Field);
+        return GeneratorHistoryViewModel.KeepAsync(_session, value, uuid, row.Source.Field);
     }
 
     private void UseGenerated(SecretField field, SecretField value)
@@ -716,11 +716,12 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// What Copy reference copies: the row's reference with its variable's ID, which the project's record is given and saved the first
     /// time; a save that fails leaves the ID in the open vault, which the next save writes.
     /// </summary>
-    internal string ReferenceWithId(EnvVariableRow row)
+    internal async Task<string> ReferenceWithIdAsync(EnvVariableRow row)
     {
         ArgumentNullException.ThrowIfNull(row);
 
-        _session.Write(vault => ProjectRecords.Ensure(vault, Name), update => update.Changed);
+        var project = Name;
+        await _session.WriteAsync(vault => ProjectRecords.Ensure(vault, project), update => update.Changed).ConfigureAwait(true);
 
         using var read = _session.Read();
 

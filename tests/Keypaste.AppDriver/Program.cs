@@ -516,7 +516,7 @@ internal sealed class Driver(string home)
     internal Task<int> ExportEnvAsync(string vault, string project, string environment, string file) =>
         WithProjectAsync(vault, project, environment, (screen, open) =>
         {
-            var said = open.Copy.ExportReferences(Path.GetFullPath(file), replace: true);
+            var said = open.Copy.ExportReferencesToAsync(Path.GetFullPath(file), replace: true).GetAwaiter().GetResult();
             return said.StartsWith("Wrote", StringComparison.Ordinal) ? Did(said) : Refused(said);
         });
 

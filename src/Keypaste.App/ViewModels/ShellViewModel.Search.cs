@@ -269,12 +269,12 @@ internal sealed partial class ShellViewModel : ISearchBarHost
         }
 
         BeginSaveSearch();
-        SaveSearch();
+        _ = SaveSearchAsync();
     }
 
     /// <summary>Save: the bar's whole search, each term a condition of its own and its words one saved search, and its scope's place kept as a smart group of the vault in view, listed under Smart groups and kept up to date as items change.</summary>
     [RelayCommand(CanExecute = nameof(CanSaveSearch))]
-    private void SaveSearch()
+    private async Task SaveSearchAsync()
     {
         if (SaveSearchProblem is { } refused)
         {
@@ -304,7 +304,7 @@ internal sealed partial class ShellViewModel : ISearchBarHost
             return;
         }
 
-        if (WriteSmartGroups(_itemsVault, groups => [.. groups, saved]) is { } failed)
+        if (await WriteSmartGroupsAsync(_itemsVault, groups => [.. groups, saved]).ConfigureAwait(true) is { } failed)
         {
             ShowToast(failed, ToastTone.Warning);
             return;
