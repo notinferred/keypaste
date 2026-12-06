@@ -294,6 +294,15 @@ public static class ProjectsJsonMigration
                     }
 
                     text = Encoding.UTF8.GetString(bytes);
+
+                    // A move that swapped the file in but couldn't keep its Yes left the original beside it, whose references name the stages it loaded.
+                    if (KeptStages(link, out var keptStages))
+                    {
+                        headerAdded = true;
+                        stageFreed = true;
+                        former = keptStages.Count > 0 ? string.Join(", ", keptStages) : null;
+                    }
+
                     break;
 
                 default:
@@ -346,6 +355,17 @@ public static class ProjectsJsonMigration
         }
 
         return ("sealed", new MigratedFolder(link.Directory, link.Project, former, headerAdded, stageFreed, !link.Autoload), null);
+    }
+
+    /// <summary>Whether the folder keeps a 1.0.0 original this move would adopt for the link's project, with the stages other than dev it named.</summary>
+    private static bool KeptStages(Link link, out IReadOnlyList<string> stages)
+    {
+        stages = [];
+        var kept = Path.Combine(link.Directory, KeptEnvFileName);
+        return File.Exists(kept)
+            && EnvFileDiscovery.TryRead(new DiscoveredEnvFile(link.Directory, kept), out var bytes, out _)
+            && SealedEnvFile.TryRead(bytes, out _, out _) == SealedEnvFileRead.NoHeader
+            && Unadoptable(bytes, link.Project, out stages) is null;
     }
 
     private static LeftFolder Left(Link link, string why) => new(link.Directory, link.Project, why, TriedAgain: false);

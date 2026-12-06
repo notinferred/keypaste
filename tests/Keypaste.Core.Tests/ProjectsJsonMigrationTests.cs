@@ -100,6 +100,24 @@ public sealed class ProjectsJsonMigrationTests : IDisposable
     }
 
     [Fact]
+    public void A_retry_after_the_yes_failed_still_lists_the_adopted_file_as_now_loading_dev_with_its_header_added()
+    {
+        var folder = Folder("billing");
+        File.WriteAllText(EnvFile(folder), "DB=kp://myapp/staging/DATABASE_URL\n");
+        Links(Link(folder, "myapp"));
+        var refusing = FolderAllowances.For(Home, VaultIdentity.Of(Home, VaultPath), () => _vault, _ => new AgentSave(AgentSaveOutcome.Refused, "disk full"));
+
+        var failed = ProjectsJsonMigration.Run(Home, new OpenVault(this) { Folders = refusing }, _clock);
+
+        Assert.True(Assert.Single(failed.Left).TriedAgain);
+        Assert.True(File.Exists(KeptEnvFile(folder)), "the first attempt should have swapped the sealed file in");
+
+        var moved = Assert.Single(Migrate().Sealed);
+
+        Assert.Equal(new MigratedFolder(folder, "myapp", "staging", true, true, false), moved);
+    }
+
+    [Fact]
     public void The_kept_original_survives_later_unlocks_so_a_return_to_1_0_0_renames_it_back()
     {
         var folder = Folder("myapp");
@@ -256,6 +274,24 @@ public sealed class ProjectsJsonMigrationTests : IDisposable
         Assert.True(File.Exists(aside));
         Assert.Empty(Allows().All());
         Assert.Null(Listed()[0]!["migrated"]);
+    }
+
+    [Fact]
+    public void An_original_aside_under_the_sealed_file_a_crash_placed_says_to_remove_the_sealed_file_first()
+    {
+        var folder = Folder("myapp");
+        var aside = EnvFile(folder) + ".0badf00d" + MigratedEnvFiles.AsideSuffix;
+        File.WriteAllText(aside, "URL=kp://myapp/dev/DATABASE_URL\n");
+        var made = FolderSeal.New(_vault, "myapp");
+        _vault.Save();
+        File.WriteAllText(EnvFile(folder), made.Text);
+        Links(Link(folder, "myapp"));
+
+        var left = Assert.Single(Migrate().Left);
+
+        Assert.True(left.TriedAgain);
+        Assert.Contains($"remove the sealed {EnvReferenceFile.FileName} first, then put {Path.GetFileName(aside)} back", left.Why, StringComparison.Ordinal);
+        Assert.True(File.Exists(aside));
     }
 
     [Fact]

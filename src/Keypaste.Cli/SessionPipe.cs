@@ -55,7 +55,7 @@ internal static class SessionPipe
 
         if (attached is { Attached: true, Session: { } session })
         {
-            return new SessionAttachment(client, session, Refusal: null);
+            return new SessionAttachment(client, session, Refusal: null) { OwnerVersion = attached.OwnerVersion };
         }
 
         await client.DisposeAsync();
@@ -72,6 +72,9 @@ internal static class SessionPipe
 /// <param name="Refusal">Why an owner refused to attach, or null when it attached or nothing holds the vault.</param>
 internal sealed record SessionAttachment(ApproverClient? Client, string? Session, string? Refusal) : IAsyncDisposable
 {
+    /// <summary>The version the attached owner reported, or null from one older than that field or when nothing attached.</summary>
+    internal string? OwnerVersion { get; init; }
+
     /// <summary>Nothing holds the vault unlocked.</summary>
     internal static SessionAttachment Nobody { get; } = new(null, null, null);
 
