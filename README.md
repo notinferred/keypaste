@@ -36,7 +36,7 @@ Create a vault, connect your AI tools, then answer their requests in this termin
 
 ## Docs
 
-[Guides](docs/) · [Features](docs/FEATURES.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [keypaste.com](https://keypaste.com)
+[Guides](docs/) · [Features](docs/FEATURES.md) · [Security features](docs/security-features.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [keypaste.com](https://keypaste.com)
 
 Report security problems privately to <security@keypaste.com>.
 

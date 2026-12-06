@@ -37,6 +37,6 @@ Connecting AI tools, using your vault's variables in projects, and the reference
 
 ## Concepts
 
+- [Security features](../security-features.md): what keypaste adds to your agents, each feature's limits, and what is left to you.
 - [How approvals work](how-approvals-work.md): the bridge, the approver and what each answer does.
-- [How keypaste keeps agents in check](how-keypaste-keeps-agents-in-check.md): each safeguard, and what is left to you.
 - [KeePass and AI agents](../keepass-and-agents.md): what stays the same in your KeePass file and what changes.

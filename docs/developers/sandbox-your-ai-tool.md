@@ -55,5 +55,5 @@ A sandbox doesn't change what keypaste releases: an agent still gets what you al
 ## Next steps
 
 - [Full details](../safe-agents.md): Codex, Cursor, each platform, and what a sandbox leaves open
-- [How keypaste keeps agents in check](how-keypaste-keeps-agents-in-check.md)
+- [Security features](../security-features.md)
 - [Set what each agent gets](set-what-each-agent-gets.md)
