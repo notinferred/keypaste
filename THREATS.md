@@ -655,7 +655,7 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Limit.** Whatever the shell starts inherits the loaded values, and keeps them after a lock. A grant is held for the project ID the folder's file names, so a stage renamed while a terminal holds it keeps that terminal's values until it leaves the folder. Stripping them from agent CLIs reads the command as typed, so a tool started through a script, `npx`, another name or another program still inherits them, and PowerShell never strips. A shell started inside a loaded one inherits the values and never unloads them. The folder is the hook's claim. A same-user process can read the shell's environment, type into the terminal, or start a real interactive shell under a program it controls (assumption 1); the agent markers are advisory, since an agent can unset them. Which app a shell runs in is read from its parent processes, so Deny is the default only where that names VS Code or Cursor. Windows reads no terminal, so there the binding is the process id and start time alone. Values already loaded stay in the shell after a lock until its next prompt.
 
-**Status.** 1.0.0.
+**Status.** 1.0.0; the folder's sealed file unreleased.
 
 ### T-42 — A launch pass is a bearer for one run
 
@@ -675,7 +675,7 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Limit.** A same-user process can read the token and the pending sign-ins (assumption 1), and so can a proxy or certificate setting in the person's shell, such as `HTTPS_PROXY` or an added root certificate, on the token's way to api.keypaste.com. Once a day's 300 sign-in emails to new addresses are used up, a sign-in answers differently for an address that has an account, so on such a day anyone can learn whether an address has one; making the day that busy takes a few hundred sign-ins from a handful of connections. Someone who starts a sign-in to the person's address and gets them to read out the page's code is still signed in as them.
 
-**Status.** 1.0.0; the folder's sealed file unreleased.
+**Status.** 1.0.0.
 
 ### T-64 — Moving a folder's .env into keypaste could lose or leave its values
 
