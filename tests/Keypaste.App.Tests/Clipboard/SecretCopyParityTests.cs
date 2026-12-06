@@ -263,7 +263,7 @@ public sealed class SecretCopyParityTests
 
             Window = new Window();
             Clipboard = new AvaloniaClipboard(Window);
-            Shell = new ShellViewModel(Session, _directory, null, clipboard: Clipboard, clock: Clock, web: Launcher);
+            Shell = new ShellViewModel(Session, _directory, null, clipboard: Clipboard, clock: Clock, web: Launcher, post: action => Dispatcher.UIThread.Post(action));
             Window.Content = new ShellView { DataContext = Shell };
             Window.Show();
             Drain();

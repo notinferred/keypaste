@@ -136,14 +136,14 @@ public sealed partial class InteractionRulesTests
         form.Title = "stripe";
         RenderedShell.Drain();
 
-        Assert.Null(form.Create());
+        Assert.Null(form.CreateAsync().Finish());
         Assert.True(form.HasKeyNameProblem);
         Assert.False(form.HasError);
 
         form.KeyName = "STRIPE_KEY";
         Assert.False(form.HasKeyNameProblem);
 
-        Assert.Null(form.Create());
+        Assert.Null(form.CreateAsync().Finish());
         RenderedShell.Drain();
         Assert.Equal("Type or paste the key's value.", shell.Named<TextBlock>("NewItemKeyValueProblem").Text);
         Assert.False(form.HasError);

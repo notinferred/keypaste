@@ -112,7 +112,7 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.False(entries.Detail!.IsFavorite);
         Assert.Equal("Add to Favorites", entries.Detail.FavoriteLabel);
 
-        entries.Detail.ToggleFavoriteCommand.Execute(null);
+        entries.Detail.ToggleFavoriteCommand.Press();
 
         Assert.True(entries.Detail.IsFavorite);
         Assert.Contains(ItemPlaces.FavoriteTag, _session.Unlocked!.Tags(new EntryName("Work", "github"))!);
@@ -126,7 +126,7 @@ public sealed class ShellViewModelTests : IDisposable
 
         // Taken out, it stays listed while open, as an edit keeps its item, and Favorites chosen again lists nothing.
         listed.Selected = listed.Rows.Single();
-        listed.Detail!.ToggleFavoriteCommand.Execute(null);
+        listed.Detail!.ToggleFavoriteCommand.Press();
         favorites = shell.SidebarRows.OfType<PlaceRow>().Single(row => row.IsTop && row.Place == ItemPlace.Favorites);
         Assert.Equal(string.Empty, favorites.Count);
         shell.SelectedSidebarRow = shell.Place(ItemPlace.All);
@@ -144,14 +144,14 @@ public sealed class ShellViewModelTests : IDisposable
         var github = new EntryName("Work", "github");
         Assert.Equal(("Leave out of Security's checks", "Hide from browser fill"), (entries.Detail!.ChecksLabel, entries.Detail.BrowserFillLabel));
 
-        entries.Detail.ToggleChecksCommand.Execute(null);
-        entries.Detail.ToggleBrowserFillCommand.Execute(null);
+        entries.Detail.ToggleChecksCommand.Press();
+        entries.Detail.ToggleBrowserFillCommand.Press();
 
         Assert.Equal(new ItemExclusions(LeftOutOfChecks: true, HiddenFromBrowsers: true), _session.Unlocked!.ReadExclusions(github));
         Assert.Equal(("Include in Security's checks", "Offer in browser fill"), (entries.Detail.ChecksLabel, entries.Detail.BrowserFillLabel));
 
-        entries.Detail.ToggleChecksCommand.Execute(null);
-        entries.Detail.ToggleBrowserFillCommand.Execute(null);
+        entries.Detail.ToggleChecksCommand.Press();
+        entries.Detail.ToggleBrowserFillCommand.Press();
 
         Assert.Equal(new ItemExclusions(false, false), _session.Unlocked!.ReadExclusions(github));
     }

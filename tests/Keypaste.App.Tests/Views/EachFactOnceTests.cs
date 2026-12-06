@@ -96,6 +96,7 @@ public sealed class EachFactOnceTests
         RenderedShell.Drain();
 
         Choose(PressMenu(FieldMenu(shell, "Region")), "Protect field");
+        shell.Settle();
         Assert.True(entries.Detail!.Fields.Single(field => field.Name == "Region").IsProtected);
 
         Choose(PressMenu(FieldMenu(shell, "API_TOKEN")), "Remove field");
@@ -368,7 +369,7 @@ public sealed class EachFactOnceTests
         var field = shell.Commands.Menus.Single(menu => menu.Header == "Item").Entries.OfType<AppSubmenu>().Single(submenu => submenu.Header == "Field");
 
         Choose(PressMenu(FieldMenu(shell, "Region")), "Protect field");
-        RenderedShell.Drain();
+        shell.Settle();
 
         Assert.True(FieldMenu(shell, "Region").CopyButton!.IsFocused, "the keyboard went nowhere");
         Assert.True(field.Entries().OfType<AppCommand>().Single(command => command.Header == "Copy value").CanRun());

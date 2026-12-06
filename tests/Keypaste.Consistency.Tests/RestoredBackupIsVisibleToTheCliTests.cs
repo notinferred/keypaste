@@ -91,7 +91,8 @@ public sealed class RestoredBackupIsVisibleToTheCliTests
             detail.NewPassword.Type(c);
         }
 
-        detail.SaveCommand.Execute(null);
+        // The command saves off the caller's thread; nothing here owns a window's thread, so waiting for it is what a person does.
+        detail.SaveCommand.ExecuteAsync(null).GetAwaiter().GetResult();
 
         fixture.Session.Lock(VaultLockReason.Manual);
     }

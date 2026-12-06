@@ -56,8 +56,8 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
         _owner = owner;
         _restored = restored;
 
-        RestoreCommand = new RelayCommand(() => Restore(_selected, confirmed: null), () => _selected is not null);
-        ConfirmRestoreCommand = new RelayCommand(ConfirmRestore, () => Asking is not null);
+        RestoreCommand = new AsyncRelayCommand(() => RestoreAsync(_selected, confirmed: null), () => _selected is not null);
+        ConfirmRestoreCommand = new AsyncRelayCommand(ConfirmRestoreAsync, () => Asking is not null);
         CancelRestoreCommand = new RelayCommand(() => Asking = null, () => Asking is not null);
     }
 
@@ -131,10 +131,10 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
     private partial RestoreQuestion? Asking { get; set; }
 
     /// <summary>Makes the selected revision the entry's current values, first asking when that changes the item's projects.</summary>
-    internal RelayCommand RestoreCommand { get; }
+    internal AsyncRelayCommand RestoreCommand { get; }
 
     /// <summary>Restores the revision the waiting question is about.</summary>
-    internal RelayCommand ConfirmRestoreCommand { get; }
+    internal AsyncRelayCommand ConfirmRestoreCommand { get; }
 
     /// <summary>Drops the waiting question, restoring nothing.</summary>
     internal RelayCommand CancelRestoreCommand { get; }
@@ -284,7 +284,7 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
         Load();
     }
 
-    private void ConfirmRestore()
+    private async Task ConfirmRestoreAsync()
     {
         if (Asking is not { } asked)
         {
@@ -292,13 +292,13 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
         }
 
         Asking = null;
-        Restore(asked.Row, asked);
+        await RestoreAsync(asked.Row, asked).ConfigureAwait(true);
     }
 
     /// <summary>Restores a revision, or holds the question a change to the item's projects needs first.</summary>
     /// <param name="row">The revision.</param>
     /// <param name="confirmed">The question the person confirmed for it, or null when none was asked yet.</param>
-    private void Restore(EntryRevisionRow? row, RestoreQuestion? confirmed)
+    private async Task RestoreAsync(EntryRevisionRow? row, RestoreQuestion? confirmed)
     {
         if (row is null)
         {
@@ -307,7 +307,8 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
 
         // The revision's own title: restoring one from before a rename renames the entry back.
         var restored = new EntryName(_owner.GroupPath, row.Title) { Uuid = _owner.Name.Uuid };
-        var write = _session.Write(vault => TryRestore(vault, row, confirmed), attempt => attempt.Outcome == RevisionRestore.Restored);
+        var owner = _owner.Name;
+        var write = await _session.WriteAsync(vault => TryRestore(vault, owner, row, confirmed), attempt => attempt.Outcome == RevisionRestore.Restored).ConfigureAwait(true);
 
         if (write.Problem("restore this again") is { } problem)
         {
@@ -350,11 +351,11 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
     /// Restores the revision unless its project tags differ from the item's, which a restore puts back, and the person
     /// has not confirmed what that does with the item carrying the tags it carries now.
     /// </summary>
-    private RestoreAttempt TryRestore(Vault vault, EntryRevisionRow row, RestoreQuestion? confirmed)
+    private RestoreAttempt TryRestore(Vault vault, EntryName name, EntryRevisionRow row, RestoreQuestion? confirmed)
     {
         try
         {
-            if (vault.ReadHistory(_owner.Name) is not { } fresh || vault.Tags(_owner.Name) is not { } held)
+            if (vault.ReadHistory(name) is not { } fresh || vault.Tags(name) is not { } held)
             {
                 return new RestoreAttempt(RevisionRestore.Gone);
             }
@@ -366,7 +367,7 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
 
             if (confirmed is null || !confirmed.Held.SequenceEqual(held, StringComparer.Ordinal))
             {
-                var changes = ProjectTagChange.Restoring(vault, _owner.Name, fresh[row.Index]);
+                var changes = ProjectTagChange.Restoring(vault, name, fresh[row.Index]);
 
                 if (changes.Count > 0)
                 {
@@ -374,7 +375,7 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
                 }
             }
 
-            return new RestoreAttempt(vault.RestoreRevision(_owner.Name, row.Index) ? RevisionRestore.Restored : RevisionRestore.Gone);
+            return new RestoreAttempt(vault.RestoreRevision(name, row.Index) ? RevisionRestore.Restored : RevisionRestore.Gone);
         }
         catch (ArgumentOutOfRangeException)
         {

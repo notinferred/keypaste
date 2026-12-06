@@ -1307,9 +1307,13 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
     internal bool HasError => Error is not null;
 
+    /// <summary>Whether the item is being written, while the form takes no more typing.</summary>
+    [ObservableProperty]
+    internal partial bool IsSaving { get; private set; }
+
     /// <summary>Creates the item in the vault <see cref="SaveIn"/> names, with one core call and one save.</summary>
     /// <returns>The item's name, or null when it was refused and <see cref="Error"/> says why; nothing is written then.</returns>
-    internal EntryName? Create()
+    internal async Task<EntryName?> CreateAsync()
     {
         var title = Title.Trim();
 
@@ -1403,39 +1407,51 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
         var keepsPassword = ShowsPassword && Password.IsGenerated && Password.HasValue ? Generator.Recipe : null;
         var keptBeforeCreate = _keptBeforeCreate is { } kept && ReferenceEquals(kept.Session, _saveIn.Session) ? kept.Id : null;
-        var write = _saveIn.Session.Write(
-            vault =>
-            {
-                vault.CreateEntry(
-                    new VaultEntry
-                    {
-                        Title = title,
-                        GroupPath = SaveInGroup,
-                        Username = ShowsUsername ? Username.Trim() : string.Empty,
-                        Password = password,
-                        Url = ShowsUrl ? Url.Trim() : string.Empty,
-                        Notes = Notes,
-                        Kind = SelectedTemplate?.Kind ?? ItemKind.None,
-                    },
-                    fields,
-                    [.. Tags.Select(chip => chip.Tag)],
-                    oneTimeCode);
+        var session = _saveIn.Session;
+        var groupPath = SaveInGroup;
+        var entry = new VaultEntry
+        {
+            Title = title,
+            GroupPath = groupPath,
+            Username = ShowsUsername ? Username.Trim() : string.Empty,
+            Password = password,
+            Url = ShowsUrl ? Url.Trim() : string.Empty,
+            Notes = Notes,
+            Kind = SelectedTemplate?.Kind ?? ItemKind.None,
+        };
+        string[] tags = [.. Tags.Select(chip => chip.Tag)];
+        var generated = Password;
 
-                // The generated password goes into the item's own generator history, and its settings stay with it.
-                if (keepsPassword is { } recipe && vault.EntryUuid(new EntryName(SaveInGroup, title)) is { } uuid)
+        IsSaving = true;
+        WriteResult<bool> write;
+
+        try
+        {
+            write = await session.WriteAsync(
+                vault =>
                 {
-                    if (keptBeforeCreate is not null)
+                    vault.CreateEntry(entry, fields, tags, oneTimeCode);
+
+                    // The generated password goes into the item's own generator history, and its settings stay with it.
+                    if (keepsPassword is { } recipe && vault.EntryUuid(new EntryName(groupPath, title)) is { } uuid)
                     {
-                        vault.ForgetGenerated(keptBeforeCreate);
+                        if (keptBeforeCreate is not null)
+                        {
+                            vault.ForgetGenerated(keptBeforeCreate);
+                        }
+
+                        generated.KeepGenerated(vault, uuid);
+                        vault.RememberGeneratorSettings(new EntryName(groupPath, title), recipe, keepRevision: false);
                     }
 
-                    Password.KeepGenerated(vault, uuid);
-                    vault.RememberGeneratorSettings(new EntryName(SaveInGroup, title), recipe, keepRevision: false);
-                }
-
-                return true;
-            },
-            created => created);
+                    return true;
+                },
+                created => created).ConfigureAwait(true);
+        }
+        finally
+        {
+            IsSaving = false;
+        }
 
         if (write.Problem("add this again") is { } problem)
         {
@@ -1444,7 +1460,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         }
 
         Error = null;
-        return new EntryName(SaveInGroup, title);
+        return new EntryName(groupPath, title);
     }
 
     /// <summary>Removes a draft tag before the item exists.</summary>

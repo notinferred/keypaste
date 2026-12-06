@@ -1673,6 +1673,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             else
             {
                 session.Saved += OnSaved;
+                session.WritingChanged += OnWritingChanged;
                 session.Merged += OnMerged;
                 session.Edited += OnEdited;
                 session.Locked += ForgetRecentSearches;
@@ -1690,6 +1691,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private void Unfollow(AppVaultSession session)
     {
         session.Saved -= OnSaved;
+        session.WritingChanged -= OnWritingChanged;
         session.Merged -= OnMerged;
         session.Edited -= OnEdited;
         session.Locked -= ForgetRecentSearches;
@@ -1760,6 +1762,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         if (WatchOf(session)?.IsMerging == true)
         {
             ShowMerging();
+            return;
+        }
+
+        if (session.IsWriting)
+        {
+            ShowSaving();
             return;
         }
 
@@ -1839,6 +1847,16 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Current = Destinations.Of(DestinationKind.AgentActivity);
         (Content as AgentActivityViewModel)?.StartConnect();
     }
+
+    private void ShowSaving()
+    {
+        VaultSaveWords = "saving";
+        VaultStatusTone = StatusTone.Pending;
+        VaultStatusDetail = $"Saving · {VaultPath}";
+        VaultChanged = null;
+    }
+
+    private void OnWritingChanged(object? sender, EventArgs e) => Post(ReadVaultStatus);
 
     private void ShowMerging()
     {
