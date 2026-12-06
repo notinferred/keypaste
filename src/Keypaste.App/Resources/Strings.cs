@@ -958,6 +958,7 @@ public static class Strings
     public static string ThePasswordAsAnObject => Manager.GetString("ThePasswordAsAnObject", CultureInfo.CurrentUICulture)!;
     public static string TheSignInLinkExpiredSendAnother => Manager.GetString("TheSignInLinkExpiredSendAnother", CultureInfo.CurrentUICulture)!;
     public static string TheTOTPCode => Manager.GetString("TheTOTPCode", CultureInfo.CurrentUICulture)!;
+    public static string TheValueToGive => Manager.GetString("TheValueToGive", CultureInfo.CurrentUICulture)!;
     public static string TheValueToSave => Manager.GetString("TheValueToSave", CultureInfo.CurrentUICulture)!;
     public static string TheVaultIsSavedOnceTheKeyX6aa2e0 => Manager.GetString("TheVaultIsSavedOnceTheKeyX6aa2e0", CultureInfo.CurrentUICulture)!;
     public static string Theme => Manager.GetString("Theme", CultureInfo.CurrentUICulture)!;

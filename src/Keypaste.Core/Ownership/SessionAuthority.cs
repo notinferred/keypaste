@@ -1222,8 +1222,9 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         var resolved = await ResolveWithout(new HashSet<string>(StringComparer.Ordinal)).ConfigureAwait(false);
 
-        // A variable the set names and its stage lacks is asked for in keypaste's prompt; a run started in the app is not asked again.
-        if (resolved.LacksOnlyMissing && launch is null && source(admitted) is { } holding)
+        // A variable the set names and its stage lacks is asked for in keypaste's prompt where this owner asks for values; a run started
+        // in the app is not asked again, and one an owner cannot ask about is told what the stage lacks.
+        if (resolved.LacksOnlyMissing && launch is null && _values is not null && source(admitted) is { } holding)
         {
             var asked = await AskMissingAsync(
                 resolved.Missing,
