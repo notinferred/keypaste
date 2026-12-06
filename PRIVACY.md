@@ -6,7 +6,7 @@ Dan I Ochoa Barrios, an individual doing business as keypaste ("keypaste", "we",
 
 ## What we never receive
 
-Your vault, your master password, your key file, the secrets, notes and names inside your vault, your activity log, and which apps and agents you allow. keypaste keeps your vault in a file where you choose and never sends it to us. The command line sends us only the share links you make and your keypaste account's sign-ins, and the MCP bridge sends us nothing. The browser extension talks only to the keypaste app on your own computer.
+Your vault, your master password, your key file, the secrets, notes and names inside your vault, your activity log, and which apps and agents you allow. keypaste keeps your vault in a file where you choose and never sends it to us. The command line sends us only what its `share` and `account` commands send: the share links you make, check, cancel and open, and your keypaste account's sign-ins. The MCP bridge sends us nothing. The browser extension talks only to the keypaste app on your own computer. With update checks and crash reports off and no keypaste account, keypaste sends nothing while you use a vault. [What keypaste sends](https://github.com/notinferred/keypaste/blob/main/docs/network.md) lists every request it can make, what starts it, what it sends and what stops it.
 
 ## Crash reports
 
@@ -20,7 +20,7 @@ A report waits on your computer until it can be sent, and you can see it under S
 
 ## Update checks
 
-The desktop app asks dl.keypaste.com whether a newer version exists when you choose Check now in Settings and, unless you turn off Check for updates automatically there, when it opens and once a day; that request tells us only the version you run and your IP address, and downloading an update you chose also tells us which package your computer needs.
+The desktop app checks for updates by default: it asks dl.keypaste.com whether a newer version exists when it opens and once a day, until you turn off Check for updates automatically in Settings › General, and whenever you choose Check now there. That request tells us only the version you run and, as any request does, your IP address; downloading an update you chose also tells us which package your computer needs. The command line and the MCP bridge never check for updates.
 
 ## Share links
 

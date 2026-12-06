@@ -4,6 +4,7 @@ using KeePass::KeePassLib;
 using KeePass::KeePassLib.Cryptography.KeyDerivation;
 using KeePass::KeePassLib.Keys;
 using KeePass::KeePassLib.Serialization;
+using KeePass::KeePassLib.Utility;
 using Keypaste.Core.HardwareKeys;
 
 namespace Keypaste.Core.Internal;
@@ -69,7 +70,7 @@ internal sealed partial class KeePassInterop : IDisposable
         PwDatabase database = new();
         try
         {
-            database.New(IOConnectionInfo.FromPath(path), BuildKey(utf8Password, keyfilePath, hardwareKey));
+            database.New(LocalFile(path), BuildKey(utf8Password, keyfilePath, hardwareKey));
             database.KdfParameters = Argon2Parameters(policy.Standard);
             ApplyWriteSafety(database);
         }
@@ -151,19 +152,35 @@ internal sealed partial class KeePassInterop : IDisposable
             !string.IsNullOrEmpty(keyfilePath),
             hardwareKey is not null);
 
+    /// <summary>The vault file at <paramref name="path"/> as KeePassLib addresses it, refused unless it is a file on this computer.</summary>
+    /// <exception cref="VaultException"><paramref name="path"/> is a web address or a <c>data:</c> URI.</exception>
+    internal static IOConnectionInfo LocalFile(string path)
+    {
+        var file = IOConnectionInfo.FromPath(path);
+
+        // KeePassLib reads and writes a path holding "://" over the network, and reads a data: URI's own text (THREATS T-9).
+        if (!file.IsLocalFile() || StrUtil.IsDataUri(path))
+        {
+            throw new VaultException($"'{path}' is not a file on this computer; a vault opens only from a file.");
+        }
+
+        return file;
+    }
+
     private static PwDatabase OpenDatabase(string path, Func<CompositeKey> key, bool hasKeyfile, bool hasHardwareKey, byte[]? bytes = null)
     {
+        var file = LocalFile(path);
         PwDatabase database = new();
         try
         {
             if (bytes is null)
             {
-                database.Open(IOConnectionInfo.FromPath(path), key(), null);
+                database.Open(file, key(), null);
             }
             else
             {
                 // PwDatabase.Open's load, over the bytes the caller read and digested rather than a second read of the file.
-                database.New(IOConnectionInfo.FromPath(path), key());
+                database.New(file, key());
                 new KdbxFile(database).Load(new MemoryStream(bytes, writable: false), KeePass::KeePassLib.Serialization.KdbxFormat.Default, null);
                 database.Modified = false;
             }

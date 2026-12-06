@@ -5,7 +5,6 @@ using KeePass::KeePassLib;
 using KeePass::KeePassLib.Cryptography.Cipher;
 using KeePass::KeePassLib.Cryptography.KeyDerivation;
 using KeePass::KeePassLib.Security;
-using KeePass::KeePassLib.Serialization;
 using Keypaste.Core.Import;
 
 namespace Keypaste.Core.Internal;
@@ -570,7 +569,7 @@ internal sealed partial class KeePassInterop
         PwDatabase database = new();
         try
         {
-            database.New(IOConnectionInfo.FromPath(path), BuildKey(utf8Password, keyfilePath));
+            database.New(LocalFile(path), BuildKey(utf8Password, keyfilePath));
             database.DataCipherUuid = cipher == "ChaCha20" ? _chaCha20Uuid : StandardAesEngine.AesUuid;
 
             if (kdf == "AES-KDF")

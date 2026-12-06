@@ -237,7 +237,7 @@ internal sealed partial class KeePassInterop
             return;
         }
 
-        using (FileTransactionEx transaction = new(IOConnectionInfo.FromPath(target), _database.UseFileTransactions))
+        using (FileTransactionEx transaction = new(LocalFile(target), _database.UseFileTransactions))
         {
             var written = (FileStream)transaction.OpenWrite();
             var writtenTo = written.Name;

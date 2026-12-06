@@ -240,7 +240,7 @@ Unshipped helpers the tests and gates drive:
 
 | Helper | Stands in for |
 |---|---|
-| `AppDriver` | The desktop: one act, a served vault, a clicked prompt, the crash route on loopback |
+| `AppDriver` | The desktop: one act, a served vault, a clicked prompt, the crash route on loopback, a record of its own network use |
 | `FakeMcpClient` | Claude Code, so the connect gate never writes a real client's configuration |
 | `FakeBrowser` | keypaste's extension talking to a host |
 | `EnvReporter` | The child the run and capture tests start, reporting its environment |

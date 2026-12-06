@@ -37,7 +37,10 @@ internal sealed class Workspace : IDisposable
     /// <summary>Where the owner the home names logs what it answers.</summary>
     internal string OwnerLog => Path.Combine(Home, "audit.jsonl");
 
-    internal Dictionary<string, string> Environment => new() { ["KEYPASTE_HOME"] = Home };
+    /// <summary>Variables every process this workspace starts gets beside its home, such as a proxy a test watches.</summary>
+    internal Dictionary<string, string> Also { get; } = [];
+
+    internal Dictionary<string, string> Environment => new(Also) { ["KEYPASTE_HOME"] = Home };
 
     /// <summary>Stores <paramref name="secret"/> at <paramref name="entry"/> with the built keypaste.</summary>
     internal void Add(string entry, string secret) => Keypaste("set", Master, secret, entry, "--vault", Vault);
