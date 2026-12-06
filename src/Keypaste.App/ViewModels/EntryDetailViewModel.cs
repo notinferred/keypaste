@@ -347,12 +347,12 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>Whether the tags row shows: a tag other than a project's.</summary>
     internal bool HasChipTags => ChipTags.Count > 0;
 
-    /// <summary>What leaving would lose: the first form here holding what was typed, or a tag being typed; null when none does.</summary>
+    /// <summary>What leaving would lose: the first form here holding what was typed, or a tag being typed; null when none does, or while a change here is being saved, which lands whether or not the pane stays.</summary>
     internal string? UnsavedDraft =>
-        EditDraft() ?? SetTotpDraft()
+        IsSaving ? null : EditDraft() ?? SetTotpDraft()
         ?? (DraftTag.Trim().Length > 0 ? "this tag" : null);
 
-    internal Func<string?> EditDraft => () => IsEditing && EditChanges() ? "your changes to this item" : null;
+    internal Func<string?> EditDraft => () => IsEditing && !IsSaving && EditChanges() ? "your changes to this item" : null;
 
     /// <summary>Whether the edit holds anything Save would write, or a tag being typed.</summary>
     private bool EditChanges() =>
@@ -1613,20 +1613,21 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         IsConfirmingRotate = false;
 
         var name = Name;
+        var path = _entryPath;
         var write = await SavingAsync(_session.WriteAsync(vault => EntryRotation.Rotate(vault, name, SecretRecipe.Default), outcome => outcome == RotateOutcome.Rotated)).ConfigureAwait(true);
-
-        if (_disposed)
-        {
-            return;
-        }
-
         var problem = write.Outcome == WriteOutcome.NothingToSave
-            ? $"'{_entryPath}' could not be rotated here. Generate a new password in its edit form instead."
+            ? $"'{path}' could not be rotated here. Generate a new password in its edit form instead."
             : write.Problem("make your change again");
 
+        // Said even when the pane closed meanwhile, since the change was not made; only the pane's refresh is skipped.
         if (problem is not null)
         {
             Report(problem);
+            return;
+        }
+
+        if (_disposed)
+        {
             return;
         }
 
@@ -1686,21 +1687,22 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private async Task<bool> WriteAsync(Func<Vault, EntryName, bool> change, string? unchanged)
     {
         var name = Name;
+        var path = _entryPath;
         var write = await SavingAsync(_session.WriteAsync(vault => change(vault, name), changed => changed)).ConfigureAwait(true);
-
-        if (_disposed)
-        {
-            return false;
-        }
-
         var problem = write.Outcome == WriteOutcome.NothingToSave
-            ? unchanged ?? $"'{_entryPath}' is no longer in this vault. Choose another item."
+            ? unchanged ?? $"'{path}' is no longer in this vault. Choose another item."
             : write.Problem("make your change again");
 
+        // Said even when the pane closed meanwhile, since the change was not made; only the pane's refresh is skipped.
         if (problem is not null)
         {
             Report(problem);
             return false;
+        }
+
+        if (_disposed)
+        {
+            return true;
         }
 
         ReadFieldsAndTags();
@@ -2184,6 +2186,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         // Only a password the popover made, and nobody typed over, says which settings the item last used.
         var usedRecipe = _passwordFromPopover && NewPassword.IsGenerated ? Generator.Recipe : null;
         var name = Name;
+        var path = _entryPath;
+        var groupPath = GroupPath;
+        var title = Title;
 
         var write = await SavingAsync(_session.WriteAsync(
             vault =>
@@ -2207,25 +2212,30 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
                 return result;
             },
             result => result.Outcome == ItemEditOutcome.Edited)).ConfigureAwait(true);
-
-        if (_disposed)
-        {
-            return;
-        }
-
         var problem = write.Outcome == WriteOutcome.NothingToSave
             ? write.Value?.Outcome switch
             {
                 ItemEditOutcome.Unchanged => null,
-                ItemEditOutcome.TitleRefused => EntriesViewModel.Refusal(write.Value.TitleRefusal!.Value, new EntryName(GroupPath, edit.Title ?? Title)),
-                _ => $"'{_entryPath}' is no longer in this vault. Choose another item.",
+                ItemEditOutcome.TitleRefused => EntriesViewModel.Refusal(write.Value.TitleRefusal!.Value, new EntryName(groupPath, edit.Title ?? title)),
+                _ => $"'{path}' is no longer in this vault. Choose another item.",
             }
             : write.Problem("make your change again");
 
+        // Said even when the pane closed meanwhile, since the edit was not saved; only the pane's refresh is skipped.
         if (problem is not null)
         {
-            SaveLines = [];
             Report(problem);
+
+            if (!_disposed)
+            {
+                SaveLines = [];
+            }
+
+            return;
+        }
+
+        if (_disposed)
+        {
             return;
         }
 

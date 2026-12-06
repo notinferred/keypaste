@@ -121,9 +121,12 @@ public sealed class WriteThroughSessionTests
         Assert.False(session.IsWriting);
     }
 
-    /// <summary>Quitting waits for a write the window was saving, within the bound it gives the uses' save, so the change reaches the file (D.6).</summary>
-    [Fact]
-    public async Task Quitting_waits_for_a_write_from_the_window_to_reach_the_file()
+    /// <summary>Quitting and the locks nobody asked for wait for a write the window was saving, within the bound quitting gives the uses' save, so the change reaches the file (D.6).</summary>
+    [Theory]
+    [InlineData(nameof(VaultLockReason.Shutdown))]
+    [InlineData(nameof(VaultLockReason.Idle))]
+    [InlineData(nameof(VaultLockReason.Minimized))]
+    public async Task Quitting_or_an_auto_lock_waits_for_a_write_from_the_window_to_reach_the_file(string why)
     {
         using var fixture = new TempVault();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
@@ -140,7 +143,8 @@ public sealed class WriteThroughSessionTests
             },
             added => added);
         Assert.True(editing.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken), "the edit never ran");
-        var quitting = Task.Run(() => session.Lock(VaultLockReason.Shutdown), TestContext.Current.CancellationToken);
+        var reason = Enum.Parse<VaultLockReason>(why);
+        var quitting = Task.Run(() => session.Lock(reason), TestContext.Current.CancellationToken);
         release.Set();
         await quitting;
 

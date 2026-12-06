@@ -105,6 +105,68 @@ public sealed class SaveAndConcurrentEditsTests : IDisposable
         Assert.DoesNotContain("After", titles);
     }
 
+    /// <summary>With a hardware key attached, a save makes its bytes again under the lock after one edit landed, so a person is asked for two touches at most (D.6).</summary>
+    [Fact]
+    public async Task With_a_hardware_key_a_save_asks_two_touches_at_most_however_many_edits_land()
+    {
+        var path = Path.Combine(_directory, "two-touches.kdbx");
+        var cancel = TestContext.Current.CancellationToken;
+        using SteppedYubiKey device = new(new SoftwareYubiKey(_keySecret));
+        using HardwareKey key = new(device, 2);
+        using var vault = ClaimedVault.CreateWith(path, _master, null, key);
+        vault.Save();
+        device.Step = true;
+        var save = Task.Run(vault.Save, cancel);
+
+        Assert.True(device.Asked.Wait(_patience, cancel), "the save never asked for its first touch");
+        await Task.Run(() => vault.AddEntry(new VaultEntry { Title = "First", Password = "p" }), cancel).WaitAsync(_patience, cancel);
+        device.Proceed.Release();
+
+        Assert.True(device.Asked.Wait(_patience, cancel), "the save never asked again after the edit");
+        var second = Task.Run(() => vault.AddEntry(new VaultEntry { Title = "Second", Password = "p" }), cancel);
+        device.Proceed.Release();
+        await save.WaitAsync(_patience, cancel);
+        await second.WaitAsync(_patience, cancel);
+
+        Assert.Equal(2, device.Touches);
+        Assert.Equal(VaultSaveStatus.Unsaved, vault.SaveState().Status);
+    }
+
+    /// <summary>A hardware key that, while stepped, signals each ask and answers only when let go, one ask at a time.</summary>
+    private sealed class SteppedYubiKey(SoftwareYubiKey inner) : IChallengeResponseDevice, IDisposable
+    {
+        private int _touches;
+
+        internal bool Step { get; set; }
+
+        internal SemaphoreSlim Asked { get; } = new(0);
+
+        internal SemaphoreSlim Proceed { get; } = new(0);
+
+        internal int Touches => Volatile.Read(ref _touches);
+
+        public IReadOnlyList<HardwareKeyInfo> Find() => inner.Find();
+
+        public byte[] Respond(int slot, byte[] challenge, Action touchNeeded, CancellationToken cancellationToken)
+        {
+            if (Step)
+            {
+                Interlocked.Increment(ref _touches);
+                Asked.Release();
+                Proceed.Wait(_patience, cancellationToken);
+            }
+
+            return inner.Respond(slot, challenge, touchNeeded, cancellationToken);
+        }
+
+        public void Dispose()
+        {
+            Proceed.Release(8);
+            Asked.Dispose();
+            Proceed.Dispose();
+        }
+    }
+
     /// <summary>A hardware key that, once held, waits before answering until released, so a test can act while a save derives.</summary>
     private sealed class HeldYubiKey(SoftwareYubiKey inner) : IChallengeResponseDevice, IDisposable
     {
