@@ -962,10 +962,23 @@ internal sealed class AppCommands
         }
     }
 
-    private bool CanDelete() => !InField() && ItemsInView() is { } items && items.DeleteCommand.CanExecute(null);
+    // Delete acts on what has the keyboard: a field's row asks to remove that field, and while the item is edited only text is deleted, never the item.
+    private bool CanDelete() =>
+        !InField() && Pane() is not { IsEditing: true }
+        && (Field() is { } field ? field.RemoveCommand.CanExecute(null) : ItemsInView() is { } items && items.DeleteCommand.CanExecute(null));
 
-    // Asks first only where nothing could put the item back.
-    private void Delete() => ItemsInView()?.DeleteCommand.Press();
+    // Asks first only where nothing could put the item back; a field always asks.
+    private void Delete()
+    {
+        if (Field() is { } field)
+        {
+            field.RemoveCommand.Press();
+        }
+        else
+        {
+            ItemsInView()?.DeleteCommand.Press();
+        }
+    }
 
     private void SetState(WindowState state)
     {
