@@ -65,7 +65,7 @@ public sealed partial class RunningProgramsTests
         app.Send("once");
 
         var listed = Listed(app, program => program.Contains(" by=ci-probe", StringComparison.Ordinal));
-        Assert.Matches("^running pid=[0-9]+ program=sh(\\.exe)? project=ci stage=dev by=ci-probe$", listed);
+        Assert.Matches("^running pid=[0-9]+ program=sh(?i:\\.exe)? project=ci stage=dev by=ci-probe$", listed);
 
         Assert.StartsWith("stopped sh whole=", app.Act($"stop {Pid(listed)}"), StringComparison.Ordinal);
         bridge.Reply(asked);

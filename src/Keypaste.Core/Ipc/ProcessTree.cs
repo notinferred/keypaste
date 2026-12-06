@@ -34,6 +34,7 @@ internal sealed class SystemProcessTree : IProcessTree
     private const int _procPidTbsdInfo = 3;
     private const int _macPathBytes = 4096;
     private const uint _queryLimitedInformation = 0x1000;
+    private const uint _stillActive = 259;
 
     /// <inheritdoc/>
     public ProcessFacts? Of(int pid)
@@ -104,6 +105,12 @@ internal sealed class SystemProcessTree : IProcessTree
 
         try
         {
+            // An exited process still opens while anything holds a handle to it, so one that has exited reads as gone.
+            if (GetExitCodeProcess(process, out var exitCode) && exitCode != _stillActive)
+            {
+                return null;
+            }
+
             int? parent = NtQueryInformationProcess(process, 0, out var basic, Marshal.SizeOf<WindowsBasicInformation>(), out _) == 0
                 ? (int)basic.InheritedFromUniqueProcessId
                 : null;
@@ -163,6 +170,11 @@ internal sealed class SystemProcessTree : IProcessTree
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetProcessTimes(nint process, out long creation, out long exit, out long kernel, out long user);
+
+    [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetExitCodeProcess(nint process, out uint exitCode);
 
     [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
