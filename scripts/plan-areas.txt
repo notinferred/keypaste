@@ -75,6 +75,7 @@ docs/audit-log.md                                 docs
 docs/desktop.md                                   docs
 docs/desktop-checklist.md                         docs
 docs/safe-agents.md                               docs
+docs/security-features.md                         docs
 docs/cli/*.md                                     docs
 docs/help/*.md                                    docs
 docs/help/images/*                                docs

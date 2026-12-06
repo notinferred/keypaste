@@ -1,5 +1,7 @@
 # Security policy
 
+What each of keypaste's security features gives you, and where its limits are, is in [Security features](docs/security-features.md). This policy holds the laws every feature keeps and how to report a problem.
+
 ## Reporting a vulnerability
 
 Email <security@keypaste.com>. Don't use public issues, discussions or pull requests, and note that GitHub private vulnerability reporting is off.

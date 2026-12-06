@@ -79,6 +79,8 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Status.** `v0.3.0`; field and tag names 1.0.0.
 
+**Protected by.** [What agents see](docs/security-features.md#what-agents-see).
+
 ### T-2 — Prompt injection through the agent's stated reason
 
 **Threat.** The model writes `request_credential`'s free-text `reason` to persuade the person, redraw the prompt or shape the record of why a value was asked for.
@@ -88,6 +90,8 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 **Limit.** A sanitized reason can still persuade, and nothing judges whether it is honest. Sanitizing does not detect sensitive text an agent put in its arguments.
 
 **Status.** `v0.3.0` for the terminal prompt and audit excerpt; desktop prompts 1.0.0.
+
+**Protected by.** [Approval prompts](docs/security-features.md#approval-prompts).
 
 ### T-3 — Confused deputy: a malicious or impersonating client
 
@@ -109,6 +113,8 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Status.** `v0.3.0` for place patterns; tag selectors, setup's `**` and the visibility switches 1.0.0; the terminal's item lookup (T-43) and setup without `--expose` unreleased.
 
+**Protected by.** [What agents see](docs/security-features.md#what-agents-see).
+
 ### T-8 — Only the requested field leaves, and only on one path
 
 **Threat.** An agent asks for more than one field, a field it should never get, or a value carrying other fields inside it.
@@ -118,6 +124,8 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 **Limit.** A variable holding `{PASSWORD}` gives the password, under the variable's name, to whoever may get the variable. An unprotected field with one of those names that holds a secret anyway, as an imported item's may, leaves inside a variable that names it; protecting the field stops that. A run resolves references before its prompt, so a denial does not mean nothing was read (T-18). A one-time code with the password lets an agent sign in as the person within that period.
 
 **Status.** `v0.3.0` for one field per release and oversized values; custom fields, codes, placeholders and attachments 1.0.0; unprotected template fields in a variable unreleased.
+
+**Protected by.** [One field per release](docs/security-features.md#one-field-per-release).
 
 ### T-11 — Prompt fatigue, and clicking yes to make it stop
 
@@ -129,6 +137,8 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Status.** `v0.3.0` for one prompt at a time, `BUSY` and the cooldown; the per-agent queue and the desktop's focus rule and key arming 1.0.0.
 
+**Protected by.** [Approval prompts](docs/security-features.md#approval-prompts).
+
 ### T-53 — What two entries of one name did is recorded under the name they share
 
 **Threat.** No attacker: KeePass allows two items with one title in one group, so a release, share or audit line may not say which item it concerned.
@@ -138,6 +148,8 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 **Limit.** Lines written before lines named UUIDs give only the path, and count for neither item.
 
 **Status.** 1.0.0.
+
+**Protected by.** [One field per release](docs/security-features.md#one-field-per-release).
 
 ### T-54 — An agent asks the person to save a value
 
@@ -151,6 +163,8 @@ Unreleased: `request_value` asks for a value by what it is for, and one the vaul
 
 **Status.** 1.0.0; `request_value` and supplied values unreleased.
 
+**Protected by.** [Values stay out of the chat](docs/security-features.md#values-stay-out-of-the-chat).
+
 ### T-77 — An agent fishes for values through missing-value asks
 
 **Threat.** An agent, or a prompt injected into it, asks for values the vault does not hold, so the person types a secret where the agent can read it (OWASP's agentic top ten, ASI09, human-agent trust exploitation), names a variable that sounds routine to collect a real credential, or asks again and again until a tired person answers.
@@ -160,6 +174,8 @@ Unreleased: `request_value` asks for a value by what it is for, and one the vaul
 **Limit.** A person who believes the agent can still type a real secret into Use once or Save; the command the agent starts with it can send it anywhere, as any run can (T-35), and a saved value the person allows on a later prompt is the agent's like any release. The mark is bound to the agent's name, so another bridge with the same `--client-label` is asked too, and an unnamed bridge's mark covers every unnamed bridge; another agent gets the value under its own rules. A value held for Use once is bound to the agent's name, not its bridge: another bridge started with the same `--client-label`, or a same-user process speaking as it (T-3, T-73), can take it with its own run within the 2 minutes, though that run is still asked. The login warning matches words, so a login named unlike its site, or a request worded around it, is not flagged. An agent can ask once for each name it invents, and an unnamed bridge's refusals are held per connection. A run or the shell hook asks the same prompt for a variable its folder's file names and the stage lacks, and a script can start a run.
 
 **Status.** Unreleased.
+
+**Protected by.** [Values stay out of the chat](docs/security-features.md#values-stay-out-of-the-chat).
 
 ### T-79 — An agent plants a value it supplies
 
@@ -171,6 +187,8 @@ Unreleased: `request_value` asks for a value by what it is for, and one the vaul
 
 **Status.** Unreleased.
 
+**Protected by.** [Values stay out of the chat](docs/security-features.md#values-stay-out-of-the-chat).
+
 ### T-55 — A search maps the person's infrastructure
 
 **Threat.** An agent, or its model's provider, uses `find_access` to learn which hosts, accounts, projects and references go together.
@@ -180,6 +198,8 @@ Unreleased: `request_value` asks for a value by what it is for, and one the vaul
 **Limit.** Under `--expose "**"`, repeated searches can name every host, username and shared project, and with hosts and references on, every `Host` field and reference. Reading references decrypts every field of each item into the approver's memory.
 
 **Status.** 1.0.0.
+
+**Protected by.** [What agents see](docs/security-features.md#what-agents-see).
 
 ### T-56 — A linked set rides one approval
 
@@ -191,6 +211,8 @@ Unreleased: `request_value` asks for a value by what it is for, and one the vaul
 
 **Status.** 1.0.0.
 
+**Protected by.** [One field per release](docs/security-features.md#one-field-per-release).
+
 ### T-57 — An agent changes an item
 
 **Threat.** An agent uses `request_item_change` to persuade the person to trash, expire or delete the wrong item, or toggles the `needs-update` tag to mislabel an item or hide a stale-item warning.
@@ -200,6 +222,8 @@ Unreleased: `request_value` asks for a value by what it is for, and one the vaul
 **Limit.** A persuaded person has made the change, and nothing undoes a delete for good. Labels are unauthenticated, so a bridge under the creating agent's label may delete what that agent created (T-3). An agent can hide a stale-item warning by removing the tag, though each change is logged and kept in the item's history.
 
 **Status.** 1.0.0.
+
+**Protected by.** [Approval prompts](docs/security-features.md#approval-prompts).
 
 ## Allow and rules
 
@@ -213,6 +237,8 @@ Unreleased: `request_value` asks for a value by what it is for, and one the vaul
 
 **Status.** 1.0.0; `v0.3.0` releases unasked under `policy.toml` rules, recorded as `policy`.
 
+**Protected by.** [Agent rules](docs/security-features.md#agent-rules).
+
 ### T-13 — An Allow covers a kind of value, not the values you pictured
 
 **Threat.** Something changes the vault after the person set a rule (a new field, a tag, a move, a sync or a merge), so the rule covers values the person never pictured.
@@ -225,6 +251,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 
 **Status.** 1.0.0; `v0.3.0`'s `policy.toml` rules behave the same; the clash picker unreleased.
 
+**Protected by.** [Agent rules](docs/security-features.md#agent-rules).
+
 ### T-14 — An Allow is a standing grant to anything that can reach the owner
 
 **Threat.** A same-user process starts `keypaste mcp --expose "**"` under any label or none, or speaks the pipe itself, to collect every value released unasked.
@@ -234,6 +262,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 **Limit.** Such a process obtains every Allowed value except a protected stage's, and under another agent's label that agent's Allows and answers too, those lasting until the vault locks while the vault stays unlocked (T-73). Any 1.0.0 session (the app or 1.0.0's `keypaste approve`) keeps every Always allow it is given until removed. The pipe admits only the account without authenticating the peer.
 
 **Status.** 1.0.0; `v0.3.0` has the same exposure over `policy.toml`; Always allow until the vault locks unreleased.
+
+**Protected by.** [Approval prompts](docs/security-features.md#approval-prompts).
 
 ### T-73 — Another bridge under the same label gets an Always allow within the unlock
 
@@ -245,6 +275,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 
 **Status.** Unreleased.
 
+**Protected by.** [Approval prompts](docs/security-features.md#approval-prompts).
+
 ### T-15 — Agent rules are a file any program of the person's can write
 
 **Threat.** A same-user program writes a vault's file in `~/.keypaste/agents/`, or a synced or edited vault carries agent records, to change the agent rules.
@@ -254,6 +286,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 **Limit.** The seal authenticates the process holding the unlocked vault, not the person, so a same-user process holding it or reading its memory can seal any settings. The seal does not name its vault, so a copy of the vault unlocked first could take the file.
 
 **Status.** 1.0.0; `v0.3.0` reads an unsealed `policy.toml`, with no permission check on Windows; the 1.0.0 file's move unreleased.
+
+**Protected by.** [Agent rules](docs/security-features.md#agent-rules).
 
 ### T-17 — A timing oracle over Allow
 
@@ -275,6 +309,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 
 **Status.** 1.0.0; `v0.3.0` labels select `policy.toml` rules the same way.
 
+**Protected by.** [Agent rules](docs/security-features.md#agent-rules).
+
 ### T-63 — All vaults reaches vaults added later
 
 **Threat.** A tool connected to All vaults, which Connect registers by default, reaches a vault the person adds to keypaste later without ever choosing it for that tool, and so does anything that can write `app.toml`'s list of the local account's vaults.
@@ -284,6 +320,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 **Limit.** A same-user process that writes `app.toml` adds a vault to every All-vaults tool's reach, as it could already edit a tool's `--vault` (T-36). A bridge already running keeps the list it read until its tool restarts it. An Allow covers its category in every vault the tool reaches (T-14).
 
 **Status.** 1.0.0.
+
+**Protected by.** [Agent rules](docs/security-features.md#agent-rules).
 
 ### T-38 — One secret shared by two stages
 
@@ -295,6 +333,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 
 **Status.** 1.0.0.
 
+**Protected by.** [Protected stages](docs/security-features.md#protected-stages).
+
 ### T-78 — A value reused across stages
 
 **Threat.** A stage that lacks a variable gets another stage's value, so a development credential reaches staging or production, or a production one leaks down, without the person meaning it.
@@ -305,6 +345,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 
 **Status.** Unreleased.
 
+**Protected by.** [Protected stages](docs/security-features.md#protected-stages).
+
 ### T-41 — An agent asks for more access
 
 **Threat.** An agent with a shell runs `keypaste agents`, or wears the person down with requests, to widen its settings.
@@ -314,6 +356,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 **Limit.** A person who confirms an Allow gives every agent every value of that category.
 
 **Status.** 1.0.0.
+
+**Protected by.** [Agent rules](docs/security-features.md#agent-rules).
 
 ## The audit log
 
@@ -327,6 +371,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 
 **Status.** `v0.3.0` for the chain, `log verify` and `--expect`; checkpoints and compaction 1.0.0; each line's signature and the vault's anchor unreleased.
 
+**Protected by.** [Tamper-evident audit log](docs/security-features.md#tamper-evident-audit-log).
+
 ### T-6 — Unlogged access
 
 **Threat.** A full disk, lost permissions or an error lets an access go unrecorded, breaking security laws 3 and 7.
@@ -337,6 +383,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 
 **Status.** `v0.3.0`; approver-side recording 1.0.0.
 
+**Protected by.** [Tamper-evident audit log](docs/security-features.md#tamper-evident-audit-log).
+
 ### T-16 — The audit vocabulary is the only evidence a person was involved
 
 **Threat.** A line or agent-facing text presents an unasked release as a person's approval.
@@ -346,6 +394,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 **Limit.** Editing the vocabulary later breaks the chain unless the attacker repairs it too (T-5).
 
 **Status.** 1.0.0; `v0.3.0` records rule releases as `policy`.
+
+**Protected by.** [Tamper-evident audit log](docs/security-features.md#tamper-evident-audit-log).
 
 ## The approver and the local machine
 
@@ -359,6 +409,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 
 **Status.** `v0.3.0` for the terminal approver, removed in 1.0.1; the locked-app notice 1.0.0; a browser's unlock (T-69) unreleased.
 
+**Protected by.** [Your master password stays in keypaste](docs/security-features.md#your-master-password-stays-in-keypaste).
+
 ### T-10 — The approver channel
 
 **Threat.** Another local user binds or connects to the approver's pipe, which carries released values in plaintext, or a peer sends bad frames or exhausts connections.
@@ -368,6 +420,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 **Limit.** Another user can pre-create the Unix socket path, so requests fail closed. On Unix the socket sits under each process's `TMPDIR`, so a process with another `TMPDIR` doesn't find the approver, and one whose `TMPDIR` makes the path too long for a socket is told so; both fail closed. There is no confidentiality against root or same-user processes, and the connecting program each line records is advisory. Cross-user refusal is untested and rests on .NET's documented pipe behavior.
 
 **Status.** `v0.3.0` for the per-user pipe; session binding and the recorded program 1.0.0.
+
+**Protected by.** [Your master password stays in keypaste](docs/security-features.md#your-master-password-stays-in-keypaste).
 
 ### T-18 — Memory dumping
 
@@ -389,6 +443,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 
 **Status.** `v0.3.0` for `keypaste get`; desktop clearing and markers 1.0.0; the title bar's search in place of quick search unreleased.
 
+**Protected by.** [Locks and clears on its own](docs/security-features.md#locks-and-clears-on-its-own).
+
 ### T-29 — Which app has a vault open
 
 **Threat.** A second approver, a second app start, a path handed to the app, a CLI save behind the approver, or another user taking the app's pipe name splits which snapshot and lock agents meet.
@@ -408,6 +464,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 **Limit.** A person who allows without reading gets the change. A crash between the line and the save records an edit the vault does not hold. The app says, without asking anyone, whether a path a terminal typed names an item, as an edit's refusal already does, so a same-user program, an agent's shell included, can test guessed paths beyond any bridge's `--expose` (T-4); each test is recorded in the audit log.
 
 **Status.** 1.0.0; the item lookup and the old → new website and username unreleased.
+
+**Protected by.** [Approval prompts](docs/security-features.md#approval-prompts).
 
 ## The desktop app
 
@@ -431,6 +489,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 
 **Status.** 1.0.0.
 
+**Protected by.** [Protected stages](docs/security-features.md#protected-stages).
+
 ### T-23 — What auto-lock is for, and what it is not
 
 **Threat.** Someone walks up to an unattended computer while a vault is unlocked.
@@ -440,6 +500,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 **Limit.** A closed window is not a locked vault: until the idle lock, anyone at the computer can open the window again from the Dock, the menu bar or the tray, and agents' requests keep reaching the prompt. Windows Hello, PIN included, and Touch ID can undo these locks (T-44). Locking cannot erase copies (T-18).
 
 **Status.** 1.0.0.
+
+**Protected by.** [Locks and clears on its own](docs/security-features.md#locks-and-clears-on-its-own).
 
 ### T-24 — `recent.toml` tells anything that can read `~/.keypaste` where your vaults are
 
@@ -475,6 +537,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 
 **Status.** 1.0.0; reveal only by its eye, the generator's popover and fields starting as Text unreleased.
 
+**Protected by.** [Locks and clears on its own](docs/security-features.md#locks-and-clears-on-its-own).
+
 ### T-71 — Generated passwords and drafts kept in the vault
 
 **Threat.** Passwords the generator made, and draft logins kept from sign-up pages, are secrets the person may forget exist: shown in lists or search, released to agents or browsers, or left in copies of the vault.
@@ -494,6 +558,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 **Limit.** Backups and synced copies keep a record until they roll over, and a copy of the vault opened elsewhere holds it until its own unlock or save there. Another KeePass app shows the record's place as an ordinary entry. On Windows the restored `.env` gets its folder's permissions, not its original ACL.
 
 **Status.** Unreleased, with its tests.
+
+**Protected by.** [References, not values](docs/security-features.md#references-not-values).
 
 ### T-51 — A notification is read by more than the person
 
@@ -527,6 +593,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 
 **Status.** `v0.3.0`; Twofish vaults 1.0.0.
 
+**Protected by.** [A standard KeePass file](docs/security-features.md#a-standard-keepass-file).
+
 ### T-26 — Restoring a backup while the app is locked
 
 **Threat.** Someone who knows an earlier master password and can write the vault's directory restores an old copy, or a sync tool puts one in its place.
@@ -536,6 +604,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 **Limit.** Such a person can roll the vault back, losing the newer state's availability without disclosing anything; delete old copies after a password change. The warning refuses nothing, and misses a copy whose count is not lower or a first open in a new home.
 
 **Status.** 1.0.0.
+
+**Protected by.** [A standard KeePass file](docs/security-features.md#a-standard-keepass-file).
 
 ### T-27 — Naming a keyfile tells the machine where the second factor is
 
@@ -567,6 +637,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 
 **Status.** 1.0.0.
 
+**Protected by.** [A standard KeePass file](docs/security-features.md#a-standard-keepass-file).
+
 ### T-44 — Quick unlock stands in for the master password after a lock
 
 **Threat.** Anyone who can pass Windows Hello or Touch ID as this user, or who knows the Mac's login password, reopens the vault after a lock without the master password, or a same-user program obtains the copy's key and reads the app's memory.
@@ -576,6 +648,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 **Limit.** Anyone who passes Windows Hello, PIN included, whose fingerprint was enrolled, or who knows the Mac's login password can reopen the vault after those locks. A same-user program with the key and a read of the app's memory gets parts that open every copy of the vault, and a kept copy has no maximum age. Nothing has been tested against a real Windows Hello; Touch ID was seen on one Mac, with the notarized app, on 2026-11-23; the Mac's password in its place has not been seen on a real Mac.
 
 **Status.** 1.0.0, Windows and macOS.
+
+**Protected by.** [Locks and clears on its own](docs/security-features.md#locks-and-clears-on-its-own).
 
 ### T-72 — The vault records when and how often each item was copied
 
@@ -599,6 +673,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 
 **Status.** 1.0.0; `v0.3.0` has only the standalone `keypaste run`.
 
+**Protected by.** [Runs asked every time](docs/security-features.md#runs-asked-every-time).
+
 ### T-31 — A committed reference file chooses what a run injects
 
 **Threat.** Whoever controls a cloned repository's `.env.keypaste` chooses what a run or the shell hook injects, including literals such as `HTTPS_PROXY` or `NODE_OPTIONS` that send secrets elsewhere, or which project, stage or vault it reaches.
@@ -608,6 +684,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 **Limit.** A teammate who holds the vault, or held it before the key was rotated (T-75), can seal any literal into the file, and a literal they sealed loads without a question; the run and the app's prompt list every literal, and Seal again counts every literal a change adds, shown or not. A file the person names with `--env-file` is used sealed or not, and its literals, listed before the vault opens, are the person's to read. A stage-free reference, `kp://<project>/<KEY>`, resolves against whatever stage the person chooses: `--stage`, else the stage chosen in the terminal with `keypaste stage`, else, only with a terminal attached, `dev`; a run with none refuses rather than assume one. A cloned file can therefore reach a stage its author never named, so a protected stage such as `prod` is released only as it always is: asked about live in the app, never under an earlier approval, or with the master password typed for that run. An agent's `run` and `keypaste share` take only the stage-named form. A reference that lost its stage by mistake resolves against the chosen stage instead of being refused; the run names the stage it resolved. A reference's `?id=` resolves to the variable its ID names now, which can be another name than the line spells: the run says so in a warning naming the variable, and the ID never moves a reference to another stage. An ID is followed only within the project the line names, or the project that had that name before a rename, so a file `run` accepts for this folder's project cannot reach another project's value through an ID; an ID that names another project's variable, a removed variable, a gone item or field, or more than one variable is refused, never resolved by its name instead. The vault's records decide what an ID names, so whoever can edit the vault can point an ID at another variable of the same project, as they could edit the value itself.
 
 **Status.** 1.0.0; stage-free references, variable IDs, the seal and the folder's Yes unreleased.
+
+**Protected by.** [Sealed project files](docs/security-features.md#sealed-project-files).
 
 ### T-32 — A scoped token is a bearer credential
 
@@ -625,6 +703,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 
 **Status.** 1.0.0; the free check without the sender or the passphrase check for links this version makes, the passphrase checked after the open and generated by default unreleased.
 
+**Protected by.** [Encrypted share links](docs/security-features.md#encrypted-share-links).
+
 ### T-34 — A run's request is the runner's claim
 
 **Threat.** A same-user process repeats a command a person once allowed, to have a stage's values released again.
@@ -635,6 +715,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 
 **Status.** 1.0.0.
 
+**Protected by.** [Runs asked every time](docs/security-features.md#runs-asked-every-time).
+
 ### T-35 — A run keeps values out of the result, not out of the agent's reach
 
 **Threat.** An agent that names the command, and can often edit what it runs, uses the `run` tool to get at the values given to it.
@@ -644,6 +726,8 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 **Limit.** An approved run can leak a value encoded past the scrubber, to a file or over the network, and any same-user process can read the child's environment. Runs give no confidentiality against an agent with its own shell.
 
 **Status.** 1.0.0; scrubbing placeholder pieces unreleased.
+
+**Protected by.** [Runs asked every time](docs/security-features.md#runs-asked-every-time).
 
 ### T-65 — A terminal allowed to load a stage keeps loading it
 
@@ -657,6 +741,8 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Status.** 1.0.0; the folder's sealed file unreleased.
 
+**Protected by.** [Runs asked every time](docs/security-features.md#runs-asked-every-time).
+
 ### T-42 — A launch pass is a bearer for one run
 
 **Threat.** A same-user process reads the launch request or the run's environment and presents the launch pass first, receiving the values a macOS Run started with.
@@ -666,6 +752,8 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 **Limit.** A same-user process can present the pass first; the person's window then says it was used, and Activity shows both requests. Only Terminal is supported.
 
 **Status.** 1.0.0; an unsigned bundle's launcher runs only once its quarantine is cleared.
+
+**Protected by.** [Runs asked every time](docs/security-features.md#runs-asked-every-time).
 
 ### T-62 — A share token is a bearer for making links
 
@@ -677,6 +765,8 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Status.** 1.0.0.
 
+**Protected by.** [Encrypted share links](docs/security-features.md#encrypted-share-links).
+
 ### T-64 — Moving a folder's .env into keypaste could lose or leave its values
 
 **Threat.** Import and convert to references reads a plain `.env`, the folder's or one chosen from anywhere, puts its values in the vault and replaces the file with `.env.keypaste`. A save landing while it runs, a step failing halfway or a `.env.keypaste` already there could delete values that never reached the vault, overwrite someone's reference file, or leave a `.env` that git still commits. Asking git about a repository could start a program its configuration names.
@@ -686,6 +776,8 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 **Limit.** Deleting `.env` removes neither a copy in git history, in every clone, nor one in a backup. Without git installed, whether `.env` is tracked is not checked, and the move says so. The values exist as ordinary strings while the move runs, as in every `.env` read.
 
 **Status.** 1.0.0; the sealed file and no warning for an ignored one unreleased.
+
+**Protected by.** [References, not values](docs/security-features.md#references-not-values).
 
 ### T-75 — A former holder of the vault keeps the seal key
 
@@ -697,6 +789,8 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Status.** Unreleased.
 
+**Protected by.** [Sealed project files](docs/security-features.md#sealed-project-files).
+
 ### T-76 — A sealed file copied to another folder
 
 **Threat.** A sealed `.env.keypaste` proves who wrote it, not where it is: copied, by a repository or by hand, into another folder, it still verifies, so a folder the person never meant to link would load the project.
@@ -706,6 +800,8 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 **Limit.** As for agent rules (T-15), the seal authenticates the process holding the unlocked vault, not the person, so a same-user process holding it can seal any allow. A same-user process that writes a `projects.json` before a vault's move finished in this home, including in a home 1.0.0 never used, gets its links moved and allowed at that vault's next unlock in the app; the summary lists every folder it allowed. A same-user process that deletes the home's identity file makes it a new home, where a `projects.json` it writes is moved again at each vault's unlock (security law 13); that also voids every folder's Yes, so each folder the move does not allow asks again. A folder's allow lasts until it is removed in Projects; the file in that folder can change and still load, as long as its seal holds.
 
 **Status.** Unreleased.
+
+**Protected by.** [Sealed project files](docs/security-features.md#sealed-project-files).
 
 ## Install, setup and release
 
@@ -719,6 +815,8 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Status.** `v0.3.0` for the stdio bridge, with no crash reports; crash reports 1.0.0.
 
+**Protected by.** [Verifiable downloads and updates](docs/security-features.md#verifiable-downloads-and-updates).
+
 ### T-21 — The released binary is not the source you read
 
 **Threat.** A compromised Actions runner, action or storage credential substitutes a download's bytes, or replaces an archive together with its checksum.
@@ -729,6 +827,8 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Status.** `v0.3.0`, the first release with an attestation; desktop packages 1.0.0 ([RELEASE](docs/RELEASE.md)).
 
+**Protected by.** [Verifiable downloads and updates](docs/security-features.md#verifiable-downloads-and-updates).
+
 ### T-67 — An update replaces the app
 
 **Threat.** Whoever controls what dl.keypaste.com serves, or the network between it and the app, offers an older, altered or someone else's app, and the updater installs it in place of keypaste, which then holds the person's master password and vaults.
@@ -738,6 +838,8 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 **Limit.** On Linux the checksum is the only check: it comes from the same origin as the AppImage, so whoever can replace both there runs code on the next update, as for a downloaded AppImage (T-21); the app does not check the build attestation. A release workflow that signs with keypaste's own identity passes every check (T-21). Whoever blocks or freezes the feed keeps the app on its version; Settings says when a check could not reach the origin, not that a release was withheld. A same-user process can change the package between its check and its install (assumption 1). The Windows publisher check rests on Microsoft's identity validation, and a renewed identity that changed its validation usage would be refused until the person installs the update by hand. The request shows dl.keypaste.com the IP address and the running version.
 
 **Status.** 1.0.0.
+
+**Protected by.** [Verifiable downloads and updates](docs/security-features.md#verifiable-downloads-and-updates).
 
 ### T-39 — The terminal's `keypaste` is whatever its PATH entry or link names
 
@@ -771,6 +873,8 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Status.** 1.0.0; one-time codes, generated passwords, saves and a browser's unlock unreleased.
 
+**Protected by.** [Pick-to-fill](docs/security-features.md#pick-to-fill).
+
 ### T-49 — Another program answers keypaste's host name
 
 **Threat.** A same-user program writes a manifest for `com.keypaste.browser` where a browser looks first, so the browser starts it and sends it the pairing key.
@@ -801,6 +905,8 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Status.** 1.0.0; the widened match, the library of shared sign-ins and KeePassDX's `URL_n` fields unreleased.
 
+**Protected by.** [Pick-to-fill](docs/security-features.md#pick-to-fill).
+
 ### T-59 — keypaste believes the extension about which page asks, and whether the person picked
 
 **Threat.** A page tricks the person into a click on keypaste's list, by clickjacking as Marek Tóth showed at DEF CON 33 in 2025, or a process holding a pairing's key names any page and claims the person picked.
@@ -810,6 +916,8 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 **Limit.** keypaste sees only the extension's word, not the page or the click. A process holding a pairing's key lists any site's login names and receives any of them by claiming a pick, and, unreleased, any one-time code the same way, and claims the person's answer to a save or update (T-68). keypaste attributes a browser pairing's lines to the person, so when an AI agent drives the person's browser, its fills are logged as the person's.
 
 **Status.** 1.0.0; a click in the login field and one-time codes unreleased.
+
+**Protected by.** [Pick-to-fill](docs/security-features.md#pick-to-fill).
 
 ### T-60 — The extension, someone else's code, receives passwords
 
@@ -821,6 +929,8 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Status.** 1.0.0; the extension is not yet in a store; one-time codes and the extension holding generated and submitted passwords unreleased.
 
+**Protected by.** [Pick-to-fill](docs/security-features.md#pick-to-fill).
+
 ### T-68 — A page or the extension proposes a save or an update
 
 **Threat.** A page, a compromised extension or a process holding a pairing's key proposes saving a login or updating a login's password: to replace a working password with one it chose, attach a login to the wrong account or site, or flood the vault with saves. A page can also draw a lookalike of keypaste's bar.
@@ -831,6 +941,8 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Status.** Unreleased, with its tests.
 
+**Protected by.** [Pick-to-fill](docs/security-features.md#pick-to-fill).
+
 ### T-69 — An unlock a browser asked for finishes its request
 
 **Threat.** Whoever holds a pairing's key, or a page, makes an unlock appear to collect the master password, or to have a request finished that the person didn't start; or an old or swapped request rides the person's unlock.
@@ -840,6 +952,8 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 **Limit.** Whoever holds a pairing's key can put keypaste's unlock in front of the person at any time. A page can draw a fake unlock in the page; keypaste never asks there, which only the person can tell. Unlocking for a browser opens the vault for every agent and browser, not only that request.
 
 **Status.** Unreleased, with its tests.
+
+**Protected by.** [Pick-to-fill](docs/security-features.md#pick-to-fill).
 
 ### T-70 — A library update changes which sites share a login
 
