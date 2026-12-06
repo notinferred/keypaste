@@ -230,12 +230,21 @@ public static partial class ApproverProtocol
             || !TryBrowserField(root, "identification_key", out var key)
             || !TryString(root, "url", out var url)
             || !TryBrowserField(root, "uuid", out var uuid)
-            || !TrySubmitUrl(root))
+            || !TrySubmitUrl(root)
+            || !TryTopUrl(root)
+            || !TryContinued(root, out var continued))
         {
             return false;
         }
 
-        request = new BrowserCodeRequest(pairing, key, url, uuid) { SubmitUrl = Optional(root, "submit_url"), Vault = vault, Session = session };
+        request = new BrowserCodeRequest(pairing, key, url, uuid)
+        {
+            SubmitUrl = Optional(root, "submit_url"),
+            TopUrl = Optional(root, "top_url"),
+            Continued = continued,
+            Vault = vault,
+            Session = session,
+        };
         return true;
     }
 
@@ -260,12 +269,13 @@ public static partial class ApproverProtocol
                 || !TryOutcome(root, out var outcome)
                 || !TryString(root, "reason", out var reason)
                 || !TryString(root, "code", out var code)
-                || (outcome != BrowserOutcome.Done && code.Length > 0))
+                || (outcome != BrowserOutcome.Done && code.Length > 0)
+                || !TryContinuation(root, out var continueSite, out var continueSeconds))
             {
                 return false;
             }
 
-            reply = new BrowserCodeReply(outcome, reason) { Code = code };
+            reply = new BrowserCodeReply(outcome, reason) { Code = code, ContinueSite = continueSite, ContinueSeconds = continueSeconds };
             return true;
         }
     }

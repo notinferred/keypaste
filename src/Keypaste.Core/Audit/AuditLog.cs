@@ -911,6 +911,7 @@ public sealed class AuditLog : IDisposable
         AuditMethod.UntilLocked => "until-locked",
         AuditMethod.UntilLockedEnded => "until-locked-ended",
         AuditMethod.NameDenied => "name-denied",
+        AuditMethod.Continued => "continued",
         _ => "unknown",
     };
 

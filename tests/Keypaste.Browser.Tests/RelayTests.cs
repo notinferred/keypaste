@@ -786,7 +786,7 @@ public sealed class RelayTests
             new BrowserCodeRequest(_pairing, key, "https://github.com/sessions/two-factor", "0123456789abcdef0123456789abcdef") { Vault = rig.VaultPath, Session = "session-one" },
             Assert.IsType<BrowserCodeRequest>(rig.Owner.Asked[asked - 1]));
         Assert.Equal("492039", (string?)answer.Message!["totp"]);
-        Assert.Equal(new[] { "id", "nonce", "success", "totp", "version" }, answer.Message.Select(member => member.Key).Order(StringComparer.Ordinal));
+        Assert.Equal(new[] { "continueSeconds", "continueSite", "id", "nonce", "success", "totp", "version" }, answer.Message.Select(member => member.Key).Order(StringComparer.Ordinal));
         Assert.Equal("15", noItem.ErrorCode);
         Assert.Equal(asked, rig.Owner.Asked.Count);
     }
@@ -899,6 +899,149 @@ public sealed class RelayTests
         rig.CloseInput();
 
         Assert.Equal(0, await rig.Running.WaitAsync(_wait, Token));
+    }
+
+    /// <summary>
+    /// The extension asks only for what keypaste decides, so each pairing and check names the features the owner said it decides
+    /// that this relay forwards, and none from an owner before them.
+    /// </summary>
+    [Fact]
+    public async Task The_features_the_owner_decides_come_with_each_pairing_and_check_and_an_older_owner_s_none()
+    {
+        await using var olderRig = await RelayRig.KeyedAsync();
+        var older = await CheckAsync(olderRig, Key());
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = [BrowserFeatures.Fill, "a feature this relay does not know", BrowserFeatures.Frames];
+
+        var check = await CheckAsync(rig, Key());
+        var paired = await rig.Browser.RequestAsync("associate", new JsonObject { ["key"] = rig.Browser.PublicKey, ["idKey"] = Key() }, Token);
+
+        Assert.Empty(older.Message!["features"]!.AsArray());
+        Assert.Equal([BrowserFeatures.Fill, BrowserFeatures.Frames], check.Message!["features"]!.AsArray().Select(feature => (string?)feature));
+        Assert.Equal([BrowserFeatures.Fill, BrowserFeatures.Frames], paired.Message!["features"]!.AsArray().Select(feature => (string?)feature));
+    }
+
+    [Fact]
+    public async Task A_fill_of_the_parts_a_page_shows_a_continuation_and_a_frame_reach_the_owner_and_where_it_continues_comes_back()
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = BrowserFeatures.All;
+        rig.Owner.FillReply = new BrowserFillReply(BrowserOutcome.Done, string.Empty)
+        {
+            Logins = [new BrowserLogin(string.Empty, "4pple", "Apple Account", "0123456789abcdef0123456789abcdef")],
+            ContinueSite = "apple.com",
+            ContinueSeconds = 120,
+        };
+        var key = Key();
+        await CheckAsync(rig, key);
+
+        await rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://idmsa.apple.com/signin", ["topUrl"] = "https://www.icloud.com/", ["askTrust"] = "false" }, Token);
+        var password = await rig.Browser.RequestAsync(
+            "get-login",
+            new JsonObject
+            {
+                ["url"] = "https://idmsa.apple.com/signin",
+                ["topUrl"] = "https://www.icloud.com/",
+                ["uuid"] = "0123456789abcdef0123456789abcdef",
+                ["fill"] = "password",
+                ["continued"] = "true",
+            },
+            Token);
+        var username = await rig.Browser.RequestAsync("get-login", new JsonObject { ["url"] = "https://github.com/login", ["uuid"] = "0123456789abcdef0123456789abcdef", ["fill"] = "username" }, Token);
+        var unknown = await rig.Browser.RequestAsync("get-login", new JsonObject { ["url"] = "https://github.com/login", ["uuid"] = "0123456789abcdef0123456789abcdef", ["fill"] = "notes" }, Token);
+        var code = await rig.Browser.RequestAsync("get-login", new JsonObject { ["url"] = "https://github.com/login", ["uuid"] = "0123456789abcdef0123456789abcdef", ["fill"] = "totp" }, Token);
+
+        var asked = rig.Owner.Asked;
+        Assert.Equal(
+            new BrowserListRequest(_pairing, key, "https://idmsa.apple.com/signin") { TopUrl = "https://www.icloud.com/", AsksTrust = false, Vault = rig.VaultPath, Session = "session-one" },
+            Assert.IsType<BrowserListRequest>(asked[^3]));
+        Assert.Equal(
+            new BrowserReleaseRequest(_pairing, key, "https://idmsa.apple.com/signin", "0123456789abcdef0123456789abcdef")
+            {
+                TopUrl = "https://www.icloud.com/",
+                Fill = BrowserFill.Password,
+                Continued = true,
+                Vault = rig.VaultPath,
+                Session = "session-one",
+            },
+            Assert.IsType<BrowserReleaseRequest>(asked[^2]));
+        Assert.Equal((BrowserFill.Username, false), (Assert.IsType<BrowserReleaseRequest>(asked[^1]).Fill, ((BrowserReleaseRequest)asked[^1]).Continued));
+
+        // A one-time code leaves only through get-totp, so a fill naming one is not a fill keypaste knows.
+        Assert.Equal(("12", "12"), (unknown.ErrorCode, code.ErrorCode));
+
+        var entry = Assert.Single(password.Message!["entries"]!.AsArray())!.AsObject();
+        Assert.Equal(new[] { "login", "name", "password", "uuid" }, entry.Select(member => member.Key).Order(StringComparer.Ordinal));
+        Assert.Equal(("apple.com", 120), ((string?)password.Message["continueSite"], (int)password.Message["continueSeconds"]!));
+        Assert.NotNull(username.Message);
+    }
+
+    [Fact]
+    public async Task A_continued_code_in_a_frame_reaches_the_owner_and_where_it_continues_comes_back()
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = BrowserFeatures.All;
+        rig.Owner.CodeReply = new BrowserCodeReply(BrowserOutcome.Done, string.Empty) { Code = "492039", ContinueSite = "apple.com", ContinueSeconds = 120 };
+        var key = Key();
+        await CheckAsync(rig, key);
+
+        var answer = await rig.Browser.RequestAsync(
+            "get-totp",
+            new JsonObject
+            {
+                ["url"] = "https://idmsa.apple.com/verify",
+                ["topUrl"] = "https://www.icloud.com/",
+                ["uuid"] = "0123456789abcdef0123456789abcdef",
+                ["continued"] = "true",
+            },
+            Token);
+
+        Assert.Equal(
+            new BrowserCodeRequest(_pairing, key, "https://idmsa.apple.com/verify", "0123456789abcdef0123456789abcdef")
+            {
+                TopUrl = "https://www.icloud.com/",
+                Continued = true,
+                Vault = rig.VaultPath,
+                Session = "session-one",
+            },
+            Assert.IsType<BrowserCodeRequest>(rig.Owner.Asked[^1]));
+        Assert.Equal("492039", (string?)answer.Message!["totp"]);
+        Assert.Equal(("apple.com", 120), ((string?)answer.Message["continueSite"], (int)answer.Message["continueSeconds"]!));
+    }
+
+    /// <summary>An owner that does not decide them would take a part for the whole login, a continuation for a pick and a frame for its tab, so none reaches it.</summary>
+    [Theory]
+    [InlineData("get-login", "fill", "username")]
+    [InlineData("get-login", "fill", "both")]
+    [InlineData("get-login", "continued", "true")]
+    [InlineData("get-login", "topUrl", "https://www.icloud.com/")]
+    [InlineData("get-logins", "topUrl", "https://www.icloud.com/")]
+    [InlineData("get-totp", "continued", "true")]
+    [InlineData("get-totp", "topUrl", "https://www.icloud.com/")]
+    public async Task What_the_owner_does_not_decide_is_refused_with_error_6_and_reaches_no_owner(string action, string member, string value)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        await CheckAsync(rig, Key());
+        var asked = rig.Owner.Asked.Count;
+
+        var answer = await rig.Browser.RequestAsync(action, new JsonObject { ["url"] = "https://idmsa.apple.com/signin", ["uuid"] = "0123456789abcdef0123456789abcdef", [member] = value }, Token);
+
+        Assert.Equal("6", answer.ErrorCode);
+        Assert.Equal(asked, rig.Owner.Asked.Count);
+    }
+
+    [Fact]
+    public async Task A_write_that_names_a_frame_is_refused_even_where_the_owner_decides_frames()
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = BrowserFeatures.All;
+        await CheckAsync(rig, Key());
+        var asked = rig.Owner.Asked.Count;
+
+        var answer = await rig.Browser.RequestAsync("generate-password", new JsonObject { ["url"] = "https://login.sso.example/frame", ["topUrl"] = "https://www.shop.example/" }, Token);
+
+        Assert.Equal("6", answer.ErrorCode);
+        Assert.Equal(asked, rig.Owner.Asked.Count);
     }
 
     private static async Task<Answer> CheckAsync(RelayRig rig, string key)

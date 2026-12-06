@@ -116,11 +116,11 @@ public sealed class BrowserHostTests
         }
 
         // The list carries the matching login's names and an empty password, asks nobody and writes one line.
-        var lines = Workspace.Lines(workspace.OwnerLog).Count;
+        var lines = Requests(workspace).Count;
         var listed = Assert.Single(Browser(workspace, "chrome", key, $"test-associate={name}", "get-logins=https://github.com/login")[1].GetProperty("entries").EnumerateArray());
         Assert.Equal(("dana", "GitHub", string.Empty), (listed.GetProperty("login").GetString(), listed.GetProperty("name").GetString(), listed.GetProperty("password").GetString()));
         AssertLast(workspace, "list", "granted", "exposure", _chrome, label: name);
-        Assert.Equal(lines + 1, Workspace.Lines(workspace.OwnerLog).Count);
+        Assert.Equal(lines + 1, Requests(workspace).Count);
 
         // A pick on the site's first visit fills at once, one line first; a lookalike of the site lists nothing; nobody is asked.
         var picked = Browser(workspace, "chrome", key, $"test-associate={name}", "get-logins=https://github.com/login?next=/x", "pick=https://github.com/login?next=/x");
@@ -280,9 +280,14 @@ public sealed class BrowserHostTests
         return [.. run.Output.Skip(1).Select(line => JsonDocument.Parse(line).RootElement.Clone())];
     }
 
+    // The owner's lines about requests: the marker that the vault signs from here on is written before the first line it signs,
+    // which a pairing's line, written before the pairing is saved, can precede.
+    private static List<JsonElement> Requests(Workspace workspace) =>
+        [.. Workspace.Lines(workspace.OwnerLog).Where(line => line.GetProperty("tool").GetString() != "audit_unlocked")];
+
     private static void AssertLast(Workspace workspace, string field, string? decision, string method, string? client, string? label = null, string? session = null)
     {
-        var line = Workspace.Lines(workspace.OwnerLog)[^1];
+        var line = Requests(workspace)[^1];
         Assert.Equal(("browser", field, method), (line.GetProperty("tool").GetString(), line.GetProperty("args").GetProperty("field").GetString(), line.GetProperty("method").GetString()));
         if (decision is not null)
         {

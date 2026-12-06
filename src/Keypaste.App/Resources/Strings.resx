@@ -1187,4 +1187,9 @@
   <data name="SuppliedByAnAgent" xml:space="preserve"><value>Supplied by an agent</value></data>
   <data name="PickedForStage" xml:space="preserve"><value>Change which item</value></data>
   <data name="WhereItIsSaved" xml:space="preserve"><value>Where it is saved</value></data>
+  <data name="TrustedSignInFrames" xml:space="preserve"><value>Trusted sign-in frames</value></data>
+  <data name="StopTrustingValue" xml:space="preserve"><value>Stop trusting sign-in from {0}?</value></data>
+  <data name="ConfirmStopTrustingValue" xml:space="preserve"><value>Confirm no longer trusting sign-in from {0}</value></data>
+  <data name="RemoveEllipsis" xml:space="preserve"><value>Remove…</value></data>
+  <data name="RemoveTrustValue" xml:space="preserve"><value>Remove the trust of sign-in from {0}</value></data>
 </root>
