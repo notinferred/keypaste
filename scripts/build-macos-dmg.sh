@@ -2,12 +2,14 @@
 # Wraps the keypaste.app that build-macos-app.sh zipped and checked in the disk image release-targets.json
 # declares: the bundle beside a link to /Applications, built by hdiutil and signed with KEYPASTE_MACOS_IDENTITY, which
 # the workflow then notarizes; an ad-hoc build leaves the image unsigned. The image is then attached read-only and checked as a person would open it: its entries,
-# the bundle's bytes and modes against the zip's, the plist versions, the binary's version, the bridge, and a
-# --selftest started through LaunchServices from the image, which is detached afterwards.
+# the bundle's bytes and modes against the zip's, its seal verified strictly with no extended attribute added, the plist
+# versions, the binary's version, the bridge, and a --selftest started through LaunchServices from the image, which is
+# detached afterwards.
 #
 # Build logs go to stderr; the path of the image is the only line on stdout.
 #
 # Usage: build-macos-dmg.sh <app-zip> <version> <binary-version> <out-dir>
+#        build-macos-dmg.sh --selftest
 # Environment: KEYPASTE_RELEASE_DEFINITION  the definition to read (default: release-targets.json)
 #              KEYPASTE_MACOS_IDENTITY     the codesign identity (default: -, ad hoc)
 set -euo pipefail
@@ -19,6 +21,88 @@ readonly RID='osx-arm64'
 
 die() { echo "::error::$*" >&2; exit 1; }
 jqr() { command jq -r "$@" | tr -d '\r'; }
+
+# Resolved, because mount(8) reports /var/folders under /private.
+new_work() { work="$(cd "$(mktemp -d)" && pwd -P)"; volume="$work/volume"; fill="$work/fill"; }
+attached() { grep -qF " on $1 (" < <(mount); }
+cleanup() {
+  local point
+  for point in "$fill" "$volume"; do
+    if attached "$point"; then hdiutil detach "$point" -force >&2 || true; fi
+  done
+  attached "$fill" || attached "$volume" || rm -rf "$work"
+}
+
+# Writes folder into a UDZO image through a blank HFS+ volume that ditto fills without attributes. makehybrid -hfs,
+# which attaches nothing, gave every entry a com.apple.FinderInfo that codesign --strict refuses; -nobrowse at a
+# private mount point keeps Spotlight off the volume, whose busy eject made create -srcfolder fail.
+write_image() {
+  local folder="$1" image="$2" size
+  size=$(($(du -sk "$folder" | cut -f1) * 11 / 10 + 8192))
+  hdiutil create -size "${size}k" -fs HFS+ -volname keypaste -o "$work/blank.dmg" >&2
+  mkdir -p "$fill"
+  hdiutil attach "$work/blank.dmg" -nobrowse -noautoopen -mountpoint "$fill" >&2
+  ditto --norsrc --noextattr --noqtn --noacl "$folder" "$fill"
+  hdiutil detach "$fill" >&2 || die "the blank image did not detach from $fill after ditto filled it"
+  hdiutil convert "$work/blank.dmg" -format UDZO -o "$image" >&2
+  rm -f "$work/blank.dmg"
+}
+
+# The seal as a copy dragged out of the image meets it. macOS writes com.apple.provenance on the files a tracked process
+# creates and keeps it, and codesign --strict accepts it, so it is the one attribute let through.
+sealed_without_attributes() {
+  local app="$1" what="$2" added
+  codesign --verify --deep --strict --verbose=2 "$app" >&2 || die "the keypaste.app in $what does not verify strictly"
+  added="$(xattr -r "$app" | grep -v ': com\.apple\.provenance$' || true)"
+  [ -z "$added" ] || die "the keypaste.app in $what carries extended attributes: $added"
+}
+
+selftest() {
+  if [ "$(uname -s)" != Darwin ]; then
+    echo "build-macos-dmg.sh --selftest: skipped, since hdiutil and codesign are macOS's"
+    return
+  fi
+  new_work
+  trap cleanup EXIT
+  local stage="$work/stage" app="$work/stage/keypaste.app" copy="$work/copy.app" tool
+  mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+  printf 'int main(void) { return 0; }\n' > "$work/main.c"
+  for tool in keypaste-app keypaste; do cc -o "$app/Contents/MacOS/$tool" "$work/main.c"; done
+  plutil -create xml1 "$app/Contents/Info.plist"
+  plutil -insert CFBundleExecutable -string keypaste-app "$app/Contents/Info.plist"
+  plutil -insert CFBundleIdentifier -string com.keypaste.selftest "$app/Contents/Info.plist"
+  echo resource > "$app/Contents/Resources/resource.txt"
+  codesign --sign - --options runtime --force "$app/Contents/MacOS/keypaste" 2> /dev/null
+  codesign --sign - --options runtime --force "$app" 2> /dev/null
+  ln -s /Applications "$stage/Applications"
+
+  refuses() {
+    local why="$1" expected="$2"
+    if (sealed_without_attributes "$copy" fixture) 2> "$work/refusal"; then die "selftest: accepted a bundle $why"; fi
+    grep -qF "$expected" "$work/refusal" || die "selftest: refused a bundle $why for another reason: $(cat "$work/refusal")"
+    rm -rf "$copy"
+  }
+  ditto "$app" "$copy"
+  # The icon position (-1, -1) makehybrid -hfs wrote on each entry of 1.0.0's image.
+  xattr -wx com.apple.FinderInfo 00000000000000000000FFFFFFFF000000000000000000000000000000000000 "$copy/Contents/MacOS/keypaste"
+  refuses 'whose keypaste carries a FinderInfo' 'does not verify strictly'
+  ditto "$app" "$copy"
+  xattr -w com.keypaste.selftest stray "$copy/Contents/Resources/resource.txt"
+  refuses 'whose resource carries an attribute' 'carries extended attributes: '
+
+  write_image "$stage" "$work/image.dmg"
+  mkdir -p "$volume"
+  hdiutil attach "$work/image.dmg" -readonly -nobrowse -noautoopen -mountpoint "$volume" > /dev/null
+  sealed_without_attributes "$volume/keypaste.app" 'the selftest image'
+  hdiutil detach "$volume" > /dev/null || die "selftest: the image did not detach from $volume"
+  echo "build-macos-dmg.sh: an image it writes keeps a signed bundle strictly verified and without attributes; a FinderInfo and a stray attribute refused"
+}
+
+if [ "${1:-}" = "--selftest" ]; then
+  [ $# -eq 1 ] || die "usage: build-macos-dmg.sh --selftest"
+  selftest
+  exit 0
+fi
 
 [ $# -eq 4 ] || die "usage: build-macos-dmg.sh <app-zip> <version> <binary-version> <out-dir>"
 zip="$1" version="$2" binary_version="$3" out="$4"
@@ -32,14 +116,7 @@ package='.components.app.targets[] | select(.rid == "osx-arm64") | .packages[] |
 [ "$(jqr "[$package] | length" "$DEFINITION" 2>/dev/null || true)" = "1" ] || die "$DEFINITION does not declare exactly one dmg package for app/$RID"
 name="$(jqr "$package | .pattern" "$DEFINITION" | sed -e "s/{version}/$version/g" -e "s/{rid}/$RID/g")"
 
-# Resolved, because mount(8) reports /var/folders under /private.
-work="$(cd "$(mktemp -d)" && pwd -P)"
-volume="$work/volume"
-attached() { mount | grep -qF " on $volume ("; }
-cleanup() {
-  if attached; then hdiutil detach "$volume" -force >&2 || true; fi
-  attached || rm -rf "$work"
-}
+new_work
 trap cleanup EXIT
 entries() { (cd "$1" && find . -mindepth 1 -maxdepth 1 | sed 's|^\./||' | LC_ALL=C sort | tr '\n' ' '); }
 
@@ -51,16 +128,14 @@ ln -s /Applications "$stage/Applications"
 
 mkdir -p "$out"
 rm -f "$out/$name"
-# Written with no disk attached: create -srcfolder's temporary disk can fail to eject as busy after its unmount.
-hdiutil makehybrid -hfs -hfs-volume-name keypaste -o "$work/image.dmg" "$stage" >&2
-hdiutil convert "$work/image.dmg" -format UDZO -o "$out/$name" >&2
+write_image "$stage" "$out/$name"
 identity="${KEYPASTE_MACOS_IDENTITY:--}"
 if [ "$identity" != - ]; then codesign --sign "$identity" --timestamp "$out/$name" >&2; fi
 hdiutil verify "$out/$name" >&2
 
 mkdir -p "$volume"
 hdiutil attach "$out/$name" -readonly -nobrowse -noautoopen -mountpoint "$volume" >&2
-attached || die "$name did not attach at $volume"
+attached "$volume" || die "$name did not attach at $volume"
 [ "$(entries "$volume")" = "Applications keypaste.app " ] || die "$name holds $(entries "$volume")rather than keypaste.app beside Applications"
 [ -L "$volume/Applications" ] && [ "$(readlink "$volume/Applications")" = /Applications ] \
   || die "$name's Applications is not a link to /Applications"
@@ -69,6 +144,7 @@ diff -r "$stage/keypaste.app" "$volume/keypaste.app" >&2 || die "the keypaste.ap
 modes() { (cd "$1" && find . -print0 | xargs -0 stat -f '%Lp %N' | LC_ALL=C sort); }
 [ "$(modes "$stage/keypaste.app")" = "$(modes "$volume/keypaste.app")" ] \
   || die "the keypaste.app in $name carries other file modes than the one in $(basename "$zip")"
+sealed_without_attributes "$volume/keypaste.app" "$name"
 
 contents="$volume/keypaste.app/Contents"
 plist() { plutil -extract "$1" raw -o - "$contents/Info.plist"; }
@@ -91,6 +167,6 @@ grep -q '^keypaste-app: Argon2 derived natively by .*/keypaste\.app/Contents/Mac
 cat "$work/launched" >&2
 
 hdiutil detach "$volume" >&2 || die "$name did not detach from $volume after its checks"
-! attached || die "$name is still attached at $volume after its checks"
+! attached "$volume" || die "$name is still attached at $volume after its checks"
 
 echo "$out/$name"
