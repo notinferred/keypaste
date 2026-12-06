@@ -1,5 +1,7 @@
 using System.Text;
 using Keypaste.Core;
+using Keypaste.Core.Approval;
+using Keypaste.Core.Audit;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
 using Xunit;
@@ -8,8 +10,8 @@ namespace Keypaste.Cli.Tests;
 
 /// <summary>
 /// A run with no app, the vault opened here, whose folder's file names a variable its stage lacks (DESIGN screen 9A): one keyed line
-/// per question, the value read hidden and never printed, Use once the default and kept nowhere, a save written to the vault, and
-/// nothing asked when standard input is not a terminal.
+/// per question, the value read hidden and never printed, Use once the default and kept nowhere, a save written to the vault, values
+/// held under other names listed by item and field to use instead, and nothing asked when standard input is not a terminal.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class TerminalValuePromptTests : IDisposable
@@ -99,7 +101,7 @@ public sealed class TerminalValuePromptTests : IDisposable
     }
 
     [Fact]
-    public void A_protected_stage_s_value_is_never_offered_to_another_stage_and_a_login_of_the_site_is_named()
+    public void A_protected_stage_s_value_is_never_offered_to_another_stage_and_a_login_of_the_site_is_suggested_as_that_login()
     {
         using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
         {
@@ -108,14 +110,53 @@ public sealed class TerminalValuePromptTests : IDisposable
             vault.Save();
         }
 
-        _harness.Prompt.Enqueue(_master, "y", _typed, string.Empty);
+        _harness.Prompt.Enqueue(_master, "y", string.Empty, _typed, string.Empty);
 
         _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
 
         Assert.DoesNotContain(_harness.Prompt.PromptsSeen, prompt => prompt.Contains("Use the same value", StringComparison.Ordinal));
         Assert.Equal(_typed, _harness.ProcessLauncher.Environment["STRIPE_KEY"]);
-        Assert.Contains("A login for dashboard.stripe.com already exists in this vault — this is a request for a new value, not that login.", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("  1 Stripe › password · Personal · your login for dashboard.stripe.com", _harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("  2 ", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains(_harness.Prompt.PromptsSeen, prompt => prompt.EndsWith("Use one for STRIPE_KEY? [1-1, or Return to type a value] ", StringComparison.Ordinal));
         Assert.DoesNotContain("SENTINEL-PROD-STRIPE", _harness.Err + _harness.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain("SENTINEL-LOGIN", _harness.Err + _harness.Out, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_value_held_under_another_name_is_used_by_its_number_and_the_stage_keeps_a_copy_unless_the_person_says_no()
+    {
+        using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
+        {
+            vault.AddEntry(new VaultEntry { GroupPath = "work", Title = "Stripe" });
+            Assert.True(vault.SetFields(new EntryName("work", "Stripe"), [new FieldWrite("api key", "SENTINEL-STRIPE-API")]));
+            vault.Save();
+        }
+
+        _harness.Prompt.Enqueue(_master, "y", "1", "n");
+        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
+
+        Assert.Equal("SENTINEL-STRIPE-API", _harness.ProcessLauncher.Environment["STRIPE_KEY"]);
+        Assert.Contains("  1 Stripe › api key · work", _harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain(_harness.Prompt.SecretPrompts, prompt => prompt.Contains("hidden", StringComparison.Ordinal));
+        using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
+        {
+            Assert.Null(vault.ReadField(EnvStore.HomeEntry("myapp", "dev"), "STRIPE_KEY"));
+        }
+
+        _harness.Prompt.Enqueue(_master, "1", string.Empty);
+        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
+
+        Assert.Equal("SENTINEL-STRIPE-API", _harness.ProcessLauncher.Environment["STRIPE_KEY"]);
+        Assert.Contains(_harness.Prompt.PromptsSeen, prompt => prompt.EndsWith("Keep a copy as STRIPE_KEY for myapp · dev? [Y/n] ", StringComparison.Ordinal));
+        Assert.DoesNotContain("SENTINEL-STRIPE-API", _harness.Err + _harness.Out, StringComparison.Ordinal);
+        var audit = File.ReadAllText(KeypasteHome.AuditPath(Path.Combine(_harness.Directory, ".keypaste")));
+        Assert.Contains(ValueRequestRules.HeldUnderAnotherName, audit, StringComparison.Ordinal);
+        Assert.DoesNotContain("SENTINEL-STRIPE-API", audit, StringComparison.Ordinal);
+        using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
+        {
+            Assert.Equal("SENTINEL-STRIPE-API", vault.ReadField(EnvStore.HomeEntry("myapp", "dev"), "STRIPE_KEY"));
+        }
     }
 
     [Fact]

@@ -20,7 +20,9 @@ public sealed partial class SessionAuthority
     /// the vault read for what holds the value, before anybody is asked. A held value is asked for, released and recorded exactly as a
     /// request for its field is, under the same rules, Always allow included. A value nothing holds is refused unasked when its
     /// category is Blocked for this agent or the person denied that name for this agent in this unlock; otherwise the person is
-    /// asked, another stage's value first where one is offered, and what they type never goes into the reply.
+    /// asked, another stage's value first where one is offered, and what they type never goes into the reply. The values the vault
+    /// holds under other names that the request likely means are found before anybody is asked, whether or not any matches, and shown
+    /// only in the person's prompt: the reply is the same whether or not one was found, unless the person chose one (T-77).
     /// </para>
     /// <para>
     /// Use once is offered only to an agent with a name that may run commands, through a bridge that offers the run tool, and holds
@@ -100,14 +102,26 @@ public sealed partial class SessionAuthority
         }
 
         ValueSurvey survey;
-        string existingLogin;
+        IReadOnlyList<ValueSuggestion> suggestions;
+
+        // Offered as an approved read of it would be: what this bridge may see, never a category blocked for this agent, never a
+        // protected stage's item, which is asked every time and never offered elsewhere.
+        bool MayOffer(EntryName item, string field)
+        {
+            var tags = vault.Tags(item) ?? [];
+            return !EnvProfileNames.RequiresLiveApproval(tags)
+                && EntryExposure.Permits(exposure.Reach(item, tags), field)
+                && rules.Decide(request.ClientLabel, vault.EntryUuid(item), field, _inner.Category(item, field)).Rule != CategoryRule.Block;
+        }
 
         try
         {
             survey = request.ForProject
                 ? SessionValues.SurveyVariable(vault, request.Project, request.Stage, request.Variable, request.VariableId, exposure)
                 : SessionValues.SurveyField(vault, request.Item, request.Field, exposure);
-            existingLogin = survey.Holding == ValueHolding.Held ? string.Empty : ExistingLogins.Matching(vault, survey.Variable, request.Reason);
+            suggestions = survey.Holding == ValueHolding.Held || (request.ForProject && EnvProfileNames.IsProtected(survey.Stage))
+                ? []
+                : ExistingValues.Matching(vault, survey.Variable, request.Reason, MayOffer);
         }
         catch (VaultException failure)
         {
@@ -175,12 +189,12 @@ public sealed partial class SessionAuthority
 
         var prompt = ValuePrompt.ForAgent(request.ClientName, label, survey.Project, survey.Stage, survey.Variable, survey.Item, request.Reason) with
         {
-            ExistingLogin = existingLogin,
+            Suggestions = suggestions,
         };
 
         // A refusal holds this agent's next request for a value back for a minute, whichever name it asks for (T-11).
         var decided = await values.DecideAsync(
-            new ValueAsk(prompt, survey, plan, $"value\0{asker}", asker, deniedKey, request.Reason, label),
+            new ValueAsk(prompt, survey, plan, $"value\0{asker}", asker, deniedKey, request.Reason, label) { Vault = vault },
             lifetime,
             record,
             waiting,
@@ -264,13 +278,13 @@ public sealed partial class SessionAuthority
 
             var prompt = ValuePrompt.ForTerminal(requester, identity, survey.Project, survey.Stage, survey.Variable, command, directory) with
             {
-                ExistingLogin = ExistingLogins.Matching(vault, survey.Variable, string.Empty),
+                Suggestions = EnvProfileNames.IsProtected(survey.Stage) ? [] : ExistingValues.Matching(vault, survey.Variable, string.Empty, (item, _) => !EnvProfileNames.RequiresLiveApproval(vault.Tags(item) ?? [])),
             };
 
             // A refusal holds the requester's next question back a minute whatever it names, as an agent's is (T-11); neither the command nor
             // the folder is part of it, so a script cannot ask again at once by changing either.
             var cooldownKey = string.Join('\0', "value", deniedBy);
-            var decided = await values.DecideAsync(new ValueAsk(prompt, survey, plan, cooldownKey, null, deniedKey, string.Empty, null), lifetime, Record, waiting, cancellationToken).ConfigureAwait(false);
+            var decided = await values.DecideAsync(new ValueAsk(prompt, survey, plan, cooldownKey, null, deniedKey, string.Empty, null) { Vault = vault }, lifetime, Record, waiting, cancellationToken).ConfigureAwait(false);
 
             if (decided.Reply.Decision != AuditDecision.Granted)
             {
