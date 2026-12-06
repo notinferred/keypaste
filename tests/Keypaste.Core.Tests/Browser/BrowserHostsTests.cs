@@ -256,25 +256,33 @@ public sealed class BrowserHostsTests : IDisposable
     }
 
     [Fact]
-    public async Task Two_writers_never_undo_each_others_change_to_the_choices()
+    public void A_change_tried_while_a_check_runs_fails_and_never_loses_the_persons_off()
     {
         ChromiumProfile(HostBrowser.Chrome, BrowserIdentity.ChromeWebStore.Id);
-        var app = Keeping();
+        ChromiumProfile(HostBrowser.Edge, BrowserIdentity.EdgeAddOns.Id);
         var terminal = Keeping();
+        Assert.Equal(HostOutcome.On, terminal.TurnOn(HostBrowser.Chrome).Outcome);
+        HostChange? offMidCheck = null;
+
+        // The check has read browser-hosts.toml and is writing Edge's manifest when a terminal turns Chrome off.
+        var app = new BrowserHosts(
+            _places,
+            OperatingSystem.IsWindows() ? new RegistryHostKeys() : null,
+            new HostProgram(_program, () =>
+            {
+                offMidCheck ??= terminal.TurnOff(HostBrowser.Chrome);
+                return null;
+            }),
+            Choices);
+        var check = app.SetUpFound();
+
+        Assert.Equal(HostOutcome.Failed, offMidCheck!.Outcome);
+        Assert.True(check.Complete);
+        Assert.Equal(HostState.Keypaste, terminal.Read(HostBrowser.Chrome).State);
+
+        Assert.Equal(HostOutcome.Off, terminal.TurnOff(HostBrowser.Chrome).Outcome);
         app.SetUpFound();
-
-        for (var i = 0; i < 100; i++)
-        {
-            // One check races each change, so a check that read the file before the change would write over it.
-            var check = Task.Run(() => app.SetUpFound(), TestContext.Current.CancellationToken);
-            var off = terminal.TurnOff(HostBrowser.Chrome);
-            await check;
-            app.SetUpFound();
-
-            Assert.NotEqual(HostOutcome.Failed, off.Outcome);
-            Assert.Equal((HostState.NotSetUp, true), (terminal.Read(HostBrowser.Chrome).State, terminal.Read(HostBrowser.Chrome).TurnedOff));
-            Assert.NotEqual(HostOutcome.Failed, terminal.TurnOn(HostBrowser.Chrome).Outcome);
-        }
+        Assert.Equal((HostState.NotSetUp, true), (terminal.Read(HostBrowser.Chrome).State, terminal.Read(HostBrowser.Chrome).TurnedOff));
     }
 
     [Fact]
@@ -286,8 +294,12 @@ public sealed class BrowserHostsTests : IDisposable
 
         using (new FileStream(Choices + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
         {
-            Assert.Same(HostCheck.Nothing, hosts.SetUpFound());
-            Assert.Equal(HostOutcome.Failed, hosts.TurnOn(HostBrowser.Edge).Outcome);
+            var busy = hosts.SetUpFound();
+            Assert.Equal((false, $"{Choices} is held by another keypaste"), (busy.Complete, busy.GaveUp));
+            Assert.Empty(busy.SetUp);
+            Assert.Equal(
+                new HostChange(HostBrowser.Edge, HostOutcome.Failed, Reason: "another keypaste is changing the browsers' settings"),
+                hosts.TurnOn(HostBrowser.Edge, waits: false));
             Assert.False(File.Exists(_places.ManifestFile(HostBrowser.Chrome)));
         }
 
@@ -359,7 +371,9 @@ public sealed class BrowserHostsTests : IDisposable
 
         try
         {
-            Assert.Empty(hosts.SetUpFound().TakenOver);
+            var unsure = hosts.SetUpFound();
+            Assert.Empty(unsure.TakenOver);
+            Assert.Equal($"Firefox's manifest, {manifest}, could not be read", unsure.GaveUp);
         }
         finally
         {
@@ -435,7 +449,9 @@ public sealed class BrowserHostsTests : IDisposable
         File.WriteAllText(Choices, "off = [\n");
         var hosts = Keeping();
 
-        Assert.Same(HostCheck.Nothing, hosts.SetUpFound());
+        var unread = hosts.SetUpFound();
+        Assert.Equal((false, $"{Choices} could not be read"), (unread.Complete, unread.GaveUp));
+        Assert.Empty(unread.SetUp);
         Assert.Equal(HostOutcome.On, hosts.TurnOn(HostBrowser.Chrome).Outcome);
         Assert.Equal("off = [\n", File.ReadAllText(Choices));
         Assert.False(hosts.Read(HostBrowser.Chrome).TurnedOff);

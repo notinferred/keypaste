@@ -138,6 +138,12 @@ internal static class BrowserCommand
             }
         }
 
+        if (check.GaveUp is { } gaveUp)
+        {
+            context.Stderr.WriteLine($"{verb}: not every browser was checked: {DoctorCommand.Shown(gaveUp)}; try again");
+            return CliApp.ExitInternalError;
+        }
+
         if (check.SetUp.Count == 0 && exit == CliApp.ExitSuccess)
         {
             context.Stderr.WriteLine($"{verb}: no browser to set up; {_verb} lists each browser");

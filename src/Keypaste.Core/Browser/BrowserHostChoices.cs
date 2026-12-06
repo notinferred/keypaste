@@ -70,12 +70,13 @@ public sealed record BrowserHostChoices(IReadOnlySet<HostBrowser> SetUp, IReadOn
     /// between reading the file and writing it, nor over each other's manifests.
     /// </summary>
     /// <param name="path">The file.</param>
-    /// <returns>The held lock; null when another keypaste holds it longer than a short wait, or it cannot be made.</returns>
-    public static IDisposable? Hold(string path)
+    /// <param name="waits">Whether to wait a moment for another keypaste to let it go; false tries once.</param>
+    /// <returns>The held lock; null when another keypaste holds it past the wait, or it cannot be made.</returns>
+    public static IDisposable? Hold(string path, bool waits = true)
     {
         ArgumentNullException.ThrowIfNull(path);
 
-        var deadline = Environment.TickCount64 + (long)_holdWait.TotalMilliseconds;
+        var deadline = Environment.TickCount64 + (waits ? (long)_holdWait.TotalMilliseconds : 0);
 
         while (true)
         {

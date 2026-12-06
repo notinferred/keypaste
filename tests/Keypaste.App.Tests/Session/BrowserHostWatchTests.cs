@@ -57,6 +57,28 @@ public sealed class BrowserHostWatchTests : IDisposable
     }
 
     [Fact]
+    public void A_check_that_gave_up_runs_again_at_the_next_tick_with_nothing_changed()
+    {
+        _browsers.Profile(HostBrowser.Chrome, withExtension: true);
+        var hosts = _browsers.Hosts();
+        using var watch = Watch(hosts);
+        Directory.CreateDirectory(Path.GetDirectoryName(_browsers.Choices)!);
+
+        using (new FileStream(_browsers.Choices + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
+        {
+            watch.Check();
+        }
+
+        Assert.False(Assert.Single(_checks).Complete);
+        Assert.Equal(HostState.NotSetUp, hosts.Read(HostBrowser.Chrome).State);
+
+        watch.Check();
+
+        Assert.Equal(HostOutcome.On, Assert.Single(_checks[^1].SetUp).Outcome);
+        Assert.True(_checks[^1].Complete);
+    }
+
+    [Fact]
     public void A_check_whose_result_arrives_after_disposal_reaches_nobody()
     {
         _browsers.Profile(HostBrowser.Chrome, withExtension: true);

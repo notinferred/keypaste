@@ -424,6 +424,11 @@ internal sealed partial class App : Application, IDisposable
 
         _shell?.TakeBrowserCheck(check);
 
+        if (check.GaveUp is { } gaveUp)
+        {
+            Console.Error.WriteLine($"keypaste: setting browsers up waits for the next check: {gaveUp}");
+        }
+
         if (check.TakenOver.Count > 0 && _notifications is { } notifications)
         {
             _browserTaken?.Remove();

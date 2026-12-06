@@ -264,6 +264,23 @@ public sealed partial class BrowserHostSettingsTests : IDisposable
     });
 
     [Fact]
+    public void A_switch_pressed_while_another_keypaste_changes_the_browsers_says_try_again_at_once()
+    {
+        var screen = Screen();
+        Directory.CreateDirectory(Path.GetDirectoryName(_browsers.Choices)!);
+        var pressed = TimeProvider.System.GetTimestamp();
+
+        using (new FileStream(_browsers.Choices + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
+        {
+            screen.ChangeCommand.Press(Row(screen, HostBrowser.Chromium));
+        }
+
+        Assert.True(TimeProvider.System.GetElapsedTime(pressed) < TimeSpan.FromSeconds(1), "the switch waited on the other keypaste");
+        Assert.Equal("Chromium was not turned on: another keypaste is changing the browsers' settings. Try again.", screen.Message);
+        Assert.False(File.Exists(_browsers.Places.ManifestFile(HostBrowser.Chromium)));
+    }
+
+    [Fact]
     public void Replace_leaves_a_program_other_than_the_one_its_prompt_named()
     {
         _browsers.PlantOther(HostBrowser.Edge, _other);
