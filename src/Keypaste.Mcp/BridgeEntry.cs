@@ -141,6 +141,9 @@ public static class BridgeEntry
         // Offered to every agent: each save is the person's, who enters the value, and the agent never receives one.
         serverOptions.ToolCollection.Add(new SaveValueTool(options, vaults, audit));
 
+        // Offered to every agent: a value the person types for it is never sent back, only what became of it (SECURITY.md law 2).
+        serverOptions.ToolCollection.Add(new RequestValueTool(options, vaults, audit));
+
         // Offered to every agent: each change is asked about every time and made only once the person allows it (T-57).
         serverOptions.ToolCollection.Add(new RequestItemChangeTool(options, vaults, audit));
 

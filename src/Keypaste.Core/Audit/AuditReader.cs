@@ -77,6 +77,9 @@ public sealed record AuditEntry
     /// <summary>On a released run, the vault that released it when that is not <see cref="Vault"/>, as its identity key; otherwise empty.</summary>
     public string ReleasedFrom { get; init; } = string.Empty;
 
+    /// <summary>Where a value a line saved or used came from, such as <c>typed by the person</c>, sanitized; empty otherwise.</summary>
+    public string Origin { get; init; } = string.Empty;
+
     /// <summary>Each entry a run or token line released or asked about, sanitized; empty otherwise.</summary>
     public IReadOnlyList<string> Entries { get; init; } = [];
 
@@ -504,6 +507,7 @@ public static class AuditReader
                     : null,
             Vault = Repeated(root, "vault", sanitized),
             ReleasedFrom = Repeated(root, "released_from", sanitized),
+            Origin = Repeated(root, "origin", sanitized),
             Entries = EntryPaths(root, "entries"),
             Command = Text(root, "command"),
             Summary = SummaryOf(root),

@@ -92,6 +92,19 @@ public sealed class VerifiedEnvFile
     /// <returns>The variables, named by the project's record and the stage, or why none of them.</returns>
     public EnvResolved Resolve(Vault vault, string stage, TimeProvider clock) => Resolve(vault, ProjectId, Document, stage, clock);
 
+    /// <summary>Resolves the file in one stage leaving out the lines of some names, whose values the person typed for this one command.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="stage">The stage chosen.</param>
+    /// <param name="clock">What expiry is judged against.</param>
+    /// <param name="without">The names whose lines are left out.</param>
+    /// <returns>The variables, or why none of them.</returns>
+    public EnvResolved Resolve(Vault vault, string stage, TimeProvider clock, IReadOnlySet<string> without)
+    {
+        ArgumentNullException.ThrowIfNull(without);
+
+        return Resolve(vault, ProjectId, new EnvReferenceDocument([.. Document.Lines.Where(line => !without.Contains(line.Name))], []), stage, clock);
+    }
+
     /// <summary>Resolves a header's project and the lines under it in one stage, as <see cref="Resolve(Vault, string, TimeProvider)"/> describes.</summary>
     internal static EnvResolved Resolve(Vault vault, string projectId, EnvReferenceDocument document, string stage, TimeProvider clock)
     {
@@ -120,7 +133,11 @@ public sealed class VerifiedEnvFile
 
         if (listing.Outcome is EnvOutcome.NoProject or EnvOutcome.NoProfile)
         {
-            return EnvResolved.Refused(project, listing.Outcome, profile: stage);
+            // A stage with nothing in it yet lacks each variable the file names, which the person may type.
+            return EnvResolved.Refused(project, listing.Outcome, profile: stage).WithMissing(
+                listing.Outcome == EnvOutcome.NoProfile
+                    ? [.. document.Lines.Select(line => line.Reference is StageFreeReference free ? new EnvMissing(line.Name, project, stage, free.Key, free.Id) : null).OfType<EnvMissing>()]
+                    : []);
         }
 
         var named = new HashSet<string>(document.Lines.Select(line => line.Name), StringComparer.Ordinal);

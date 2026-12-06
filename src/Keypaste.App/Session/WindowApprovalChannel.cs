@@ -106,6 +106,40 @@ internal sealed class WindowApprovalChannel(
         }
     }
 
+    /// <summary>Asks the person to type a value nobody holds and choose what becomes of it, in a prompt window of its own.</summary>
+    public async ValueTask<ValueAnswer> AskForValueAsync(ValuePrompt prompt, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(prompt);
+
+        // Disposed in the finally below, on the UI thread, where the window it is bound to lives; CA2000 cannot see that handoff.
+#pragma warning disable CA2000
+        var request = new ValuePromptViewModel(prompt, clipboard?.Invoke() ?? Clipboard.NoClipboard.Instance, _clock);
+#pragma warning restore CA2000
+
+        try
+        {
+            var answer = await ShowAsync(request, () => new ValuePromptWindow(request), cancellationToken).ConfigureAwait(false);
+            return answer == ApprovalAnswer.ApprovedOnce
+                ? new ValueAnswer(answer, request.Action, request.Composed(), request.Target)
+                : ValueAnswer.Refused(answer);
+        }
+        finally
+        {
+            DisposeOnUiThread(request);
+        }
+    }
+
+    /// <summary>Offers another stage's value, Enter another value the primary and reuse a click at the left, in a prompt window of its own.</summary>
+    public async ValueTask<StageReuseAnswer> AskAsync(StageReuseOffer offer, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(offer);
+
+        var request = new StageReuseViewModel(offer);
+        var answer = await ShowAsync(request, () => new StageReuseWindow(request), cancellationToken).ConfigureAwait(false);
+
+        return answer == ApprovalAnswer.ApprovedOnce ? new StageReuseAnswer(answer, request.Choice) : new StageReuseAnswer(answer, StageReuseChoice.Deny);
+    }
+
     /// <summary>Asks the person to allow an agent's change to an item once or deny it, in a prompt window of its own.</summary>
     public ValueTask<ApprovalAnswer> AskAsync(ItemChangePrompt prompt, CancellationToken cancellationToken)
     {

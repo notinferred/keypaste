@@ -65,6 +65,7 @@ The next record starts a new file. At the next unlock keypaste says records are 
 | `tool`, `args` | The tool and the item, field and the agent's reason; a run's `command` and `command_sha256` |
 | `vault`, `entries` | The vault that answered and the items used |
 | `released_from` | On a granted run, the vault the set was released from when it is not `vault`: a folder's `.env.keypaste` finds its project's vault by ID among those unlocked in the app. `vault` stays the vault the request named, whose key signs the line. Activity and `keypaste log` show it |
+| `origin` | On a `request_value` line that saved or used a value, where it came from: `typed by the person`, or `another stage's value, chosen by the person`. Never the value |
 | `decision` | `granted` or `denied` |
 | `method` | How it was decided, below |
 | `sig` | The vault that signed the line and its signature, or `unsigned` when no unlocked vault it names wrote it; absent on lines 1.0.0 wrote, which its checkpoints sign |
@@ -80,11 +81,12 @@ The next record starts a new file. At the next unlock keypaste says records are 
 | `allowed` / `blocked` | Released or refused without asking by a setting or kept answer |
 | `until-locked` | Released without asking under an Always allow you gave in this unlock, which lasts until the vault locks |
 | `until-locked-ended` | That Always allow ended, on an `access_change` line naming the agent, the item and the field: the vault locked, keypaste quit, a rule for that agent changed, or you removed it |
+| `name-denied` | A request for a value refused without asking, because you denied that name for that requester earlier in this unlock; Activity shows it as Refused unasked |
 | `exposure` | A listing |
 | `looked-up` | A terminal asked whether an item it named exists, on an `item_exists` line; any program running as you can ask, and the line's `caller` names the process that did. Nothing else was released and nobody was asked |
 | `out-of-scope` | Out of reach or absent, one answer for both |
 | `run-off` | A run from an agent with run off |
-| `rules-changed` / `narrowing` | A settings change nobody was asked about, on an `access_change` line; one from `keypaste agents` that you allowed in the app is `prompt` |
+| `rules-changed` / `narrowing` | A settings change nobody was asked about, on an `access_change` line; one from `keypaste agents` that you allowed in the app is `prompt`. Your Let it ask again in Activity is a `rules-changed` line naming the requester, the place and the name it may ask for again, written before the refusal ends |
 | `no-approver` / `no-session` / `vault-locked` | No app had the vault open, or not this unlock |
 | `vault-changed` / `merged` | Another program saved the vault |
 | `timed-out` / `cancelled` / `busy` / `cooldown` | No answer, withdrawn, queue full, refused a moment ago |

@@ -26,6 +26,26 @@ keypaste run --stage staging acme-api -- ./deploy.sh
 
 The desktop app starts no program itself: its Copy ▾ › Copy run command gives you this command for a terminal. To load a stage into the terminal itself, use [keypaste hook](hook.md).
 
+## A value the stage doesn't have
+
+When the folder's file, or a file you name with `--env-file`, names a variable the chosen stage lacks, keypaste asks for it, at most three per run, and starts nothing if you don't give it.
+
+- While the app has the vault unlocked, the app asks in its value prompt, the command in a box: **Use once** puts the value into this one command and keeps nothing; **Save as a field…** and **Link to a project variable…** keep it in the vault. A stage another stage's value could fill is offered it first, never a protected stage and never from one. When every missing value was typed with Use once and the stage holds nothing else the command names, the value prompt, which showed the command, is the run's only question; otherwise the run is then asked as every run is. A name you deny is refused for every `keypaste run`, whatever its command or folder, until the vault locks or you choose Let it ask again in Activity, and a refusal holds the next run's question back for a minute.
+- With no app, this terminal asks, after the master password:
+
+  ```
+  ┌ npm run seed needs STRIPE_KEY, which myapp · dev doesn't have
+  └ What you type isn't shown or kept in shell history.
+  › STRIPE_KEY (hidden):
+  › Use once, save as a field, or link? [U/s/l] s
+    1 new item .env
+    2 Stripe (test) · Personal › Dev
+  › Save in [1]: 2
+    ✓ saved STRIPE_KEY · Personal/Dev/Stripe (test) · myapp dev · kp://myapp/STRIPE_KEY?id=q81mzt
+  ```
+
+  Return uses it once. The value is read without echo and never printed. With its standard input not a terminal, keypaste asks nothing and starts nothing. A run with the vault opened here writes no audit line, as it never has.
+
 ## Options
 
 | Option | Effect |

@@ -331,6 +331,13 @@
                           <TextBlock Name="SubjectInFull" Text="{Binding Subject}" IsVisible="{Binding HasSubject}" TextWrapping="Wrap"
                                      FontFamily="{DynamicResource KpMono}" Classes="size-12" Foreground="{DynamicResource KpTextSecondary}" />
                           <TextBlock Text="{Binding When}" FontFamily="{DynamicResource KpMono}" Classes="size-12" Foreground="{DynamicResource KpTextMuted}" />
+                          <!-- A name the person denied is refused unasked until the lock; this lets its requester ask once more. -->
+                          <Button Name="LetAskAgain" Classes="sm" HorizontalAlignment="Left" Content="{x:Static res:Strings.LetItAskAgain}"
+                                  IsVisible="{Binding $parent[ListBox].((vm:LogViewModel)DataContext).OffersAskAgain, FallbackValue=False}"
+                                  Command="{Binding $parent[ListBox].((vm:LogViewModel)DataContext).LetAskAgainCommand, FallbackValue={x:Null}}" />
+                          <TextBlock Name="AskAgainSaid" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpTextSecondary}"
+                                     Text="{Binding $parent[ListBox].((vm:LogViewModel)DataContext).AskAgainSaid, FallbackValue={x:Null}}"
+                                     IsVisible="{Binding $parent[ListBox].((vm:LogViewModel)DataContext).AskAgainSaid, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
                         </StackPanel>
                       </Border>
 

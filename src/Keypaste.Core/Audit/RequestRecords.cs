@@ -41,6 +41,9 @@ public static class AuditTools
     /// <summary>An agent's request that the person save a value it never receives.</summary>
     public const string Save = "request_save";
 
+    /// <summary>A request for a value by what it is for, from an agent, a run or the shell hook, which the person may type; never the value.</summary>
+    public const string Value = "request_value";
+
     /// <summary>An agent's request that the person allow a change to an item, such as moving it to Trash.</summary>
     public const string ItemChange = "request_item_change";
 
@@ -397,6 +400,38 @@ public static class RequestRecords
         return record with { Tool = AuditTools.Save };
     }
 
+    /// <summary>The line for a request for a value, which names the place and the variable, where the value came from, and never the value.</summary>
+    /// <param name="client">Who asked: the agent, <c>keypaste run</c> or the shell hook.</param>
+    /// <param name="where">The project and stage, or the item, as asked.</param>
+    /// <param name="variable">The variable or field.</param>
+    /// <param name="statedReason">The agent's words, hashed and excerpted as every reason is; empty for a run or the hook.</param>
+    /// <param name="decision">Granted once something was saved, linked, held for a run or used.</param>
+    /// <param name="method">How it was decided.</param>
+    /// <param name="reason">keypaste's own sentence.</param>
+    /// <param name="resolved">The item that holds it now, by path, or null.</param>
+    /// <param name="origin">Where the value came from, such as <see cref="Approval.ValueRequestRules.TypedByThePerson"/>, or null when none was given.</param>
+    /// <param name="exposure">The asking bridge's globs.</param>
+    /// <param name="session">The unlocked session that answered.</param>
+    /// <param name="vault">The vault's identity key.</param>
+    /// <returns>The record to append.</returns>
+    public static AuditRecord Value(
+        AuditClient client,
+        string where,
+        string variable,
+        string statedReason,
+        AuditDecision decision,
+        AuditMethod method,
+        string reason,
+        string? resolved,
+        string? origin,
+        IReadOnlyList<string> exposure,
+        string? session,
+        string? vault)
+    {
+        var record = Credential(client, where, variable, statedReason, decision, method, reason, resolved ?? where, exposure, session, vault);
+        return record with { Tool = AuditTools.Value, Origin = origin };
+    }
+
     /// <summary>The line for an agent's request to change an item, which names the item and the change, and never a value.</summary>
     /// <param name="client">Who asked.</param>
     /// <param name="request">The item, the change and why.</param>
@@ -534,6 +569,40 @@ public static class RequestRecords
             Reason = reason,
             Session = session,
             Vault = vault,
+        };
+    }
+
+    /// <summary>The line for the person's Let it ask again, which ends a denial of a name for a requester before the vault locks.</summary>
+    /// <param name="requester">Who may ask again: the agent's label, or the client's name.</param>
+    /// <param name="where">The project and stage, or the item.</param>
+    /// <param name="variable">The variable or field.</param>
+    /// <param name="session">The unlocked session.</param>
+    /// <param name="vault">The vault's identity key.</param>
+    /// <returns>The record to append, naming no value.</returns>
+    public static AuditRecord LetAskAgain(string requester, string where, string variable, string? session, string? vault)
+    {
+        ArgumentNullException.ThrowIfNull(requester);
+        ArgumentNullException.ThrowIfNull(where);
+        ArgumentNullException.ThrowIfNull(variable);
+
+        var shownWho = EntryNameSanitizer.Sanitize(requester).Text;
+        var shownName = EntryNameSanitizer.Sanitize(variable, CredentialFields.MaximumFieldLength).Text;
+
+        return AccessChange(
+            AuditClient.Of("keypaste", CoreInfo.Version, Agents.AgentNames.IsNamed(requester) ? requester : null),
+            string.Empty,
+            AuditDecision.Granted,
+            AuditMethod.RulesChanged,
+            $"the person let {shownWho} ask again for {shownName}, which they had denied until the vault locked",
+            session,
+            vault) with
+        {
+            Args = new AuditArgs
+            {
+                Entry = EntryNameSanitizer.SanitizePath(where, maximumLength: AuditArgs.EntryLength).Text,
+                EntryKind = EntryAddressKind.Path,
+                Field = shownName,
+            },
         };
     }
 
@@ -889,10 +958,13 @@ public static class RequestRecords
             vault,
             releasedFrom);
 
+    /// <summary>What every shell hook's client starts with, before its shell.</summary>
+    public const string ShellHookClient = "keypaste hook ";
+
     /// <summary>Who a shell's load is recorded as asked by: <c>keypaste hook</c> and the shell's kind.</summary>
     /// <param name="shell">The shell's kind.</param>
     /// <returns>The client name.</returns>
-    public static string ShellHook(ShellKind shell) => $"keypaste hook {shell.Wire()}";
+    public static string ShellHook(ShellKind shell) => $"{ShellHookClient}{shell.Wire()}";
 
     /// <summary>The line for a shell hook's load of a project's stage.</summary>
     /// <param name="shell">The shell's kind, which names the client.</param>

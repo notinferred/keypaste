@@ -387,6 +387,10 @@ public sealed class ApproverListener : IDisposable
                 return ApproverProtocol.Encode(
                     await _handler.SaveAsync(save, connectionId, cancellationToken).ConfigureAwait(false));
 
+            case ApproverMessageKind.Value when ApproverProtocol.TryDecode(frame, out ValueRequest? value):
+                return ApproverProtocol.Encode(
+                    await _handler.RequestValueAsync(value, connectionId, cancellationToken).ConfigureAwait(false));
+
             case ApproverMessageKind.ItemChange when ApproverProtocol.TryDecode(frame, out ItemChangeRequest? change):
                 return ApproverProtocol.Encode(
                     await _handler.ChangeItemAsync(change, connectionId, cancellationToken).ConfigureAwait(false));

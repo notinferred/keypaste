@@ -60,6 +60,12 @@ internal sealed class FakeApprover : IAsyncDisposable
     /// <summary>Every save request that arrived.</summary>
     internal ConcurrentQueue<SaveRequest> SavesReceived { get; } = [];
 
+    /// <summary>What a request for a value is answered with.</summary>
+    internal ValueReply ValueAnswer { get; set; } = new(AuditDecision.Denied, AuditMethod.Prompt, "a person did not give a value");
+
+    /// <summary>Every request for a value that arrived.</summary>
+    internal ConcurrentQueue<ValueRequest> ValuesReceived { get; } = [];
+
     /// <summary>What an item change is answered with.</summary>
     internal ItemChangeReply ChangeAnswer { get; set; } = new(AuditDecision.Denied, AuditMethod.Prompt, "a person did not allow the change");
 
@@ -335,6 +341,12 @@ internal sealed class FakeApprover : IAsyncDisposable
         {
             approver.SavesReceived.Enqueue(request);
             return ValueTask.FromResult(approver.SaveAnswer with { Recorded = approver.Records, Session = approver.Session });
+        }
+
+        public ValueTask<ValueReply> RequestValueAsync(ValueRequest request, string connectionId, CancellationToken cancellationToken)
+        {
+            approver.ValuesReceived.Enqueue(request);
+            return ValueTask.FromResult(approver.ValueAnswer with { Recorded = approver.Records, Session = approver.Session });
         }
 
         public ValueTask<ItemChangeReply> ChangeItemAsync(ItemChangeRequest request, string connectionId, CancellationToken cancellationToken)

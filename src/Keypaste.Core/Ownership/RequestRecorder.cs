@@ -129,6 +129,12 @@ internal sealed class RequestRecorder(Func<AuditLog?> audit)
     internal SaveReply Recorded(SaveReply reply, AuditRecord record) =>
         reply with { Recorded = TryAppend(record) };
 
+    /// <summary>A request for a value's reply, saying whether its line was appended; a granted one whose line was not is refused, carrying nothing.</summary>
+    internal ValueReply Recorded(ValueReply reply, AuditRecord record) =>
+        TryAppend(record)
+            ? reply with { Recorded = true }
+            : new ValueReply(AuditDecision.Denied, AuditMethod.Failed, _unrecorded) { Session = reply.Session };
+
     /// <summary>An item change's reply, saying whether its line was appended.</summary>
     internal ItemChangeReply Recorded(ItemChangeReply reply, AuditRecord record) =>
         reply with { Recorded = TryAppend(record) };

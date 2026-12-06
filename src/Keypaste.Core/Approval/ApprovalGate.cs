@@ -237,6 +237,77 @@ public sealed class ApprovalGate : IDisposable
         return new SaveAnswer(answer, answer == ApprovalAnswer.ApprovedOnce ? value : null);
     }
 
+    /// <summary>Asks a human to type a value nobody holds, under the same window, slot and cooldown as every other question.</summary>
+    /// <param name="cooldownKey">What counts as "the same request" after a refusal.</param>
+    /// <param name="prompt">What the human is shown.</param>
+    /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
+    /// <param name="asker">The agent asking, from <see cref="Asker"/>, whose request waits its turn; null takes the turn now or is busy.</param>
+    /// <returns>
+    /// The answer, and what it carries only when it chose something the prompt offered: Use once and a save with a value, a link with
+    /// a target and no value. Anything else is a refusal.
+    /// </returns>
+    public async ValueTask<ValueAnswer> AskForValueAsync(string cooldownKey, ValuePrompt prompt, CancellationToken cancellationToken, string? asker = null)
+    {
+        ArgumentNullException.ThrowIfNull(cooldownKey);
+        ArgumentNullException.ThrowIfNull(prompt);
+
+        var said = ValueAnswer.NoChannel;
+
+        var answer = await AskThroughAsync(
+            [cooldownKey],
+            new Asked(null, null, null, null),
+            async token =>
+            {
+                said = await _channel.AskForValueAsync(prompt, token).ConfigureAwait(false);
+                return said.Answer == ApprovalAnswer.ApprovedOnce && !Offered(prompt, said) ? ApprovalAnswer.Denied : said.Answer;
+            },
+            cancellationToken,
+            asker: asker).ConfigureAwait(false);
+
+        return answer == ApprovalAnswer.ApprovedOnce ? said with { Answer = answer } : ValueAnswer.Refused(answer);
+
+        static bool Offered(ValuePrompt prompt, ValueAnswer said) => said.Action switch
+        {
+            ValueAction.UseOnce => prompt.UseOnce == UseOnceOffer.Offered && said.Value is { Length: > 0 },
+            ValueAction.Save => said.Value is { Length: > 0 } && said.Target is { } target && target >= 0 && target < prompt.SaveTargets.Count,
+            ValueAction.Link => said.Value is null && said.Target is { } target && target >= 0 && target < prompt.LinkTargets.Count,
+            _ => false,
+        };
+    }
+
+    /// <summary>Offers another stage's value, under the same window, slot and cooldown as every other question.</summary>
+    /// <param name="cooldownKey">What counts as "the same request" after a refusal.</param>
+    /// <param name="offer">What the human is shown.</param>
+    /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
+    /// <param name="asker">The agent asking, from <see cref="Asker"/>, whose request waits its turn; null takes the turn now or is busy.</param>
+    /// <returns>The answer; a choice comes only with an allow, and a protected stage's offer is never put to anybody.</returns>
+    public async ValueTask<StageReuseAnswer> AskAsync(string cooldownKey, StageReuseOffer offer, CancellationToken cancellationToken, string? asker = null)
+    {
+        ArgumentNullException.ThrowIfNull(cooldownKey);
+        ArgumentNullException.ThrowIfNull(offer);
+
+        if (EnvProfileNames.IsProtected(offer.Asked.Stage))
+        {
+            return new StageReuseAnswer(ApprovalAnswer.Denied, StageReuseChoice.Deny);
+        }
+
+        var choice = StageReuseChoice.Deny;
+
+        var answer = await AskThroughAsync(
+            [cooldownKey],
+            new Asked(null, null, null, null),
+            async token =>
+            {
+                var said = await _channel.AskAsync(offer, token).ConfigureAwait(false);
+                choice = said.Choice;
+                return said.Answer == ApprovalAnswer.ApprovedOnce && choice == StageReuseChoice.Deny ? ApprovalAnswer.Denied : said.Answer;
+            },
+            cancellationToken,
+            asker: asker).ConfigureAwait(false);
+
+        return answer == ApprovalAnswer.ApprovedOnce ? new StageReuseAnswer(answer, choice) : new StageReuseAnswer(answer, StageReuseChoice.Deny);
+    }
+
     /// <summary>Asks a human to allow an agent's change to an item, under the same window, slot and cooldown, Allow once alone counting as yes.</summary>
     /// <param name="cooldownKey">What counts as "the same request" after a refusal: the item, whatever change is asked next.</param>
     /// <param name="prompt">What the human is shown.</param>

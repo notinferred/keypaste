@@ -47,6 +47,39 @@ public sealed class LogViewModelTests : IDisposable
         Assert.False(model.HasUnreadableNote);
     }
 
+    /// <summary>A request for a value refused unasked, for a name the person denied, offers Let it ask again, which ends that denial once.</summary>
+    [Fact]
+    public void A_refused_unasked_value_request_offers_let_it_ask_again_and_nothing_else_does()
+    {
+        AuditRecord Value(AuditMethod method) => RequestRecords.Value(
+            AuditClient.Of("Claude Code", "2.1.0", "claude-code"), "acme/dev", "STRIPE_KEY", "seed", AuditDecision.Denied, method, "refused", null, null, ["**"], "session-one", _vault);
+
+        _home.Write(Value(AuditMethod.Prompt), Value(AuditMethod.NameDenied));
+        List<AuditEntry> asked = [];
+        var model = new LogViewModel(_home.Home, letAskAgain: line =>
+        {
+            asked.Add(line);
+            return true;
+        });
+        var refused = model.Rows.Single(row => row.Source.Method == "name-denied");
+
+        model.Chosen = model.Rows.Single(row => row.Source.Method == "prompt");
+        Assert.False(model.OffersAskAgain, "a denial the person made offered Let it ask again");
+
+        model.Chosen = refused;
+        Assert.True(model.OffersAskAgain, "a refusal unasked did not offer Let it ask again");
+        model.LetAskAgainCommand.Execute(null);
+
+        var line = Assert.Single(asked);
+        Assert.Equal(("session-one", "claude-code", "Claude Code", "acme/dev", "STRIPE_KEY"), (line.Session, line.Label, line.Name, line.Entry, line.Field));
+        Assert.False(model.OffersAskAgain);
+        Assert.Contains("asks you again", model.AskAgainSaid, StringComparison.Ordinal);
+
+        var unanswered = new LogViewModel(_home.Home);
+        unanswered.Chosen = unanswered.Rows.Single(row => row.Source.Method == "name-denied");
+        Assert.False(unanswered.OffersAskAgain, "Let it ask again was offered with no vault to answer it");
+    }
+
     /// <summary>Rows run newest first by their full time, whatever order the file has them in, so one day's section holds that day alone.</summary>
     [Fact]
     public void Rows_run_newest_first_by_time_and_each_day_is_one_section()

@@ -1,0 +1,334 @@
+using System.Globalization;
+using Keypaste.Core.Agents;
+using Keypaste.Core.Approval;
+using Keypaste.Core.Audit;
+using Keypaste.Core.Clients;
+using Keypaste.Core.Ipc;
+
+namespace Keypaste.Core.Ownership;
+
+// A value asked for by what it is for: a held one released as a request for its field, a missing one typed by the person in
+// keypaste's prompt, never sent back to an agent.
+public sealed partial class SessionAuthority
+{
+    private const string _noValues = "the keypaste app with this vault open does not ask for values";
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// <para>
+    /// The order is the security property. Admitted; the request's shape; this computer's rules and what the bridge may see; then
+    /// the vault read for what holds the value, before anybody is asked. A held value is asked for, released and recorded exactly as a
+    /// request for its field is, under the same rules, Always allow included. A value nothing holds is refused unasked when its
+    /// category is Blocked for this agent or the person denied that name for this agent in this unlock; otherwise the person is
+    /// asked, another stage's value first where one is offered, and what they type never goes into the reply.
+    /// </para>
+    /// <para>
+    /// Use once is offered only to an agent with a name that may run commands, through a bridge that offers the run tool, and holds
+    /// the value for its next run of that project's stage for <see cref="ValueRequestRules.OneUseWindow"/>. Every outcome is recorded before the reply, naming where a value came
+    /// from and never the value (SECURITY.md law 3).
+    /// </para>
+    /// </remarks>
+    public async ValueTask<ValueReply> RequestValueAsync(ValueRequest request, string connectionId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(connectionId);
+
+        var client = AuditClient.Of(request.ClientName, request.ClientVersion, request.ClientLabel);
+
+        AuditRecord LineOf(ValueReply reply, string? origin) =>
+            RequestRecords.Value(client, request.Where, request.Named, request.Reason, reply.Decision, reply.Method, reply.Reason, reply.Where, origin, request.Exposure, request.Session, VaultNamed(request.Vault));
+
+        ValueReply Answer(ValueReply reply) => reply.Recorded ? reply : _recorder.Recorded(reply, LineOf(reply, null));
+
+        ValueReply Refused(AuditMethod method, string reason) => new(AuditDecision.Denied, method, reason);
+
+        if (!TryAdmit(request.Vault, request.Session, connectionId, out var lifetime, out var refusal))
+        {
+            return Answer(Refused(refusal.Method, refusal.Reason));
+        }
+
+        if (_values is not { } values || _environments is not { } environments)
+        {
+            return Answer(Refused(AuditMethod.NoSession, _noValues) with { Session = lifetime.Id });
+        }
+
+        var waiting = lifetime.Waiting;
+        using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waiting);
+        Withdrawals.AddOwner(waiting);
+
+        var decided = await Decided(
+            token => DecideValueAsync(request, connectionId, lifetime, values, environments, (reply, origin) => _recorder.Recorded(LineOf(reply, origin)), waiting, token),
+            lifetime,
+            Refused,
+            waiting,
+            withdrawn.Token).ConfigureAwait(false);
+
+        // A held value's release went through the request for its field, which recorded it and carries the value.
+        return decided.Outcome == ValueOutcome.Released ? decided with { Session = request.Session } : Answer(decided with { Session = lifetime.Id });
+    }
+
+    private async ValueTask<ValueReply> DecideValueAsync(
+        ValueRequest request,
+        string connectionId,
+        SessionLifetime lifetime,
+        SessionValues values,
+        SessionEnvironments environments,
+        Func<ValueReply, string?, bool> record,
+        CancellationToken waiting,
+        CancellationToken cancellationToken)
+    {
+        static ValueReply Refused(AuditMethod method, string reason) => new(AuditDecision.Denied, method, reason);
+
+        if (ValueRequestRules.Check(request) is { } problem)
+        {
+            return Refused(AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}");
+        }
+
+        if (!EntryExposure.TryCreate(request.Exposure, out var exposure, out _))
+        {
+            return Refused(AuditMethod.Failed, "this bridge's --expose is not usable");
+        }
+
+        if (!_inner.TryRules(out var rules, out var rulesProblem))
+        {
+            return Refused(AuditMethod.Failed, $"agent rules are not usable: {rulesProblem}");
+        }
+
+        if (environments.VaultFor(lifetime) is not { } vault)
+        {
+            return Refused(AuditMethod.VaultLocked, _lockedReason);
+        }
+
+        ValueSurvey survey;
+        string existingLogin;
+
+        try
+        {
+            survey = request.ForProject
+                ? SessionValues.SurveyVariable(vault, request.Project, request.Stage, request.Variable, request.VariableId, exposure)
+                : SessionValues.SurveyField(vault, request.Item, request.Field, exposure);
+            existingLogin = survey.Holding == ValueHolding.Held ? string.Empty : ExistingLogins.Matching(vault, survey.Variable, request.Reason);
+        }
+        catch (VaultException failure)
+        {
+            return Refused(AuditMethod.InvalidRequest, failure.Message);
+        }
+        catch (ObjectDisposedException)
+        {
+            return Refused(AuditMethod.VaultLocked, _lockedReason);
+        }
+
+        if (survey.Refusal is { } refused)
+        {
+            return Refused(survey.RefusalMethod, refused);
+        }
+
+        if (survey is { Holding: ValueHolding.Held, Holder: { } holder })
+        {
+            // As a request for that field, under its rules: the reply carries the stored value, and its line is the field's.
+            var released = await RequestAsync(
+                new CredentialRequest
+                {
+                    Entry = TerminalEditPath(holder),
+                    Field = survey.HolderField,
+                    Reason = request.Reason,
+                    Exposure = request.Exposure,
+                    ClientName = request.ClientName,
+                    ClientVersion = request.ClientVersion,
+                    ClientLabel = request.ClientLabel,
+                    Vault = request.Vault,
+                    Session = request.Session,
+                },
+                connectionId,
+                cancellationToken).ConfigureAwait(false);
+
+            return new ValueReply(released.Decision, released.Method, released.Reason)
+            {
+                Outcome = released.Decision == AuditDecision.Granted ? ValueOutcome.Released : ValueOutcome.None,
+                Value = released.Decision == AuditDecision.Granted ? released.Value : null,
+                Where = released.Entry,
+                Recorded = released.Recorded,
+            };
+        }
+
+        var label = request.ClientLabel;
+        var asker = ApprovalGate.Asker(label, connectionId);
+        var deniedKey = ValueRequestRules.DeniedKey(asker, request.ForProject ? $"{survey.Project}/{survey.Stage}" : survey.Item, survey.Variable);
+        var category = request.ForProject ? FieldCategory.ProjectVariable
+            : string.Equals(request.Field, SaveRequestRules.Password, StringComparison.Ordinal) ? FieldCategory.Password
+            : FieldCategory.CustomField;
+        var rule = rules.Decide(label, null, survey.Variable, category).Rule;
+        var plan = ValueRequestRules.Plan(
+            ValueRequester.Agent,
+            !request.ForProject,
+            survey.Stage,
+            survey.Holding,
+            rule,
+            runs: request.AllowRun && AgentNames.IsNamed(label) && rules.Runs(label),
+            values.Denials.DeniedAt(deniedKey, lifetime.Id));
+
+        if (plan.Step == ValueStep.Refuse)
+        {
+            environments.Narrate?.Invoke($"refused {survey.Variable} for {ConnectedClient.Named(label, request.ClientName)} without asking: {plan.Refusal}");
+            return Refused(plan.Method, plan.Refusal ?? "refused");
+        }
+
+        var prompt = ValuePrompt.ForAgent(request.ClientName, label, survey.Project, survey.Stage, survey.Variable, survey.Item, request.Reason) with
+        {
+            ExistingLogin = existingLogin,
+        };
+
+        // A refusal holds this agent's next request for a value back for a minute, whichever name it asks for (T-11).
+        var decided = await values.DecideAsync(
+            new ValueAsk(prompt, survey, plan, $"value\0{asker}", asker, deniedKey, request.Reason, label),
+            lifetime,
+            record,
+            waiting,
+            cancellationToken).ConfigureAwait(false);
+
+        if (decided is { UseOnce: { } typed, Reply.Decision: AuditDecision.Granted } && label is not null)
+        {
+            values.OneUse.Hold(new OneUseBinding(label, survey.Project, survey.Stage, survey.Variable), typed, lifetime.Id);
+        }
+
+        return decided.Reply;
+    }
+
+    /// <summary>
+    /// Asks the person for each variable a run's or the hook's set lacks, at most <see cref="SessionValues.MaximumAskedPerRequest"/>, one at
+    /// a time, recording each answer before anything is used.
+    /// </summary>
+    /// <param name="missing">What the set lacks.</param>
+    /// <param name="requester">The run or the hook.</param>
+    /// <param name="identity">Who the requester line names.</param>
+    /// <param name="command">A run's command, or empty.</param>
+    /// <param name="directory">The folder.</param>
+    /// <param name="deniedBy">The requester's key, under which a refusal holds its next question back a minute and a denial holds that name back until the vault locks.</param>
+    /// <param name="client">Who a line names as asking.</param>
+    /// <param name="lifetime">The unlock asked under.</param>
+    /// <param name="vault">The vault the set comes from.</param>
+    /// <param name="writes">Whether that vault is this owner's, so a save, a link or a reuse may write it.</param>
+    /// <param name="cancellationToken">Withdraws the questions.</param>
+    /// <returns>The values typed with Use once, by the name the set gives each; whether anything was written; or why the set is refused.</returns>
+    private async ValueTask<MissingAnswered> AskMissingAsync(
+        IReadOnlyList<EnvMissing> missing,
+        ValueRequester requester,
+        RequesterIdentity identity,
+        string command,
+        string directory,
+        string deniedBy,
+        AuditClient client,
+        SessionLifetime lifetime,
+        Vault vault,
+        bool writes,
+        CancellationToken cancellationToken)
+    {
+        if (_values is not { } values)
+        {
+            return new MissingAnswered([], false, (AuditMethod.NoSession, _noValues));
+        }
+
+        if (missing.Count > SessionValues.MaximumAskedPerRequest)
+        {
+            return new MissingAnswered([], false, (AuditMethod.InvalidRequest, string.Create(
+                CultureInfo.InvariantCulture,
+                $"the set lacks {missing.Count} variables, more than the {SessionValues.MaximumAskedPerRequest} keypaste asks about at once: {string.Join(", ", missing.Select(gap => gap.Key))}")));
+        }
+
+        List<EnvVariable> typed = [];
+        var wrote = false;
+        var waiting = lifetime.Waiting;
+
+        foreach (var gap in missing)
+        {
+            var survey = SessionValues.SurveyVariable(vault, gap.Project, gap.Stage, gap.Key, gap.Id ?? string.Empty, exposure: null, writes);
+
+            if (survey.Refusal is { } refused)
+            {
+                return new MissingAnswered([], wrote, (survey.RefusalMethod, refused));
+            }
+
+            var where = $"{survey.Project}/{survey.Stage}";
+            var deniedKey = ValueRequestRules.DeniedKey(deniedBy, where, survey.Variable);
+            var plan = ValueRequestRules.Plan(requester, false, survey.Stage, survey.Holding, CategoryRule.Ask, runs: true, values.Denials.DeniedAt(deniedKey, lifetime.Id));
+
+            bool Record(ValueReply reply, string? origin) =>
+                _recorder.Recorded(RequestRecords.Value(client, where, survey.Variable, string.Empty, reply.Decision, reply.Method, reply.Reason, reply.Where, origin, [], lifetime.Id, _vault.Key));
+
+            if (plan.Step == ValueStep.Refuse)
+            {
+                var unasked = new ValueReply(AuditDecision.Denied, plan.Method, plan.Refusal ?? "refused");
+                Record(unasked, null);
+                return new MissingAnswered([], wrote, (plan.Method, $"{survey.Variable}: {unasked.Reason}"));
+            }
+
+            var prompt = ValuePrompt.ForTerminal(requester, identity, survey.Project, survey.Stage, survey.Variable, command, directory) with
+            {
+                ExistingLogin = ExistingLogins.Matching(vault, survey.Variable, string.Empty),
+            };
+
+            // A refusal holds the requester's next question back a minute whatever it names, as an agent's is (T-11); neither the command nor
+            // the folder is part of it, so a script cannot ask again at once by changing either.
+            var cooldownKey = string.Join('\0', "value", deniedBy);
+            var decided = await values.DecideAsync(new ValueAsk(prompt, survey, plan, cooldownKey, null, deniedKey, string.Empty, null), lifetime, Record, waiting, cancellationToken).ConfigureAwait(false);
+
+            if (decided.Reply.Decision != AuditDecision.Granted)
+            {
+                return new MissingAnswered([], wrote, (decided.Reply.Method, $"{survey.Variable}: {decided.Reply.Reason}"));
+            }
+
+            if (decided.UseOnce is { } once)
+            {
+                typed.Add(new EnvVariable(gap.Name, once));
+            }
+            else
+            {
+                wrote = true;
+            }
+        }
+
+        return new MissingAnswered(typed, wrote, null);
+    }
+
+    /// <summary>
+    /// Lets the requester an Activity line names ask again for a name the person denied in this unlock, as Let it ask again does: an
+    /// agent by its name, every unnamed agent, every run, or every terminal's hook.
+    /// </summary>
+    /// <param name="session">The unlock the line was written under; a line from another unlock holds nothing back now.</param>
+    /// <param name="label">The line's bridge label, or empty.</param>
+    /// <param name="client">The name the line's client asserted: an agent's, keypaste run or the hook's.</param>
+    /// <param name="where">The line's project and stage, or item.</param>
+    /// <param name="variable">The line's variable or field.</param>
+    /// <returns>Whether a denial ended, its line written first; none ends when the line cannot be written.</returns>
+    public bool LetAskAgain(string session, string label, string client, string where, string variable)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(client);
+
+        if (_values is not { } values || Live() is not { } lifetime || !string.Equals(lifetime.Id, session, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        Func<string, bool> requester = AgentNames.IsNamed(label) ? key => string.Equals(key, ApprovalGate.Asker(label, string.Empty), StringComparison.Ordinal)
+            : string.Equals(client, RunnerClient, StringComparison.Ordinal) ? key => string.Equals(key, _runRequester, StringComparison.Ordinal)
+            : client.StartsWith(RequestRecords.ShellHookClient, StringComparison.Ordinal) ? key => key.StartsWith(_hookRequester, StringComparison.Ordinal)
+            : key => key.StartsWith(ApprovalGate.Asker(null, string.Empty), StringComparison.Ordinal);
+
+        var who = AgentNames.IsNamed(label) ? label : client;
+
+        return values.Denials.Forget(
+            where,
+            variable,
+            requester,
+            () => _recorder.Recorded(RequestRecords.LetAskAgain(who, where, variable, lifetime.Id, _vault.Key))) > 0;
+    }
+
+    private static string TerminalEditPath(EntryName name) => Editing.TerminalEdit.PathOf(name);
+
+    /// <summary>What asking for a set's missing variables came to.</summary>
+    /// <param name="Typed">Each value typed with Use once, under the name the set gives it.</param>
+    /// <param name="Wrote">Whether a save, a link or a reuse wrote the vault, so the set is read again.</param>
+    /// <param name="Refusal">How and why the set is refused, or null.</param>
+    private sealed record MissingAnswered(IReadOnlyList<EnvVariable> Typed, bool Wrote, (AuditMethod Method, string Reason)? Refusal);
+}

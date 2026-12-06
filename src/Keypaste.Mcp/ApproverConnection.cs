@@ -187,6 +187,18 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             cancellationToken,
             retry: false);
 
+    /// <summary>Asks the owner for a value by what it is for, which the person may type when the vault holds none.</summary>
+    /// <param name="request">What it asks for and why. Its vault and session are filled in here.</param>
+    /// <param name="cancellationToken">Cancelled when the client gives up on the call, which withdraws a request already sent.</param>
+    /// <returns>The owner's answer, and what became of the exchange.</returns>
+    /// <remarks>Never sent twice: a request whose reply was lost may already have been answered by a person.</remarks>
+    internal ValueTask<Exchange<ValueReply>> RequestValueAsync(ValueRequest request, CancellationToken cancellationToken) =>
+        ExchangeAsync(
+            (client, session, token) => client.RequestValueAsync(request with { Vault = vaultPath, Session = session }, token),
+            ReleaseBound,
+            cancellationToken,
+            retry: false);
+
     /// <summary>Asks the owner to put an agent's request to change an item to the person.</summary>
     /// <param name="request">The item, the change and why. Its vault and session are filled in here.</param>
     /// <param name="cancellationToken">Cancelled when the client gives up on the call, which withdraws a request already sent.</param>

@@ -213,6 +213,10 @@ public enum AuditMethod
     /// <summary>An Always allow that lasted until the vault locks ended: at the lock, as keypaste quit, at a rule change for its agent, or when the person forgot it.</summary>
     /// <remarks>Released nothing and was asked of nobody; the line names the agent, the item and the field, never a value.</remarks>
     UntilLockedEnded = 48,
+
+    /// <summary>A request for a value the person denied earlier in this unlock, for the same requester, refused without asking until the vault locks.</summary>
+    /// <remarks>Nobody was shown it; the line names the requester, the place and the name, never a value.</remarks>
+    NameDenied = 49,
 }
 
 /// <summary>How many lookups of one tool with one decision a summary line folds.</summary>
@@ -502,6 +506,10 @@ public sealed record AuditRecord
     /// </summary>
     /// <remarks>A folder's <c>.env.keypaste</c> finds its project's vault by ID among those unlocked in the app, which may be another than the one asked.</remarks>
     public string? ReleasedFrom { get; init; }
+
+    /// <summary>Where a value a line saved or used came from, such as <c>typed by the person</c>; null on every other line.</summary>
+    /// <remarks>It names a source, never the value.</remarks>
+    public string? Origin { get; init; }
 
     /// <summary>Each entry a release named or a run asked about, as <c>ApprovalPrompt.Shown</c> writes it, or null.</summary>
     public IReadOnlyList<string>? Entries { get; init; }

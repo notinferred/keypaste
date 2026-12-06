@@ -84,6 +84,7 @@ public static class EnvReferenceResolution
         List<EnvSource> sources = [];
         List<EnvVariable> fills = [];
         List<EnvProblem> problems = [];
+        List<EnvMissing> gaps = [];
         var withheld = false;
         var live = false;
 
@@ -111,6 +112,11 @@ public static class EnvReferenceResolution
 
                     (value, why) = Pick(set, env);
                     parts = [.. PartsOf(set, env.Key)];
+
+                    if (why is not null && set.Missing.Any(gap => string.Equals(gap.Key, env.Key, StringComparison.Ordinal)))
+                    {
+                        gaps.Add(new EnvMissing(line.Name, env.Project, env.Profile, env.Key, env.Id));
+                    }
                     live |= set.RequiresLiveApproval;
 
                     if (set.Sources.FirstOrDefault(candidate => string.Equals(candidate.Key, env.Key, StringComparison.Ordinal)) is { } origin)
@@ -174,7 +180,7 @@ public static class EnvReferenceResolution
         }
 
         return (problems.Count > 0
-            ? EnvResolved.Refused(project, EnvOutcome.Unusable, problems, profile)
+            ? EnvResolved.Refused(project, EnvOutcome.Unusable, problems, profile).WithMissing(gaps)
             : EnvResolved.Released(project, variables, profile, sources, live, fills)).WithWarnings(warnings);
     }
 
