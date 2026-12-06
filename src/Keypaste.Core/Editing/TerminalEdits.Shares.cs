@@ -1,3 +1,4 @@
+using System.Globalization;
 using Keypaste.Core.Sharing;
 
 namespace Keypaste.Core.Editing;
@@ -101,6 +102,37 @@ public static partial class TerminalEdits
         List<string> forgotten = [.. Expired(vault, scene).Where(info => store.Remove(info.Id)).Select(info => info.Id)];
 
         return Done(new EditDone(EditAction.ForgetExpiredShares, EditOutcome.SharesForgotten, Count(forgotten.Count, "expired share link")) { Names = forgotten });
+    }
+
+    private static EditCheck CheckCreateShare(Vault vault, CreateShare create, EditScene scene)
+    {
+        if (ShareTarget.Resolve(vault, create.Item, out var refusal) is not { } item)
+        {
+            return new EditCheck { Refusal = refusal };
+        }
+
+        var shown = Shown(TerminalEdit.PathOf(item));
+        var field = ShareService.Picked(create.Field) is { } picked ? Joined([.. picked.Select(Name)]) : Name(create.Field);
+        var what = create.Field == ShareService.WholeItem ? $"the whole of {shown}" : $"the {field} of {shown}";
+        var opens = create.Views == 1 ? "once" : Invariant($"{create.Views} times");
+        var until = scene.Now.Add(create.Ttl).ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+        var to = create.Recipient is { Length: > 0 } recipient ? $", labelled {Prose(recipient)} in your list" : string.Empty;
+
+        return Ready(new EditPreview(
+            EditAction.CreateShare,
+            shown,
+            [
+                $"Makes a link to {what} that opens {opens} until {until} ({ShareInfo.FormatTtl(create.Ttl)}){to}; only ciphertext is uploaded, and the link goes back to the terminal.",
+                create.Seal switch
+                {
+                    ShareSeal.Generated => "Seals it with six generated words, which go back to the terminal to send another way than the link.",
+                    ShareSeal.Typed => "Seals it with the passphrase the terminal sent.",
+                    _ => "Opens without a passphrase, so whoever holds the link can open it.",
+                },
+            ])
+        {
+            Entry = item,
+        });
     }
 
     private static List<ShareInfo> Expired(Vault vault, EditScene scene) =>

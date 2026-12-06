@@ -78,6 +78,9 @@ public enum EditOutcome
 
     /// <summary>Expired share links were forgotten.</summary>
     SharesForgotten = 17,
+
+    /// <summary>A share link was made, recorded and handed back.</summary>
+    ShareCreated = 18,
 }
 
 /// <summary>What an edit did, by name only, for the line the CLI prints; every name is raw, sanitized where it is printed.</summary>
@@ -109,6 +112,32 @@ public sealed record EditDone(EditAction Action, EditOutcome Outcome, string Ite
 
     /// <summary>Whether the vault's history limits dropped the revision that keeps the item as it was before an attachment's change.</summary>
     public bool HistoryDropped { get; init; }
+
+    /// <summary>The link a share made and the passphrase it generated, for the terminal that asked alone; null for any other edit.</summary>
+    public ShareHandover? Handover { get; init; }
+}
+
+/// <summary>What a share made hands the terminal that asked: secrets, so nothing prints them.</summary>
+/// <param name="link">The link, which holds the key.</param>
+/// <param name="passphrase">The passphrase it generated, or null when the terminal typed one or none seals it.</param>
+/// <param name="expires">When the service stops serving it.</param>
+/// <param name="item">The UUID, as hex, of the item shared, or null.</param>
+public sealed class ShareHandover(string link, string? passphrase, DateTimeOffset expires, string? item)
+{
+    /// <summary>The link, which holds the key.</summary>
+    public string Link { get; } = link ?? throw new ArgumentNullException(nameof(link));
+
+    /// <summary>The passphrase it generated, or null.</summary>
+    public string? Passphrase { get; } = passphrase;
+
+    /// <summary>When the service stops serving it.</summary>
+    public DateTimeOffset Expires { get; } = expires;
+
+    /// <summary>The UUID, as hex, of the item shared, or null.</summary>
+    public string? Item { get; } = item;
+
+    /// <inheritdoc/>
+    public override string ToString() => "ShareHandover { (redacted) }";
 }
 
 /// <summary>An edit as it would be made, by name only: what the person who allows it is shown.</summary>

@@ -259,7 +259,7 @@ public sealed class RoutedShareTests : IDisposable
         await owner;
 
         _harness.AssertExit(CliApp.ExitInternalError, exit);
-        Assert.Contains("so update it", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("so update it; nothing was ended", _harness.Err, StringComparison.Ordinal);
         Assert.True(_server.Shares.ContainsKey(id));
         Assert.Single(Recorded());
     }
@@ -288,6 +288,119 @@ public sealed class RoutedShareTests : IDisposable
 
         Assert.Contains("nothing has expired", _harness.Err, StringComparison.Ordinal);
         Assert.Equal(0, owner.Channel.EditsAsked);
+    }
+
+    /// <summary>The app's log, the vault's record and the service's transcript as one text, to search for what must never be in them.</summary>
+    private string Kept(UnlockedOwner owner) => string.Join("\n", owner.AuditLines()) + "\n" + _server.Transcript;
+
+    [Fact]
+    public async Task Share_has_the_app_make_the_link_and_hand_it_back_to_copy_with_its_generated_passphrase()
+    {
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+        string? copied = null;
+        _harness.ClearStrategy.DuringWait = () => copied = _harness.Clipboard.Content;
+
+        var exit = Held("Work/github", "--views", "2", "--ttl", "1h");
+
+        _harness.AssertExit(CliApp.ExitSuccess, exit);
+        Assert.True(ShareLink.TryParse(copied!, out var id, out var key));
+        var line = Assert.Single(_harness.Err.Split(Environment.NewLine), each => each.StartsWith("  passphrase: ", StringComparison.Ordinal));
+        var passphrase = line["  passphrase: ".Length..line.IndexOf(" · ", StringComparison.Ordinal)];
+        Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, passphrase, out var payload, out _));
+        Assert.Equal(_value, Assert.Single(payload.Fields).Value);
+        Assert.Contains("  ✓ link copied · 2 views · expires ", _harness.Err, StringComparison.Ordinal);
+        Assert.Empty(_harness.Out);
+        Assert.True(_harness.ClearStrategy.Cleared);
+
+        var prompt = owner.Channel.LastEdit!;
+        Assert.Equal(("keypaste share", "Work/github"), (prompt.Command, prompt.Item));
+        Assert.StartsWith("Makes a link to the password of Work/github that opens 2 times until ", prompt.Changes[0], StringComparison.Ordinal);
+        Assert.EndsWith("(1h); only ciphertext is uploaded, and the link goes back to the terminal.", prompt.Changes[0], StringComparison.Ordinal);
+        Assert.Contains("Seals it with six generated words, which go back to the terminal to send another way than the link.", prompt.Changes);
+        var shown = string.Join("\n", prompt.Changes);
+        Assert.DoesNotContain(_value, shown, StringComparison.Ordinal);
+
+        Assert.Equal(id, Assert.Single(Recorded()).Id);
+        Assert.Contains(owner.AuditLines(), each => each.Contains("keypaste share makes a share link, 2 views, 1h, passphrase", StringComparison.Ordinal));
+        Assert.Contains(owner.AuditLines(), each => each.Contains("\"method\":\"share-created\"", StringComparison.Ordinal));
+        foreach (var secret in new[] { _value, key, passphrase })
+        {
+            Assert.DoesNotContain(secret, Kept(owner), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task Share_with_reveal_json_and_a_typed_passphrase_prints_the_link_the_app_made()
+    {
+        const string typed = "a typed passphrase long enough 7f3";
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+        _harness.Prompt.Enqueue(typed);
+
+        var exit = Held("github", "--reveal", "--json", "--passphrase", "--to", "sam");
+
+        _harness.AssertExit(CliApp.ExitSuccess, exit);
+        using var json = JsonDocument.Parse(_harness.Out);
+        var root = json.RootElement;
+        Assert.True(ShareLink.TryParse(root.GetProperty("link").GetString()!, out var id, out var key));
+        Assert.Equal((id, "Work/github", "password", "sam", true, false), (root.GetProperty("id").GetString(), root.GetProperty("what").GetString(), root.GetProperty("field").GetString(), root.GetProperty("to").GetString(), root.GetProperty("passphrase").GetBoolean(), root.GetProperty("copied").GetBoolean()));
+        Assert.Equal(86400, root.GetProperty("ttl_seconds").GetInt32());
+        Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, typed, out _, out _));
+        Assert.Contains("Seals it with the passphrase the terminal sent.", owner.Channel.LastEdit!.Changes);
+        Assert.DoesNotContain(typed, Kept(owner) + _harness.Err + _harness.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain(key, Kept(owner), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Share_whose_copy_fails_says_the_app_made_the_link_and_how_to_end_it()
+    {
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+        _harness.Clipboard.SetStatus = Keypaste.Cli.Clipboard.ClipboardStatus.NoDisplay;
+
+        _harness.AssertExit(CliApp.ExitInternalError, Held("Work/github", "--no-passphrase"));
+
+        var id = Assert.Single(Recorded()).Id;
+        Assert.Contains($"the link the app made still opens; end it with keypaste share revoke {id}", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(1, owner.Channel.EditsAsked);
+    }
+
+    [Fact]
+    public async Task Share_denied_in_the_app_uploads_nothing_and_exits_8()
+    {
+        await using var owner = Owner(ApprovalAnswer.Denied);
+
+        _harness.AssertExit(CliApp.ExitRefused, Held("Work/github"));
+
+        Assert.Empty(_server.Shares);
+        Assert.Empty(Recorded());
+        Assert.Null(_harness.Clipboard.Content);
+        Assert.DoesNotContain("passphrase:", _harness.Err, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Share_of_an_item_the_vault_does_not_hold_exits_3_and_asks_nothing()
+    {
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+
+        _harness.AssertExit(CliApp.ExitNotFound, Held("Work/nothing"));
+
+        Assert.Equal(0, owner.Channel.EditsAsked);
+        Assert.Contains("keypaste share: no item 'Work/nothing'", _harness.Err, StringComparison.Ordinal);
+        Assert.Empty(_server.Shares);
+    }
+
+    [Fact]
+    public async Task Share_to_an_older_app_that_closes_on_it_says_to_update_and_makes_no_link()
+    {
+        using var done = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        done.CancelAfter(_ownerWait);
+        var owner = AnswerAsync(AttachReply.To("older-session") with { OwnerVersion = "1.0.0" }, readsEdit: true, done.Token);
+
+        var exit = Held("Work/github");
+        await owner;
+
+        _harness.AssertExit(CliApp.ExitInternalError, exit);
+        Assert.Contains("so update it; no link was made", _harness.Err, StringComparison.Ordinal);
+        Assert.Empty(_server.Shares);
     }
 
     /// <summary>An app older than this keypaste: answers attaching, then closes on what it does not know, reading it first when asked to.</summary>
