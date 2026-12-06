@@ -41,7 +41,7 @@ internal sealed partial class KeePassInterop
     /// The bytes are made outside <paramref name="state"/>, the vault's lock, because KeePassLib derives the key, and asks a
     /// hardware key for its touch, inside its save, and nothing reading the vault should wait for either. They are kept only
     /// if <paramref name="version"/>, read under the lock, says no edit changed the vault while they were made; otherwise they
-    /// are made again, and the last of <see cref="ProduceAttempts"/> is made under the lock. The entries, the save count,
+    /// are made again, and the last of <see cref="ProduceAttempts"/>, or the second with a hardware key, which each attempt asks for a touch, is made under the lock. The entries, the save count,
     /// the digests the comparison uses and <c>asWritten</c> are read under the lock at the moment the bytes are kept, so
     /// they describe exactly what the bytes hold. The read-back derives the key again on its own, so a wrong derivation is
     /// caught rather than passing its own check (SECURITY law 12).
@@ -74,7 +74,8 @@ internal sealed partial class KeePassInterop
                     MarkRecords();
                     seen = version();
 
-                    if (attempt == ProduceAttempts)
+                    // Each attempt asks a hardware key for a touch, so with one attached the second attempt is already the last.
+                    if (attempt == ProduceAttempts || (attempt > 1 && HardwareKey is not null))
                     {
                         made = Serialize();
                     }

@@ -64,6 +64,45 @@ public sealed class SavesOffTheWindowTests : IDisposable
     }
 
     [Fact]
+    public async Task A_change_whose_save_fails_after_its_pane_closed_still_says_why()
+    {
+        _entries.Selected = _entries.Rows.Single();
+        var detail = _entries.Detail!;
+        var holding = HoldTheQueue();
+
+        var leaving = detail.ToggleChecksCommand.ExecuteAsync(null);
+        detail.Dispose();
+        _session.Lock(VaultLockReason.Manual);
+        _release.Set();
+        await holding;
+        await leaving;
+
+        Assert.Equal("The vault is locked. Unlock it, then try again.", _entries.Error);
+    }
+
+    [Fact]
+    public async Task An_edit_being_saved_asks_nothing_about_leaving_and_lands()
+    {
+        _entries.Selected = _entries.Rows.Single();
+        var detail = _entries.Detail!;
+        detail.EditCommand.Press();
+        detail.DraftNotes = "saved while leaving";
+        Assert.NotNull(detail.UnsavedDraft);
+        var holding = HoldTheQueue();
+
+        var saving = detail.SaveCommand.ExecuteAsync(null);
+
+        Eventually.Holds(() => detail.IsSaving, _patience, "the edit never began saving");
+        Assert.Null(detail.UnsavedDraft);
+        Assert.Null(_entries.UnsavedDraft);
+        _release.Set();
+        await holding;
+        await saving;
+
+        Assert.Equal("saved while leaving", _session.Read(vault => vault.ReadEntries().Single().Notes, string.Empty));
+    }
+
+    [Fact]
     public async Task New_item_cannot_be_cancelled_while_it_saves_and_its_generated_password_is_kept()
     {
         var form = NewItemForm.Open(_entries, "while-saving");
