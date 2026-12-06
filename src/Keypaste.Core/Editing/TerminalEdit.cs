@@ -44,6 +44,15 @@ public enum EditAction
 
     /// <summary><c>keypaste rm --attachment</c>.</summary>
     RemoveAttachment = 13,
+
+    /// <summary><c>keypaste share open --add</c>.</summary>
+    AddShared = 14,
+
+    /// <summary><c>keypaste share revoke</c> with an id.</summary>
+    RevokeShare = 15,
+
+    /// <summary><c>keypaste share revoke --expired</c>.</summary>
+    ForgetExpiredShares = 16,
 }
 
 /// <summary>A new secret: the text a person typed or piped, or a recipe the vault's holder generates from.</summary>
@@ -127,6 +136,9 @@ public abstract record TerminalEdit
         EditAction.EnvUntag => "project untag",
         EditAction.Attach => "set --attach",
         EditAction.RemoveAttachment => "rm --attachment",
+        EditAction.AddShared => "share open --add",
+        EditAction.RevokeShare => "share revoke",
+        EditAction.ForgetExpiredShares => "share revoke --expired",
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
 

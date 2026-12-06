@@ -744,6 +744,9 @@ public static class RequestRecords
             TagItem tag => (tag.Item, null, tag.Tagging ? $"tags the item into {tag.Project}/{tag.Environment}" : $"untags the item from {tag.Project}/{tag.Environment}"),
             AttachFile attach => (TerminalEdit.PathOf(attach.Name), null, $"attaches {attach.Attachment}, {new EntryAttachment(attach.Attachment, attach.Size).SizeText}"),
             RemoveAttachment remove => (remove.Item, null, $"removes the attachment {remove.Attachment}"),
+            AddSharedItem add => (add.Title ?? add.Payload.Title, null, "adds an item from a share link"),
+            RevokeShare revoke => (string.Empty, null, $"ends share {revoke.Id}"),
+            ForgetExpiredShares => (string.Empty, null, "forgets expired share links"),
             _ => (string.Empty, null, "an edit"),
         };
 

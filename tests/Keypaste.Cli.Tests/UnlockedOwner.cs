@@ -6,6 +6,7 @@ using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Launch;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Projects;
+using Keypaste.Core.Sharing;
 using Keypaste.Core.Tests;
 
 namespace Keypaste.Cli.Tests;
@@ -24,7 +25,8 @@ internal sealed class UnlockedOwner : IAsyncDisposable
     private readonly string _auditPath;
     private readonly ServedOwner _served;
 
-    private UnlockedOwner(CliHarness harness, string pipe, string master, ApprovalAnswer answer, HardwareKey? hardwareKey, string? auditPath, TimeProvider? clock, string? folderHome)
+    private UnlockedOwner(
+        CliHarness harness, string pipe, string master, ApprovalAnswer answer, HardwareKey? hardwareKey, string? auditPath, TimeProvider? clock, string? folderHome, HttpMessageHandler? shareTransport)
     {
         var releasesOn = clock ?? TimeProvider.System;
         _vault = ClaimedVault.Open(harness.VaultPath, master, null, hardwareKey);
@@ -61,7 +63,17 @@ internal sealed class UnlockedOwner : IAsyncDisposable
                     Save = folderHome is null ? null : edit => Write(Lifetime, edit),
                     Home = folderHome,
                 },
-                editor: editor),
+                editor: editor)
+            {
+                Shares = shareTransport is null ? null : save => new ShareService(
+                    new ShareClient(shareTransport, ShareEndpoint.Default),
+                    TimeProvider.System,
+                    KeypasteHome.Resolve(harness.Environment[KeypasteHome.EnvironmentVariable]),
+                    () => AuditLog.TryOpen(_auditPath, TimeProvider.System, out var log, out _) ? log : null)
+                {
+                    Save = save,
+                },
+            },
             pipe);
     }
 
@@ -78,9 +90,18 @@ internal sealed class UnlockedOwner : IAsyncDisposable
     /// passes on <paramref name="clock"/>, the system's by default. With <paramref name="folderHome"/> it uses a folder's
     /// <c>.env.keypaste</c> under that home's folder allows, answering Allow this folder as it answers everything else.
     /// </remarks>
+    /// <remarks>With <paramref name="shareTransport"/> it ends a terminal's share links on that share service, as the app does.</remarks>
     internal static UnlockedOwner Start(
-        CliHarness harness, string pipe, string master, ApprovalAnswer answer, HardwareKey? hardwareKey = null, string? auditPath = null, TimeProvider? clock = null, string? folderHome = null) =>
-        new(harness, pipe, master, answer, hardwareKey, auditPath, clock, folderHome);
+        CliHarness harness,
+        string pipe,
+        string master,
+        ApprovalAnswer answer,
+        HardwareKey? hardwareKey = null,
+        string? auditPath = null,
+        TimeProvider? clock = null,
+        string? folderHome = null,
+        HttpMessageHandler? shareTransport = null) =>
+        new(harness, pipe, master, answer, hardwareKey, auditPath, clock, folderHome, shareTransport);
 
     /// <summary>The command the run Terminal starts for a Run in the app sends: Terminal's fixed script around the person's command, the only one the owner issues a pass for.</summary>
     internal static string[] InTerminal(string command) => ["/bin/sh", "-c", TerminalLaunch.RunScript, "keypaste", command];

@@ -168,6 +168,15 @@ internal static class VaultSession
     internal static int OpenHeld(string path, ParseResult line, CliContext context, OwnerRoute route, Func<Vault, int> body) =>
         Held(path, context, claim => OpenUnder(path, line, context, claim, body), (holder, refusal) => OwnerEdit.Ask(path, line, context, holder, route, refusal));
 
+    /// <summary>Takes the vault's claim, then opens the vault and runs <paramref name="body"/>; while the app has the vault open, runs <paramref name="routed"/> instead.</summary>
+    /// <param name="path">The vault, already resolved by <see cref="VaultLocator.TryResolve"/>.</param>
+    /// <param name="line">The parsed command line, for <c>--keyfile</c>.</param>
+    /// <param name="context">Where prompts and errors go.</param>
+    /// <param name="body">What to do with the open vault.</param>
+    /// <param name="routed">What to do with the app holding the vault, given the refusal to say when it does not answer.</param>
+    internal static int OpenHeld(string path, ParseResult line, CliContext context, Func<Vault, int> body, Func<VaultOwner, string, int> routed) =>
+        Held(path, context, claim => OpenUnder(path, line, context, claim, body), routed);
+
     /// <summary>
     /// Takes the vault's claim, runs <paramref name="first"/> for what the verb needs before the vault's
     /// own password, then opens the vault and runs <paramref name="body"/> with both.

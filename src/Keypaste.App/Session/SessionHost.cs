@@ -7,6 +7,7 @@ using Keypaste.Core.Clients;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Sharing;
 
 namespace Keypaste.App.Session;
 
@@ -546,6 +547,17 @@ internal sealed class SessionHost : IDisposable
         _ => new AgentSave(AgentSaveOutcome.Failed, written.Reason ?? "the vault could not be saved"),
     };
 
+#pragma warning disable RS0030 // The owner makes the share service's client for a terminal's share revoke, as the shell does for its share sheet.
+    private static readonly Lazy<HttpMessageHandler> _shareTransport = new(ShareClient.CreateTransport);
+
+    /// <summary>The share service a terminal's share revoke goes through, saving through <paramref name="save"/>; a link is ended on the host its record names.</summary>
+    private static ShareService TerminalShares(AppVaultSession session, string auditPath, Func<Action, string?> save) =>
+        new(new ShareClient(_shareTransport.Value, ShareEndpoint.Default), session.Clock, KeypasteHome.Resolve(session.Home), () => AuditLog.TryOpen(auditPath, session.Clock, out var log, out _) ? log : null)
+        {
+            Save = save,
+        };
+#pragma warning restore RS0030
+
     private void OnPairingsChanged(object? sender, EventArgs e) => PairingsChanged?.Invoke(this, e);
 
     /// <summary>What answers for one unlock, and the endpoints it is served on.</summary>
@@ -706,6 +718,9 @@ internal sealed class SessionHost : IDisposable
                     WriteEdit = (asked, edit) => Saved(session.WriteFor(asked, edit, changed => changed)),
                     Edited = edited,
                     Unexpected = unexpected,
+
+                    // A terminal's share revoke ends the link with the record the vault keeps, and forgets it through this session's save.
+                    Shares = save => TerminalShares(session, auditPath, save),
 
                     // A browser pairs once the person confirms the code it shows, for every vault open in this app.
                     BrowserPairings = pairings,

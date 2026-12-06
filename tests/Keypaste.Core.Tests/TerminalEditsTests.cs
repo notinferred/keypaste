@@ -52,6 +52,25 @@ public sealed class TerminalEditsTests : IDisposable
     }
 
     [Fact]
+    public void A_shared_item_previews_its_title_sender_and_field_names_and_takes_the_first_free_title()
+    {
+        _vault.AddEntry(new VaultEntry { Title = "github", Password = "held" });
+        var payload = new Sharing.SharePayload("github", [new("password", _sentinel), new("notes", "{CMD:x}"), new("Title", "b")], DateTimeOffset.UnixEpoch);
+        var edit = new AddSharedItem(null, payload, "sam@acme.dev");
+
+        var preview = Check(edit).Preview!;
+
+        AssertNoValue(preview);
+        Assert.Equal("github (2)", preview.Item);
+        Assert.Equal("Creates github (2) from a share link sam@acme.dev sent, holding its password, notes and Title.", preview.Changes[0]);
+        Assert.Contains("Leaves out Title, a field keypaste does not write.", preview.Changes);
+        var done = Apply(edit, preview).Done!;
+        Assert.Equal((EditOutcome.Created, "github (2)"), (done.Outcome, done.Item));
+        Assert.Equal(_sentinel, _vault.Find(new EntryName(string.Empty, "github (2)"))!.Password);
+        Assert.Equal(EditRefusalKind.Invalid, Check(edit with { Title = "github" }).Refusal!.Kind);
+    }
+
+    [Fact]
     public void Add_previews_by_name_creates_the_item_and_saves_nothing()
     {
         var before = File.ReadAllBytes(_path);

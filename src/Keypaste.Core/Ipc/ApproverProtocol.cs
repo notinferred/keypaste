@@ -1,9 +1,11 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Editing;
+using Keypaste.Core.Sharing;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Core.Ipc;
@@ -1441,6 +1443,9 @@ public static partial class ApproverProtocol
         EditAction.SetDetails => "set-details",
         EditAction.Attach => "attach",
         EditAction.RemoveAttachment => "attachment-rm",
+        EditAction.AddShared => "share-add",
+        EditAction.RevokeShare => "share-revoke",
+        EditAction.ForgetExpiredShares => "share-expired",
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
 
@@ -1548,9 +1553,52 @@ public static partial class ApproverProtocol
                 edit = new RemoveAttachment(item, attachment);
                 return true;
 
+            case EditAction.AddShared when root.TryGetProperty("shared", out var shared) && TryShared(shared, out var payload):
+                edit = new AddSharedItem(Optional(shared, "as"), payload, Optional(shared, "by"));
+                return true;
+
+            case EditAction.RevokeShare when TryString(root, "id", out var id):
+                edit = new RevokeShare(id);
+                return true;
+
+            case EditAction.ForgetExpiredShares:
+                edit = new ForgetExpiredShares();
+                return true;
+
             default:
                 return false;
         }
+    }
+
+    /// <summary>Reads what a share link held, as the terminal that opened it sends it.</summary>
+    private static bool TryShared(JsonElement shared, [NotNullWhen(true)] out SharePayload? payload)
+    {
+        payload = null;
+
+        if (shared.ValueKind != JsonValueKind.Object
+            || !TryString(shared, "title", out var title)
+            || !TryString(shared, "created", out var createdText)
+            || !DateTimeOffset.TryParse(createdText, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var created)
+            || !shared.TryGetProperty("fields", out var array)
+            || array.ValueKind != JsonValueKind.Array)
+        {
+            return false;
+        }
+
+        var fields = new List<ShareField>(array.GetArrayLength());
+
+        foreach (var field in array.EnumerateArray())
+        {
+            if (field.ValueKind != JsonValueKind.Object || !TryString(field, "name", out var name) || !TryString(field, "value", out var value))
+            {
+                return false;
+            }
+
+            fields.Add(new ShareField(name, value, TrueOnly(field, "protected")));
+        }
+
+        payload = new SharePayload(title, fields, created);
+        return true;
     }
 
     private static bool TryName(JsonElement root, [NotNullWhen(true)] out EntryName? name)

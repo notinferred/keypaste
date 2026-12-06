@@ -511,6 +511,11 @@ internal sealed class EditRequestFrame(EditRequest request)
 
     public string? Dotenv => (_edit as EnvPullFile)?.Text;
 
+    // What a share link held goes whole, since the terminal opened it and spent its view; the holder adds it as a new item.
+    public SharedFrame? Shared => _edit is AddSharedItem add ? new SharedFrame(add) : null;
+
+    public string? Id => (_edit as RevokeShare)?.Id;
+
     private static EntryName? NameOf(TerminalEdit edit) => edit switch
     {
         AddItem add => add.Name,
@@ -897,4 +902,20 @@ internal sealed class ItemChangeReplyFrame(ItemChangeReply reply)
     public bool Recorded => reply.Recorded;
     public string? Item => reply.Item;
     public string? Session => reply.Session;
+}
+
+internal sealed class SharedFrame(AddSharedItem add)
+{
+    public string Title => add.Payload.Title;
+    public string Created => add.Payload.Created.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+    public string? By => add.SharedBy;
+    public string? As => add.Title;
+    public IEnumerable<SharedFieldFrame> Fields => add.Payload.Fields.Select(each => new SharedFieldFrame(each));
+}
+
+internal sealed class SharedFieldFrame(Sharing.ShareField shared)
+{
+    public string Name => shared.Name;
+    public string Value => shared.Value;
+    public bool? Protected => shared.Protected ? true : null;
 }
