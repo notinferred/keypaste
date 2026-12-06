@@ -26,8 +26,10 @@ Each tool's bridge gets `--client-label` with the tool's id, the agent's name it
 | Code | Meaning |
 |---|---|
 | 0 | A tool was connected, removed, or found not connected |
+| 1 | Usage error |
 | 3 | No tool found |
 | 6 | Every tool refused |
+| 8 | You answered no, and nothing was changed |
 
 <a id="each-tool"></a>
 
