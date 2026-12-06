@@ -37,6 +37,7 @@ public sealed partial class CrashReportingTests : IDisposable
         crashes.Start();
 
         Assert.False(crashes.IsOn);
+        Assert.False(crashes.HasSender);
         Assert.False(crashes.Crash(Thrown("SENTINEL-UNANSWERED")));
         Assert.False(Directory.Exists(Folder));
         Assert.False(File.Exists(SettingsFile));
@@ -105,6 +106,7 @@ public sealed partial class CrashReportingTests : IDisposable
         crashes.Start();
 
         Assert.False(crashes.IsOn);
+        Assert.False(crashes.HasSender);
         Assert.False(crashes.Crash(Thrown("SENTINEL-EARLIER-INSTALL")));
         Assert.Empty(crashes.Waiting());
 
@@ -260,6 +262,7 @@ public sealed partial class CrashReportingTests : IDisposable
         crashes.Start();
 
         Assert.False(crashes.IsOn);
+        Assert.False(crashes.HasSender);
         Assert.False(crashes.Crash(Thrown("SENTINEL-UNREADABLE")));
         Assert.Equal(written, File.ReadAllText(SettingsFile));
         Assert.False(Directory.Exists(Folder));
@@ -367,6 +370,7 @@ public sealed partial class CrashReportingTests : IDisposable
         using var crashes = new CrashReporting(_home.Path, new DesktopPreferences(_home.Path), CrashSender.KeypasteApi, _clock, () => new Forwarding(server));
 
         crashes.Agree(send: true);
+        Assert.True(crashes.HasSender);
         crashes.Crash(Thrown("SENTINEL-SENT"));
         var waiting = Assert.Single(crashes.Waiting());
 
@@ -388,6 +392,7 @@ public sealed partial class CrashReportingTests : IDisposable
         Assert.Empty(crashes.Waiting());
 
         crashes.SetSending(false);
+        Assert.False(crashes.HasSender);
         crashes.SetSending(true);
         crashes.Crash(Thrown("SENTINEL-AGAIN"));
         crashes.SetSending(false);

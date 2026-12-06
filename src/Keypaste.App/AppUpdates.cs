@@ -116,6 +116,9 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Whether the check at launch and every 24 hours is scheduled, as Settings' switch last said.</summary>
+    internal bool ChecksAutomatically => _checksAutomatically;
+
     /// <summary>Whether this copy can update itself, so Settings offers the switch and Check now.</summary>
     internal bool CanUpdateItself => _updater is not null;
 

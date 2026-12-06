@@ -5,23 +5,26 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.RegularExpressions;
+using Keypaste.Core.Tests;
 using Xunit;
 
 namespace Keypaste.Processes.Tests;
 
 /// <summary>
-/// Local use sends nothing (THREATS T-9, docs/network.md): with Check for updates automatically and Send crash reports off and
-/// no keypaste account, the app, the CLI and the bridge on a vault file make no request.
+/// Local use sends nothing unasked (THREATS T-9, docs/network.md): with Check for updates automatically and Send crash reports
+/// off and no keypaste account, the app, the CLI and the bridge on a vault file make no request until the person asks for one.
 /// </summary>
 /// <remarks>
 /// <para>
 /// Every process gets <c>HTTP_PROXY</c>, <c>HTTPS_PROXY</c> and <c>ALL_PROXY</c> naming a loopback listener of the test's own, so an
 /// HTTP request any of them makes over .NET's client reaches it instead of the internet; the app's process, which the driver
-/// runs, also records every connection, name lookup and HTTP request .NET starts in it (the driver's <c>NetworkWatch</c>), so a
-/// connection that bypasses the proxy is seen there.
+/// runs, also records every connection, name lookup and HTTP request .NET starts in it (the driver's <c>NetworkWatch</c>), so
+/// one that bypasses the proxy is seen there.
 /// </para>
 /// <para>
-/// Neither watch may pass by seeing nothing: the app's process first sends one probe that both must see, and
+/// The app runs with Core's own updater, which a source build otherwise lacks, and with a crash report waiting for the listener
+/// as its crash endpoint, so both switches have something real to stop. Neither watch may pass by seeing nothing: the app's
+/// record must hold its probe's lookup, the app's Check now, pressed last, must reach the listener and the record, and
 /// <see cref="The_watch_sees_a_request_the_CLI_makes"/> has the built <c>keypaste</c> ask for a share link the same way.
 /// </para>
 /// </remarks>
@@ -30,13 +33,10 @@ public sealed class LocalUseTests
 {
     private const string _entry = "local-check";
     private const string _secret = "local-check-value-5d2e81";
-    private const string _probe = "http://keypaste-probe.invalid/";
-
-    // Past the update check's first ask, 10 seconds after a start, and crash reports' first send, 30 seconds after one.
-    private static readonly TimeSpan _watchedFor = TimeSpan.FromSeconds(35);
+    private const string _probe = "keypaste-probe.invalid";
 
     [Fact]
-    public void With_every_online_switch_off_the_app_the_CLI_and_the_bridge_send_nothing()
+    public void With_every_online_switch_off_the_app_the_CLI_and_the_bridge_send_nothing_until_asked()
     {
         using var trap = new Trap();
         using var workspace = new Workspace();
@@ -46,6 +46,9 @@ public sealed class LocalUseTests
         }
 
         File.WriteAllText(Path.Combine(workspace.Home, "app.toml"), "[[settings]]\nsend_crash_reports = 0\n\n[[updates]]\ncheck_automatically = 0\n");
+        var outbox = Path.Combine(workspace.Home, "crash-reports");
+        Directory.CreateDirectory(outbox);
+        File.WriteAllText(Path.Combine(outbox, "waiting.json"), """{"kind":"crash"}""");
 
         // The CLI alone, opening the vault itself.
         workspace.Add(_entry, _secret);
@@ -59,10 +62,14 @@ public sealed class LocalUseTests
         environment["KEYPASTE_DRIVER_PASSWORD"] = Workspace.Master;
         environment["KEYPASTE_DRIVER_NETWORK_LOG"] = log;
         environment["KEYPASTE_DRIVER_NETWORK_PROBE"] = _probe;
-        var watched = Stopwatch.StartNew();
-        using var app = RunningProcess.Start(Built.AppDriver, environment, "launch");
+        environment["KEYPASTE_CRASH_URL"] = trap.Address;
+        using var app = RunningProcess.Start(Built.AppDriver, environment, "launch", "--updates");
         app.WaitForOutput("^running as process");
         app.WaitForOutput("^screen unlock");
+        app.Send("online");
+        Assert.Equal("online crash-sender=stopped update-schedule=off updater=yes", app.WaitForOutput("^online "));
+        Eventually.Holds(() => !Directory.Exists(outbox), RunningProcess.Wait, "switched off, the start kept the waiting report");
+
         app.Send($"unlock {workspace.Vault}");
         app.WaitForOutput("^screen shell");
         app.Send($"copy {_entry}");
@@ -77,26 +84,22 @@ public sealed class LocalUseTests
         Keypaste(workspace, [0, 7], "doctor", "--vault", workspace.Vault);
         Keypaste(workspace, [0], "log");
 
-        // The app's timed requests come at fixed times after its start; the watch has to outlast them.
-        var left = _watchedFor - watched.Elapsed;
-        if (left > TimeSpan.Zero)
-        {
-            Thread.Sleep(left);
-        }
+        Assert.Empty(trap.Settled());
+        Assert.Equal(["watching", $"resolve {_probe}", "probed"], File.ReadAllLines(log));
+
+        // Asked, the app's update check reaches the listener through the proxy and its own record names it.
+        app.Send("check now");
+        app.WaitForOutput("^checked");
+        Assert.Contains(trap.Settled(), line => line.StartsWith("CONNECT dl.keypaste.com:443 ", StringComparison.Ordinal));
+        var asked = File.ReadAllLines(log)[3..];
+        Assert.Contains("request https://dl.keypaste.com:443/latest.json", asked);
+        var unexpected = asked.Where(line => !line.StartsWith("request https://dl.keypaste.com:443/", StringComparison.Ordinal) && !trap.IsConnectionTo(line)).ToList();
+        Assert.True(unexpected.Count == 0, $"Check now reached more than the update feed:\n{string.Join('\n', unexpected)}");
 
         app.Send("lock");
         app.WaitForOutput("^screen unlock", 2);
         app.CloseInput();
         app.WaitForOutput("^shut down with exit code 0");
-
-        // The probe is the one request: through the proxy to the listener, and in the app's own record as its request and its connection to the listener.
-        Assert.Equal([$"GET {_probe} HTTP/1.1"], trap.Settled());
-        var recorded = File.ReadAllLines(log);
-        Assert.Equal(["watching", "request http://keypaste-probe.invalid:80/"], recorded[..2]);
-        var unexpected = recorded[2..].Where(line => line != "probed" && !trap.IsConnectionTo(line)).ToList();
-        Assert.True(unexpected.Count == 0, $"the app's process reached the network:\n{string.Join('\n', unexpected)}");
-        Assert.Single(recorded, trap.IsConnectionTo);
-        Assert.Contains("probed", recorded);
     }
 
     [Fact]
@@ -142,14 +145,16 @@ public sealed class LocalUseTests
 
         private int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
 
+        /// <summary>The listener as an http origin, which the proxy variables and a crash endpoint name.</summary>
+        internal string Address => $"http://127.0.0.1:{Port}";
+
         internal IEnumerable<(string Name, string Value)> Proxies
         {
             get
             {
-                var proxy = $"http://127.0.0.1:{Port}";
                 foreach (var name in new[] { "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy" })
                 {
-                    yield return (name, proxy);
+                    yield return (name, Address);
                 }
 
                 yield return ("NO_PROXY", string.Empty);
