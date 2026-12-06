@@ -1159,8 +1159,9 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     /// <summary>Whether Save can go on: it waits for a title.</summary>
     internal bool HasTitle => Title.Trim().Length > 0;
 
-    /// <summary>What leaving would lose: anything typed, and never what the template or the browser's page preset or a password keypaste generated.</summary>
+    /// <summary>What leaving would lose: anything typed, and never what the template or the browser's page preset or a password keypaste generated; nothing while it is being saved, which lands whether or not the form stays.</summary>
     internal string? UnsavedDraft =>
+        IsSaving ? null :
         Title.Trim() != _presetTitle
         || Username.Trim() != _presetUsername
         || Url.Trim() != _presetUrl

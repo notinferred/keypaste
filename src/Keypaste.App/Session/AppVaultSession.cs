@@ -2269,14 +2269,15 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         HardwareKey? hardwareKey;
         VaultClaim? savesUsesUnder = null;
 
-        // Quitting lets a change the window was saving reach the file first, as long as it waits for the uses' save.
-        if (reason == VaultLockReason.Shutdown)
+        // A save waiting for a touch fails and writes nothing, rather than finishing into a closed vault, and first, so no lock waits for a touch.
+        CancelHardwareKeyWait();
+
+        // Quitting and the locks nobody asked for let a change the window was saving reach the file first, as long as quitting waits for the uses' save;
+        // otherwise the write queued behind it would answer its screen as locked.
+        if (reason is VaultLockReason.Shutdown or VaultLockReason.Idle or VaultLockReason.Minimized or VaultLockReason.Closed)
         {
             WaitForQueuedWrites(UsesSaveWait);
         }
-
-        // A save waiting for a touch fails and writes nothing, rather than finishing into a closed vault.
-        CancelHardwareKeyWait();
 
         lock (_gate)
         {
