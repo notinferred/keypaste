@@ -91,6 +91,7 @@ internal sealed class SaveKeyDerivation : KdfEngine
         private readonly byte[] _seededBytes;
         private readonly Ahead? _outer;
         private bool _seedTaken;
+        private bool _disposed;
         private byte[]? _input;
         private byte[]? _key;
 
@@ -145,7 +146,7 @@ internal sealed class SaveKeyDerivation : KdfEngine
         {
             Derivations++;
 
-            if (_key is null && Seeded(parameters))
+            if (!_disposed && _key is null && Seeded(parameters))
             {
                 _input = input.ToArray();
                 _key = key.ToArray();
@@ -156,6 +157,8 @@ internal sealed class SaveKeyDerivation : KdfEngine
 
         public void Dispose()
         {
+            _disposed = true;
+
             if (ReferenceEquals(_current.Value, this))
             {
                 _current.Value = _outer;

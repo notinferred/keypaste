@@ -280,15 +280,14 @@ internal sealed class RenderedShell : IDisposable
     /// <summary>Runs the window's queued work until no write the window started is still saving, then once more for what follows it.</summary>
     internal void Settle()
     {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-
-        while (Session.IsWriting)
-        {
-            Assert.True(DateTime.UtcNow < deadline, "a save the window started had not finished after 30 seconds");
-            Drain();
-            TestContext.Current.CancellationToken.WaitHandle.WaitOne(TimeSpan.FromMilliseconds(10));
-        }
-
+        Eventually.Holds(
+            () =>
+            {
+                Drain();
+                return !Session.IsWriting;
+            },
+            TimeSpan.FromSeconds(30),
+            "a save the window started had not finished after 30 seconds");
         Drain();
     }
 

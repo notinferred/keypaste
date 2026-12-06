@@ -1,0 +1,99 @@
+using Keypaste.App.Clipboard;
+using Keypaste.App.Session;
+using Keypaste.App.Tests.Clipboard;
+using Keypaste.App.ViewModels;
+using Keypaste.Core;
+using Keypaste.Core.Tests;
+using Xunit;
+
+namespace Keypaste.App.Tests.ViewModels;
+
+/// <summary>
+/// A save from the item pane or New item runs off the window's thread, so what it writes is read before it leaves, and a
+/// pane closed or a form cancelled meanwhile neither changes nor loses it (D.6).
+/// </summary>
+[Trait("Level", "Integration")]
+public sealed class SavesOffTheWindowTests : IDisposable
+{
+    private static readonly TimeSpan _patience = TimeSpan.FromSeconds(20);
+
+    private readonly TempVault _fixture = new();
+    private readonly AppVaultSession _session = new(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
+    private readonly ClipboardCountdown _countdown = new(new FakeClipboard(), new ManualClock(AppClock.Start));
+    private readonly ManualResetEventSlim _held = new();
+    private readonly ManualResetEventSlim _release = new();
+    private readonly EntriesViewModel _entries;
+
+    public SavesOffTheWindowTests()
+    {
+        using (var master = TempVault.Secret(TempVault.Password))
+        {
+            Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(_fixture.Path_, master.Value));
+        }
+
+        _entries = new EntriesViewModel(_session, _countdown);
+    }
+
+    public void Dispose()
+    {
+        _release.Set();
+        _entries.Dispose();
+        _countdown.Dispose();
+        _session.Dispose();
+        _fixture.Dispose();
+        _held.Dispose();
+        _release.Dispose();
+    }
+
+    [Fact]
+    public async Task A_change_queued_behind_another_save_writes_to_its_item_after_the_pane_closes()
+    {
+        var row = _entries.Rows.Single();
+        var name = new EntryName(row.GroupPath, row.Title);
+        _entries.Selected = row;
+        var detail = _entries.Detail!;
+        var holding = HoldTheQueue();
+
+        var leaving = detail.ToggleChecksCommand.ExecuteAsync(null);
+        detail.Dispose();
+        _release.Set();
+        await holding;
+        await leaving;
+
+        Assert.True(_session.Read(vault => vault.ReadExclusions(name)!.LeftOutOfChecks, false), "the change did not reach its item once the pane closed");
+    }
+
+    [Fact]
+    public async Task New_item_cannot_be_cancelled_while_it_saves_and_its_generated_password_is_kept()
+    {
+        var form = NewItemForm.Open(_entries, "while-saving");
+        var holding = HoldTheQueue();
+
+        var saving = _entries.ConfirmAddCommand.ExecuteAsync(null);
+
+        Eventually.Holds(() => form.IsSaving, _patience, "the form never began saving");
+        Assert.False(_entries.CancelAddCommand.CanExecute(null), "Cancel could close a form while it was being saved");
+        _release.Set();
+        await holding;
+        await saving;
+
+        Assert.False(_entries.IsAdding);
+        Assert.Null(_entries.Error);
+        Assert.Contains(_entries.Rows, row => row.Title == "while-saving");
+    }
+
+    /// <summary>Holds the session's queue of window writes until <see cref="_release"/> is set, so a write started next waits behind it.</summary>
+    private Task<WriteResult<bool>> HoldTheQueue()
+    {
+        var holding = _session.WriteAsync(
+            _ =>
+            {
+                _held.Set();
+                _release.Wait(_patience, TestContext.Current.CancellationToken);
+                return false;
+            },
+            changed => changed);
+        Assert.True(_held.Wait(_patience, TestContext.Current.CancellationToken), "the holding write never ran");
+        return holding;
+    }
+}

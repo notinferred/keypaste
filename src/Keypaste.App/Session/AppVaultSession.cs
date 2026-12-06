@@ -1613,14 +1613,23 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <param name="edit">The edit, given the open vault; it runs off the caller's thread, so it reads nothing the window owns.</param>
     /// <param name="changed">Whether what <paramref name="edit"/> returned is a change to save.</param>
     /// <returns>What happened.</returns>
+    /// <remarks>Writes started here run one at a time in the order they were started, so a later change never lands before an earlier one.</remarks>
     internal async Task<WriteResult<T>> WriteAsync<T>(Func<Vault, T> edit, Func<T, bool> changed)
     {
+        Task<WriteResult<T>> queued;
+
+        lock (_writeQueue)
+        {
+            queued = _queuedWrites.ContinueWith(_ => Write(edit, changed), CancellationToken.None, TaskContinuationOptions.DenyChildAttach, TaskScheduler.Default);
+            _queuedWrites = queued;
+        }
+
         Interlocked.Increment(ref _writesInFlight);
         WritingChanged?.Invoke(this, EventArgs.Empty);
 
         try
         {
-            return await Task.Run(() => Write(edit, changed)).ConfigureAwait(true);
+            return await queued.ConfigureAwait(true);
         }
         finally
         {
@@ -1630,6 +1639,26 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     }
 
     private int _writesInFlight;
+
+    private readonly Lock _writeQueue = new();
+
+    // The last write WriteAsync queued, which the next one follows.
+    private Task _queuedWrites = Task.CompletedTask;
+
+    /// <summary>Waits for the writes <see cref="WriteAsync{T}"/> queued to finish, for at most <paramref name="limit"/>.</summary>
+    /// <returns>Whether they finished in time.</returns>
+    private bool WaitForQueuedWrites(TimeSpan limit)
+    {
+        Task last;
+
+        lock (_writeQueue)
+        {
+            last = _queuedWrites;
+        }
+
+        // A write that failed has said so to its caller; here only its end matters.
+        return ((IAsyncResult)last).AsyncWaitHandle.WaitOne(limit);
+    }
 
     /// <summary>Whether a write <see cref="WriteAsync{T}"/> started is still being made and saved.</summary>
     internal bool IsWriting => Volatile.Read(ref _writesInFlight) > 0;
@@ -2208,6 +2237,12 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         VaultReads? reads;
         HardwareKey? hardwareKey;
         VaultClaim? savesUsesUnder = null;
+
+        // Quitting lets a change the window was saving reach the file first, as long as it waits for the uses' save.
+        if (reason == VaultLockReason.Shutdown)
+        {
+            WaitForQueuedWrites(UsesSaveWait);
+        }
 
         // A save waiting for a touch fails and writes nothing, rather than finishing into a closed vault.
         CancelHardwareKeyWait();
