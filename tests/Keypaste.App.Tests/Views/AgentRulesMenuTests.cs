@@ -10,7 +10,7 @@ namespace Keypaste.App.Tests.Views;
 
 /// <summary>
 /// An agent's rules on its page, as a person meets them: one menu for what it gets when it asks, each kind's own menu
-/// under Per kind…, the rules kept exactly as they were stored, and no choice releasing a kind unasked without the
+/// under Per category…, the rules kept exactly as they were stored, and no choice releasing a kind unasked without the
 /// person's confirmation.
 /// </summary>
 /// <remarks>Rules are security behaviour, so each change is read back from the sealed file the authority keeps.</remarks>
@@ -50,7 +50,7 @@ public sealed class AgentRulesMenuTests
     });
 
     /// <summary>
-    /// An agent whose kinds differ shows each kind's stored rule under Per kind…, opened, an own Ask that matches the default
+    /// An agent whose kinds differ shows each kind's stored rule under Per category…, opened, an own Ask that matches the default
     /// included; reading, and reading again, writes nothing.
     /// </summary>
     [Fact]
@@ -134,7 +134,7 @@ public sealed class AgentRulesMenuTests
         agents.Model.Selected!.Settings!.Refresh();
         agents.Settle();
 
-        Choose(agents, Single(agents, "AgentAsks"), "Each kind's default");
+        Choose(agents, Single(agents, "AgentAsks"), "Each category's default");
         Assert.Equal("Claude Code will receive every notes value without asking, as the defaults give every agent.", ConfirmationText(agents));
 
         Change(agents, "every agent", rules => rules.Allowing(FieldCategory.Password, confirmed: true));

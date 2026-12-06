@@ -20,7 +20,7 @@
   <data name="AddField" xml:space="preserve"><value>Add field</value></data>
   <data name="AddItem" xml:space="preserve"><value>Add item…</value></data>
   <data name="AddTag" xml:space="preserve"><value>Add tag</value></data>
-  <data name="AgentAccess" xml:space="preserve"><value>Agent access</value></data>
+  <data name="AgentAccess" xml:space="preserve"><value>Agents</value></data>
   <data name="Agents" xml:space="preserve"><value>Agents</value></data>
   <data name="All" xml:space="preserve"><value>All</value></data>
   <data name="AllItems" xml:space="preserve"><value>All items</value></data>
@@ -450,7 +450,7 @@
   <data name="RestoreWindowSize" xml:space="preserve"><value>Restore window size</value></data>
   <data name="AddStageLabel" xml:space="preserve"><value>Add stage…</value></data>
   <data name="AboutWindowTitle" xml:space="preserve"><value>About keypaste</value></data>
-  <data name="AgentSettingsLabel" xml:space="preserve"><value>Agent settings…</value></data>
+  <data name="AgentSettingsLabel" xml:space="preserve"><value>Rules…</value></data>
   <data name="Attachment" xml:space="preserve"><value>Attachment</value></data>
   <data name="CopyUrl" xml:space="preserve"><value>Copy website</value></data>
   <data name="CopyValueMenu" xml:space="preserve"><value>Copy value</value></data>
@@ -496,7 +496,7 @@
   <data name="ShowUsernamesToAgents" xml:space="preserve"><value>Show usernames</value></data>
   <data name="ShowHostsAndReferencesToAgents" xml:space="preserve"><value>Show hosts and references</value></data>
   <data name="TurnTheSwitchOffHereToStopIt" xml:space="preserve"><value>Turn the switch off here to stop it.</value></data>
-  <data name="AlwaysAnswers" xml:space="preserve"><value>Always answers</value></data>
+  <data name="AlwaysAnswers" xml:space="preserve"><value>Always allows</value></data>
   <data name="TheValueToGive" xml:space="preserve"><value>The value to give</value></data>
   <data name="TheValueToSave" xml:space="preserve"><value>The value to save</value></data>
   <data name="SettingsSections" xml:space="preserve"><value>Settings sections</value></data>
@@ -626,11 +626,11 @@
   <data name="AskEveryTime" xml:space="preserve"><value>Ask every time</value></data>
   <data name="AllowWithoutAsking" xml:space="preserve"><value>Allow without asking</value></data>
   <data name="ValueDefault" xml:space="preserve"><value>{0} (default)</value></data>
-  <data name="EachKindsDefault" xml:space="preserve"><value>Each kind's default</value></data>
+  <data name="EachKindsDefault" xml:space="preserve"><value>Each category's default</value></data>
   <data name="VariesByKind" xml:space="preserve"><value>Varies by kind</value></data>
   <data name="UseTheDefault" xml:space="preserve"><value>Use the default</value></data>
   <data name="UseTheDefaults" xml:space="preserve"><value>Use the defaults</value></data>
-  <data name="PerKindEllipsis" xml:space="preserve"><value>Per kind…</value></data>
+  <data name="PerKindEllipsis" xml:space="preserve"><value>Per category…</value></data>
   <data name="SetItUpByHand" xml:space="preserve"><value>Set it up by hand</value></data>
   <data name="Ask" xml:space="preserve"><value>Ask</value></data>
   <data name="Allow" xml:space="preserve"><value>Allow</value></data>

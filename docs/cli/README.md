@@ -32,7 +32,7 @@ keypaste <command> [flags]
 | Command | Does | More |
 |---|---|---|
 | `setup` | Connects AI tools by registering the bridge, `keypaste mcp`, for them to start, or takes keypaste out with `--remove`. You never run `keypaste mcp` yourself, so the help leaves it out; `keypaste mcp --help` explains it. | [keypaste setup](setup.md), [The bridge and its tools](../mcp.md) |
-| `agents` | Lists the rules Every agent and each agent follow, and what is always allowed, and changes them. | [keypaste agents](agents.md), [Agent settings](../policy.md) |
+| `agents` | Lists the rules Every agent and each agent follow, and what is always allowed, and changes them. | [keypaste agents](agents.md), [Agents' rules](../policy.md) |
 | `doctor` | Checks the vault, the AI tools and the app, and says what to fix. | |
 | `log` | Shows the audit log; `log verify` checks its hash chain. | [The audit log](../audit-log.md) |
 

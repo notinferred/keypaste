@@ -17,7 +17,7 @@ The guides use 1.0.1's names. This table maps `v0.3.0`'s to 1.0.0's, and the [ne
 | `keypaste agent` | `keypaste approve` (removed in 1.0.1) |
 | `keypaste-mcp`, a second binary | `keypaste mcp` |
 | `keypaste get <entry> --show` | `keypaste get <entry> --reveal` |
-| `~/.keypaste/policy.toml` and `keypaste policy ls` | Agent settings for each vault in `~/.keypaste/agents/`, `keypaste clients` (`keypaste agents` in 1.0.1) and the desktop's Agents |
+| `~/.keypaste/policy.toml` and `keypaste policy ls` | Agents' rules for each vault in `~/.keypaste/agents/`, `keypaste clients` (`keypaste agents` in 1.0.1) and the desktop's Agents |
 | A variable is an item `env/<project>/<NAME>` | A variable is a field of an item tagged `env:<project>`, by default `env/<project>/.env` |
 | `rm` deletes for good | `rm` moves to Trash |
 
@@ -99,7 +99,7 @@ A removed name runs nothing: it exits 1 and names its replacement, or says it wa
 | Runs and terminal edits asked each time | 1.0.0 | No standing answer |
 | Shell loads: a project's stage, in its folder, into an interactive terminal, Deny or Allow in this terminal, then reloaded unasked in that shell until the lock; protected stages never | 1.0.0 | Bound to the shell's process, start time and terminal; every load logged ([T-65]) |
 | Shell hook: `keypaste hook <shell>` prints the startup line for zsh, bash, fish and PowerShell; leaving the folder or a lock unloads and restores earlier values; `keypaste stage <name>` switches a terminal's stage; agent CLIs start without the loaded names | 1.0.0 | Real zsh and bash under `verify-shell-hook.sh`; values only in shell memory; names that change the shell refused ([T-65], [hook](cli/hook.md)) |
-| Agent settings: each kind of value is Ask, Allow or Block, with per-agent rules; passkeys always blocked | 1.0.0 | Allow releases with nobody asked ([T-13], [T-14]) |
+| Agents' rules: each kind of value is Ask, Allow or Block, with per-agent rules; passkeys always blocked | 1.0.0 | Allow releases with nobody asked ([T-13], [T-14]) |
 | Every agent: one set of rules every agent follows until its own page adds an exception, and May run commands for every agent, off by default and confirmed before it turns on; `keypaste agents set --every --run on\|off` | 1.0.1 | Each run is still asked; a bridge with no name never runs; a 1.0.0 rules file keeps its seal and gives no agent more |
 | Exposure: `--expose` globs | `v0.3.0` | 1.0.0: `setup` and Connect register `--expose '**'`; 1.0.1 removes `setup --expose`, and the bridge still honours a narrower glob until `setup` runs again ([T-4]) |
 | Vault reach: `--all-vaults`, every vault of the local account read at each bridge start, Connect's default; Only these pins vaults with `--vault`; an agent's Vaults row and Change… | 1.0.0 | Reaches vaults added later; under another `KEYPASTE_HOME` or with `KEYPASTE_APPROVER`, Only these alone ([T-63]) |

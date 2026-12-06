@@ -86,7 +86,7 @@ internal sealed class ApprovalViewModel : PromptViewModel
     {
         (true, _) => string.Empty,
         (false, null) => "Always allow: not offered, because this agent's bridge has no --client-label, so keypaste can't remember an answer for it.",
-        _ => $"Always allow: not offered, because keypaste keeps at most {Keypaste.Core.Agents.AgentRules.MaximumRemembered} always answers. Remove some on an agent's page to add another.",
+        _ => $"Always allow: not offered, because keypaste keeps at most {Keypaste.Core.Agents.AgentRules.MaximumRemembered} always allows, always blocks and picks. Remove some on an agent's page to add another.",
     };
 
     /// <summary>What was scrubbed from the item or the reason, or nothing.</summary>

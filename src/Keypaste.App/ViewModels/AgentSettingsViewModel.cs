@@ -36,7 +36,7 @@ internal sealed partial class RuleChoice : ObservableObject
     internal partial bool IsChosen { get; set; }
 }
 
-/// <summary>One kind's menu under Per kind…, kept across reads so the keyboard stays on its button.</summary>
+/// <summary>One kind's menu under Per category…, kept across reads so the keyboard stays on its button.</summary>
 internal sealed partial class KindRule : ObservableObject
 {
     internal KindRule(FieldCategory category, string name)
@@ -67,7 +67,7 @@ internal sealed record RememberedRow(string Text, Func<AgentRules, AgentRules>? 
 
 /// <summary>
 /// One agent's rules in its detail on Agents: one menu for what it gets when it asks, with each kind's own menu under
-/// Per kind…, whether it may ask to run commands, its own or as Every agent says, and the answers a person told keypaste to remember for it, each with Remove.
+/// Per category…, whether it may ask to run commands, its own or as Every agent says, and the answers a person told keypaste to remember for it, each with Remove.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -149,14 +149,14 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
         private set => SetProperty(ref _kinds, value);
     }
 
-    /// <summary>Whether the kinds differ, so the one menu says Varies by kind and Per kind… holds what is set.</summary>
+    /// <summary>Whether the kinds differ, so the one menu says Varies by kind and Per category… holds what is set.</summary>
     internal bool VariesByKind
     {
         get => _varies;
         private set => SetProperty(ref _varies, value);
     }
 
-    /// <summary>Whether Per kind… is open: closed at first, and opened whenever the rules are read with kinds that differ.</summary>
+    /// <summary>Whether Per category… is open: closed at first, and opened whenever the rules are read with kinds that differ.</summary>
     [ObservableProperty]
     internal partial bool PerKindOpen { get; set; }
 
@@ -176,7 +176,7 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
 
     internal bool HasRemembered => Remembered.Count > 0;
 
-    /// <summary>How many answers are remembered, as the Always answers row says it.</summary>
+    /// <summary>How many answers are remembered, as the Always allows row says it.</summary>
     internal string RememberedCount => Remembered.Count.ToString(System.Globalization.CultureInfo.CurrentCulture);
 
     /// <summary>Whether it may ask to run commands, in a word.</summary>

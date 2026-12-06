@@ -309,7 +309,7 @@
                                   Command="{Binding $parent[UserControl].((vm:AgentActivityViewModel)DataContext).OpenEveryAgentCommand}" />
                         </ctl:FieldRow.Actions>
                       </ctl:FieldRow>
-                      <!-- One menu for every kind under its label, which names the agent in full; each kind's own under Per kind…, which opens on kinds that differ; a change that releases a kind unasked is confirmed below. -->
+                      <!-- One menu for every kind under its label, which names the agent in full; each kind's own under Per category…, which opens on kinds that differ; a change that releases a kind unasked is confirmed below. -->
                       <ctl:FieldRow Label="{Binding Settings.AsksLabel, FallbackValue={x:Static res:Strings.WhenItAsks}}" Classes="stacked">
                         <Panel>
                           <TextBlock Classes="size-13" Text="—" IsVisible="{Binding Settings, Converter={x:Static ObjectConverters.IsNull}}" />
