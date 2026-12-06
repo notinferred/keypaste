@@ -605,7 +605,6 @@
   <data name="NotInstalled" xml:space="preserve"><value>Not installed</value></data>
   <data name="KeypasteMovedTurnOnAgain" xml:space="preserve"><value>keypaste moved, so turn it on again</value></data>
   <data name="AnotherProgramAnswersItsExtension" xml:space="preserve"><value>Another program answers its extension</value></data>
-  <data name="ExtensionInstalled" xml:space="preserve"><value>Extension installed</value></data>
   <data name="ExtensionNotInstalled" xml:space="preserve"><value>Extension not installed</value></data>
   <data name="KeyFileLower" xml:space="preserve"><value>key file</value></data>
   <data name="KeepAsItIs" xml:space="preserve"><value>Keep as it is</value></data>

@@ -85,6 +85,7 @@ internal static class Program
                         HandedPath = HandedFile.FromArguments(args, Environment.CurrentDirectory),
                         HandedLink = HandedLink.FromArguments(args),
                         BrowserHostsFor = () => browserHosts,
+                        SetsUpBrowsers = true,
                         GlobalShortcutFor = PlatformShortcut.ForThisProcess,
                         UpdaterFor = CoreUpdater.ForThisProcess,
                     },

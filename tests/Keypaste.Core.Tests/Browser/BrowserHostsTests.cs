@@ -155,13 +155,113 @@ public sealed class BrowserHostsTests : IDisposable
     }
 
     [Fact]
-    public void Turning_on_over_another_programs_manifest_names_the_program_it_replaced()
+    public void Turning_on_over_another_programs_manifest_leaves_it_unless_told_to_replace_it_then_names_the_program_it_replaced()
     {
         var hosts = Hosts();
-        PlantOther(HostBrowser.Chromium, "/opt/other/host");
+        var other = PlantOther(HostBrowser.Chromium, "/opt/other/host");
 
-        Assert.Equal(new HostChange(HostBrowser.Chromium, HostOutcome.On, Replaced: "/opt/other/host"), hosts.TurnOn(HostBrowser.Chromium));
+        Assert.Equal(new HostChange(HostBrowser.Chromium, HostOutcome.LeftOther, Replaced: "/opt/other/host"), hosts.TurnOn(HostBrowser.Chromium));
+        Assert.Equal(other, File.ReadAllBytes(OtherFile(HostBrowser.Chromium)));
+
+        Assert.Equal(new HostChange(HostBrowser.Chromium, HostOutcome.On, Replaced: "/opt/other/host"), hosts.TurnOn(HostBrowser.Chromium, replace: true));
         Assert.Equal((HostState.Keypaste, _program), Status(hosts, HostBrowser.Chromium));
+    }
+
+    [Fact]
+    public void The_check_sets_up_each_browser_the_extension_is_installed_in_and_no_other()
+    {
+        var hosts = Keeping();
+        Assert.Empty(hosts.SetUpFound().SetUp);
+
+        ChromiumProfile(HostBrowser.Edge, BrowserIdentity.EdgeAddOns.Id);
+        ChromiumProfile(HostBrowser.Chromium, "someotherextensionidaaaaaaaaaaa");
+        FirefoxProfile(HostBrowser.LibreWolf, withAddOn: true);
+
+        var check = hosts.SetUpFound();
+
+        Assert.Equal([new HostChange(HostBrowser.Edge, HostOutcome.On), new HostChange(HostBrowser.Firefox, HostOutcome.On)], check.SetUp);
+        Assert.Empty(check.TakenOver);
+        Assert.Equal((HostState.Keypaste, _program), Status(hosts, HostBrowser.Edge));
+        Assert.Equal((HostState.Keypaste, _program), Status(hosts, HostBrowser.LibreWolf));
+        Assert.Equal((HostState.NotSetUp, null), Status(hosts, HostBrowser.Chromium));
+        Assert.Empty(hosts.SetUpFound().SetUp);
+        Assert.Equal(
+            ["[[browsers]]", "set_up = [\"edge\", \"firefox\", \"librewolf\"]", "off = []"],
+            File.ReadAllLines(Choices).Where(line => line.Length > 0 && !line.StartsWith('#')));
+    }
+
+    [Fact]
+    public void A_browser_turned_off_stays_off_through_the_check_until_turned_on()
+    {
+        var hosts = Keeping();
+        ChromiumProfile(HostBrowser.Chrome, BrowserIdentity.ChromeWebStore.Id);
+        Assert.Equal(HostOutcome.On, Assert.Single(hosts.SetUpFound().SetUp).Outcome);
+
+        Assert.Equal(HostOutcome.Off, hosts.TurnOff(HostBrowser.Chrome).Outcome);
+        Assert.Empty(hosts.SetUpFound().SetUp);
+        Assert.Equal((HostState.NotSetUp, true), (hosts.Read(HostBrowser.Chrome).State, hosts.Read(HostBrowser.Chrome).TurnedOff));
+        Assert.Equal(!OperatingSystem.IsLinux(), hosts.Read(HostBrowser.Brave).TurnedOff);
+
+        Assert.Equal(HostOutcome.On, hosts.TurnOn(HostBrowser.Chrome).Outcome);
+        Assert.False(hosts.Read(HostBrowser.Chrome).TurnedOff);
+        Assert.Equal(HostOutcome.Off, hosts.TurnOff(HostBrowser.Chrome).Outcome);
+        Assert.Empty(Keeping().SetUpFound().SetUp);
+    }
+
+    [Fact]
+    public void The_check_never_replaces_another_program_and_says_once_that_it_took_keypastes_place()
+    {
+        var hosts = Keeping();
+        FirefoxProfile(HostBrowser.Firefox, withAddOn: true);
+        ChromiumProfile(HostBrowser.Edge, BrowserIdentity.EdgeAddOns.Id);
+        var before = PlantOther(HostBrowser.Edge, "/opt/other/host");
+
+        Assert.Equal([new HostChange(HostBrowser.Firefox, HostOutcome.On)], hosts.SetUpFound().SetUp);
+        Assert.Equal(before, File.ReadAllBytes(OtherFile(HostBrowser.Edge)));
+
+        PlantOther(HostBrowser.Firefox, "/opt/other/firefox-host");
+        var check = hosts.SetUpFound();
+
+        var taken = Assert.Single(check.TakenOver);
+        Assert.Equal((HostBrowser.Firefox, HostState.Other, "/opt/other/firefox-host"), (taken.Browser, taken.State, taken.Program));
+        Assert.Empty(check.SetUp);
+        Assert.Empty(hosts.SetUpFound().TakenOver);
+        Assert.Equal((HostState.Other, "/opt/other/firefox-host"), Status(hosts, HostBrowser.Firefox));
+    }
+
+    [Fact]
+    public void A_choices_file_that_cannot_be_read_sets_nothing_up_and_is_left_as_it_is()
+    {
+        ChromiumProfile(HostBrowser.Chrome, BrowserIdentity.ChromeWebStore.Id);
+        Directory.CreateDirectory(Path.GetDirectoryName(Choices)!);
+        File.WriteAllText(Choices, "off = [\n");
+        var hosts = Keeping();
+
+        Assert.Same(HostCheck.Nothing, hosts.SetUpFound());
+        Assert.Equal(HostOutcome.On, hosts.TurnOn(HostBrowser.Chrome).Outcome);
+        Assert.Equal("off = [\n", File.ReadAllText(Choices));
+        Assert.False(hosts.Read(HostBrowser.Chrome).TurnedOff);
+    }
+
+    [Fact]
+    public void The_glance_changes_only_when_what_the_check_reads_does()
+    {
+        var hosts = Keeping();
+        var first = hosts.Glance();
+        Assert.Equal(first, hosts.Glance());
+
+        ChromiumProfile(HostBrowser.Chrome, "someotherextensionidaaaaaaaaaaa");
+        var profiled = hosts.Glance();
+        Assert.NotEqual(first, profiled);
+
+        ChromiumProfile(HostBrowser.Chrome, BrowserIdentity.ChromeWebStore.Id);
+        var installed = hosts.Glance();
+        Assert.NotEqual(profiled, installed);
+
+        hosts.SetUpFound();
+        var setUp = hosts.Glance();
+        Assert.NotEqual(installed, setUp);
+        Assert.Equal(setUp, hosts.Glance());
     }
 
     [Fact]
@@ -303,6 +403,25 @@ public sealed class BrowserHostsTests : IDisposable
     private static (HostState, string?) Status(BrowserHosts hosts, HostBrowser browser) => hosts.Read(browser) is var status ? (status.State, status.Program) : default;
 
     private IReadOnlyList<HostBrowser> Shared(HostBrowser browser) => [.. _places.SharingSlot(browser).Where(other => other != browser)];
+
+    private string Choices => Path.Combine(_root, "keypaste-home", "browser-hosts.toml");
+
+    private BrowserHosts Keeping() => new(_places, OperatingSystem.IsWindows() ? new RegistryHostKeys() : null, new HostProgram(_program), Choices);
+
+    private void ChromiumProfile(HostBrowser browser, string extension) =>
+        Directory.CreateDirectory(Path.Combine(_places.ProfileFolders(browser)[0], "Default", "Extensions", extension));
+
+    private void FirefoxProfile(HostBrowser browser, bool withAddOn)
+    {
+        var profile = Path.Combine(_places.ProfileFolders(browser)[0], "abcd1234.default-release");
+        Directory.CreateDirectory(Path.Combine(profile, "extensions"));
+        File.WriteAllText(Path.Combine(profile, "prefs.js"), string.Empty);
+
+        if (withAddOn)
+        {
+            File.WriteAllText(Path.Combine(profile, "extensions", BrowserIdentity.FirefoxAddOns.Id + ".xpi"), string.Empty);
+        }
+    }
 
     private BrowserHosts Hosts(HostProgram? program = null) => Hosts(_places, program);
 

@@ -157,6 +157,7 @@ Every row is 1.0.0 unless its note names 1.0.1. [The desktop guide](desktop.md) 
 | Browser fill: pair keypaste's extension once per browser, then fill a site's logins from every open vault | Tested in Chrome, Edge, Brave, Firefox and LibreWolf under test IDs; not in any store (8.1g) ([T-48]) |
 | A browser's one-time codes, generated passwords, saves and updates with Undo, draft logins from sign-up pages, and an unlock that finishes its request | 1.0.1, keypaste's side; the extension's bar, code fields and sign-up offers built and tested in its own tests and in CI's real browsers, in no store yet (8.1g, 8.6) ([T-68], [T-69], [T-71]) |
 | The list opening at a click in a login field; the popup telling Locked, Not running, Not paired and Unlocking in keypaste… apart, and pairing a locked keypaste in one press | The extension's next version, in no store yet ([T-59], [T-69]) |
+| Browser fill set up by the running app at start and every 30 seconds wherever keypaste's extension is installed, except in a browser you turned off; another program's manifest replaced only when you confirm or pass `--replace`, and the app saying when one takes keypaste's place; `keypaste browser on --found` for the same check once | 1.0.1. The extension is found by folder and file names in the browsers' profiles; one loaded unpacked, or in a profile outside the browser's usual folder, is not. The notice is a notification only on macOS and Linux ([T-49]) |
 | Sites that share one sign-in, from Apple's password-manager-resources, bundled and pinned; an item's switch to fill any page of its registrable domain | 1.0.1; the switch has no screen yet ([T-70]) |
 
 ## KeePassXC compatibility
@@ -211,6 +212,7 @@ These tests run against source; `v0.3.0` passed its own release's gate. This is 
 [T-43]: ../THREATS.md#t-43--a-terminal-asks-the-owner-to-change-the-vault
 [T-44]: ../THREATS.md#t-44--quick-unlock-stands-in-for-the-master-password-after-a-lock
 [T-48]: ../THREATS.md#t-48--the-browser-relay-holds-released-passwords-in-plaintext-and-anything-can-start-it-or-ask-to-pair
+[T-49]: ../THREATS.md#t-49--another-program-answers-keypastes-host-name
 [T-59]: ../THREATS.md#t-59--keypaste-believes-the-extension-about-which-page-asks-and-whether-the-person-picked
 [T-68]: ../THREATS.md#t-68--a-page-or-the-extension-proposes-a-save-or-an-update
 [T-69]: ../THREATS.md#t-69--an-unlock-a-browser-asked-for-finishes-its-request

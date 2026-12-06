@@ -1003,6 +1003,23 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Current = Destinations.Of(section.Screen);
     }
 
+    /// <summary>What the app's check of the browsers did: Settings' browsers read again, and each browser another program took from keypaste said until dismissed.</summary>
+    internal void TakeBrowserCheck(Core.Browser.HostCheck check)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+
+        if (Content is SettingsViewModel { BrowserHosts: { } hosts })
+        {
+            hosts.Refresh();
+        }
+
+        foreach (var taken in check.TakenOver)
+        {
+            var browsers = string.Join(" and ", taken.SharesWith.Prepend(taken.Browser));
+            Say($"Another program now answers keypaste's extension in {browsers}: {taken.Program}. Settings › Browser can put keypaste back.", stays: true);
+        }
+    }
+
     /// <summary>Security: one vault's check, or every unlocked vault's under each one's title.</summary>
     /// <remarks>A property, so CA2000 reads it as a check the shell keeps rather than one it makes per visit.</remarks>
     private RecommendationsViewModel SecurityInView => Security();

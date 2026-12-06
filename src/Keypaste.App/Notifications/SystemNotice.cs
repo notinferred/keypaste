@@ -24,6 +24,15 @@ internal sealed class SystemNotice
         timeSensitive: false,
         comesWithPrompt: false);
 
+    /// <summary>Says another program now answers keypaste's extension in a browser where keypaste did (THREATS.md T-49).</summary>
+    internal static readonly SystemNotice BrowserTaken = new(
+        "browser-taken",
+        "Another program took keypaste's place in a browser",
+        "The browser now starts that program for keypaste's extension. Open Settings to see which, and to put keypaste back.",
+        "Open Settings",
+        timeSensitive: false,
+        comesWithPrompt: false);
+
     private SystemNotice(string kind, string title, string body, string action, bool timeSensitive, bool comesWithPrompt)
     {
         Kind = kind;
@@ -34,7 +43,7 @@ internal sealed class SystemNotice
         ComesWithPrompt = comesWithPrompt;
     }
 
-    internal static IReadOnlyList<SystemNotice> All { get; } = [RequestWaiting, VaultLocked];
+    internal static IReadOnlyList<SystemNotice> All { get; } = [RequestWaiting, VaultLocked, BrowserTaken];
 
     /// <summary>Names the notice to the platform, which groups its action under this.</summary>
     internal string Kind { get; }

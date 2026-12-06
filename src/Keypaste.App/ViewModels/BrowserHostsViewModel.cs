@@ -14,13 +14,14 @@ internal sealed partial class BrowserHostRow(HostStatus status) : ObservableObje
     /// <summary>Whether the browser is on this computer; a browser that isn't shows no switch.</summary>
     internal bool IsInstalled => status.Extension != ExtensionState.BrowserNotFound;
 
-    /// <summary>The row's one line: whether keypaste answers the browser's extension, or what is in the way.</summary>
+    /// <summary>The row's one line: On, Off, or what is in the way.</summary>
     internal string Status => status switch
     {
         { Extension: ExtensionState.BrowserNotFound } => Strings.NotInstalled,
         { State: HostState.KeypasteMissing } => Strings.KeypasteMovedTurnOnAgain,
         { State: HostState.Other } => Strings.AnotherProgramAnswersItsExtension,
-        { Extension: ExtensionState.Installed } => Strings.ExtensionInstalled,
+        { State: HostState.Keypaste } => Strings.On,
+        { Extension: ExtensionState.Installed } => Strings.Off,
         _ => Strings.ExtensionNotInstalled,
     };
 
@@ -39,8 +40,8 @@ internal sealed partial class BrowserHostRow(HostStatus status) : ObservableObje
     /// <summary>The switch's position: on while keypaste answers, and while turning on over another program waits on its confirmation.</summary>
     internal bool SwitchedOn => IsOn || IsConfirmingReplace;
 
-    /// <summary>Whether the browser has the extension and keypaste doesn't answer it, so the Browsers disclosure starts open.</summary>
-    internal bool NeedsAttention => IsInstalled && (status.State is HostState.KeypasteMissing or HostState.Other || (status.Extension == ExtensionState.Installed && !IsOn));
+    /// <summary>Whether the browser has the extension and keypaste doesn't answer it, though the person didn't turn it off, so the Browsers disclosure starts open.</summary>
+    internal bool NeedsAttention => IsInstalled && (status.State is HostState.KeypasteMissing or HostState.Other || (status.Extension == ExtensionState.Installed && !IsOn && !status.TurnedOff));
 
     internal bool IsOn => status.State == HostState.Keypaste;
 
@@ -86,7 +87,7 @@ internal sealed partial class BrowserHostsViewModel : ObservableObject
 
         ChangeCommand = new RelayCommand<BrowserHostRow>(Change, row => row is not null && _hosts is not null);
         CancelReplaceCommand = new RelayCommand<BrowserHostRow>(row => row!.IsConfirmingReplace = false, row => row is not null);
-        ReplaceCommand = new RelayCommand<BrowserHostRow>(row => TurnOn(row!), row => row is { ReplacesAnother: true } && _hosts is not null);
+        ReplaceCommand = new RelayCommand<BrowserHostRow>(row => TurnOn(row!, replace: true), row => row is { ReplacesAnother: true } && _hosts is not null);
 
         Rows = Read();
         IsOpen = Rows.Any(row => row.NeedsAttention);
@@ -146,11 +147,20 @@ internal sealed partial class BrowserHostsViewModel : ObservableObject
         }
         else
         {
-            TurnOn(row);
+            TurnOn(row, replace: false);
         }
     }
 
-    private void TurnOn(BrowserHostRow row) => Said(_hosts!.TurnOn(row.Browser), "on");
+    /// <summary>Reads the browsers again after the app's own check changed something, unless a replacement waits on its answer.</summary>
+    internal void Refresh()
+    {
+        if (_hosts is not null && !Rows.Any(row => row.IsConfirmingReplace))
+        {
+            Rows = Read();
+        }
+    }
+
+    private void TurnOn(BrowserHostRow row, bool replace) => Said(_hosts!.TurnOn(row.Browser, replace), "on");
 
     private void Said(HostChange change, string word)
     {

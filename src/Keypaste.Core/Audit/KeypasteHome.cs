@@ -22,6 +22,9 @@ public static class KeypasteHome
     /// <summary>The desktop app's settings, and the vault agents and the CLI use without <c>--vault</c>.</summary>
     public const string SettingsFileName = "app.toml";
 
+    /// <summary>The browsers keypaste set up for its extension and those the person turned off.</summary>
+    public const string BrowserHostsFileName = "browser-hosts.toml";
+
     /// <summary>Release 1.0.0's folder links, which the app moves into each folder's sealed <c>.env.keypaste</c> at each vault's unlock.</summary>
     public const string ProjectsFileName = "projects.json";
 
@@ -67,6 +70,11 @@ public static class KeypasteHome
     /// </remarks>
     public static string SettingsPath(string? fromEnvironment) =>
         Path.Combine(Resolve(fromEnvironment), SettingsFileName);
+
+    /// <summary>Resolves the browsers keypaste set up and those turned off. The file is not created.</summary>
+    /// <remarks>It names browsers and nothing else; deleting it lets keypaste set up every browser its extension is in.</remarks>
+    public static string BrowserHostsPath(string? fromEnvironment) =>
+        Path.Combine(Resolve(fromEnvironment), BrowserHostsFileName);
 
     /// <summary>Resolves release 1.0.0's folder links, read only to move them. The file is not created.</summary>
     /// <remarks>It names directories and commands on this machine and never holds a value.</remarks>

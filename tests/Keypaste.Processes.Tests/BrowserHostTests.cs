@@ -161,7 +161,7 @@ public sealed class BrowserHostTests
         Directory.CreateDirectory(Path.Combine(roots.ProfileFolder("chrome"), "Default", "Extensions", _chrome));
         Directory.CreateDirectory(Path.Combine(roots.ProfileFolder("edge"), "Default"));
         status = Status(app, ref statuses);
-        Assert.EndsWith(" status=Extension installed program=none", status["chrome"], StringComparison.Ordinal);
+        Assert.EndsWith(" status=Off program=none", status["chrome"], StringComparison.Ordinal);
         Assert.EndsWith(" status=Extension not installed program=none", status["edge"], StringComparison.Ordinal);
 
         // Each browser finds the manifest Turn on wrote, starts the built keypaste through it and is answered with the vault's hash.
