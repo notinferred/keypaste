@@ -49,7 +49,7 @@ internal sealed class EntryFieldRow : ObservableObject, IRevealSource, ICountsCo
         CopyValueCommand = new AsyncRelayCommand(CopyAsync);
         OpenCommand = new AsyncRelayCommand(() => _owner.OpenFieldAsync(this), () => Type == FieldType.Url);
         GenerateCommand = new RelayCommand(() => _owner.GenerateField(this), () => !IsReadOnly && IsProtected);
-        ToggleProtectionCommand = new RelayCommand(() => _owner.ToggleProtection(this), () => !IsReadOnly);
+        ToggleProtectionCommand = new AsyncRelayCommand(() => _owner.ToggleProtectionAsync(this), () => !IsReadOnly);
         RemoveCommand = new RelayCommand(() => _owner.BeginRemoveField(this), () => !IsReadOnly);
     }
 
@@ -115,7 +115,7 @@ internal sealed class EntryFieldRow : ObservableObject, IRevealSource, ICountsCo
     /// <summary>Generate, on a protected field: Edit with a generated value for it.</summary>
     internal RelayCommand GenerateCommand { get; }
 
-    internal RelayCommand ToggleProtectionCommand { get; }
+    internal AsyncRelayCommand ToggleProtectionCommand { get; }
 
     internal RelayCommand RemoveCommand { get; }
 

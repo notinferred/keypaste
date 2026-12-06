@@ -1607,6 +1607,36 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     internal WriteResult<T> Write<T>(Func<Vault, T> edit, Func<T, bool> changed) =>
         WriteMerging(UnlockedNow, edit, changed, lockApart: false);
 
+    /// <summary>Runs one edit and its save as <see cref="Write{T}(Func{Vault, T}, Func{T, bool})"/> does, on the thread pool, with <see cref="IsWriting"/> set from the call until it returns.</summary>
+    /// <remarks>A save derives the vault's key, which takes a second or more at a strong setting, so the window's own writes come here and the window keeps answering.</remarks>
+    /// <typeparam name="T">What the edit returns.</typeparam>
+    /// <param name="edit">The edit, given the open vault; it runs off the caller's thread, so it reads nothing the window owns.</param>
+    /// <param name="changed">Whether what <paramref name="edit"/> returned is a change to save.</param>
+    /// <returns>What happened.</returns>
+    internal async Task<WriteResult<T>> WriteAsync<T>(Func<Vault, T> edit, Func<T, bool> changed)
+    {
+        Interlocked.Increment(ref _writesInFlight);
+        WritingChanged?.Invoke(this, EventArgs.Empty);
+
+        try
+        {
+            return await Task.Run(() => Write(edit, changed)).ConfigureAwait(true);
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _writesInFlight);
+            WritingChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private int _writesInFlight;
+
+    /// <summary>Whether a write <see cref="WriteAsync{T}"/> started is still being made and saved.</summary>
+    internal bool IsWriting => Volatile.Read(ref _writesInFlight) > 0;
+
+    /// <summary>Raised on the caller's thread as a <see cref="WriteAsync{T}"/> starts and as it ends.</summary>
+    internal event EventHandler? WritingChanged;
+
     /// <summary>Runs one edit against the vault <paramref name="lifetime"/> unlocked and saves it, as <see cref="Write{T}(Func{Vault, T}, Func{T, bool})"/> does.</summary>
     /// <typeparam name="T">What the edit returns.</typeparam>
     /// <param name="lifetime">The unlock the edit was asked under; once it has ended the edit is refused as locked, never run on a later unlock's vault.</param>

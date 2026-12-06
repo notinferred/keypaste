@@ -290,7 +290,7 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         Assert.True(entries.Selected!.IsFavorite);
         Assert.True(entries.Detail!.IsFavorite);
 
-        entries.Detail.ToggleFavoriteCommand.Execute(null);
+        entries.Detail.ToggleFavoriteCommand.Press();
 
         Assert.DoesNotContain(_session.Unlocked!.Tags(new EntryName(string.Empty, "gmail"))!, Favorites.IsFavoriteTag);
     }

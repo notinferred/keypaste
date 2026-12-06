@@ -191,7 +191,7 @@ public sealed class KeepUnsavedWorkTests
     {
         shell.Window.KeyPressQwerty(key, RawInputModifiers.None);
         shell.Window.KeyReleaseQwerty(key, RawInputModifiers.None);
-        RenderedShell.Drain();
+        shell.Settle();
     }
 
     private static byte[] VaultBytes(RenderedShell shell) => File.ReadAllBytes(shell.Session.VaultPath!);

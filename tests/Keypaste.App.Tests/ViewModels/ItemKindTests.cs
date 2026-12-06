@@ -429,7 +429,7 @@ public sealed class ItemKindTests : IDisposable
         var detail = context.Open(_db);
         Assert.False(detail.Generator.Symbols);
 
-        detail.ChangeKindCommand.Execute(TemplateChoice.Of(ItemTemplate.Login));
+        detail.ChangeKindCommand.Press(TemplateChoice.Of(ItemTemplate.Login));
 
         Assert.Equal(EntryKind.Login, detail.Kind);
         Assert.True(detail.Generator.Symbols);

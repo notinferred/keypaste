@@ -393,7 +393,7 @@ internal sealed class Driver(string home)
                 return Refused("the Create button is disabled");
             }
 
-            entries.ConfirmAddCommand.Execute(null);
+            Press(entries.ConfirmAddCommand, "Create");
             return entries.IsAdding ? Refused(form.Error) : Did($"created {title}");
         });
 
@@ -1628,6 +1628,13 @@ internal sealed class Driver(string home)
         if (!command.CanExecute(null))
         {
             throw new DriverException($"the {button} button is disabled");
+        }
+
+        // A command that saves works off the window's thread, and the driver, which has no window's thread, waits for it as a person waits for the save.
+        if (command is IAsyncRelayCommand saving)
+        {
+            saving.ExecuteAsync(null).GetAwaiter().GetResult();
+            return;
         }
 
         command.Execute(null);

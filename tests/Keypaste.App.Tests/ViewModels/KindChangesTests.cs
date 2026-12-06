@@ -48,7 +48,7 @@ public sealed class KindChangesTests : IDisposable
         AllowCustomFields(context);
         var detail = context.Open(_card);
 
-        detail.ChangeKindCommand.Execute(Login);
+        detail.ChangeKindCommand.Press(Login);
 
         Assert.True(detail.IsConfirmingKindChange);
         Assert.Contains(detail.KindChangeLines, line => line.Contains("Number move from card values to custom fields", StringComparison.Ordinal) && line.Contains("every agent: Ask becomes Allow", StringComparison.Ordinal));
@@ -71,8 +71,8 @@ public sealed class KindChangesTests : IDisposable
         AllowCustomFields(context);
         var detail = context.Open(_card);
 
-        detail.ChangeKindCommand.Execute(Login);
-        detail.ConfirmKindChangeCommand.Execute(null);
+        detail.ChangeKindCommand.Press(Login);
+        detail.ConfirmKindChangeCommand.Press();
 
         Assert.False(detail.IsConfirmingKindChange);
         Assert.Equal((ItemKind.Login, FieldCategory.CustomField), Decided(context));
@@ -91,7 +91,7 @@ public sealed class KindChangesTests : IDisposable
         using var context = new UnlockedScreens(_vaultPath, _master, home: _home);
         var detail = context.Open(_card);
 
-        detail.ChangeKindCommand.Execute(Login);
+        detail.ChangeKindCommand.Press(Login);
 
         Assert.False(detail.IsConfirmingKindChange);
         Assert.Equal((ItemKind.Login, FieldCategory.CustomField), Decided(context));

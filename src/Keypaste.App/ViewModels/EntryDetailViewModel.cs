@@ -95,9 +95,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         CopyUrlCommand = new AsyncRelayCommand(CopyUrlAsync, () => Url.Length > 0);
         EditCommand = new RelayCommand(() => LeavingFieldForm(BeginEdit), () => !IsEditing);
         CancelCommand = new RelayCommand(CancelEdit, () => IsEditing);
-        SaveCommand = new RelayCommand(SaveEdit, () => IsEditing);
+        SaveCommand = new AsyncRelayCommand(SaveEditAsync, () => IsEditing);
         RotateCommand = new RelayCommand(() => IsConfirmingRotate = true, () => HasPassword && !IsConfirmingRotate && !IsEditing);
-        ConfirmRotateCommand = new RelayCommand(ConfirmRotate, () => IsConfirmingRotate);
+        ConfirmRotateCommand = new AsyncRelayCommand(ConfirmRotateAsync, () => IsConfirmingRotate);
         CancelRotateCommand = new RelayCommand(() => IsConfirmingRotate = false, () => IsConfirmingRotate);
         BeginAddFieldCommand = new RelayCommand(() => LeavingFieldForm(BeginAddField));
         GenerateIntoCommand = new RelayCommand<SecretField>(GenerateInto);
@@ -113,20 +113,20 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
                 GenerateInto(field);
             }
         };
-        ConfirmRemoveFieldCommand = new RelayCommand(ConfirmRemoveField, () => RemovingField is not null);
+        ConfirmRemoveFieldCommand = new AsyncRelayCommand(ConfirmRemoveFieldAsync, () => RemovingField is not null);
         CancelRemoveFieldCommand = new RelayCommand(() => RemovingField = null, () => RemovingField is not null);
         AddEditedFieldCommand = new RelayCommand(AddEditedField, () => IsEditing);
-        AddTagCommand = new RelayCommand(AddTag, () => DraftTag.Trim().Length > 0);
-        ConfirmTagChangeCommand = new RelayCommand(ConfirmTagChange, () => PendingTagChange is not null);
+        AddTagCommand = new AsyncRelayCommand(AddTagAsync, () => DraftTag.Trim().Length > 0);
+        ConfirmTagChangeCommand = new AsyncRelayCommand(ConfirmTagChangeAsync, () => PendingTagChange is not null);
         CancelTagChangeCommand = new RelayCommand(() => PendingTagChange = null, () => PendingTagChange is not null);
         BeginSetTotpCommand = new RelayCommand(() => LeavingFieldForm(OpenSetTotp), () => !IsSettingTotp && !IsEditing);
-        ConfirmSetTotpCommand = new RelayCommand(ConfirmSetTotp, () => IsSettingTotp);
+        ConfirmSetTotpCommand = new AsyncRelayCommand(ConfirmSetTotpAsync, () => IsSettingTotp);
         CancelSetTotpCommand = new RelayCommand(CancelSetTotp, () => IsSettingTotp);
         BeginRemoveTotpCommand = new RelayCommand(() => LeavingFieldForm(OpenRemoveTotp), () => !IsRemovingTotp && CanRemoveTotp);
-        ConfirmRemoveTotpCommand = new RelayCommand(ConfirmRemoveTotp, () => IsRemovingTotp);
+        ConfirmRemoveTotpCommand = new AsyncRelayCommand(ConfirmRemoveTotpAsync, () => IsRemovingTotp);
         CancelRemoveTotpCommand = new RelayCommand(() => IsRemovingTotp = false, () => IsRemovingTotp);
-        ChangeKindCommand = new RelayCommand<TemplateChoice>(ChangeKind, choice => choice is not null && !IsEditing);
-        ConfirmKindChangeCommand = new RelayCommand(ConfirmKindChange, () => PendingKindChange is not null);
+        ChangeKindCommand = new AsyncRelayCommand<TemplateChoice>(ChangeKindAsync, choice => choice is not null && !IsEditing);
+        ConfirmKindChangeCommand = new AsyncRelayCommand(ConfirmKindChangeAsync, () => PendingKindChange is not null);
         CancelKindChangeCommand = new RelayCommand(() => PendingKindChange = null, () => PendingKindChange is not null);
 
         _title = entry.Title;
@@ -263,7 +263,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>Opens the form that adds a one-time code, or replaces the one the item has.</summary>
     internal RelayCommand BeginSetTotpCommand { get; }
 
-    internal RelayCommand ConfirmSetTotpCommand { get; }
+    internal AsyncRelayCommand ConfirmSetTotpCommand { get; }
 
     internal RelayCommand CancelSetTotpCommand { get; }
 
@@ -271,9 +271,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal RelayCommand BeginRemoveTotpCommand { get; }
 
     /// <summary>Changes what the item is for, kept as its icon; its fields are untouched.</summary>
-    internal RelayCommand<TemplateChoice> ChangeKindCommand { get; }
+    internal AsyncRelayCommand<TemplateChoice> ChangeKindCommand { get; }
 
-    internal RelayCommand ConfirmRemoveTotpCommand { get; }
+    internal AsyncRelayCommand ConfirmRemoveTotpCommand { get; }
 
     internal RelayCommand CancelRemoveTotpCommand { get; }
 
@@ -286,15 +286,15 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>The star on the item's header and in its menu: the favorite tag added or removed, as a tag is.</summary>
     /// <remarks>Taking it out removes the tag in whatever case it was written, since another app may have written <c>Favorite</c>.</remarks>
     [RelayCommand]
-    private void ToggleFavorite()
+    private async Task ToggleFavoriteAsync()
     {
         if (IsFavorite)
         {
-            Write(vault => vault.RemoveTags(Name, [.. Tags.Select(chip => chip.Tag).Where(Favorites.IsFavoriteTag)]), "That tag is no longer on this item.");
+            await WriteAsync(vault => vault.RemoveTags(Name, [.. Tags.Select(chip => chip.Tag).Where(Favorites.IsFavoriteTag)]), "That tag is no longer on this item.").ConfigureAwait(true);
         }
         else
         {
-            WriteTag(Favorites.Tag, adding: true);
+            await WriteTagAsync(Favorites.Tag, adding: true).ConfigureAwait(true);
         }
     }
 
@@ -316,18 +316,18 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>Leaves the item out of Security's checks, as KDBX 4.1's <c>QualityCheck</c> that KeePassXC's reports read too, or puts it back.</summary>
     [RelayCommand]
-    private void ToggleChecks()
+    private async Task ToggleChecksAsync()
     {
         var leftOut = !Exclusions.LeftOutOfChecks;
-        Write(vault => vault.SetLeftOutOfChecks(Name, leftOut), null);
+        await WriteAsync(vault => vault.SetLeftOutOfChecks(Name, leftOut), null).ConfigureAwait(true);
     }
 
     /// <summary>Hides the item from browser fill, as KeePassXC's <c>BrowserHideEntry</c>, or offers it again.</summary>
     [RelayCommand(CanExecute = nameof(CanToggleBrowserFill))]
-    private void ToggleBrowserFill()
+    private async Task ToggleBrowserFillAsync()
     {
         var hidden = !Exclusions.HiddenFromBrowsers;
-        Write(vault => vault.SetHiddenFromBrowsers(Name, hidden), null);
+        await WriteAsync(vault => vault.SetHiddenFromBrowsers(Name, hidden), null).ConfigureAwait(true);
     }
 
     /// <summary>The entry's own tags, never its group's.</summary>
@@ -480,11 +480,11 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>Add field…: Edit, opened when it is not, with a new empty field.</summary>
     internal RelayCommand BeginAddFieldCommand { get; }
 
-    internal RelayCommand ConfirmRemoveFieldCommand { get; }
+    internal AsyncRelayCommand ConfirmRemoveFieldCommand { get; }
 
     internal RelayCommand CancelRemoveFieldCommand { get; }
 
-    internal RelayCommand AddTagCommand { get; }
+    internal AsyncRelayCommand AddTagCommand { get; }
 
     /// <summary>A project tag being added or removed, held until the person confirms what it reaches; null otherwise.</summary>
     [ObservableProperty]
@@ -501,7 +501,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal string TagChangeAction => PendingTagChange?.Adding == false ? "Remove tag" : "Add tag";
 
     /// <summary>Writes the pending tag change.</summary>
-    internal RelayCommand ConfirmTagChangeCommand { get; }
+    internal AsyncRelayCommand ConfirmTagChangeCommand { get; }
 
     /// <summary>A kind change held until the person confirms the fields it gives agents more freely, with what it says about them; null otherwise.</summary>
     [ObservableProperty]
@@ -515,7 +515,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal IReadOnlyList<string> KindChangeLines => PendingKindChange?.Lines ?? [];
 
     /// <summary>Writes the pending kind change.</summary>
-    internal RelayCommand ConfirmKindChangeCommand { get; }
+    internal AsyncRelayCommand ConfirmKindChangeCommand { get; }
 
     /// <summary>Drops the pending kind change, writing nothing.</summary>
     internal RelayCommand CancelKindChangeCommand { get; }
@@ -870,9 +870,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     }
 
     /// <summary>Protects a plain field or stops protecting a protected one, keeping its value; the rows are rebuilt, so the view hands the keyboard to its new row.</summary>
-    internal void ToggleProtection(EntryFieldRow row)
+    internal async Task ToggleProtectionAsync(EntryFieldRow row)
     {
-        if (Write(vault => vault.SetFields(Name, [new FieldWrite(row.Name, Value: null, Protect: !row.IsProtected)]), null))
+        if (await WriteAsync(vault => vault.SetFields(Name, [new FieldWrite(row.Name, Value: null, Protect: !row.IsProtected)]), null).ConfigureAwait(true))
         {
             FieldRebuilt?.Invoke(row.Name);
         }
@@ -888,18 +888,18 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal Action? FormClosed { get; set; }
 
     /// <summary>Removes one of the entry's tags, first asking about a project tag.</summary>
-    internal void RemoveTag(EntryTagChip chip)
+    internal async Task RemoveTagAsync(EntryTagChip chip)
     {
         if (!Ask(chip.Tag, adding: false))
         {
-            Write(vault => vault.RemoveTags(Name, [chip.Tag]), "That tag is no longer on this item.");
+            await WriteAsync(vault => vault.RemoveTags(Name, [chip.Tag]), "That tag is no longer on this item.").ConfigureAwait(true);
         }
     }
 
     /// <summary>Replaces the password with a generated one, after asking.</summary>
     internal RelayCommand RotateCommand { get; }
 
-    internal RelayCommand ConfirmRotateCommand { get; }
+    internal AsyncRelayCommand ConfirmRotateCommand { get; }
 
     internal RelayCommand CancelRotateCommand { get; }
 
@@ -1291,7 +1291,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     internal RelayCommand CancelCommand { get; }
 
-    internal RelayCommand SaveCommand { get; }
+    internal AsyncRelayCommand SaveCommand { get; }
 
     /// <summary>Refreshes from the vault after a save.</summary>
     internal void Reload()
@@ -1599,11 +1599,12 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
     }
 
-    private void ConfirmRotate()
+    private async Task ConfirmRotateAsync()
     {
         IsConfirmingRotate = false;
 
-        var write = _session.Write(vault => EntryRotation.Rotate(vault, Name, SecretRecipe.Default), outcome => outcome == RotateOutcome.Rotated);
+        var name = Name;
+        var write = await _session.WriteAsync(vault => EntryRotation.Rotate(vault, name, SecretRecipe.Default), outcome => outcome == RotateOutcome.Rotated).ConfigureAwait(true);
         var problem = write.Outcome == WriteOutcome.NothingToSave
             ? $"'{_entryPath}' could not be rotated here. Generate a new password in its edit form instead."
             : write.Problem("make your change again");
@@ -1631,7 +1632,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         try
         {
-            Tags = [.. (vault.Tags(Name) ?? []).Select(tag => new EntryTagChip(tag, RemoveTag))];
+            Tags = [.. (vault.Tags(Name) ?? []).Select(tag => new EntryTagChip(tag, chip => _ = RemoveTagAsync(chip)))];
             Kind = vault.Find(Name) is { } entry ? EntryKinds.Of(entry) : Kind;
             Exclusions = vault.ReadExclusions(Name) ?? Exclusions;
             Fields = [.. (vault.Fields(Name) ?? []).Select(field => new EntryFieldRow(this, field, Layout.Preset(field.Name)))];
@@ -1666,9 +1667,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <param name="change">The change; false when it found nothing to change.</param>
     /// <param name="unchanged">What to say when it found nothing, or null to say the entry is gone.</param>
     /// <returns>Whether the change was saved.</returns>
-    private bool Write(Func<Vault, bool> change, string? unchanged)
+    private async Task<bool> WriteAsync(Func<Vault, bool> change, string? unchanged)
     {
-        var write = _session.Write(change, changed => changed);
+        var write = await _session.WriteAsync(change, changed => changed).ConfigureAwait(true);
         var problem = write.Outcome == WriteOutcome.NothingToSave
             ? unchanged ?? $"'{_entryPath}' is no longer in this vault. Choose another item."
             : write.Problem("make your change again");
@@ -1744,14 +1745,14 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         return [.. lines.Select(line => DisplayTextSanitizer.Sanitize(line).Text)];
     }
 
-    private void ConfirmRemoveField()
+    private async Task ConfirmRemoveFieldAsync()
     {
         if (RemovingField is not { } row)
         {
             return;
         }
 
-        if (Write(vault => vault.RemoveField(Name, row.Name), $"{row.DisplayName} is no longer on this item."))
+        if (await WriteAsync(vault => vault.RemoveField(Name, row.Name), $"{row.DisplayName} is no longer on this item.").ConfigureAwait(true))
         {
             RemovingField = null;
         }
@@ -1791,7 +1792,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     }
 
     /// <summary>Writes the setup entered as the item's TOTP through core, which refuses one it cannot compute, naming no value.</summary>
-    private void ConfirmSetTotp()
+    private async Task ConfirmSetTotpAsync()
     {
         var setup = NewTotp.Compose();
 
@@ -1801,7 +1802,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             return;
         }
 
-        if (Write(vault => vault.SetTotp(Name, setup), null))
+        if (await WriteAsync(vault => vault.SetTotp(Name, setup), null).ConfigureAwait(true))
         {
             CloseTotpForms();
             FormClosed?.Invoke();
@@ -1809,7 +1810,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     }
 
     /// <summary>Changes the item's kind, first holding it for the person to confirm when it moves fields to a category agents' rules release more freely.</summary>
-    private void ChangeKind(TemplateChoice? choice)
+    private async Task ChangeKindAsync(TemplateChoice? choice)
     {
         using var read = _session.Read();
 
@@ -1844,10 +1845,10 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             return;
         }
 
-        WriteKind(choice, confirmed: false);
+        await WriteKindAsync(choice, confirmed: false).ConfigureAwait(true);
     }
 
-    private void ConfirmKindChange()
+    private async Task ConfirmKindChangeAsync()
     {
         if (PendingKindChange is not { } pending)
         {
@@ -1855,20 +1856,20 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
 
         PendingKindChange = null;
-        WriteKind(pending.Choice, confirmed: true);
+        await WriteKindAsync(pending.Choice, confirmed: true).ConfigureAwait(true);
     }
 
-    private void WriteKind(TemplateChoice choice, bool confirmed)
+    private async Task WriteKindAsync(TemplateChoice choice, bool confirmed)
     {
         IReadOnlyList<CategoryMove> moves = [];
 
-        if (Write(
+        if (await WriteAsync(
             vault =>
             {
                 moves = KindChanges.Moves(vault, Name, choice.Kind);
                 return vault.SetKind(Name, choice.Kind);
             },
-            $"This item is already a {choice.Label}."))
+            $"This item is already a {choice.Label}.").ConfigureAwait(true))
         {
             // The kind is read again, so its rows follow the new template at once.
             Reload();
@@ -1885,15 +1886,15 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>Raised once this pane has changed its item's kind, which the list draws as the row's icon.</summary>
     internal event Action<EntryName>? KindChanged;
 
-    private void ConfirmRemoveTotp()
+    private async Task ConfirmRemoveTotpAsync()
     {
-        if (Write(vault => vault.RemoveTotp(Name), "This item has no one-time code keypaste can remove."))
+        if (await WriteAsync(vault => vault.RemoveTotp(Name), "This item has no one-time code keypaste can remove.").ConfigureAwait(true))
         {
             IsRemovingTotp = false;
         }
     }
 
-    private void AddTag()
+    private async Task AddTagAsync()
     {
         var tag = DraftTag.Trim();
 
@@ -1919,7 +1920,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         if (Tags.Any(chip => string.Equals(chip.Tag, tag, StringComparison.Ordinal)) || !Ask(tag, adding: true))
         {
-            WriteTag(tag, adding: true);
+            await WriteTagAsync(tag, adding: true).ConfigureAwait(true);
         }
     }
 
@@ -1948,7 +1949,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         return PendingTagChange is not null;
     }
 
-    private void ConfirmTagChange()
+    private async Task ConfirmTagChangeAsync()
     {
         if (PendingTagChange is not { } change)
         {
@@ -1956,21 +1957,21 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
 
         PendingTagChange = null;
-        WriteTag(change.Tags[0], change.Adding);
+        await WriteTagAsync(change.Tags[0], change.Adding).ConfigureAwait(true);
     }
 
-    private void WriteTag(string tag, bool adding)
+    private async Task WriteTagAsync(string tag, bool adding)
     {
         if (adding)
         {
-            if (Write(vault => vault.AddTag(Name, tag), "This item already has that tag."))
+            if (await WriteAsync(vault => vault.AddTag(Name, tag), "This item already has that tag.").ConfigureAwait(true))
             {
                 DraftTag = string.Empty;
             }
         }
         else
         {
-            Write(vault => vault.RemoveTags(Name, [tag]), "That tag is no longer on this item.");
+            await WriteAsync(vault => vault.RemoveTags(Name, [tag]), "That tag is no longer on this item.").ConfigureAwait(true);
         }
     }
 
@@ -2110,7 +2111,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// Only what the person changed is written, so a merge since the form opened keeps the rest: an untouched
     /// password is carried across rather than read and written back, and a field's value only where one was typed.
     /// </remarks>
-    private void SaveEdit()
+    private async Task SaveEditAsync()
     {
         if ((TitleProblem ?? AllEditedFields.Select(row => row.NameProblem).FirstOrDefault(problem => problem is not null)) is { } refused)
         {
@@ -2135,17 +2136,19 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         var others = OtherUserChanges();
         // Only a password the popover made, and nobody typed over, says which settings the item last used.
         var usedRecipe = _passwordFromPopover && NewPassword.IsGenerated ? Generator.Recipe : null;
-        var write = _session.Write(
+        var name = Name;
+
+        var write = await _session.WriteAsync(
             vault =>
             {
-                var result = vault.EditItem(Name, edit);
+                var result = vault.EditItem(name, edit);
 
                 // The other users on the server follow in the same save, each its own revision.
                 if (result.Outcome == ItemEditOutcome.Edited)
                 {
                     if (usedRecipe is { } recipe)
                     {
-                        vault.RememberGeneratorSettings(result.Name ?? Name, recipe, keepRevision: false);
+                        vault.RememberGeneratorSettings(result.Name ?? name, recipe, keepRevision: false);
                     }
 
                     foreach (var (other, values) in others)
@@ -2156,7 +2159,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
                 return result;
             },
-            result => result.Outcome == ItemEditOutcome.Edited);
+            result => result.Outcome == ItemEditOutcome.Edited).ConfigureAwait(true);
         var problem = write.Outcome == WriteOutcome.NothingToSave
             ? write.Value?.Outcome switch
             {

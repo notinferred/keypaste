@@ -37,7 +37,7 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
     private const string _pasted = "sk_live_51Hx8zQ2eZvKYlo2C/aBc+dEf=";
 
     [Fact]
-    public void A_password_typed_in_the_gui_is_the_value_the_cli_returns()
+    public async Task A_password_typed_in_the_gui_is_the_value_the_cli_returns()
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
         using var screen = Entries(fixture);
@@ -45,7 +45,7 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
         var form = NewItemForm.Open(screen.Model, "api");
         form.GeneratePassword = false;
         Enter(form.Password, _typed);
-        screen.Model.ConfirmAddCommand.Execute(null);
+        await screen.Model.ConfirmAddCommand.ExecuteAsync(null);
 
         Assert.Null(screen.Model.Error);
 
@@ -64,7 +64,7 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
         var form = NewItemForm.Open(screen.Model, "api");
         form.GeneratePassword = false;
         await form.Password.Paste();
-        screen.Model.ConfirmAddCommand.Execute(null);
+        await screen.Model.ConfirmAddCommand.ExecuteAsync(null);
 
         Assert.Null(screen.Model.Error);
 
@@ -77,7 +77,7 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
     /// entry's KeePass history rather than gone.
     /// </summary>
     [Fact]
-    public void A_replaced_password_is_the_value_the_cli_returns_and_costs_one_history_item()
+    public async Task A_replaced_password_is_the_value_the_cli_returns_and_costs_one_history_item()
     {
         using var fixture = new VaultFixture(("github", "gh-password"));
         using var screen = Entries(fixture);
@@ -89,7 +89,7 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
 
         detail.EditCommand.Execute(null);
         Enter(detail.NewPassword, _typed);
-        detail.SaveCommand.Execute(null);
+        await detail.SaveCommand.ExecuteAsync(null);
 
         Assert.Null(screen.Model.Error);
 
@@ -104,7 +104,7 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
     /// one history item between them rather than one each.
     /// </summary>
     [Fact]
-    public void A_replacement_alongside_a_field_edit_costs_one_history_item()
+    public async Task A_replacement_alongside_a_field_edit_costs_one_history_item()
     {
         using var fixture = new VaultFixture(("github", "gh-password"));
         using var screen = Entries(fixture);
@@ -115,7 +115,7 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
         detail.EditCommand.Execute(null);
         detail.DraftUsername = "someone-else";
         Enter(detail.NewPassword, _typed);
-        detail.SaveCommand.Execute(null);
+        await detail.SaveCommand.ExecuteAsync(null);
 
         Assert.Null(screen.Model.Error);
         Assert.Equal(1, HistoryOf(fixture, string.Empty, "github"));

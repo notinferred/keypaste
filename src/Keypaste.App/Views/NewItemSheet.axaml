@@ -122,7 +122,7 @@
             KeyboardNavigation.TabNavigation="Cycle"
             AutomationProperties.Name="{x:Static res:Strings.NewItem}"
             ctl:FormKeys.Confirm="{Binding ConfirmAddCommand}" ctl:FormKeys.Cancel="{Binding CancelAddCommand}" ctl:FormKeys.Draft="{Binding NewItemDraft}">
-      <DockPanel DataContext="{Binding NewItem}" x:DataType="vm:NewItemViewModel">
+      <DockPanel DataContext="{Binding NewItem}" x:DataType="vm:NewItemViewModel" IsEnabled="{Binding !IsSaving}">
 
         <StackPanel DockPanel.Dock="Bottom" Spacing="12" Margin="0,16,0,0">
           <StackPanel x:Name="FillsInBrowserNote" Orientation="Horizontal" Spacing="6" IsVisible="{Binding FillsInBrowser}">

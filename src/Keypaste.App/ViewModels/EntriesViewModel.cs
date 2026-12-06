@@ -1201,9 +1201,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     private bool CanCreate => _newItem is { HasTitle: true };
 
     [RelayCommand(CanExecute = nameof(CanCreate))]
-    private void ConfirmAdd()
+    private async Task ConfirmAddAsync()
     {
-        if (_newItem is not { } form || form.Create() is not { } name)
+        if (_newItem is not { } form || await form.CreateAsync().ConfigureAwait(true) is not { } name)
         {
             return;
         }
@@ -1412,7 +1412,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <remarks>
     /// The rejected name is never echoed. Where core refused on a naming rule, the rule is asked
     /// for its own reason rather than a second copy of it being written here, which is the move
-    /// <see cref="ConfirmAdd"/> makes with the sanitizer.
+    /// <see cref="ConfirmAddAsync"/> makes with the sanitizer.
     /// </remarks>
     internal static string Refusal(OrganizeOutcome outcome, EntryName target)
     {

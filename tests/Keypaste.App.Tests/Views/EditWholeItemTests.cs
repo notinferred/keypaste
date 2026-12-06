@@ -472,6 +472,6 @@ public sealed class EditWholeItemTests
     {
         shell.Window.KeyPressQwerty(key, RawInputModifiers.None);
         shell.Window.KeyReleaseQwerty(key, RawInputModifiers.None);
-        RenderedShell.Drain();
+        shell.Settle();
     }
 }
