@@ -209,6 +209,33 @@ public sealed class ProjectVerbTests
         Assert.Equal("1", vault.ReadField(_home, "A"), StringComparer.Ordinal);
     }
 
+    /// <summary>What the project's record could not match back after an edit elsewhere is said on stderr, so a refused reference is explained.</summary>
+    [Fact]
+    public void Show_WarnsOfAVariableItsRecordCouldNotMatchBack()
+    {
+        using var harness = new CliHarness();
+        SeedVault(harness);
+        harness.Prompt.Enqueue(Master);
+        harness.Run("project", "set", "billing", "A=1", "--vault", harness.VaultPath);
+
+        using (var vault = ClaimedVault.Open(harness.VaultPath, Master))
+        {
+            Core.Projects.ProjectRecords.Ensure(vault, "billing");
+            var record = Core.Projects.ProjectRecords.Find(vault, "billing")!;
+            var item = vault.EntryUuid(_home)!;
+            vault.WriteProjectRecord(record.Entry, record.Name, new Dictionary<string, string>
+            {
+                ["keypaste.variables"] = $$"""[{"id":"ghostvar","item":"{{item}}","field":"OLD_KEY"}]""",
+            });
+            vault.Save();
+        }
+
+        harness.Prompt.Enqueue(Master);
+        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "show", "billing", "--vault", harness.VaultPath));
+
+        Assert.Contains("warning: OLD_KEY in billing is no longer on its item.", harness.Err, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void MissingProjectOrKey_ExitsNotFound()
     {

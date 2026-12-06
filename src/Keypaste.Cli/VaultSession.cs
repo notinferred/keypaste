@@ -114,6 +114,29 @@ internal static class VaultSession
     }
 
     /// <summary>
+    /// Opens the vault under its claim, so <paramref name="body"/> may save, or, while something else holds it, to read alone, as
+    /// <see cref="Open"/> does, for a verb that reads and saves only bookkeeping it can do without.
+    /// </summary>
+    /// <param name="path">The vault, already resolved by <see cref="VaultLocator.TryResolve"/>.</param>
+    /// <param name="line">The parsed command line, for <c>--keyfile</c>.</param>
+    /// <param name="context">Where prompts and errors go.</param>
+    /// <param name="body">What to do with the open vault, told whether it may save.</param>
+    internal static int OpenHeldOrRead(string path, ParseResult line, CliContext context, Func<Vault, bool, int> body)
+    {
+        var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
+
+        if (!VaultClaim.TryAcquire(home, path, OwnerKind.CommandLine, out var claim, out _, out _))
+        {
+            return OpenUnder(path, line, context, claim: null, vault => body(vault, false));
+        }
+
+        using (claim)
+        {
+            return OpenUnder(path, line, context, claim, vault => body(vault, true));
+        }
+    }
+
+    /// <summary>
     /// Takes the vault's claim, then opens it and runs <paramref name="body"/>, for a verb that saves.
     /// </summary>
     /// <remarks>

@@ -18,6 +18,10 @@ internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IR
     /// <summary>The name of each of its custom fields in ordinal order, read only when a project tag names the entry; no value.</summary>
     public IReadOnlyList<string> FieldNames { get; init; } = [];
 
+    /// <summary>Each field keypaste's stored field layout (<c>keypaste.fields</c>) names, held or not, read only when a project tag names the entry.</summary>
+    /// <remarks>A field renamed in another app keeps its old name here, which tells a renamed field from one that was already there.</remarks>
+    public IReadOnlyList<string> LaidOutFields { get; init; } = [];
+
     /// <summary>Its unprotected <see cref="KnownPlainFields"/> with their values, read only when a project tag names the entry: no variable, only what a placeholder may fill in from.</summary>
     public IReadOnlyList<KeyValuePair<string, string>> PlainFields { get; init; } = [];
 
@@ -40,4 +44,8 @@ internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IR
 /// <summary>Every live entry and group path of a vault, read together, for resolving projects.</summary>
 /// <param name="Entries">Every entry outside the recycle bin, depth-first.</param>
 /// <param name="GroupPaths">Every group path outside the recycle bin.</param>
-internal sealed record EnvSnapshot(IReadOnlyList<EnvEntry> Entries, IReadOnlyList<string> GroupPaths);
+internal sealed record EnvSnapshot(IReadOnlyList<EnvEntry> Entries, IReadOnlyList<string> GroupPaths)
+{
+    /// <summary>Each project record, read under the same lock, so an ID resolves against the entries read with it.</summary>
+    public IReadOnlyList<Projects.StoredProjectRecord> Records { get; init; } = [];
+}

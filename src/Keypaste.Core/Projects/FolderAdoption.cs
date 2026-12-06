@@ -76,7 +76,7 @@ public sealed class FolderAdoption
     private bool _forgotten;
     private readonly SourceSnapshot? _read;
     private readonly IProcessRunner _git;
-    private readonly string _references;
+    private string _references;
     private readonly string _fileName;
 
     private FolderAdoption(string dotEnvPath, string project, string stage, IProcessRunner git, string text, byte[] original, SourceSnapshot? read, string references)
@@ -212,7 +212,8 @@ public sealed class FolderAdoption
             {
                 conflict = $"{referencePath} is already there and could not be read ({existingError})";
             }
-            else if (!existing.AsSpan().SequenceEqual(Encoding.UTF8.GetBytes(references)))
+            else if (!existing.AsSpan().SequenceEqual(Encoding.UTF8.GetBytes(references))
+                && !existing.AsSpan().SequenceEqual(Encoding.UTF8.GetBytes(WithIds(vault, project, stage, plan.Rows))))
             {
                 conflict = $"{referencePath} is already there with other contents, and keypaste never writes over it";
             }
@@ -254,7 +255,7 @@ public sealed class FolderAdoption
             return new FolderAdoptionResult([], FolderAdoptionStep.Vault, ImportRefusal ?? string.Empty, null);
         }
 
-        return WriteVault(writeVault, record: null) is { } problem
+        return WriteVault(writeVault, record: null, references: false) is { } problem
             ? new FolderAdoptionResult([], FolderAdoptionStep.Vault, problem, null)
             : new FolderAdoptionResult([FolderAdoptionStep.Vault], null, string.Empty, null);
     }
@@ -289,12 +290,11 @@ public sealed class FolderAdoption
 
         var record = home is null ? null : new ImportRecord(string.Empty, (clock ?? TimeProvider.System).GetUtcNow(), DotEnvPath, Project, Stage, home)
         {
-            References = WritesReferenceFile ? _references : null,
             GitIgnore = Repository is null ? null : GitIgnoreNow(),
             Mode = ModeOf(DotEnvPath),
         };
 
-        if (WriteVault(writeVault, record) is { } vaultProblem)
+        if (WriteVault(writeVault, record, WritesReferenceFile) is { } vaultProblem)
         {
             return new FolderAdoptionResult(done, FolderAdoptionStep.Vault, vaultProblem, null);
         }
@@ -335,7 +335,7 @@ public sealed class FolderAdoption
     }
 
     /// <summary>The vault step: the stage planned again as it is now, written only when that plan is the one shown, with the import record when converting; why not, or null.</summary>
-    private string? WriteVault(VaultWriter writeVault, ImportRecord? record)
+    private string? WriteVault(VaultWriter writeVault, ImportRecord? record, bool references)
     {
         if (_forgotten)
         {
@@ -365,10 +365,17 @@ public sealed class FolderAdoption
                 return false;
             }
 
+            if (references)
+            {
+                // The reference file names each variable by the ID this same save gives it, and its record keeps it as written for undoing.
+                ProjectRecords.Ensure(vault, Project);
+                _references = WithIds(vault, Project, Stage, Rows);
+            }
+
             if (record is not null)
             {
                 var added = plan.Rows.Where(row => row.Change == EnvPasteChange.New && row.Entry is not null).Select(row => new ImportedVariable(row.Key, row.Entry!));
-                ImportRecords.Keep(vault, record with { Added = [.. added] }, _original);
+                ImportRecords.Keep(vault, record with { Added = [.. added], References = references ? _references : null }, _original);
                 Forget();
             }
 
@@ -377,6 +384,14 @@ public sealed class FolderAdoption
 
         return failure ?? stopped;
     }
+
+    /// <summary>The reference file for the plan's keys, each carrying the ID the project's records give its variable, if any.</summary>
+    private static string WithIds(Vault vault, string project, string stage, IReadOnlyList<EnvPasteRow> rows) =>
+        EnvReferenceFile.Format(
+            project,
+            stage,
+            [.. rows.Select(row => row.Key)],
+            ids: ProjectRecords.IdsOf(vault, project, EnvResolution.List(vault, project, stage).Sources));
 
     /// <summary>Zeroes the file's bytes this holds, as cancelling a review does; nothing more is written after.</summary>
     public void Forget()

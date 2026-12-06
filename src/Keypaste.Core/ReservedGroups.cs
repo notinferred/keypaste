@@ -41,6 +41,13 @@ public static class ReservedGroups
     /// </summary>
     public const string Imports = Root + "/imports";
 
+    /// <summary>
+    /// Projects' IDs: one entry per project, holding the project's ID and name and the IDs of its stages and variables, each variable
+    /// naming the item and field that hold it (<see cref="Keypaste.Core.Projects.ProjectRecords"/>).
+    /// </summary>
+    /// <remarks>An entry per project, since KeePassXC's merge keeps both sides' entries where it keeps only one side's database custom data.</remarks>
+    public const string Projects = Root + "/projects";
+
     /// <summary>Whether a group path is reserved or inside a reserved group.</summary>
     /// <param name="groupPath">A group path as <see cref="VaultEntry.GroupPath"/> spells it.</param>
     /// <returns><see langword="true"/> for <see cref="Root"/> and everything under it, in any case.</returns>

@@ -1,3 +1,5 @@
+using KeePassLib;
+using KeePassLib.Security;
 using Keypaste.App.Clipboard;
 using Keypaste.App.Session;
 using Keypaste.App.Tests.Clipboard;
@@ -208,6 +210,41 @@ public sealed class EnvPasteTests : IDisposable
         var row = Assert.Single(project.Paste.Rows);
         Assert.Equal("→ field on acme-api · staging", row.Destination);
         Assert.Equal("STAGING_KEY, field on acme-api, stage staging", row.Spoken);
+        AssertNoValue(project.Paste);
+    }
+
+    /// <summary>
+    /// A top-level group whose one name is <c>env/acme-api</c> joins to the project's group's path but is a person's own group, so its
+    /// item is named by its title, as release reads the groups' own names.
+    /// </summary>
+    [Fact]
+    public async Task A_variable_on_an_item_in_a_group_named_env_slash_the_project_is_shown_on_its_item()
+    {
+        _session.Lock(VaultLockReason.Manual);
+        ForeignEdit.InFile(_fixture.Path_, TempVault.Password, database =>
+        {
+            PwGroup lookalike = new(true, true) { Name = "env/acme-api" };
+            database.RootGroup.AddGroup(lookalike, true);
+            PwEntry shared = new(true, true);
+            shared.Strings.Set(PwDefs.TitleField, new ProtectedString(false, "Shared"));
+            shared.Strings.Set("SHARED_KEY", new ProtectedString(true, "old"));
+            shared.Tags.Add("env:acme-api");
+            lookalike.AddEntry(shared, true);
+        });
+        using (var master = TempVault.Secret(TempVault.Password))
+        {
+            Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(_fixture.Path_, master.Value));
+        }
+
+        _clipboard.Plant($"SHARED_KEY={_pastedValue}\n");
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+
+        await project.Paste.PasteCommand.ExecuteAsync(null);
+
+        var row = Assert.Single(project.Paste.Rows);
+        Assert.Equal("→ field on Shared · dev", row.Destination);
+        Assert.Equal("SHARED_KEY, field on Shared, stage dev", row.Spoken);
         AssertNoValue(project.Paste);
     }
 

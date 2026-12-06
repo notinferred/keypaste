@@ -1083,8 +1083,8 @@ public sealed partial class SessionAuthority : IApproverHandler
         var cooldownKey = string.Join('\0', [
             "env", request.Project, request.Profile, request.Directory, .. request.Command,
             "\u0001", .. (request.Keys ?? []).Order(StringComparer.Ordinal),
-            "\u0002", .. request.FileLines ?? []]);
-        var fileLines = (request.FileLines ?? []).Select(ShownLine).ToList();
+            "\u0002", .. request.FileLines ?? [],
+            "\u0003", .. (request.Ids ?? []).Select(id => id ?? string.Empty)]);
         var answer = ApprovalAnswer.NoChannel;
         string? refused = null;
         var refusedOutcome = EnvOutcome.Invalid;
@@ -1094,41 +1094,41 @@ public sealed partial class SessionAuthority : IApproverHandler
             environments.VaultFor,
             environments.Clock);
 
-        var resolved = await resolver.ResolveAsync(
-            request.Project,
-            request.Profile,
-            request.Keys,
-            async (preview, withdrawn) =>
+        async ValueTask<bool> Confirm(EnvPreview preview, CancellationToken withdrawn)
+        {
+            // Checked before anybody is asked, so a person never approves a set its audit line cannot record.
+            if (Unrecordable(preview) is { } unrecordable)
             {
-                // Checked before anybody is asked, so a person never approves a set its audit line cannot record.
-                if (Unrecordable(preview) is { } unrecordable)
+                refused = unrecordable;
+                return false;
+            }
+
+            // The person pressed Run on, or answered the app's card about, exactly these names, items and protection, and nothing else.
+            if (launch is not null)
+            {
+                if (preview.SameAs(launch.Preview))
                 {
-                    refused = unrecordable;
-                    return false;
+                    return true;
                 }
 
-                // The person pressed Run on, or answered the app's card about, exactly these names, items and protection, and nothing else.
-                if (launch is not null)
-                {
-                    if (preview.SameAs(launch.Preview))
-                    {
-                        return true;
-                    }
+                (refused, refusedOutcome) = (ChangedSince(launch), EnvOutcome.ChangedWhileAsked);
+                return false;
+            }
 
-                    (refused, refusedOutcome) = (ChangedSince(launch), EnvOutcome.ChangedWhileAsked);
-                    return false;
-                }
+            var prompt = EnvReleasePrompt.For(preview, request.Command, request.Directory) with { FileLines = ShownLines(request.FileLines ?? [], preview) };
 
-                var prompt = EnvReleasePrompt.For(preview, request.Command, request.Directory) with { FileLines = fileLines };
+            answer = await environments.Gate.AskAsync(cooldownKey, prompt, withdrawn).ConfigureAwait(false);
 
-                answer = await environments.Gate.AskAsync(cooldownKey, prompt, withdrawn).ConfigureAwait(false);
+            // A withdrawn question is not a refusal: the resolver tells a lock from a hang-up.
+            withdrawn.ThrowIfCancellationRequested();
 
-                // A withdrawn question is not a refusal: the resolver tells a lock from a hang-up.
-                withdrawn.ThrowIfCancellationRequested();
+            return answer.Releases();
+        }
 
-                return answer.Releases();
-            },
-            cancellationToken).ConfigureAwait(false);
+        // A runner that sends its keys' IDs has them resolved as its own vault would, ID first within the project.
+        var resolved = References(request) is { } document
+            ? await resolver.ResolveReferencesAsync(document, Confirm, cancellationToken).ConfigureAwait(false)
+            : await resolver.ResolveAsync(request.Project, request.Profile, request.Keys, Confirm, cancellationToken).ConfigureAwait(false);
 
         var reason = resolved.Outcome switch
         {
@@ -1511,6 +1511,14 @@ public sealed partial class SessionAuthority : IApproverHandler
         AuditMethod.Cancelled => EnvOutcome.Declined,
         _ => EnvOutcome.Unreadable,
     };
+
+    /// <summary>A request's keys as references named by its project and profile, each line under its key's name, or null when it sent no IDs.</summary>
+    private static EnvReferenceDocument? References(EnvRequest request) =>
+        request is { Keys: { } keys, Ids: { } ids }
+            ? new EnvReferenceDocument(
+                [.. keys.Zip(ids).Select((pair, index) => new ReferenceLine(pair.First, new EnvReference(request.Project, request.Profile, pair.First, pair.Second), null, index + 1))],
+                [])
+            : null;
 
     /// <summary>Whether a request asks for exactly what a Run confirmation named: no other project, environment, directory, command or subset.</summary>
     private static bool Claims(LaunchClaim claim, EnvRequest request) =>
@@ -1962,9 +1970,40 @@ public sealed partial class SessionAuthority : IApproverHandler
         }
     }
 
+    /// <summary>
+    /// A runner's file lines as a prompt shows them, each as <see cref="ShownLine"/> writes it, and each <c>NAME ← KEY</c> naming
+    /// the variable the vault released for its key, as <see cref="EnvReleasePrompt.Moved"/> writes it.
+    /// </summary>
+    private static List<string> ShownLines(IReadOnlyList<string> lines, EnvPreview preview)
+    {
+        var released = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        foreach (var source in preview.Sources)
+        {
+            released.TryAdd(source.Key, source.Field);
+        }
+
+        return [.. lines.Select(line =>
+        {
+            var arrow = line.IndexOf(_fileLineArrow, StringComparison.Ordinal);
+
+            // A literal is NAME=value, and a name holds no '=', so only a reference line has the arrow before any '='.
+            if (arrow > 0 && !line.AsSpan(0, arrow).Contains('=')
+                && line[(arrow + _fileLineArrow.Length)..] is var key && released.TryGetValue(key, out var variable))
+            {
+                line = $"{line[..arrow]}{_fileLineArrow}{EnvReleasePrompt.Moved(key, variable)}";
+            }
+
+            return ShownLine(line);
+        })];
+    }
+
     /// <summary>A runner's file line as a prompt shows it: one line, nothing that draws anything else.</summary>
     private static string ShownLine(string line) =>
         DisplayTextSanitizer.Sanitize(line.Replace('\n', '\0').Replace('\r', '\0').Replace('\t', '\0')).Text;
+
+    /// <summary>What separates a runner's file line's name from the key it reads, as <c>keypaste run</c> writes it.</summary>
+    private const string _fileLineArrow = " ← ";
 
     /// <summary>The reply as it will leave: a set too large for one frame is refused whole before anything records it as released.</summary>
     private static EnvReply Deliverable(EnvReply reply) =>

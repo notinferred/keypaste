@@ -385,7 +385,9 @@ public sealed class ProjectFolderTests : IDisposable
         Assert.Null(screen.Error);
         Assert.Equal("prod-value", _session.Unlocked!.ReadField(EnvStore.HomeEntry("acme-api", "live-eu"), "API_KEY"));
         Assert.Contains("live-eu", project.Profiles.Select(profile => profile.Name));
-        Assert.Equal("API_KEY=kp://acme-api/live-eu/API_KEY", File.ReadAllLines(Path.Combine(_folder, EnvReferenceFile.FileName)).Last());
+        // Each reference carries the ID the conversion's save gave its variable (S-0001f).
+        var id = ProjectRecords.IdsOf(_session.Unlocked!, "acme-api", EnvResolution.List(_session.Unlocked!, "acme-api", "live-eu").Sources)["API_KEY"];
+        Assert.Equal($"API_KEY=kp://acme-api/live-eu/API_KEY?id={id}", File.ReadAllLines(Path.Combine(_folder, EnvReferenceFile.FileName)).Last());
         Assert.False(File.Exists(production));
         screen.Dispose();
     }

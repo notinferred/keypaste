@@ -260,6 +260,9 @@ internal sealed class EnvRequestFrame(EnvRequest request)
     public string Directory => request.Directory;
     public string Profile => request.Profile;
     public IReadOnlyList<string>? Keys => request.Keys;
+
+    // An empty string stands for a key without an ID, since a strings array carries no null.
+    public IEnumerable<string>? Ids => request.Ids?.Select(id => id ?? string.Empty);
     public IReadOnlyList<string>? FileLines => request.FileLines;
     public string? Launch => request.Launch;
 }
@@ -275,6 +278,15 @@ internal sealed class EnvReplyFrame(EnvReply reply)
     public int? Method => (int?)reply.Refusal;
     public IEnumerable<ProblemRow> Problems => ProblemRow.Of(reply.Set);
     public IEnumerable<VariableRow>? Variables => VariableRow.Of(reply.Set);
+    public IEnumerable<WarningRow>? Warnings => reply.Set.Warnings.Count > 0 ? reply.Set.Warnings.Select(warning => new WarningRow(warning)) : null;
+}
+
+internal sealed class WarningRow(EnvReferenceWarning warning)
+{
+    public string Name => warning.Name;
+    public string Reference => warning.Reference;
+    public string Reason => warning.Reason;
+    public string? Rewrite => warning.Rewrite;
 }
 
 internal sealed class ProblemRow(EnvProblem problem)

@@ -8,7 +8,8 @@ namespace Keypaste.Core.Tests.KeePassXC;
 /// <summary>
 /// What KeePassXC 2.7 does to the hidden data a project's identity could live in: the database's own custom data (Meta), the root
 /// group's, an item's, and a record entry in keypaste's reserved group, through its saves, its merges, its revisions and a field renamed
-/// through its XML import. The keys are this class's own; keypaste writes none of them yet.
+/// through its XML import. The keys are this class's own, written through KeePassLib (<see cref="HiddenData"/>); keypaste keeps each
+/// project's record as an entry (<see cref="Projects.ProjectRecords"/>), which <see cref="ProjectRecordsMergeTests"/> checks.
 /// </summary>
 /// <remarks>
 /// KeePassXC dates a custom data set by one <c>_LAST_MODIFIED</c> item, which it sets to the time it loads the file, whatever the file
@@ -37,31 +38,27 @@ public sealed class IdentityStorageTests
     public void KeePassXCs_saves_keep_the_database_root_and_item_custom_data_keypaste_reads_back()
     {
         using var file = Seeded();
-        string record;
-        using (var vault = file.Open())
-        {
-            record = Record(vault, "11111111", "STRIPE_KEY");
-            vault.WriteDatabaseData(_projectOne, record);
-            vault.WriteRootData(_projectOne, record);
-            Assert.True(vault.WriteEntryData(_api, _ids, "v-api"));
-            vault.Save();
-        }
+        var record = Record(file, "11111111", "STRIPE_KEY");
+        HiddenData.WriteDatabase(file.Path_, _projectOne, record);
+        HiddenData.WriteRoot(file.Path_, _projectOne, record);
+        HiddenData.WriteEntry(file.Path_, _api, _ids, "v-api");
 
         // Each edit makes KeePassXC write the whole file again from what it read.
         KeePassXcCli.Run("edit", file.Path_, "-u", "kpxc-api", "env/demo/API");
         KeePassXcCli.Run("edit", file.Path_, "-u", "kpxc-other", "env/demo/OTHER");
 
+        Assert.Equal(record, HiddenData.ReadDatabase(file.Path_, _projectOne));
+        Assert.Equal(record, HiddenData.ReadRoot(file.Path_, _projectOne));
+        Assert.Equal("v-api", HiddenData.ReadEntry(file.Path_, _api, _ids));
+
         using (var vault = file.Open())
         {
-            Assert.Equal(record, vault.ReadDatabaseData(_projectOne));
-            Assert.Equal(record, vault.ReadRootData(_projectOne));
-            Assert.Equal("v-api", vault.ReadEntryData(_api, _ids));
             Assert.Equal("kpxc-api", vault.Find(_api)!.Username);
-
-            // A key keypaste never wrote is now in both sets, which a reader of keypaste's keys has to pass over.
-            Assert.NotNull(vault.ReadDatabaseData(_keePassXcStamp));
-            Assert.NotNull(vault.ReadRootData(_keePassXcStamp));
         }
+
+        // A key keypaste never wrote is now in both sets, which a reader of keypaste's keys has to pass over.
+        Assert.NotNull(HiddenData.ReadDatabase(file.Path_, _keePassXcStamp));
+        Assert.NotNull(HiddenData.ReadRoot(file.Path_, _keePassXcStamp));
 
         file.AssertKdbx4();
     }
@@ -71,17 +68,12 @@ public sealed class IdentityStorageTests
     {
         const string farFuture = "Sat Jan 1 00:00:00 2033 GMT";
         using var file = Seeded();
-        using (var vault = file.Open())
-        {
-            vault.WriteDatabaseData(_projectOne, "one");
-            vault.WriteDatabaseData(_keePassXcStamp, farFuture);
-            vault.Save();
-        }
+        HiddenData.WriteDatabase(file.Path_, _projectOne, "one");
+        HiddenData.WriteDatabase(file.Path_, _keePassXcStamp, farFuture);
 
         KeePassXcCli.Run("edit", file.Path_, "-u", "kpxc-other", "env/demo/OTHER");
 
-        using var reopened = file.Open();
-        var stamp = reopened.ReadDatabaseData(_keePassXcStamp);
+        var stamp = HiddenData.ReadDatabase(file.Path_, _keePassXcStamp);
         Assert.True(stamp is not null && stamp != farFuture, $"KeePassXC kept keypaste's stamp '{farFuture}' as '{stamp}', so keypaste could order its merges");
     }
 
@@ -93,15 +85,15 @@ public sealed class IdentityStorageTests
         using var file = Seeded();
         var theirs = Diverge(
             file,
-            mine: vault =>
+            mine: path =>
             {
-                vault.WriteDatabaseData(_projectOne, "mine-one");
-                vault.WriteDatabaseData(_shared, "mine");
+                HiddenData.WriteDatabase(path, _projectOne, "mine-one");
+                HiddenData.WriteDatabase(path, _shared, "mine");
             },
-            them: vault =>
+            them: path =>
             {
-                vault.WriteDatabaseData(_projectTwo, "theirs-two");
-                vault.WriteDatabaseData(_shared, "theirs");
+                HiddenData.WriteDatabase(path, _projectTwo, "theirs-two");
+                HiddenData.WriteDatabase(path, _shared, "theirs");
             });
         var (target, source) = intoMine ? (file.Path_, theirs) : (theirs, file.Path_);
         var targetBefore = DatabaseProjects(target);
@@ -122,21 +114,15 @@ public sealed class IdentityStorageTests
     public void KeePassXCs_merge_from_a_vault_it_opens_a_second_later_deletes_the_targets_projects_for_the_sources()
     {
         using var file = Seeded();
-        Change(file.Path_, vault =>
-        {
-            vault.WriteDatabaseData(_projectOne, "mine-one");
-            vault.WriteDatabaseData(_shared, "mine");
-        });
+        HiddenData.WriteDatabase(file.Path_, _projectOne, "mine-one");
+        HiddenData.WriteDatabase(file.Path_, _shared, "mine");
 
         // KeePassXC makes this vault take 1.5 seconds to open, so it opens it, and stamps its custom data, a later second than the target.
         var slow = Path.Combine(file.Directory_, "slow.kdbx");
         var (exit, _, error) = KeePassXcCli.Try($"{KeePassXcCli.Password}\n{KeePassXcCli.Password}", ["db-create", "-q", "-p", "-t", "1500", slow]);
         Assert.True(exit == 0, $"keepassxc-cli db-create exited {exit}: {error}");
-        Change(slow, vault =>
-        {
-            vault.WriteDatabaseData(_projectTwo, "theirs-two");
-            vault.WriteDatabaseData(_shared, "theirs");
-        });
+        HiddenData.WriteDatabase(slow, _projectTwo, "theirs-two");
+        HiddenData.WriteDatabase(slow, _shared, "theirs");
 
         Merge(file.Path_, slow);
 
@@ -154,24 +140,23 @@ public sealed class IdentityStorageTests
         using var file = Seeded();
         var theirs = Diverge(
             file,
-            mine: vault =>
+            mine: path =>
             {
-                vault.WriteRootData(_projectOne, "mine-one");
-                vault.WriteRootData(_shared, "mine");
+                HiddenData.WriteRoot(path, _projectOne, "mine-one");
+                HiddenData.WriteRoot(path, _shared, "mine");
             },
-            them: vault =>
+            them: path =>
             {
-                vault.WriteRootData(_projectTwo, "theirs-two");
-                vault.WriteRootData(_shared, "theirs");
+                HiddenData.WriteRoot(path, _projectTwo, "theirs-two");
+                HiddenData.WriteRoot(path, _shared, "theirs");
             });
         var (target, source) = intoMine ? (file.Path_, theirs) : (theirs, file.Path_);
 
         Merge(target, source);
 
-        using var merged = ClaimedVault.Open(target, KeePassXcCli.Password);
-        Assert.Equal(intoMine ? "mine" : "theirs", merged.ReadRootData(_shared));
-        Assert.Equal(intoMine ? "mine-one" : null, merged.ReadRootData(_projectOne));
-        Assert.Equal(intoMine ? null : "theirs-two", merged.ReadRootData(_projectTwo));
+        Assert.Equal(intoMine ? "mine" : "theirs", HiddenData.ReadRoot(target, _shared));
+        Assert.Equal(intoMine ? "mine-one" : null, HiddenData.ReadRoot(target, _projectOne));
+        Assert.Equal(intoMine ? null : "theirs-two", HiddenData.ReadRoot(target, _projectTwo));
     }
 
     [Theory]
@@ -182,19 +167,18 @@ public sealed class IdentityStorageTests
         using var file = Seeded();
         var theirs = Diverge(
             file,
-            mine: vault =>
+            mine: path =>
             {
-                Assert.True(vault.WriteEntryData(_api, _ids, "mine"));
-                Assert.True(vault.WriteEntryData(_other, _onlyMine, "mine"));
+                HiddenData.WriteEntry(path, _api, _ids, "mine");
+                HiddenData.WriteEntry(path, _other, _onlyMine, "mine");
             },
-            them: vault => Assert.True(vault.WriteEntryData(_api, _ids, "theirs")));
+            them: path => HiddenData.WriteEntry(path, _api, _ids, "theirs"));
         var (target, source) = intoMine ? (file.Path_, theirs) : (theirs, file.Path_);
 
         Merge(target, source);
 
-        using var merged = ClaimedVault.Open(target, KeePassXcCli.Password);
-        Assert.Equal("theirs", merged.ReadEntryData(_api, _ids));
-        Assert.Null(merged.ReadEntryData(_other, _onlyMine));
+        Assert.Equal("theirs", HiddenData.ReadEntry(target, _api, _ids));
+        Assert.Null(HiddenData.ReadEntry(target, _other, _onlyMine));
     }
 
     [Theory]
@@ -205,16 +189,16 @@ public sealed class IdentityStorageTests
         using var file = Seeded();
         var theirs = Diverge(
             file,
-            mine: vault =>
+            mine: path => Change(path, vault =>
             {
                 Assert.True(vault.WriteRecord(new EntryName(_recordsGroup, "one"), RecordId, "project", "mine-one"));
                 Assert.True(vault.WriteRecord(new EntryName(_recordsGroup, "shared"), RecordId, "project", "mine"));
-            },
-            them: vault =>
+            }),
+            them: path => Change(path, vault =>
             {
                 Assert.True(vault.WriteRecord(new EntryName(_recordsGroup, "two"), RecordId, "project", "theirs-two"));
                 Assert.True(vault.WriteRecord(new EntryName(_recordsGroup, "shared"), RecordId, "project", "theirs"));
-            });
+            }));
         var (target, source) = intoMine ? (file.Path_, theirs) : (theirs, file.Path_);
 
         Merge(target, source);
@@ -229,13 +213,8 @@ public sealed class IdentityStorageTests
     public void Item_custom_data_is_in_keypastes_revisions_and_in_KeePassXCs_only_on_builds_that_copy_it()
     {
         using var file = Seeded();
-        using (var vault = file.Open())
-        {
-            Assert.True(vault.WriteEntryData(_api, _ids, "v1"));
-            vault.Save();
-            Assert.True(vault.WriteEntryData(_api, _ids, "v2"));
-            vault.Save();
-        }
+        HiddenData.WriteEntry(file.Path_, _api, _ids, "v1");
+        HiddenData.WriteEntry(file.Path_, _api, _ids, "v2");
 
         KeePassXcCli.Run("edit", file.Path_, "-u", "kpxc-api", "env/demo/API");
 
@@ -248,8 +227,8 @@ public sealed class IdentityStorageTests
         var keePassXcs = CustomData(revisions[2], _ids);
         Assert.True(keePassXcs is null or "v2", $"KeePassXC's revision holds '{keePassXcs}', neither the item's v2 nor nothing");
 
+        Assert.Equal("v2", HiddenData.ReadEntry(file.Path_, _api, _ids));
         using var reopened = file.Open();
-        Assert.Equal("v2", reopened.ReadEntryData(_api, _ids));
         Assert.Equal(3, reopened.ReadHistory(_api)!.Count);
     }
 
@@ -258,16 +237,15 @@ public sealed class IdentityStorageTests
     public void A_field_renamed_through_KeePassXCs_import_leaves_the_items_uuid_custom_data_and_value_and_the_record_naming_the_old_field()
     {
         using var file = Seeded();
-        string record;
         string uuid;
         using (var vault = file.Open())
         {
             uuid = vault.EntryUuid(_api)!;
-            record = Record(vault, "11111111", "STRIPE_KEY");
-            vault.WriteDatabaseData(_projectOne, record);
-            Assert.True(vault.WriteEntryData(_api, _ids, "v-api"));
-            vault.Save();
         }
+
+        var record = Record(file, "11111111", "STRIPE_KEY");
+        HiddenData.WriteDatabase(file.Path_, _projectOne, record);
+        HiddenData.WriteEntry(file.Path_, _api, _ids, "v-api");
 
         var export = file.Current();
         var field = KeePassXcVault.Entry(export, "API").Elements("String").Single(candidate => (string?)candidate.Element("Key") == "STRIPE_KEY");
@@ -278,15 +256,18 @@ public sealed class IdentityStorageTests
         var (exit, _, error) = KeePassXcCli.Try($"{KeePassXcCli.Password}\n{KeePassXcCli.Password}", ["import", "-q", "-p", xml, renamed]);
         Assert.True(exit == 0, $"keepassxc-cli import exited {exit}: {error}");
 
-        using var reopened = ClaimedVault.Open(renamed, KeePassXcCli.Password);
-        Assert.Equal(uuid, reopened.EntryUuid(_api));
-        Assert.Null(reopened.ReadField(_api, "STRIPE_KEY"));
-        Assert.Equal("stripe-value", reopened.ReadField(_api, "STRIPE_SECRET"));
-        Assert.Equal("v-api", reopened.ReadEntryData(_api, _ids));
-        Assert.Equal(record, reopened.ReadDatabaseData(_projectOne));
+        using (var reopened = ClaimedVault.Open(renamed, KeePassXcCli.Password))
+        {
+            Assert.Equal(uuid, reopened.EntryUuid(_api));
+            Assert.Null(reopened.ReadField(_api, "STRIPE_KEY"));
+            Assert.Equal("stripe-value", reopened.ReadField(_api, "STRIPE_SECRET"));
+        }
+
+        Assert.Equal("v-api", HiddenData.ReadEntry(renamed, _api, _ids));
+        Assert.Equal(record, HiddenData.ReadDatabase(renamed, _projectOne));
 
         // keypaste's field layout still names the old field, one more clue to which field the record meant.
-        var layout = reopened.ReadEntryData(_api, _layout);
+        var layout = HiddenData.ReadEntry(renamed, _api, _layout);
         Assert.True(layout is not null && layout.Contains("\"STRIPE_KEY\"", StringComparison.Ordinal), $"the layout no longer names STRIPE_KEY: {layout}");
     }
 
@@ -309,12 +290,12 @@ public sealed class IdentityStorageTests
     /// and the root group of the copy an hour ahead, so a merge takes the copy's items and root group as the newer.
     /// </summary>
     /// <returns>The copy's path.</returns>
-    private static string Diverge(KeePassXcVault file, Action<Vault> mine, Action<Vault> them)
+    private static string Diverge(KeePassXcVault file, Action<string> mine, Action<string> them)
     {
         var theirs = Path.Combine(file.Directory_, "theirs.kdbx");
         File.Copy(file.Path_, theirs);
-        Change(file.Path_, mine);
-        Change(theirs, them);
+        mine(file.Path_);
+        them(theirs);
 
         var later = DateTime.UtcNow.AddHours(1);
         ForeignEdit.InFile(theirs, KeePassXcCli.Password, database =>
@@ -342,19 +323,19 @@ public sealed class IdentityStorageTests
         Assert.True(exit == 0, $"keepassxc-cli merge exited {exit}: {error}");
     }
 
-    /// <summary>A project record as S-0001f may write it: the project's ID, name, a stage and one variable naming its item and field.</summary>
-    private static string Record(Vault vault, string id, string field) =>
-        $$"""{"id":"{{id}}","name":"demo","stages":["s-dev"],"variables":[{"id":"v-1","item":"{{vault.EntryUuid(_api)}}","field":"{{field}}"}]}""";
-
-    /// <summary>The keypaste project keys and values in the database's own custom data, read by keypaste.</summary>
-    private static Dictionary<string, string?> DatabaseProjects(string path)
+    /// <summary>A project record as part a imagined it: the project's ID, name, a stage and one variable naming its item and field.</summary>
+    private static string Record(KeePassXcVault file, string id, string field)
     {
-        using var vault = ClaimedVault.Open(path, KeePassXcCli.Password);
-        return new[] { _projectOne, _projectTwo, _shared }
-            .Select(key => (key, value: vault.ReadDatabaseData(key)))
+        using var vault = file.Open();
+        return $$"""{"id":"{{id}}","name":"demo","stages":["s-dev"],"variables":[{"id":"v-1","item":"{{vault.EntryUuid(_api)}}","field":"{{field}}"}]}""";
+    }
+
+    /// <summary>The project keys and values in the database's own custom data.</summary>
+    private static Dictionary<string, string?> DatabaseProjects(string path) =>
+        new[] { _projectOne, _projectTwo, _shared }
+            .Select(key => (key, value: HiddenData.ReadDatabase(path, key)))
             .Where(pair => pair.value is not null)
             .ToDictionary(pair => pair.key, pair => pair.value);
-    }
 
     private static bool Same(Dictionary<string, string?> one, Dictionary<string, string?> other) =>
         one.Count == other.Count && one.All(pair => other.TryGetValue(pair.Key, out var value) && value == pair.Value);

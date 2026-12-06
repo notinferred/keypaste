@@ -119,4 +119,58 @@ public sealed class KpReferenceTests
         Assert.Null(KpReferences.ForEntry(new EntryName(ReservedGroups.Tokens, "t1")));
         Assert.Null(KpReferences.ForEntry(new EntryName("work", string.Empty)));
     }
+
+    [Theory]
+    [InlineData("kp://acme-api/staging/DATABASE_URL?id=k3x9p2qa")]
+    [InlineData("kp://acme-api/DATABASE_URL?id=k3x9p2qa")]
+    public void A_variable_reference_carries_its_id_after_the_name_and_round_trips(string text)
+    {
+        Assert.True(KpReferences.TryParse(text, out var reference, out var error), error);
+
+        Assert.Equal("k3x9p2qa", reference switch
+        {
+            EnvReference env => env.Id,
+            StageFreeReference free => free.Id,
+            _ => null,
+        });
+        Assert.Equal(text, reference.ToString());
+    }
+
+    [Fact]
+    public void A_stage_free_reference_keeps_its_id_in_the_stage_a_run_chooses()
+    {
+        Assert.True(KpReferences.TryParse("kp://acme-api/DATABASE_URL?id=k3x9p2qa", out var reference, out _));
+
+        Assert.Equal(new EnvReference("acme-api", "staging", "DATABASE_URL", "k3x9p2qa"), ((StageFreeReference)reference).In("staging"));
+    }
+
+    [Fact]
+    public void WithId_writes_the_id_and_leaves_a_reference_without_one_as_it_is()
+    {
+        Assert.Equal("kp://acme-api/dev/KEY?id=abcdefgh", KpReferences.WithId(KpReferences.For("acme-api", "dev", "KEY"), "abcdefgh"));
+        Assert.Equal("kp://acme-api/KEY", KpReferences.WithId(KpReferences.For("acme-api", "KEY"), null));
+        Assert.Throws<ArgumentException>(() => KpReferences.WithId("kp://acme-api/KEY", "Not An Id"));
+    }
+
+    [Theory]
+    [InlineData("kp://acme-api/KEY?id=")]
+    [InlineData("kp://acme-api/KEY?id=ABCDEFGH")]
+    [InlineData("kp://acme-api/KEY?id=abc")]
+    [InlineData("kp://acme-api/KEY?name=abcdefgh")]
+    [InlineData("kp://acme-api/KEY?id=abcdefgh&x=1")]
+    [InlineData("kp://acme-api/KEY?id=abcd?id=efgh")]
+    public void A_query_other_than_one_well_formed_id_is_refused(string text)
+    {
+        Assert.False(KpReferences.TryParse(text, out _, out var error));
+        Assert.Contains("?id=", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_item_reference_keeps_its_field_after_the_hash_and_takes_no_id()
+    {
+        Assert.True(KpReferences.TryParse("kp:///work/aws#username", out var reference, out _));
+        Assert.Equal(new EntryReference(new EntryName("work", "aws"), "username"), reference);
+
+        Assert.False(KpReferences.TryParse("kp:///work/aws?id=abcdefgh", out _, out _));
+    }
 }

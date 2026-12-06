@@ -1,4 +1,7 @@
 using Keypaste.Core;
+using Keypaste.Core.Audit;
+using Keypaste.Core.Ownership;
+using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
 using Xunit;
 
@@ -37,6 +40,13 @@ public sealed class ProjectExportTests
 
     private static CliHarness SeededWithTwo() =>
         Seeded(("API_KEY", "sk_live_secret"), ("PORT", "8080"));
+
+    /// <summary>Each variable ID the project's record keeps, by field.</summary>
+    private static Dictionary<string, string> Ids(CliHarness harness, string project)
+    {
+        using var vault = ClaimedVault.Open(harness.VaultPath, Master);
+        return ProjectRecords.Find(vault, project)?.Variables.ToDictionary(variable => variable.Field, variable => variable.Id, StringComparer.Ordinal) ?? [];
+    }
 
     private static string Target(CliHarness harness, string name = "out.env") =>
         Path.Combine(harness.Directory, name);
@@ -403,13 +413,33 @@ public sealed class ProjectExportTests
         var exit = harness.Run("project", "export", "billing", "--vault", harness.VaultPath);
 
         harness.AssertExit(CliApp.ExitSuccess, exit);
+        var ids = Ids(harness, "billing");
         Assert.Equal(
-            EnvReferenceFile.Header() + "API_KEY=kp://billing/dev/API_KEY\nPORT=kp://billing/dev/PORT\n",
+            EnvReferenceFile.Header() + $"API_KEY=kp://billing/dev/API_KEY?id={ids["API_KEY"]}\nPORT=kp://billing/dev/PORT?id={ids["PORT"]}\n",
             harness.Out);
         Assert.Equal("  ✓ wrote 2 references · 0 values · safe to commit", harness.Err.TrimEnd());
         Assert.Empty(harness.ConsoleStyle.Alarms);
         Assert.DoesNotContain("sk_live_secret", harness.Out + harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain("8080", harness.Out + harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>Another keypaste holding the vault saves its record, so an export here writes the IDs the record has and says what it lacks.</summary>
+    [Fact]
+    public void References_WhileAnotherKeypasteHasTheVaultOpen_NameTheirVariablesByName_AndSaySo()
+    {
+        using var harness = SeededWithTwo();
+        var home = KeypasteHome.Resolve(harness.Environment[KeypasteHome.EnvironmentVariable]);
+        Assert.True(VaultClaim.TryAcquire(home, harness.VaultPath, OwnerKind.DesktopApp, out var claim, out var refusal), refusal);
+
+        using (claim)
+        {
+            harness.Prompt.Enqueue(Master);
+            harness.AssertExit(CliApp.ExitSuccess, harness.Run("project", "export", "billing", "--vault", harness.VaultPath));
+        }
+
+        Assert.EndsWith("API_KEY=kp://billing/dev/API_KEY\nPORT=kp://billing/dev/PORT\n", harness.Out, StringComparison.Ordinal);
+        Assert.Contains("2 references carry no variable ID", harness.Err, StringComparison.Ordinal);
+        Assert.Empty(Ids(harness, "billing"));
     }
 
     [Fact]
@@ -560,7 +590,7 @@ public sealed class ProjectExportTests
         harness.Stdout.GetStringBuilder().Clear();
         harness.Prompt.Enqueue(Master);
         harness.AssertExit(CliApp.ExitSuccess, harness.Run("project", "export", "billing", "--stage", "staging", "--vault", harness.VaultPath));
-        Assert.EndsWith("API_KEY=kp://billing/staging/API_KEY\n", harness.Out, StringComparison.Ordinal);
+        Assert.Matches(@"API_KEY=kp://billing/staging/API_KEY\?id=[a-z2-9]{8}\n$", harness.Out);
 
         harness.Prompt.Enqueue(Master);
         harness.AssertExit(CliApp.ExitNotFound, harness.Run("project", "export", "billing", "--stage", "qa", "--vault", harness.VaultPath));

@@ -950,6 +950,7 @@
   <data name="Rename" xml:space="preserve"><value>Rename</value></data>
   <data name="DeleteProject" xml:space="preserve"><value>Delete project</value></data>
   <data name="SearchProjects" xml:space="preserve"><value>Search projects</value></data>
+  <data name="ProjectRecordUnmatchedFix" xml:space="preserve"><value>A reference that names it by its ID is refused until you rename it back in the other app or copy its reference again.</value></data>
   <data name="NoProjectMatches" xml:space="preserve"><value>No project matches.</value></data>
   <data name="ProjectsList" xml:space="preserve"><value>Projects</value></data>
   <data name="Generate" xml:space="preserve"><value>Generate…</value></data>

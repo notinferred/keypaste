@@ -132,6 +132,7 @@
           </StackPanel>
         </Button>
       </Border>
+  <Panel>
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <Grid Margin="24,20">
       <Grid.ColumnDefinitions>
@@ -864,6 +865,18 @@
       </StackPanel>
     </Grid>
   </ScrollViewer>
+
+  <!-- What the open project's record could not match back after an edit in another app: quiet, over the content's foot, never pushing it. -->
+  <Border Name="RecordNotice" IsVisible="{Binding OpenProject.HasRecordNotice, FallbackValue=False}" Classes="card" VerticalAlignment="Bottom"
+          BorderBrush="{DynamicResource KpBorderSubtle}" Background="{DynamicResource KpBgHover}" Padding="12,8" Margin="24,0,24,16" MaxWidth="760"
+          HorizontalAlignment="Left">
+    <Grid ColumnDefinitions="Auto,*">
+      <ctl:KpIcon Icon="info" Size="14" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource KpTextSecondary}" />
+      <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding OpenProject.RecordNotice}" Text="{Binding OpenProject.RecordNotice}"
+                 TextWrapping="Wrap" Classes="size-13" Foreground="{DynamicResource KpTextSecondary}" />
+    </Grid>
+  </Border>
+  </Panel>
     </DockPanel>
   </ctl:ListDetail>
 

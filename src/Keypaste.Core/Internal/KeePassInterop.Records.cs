@@ -134,7 +134,7 @@ internal sealed partial class KeePassInterop
     /// <remarks>
     /// By what keypaste writes, never by place alone, so an entry another app put in the group is left as it is: a key's title, an
     /// agent's UUID its title derives, an anchor's field, a token's or a share's data in its notes, a generated value's time as its
-    /// title, an import's own custom data.
+    /// title, an import's own custom data, a project's ID.
     /// </remarks>
     private static readonly (string Group, string What, Func<PwEntry, bool> IsRecord)[] _recordGroups =
     [
@@ -149,6 +149,8 @@ internal sealed partial class KeePassInterop
         (ReservedGroups.Generated, "A password keypaste generated, kept so it is never lost", entry =>
             DateTime.TryParseExact(ReadField(entry, PwDefs.TitleField), _generatedTitleFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out _)),
         (ReservedGroups.Imports, "A .env file keypaste converted to references, kept so the conversion can be undone", entry => entry.CustomData.Get(_importRecord) is not null),
+        (ReservedGroups.Projects, "A project's IDs: the project's, its stages' and each variable's, with the item and field that hold it", entry =>
+            entry.Strings.Get(Projects.ProjectRecords.IdField) is not null),
     ];
 
     /// <summary>

@@ -2,6 +2,7 @@ using System.CommandLine;
 using System.Text.Json;
 using Keypaste.Cli.Output;
 using Keypaste.Core;
+using Keypaste.Core.Projects;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
@@ -95,6 +96,12 @@ internal static class ProjectListCommand
             {
                 context.Stderr.WriteLine($"keypaste project show: no project '{project}'" + (mapping is null ? string.Empty : ", which projects.json maps this directory to"));
                 return CliApp.ExitNotFound;
+            }
+
+            // What the project's record could not match back after an edit in another app, so a reference refused by its ID is explained.
+            foreach (var finding in ProjectRecords.Findings(vault).Where(finding => string.Equals(finding.Project, project, StringComparison.Ordinal)))
+            {
+                context.Stderr.WriteLine($"warning: {EntryNameSanitizer.SanitizeProse(finding.Text, _displayLength).Text}");
             }
 
             return Project(listing, Keys(vault, listing), stage, stagesOnly, json, context);

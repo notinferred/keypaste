@@ -26,6 +26,13 @@ public sealed record EnvKeyWrite(string Key, EnvWriteChange Change, EntryName En
     /// </summary>
     public IReadOnlyList<ProjectMembership> AlsoIn { get; init; } = [];
 
+    /// <summary>
+    /// Whether <see cref="Entry"/> is one of the project's own items, in its group under <c>env</c> as <see cref="EnvConvention.IsHomeGroup"/>
+    /// reads the groups' own names, never a group whose one name is <c>env/&lt;project&gt;</c>.
+    /// </summary>
+    /// <remarks>Left out of equality, since it follows from <see cref="Entry"/> within one project's plan.</remarks>
+    public bool IsOwnItem { get; init; }
+
     /// <inheritdoc/>
     public bool Equals(EnvKeyWrite? other) =>
         other is not null

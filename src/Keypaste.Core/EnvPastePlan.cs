@@ -29,6 +29,9 @@ public sealed record EnvPasteRow(string Key, int Line, EnvPasteChange Change, st
     /// <summary>The item it is written on, when it is not refused.</summary>
     public EntryName? Entry { get; init; }
 
+    /// <summary>Whether <see cref="Entry"/> is one of the project's own items, as <see cref="EnvKeyWrite.IsOwnItem"/> says.</summary>
+    public bool IsOwnItem { get; init; }
+
     /// <inheritdoc/>
     public bool Equals(EnvPasteRow? other) =>
         other is not null
