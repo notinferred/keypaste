@@ -68,7 +68,7 @@ internal sealed class DesktopPreferences
     /// The in-memory copy moves whether or not the write landed: a preference that cannot reach the
     /// disk still holds for this run, and the caller says so rather than pretending it did not
     /// happen. The chosen vault and the local account's vaults are kept as the file has them, because the first unlock,
-    /// each vault's unlock and <c>keypaste use</c> write them behind this copy, and the window's layout and the kinds New item made last as this copy has them, since a
+    /// each vault's unlock and <c>keypaste use</c> write them behind this copy, and the window's layout, the kinds New item made last and whether the tour was seen as this copy has them, since a
     /// screen may hold a copy older than it. The agreement to the terms of use is kept as the file has it too, since the CLI
     /// records it behind this copy. A file that does not read whole is replaced.
     /// </remarks>
@@ -85,6 +85,7 @@ internal sealed class DesktopPreferences
             TermsAgreed = read && onDisk.TermsAgreed is { } agreed ? agreed : Current.TermsAgreed,
             Window = Current.Window,
             KindsUsed = Current.KindsUsed,
+            TourSeen = Current.TourSeen,
         };
         var saved = AppSettings.Save(_path, Current);
         Changed?.Invoke(this, EventArgs.Empty);
@@ -108,6 +109,15 @@ internal sealed class DesktopPreferences
     /// <param name="vault">The vault's full path.</param>
     /// <param name="kind">The kind, as the app names it.</param>
     internal void KeepKindUsed(string vault, string kind) => Record(settings => settings.WithKindUsed(vault, kind));
+
+    /// <summary>Keeps that the tour has shown on its own on this computer, so only Help › Take the tour shows it again.</summary>
+    internal void KeepTourSeen()
+    {
+        if (!Current.TourSeen)
+        {
+            Record(settings => settings with { TourSeen = true });
+        }
+    }
 
     /// <summary>Takes the agreement to the terms of use as the file has it, which the CLI may have recorded since this copy was read.</summary>
     /// <returns>What this copy then holds.</returns>

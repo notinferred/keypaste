@@ -48,6 +48,10 @@ Drag a `.kdbx` onto the window, choose Open a vault…, or pick it from the rece
 
 One vault is open in one app at a time, and only the app answers agents: `keypaste approve`, which answered them in a terminal, was removed in 1.0.1.
 
+### The tour
+
+The first time you create a vault, or open one keypaste hasn't opened on this computer, a short tour shows over the window: four cards, on an item, a project, connecting an AI tool and locking, each over an example of the screen it lives on, marked Example. Next and Back page through it, Return goes on, and Skip tour or Escape ends it on any card; Done ends it on the last. A notice at the window's foot then says Help › Take the tour shows it again, which is the only way it does: it shows once per computer, never after an unlock of a vault opened here before. This computer's `app.toml` keeps that it was seen, not the vault, since other KeePass apps open the vault.
+
 ### Use several vaults
 
 Add vault…, at the foot of the sidebar or in the File menu, opens or creates another vault. Each vault has its own connection and settings for agents.

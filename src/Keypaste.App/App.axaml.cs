@@ -76,6 +76,7 @@ internal sealed partial class App : Application, IDisposable
     private HandedLink? _heldLink;
     private int _unlockScreens;
     private string? _unlockForBrowser;
+    private bool _tourDue;
 
     // The app's side of a browser's request held while every vault is locked, and the log its refusals are recorded in.
     private BrowserUnlockPrompt? _browserUnlock;
@@ -203,6 +204,7 @@ internal sealed partial class App : Application, IDisposable
         _vaults.Opened += (opened, _) => Dispatcher.UIThread.Post(() => HandBackAfterTheBrowsersUnlock(opened as AppVaultSession));
         _session.Opened += (_, _) => Dispatcher.UIThread.Post(() => _tray?.Refresh());
         _vaults.Opened += (opened, _) => MoveFolderLinks(opened as AppVaultSession);
+        _vaults.OpenedFirstHere += (_, _) => Dispatcher.UIThread.Post(OfferTour);
 
         InterfaceZoom.Set(_preferences.Current.Window?.ZoomPercent ?? Core.Settings.WindowLayout.ActualSizePercent);
         InterfaceZoom.Changed += KeepWindowLayout;
@@ -1296,6 +1298,7 @@ internal sealed partial class App : Application, IDisposable
 
         var next = _openNext;
         _openNext = null;
+        _tourDue = false;
 
         _unlock?.Dispose();
 
@@ -1438,6 +1441,32 @@ internal sealed partial class App : Application, IDisposable
             _shell.TakeLink(held);
         }
 
+        if (_tourDue)
+        {
+            OfferTour();
+        }
+    }
+
+    /// <summary>
+    /// Shows the tour once on this computer, after a vault is first created or opened here, and never after an unlock of a
+    /// vault opened here before. A vault opened from the unlock screen offers it before its window is built, so it waits for it.
+    /// </summary>
+    private void OfferTour()
+    {
+        if (_preferences is not { Current.TourSeen: false } preferences)
+        {
+            return;
+        }
+
+        if (_shell is not { } shell)
+        {
+            _tourDue = true;
+            return;
+        }
+
+        _tourDue = false;
+        preferences.KeepTourSeen();
+        shell.ShowTour();
     }
 
     /// <summary>

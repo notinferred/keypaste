@@ -133,6 +133,7 @@ Every row is 1.0.0 unless its note names 1.0.1. [The desktop guide](desktop.md) 
 | Generator and rotate | Rotation changes the vault, not the provider ([T-12]) |
 | History: list, reveal and restore a revision | History is in the same file, not a backup |
 | Trash: delete, restore, erase, empty | |
+| The tour: four cards on an item, a project, connecting an AI tool and locking, each over an example of its screen, shown once per computer after a vault is created or first opened here, and from Help › Take the tour | 1.0.1. Whether it was seen is kept in `app.toml`, never in the vault |
 | Notices in one place, at the window's foot over the content, which ends above them so nothing lies under one or moves down; toasts above them | 1.0.1 |
 | Every save off the window's thread, in the order made, the title bar saying saving; quitting and the automatic locks wait up to 10 seconds for one under way | 1.0.1. A save takes as long as before |
 | Safe saves: backups in `<vault>.backups`, merges with another program's save, refusal of a stale or lossy save | Data KeePassLib doesn't know, such as a newer KDBX version's, is left out of the save and kept only in its backup |

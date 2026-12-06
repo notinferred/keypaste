@@ -304,6 +304,7 @@ public static class Strings
     public static string EveryAgentFollowsTheseRules => Manager.GetString("EveryAgentFollowsTheseRules", CultureInfo.CurrentUICulture)!;
     public static string EveryAgentWillSeeEachItemsUsername => Manager.GetString("EveryAgentWillSeeEachItemsUsername", CultureInfo.CurrentUICulture)!;
     public static string EveryAgentsSearchesWillShowHostsAndReferences => Manager.GetString("EveryAgentsSearchesWillShowHostsAndReferences", CultureInfo.CurrentUICulture)!;
+    public static string Example => Manager.GetString("Example", CultureInfo.CurrentUICulture)!;
     public static string ExampleItemTitle => Manager.GetString("ExampleItemTitle", CultureInfo.CurrentUICulture)!;
     public static string ExampleUsername => Manager.GetString("ExampleUsername", CultureInfo.CurrentUICulture)!;
     public static string ExampleWebAddress => Manager.GetString("ExampleWebAddress", CultureInfo.CurrentUICulture)!;
@@ -600,6 +601,7 @@ public static class Strings
     public static string NewVariableNameTip => Manager.GetString("NewVariableNameTip", CultureInfo.CurrentUICulture)!;
     public static string NewVariableValue => Manager.GetString("NewVariableValue", CultureInfo.CurrentUICulture)!;
     public static string NewVault => Manager.GetString("NewVault", CultureInfo.CurrentUICulture)!;
+    public static string Next => Manager.GetString("Next", CultureInfo.CurrentUICulture)!;
     public static string No => Manager.GetString("No", CultureInfo.CurrentUICulture)!;
     public static string NoAIToolsConnected => Manager.GetString("NoAIToolsConnected", CultureInfo.CurrentUICulture)!;
     public static string NoActivityYet => Manager.GetString("NoActivityYet", CultureInfo.CurrentUICulture)!;
@@ -725,8 +727,8 @@ public static class Strings
     public static string RemoveAttachment => Manager.GetString("RemoveAttachment", CultureInfo.CurrentUICulture)!;
     public static string RemoveCondition => Manager.GetString("RemoveCondition", CultureInfo.CurrentUICulture)!;
     public static string RemoveConnectionString => Manager.GetString("RemoveConnectionString", CultureInfo.CurrentUICulture)!;
-    public static string RemoveEngine => Manager.GetString("RemoveEngine", CultureInfo.CurrentUICulture)!;
     public static string RemoveEllipsis => Manager.GetString("RemoveEllipsis", CultureInfo.CurrentUICulture)!;
+    public static string RemoveEngine => Manager.GetString("RemoveEngine", CultureInfo.CurrentUICulture)!;
     public static string RemoveField => Manager.GetString("RemoveField", CultureInfo.CurrentUICulture)!;
     public static string RemoveFromFavorites => Manager.GetString("RemoveFromFavorites", CultureInfo.CurrentUICulture)!;
     public static string RemoveFromList => Manager.GetString("RemoveFromList", CultureInfo.CurrentUICulture)!;
@@ -911,6 +913,7 @@ public static class Strings
     public static string SiteChangedAPasswordValue => Manager.GetString("SiteChangedAPasswordValue", CultureInfo.CurrentUICulture)!;
     public static string SixGeneratedWordsShownWithTheLink => Manager.GetString("SixGeneratedWordsShownWithTheLink", CultureInfo.CurrentUICulture)!;
     public static string SkipThem => Manager.GetString("SkipThem", CultureInfo.CurrentUICulture)!;
+    public static string SkipTour => Manager.GetString("SkipTour", CultureInfo.CurrentUICulture)!;
     public static string Slot1 => Manager.GetString("Slot1", CultureInfo.CurrentUICulture)!;
     public static string Slot2 => Manager.GetString("Slot2", CultureInfo.CurrentUICulture)!;
     public static string SmartGroup => Manager.GetString("SmartGroup", CultureInfo.CurrentUICulture)!;
@@ -949,6 +952,7 @@ public static class Strings
     public static string TagIs => Manager.GetString("TagIs", CultureInfo.CurrentUICulture)!;
     public static string Tags => Manager.GetString("Tags", CultureInfo.CurrentUICulture)!;
     public static string TakeOutOfThisStage => Manager.GetString("TakeOutOfThisStage", CultureInfo.CurrentUICulture)!;
+    public static string TakeTheTour => Manager.GetString("TakeTheTour", CultureInfo.CurrentUICulture)!;
     public static string TakeThisItemOutOfTheStage => Manager.GetString("TakeThisItemOutOfTheStage", CultureInfo.CurrentUICulture)!;
     public static string TermWithCountValue => Manager.GetString("TermWithCountValue", CultureInfo.CurrentUICulture)!;
     public static string TermWithOneValue => Manager.GetString("TermWithOneValue", CultureInfo.CurrentUICulture)!;
@@ -1002,6 +1006,19 @@ public static class Strings
     public static string TopLevelFolder => Manager.GetString("TopLevelFolder", CultureInfo.CurrentUICulture)!;
     public static string TopResults => Manager.GetString("TopResults", CultureInfo.CurrentUICulture)!;
     public static string TouchYourYubiKey => Manager.GetString("TouchYourYubiKey", CultureInfo.CurrentUICulture)!;
+    public static string TourAgentHint => Manager.GetString("TourAgentHint", CultureInfo.CurrentUICulture)!;
+    public static string TourAgentText => Manager.GetString("TourAgentText", CultureInfo.CurrentUICulture)!;
+    public static string TourAgentTitle => Manager.GetString("TourAgentTitle", CultureInfo.CurrentUICulture)!;
+    public static string TourDone => Manager.GetString("TourDone", CultureInfo.CurrentUICulture)!;
+    public static string TourItemText => Manager.GetString("TourItemText", CultureInfo.CurrentUICulture)!;
+    public static string TourItemTitle => Manager.GetString("TourItemTitle", CultureInfo.CurrentUICulture)!;
+    public static string TourLockHintValue => Manager.GetString("TourLockHintValue", CultureInfo.CurrentUICulture)!;
+    public static string TourLockText => Manager.GetString("TourLockText", CultureInfo.CurrentUICulture)!;
+    public static string TourLockTitle => Manager.GetString("TourLockTitle", CultureInfo.CurrentUICulture)!;
+    public static string TourProjectText => Manager.GetString("TourProjectText", CultureInfo.CurrentUICulture)!;
+    public static string TourProjectTitle => Manager.GetString("TourProjectTitle", CultureInfo.CurrentUICulture)!;
+    public static string TourSkipped => Manager.GetString("TourSkipped", CultureInfo.CurrentUICulture)!;
+    public static string TourStepOfValue => Manager.GetString("TourStepOfValue", CultureInfo.CurrentUICulture)!;
     public static string Trash => Manager.GetString("Trash", CultureInfo.CurrentUICulture)!;
     public static string TrashIsEmpty => Manager.GetString("TrashIsEmpty", CultureInfo.CurrentUICulture)!;
     public static string TrustedSignInFrames => Manager.GetString("TrustedSignInFrames", CultureInfo.CurrentUICulture)!;
