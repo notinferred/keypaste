@@ -392,6 +392,34 @@ public sealed class RoutedEditTests : IDisposable
         Assert.Equal(before, File.ReadAllBytes(_harness.VaultPath));
     }
 
+    /// <summary>
+    /// A holder older than attachments through the app ends the connection at the file's first part or at the removal it can't
+    /// read, and the verb says to update it and to check the item, writing nothing.
+    /// </summary>
+    [Theory]
+    [InlineData("set")]
+    [InlineData("rm")]
+    public async Task A_holder_older_than_routed_attachments_is_named_and_nothing_is_written(string verb)
+    {
+        var file = Path.Combine(_harness.Directory, "notes.txt");
+        File.WriteAllBytes(file, [1, 2, 3]);
+        var before = File.ReadAllBytes(_harness.VaultPath);
+        await using var older = new OlderOwner(_pipe);
+
+        using (Hold(OwnerKind.DesktopApp))
+        {
+            _harness.AssertExit(
+                CliApp.ExitInternalError,
+                verb == "set"
+                    ? _harness.Run("set", "Work/github", "--attach", file, "--vault", _harness.VaultPath)
+                    : _harness.Run("rm", "Work/github", "--attachment", "notes.txt", "--vault", _harness.VaultPath));
+        }
+
+        Assert.Equal(verb == "set" ? 0 : 1, older.EditsReceived);
+        Assert.Contains("closed the connection without answering. A version older than this keypaste does that with a change it doesn't know, so update it. Check the item", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllBytes(_harness.VaultPath));
+    }
+
     /// <summary>A lookup of a path two items answer to is refused and recorded, and the verb says so without asking for a value.</summary>
     [Fact]
     public async Task Details_for_a_path_two_items_answer_to_are_refused_before_any_value()

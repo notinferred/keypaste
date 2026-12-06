@@ -63,6 +63,15 @@ public enum EditOutcome
 
     /// <summary>An item was untagged out of one.</summary>
     Untagged = 12,
+
+    /// <summary>A file was attached to an item under a new name.</summary>
+    AttachmentAdded = 13,
+
+    /// <summary>What an item's attachment holds was replaced.</summary>
+    AttachmentReplaced = 14,
+
+    /// <summary>An attachment was removed from an item.</summary>
+    AttachmentRemoved = 15,
 }
 
 /// <summary>What an edit did, by name only, for the line the CLI prints; every name is raw, sanitized where it is printed.</summary>
@@ -88,6 +97,12 @@ public sealed record EditDone(EditAction Action, EditOutcome Outcome, string Ite
 
     /// <summary>The project a folder's verified file chose for the edit, as the vault names it; null when the edit named its project.</summary>
     public string? Project { get; init; }
+
+    /// <summary>How many bytes an attachment written now holds; null for any other edit.</summary>
+    public long? Size { get; init; }
+
+    /// <summary>Whether the vault's history limits dropped the revision that keeps the item as it was before an attachment's change.</summary>
+    public bool HistoryDropped { get; init; }
 }
 
 /// <summary>An edit as it would be made, by name only: what the person who allows it is shown.</summary>

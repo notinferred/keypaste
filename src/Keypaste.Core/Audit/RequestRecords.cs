@@ -742,6 +742,8 @@ public static class RequestRecords
             EnvRemoveKey env => ($"{env.Project}/{env.Environment}", env.Key, "removes a variable"),
             EnvPullFile pull => ($"{pull.Project}/{pull.Environment}", null, "imports a .env file"),
             TagItem tag => (tag.Item, null, tag.Tagging ? $"tags the item into {tag.Project}/{tag.Environment}" : $"untags the item from {tag.Project}/{tag.Environment}"),
+            AttachFile attach => (TerminalEdit.PathOf(attach.Name), null, $"attaches {attach.Attachment}, {new EntryAttachment(attach.Attachment, attach.Size).SizeText}"),
+            RemoveAttachment remove => (remove.Item, null, $"removes the attachment {remove.Attachment}"),
             _ => (string.Empty, null, "an edit"),
         };
 

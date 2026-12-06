@@ -33,6 +33,8 @@ public sealed class ApproverEditProtocolTests
         "env-tag" => new TagItem("billing", "dev", "work/github", Tagging: true),
         "set-details" => new SetDetails(_name, "octo", null, _sentinel, null),
         "set-details-generated" => new SetDetails(_name, null, "https://github.example", null, NewSecret.Generated(SecretRecipe.Default)),
+        "attach" => AttachFile.Of(_name, "statement.pdf", Encoding.UTF8.GetBytes(_sentinel)),
+        "attachment-rm" => new RemoveAttachment("work/github", "statement.pdf"),
         _ => new TagItem("billing", "dev", "work/github", Tagging: false),
     };
 
@@ -53,6 +55,8 @@ public sealed class ApproverEditProtocolTests
     [InlineData("env-untag")]
     [InlineData("set-details")]
     [InlineData("set-details-generated")]
+    [InlineData("attach")]
+    [InlineData("attachment-rm")]
     public void Every_action_round_trips(string action)
     {
         var edit = Edit(action);
@@ -101,6 +105,7 @@ public sealed class ApproverEditProtocolTests
             [
                 (0, "add"), (1, "set"), (2, "set-fields"), (3, "rm"), (4, "rotate"), (5, "field-rm"),
                 (6, "env-set"), (7, "env-rm"), (8, "env-pull"), (9, "env-tag"), (10, "env-untag"), (11, "set-details"),
+                (12, "attach"), (13, "attachment-rm"),
             ],
             Enum.GetValues<EditAction>().Select(action => ((int)action, ApproverProtocol.ActionWord(action))));
     }
@@ -216,6 +221,72 @@ public sealed class ApproverEditProtocolTests
         var several = ApproverProtocol.Encode(new ItemExistsReply(null, AuditMethod.InvalidRequest, "names 2 items") { Refusal = EditRefusalKind.Conflict });
         Assert.True(ApproverProtocol.TryDecode(several, out ItemExistsReply? conflict));
         Assert.Equal((null, AuditMethod.InvalidRequest, EditRefusalKind.Conflict), (conflict.Exists, conflict.Method, conflict.Refusal));
+    }
+
+    /// <summary>An attach edit names the file by length and SHA-256 and never carries its bytes, which go ahead of it in parts.</summary>
+    [Fact]
+    public void An_attach_edit_names_its_file_and_carries_none_of_it()
+    {
+        var file = Encoding.UTF8.GetBytes(_sentinel);
+        var frame = ApproverProtocol.Encode(Request(AttachFile.Of(_name, "statement.pdf", file)));
+
+        Assert.Equal(
+            $$"""{"v":2,"kind":"edit","vault":"/vault.kdbx","session":"session-one","action":"attach","group":"work","title":"github","attachment":"statement.pdf","size":{{file.Length}},"sha256":"{{Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(file))}}"}""",
+            Encoding.UTF8.GetString(frame));
+        Assert.True(ApproverProtocol.TryDecode(frame, out EditRequest? decoded));
+        var attach = Assert.IsType<AttachFile>(decoded.Edit);
+        Assert.Null(attach.Content);
+        Assert.Equal((file.Length, "statement.pdf"), (attach.Size, attach.Attachment));
+    }
+
+    /// <summary>What an attachment's edit did comes back with its size and whether history kept the item as it was; other edits' replies are unchanged.</summary>
+    [Fact]
+    public void An_attachment_reply_round_trips_its_size_and_history()
+    {
+        var reply = new EditReply(AuditDecision.Granted, AuditMethod.Prompt, "a person allowed it")
+        {
+            Done = new EditDone(EditAction.Attach, EditOutcome.AttachmentReplaced, "work/github") { Names = ["statement.pdf"], Size = 4096, HistoryDropped = true },
+        };
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(reply), out EditReply? decoded));
+        Assert.Equal((EditAction.Attach, EditOutcome.AttachmentReplaced, 4096L, true), (decoded.Done!.Action, decoded.Done.Outcome, decoded.Done.Size, decoded.Done.HistoryDropped));
+
+        var other = Encoding.UTF8.GetString(ApproverProtocol.Encode(new EditReply(AuditDecision.Granted, AuditMethod.Prompt, "ok") { Done = new EditDone(EditAction.RemoveField, EditOutcome.FieldRemoved, "work/github") }));
+        Assert.DoesNotContain("size", other, StringComparison.Ordinal);
+        Assert.DoesNotContain("history_dropped", other, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A part of a terminal's file has its own word, round-trips its bytes, fits a frame at its largest with a long vault path,
+    /// and one with no bytes, too many, or bytes past its total is refused.
+    /// </summary>
+    [Fact]
+    public void A_file_part_round_trips_within_one_frame_and_a_malformed_one_is_refused()
+    {
+        var data = Enumerable.Range(0, ApproverProtocol.MaximumAttachmentPartBytes).Select(i => (byte)i).ToArray();
+        var part = new AttachmentPartRequest(EntryAttachment.MaximumSize, ApproverProtocol.MaximumAttachmentPartBytes, data) { Vault = "/" + new string('v', 4096), Session = "session-one" };
+        var frame = ApproverProtocol.Encode(part);
+
+        Assert.Equal(ApproverMessageKind.AttachmentPart, ApproverProtocol.KindOf(frame));
+        Assert.True(ApproverProtocol.Fits(part));
+        Assert.True(ApproverProtocol.TryDecode(frame, out AttachmentPartRequest? decoded));
+        Assert.Equal((part.Total, part.Offset, part.Vault, part.Session), (decoded.Total, decoded.Offset, decoded.Vault, decoded.Session));
+        Assert.Equal(data, decoded.Data);
+        Assert.DoesNotContain(Convert.ToBase64String(data[..64]), decoded.ToString(), StringComparison.Ordinal);
+
+        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(part with { Data = [] }), out AttachmentPartRequest? _));
+        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(part with { Data = new byte[ApproverProtocol.MaximumAttachmentPartBytes + 1] }), out AttachmentPartRequest? _));
+        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(part with { Total = 10, Offset = 5, Data = new byte[6] }), out AttachmentPartRequest? _));
+        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(part with { Offset = -1 }), out AttachmentPartRequest? _));
+
+        // A total over the cap still decodes, so the owner refuses it in words rather than by closing the connection.
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(part with { Total = EntryAttachment.MaximumSize + 1, Offset = 0 }), out AttachmentPartRequest? _));
+
+        var refused = new AttachmentPartReply(false, 0, "too large") { Refusal = EditRefusalKind.Invalid };
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(refused), out AttachmentPartReply? said));
+        Assert.Equal((false, 0, "too large", (EditRefusalKind?)EditRefusalKind.Invalid), (said.Accepted, said.Received, said.Reason, said.Refusal));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new AttachmentPartReply(true, 24, string.Empty)), out AttachmentPartReply? held));
+        Assert.Equal((true, 24, (EditRefusalKind?)null), (held.Accepted, held.Received, held.Refusal));
     }
 
     [Fact]

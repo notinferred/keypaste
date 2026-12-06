@@ -620,4 +620,73 @@ public sealed class TerminalEditsTests : IDisposable
         Assert.All(edits, edit => Assert.DoesNotContain(_sentinel, edit.ToString(), StringComparison.Ordinal));
         Assert.DoesNotContain(_sentinel, NewSecret.Of(_sentinel).ToString(), StringComparison.Ordinal);
     }
+
+    private Dictionary<string, long> Attachments() => _vault.Attachments(_stripe)!.ToDictionary(held => held.Name, held => held.Size, StringComparer.Ordinal);
+
+    /// <summary>An attach previews the item, the attachment's name and size and whether it adds or replaces, and writes the file it carries.</summary>
+    [Fact]
+    public void Attach_previews_add_or_replace_with_name_and_size_and_writes_the_file()
+    {
+        var before = File.ReadAllBytes(_path);
+        var add = AttachFile.Of(_stripe, "statement.pdf", new byte[1536]);
+
+        var preview = Check(add).Preview!;
+        Assert.Equal(("api/Stripe", EditAction.Attach), (preview.Item, preview.Action));
+        Assert.Equal(["Adds the file the terminal sent to api/Stripe as the attachment statement.pdf, 1.5 KiB."], preview.Changes);
+        Assert.Equal("keypaste set --attach", Approval.TerminalEditPrompt.For(add, preview).Command);
+
+        var added = Apply(add, preview).Done!;
+        Assert.Equal((EditOutcome.AttachmentAdded, "api/Stripe", 1536L, false), (added.Outcome, added.Item, added.Size, added.HistoryDropped));
+        Assert.Equal(1536, Attachments()["statement.pdf"]);
+        AssertUnsavedAndFileUntouched(before);
+
+        var replace = AttachFile.Of(_stripe, "statement.pdf", new byte[2 * 1024 * 1024]);
+        Assert.Equal(["Replaces the attachment statement.pdf on api/Stripe with the file the terminal sent, 2.0 MiB; what it held stays in history."], Check(replace).Preview!.Changes);
+        Assert.Equal(EditOutcome.AttachmentReplaced, Apply(replace).Done!.Outcome);
+        Assert.Equal(2 * 1024 * 1024, Attachments()["statement.pdf"]);
+    }
+
+    /// <summary>An attach whose bytes are short, or not the ones its SHA-256 names, is refused before any vault is read.</summary>
+    [Fact]
+    public void Attach_refuses_bytes_that_do_not_match_its_length_and_digest()
+    {
+        var sent = AttachFile.Of(_stripe, "statement.pdf", [1, 2, 3]);
+
+        Assert.True(sent.TryValidate(out _));
+        Assert.False((sent with { Content = null }).IsComplete);
+        Assert.False((sent with { Content = [1, 2] }).TryValidate(out var shorter));
+        Assert.Equal("the file did not arrive whole; nothing was written", shorter);
+        Assert.False((sent with { Content = [1, 2, 4] }).TryValidate(out var other));
+        Assert.Equal("the file that arrived is not the one the terminal named; nothing was written", other);
+        Assert.False((sent with { Size = EntryAttachment.MaximumSize + 1, Content = null }).TryValidate(out var large));
+        Assert.Contains("larger than 5 MiB", large, StringComparison.Ordinal);
+        Assert.False((sent with { Attachment = "a/b" }).TryValidate(out _));
+        Assert.False((sent with { Sha256 = "not-a-sha" }).TryValidate(out _));
+        Assert.True(AttachFile.Of(_stripe, "empty.txt", []).TryValidate(out _));
+    }
+
+    [Fact]
+    public void Attach_and_removing_an_attachment_refuse_what_is_not_there_in_the_CLIs_words()
+    {
+        Assert.Equal(
+            new EditRefusal(EditRefusalKind.NotFound, "no item 'api/Absent'; --attach writes to an item that already exists"),
+            Check(AttachFile.Of(new EntryName("api", "Absent"), "a.txt", [1])).Refusal);
+        Assert.Equal(new EditRefusal(EditRefusalKind.NotFound, "no item 'api/Absent'"), Check(new RemoveAttachment("api/Absent", "a.txt")).Refusal);
+        Assert.Equal(new EditRefusal(EditRefusalKind.NotFound, "'api/Stripe' has no attachment 'a.txt'"), Check(new RemoveAttachment("api/Stripe", "a.txt")).Refusal);
+    }
+
+    [Fact]
+    public void Removing_an_attachment_previews_it_and_keeps_it_in_history()
+    {
+        Apply(AttachFile.Of(_stripe, "notes.txt", [1, 2, 3]));
+        var remove = new RemoveAttachment("api/Stripe", "notes.txt");
+
+        var preview = Check(remove).Preview!;
+        Assert.Equal(["Removes the attachment notes.txt from api/Stripe; it stays in history."], preview.Changes);
+        Assert.Equal("keypaste rm --attachment", Approval.TerminalEditPrompt.For(remove, preview).Command);
+
+        var removed = Apply(remove, preview).Done!;
+        Assert.Equal((EditOutcome.AttachmentRemoved, "api/Stripe", false), (removed.Outcome, removed.Item, removed.HistoryDropped));
+        Assert.Empty(Attachments());
+    }
 }

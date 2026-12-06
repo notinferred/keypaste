@@ -399,6 +399,17 @@ public sealed class ApproverListener : IDisposable
                 return ApproverProtocol.Encode(
                     await _handler.EditAsync(editRequest, connectionId, cancellationToken).ConfigureAwait(false));
 
+            case ApproverMessageKind.AttachmentPart when ApproverProtocol.TryDecode(frame, out AttachmentPartRequest? part):
+                try
+                {
+                    return ApproverProtocol.Encode(
+                        await _handler.AddAttachmentPartAsync(part, connectionId, cancellationToken).ConfigureAwait(false));
+                }
+                finally
+                {
+                    CryptographicOperations.ZeroMemory(part.Data);
+                }
+
             case ApproverMessageKind.ItemExists when ApproverProtocol.TryDecode(frame, out ItemExistsRequest? lookup):
                 return ApproverProtocol.Encode(
                     await _handler.ItemExistsAsync(lookup, connectionId, cancellationToken).ConfigureAwait(false));

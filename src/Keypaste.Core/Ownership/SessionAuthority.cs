@@ -794,6 +794,7 @@ public sealed partial class SessionAuthority : IApproverHandler
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(connectionId);
+        using var file = JoinFile(ref request, connectionId);
 
         var client = AuditClient.Of($"keypaste {request.Edit.Verb}", CoreInfo.Version, null);
 
@@ -2167,6 +2168,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         ArgumentNullException.ThrowIfNull(connectionId);
 
         _attached.TryRemove(connectionId, out _);
+        _staged.Discard(connectionId);
     }
 
     private SessionLifetime? Live() => _lifetime() is { IsLive: true } lifetime ? lifetime : null;
