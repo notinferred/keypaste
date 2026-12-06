@@ -1132,7 +1132,7 @@
                   </ctl:GroupedRows>
                   </Border>
 
-                  <!-- Details, closed for each item opened: what is not a main field, agent access, projects, browser fill and history (DESIGN, Information 4). -->
+                  <!-- Details, closed for each item opened: what is not a main field, agents, projects, browser fill and history (DESIGN, Information 4). -->
                   <StackPanel x:Name="ItemDetails" Spacing="6">
                     <ToggleButton x:Name="DetailsToggle"
                                   Classes="ghost sm"
@@ -1147,7 +1147,7 @@
                     </ToggleButton>
                     <Border Classes="group" x:Name="DetailsRows" IsVisible="{Binding IsDetailsOpen}">
                       <ctl:GroupedRows>
-                    <!-- Agent access: who received this entry, when last and how often, never a value, shown only when agents can see the entry; Activity tells the rest. -->
+                    <!-- Agents: who received this entry, when last and how often, never a value, shown only when agents can see the entry; Activity tells the rest. -->
                     <ctl:FieldRow x:Name="AgentAccessCard"
                                   Classes="item-field top-label"
                                   Label="{x:Static res:Strings.AgentAccess}"

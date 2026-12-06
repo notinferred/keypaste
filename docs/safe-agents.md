@@ -10,7 +10,7 @@ The agent's commands must not write these paths:
 
 | Path | Why |
 |---|---|
-| `~/.keypaste` (`%USERPROFILE%\.keypaste`, or the folder `KEYPASTE_HOME` names) | [Agent settings](policy.md#where-they-are-kept), the vault bridges ask for, the [audit log](audit-log.md), and which process holds a vault |
+| `~/.keypaste` (`%USERPROFILE%\.keypaste`, or the folder `KEYPASTE_HOME` names) | [Agents' rules](policy.md#where-they-are-kept), the vault bridges ask for, the [audit log](audit-log.md), and which process holds a vault |
 | Each tool's MCP configuration: `~/.claude.json` and `.mcp.json`; `~/.codex/config.toml` (or `$CODEX_HOME/config.toml`) and `.codex/config.toml`; `~/.cursor/mcp.json` and `.cursor/mcp.json` | It names the program the tool starts as keypaste, with the agent's name, vault and reach (T-36) |
 | The vault and its `<vault>.backups` folder | Your items and how you get them back |
 | The `keypaste` the tools start: the path `keypaste setup` prints, `/Applications/keypaste.app`, the AppImage, `%LOCALAPPDATA%\Programs\keypaste`, `~/.local/bin/keypaste` | Whatever is there is the bridge every tool starts |
@@ -136,7 +136,7 @@ Process, socket and MCP server confinement: undocumented. If your team sandboxes
 
 Everything outside the sandbox still runs as you ([THREATS](../THREATS.md)):
 
-- Anything that reaches the app through a bridge gets what you allowed ([agent settings](policy.md#limits), T-14).
+- Anything that reaches the app through a bridge gets what you allowed ([agents' rules](policy.md#limits), T-14).
 - A command run through keypaste's `run` tool receives the values, and the agent often wrote it (T-35).
 - An agent's settings bind only the bridge that names them (T-36).
 - A process outside the sandbox can read memory, files and keystrokes and reach keypaste's pipe (T-10, T-18).
@@ -144,7 +144,7 @@ Everything outside the sandbox still runs as you ([THREATS](../THREATS.md)):
 
 ## How keypaste checks this
 
-CI's `tools` jobs on Linux and macOS run Codex 0.162.1's `codex sandbox` with `sandbox_mode = "workspace-write"` from a project folder: a write in that folder succeeds, and appends to a vault's agent settings in `~/.keypaste/agents/` and to Codex's `config.toml` are refused and leave both unchanged. Nothing else here is checked by keypaste: not Claude Code, Cursor, Codex's Windows sandbox, or a project's `.mcp.json`.
+CI's `tools` jobs on Linux and macOS run Codex 0.162.1's `codex sandbox` with `sandbox_mode = "workspace-write"` from a project folder: a write in that folder succeeds, and appends to a vault's rules in `~/.keypaste/agents/` and to Codex's `config.toml` are refused and leave both unchanged. Nothing else here is checked by keypaste: not Claude Code, Cursor, Codex's Windows sandbox, or a project's `.mcp.json`.
 
 ## Sources
 

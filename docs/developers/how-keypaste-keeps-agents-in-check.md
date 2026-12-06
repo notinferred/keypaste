@@ -12,7 +12,7 @@ Every value goes through the keypaste app, with the vault unlocked. It asks you,
 
 ## Only a person loosens a setting
 
-An Allow, or removing an Always block, is made in the app and confirmed there. `keypaste agents` in a terminal makes only changes that release nothing more, because a terminal can't prove a person agreed. Settings live on this computer, never in the vault, sealed with a key the vault holds: a settings file that was edited, copied or restored is ignored, and every kind is asked again ([agent settings](../policy.md#where-they-are-kept)).
+An Allow, or removing an Always block, is made in the app and confirmed there. `keypaste agents` in a terminal makes only changes that release nothing more, because a terminal can't prove a person agreed. Settings live on this computer, never in the vault, sealed with a key the vault holds: a settings file that was edited, copied or restored is ignored, and every kind is asked again ([agents' rules](../policy.md#where-they-are-kept)).
 
 ## Some things are always asked
 

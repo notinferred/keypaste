@@ -971,7 +971,7 @@ internal static class ScreenDrawing
         Save(window, output, "04-settings-account-delete");
         settingsScreen.Account.CancelCommand.Execute(null);
 
-        // Agents: the Connect sheet, then an agent's rules with Per kind… open.
+        // Agents: the Connect sheet, then an agent's rules with Per category… open.
         shell.Current = Destinations.Of(DestinationKind.AgentActivity);
         WindowInput.Drain();
         var agentsScreen = Assert.IsType<AgentActivityViewModel>(shell.Content);
@@ -1055,7 +1055,7 @@ internal static class ScreenDrawing
             vault.Save();
         }
 
-        // A live authority and this vault's audit lines, so the rows' dots and the Agent access card
+        // A live authority and this vault's audit lines, so the rows' dots and the Agents card
         // are read the way the app reads them.
         var clock = new ManualClock(AppClock.Start);
 #pragma warning disable CA2000 // The authority owns and disposes its session.

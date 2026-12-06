@@ -266,7 +266,7 @@ internal static class UseText
     internal static string LocalMinute(DateTimeOffset? at) =>
         at is { } moment ? PersonTime.Moment(moment.ToLocalTime()) : string.Empty;
 
-    /// <summary>The Agent access card's one line.</summary>
+    /// <summary>The Agents card's one line.</summary>
     /// <param name="access">What the card shows.</param>
     /// <param name="seeing">The attached agents that can name the entry without having asked yet.</param>
     /// <returns>
@@ -299,10 +299,10 @@ internal static class UseText
         ? names[0]
         : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
 
-    /// <summary>How many lines the Agent access card lists under its summary.</summary>
+    /// <summary>How many lines the Agents card lists under its summary.</summary>
     internal const int MaximumLines = 5;
 
-    /// <summary>The Agent access row's lines: each client that received the entry, when last and how often.</summary>
+    /// <summary>The Agents row's lines: each client that received the entry, when last and how often.</summary>
     /// <param name="access">What agents did with the entry.</param>
     /// <param name="now">The time to measure from.</param>
     /// <returns>Names, times and counts, never a value; none when no client received it, where the summary speaks.</returns>

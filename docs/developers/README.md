@@ -28,7 +28,7 @@ Connecting AI tools, using your vault's variables in projects, and the reference
 - [keypaste setup](../cli/setup.md): connect AI tools, each tool's entry, and troubleshooting.
 - [keypaste share](../cli/share.md): make, list, revoke and open share links.
 - [keypaste agents](../cli/agents.md): list and change the rules agents follow.
-- [Agent settings](../policy.md): Every agent, each kind of value, and protected stages.
+- [Agents' rules](../policy.md): Every agent, each kind of value, and protected stages.
 - [The bridge and its tools](../mcp.md): what `keypaste mcp` reaches and the tools an agent calls.
 - [kp:// references](../references.md): name a value in a file you can commit.
 - [The audit log](../audit-log.md): reading, checking and archiving the log, and what a line holds.

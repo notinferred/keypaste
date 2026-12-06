@@ -16,7 +16,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 
 - **Approver**: the keypaste app, answering agents for each vault it has unlocked; `keypaste approve` (`keypaste agent` in `v0.3.0`) answered too until 1.0.1 removed it. The code calls it the owner. A vault is open in one app at a time (T-29).
 - **Bridge**: `keypaste mcp`, which an AI tool starts. It holds no vault and forwards requests to the approver.
-- **Agent settings**: this computer's rules for each vault, in `~/.keypaste/agents/<vault>.toml`. For each category of value (password, custom field, project variable, card value, identity value, one-time code, notes, attachment) they say Ask, Allow or Block, for every agent and per agent, and whether each agent may run commands. `v0.3.0` uses a user-written `policy.toml` instead.
+- **Agents' rules**: this computer's rules for each vault, in `~/.keypaste/agents/<vault>.toml`. For each category of value (password, custom field, project variable, card value, identity value, one-time code, notes, attachment) they say Ask, Allow or Block, for every agent and per agent, and whether each agent may run commands. `v0.3.0` uses a user-written `policy.toml` instead.
 - **Unasked release**: a value released under an Allow, with no prompt.
 - **Same-user process**: any program running as the person's own account.
 - **Threat IDs** are permanent and grouped below by surface. T-45, T-46, T-47 and T-61 are retired.
@@ -31,7 +31,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 | Item titles, sites and how items connect | T-1, T-4, T-24, T-55, T-72 |
 | The person's decision at a prompt | T-2, T-11, T-41, T-56 |
 | The audit log as evidence | T-5, T-6, T-16, T-53 |
-| Agent settings, and the folders this computer allowed | T-3, T-15, T-36, T-41, T-76 |
+| Agents' rules, and the folders this computer allowed | T-3, T-15, T-36, T-41, T-76 |
 | The vault's contents and its newest state | T-26, T-29, T-43, T-54, T-57, T-79 |
 | Logins released to or saved from a browser, and browser pairings | T-48 to T-50, T-58 to T-60, T-68 to T-70 |
 | Share links, launch passes and the keypaste account, and the withdrawn scoped tokens | T-32 to T-34, T-42, T-62 |
@@ -63,7 +63,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 | Browser and keypaste's extension | Semi-trusted, unauthenticated | Start the relay under an extension identity any local process can name, and pair only once the person confirms the extension's code (T-48, T-50). |
 | Model | Untrusted | Can compose requests from attacker-written context. |
 | Item titles, group paths and a request's `reason` | Untrusted data | Cannot instruct keypaste (T-1, T-2). |
-| Agent settings, `agents/<vault>.toml` | Trusted only while sealed | Anything unsealed reads as the defaults, which ask about every value (T-15). |
+| Agents' rules, `agents/<vault>.toml` | Trusted only while sealed | Anything unsealed reads as the defaults, which ask about every value (T-15). |
 
 An agent lists the item titles its bridge's `--expose` reaches and asks for a field, an attachment, a linked set (T-56), a run (T-35), a save (T-54) or an item change (T-57). The approver re-checks each request, decides it by the field's category and records it before replying. A Blocked category is refused unasked, an Allowed one released unasked, and an Ask one put to the person. No agent request can make a master-password prompt appear (T-7). A lock withdraws waiting requests but does not revoke values already delivered.
 
@@ -97,7 +97,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** Whoever starts the bridge chooses the label, exposure and vault, so a label is no authentication (T-14, T-36). keypaste can't check an agent's name: a same-user process can start the real tool with its own configuration or run its installed script. 1.0.0's desktop prompt marked a caller Verified when the system showed keypaste's bridge started by the AI tool the label names; no real AI tool's request was seen to earn it, so 1.0.1 removed the mark.
 
-**Status.** `v0.3.0` (the label selects `policy.toml` rules); per-agent settings, Always allow and run 1.0.0; the Verified mark's removal, Always allow until the vault locks and Every agent's run unreleased.
+**Status.** `v0.3.0` (the label selects `policy.toml` rules); per-agent rules, Always allow and run 1.0.0; the Verified mark's removal, Always allow until the vault locks and Every agent's run unreleased.
 
 ### T-4 — Over-exposure of the listing surface
 
@@ -201,7 +201,7 @@ Unreleased: `request_value` asks for a value by what it is for, and one the vaul
 
 **Status.** 1.0.0.
 
-## Allow and agent settings
+## Allow and rules
 
 ### T-12 — A standing approval used under a reason nobody read
 
@@ -445,7 +445,7 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 
 **Threat.** Anything that can read `~/.keypaste`, or a screenshot of the unlock screen, learns where the person's vaults and key files are.
 
-**Mitigation.** The desktop records up to ten vault paths, each with its key file's path, and no names or key material; the list is owner-only on Linux and macOS and can be cleared. The search bar's recent searches, which can name items, stay in memory for the vault they ran in and are never written to a file; any lock forgets them. Agent settings name items by UUID and keep filled sites and dismissals under keys the vault holds.
+**Mitigation.** The desktop records up to ten vault paths, each with its key file's path, and no names or key material; the list is owner-only on Linux and macOS and can be cleared. The search bar's recent searches, which can name items, stay in memory for the vault they ran in and are never written to a file; any lock forgets them. Agents' rules name items by UUID and keep filled sites and dismissals under keys the vault holds.
 
 **Limit.** Anyone who can read `~/.keypaste` reads what it holds in the clear, below. On Windows these files inherit profile permissions.
 

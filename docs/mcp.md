@@ -11,7 +11,7 @@ An AI tool's configuration passes these; you do not run the bridge yourself.
 | `--vault <path>` | A vault to ask, once for each vault this agent may reach. Or `KEYPASTE_VAULT` ([below](#which-vault-the-bridge-reaches)). |
 | `--all-vaults` | Every vault of this computer's local account, in place of `--vault`; the app's Connect registers it by default. |
 | `--expose <glob>` | What this agent can see at most ([below](#what-the-agent-can-see)). `tag:env:*` by default. `setup` and Connect write `**`; a narrower glob a bridge was registered with is honoured until `setup` runs again. |
-| `--client-label <name>` | The agent's name, which `setup` and Connect write as the tool's id: its [agent settings](policy.md) follow it, and the audit log uses it. Only a bridge with a name is offered Always allow, which lasts until the vault locks unless Agents › Every agent says until removed, and may run commands. |
+| `--client-label <name>` | The agent's name, which `setup` and Connect write as the tool's id: its [agents' rules](policy.md) follow it, and the audit log uses it. Only a bridge with a name is offered Always allow, which lasts until the vault locks unless Agents › Every agent says until removed, and may run commands. |
 | `--allow-run` | Offers the `run` tool ([below](#running-a-command-with-secrets---allow-run)). |
 | `--audit-log <path>` | Where the bridge records a call it refuses itself or that the app didn't answer. The app records the calls it answers in its own log. |
 | `--approver <name>` | Which pipe to ask the app on instead of the vault's own. Or `KEYPASTE_APPROVER`. 1.0.0's `setup` wrote it, and the bridge keeps accepting it. |
@@ -33,7 +33,7 @@ A key file goes to the app, never to the bridge.
 
 ## What the agent can see
 
-With `--expose '**'`, as `setup` and Connect register, the agent sees every item's title, group, tags and URL, and its username unless Every agent's Agents see usernames is off. Each value it asks for is decided by its [agent settings](policy.md), which by default ask you.
+With `--expose '**'`, as `setup` and Connect register, the agent sees every item's title, group, tags and URL, and its username unless Every agent's Agents see usernames is off. Each value it asks for is decided by its [agents' rules](policy.md), which by default ask you.
 
 With no `--expose`, the bridge sees only `tag:env:*`: the variables of items tagged into a project. Any `--expose` replaces that default, so name it again when you add a group:
 

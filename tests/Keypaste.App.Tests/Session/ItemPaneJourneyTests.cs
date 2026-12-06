@@ -25,7 +25,7 @@ namespace Keypaste.App.Tests.Session;
 /// <summary>
 /// The item pane as a password manager's, through the app as launch composes it: a web
 /// address opens through the launcher and copies, another scheme opens nothing and says why, the
-/// reference and identifier wait under "…", and the Agent access card shows only once agents can
+/// reference and identifier wait under "…", and the Agents card shows only once agents can
 /// see the item.
 /// </summary>
 [Trait("Level", "UI")]
@@ -130,7 +130,7 @@ public sealed class ItemPaneJourneyTests
                 Assert.Equal(AuditDecision.Granted, (await reply.WaitAsync(_wait, Token))!.Decision);
             }
 
-            // Agent access is in Details, at the pane's foot, which the person opens.
+            // Agents is in Details, at the pane's foot, which the person opens.
             Select(main, items, "pane-login");
             Press(main, Named<ToggleButton>(main, "DetailsToggle"));
             await Until(() => Named<FieldRow>(main, "AgentAccessCard").IsEffectivelyVisible, () => "pane-login's card never showed after its release");

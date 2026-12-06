@@ -30,7 +30,7 @@ public sealed record EntryUse(EntryUseState State, DateTimeOffset? LastUsed);
 /// <param name="How">How it last received it.</param>
 public sealed record ClientAccess(string Client, DateTimeOffset LastAt, int Releases, string How);
 
-/// <summary>Everything the Agent access card says about one entry: names and times, never a value.</summary>
+/// <summary>Everything the Agents card says about one entry: names and times, never a value.</summary>
 /// <param name="Use">Its state and its last release to an agent.</param>
 /// <param name="Clients">Who received it, newest first.</param>
 /// <param name="Waiting">Whether a waiting request names it.</param>
@@ -78,7 +78,7 @@ public sealed class AuditReleases
 /// </summary>
 /// <remarks>
 /// <para>
-/// An entry's last use counts every release, the person's browser fills included; its Agent access counts
+/// An entry's last use counts every release, the person's browser fills included; its Agents card counts
 /// only what agents received, because a browser pairing's lines are the person's own (THREATS.md T-59).
 /// </para>
 /// <para>
@@ -290,7 +290,7 @@ public sealed class EntryActivity
     /// <param name="entry">The entry.</param>
     /// <param name="tags">The entry's own tags, which a <c>tag:</c> pattern reads.</param>
     /// <param name="byItem">Whether to read only what names the entry's own UUID, as <see cref="Use"/> does.</param>
-    /// <returns>Whether the Agent access card belongs on its pane.</returns>
+    /// <returns>Whether the Agents card belongs on its pane.</returns>
     public bool AgentsCanSee(EntryName entry, IReadOnlyList<string> tags, bool byItem = false)
     {
         ArgumentNullException.ThrowIfNull(entry);
@@ -371,7 +371,7 @@ public sealed class EntryActivity
         return reach;
     }
 
-    /// <summary>What the Agent access card shows for an entry.</summary>
+    /// <summary>What the Agents card shows for an entry.</summary>
     /// <param name="entry">The entry.</param>
     /// <param name="byItem">Whether to read only what names the entry's own UUID, as <see cref="Use"/> does.</param>
     /// <returns>Its use, its clients newest first and whether a request waits on it.</returns>
