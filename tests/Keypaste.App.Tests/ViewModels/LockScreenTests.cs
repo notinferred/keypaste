@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Keypaste.App.Session;
 using Keypaste.App.ViewModels;
+using Keypaste.Core.Clients;
 using Keypaste.Core.Internal;
 using Keypaste.Core.Tests;
 using Xunit;
@@ -120,6 +121,64 @@ public sealed class LockScreenTests : IDisposable
         Assert.Equal([_vault.Path_, Path.GetFullPath(moved)], model.Recent.Select(row => row.Path));
         Assert.Equal([_vault.Path_, Path.GetFullPath(moved)], Core.Settings.LocalAccount.Vaults(_vault.Home));
         Assert.Equal(Path.GetFullPath(moved), Core.Settings.ChosenVault.Read(_vault.Home));
+    }
+
+    /// <summary>Locate… also points the AI tools pinned to the missing vault's old place at the new one, and says which (BACKLOG, founder, 2026-11-30).</summary>
+    [Fact]
+    public async Task A_missing_vault_located_elsewhere_moves_the_AI_tools_pinned_to_it_and_says_so()
+    {
+        var gone = Path.Combine(_vault.Home, "gone.kdbx");
+        RememberWithGone(gone);
+        var moved = Path.Combine(_vault.Home, "moved.kdbx");
+        KeePassInterop.WriteForeignUnchecked(moved, Encoding.UTF8.GetBytes("moved"), null, "Argon2id", "ChaCha20");
+        var tools = Path.Combine(_vault.Home, "tools-home");
+        var machine = McpClientMachine.From(
+            name => name is "HOME" or "USERPROFILE" ? tools : name is "APPDATA" or "LOCALAPPDATA" ? Path.Combine(tools, "AppData") : null,
+            McpClientMachine.CurrentPlatform);
+        var cursor = McpClientCatalog.Find("cursor")!;
+        var config = cursor.Configuration!.PathOn(machine)!;
+        Directory.CreateDirectory(Path.GetDirectoryName(config)!);
+        File.WriteAllText(config, new System.Text.Json.Nodes.JsonObject
+        {
+            ["mcpServers"] = new System.Text.Json.Nodes.JsonObject { ["keypaste"] = Registration(machine, gone).FileEntry(typed: false) },
+        }.ToJsonString());
+        var connector = new ClientConnector(new StartsNothing(), machine, ApproverOverride: null, () => new McpBridgeTargetResult(null, "unused"), _ => null);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
+        using var model = new UnlockViewModel(session, _vault.Home, new FakeVaultFilePicker { ExistingPath = moved }, () => { }, tools: () => connector);
+        model.SelectedRecent = model.Recent.Single(row => row.Path == gone);
+
+        await model.LocateMissingAsync();
+
+        Assert.Equal("Cursor now reaches this vault in its new place.", model.Message);
+        Assert.Contains(Path.GetFullPath(moved), File.ReadAllText(config), StringComparison.Ordinal);
+        Assert.DoesNotContain("gone.kdbx", File.ReadAllText(config), StringComparison.Ordinal);
+
+        McpServerRegistration Registration(McpClientMachine on, string vault)
+        {
+            Assert.True(McpServerLocator.TryPin(on, _vault.Home, null, [vault], null, out var pins));
+            Assert.True(McpServerRegistration.TryCreate(new McpServerCommand(Path.Combine(_vault.Home, "keypaste"), ["mcp"]), pins, "cursor", [], out var registration, out var error), error);
+            return registration;
+        }
+    }
+
+    [Fact]
+    public void A_tool_that_still_names_a_moved_vaults_old_place_is_named_with_what_to_run()
+    {
+        var claude = McpClientCatalog.Find("claude-code")!;
+        var codex = McpClientCatalog.Find("codex")!;
+        var cursor = McpClientCatalog.Find("cursor")!;
+
+        Assert.Null(UnlockViewModel.ToolsMoved([], "/v/moved.kdbx"));
+        Assert.Equal(
+            "Claude Code and Cursor now reach this vault in its new place. "
+                + "Codex still names its old place, since Codex refused; run keypaste setup --tool codex --vault \"/v/moved.kdbx\".",
+            UnlockViewModel.ToolsMoved([new(claude, null), new(codex, "Codex refused"), new(cursor, null)], "/v/moved.kdbx"));
+    }
+
+    private sealed class StartsNothing : Core.Processes.IProcessRunner
+    {
+        public Core.Processes.ProcessResult Run(string fileName, IReadOnlyList<string> arguments, string? stdin, Encoding stdinEncoding, TimeSpan timeout) =>
+            new(ToolFound: false, ExitCode: -1, string.Empty, string.Empty);
     }
 
     /// <summary>The vault this test opens, then one whose file is gone, which every list names and is the chosen vault.</summary>

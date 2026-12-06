@@ -1309,7 +1309,8 @@ internal sealed partial class App : Application, IDisposable
             message,
             next is null ? reason : null,
             KeePassXcConfigs,
-            Clipboards(_window).TryPasteIntoAsync);
+            Clipboards(_window).TryPasteIntoAsync,
+            ClientConnector.ForThisProcess);
 
         if (next is { } file)
         {
