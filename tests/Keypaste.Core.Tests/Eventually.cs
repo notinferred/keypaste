@@ -8,13 +8,20 @@ internal static class Eventually
     private static readonly TimeSpan _poll = TimeSpan.FromMilliseconds(10);
 
     /// <summary>Returns once <paramref name="condition"/> holds; fails with <paramref name="message"/> after <paramref name="timeout"/>.</summary>
-    internal static void Holds(Func<bool> condition, TimeSpan timeout, string message)
+    internal static void Holds(Func<bool> condition, TimeSpan timeout, string message) => Holds(condition, timeout, () => message);
+
+    /// <summary>As <see cref="Holds(Func{bool}, TimeSpan, string)"/>, with a message written when it fails, for one that reports what happened meanwhile.</summary>
+    internal static void Holds(Func<bool> condition, TimeSpan timeout, Func<string> message)
     {
         var deadline = DateTime.UtcNow + timeout;
 
         while (!condition())
         {
-            Assert.True(DateTime.UtcNow < deadline, message);
+            if (DateTime.UtcNow >= deadline)
+            {
+                Assert.Fail(message());
+            }
+
             TestContext.Current.CancellationToken.WaitHandle.WaitOne(_poll);
             TestContext.Current.CancellationToken.ThrowIfCancellationRequested();
         }

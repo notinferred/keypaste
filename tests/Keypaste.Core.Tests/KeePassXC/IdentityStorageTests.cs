@@ -347,8 +347,9 @@ public sealed class IdentityStorageTests
             }
         }
 
-        // The prompt ends without a newline, so the error stream is read as it comes rather than by line.
-        var errors = Task.Run(() =>
+        // The prompt ends without a newline, so the error stream is read as it comes rather than by line, on a thread of its own,
+        // because a thread-pool reader can wait behind a busy test run's other work past the minute this test waits for the prompt.
+        var errors = new Thread(() =>
         {
             var buffer = new char[256];
             int read;
@@ -359,14 +360,23 @@ public sealed class IdentityStorageTests
                     said.Append(buffer, 0, read);
                 }
             }
-        });
+        })
+        { IsBackground = true };
+        errors.Start();
         var output = process.StandardOutput.ReadToEndAsync();
         try
         {
             process.StandardInput.WriteLine(KeePassXcCli.Password);
             process.StandardInput.Flush();
             var prompt = $"Enter password to unlock {source}";
-            Eventually.Holds(() => Said().Contains(prompt, StringComparison.Ordinal), TimeSpan.FromMinutes(1), $"keepassxc-cli never asked for the source's password; it said: {Said()}");
+            Eventually.Holds(
+                () => Said().Contains(prompt, StringComparison.Ordinal) || process.HasExited,
+                TimeSpan.FromMinutes(1),
+                () => $"keepassxc-cli did not ask for the source's password within a minute; it said: {Said()}");
+            if (!Said().Contains(prompt, StringComparison.Ordinal))
+            {
+                Assert.Fail($"keepassxc-cli exited {process.ExitCode} without asking for the source's password; it said: {Said()}");
+            }
 
             var targetStampedBy = DateTime.UtcNow.Ticks / TimeSpan.TicksPerSecond;
             Eventually.Holds(() => DateTime.UtcNow.Ticks / TimeSpan.TicksPerSecond > targetStampedBy, TimeSpan.FromSeconds(5), "the clock did not reach the next second");
@@ -383,7 +393,7 @@ public sealed class IdentityStorageTests
             }
         }
 
-        errors.Wait(TestContext.Current.CancellationToken);
+        errors.Join();
         Assert.True(process.ExitCode == 0, $"keepassxc-cli merge exited {process.ExitCode}: {Said()} {output.Result}");
     }
 
