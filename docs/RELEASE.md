@@ -120,10 +120,10 @@ The withdrawn version's files stay at their paths, with their checksums and atte
 
 **When no other release is advertised**, withdrawing one leaves no last known good. The pages then offer no download, only a source build, until step 5's replacement is promoted (founder, 2026-12-06):
 
-- Step 1 replaces [install.md](install.md)'s install blocks with one marked `<!-- install:source -->` that points to [Building from source](install.md#building-from-source). `verify-release-matrix.sh` accepts nothing advertised only while each component's highest release is unadvertised and records its defects. It then requires the source block, no other install block and no published origin on the pages that carried the download, and it still requires the upgrade notice for the withdrawn version. It skips the OS floor checks, since no page offers a package.
+- Step 1 replaces [install.md](install.md)'s install blocks with one marked `<!-- install:source -->` that points to [Building from source](install.md#building-from-source). `verify-release-matrix.sh` accepts nothing advertised only while each component's highest release is unadvertised and records its defects ([all-withdrawn.jq](../scripts/lib/all-withdrawn.jq)). It then requires the source block, no other install block and no published origin on the pages that carried the download, and it still requires the upgrade notice for the withdrawn version. It skips the OS floor checks, since no page offers a package.
 - Step 2 is skipped. There is no earlier version to move the feed back to. Copies on the withdrawn version are offered nothing until a later release, so the feed keeps naming it.
-- In step 3, keypaste.com's download page names no download and points to building from source, and its Download buttons lead to that page.
-- `install.yml` refuses a blank version, since nothing is advertised to install. It still installs a published version that is named.
+- In step 3, keypaste.com's `release.js` sets `withdrawn`, so its download page names no download and points to building from source and its Download buttons lead to that page. The same commit syncs its Help and Developers pages to the `main` commit that carries step 1's install.md, since they are copies of the docs and would otherwise keep the withdrawn install commands. That repository's disclosure check then refuses any page that still names a withdrawn download.
+- `install.yml`'s weekly run, with a blank version, installs nothing and says so. A published version that is named still installs, from the install page its tag published, since install.md no longer has its blocks. Its origin job still checks that every published file stays at its path, starting from the last published origin.
 
 ### A partial upload
 
