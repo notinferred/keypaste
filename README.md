@@ -10,6 +10,8 @@
 
 keypaste keeps your passwords, API keys and project values in a KeePass file on your computer, with no account. When an AI agent such as Claude Code needs a secret, it asks for that one value, and you allow or deny it. Every request is logged, and KeePassXC opens the same file.
 
+<p align="center"><img src="docs/demo/keypaste-demo.gif" width="720" alt="./deploy.sh stops because STRIPE_KEY is not set. An agent asks keypaste for it; in the app's prompt you type the value and choose Use once, then let the agent run ./deploy.sh once with it. keypaste keeps nothing."></p>
+
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/approval-dark.png"><img src="assets/screenshots/approval-light.png" width="360" alt="An agent's request: claude-code asks for STRIPE_SECRET_KEY, with its reason quoted and the choices Deny, Always allow and Allow once."></picture><br><sub>The desktop app</sub></p>
 
 ## Why keypaste
