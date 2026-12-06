@@ -6,14 +6,24 @@ keypaste's own browser extension fills logins from the desktop app into Chrome, 
 
 Install the desktop app first, then keypaste's extension for your browser; [keypaste.com/download](https://keypaste.com/download/) links it. keypaste answers only its own extension, never KeePassXC-Browser.
 
-Settings › Browsers in the app, or `keypaste browser` in a terminal, makes keypaste the program each browser starts for the extension:
+The app sets the browser up by itself: at start and every 30 seconds, wherever the extension is installed and no manifest answers it, it writes the manifest that lets the browser start keypaste. It never replaces another program's manifest, and never sets up a browser you turned off. When another program takes keypaste's place in a browser keypaste set up, the app says so once.
+
+To find the extension it lists the folders in each browser's profiles folder and asks only whether these names exist, opening no file there:
+
+- Chrome, Chromium, Edge and Brave: `Extensions/kabnajpeogcbndlfgibmhiichfkgpdla` or `Extensions/fnecgepocmpbfaplbgmoolfkaphlbfpc` in each profile named `Default` or `Profile <n>`.
+- Firefox and LibreWolf: `prefs.js` and `extensions`, to tell a profile, and `extensions/browser@keypaste.com.xpi`.
+
+An extension loaded unpacked, or a browser whose profiles are outside its usual folder, such as a Snap or Flatpak one, isn't found; turn it on yourself.
+
+Settings › Browser in the app lists each browser as On, Off or what is in the way, or `keypaste browser` in a terminal:
 
 ```sh
 keypaste browser
-keypaste browser on
+keypaste browser on chrome
+keypaste browser on --found
 ```
 
-`keypaste browser` lists each browser, which program it starts for keypaste's extension, and whether the extension is installed. `on` names this keypaste where the browsers read it, replacing another program's; `off` removes keypaste's own. LibreWolf reads Firefox's, and on Windows and macOS Brave reads Chrome's, so each pair turns on and off together.
+`keypaste browser` lists each browser, which program it starts for keypaste's extension, and whether the extension is installed. `on` names this keypaste where the browsers read it; another program's manifest is left unless you add `--replace`, as Settings asks first. `on --found` does the app's check once. `off` removes keypaste's own and keeps the browser off. LibreWolf reads Firefox's, and on Windows and macOS Brave reads Chrome's, so each pair turns on and off together. `browser-hosts.toml` in keypaste's home keeps which browsers keypaste set up and which you turned off.
 
 ## 2. Pair the browser
 

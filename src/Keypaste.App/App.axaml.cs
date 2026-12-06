@@ -64,6 +64,8 @@ internal sealed partial class App : Application, IDisposable
     private AppTray? _tray;
     private SearchShortcut? _searchShortcut;
     private AppUpdates? _updates;
+    private BrowserHostWatch? _browserWatch;
+    private RaisedNotice? _browserTaken;
     private bool _windowWasShown;
     private int _locks;
     private IActivatableLifetime? _activatable;
@@ -223,6 +225,14 @@ internal sealed partial class App : Application, IDisposable
             Relaunch = QuitIntoUpdate,
         };
         _updates.Start();
+
+        if (SetsUpBrowsers && Claim is not null && BrowserHostsFor().Hosts is { } hosts)
+        {
+            _browserWatch = new BrowserHostWatch(hosts, Clock, action => Dispatcher.UIThread.Post(action));
+            _browserWatch.Checked += TakeBrowserCheck;
+            _browserWatch.Start();
+        }
+
         _commands = Commands(_window, _session, home);
         _shortcuts = new Shortcuts(_window, _commands);
         _minimize = Watch(_window, _preferences, _session, () => _unlock?.CancelPendingRestore(), _vaults.LockAll);
@@ -364,6 +374,9 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>The browsers' hosts Settings turns on and off; the user's own unless a test or <c>Program</c> gives others.</summary>
     internal Func<BrowserHostSetup> BrowserHostsFor { get; init; } = BrowserHostSetup.ForThisProcess;
 
+    /// <summary>Whether the app sets up each browser keypaste's extension is installed in, at start and every 30 seconds; only <c>Program</c> or a test turns it on, so no other test writes a browser's manifest.</summary>
+    internal bool SetsUpBrowsers { get; init; }
+
     /// <summary>Shows the Dock icon while the main window is open or a vault is unlocked, so ⌘Tab and the Dock reach the app, and hides it while the app is only in the menu bar; set on macOS alone, and by a test.</summary>
     internal Action<bool>? DockIcon { get; init; }
 
@@ -398,6 +411,27 @@ internal sealed partial class App : Application, IDisposable
         background && preferences.StaysInTray;
 
     /// <summary>Shows the window from the menu bar or tray.</summary>
+    /// <summary>
+    /// What the app's check of the browsers did: Settings' browsers are read again, and a browser another program took from
+    /// keypaste is said in the window and in a notification, which opens Settings › Browser fill.
+    /// </summary>
+    private void TakeBrowserCheck(Core.Browser.HostCheck check)
+    {
+        _shell?.TakeBrowserCheck(check);
+
+        if (check.TakenOver.Count > 0 && _notifications is { } notifications)
+        {
+            _browserTaken?.Remove();
+            _browserTaken = RaisedNotice.Raise(notifications, SystemNotice.BrowserTaken, () => Dispatcher.UIThread.Post(OpenBrowserSettings));
+        }
+    }
+
+    private void OpenBrowserSettings()
+    {
+        OpenWindow();
+        _shell?.OpenSettings(SettingsSectionChoice.Browser);
+    }
+
     /// <summary>Brings the window forward on Agents › Every agent, where how long the lasting answer lasts is set.</summary>
     private void OpenAgentSettings()
     {
@@ -1589,6 +1623,10 @@ internal sealed partial class App : Application, IDisposable
         _searchShortcut = null;
         _updates?.Dispose();
         _updates = null;
+        _browserWatch?.Dispose();
+        _browserWatch = null;
+        _browserTaken?.Remove();
+        _browserTaken = null;
 
         if (_activatable is not null)
         {

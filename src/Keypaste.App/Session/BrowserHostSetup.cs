@@ -1,3 +1,4 @@
+using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Linking;
@@ -19,6 +20,7 @@ internal sealed record BrowserHostSetup(BrowserHosts? Hosts, string Unavailable)
             return new BrowserHostSetup(null, error);
         }
 
-        return new BrowserHostSetup(new BrowserHosts(HostPlaces.ForThisUser(), OperatingSystem.IsWindows() ? new RegistryHostKeys() : null, program), string.Empty);
+        var choices = KeypasteHome.BrowserHostsPath(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable));
+        return new BrowserHostSetup(new BrowserHosts(HostPlaces.ForThisUser(), OperatingSystem.IsWindows() ? new RegistryHostKeys() : null, program, choices), string.Empty);
     }
 }

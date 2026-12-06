@@ -174,6 +174,7 @@ Paths are in `src/Keypaste.Core/`.
 | Share links: making them, and opening one received (`ShareOpening.cs`) | `Sharing/` |
 | The keypaste account links on keypaste.com need: `account.json`, its client, signing in and the sign-ins waiting on their link (`PendingSignIns.cs`) | `Account/` |
 | Browser fill: manifests, pairings, login matching | `Browser/` |
+| Setting browsers up: each browser's manifest (`BrowserHosts.cs`), the extension found in its profiles (`ExtensionPresence.cs`) and `browser-hosts.toml` (`BrowserHostChoices.cs`), which the app checks at start and every 30 seconds (`App/Session/BrowserHostWatch.cs`) and `keypaste browser on --found` once | `Browser/` |
 | Crash reports: scrubber, outbox, sender | `CrashReports/` |
 | The terms of use for keypaste's online services and their one agreement in `app.toml`, which the app and the CLI both ask for | `Terms/` |
 | Import | `Import/`, `Internal/KeePassInterop.Import.cs` |

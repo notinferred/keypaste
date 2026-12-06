@@ -86,7 +86,16 @@ public sealed partial class BrowserVerbTests : IDisposable
         Assert.Contains($"Firefox · another program's manifest is there ({_otherProgram}); keypaste leaves it", _harness.Err, StringComparison.Ordinal);
         Assert.True(File.Exists(other));
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("browser", "on", "firefox"));
+        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("browser", "on", "firefox"));
+        Assert.Contains(
+            $"keypaste browser on: Firefox: another program's manifest is there ({_otherProgram}); keypaste leaves it. keypaste browser on firefox --replace replaces it, and keypaste can't put it back",
+            _harness.Err,
+            StringComparison.Ordinal);
+        Assert.True(File.Exists(other));
+        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("browser"));
+        Assert.EndsWith($"another program: {_otherProgram}", Row(HostBrowser.Firefox), StringComparison.Ordinal);
+
+        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("browser", "on", "firefox", "--replace"));
         Assert.Contains(
             $"Firefox · now starts {_program} for keypaste's extension; it replaced {_otherProgram}, which Firefox started before",
             _harness.Err,
@@ -136,7 +145,8 @@ public sealed partial class BrowserVerbTests : IDisposable
         var rows = json.RootElement.EnumerateArray().ToList();
 
         Assert.Equal(["chrome", "chromium", "edge", "brave", "firefox", "librewolf"], rows.Select(row => row.GetProperty("browser").GetString()));
-        Assert.All(rows, row => Assert.Equal(["browser", "state", "program", "extension", "shares_with"], row.EnumerateObject().Select(property => property.Name)));
+        Assert.All(rows, row => Assert.Equal(["browser", "state", "program", "extension", "shares_with", "turned_off"], row.EnumerateObject().Select(property => property.Name)));
+        Assert.All(rows, row => Assert.False(row.GetProperty("turned_off").GetBoolean()));
         Assert.Equal(("not-set-up", JsonValueKind.Null, "browser-not-found"), (rows[0].GetProperty("state").GetString(), rows[0].GetProperty("program").ValueKind, rows[0].GetProperty("extension").GetString()));
         Assert.Equal(("keypaste", _program), (rows[2].GetProperty("state").GetString(), rows[2].GetProperty("program").GetString()));
         Assert.Equal(OperatingSystem.IsLinux() ? [] : ["brave"], rows[0].GetProperty("shares_with").EnumerateArray().Select(name => name.GetString()));
@@ -176,6 +186,46 @@ public sealed partial class BrowserVerbTests : IDisposable
             Assert.EndsWith("not set up", Row(HostBrowser.Chrome), StringComparison.Ordinal);
             Assert.EndsWith("not set up", Row(HostBrowser.Chromium), StringComparison.Ordinal);
         }
+    }
+
+    [Fact]
+    public void Found_sets_up_each_browser_the_extension_is_in_leaves_another_programs_and_one_turned_off()
+    {
+        Directory.CreateDirectory(Path.Combine(_places.ProfileFolders(HostBrowser.Edge)[0], "Default", "Extensions", BrowserIdentity.EdgeAddOns.Id));
+        Directory.CreateDirectory(Path.Combine(_places.ProfileFolders(HostBrowser.Chromium)[0], "Default", "Extensions", BrowserIdentity.ChromeWebStore.Id));
+        Directory.CreateDirectory(Path.Combine(_places.ProfileFolders(HostBrowser.Chrome)[0], "Default", "Extensions", BrowserIdentity.ChromeWebStore.Id));
+        var other = PlantOther(HostBrowser.Chromium);
+        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("browser", "off", "chrome"));
+
+        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("browser", "on", "--found"));
+
+        Assert.Contains($"Edge · now starts {_program} for keypaste's extension", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains(
+            $"keypaste browser on: Chromium: another program's manifest is there ({_otherProgram}); keypaste leaves it, and keypaste browser on chromium --replace replaces it",
+            _harness.Err,
+            StringComparison.Ordinal);
+        Assert.Contains("keypaste browser on: Chrome: turned off, so keypaste leaves it; keypaste browser on chrome turns it on", _harness.Err, StringComparison.Ordinal);
+        Assert.True(File.Exists(other));
+        Assert.False(File.Exists(_places.ManifestFile(HostBrowser.Chrome)));
+
+        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("browser"));
+        Assert.EndsWith("turned off", Row(HostBrowser.Chrome), StringComparison.Ordinal);
+        Assert.EndsWith($"keypaste at {_program}", Row(HostBrowser.Edge), StringComparison.Ordinal);
+
+        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("browser", "on", "--found"));
+        Assert.Contains("keypaste browser on: no browser to set up; keypaste browser lists each browser", _harness.Err, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("--found chrome")]
+    [InlineData("--found --replace")]
+    [InlineData("")]
+    public void On_takes_browsers_or_found_alone(string given)
+    {
+        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run(["browser", "on", .. given.Split(' ', StringSplitOptions.RemoveEmptyEntries)]));
+
+        Assert.Contains("see keypaste browser on --help", _harness.Err, StringComparison.Ordinal);
+        Assert.False(File.Exists(_places.ManifestFile(HostBrowser.Chrome)));
     }
 
     private static HostBrowser? BravesPartner => OperatingSystem.IsLinux() ? null : HostBrowser.Chrome;
