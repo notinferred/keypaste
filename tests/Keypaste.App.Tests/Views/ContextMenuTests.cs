@@ -66,7 +66,7 @@ public sealed class ContextMenuTests
         Assert.Equal(["Login", "API key", "Project", "Card", "Note", "Identity", "SSH key", "Server", "Database", "Wi-Fi"], kinds.Select(item => item.Header as string));
         kinds.Single(item => item.Header as string == "API key").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         menu.Hide();
-        RenderedShell.Drain();
+        shell.Settle();
 
         var github = entries.Rows.Single(entry => entry.Title == "github");
         Assert.Equal(EntryKind.ApiKey, github.Kind);
@@ -238,6 +238,7 @@ public sealed class ContextMenuTests
         var drawn = shell.Window.GetVisualDescendants().OfType<Control>().First(control => Equals(control.DataContext, chip) && control.IsEffectivelyVisible);
 
         Choose(RightClick(shell.Window, drawn), chip.RemoveLabel);
+        shell.Settle();
 
         Assert.Empty(entries.Detail!.Tags);
     });
