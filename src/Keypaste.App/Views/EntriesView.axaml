@@ -339,7 +339,8 @@
   <!-- The list on the left and the chosen item on the right. -->
   <DockPanel>
 
-    <ctl:ListDetail x:Name="Split" ListWidth="280" DetailLeast="380" ShowsDetail="{Binding HasOpenPane}">
+    <!-- The list starts 8 below the toolbar, where every screen's list does; the notices that sat here are at the window's foot now. -->
+    <ctl:ListDetail x:Name="Split" ListWidth="280" DetailLeast="380" ShowsDetail="{Binding HasOpenPane}" Margin="0,8,0,0">
 
       <!-- The list: its header with the title and the group and sort menu, then its sections of two-line rows. Drawn above the detail so its menus can lie over it. -->
       <Border x:Name="ListColumn" ZIndex="1" BorderBrush="{DynamicResource KpBorderSubtle}" BorderThickness="0,0,1,0">

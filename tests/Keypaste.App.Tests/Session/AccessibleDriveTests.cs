@@ -31,7 +31,7 @@ public sealed class AccessibleDriveTests
         Named<IInvokeProvider>(shell, "Edit fields", AutomationControlType.Button).Invoke();
         After(shell, "Username").SetValue("edited-by-name");
         Named<IInvokeProvider>(shell, "Save", AutomationControlType.Button).Invoke();
-        RenderedShell.Drain();
+        shell.Settle();
 
         Assert.Equal("edited-by-name", shell.Session.Unlocked!.Find(new EntryName(string.Empty, "github"))!.Username);
 
@@ -44,7 +44,7 @@ public sealed class AccessibleDriveTests
         RenderedShell.Drain();
         WindowInput.Type(shell.Window, "added-by-keys");
         Named<IInvokeProvider>(shell, "Save", AutomationControlType.Button).Invoke();
-        RenderedShell.Drain();
+        shell.Settle();
 
         Assert.Contains(EnvResolution.List(shell.Session.Unlocked!, "billing", "dev").Variables, variable => variable.Key == "APP_ADDED");
 

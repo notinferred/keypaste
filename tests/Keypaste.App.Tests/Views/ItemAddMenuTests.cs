@@ -89,7 +89,7 @@ public sealed class ItemAddMenuTests
         {
             items.BeginAddOfKindCommand.Press(kind);
             items.NewItem!.Title = title;
-            items.ConfirmAddCommand.Execute(null);
+            items.ConfirmAddCommand.Press();
             RenderedShell.Drain();
         }
 

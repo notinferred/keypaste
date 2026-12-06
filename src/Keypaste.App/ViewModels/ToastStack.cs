@@ -120,12 +120,23 @@ internal sealed class ToastStack(TimeProvider clock, Action<Action> post) : IDis
 
     internal static TimeSpan DurationOf(string message) => TimeSpan.FromTicks(Math.Max(_shortest.Ticks, _perCharacter.Ticks * message.Length));
 
-    /// <summary>Whether a dialog is up, so a toast waits rather than lying over it.</summary>
+    /// <summary>Whether a dialog is up, so a toast waits rather than lying over it, the one showing as the dialog opens included.</summary>
+    /// <remarks>Toasts sit at the window's foot, where a dialog's answers are, so one already showing waits too and comes back once the dialog closes.</remarks>
     internal bool IsHeld
     {
         get => _isHeld;
         set
         {
+            if (value && !_isHeld && Shown.LastOrDefault() is { } showing)
+            {
+                _waiting ??= (showing.Message, showing.Tone, showing.Offer, showing.SecondOffer);
+
+                foreach (var toast in Shown.ToList())
+                {
+                    Remove(toast);
+                }
+            }
+
             _isHeld = value;
 
             if (!value && _waiting is var (message, tone, offer, second))
