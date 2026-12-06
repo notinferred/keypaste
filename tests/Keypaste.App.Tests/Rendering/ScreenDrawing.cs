@@ -1872,7 +1872,7 @@ internal static class ScreenDrawing
         DrawWindow(new StageReuseWindow(new StageReuseViewModel(ValuePromptTests.Offer()) { Vault = "Personal" }), output, "91q-stage-reuse");
         Draw(ValuePromptTests.AgentPrompt("prod") with { Reason = "Deploying the billing worker; it needs the live Stripe key." }, "91r-value-protected");
         Draw(ValuePromptTests.HookPrompt(), "91s-value-hook");
-        Draw(ValuePromptTests.AgentPrompt() with { ExistingLogin = "dashboard.stripe.com" }, "91t-value-existing-login");
+        Draw(ValuePromptTests.SuggestingPrompt(), "91t-value-suggestions");
         DrawWindow(new SuppliedValueWindow(new SuppliedValueViewModel(SuppliedValuePromptTests.Prompt()) { Vault = "Personal" }), output, "91u-supplied-value");
         DrawWindow(new ClashPickerWindow(new ClashPickerViewModel(ClashPickerTests.AgentPrompt()) { Vault = "Personal" }), output, "91v-clash-picker");
         var picked = new ClashPickerViewModel(ClashPickerTests.AgentPrompt()) { Vault = "Personal" };

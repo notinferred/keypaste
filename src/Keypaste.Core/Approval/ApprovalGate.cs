@@ -271,6 +271,7 @@ public sealed class ApprovalGate : IDisposable
             ValueAction.UseOnce => prompt.UseOnce == UseOnceOffer.Offered && said.Value is { Length: > 0 },
             ValueAction.Save => said.Value is { Length: > 0 } && said.Target is { } target && target >= 0 && target < prompt.SaveTargets.Count,
             ValueAction.Link => said.Value is null && said.Target is { } target && target >= 0 && target < prompt.LinkTargets.Count,
+            ValueAction.UseExisting => said.Value is null && said.Target is { } target && target >= 0 && target < prompt.Suggestions.Count,
             _ => false,
         };
     }

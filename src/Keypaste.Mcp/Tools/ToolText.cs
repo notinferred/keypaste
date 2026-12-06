@@ -335,7 +335,9 @@ internal static class ToolText
         If the vault holds it, it is asked for as request_credential asks, under the same rules, and
         released to you if the user allows it. If it does not, the user types it in keypaste's own
         prompt, and you are NEVER given what they type. They may use it once, save it, or link a field
-        they already have; you are told which, and given a kp:// reference when it is saved. Use once
+        they already have; you are told which, and given a kp:// reference when it is saved. They may
+        instead choose a value the vault holds under another name, which is then released to you as an
+        allowed request_credential is. Use once
         holds the value for your next run of that project's stage, through the run tool, within two
         minutes, and puts it into that one command only. A user's denial is final for that name
         until the vault locks: do not ask again. Default is deny.
