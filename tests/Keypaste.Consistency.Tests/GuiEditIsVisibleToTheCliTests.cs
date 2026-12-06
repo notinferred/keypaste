@@ -50,13 +50,13 @@ public sealed class GuiEditIsVisibleToTheCliTests
     /// argument <c>verify-keepassxc-writeback.sh</c> makes for having KeePassXC write the value.
     /// </remarks>
     [Fact]
-    public void A_password_generated_in_the_gui_is_the_value_the_cli_returns()
+    public async Task A_password_generated_in_the_gui_is_the_value_the_cli_returns()
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
         using var screen = Entries(fixture);
 
         var form = NewItemForm.Open(screen.Model, "api");
-        screen.Model.ConfirmAddCommand.Execute(null);
+        await screen.Model.ConfirmAddCommand.ExecuteAsync(null);
 
         Assert.Null(screen.Model.Error);
 
@@ -80,14 +80,14 @@ public sealed class GuiEditIsVisibleToTheCliTests
     /// cannot pass for six.
     /// </remarks>
     [Fact]
-    public void A_passphrase_generated_in_the_gui_is_the_value_the_cli_returns()
+    public async Task A_passphrase_generated_in_the_gui_is_the_value_the_cli_returns()
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
         using var screen = Entries(fixture);
 
         var form = NewItemForm.Open(screen.Model, "api");
         form.Generator.UseWords = true;
-        screen.Model.ConfirmAddCommand.Execute(null);
+        await screen.Model.ConfirmAddCommand.ExecuteAsync(null);
 
         Assert.Null(screen.Model.Error);
 
@@ -108,7 +108,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
 
     /// <summary>A card, a kind the app added with its template, is an item the CLI shows: its tag, its protected number and its value.</summary>
     [Fact]
-    public void A_card_made_from_its_template_in_the_gui_is_what_the_cli_shows()
+    public async Task A_card_made_from_its_template_in_the_gui_is_what_the_cli_shows()
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
         using var screen = Entries(fixture);
@@ -119,7 +119,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
             form.CustomFields.Single(field => field.Name == "Number").Secret.Type(c);
         }
 
-        screen.Model.ConfirmAddCommand.Execute(null);
+        await screen.Model.ConfirmAddCommand.ExecuteAsync(null);
         Assert.Null(screen.Model.Error);
 
         Assert.Equal(CliApp.ExitSuccess, fixture.Run("show", "visa", "--json", "--reveal"));
@@ -135,7 +135,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
     }
 
     [Fact]
-    public void An_entry_edited_in_the_gui_is_what_the_cli_reads_back()
+    public async Task An_entry_edited_in_the_gui_is_what_the_cli_reads_back()
     {
         using var fixture = new VaultFixture(("github", "gh-password"));
         using var screen = Entries(fixture);
@@ -145,7 +145,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
 
         detail.EditCommand.Execute(null);
         detail.DraftUsername = "someone-else";
-        detail.SaveCommand.Execute(null);
+        await detail.SaveCommand.ExecuteAsync(null);
 
         Assert.Null(screen.Model.Error);
 
@@ -308,7 +308,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
     /// <c>docs/desktop.md</c> offers, while somebody alt-tabs to a terminal.
     /// </remarks>
     [Fact]
-    public void A_cli_write_during_a_gui_session_is_not_clobbered_by_the_next_gui_save()
+    public async Task A_cli_write_during_a_gui_session_is_not_clobbered_by_the_next_gui_save()
     {
         using var fixture = new VaultFixture(("github", "gh-password"));
         using var screen = Entries(fixture);
@@ -322,7 +322,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
 
         detail.EditCommand.Execute(null);
         detail.DraftUsername = "someone-else";
-        detail.SaveCommand.Execute(null);
+        await detail.SaveCommand.ExecuteAsync(null);
 
         Assert.NotNull(screen.Model.Error);
 
@@ -336,7 +336,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
     /// tag it adds puts the entry in the project <c>keypaste project show</c> lists.
     /// </summary>
     [Fact]
-    public void A_field_and_a_tag_added_in_the_gui_are_what_the_cli_reads()
+    public async Task A_field_and_a_tag_added_in_the_gui_are_what_the_cli_reads()
     {
         using var fixture = new VaultFixture(("github", "gh-password"));
         using var screen = Entries(fixture);
@@ -353,11 +353,11 @@ public sealed class GuiEditIsVisibleToTheCliTests
             added.Value.Type(c);
         }
 
-        detail.SaveCommand.Execute(null);
+        await detail.SaveCommand.ExecuteAsync(null);
         detail.DraftTag = "env:billing:prod";
-        detail.AddTagCommand.Execute(null);
+        await detail.AddTagCommand.ExecuteAsync(null);
         Assert.Contains("Joining billing/prod: API_TOKEN.", detail.TagChangeLines);
-        detail.ConfirmTagChangeCommand.Execute(null);
+        await detail.ConfirmTagChangeCommand.ExecuteAsync(null);
 
         Assert.Null(screen.Model.Error);
 

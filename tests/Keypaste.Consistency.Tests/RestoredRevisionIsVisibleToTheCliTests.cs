@@ -113,14 +113,16 @@ public sealed class RestoredRevisionIsVisibleToTheCliTests
             detail.NewPassword.Type(c);
         }
 
-        detail.SaveCommand.Execute(null);
+        // The command saves off the caller's thread; nothing here owns a window's thread, so waiting for it is what a person does.
+        detail.SaveCommand.ExecuteAsync(null).GetAwaiter().GetResult();
     }
 
     private static void Restore(EntryDetailViewModel detail, bool oldest)
     {
         var history = detail.History;
         history.Selected = oldest ? history.Rows[^1] : history.Rows[0];
-        history.RestoreCommand.Execute(null);
+        // The command saves off the caller's thread; nothing here owns a window's thread, so waiting for it is what a person does.
+        history.RestoreCommand.ExecuteAsync(null).GetAwaiter().GetResult();
     }
 
     private static Screen Entries(VaultFixture fixture)

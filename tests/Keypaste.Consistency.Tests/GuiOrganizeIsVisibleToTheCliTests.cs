@@ -32,7 +32,7 @@ public sealed class GuiOrganizeIsVisibleToTheCliTests
     /// with its history and the revision the rename made.
     /// </summary>
     [Fact]
-    public void An_entry_renamed_in_the_gui_is_read_by_keypaste_get_in_its_own_group()
+    public async Task An_entry_renamed_in_the_gui_is_read_by_keypaste_get_in_its_own_group()
     {
         using var fixture = new VaultFixture(("seed", "seed-password"), ("servers/database", "pg-secret"));
 
@@ -46,7 +46,7 @@ public sealed class GuiOrganizeIsVisibleToTheCliTests
             entries.Selected = entries.Rows.Single(row => row.Title == "database");
             entries.Detail!.EditCommand.Execute(null);
             entries.Detail.DraftTitle = "database-old";
-            entries.Detail.SaveCommand.Execute(null);
+            await entries.Detail.SaveCommand.ExecuteAsync(null);
 
             Assert.Null(entries.Error);
         }

@@ -27,6 +27,43 @@ public sealed class WriteThroughSessionTests
         Assert.Contains("MINE", TitlesOnDisk(fixture));
     }
 
+    /// <summary>A save derives the vault's key for a second or more at a strong setting, so the window's writes leave its thread free and say they are saving (D.6).</summary>
+    [Fact]
+    public async Task A_write_from_the_window_runs_off_its_thread_and_is_saving_until_it_returns()
+    {
+        using var fixture = new TempVault();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+        Unlock(session, fixture);
+        var caller = Environment.CurrentManagedThreadId;
+        using var editing = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var changes = 0;
+        session.WritingChanged += (_, _) => changes++;
+        int? editedOn = null;
+
+        var write = session.WriteAsync(
+            vault =>
+            {
+                editedOn = Environment.CurrentManagedThreadId;
+                editing.Set();
+                release.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+                return Add(vault, "MINE");
+            },
+            added => added);
+
+        Assert.True(editing.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken), "the edit never ran");
+        Assert.False(write.IsCompleted, "the write returned before its edit finished");
+        Assert.True(session.IsWriting);
+        release.Set();
+        var written = await write;
+
+        Assert.Equal(WriteOutcome.Saved, written.Outcome);
+        Assert.NotEqual(caller, editedOn);
+        Assert.False(session.IsWriting);
+        Assert.Equal(2, changes);
+        Assert.Contains("MINE", TitlesOnDisk(fixture));
+    }
+
     [Fact]
     public void An_edit_that_changes_nothing_writes_nothing()
     {

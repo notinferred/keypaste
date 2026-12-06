@@ -584,7 +584,7 @@ public sealed class NewItemTests : IDisposable
         Assert.Null(form.Template);
         Assert.Equal(TemplateChoice.All.Select(choice => choice.Label), form.Templates.Select(choice => choice.Label));
         Assert.DoesNotContain(form.Templates, choice => choice.Label.Contains("Passkey", StringComparison.Ordinal));
-        Assert.Null(form.Create());
+        Assert.Null(form.CreateAsync().Finish());
 
         form.ChooseTemplateCommand.Press(ItemTemplate.Card);
 
