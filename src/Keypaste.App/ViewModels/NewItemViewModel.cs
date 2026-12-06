@@ -964,17 +964,17 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             return;
         }
 
-        GeneratorPopover = new GeneratorPopoverViewModel(_clipboard, Generator, Password, KeepGenerated, UseGenerated, CloseGenerator);
+        GeneratorPopover = new GeneratorPopoverViewModel(_clipboard, Generator, Password, KeepGeneratedAsync, UseGenerated, CloseGenerator);
     }
 
-    private string? KeepGenerated(SecretField value)
+    private async Task<string?> KeepGeneratedAsync(SecretField value)
     {
         var session = _saveIn.Session;
-        var kept = session.Write(vault => value.KeepGenerated(vault, null), _ => true);
+        var (problem, id) = await GeneratorHistoryViewModel.KeepWithIdAsync(session, value, null).ConfigureAwait(true);
 
-        if (kept.Outcome != WriteOutcome.Saved || kept.Value is not { } id)
+        if (problem is not null || id is null)
         {
-            return kept.Problem("generate it again") ?? Strings.GeneratedValueNotKept;
+            return problem ?? Strings.GeneratedValueNotKept;
         }
 
         _keptBeforeCreate = (session, id);

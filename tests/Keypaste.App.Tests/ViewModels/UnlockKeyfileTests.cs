@@ -175,7 +175,7 @@ public sealed class UnlockKeyfileTests : IDisposable
         Assert.Contains("notes.txt", recommendations.FragileKeyFileWarning, StringComparison.Ordinal);
         Assert.Equal(1, recommendations.NeedsReview);
 
-        recommendations.DismissFragileKeyFileCommand.Execute(null);
+        recommendations.DismissFragileKeyFileCommand.Press();
 
         Assert.Equal(0, recommendations.NeedsReview);
         using var next = new RecommendationsViewModel(_session, _home.Path);

@@ -77,7 +77,7 @@ internal sealed partial class ExportImportView : UserControl
             return;
         }
 
-        var command = model.IsImported ? model.CancelCommand : model.ConfirmCommand;
+        System.Windows.Input.ICommand command = model.IsImported ? model.CancelCommand : model.ConfirmCommand;
 
         if (command.CanExecute(null))
         {

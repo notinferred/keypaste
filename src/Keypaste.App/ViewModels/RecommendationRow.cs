@@ -26,7 +26,7 @@ internal sealed partial class RecommendationRow : ObservableObject, IRecommendat
         ConfirmMoveToStageCommand = new AsyncRelayCommand(() => owner.MoveToStageAsync(this), () => ChosenStage is not null && HasIncludedKeys);
         CancelMoveToStageCommand = new RelayCommand(() => Stages = []);
         OpenCommand = new RelayCommand(() => owner.Open(this));
-        DismissCommand = new RelayCommand(() => owner.Dismiss(this));
+        DismissCommand = new AsyncRelayCommand(() => owner.DismissAsync(this));
         ReviewAgainCommand = new RelayCommand(() => owner.ReviewAgain(this));
     }
 
@@ -101,7 +101,9 @@ internal sealed partial class RecommendationRow : ObservableObject, IRecommendat
 
     public RelayCommand OpenCommand { get; }
 
-    public IRelayCommand DismissCommand { get; }
+    public AsyncRelayCommand DismissCommand { get; }
+
+    IRelayCommand IRecommendationRow.DismissCommand => DismissCommand;
 
     public RelayCommand ReviewAgainCommand { get; }
 

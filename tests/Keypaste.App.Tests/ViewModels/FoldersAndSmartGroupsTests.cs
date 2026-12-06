@@ -279,7 +279,7 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         Assert.Equal(row, shell.SelectedSidebarRow);
         Assert.Equal(["github"], Items(shell).Rows.Select(listed => listed.Title));
 
-        shell.DeleteSmartGroup(row.Vault, row.Group);
+        shell.DeleteSmartGroupAsync(row.Vault, row.Group).Finish();
 
         Assert.Empty(_session.Unlocked.ReadSmartGroups());
         Assert.Empty(shell.SidebarRows.OfType<SmartGroupRow>());
@@ -302,8 +302,8 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
     {
         using var shell = Shell();
 
-        shell.MakeSmartGroupOfTag(_session, "work");
-        shell.MakeSmartGroupOfTag(_session, "work");
+        shell.MakeSmartGroupOfTagAsync(_session, "work").Finish();
+        shell.MakeSmartGroupOfTagAsync(_session, "work").Finish();
 
         var group = Assert.Single(_session.Unlocked!.ReadSmartGroups());
         Assert.Equal("work", group.Name);

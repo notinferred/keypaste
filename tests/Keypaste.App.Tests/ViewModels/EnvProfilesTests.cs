@@ -227,7 +227,7 @@ public sealed class EnvProfilesTests : IDisposable
     }
 
     [Fact]
-    public void Export_writes_the_projects_sealed_file_whatever_the_stage_and_allows_its_folder()
+    public async Task Export_writes_the_projects_sealed_file_whatever_the_stage_and_allows_its_folder()
     {
         using var screen = new EnvSetsViewModel(_session, _countdown);
         var project = Open(screen);
@@ -238,7 +238,7 @@ public sealed class EnvProfilesTests : IDisposable
 
         project.SelectedProfile = "prod";
         var path = Path.Combine(_fixture.Home, EnvReferenceFile.FileName);
-        Assert.StartsWith("Wrote the sealed .env.keypaste for acme-api", project.Copy.ExportReferences(path), StringComparison.Ordinal);
+        Assert.StartsWith("Wrote the sealed .env.keypaste for acme-api", await project.Copy.ExportReferencesToAsync(path), StringComparison.Ordinal);
 
         var written = File.ReadAllBytes(path);
         Assert.Equal(SealedEnvFileRead.Read, SealedEnvFile.TryRead(written, out var file, out _));
@@ -247,9 +247,9 @@ public sealed class EnvProfilesTests : IDisposable
         Assert.DoesNotContain("kp://", Encoding.UTF8.GetString(written), StringComparison.Ordinal);
         Assert.True(_session.FoldersOf(_session.Unlocked!)!.Allows(_fixture.Home, verified!.ProjectId));
 
-        Assert.Contains("already exists", project.Copy.ExportReferences(path), StringComparison.Ordinal);
-        Assert.StartsWith("Wrote", project.Copy.ExportReferences(path, replace: true), StringComparison.Ordinal);
-        Assert.Contains("is a vault", project.Copy.ExportReferences(_fixture.Path_, replace: true), StringComparison.Ordinal);
+        Assert.Contains("already exists", await project.Copy.ExportReferencesToAsync(path), StringComparison.Ordinal);
+        Assert.StartsWith("Wrote", await project.Copy.ExportReferencesToAsync(path, replace: true), StringComparison.Ordinal);
+        Assert.Contains("is a vault", await project.Copy.ExportReferencesToAsync(_fixture.Path_, replace: true), StringComparison.Ordinal);
         Assert.DoesNotContain(_prodValue, File.ReadAllText(path), StringComparison.Ordinal);
     }
 

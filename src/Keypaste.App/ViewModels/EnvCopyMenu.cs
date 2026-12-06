@@ -155,27 +155,32 @@ internal sealed partial class EnvCopyMenu : ObservableObject
     /// <param name="path">The file.</param>
     /// <param name="replace">Whether an existing file may be replaced.</param>
     /// <returns>What happened, in a sentence the screen shows.</returns>
-    internal string ExportReferences(string path, bool replace = false) => Export(path, replace, out _);
+    internal async Task<string> ExportReferencesToAsync(string path, bool replace = false) => (await ExportAsync(path, replace).ConfigureAwait(true)).Message;
 
-    private string Export(string path, bool replace, out bool written)
+    private async Task<(string Message, bool Written)> ExportAsync(string path, bool replace)
     {
         ArgumentNullException.ThrowIfNull(path);
-        written = false;
-        GiveIds();
+        await GiveIdsAsync().ConfigureAwait(true);
 
         // The seal key is made and saved before the file names it, so no file is sealed under a key the vault did not keep.
-        var keyed = _session.Write(vault => ProjectSealKey.Ensure(vault, Project), update => update.Changed);
+        var project = Project;
+        var keyed = await _session.WriteAsync(vault => ProjectSealKey.Ensure(vault, project), update => update.Changed).ConfigureAwait(true);
 
         if (keyed.Outcome is not (WriteOutcome.Saved or WriteOutcome.NothingToSave))
         {
-            return $"The project's seal key could not be saved{(keyed.Reason is { } why ? $": {why.TrimEnd('.')}" : string.Empty)}. Nothing was written.";
+            return ($"The project's seal key could not be saved{(keyed.Reason is { } why ? $": {why.TrimEnd('.')}" : string.Empty)}. Nothing was written.", false);
         }
 
+        return Written(path, replace);
+    }
+
+    private (string Message, bool Written) Written(string path, bool replace)
+    {
         using var read = _session.Read();
 
         if (read.Vault is not { } vault)
         {
-            return "The vault is locked. Unlock it, then try again.";
+            return ("The vault is locked. Unlock it, then try again.", false);
         }
 
         var target = Path.GetFullPath(path);
@@ -183,17 +188,17 @@ internal sealed partial class EnvCopyMenu : ObservableObject
 
         if (VaultOverwriteRule.Check(vault.Path, target) != VaultOverwrite.None)
         {
-            return overVault;
+            return (overVault, false);
         }
 
         if (File.Exists(target) && !replace)
         {
-            return $"{target} already exists, so nothing was written. Replace it to overwrite it.";
+            return ($"{target} already exists, so nothing was written. Replace it to overwrite it.", false);
         }
 
         var stage = _stage();
         var export = EnvReferenceExport.Run(vault, Project, stage, target, replace);
-        written = export.Outcome == EnvReferenceExportOutcome.Written;
+        var written = export.Outcome == EnvReferenceExportOutcome.Written;
 
         if (written)
         {
@@ -201,7 +206,7 @@ internal sealed partial class EnvCopyMenu : ObservableObject
             Refresh(_referenceKeys, _referenceIds);
         }
 
-        return export.Outcome switch
+        return (export.Outcome switch
         {
             EnvReferenceExportOutcome.Written =>
                 $"Wrote the sealed .env.keypaste for {DisplayName} to {target}. It loads the stage chosen at run time, holds no value and is safe to commit.",
@@ -211,7 +216,7 @@ internal sealed partial class EnvCopyMenu : ObservableObject
                 $"{EntryNameSanitizer.SanitizeProse(export.Problem, 1024).Text.TrimEnd('.')}. Nothing was written. Correct that, then export again.",
             EnvReferenceExportOutcome.OverVault => overVault,
             _ => $"{target} could not be written: {export.Problem?.TrimEnd('.')}. Choose another place.",
-        };
+        }, written);
     }
 
     private async Task ExportReferencesAsync()
@@ -222,7 +227,7 @@ internal sealed partial class EnvCopyMenu : ObservableObject
         }
 
         // The save dialog has already asked before replacing a file, so its answer is the person's.
-        var message = Export(path, replace: true, out var written);
+        var (message, written) = await ExportAsync(path, replace: true).ConfigureAwait(true);
 
         if (written)
         {
@@ -296,7 +301,7 @@ internal sealed partial class EnvCopyMenu : ObservableObject
     private async Task CopyReferencesAsync()
     {
         _report(null);
-        GiveIds();
+        await GiveIdsAsync().ConfigureAwait(true);
         await _clipboard.CopyPlainAsync(ReferenceLines, $"{DisplayName} references").ConfigureAwait(true);
     }
 
@@ -318,9 +323,10 @@ internal sealed partial class EnvCopyMenu : ObservableObject
     /// Gives the project and its variables their IDs where its record has none, saved before a reference leaves, so the reference
     /// still finds its variable after a rename. A save that fails leaves the IDs in the open vault, which the next save writes.
     /// </summary>
-    private void GiveIds()
+    private async Task GiveIdsAsync()
     {
-        _session.Write(vault => ProjectRecords.Ensure(vault, Project), update => update.Changed);
+        var project = Project;
+        await _session.WriteAsync(vault => ProjectRecords.Ensure(vault, project), update => update.Changed).ConfigureAwait(true);
 
         using (var read = _session.Read())
         {

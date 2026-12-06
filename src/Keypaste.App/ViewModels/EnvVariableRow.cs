@@ -134,7 +134,7 @@ internal sealed class EnvVariableRow : ObservableObject, IRevealSource, ICountsC
         }
     }
 
-    private Task CopyReferenceAsync() => _owner.Clipboard.CopyPlainAsync(_owner.ReferenceWithId(this), Resources.Strings.Reference);
+    private async Task CopyReferenceAsync() => await _owner.Clipboard.CopyPlainAsync(await _owner.ReferenceWithIdAsync(this).ConfigureAwait(true), Resources.Strings.Reference).ConfigureAwait(true);
 
     /// <inheritdoc/>
     public Task CopyCountedAsync(ClipboardCountdown clipboard, Func<Task> copy) => _owner.CopyCountedAsync(Source.Entry, clipboard, copy);
