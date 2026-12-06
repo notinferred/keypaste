@@ -176,12 +176,13 @@ internal static class ShareCommand
         // Copies or prints the link and says what was made, whether this keypaste made it or the app holding the vault did.
         int Handed(string link, ShareInfo info, ReadOnlySpan<char> generated, Func<string, string> uncopied)
         {
-            if (print && !json)
+            if (print)
             {
-                context.Stdout.WriteLine(link);
-            }
-            else if (print)
-            {
+                // Under --json the link is one of the object's keys, so stdout stays one object.
+                if (!json)
+                {
+                    context.Stdout.WriteLine(link);
+                }
             }
             else if (context.Clipboard.TrySet(link, out var clipboardError) != ClipboardStatus.Ok)
             {
@@ -229,8 +230,12 @@ internal static class ShareCommand
 
         int RoutedDone(EditDone done, CliContext asked)
         {
-            var handover = done.Handover!;
-            var id = done.Names[0];
+            if (done is not { Handover: { } handover, Names: [var id, ..] })
+            {
+                asked.Stderr.WriteLine("keypaste share: the keypaste app said the link was made but did not hand it over; end it in the app's Settings › Share links");
+                return CliApp.ExitInternalError;
+            }
+
             var info = new ShareInfo(
                 id,
                 done.Item,
@@ -247,7 +252,15 @@ internal static class ShareCommand
                 handover.Link,
                 info,
                 handover.Passphrase,
-                clipboardError => $"keypaste share: {clipboardError}, and the link the app made still opens; end it with keypaste share revoke {AsOperand(id)}, or pass --reveal to get a link on stdout");
+                clipboardError =>
+                {
+                    // Ended here as a link this keypaste made is, so a link nobody could hand on is not left open.
+                    var ended = handover.RevokeToken is { } token
+                        && new ShareClient(handler, endpoint).RevokeAsync(id, token, CancellationToken.None).GetAwaiter().GetResult() == ShareFailure.None;
+                    return ended
+                        ? $"keypaste share: {clipboardError}; the link the app made was ended, so pass --reveal to get a link on stdout"
+                        : $"keypaste share: {clipboardError}, and the link the app made still opens; end it with keypaste share revoke {AsOperand(id)}, or pass --reveal to get a link on stdout";
+                });
         }
 
         var route = new OwnerRoute("share", Routed, RoutedDone) { Closed = OwnerEdit.ClosedOnShare("share", "no link was made") };

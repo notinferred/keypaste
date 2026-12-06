@@ -90,7 +90,7 @@ public sealed partial class SessionEditor
         });
 
         var reply = edit is CreateShare create
-            ? await CreateAsync(service, vault, create, check.Preview!.Entry!).ConfigureAwait(false)
+            ? await CreateAsync(service, vault, create, check.Preview!.Entry!, cancellationToken).ConfigureAwait(false)
             : await RevokeAsync(service, vault, (RevokeShare)edit).ConfigureAwait(false);
 
         if (reply.Done is { } done)
@@ -121,7 +121,7 @@ public sealed partial class SessionEditor
         };
     }
 
-    private async Task<EditReply> CreateAsync(ShareService service, Vault vault, CreateShare create, EntryName item)
+    private async Task<EditReply> CreateAsync(ShareService service, Vault vault, CreateShare create, EntryName item, CancellationToken terminal)
     {
         using var passphrase = create.Seal switch
         {
@@ -142,14 +142,26 @@ public sealed partial class SessionEditor
         }
 
         var info = outcome.Info!;
+
+        // A terminal that stopped waiting while the link was made would never be handed it, so it is ended rather than left open.
+        if (terminal.IsCancellationRequested)
+        {
+            var ended = await service.RevokeAsync(vault, info.Id, CancellationToken.None).ConfigureAwait(false);
+            _narrate?.Invoke($"ended share {info.Id}: the terminal that asked for it had gone");
+            return Refused(AuditMethod.Cancelled, ended.Ok
+                ? "the terminal stopped waiting before the link reached it, so the link was ended"
+                : $"the terminal stopped waiting before the link reached it, and the link could not be ended ({ended.Message}); end it in Settings › Share links");
+        }
+
         var generated = create.Seal == ShareSeal.Generated ? new string(passphrase!.Value) : null;
+        var revokeToken = new ShareStore(vault).TryGetRevokeToken(info.Id, out var token) ? token : null;
 
         return new EditReply(AuditDecision.Granted, AuditMethod.Prompt, "a person allowed it, and the link was made")
         {
             Done = new EditDone(EditAction.CreateShare, EditOutcome.ShareCreated, info.What)
             {
                 Names = [info.Id],
-                Handover = new ShareHandover(outcome.Link!, generated, info.Expires, info.Item),
+                Handover = new ShareHandover(outcome.Link!, generated, info.Expires, info.Item) { RevokeToken = revokeToken },
             },
             Recorded = true,
         };

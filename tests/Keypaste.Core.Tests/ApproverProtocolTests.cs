@@ -166,6 +166,21 @@ public sealed class ApproverProtocolTests
         Assert.Equal(AuditMethod.Failed, future.Refusal);
     }
 
+    /// <summary>An attachment lists the edits its owner takes, so a terminal asks rather than infers from a version; an older owner's lists none.</summary>
+    [Fact]
+    public void AnAttachmentCarriesTheEditsItsOwnerTakes_AndAnOlderOnesReadsAsNone()
+    {
+        var reply = AttachReply.To("session-one") with { OwnerVersion = "1.0.0", Edits = ["set", "share-add"] };
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(reply), out AttachReply? decoded));
+        Assert.Equal(["set", "share-add"], decoded.Edits);
+
+        var older = ApproverFrame.Versioned("""{"kind":"attach","session":"session-one","reason":"","owner_version":"1.0.0"}""");
+
+        Assert.True(ApproverProtocol.TryDecode(older, out AttachReply? old));
+        Assert.Null(old.Edits);
+    }
+
     /// <summary>A refused rules change says how it was refused, so a terminal tells a person's Deny from a failure; an older app's reply carries none.</summary>
     [Fact]
     public void ARefusedRulesChangeKeepsItsMethod_AndOneWithoutReadsAsNone()

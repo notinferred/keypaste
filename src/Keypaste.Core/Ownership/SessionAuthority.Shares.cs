@@ -1,3 +1,4 @@
+using Keypaste.Core.Ipc;
 using Keypaste.Core.Sharing;
 
 namespace Keypaste.Core.Ownership;
@@ -10,4 +11,9 @@ public sealed partial class SessionAuthority
 
     /// <summary>Makes the share service a terminal's share and share revoke go through, which saves through the save it is given; null when this owner ends none.</summary>
     public Func<Func<Action, string?>, ShareService>? Shares { get; init; }
+
+    /// <summary>The terminal edits this owner takes, by wire word: none without an editor, and no link made or ended without <see cref="Shares"/>.</summary>
+    private IReadOnlyList<string>? TakenEdits() => _editor is null
+        ? []
+        : [.. ApproverProtocol.EditWords.Where(word => Shares is not null || word is not ("share-create" or "share-revoke"))];
 }

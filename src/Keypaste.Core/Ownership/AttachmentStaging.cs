@@ -24,8 +24,25 @@ public sealed class AttachmentStaging
     /// <summary>What a terminal is told while another terminal's file is being sent.</summary>
     internal const string Busy = "another file is being sent to the keypaste app; try again once it is done";
 
+    /// <summary>How long a file may receive nothing before another terminal's first part may take its place.</summary>
+    internal static readonly TimeSpan Stalled = TimeSpan.FromSeconds(30);
+
     private readonly Lock _lock = new();
+    private readonly TimeProvider _clock;
     private StagedFile? _held;
+
+    /// <summary>A staging on the system's clock.</summary>
+    public AttachmentStaging()
+        : this(TimeProvider.System)
+    {
+    }
+
+    /// <summary>A staging whose stalled files are judged by <paramref name="clock"/>.</summary>
+    /// <param name="clock">The time a part arrives.</param>
+    internal AttachmentStaging(TimeProvider clock)
+    {
+        _clock = clock ?? throw new ArgumentNullException(nameof(clock));
+    }
 
     /// <summary>How many files are held: zero or one.</summary>
     internal int Held
@@ -48,15 +65,23 @@ public sealed class AttachmentStaging
     {
         lock (_lock)
         {
+            var now = _clock.GetUtcNow();
+
+            // A file that stopped arriving gives way to a new one, so a connection left open can't hold the slot for good.
             if (_held is { } other && !string.Equals(other.Connection, connectionId, StringComparison.Ordinal))
             {
-                return new AttachmentPartReply(false, 0, Busy) { Refusal = EditRefusalKind.Conflict };
+                if (part.Offset != 0 || now - other.LastPart < Stalled)
+                {
+                    return new AttachmentPartReply(false, 0, Busy) { Refusal = EditRefusalKind.Conflict };
+                }
+
+                Release();
             }
 
             if (part.Offset == 0)
             {
                 Release();
-                _held = new StagedFile(connectionId, session, part.Total);
+                _held = new StagedFile(connectionId, session, part.Total, now);
             }
 
             if (_held is not { } file
@@ -69,7 +94,7 @@ public sealed class AttachmentStaging
                 return new AttachmentPartReply(false, 0, "the file's parts arrived out of order; nothing is held, so send it again") { Refusal = EditRefusalKind.Invalid };
             }
 
-            file.Append(part.Data);
+            file.Append(part.Data, now);
             return new AttachmentPartReply(true, file.Received, string.Empty);
         }
     }
@@ -119,7 +144,7 @@ public sealed class AttachmentStaging
     }
 
     /// <summary>One file's bytes as they arrive, its buffer grown by doubling, each outgrown buffer zeroed before it is let go.</summary>
-    private sealed class StagedFile(string connection, string session, int total)
+    private sealed class StagedFile(string connection, string session, int total, DateTimeOffset started)
     {
         private byte[] _bytes = [];
 
@@ -131,8 +156,13 @@ public sealed class AttachmentStaging
 
         internal int Received { get; private set; }
 
-        internal void Append(ReadOnlySpan<byte> data)
+        /// <summary>When its last part arrived, or it was started.</summary>
+        internal DateTimeOffset LastPart { get; private set; } = started;
+
+        internal void Append(ReadOnlySpan<byte> data, DateTimeOffset at)
         {
+            LastPart = at;
+
             if (Received + data.Length > _bytes.Length)
             {
                 var grown = new byte[Math.Min(Total, Math.Max(Received + data.Length, _bytes.Length * 2))];

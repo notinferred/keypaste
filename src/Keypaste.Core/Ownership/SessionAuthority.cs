@@ -356,7 +356,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         _attached[connectionId] = attachment;
 
         // A browser's attachment is told the hash its extension files this computer's pairing under.
-        return Answer(AttachReply.To(lifetime.Id) with { DatabaseHash = browser is null ? null : _browsers?.DatabaseHash() });
+        return Answer(AttachReply.To(lifetime.Id) with { DatabaseHash = browser is null ? null : _browsers?.DatabaseHash(), Edits = TakenEdits() });
     }
 
     /// <inheritdoc/>
@@ -2172,7 +2172,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         ArgumentNullException.ThrowIfNull(connectionId);
 
         _attached.TryRemove(connectionId, out _);
-        _staged.Discard(connectionId);
+        DiscardStaged(connectionId);
     }
 
     private SessionLifetime? Live() => _lifetime() is { IsLive: true } lifetime ? lifetime : null;

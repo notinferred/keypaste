@@ -55,7 +55,7 @@ internal static class SessionPipe
 
         if (attached is { Attached: true, Session: { } session })
         {
-            return new SessionAttachment(client, session, Refusal: null) { OwnerVersion = attached.OwnerVersion };
+            return new SessionAttachment(client, session, Refusal: null) { OwnerVersion = attached.OwnerVersion, Edits = attached.Edits };
         }
 
         await client.DisposeAsync();
@@ -74,6 +74,12 @@ internal sealed record SessionAttachment(ApproverClient? Client, string? Session
 {
     /// <summary>The version the attached owner reported, or null from one older than that field or when nothing attached.</summary>
     internal string? OwnerVersion { get; init; }
+
+    /// <summary>The terminal edits the owner said it takes, or null from one older than that list.</summary>
+    internal IReadOnlyList<string>? Edits { get; init; }
+
+    /// <summary>Whether the owner said it takes an edit, by its wire word; an owner that sent no list takes none of the edits added with it.</summary>
+    internal bool Takes(string edit) => Edits?.Contains(edit, StringComparer.Ordinal) == true;
 
     /// <summary>Nothing holds the vault unlocked.</summary>
     internal static SessionAttachment Nobody { get; } = new(null, null, null);

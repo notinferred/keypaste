@@ -8,6 +8,12 @@ public sealed partial class SessionAuthority
 {
     private AttachmentStaging _staged = new();
 
+    /// <summary>
+    /// What sets this authority's connections apart in a staging every vault of the app shares, since each vault's listener
+    /// numbers its own connections from one.
+    /// </summary>
+    private readonly string _stagingPrefix = Guid.NewGuid().ToString("N") + "/";
+
     /// <summary>Where a terminal's file is held, which the vaults of one app share; one of its own by default.</summary>
     internal AttachmentStaging Staging
     {
@@ -29,9 +35,11 @@ public sealed partial class SessionAuthority
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(connectionId);
 
-        if (!TryAdmit(request.Vault, request.Session, connectionId, out _, out var refusal))
+        var slot = Slot(connectionId);
+
+        if (!TryAdmit(request.Vault, request.Session, connectionId, out var admitted, out var refusal))
         {
-            _staged.Discard(connectionId);
+            _staged.Discard(slot);
             return ValueTask.FromResult(new AttachmentPartReply(false, 0, refusal.Reason));
         }
 
@@ -42,15 +50,29 @@ public sealed partial class SessionAuthority
 
         if (request.Total > EntryAttachment.MaximumSize)
         {
-            _staged.Discard(connectionId);
+            _staged.Discard(slot);
             return ValueTask.FromResult(new AttachmentPartReply(false, 0, $"the file is larger than {EntryAttachment.MaximumSize / (1024 * 1024)} MiB, the most keypaste attaches")
             {
                 Refusal = EditRefusalKind.Invalid,
             });
         }
 
-        return ValueTask.FromResult(_staged.Add(connectionId, request.Session, request));
+        var reply = _staged.Add(slot, request.Session, request);
+
+        // A lock frees the file at once, rather than leaving it for the connection's end or the next sender's takeover.
+        if (reply.Accepted && request.Offset == 0)
+        {
+            admitted.Ended.Register(() => _staged.Discard(slot));
+        }
+
+        return ValueTask.FromResult(reply);
     }
+
+    /// <summary>A connection's key in the staging the app's vaults share.</summary>
+    private string Slot(string connectionId) => _stagingPrefix + connectionId;
+
+    /// <summary>Zeroes and releases the file a connection that ended was sending.</summary>
+    private void DiscardStaged(string connectionId) => _staged.Discard(Slot(connectionId));
 
     /// <summary>Joins the file a connection sent to the <c>set --attach</c> edit that names it, which zeroes the file once disposed.</summary>
     /// <remarks>Any other edit is left as it is; the edit's own check refuses a file that did not arrive whole or is not the one it names.</remarks>
@@ -61,7 +83,7 @@ public sealed partial class SessionAuthority
             return default;
         }
 
-        var bytes = _staged.Take(connectionId, request.Session);
+        var bytes = _staged.Take(Slot(connectionId), request.Session);
         request = request with { Edit = attach with { Content = bytes } };
         return new StagedContent(bytes);
     }

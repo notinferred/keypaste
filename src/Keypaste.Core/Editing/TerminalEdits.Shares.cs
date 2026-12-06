@@ -111,6 +111,11 @@ public static partial class TerminalEdits
             return new EditCheck { Refusal = refusal };
         }
 
+        if (ShareService.Unshareable(vault, item, create.Field) is { } nothing)
+        {
+            return new EditCheck { Refusal = new EditRefusal(EditRefusalKind.NotFound, nothing) };
+        }
+
         var shown = Shown(TerminalEdit.PathOf(item));
         var field = ShareService.Picked(create.Field) is { } picked ? Joined([.. picked.Select(Name)]) : Name(create.Field);
         var what = create.Field == ShareService.WholeItem ? $"the whole of {shown}" : $"the {field} of {shown}";
