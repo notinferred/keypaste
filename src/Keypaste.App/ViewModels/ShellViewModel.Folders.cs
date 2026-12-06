@@ -39,13 +39,13 @@ internal sealed partial class ShellViewModel
     }
 
     /// <summary>The chosen items dropped on a folder's row: moved there, as Move to folder does.</summary>
-    internal void DropOn(FolderRow folder)
+    internal async Task DropOnAsync(FolderRow folder)
     {
         ArgumentNullException.ThrowIfNull(folder);
 
         if (DropCaption(folder) is not null)
         {
-            EntriesInView!.MoveChosen(folder.GroupPath);
+            await EntriesInView!.MoveChosenAsync(folder.GroupPath).ConfigureAwait(true);
         }
     }
 
@@ -167,7 +167,7 @@ internal sealed partial class ShellViewModel
         }
         else if (prompt.Ask == FolderAsk.New && prompt.ThenMovesChosen)
         {
-            EntriesInView?.MoveChosen(path);
+            _ = EntriesInView?.MoveChosenAsync(path);
         }
         else
         {

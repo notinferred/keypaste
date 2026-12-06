@@ -2,6 +2,7 @@
   xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Keypaste.App.ViewModels"
+             xmlns:sys="using:System"
              xmlns:views="using:Keypaste.App.Views"
              xmlns:ctl="using:Keypaste.App.Controls"
              x:Class="Keypaste.App.Views.ShellView"
@@ -597,60 +598,6 @@
                      IsVisible="{Binding ShowsHeader}"
                      Margin="16,12,16,0" />
 
-          <StackPanel Grid.Row="2">
-            <!-- Another program's save keypaste did not merge: agents are refused until a reload. -->
-            <Border IsVisible="{Binding HasVaultChanged}"
-                    CornerRadius="{DynamicResource KpRadiusCard}"
-                    Background="{DynamicResource KpDangerTint}"
-                    Padding="12,8"
-                    Margin="16,8,16,0">
-              <Grid ColumnDefinitions="Auto,*,Auto">
-                <ctl:KpIcon Grid.Column="0" Icon="alert-triangle" Size="14" Margin="0,0,8,0" Foreground="{DynamicResource KpDanger}" />
-                <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1"
-                           Name="VaultChanged"
-                           Text="{Binding VaultChanged}"
-                           ToolTip.Tip="{Binding VaultChangedDetail}"
-                           TextWrapping="Wrap"
-                           Classes="size-13"
-                           VerticalAlignment="Center"
-                           Foreground="{DynamicResource KpTextSecondary}" />
-                <StackPanel Grid.Column="2" Orientation="Horizontal">
-                <Button Name="SaveOverFile" Classes="sm" Content="{x:Static res:Strings.SaveWhatsOpenHere}" Margin="12,0,0,0" IsVisible="{Binding OffersSaveOverFile}" Command="{Binding SaveOverFileCommand}" />
-                <Button
-                        Name="Reload"
-                        Classes="sm"
-                        Content="{x:Static res:Strings.Reload}"
-                        Margin="12,0,0,0"
-                        Command="{Binding ReloadCommand}" />
-                </StackPanel>
-              </Grid>
-            </Border>
-
-            <!-- What a restore did, that this vault was just chosen, or what a merge saved and named. Quiet. -->
-            <Border IsVisible="{Binding HasNotice}"
-                    Classes="card"
-                    BorderBrush="{DynamicResource KpBorderSubtle}"
-                    Padding="12,8"
-                    Margin="16,8,16,0">
-              <Grid ColumnDefinitions="Auto,*,Auto">
-                <ctl:KpIcon Grid.Column="0" Icon="info" Size="14" Margin="0,0,8,0" Foreground="{DynamicResource KpTextSecondary}" />
-                <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1"
-                           Name="Notice"
-                           ctl:Announcer.Says="{Binding Notice}"
-                           Text="{Binding Notice}"
-                           TextWrapping="Wrap"
-                           Classes="size-13"
-                           VerticalAlignment="Center"
-                           Foreground="{DynamicResource KpTextSecondary}" />
-                <Button Grid.Column="2"
-                        Classes="ghost sm"
-                        Content="{x:Static res:Strings.Dismiss}"
-                        Margin="12,0,0,0"
-                        Command="{Binding DismissNoticeCommand}" />
-              </Grid>
-            </Border>
-          </StackPanel>
-
           <Border Grid.Row="3" Name="ContentArea" Classes="content" Classes.padded="{Binding ShowsHeader}">
             <ContentControl Content="{Binding Content}" />
           </Border>
@@ -660,6 +607,185 @@
         </DockPanel>
       </Grid>
     </Grid>
+
+    <!-- Every notice in one place, at the window's foot over the content, so none pushes what is under it down (F.130; founder, 2026-12-03): the vault's own, then the screen's, with the toasts just above them. -->
+    <StackPanel Name="Notices"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Bottom"
+                Margin="{x:Static views:WindowChrome.NoticeMargin}"
+                Spacing="8"
+                MaxWidth="560">
+
+      <!-- Another program's save keypaste did not merge: agents are refused until a reload. -->
+      <Border Classes="toast" IsVisible="{Binding HasVaultChanged}">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+          <ctl:KpIcon Icon="alert-triangle" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpDanger}" />
+          <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1"
+                     Name="VaultChanged"
+                     Text="{Binding VaultChanged}"
+                     ToolTip.Tip="{Binding VaultChangedDetail}"
+                     TextWrapping="Wrap"
+                     VerticalAlignment="Center" />
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <Button Name="SaveOverFile" Classes="sm" Content="{x:Static res:Strings.SaveWhatsOpenHere}" IsVisible="{Binding OffersSaveOverFile}" Command="{Binding SaveOverFileCommand}" />
+            <Button Name="Reload" Classes="sm" Content="{x:Static res:Strings.Reload}" Command="{Binding ReloadCommand}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- What a restore did, that this vault was just chosen, or what a merge saved and named. Quiet. -->
+      <Border Classes="toast" IsVisible="{Binding HasNotice}">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+          <ctl:KpIcon Icon="info" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpInfo}" />
+          <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1"
+                     Name="Notice"
+                     ctl:Announcer.Says="{Binding Notice}"
+                     Text="{Binding Notice}"
+                     TextWrapping="Wrap"
+                     VerticalAlignment="Center" />
+          <Button Grid.Column="2"
+                  Classes="ghost sm"
+                  VerticalAlignment="Center"
+                  Content="{x:Static res:Strings.Dismiss}"
+                  Command="{Binding DismissNoticeCommand}" />
+        </Grid>
+      </Border>
+
+      <!-- The screen in view's own notices, each drawn here by its screen's template; a screen with none draws nothing. -->
+      <ContentControl Name="ScreenNotices" Content="{Binding Content}">
+        <ContentControl.DataTemplates>
+
+          <DataTemplate DataType="vm:EntriesViewModel">
+            <StackPanel Spacing="8">
+              <!-- What the last change did, and the way back while nothing has been written since. -->
+              <Border Classes="toast" IsVisible="{Binding HasNotice}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                  <ctl:KpIcon Icon="circle-check" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpOk}" />
+                  <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Notice}" Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                  <Button Grid.Column="2" Classes="link" VerticalAlignment="Center" Content="{x:Static res:Strings.Restore}" IsVisible="{Binding OffersRestore}" Command="{Binding UndoCommand}" />
+                </Grid>
+              </Border>
+
+              <Border Name="EntriesError" Classes="toast" IsVisible="{Binding HasError}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                  <ctl:KpIcon Icon="alert-triangle" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpDanger}" />
+                  <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Error}" Text="{Binding Error}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                  <Button Name="DismissError" Grid.Column="2" Classes="ghost sm" VerticalAlignment="Center" Content="{x:Static res:Strings.Dismiss}" Command="{Binding DismissErrorCommand}" />
+                </Grid>
+              </Border>
+            </StackPanel>
+          </DataTemplate>
+
+          <DataTemplate DataType="vm:EnvSetsViewModel">
+            <StackPanel Spacing="8">
+              <Border Classes="toast" IsVisible="{Binding HasError}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                  <ctl:KpIcon Icon="alert-triangle" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpDanger}" />
+                  <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Error}" Text="{Binding Error}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </Grid>
+              </Border>
+
+              <Border Classes="toast" IsVisible="{Binding HasNotice}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                  <ctl:KpIcon Icon="info" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpInfo}" />
+                  <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Notice}" Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </Grid>
+              </Border>
+
+              <ContentControl Content="{Binding OpenProject}">
+                <ContentControl.IsVisible>
+                  <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="HasOpenProject" />
+                    <Binding Path="!IsAdding" />
+                  </MultiBinding>
+                </ContentControl.IsVisible>
+                <ContentControl.DataTemplates>
+                  <DataTemplate DataType="vm:EnvProjectViewModel">
+                    <StackPanel Spacing="8">
+                      <!-- A plain .env in the folder with names the stage lacks: offered once per opening, asked before anything moves. -->
+                      <Border Name="MoveBanner" Classes="toast">
+                        <Border.IsVisible>
+                          <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="Folder.OffersMove" />
+                            <Binding Path="!Folder.IsReviewingMove" />
+                          </MultiBinding>
+                        </Border.IsVisible>
+                        <ctl:HeaderRow Spacing="12">
+                          <TextBlock Text="{Binding Folder.BannerText}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                     ctl:Announcer.Says="{Binding Folder.BannerText}"
+                                     ctl:MachineRuns.InText="True" ctl:MachineRuns.Words=".env" ToolTip.Tip="{Binding Folder.FolderTip}" />
+                          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Button Classes="sm ghost" Content="{x:Static res:Strings.NotNow}" Command="{Binding Folder.DismissCommand}" />
+                            <Button Name="MoveIntoKeypaste" Classes="sm" Classes.primary="{Binding !IsFormOpen}" Content="{x:Static res:Strings.MoveIntoKeypasteLabel}" Command="{Binding Folder.BeginMoveCommand}" />
+                          </StackPanel>
+                        </ctl:HeaderRow>
+                      </Border>
+
+                      <!-- What the open project's record could not match back after an edit in another app. -->
+                      <Border Name="RecordNotice" Classes="toast" IsVisible="{Binding HasRecordNotice}">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                          <ctl:KpIcon Icon="info" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpInfo}" />
+                          <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding RecordNotice}" Text="{Binding RecordNotice}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        </Grid>
+                      </Border>
+                    </StackPanel>
+                  </DataTemplate>
+                </ContentControl.DataTemplates>
+              </ContentControl>
+            </StackPanel>
+          </DataTemplate>
+
+          <DataTemplate DataType="vm:TrashViewModel">
+            <StackPanel Spacing="8">
+              <Border Classes="toast" IsVisible="{Binding HasNotice}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                  <ctl:KpIcon Icon="circle-check" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpOk}" />
+                  <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Notice}" Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </Grid>
+              </Border>
+
+              <Border Classes="toast" IsVisible="{Binding HasError}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                  <ctl:KpIcon Icon="alert-triangle" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpDanger}" />
+                  <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Error}" Text="{Binding Error}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </Grid>
+              </Border>
+            </StackPanel>
+          </DataTemplate>
+
+          <!-- One sentence about a log file that is unreadable or unchecked; an edited one says so in the status. A log never written to is the empty state on the screen. -->
+          <DataTemplate DataType="vm:LogViewModel">
+            <Border Classes="toast" IsVisible="{Binding HasNotice}">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                <Panel VerticalAlignment="Top" Margin="0,2,0,0">
+                  <ctl:KpIcon Icon="info" Size="16" IsVisible="{Binding !IsBroken}" Foreground="{DynamicResource KpInfo}" />
+                  <ctl:KpIcon Icon="alert-triangle" Size="16" IsVisible="{Binding IsBroken}" Foreground="{DynamicResource KpWarn}" />
+                </Panel>
+                <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1"
+                           Name="Message"
+                           ctl:Announcer.Says="{Binding Message}"
+                           Text="{Binding Message}"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center" />
+                <Button Grid.Column="2"
+                        Name="KeepThisLog"
+                        Classes="sm"
+                        Content="{x:Static res:Strings.KeepThisLog}"
+                        VerticalAlignment="Center"
+                        ToolTip.Tip="{x:Static res:Strings.KeepThisLogTip}"
+                        Command="{Binding KeepThisLogCommand}"
+                        IsVisible="{Binding OffersKeepLog}" />
+              </Grid>
+            </Border>
+          </DataTemplate>
+
+          <!-- Last, so it answers only a screen none of the templates above draws: nothing, never the screen itself again. -->
+          <DataTemplate DataType="sys:Object">
+            <Panel />
+          </DataTemplate>
+        </ContentControl.DataTemplates>
+      </ContentControl>
+    </StackPanel>
 
     <!-- Share…, from an item's ⋯ menu, modal over the whole window. -->
     <Border Classes="backdrop" IsVisible="{Binding HasShare}" Padding="24">
@@ -789,11 +915,11 @@
       </Border>
     </Border>
 
-    <!-- Toasts, centred in the band of Items' list header and the item's title, clear of its actions. The clipboard countdown is one; Toasts says anything else. -->
+    <!-- Toasts, at the window's foot over the content and just above the notices there, so no first row or table head is covered (F.130). The clipboard countdown is one; Toasts says anything else. -->
     <StackPanel Name="ToastStack"
                 HorizontalAlignment="Center"
-                VerticalAlignment="Top"
-                Margin="{x:Static views:WindowChrome.ToastMargin}"
+                VerticalAlignment="Bottom"
+                Margin="{x:Static views:WindowChrome.NoticeMargin}"
                 Spacing="8"
                 MaxWidth="420">
 
@@ -847,12 +973,20 @@
                 </Panel>
                 <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
                   <TextBlock ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" TextWrapping="Wrap" MaxWidth="320" />
-                  <Button Name="ToastOffer"
-                          Classes="link"
-                          HorizontalAlignment="Left"
-                          IsVisible="{Binding HasOffer}"
-                          Content="{Binding Offer.Label}"
-                          Command="{Binding ActCommand}" />
+                  <StackPanel Orientation="Horizontal" Spacing="16">
+                    <Button Name="ToastOffer"
+                            Classes="link"
+                            HorizontalAlignment="Left"
+                            IsVisible="{Binding HasOffer}"
+                            Content="{Binding Offer.Label}"
+                            Command="{Binding ActCommand}" />
+                    <Button Name="ToastSecondOffer"
+                            Classes="link"
+                            HorizontalAlignment="Left"
+                            IsVisible="{Binding HasSecondOffer}"
+                            Content="{Binding SecondOffer.Label}"
+                            Command="{Binding ActSecondCommand}" />
+                  </StackPanel>
                 </StackPanel>
                 <Button Grid.Column="2"
                         Classes="icon ghost sm"

@@ -80,7 +80,7 @@ internal sealed partial class ShellView
         {
             if (FolderUnder(e) is { } folder && _shell is { } over)
             {
-                over.DropOn((FolderRow)folder.DataContext!);
+                _ = over.DropOnAsync((FolderRow)folder.DataContext!);
             }
 
             return;

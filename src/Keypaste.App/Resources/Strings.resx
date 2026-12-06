@@ -584,7 +584,9 @@
   <data name="ChangeToValue" xml:space="preserve"><value>Change to {0}</value></data>
   <data name="ExampleItemTitle" xml:space="preserve"><value>github</value></data>
   <data name="NoneWord" xml:space="preserve"><value>None</value></data>
-  <data name="VaultForAgentsAndTheCLI" xml:space="preserve"><value>Vault for agents and the CLI</value></data>
+  <data name="DefaultVault" xml:space="preserve"><value>Default vault</value></data>
+  <data name="AgentsAndTheCliUseItWhenNoVaultIsNamed" xml:space="preserve"><value>Agents and the CLI use it when no vault is named.</value></data>
+  <data name="Show" xml:space="preserve"><value>Show</value></data>
   <data name="AToolAlreadyRunningKeepsItsVault" xml:space="preserve"><value>An AI tool that is already running keeps its vault until it restarts</value></data>
   <data name="Locking" xml:space="preserve"><value>Locking</value></data>
   <data name="Window" xml:space="preserve"><value>Window</value></data>
