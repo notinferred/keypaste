@@ -72,6 +72,12 @@ public enum EditOutcome
 
     /// <summary>An attachment was removed from an item.</summary>
     AttachmentRemoved = 15,
+
+    /// <summary>A share link was ended on its service and forgotten.</summary>
+    ShareRevoked = 16,
+
+    /// <summary>Expired share links were forgotten.</summary>
+    SharesForgotten = 17,
 }
 
 /// <summary>What an edit did, by name only, for the line the CLI prints; every name is raw, sanitized where it is printed.</summary>

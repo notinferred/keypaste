@@ -8,6 +8,7 @@ using Keypaste.Core;
 using Keypaste.Core.Account;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Editing;
 using Keypaste.Core.Sharing;
 using Keypaste.Infrastructure;
 
@@ -20,7 +21,8 @@ namespace Keypaste.Cli.Commands;
 /// <remarks>
 /// The link carries the key, so it is a secret: it goes to the clipboard with <c>get</c>'s clear, or
 /// to stdout only under <c>--reveal</c>. A link that cannot be handed over is withdrawn before the
-/// command exits. Verbs that save take the vault's claim, so they never write under a running owner.
+/// command exits. Verbs that save take the vault's claim, so they never write under a running owner; while the app has the
+/// vault open, a revoke goes to it, which asks the person and ends the link with the record it keeps.
 /// </remarks>
 internal static class ShareCommand
 {
@@ -288,9 +290,15 @@ internal static class ShareCommand
         }
 
         var service = Service(context, handler, ShareEndpoint.Default);
-        var done = context.ConsoleStyle.Glyph(context.Stderr, Mark.Done);
+        var json = line.GetValue(CliOptions.Json);
 
-        return VaultSession.OpenHeld(path, line, context, vault =>
+        // While the app has the vault open, it asks the person and ends the link with the record it keeps.
+        TerminalEdit routed = expired ? new ForgetExpiredShares() : new RevokeShare(id!);
+        var route = new OwnerRoute("share revoke", _ => routed, (made, asked) => made.Action == EditAction.ForgetExpiredShares
+            ? Forgot(asked, json, made.Names.Count)
+            : Revoked(asked, json, made.Names.Count > 0 ? made.Names[0] : id!));
+
+        return VaultSession.OpenHeld(path, line, context, route, vault =>
         {
             var store = new ShareStore(vault);
 
@@ -302,14 +310,7 @@ internal static class ShareCommand
                     return Refuse(context, failure, CliApp.ExitInternalError);
                 }
 
-                context.Stderr.WriteLine(forgotten.Forgotten == 0
-                    ? "  nothing has expired"
-                    : $"  {done} forgot {forgotten.Forgotten} expired link{(forgotten.Forgotten == 1 ? string.Empty : "s")}");
-                return EditJson.Write(context, line.GetValue(CliOptions.Json), CliApp.ExitSuccess, writer =>
-                {
-                    writer.WriteString("action", "share revoke");
-                    writer.WriteNumber("forgotten", forgotten.Forgotten);
-                });
+                return Forgot(context, json, forgotten.Forgotten);
             }
 
             var prefix = id!;
@@ -329,13 +330,32 @@ internal static class ShareCommand
                     : Refuse(context, $"{outcome.Message}; the link still opens", CliApp.ExitInternalError);
             }
 
-            context.Stderr.WriteLine($"  {done} revoked {ShortId(info.Id)} {Dot(context.Stderr)} the link no longer opens");
-            return EditJson.Write(context, line.GetValue(CliOptions.Json), CliApp.ExitSuccess, writer =>
-            {
-                writer.WriteString("action", "share revoke");
-                writer.WriteString("id", info.Id);
-                writer.WriteBoolean("revoked", true);
-            });
+            return Revoked(context, json, info.Id);
+        });
+    }
+
+    /// <summary>Says the link was ended, as <c>share revoke</c> does whether it saved the vault or the app did.</summary>
+    private static int Revoked(CliContext context, bool json, string id)
+    {
+        context.Stderr.WriteLine($"  {context.ConsoleStyle.Glyph(context.Stderr, Mark.Done)} revoked {ShortId(id)} {Dot(context.Stderr)} the link no longer opens");
+        return EditJson.Write(context, json, CliApp.ExitSuccess, writer =>
+        {
+            writer.WriteString("action", "share revoke");
+            writer.WriteString("id", id);
+            writer.WriteBoolean("revoked", true);
+        });
+    }
+
+    /// <summary>Says how many expired links were forgotten, as <c>share revoke --expired</c> does whether it saved the vault or the app did.</summary>
+    private static int Forgot(CliContext context, bool json, int forgotten)
+    {
+        context.Stderr.WriteLine(forgotten == 0
+            ? "  nothing has expired"
+            : $"  {context.ConsoleStyle.Glyph(context.Stderr, Mark.Done)} forgot {forgotten} expired link{(forgotten == 1 ? string.Empty : "s")}");
+        return EditJson.Write(context, json, CliApp.ExitSuccess, writer =>
+        {
+            writer.WriteString("action", "share revoke");
+            writer.WriteNumber("forgotten", forgotten);
         });
     }
 

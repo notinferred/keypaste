@@ -843,7 +843,11 @@ public sealed partial class SessionAuthority : IApproverHandler
         }
 
         var decided = await Decided(
-            token => _editor.DecideAsync(request, lifetime, made => _recorder.Recorded(LineOf(made)), waiting, token),
+            token => request.Edit is RevokeShare
+                ? Shares is { } shares
+                    ? _editor.RevokeShareAsync(request, lifetime, shares, made => _recorder.Recorded(LineOf(made)), waiting, token)
+                    : ValueTask.FromResult(new EditReply(AuditDecision.Denied, AuditMethod.NoSession, TakesNoShareRevokes))
+                : _editor.DecideAsync(request, lifetime, made => _recorder.Recorded(LineOf(made)), waiting, token),
             lifetime,
             (method, reason) => new EditReply(AuditDecision.Denied, method, reason),
             waiting,

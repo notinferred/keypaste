@@ -25,6 +25,7 @@ public sealed class BanExemptionsTests
         ["src/Keypaste.App/Clipboard/AvaloniaClipboard.cs"] = 3,
         ["src/Keypaste.App/CrashReporting.cs"] = 2,
         ["src/Keypaste.App/DiagnosticsRelaunch.cs"] = 1,
+        ["src/Keypaste.App/Session/SessionHost.cs"] = 1,
         ["src/Keypaste.App/ViewModels/ConnectClientViewModel.cs"] = 1,
         ["src/Keypaste.App/ViewModels/EntryAttachmentRow.cs"] = 1,
         ["src/Keypaste.App/ViewModels/EntryAttachmentsViewModel.cs"] = 9,
