@@ -471,7 +471,8 @@ internal sealed partial class ShellViewModel
             _picker ?? NoFilePicker.Instance,
             () => Post(() => Unlocked(vault)),
             _post,
-            paste: Clipboard.TryPasteIntoAsync);
+            paste: Clipboard.TryPasteIntoAsync,
+            tools: Tools);
 
         if (_creating is { } creating && creating.Vault == vault)
         {
