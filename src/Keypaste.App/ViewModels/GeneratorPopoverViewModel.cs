@@ -29,6 +29,9 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
     // Whether the value on screen is in the generator history already, so copying it again keeps no second entry.
     private bool _kept;
 
+    // Counts the values shown, so a keep that ends after the value changed neither marks nor lets out the new one.
+    private int _shown;
+
     /// <summary>Generate password…, on its own: a value to copy, kept in the generator history when copied.</summary>
     /// <param name="clipboard">The clipboard that clears itself.</param>
     /// <param name="keep">Keeps a value in the generator history, and says what stopped it, or null once kept.</param>
@@ -188,6 +191,7 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
     private void ValueMoved()
     {
         _kept = false;
+        _shown++;
         KeepProblem = null;
         StrengthBits = Value.EstimateBits();
         OnPropertyChanged(nameof(MaskedLength));
@@ -209,8 +213,16 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
             return true;
         }
 
-        KeepProblem = await _keep(Value).ConfigureAwait(true);
-        _kept = KeepProblem is null;
+        var shown = _shown;
+        var problem = await _keep(Value).ConfigureAwait(true);
+
+        if (shown != _shown)
+        {
+            return false;
+        }
+
+        KeepProblem = problem;
+        _kept = problem is null;
         return _kept && !_disposed;
     }
 

@@ -110,6 +110,45 @@ public sealed class KdbxImportViewModelTests : IDisposable
     }
 
     /// <summary>
+    /// While the import's write waits its turn, Cancel is refused, and a close lets the file go only once the write has
+    /// read it, so the import lands whole and is still announced (D.6).
+    /// </summary>
+    [Fact]
+    public async Task A_close_while_the_import_waits_its_turn_keeps_the_file_until_the_import_lands()
+    {
+        using var import = NewImport();
+        await Unlock(import);
+        var source = import.Source!;
+        using var held = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var holding = _session.WriteAsync(
+            _ =>
+            {
+                held.Set();
+                release.Wait(TestContext.Current.CancellationToken);
+                return false;
+            },
+            changed => changed);
+        Assert.True(held.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken), "the holding write never ran");
+
+        var importing = import.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.True(import.IsImporting);
+        Assert.False(import.CancelCommand.CanExecute(null), "Cancel could close the dialog while its import was queued");
+        import.Dispose();
+        _ = source.Interop;
+        release.Set();
+        await holding;
+        await importing;
+
+        Assert.Equal(["Imported 3 items from foreign.kdbx"], _announced);
+        AssertDisposed(source);
+        _session.Lock(VaultLockReason.Manual);
+        using var reopened = ClaimedVault.Open(_vault.Path_, TempVault.Password);
+        Assert.Equal("v2", reopened.Find(new EntryName("foreign/Banking", "Checking"))!.Password);
+    }
+
+    /// <summary>
     /// The commit saves for itself, so a save another program's write refuses takes every copy back out of the open vault:
     /// the vault is as it was, the dialog stays open saying nothing was imported, and a later save writes no copy.
     /// </summary>

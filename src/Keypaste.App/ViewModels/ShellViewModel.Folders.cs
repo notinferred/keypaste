@@ -301,40 +301,39 @@ internal sealed partial class ShellViewModel
         ArgumentNullException.ThrowIfNull(tag);
 
         var vault = SectionOf(session);
-
-        using var read = session.Read();
-
-        if (read.Vault is not { } open)
-        {
-            return;
-        }
-
-        if (open.ReadSmartGroups().FirstOrDefault(kept => kept.Conditions is [{ Rule: SmartRule.TagIs } only] && string.Equals(only.Value, tag, StringComparison.OrdinalIgnoreCase)) is { } existing)
-        {
-            ShowSmartGroup(vault, existing);
-            return;
-        }
-
         var group = SmartGroups.ForTag(tag);
+        SmartGroup? existing = null;
 
-        if (await WriteSmartGroupsAsync(vault, groups => [.. groups, group]).ConfigureAwait(true) is { } problem)
+        // Checked where it is written, so a second click before the first save lands shows the group it made.
+        var problem = await WriteSmartGroupsAsync(vault, groups =>
+        {
+            existing = groups.FirstOrDefault(kept => kept.Conditions is [{ Rule: SmartRule.TagIs } only] && string.Equals(only.Value, tag, StringComparison.OrdinalIgnoreCase));
+            return existing is null ? [.. groups, group] : null;
+        }).ConfigureAwait(true);
+
+        if (problem is not null)
         {
             ShowToast(problem, ToastTone.Warning);
             return;
         }
 
-        ShowSmartGroup(vault, group);
+        ShowSmartGroup(vault, existing ?? group);
     }
 
-    /// <summary>Replaces a vault's smart groups through Core and saves; the problem to show, or null.</summary>
-    private async Task<string?> WriteSmartGroupsAsync(VaultSection vault, Func<IReadOnlyList<SmartGroup>, IReadOnlyList<SmartGroup>> change)
+    /// <summary>Replaces a vault's smart groups through Core and saves, unless <paramref name="change"/> answers null for no change; the problem to show, or null.</summary>
+    private async Task<string?> WriteSmartGroupsAsync(VaultSection vault, Func<IReadOnlyList<SmartGroup>, IReadOnlyList<SmartGroup>?> change)
     {
         try
         {
             var write = await vault.Session.WriteAsync(
                 open =>
                 {
-                    open.WriteSmartGroups(change(open.ReadSmartGroups()));
+                    if (change(open.ReadSmartGroups()) is not { } changed)
+                    {
+                        return false;
+                    }
+
+                    open.WriteSmartGroups(changed);
                     return true;
                 },
                 written => written).ConfigureAwait(true);

@@ -444,7 +444,7 @@ internal sealed class AppCommands
         [
             new AppCommand(Strings.EditSmartGroupLabel, [], () => Unmodal() is not null && Target<SmartGroupRow>() is not null, () => Unmodal()?.BeginSmartGroup(Target<SmartGroupRow>()!.Vault, Target<SmartGroupRow>()!.Group)),
             _line,
-            new AppCommand(Strings.DeleteSmartGroup, [], () => Unmodal() is not null && Target<SmartGroupRow>() is not null, () => _ = Unmodal()?.DeleteSmartGroupAsync(Target<SmartGroupRow>()!.Vault, Target<SmartGroupRow>()!.Group)),
+            new AppCommand(Strings.DeleteSmartGroup, [], () => Unmodal() is not null && Target<SmartGroupRow>() is not null, () => ForgetIn(shell => shell.DeleteSmartGroupAsync(Target<SmartGroupRow>()!.Vault, Target<SmartGroupRow>()!.Group))),
         ];
         _agentMenu = [agentSettings, connect, repair, _line, disconnect];
         _fieldMenu = [copyField, generateField, protectField, _line, removeField];
@@ -457,7 +457,7 @@ internal sealed class AppCommands
             Strings.MakeASmartGroup,
             [],
             () => Unmodal() is not null && Items()?.OpenItemVault is not null && Target<EntryTagChip>() is not null,
-            () => _ = Unmodal()?.MakeSmartGroupOfTagAsync(Items()!.OpenItemVault!, Target<EntryTagChip>()!.Tag));
+            () => ForgetIn(shell => shell.MakeSmartGroupOfTagAsync(Items()!.OpenItemVault!, Target<EntryTagChip>()!.Tag)));
         _tagMenu = [tagSmartGroup, _line, removeTag];
         _noteKeyMenu = [openFindingItem, moveNoteKey, moveNoteKeyToStage, _line, dismissFinding, reviewFindingAgain];
         _lostTagMenu = [openFindingItem, restoreLostTag, _line, dismissFinding, reviewFindingAgain];
@@ -560,6 +560,15 @@ internal sealed class AppCommands
     private TextBox? TextToCopy() => SearchHoldsNoSelection() ? null : Text();
 
     // The import, share, discard, handed-file and YubiKey-touch dialogs are modal: nothing may move focus or the page out from under them.
+    // Starts a save on the unmodal shell that the menu does not wait for, the shell saying if it fails.
+    private void ForgetIn(Func<ShellViewModel, Task> save)
+    {
+        if (Unmodal() is { } shell)
+        {
+            shell.Forget(save(shell));
+        }
+    }
+
     private ShellViewModel? Unmodal() =>
         _host.Shell() is { HasImport: false, HasShare: false, HasReceived: false, HasDiscardPrompt: false, HasGeneratorPopover: false, HasGeneratorHistory: false, HasSheet: false, HasHandedPrompt: false, IsWaitingForTouch: false } shell ? shell : null;
 

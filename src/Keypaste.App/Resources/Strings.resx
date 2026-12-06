@@ -1098,6 +1098,7 @@
   <data name="SaveSearchNoteValue" xml:space="preserve"><value>It appears under Smart groups in the sidebar and keeps “{0}” up to date as items change.</value></data>
   <data name="SmartGroupValueAdded" xml:space="preserve"><value>Smart group “{0}” added</value></data>
   <data name="ThatCouldntBeCopiedTryAgain" xml:space="preserve"><value>That couldn't be copied. Try again.</value></data>
+  <data name="ThatCouldntBeSavedTryAgain" xml:space="preserve"><value>That couldn't be saved. Try again.</value></data>
   <data name="ThisItemHasNoUsernameToCopy" xml:space="preserve"><value>This item has no username to copy.</value></data>
   <data name="ThisItemHasNoOneTimeCode" xml:space="preserve"><value>This item has no one-time code.</value></data>
   <data name="ThisItemHasNoPasswordToCopy" xml:space="preserve"><value>This item has no password to copy.</value></data>
