@@ -397,7 +397,7 @@ public sealed class SearchBarTests
         bar.Run("w");
         shell.Shell.BeginSaveSearch();
         Assert.Null(shell.Shell.SaveSearchProblem);
-        shell.Shell.SaveSearchCommand.Execute(null);
+        shell.Shell.SaveSearchCommand.Press();
 
         var saved = Assert.Single(shell.Session.Unlocked!.ReadSmartGroups());
         Assert.Equal([new SmartCondition(SmartRule.SearchFinds, "w"), new SmartCondition(SmartRule.FolderIs, "Work")], saved.Conditions);
@@ -687,7 +687,7 @@ public sealed class SearchBarTests
         Assert.True(shell.Named<Button>("SaveSearch").IsEffectivelyVisible);
         shell.Shell.BeginSaveSearch();
         shell.Shell.SaveSearchName = "Everything w";
-        shell.Shell.SaveSearchCommand.Execute(null);
+        shell.Shell.SaveSearchCommand.Press();
         RenderedShell.Drain();
 
         var saved = Assert.Single(shell.Session.Unlocked!.ReadSmartGroups(), group => group.Name == "Everything w");

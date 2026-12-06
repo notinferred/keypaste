@@ -44,6 +44,7 @@ public sealed class ImportDialogKeyboardTests
 
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Drain(import.ConfirmCommand.ExecutionTask ?? Task.CompletedTask);
 
         Assert.Equal(["Imported 3 items from foreign.kdbx"], announced);
     });
@@ -188,7 +189,7 @@ public sealed class ImportDialogKeyboardTests
 
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Drain(import.ConfirmCommand.ExecutionTask ?? Task.CompletedTask);
 
         Assert.True(import.IsImported, import.Message);
         var done = Named(window, "ExportDone");
