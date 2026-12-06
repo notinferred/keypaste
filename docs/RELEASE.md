@@ -118,6 +118,13 @@ A release is bad when a defect it carries should stop new installations of it: d
 
 The withdrawn version's files stay at their paths, with their checksums and attestations, and pages stop naming them.
 
+**When no other release is advertised**, withdrawing one leaves no last known good. The pages then offer no download, only a source build, until step 5's replacement is promoted (founder, 2026-12-06):
+
+- Step 1 replaces [install.md](install.md)'s install blocks with one marked `<!-- install:source -->` that points to [Building from source](install.md#building-from-source). `verify-release-matrix.sh` accepts nothing advertised only while each component's highest release is unadvertised and records its defects. It then requires the source block, no other install block and no published origin on the pages that carried the download, and it still requires the upgrade notice for the withdrawn version. It skips the OS floor checks, since no page offers a package.
+- Step 2 is skipped. There is no earlier version to move the feed back to. Copies on the withdrawn version are offered nothing until a later release, so the feed keeps naming it.
+- In step 3, keypaste.com's download page names no download and points to building from source, and its Download buttons lead to that page.
+- `install.yml` refuses a blank version, since nothing is advertised to install. It still installs a published version that is named.
+
 ### A partial upload
 
 An upload that stopped partway was never advertised, so the pointer, the feed and the pages still name the last known good, and none of them moves. Its prefix keeps what it holds: `publish-release.sh` refuses a prefix that is not empty, so the version cannot be completed or retried. Leave it out of `published[]`, name it as never published under [Published releases](#published-releases), as 0.4.0 and 0.5.0 are, and cut the next version through [Cutting a release](#cutting-a-release).
