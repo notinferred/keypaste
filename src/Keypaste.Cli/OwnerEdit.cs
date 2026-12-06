@@ -5,6 +5,7 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli;
 
@@ -73,6 +74,34 @@ internal static class OwnerEdit
         return AskAsync(vaultPath, pipe, context, holder, route, refusal).GetAwaiter().GetResult();
     }
 
+    /// <summary>What a project verb says when the app holding the vault predates taking the project from a folder's file.</summary>
+    internal const string OlderApp = "the keypaste app is older than this command; update it, or name the project; nothing was sent";
+
+    /// <summary>The last release whose app took no folder's file with a project verb's edit.</summary>
+    private static readonly SemanticVersion _lastWithoutFolderFile = SemanticVersion.TryParse("1.0.0", out var version) ? version : default;
+
+    /// <summary>Whether the app holding the vault takes a folder's file in place of a project verb's project, judged by the version it reported.</summary>
+    /// <param name="owner">The version the app reported at attaching, or null from one older than that field.</param>
+    /// <param name="here">This keypaste's version.</param>
+    /// <remarks>
+    /// A build of this source before its release still carries the last release's version, as its app does, so an app no older than
+    /// this keypaste takes it; a version that can't be read is not refused here, and the app's own answer stands.
+    /// </remarks>
+    internal static bool TakesFolderFile(string? owner, string here)
+    {
+        if (owner is null)
+        {
+            return false;
+        }
+
+        if (!SemanticVersion.TryParse(owner, out var theirs) || theirs > _lastWithoutFolderFile)
+        {
+            return true;
+        }
+
+        return SemanticVersion.TryParse(here, out var mine) && theirs >= mine;
+    }
+
     private static async Task<int> AskAsync(string vaultPath, string pipe, CliContext context, VaultOwner holder, OwnerRoute route, string refusal)
     {
         var verb = route.Verb;
@@ -85,6 +114,13 @@ internal static class OwnerEdit
         {
             context.Stderr.WriteLine($"keypaste: {attachment.Refusal ?? refusal}");
             return CliApp.ExitInternalError;
+        }
+
+        // An older app takes the edit's empty project as the name and refuses it in words that never say why.
+        if (route.Folder is not null && !TakesFolderFile(attachment.OwnerVersion, CoreInfo.Version))
+        {
+            context.Stderr.WriteLine($"keypaste {verb}: {OlderApp}");
+            return CliApp.ExitUsageError;
         }
 
         context.Stderr.WriteLine($"keypaste {verb}: {who} has this vault open; it will ask you to allow this change, and no master password is needed.");
