@@ -161,7 +161,7 @@ Paths are in `src/Keypaste.Core/`.
 | Backups, restore, export, every vault file write | `VaultBackups.cs`, `Internal/VaultFiles.cs` |
 | Merging another program's save; sync conflicted copies | `VaultMerge.cs`, `Internal/KeePassInterop.Merge.cs`, `Ownership/VaultFileWatch.cs`, `ConflictedCopies.cs` |
 | The KDBX boundary; what it writes and reads is listed in [kdbx.md](kdbx.md) | `Internal/KeePassInterop.cs` and `KeePassInterop.<Concern>.cs` |
-| Key derivation, and a save deriving its key once, ahead of the vault lock, for its write and its read-back | `Internal/NativeArgon2.cs`, `Internal/SaveKeyDerivation.cs`, `KdbxFormat.cs`, `VaultKeyDerivation.cs` |
+| Key derivation | `Internal/NativeArgon2.cs`, `KdbxFormat.cs`, `VaultKeyDerivation.cs` |
 | Env sets and dotenv: which fields are variables (`EnvConvention.IsVariableField`: any shell name on a project's own items, capitals on any other), where a new key goes (`EnvStore.HomeFor`), a paste's preview (`EnvPastePlan.cs`), Copy as .env (`EnvDotEnvCopy.cs`) | `EnvConvention.cs`, `EnvStore.cs`, `EnvResolution.cs`, `EnvImport.cs`, `DotEnv.cs`, `DotEnvWriter.cs` |
 | Project tags, `env:<project>[:<stage>]` | `TagRules.cs`, `ProjectTag.cs`, `ProjectCatalog.cs` |
 | Stages, matrix, diffs | `EnvProfileNames.cs`, `EnvMatrix.cs`, `EnvDiff.cs` |
