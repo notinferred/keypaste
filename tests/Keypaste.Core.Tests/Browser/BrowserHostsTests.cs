@@ -262,36 +262,18 @@ public sealed class BrowserHostsTests : IDisposable
         var app = Keeping();
         var terminal = Keeping();
         app.SetUpFound();
-        var checks = 0;
-        using var stop = new CancellationTokenSource();
 
-        var checking = Task.Run(() =>
+        for (var i = 0; i < 100; i++)
         {
-            while (!stop.IsCancellationRequested)
-            {
-                app.SetUpFound();
-                Interlocked.Increment(ref checks);
-            }
-        }, TestContext.Current.CancellationToken);
+            // One check races each change, so a check that read the file before the change would write over it.
+            var check = Task.Run(() => app.SetUpFound(), TestContext.Current.CancellationToken);
+            var off = terminal.TurnOff(HostBrowser.Chrome);
+            await check;
+            app.SetUpFound();
 
-        try
-        {
-            for (var i = 0; i < 100; i++)
-            {
-                Assert.NotEqual(HostOutcome.Failed, terminal.TurnOff(HostBrowser.Chrome).Outcome);
-
-                // Two whole checks after the change, so one that read the file before it has also written.
-                var after = Volatile.Read(ref checks);
-                Eventually.Holds(() => Volatile.Read(ref checks) >= after + 2, TimeSpan.FromSeconds(10), "the checks stopped");
-
-                Assert.Equal((HostState.NotSetUp, true), (terminal.Read(HostBrowser.Chrome).State, terminal.Read(HostBrowser.Chrome).TurnedOff));
-                Assert.NotEqual(HostOutcome.Failed, terminal.TurnOn(HostBrowser.Chrome).Outcome);
-            }
-        }
-        finally
-        {
-            await stop.CancelAsync();
-            await checking;
+            Assert.NotEqual(HostOutcome.Failed, off.Outcome);
+            Assert.Equal((HostState.NotSetUp, true), (terminal.Read(HostBrowser.Chrome).State, terminal.Read(HostBrowser.Chrome).TurnedOff));
+            Assert.NotEqual(HostOutcome.Failed, terminal.TurnOn(HostBrowser.Chrome).Outcome);
         }
     }
 
