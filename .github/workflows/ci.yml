@@ -949,11 +949,26 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
         run: |
           set -euo pipefail
-          # The push and the pull request's event arrive together, so the push run may not be listed yet.
+          # Retries a gh api call through GitHub's transient errors, such as a 502, failing after 10 in a row.
+          api() {
+            local attempt out
+            for attempt in $(seq 10); do
+              if out="$(gh api "$@")"; then
+                printf '%s\n' "$out"
+                return 0
+              fi
+              echo "::warning::gh api $1 failed (attempt $attempt of 10)" >&2
+              [ "$attempt" -lt 10 ] && sleep 30
+            done
+            echo "::error::gh api $1 failed 10 times in a row" >&2
+            return 1
+          }
+          # The push and the pull request's event arrive together, so the push run may not be listed yet; a branch
+          # pushed again at the same commit has several, and the latest decides.
           run_id=''
           for _ in $(seq 20); do
-            run_id="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=push&branch=$HEAD_REF&head_sha=$HEAD_SHA&per_page=1" \
-              --jq '.workflow_runs[0].id // empty')"
+            run_id="$(api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=push&branch=$HEAD_REF&head_sha=$HEAD_SHA&per_page=100" \
+              --jq '.workflow_runs | max_by(.created_at) | .id // empty')"
             [ -n "$run_id" ] && break
             sleep 15
           done
@@ -963,8 +978,12 @@ jobs:
           fi
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run_id"
           echo "push run: $url"
-          gh run watch "$run_id" --repo "$GITHUB_REPOSITORY" --interval 30 > /dev/null
-          conclusion="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?filter=latest&per_page=100" \
+          while :; do
+            status="$(api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" --jq .status)"
+            [ "$status" = completed ] && break
+            sleep 30
+          done
+          conclusion="$(api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?filter=latest&per_page=100" \
             --jq '.jobs[] | select(.name == "ci ok") | .conclusion')"
           echo "push run's ci ok: ${conclusion:-none}"
           if [ "$conclusion" != success ]; then
