@@ -12,7 +12,7 @@ namespace Keypaste.Mcp;
 
 /// <summary>
 /// The MCP bridge, which <c>keypaste mcp</c> enters through <see cref="RunAsync"/> before any vault
-/// access: seven tools, or eight with <c>--allow-run</c>, over stdio, denying everything.
+/// access: eight tools, or nine with <c>--allow-run</c>, over stdio, denying everything.
 /// </summary>
 /// <remarks>
 /// <para>

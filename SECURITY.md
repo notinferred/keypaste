@@ -322,3 +322,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 [T-72]: THREATS.md#t-72--the-vault-records-when-and-how-often-each-item-was-copied
 [T-73]: THREATS.md#t-73--another-bridge-under-the-same-label-gets-an-always-allow-within-the-unlock
 [T-74]: THREATS.md#t-74--the-original-env-kept-so-a-conversion-can-be-undone
+[T-75]: THREATS.md#t-75--a-former-holder-of-the-vault-keeps-the-seal-key
+[T-76]: THREATS.md#t-76--a-sealed-file-copied-to-another-folder
+[T-77]: THREATS.md#t-77--an-agent-fishes-for-values-through-missing-value-asks
+[T-78]: THREATS.md#t-78--a-value-reused-across-stages

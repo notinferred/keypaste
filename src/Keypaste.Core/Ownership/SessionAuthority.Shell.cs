@@ -243,7 +243,7 @@ public sealed partial class SessionAuthority
 
         // A variable the folder's file names and its stage lacks is asked for in keypaste's prompt; a value typed with Use once loads into
         // this terminal alone, until it leaves the folder, and a name denied is not asked again for this shell until the vault locks.
-        if (folderFile is not null && resolved.LacksOnlyMissing && source(admitted) is { } holding)
+        if (folderFile is not null && resolved.LacksOnlyMissing && _values is not null && source(admitted) is { } holding)
         {
             var asked = await AskMissingAsync(
                 resolved.Missing,

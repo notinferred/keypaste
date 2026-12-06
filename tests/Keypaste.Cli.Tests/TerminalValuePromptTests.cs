@@ -131,7 +131,8 @@ public sealed class TerminalValuePromptTests : IDisposable
         _harness.Stderr.GetStringBuilder().Clear();
         _harness.Prompt.Enqueue(_master, _typed);
 
-        var exit = _harness.Run("run", "--vault", _harness.VaultPath, "--", "node");
+        // With no terminal keypaste doesn't assume dev, so the stage is named to reach the missing value.
+        var exit = _harness.Run("run", "--vault", _harness.VaultPath, "--stage", "dev", "--", "node");
 
         Assert.NotEqual(CliApp.ExitSuccess, exit);
         Assert.Contains("keypaste asks for a missing value only in a terminal", _harness.Err, StringComparison.Ordinal);
