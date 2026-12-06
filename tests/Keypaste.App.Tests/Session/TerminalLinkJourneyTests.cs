@@ -58,6 +58,9 @@ public sealed class TerminalLinkJourneyTests
             using var fixture = new TempVault();
             var link = FakeCliLink.At(CliLinkState.Absent);
 
+            // A person who has seen the tour, whose dialog would keep the menus from reaching Settings.
+            new DesktopPreferences(Environment.GetEnvironmentVariable(Core.Audit.KeypasteHome.EnvironmentVariable)).KeepTourSeen();
+
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
             using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, CliLinkFor = () => link };

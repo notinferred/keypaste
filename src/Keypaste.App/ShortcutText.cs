@@ -21,4 +21,7 @@ internal static class ShortcutText
         $"Counted from the last key or click. A machine that sleeps for longer than this wakes locked. {Chord("L")} locks now.";
 
     public static string Paste => $"Type it or press {Chord("V")} to paste.";
+
+    /// <summary>The tour's last line on locking.</summary>
+    public static string LockHint => $"Lock in the rail or the toolbar, or {Chord("L")}.";
 }
