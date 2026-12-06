@@ -4,13 +4,18 @@ namespace Keypaste.Core.Totp;
 /// <remarks>
 /// A setup is an <c>otpauth://totp/</c> URI, kept as given, or a base32 setup key, kept as a URI with KeePassXC's
 /// defaults of SHA-1, 6 digits and 30 seconds. Either is accepted only once <see cref="TotpSpec"/> computes a code
-/// from the URI that would be kept, and refused in words about the setup key or the link, never naming a value.
+/// from the URI that would be kept, and refused in words about the setup key or the link, never naming a value; a code the
+/// site showed, pasted in its place, is refused as one.
 /// </remarks>
 public static class TotpSetup
 {
     private const string _scheme = "otpauth:";
 
     private static readonly string _otpFieldRefusal = $"The {TotpSpec.OtpField} field";
+
+    /// <summary>Why a one-time code is refused where its setup key belongs (<see cref="LooksLikeACode"/>).</summary>
+    public const string CodeRefusal =
+        "That looks like a one-time code, which changes every 30 seconds. Paste the setup key or otpauth://totp/ link the site showed when you turned on two-factor sign-in.";
 
     /// <summary>Whether a setup gives a TOTP keypaste computes.</summary>
     /// <param name="setup">An <c>otpauth://totp/</c> URI or a base32 setup key.</param>
@@ -23,6 +28,33 @@ public static class TotpSetup
         var accepted = Compose(setup, string.Empty, out var refused) is not null;
         refusal = refused ?? string.Empty;
         return accepted;
+    }
+
+    /// <summary>
+    /// Whether text is a one-time code rather than its setup key: 4 to 10 digits, spaces and dashes aside, as sites show codes.
+    /// Digits 2 to 7 are base32 too, so a code of them would otherwise be kept as a seed whose codes match nothing the site checks.
+    /// </summary>
+    /// <param name="text">What the person typed or pasted.</param>
+    /// <returns><see langword="true"/> when it is such a code.</returns>
+    public static bool LooksLikeACode(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        var digits = 0;
+
+        foreach (var c in text)
+        {
+            if (char.IsAsciiDigit(c))
+            {
+                digits++;
+            }
+            else if (c is not (' ' or '-'))
+            {
+                return false;
+            }
+        }
+
+        return digits is >= 4 and <= 10;
     }
 
     /// <summary>Whether <see cref="Vault.RemoveTotp"/> removes a custom field of this name: <c>otp</c>, <c>TOTP Seed</c> or <c>TOTP Settings</c>.</summary>
@@ -40,6 +72,12 @@ public static class TotpSetup
         if (text.Length == 0)
         {
             refusal = "Type or paste the setup key or otpauth://totp/ link the site gave you.";
+            return null;
+        }
+
+        if (LooksLikeACode(text))
+        {
+            refusal = CodeRefusal;
             return null;
         }
 

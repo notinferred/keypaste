@@ -161,6 +161,8 @@ Every row is 1.0.0 unless its note names 1.0.1. [The desktop guide](desktop.md) 
 | The list opening at a click in a login field; the popup telling Locked, Not running, Not paired and Unlocking in keypaste… apart, and pairing a locked keypaste in one press | The extension's next version, in no store yet ([T-59], [T-69]) |
 | Browser fill set up by the running app at start and every 30 seconds wherever keypaste's extension is installed, except in a browser you turned off; another program's manifest replaced only when you confirm or pass `--replace`, and the app saying when one takes keypaste's place; `keypaste browser on --found` for the same check once | 1.0.1. The extension is found by folder and file names in the browsers' profiles; one loaded unpacked, or in a profile outside the browser's usual folder, is not. The notice is a notification only on macOS and Linux ([T-49]) |
 | Sites that share one sign-in, from Apple's password-manager-resources, bundled and pinned; an item's switch to fill any page of its registrable domain | 1.0.1; the switch has no screen yet ([T-70]) |
+| A pick fills only the fields the page shows, and a sign-in split across pages continues with the next click or the fill shortcut, the password and then the one-time code, within two minutes on the same site | Unreleased, keypaste's side; the extension's next version, in no store yet (8.6) ([T-59]) |
+| An `https` sign-in frame of the page's own site fills as the page; one from another site is offered only its own logins once keypaste knows it or you trust it, removable in Settings › Browser fill | Unreleased, keypaste's side; Apple's frame on iCloud is built in; the extension's next version, in no store yet (8.6) ([T-80]) |
 
 ## KeePassXC compatibility
 
@@ -233,3 +235,4 @@ These tests run against source; `v0.3.0` passed its own release's gate. This is 
 [T-77]: ../THREATS.md#t-77--an-agent-fishes-for-values-through-missing-value-asks
 [T-78]: ../THREATS.md#t-78--a-value-reused-across-stages
 [T-79]: ../THREATS.md#t-79--an-agent-plants-a-value-it-supplies
+[T-80]: ../THREATS.md#t-80--a-sign-in-frame-of-another-site

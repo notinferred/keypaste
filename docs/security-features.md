@@ -100,7 +100,7 @@ Your vault is KDBX4, encrypted with Argon2 and checked on every save with a back
 
 A browser gets one login, only when you pick it in keypaste's own list, only on that login's site, and only through keypaste's paired extension.
 
-**Limits →** keypaste takes the extension's word about which page asks and that you picked: [T-48](../THREATS.md#t-48--the-browser-relay-holds-released-passwords-in-plaintext-and-anything-can-start-it-or-ask-to-pair), [T-58](../THREATS.md#t-58--a-page-that-is-not-the-items-site), [T-59](../THREATS.md#t-59--keypaste-believes-the-extension-about-which-page-asks-and-whether-the-person-picked), [T-60](../THREATS.md#t-60--the-extension-someone-elses-code-receives-passwords), [T-68](../THREATS.md#t-68--a-page-or-the-extension-proposes-a-save-or-an-update), [T-69](../THREATS.md#t-69--an-unlock-a-browser-asked-for-finishes-its-request).
+**Limits →** keypaste takes the extension's word about which page asks and that you picked: [T-48](../THREATS.md#t-48--the-browser-relay-holds-released-passwords-in-plaintext-and-anything-can-start-it-or-ask-to-pair), [T-58](../THREATS.md#t-58--a-page-that-is-not-the-items-site), [T-59](../THREATS.md#t-59--keypaste-believes-the-extension-about-which-page-asks-and-whether-the-person-picked), [T-60](../THREATS.md#t-60--the-extension-someone-elses-code-receives-passwords), [T-68](../THREATS.md#t-68--a-page-or-the-extension-proposes-a-save-or-an-update), [T-69](../THREATS.md#t-69--an-unlock-a-browser-asked-for-finishes-its-request), [T-80](../THREATS.md#t-80--a-sign-in-frame-of-another-site).
 
 ## Sharing and updates
 

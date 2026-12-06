@@ -27,7 +27,7 @@ Each line holds its predecessor's hash, so `keypaste log verify` finds an edited
 
 The app checks the log against the anchor at unlock and says so in a notice, and Activity names what failed. `--checkpoints` asks for the master password and checks the anchor, each line's signature and 1.0.0's checkpoints without the app. A save moves the anchor only while the log still reaches the last one with its chain intact. If another vault's compaction folded the anchored line away, it reads as sealed elsewhere until that vault is unlocked to check the seal.
 
-Each line written while the vault it names is unlocked, by the app or a command that unlocked it, carries a signature from a key the vault holds. Some lines are unsigned by design, because their writer doesn't hold that key: a line naming no vault, one written while its vault was locked such as a refusal, the bridge's own line when the app did not answer, and a line keypaste 1.0.0 writes. Activity marks them unsigned. The owner writes a signed `audit_unlocked` line when the vault unlocks and `audit_locked` when it locks, so unsigned lines written after keypaste stopped without locking are marked as written after an unclean stop. When several vaults write to one log, each signs the lines that name it, and each checks its own and counts the others' as signed by another vault; a compaction signs only its own vault's folded lines.
+Each line written while the vault it names is unlocked, by the app or a command that unlocked it, carries a signature from a key the vault holds. Some lines are unsigned by design, because their writer doesn't hold that key: a line naming no vault, one written while its vault was locked such as a refusal, the bridge's own line when the app did not answer, a line keypaste 1.0.0 writes, and the first pairing's line on a vault keypaste has never saved, which is written before the save that gives the vault its key. Activity marks them unsigned. The owner writes a signed `audit_unlocked` line when the vault unlocks and `audit_locked` when it locks, so unsigned lines written after keypaste stopped without locking are marked as written after an unclean stop. When several vaults write to one log, each signs the lines that name it, and each checks its own and counts the others' as signed by another vault; a compaction signs only its own vault's folded lines.
 
 After a failed check, no save moves the vault's anchor until you say so. If you didn't archive the log or start a new one, treat what happened since the vault's last save as unknown: keep the file, move it aside as below, and check it with `keypaste log verify --audit-log <file> --checkpoints`. Then choose Keep this log in Activity, or with the app quit run `keypaste log verify --checkpoints --accept`. Neither keeps a log whose chain is broken.
 
@@ -76,6 +76,7 @@ The next record starts a new file. At the next unlock keypaste says records are 
 |---|---|
 | `prompt` | You answered |
 | `picked` | A login filled at your pick in keypaste's list in the page |
+| `continued` | The part left of a login you picked, its password or one-time code, filled by your next click on keypaste's key icon or its fill shortcut, on the same site, within two minutes |
 | `pressed` | A run started with the app's own Run or Open terminal, read in logs written while the app had them; the app no longer writes it |
 | `shell-grant` | A stage loaded again into a terminal you allowed, unasked ([shell loads](approvals.md#shell-loads)) |
 | `protected` / `unbound` | A shell load refused unasked: a protected stage, or not from the interactive shell it named |
@@ -93,7 +94,7 @@ The next record starts a new file. At the next unlock keypaste says records are 
 | `timed-out` / `cancelled` / `busy` / `cooldown` | No answer, withdrawn, queue full, refused a moment ago |
 | `undeliverable` / `unfillable` / `unchanged` | Too large, a placeholder unfilled, nothing to write |
 | `token`, `share-created`, `share-revoked` | A scoped token's release, which only 1.0.0 writes; a share link made or revoked |
-| `not-armed`, `not-paired`, `removed` | Browser pairing refusals and removal |
+| `not-armed`, `not-paired`, `removed` | Browser pairing refusals, and the removal of a pairing or of a sign-in frame's trust |
 | `invalid-request` / `failed` / `not-initialized` | Bad arguments, an error, a call before the handshake |
 
 v0.3.0 lines may carry `grant-cache`, `policy` or `policy-limit`, which 1.0.0 never writes.

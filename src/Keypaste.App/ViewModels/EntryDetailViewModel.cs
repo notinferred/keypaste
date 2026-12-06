@@ -2162,7 +2162,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// </remarks>
     private async Task SaveEditAsync()
     {
-        if ((TitleProblem ?? AllEditedFields.Select(row => row.NameProblem).FirstOrDefault(problem => problem is not null)) is { } refused)
+        if ((TitleProblem
+            ?? AllEditedFields.Select(row => row.NameProblem).FirstOrDefault(problem => problem is not null)
+            ?? AllEditedFields.Select(row => row.ValueProblem()).FirstOrDefault(problem => problem is not null)) is { } refused)
         {
             Report(refused);
             return;

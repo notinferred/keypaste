@@ -364,6 +364,47 @@ public sealed class EntryTotpTests : IDisposable
         Assert.False(detail.BeginRemoveTotpCommand.CanExecute(null));
     }
 
+    [Fact]
+    public void A_one_time_code_pasted_as_the_setup_is_refused_as_one_and_writes_nothing()
+    {
+        var before = File.ReadAllBytes(_vaultPath);
+        using var context = New();
+        var detail = context.Open(_plain);
+
+        detail.BeginSetTotpCommand.Press();
+        Typed(detail, "234567");
+        detail.ConfirmSetTotpCommand.Press();
+
+        Assert.True(detail.IsSettingTotp);
+        Assert.Equal(TotpSetup.CodeRefusal, detail.TotpSetupProblem);
+        Assert.Null(detail.Totp);
+        Assert.Equal(before, File.ReadAllBytes(_vaultPath));
+    }
+
+    [Fact]
+    public void A_one_time_code_typed_into_a_one_time_code_field_is_refused_and_the_edit_is_not_saved()
+    {
+        var before = File.ReadAllBytes(_vaultPath);
+        using var context = New();
+        var detail = context.Open(_plain);
+
+        detail.BeginAddFieldCommand.Press();
+        var row = detail.EditedFields[^1];
+        row.Name = "Backup code";
+        row.Type = FieldType.OneTimeCode;
+
+        foreach (var c in "222 333")
+        {
+            row.Value.Type(c);
+        }
+
+        detail.SaveCommand.Press();
+
+        Assert.Equal(TotpSetup.CodeRefusal, context.Entries.Error);
+        Assert.True(detail.IsEditing);
+        Assert.Equal(before, File.ReadAllBytes(_vaultPath));
+    }
+
     /// <summary>Types a setup into the open one-time code form, and answers what leaving the form would lose.</summary>
     private static string? Typed(EntryDetailViewModel detail, string setup)
     {
