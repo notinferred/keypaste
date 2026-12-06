@@ -1628,14 +1628,29 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     {
         Task<T> queued;
 
+        Interlocked.Increment(ref _writesInFlightEverywhere);
+
         lock (_writeQueue)
         {
-            queued = _queuedWrites.ContinueWith(_ => work(), CancellationToken.None, TaskContinuationOptions.DenyChildAttach, TaskScheduler.Default);
+            queued = _queuedWrites.ContinueWith(
+                _ =>
+                {
+                    try
+                    {
+                        return work();
+                    }
+                    finally
+                    {
+                        Interlocked.Decrement(ref _writesInFlightEverywhere);
+                    }
+                },
+                CancellationToken.None,
+                TaskContinuationOptions.DenyChildAttach,
+                TaskScheduler.Default);
             _queuedWrites = queued;
         }
 
         Interlocked.Increment(ref _writesInFlight);
-        Interlocked.Increment(ref _writesInFlightEverywhere);
         WritingChanged?.Invoke(this, EventArgs.Empty);
 
         try
@@ -1645,7 +1660,6 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         finally
         {
             Interlocked.Decrement(ref _writesInFlight);
-            Interlocked.Decrement(ref _writesInFlightEverywhere);
             WritingChanged?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -1677,7 +1691,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
     private static int _writesInFlightEverywhere;
 
-    /// <summary>Whether a write <see cref="WriteAsync{T}"/> started for any vault in this process is still being made and saved.</summary>
+    /// <summary>Whether a write <see cref="WriteAsync{T}"/> started for any vault in this process is still being made and saved, until its work ends on the thread pool.</summary>
     internal static bool AnyWriting => Volatile.Read(ref _writesInFlightEverywhere) > 0;
 
     /// <summary>Raised on the caller's thread as a <see cref="WriteAsync{T}"/> starts and as it ends.</summary>

@@ -296,12 +296,13 @@ public sealed class AppCommandsTests : IDisposable
         Assert.True(SpinWait.SpinUntil(() => Drained(_clipboard.Content is not null), TimeSpan.FromSeconds(10)), "Copy copied nothing");
         Assert.Equal(TempVault.ExamplePassword, _clipboard.Content);
 
+        // Delete and Undo save off the window's thread, so each is waited for as a person waits for Saved.
         Find(commands, "Delete").Run();
-        Assert.Empty(items.Rows);
+        Assert.True(SpinWait.SpinUntil(() => Drained(items.Rows.Count == 0), TimeSpan.FromSeconds(10)), "Delete deleted nothing");
         Assert.True(Find(commands, "Undo").CanRun());
 
         Find(commands, "Undo").Run();
-        Assert.Single(items.Rows);
+        Assert.True(SpinWait.SpinUntil(() => Drained(items.Rows.Count == 1), TimeSpan.FromSeconds(10)), "Undo put nothing back");
 
         // In a text field the field's own Copy and Delete are left to it.
         focused = new TextBox();
