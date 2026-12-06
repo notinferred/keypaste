@@ -41,7 +41,10 @@ internal static class MigratedEnvFiles
             {
                 if (File.Exists(path) || new FileInfo(path).LinkTarget is not null)
                 {
-                    return $"an earlier move left its earlier file as {Path.GetFileName(aside)}; put it back as {name}";
+                    // A crash between placing the sealed file and keeping the original leaves the sealed one where the original goes back.
+                    return IsSealed(folder, path)
+                        ? $"an earlier move left its earlier file as {Path.GetFileName(aside)} under a sealed {name}; remove the sealed {name} first, then put {Path.GetFileName(aside)} back as {name}"
+                        : $"an earlier move left its earlier file as {Path.GetFileName(aside)}; put it back as {name}";
                 }
 
                 File.Move(aside, path);
@@ -54,6 +57,9 @@ internal static class MigratedEnvFiles
 
         return null;
     }
+
+    private static bool IsSealed(string folder, string path) =>
+        EnvFileDiscovery.TryRead(new DiscoveredEnvFile(folder, path), out var bytes, out _) && SealedEnvFile.TryRead(bytes, out _, out _) == SealedEnvFileRead.Read;
 
     /// <summary>Writes a new file under a temporary name and renames it into place without replacing one there; nothing is left on failure.</summary>
     internal static bool TryPlace(string path, string text, out string problem)

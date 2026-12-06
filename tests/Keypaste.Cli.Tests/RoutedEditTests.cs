@@ -134,6 +134,19 @@ public sealed class RoutedEditTests : IDisposable
         Assert.Equal("deploy-after", EnvResolution.List(vault, "ci", "dev").Variables.Single(variable => variable.Key == "DEPLOY_KEY").Value);
     }
 
+    [Theory]
+    [InlineData(null, "1.0.1", false)]
+    [InlineData("0.5.0", "1.0.1", false)]
+    [InlineData("1.0.0", "1.0.1", false)]
+    [InlineData("1.0.1-rc.1", "1.0.1", true)]
+    [InlineData("1.0.1", "1.0.2", true)]
+    [InlineData("1.0.0", "1.0.0", true)]
+    [InlineData("not a version", "1.0.1", true)]
+    public void Only_an_app_older_than_folder_files_is_told_to_update_before_a_project_verb_sends_one(string? owner, string here, bool takes) =>
+        Assert.True(
+            OwnerEdit.TakesFolderFile(owner, here) == takes,
+            $"an app reporting {owner ?? "no version"} to keypaste {here} should {(takes ? "take" : "not take")} a folder's file");
+
     [Fact]
     public async Task A_project_line_the_app_cannot_verify_chooses_no_project_and_nothing_is_written()
     {

@@ -109,7 +109,10 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
     }
 
     /// <summary>Whether this vault's 1.0.0 folder links finished moving out of <c>projects.json</c> in this home, after which none is moved again.</summary>
-    /// <remarks>Kept in the vault, which no program can write without opening it, so deleting a file in the home can't open the move again.</remarks>
+    /// <remarks>
+    /// Kept in the vault under this home's identity, so deleting the home's identity file makes a new home where a <c>projects.json</c>
+    /// written later is moved again, at the cost of every Yes this computer kept, which that identity seals.
+    /// </remarks>
     public bool ProjectsJsonMoved => _home.HomeId() is { } home && RecordField(_vault(), home, MovedField) is { Length: > 0 };
 
     /// <summary>Records in the vault that this vault's 1.0.0 folder links finished moving in this home.</summary>
