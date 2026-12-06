@@ -167,6 +167,11 @@ internal static class OwnerEdit
             request = new EditRequest(edit.ForProject(string.Empty)) { Vault = vaultPath, Session = session, Folder = folder.Found.Folder, SealedFile = folder.Bytes };
         }
 
+        if (edit is AttachFile { Content: { } file } && await OwnerFile.SendAsync(client, file, request, context, holder, verb) is { } unsent)
+        {
+            return unsent;
+        }
+
         var reply = await SendAsync(client, request, context, holder, verb);
 
         if (reply is null)
@@ -263,8 +268,7 @@ internal static class OwnerEdit
         // 1.0.1, but so does one that fails after saving, so this says what is known and not that nothing was saved.
         if (reply is null && !answering.IsCancellationRequested)
         {
-            context.Stderr.WriteLine(
-                $"keypaste {verb}: {who} closed the connection without answering. A version older than this keypaste does that with a change it doesn't know, so update it. Check the item to see whether the change was saved.");
+            context.Stderr.WriteLine(ClosedUnanswered(verb, who));
             return null;
         }
 
@@ -276,6 +280,10 @@ internal static class OwnerEdit
 
         return reply;
     }
+
+    /// <summary>What a verb says when the holder ends the connection instead of answering, as one that can't read the request does.</summary>
+    internal static string ClosedUnanswered(string verb, string who) =>
+        $"keypaste {verb}: {who} closed the connection without answering. A version older than this keypaste does that with a change it doesn't know, so update it. Check the item to see whether the change was saved.";
 
     private static int MoreInput(CliContext context, string verb)
     {
