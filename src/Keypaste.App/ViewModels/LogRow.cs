@@ -240,6 +240,7 @@ internal sealed record LogRow
                 "draft" => entry.Granted ? "Kept a draft login" : "Asked to keep a draft login",
                 "discard" => entry.Granted ? "Removed a draft login" : "Asked to remove a draft login",
                 "undo" => entry.Granted ? "Undid a save or update" : "Asked to undo a save or update",
+                "trust" => Is(entry.Method, "removed") ? "Stopped trusting a sign-in frame" : entry.Granted ? "Trusted a sign-in frame" : "Asked to trust a sign-in frame",
                 _ => entry.Granted ? "Paired a browser" : "Asked to pair",
             },
             AuditTools.Value => entry.Reason.Contains("for one command", StringComparison.Ordinal) ? "Typed a value for one command"
@@ -347,6 +348,7 @@ internal sealed record LogRow
             "picked" => ("You picked it in the page", LogTone.Ok),
             "answered" => ("You answered in the page", LogTone.Ok),
             "pressed" => (entry.Reason.EndsWith(RequestRecords.OpenTerminalPressed, StringComparison.Ordinal) ? "You pressed Open terminal" : "You pressed Run", LogTone.Ok),
+            "continued" => ("Continued your pick", LogTone.Ok),
             "merged" => ("Merged", LogTone.Muted),
             "token" => (Strings.TokenResult, LogTone.Info),
             "share-created" => (Strings.Shared, LogTone.Muted),

@@ -260,6 +260,11 @@ public sealed class TotpSpec : IDisposable
             return FromUri(value, field, out refusal);
         }
 
+        if (TotpSetup.LooksLikeACode(value))
+        {
+            return Refuse(out refusal, $"The {field} field holds a one-time code, which changes every 30 seconds, rather than the setup key that makes them.");
+        }
+
         // A setup key is often shown grouped by spaces or dashes; Base32 skips the spaces and the padding.
         char[] key = [.. value.Where(c => c != '-')];
 

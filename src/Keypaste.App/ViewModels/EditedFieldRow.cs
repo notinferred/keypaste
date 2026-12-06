@@ -1,5 +1,6 @@
 using Keypaste.App.Clipboard;
 using Keypaste.Core;
+using Keypaste.Core.Totp;
 
 namespace Keypaste.App.ViewModels;
 
@@ -220,6 +221,10 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         : null;
 
     internal bool HasNameProblem => NameProblem is not null;
+
+    /// <summary>Why the value typed cannot be kept, or null: a one-time code typed where its setup key belongs, which would stop working in 30 seconds.</summary>
+    internal string? ValueProblem() =>
+        Type == FieldType.OneTimeCode && Value.HasValue && TotpSetup.LooksLikeACode(Value.Compose()) ? TotpSetup.CodeRefusal : null;
 
     // A value the row did not open with counts as typed only once something is in it, so an unread value is kept.
     private bool TextTyped => _openedText is null ? Text.Length > 0 : Text != _openedText;

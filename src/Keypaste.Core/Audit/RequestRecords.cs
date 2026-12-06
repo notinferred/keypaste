@@ -109,6 +109,9 @@ public enum BrowserAct
 
     /// <summary>A paired browser's request to a locked keypaste whose unlock was refused, closed, left to expire or ended by a lock.</summary>
     Unlock = 13,
+
+    /// <summary>The person's trust of a sign-in frame of another site, or its removal.</summary>
+    Trust = 14,
 }
 
 /// <summary>The audit line of each kind of agent request, built here for every process that writes one.</summary>
@@ -910,6 +913,7 @@ public static class RequestRecords
                     BrowserAct.Undo => "undo",
                     BrowserAct.Code => "code",
                     BrowserAct.Unlock => "unlock",
+                    BrowserAct.Trust => "trust",
                     _ => "pair",
                 },
             },

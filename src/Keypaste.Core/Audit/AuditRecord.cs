@@ -18,7 +18,7 @@ public enum AuditDecision
 /// <see cref="Prompt"/> with <see cref="AuditDecision.Denied"/> means a person said no, and only
 /// <see cref="Busy"/> and <see cref="TimedOut"/> mean nobody got to it.
 /// Only <see cref="Exposure"/>, <see cref="Prompt"/>, <see cref="Allowed"/>, <see cref="AlwaysAllowed"/>, <see cref="UntilLocked"/>, <see cref="UntilLockedEnded"/>, <see cref="Automatic"/>,
-/// <see cref="Token"/>, <see cref="Narrowing"/>, <see cref="RulesChanged"/>, <see cref="Merged"/>, <see cref="Removed"/>, <see cref="Picked"/>, <see cref="Answered"/> and <see cref="LookedUp"/> ever accompany <see cref="AuditDecision.Granted"/>.
+/// <see cref="Token"/>, <see cref="Narrowing"/>, <see cref="RulesChanged"/>, <see cref="Merged"/>, <see cref="Removed"/>, <see cref="Picked"/>, <see cref="Answered"/>, <see cref="LookedUp"/> and <see cref="Continued"/> ever accompany <see cref="AuditDecision.Granted"/>.
 /// <see cref="Allowed"/>, <see cref="Automatic"/>, <see cref="AlwaysAllowed"/> and <see cref="UntilLocked"/> are the releases no person saw, so they must
 /// never be logged as <see cref="Prompt"/>, which claims a person acted on this request.
 /// Adding a member means adding a case to <c>AuditLog.Wire</c>.
@@ -217,6 +217,13 @@ public enum AuditMethod
     /// <summary>A request for a value the person denied earlier in this unlock, for the same requester, refused without asking until the vault locks.</summary>
     /// <remarks>Nobody was shown it; the line names the requester, the place and the name, never a value.</remarks>
     NameDenied = 49,
+
+    /// <summary>
+    /// A part of a login filled in a paired browser with no pick of its own, because it continued, within two minutes on the same
+    /// site, a fill the person picked: the password after the username, or the one-time code.
+    /// </summary>
+    /// <remarks>The continuation is the extension's word, as the pick was, so it is never written as <see cref="Prompt"/>.</remarks>
+    Continued = 50,
 }
 
 /// <summary>How many lookups of one tool with one decision a summary line folds.</summary>
